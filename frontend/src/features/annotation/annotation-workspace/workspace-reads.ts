@@ -1,0 +1,189 @@
+/**
+ * The workspace's three reads (annotation-workspace-open ui-design §資料來源):
+ * the frame, the left column page by page, and one item. Each follows the
+ * session it started under (guarded-read), stays cached until the tab closes,
+ * and is read again when the page mounts, so a switch back to the tab draws
+ * the last answer first. A read that nothing shows any more is cancelled.
+ */
+import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+
+import {
+  getAnnotationWorkspace,
+  getAnnotationWorkspaceItem,
+  getListAnnotationWorkspaceItemsQueryOptions,
+  listAnnotationWorkspaceItems,
+  useGetAnnotationWorkspaceItem,
+} from "@/api/generated/label-suite";
+
+import { guardedRead } from "../guarded-read";
+import {
+  aheadKey,
+  frameKey,
+  itemKey,
+  otherLanguageKey,
+  queueKey,
+  queuePageKey,
+  type WorkspaceScope,
+} from "./annotation-workspace-cache";
+import { PAGE_SIZE, type FrameAnswer } from "./workspace-rules";
+
+/** The only role these reads take; the hook asks for nothing in another one. */
+const ROLE = "annotator";
+
+/** The reads stay until the tab closes, and every mount reads them again. */
+const READ_ON_MOUNT = {
+  staleTime: 0,
+  refetchOnMount: "always",
+  gcTime: Number.POSITIVE_INFINITY,
+} as const;
+
+/** What a read of one page gives. */
+type PageAnswer = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>;
+
+/** What a read of one item gives. */
+type ItemAnswer = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>;
+
+let answers = 0;
+
+/** What every read needs to know. */
+export interface ReadOptions {
+  /** The task, the role and the stage. */
+  scope: WorkspaceScope;
+  /** The interface language. */
+  language: string;
+  /** Whether anything may be read. */
+  enabled: boolean;
+}
+
+/**
+ * The frame. It is asked about the item of the address at the moment the
+ * request is sent, and the answer remembers which one that was.
+ *
+ * @param options The scope, the language and whether to read.
+ * @param sampleNow Gives the item of the address now.
+ */
+export function useFrameRead({ scope, language, enabled }: ReadOptions, sampleNow: () => string) {
+  const client = useQueryClient();
+  const queryKey = frameKey(scope, language);
+  return useQuery<FrameAnswer>({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const asked = sampleNow();
+      const { data } = await guardedRead(client, signal, (guarded) =>
+        getAnnotationWorkspace(
+          scope.taskId,
+          ROLE,
+          { runType: scope.runType, datasetItemId: asked },
+          undefined,
+          guarded,
+        ),
+      );
+      answers += 1;
+      return { serial: answers, asked, frame: data };
+    },
+    enabled,
+    ...READ_ON_MOUNT,
+    placeholderData: () => client.getQueryData<FrameAnswer>(otherLanguageKey(client, queryKey)),
+  });
+}
+
+/** The newest frame in the cache, in any language, so what is already there is not taken for news. */
+export function cachedSerial(client: QueryClient, scope: WorkspaceScope): number {
+  const cached = client.getQueriesData<FrameAnswer>({ queryKey: frameKey(scope, "").slice(0, -1) });
+  return Math.max(0, ...cached.map(([, answer]) => answer?.serial ?? 0));
+}
+
+/** The pages of the left column that are on the screen, one read each. */
+export function useQueueReads({ scope, language, enabled }: ReadOptions, pages: readonly number[]) {
+  const client = useQueryClient();
+  return useQueries({
+    queries: pages.map((page) => {
+      const offset = page * PAGE_SIZE;
+      const params = { runType: scope.runType, limit: PAGE_SIZE, offset };
+      const queryKey = queuePageKey(scope, language, offset);
+      return getListAnnotationWorkspaceItemsQueryOptions(scope.taskId, ROLE, params, {
+        query: {
+          queryKey,
+          queryFn: ({ signal }) =>
+            guardedRead(client, signal, (guarded) =>
+              listAnnotationWorkspaceItems(scope.taskId, ROLE, params, undefined, guarded),
+            ),
+          enabled,
+          ...READ_ON_MOUNT,
+          placeholderData: () =>
+            client.getQueryData<PageAnswer>(otherLanguageKey(client, queryKey)),
+        },
+      });
+    }),
+  });
+}
+
+/** The loaded page an item is on, from 0; null when it is on none. */
+export function cachedPageOf(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  language: string,
+  sample: string,
+): number | null {
+  for (const [, answer] of client.getQueriesData<PageAnswer>({
+    queryKey: queueKey(scope, language),
+  })) {
+    if (answer?.data.items.some(({ datasetItemId }) => datasetItemId === sample) === true) {
+      return answer.data.offset / PAGE_SIZE;
+    }
+  }
+  return null;
+}
+
+/** Sends the read of one item. */
+function readItem(client: QueryClient, scope: WorkspaceScope, id: string, signal: AbortSignal) {
+  return guardedRead(client, signal, (guarded) =>
+    getAnnotationWorkspaceItem(
+      scope.taskId,
+      ROLE,
+      id,
+      { runType: scope.runType },
+      undefined,
+      guarded,
+    ),
+  );
+}
+
+/** The item of the address. What was read ahead is drawn first and read again all the same. */
+export function useItemRead({ scope, enabled }: ReadOptions, sample: string) {
+  const client = useQueryClient();
+  return useGetAnnotationWorkspaceItem(
+    scope.taskId,
+    ROLE,
+    sample,
+    { runType: scope.runType },
+    {
+      query: {
+        queryKey: itemKey(scope, sample),
+        queryFn: ({ signal }) => readItem(client, scope, sample, signal),
+        enabled,
+        ...READ_ON_MOUNT,
+        placeholderData: () => client.getQueryData<ItemAnswer>(aheadKey(scope, sample)),
+      },
+    },
+  );
+}
+
+/**
+ * Reads an item before the reader gets there. Whatever goes wrong only drops
+ * this copy: the page does not move and nobody is told.
+ */
+export function readAhead(client: QueryClient, scope: WorkspaceScope, id: string): void {
+  const queryKey = aheadKey(scope, id);
+  if (client.getQueryState(queryKey) !== undefined) return;
+  if (client.getQueryData(itemKey(scope, id)) !== undefined) return;
+  client
+    .query({
+      queryKey,
+      queryFn: ({ signal }) => readItem(client, scope, id, signal),
+      gcTime: Number.POSITIVE_INFINITY,
+    })
+    .catch(() => {
+      client.removeQueries({ queryKey, exact: true });
+    });
+}

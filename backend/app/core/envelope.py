@@ -119,7 +119,8 @@ def error_response(
     The body has ``success`` false, ``data`` null and ``errors`` (null unless
     given). ``Content-Language`` is set to the language actually used, so a
     response built outside ``LocaleMiddleware`` (a ``500``, a ``406``) still
-    carries it.
+    carries it. No cache may keep an error: what somebody was refused can be theirs a
+    moment later, and the message depends on the request's language.
 
     Args:
         status_code: HTTP status.
@@ -154,4 +155,6 @@ def error_response(
         body.model_dump(mode="json"), status_code=status_code, headers=dict(headers or {})
     )
     response.headers["Content-Language"] = locale
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Accept-Language"
     return response

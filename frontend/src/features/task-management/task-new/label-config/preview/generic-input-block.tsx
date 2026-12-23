@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 
+import { SegmentBlock } from "@/components/sample-content/segment-block";
 import { cn } from "@/lib/utils";
 
 import { PreviewContentView } from "./preview-content";
 import { previewItems, type PreviewItemsInput } from "./preview-source";
-import { SegmentBlock } from "./segment-block";
 
 /** Props of {@link GenericInputBlock}: what the input texts are read from. */
 export type GenericInputBlockProps = PreviewItemsInput;

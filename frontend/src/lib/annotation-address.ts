@@ -72,6 +72,8 @@ const RUN_TYPES: readonly AnnotationRunType[] = ["dry_run", "official_run"];
 const ANNOTATOR_STATUSES: readonly AnnotatorStatus[] = ["submitted", "saved", "pending"];
 const NOTICE: ListNotice = "no_actionable_review";
 const ENTRY_NAV = "nav";
+/** The parameter that names the item a workspace shows. */
+const SAMPLE_ID = "sample_id";
 
 function readRole(value: string | null): AnnotationRole {
   return ROLES.find((role) => role === value) ?? "annotator";
@@ -115,6 +117,15 @@ export function readListAddress(search: URLSearchParams): ListAddress {
       ...readPageParams(search),
     },
   };
+}
+
+/**
+ * The item a workspace URL names (`datasetItemId`), or none.
+ *
+ * @param search The URL's query; not changed.
+ */
+export function readSample(search: URLSearchParams): string | null {
+  return nonEmpty(search.get(SAMPLE_ID));
 }
 
 /**
@@ -227,7 +238,7 @@ export function annotatorStatusFilter(
 /** The parameters every link carries, after the task and the optional item. */
 function contextParams(address: TaskAddress, sampleId: string | null): URLSearchParams {
   const search = new URLSearchParams({ task_id: address.taskId });
-  if (sampleId !== null) search.set("sample_id", sampleId);
+  if (sampleId !== null) search.set(SAMPLE_ID, sampleId);
   search.set("role", address.role);
   search.set("run_type", address.runType);
   if (address.annotatorId !== null) search.set("annotator_id", address.annotatorId);
@@ -263,6 +274,34 @@ export function listHref(address: TaskAddress): string {
  */
 export function workspaceHref(address: TaskAddress, datasetItemId: string): string {
   return withQuery(ANNOTATION_WORKSPACE_PATH, contextParams(address, datasetItemId));
+}
+
+/**
+ * A workspace URL's query with the role and the stage written in full. Nothing
+ * else is judged or taken off: the workspace does not read the list's view
+ * states, it only carries them back.
+ *
+ * @param search The workspace URL's query; not changed.
+ */
+export function tidyWorkspaceSearch(search: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(search);
+  setOrDelete(next, "role", readRole(search.get("role")));
+  setOrDelete(next, "run_type", readRunType(search.get("run_type")));
+  return next;
+}
+
+/**
+ * A workspace URL's query with another item in it. Only the item changes: every
+ * other parameter keeps its value and its place, those this module does not
+ * know and those with the same name too, and nothing is filled in.
+ *
+ * @param search The workspace URL's query; not changed.
+ * @param datasetItemId The item to show (`datasetItemId`).
+ */
+export function replaceSample(search: URLSearchParams, datasetItemId: string): URLSearchParams {
+  const next = new URLSearchParams(search);
+  next.set(SAMPLE_ID, datasetItemId);
+  return next;
 }
 
 /**

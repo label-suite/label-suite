@@ -2,8 +2,8 @@
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
  * published and sent back to draft, through the API with the project leader's
  * session, from a dataset the create request itself carried. Only what nothing
- * can do yet is written into the database by shared/task_db.py: submitting and
- * excluding work, ending a round with its IAA status (until #781), and a pool the
+ * can do yet is written into the database by shared/task_db.py: submitting,
+ * reassigning and excluding work, ending a round with its IAA status (until #781), and a pool the
  * settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
@@ -203,6 +203,8 @@ export function finishRound(
 export interface WorkOptions {
   /** Only the slots this account holds; the first ones of anyone by default. */
   member?: TestAccount;
+  /** Only the slots of these items (`datasetItemId`), so a gap can be left between them. */
+  items?: readonly string[];
   /** `draft` stores them saved and not submitted; submitted by default. */
   status?: "submitted" | "draft";
   /** When they were saved or submitted, ISO 8601 with an offset; now by default. */
@@ -218,6 +220,7 @@ export interface WorkOptions {
 export function submitWork(taskId: string, count: number, options: WorkOptions = {}): void {
   const args = ["submit-work", "--task", taskId, "--count", String(count)];
   if (options.member !== undefined) args.push("--member", options.member.email);
+  for (const item of options.items ?? []) args.push("--item", item);
   if (options.status !== undefined) args.push("--status", options.status);
   if (options.at !== undefined) args.push("--at", options.at);
   if (options.mark !== undefined) args.push("--mark", options.mark);
@@ -227,6 +230,31 @@ export function submitWork(taskId: string, count: number, options: WorkOptions =
 /** Excludes every slot nobody submitted of the run the task is on now. */
 export function excludeWork(taskId: string): void {
   runHelper(["exclude-work", "--task", taskId]);
+}
+
+/**
+ * Takes named items `from` holds and has not submitted away from her: they go to `to`, or
+ * back to the pool without one. No page reassigns a single item yet.
+ */
+export function moveItems(
+  taskId: string,
+  from: TestAccount,
+  itemIds: readonly string[],
+  to?: TestAccount,
+): void {
+  runHelper([
+    ...["move-items", "--task", taskId, "--member", from.email],
+    ...itemIds.flatMap((id) => ["--item", id]),
+    ...(to === undefined ? [] : ["--to", to.email]),
+  ]);
+}
+
+/** Excludes named items `from` holds and has not submitted; the others keep theirs. */
+export function excludeItems(taskId: string, from: TestAccount, itemIds: readonly string[]): void {
+  runHelper([
+    ...["exclude-items", "--task", taskId, "--member", from.email],
+    ...itemIds.flatMap((id) => ["--item", id]),
+  ]);
 }
 
 /**

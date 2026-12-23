@@ -37,7 +37,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | [health](#health) | `app/modules/health/` | `getHealth`（`GET /api/v1/health`） | `openspec/specs/health-check/` |
 | [account](#account) | `app/modules/account/` | `getAuthOptions`、`createSession`、`getCurrentSession`、`createSessionRefresh`、`deleteCurrentSession`、`getGoogleAuthorization`、`createGoogleSession`、`createRegistration`、`createRegistrationVerification`、`createPasswordResetRequest`、`createPasswordLinkCheck`、`createPasswordLinkRedemption`、`createEmailChangeVerification`；個人設定的 `getCurrentProfile`、`updateCurrentProfile`、`getCurrentProfileAvatar`、`updateCurrentProfileAvatar`、`updateCurrentPassword`、`getNotificationPreferences`、`updateNotificationPreferences`、`createGoogleLinkAuthorization`、`createGoogleLink`、`createGoogleLinkChangeAuthorization`、`createGoogleLinkChange`、`createEmailChange`、`createEmailChangeResend`；使用者管理的 `listUsers`、`getUser`、`createUser`、`updateUser`、`updateAccountStatus`、`deleteUser`、`createPasswordSetupMail`、`listAccountChanges`（路徑以 `backend/openapi.json` 為準） | `openspec/specs/` 的 `account-login`、`login-session`、`auth-guard`、`csrf-protection`、`password-reset`（01-03）、`login-lockout`、`account-retention`、承接 01-02 與 01-04 的 capability；使用者管理與 Seeder 指令是 `user-management` |
 | [dashboard](#dashboard) | `app/modules/dashboard/` | `getDashboardEntryAccess`（`GET /api/v1/dashboard-entry-access`） | `openspec/specs/dashboard/` |
-| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；推進任務的 `createTaskCycleClosure`、`createTaskIaaRetry`（見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)）；標記清單的 `listAnnotationTasks`、`getAnnotationTask`、`listAnnotationItems`（見 [§04-01 標記清單](#04-01-標記清單)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
+| [task](#task) | `app/modules/task/` | 任務列表的 `listTasks`、`getTaskListAccess`、`getTaskOutputTypeCatalog`、`deleteTask`；新增任務的 `getTaskCreationOptions`、`createTask`（見 [§03-02 新增任務](#03-02-新增任務)）；任務詳情的 `getTask`；設定分頁的 `getTaskSettingsDetail`、`getTaskSettingsOptions`、`createTaskBasicInfoImpact`、`updateTaskBasicInfo`、`updateTaskLabelConfig`、`updateTaskGuideline`、`getTaskGuidelineAttachment`、`updateTaskSampling`、`getTaskReviewRoster`、`updateTaskReviewRoster`（見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)）；成員管理的 `getTaskMemberOverview`、`getTaskMemberSearch`、`createTaskMembership`、`updateTaskMembershipStatus`、`deleteTaskMembership`、`getTaskMembershipImpact`、`createTaskMemberInvitation`、`deleteTaskMemberInvitation`，以及不帶任務的 `createTaskInvitationAcceptance`、`getTaskRoleSummary`（見 [§03-03 成員管理](#03-03-成員管理)）；發布與概覽的 `createTaskPublication`、`getTaskOverview`（見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；推進任務的 `createTaskCycleClosure`、`createTaskIaaRetry`（見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)）；標記清單的 `listAnnotationTasks`、`getAnnotationTask`、`listAnnotationItems`（見 [§04-01 標記清單](#04-01-標記清單)）；標記工作區的 `getAnnotationWorkspace`、`listAnnotationWorkspaceItems`、`getAnnotationWorkspaceItem`（見 [§04-02 標記工作區](#04-02-標記工作區)）；規劃中的 `getAnnotationGuidelineFile`、`updateAnnotationGuidelineConfirmation`（見 [§04-02 說明檔案與先讀說明（規劃中）](#04-02-說明檔案與先讀說明規劃中)）（路徑以 `backend/openapi.json` 為準）；另提供任務成員身分給授權依賴 | 任務列表是 `task-list`；成員身分怎麼用見 `permission-authorization`；三張表的遷移見 `database-migration` |
 | [admin](#admin) | `app/modules/admin/` | 角色設定的 `getRoleMatrix`、`updateRoleMatrix`、`listRoleMatrixChanges`（路徑以 `backend/openapi.json` 為準）；另提供權限矩陣給授權依賴 | `openspec/specs/` 的 `role-permission-matrix` 與承接 06-02 的 capability；授權怎麼用矩陣見 `permission-authorization` |
 
 還沒有程式的模組與每張資料表歸哪個模組，見 [§預定模組與資料表歸屬](#預定模組與資料表歸屬)。
@@ -57,7 +57,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 `health` 不變、沒有表。07 共用介面不設後端模組：07-01、07-02 不持有業務資料（[字典 §逐欄要記的九項](./data-table-dictionary.mdx#逐欄要記的九項)），07-03 是前端畫面；07-04 通知事件沒有表，見 [§待決](#待決) 第 1 列。
 
-### 47 張表的歸屬
+### 49 張表的歸屬
 
 字典的九個分組照下表併進模組；每張表只屬一個模組。
 
@@ -66,7 +66,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | `account` | 10 | `account` |
 | `admin` | 5 | `admin` 4 張；`audit_events` 放 `app/core/` |
 | `dataset` | 5 | `dataset` |
-| `task`、`run`、`annotation`、`review`、`export`、`work` | 27 | `task` |
+| `task`、`run`、`annotation`、`review`、`export`、`work` | 29 | `task` |
 
 本節和[候選資料表字典 §九個領域分組](./data-table-dictionary.mdx#九個領域分組)說法不同的三處，以本節為準，字典的分組文字不跟著改：
 
@@ -74,7 +74,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 - `run` 組字典寫「03 加 04」，03 與 04 同在 `task`，不必再分
 - `admin` 組字典對應「06 系統管理」；06-01 的程式放 `account`，它讀寫的 `users`、`account_password_token` 本來就在 `account` 組，`admin` 組的表不變
 
-:::note{title="逐表對照（47 張）" collapsible}
+:::note{title="逐表對照（49 張）" collapsible}
 
 | # | 表 | 字典分組 | 模組 |
 | ---: | :--- | :--- | :--- |
@@ -124,6 +124,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 45 | `task_work_interval` | work | task |
 | 46 | `task_creation_request` | task | task |
 | 47 | `task_member_invitation` | task | task |
+| 48 | `task_guideline_confirmation`（規劃中） | task | task |
 
 `user_deletion_request` 歸 `account`，由帳號刪除寫入；`ai_runs`、`ai_run_events` 兩張在字典是「提案」，歸屬未決，見 [§待決](#待決) 第 2 列；表中先照字典的分組放。
 
@@ -3664,7 +3665,7 @@ classDiagram
   class DatasetReplacementService {
     <<dataset service>>
     +imports DatasetImportService
-    +replace(db, kept KeptFiles, prepared, stored, context) SealedVersion
+    +replace_files(db, kept KeptFiles, prepared, stored, context) SealedVersion
   }
   class BoundFiles {
     <<dataset service 函式>>
@@ -4057,6 +4058,172 @@ sequenceDiagram
   S-->>Client: 200
 ```
 
+### 04-02 標記工作區
+
+標記員開啟工作區、讀題目與操作指引、換筆。三個端點都是唯讀，每個回應讀自同一個 `read_snapshot`，也不記「他打開了這一筆」。
+
+- **誰進得來**：任務與作用角色都在路徑上，只檢查標記員那一個角色與它的格 `annotation.annotate`。任務不存在、已封存、從沒發布過、沒有標記員身分，或路徑上是別的角色，都是同一個 `404`；格關掉是 `403`。讀資料的快照裡再確認一次。審核員有審核單位之前也是 `404`。
+- **看哪一次執行**：試標是目前這一輪最新的回合，正式標記是目前這一輪的那一次。設定讀那一輪凍結的版本，操作指引讀那一次執行釘住的版本，而且只選標記員那一組的文字。
+- **三個讀取**：外框（任務名稱、輸出類型、自己的筆數與已送出、操作指引、實際要開的那一筆）；左欄的一頁（佇列位置、狀態、摘要、對話串的則數與人數）；一筆題目（每個欄位的名稱、用途、格式與全文）。換筆只讀題目那一個，它的查詢量和自己那一份多大無關。
+- **只算自己那一份**：筆數、位置與進度都只算呼叫者受派、沒有被排除的名額，不讀整次執行或資料集的筆數。網址那一筆不存在、是別人的、是別的回合的或格式不對，外框都換成自己的第一筆，不說原因；直接讀那一筆是 `404`。
+- **題目給什麼**：只有設定裡用途是輸入或背景參考的欄位，逐一點名，每一筆都是同樣的幾項；沒有值是空字串。對話串欄位整欄是字串、數字或布林時照文字給，是清單時每一則只顯示設定點名、而且值是字串、數字或布林的子欄位，其他形狀當作沒有值。內容只經 `dataset` 的公開欄位函式，不讀受保護的部分。清單與物件給縮排的 JSON 文字，整筆合計超過 2 MiB 時改成不縮排，仍是全文。設定不整份交出去。
+- **編號**：一律是自己那一份裡的位置，不給資料的 `id`，也不給整張清單的列號；清單標題指定 `id` 時摘要是空值。
+- **欄位順序**：`StoredSettings.field_roles` 照 `config_payload.field_order[]` 排，因為 PostgreSQL 的 `jsonb` 不保留物件的鍵順序；設定裡沒有這個鍵時照物件的順序。
+- **文字怎麼來**：`item_summary.pick_text` 選欄位、取文字，和語言無關、不截斷；`summarise` 再加上語言、1,000 個字元的上限、則數與人數。`item_fields.py` 自己以堆疊寫 JSON：數字照檔案的寫法，層數再多也不會失敗。對話串只顯示設定點名的子欄位，這條規則是 `thread_value` 一個函式，摘要與題目都用它。
+- **記憶體與時間**：左欄每 20 筆一句，一筆一筆解碼、取完摘要就放掉；數字先當浮點數讀，只有摘要要顯示數字的那一筆才照檔案的寫法再讀一次，所以一頁都是 1 MB 的內容也不會用完記憶體；題目的文字在快照結束之後才在另一個執行緒裡組。讀一筆題目只看那一筆的名額，和自己那一份多大無關。
+- **靜態檢查**：和標記清單同一支檢查（`tests/lint/test_annotation_list_readers.py`）：從兩頁的 router 與 service 出發，沿著 `task` 裡的匯入一路找，新的輔助檔也在內；`tests/lint/test_answer_isolation_paths.py` 另外要求讀內容的檔案列進 `critical-coverage.json` 的「答案隔離」。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/annotation_workspace.py`、`router/common.py` 的 `WORKSPACE_GRANT` | 三個端點；作用角色對到權限鍵 |
+| Service | `service/annotation_workspace.py` | `AnnotationWorkspaceService`：外框、左欄的一頁、一筆題目 |
+| Service | `service/annotation_tasks.py` | 和標記清單共用：再確認一次任務與資格、凍結的設定、名額狀態對到畫面的三態 |
+| Service | `service/item_texts.py` | `ItemTextReader.queue_summaries`、`content`；唯一向 `dataset` 要內容的地方 |
+| 純函式 | `item_fields.py`、`item_summary.py` | 哪些欄位、什麼順序、值怎麼變成文字；摘要與對話串的人數 |
+| Repository | `repository/annotator_share.py`、`repository/annotation_workspace.py` | 自己那一份的位置與第一筆、名額是不是自己的；標記員那一組的說明文字 |
+
+```mermaid
+classDiagram
+  direction LR
+  class AnnotationWorkspaceService {
+    <<service>>
+    +open(grant AccessGrant, run_type RunType, wanted str | None, locale str) AnnotationWorkspaceData
+    +items(grant AccessGrant, run_type RunType, limit int, offset int, locale str) PaginatedResponse~AnnotationWorkspaceItemData~
+    +item(grant AccessGrant, run_type RunType, item_id str) AnnotationWorkspaceItemContentData
+  }
+  class ItemTextReader {
+    <<service>>
+    +queue_summaries(config StoredSettings, item_ids Sequence~UUID~, locale str) Mapping~UUID, ItemSummary~
+    +content(columns Sequence~ContentColumn~, item_id UUID) Mapping~str, object~
+  }
+  class item_fields {
+    <<純函式>>
+    +content_columns(config StoredSettings) tuple~ContentColumn~
+    +item_fields(columns Sequence~ContentColumn~, values Mapping~str, object~) tuple~ItemField~
+    +thread_value(thread Mapping, value object) object
+  }
+  class item_summary {
+    <<純函式>>
+    +summary_columns(config StoredSettings, *, allow_id bool) tuple~str~
+    +pick_text(config StoredSettings, values Mapping~str, object~, *, allow_id bool) PickedText | None
+    +shows_a_number(config StoredSettings, values Mapping~str, object~, *, allow_id bool) bool
+    +summarise(config StoredSettings, values Mapping~str, object~, locale str, *, allow_id bool) ItemSummary
+  }
+  class AnnotatorShareRepository {
+    <<repository>>
+    +position_of(share ShareKey, item_id UUID) int | None
+    +first_item(share ShareKey) UUID
+    +holds(share ShareKey, item_id UUID) bool
+  }
+  class AnnotationWorkspaceRepository {
+    <<repository>>
+    +annotator_guideline(run_id UUID) str
+  }
+  AnnotationWorkspaceService --> AnnotatorShareRepository
+  AnnotationWorkspaceService --> AnnotationWorkspaceRepository
+  AnnotationWorkspaceService --> ItemTextReader
+  AnnotationWorkspaceService ..> item_fields
+  ItemTextReader ..> item_summary
+  item_summary ..> item_fields : 對話串的規則
+```
+
+#### 讀工作區的一筆題目
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as require_acting_permission
+  participant S as AnnotationWorkspaceService
+  participant T as ItemTextReader
+  participant DB
+  Client->>Auth: GET …/acting-roles/annotator/annotation-workspace-items/{datasetItemId}
+  Auth->>DB: 生效的角色、那個角色的格、發布過沒有
+  alt 沒有標記員身分，或任務看不到
+    Auth-->>Client: 404
+  else 格關掉
+    Auth-->>Client: 403
+  end
+  Auth->>S: AccessGrant
+  S->>DB: read_snapshot 開始；再確認任務與資格，決定哪一次執行
+  S->>DB: 那個名額是不是自己的、有沒有排除
+  opt 不是自己的
+    S-->>Client: 404，和看不到任務相同
+  end
+  S->>T: content(輸入與背景參考的欄位, 那一筆)
+  T->>DB: 只點名這幾個公開欄位
+  S->>S: 快照結束；把值變成文字
+  S-->>Client: 200
+```
+
+### 04-02 說明檔案與先讀說明（規劃中）
+
+標記員在標記工作區打開說明檔案，並在任務要求時先確認讀過說明。本節是規劃，還沒有程式。
+
+- **給哪一組、哪一版**：標記員只有標記員那一組，版本是那一次執行釘住的那一個（`task_run.guideline_version_id`）。請求帶的 `guidelineId` 只和它比對，不用來挑選；不同、超出範圍、檔案不在儲存裡，和看不到任務是同一個 `404`。查詢不選審核員的兩欄。
+- **外框多三個欄位**：`guidelineId`、`guidelineFiles`（第幾個、檔名、類型）、`guidelineConfirmationRequired`。彈窗與右欄用同一個回應，所以一定是同一版。
+- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。
+- **要不要先讀說明**：任務開著 `force_guideline`、標記員那一組有內容或附件、這個帳號沒有確認過這一版，三項都成立。這是顯示政策，不影響讀題目的授權。
+- **確認紀錄**：`task_guideline_confirmation` 一個帳號一個版本一列，重按不改時間。只有本人的請求讀它，而且只變成一個布林；帳號刪除後那一列還在，沒有姓名與 Email。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/annotation_guideline.py`、`router/guideline_files.py` | 兩個端點；共用的檔案回應 |
+| Service | `service/annotation_guideline.py` | `AnnotationGuidelineService`：開檔案、記下確認 |
+| Service | `service/guideline_files.py` | `GuidelineFileOpener`：從儲存打開一個附件，不檢查權限 |
+| 純函式 | `guideline_confirmation_rules.py` | 要不要先讀說明 |
+| Repository | `repository/annotation_workspace.py`、`repository/guideline_confirmations.py` | 標記員那一組與本人確認過沒有；加一列確認 |
+| Model | `models/guideline_confirmations.py` | `TaskGuidelineConfirmation` |
+
+```mermaid
+classDiagram
+  direction LR
+  class AnnotationGuidelineService {
+    <<service>>
+    +file(grant AccessGrant, run_type RunType, guideline_id UUID, index int) GuidelineAttachmentFile
+    +confirm(grant AccessGrant, run_type RunType, guideline_id UUID) None
+  }
+  class GuidelineFileOpener {
+    <<service>>
+    +open(task_id UUID, asset Mapping~str, Any~) GuidelineAttachmentFile
+  }
+  class AnnotationWorkspaceRepository {
+    <<repository>>
+    +annotator_guideline(run_id UUID, user_id UUID) AnnotatorGuideline
+  }
+  class GuidelineConfirmationRepository {
+    <<repository>>
+    +add(user_id UUID, guideline_version_id UUID, now datetime) None
+  }
+  class TaskGuidelineUpdateService {
+    <<service>>
+    +attachment(grant AccessGrant, version_no int, group GuidelineGroup, index int) GuidelineAttachmentFile
+  }
+  AnnotationGuidelineService --> GuidelineFileOpener
+  AnnotationGuidelineService --> AnnotationWorkspaceRepository
+  AnnotationGuidelineService --> GuidelineConfirmationRepository
+  TaskGuidelineUpdateService --> GuidelineFileOpener
+```
+
+#### 記下讀過說明
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as require_acting_permission
+  participant S as AnnotationGuidelineService
+  participant DB
+  Client->>Auth: PUT …/acting-roles/annotator/annotation-guideline-confirmation
+  Auth->>DB: 生效的角色、那個角色的格、發布過沒有
+  Auth->>S: AccessGrant
+  S->>DB: 那一次執行釘住的版本、開關、這個帳號確認過沒有
+  alt 不是釘住的那一版，或自己一筆都沒有
+    S-->>Client: 404，什麼都沒寫
+  else 還需要確認
+    S->>DB: INSERT … ON CONFLICT DO NOTHING；COMMIT
+  end
+  S-->>Client: 200
+```
+
 ### 標記作業資料
 
 03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布的寫入見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)，作答與審核的寫入由各自的功能接上；目前另外用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
@@ -4314,10 +4481,10 @@ sequenceDiagram
 | Service | `service/importing.py` | `DatasetImportService`：`check` 檢查不必讀檔的宣告、`prepare` 讀檔與檢查、`store` 存放檔案、`write` 寫入並定版（`write_draft`、`add_files` 只寫） |
 | Service | `service/sealing.py`、`service/drafts.py` | `DatasetSealingService.seal`；`DatasetDraftService` 的 `open_successor`、`add_files`、`protect_column`、`discard` |
 | Service | `service/source.py`、`service/lineage.py` | 給 `task` 用的公開函式：版本已定版的條件 `sealed_version`、總筆數 `version_item_count`、能不能發布 `version_facts`、項目的識別碼 `version_item_ids`、來源資訊 `version_lineage` |
-| Service | `service/replacing.py` | `DatasetReplacementService.replace`：沒有舊版本就寫第 1 版，有就開後繼版本再定版，回同一個 `SealedVersion` |
+| Service | `service/replacing.py` | `DatasetReplacementService.replace_files`：沒有舊版本就寫第 1 版，有就開後繼版本再定版，回同一個 `SealedVersion` |
 | Service | `service/bound_files.py` | 保留檔案的檢查，不重開來源檔：`kept_files`（筆數、大小、欄位名稱的摘要）、`check_kept` 與 `check_version`（欄位可不可公開、缺值、對話串子欄位）、`usable_columns` |
 | Service | `service/version_preview.py` | 編輯草稿時的讀取：`version_preview` 掃一次全部可公開的內容，`first_public_record` 只讀第 1 筆；上限 `MAX_CONCURRENT_SCANS`、`PREVIEW_RECORDS`、`SHAPED_RECORDS` |
-| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法）；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
+| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
 | Service | `service/orphan_files.py` | `OrphanFileService.sweep`：兩個命名空間依序列出 24 小時沒改過的整批，沒有批次用到就刪；一次最多刪 1,000 批、240 秒，只回批數 |
@@ -4861,7 +5028,7 @@ service 只丟例外、不組回應；例外在下表那一層變成錯誤外層
 錯誤碼的格式與通用碼見 `openspec/specs/api-envelope/spec.md`。
 
 :::note{title="外層的組法與逐欄位錯誤" collapsible}
-- Router 透過 `ok(data, request)` 組出帶 `Success` 的成功外層。Handler 與中介層透過 `error_response()` 組出錯誤外層及其 `Content-Language`。兩者都補上 `timestamp`（UTC、毫秒、`Z` 結尾）與 `traceId`（目前的 correlation id）
+- Router 透過 `ok(data, request)` 組出帶 `Success` 的成功外層。Handler 與中介層透過 `error_response()` 組出錯誤外層及其 `Content-Language`，並一律帶 `Cache-Control: private, no-store` 與 `Vary: Accept-Language`。兩者都補上 `timestamp`（UTC、毫秒、`Z` 結尾）與 `traceId`（目前的 correlation id）
 - 錯誤外層的 `data` 固定 `null`；`errors` 只在兩種情況是非空陣列，其餘為 `null`：Pydantic 的 `422 VALIDATION_FAILED`（schema 驗證），以及帶 `errors` 的 `AppError` 子類別（應用規則錯誤，`400`、自己的 `code`，例如角色設定的 `ADMIN_ROLE_MATRIX_INVALID`）；`AppError` 的 `errors` 只收 `status_code` 為 `400` 或 `422` 的類別，建構時就檢查，並複製成不可變的序列
 - `ErrorDetail` 的 `location` 取 Pydantic `loc` 的第一段，`field` 是其餘各段以 `.` 串接；body 無法解析（`json_invalid`）時 `field` 為空字串
 - 只留 Pydantic 的 `type`（成為 `code`）與 `msg`（成為 `message`，英文）；`input`、`ctx`、`url` 一律丟掉，送進來的值不會回顯
@@ -5507,6 +5674,9 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-23 | 換資料集（規劃，待實作後依程式校正）：`task` 加四個端點，換檔與基本資料在同一個交易裡存；`dataset` 加後繼版本的單一入口、保留檔案的檢查與可公開內容的讀取；`task` → `dataset` 再加四條 `ignore_imports`；不改資料表（[§03-03 換資料集](#03-03-換資料集)） | 後繼版本沒有入口；基本資料只能改存著的欄位；沒有資料集也能存 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 標記清單的讀取已落地並依實作校正：分層與規劃相同；`AnnotationTaskRepository.find` 不帶標記階段，一列同時帶兩個階段的執行；`dataset` 的 service 加 `public_values` 與 `is_public_in_every_record`（[§04-01 標記清單](#04-01-標記清單)、[§dataset](#dataset)） | 同日規劃列 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 標記清單的讀取（規劃，待實作後依程式校正）：`task` 加一節，三個唯讀端點依路徑上的作用角色授權；標記員的數字只有 `AnnotatorWorkReader` 一個來源，儀表板之後也用它；`core` 加依作用角色授權的依賴；`task` → `dataset` 多一條 `ignore_imports`（讀樣本編號）；資料表不變（[§04-01 標記清單](#04-01-標記清單)） | 作用角色的授權沒有正式端點使用 | [#773](https://github.com/label-suite/label-suite/issues/773) |
+| 2026-12-23 | 標記員讀說明檔案與先讀說明的確認（規劃，待實作後依程式校正）：自己的端點，組別與版本由作用角色與那一次執行決定；和任務詳情共用打開檔案與檔案回應，檔案不在儲存裡兩邊都改成 `404`（[§04-02 說明檔案與先讀說明（規劃中）](#04-02-說明檔案與先讀說明規劃中)） | 任務詳情下載時檔案不在儲存裡回 `500`；標記員沒有讀說明檔案的端點 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
+| 2026-12-23 | 標記工作區的三個讀取已落地並依實作校正：分層與規劃相同；`ItemTextReader.content` 只讀值，變成文字由 `item_fields` 在快照之後做；左欄的摘要由 `dataset` 新增的 `iter_public_values` 一筆一筆解碼（[§04-02 標記工作區](#04-02-標記工作區)） | 同日規劃列 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
+| 2026-12-23 | 標記工作區的三個讀取（規劃，待實作後依程式校正）：外框、左欄的一頁、一筆題目分開讀，設定不整份交出去，只給標記員自己那一份（[§04-02 標記工作區](#04-02-標記工作區)） | 工作區沒有後端 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

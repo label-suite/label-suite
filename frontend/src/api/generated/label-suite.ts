@@ -30,6 +30,9 @@ import type {
   AnnotationItemDataPageResponse,
   AnnotationTaskDataResponse,
   AnnotationTaskOptionDataPageResponse,
+  AnnotationWorkspaceDataResponse,
+  AnnotationWorkspaceItemContentDataResponse,
+  AnnotationWorkspaceItemDataPageResponse,
   CreateTaskBody,
   CreateTaskHeaders,
   CreateTaskPublicationHeaders,
@@ -40,6 +43,8 @@ import type {
   EmailChangeVerificationRequest,
   ErrorResponse,
   GetAnnotationTaskParams,
+  GetAnnotationWorkspaceItemParams,
+  GetAnnotationWorkspaceParams,
   GetCurrentProfileAvatarParams,
   GetCurrentProfileHeaders,
   GetTaskMemberOverviewParams,
@@ -54,6 +59,7 @@ import type {
   ListAccountChangesParams,
   ListAnnotationItemsParams,
   ListAnnotationTasksParams,
+  ListAnnotationWorkspaceItemsParams,
   ListRoleMatrixChangesParams,
   ListTasksParams,
   ListUsersParams,
@@ -4186,6 +4192,441 @@ export function useGetAnnotationTask<TData = Awaited<ReturnType<typeof getAnnota
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAnnotationTaskQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export const getAnnotationWorkspace = (
+    taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWorkspaceDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationWorkspaceQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    params?: GetAnnotationWorkspaceParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationWorkspaceQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationWorkspace>>> = ({ signal }) => getAnnotationWorkspace(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationWorkspace>>>
+export type GetAnnotationWorkspaceQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. The names of the output types
+ * follow the request's language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationWorkspaceQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export const listAnnotationWorkspaceItems = (
+    taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWorkspaceItemDataPageResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListAnnotationWorkspaceItemsQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    params?: ListAnnotationWorkspaceItemsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAnnotationWorkspaceItemsQueryOptions = <TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnnotationWorkspaceItemsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>> = ({ signal }) => listAnnotationWorkspaceItems(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnnotationWorkspaceItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>>
+export type ListAnnotationWorkspaceItemsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnnotationWorkspaceItemsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return one of the caller's own items in full: its inputs and references as text.
+ *
+ * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export const getAnnotationWorkspaceItem = (
+    taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWorkspaceItemContentDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationWorkspaceItemQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params?: GetAnnotationWorkspaceItemParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationWorkspaceItemQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationWorkspaceItemQueryKey(taskId,actingRole,datasetItemId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>> = ({ signal }) => getAnnotationWorkspaceItem(taskId,actingRole,datasetItemId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && datasetItemId !== null && datasetItemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationWorkspaceItemQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>>
+export type GetAnnotationWorkspaceItemQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one of the caller's own items in full: its inputs and references as text.
+ *
+ * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one of the caller's own items in full: its inputs and references as text.
+ *
+ * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one of the caller's own items in full: its inputs and references as text.
+ *
+ * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one of the caller's own items in full: its inputs and references as text.
+ *
+ * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationWorkspaceItemQueryOptions(taskId,actingRole,datasetItemId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -45,6 +45,8 @@ def _refusal(response: httpx.Response, status: int, code: str) -> tuple[Any, lis
     assert (response.status_code, body["code"], body["data"]) == (status, code, None)
     assert NAME not in response.text
     assert "itemCount" not in response.text
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert "Accept-Language" in response.headers["Vary"]
     # The two accepted differences: which request it was and when it was answered. Neither says
     # anything about the task; everything else has to be the same.
     del body["traceId"], body["timestamp"]
@@ -200,4 +202,6 @@ async def test_a_wrong_shape_is_not_guessed(
     response = await caller.request("GET", path, params=params)
 
     assert (response.status_code, response.json()["code"]) == (422, "VALIDATION_FAILED")
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert "Accept-Language" in response.headers["Vary"]
     assert [error["field"] for error in response.json()["errors"]] == [field]

@@ -60,6 +60,7 @@ class Target:
         member: The membership of an annotator nobody needs.
         invitation: A pending invitation of the task.
         spare: An account without any part in the task.
+        item: An item of the task, one of the caller's own when they have any.
     """
 
     db: AsyncSession
@@ -70,6 +71,7 @@ class Target:
     member: uuid.UUID
     invitation: uuid.UUID
     spare: uuid.UUID
+    item: uuid.UUID
 
     @property
     def path(self) -> dict[str, str]:
@@ -83,6 +85,7 @@ class Target:
             "membershipId": str(self.member),
             "userId": str(self.spare),
             "actingRole": "annotator",
+            "datasetItemId": str(self.item),
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -274,6 +277,9 @@ CALLS: Mapping[str, Build] = {
     "listAnnotationTasks": _query(limit=100),
     "getAnnotationTask": _query(runType="dry_run"),
     "listAnnotationItems": _query(runType="dry_run"),
+    "getAnnotationWorkspace": _query(runType="dry_run"),
+    "listAnnotationWorkspaceItems": _query(runType="dry_run"),
+    "getAnnotationWorkspaceItem": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,

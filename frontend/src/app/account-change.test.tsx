@@ -16,6 +16,15 @@ import {
   clearWorkspaceTabs,
   getWorkspaceTabsSnapshot,
 } from "@/features/app-shell";
+import {
+  notFound as listNotFound,
+  taskHandler as listTaskHandler,
+} from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import {
+  idOf,
+  workspaceBackend,
+  workspaceUrl,
+} from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { getToastSnapshot } from "@/features/app-shell/toast-store";
 import {
   createErrorResponse,
@@ -73,6 +82,7 @@ import {
   taskItem,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { peekListFocus, requestListFocusAt } from "@/lib/list-focus";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_PASSWORD_URL,
@@ -800,6 +810,45 @@ describe("the forms of a page", () => {
     expect(notices()).toHaveLength(1);
     expect(saves).not.toHaveBeenCalled();
   });
+});
+
+describe("the annotation workspace", () => {
+  it.each(["his own share", "nothing of the task"])(
+    "is read again for the other account, who may see %s",
+    async (sees) => {
+      const user = userEvent.setup();
+      const mine = workspaceBackend(3);
+      server.use(...mine.handlers);
+      openAt(workspaceUrl(1));
+      await screen.findByText("CANARY-題目 1");
+      await screen.findByText("CANARY-摘要 3");
+      requestListFocusAt("annotation", "row", LIST_PATH, { stay: true });
+
+      const his = workspaceBackend(3);
+      his.share = [2, 7];
+      his.taskName = "CANARY-任務乙";
+      his.fields = (n) => [
+        { name: "text", role: "input", format: "text", text: `乙的題目 ${String(n)}` },
+      ];
+      if (sees === "nothing of the task") {
+        his.access = "notFound";
+        // The workspace hands a task that is gone over to the list, which says so.
+        server.use(listTaskHandler(() => listNotFound()));
+      }
+      signInElsewhere(OTHER);
+      server.use(...his.handlers);
+      await user.click(screen.getByRole("button", { name: "下一筆" }));
+
+      const shown = sees === "his own share" ? "乙的題目 2" : "找不到這個任務";
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+      expect(screen.queryAllByText(/^CANARY-(題目|任務甲)/)).toEqual([]);
+      expect(tabNames()).toHaveLength(1);
+      expect(his.count("frame")).toBeGreaterThan(0);
+      expect(his.count("item", idOf(1))).toBeLessThanOrEqual(1);
+      expect(peekListFocus("annotation")).toBeNull();
+      expectNoNotice();
+    },
+  );
 });
 
 describe("what a page keeps for itself", () => {

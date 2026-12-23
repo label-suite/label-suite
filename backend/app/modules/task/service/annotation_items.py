@@ -7,7 +7,6 @@ decided for the whole dataset by ``ItemTextReader``. A reviewer's page is empty 
 review units.
 """
 
-from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import Depends
@@ -20,38 +19,20 @@ from app.core.schemas import PaginatedResponse
 from app.modules.task.item_summary import RunItem
 from app.modules.task.repository import (
     AnnotationTaskRepository,
-    AnnotationTaskRow,
     AnnotatorShareRepository,
 )
-from app.modules.task.repository.slot_states import SlotState
 from app.modules.task.schemas import AnnotationItemData, AnnotationItemStatus
-from app.modules.task.service.annotation_tasks import find_granted_task
+from app.modules.task.service.annotation_tasks import (
+    STATE_OF,
+    STATUS_OF,
+    find_granted_task,
+    frozen_settings,
+)
 from app.modules.task.service.annotator_work import AnnotatorWorkReader, ShareKey
 from app.modules.task.service.item_texts import ItemTextReader
-from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.work_states import RunType
 
 __all__ = ["AnnotationItemService", "get_annotation_item_service"]
-
-_STATE_OF: Mapping[AnnotationItemStatus, SlotState] = {
-    "submitted": "submitted",
-    "saved": "draft",
-    "pending": "pending",
-}
-_STATUS_OF: Mapping[str, AnnotationItemStatus] = {
-    state: status for status, state in _STATE_OF.items()
-}
-
-
-def _frozen_settings(row: AnnotationTaskRow) -> StoredSettings:
-    """Return the configuration the cycle froze; only its payload is frozen, the rest is empty."""
-    return StoredSettings.from_payload(
-        name=row.name,
-        sampling_value=0,
-        payload=row.settings,
-        agreement_overrides={},
-        reset_setting_keys=(),
-    )
 
 
 class AnnotationItemService:
@@ -102,10 +83,10 @@ class AnnotationItemService:
             total = work.item_count if status is None else work.by_status[status]
             if offset >= total:
                 return _page([], total, limit, offset)
-            state = None if status is None else _STATE_OF[status]
+            state = None if status is None else STATE_OF[status]
             rows = await self._shares.page(share, state, limit, offset)
             labels = await self._texts.labels(
-                _frozen_settings(row),
+                frozen_settings(row),
                 row.dataset_version_id,
                 [RunItem(each.item_id, each.position) for each in rows],
             )
@@ -113,7 +94,7 @@ class AnnotationItemService:
             AnnotationItemData(
                 dataset_item_id=each.item_id,
                 sample_id=labels[each.item_id],
-                status=_STATUS_OF[each.state],
+                status=STATUS_OF[each.state],
                 submitted_at=each.submitted_at,
             )
             for each in rows

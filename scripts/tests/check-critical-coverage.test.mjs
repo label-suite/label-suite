@@ -1,7 +1,7 @@
 // Regression tests for scripts/check-critical-coverage.mjs. Run: node --test scripts/tests/*.test.mjs
 //
-// The first four cases are the four scenarios of spec ci-quality-gates "認證與授權的關鍵路徑
-// 分支覆蓋率門檻" (login-auth-guard task 9.1); the rest pin the edges the script promises
+// The first five cases are scenarios of spec ci-quality-gates "認證、授權與答案隔離的關鍵路徑
+// 分支覆蓋率門檻" (login-auth-guard task 9.1, #1279); the rest pin the edges the script promises
 // (directory entries, absolute frontend keys, the exact threshold, usage errors). Each case
 // writes its own list and reports into a temporary directory that plays the repository root.
 import assert from "node:assert/strict";
@@ -40,6 +40,11 @@ const list = (overrides = {}) => ({
       backend: ["backend/app/core/auth.py"],
       frontend: ["frontend/src/features/auth/route-guards.tsx"],
     },
+    {
+      id: "answer-isolation",
+      backend: ["backend/app/modules/task/service/item_texts.py"],
+      frontend: ["frontend/src/features/annotation/cache.ts"],
+    },
   ],
   ...overrides,
 });
@@ -70,10 +75,12 @@ const PASSING_BACKEND = {
   "app/modules/account/service/google.py": [13, 14],
   "app/modules/account/service/session.py": [29, 30],
   "app/core/auth.py": [4, 4],
+  "app/modules/task/service/item_texts.py": [10, 10],
 };
 const PASSING_FRONTEND = {
   "src/features/auth/login-form.tsx": [40, 42],
   "src/features/auth/route-guards.tsx": [12, 12],
+  "src/features/annotation/cache.ts": [20, 20],
 };
 
 function run({
@@ -100,7 +107,7 @@ function run({
   return { status: r.status, output: r.stdout + r.stderr };
 }
 
-// --- the four scenarios ------------------------------------------------------------------
+// --- the scenarios -----------------------------------------------------------------------
 
 test("authentication backend at 89.0% fails and names the item, tier, threshold and value", () => {
   const { status, output } = run({
@@ -108,6 +115,7 @@ test("authentication backend at 89.0% fails and names the item, tier, threshold 
       "app/core/tokens.py": [100, 100],
       "app/modules/account/service/session.py": [78, 100],
       "app/core/auth.py": [4, 4],
+      "app/modules/task/service/item_texts.py": [10, 10],
     },
   });
 
@@ -119,11 +127,24 @@ test("authentication backend at 89.0% fails and names the item, tier, threshold 
   assert.match(output, /check-critical-coverage: FAILED/);
 });
 
-test("both items at or above 90.0% in both tiers pass", () => {
+test("answer isolation frontend at 89.0% fails although everything else passes", () => {
+  const { status, output } = run({
+    frontendFiles: { ...PASSING_FRONTEND, "src/features/annotation/cache.ts": [89, 100] },
+  });
+
+  assert.equal(status, 1);
+  assert.match(
+    output,
+    /FAIL answer-isolation frontend: branch coverage 89\.0% \(89\/100\), threshold 90\.0%/,
+  );
+  assert.match(output, /OK answer-isolation backend/);
+});
+
+test("all three items at or above 90.0% in both tiers pass", () => {
   const { status, output } = run();
 
   assert.equal(status, 0, output);
-  for (const item of ["authentication", "authorization"]) {
+  for (const item of ITEMS) {
     for (const tier of ["backend", "frontend"]) {
       assert.match(output, new RegExp(`OK ${item} ${tier}: branch coverage`));
     }
@@ -141,11 +162,15 @@ test("a listed file that does not exist fails and is named", () => {
   assert.match(output, /backend\/app\/core\/no_such\.py is not in the backend coverage report/);
 });
 
-test("the real list holds exactly the authentication and authorization items", () => {
+test("the real list holds exactly authentication, authorization and answer isolation", () => {
   const real = JSON.parse(readFileSync(join(ROOT, "critical-coverage.json"), "utf8"));
 
   assert.deepEqual(validateList(real), []);
-  assert.deepEqual(real.items.map((item) => item.id).sort(), [...ITEMS].sort());
+  assert.deepEqual(ITEMS, ["authentication", "authorization", "answer-isolation"]);
+  assert.deepEqual(
+    real.items.map((item) => item.id),
+    ITEMS,
+  );
   assert.equal(real.threshold, 90);
   assert.ok(
     real.items
@@ -156,14 +181,14 @@ test("the real list holds exactly the authentication and authorization items", (
 
 // --- edges ---------------------------------------------------------------------------------
 
-test("a list with a third item, such as answer isolation, fails", () => {
+test("a list with a fourth item, such as scoring, fails", () => {
   const extra = list();
-  extra.items.push({ id: "answerIsolation", backend: ["backend/app/x.py"], frontend: ["x"] });
+  extra.items.push({ id: "scoring", backend: ["backend/app/x.py"], frontend: ["x"] });
 
   const { status, output } = run({ listJson: extra });
 
   assert.equal(status, 1);
-  assert.match(output, /exactly the items authentication, authorization/);
+  assert.match(output, /exactly the items authentication, authorization, answer-isolation/);
 });
 
 test("a directory entry adds up every file under it, and nothing outside it", () => {
@@ -240,7 +265,7 @@ test("--skip-backend judges the frontend tier only and prints a SKIP line for ea
   const { status, output } = run({ args: skipBackendArgs() });
 
   assert.equal(status, 0, output);
-  for (const item of ["authentication", "authorization"]) {
+  for (const item of ITEMS) {
     assert.match(output, new RegExp(`SKIP ${item} backend: not re-measured`));
     assert.match(output, new RegExp(`OK ${item} frontend: branch coverage`));
   }
@@ -251,6 +276,7 @@ test("--skip-backend still fails a frontend tier below the threshold", () => {
     frontendFiles: {
       "src/features/auth/login-form.tsx": [30, 42],
       "src/features/auth/route-guards.tsx": [12, 12],
+      "src/features/annotation/cache.ts": [20, 20],
     },
     args: skipBackendArgs(),
   });

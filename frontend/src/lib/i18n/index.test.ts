@@ -154,6 +154,27 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
   });
 });
 
+describe("標記工作區的語言檔啟動時就在 (annotation-workspace-open 7.1)", () => {
+  it.each([
+    ["samples.title", "標記清單", "Samples"],
+    [
+      "question.readOnly",
+      "目前只能閱讀題目，還不能作答。",
+      "For now you can only read the sample. You can't annotate it yet.",
+    ],
+    [
+      "question.incomplete",
+      "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。",
+      "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.",
+    ],
+  ])("has %s at start-up, in both languages", (key, zhTW, en) => {
+    const instance = mod.initI18n();
+
+    expect(instance.t(key, { ns: "annotationWorkspace", lng: "zh-TW" })).toBe(zhTW);
+    expect(instance.t(key, { ns: "annotationWorkspace", lng: "en" })).toBe(en);
+  });
+});
+
 describe("任務詳情的語言檔啟動時就在 (task-detail-overview 4.1)", () => {
   it("has the page error title, the unavailable tab sentence and the overview title at start-up", () => {
     const instance = mod.initI18n();

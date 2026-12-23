@@ -47,7 +47,8 @@ export interface AnnotationListHeaderProps {
  */
 export function AnnotationListHeader({ guide, role, end }: AnnotationListHeaderProps) {
   const { t } = useTranslation("annotationList");
-  const root = t(`breadcrumb.${role}`);
+  const { t: tCommon } = useTranslation("common");
+  const root = tCommon(`annotation.breadcrumb.${role}`);
 
   return (
     <header className="flex min-w-0 flex-col gap-(--space-xs)">
@@ -55,7 +56,10 @@ export function AnnotationListHeader({ guide, role, end }: AnnotationListHeaderP
         {t("title")}
       </h1>
       <p className="text-(length:--text-caption) text-muted-foreground">{t(`guide.${guide}`)}</p>
-      <Breadcrumb aria-label={t("breadcrumb.label")} data-testid="entry-breadcrumb">
+      <Breadcrumb
+        aria-label={tCommon("annotation.breadcrumb.label")}
+        data-testid="entry-breadcrumb"
+      >
         <BreadcrumbList>
           <BreadcrumbItem>
             {end.kind === "none" ? (
@@ -74,7 +78,7 @@ export function AnnotationListHeader({ guide, role, end }: AnnotationListHeaderP
                   <Skeleton animation="shimmer" className="h-4 w-40" />
                 ) : (
                   <BreadcrumbPage>
-                    {t("breadcrumb.current", { task: end.name, stage: end.stage })}
+                    {tCommon("annotation.breadcrumb.current", { task: end.name, stage: end.stage })}
                   </BreadcrumbPage>
                 )}
               </BreadcrumbItem>

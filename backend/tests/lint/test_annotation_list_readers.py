@@ -1,37 +1,48 @@
-"""The annotation list never touches answers, the progress of a whole run or the dataset.
+"""The annotation list and workspace never touch answers, a whole run's progress or the dataset.
 
 What an annotator can reach must not be able to hold an answer or somebody else's work (Hard
-Rule 6; spec backend-code-boundaries "標記清單的讀取碰不到作答與整個任務的進度"). The check reads
-the files of the list with ``ast``: they may not import what reads answers or counts a whole run,
-under its own module or through its package, nor name the column of the answers or take a whole
-record. The dataset module is reached through ``service/item_texts.py`` alone. The responses
-themselves are held by ``test_annotation_list_schemas.py`` and the isolation tests.
+Rule 6; spec backend-code-boundaries "標記清單的讀取碰不到作答與整個任務的進度" and
+"標記工作區的讀取碰不到作答與整個任務的進度"). The check starts from the routes and services of both
+pages and follows every import inside the task module, so a new helper is checked however it is
+called. None of these files may import what reads answers or counts a whole run, under its own
+module or through its package, nor name the column of the answers or take a whole record. The
+dataset module is reached through ``service/item_texts.py`` alone. The responses themselves are
+held by the two schema tests of the pages and by the isolation tests.
+
+It follows import statements and does not claim to see an import made at run time or an object
+handed in; that no answer gets out is proved by the isolation tests, with real answers.
 """
 
 import ast
+from collections.abc import Collection, Mapping
+from functools import cache
 from pathlib import Path
 
 import pytest
 
 MODULE = Path(__file__).resolve().parents[2] / "app" / "modules" / "task"
-READERS = (
-    "annotator_work_rules.py",
-    "item_summary.py",
-    "repository/annotation_tasks.py",
-    "repository/annotator_share.py",
-    "repository/slot_states.py",
+TASK = "app.modules.task"
+ENTRIES = (
     "router/annotation_list.py",
+    "router/annotation_workspace.py",
     "service/annotation_items.py",
     "service/annotation_tasks.py",
-    "service/annotator_work.py",
-    "service/item_texts.py",
+    "service/annotation_workspace.py",
 )
-"""Every file of the annotation list and of the annotator's numbers."""
+"""Where the reads of the two pages begin."""
 
 DATASET_DOOR = "service/item_texts.py"
 """The one file that may import the dataset module."""
 
-ANSWERS = frozenset({"answer_access", "AnswerReader", "answer_payload", "current_record"})
+ANSWERS = frozenset(
+    {
+        "AnnotationWorkRepository",
+        "AnswerReader",
+        "answer_access",
+        "answer_payload",
+        "current_record",
+    }
+)
 WHOLE_RUN = frozenset(
     {
         "annotation_progress",
@@ -44,6 +55,12 @@ WHOLE_RUN = frozenset(
     }
 )
 RECORD = "AnnotationRecord"
+
+
+@cache
+def _parsed(source: str) -> ast.Module:
+    """Return the tree of a source; each test looks at the whole module."""
+    return ast.parse(source)
 
 
 def _said(node: ast.AST) -> set[str]:
@@ -90,7 +107,7 @@ def _takes_a_whole_record(tree: ast.Module) -> bool:
 
 def problems(path: str, source: str) -> list[str]:
     """Return what the file ``path`` of the list reaches for although it must not."""
-    tree = ast.parse(source)
+    tree = _parsed(source)
     said = {name for node in ast.walk(tree) for name in _said(node)}
     found = [f"{path}: answers ({name})" for name in sorted(said & ANSWERS)]
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
@@ -101,11 +118,152 @@ def problems(path: str, source: str) -> list[str]:
     return found
 
 
-def test_the_list_reaches_for_nothing_it_must_not() -> None:
-    """Scenario: 三種越界都被擋下 (the program as it is)."""
-    assert [
-        problem for path in READERS for problem in problems(path, (MODULE / path).read_text())
-    ] == []
+def _program() -> dict[str, str]:
+    """Return every source of the task module by its path in it."""
+    return {path.relative_to(MODULE).as_posix(): path.read_text() for path in MODULE.rglob("*.py")}
+
+
+def _file_of(module: str, files: Mapping[str, str]) -> str | None:
+    """Return the file of a module of the task module, or ``None`` when it is not one."""
+    if module != TASK and not module.startswith(f"{TASK}."):
+        return None
+    path = module.removeprefix(TASK).removeprefix(".").replace(".", "/")
+    found = (f"{path}.py", f"{path}/__init__.py" if path else "__init__.py")
+    return next((each for each in found if each in files), None)
+
+
+def _source_of(node: ast.ImportFrom, path: str) -> str:
+    """Return the module an import names, a relative one seen from the file ``path``."""
+    if node.level == 0:
+        return node.module or ""
+    package = [*TASK.split("."), *path.split("/")[:-1]]
+    parents = package[: len(package) - (node.level - 1)]
+    return ".".join([*parents, *([node.module] if node.module else [])])
+
+
+def _imported(path: str, files: Mapping[str, str], names: Collection[str] | None) -> set[str]:
+    """Return the files ``path`` imports; of a package file only those that give ``names``.
+
+    A package passes on names of all its files, and importing one of them reaches one of those.
+    """
+    reached: set[str] = set()
+    passed_on: set[str] = set()
+    for node in ast.walk(_parsed(files[path])):
+        if isinstance(node, ast.Import):
+            reached |= {found for each in node.names if (found := _file_of(each.name, files))}
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        module = _source_of(node, path)
+        source = _file_of(module, files)
+        taken = [
+            each
+            for each in node.names
+            if names is None or each.name == "*" or (each.asname or each.name) in names
+        ]
+        if source is None or not taken:
+            continue
+        passed_on |= {each.asname or each.name for each in taken}
+        modules = {each.name for each in taken if _file_of(f"{module}.{each.name}", files)}
+        reached |= {str(_file_of(f"{module}.{name}", files)) for name in modules}
+        asked = {each.name for each in taken} - modules
+        if not asked:
+            continue
+        if source.endswith("__init__.py"):
+            reached |= _imported(source, files, None if "*" in asked else asked)
+            if "*" in asked:
+                reached.add(source)
+        else:
+            reached.add(source)
+    # A name the package does not pass on is made in the package file itself.
+    if names is not None and "*" not in passed_on and set(names) - passed_on:
+        reached.add(path)
+    return reached
+
+
+def reachable(files: Mapping[str, str], entries: Collection[str] = ENTRIES) -> set[str]:
+    """Return the entries and every file they import, directly or through others."""
+    found, waiting = set(entries), list(entries)
+    while waiting:
+        path = waiting.pop()
+        fresh = _imported(path, files, None) - found
+        found |= fresh
+        waiting += fresh
+    return found
+
+
+def all_problems(files: Mapping[str, str]) -> list[str]:
+    """Return what any file behind the two pages reaches for although it must not.
+
+    The models declare the columns, and which of them a file names is checked there.
+    """
+    return [
+        found
+        for path in sorted(reachable(files))
+        if not path.startswith("models/")
+        for found in problems(path, files[path])
+    ]
+
+
+def test_both_pages_reach_for_nothing_they_must_not() -> None:
+    """Scenarios: 三種越界都被擋下; 工作區的三種越界都被擋下 (the program as it is)."""
+    assert all_problems(_program()) == []
+
+
+def test_the_files_behind_the_pages_are_found() -> None:
+    """The check is worth something: it follows the imports to the last reader."""
+    assert reachable(_program()) >= {
+        "annotator_work_rules.py",
+        "item_fields.py",
+        "item_summary.py",
+        "repository/annotation_tasks.py",
+        "repository/annotation_workspace.py",
+        "repository/annotator_share.py",
+        "repository/slot_states.py",
+        "router/common.py",
+        "service/annotator_work.py",
+        "service/item_texts.py",
+    }
+
+
+@pytest.mark.parametrize(
+    "imported",
+    [
+        "from app.modules.task.service.handy import fetch",
+        "from app.modules.task.service import fetch",
+        "from app.modules.task.service import handy",
+        "import app.modules.task.service.handy",
+        "from app.modules.task.service import *",
+        "from ..service.handy import fetch",
+        "from ..service import handy",
+        "from .. import service\nfrom ..service import fetch as neutral",
+    ],
+)
+@pytest.mark.parametrize("entry", ENTRIES)
+def test_an_answer_read_by_a_helper_of_a_helper_is_found(entry: str, imported: str) -> None:
+    """Scenario: 工作區的三種越界都被擋下, under a neutral name and two files away."""
+    files = _program()
+    files[entry] += f"\n{imported}\n"
+    files["service/__init__.py"] += "\nfrom app.modules.task.service.handy import fetch\n"
+    files["service/handy.py"] = "from app.modules.task.service.deeper import fetch\n"
+    files["service/deeper.py"] = """\
+from app.modules.task.repository import AnnotationWorkRepository
+
+
+async def fetch(db, task_id, run_id, slot_id, member_id):
+    return await AnnotationWorkRepository(db).current_record(task_id, run_id, slot_id, member_id)
+"""
+
+    told = all_problems(files)
+
+    assert "service/deeper.py: answers (current_record)" in told
+
+
+def test_a_star_brings_the_code_of_the_package_file_too() -> None:
+    files = _program()
+    files["service/annotation_workspace.py"] += "\nfrom ..service import *\n"
+    files["service/__init__.py"] += "\nquery = select(AnnotationRecord.answer_payload)\n"
+
+    assert "service/__init__.py: answers (answer_payload)" in all_problems(files)
 
 
 @pytest.mark.parametrize(
@@ -129,6 +287,25 @@ def test_every_way_out_is_found_and_named(line: str, found: str) -> None:
     path = "service/annotation_items.py"
 
     told = problems(path, f"{line}\n")
+
+    assert told
+    assert all(each.startswith(f"{path}: {found}") for each in told)
+
+
+@pytest.mark.parametrize(
+    ("line", "found"),
+    [
+        ("from app.modules.task.service.answer_access import open_answers", "answers"),
+        ("from app.modules.task.service import RunProgressReader", "the whole run"),
+        ("from app.modules.dataset.service import public_values", "the dataset module"),
+    ],
+)
+@pytest.mark.parametrize("path", [path for path in ENTRIES if "workspace" in path])
+def test_the_workspace_is_held_to_the_same(path: str, line: str, found: str) -> None:
+    """Scenario: 工作區的三種越界都被擋下: added to each of its files as it is."""
+    source = (MODULE / path).read_text()
+
+    told = problems(path, f"{source}\n{line}\n")
 
     assert told
     assert all(each.startswith(f"{path}: {found}") for each in told)
