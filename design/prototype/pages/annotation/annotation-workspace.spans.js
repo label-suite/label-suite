@@ -126,8 +126,37 @@
       if (added && draft.e1 && draft.e1.segment != null) added.subjSegment = draft.e1.segment;
       if (added && draft.e2 && draft.e2.segment != null) added.objSegment = draft.e2.segment;
       if (added && draft.rel) Object.assign(added, triggerPlace(draft.rel));
+      if (added && tripleExists(added, added)) {
+        state.previewTriples.pop();
+        state.relDraft = draft; /* 三格的內容留著 */
+        state.relMsg = t('wsTripleDuplicate');
+        state.relRefusedAt = 'add';
+      }
       refresh();
     }, allowEntityEditing);
+  };
+
+  /* 三元組已經在清單裡：不新增、不改類型，說明寫在建構器下方（§關係識別 第 17 條，Q70）。
+     「同一筆」沿用合併鍵：主體、觸發詞、客體與類型，有位置的連位置、段落與所屬發言一起比。 */
+  function tripleExists(candidate, self) {
+    var keyOf = window.LabelSuiteAnnotationWorkspaceData.itemMergeKey.bind(null, 'relation_identification');
+    return state.previewTriples.some(function (other) { return other !== self && keyOf(other) === keyOf(candidate); });
+  }
+  var engineBuildRelationTripleRow = buildRelationTripleRow;
+  buildRelationTripleRow = function (triple, allRelTypes, options) {
+    var wrapped = Object.assign({}, options);
+    if (options && options.onSetType) {
+      wrapped.onSetType = function (type) {
+        var taken = tripleExists(Object.assign({}, triple, { relType: type }), triple);
+        state.relMsg = taken ? t('wsTripleDuplicate') : '';
+        state.relRefusedAt = taken ? state.previewTriples.indexOf(triple) : null;
+        options.onSetType(taken ? triple.relType : type);
+      };
+    }
+    if (options && options.onDelete) {
+      wrapped.onDelete = function () { state.relMsg = ''; options.onDelete(); };
+    }
+    return engineBuildRelationTripleRow(triple, allRelTypes, wrapped);
   };
 
   /* 清單的每一列：項目對任務在位置前面多寫這一筆在哪一段（段落的名稱）。 */
@@ -177,17 +206,111 @@
   function prefillErrorText(error) {
     var named = error.segment != null ? itemPairNames()[error.segment] : null;
     var key = PREFILL_ERROR_KEYS[error.reason] || (named ? 'wsPrefillBadRangeInItem' : 'wsPrefillBadRange');
+    if (named && error.reason === 'out_of_text') key = 'wsPrefillOutOfTextInItem';
     return t(key).replace('{name}', named || '').replace('{s}', error.start).replace('{e}', error.end);
   }
 
   /* 某個輸出類型自己的「輸出」欄位；一筆資料可以有好幾個輸出欄位，依內容的形狀認
      （引擎的 rebuildColumnOutputTypeMap）。沒有形狀相符的就是沒有預填，不拿別的欄位頂替。 */
-  function outputRows(outKey) {
-    var column = getFieldsByRole('output').filter(function (col) {
+  function outputColumn(outKey) {
+    return getFieldsByRole('output').filter(function (col) {
       return (state.columnOutputTypeMap[col] || []).indexOf(outKey) >= 0;
     })[0];
+  }
+  function outputRows(outKey) {
+    var column = outputColumn(outKey);
     return column ? state.datasetRawFirstRow[column] : [];
   }
+
+  /* 整份資料集每一筆都有值，那一欄才拿來預填（§預填 第 12 條，Q68；沒有這個鍵、空值與空的文字
+     、空物件
+     才算沒有值；空的清單是「看過了，這裡沒有」，算有值，規格 03-02 Q54、04-02 Q74）。用途是輸出的欄位由工作區在讀資料時整欄拿掉，
+     宣告的預填欄位可能同時是題目，不能拿掉，所以在取值的地方擋。 */
+  function hasValue(value) {
+    if (value == null || Array.isArray(value)) return value != null;
+    if (typeof value === 'string') return value.trim() !== '';
+    return typeof value !== 'object' || Object.keys(value).length > 0;
+  }
+  function isCompleteColumn(records, column) {
+    return records.every(function (record) { return hasValue(record[column]); });
+  }
+  var engineGetPrefillColumnValue = getPrefillColumnValue;
+  getPrefillColumnValue = function (kind) {
+    return state.incompletePrefillColumns[state.prefillFields && state.prefillFields[kind]] ? undefined : engineGetPrefillColumnValue(kind);
+  };
+
+  /* 預填和任務設定不符的不帶入（§預填 第 14 條，Q70）。這裡管標籤、分數與文字：`value` 是可以帶入的值，
+     `dropped` 是沒有帶入的個數；帶位置的三種在各自取預填的地方濾掉。 */
+  function namesOf(list) {
+    return (Array.isArray(list) ? list : []).map(function (item) { return item && item.name; }).filter(Boolean);
+  }
+  var engineGetOutputFieldValue = getOutputFieldValue;
+  function fitOutputValue(outKey) {
+    /* 這一筆自己的欄位是空的清單時，認不出形狀，也不拿別的輸出欄位頂替。 */
+    var value = outputColumn(outKey) ? engineGetOutputFieldValue(outKey) : undefined;
+    var config = state.outputConfigs[outKey] || {};
+    if (value === undefined) return { value: value, dropped: 0 };
+    if (outKey === 'single_label' && namesOf(config.label_options).indexOf(value) < 0) return { value: undefined, dropped: 1 };
+    if (outKey === 'free_text' && value.length > (config.max_length || 512)) return { value: undefined, dropped: 1 };
+    if (outKey === 'multi_dim') {
+      var scores = JSON.parse(value);
+      return { value: value, dropped: (config.dimensions || config.va_dimensions || []).filter(function (dim) { return scores[dim.name] == null; }).length };
+    }
+    if (outKey === 'multi_label') {
+      var labels = JSON.parse(value);
+      var nested = labels.filter(Array.isArray).length;
+      if (nested && nested !== labels.length) return { value: value, dropped: 0 }; /* 混用兩種格式，引擎自己會擋 */
+      var known = collectTaxonomyEntries(normalizeTaxonomyNodes(config.label_options)).map(function (entry) { return taxonomyPathKey(entry.idPath); });
+      var fitting = labels.filter(function (label) { return known.indexOf(taxonomyPathKey([].concat(label).map(String))) >= 0; });
+      var tooMany = Number(config.max_selections) > 0 && fitting.length > Number(config.max_selections);
+      return { value: JSON.stringify(tooMany ? [] : fitting), dropped: tooMany ? 1 : labels.length - fitting.length };
+    }
+    return { value: value, dropped: 0 };
+  }
+  getOutputFieldValue = function (outKey) {
+    return outKey ? fitOutputValue(outKey).value : engineGetOutputFieldValue();
+  };
+
+  function hasLabel(outKey, name) {
+    var names = namesOf((state.outputConfigs[outKey] || {}).entities);
+    return !names.length || names.indexOf(name) >= 0;
+  }
+  function hasRelationType(type) {
+    return !type || ((state.outputConfigs.relation_identification || {}).relation_types || []).indexOf(type) >= 0;
+  }
+  function misfitCount(outKey) {
+    if (outKey === 'sequence_tagging') {
+      return outputRows(outKey).filter(function (span) { return span && !hasLabel(outKey, span.label); }).length;
+    }
+    if (outKey === 'entity_recognition') {
+      return declaredEntities().filter(function (entity) { return !hasLabel(outKey, entity.type); }).length;
+    }
+    if (outKey === 'relation_identification') {
+      return prefilledTriples().filter(function (triple) { return !hasRelationType(triple.relType); }).length;
+    }
+    return fitOutputValue(outKey).dropped;
+  }
+  function prefillMismatches() {
+    var counts = {};
+    state.selectedOutputTypes.forEach(function (outKey) { counts[outKey] = misfitCount(outKey); });
+    return counts;
+  }
+  /* 取消「無法判定」會重新預填，個數也重新算；實體與關係一起重來。 */
+  var engineResetOutputPreviewState = resetOutputPreviewState;
+  resetOutputPreviewState = function (outKey) {
+    engineResetOutputPreviewState(outKey);
+    var spans = ['entity_recognition', 'relation_identification'];
+    (spans.indexOf(outKey) >= 0 ? spans : [outKey]).forEach(function (key) {
+      if (state.selectedOutputTypes.indexOf(key) >= 0) state.prefillMismatch[key] = misfitCount(key);
+    });
+  };
+
+  /* 這三種的文字裡可能沒有東西可標，一律允許「無法判定」；以前存下來的設定把它關掉的也一樣
+     （§「無法判定」 第 14 條，Q67）。 */
+  var engineIsBypassAllowed = isBypassAllowed;
+  isBypassAllowed = function (outKey) {
+    return ['sequence_tagging', 'entity_recognition', 'relation_identification'].indexOf(outKey) >= 0 || engineIsBypassAllowed(outKey);
+  };
 
   /* 實體與三元組的預填來源（§對話串資料的整合預覽 第 19～21 條）：任務宣告了預填欄位就只看
      那一欄，沒通過用途的守門就不預填，也不改用輸出欄位（Q48）；輸入是物件陣列時只能用宣告的。 */
@@ -199,12 +322,18 @@
     return getObjectArrayInput() ? [] : outputRows(outKey);
   }
 
-  function prefilledEntities() {
+  function declaredEntities() {
     var source = prefillRows('entities', 'entity_recognition');
     if (!source[0] || !source[0].text) return [];
     return source.map(function (entity) {
       return Object.assign(spanSlot(entity), { type: entity.type });
     });
+  }
+
+  /* 純關係識別的既有實體沒有類型設定可以比，全部帶入。 */
+  function prefilledEntities() {
+    if (state.selectedOutputTypes.indexOf('entity_recognition') < 0) return declaredEntities();
+    return declaredEntities().filter(function (entity) { return hasLabel('entity_recognition', entity.type); });
   }
 
   /* 一筆三元組的三個部分，依內容認，不看它放在哪個欄位：每個部分是帶文字的物件，或只有文字。 */
@@ -248,7 +377,8 @@
     }).map(function (triple) {
       function offset(slot, key) { return slot[key] != null ? slot[key] : null; }
       var out = {
-        subj: fmtRelSpan(triple.e1), rel: fmtRelSpan(triple.rel), obj: fmtRelSpan(triple.e2), relType: triple.relType,
+        subj: fmtRelSpan(triple.e1), rel: fmtRelSpan(triple.rel), obj: fmtRelSpan(triple.e2),
+        relType: hasRelationType(triple.relType) ? triple.relType : null,
         subjStart: offset(triple.e1, 'start'), subjEnd: offset(triple.e1, 'end'),
         objStart: offset(triple.e2, 'start'), objEnd: offset(triple.e2, 'end'),
       };
@@ -425,7 +555,7 @@
     ps._seeded = true;
     ps.prefillErrors = [];
     ps.spans = takePrefilledSpans(outputRows(outKey).filter(function (raw) {
-      return raw && typeof raw === 'object';
+      return raw && typeof raw === 'object' && hasLabel(outKey, raw.label);
     }).map(function (raw) {
       var span = { start: Number(raw.start), end: Number(raw.end), label: String(raw.label == null ? '' : raw.label) };
       if (raw.segment != null) span.segment = raw.segment;
@@ -665,5 +795,7 @@
     toHalfOpenRecord: toHalfOpenRecord,
     spanText: spanText,
     invalidSpanText: invalidSpanText,
+    isCompleteColumn: isCompleteColumn,
+    prefillMismatches: prefillMismatches,
   };
 })();

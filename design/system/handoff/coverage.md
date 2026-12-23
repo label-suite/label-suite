@@ -85,8 +85,8 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5626` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
-| `annotation-workspace.config.js:1805` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
+| `task-detail.html:5651` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
+| `annotation-workspace.config.js:1881` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:1931` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:914` | 列舉既有鍵 | 0 |
 
@@ -172,7 +172,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 ### 2. `annotation/annotation-workspace#state-task-goal-and-instruction`
 
 - **卡在哪一步**：右欄「任務說明」區只算繪**任務名稱**——`annotation-workspace.config.js` 的 `setText('guidelineSummaryText', taskName)`，而 `taskName` 取自 `currentProfile.nameZh`／`nameEn`。
-- **規格**：[04-02 §右欄：說明與檔案、操作紀錄](../../../docs/specs/04-annotation/02-annotation-workspace.mdx#右欄說明與檔案操作紀錄) 第 6 條要求這一區「**依序承載三件事**：名稱、任務目標、操作指引」。
+- **規格**：[04-02 §右欄：說明與檔案、操作紀錄](../../../docs/specs/04-annotation/02-annotation-workspace.mdx#右欄說明與檔案操作紀錄) 第 6 條要求這一區「**依序承載三件事**：名稱、任務目標、操作指引」（打包當時的規則；#1294 起是名稱與操作指引兩件，不放任務目標）。
 - **缺到什麼程度**：不只是沒有版位——那兩段的**內容在 prototype 裡不存在**，任務資料上也沒有對應欄位。所以這不是「叫不出來」，是「沒有東西可以叫」。
 
 ### 3. `task-management/task-new#state-banner-error`
@@ -327,7 +327,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | 檔 | 改了什麼 | 單 |
 | :--- | :--- | :--- |
 | `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:960` 註解改 `limit / page` | #1089 |
-| `annotation/annotation-list.html` | 同上；`:1401` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
+| `annotation/annotation-list.html` | 同上；`:1410` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
 | `annotation/annotation-workspace.config.js` | `LIST_VIEW_STATE_KEYS` 的 `offset` 換成 `page`（行號不變） | #1089 |
 | `dataset/dataset-analysis-list.model.js`、`.js` | 讀 `page` 換算內部的 `state.offset`、寫 `page`（行號不變） | #1089 |
 | `components-showcase.html` | 分頁註記改 `limit/page`（行號不變） | #1089 |
