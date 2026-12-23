@@ -53,7 +53,7 @@
   同一個 task 改會因此失敗的既有測試：`integration/task/conftest.py` 與 `integration/test_annotation_work_migration.py` 的 `work_engine`、`integration/test_trial_iaa_result_migration.py` 的 `iaa_engine`（降版前先清歷程）；`integration/test_annotation_exclusion_migration.py`（唯一寫死 head 的）與 `integration/test_task_creation_migration.py` 的 `chain`；`unit/task/test_annotation_work_models.py`、`integration/task/test_annotation_work_schema.py` 的名稱清單；`unit/test_check_constraints_match_migrations.py` 的歷程表（`ANNOTATION_WORK_TABLES`）。驗證：上列各檔在兩種資料庫通過，其餘由 1.4 證明；`uv run alembic heads` 只有一個（D5、D8、D10；clarification M1、M5；spec `database-migration`、`annotation-history`「歷程事件只能追加」） [@dba]
 
 - [x] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：歷程表原有的已落地標記保留，另寫明這次 revision 落地了哪三件事，拿掉這三件事的「規劃」字樣；決策紀錄那一列同步。寫入者、讀取者的「規劃」留給 4.2、5.3。驗證：`pnpm check:er`、`pnpm check:specs` 通過 [@dba]
-- [ ] 1.4 跑「全套」，回報兩種資料庫的 pytest 摘要與 skipped 數 [@dba]
+- [ ] 1.4 跑「全套」，回報兩種資料庫的 pytest 摘要與 skipped 數 [@dba] （由主 session 在合併前以 PR 1386 的 CI 確認）
 
 ## 2. 作答的形狀（可與群組 3 同時）
 
@@ -66,14 +66,14 @@
 
   `dimension_names` 另測單一維度、多個維度、完全沒有維度的設定，與測試用的輸出類型宣告維度欄位；`probe_output` 登錄成五種呈現方式各檢查一份正確與一份不合的。五個代碼各至少一例，另有好幾處錯誤一次列出、錯誤裡找不到標記字串。驗證：案例全部通過，`mypy --strict` 通過（D7；spec `annotation-answer-format` 前六條與「平台沒有的輸出類型照登錄檢查」；clarification R1、M11、M13；sd §快照用哪一種寬嚴） [@backend-developer]
 
-- [ ] 2.4 跑「全套」，回報摘要 [@backend-developer]
+- [ ] 2.4 跑「全套」，回報摘要 [@backend-developer] （由主 session 在合併前以 PR 1386 的 CI 確認）
 
 ## 3. 型別與純規則（可與群組 2 同時）
 
 - [x] 3.1 新增 `history_types.py`（`HistoryWrite`、`HistoryItem`、`WorkTiming`、`HistoryEntryError`、三層回傳型別、`HistoryActor`、`ShownTiming`、`UnitActivity` 兩層、`TotalTime`，照 ac §給後面的單）與 `round_reveal.py`。先寫失敗的 `backend/tests/unit/task/test_history_types.py`（事件列的型別沒有內容、耗時、來源識別與操作者序號的欄位；`WorkTiming` 沒有「不給起算時間」的選項）與 `test_round_reveal.py`（揭露的三個 Scenario）。驗證：兩檔通過、`mypy --strict` 通過（D2、D5） [@backend-developer]
 - [x] 3.2 新增 `history_visibility.py`：`HistoryLevel`、`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`HistoryUse`、`level_for`；`use` 與 `own_work_settled` 都沒有預設值。先寫失敗的 `backend/tests/unit/task/test_history_visibility.py`：sd §級別 的每一列，system-analysis 的 A1–A7、R1–R4、J1–J5、L1–L3、A8、O1–O3 逐格各有「拿得到」與「拿不到」；另一檔 `test_history_visibility_combinations.py` 跑「全部組合都不會因為少知道而看到更多」。驗證：兩檔通過（D1、D3；spec「缺少事實時給得最少」「說不出是哪一回合時當成還沒揭露」；clarification M8、M9） [@backend-developer]
 - [x] 3.3 新增 `history_activity.py`。先寫失敗的 `backend/tests/unit/task/test_history_activity.py`：最新一筆與同時間的先後、145 秒、同一個帳號兩個角色取最大、同一個單位兩筆已送出、一筆未知整個未知、全部沒有是「沒有紀錄」、四種組合讀成三種狀態。驗證：同檔通過（D5） [@backend-developer]
-- [ ] 3.4 跑「全套」，回報摘要 [@backend-developer]
+- [ ] 3.4 跑「全套」，回報摘要 [@backend-developer] （由主 session 在合併前以 PR 1386 的 CI 確認）
 
 ## 4. 寫入
 
@@ -84,7 +84,7 @@
 
   驗證：三檔在兩種資料庫通過（D1、D5、D6、D7；clarification R1、R5、R7、M6、M7；sd §寫入） [@backend-developer]
 
-- [ ] 4.2 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §標記歷程 的寫入部分、輸出類型清單的說明（多兩項登錄與 `answer_values.py`）與字典的寫入者，拿掉已落地的「規劃」字樣；跑「全套」，回報摘要 [@backend-developer]
+- [ ] 4.2 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §標記歷程 的寫入部分、輸出類型清單的說明（多兩項登錄與 `answer_values.py`）與字典的寫入者，拿掉已落地的「規劃」字樣；跑「全套」，回報摘要 [@backend-developer] （由主 session 在合併前以 PR 1386 的 CI 確認）
 
 ## 5. 讀取
 
@@ -98,7 +98,7 @@
 
 - [x] 5.2 加 `HistoryReader.activity`。先寫失敗的 `backend/tests/integration/task/test_history_activity.py`（「看不到的事件不改變最後活動時間」、「改過再送是第二筆已送出」的最後動作與時間、「清單與歷程的結論相同」含不在這一頁的另一個單位、「標記員的清單只算自己的動作」的兩個 Scenario、「審核員的清單仍有動作與時間」含處置例外的專案負責人沒有結果、「送出自己的標記之後照常看得到」的累計耗時、「一筆都看不到的單位沒有結果」「其他人的結果沒有累計」「超過一百個時拒絕」）與 `test_history_activity_volume.py`（20 與 100 個單位的查詢次數相同，兩種資料庫的查詢計畫都沒有掃描整張歷程表；用批次寫入的大量名額與事件，PostgreSQL 在 `ANALYZE` 之前與之後各看一次）。驗證：兩檔在兩種資料庫通過（D3、D11、D12；clarification M6、M8、M9；sd §`activity`） [@backend-developer]
 - [x] 5.3 新增 `backend/tests/support/history_access_check.py` 與 `backend/tests/lint/test_history_access.py`：四條規則各先寫一段會失敗的樣本，再讓整個 `app/` 通過。依實作校正 `backend-modules.mdx` §標記歷程 的讀取部分、類別圖與字典的讀取權限，拿掉已落地的「規劃」字樣；「標記結果」用途維持寫成還沒有。驗證：四段樣本各自失敗在對的規則與行，`app/` 沒有違規（D3、D4；spec「歷程只有一個寫入入口與一個讀取出口」） [@backend-developer]
-- [ ] 5.4 跑「全套」，回報摘要 [@backend-developer]
+- [ ] 5.4 跑「全套」，回報摘要 [@backend-developer] （由主 session 在合併前以 PR 1386 的 CI 確認）
 
 ## 6. 登入紀錄的清除
 
@@ -110,10 +110,10 @@
 
 - [x] 6.2 依實作校正 `backend-modules.mdx` 的 §account、§每日排程、§標記作業資料、§已知限制，拿掉這一段的「規劃」字樣；`account-retention` 的說明與程式一致 [@backend-developer]
 - [x] 6.3 改 `docs/deployment/privacy-policy-template.mdx` §規格已定但平台尚未收集的個資 的「被標記作業引用的登入紀錄」那一列：引用檢查已經接上，被引用的只清來源；還沒有功能寫入標記歷程，所以那一列留在這張表。驗證：全 repo 搜尋不到「目前排程沒有接上引用檢查」，`pnpm check:specs` 與文件站建置通過 [@technical-writer]
-- [ ] 6.4 跑「全套」，回報摘要 [@backend-developer]
+- [ ] 6.4 跑「全套」，回報摘要 [@backend-developer] （由主 session 在合併前以 PR 1386 的 CI 確認）
 
 ## 7. 併入 main 與最後的核對
 
 - [x] 7.1 併入 `origin/main`；有新的 revision 時，把 1.2 的 `down_revision`（與檔頭的 `Revises`）改成當時唯一的 head，一起改指名前一版的測試；清資料的名單補上新來的表，新來的觸發器也用 `triggers_lifted` 清；字典與 ER 的衝突兩邊的決策紀錄都保留，定義作答形狀的那一節只有一份。驗證：`uv run alembic heads` 只有一個；從空資料庫升到最新、降回 `main` 原本的 head、再升，在兩種資料庫通過；`pnpm check:er` 通過（design §合併順序） [@dba]
 - [x] 7.2 答案隔離的名單。`main` 已有 #1279 時：先寫失敗的測試，`backend/tests/lint/test_answer_isolation_paths.py` 的 `COLUMNS` 加 `result_snapshot`、`ROWS` 加 `AnnotationHistoryEvent`，看它指出沒有列的檔案；再把它指出的檔案與 `backend/app/modules/task/history_visibility.py`、`backend/app/modules/task/service/history_reader.py` 列進 `critical-coverage.json` 的「答案隔離」，每一個分支涵蓋率 90% 以上。`main` 還沒有 #1279 時不做，在 pull request 1378 留言列出這幾項，由它併入 `main` 時加。驗證：該檔與 `test_annotation_list_readers.py`、`node --test scripts/tests/check-critical-coverage.test.mjs`；做的是哪一種寫進 PR（`AGENTS.md` Hard Rule 6；等 7.1） [@backend-developer]
-- [ ] 7.3 併入之後重跑「全套」，並證明契約零差異：`git diff --exit-code origin/main -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出，重新產生之後 `git status --porcelain` 在這三處也沒有輸出；回報指令與 pytest 摘要（spec「本能力不新增端點也不改既有回應」） [@backend-developer]
+- [ ] 7.3 併入之後重跑「全套」，並證明契約零差異：`git diff --exit-code origin/main -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出，重新產生之後 `git status --porcelain` 在這三處也沒有輸出；回報指令與 pytest 摘要（spec「本能力不新增端點也不改既有回應」） [@backend-developer] （由主 session 在合併前以 PR 1386 的 CI 確認）
