@@ -37,7 +37,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：`TABS/reconcile-location.ts`、`frontend/src/features/app-shell/index.ts`、新檔 `TABS/page-stays.test.ts`。
 
-- [ ] 1.1 `TABS/reconcile-location.ts` 加 `pageStays` 並由 `index.ts` 匯出，介面與規則照 sd §分層與類別、§一條規則。測試 `TABS/page-stays.test.ts`：規則表一列一案，另加「關掉 A 換到同路徑的 B、網址還是 A 的」「頁籤層正要導頁」「沒有 `taskIdParam` 只看路徑」「標記工作區照舊由具名參數決定」。既有的 `TABS/reconcile-location.test.ts` 不改 [@frontend-developer]
+- [x] 1.1 `TABS/reconcile-location.ts` 加 `pageStays` 並由 `index.ts` 匯出，介面與規則照 sd §分層與類別、§一條規則。測試 `TABS/page-stays.test.ts`：規則表一列一案，另加「關掉 A 換到同路徑的 B、網址還是 A 的」「頁籤層正要導頁」「沒有 `taskIdParam` 只看路徑」「標記工作區照舊由具名參數決定」。既有的 `TABS/reconcile-location.test.ts` 不改 [@frontend-developer]
 
 ## 2. 外殼，用假頁面證明
 
@@ -51,11 +51,12 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
   - 「never draws a page under another tab's address」：上面每一案的紀錄都檢查 [@frontend-developer]
 - [ ] 2.2 `router.tsx` 的標記清單宣告加 `taskIdParam: { query: "task_id" }`，`router.test.tsx` 那一則跟著改；`app-shell-layout.tabs.test.tsx` 那一則改成斷言關閉作廢、之後的回答不關頁籤、再按一次會重問。開工前先看 `git diff origin/main...origin/fix/session-expired --name-only` 仍沒有這個測試檔（D7）；有的話停下回報。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` 全綠 [@frontend-developer]
 
-## 3. 搜尋框
+## 3. 兩個共用的 hook
 
-檔案：新檔 `frontend/src/lib/use-keyword-box.ts`、`frontend/src/lib/use-keyword-box.test.ts`。
+檔案：新檔 `frontend/src/lib/use-keyword-box.ts`、`frontend/src/lib/use-keyword-box.test.ts`、`frontend/src/lib/use-keeps-old-rows.ts`、`frontend/src/lib/use-keeps-old-rows.test.ts`。
 
 - [ ] 3.1 `useKeywordBox`，介面與記號的三條規則照 sd §搜尋框；0.3 秒的常數放這裡。測試各一則：寫出去之後又打的字不被蓋掉；結尾空白留著；外來的改變會取代；回到剛寫過的字仍會顯示，中間只換過篩選或頁碼也一樣；要寫的字和網址相同時不留記號；清除後立刻打的字留著；有上限與沒有上限；組字中不改值 [@frontend-developer]
+- [ ] 3.2 `useKeepsOldRows`，介面與規則照 sd §換條件時的載入中；6.2、9.2、9.3 都用它。測試：上一份有列時留著；上一份是空的不留；上一次讀取失敗時不拿更早的列來墊；失敗之後真的答案回來，下一次換條件又能留著；不是暫代的答案一律留 [@frontend-developer]
 
 ## 4. 任務列表
 
@@ -79,7 +80,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 檔案：`AL/use-annotation-list.ts`、`AL/use-annotation-list.test.tsx`、`AL/annotation-list-card.test.tsx`、`APP/list-pages-stay.test.tsx`。
 
 - [ ] 6.1 `list-pages-stay.test.tsx` 加標記清單：「換頁時保留目前的列」（資訊卡沒有重讀，焦點在目前頁碼）、「換任務時顯示載入中」（從挑任務點 A，焦點在 A 的名稱）。`annotation-list-card.test.tsx` 那一則改成假外殼不拿下頁面，落點不變 [@frontend-developer]
-- [ ] 6.2 `use-annotation-list.ts` 的 `areaOf`：暫代的答案沒有列時是載入中，只有真的回來的答案才能說空的；有列照舊保留並標示忙碌。測試 `use-annotation-list.test.tsx`「原來是空的時換條件顯示載入中」 [@frontend-developer]
+- [ ] 6.2 `use-annotation-list.ts` 的 `areaOf` 用 `useKeepsOldRows`（3.2）：不能留時是載入中，只有真的回來的答案才能說空的；有列照舊保留並標示忙碌。測試 `use-annotation-list.test.tsx`「原來是空的時換條件顯示載入中」 [@frontend-developer]
 
 ## 7. 任務詳情
 
@@ -103,8 +104,8 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 檔案：`TL/use-task-list.ts`、`TL/task-list-area.ts`、`UM/use-user-list.ts`、`TL/task-list-conditions.test.tsx`、`UM/user-list-conditions.test.tsx`、`frontend/src/lib/list-focus.ts`（只改檔頭註解）、`docs/diagrams/architecture/frontend-routes.mdx`。
 
 - [ ] 9.1 併入 `origin/main`。確認 `git merge-base --is-ancestor <#1385 的合併 commit> HEAD`；衝突兩邊都留，「前端檢查」全綠再往下 [@frontend-developer]
-- [ ] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限。`task-list-area.ts`：沒有列的暫代答案畫骨架，只有真的回來的答案才能說空的；測試同檔「清除篩選時不先說尚無任務」（回應延遲，用觀察器確認從頭到尾沒出現）「沒有結果之後換關鍵字」 [@frontend-developer]
-- [ ] 9.3 `use-user-list.ts`：只有真的回來的答案才導回第一頁或說「找不到」，沒有列的暫代答案畫骨架。測試 `user-list-conditions.test.tsx`「頁次超過時打字仍等停頓」「沒有結果之後換條件」；5.2 的「清除篩選後的焦點」在骨架期間按鈕不見之後仍要過 [@frontend-developer]
+- [ ] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限。`task-list-area.ts` 用 `useKeepsOldRows`（3.2）：不能留時畫骨架，只有真的回來的答案才能說空的；測試同檔「清除篩選時不先說尚無任務」（回應延遲，用觀察器確認從頭到尾沒出現）「沒有結果之後換關鍵字」「載入失敗之後換條件」 [@frontend-developer]
+- [ ] 9.3 `use-user-list.ts`：只有真的回來的答案才導回第一頁或說「找不到」；用 `useKeepsOldRows`（3.2），不能留時畫骨架。測試 `user-list-conditions.test.tsx`「頁次超過時打字仍等停頓」「沒有結果之後換條件」「載入失敗之後換條件」；5.2 的「清除篩選後的焦點」在骨架期間按鈕不見之後仍要過 [@frontend-developer]
 - [ ] 9.4 `lib/list-focus.ts` 檔頭說頁面會拿下再放回的兩句改成現況，程式不改 [@frontend-developer]
 - [ ] 9.5 `frontend-routes.mdx`：§頁面與功能元件、§目錄 照 sd §常駐文件異動 改，§路由 對照程式，§決策紀錄 那一列由「規劃」改成已落地；#1385 與 #778 加的列都留。驗證：`pnpm check:specs`、`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
 - [ ] 9.6 完整檢查：「前端檢查」、`pnpm format:check`、`pnpm check:specs`、`pnpm exec openspec validate list-page-stays-mounted --strict`、`pnpm --filter e2e exec playwright test app-shell task-management annotation admin`；`git diff --name-only origin/main...HEAD` 沒有上表的檔案。回報通過與略過的數目；CI 要跑過這四個資料夾的旅程 [@frontend-developer]
@@ -114,10 +115,11 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 - WebKit 用倉庫外的暫時設定跑 8.1 的同一個檔，指令與結果寫進 `acceptance.md`（Q9）
 - 輸入法在 Chromium 與 WebKit 手動試：組字不中斷、字不重複
 - 記進「觀察」：打字打到已開頁籤的條件會切過去、還沒寫進網址的字不見（Q8）；成員清單換頁讀取失敗時 Email 不見（P7）；搜尋後螢幕報讀不說筆數（Q7）
-- 「原來是失敗就換成載入中」在標記清單要有篩選的控制項才走得到，由 #1338 驗
+- 「原來是失敗就換成載入中」在標記清單要有篩選的控制項才走得到：本單由 3.2 的單元測試證明，頁面上由 #1338 驗
 - 模組索引的實作進度預期不變：沒有新結清的驗收列
 
 ## 交給 #1338
 
 - 搜尋框沿用並擴充本單的 `frontend/src/lib/use-keyword-box.ts`，不另寫 `use-search-text.ts`
+- 換條件時舊的列能不能留，用本單的 `frontend/src/lib/use-keeps-old-rows.ts`，不另外判斷；標記清單已在 6.2 接好
 - 兩張單都改 `annotation-list` 的「載入中、失敗與兩種空的分得出來」，換條件那一句用同樣的字；本單先歸檔，#1338 以歸檔後的條文重寫 delta，保留本單新增的 Scenario

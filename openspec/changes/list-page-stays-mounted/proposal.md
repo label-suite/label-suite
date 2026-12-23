@@ -34,7 +34,7 @@
 
 - **前端外殼**：`frontend/src/app/workspace-tabs/`、`frontend/src/app/router.tsx`、`frontend/src/features/app-shell/`
 - **頁面**：`frontend/src/features/task-management/`、`frontend/src/features/admin/user-management/`、`frontend/src/pages/task-management-task-detail/`；標記清單改路由宣告與 `use-annotation-list.ts`
-- **共用**：新檔 `frontend/src/lib/use-keyword-box.ts`、`frontend/src/components/ui/pagination.tsx`、`frontend/src/lib/list-focus.ts` 的檔頭說明
+- **共用**：新檔 `frontend/src/lib/use-keyword-box.ts` 與 `use-keeps-old-rows.ts`、`frontend/src/components/ui/pagination.tsx`、`frontend/src/lib/list-focus.ts` 的檔頭說明
 - **測試**：新的外殼與頁面測試、`e2e/app-shell/list-page-stays.spec.ts`；CI 只跑 Chromium，WebKit 由驗收跑一次同一個旅程
 - **常駐文件**：`docs/diagrams/architecture/frontend-routes.mdx`
 - **API、資料表、權限、套件**：都不動
