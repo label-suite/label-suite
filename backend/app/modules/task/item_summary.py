@@ -51,7 +51,7 @@ SUMMARY_MAX_LENGTH = 1_000
 SEARCH_SEPARATOR = "\x1e"
 """Stands between two texts of an item, so that no word is found across them."""
 
-_NOT_SEARCHABLE = re.compile("[\x00\x1e\ud800-\udfff]")
+_NOT_STORABLE = re.compile("[\x00\ud800-\udfff]")
 
 
 def _cut(text: str, length: int) -> str:
@@ -188,13 +188,14 @@ def _thread_turns(
     return tuple(turns)
 
 
-def _taken(config: StoredSettings, values: Mapping[str, object], column: str) -> PickedText | None:
-    """Return everything one column gives, blank texts too, or ``None`` without a value.
+def _taken(
+    column: str, value: object, thread: Mapping[str, str | None] | None
+) -> PickedText | None:
+    """Return everything one value gives, blank texts too, or ``None`` without one.
 
-    The only place where a value becomes a text, for the summary and for the search.
+    The only place where a value becomes a text, for the summary and for the search. ``thread``
+    is ``None`` unless the column holds the thread.
     """
-    thread = _thread_of(config, column)
-    value = values.get(column)
     if thread is not None:
         value = thread_value(thread, value)
     text = scalar_text(value)
@@ -210,8 +211,9 @@ def _taken(config: StoredSettings, values: Mapping[str, object], column: str) ->
     return None
 
 
-def _thread_of(config: StoredSettings, column: str) -> Mapping[str, str | None] | None:
-    thread = config.thread_field_map
+def _thread_in(
+    column: str, thread: Mapping[str, str | None] | None
+) -> Mapping[str, str | None] | None:
     return thread if thread is not None and thread["column"] == column else None
 
 
@@ -239,8 +241,9 @@ def pick_text(
     Returns:
         ``None`` when no column gives a text.
     """
+    thread = config.thread_field_map
     for column in summary_columns(config, allow_id=allow_id):
-        taken = _taken(config, values, column)
+        taken = _taken(column, values.get(column), _thread_in(column, thread))
         if _sums_up(taken):
             return taken
     return None
@@ -264,10 +267,12 @@ def shows_a_number(config: StoredSettings, values: Mapping[str, object], *, allo
         values: The item's public values with every number as a ``float``.
         allow_id: As in ``summary_columns``.
     """
+    thread = config.thread_field_map
     for column in summary_columns(config, allow_id=allow_id):
-        if _is_a_number_itself(values.get(column), _thread_of(config, column)):
+        value, own = values.get(column), _thread_in(column, thread)
+        if _is_a_number_itself(value, own):
             return True
-        if _sums_up(_taken(config, values, column)):
+        if _sums_up(_taken(column, value, own)):
             return False
     return False
 
@@ -335,7 +340,12 @@ def searchable(text: str) -> str:
     A to Z lose their case here, so that the result depends on no database's idea of a letter.
     NUL, the separator and each half of a surrogate pair become U+FFFD.
     """
-    return _NOT_SEARCHABLE.sub("\ufffd", text).encode().lower().decode()
+    return _lowered(text.replace(SEARCH_SEPARATOR, "\ufffd"))
+
+
+def _lowered(text: str) -> str:
+    # ``bytes.lower`` changes A to Z alone.
+    return _NOT_STORABLE.sub("\ufffd", text).encode().lower().decode()
 
 
 def search_columns(config: StoredSettings, *, named: bool) -> tuple[str, ...]:
@@ -370,17 +380,21 @@ def search_entry(
         LookupError: The list names its items by their ``id`` and this one has none.
     """
     texts = [_whole_label(values)] if named else []
-    shown = {name: values.get(name) for name in search_columns(config, named=named)}
+    thread = config.thread_field_map
     summary: PickedText | None = None
     for column in summary_columns(config, allow_id=True):
-        taken = _taken(config, shown, column)
+        if column == ID_COLUMN and not named:
+            continue
+        taken = _taken(column, values.get(column), _thread_in(column, thread))
         if summary is None and _sums_up(taken):
             summary = taken
         if taken is None or column == ID_COLUMN:
             continue
         said = [f"{turn.speaker or ''}{turn.text}" for turn in taken.turns]
         texts += [text for text in (taken.text or "", *said) if text.strip()]
-    entry = SEARCH_SEPARATOR.join(searchable(text) for text in texts)
+    entry = _lowered(
+        SEARCH_SEPARATOR.join(text.replace(SEARCH_SEPARATOR, "\ufffd") for text in texts)
+    )
     if summary is not None and summary.items is not None:
         return SearchEntry(item_id, entry, summary.items, "items")
     if summary is not None and summary.fields is not None:
@@ -395,6 +409,7 @@ def search_needs_spelling(config: StoredSettings, values: Mapping[str, object]) 
         config: The frozen settings.
         values: The item's values of ``search_columns``, with every number as a ``float``.
     """
+    thread = config.thread_field_map
     return any(
-        _is_a_number_itself(value, _thread_of(config, column)) for column, value in values.items()
+        _is_a_number_itself(value, _thread_in(column, thread)) for column, value in values.items()
     )

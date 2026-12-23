@@ -18,6 +18,7 @@ const LINKS = [
   ["Label", "#label"],
   ["Switch", "#switch"],
   ["Badge", "#badge"],
+  ["Status Pill", "#status-pill"],
   ["Chip", "#chip"],
   ["Color Dot", "#color-dot"],
   ["Alert", "#alert"],
@@ -75,7 +76,7 @@ afterEach(() => {
 });
 
 describe("gallery nav", () => {
-  it("is a nav named 元件目錄 with the eyebrow and twenty-seven section links", () => {
+  it("is a nav named 元件目錄 with the eyebrow and twenty-eight section links", () => {
     openAt("/dev/gallery");
 
     const nav = screen.getByRole("navigation", { name: "元件目錄" });
@@ -93,14 +94,14 @@ describe("gallery nav", () => {
 
     expect(screen.getByRole("link", { name: "Badge" })).toHaveAttribute("aria-current");
     expect(currentLinks()).toEqual(["Badge"]);
-    expect(navLinks()).toHaveLength(27);
-    expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(26);
+    expect(navLinks()).toHaveLength(28);
+    expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(27);
   });
 
   it("marks the 無權限與找不到 link at #blocked, and it points at the section of that name", () => {
     openAt("/dev/gallery#blocked");
 
-    expect(navLinks()).toHaveLength(27);
+    expect(navLinks()).toHaveLength(28);
     expect(currentLinks()).toEqual(["無權限與找不到"]);
     const target = document.getElementById("blocked");
     expect(target?.tagName).toBe("SECTION");
@@ -110,7 +111,7 @@ describe("gallery nav", () => {
   it("目錄有指向追蹤碼的錨點: marks 追蹤碼 at #trace-id, between 無權限與找不到 and Token 對照", () => {
     openAt("/dev/gallery#trace-id");
 
-    expect(navLinks()).toHaveLength(27);
+    expect(navLinks()).toHaveLength(28);
     expect(currentLinks()).toEqual(["追蹤碼"]);
     const names = navLinks().map((link) => link.textContent);
     expect(names.indexOf("追蹤碼")).toBe(names.indexOf("無權限與找不到") + 1);
@@ -123,7 +124,7 @@ describe("gallery nav", () => {
   it("marks the Metric link at #metric, between Card and Separator, pointing at that section", () => {
     openAt("/dev/gallery#metric");
 
-    expect(navLinks()).toHaveLength(27);
+    expect(navLinks()).toHaveLength(28);
     expect(currentLinks()).toEqual(["Metric"]);
     const names = navLinks().map((link) => link.textContent);
     expect(names.indexOf("Metric")).toBe(names.indexOf("Card") + 1);
@@ -139,7 +140,7 @@ describe("gallery nav", () => {
       const id = name.toLowerCase();
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(27);
+      expect(navLinks()).toHaveLength(28);
       expect(currentLinks()).toEqual([name]);
       const names = navLinks().map((link) => link.textContent);
       // Between Dialog and Skeleton · Empty, Popover then Toast, next to each other.
@@ -154,14 +155,14 @@ describe("gallery nav", () => {
   );
 
   it.each([
-    ["Chip", "chip", "Badge"],
+    ["Chip", "chip", "Status Pill"],
     ["Progress", "progress", "Skeleton · Empty"],
   ])(
     "目錄有指向 Chip 與 Progress 的錨點: marks %s at #%s, right after %s, pointing at that section",
     (name, id, before) => {
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(27);
+      expect(navLinks()).toHaveLength(28);
       expect(currentLinks()).toEqual([name]);
       const names = navLinks().map((link) => link.textContent);
       expect(names.indexOf(name)).toBe(names.indexOf(before) + 1);
@@ -180,9 +181,9 @@ describe("gallery nav", () => {
     (name, id, before) => {
       openAt(`/dev/gallery#${id}`);
 
-      expect(navLinks()).toHaveLength(27);
+      expect(navLinks()).toHaveLength(28);
       expect(currentLinks()).toEqual([name]);
-      expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(26);
+      expect(navLinks().filter((link) => !link.hasAttribute("aria-current"))).toHaveLength(27);
       const names = navLinks().map((link) => link.textContent);
       expect(names.indexOf(name)).toBe(names.indexOf(before) + 1);
       const target = document.getElementById(id);

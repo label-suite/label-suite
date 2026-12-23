@@ -68,7 +68,7 @@
 | [Skeleton](components/skeleton.md) | `account/profile` · `components-showcase` | `dashboard/dashboard` · `task-management/task-detail` | **（b3 無）** | **（b4 無）** | 4 | `frontend/src/components/ui/skeleton.tsx` |
 | [Spinner](components/spinner.md) | `account/login` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/ui/button.tsx`（`loading`） |
 | [State Panel](components/state-panel.md) | `account/forgot-password` · `account/register` · `account/reset-password` · `account/verify-email` · `components-showcase` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 5 | `frontend/src/features/auth/state-panel.tsx` |
-| [Status Pill](components/status-pill.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-list` | **（b4 無）** | 2 | `frontend/src/features/annotation/annotation-list/completion-status-pill.tsx` |
+| [Status Pill](components/status-pill.md) | `components-showcase` | **（b2 無）** | `annotation/annotation-list` | **（b4 無）** | 2 | `frontend/src/components/ui/status-pill.tsx` |
 | [Step Indicator](components/step-indicator.md) | **（b1 無）** | `task-management/task-new` | **（b3 無）** | **（b4 無）** | 1 | 尚未實作 |
 | [Theme Toggle](components/theme-toggle.md) | `shared/app-shell` | **（b2 無）** | **（b3 無）** | **（b4 無）** | 1 | `frontend/src/components/theme-toggle.tsx` |
 | [Toast](components/toast.md) | `account/profile` · `components-showcase` | `admin/role-settings` · `admin/user-management` · `task-management/task-detail` · `task-management/task-list` · `task-management/task-new` | `annotation/annotation-workspace` | `dataset/dataset-analysis-list` | 9 | `frontend/src/components/ui/toast.tsx` |
