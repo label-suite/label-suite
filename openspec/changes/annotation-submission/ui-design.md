@@ -125,15 +125,15 @@ AnnotationWorkspaceView（#1279）
 
 再打開一筆時，起始的內容依序看：還沒存的 → 存著的作答 → 預填。有草稿就整筆照草稿，空的就是空的，不再帶入預填（決定 5）；同一筆開著時不因為背景重讀而換掉。
 
-| 什麼時候清掉                                   | 說不說                                                 |
-| :--------------------------------------------- | :----------------------------------------------------- |
-| 儲存或送出成功，而且送出去之後沒有再改         | 照常說成功                                             |
-| 關頁籤，在確認視窗按「放棄變更」               | 已經問過                                               |
-| 重新整理、關掉瀏覽器分頁                       | 瀏覽器問，字由瀏覽器決定                               |
-| 登出、登入失效                                 | 不說，和其他頁相同                                     |
-| 畫面換成「找不到這個任務」或無權限             | 不另外說；**這個頁籤的全部清掉**，未儲存標示一起拿掉   |
-| 那一筆不是他的了，或他已經不能改已送出的那一筆 | 「剛才的內容沒有存入。」，見[§寫入的結果](#寫入的結果) |
-| 任務退回草稿、改了設定再發布，舊的答案對不上   | 打開那一筆時說同一句                                   |
+| 什麼時候清掉                                                                                   | 說不說                                                 |
+| :--------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| 儲存或送出成功，而且送出去之後沒有再改                                                         | 照常說成功                                             |
+| 關頁籤，在確認視窗按「放棄變更」                                                               | 已經問過                                               |
+| 重新整理、關掉瀏覽器分頁                                                                       | 瀏覽器問，字由瀏覽器決定                               |
+| 登出、登入失效                                                                                 | 不說，和其他頁相同                                     |
+| 畫面換成「找不到這個任務」或無權限                                                             | 不另外說；**這個頁籤的全部清掉**，未儲存標示一起拿掉   |
+| 那一筆不是他的了，或他已經不能改已送出的那一筆                                                 | 「剛才的內容沒有存入。」，見[§寫入的結果](#寫入的結果) |
+| 任務退回草稿再發布，不論設定有沒有改（Q9）：設定的內容變了，或讀到「待標記」而記號和記下的不同 | 打開那一筆時說同一句                                   |
 
 ### 頁籤的未儲存標示
 
@@ -305,21 +305,21 @@ AnnotationWorkspaceView（#1279）
 
 原型沒有的字。除了 N13 是補的（frontend-agent-rules F6），都已經逐字寫在規格 §畫面上的字面 與 §還沒儲存的內容：
 
-| 編號 | 位置                               | 中文                                                                                     | 英文                                                                                                                                                           |
-| :--- | :--------------------------------- | :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N1   | 已送出，也是「儲存草稿」停用的原因 | 這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。                               | This item has been submitted. To change it, edit your answer and press “Submit” again.                                                                         |
-| N2   | 不是他的了；答案對不上新的設定     | 剛才的內容沒有存入。（決定 3）                                                           | Your latest input was not saved.                                                                                                                               |
-| N3   | 回合已經結束                       | 這一回合已經結束，不能再修改或送出。（決定 4）                                           | This round has ended. You can no longer change or submit this item.                                                                                            |
-| N4   | 不確定有沒有存入                   | 沒有收到回應，不確定有沒有存入。你填的內容還在，請再按一次。                             | No response, so it may not have been saved. Your input is still here. Please try again.                                                                        |
-| N5   | 內容不合規則                       | 這一項的內容不符合任務設定，沒有存入。                                                   | This answer does not match the task settings and was not saved.                                                                                                |
-| N6   | 確認視窗，標題                     | 放棄還沒儲存的標記？                                                                     | Discard unsaved annotations?                                                                                                                                   |
-| N7   | 確認視窗，內文                     | 還沒儲存的有 {n} 筆：{list}。關閉後這些內容就沒了。                                      | Unsaved items: {n} ({list}). They will be lost if you close this tab.（超過 5 筆時 {list} 後面加 ` and more`）                                                 |
-| N8   | 確認視窗，按鈕                     | 取消；放棄變更                                                                           | Cancel；Discard changes                                                                                                                                        |
-| N9   | `{list}` 的一筆；通知的開頭        | 樣本 {i}；樣本 {i}：                                                                     | Sample {i}；Sample {i}:                                                                                                                                        |
-| N10  | 內容太大                           | 這一筆的內容太大，沒有存入。請減少一些再試一次。                                         | This item's answer is too large and was not saved. Shorten it and try again.                                                                                   |
-| N11  | 兼任的人，還沒送出                 | 你在這個任務也負責審核或管理，這一筆送出之後就不能再改。                                 | You also review or manage this task, so you can't change this item after you submit it.                                                                        |
-| N12  | 兼任的人，已送出                   | 這一筆已經送出，不能再改，因為你在這個任務看得到或看過其他人的答案。有錯會在審核時修正。 | This item has been submitted and can't be changed, because you can see, or have seen, other people's answers in this task. Any mistake is corrected in review. |
-| N13  | 只能看時，選到的標籤，只給讀螢幕   | 已選取                                                                                   | Selected                                                                                                                                                       |
+| 編號 | 位置                               | 中文                                                                                     | 英文                                                                                                                                                                             |
+| :--- | :--------------------------------- | :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N1   | 已送出，也是「儲存草稿」停用的原因 | 這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。                               | This item has been submitted. To change it, edit your answer and press “Submit” again.                                                                                           |
+| N2   | 不是他的了；答案對不上新的設定     | 剛才的內容沒有存入。（決定 3）                                                           | Your latest input was not saved.                                                                                                                                                 |
+| N3   | 回合已經結束                       | 這一回合已經結束，不能再修改或送出。（決定 4）                                           | This round has ended. You can no longer change or submit this item.                                                                                                              |
+| N4   | 不確定有沒有存入                   | 沒有收到回應，不確定有沒有存入。你填的內容還在，請再按一次。                             | No response, so it may not have been saved. Your input is still here. Please try again.                                                                                          |
+| N5   | 內容不合規則                       | 這一項的內容不符合任務設定，沒有存入。                                                   | This answer does not match the task settings and was not saved.                                                                                                                  |
+| N6   | 確認視窗，標題                     | 放棄還沒儲存的標記？                                                                     | Discard unsaved annotations?                                                                                                                                                     |
+| N7   | 確認視窗，內文                     | 還沒儲存的有 {n} 筆：{list}。關閉後這些內容就沒了。                                      | Unsaved items: {n} ({list}). They will be lost if you close this tab.（超過 5 筆時 {list} 後面加 ` and more`；只有 1 筆時最後一句是 `This will be lost if you close this tab.`） |
+| N8   | 確認視窗，按鈕                     | 取消；放棄變更                                                                           | Cancel；Discard changes                                                                                                                                                          |
+| N9   | `{list}` 的一筆；通知的開頭        | 樣本 {i}；樣本 {i}：                                                                     | Sample {i}；Sample {i}:                                                                                                                                                          |
+| N10  | 內容太大                           | 這一筆的內容太大，沒有存入。請減少一些再試一次。                                         | This item's answer is too large and was not saved. Shorten it and try again.                                                                                                     |
+| N11  | 兼任的人，還沒送出                 | 你在這個任務也負責審核或管理，這一筆送出之後就不能再改。                                 | You also review or manage this task, so you can't change this item after you submit it.                                                                                          |
+| N12  | 兼任的人，已送出                   | 這一筆已經送出，不能再改，因為你在這個任務看得到或看過其他人的答案。有錯會在審核時修正。 | This item has been submitted and can't be changed, because you can see, or have seen, other people's answers in this task. Any mistake is corrected in review.                   |
+| N13  | 只能看時，選到的標籤，只給讀螢幕   | 已選取                                                                                   | Selected                                                                                                                                                                         |
 
 ## 原型沒有的新東西
 

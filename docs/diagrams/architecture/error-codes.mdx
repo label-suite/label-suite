@@ -184,7 +184,7 @@ updatedAt: '2026-12-23'
 | :--- | :--- | :--- | :--- |
 | `ANNOTATION_INVALID` | `400` | `annotation.invalid` | `check_answer`：作答不符合設定或題目，或送出時還沒完成；`errors` 列出每一個位置與規則代碼 |
 | `ANNOTATION_VERSION_CONFLICT` | `409` | `annotation.version_conflict` | 鎖住名額之後，內容不同而修訂記號不是現在的 |
-| `ANNOTATION_ROUND_CLOSED` | `409` | `annotation.round_closed` | 那一次執行不再進行，或同一筆已屬於新的一輪 |
+| `ANNOTATION_ROUND_CLOSED` | `409` | `annotation.round_closed` | 那一次執行不再進行，新的還沒開始 |
 | `ANNOTATION_SUBMISSION_FINAL` | `409` | `annotation.submission_final` | 那一筆已經送出，而同一個人從第一次送出到現在，在這個任務有過啟用中的審核員或專案負責人角色：存草稿，或送出不同的內容。訊息只說這一筆已經送出、不能再改 |
 | `ANNOTATION_ALREADY_SUBMITTED` | `409` | `annotation.already_submitted` | 只有存草稿：那一筆已經送出 |
 | `ANNOTATION_REQUEST_TOO_LARGE` | `413` | `annotation.request_too_large` | body 超過 5 MiB |
