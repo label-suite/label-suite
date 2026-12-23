@@ -244,8 +244,10 @@
 
 ## 13. 畫面對照
 
-- [ ] 13.1 校正 `style-map.json` 的 `data-testid`，對照基本資料的編輯。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/dataset-classify/style-map.json` 結束碼不是 2，輸出的差異都登記在 ui 的兩張例外表；沒有登記的先修 [@frontend-developer]
+- [x] 13.1 校正 `style-map.json` 的 `data-testid`，對照基本資料的編輯。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/dataset-classify/style-map.json` 結束碼不是 2，輸出的差異都登記在 ui 的兩張例外表；沒有登記的先修 [@frontend-developer]
+  - 證據：`compare-prototype-impl.mjs` 結束碼 0：9 個元素、0 處未登記差異、17 個已登記例外；先前量到欄位預覽表沒有外框，已修（`0ea5e0dbb`）
 - [ ] 13.2 以瀏覽器逐列核對 ui §版面與控制項對照：第二步對[核可圖](https://claude.ai/artifact/MuKDcBvXmhYNnUxbt4xmVc)，任務詳情與發布對[補圖](https://claude.ai/artifact/WRAYTdH8zCGn3Fm1NMQUoo)，寬度 1440、768、390，再加深色。新增 `e2e/task-management/task-dataset-look.spec.ts` 量得到的預期（位置、token、不左右捲）。驗證：該檔通過；每一列寫出相符、已核可例外或待維護者確認 [@frontend-developer]
+  - 進度：每一列的結果在 `ui-design.md` §逐列核對結果；核對時修了分類表、審查表單、千分位與兩種說明的樣子（`279c39915`）、檔名（`31d6560df`）；只差改過的 `task-dataset-look.spec.ts` 在 CI 51336645215 通過
 
 ## 14. 整體檢查
 
@@ -282,5 +284,5 @@
 ## Workflow follow-up
 
 - `acceptance-verifier` 寫 `acceptance.md`，03-02-S254 記「部分驗證」，交給 #1338、#1279、#778、#1228、#1258；#778 的移交另含「換檔後預標記和標記設定對不上時怎麼顯示」（clarification Q4）。
-- `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14、W16 開確認單。
+- `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14、W16、W17 開確認單。
 - `acceptance.md` 的未決事項要列：平台以自己數的總筆數拒絕抽樣筆數（`samplingValue` 的 `out_of_range`）時，回應沒有那個筆數，畫面仍寫這一頁算的總筆數；要改得先改契約（主 session 2026-12-23：本單照現況）。
