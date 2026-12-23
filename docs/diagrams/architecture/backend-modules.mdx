@@ -124,6 +124,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 45 | `task_work_interval` | work | task |
 | 46 | `task_creation_request` | task | task |
 | 47 | `task_member_invitation` | task | task |
+| 48 | `task_run_item_text`（規劃中） | run | task |
 
 `user_deletion_request` 歸 `account`，由帳號刪除寫入；`ai_runs`、`ai_run_events` 兩張在字典是「提案」，歸屬未決，見 [§待決](#待決) 第 2 列；表中先照字典的分組放。
 
@@ -3788,6 +3789,66 @@ sequenceDiagram
   R-->>C: write 的值
 ```
 
+### 04-01 標記清單的搜尋與處理狀況（規劃中）
+
+標記員的清單多文本摘要、最後動作與搜尋。沒有新的端點，都在 `listAnnotationItems`。
+
+- **摘要與搜尋的字**：純函式 `item_summary.py` 是選欄位、取文字的唯一實作，一次給畫面的摘要，一次給搜尋比對的字。只點名編號、用途是輸入的欄位與指定成清單標題的背景欄位；用途是輸出、沒有用途與受保護的欄位不會被問到。
+- **發布時寫下**：`RunTextWriter` 在發布的同一個交易替每一筆寫一列 `task_run_item_text`；失敗就整個發布退回。
+- **搜尋**：資料庫只在自己受派的那幾筆裡比對文字；完成狀態的字、依裝置時區寫的完成時間、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。這一次執行的文字不齊時丟錯，不少找。
+- **最後動作**：只問標記歷程的 `HistoryReader.activity`，標記員只得到自己的動作。
+- **不外露**：存著的字不進任何回應與紀錄；搜尋看不到的內容和搜尋不存在的詞，結果相同。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Service | `service/item_search.py`、`service/run_texts.py` | `ItemSearch`；`RunTextWriter` |
+| 純函式 | `item_summary.py`、`search_rules.py` | 摘要與搜尋的字；比對、時間與切頁 |
+| Repository | `repository/run_texts.py`、`repository/annotator_share.py` | 文字的寫入與比對；自己那一份 |
+| Models | `models/run_item_texts.py` | `TaskRunItemText` |
+
+```mermaid
+classDiagram
+  direction LR
+  class AnnotationItemService {
+    <<service>>
+  }
+  class ItemSearch {
+    <<service>>
+  }
+  class RunTextWriter {
+    <<service>>
+  }
+  class ItemTextReader {
+    <<service>>
+  }
+  class RunTextRepository {
+    <<repository>>
+  }
+  class AnnotatorShareRepository {
+    <<repository>>
+  }
+  AnnotationItemService --> ItemSearch
+  AnnotationItemService --> ItemTextReader
+  ItemSearch --> RunTextRepository
+  ItemSearch --> AnnotatorShareRepository
+  RunTextWriter --> ItemTextReader
+  RunTextWriter --> RunTextRepository
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as AnnotationItemService
+  participant F as ItemSearch
+  participant DB
+  C->>S: 搜尋字串、時區、狀態、頁次
+  S->>F: 自己那一份
+  F->>DB: 字裡有的那幾筆；位置、狀態、送出時間
+  F-->>S: 這一頁與總筆數
+  S->>DB: 這一頁的編號、摘要、最後動作
+  S-->>C: 一頁
+```
+
 ### 標記作業資料
 
 03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布的寫入見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)，作答與審核的寫入由各自的功能接上；目前另外用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
@@ -5215,6 +5276,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記清單的搜尋與處理狀況（規劃，待實作後依程式校正）：比對的字在發布時整理好存下來；比對只看自己受派的；最後動作只經標記歷程（[§04-01 標記清單的搜尋與處理狀況（規劃中）](#04-01-標記清單的搜尋與處理狀況規劃中)） | 清單沒有摘要與搜尋 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

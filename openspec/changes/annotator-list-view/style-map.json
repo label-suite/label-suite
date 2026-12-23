@@ -1,0 +1,147 @@
+{
+  "views": [
+    {
+      "name": "清單 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T014"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('審核流程') >> role=link"
+          }
+        ],
+        "path": "/annotation/annotation-list"
+      },
+      "elements": [
+        {
+          "name": "狀態篩選",
+          "prototype": "#statusFilter",
+          "frontend": "[data-testid=annotation-toolbar] >> select"
+        },
+        {
+          "name": "搜尋框",
+          "prototype": "#searchInput",
+          "frontend": "[data-testid=annotation-toolbar] >> [type=search]"
+        },
+        {
+          "name": "文本摘要",
+          "prototype": "#sampleRows >> .text-snippet-content >> nth=0",
+          "frontend": "[data-testid=summary-text] >> nth=0"
+        },
+        {
+          "name": "最後動作",
+          "prototype": ".history-action-badge >> nth=0",
+          "frontend": "[data-testid=last-action] >> nth=0"
+        },
+        {
+          "name": "最後活動時間",
+          "prototype": "[data-testid=list-summary-last-activity] >> nth=0",
+          "frontend": "[data-testid=last-active-at] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "font-family": "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "清單 375",
+      "width": 375,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T014"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('審核流程') >> role=link"
+          }
+        ],
+        "path": "/annotation/annotation-list"
+      },
+      "elements": [
+        {
+          "name": "狀態篩選（手機）",
+          "prototype": "#statusFilter",
+          "frontend": "[data-testid=annotation-toolbar] >> select"
+        },
+        {
+          "name": "搜尋框（手機）",
+          "prototype": "#searchInput",
+          "frontend": "[data-testid=annotation-toolbar] >> [type=search]"
+        },
+        {
+          "name": "文本摘要（手機）",
+          "prototype": "#sampleRows >> .text-snippet-content >> nth=0",
+          "frontend": "[data-testid=summary-text] >> nth=0"
+        },
+        {
+          "name": "最後動作（手機）",
+          "prototype": ".history-action-badge >> nth=0",
+          "frontend": "[data-testid=last-action] >> nth=0"
+        },
+        {
+          "name": "最後活動時間（手機）",
+          "prototype": "[data-testid=list-summary-last-activity] >> nth=0",
+          "frontend": "[data-testid=last-active-at] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "font-family": "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "長的摘要 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-list.html?task_id=T010&run_type=official_run"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('實體與關係') >> role=link"
+          }
+        ],
+        "path": "/annotation/annotation-list"
+      },
+      "elements": [
+        {
+          "name": "展開全文",
+          "prototype": ".text-snippet-toggle >> nth=0",
+          "frontend": "[data-testid=summary-toggle] >> nth=0"
+        }
+      ]
+    }
+  ]
+}
