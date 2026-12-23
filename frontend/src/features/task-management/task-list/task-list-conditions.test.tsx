@@ -292,6 +292,35 @@ describe("權限重查的結果只對當時的條件有效", () => {
     expect(asked()).toEqual(["draft", "draft", "completed", "draft", "completed"]);
   });
 
+  it("rechecks at the new conditions while the catalog still holds its refusal", async () => {
+    let closed = false;
+    serveByStatus(() => (closed ? viewDenied() : listing("還看得到")));
+    // The catalog was read once, so its later refusal stays beside the old names.
+    server.use(
+      http.get(CATALOG_URL, () =>
+        closed ? viewDenied() : HttpResponse.json(catalogBody(CATALOG_ZH)),
+      ),
+    );
+    const user = userEvent.setup();
+    const first = renderTaskList();
+    await screen.findByRole("link", { name: "還看得到" });
+    first.unmount();
+
+    // The first recheck gets no answer from the platform.
+    closed = true;
+    let down = true;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody())),
+      listHandler(() => (down ? taskErrorResponse("DATABASE_UNAVAILABLE", 503) : viewDenied())),
+    );
+    renderTaskList({ client: first.client });
+    await screen.findByText(FAILED);
+
+    down = false;
+    await user.selectOptions(statusFilter(), "completed");
+    expect(await screen.findByText("access denied")).toBeVisible();
+  });
+
   it("shows no permission when the new conditions are refused as well", async () => {
     let closed = false;
     serveByStatus((_status, n) => (n === 1 || closed ? viewDenied() : listing("還看得到")));

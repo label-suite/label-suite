@@ -351,16 +351,21 @@ describe("never draws a page under another tab's address", () => {
       expect(tabUrls()).toEqual([list("q=one"), list("")]);
     });
 
-    it("an open refused because eight tabs have unsaved work", async () => {
-      openAt(list("unsaved=1&task=1"));
-      for (const task of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
-        if (task !== "1") {
+    // Without a task the refused address differs from the tab's by its view alone, so
+    // only the navigation back still to come tells that the page may not be drawn.
+    it.each([
+      ["of eight tasks", "task", (value: string) => `list ${value} -`],
+      ["without a task", "q", (value: string) => `list - ${value}`],
+    ])("an open refused because eight lists %s have unsaved work", async (_name, key, title) => {
+      openAt(list(`unsaved=1&${key}=1`));
+      for (const value of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
+        if (value !== "1") {
           await go(DASHBOARD_HREF);
-          await go(list(`unsaved=1&task=${task}`));
+          await go(list(`unsaved=1&${key}=${value}`));
         }
-        await screen.findByRole("heading", { name: `list ${task} -` });
+        await screen.findByRole("heading", { name: title(value) });
         await typeDraft("x");
-        if (task === "2") {
+        if (value === "2") {
           // The dashboard's tab has no unsaved work; it only made room for the second list.
           await userEvent.click(screen.getByRole("button", { name: "關閉 儀表板" }));
         }
@@ -371,7 +376,7 @@ describe("never draws a page under another tab's address", () => {
 
       await clickSidebarLink();
       await expectNewPage(box, before + 1);
-      expect(url()).toBe(list("unsaved=1&task=8"));
+      expect(url()).toBe(list(`unsaved=1&${key}=8`));
       expect(tabUrls()).toEqual(open);
     });
 
