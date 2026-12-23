@@ -6,6 +6,7 @@ What annotators did is written straight to the tables until #1317 can submit it.
 
 import io
 import logging
+import tracemalloc
 from collections.abc import Callable
 from typing import Any
 
@@ -16,7 +17,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.modules.dataset.service import public_values
 from app.modules.task.models import TaskRunItem
+from app.modules.task.service.item_texts import ItemTextReader
 from tests.factories.datasets import source_file
 from tests.support.annotation_list import (
     DRAFT,
@@ -35,6 +38,7 @@ from tests.support.annotation_workspace import (
     add_workspace,
     hand_over,
 )
+from tests.support.frozen_settings import settings_of
 from tests.support.leak_scan import sent_statements
 from tests.support.publications import add_ready_task, published
 from tests.support.task_list import Role, sign_in
@@ -168,6 +172,31 @@ async def test_a_long_page_is_read_in_batches_and_keeps_its_order(
     assert [row["summary"] for row in page["items"]] == [f"text {n}" for n in range(1, 51)]
     assert [row["position"] for row in page["items"]] == list(range(1, 51))
     assert len([each for each in sent if "public_payload" in each]) == 3
+
+
+async def test_a_page_never_holds_its_items_decoded_at_once(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """A page of the largest items does not fit in the memory of the back end (#1279 task 4.7)."""
+    records = [{"text": [1] * 20_000} for _ in range(20)]
+    mine = await add_workspace(client, account_db, [source_file(records, public=["text"])])
+    config = settings_of({"text": "input"})
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        values = await public_values(account_db, mine.task.items[:1], ["text"])
+        one = tracemalloc.get_traced_memory()[0] - before
+        del values
+        tracemalloc.reset_peak()
+        before = tracemalloc.get_traced_memory()[0]
+        found = await ItemTextReader(account_db).queue_summaries(config, mine.task.items, "en")
+        peak = tracemalloc.get_traced_memory()[1] - before
+    finally:
+        tracemalloc.stop()
+
+    assert {summary.text for summary in found.values()} == {"20000 items"}
+    assert len(found) == 20
+    assert peak < 5 * one
 
 
 async def test_what_is_marked_is_not_in_the_queue(

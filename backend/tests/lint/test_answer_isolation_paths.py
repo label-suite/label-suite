@@ -2,7 +2,7 @@
 
 ``critical-coverage.json`` lists the files of the item "answer-isolation" by hand, and a list by
 hand is forgotten (spec ci-quality-gates "漏列讀內容的檔案時失敗", #1279). This check finds the
-files in the program with ``ast``: those that name the model of the protected half, the two
+files in the program with ``ast``: those that name the model of the protected half, the
 functions that read public values, or the column of the answers. A new one fails here until it is
 listed, and the coverage job then measures it.
 """
@@ -18,7 +18,13 @@ APP = ROOT / "backend" / "app"
 LIST = ROOT / "critical-coverage.json"
 
 READS = frozenset(
-    {"DatasetItemPrivate", "public_values", "is_public_in_every_record", "answer_payload"}
+    {
+        "DatasetItemPrivate",
+        "public_values",
+        "iter_public_values",
+        "is_public_in_every_record",
+        "answer_payload",
+    }
 )
 """What a file has to name to read an item's content or an answer."""
 

@@ -6,7 +6,6 @@ it into a question. Every list of a run's items goes through ``labels`` (#773, t
 settings, so a column that must not be shown never gets here.
 """
 
-import asyncio
 import uuid
 from collections.abc import Mapping, Sequence
 from itertools import batched
@@ -28,7 +27,7 @@ from app.modules.task.task_settings_rules import StoredSettings
 __all__ = ["ItemTextReader"]
 
 _ITEMS_AT_ONCE = 20
-"""How many items are held decoded at a time; one takes up to 1 MB."""
+"""How many items one statement reads."""
 
 
 class ItemTextReader:
@@ -73,8 +72,8 @@ class ItemTextReader:
     ) -> Mapping[uuid.UUID, ItemSummary]:
         """Return the summary of each item for an annotator, who never sees an ``id`` in it.
 
-        The items are read and summed up a few at a time, because a page of the largest ones
-        does not fit in memory at once.
+        Each item is summed up before the next one is decoded, because a page of the largest
+        ones does not fit in memory at once.
 
         Args:
             config: The settings frozen for the run's cycle.
@@ -88,21 +87,14 @@ class ItemTextReader:
             Exception: Whatever the read raises, unchanged.
         """
         columns = summary_columns(config, allow_id=False)
-
-        def sum_up(
-            values: Mapping[uuid.UUID, Mapping[str, object]],
-        ) -> dict[uuid.UUID, ItemSummary]:
-            return {
-                item_id: summarise(config, each, locale, allow_id=False)
-                for item_id, each in values.items()
-            }
-
         if not columns:
-            return sum_up(dict.fromkeys(item_ids, {}))
+            return {item_id: summarise(config, {}, locale, allow_id=False) for item_id in item_ids}
         found: dict[uuid.UUID, ItemSummary] = {}
         for some in batched(item_ids, _ITEMS_AT_ONCE):
-            values = await dataset_service.public_values(self._db, some, columns)
-            found |= await asyncio.to_thread(sum_up, values)
+            async for item_id, values in dataset_service.iter_public_values(
+                self._db, some, columns
+            ):
+                found[item_id] = summarise(config, values, locale, allow_id=False)
         return found
 
     async def content(

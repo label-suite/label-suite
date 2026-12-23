@@ -26,7 +26,11 @@ from app.modules.dataset.service.drafts import DatasetDraftService, DiscardedFil
 from app.modules.dataset.service.importing import DatasetImportService, ImportContext
 from app.modules.dataset.service.lineage import VersionLineage, version_lineage
 from app.modules.dataset.service.public_columns import is_public_in_every_record
-from app.modules.dataset.service.public_values import NumberText, public_values
+from app.modules.dataset.service.public_values import (
+    NumberText,
+    iter_public_values,
+    public_values,
+)
 from app.modules.dataset.service.sealing import (
     DatasetSealingService,
     SealContext,
@@ -73,6 +77,7 @@ __all__ = [
     "StoredFiles",
     "UploadedFile",
     "is_public_in_every_record",
+    "iter_public_values",
     "public_values",
     "sealed_version",
     "version_item_count",
