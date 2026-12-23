@@ -80,7 +80,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 檔案：`AL/use-annotation-list.ts`、`AL/use-annotation-list.test.tsx`、`AL/annotation-list-card.test.tsx`、`APP/list-pages-stay.test.tsx`。
 
 - [x] 6.1 `list-pages-stay.test.tsx` 加標記清單：「換頁時保留目前的列」（資訊卡沒有重讀，焦點在目前頁碼）、「換任務時顯示載入中」（從挑任務點 A，焦點在 A 的名稱）。`annotation-list-card.test.tsx` 那一則改成假外殼不拿下頁面，落點不變 [@frontend-developer]
-- [ ] 6.2 `use-annotation-list.ts` 的 `areaOf` 用 `useKeepsOldRows`（3.2）：不能留時是載入中，只有真的回來的答案才能說空的；有列照舊保留並標示忙碌。測試 `use-annotation-list.test.tsx`「原來是空的時換條件顯示載入中」 [@frontend-developer]
+- [x] 6.2 `use-annotation-list.ts` 的 `areaOf` 用 `useKeepsOldRows`（3.2）：不能留時是載入中，只有真的回來的答案才能說空的；有列照舊保留並標示忙碌。測試 `use-annotation-list.test.tsx`「原來是空的時換條件顯示載入中」 [@frontend-developer]
 
 ## 7. 任務詳情
 
