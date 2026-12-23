@@ -3797,58 +3797,31 @@
       "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
     },
     {
-      "id": "03-03-S410",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
-    },
-    {
       "id": "03-03-S411",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+      "owner": "integration",
+      "status": "partial",
+      "issue": 1312,
+      "note": "The membership-audit-events change (#1310) verifies (1), (4), (5) and (6); only (2) sending an invitation again and (3) its expiry after seven days are open, and #1312 builds and verifies both. Integration owns it because only the database can show that no event was written; the front-end test verifies that cancelling sends no request."
     },
     {
       "id": "03-03-S412",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
-    },
-    {
-      "id": "03-03-S413",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
-    },
-    {
-      "id": "03-03-S414",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+      "owner": "integration",
+      "note": "The integration test verifies that nothing changes when the event cannot be written; integration owns it because the rollback is in the database. The front-end test verifies the sentence, the member and the focus."
     },
     {
       "id": "03-03-S259",
-      "status": "partial",
-      "issue": 1310,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1310 writes the audit events of archiving and member changes."
-    },
-    {
-      "id": "03-01-S79",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+      "owner": "integration",
+      "note": "The integration test verifies the two records and that only the last change is in any answer; integration owns it because the records can only be read in the database. The e2e test verifies the screen."
     },
     {
       "id": "03-01-S80",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+      "owner": "integration",
+      "note": "The integration test verifies that a refused deletion leaves no event; integration owns it because only the database can show that. The front-end test verifies that cancelling sends no request."
     },
     {
       "id": "03-01-S81",
-      "status": "moved",
-      "issue": 1310,
-      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+      "owner": "integration",
+      "note": "The integration test verifies that the task stays unarchived when the event cannot be written; integration owns it because the rollback is in the database. The front-end test verifies the sentence and that the task stays in the list."
     },
     {
       "id": "03-03-S415",

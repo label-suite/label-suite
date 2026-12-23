@@ -2210,6 +2210,43 @@
         ]
       },
       "problems": []
+    },
+    {
+      "name": "half a surrogate pair in every text a person writes",
+      "draft": true,
+      "bypassReasonRequired": false,
+      "emptyListsAllowed": true,
+      "expectedDimensions": {},
+      "expectedOutputs": null,
+      "payload": {
+        "outputs": [
+          {
+            "kind": "single_label",
+            "value": { "paths": [["a\ud800"]] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "entity_recognition",
+            "value": { "spans": [{ "label": "ORG", "text": "a\ud800" }] },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          {
+            "kind": "free_text",
+            "value": { "text": "a\ud800" },
+            "bypassed": false,
+            "bypass_reason": ""
+          },
+          { "kind": "multi_label", "value": null, "bypassed": true, "bypass_reason": "a\ud800" }
+        ]
+      },
+      "problems": [
+        { "code": "invalid_shape", "position": "outputs.0.value.paths.0" },
+        { "code": "invalid_shape", "position": "outputs.1.value.spans.0" },
+        { "code": "invalid_shape", "position": "outputs.2.value.text" },
+        { "code": "invalid_shape", "position": "outputs.3.bypass_reason" }
+      ]
     }
   ],
   "sameEntry": [

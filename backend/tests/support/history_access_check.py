@@ -32,7 +32,7 @@ CLASS = "HistoryRepository"
 PARTS: Mapping[PurePosixPath, tuple[frozenset[str], frozenset[str]]] = {
     TASK / "service" / "history_writer.py": (
         frozenset({CLASS}),
-        frozenset({"append", "frozen_configs", "last_event_nos", "lock_units", "member_role"}),
+        frozenset({"add_events", "frozen_configs", "last_event_nos", "lock_units", "member_role"}),
     ),
     READER: (
         frozenset({CLASS, "UnitRow"}),

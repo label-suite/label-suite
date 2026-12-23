@@ -36,7 +36,12 @@ from app.modules.task.models import (
 from app.modules.task.work_states import RunType
 from tests.factories.accounts import add_user
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership, add_task
-from tests.support.trial_rounds import add_official_run, add_trial_round
+from tests.support.bound_dataset import bind_dataset
+from tests.support.trial_rounds import (
+    add_official_run,
+    add_trial_round,
+    close_current_cycle,
+)
 
 __all__ = [
     "AT",
@@ -49,6 +54,7 @@ __all__ = [
     "add_person",
     "add_scene",
     "add_slot_on",
+    "add_two_rounds",
     "answer",
     "marker",
     "membership_status",
@@ -221,6 +227,23 @@ async def add_scene(
     return HistoryScene(
         task_id, run.run_id, (run.slots[0], other), annotators, reviewer, arbiter, leader
     )
+
+
+async def add_two_rounds(db: AsyncSession) -> tuple[HistoryScene, HistoryScene]:
+    """Add a revealed round and one of the next cycle, on the same item with the same people.
+
+    An item is in one run of a cycle at most, so it only comes again after the task went back to
+    draft, and only when every cycle publishes the task's own dataset.
+    """
+    task_id = await add_history_task(db)
+    await bind_dataset(db, task_id, rows=2)
+    first = await add_scene(db, revealed=True, task_id=task_id)
+    await close_current_cycle(db, task_id)
+    second = await add_scene(db, people=first)
+    slots = [await db.get_one(TaskAnnotationAssignment, s.slots[0]) for s in (first, second)]
+    assert slots[0].dataset_item_id == slots[1].dataset_item_id
+    assert slots[0].task_run_id != slots[1].task_run_id
+    return first, second
 
 
 async def add_slot_on(db: AsyncSession, slot_id: uuid.UUID, holder: uuid.UUID | None) -> uuid.UUID:

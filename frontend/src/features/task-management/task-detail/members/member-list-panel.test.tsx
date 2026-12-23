@@ -5,9 +5,10 @@
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import { TASK_ID } from "../task-detail-fixtures.test-helper";
@@ -19,11 +20,13 @@ import {
   memberError,
   memberRow,
   memberUrl,
+  overviewData,
   renderMembers,
   reviewerRow,
 } from "./member-fixtures.test-helper";
 import { MemberListPanel } from "./member-list-panel";
 import { useMemberActions } from "./use-member-actions";
+import { useMemberList } from "./use-member-list";
 import { useMemberListParams } from "./use-member-list-params";
 
 function Panel({ rows, notify }: { rows: TaskMemberData[]; notify: () => void }) {
@@ -48,6 +51,30 @@ function setup(rows: TaskMemberData[]) {
   const view = renderMembers(<Panel rows={rows} notify={notify} />);
   return { ...view, notify };
 }
+
+/** The panel over a real overview read, so a refetch of the list shows as a request. */
+function ReadingPanel({ notify }: { notify: () => void }) {
+  const actions = useMemberActions(TASK_ID);
+  const pages = useMemberListParams();
+  const read = useMemberList(TASK_ID, pages);
+  if (read.overview === null) return null;
+  return (
+    <MemberListPanel
+      taskId={TASK_ID}
+      members={read.overview.members}
+      paging={false}
+      pages={pages}
+      canManageMembers
+      actions={actions}
+      notify={notify}
+      onAccessLoss={vi.fn()}
+    />
+  );
+}
+
+afterEach(async () => {
+  await changeInterfaceLanguage("zh-TW");
+});
 
 const HUA = memberRow({ name: "林小華" });
 
@@ -254,6 +281,129 @@ describe("MemberListPanel", () => {
     const bar = screen.getByRole("navigation", { name: "成員清單分頁" });
     expect(within(bar).getByText("每頁顯示")).toBeVisible();
     expect(within(bar).getByText("共 0 筆 · 第 1 / 1 頁")).toBeVisible();
+  });
+});
+
+describe("MemberListPanel 500 and cancel", () => {
+  const FAILURES = [
+    [
+      "zh-TW",
+      "操作失敗，請稍後再試。",
+      "停用林小華（標記員）",
+      "停用",
+      "移除林小華（標記員）",
+      "移除",
+    ],
+    [
+      "en",
+      "The action failed. Please try again later.",
+      /^Disable 林小華/,
+      "Disable",
+      /^Remove 林小華/,
+      "Remove",
+    ],
+  ] as const;
+
+  describe.each(FAILURES)(
+    "%s",
+    (language, sentence, disableName, disableConfirm, removeName, removeConfirm) => {
+      /** Renders the panel over a counted overview read and waits until the rows are there. */
+      async function ready() {
+        await changeInterfaceLanguage(language);
+        impactHandler(() => HttpResponse.json(envelope(impactData())));
+        const reads = vi.fn();
+        server.use(
+          http.get(memberUrl("task-member-overview"), () => {
+            reads();
+            return HttpResponse.json(envelope(overviewData([leaderRow(), HUA])));
+          }),
+        );
+        const notify = vi.fn();
+        const view = renderMembers(<ReadingPanel notify={notify} />);
+        await screen.findByRole("button", { name: removeName });
+        return { ...view, notify, reads };
+      }
+
+      it(`[03-03-S412] a 500 on 停用 says the action failed, keeps the member and the focus (${language})`, async () => {
+        server.use(
+          http.put(memberUrl(`task-membership-statuses/${HUA.id}`), () =>
+            memberError(500, "INTERNAL_ERROR"),
+          ),
+        );
+        const { user, notify, reads } = await ready();
+        const before = reads.mock.calls.length;
+        const trigger = screen.getByRole("button", { name: disableName });
+
+        await user.click(trigger);
+        const dialog = await screen.findByRole("alertdialog");
+        await user.click(within(dialog).getByRole("button", { name: disableConfirm }));
+
+        await waitFor(() => {
+          expect(notify).toHaveBeenCalledWith(
+            expect.objectContaining({ variant: "error", message: sentence }),
+          );
+        });
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+        expect(screen.getByRole("button", { name: removeName })).toBeVisible();
+        expect(reads.mock.calls.length).toBe(before);
+        expect(document.body.textContent).not.toMatch(/CANARY-/);
+      });
+
+      it(`[03-03-S412] a 500 on 移除 says the action failed, keeps the member and the focus (${language})`, async () => {
+        server.use(
+          http.delete(memberUrl(`task-memberships/${HUA.id}`), () =>
+            memberError(500, "INTERNAL_ERROR"),
+          ),
+        );
+        const { user, notify, reads } = await ready();
+        const before = reads.mock.calls.length;
+        const trigger = screen.getByRole("button", { name: removeName });
+
+        await user.click(trigger);
+        const dialog = await screen.findByRole("alertdialog");
+        await user.click(within(dialog).getByRole("button", { name: removeConfirm }));
+
+        await waitFor(() => {
+          expect(notify).toHaveBeenCalledWith(
+            expect.objectContaining({ variant: "error", message: sentence }),
+          );
+        });
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+        expect(screen.getByRole("button", { name: disableName })).toBeVisible();
+        expect(reads.mock.calls.length).toBe(before);
+        expect(document.body.textContent).not.toMatch(/CANARY-/);
+      });
+    },
+  );
+
+  it("[03-03-S411] cancelling the disable confirmation sends no status or remove request", async () => {
+    impactHandler(() => HttpResponse.json(envelope(impactData())));
+    const sent = vi.fn();
+    server.use(
+      http.put(memberUrl(`task-membership-statuses/${HUA.id}`), () => {
+        sent();
+        return HttpResponse.json(envelope({ ...HUA, status: "disabled" }));
+      }),
+      http.delete(memberUrl(`task-memberships/${HUA.id}`), () => {
+        sent();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { user } = setup([leaderRow(), HUA]);
+
+    await user.click(screen.getByRole("button", { name: "停用林小華（標記員）" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(sent).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "移除林小華（標記員）" })).toBeVisible();
   });
 });
 

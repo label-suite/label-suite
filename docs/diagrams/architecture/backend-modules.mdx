@@ -2240,7 +2240,7 @@ sequenceDiagram
 - **關鍵字**：service 的 `build_keyword_match` 依請求語言把關鍵字逐欄展開成 `KeywordMatch`（名稱的 `LIKE` 樣式、命中的狀態集合、命中的輸出類型集合）：狀態、標記階段（命中時展開成它的狀態）、「未建立清單」（命中時加 `draft`）與輸出類型各自比對內部值與該語言的顯示文字，不跨欄接字。repository 只組 `lower(name) LIKE :pattern ESCAPE '\'`、`status IN (...)` 與輸出類型條件的 `OR`；跳脫字元 `LIKE_ESCAPE` 定義在 repository，service 跳脫樣式時取用同一個。
 - **輸出類型**：名單在 `output_types.json`，依序列出每一種的 `key`、`group` 與兩種語言的名稱；`output_types.py` 在模組載入時讀檔並驗證（key 只含小寫字母與底線、不重複、兩種語言都有名稱、都登錄了 `iaa_metric`），不合就丟 `OutputTypeCatalogError`，服務起不來。每一種的作答形狀登錄在 `presentation` 與 `answer_rules`（`answer_formats.py` 的一張表說明哪一種形狀收哪幾項；沒有登錄也起不來。值是設定欄位名的規則，由 `output_settings_parts.py` 的 `check_answer_rules` 對照那一種自己宣告的欄位），只給檢查作答的 `answer_values.py` 用，不在任何回應裡。每一種的一致性指標與預設門檻登錄在 `iaa_metric`，寫法與檢查見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)。router 與 service 都經依賴 `get_output_type_catalog` 取名單，測試以 `app.dependency_overrides` 換成替身名單。「任務有某個輸出類型」的條件是「`config_payload` 的 `outputs` 子樹轉成文字後含 `"key"`」，兩種資料庫同一段 SQL。
 - **每列的兩個布林**：`canViewDetail` 照上方「一次判一頁任務的任務層格」一頁判一次。`TaskRoleReader.active_roles_by_task` 讀這一頁的生效角色，`Authorizer.task_cells(task.detail.view)` 讀一次格，再逐列呼叫 `TaskCells.allows`；這一頁沒有列時兩者都不讀。`canDelete` 是「草稿，而且呼叫者是系統管理員或同一份角色裡有專案負責人」，不讀矩陣。`MAX_TASK_LIST_LIMIT` 不大於 `MAX_TASK_IDS`，一頁的任務一次讀得完（`tests/unit/task/test_listing_limits.py` 守住）。讀成員身分或矩陣失敗時原樣往上傳，整個列表以 `500 INTERNAL_ERROR` 錯誤外層失敗，不把布林當成否。
-- **刪除**：只認系統角色與有效專案負責人，加上草稿狀態，不使用尚未啟用的 `task.delete`。`TaskArchiveService.archive` 先以成員異動與發布共用的 `lock_task` 鎖住任務（平台成員要是有效專案負責人，鎖到之後再確認一次，所以等待期間失去角色的人刪不掉；系統管理員只要任務沒封存），再以 `TaskRepository.archive_draft` 的一個條件式 `UPDATE` 封存（草稿、未封存），寫 `archived_at`、`archived_by_user_id` 與 `updated_at`（同一個 `now`，由 router 以 `utc_now()` 取得）。影響 1 列就 commit；沒鎖到或影響 0 列才由 `explain_refusal` 以 `find_for_archive` 重讀未封存的任務、以 `TaskRoleReader.active_roles` 重讀平台成員的角色，依「找不到、沒有角色也是找不到、無權限、狀態不允許」的順序丟 `NotFoundError`、`NotFoundError`、`TaskDeleteForbiddenError`、`TaskNotDraftError`；系統管理員跳過兩個角色判斷。任何例外都先 rollback 再原樣往上傳。不寫稽核。
+- **刪除**：只認系統角色與有效專案負責人，加上草稿狀態，不使用尚未啟用的 `task.delete`。`TaskArchiveService.archive` 先以成員異動與發布共用的 `lock_task` 鎖住任務（平台成員要是有效專案負責人，鎖到之後再確認一次，所以等待期間失去角色的人刪不掉；系統管理員只要任務沒封存），再以 `TaskRepository.archive_draft` 的一個條件式 `UPDATE` 封存（草稿、未封存），寫 `archived_at`、`archived_by_user_id` 與 `updated_at`（同一個 `now`，由 router 以 `utc_now()` 取得）。影響 1 列就 commit；沒鎖到或影響 0 列才由 `explain_refusal` 以 `find_for_archive` 重讀未封存的任務、以 `TaskRoleReader.active_roles` 重讀平台成員的角色，依「找不到、沒有角色也是找不到、無權限、狀態不允許」的順序丟 `NotFoundError`、`NotFoundError`、`TaskDeleteForbiddenError`、`TaskNotDraftError`；系統管理員跳過兩個角色判斷。任何例外都先 rollback 再原樣往上傳。**稽核**：影響 1 列之後、commit 之前，以 `AuditRecorder.record` 加一筆 `task.archived`（`event`，對象 `task`，不帶欄位），操作者是 `AuditActor.user(principal.user_id, principal.role)`、時間與 `archived_at` 同一個 `now`；沒鎖到、影響 0 列與任何錯誤都不寫，事件寫不進去時整筆 rollback、回 `500`。
 - **依賴**：service 在本模組內直接建構 `TaskRoleReader`，不經 `app.state`，也沒有新增的 `ignore_imports`。
 
 | 層 | 檔案 | 做什麼 |
@@ -2264,7 +2264,7 @@ classDiagram
   }
   class TaskArchiveService {
     <<service archiving.py>>
-    +__init__(db AsyncSession, *, roles TaskRoleReader, tasks TaskRepository | None, locks TaskMemberWriteRepository | None)
+    +__init__(db AsyncSession, *, roles TaskRoleReader, tasks TaskRepository | None, locks TaskMemberWriteRepository | None, recorder AuditRecorder | None)
     +archive(principal Principal, task_id UUID, now datetime) None
   }
   class TaskListService {
@@ -2383,6 +2383,7 @@ classDiagram
   TaskListService ..> PaginatedResponse
   TaskArchiveService --> TaskRepository : archive_draft、find_for_archive
   TaskArchiveService --> TaskMemberWriteRepository : lock_task
+  TaskArchiveService ..> AuditRecorder : record(task.archived)
   TaskArchiveService --> TaskRoleReader : 沒更新到列時 active_roles
   TaskArchiveService ..> TaskDeleteForbiddenError
   TaskArchiveService ..> TaskNotDraftError
@@ -2458,7 +2459,8 @@ sequenceDiagram
     Repo->>DB: UPDATE task SET archived_at, archived_by_user_id, updated_at WHERE id AND status = draft AND archived_at IS NULL
   end
   alt 影響 1 列
-    Service->>DB: commit（失敗時 rollback，500）
+    Service->>Service: AuditRecorder.record(task.archived，操作者與 now 同封存)
+    Service->>DB: commit（連同稽核事件；任一失敗時 rollback，500）
     Router-->>Client: 204（沒有 body；任務資料保留，不真的刪除）
   else 沒鎖到或影響 0 列（之後每一種錯誤都先 rollback）
     Service->>Repo: find_for_archive(task_id)
@@ -2631,7 +2633,7 @@ sequenceDiagram
 - **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不讀附件內容、不丟例外，問題全部收集後依契約的欄位順序回傳：任務名稱（去空白後不為空、不超過 `TASK_NAME_MAX_LENGTH` 個 code point）、第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `payload.config` 之後）、欄位用途（欄位名不為空、不超過 `COLUMN_NAME_MAX_LENGTH`，用途為輸入的個數等於輸入類型的 `inputFieldCount`）、清單標題是輸入或背景的欄位，或沒有用途而名稱是 `id` 的欄位（`check_list_title`，基本資料的儲存用同一個函式）、對話串的每個非空欄位都是欄位、每回合抽樣筆數至少是 1（宣告的總筆數不看；讀完檔案再和平台數的比，也要小於它）、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`，最後依組別是每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、各附件的副檔名在 `GUIDELINE_ATTACHMENT_EXTENSIONS` 裡而且不是 0 位元組（否則判格式不支援），不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（`location` 為 `body`、`field` 是從表單段開始以點串接的路徑、規則代碼與固定的英文訊息；附件以組別與序號指出，不回檔名）。
 - **寫入**：先配置任務、設定版本與指引版本三個 UUID。附件以 `UploadStorage.begin(guideline_scope(task_id))`（`task-guideline` 範圍、任務 ID 的十六進位）開一批，逐檔 `stage`（`GUIDELINE_ATTACHMENT_POLICY` 以檔頭判斷 PDF、PNG、JPEG、WebP，Markdown 要是不含 NUL 的 UTF-8，都只以有界的分段讀取）後 `publish`；內容與副檔名不符的附件全部收集後回 `400 TASK_CREATE_INVALID`（`upload_problem_code` 把超過位元組上限對到 `too_large`、其餘對到 `unsupported_format`），這一批檔案一起回復。上傳儲存的同步 I/O 都經 `anyio.to_thread`。接著在同一個交易依序寫 `task`（flush）、`task_config_version` 第 1 版、`task_guideline_version` 第 1 版（附件參照是 `object_key`、檔名、類型與位元組數，依上傳順序）、`task_membership`（建立者、`project_leader`、`active`）與 `task_creation_request`（`expires_at` 是 `now` 加 24 小時），commit 時才檢查兩個延後複合 FK；commit 成功才 `retain()`。失敗的分類照 `ProfileService._save`：commit 之前的任何失敗、`is_write_conflict` 成立、連線沒有失效的 `IntegrityError`，都 `rollback` 並 `UploadBatch.rollback()`，不留下只有一半的任務或沒人引用的附件；commit 途中連線失效（結果不明）只回復資料庫、保留檔案，因為資料可能已寫入。錯誤原樣往上傳，回 `500 INTERNAL_ERROR`。兩個同一次建立的重送同時到時，後寫入的那一個撞上 `uq_task_creation_request_user_id_idempotency_key`（PostgreSQL 等先到的交易結束；SQLite 在 `busy_timeout` 內等寫入鎖）：回復自己的寫入與檔案，重讀先寫入的那一列，依摘要回原本那一個（`200`）或 `409`。時間取自建構子注入的 `clock`（預設 `utc_now`），一次建立只取一次，五列與 `expires_at` 共用。
 - **設定的存法**：`config_payload` 依[候選資料表字典](./data-table-dictionary.mdx)的形狀：`outputs` 是依序的輸出類型 key 清單，每一種的片段放在 `output_configs`（`allow_bypass` 留在片段裡；`build_config_payload` 寫入時與 `stored_settings_of` 讀取時都經 `keep_always_on`，直接讀片段的程式不自己解釋這個鍵），另有 `categories`、`input_type`、`item_names`、`field_role_map`、`list_title`、`thread_field_map`、`row_source` 與 `dataset_record_count`；`content_digest` 是正規化 JSON 的 SHA-256。不把 `validate_task_config` 的文件原樣存進去，列表比對輸出類型時才只讀得到 key、讀不到片段裡的文字。
-- **不寫稽核**：建立者與建立時間就在 `task` 上，與刪除草稿任務一樣不寫 `audit_events`。
+- **不寫稽核**：建立者與建立時間就在 `task` 上，建立任務不寫 `audit_events`（封存才寫，見 [§03-01 任務列表](#03-01-任務列表)）。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -3327,6 +3329,7 @@ sequenceDiagram
 - **異動的序列化**：每個成員寫入先以一個條件式 `UPDATE task SET updated_at = :now WHERE id AND archived_at IS NULL AND EXISTS(呼叫者是有效專案負責人)` 鎖住任務（`TaskMemberWriteRepository.lock_task`）：PostgreSQL 是列鎖、SQLite 是寫入鎖，所以同一個任務的成員異動一次一個，「最後一位專案負責人」的判斷不會被並行的請求繞過；鎖到之後再以另一句讀一次呼叫者是不是有效專案負責人，因為 PostgreSQL 等鎖之後只重讀 `task` 那一列，`EXISTS` 仍看等鎖之前的成員資格，少了這一句，等鎖期間被移除的負責人仍能寫入；`task.updated_at` 因此前進，設定分頁拿著舊 revision 的儲存會得到 `409 TASK_SETTINGS_CONFLICT`。鎖不到時由 `explain_refusal` 回 `404` 或 `403`。接受邀請鎖同一列，條件只有未封存。
 - **成員資格的狀態**：`active` 與 `disabled` 互換，`active` 或 `disabled` 改成 `removed`，`removed` 不再改；任務角色寫入後不改。最後一位啟用中的專案負責人那一列的停用與移除回 `409`；本期只有建立者一位專案負責人，也不能再加。目標狀態與現況相同時不寫、直接回那一列。不在這個任務、已移除或不存在的識別碼一律 `404`。
 - **交接點**：停用與移除在 commit 之前，依序呼叫 `service/member_lapse.py` 的 `MEMBERSHIP_LAPSE_HANDLERS` 裡每一個處理器的 `release(db, lapse)`；`lapse` 是 `MembershipLapse`（任務、成員資格、任務角色、`disabled` 或 `removed`、時間）。處理器在同一個交易裡做自己的事（未送出的標記作業改未指派並作廢草稿、待審退回由系統重新分派），丟出例外就整筆 rollback。啟用不呼叫，重新啟用不取回任何作業。登錄的是標記員那一側的 `AnnotatorWorkRelease`，見 [§標記作業資料](#標記作業資料)；審核員那一側還沒有處理器。
+- **稽核**：五個成員的動作各寫一筆 `member.*`，都在鎖住任務之後、該寫入影響 1 列之後、commit 之前，以 `service/membership_events.py` 的 `MemberEventWriter.record` 呼叫 `AuditRecorder.record`：搜尋加入（`TaskMemberService.add`，在 `add_active` 與刪除對應邀請之後）寫 `member.added`；`set_status` 的條件式寫入影響 1 列時寫 `member.deactivated` 或 `member.activated`；`remove` 的 `mark_removed` 影響 1 列時寫 `member.removed`；受邀者接受（`TaskMemberInvitationService.accept`，邀請被消耗之後真的新增成員那一刻）寫 `member.added`，操作者是受邀者自己。對象是成員資格那一列（`target_type = task_membership`、`target_id` 是它的識別碼），`details` 只有 `user_id` 與 `task_role`，沒有姓名與 Email。狀態本來就相同、被擋下、取消、邀請的寄出、重寄、過期與移除、受邀者本來就有那個角色，都不寫。退回作業與移出名單是結果，不另寫。事件寫不進去時整筆 rollback，成員不變；鎖住任務之後 `set_status` 或 `mark_removed` 卻影響 0 列時丟 `LookupError`，同樣整筆 rollback、回 `500`。
 - **數字從哪裡來**：審核負荷、審核指派區塊、確認視窗的作業數都經 `service/workload.py` 的 `TaskWorkloadReader` Protocol（`open_work(db, task_id, membership_ids)`、`review_pools(db, task_id)`）；模組層常數 `TASK_WORKLOAD` 是 `RecordedWorkload`：未送出的標記作業數讀真實資料，審核的三個數字與三個池子是 0、不查詢，見 [§標記作業資料](#標記作業資料)。成員清單只對審核員讀數字，所以清單上的審核負荷仍是 0；確認視窗的 `openAnnotations` 是真實值。審核負荷的已指派一律是待審加已完成，不另存。
 - **審核名冊跟著變**：移除審核員在同一個交易刪掉他的名冊列；停用不動名冊列，有效名冊只算 `active` 的成員資格，所以停用即移出、重新啟用即恢復，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)。
 - **邀請**：還沒接受的邀請記在 `task_member_invitation`（一筆是一個任務、一個 Email、一個角色），不寫 `task_membership`；`task_membership.user_id` 維持必填，`membership_status` 的 `invited` 不寫入。Email 先正規化（`core.email_identity.normalize_email`）再驗格式。同一個任務、同一個 Email、同一個角色已有還沒接受的邀請，或那個 Email 的帳號已在這個任務持有那個角色（未移除），都是重複。寄信用 `MailService.send_now`，與使用者管理的設定密碼信同一個順序：唯讀的檢查結束交易，在沒有交易的時候寄一次，寄出才開新交易記下邀請（代碼只存雜湊）；寄送失敗什麼都不寫。部署沒有寄信服務時不嘗試寄、回 `409`。信件中英並列，只帶任務名稱、任務角色與連結，不帶任何標記內容或答案；連結是前端的登入頁加上邀請代碼。
@@ -3342,6 +3345,7 @@ sequenceDiagram
 | Router | `router/self_service.py` | `create_task_invitation_acceptance`、`get_task_role_summary`，依賴 `get_current_principal` |
 | Service | `service/member_reads.py` | `TaskMemberReads`：`overview`、`search`、`impact`（只讀；數字都讀 `workload.TASK_WORKLOAD`）；`member_data`、`is_last_leader` 組出一列成員 |
 | Service | `service/members.py` | `TaskMemberService(TaskMemberReads)`：`add`、`set_status`、`remove`、`remove_invitation`；每個異動先 `lock_task`，鎖不到以 `explain_refusal` 回 `404`／`403`；停用與移除依序 await `member_lapse.MEMBERSHIP_LAPSE_HANDLERS`（呼叫當下讀模組屬性）；目標狀態相同時 rollback 鎖、不寫 |
+| Service | `service/membership_events.py` | `MemberEventWriter.record`：把一次成員異動組成 `AuditEntry` 交給 `AuditRecorder.record`，不 flush、不 commit；`MemberAction` 是四個動作名稱 |
 | Service | `service/member_invitations.py` | `TaskMemberInvitationService`：`invite(grant, request)`（唯讀檢查 → rollback → `send_now` → 新交易鎖任務、寫邀請）、`accept(principal, token)` 回布林（router 包成 `TaskInvitationAcceptanceData`） |
 | Service | `service/member_directory.py` | 呼叫 `account` 三個公開函式的唯一一處；回本模組自己的 `MemberAccount` 值物件 |
 | Service | `service/member_lapse.py` | `MembershipLapse`、Protocol `MembershipLapseHandler`、`MEMBERSHIP_LAPSE_HANDLERS`（`(AnnotatorWorkRelease(),)`） |
@@ -3387,6 +3391,11 @@ classDiagram
     +set_status(grant AccessGrant, membership_id UUID, status str) TaskMemberData
     +remove(grant AccessGrant, membership_id UUID) None
     +remove_invitation(grant AccessGrant, invitation_id UUID) None
+  }
+  class MemberEventWriter {
+    <<service membership_events.py>>
+    +__init__(db AsyncSession, *, recorder AuditRecorder | None)
+    +record(action MemberAction, principal Principal, *, task_id UUID, membership_id UUID, user_id UUID, task_role TaskRole, now datetime) None
   }
   class TaskMemberInvitationService {
     <<service member_invitations.py>>
@@ -3457,6 +3466,9 @@ classDiagram
   TaskMemberService --> TaskMemberWriteRepository
   TaskMemberService --> MemberDirectory
   TaskMemberService --> TaskWorkloadReader
+  TaskMemberService --> MemberEventWriter : record
+  TaskMemberInvitationService --> MemberEventWriter : record
+  MemberEventWriter ..> AuditRecorder : record(member.*)
   TaskMemberService ..> MembershipLapseHandler : 停用、移除時
   RecordedWorkload ..|> TaskWorkloadReader
   TaskMemberInvitationService --> TaskInvitationRepository
@@ -3500,7 +3512,8 @@ sequenceDiagram
       else 已經是停用
         Service-->>Router: 那一列（rollback 鎖，不寫）
       else 停用
-        Service->>W: set_status(…, active → disabled)
+        Service->>W: set_status(…, active → disabled)（影響 1 列才往下，否則伺服器故障）
+        Service->>Service: MemberEventWriter.record(member.deactivated，操作者是專案負責人、對象是這一列)
         loop 每一個交接處理器（AnnotatorWorkRelease）
           Service->>H: release(db, MembershipLapse)
           Note over H,DB: 標記員：鎖住他受派的名額、草稿轉 abandoned、未提交的名額受派者改空值；其他角色不動
@@ -3577,9 +3590,12 @@ sequenceDiagram
       opt 0 列（任務已封存）
         Service-->>Client: 200 envelope（accepted 為假，rollback）
       end
+      Service->>Repo: delete(invitation)（0 列：已被移除或接受，rollback，accepted 為假）
       Service->>W: add_active(task, user, role)（已持有這個角色時不加）
-      Service->>Repo: delete(invitation)
-      Service->>DB: COMMIT
+      opt 真的新增了成員
+        Service->>Service: MemberEventWriter.record(member.added，操作者是受邀者自己)
+      end
+      Service->>DB: COMMIT（連同稽核事件；寫不進去時 rollback，500）
       Service-->>Client: 200 envelope（accepted 為真）
     end
   end
@@ -4432,7 +4448,7 @@ classDiagram
     +member_role(task_id, membership_id) TaskRole | None
     +frozen_configs(units) dict~UUID, dict~
     +last_event_nos(units) dict~UUID, int~
-    +append(write, units, last_nos) tuple~UUID~
+    +add_events(write, units, last_nos) tuple~UUID~
     +units_of_items(task_id, assignment_ids) list~UnitRow~
     +headers(units) list~EventHeader~
     +contents(event_ids) dict~UUID, EventContent~
@@ -4819,7 +4835,7 @@ backend/
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
 | `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。讀法的型別與實作在 `audit_summary.py`，由本檔重新匯出，呼叫端一律從 `app.core.audit` import。只 import `core` 的 `db`、`clock`、`envelope`、`permissions`、`audit_registry` 與 `audit_summary` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`reason`；`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`AuditSummaryReason`（四個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
 | `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
-| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資，以及任務狀態轉換的 `task.status_changed`：對象種類 `task`、一定帶任務，變更前後是 `status`，只接受五個狀態鍵，`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`、`trial_round_completed`、`returned_to_draft`、`official_run_completed`，兩欄都不是個資、沒有自由文字，與資料集定版的 `dataset_version.sealed`：事件、對象種類 `dataset_version`、一定帶任務，`details` 只有 `version_no`、`batch_count`、`item_count`）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
+| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資，以及任務狀態轉換的 `task.status_changed`：對象種類 `task`、一定帶任務，變更前後是 `status`，只接受五個狀態鍵，`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`、`trial_round_completed`、`returned_to_draft`、`official_run_completed`，兩欄都不是個資、沒有自由文字，與資料集定版的 `dataset_version.sealed`：事件、對象種類 `dataset_version`、一定帶任務，`details` 只有 `version_no`、`batch_count`、`item_count`；另有任務封存的 `task.archived`：事件、對象種類 `task`、一定帶任務、沒有欄位，與任務成員的 `member.added`、`member.deactivated`、`member.activated`、`member.removed`：事件、對象種類 `task_membership`、一定帶任務，`details` 只有 `user_id`（`max_length` 36）與 `task_role`（只接受 `project_leader`、`reviewer`、`annotator`），兩欄都不是個資）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」與「找出某個對象還留著個資的紀錄」都是只產生 SQL 敘述、不做 I/O 的函式，帳號刪除以它們當下清掉這個帳號的個資。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`；建構時 `retention_months` 小於 1、`batch_size` 不在 1～1000、`time_budget` 不為正就丟 `ValueError`）、`AuditPersonalDataPurge`（`run`，同步 `Session`；13 個月的界線取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；每批 commit 後才檢查預算，例外不接住）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`；`cutoff` 不帶時區或 `limit` 不在 1～1000 丟 `ValueError`）、`personal_data_of_target(target_type, target_id, limit)`（`Select`；某個對象還留著個資的紀錄 ID，依 `occurred_at`、`id` 由舊到新；`target_type` 或 `target_id` 不是 1～64 字元、`limit` 不在 1～1000 丟 `ValueError`）、`clear_personal_data(event_ids)`（`Update`；空集合、超過 1000 個或含非正整數丟 `ValueError`）、`MAX_BATCH_SIZE`（1000） |
 | `authz.py` | 第 3 步、`allows_system_role` 與 `TaskCells.allows` 呼叫同一個判格函式：版本列在、每個生效角色的格都在，而且至少一格「矩陣存的值為開，同時在 `PermissionSpec.ceiling`（PRD 上限）內」才算通過；上限外的格不論存的值都當關，所以角色設定把它打開也不生效。`Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳。`Authorizer.task_cells(key, db)` 讀一個任務層鍵在三個任務角色的格，回唯讀的 `TaskCells`（存的格與這個鍵的上限）；呼叫端再以這個請求已讀到的生效任務角色呼叫 `TaskCells.allows(roles, acting_role=None)` 得到布林，規則與第 3 步相同（沒有生效角色、作用角色不在其中、版本列不在、任一生效角色缺列，或取交集後全部為關都是否），一頁多個任務只讀一次矩陣；鍵不在白名單、待啟用或不是任務層時不讀矩陣、一律為否，讀矩陣失敗原樣往上傳。`TaskCells` 只在讀它的那個請求裡用，不跨請求保存、不放進回應。`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在，而且至少一格在上限內為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝（矩陣是 `admin` 的 `AdminPermissionMatrixProvider`，任務成員身分是 `task` 的 `TaskRoleReader`），`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`、`allows_system_role`、`task_cells`）、`TaskCells`（`allows`）、`GroundTruthBarrier`、`PermissionDeniedError`、`get_authorizer`；另 re-export `authz_types.py` 的七個名稱，呼叫端一律從這裡 import |
 | `authz_types.py` | 授權跨 Protocol 共用的型別：持有資料的模組要實作的三個 Protocol，以及在 Protocol 與 `Authorizer` 之間傳遞的值。獨立成檔只為讓 `authz.py` 守 400 行（B11）；呼叫端不直接 import 它 | `PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup` |
@@ -4869,7 +4885,7 @@ backend/
 | 請求與時間 | `request_id` 取目前請求的 correlation id，worker 裡為 `null`；`occurred_at` 取建構時注入的 `Clock`（預設 `utc_now`） |
 | 只新增 | model 只被 insert；兩層資料庫都以觸發器拒絕 `DELETE` 與沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`，SQLite 另拒絕非正數的 `id`），`UPDATE` 只放行「清除個資」那一種：舊列的 `pii_values` 不為 `null`、新列為 `null`，其餘十欄都不變（`payload_summary` 以文字逐字比較）；其他更新一律拒絕。違反時 driver 丟完整性錯誤，SQLAlchemy 包成 `IntegrityError` |
 | 錯誤 | `AuditEntryError`（繼承 `ValueError`）一律是呼叫端的程式錯誤，不是使用者能修正的拒絕：依寫入規則的順序，`reason` 為 `unregistered_action`、`target_mismatch`、`invalid_actor`、`task_scope`、`kind_mismatch`、`unknown_field`、`invalid_value`、`payload_too_large` 之一，丟出時還沒有 `add` 任何東西。它不繼承 `AppError`，呼叫端不得接住後轉成 4xx，讓它往外拋，由 `get_db` rollback、`UnhandledExceptionMiddleware` 回 `500 INTERNAL_ERROR`；訊息只帶代碼、動作名與欄位名，不帶任何值。使用者輸入可能超出限制時，呼叫端先在 request schema 擋成 `422` |
-| 讀取 | `core` 不提供查詢函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`），再以 `summary_view(event)` 讀摘要：每一格回 `AuditSlot(value, removed)`，有標記的格從 `pii_values` 取值，`pii_values` 已清除時 `value` 為 `null`、`removed` 為真；回傳的 `changes`、`details` 是唯讀的 mapping。標記與另存值對不起來時丟 `AuditSummaryError`（繼承 `ValueError`，伺服器故障，呼叫端不接住），`reason` 為 `malformed_summary`（摘要或標記的形狀不對、標記指到不存在的格）、`marked_cell_not_null`（標記的格在 `payload_summary` 仍有值）、`missing_value`（標記的格在 `pii_values` 找不到）、`values_without_marks`（`pii_values` 有沒被標記的格）之一，訊息只帶代碼、不帶任何值。讀的一方不直接解析 `payload_summary` 與 `pii_values`，儲存形狀只有 `audit.py` 與 `audit_summary.py` 知道 |
+| 讀取 | `core` 不提供查詢函式；要讀的模組在自己的 repository 直接查 `AuditEvent`（`core` 可被任何模組 import，不需要 `ignore_imports`），再以 `summary_view(event)` 讀摘要：每一格回 `AuditSlot(value, removed)`，有標記的格從 `pii_values` 取值，`pii_values` 已清除時 `value` 為 `null`、`removed` 為真；回傳的 `changes`、`details` 是唯讀的 mapping。標記與另存值對不起來時丟 `AuditSummaryError`（繼承 `ValueError`，伺服器故障，呼叫端不接住），`reason` 為 `malformed_summary`（摘要或標記的形狀不對、標記指到不存在的格）、`marked_cell_not_null`（標記的格在 `payload_summary` 仍有值）、`missing_value`（標記的格在 `pii_values` 找不到）、`values_without_marks`（`pii_values` 有沒被標記的格）之一，訊息只帶代碼、不帶任何值。讀的一方不直接解析 `payload_summary` 與 `pii_values`，儲存形狀只有 `audit.py` 與 `audit_summary.py` 知道。讀取端各自用動作與對象挑列，不會讀到 `task.archived` 與 `member.*`：使用者管理的異動紀錄要求 `target_type = user` 且動作在 `ACCOUNT_CHANGE_ACTIONS`，角色設定的操作紀錄只讀 `role_permission.updated`，抽樣設定只讀該任務最近一筆 `task.isolation_changed` |
 | model 載入 | `alembic/env.py` 與 `tests/support/db_comments.py` 除了自動載入 `app.modules.<module>.models`，另外 import `app.core.audit`，`audit_events` 才會進 `Base.metadata` |
 
 ```mermaid
@@ -5805,8 +5821,10 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
+| 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
 | 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 標記歷程的寫入、讀取與登入紀錄的引用，已依實作校正：放在 `task`，不另開 `annotation` 模組；一個寫入函式、一個判斷級別的純函式、一個讀取出口，審核那一側的事實由 `REVIEW_STANDINGS` 一個接點提供、缺了就給最少；每日清除的引用來源由 `app/worker.py` 以字串登記，`NoSessionReferences` 移除；沒有新端點、不加 `ignore_imports`；作答的形狀登錄在輸出類型清單，由 `answer_values.py` 檢查（[§標記歷程](#標記歷程)、[§account](#account)、[§每日排程](#每日排程)、[§已知限制](#已知限制)） | 第一個寫歷程的功能自己接上引用檢查；`NoSessionReferences` 一律回「沒有引用」 | [#774](https://github.com/label-suite/label-suite/issues/774) |
+| 2026-12-23 | 任務封存與任務成員的加入、停用、啟用、移除寫進共用稽核（規劃中，待實作後依程式校正）：登錄五個 `event` 動作 `task.archived`、`member.added`、`member.deactivated`、`member.activated`、`member.removed`；成員事件的對象是成員資格那一列、`details` 只有帳號識別碼與任務角色；事件在鎖住任務之後、commit 之前與異動同一個交易，經 `service/membership_events.py` 一處寫入（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 「刪除草稿任務不寫 `audit_events`」；`task` 一節寫的「不寫稽核」 | 規格 03-01 §刪除任務 第 10 條、規格 03-03 §成員異動的稽核；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core) |
 | 2026-12-23 | 讀已匯入的資料集時，每一欄多說有幾筆是空清單、每一筆缺值多說是不是空清單；空清單仍算在缺值裡，因為平台不知道使用者會把用途改成什麼，由畫面依用途換算（[§03-03 換資料集](#03-03-換資料集)） | 只有缺值的筆數 | [#1159](https://github.com/label-suite/label-suite/issues/1159) |
 | 2026-12-23 | 三種輸出類型的「允許無法判定」固定開啟，已落地並依實作校正：`output_settings.json` 每一種多 `alwaysOnKeys`，回應的 `boolean` 欄位多 `alwaysOn`；`OutputSettingsCatalog.keep_always_on` 在寫入與讀取 `config_payload` 時把它們設成 `true`，送來 `false` 不報錯，以前存的不遷移；`default_settings` 搬到 `output_settings_parts.py`（[§03-02 新增任務](#03-02-新增任務)、[§03-03 調整任務設定](#03-03-調整任務設定)） | 每一種輸出類型都能關掉，存什麼就讀到什麼 | [#1159](https://github.com/label-suite/label-suite/issues/1159) |
 | 2026-12-23 | 發布以鎖住任務時持有的角色決定要不要讀缺答案的位置（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 以授權時讀到的角色決定 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
