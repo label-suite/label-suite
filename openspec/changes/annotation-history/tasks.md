@@ -70,9 +70,9 @@
 
 ## 3. 型別與純規則（可與群組 2 同時）
 
-- [ ] 3.1 新增 `history_types.py`（`HistoryWrite`、`HistoryItem`、`WorkTiming`、`HistoryEntryError`、三層回傳型別、`HistoryActor`、`ShownTiming`、`UnitActivity` 兩層、`TotalTime`，照 ac §給後面的單）與 `round_reveal.py`。先寫失敗的 `backend/tests/unit/task/test_history_types.py`（事件列的型別沒有內容、耗時、來源識別與操作者序號的欄位；`WorkTiming` 沒有「不給起算時間」的選項）與 `test_round_reveal.py`（揭露的三個 Scenario）。驗證：兩檔通過、`mypy --strict` 通過（D2、D5） [@backend-developer]
-- [ ] 3.2 新增 `history_visibility.py`：`HistoryLevel`、`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`HistoryUse`、`level_for`；`use` 與 `own_work_settled` 都沒有預設值。先寫失敗的 `backend/tests/unit/task/test_history_visibility.py`：sd §級別 的每一列，system-analysis 的 A1–A7、R1–R4、J1–J5、L1–L3、A8、O1–O3 逐格各有「拿得到」與「拿不到」；另一檔 `test_history_visibility_combinations.py` 跑「全部組合都不會因為少知道而看到更多」。驗證：兩檔通過（D1、D3；spec「缺少事實時給得最少」「說不出是哪一回合時當成還沒揭露」；clarification M8、M9） [@backend-developer]
-- [ ] 3.3 新增 `history_activity.py`。先寫失敗的 `backend/tests/unit/task/test_history_activity.py`：最新一筆與同時間的先後、145 秒、同一個帳號兩個角色取最大、同一個單位兩筆已送出、一筆未知整個未知、全部沒有是「沒有紀錄」、四種組合讀成三種狀態。驗證：同檔通過（D5） [@backend-developer]
+- [x] 3.1 新增 `history_types.py`（`HistoryWrite`、`HistoryItem`、`WorkTiming`、`HistoryEntryError`、三層回傳型別、`HistoryActor`、`ShownTiming`、`UnitActivity` 兩層、`TotalTime`，照 ac §給後面的單）與 `round_reveal.py`。先寫失敗的 `backend/tests/unit/task/test_history_types.py`（事件列的型別沒有內容、耗時、來源識別與操作者序號的欄位；`WorkTiming` 沒有「不給起算時間」的選項）與 `test_round_reveal.py`（揭露的三個 Scenario）。驗證：兩檔通過、`mypy --strict` 通過（D2、D5） [@backend-developer]
+- [x] 3.2 新增 `history_visibility.py`：`HistoryLevel`、`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`HistoryUse`、`level_for`；`use` 與 `own_work_settled` 都沒有預設值。先寫失敗的 `backend/tests/unit/task/test_history_visibility.py`：sd §級別 的每一列，system-analysis 的 A1–A7、R1–R4、J1–J5、L1–L3、A8、O1–O3 逐格各有「拿得到」與「拿不到」；另一檔 `test_history_visibility_combinations.py` 跑「全部組合都不會因為少知道而看到更多」。驗證：兩檔通過（D1、D3；spec「缺少事實時給得最少」「說不出是哪一回合時當成還沒揭露」；clarification M8、M9） [@backend-developer]
+- [x] 3.3 新增 `history_activity.py`。先寫失敗的 `backend/tests/unit/task/test_history_activity.py`：最新一筆與同時間的先後、145 秒、同一個帳號兩個角色取最大、同一個單位兩筆已送出、一筆未知整個未知、全部沒有是「沒有紀錄」、四種組合讀成三種狀態。驗證：同檔通過（D5） [@backend-developer]
 - [ ] 3.4 跑「全套」，回報摘要 [@backend-developer]
 
 ## 4. 寫入
