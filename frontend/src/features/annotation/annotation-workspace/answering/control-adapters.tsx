@@ -4,7 +4,7 @@
  * table in output-controls.tsx picks one by the interaction.
  */
 import { Info } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -20,11 +20,9 @@ import {
 import { EntityControl } from "@/components/answer-controls/entity-control";
 import { FreeTextControl } from "@/components/answer-controls/free-text-control";
 import { RelationControl } from "@/components/answer-controls/relation-control";
-import type { TextSlot } from "@/components/answer-controls/relation-triples";
 import { ScoreControl } from "@/components/answer-controls/score-control";
 import { SequenceControl } from "@/components/answer-controls/sequence-control";
 import { SingleChoiceControl } from "@/components/answer-controls/single-choice-control";
-import { sameRange } from "@/components/answer-controls/span-rules";
 import { TaxonomySelector } from "@/components/answer-controls/taxonomy-selector";
 import { EvidenceBlock } from "@/components/sample-content/evidence-block";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -34,8 +32,9 @@ import { MissingContent } from "../missing-content";
 import { countText } from "../numbers";
 import { problemText, scoreProblems } from "./answer-check";
 import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
-import { placedSpans, withPlaced, type AnswerTriple, type AnswerValue } from "./answer-values";
+import { placedSpans, withPlaced, type AnswerValue } from "./answer-values";
 import { rulesOf } from "./output-rules";
+import { entitiesOf } from "./prefilled-entities";
 import { useControlWords } from "./use-control-words";
 import type { OutputAnswer } from "./use-item-answer";
 
@@ -185,23 +184,17 @@ export function EntityAnswer(props: AnswerControlProps) {
   );
 }
 
-/** The entities the item came with: the ends of its prefilled relations, each place once. */
-function entitiesOf(triples: readonly AnswerTriple[]): TextSlot[] {
-  const found: TextSlot[] = [];
-  for (const { text, position } of triples.flatMap(({ e1, e2 }) => [e1, e2])) {
-    if (position === null || found.some((each) => sameRange(each, position))) continue;
-    found.push({ ...position, text });
-  }
-  return found;
-}
-
 /** Relations between the entities the item came with. */
 export function RelationAnswer(props: AnswerControlProps) {
   const { output, item, answer, onChange, announced, notes } = props;
   const { t } = useTranslation("annotationWorkspace");
   const { keyboardSelect, duplicateMessage, onAnnounce } = useControlWords(props.announce);
-  if (answer.value.kind !== "triples" || answer.start.value.kind !== "triples") return null;
-  const entities = entitiesOf(answer.start.value.triples);
+  const given = answer.start.value;
+  const entities = useMemo(
+    () => (given.kind === "triples" ? entitiesOf(given.triples) : []),
+    [given],
+  );
+  if (answer.value.kind !== "triples") return null;
   return (
     <RelationControl
       name={output.name}
