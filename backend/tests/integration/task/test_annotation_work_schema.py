@@ -139,6 +139,7 @@ CONSTRAINT_NAMES: dict[str, set[str]] = {
         "pk_annotation_history_event",
         "uq_annotation_history_event_run_assignment_event_no",
         "ix_annotation_history_event_occurred_at",
+        "ix_annotation_history_event_account_session_id",
         "fk_annotation_history_event_assignment",
         "fk_annotation_history_event_actor_membership",
         "fk_annotation_history_event_account_session",
@@ -146,7 +147,6 @@ CONSTRAINT_NAMES: dict[str, set[str]] = {
         "ck_annotation_history_event_action_allowed",
         "ck_annotation_history_event_snapshot_for_answer_changes",
         "ck_annotation_history_event_one_source_at_most",
-        "ck_annotation_history_event_lead_time_pair",
         "ck_annotation_history_event_lead_time_nonnegative",
     },
 }

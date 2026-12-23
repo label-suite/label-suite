@@ -5,8 +5,9 @@ test can make the purge's time budget run out after a chosen number of batches.
 ``SteppingTimer`` does the same for a ``MonotonicClock``, counting seconds as a float.
 ``ReferencedSessions`` and ``FailingReferences`` implement ``SessionReferenceChecker``:
 the first reports chosen sessions as still referenced by annotation work, the second
-raises a given error on a chosen call. Both are handed to ``AccountRetentionService``'s
-constructor; nothing is patched.
+raises a given error on a chosen call. Both are handed to
+``AccountRetentionService.purge_login_sessions``; ``NothingReferenced`` is registered by name
+for the task. Nothing is patched.
 """
 
 import uuid
@@ -15,7 +16,13 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-__all__ = ["FailingReferences", "ReferencedSessions", "SteppingClock", "SteppingTimer"]
+__all__ = [
+    "FailingReferences",
+    "NothingReferenced",
+    "ReferencedSessions",
+    "SteppingClock",
+    "SteppingTimer",
+]
 
 
 class SteppingClock:
@@ -95,3 +102,10 @@ class FailingReferences:
         if self.calls == self._fail_on:
             raise self._error
         return set()
+
+
+class NothingReferenced(ReferencedSessions):
+    """A source to register by name: it is made without arguments and refers to nothing."""
+
+    def __init__(self) -> None:
+        super().__init__([])
