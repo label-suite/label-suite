@@ -56,7 +56,7 @@ export function TaskPickerCard({ option }: TaskPickerCardProps) {
   const href = openHref(option);
   const progressName = t("summary.progressName", { task: option.taskName });
   const open = () => {
-    request(TITLE_TARGET);
+    request(TITLE_TARGET, { to: href });
   };
 
   return (

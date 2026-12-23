@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { useRequestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 
+import { useFocusDestinations } from "./focus-destination";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import {
   isInfoCardTarget,
@@ -56,6 +57,7 @@ function QuickEntry({
   const reason = useId();
   const quickReview = useQuickReview();
   const request = useRequestListFocus(LIST_FOCUS_KEY);
+  const where = useFocusDestinations();
 
   if (task.actingRole === "reviewer") {
     return (
@@ -67,7 +69,7 @@ function QuickEntry({
         className={TASK_ACTION_WIDTH}
         onClick={() => {
           // Changing the address mounts the page again; focus is asked back to this button.
-          request(QUICK_REVIEW_TARGET);
+          request(QUICK_REVIEW_TARGET, { to: where.withNotice() });
           quickReview();
         }}
       >

@@ -14,6 +14,7 @@ import { AnnotationListEmpty } from "./annotation-list-empty";
 import { AnnotationLoadError } from "./annotation-load-error";
 import { AnnotationRow, AnnotationTable } from "./annotation-table";
 import { AnnotationTableSkeleton } from "./annotation-table-skeleton";
+import { useFocusDestinations } from "./focus-destination";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import { LIMIT_TARGET, pageTarget, TABLE_TARGET } from "./pagination-focus";
 import { useListCardFocus } from "./use-list-card-focus";
@@ -90,8 +91,9 @@ export function AnnotationListCard({
   const root = useRef<HTMLDivElement>(null);
   useListCardFocus(area, root);
   const request = useRequestListFocus(LIST_FOCUS_KEY);
+  const where = useFocusDestinations();
   const clearWithFocus = () => {
-    request(TABLE_TARGET);
+    request(TABLE_TARGET, { to: where.cleared() });
     onClearFilters();
   };
 
@@ -133,11 +135,11 @@ export function AnnotationListCard({
           pageCount={area.totalPages}
           limit={limit}
           onPageChange={(page) => {
-            request(pageTarget(page));
+            request(pageTarget(page), { to: where.page({ page }) });
             onPageChange(page);
           }}
           onLimitChange={(next) => {
-            request(LIMIT_TARGET);
+            request(LIMIT_TARGET, { to: where.page({ limit: next, page: 1 }) });
             onLimitChange(next);
           }}
           {...words}
