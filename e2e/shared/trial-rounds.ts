@@ -199,9 +199,26 @@ export function finishRound(
   ]);
 }
 
-/** Submits the first `count` slots nobody submitted yet of the run the task is on now. */
-export function submitWork(taskId: string, count: number): void {
-  runHelper(["submit-work", "--task", taskId, "--count", String(count)]);
+/** Which slots {@link submitWork} writes and how. */
+export interface WorkOptions {
+  /** Only the slots this account holds; the first ones of anyone by default. */
+  member?: TestAccount;
+  /** `draft` stores them saved and not submitted; submitted by default. */
+  status?: "submitted" | "draft";
+  /** When they were saved or submitted, ISO 8601 with an offset; now by default. */
+  at?: string;
+}
+
+/**
+ * Writes the first `count` slots nobody submitted yet of the run the task is on now, as
+ * made-up records (the answer is `{"made_up": true}`).
+ */
+export function submitWork(taskId: string, count: number, options: WorkOptions = {}): void {
+  const args = ["submit-work", "--task", taskId, "--count", String(count)];
+  if (options.member !== undefined) args.push("--member", options.member.email);
+  if (options.status !== undefined) args.push("--status", options.status);
+  if (options.at !== undefined) args.push("--at", options.at);
+  runHelper(args);
 }
 
 /** Excludes every slot nobody submitted of the run the task is on now. */

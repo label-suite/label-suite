@@ -77,7 +77,7 @@
 
 ## 9. E2E
 
-- [ ] 9.1 準備資料：`e2e/shared/task_db.py` 的 `submit-work` 加三個選項：哪一位成員、已送出或草稿、提交時間；本單不讀作答，沿用它現在寫的假答案（`{"made_up": true}`）。包裝放 `e2e/shared/trial-rounds.ts`；新增 `e2e/shared/annotation-list-page.ts`。三道防線不變。驗證：每個選項各寫一次並以 `getAnnotationTask` 讀回；`pnpm --filter e2e test:static` [@frontend-developer]
+- [x] 9.1 準備資料：`e2e/shared/task_db.py` 的 `submit-work` 加三個選項：哪一位成員、已送出或草稿、提交時間；本單不讀作答，沿用它現在寫的假答案（`{"made_up": true}`）。包裝放 `e2e/shared/trial-rounds.ts`；新增 `e2e/shared/annotation-list-page.ts`。三道防線不變。驗證：每個選項各寫一次並以 `getAnnotationTask` 讀回；`pnpm --filter e2e test:static` [@frontend-developer]
 - [ ] 9.2 新增 `e2e/annotation/annotation-list.spec.ts`：`[04-01-S01]`、`[04-01-S02]`、`[04-01-S04]`、`[04-01-S06]`、`[04-01-S09]`、`[04-01-S11]`、`[04-01-S12]`、`[04-01-S19]`、`[04-01-S51]`、`[04-01-S56]`、`[04-01-S99]`、`[04-01-S208]`。S04 看連結帶的那一筆，S02、S06 直接開網址。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-list.spec.ts --repeat-each=3`（等 9.1） [@frontend-developer]
 - [ ] 9.3 新增 `e2e/annotation/annotation-list-access.spec.ts`：`[04-01-S05]`、`[04-01-S13]`、`[04-01-S14]`、`[04-01-S16]`、`[04-01-S17]`、`[04-01-S49]`、`[04-01-S59]`、`[04-01-S209]`、`[04-01-S210]`、`[04-01-S215]`；另驗背景恢復時「找不到」不自己換回去，帶記號的受保護欄位與別人的姓名不在畫面、網址與瀏覽器儲存。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-list-access.spec.ts --repeat-each=3`（等 9.1） [@frontend-developer]
 - [ ] 9.4 新增 `e2e/annotation/annotation-list-cycles.spec.ts`：`[04-01-S20]`、`[04-01-S42]`、`[04-01-S47]`、`[04-01-S211]`、`[04-01-S212]`；第 1 回合的完成用 `finish-round` 準備，退回草稿與重新發布用產品操作。驗證：`pnpm --filter e2e exec playwright test annotation/annotation-list-cycles.spec.ts --repeat-each=3`（等 9.1） [@frontend-developer]
