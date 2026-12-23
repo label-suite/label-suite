@@ -1773,6 +1773,10 @@ jobs:
           echo "::add-mask::$password"
           docker compose cp e2e/shared/account_db.py backend:/tmp/avatar-member.py
           printf '%s\n' "$password" | docker compose exec -T backend python /tmp/avatar-member.py add --email "$email" --name "Avatar Member" > /dev/null
+          # A dry run needs two annotators; this one only has to be there (#1317).
+          annotator="annotator-$(openssl rand -hex 8)@example.test"
+          docker compose exec -T backend python /tmp/avatar-member.py add --no-local-password --email "$annotator" --name "Second Annotator" > /dev/null
+          echo "E2E_ANNOTATOR_EMAIL=$annotator" >> "$GITHUB_ENV"
           echo "E2E_AVATAR_EMAIL=$email" >> "$GITHUB_ENV"
           echo "E2E_AVATAR_PASSWORD=$password" >> "$GITHUB_ENV"
 
