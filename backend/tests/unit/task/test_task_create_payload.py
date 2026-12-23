@@ -95,6 +95,21 @@ def test_outputs_keep_their_order_and_fragments_their_keys() -> None:
     )
 
 
+def test_a_switch_that_is_always_on_is_stored_as_on() -> None:
+    """Scenario: 直接送關閉也存成開啟 (the stored shape)."""
+    chosen = ["single_label", "entity_recognition"]
+    config = config_for("single_item", chosen)
+    for output in config["outputs"]:
+        output["config"]["allow_bypass"] = False
+    fields = _fields(categories=["classification", "sequence"], outputTypes=chosen, config=config)
+
+    stored = config_payload_of(fields, 100, ("text",))["output_configs"]
+
+    assert stored["single_label"]["allow_bypass"] is False
+    assert stored["entity_recognition"] == fragment("entity_recognition")
+    assert [o["config"]["allow_bypass"] for o in fields.config["outputs"]] == [False, False]
+
+
 def test_guideline_assets_record_the_stored_reference_only() -> None:
     uploads = [
         StoredUpload("batch-1", "guide.pdf", "application/pdf", 10),

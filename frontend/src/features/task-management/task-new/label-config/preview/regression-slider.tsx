@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
 
+import { nearestStop, neighbourStop } from "../dimension-range";
 import { cssVar } from "./css-vars";
 
 /** Props of {@link RegressionSlider}. */
@@ -13,7 +14,7 @@ export interface RegressionSliderProps {
   min: number;
   /** The upper bound. */
   max: number;
-  /** The slider's step. */
+  /** The distance of two stops; the last one is always the maximum. */
   step: number;
   /** The dimension's data colour. */
   color: string;
@@ -25,13 +26,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** How many decimals `value` is written with. */
-function decimalsOf(value: number): number {
-  const [, fraction = ""] = String(value).split(".");
-  return fraction.length;
-}
-
-const MOVES: Readonly<Record<string, number>> = {
+const MOVES: Readonly<Record<string, 1 | -1>> = {
   ArrowRight: 1,
   ArrowUp: 1,
   ArrowLeft: -1,
@@ -41,15 +36,14 @@ const MOVES: Readonly<Record<string, number>> = {
 /**
  * One slider's trial value and the box's text, kept in step (S115). The box
  * keeps any number in range (S116) and clamps one out of range on change or
- * Enter (S117). The slider steps by the configured step on the keyboard and
- * while dragged; otherwise its step is "any", so a typed fraction shows as
- * typed (the prototype's `regression-slider-input`).
+ * Enter (S117). A drag lands on the nearest stop and an arrow key goes to the
+ * next one (S228, S229); the native step is "any", because it would neither
+ * reach a maximum the step does not divide nor show a typed fraction.
  */
 function useSliderValue(min: number, max: number, step: number, initial: number | null) {
   const start = initial === null ? (min + max) / 2 : clamp(initial, min, max);
   const [value, setValue] = useState(start);
   const [typed, setTyped] = useState(String(start));
-  const [dragging, setDragging] = useState(false);
   const show = (next: number) => {
     setValue(next);
     setTyped(String(next));
@@ -61,22 +55,19 @@ function useSliderValue(min: number, max: number, step: number, initial: number 
   return {
     value,
     typed,
-    dragging,
-    setDragging,
     commit,
     onSlider: (event: ChangeEvent<HTMLInputElement>) => {
-      show(event.target.valueAsNumber);
+      show(nearestStop(event.target.valueAsNumber, { min, max, step }));
     },
     onSliderKey: (event: KeyboardEvent<HTMLInputElement>) => {
       const move = MOVES[event.key];
       let next: number | null = null;
-      if (move !== undefined) {
-        next = Number((value + move * step).toFixed(Math.max(decimalsOf(value), decimalsOf(step))));
-      } else if (event.key === "Home") next = min;
+      if (move !== undefined) next = neighbourStop(value, move, { min, max, step });
+      else if (event.key === "Home") next = min;
       else if (event.key === "End") next = max;
       if (next === null) return;
       event.preventDefault();
-      show(clamp(next, min, max));
+      show(next);
     },
     onBox: (event: ChangeEvent<HTMLInputElement>) => {
       setTyped(event.target.value);
@@ -135,20 +126,11 @@ export function RegressionSlider({
           aria-label={name}
           min={min}
           max={max}
-          step={slider.dragging ? step : "any"}
+          step="any"
           value={slider.value}
           className="block w-full accent-(--dimension-color)"
           onChange={slider.onSlider}
           onKeyDown={slider.onSliderKey}
-          onPointerDown={() => {
-            slider.setDragging(true);
-          }}
-          onPointerUp={() => {
-            slider.setDragging(false);
-          }}
-          onPointerCancel={() => {
-            slider.setDragging(false);
-          }}
         />
       </div>
       <Input

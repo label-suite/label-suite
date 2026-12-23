@@ -192,6 +192,39 @@ describe("LabelSettingsEditor", () => {
   });
 });
 
+describe("LabelSettingsEditor: a step larger than its range", () => {
+  // The save refuses such a draft, so a stand-in answer holds the stored settings.
+  const STORED = settingsData({
+    categories: ["scoring"],
+    outputTypes: ["single_dimension"],
+    config: {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_dimension",
+          config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+        },
+      ],
+    },
+  });
+  const sentence = "「流暢度」的間距不能大於最大值與最小值的差（5）";
+  const step = () => screen.getByRole("spinbutton", { name: "間距" });
+
+  it("已存的草稿間距過大，一打開就顯示錯誤, in both places, until it is repaired", async () => {
+    const { user } = renderEditor(STORED);
+
+    expect(screen.getByTestId("settings-field-error")).toHaveTextContent(sentence);
+    expect(screen.getByTestId("step-two-blocker")).toHaveTextContent(`1. 單維度：${sentence}`);
+    expect(step()).toHaveAccessibleDescription(sentence);
+
+    await user.clear(step());
+    await user.type(step(), "5");
+
+    expect(screen.queryByTestId("settings-field-error")).toBeNull();
+    expect(screen.queryByTestId("step-two-blocker")).toBeNull();
+  });
+});
+
 describe("LabelSettingsEditor: an item pair's span previews", () => {
   const SAMPLE = "台積電董事長魏哲家今天出席台北產業論壇";
   const ENTITY = {

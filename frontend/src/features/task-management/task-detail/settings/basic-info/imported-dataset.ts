@@ -48,8 +48,20 @@ function columnSummary(
 ): { summary: ColumnSummary; exact: boolean } {
   const missingRefs = keptRefs(column, offsets);
   const missing = whole ? column.missingCount : missingRefs.length;
+  // Without every file the platform's number is too high: count the ones named in the kept files.
+  const emptyLists = whole
+    ? column.emptyListCount
+    : column.missingRecords.filter(
+        ({ sourceOrdinal, isEmptyList }) => isEmptyList && offsets.has(sourceOrdinal),
+      ).length;
   return {
-    summary: { types: [...column.types], present: count - missing, missing, missingRefs },
+    summary: {
+      types: [...column.types],
+      present: count - missing,
+      missing,
+      emptyLists,
+      missingRefs,
+    },
     exact: whole || column.missingRecords.length === column.missingCount,
   };
 }

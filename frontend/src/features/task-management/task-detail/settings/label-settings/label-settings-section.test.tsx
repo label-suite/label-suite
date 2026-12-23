@@ -146,6 +146,40 @@ describe("LabelSettingsSection", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("a step larger than its range keeps 儲存 disabled until it is repaired", async () => {
+    const write = labelConfigHandler();
+    server.use(write.handler);
+    const { user } = renderSection(
+      settingsData({
+        outputTypes: ["single_dimension"],
+        config: {
+          input_type: "single_item",
+          outputs: [
+            {
+              type: "single_dimension",
+              config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+            },
+          ],
+        },
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "編輯標記設定" }));
+    const save = () => screen.getByRole("button", { name: "儲存" });
+
+    expect(save()).toHaveAttribute("aria-disabled", "true");
+    await user.click(save());
+    expect(write.requests()).toHaveLength(0);
+
+    const step = screen.getByRole("spinbutton", { name: "間距" });
+    await user.clear(step);
+    await user.type(step, "5");
+    expect(save()).not.toHaveAttribute("aria-disabled");
+    await user.click(save());
+    await waitFor(() => {
+      expect(write.requests()).toHaveLength(1);
+    });
+  });
+
   it("sends an applied upload's file name", async () => {
     const write = labelConfigHandler();
     server.use(write.handler);

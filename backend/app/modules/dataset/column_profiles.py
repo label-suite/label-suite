@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.modules.dataset.reading_rules import is_missing
+from app.modules.dataset.reading_rules import is_answer, is_missing
 
 __all__ = [
     "FIELD_NAME_MAX_UNITS",
@@ -53,11 +53,15 @@ _ID = "id"
 
 @dataclass(frozen=True)
 class MissingRecord:
-    """One record without a value: where it is, and its ``id`` when that may be told."""
+    """One record without a value: where it is, and its ``id`` when that may be told.
+
+    ``is_empty_list`` says that the value is ``[]`` and not nothing at all.
+    """
 
     source_ordinal: int
     row_no: int
     record_id: str | None = field(repr=False)
+    is_empty_list: bool
 
 
 @dataclass(frozen=True)
@@ -69,6 +73,8 @@ class ColumnProfile:
         types: The kinds of its values, each once; none when every value is missing.
         present_count: Records with a value.
         missing_count: Records without one, those that do not have the column included.
+        empty_list_count: How many of those have an empty list, which is a value when the column
+            is an answer (``is_answer``).
         missing_records: The first of those, at most ``MISSING_RECORDS_MAX``.
     """
 
@@ -76,6 +82,7 @@ class ColumnProfile:
     types: tuple[ValueType, ...]
     present_count: int
     missing_count: int
+    empty_list_count: int
     missing_records: tuple[MissingRecord, ...]
 
 
@@ -130,12 +137,13 @@ def _record_id(
 
 
 class _Tally:
-    __slots__ = ("missing", "name", "present", "records", "types")
+    __slots__ = ("empty_lists", "missing", "name", "present", "records", "types")
 
     def __init__(self, name: str) -> None:
         self.name = name
         self.present = 0
         self.missing = 0
+        self.empty_lists = 0
         self.types: set[ValueType] = set()
         self.records: list[MissingRecord] = []
 
@@ -177,9 +185,11 @@ class ColumnProfiler:
                 tally.types.add(_TYPE_OF[type(value)])
                 continue
             tally.missing += 1
+            empty_list = is_answer(value)
+            tally.empty_lists += empty_list
             if len(tally.records) < MISSING_RECORDS_MAX:
                 told = _record_id(names, values, members) if self._tells_id else None
-                tally.records.append(MissingRecord(source_ordinal, row_no, told))
+                tally.records.append(MissingRecord(source_ordinal, row_no, told, empty_list))
 
     def profiles(self) -> tuple[ColumnProfile, ...]:
         """Return the profile of every column, in the order they were given."""
@@ -189,6 +199,7 @@ class ColumnProfiler:
                 types=tuple(kind for kind in _TYPES if kind in tally.types),
                 present_count=tally.present,
                 missing_count=tally.missing,
+                empty_list_count=tally.empty_lists,
                 missing_records=tuple(tally.records),
             )
             for tally in self._tallies

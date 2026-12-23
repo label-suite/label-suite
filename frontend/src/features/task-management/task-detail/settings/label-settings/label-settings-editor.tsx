@@ -86,7 +86,8 @@ function withDraft(part: PartProps, draft: LabelSettingsValues): LabelEdit {
 function SettingsColumn(part: PartProps) {
   const { detail, options, edit, onChange } = part;
   const chosen = chosenOutputTypes(detail.outputTypes, options, edit.draft.outputSettings);
-  const [problem] = stepTwoProblems(chosen);
+  const problems = stepTwoProblems(chosen);
+  const [problem] = problems;
   const names = itemNamesOf(options, detail, edit.draft.itemNames);
   return (
     <LabelSettingsPanel
@@ -108,7 +109,7 @@ function SettingsColumn(part: PartProps) {
               },
             }
       }
-      blocker={{ problem: problem ?? null, blockerId: BLOCKER_ID }}
+      problems={{ first: problem ?? null, all: problems, blockerId: BLOCKER_ID }}
       footer={
         <StepTwoBlocker
           id={BLOCKER_ID}

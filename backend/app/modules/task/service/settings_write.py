@@ -22,6 +22,7 @@ from app.modules.task.repository import (
 )
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.refusal import explain_refusal
+from app.modules.task.service.settings import stored_settings_of
 from app.modules.task.service.task_create_payload import content_digest
 from app.modules.task.task_settings_resets import ResetPlan
 
@@ -45,12 +46,15 @@ def stored_values(row: TaskSettingsRow) -> TaskCurrentValues:
 def new_values(
     row: TaskSettingsRow, name: str, payload: Mapping[str, Any], plan: ResetPlan
 ) -> TaskCurrentValues:
-    """Return what a save writes on the task row, with a new version ID for another payload."""
+    """Return what a save writes on the task row, with a new version ID for another payload.
+
+    ``payload`` is compared with what the stored version reads as, so an old one that differs
+    only in a switch that cannot be turned off is not another payload.
+    """
+    unchanged = payload == stored_settings_of(row).payload
     return TaskCurrentValues(
         name=name,
-        config_version_id=(
-            row.config_version_id if payload == row.config_payload else uuid.uuid4()
-        ),
+        config_version_id=row.config_version_id if unchanged else uuid.uuid4(),
         sampling_value=plan.sampling_value,
         reset_setting_keys=plan.reset_setting_keys,
         agreement_overrides=plan.agreement_overrides,

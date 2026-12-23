@@ -9,6 +9,7 @@ service dependency.
 """
 
 import asyncio
+import copy
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
@@ -31,8 +32,17 @@ from app.modules.task.service import TaskCreateService, get_task_create_service
 from app.modules.task.task_create_rules import TaskCreateRules
 from tests.support.browser import Browser
 from tests.support.profile import assert_error
-from tests.support.task_create import MARKDOWN, PDF, FilePart, payload, row_counts, send_create
+from tests.support.task_create import (
+    MARKDOWN,
+    PDF,
+    FilePart,
+    config_for,
+    payload,
+    row_counts,
+    send_create,
+)
 from tests.support.task_list import sign_in
+from tests.support.task_settings import category_of
 
 pytestmark = pytest.mark.integration
 
@@ -129,6 +139,24 @@ async def test_other_content_with_the_same_key_is_a_conflict(
 
     counts = await row_counts(account_db)
     assert counts["task"] == 1
+
+
+async def test_a_replay_is_compared_with_what_was_sent_not_with_what_was_stored(
+    member: Browser, account_db: AsyncSession
+) -> None:
+    """Scenario: 重送以送來的內容比對."""
+    chosen = ["entity_recognition"]
+    config = config_for("single_item", chosen)
+    on = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+    off = copy.deepcopy(on)
+    off["config"]["outputs"][0]["config"]["allow_bypass"] = False
+    key = str(uuid.uuid4())
+    first = _task_id(await send_create(member, off, key=key))
+
+    assert _task_id(await send_create(member, off, key=key), 200) == first
+    _conflict(await send_create(member, on, key=key), first)
+
+    assert (await row_counts(account_db))["task"] == 1
 
 
 async def test_other_content_is_a_conflict_even_when_it_breaks_a_rule(member: Browser) -> None:

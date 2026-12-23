@@ -225,6 +225,26 @@ describe("ConfigToolsCard", () => {
     expect(tools.next()).toBeDisabled();
   });
 
+  it("貼上的設定內容含間距過大時顯示同一句", async () => {
+    const tools = renderConfigTools(["single_dimension"]);
+    const before = getTaskNewDraft().outputSettings;
+
+    await pasteJson(tools, {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_dimension",
+          config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+        },
+      ],
+    });
+    await tools.user.click(tools.save());
+
+    expect(errorLine()).toHaveTextContent("「流暢度」的間距不能大於最大值與最小值的差（5）");
+    expect(getTaskNewDraft().outputSettings).toBe(before);
+    expect(tools.next()).toBeDisabled();
+  });
+
   it("設定內容不能改第一步的選擇", async () => {
     const tools = renderConfigTools(["single_label"]);
     const original = tools.editor().value;
