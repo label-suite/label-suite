@@ -61,7 +61,7 @@
 ## 5. 前端：不讀資料的共用部分（可平行，和 3、4 同時）
 
 - [ ] 5.1 搬題目的元件：`features/task-management/task-new/label-config/preview/` 的 `preview-content.tsx`（文字與空的兩種）、`evidence-block.tsx`、`segment-block.tsx` 搬到 `C/sample-content/` 的 `sample-content.tsx`、`evidence-block.tsx`、`segment-block.tsx`，連同使用者一次改完，刪掉舊的；新的元件不讀語言檔，加「原始內容」與「有沒有自己的框」。先寫失敗的同名測試，含「內容只當文字」「不是文字與沒有內容的欄位」；標記預覽的測試只改匯入。驗證：`cd frontend && pnpm exec vitest run src/components/sample-content src/features/task-management/task-new`；`task-management/` 裡有標記預覽的 E2E 以自己的埠通過；「前端檢查」（D10） [@frontend-developer]
-- [ ] 5.2 網址：`frontend/src/lib/annotation-address.ts` 加 `replaceSample(search, datasetItemId)`：在原本的查詢字串上只換 `sample_id`，不經過會重建參數的 `contextParams`。先在 `annotation-address.test.ts` 寫失敗的 `[04-02-S20]`、`[04-02-S21]`、`[04-02-S22]`、`[04-02-S24]`、`[04-02-S28]`（同名的參數與順序都不變），以及換回清單不帶那一筆與 `notice`。驗證：`cd frontend && pnpm exec vitest run src/lib/annotation-address.test.ts` 與「前端檢查」 [@frontend-developer]
+- [x] 5.2 網址：`frontend/src/lib/annotation-address.ts` 加 `replaceSample(search, datasetItemId)`：在原本的查詢字串上只換 `sample_id`，不經過會重建參數的 `contextParams`。先在 `annotation-address.test.ts` 寫失敗的 `[04-02-S20]`、`[04-02-S21]`、`[04-02-S22]`、`[04-02-S24]`、`[04-02-S28]`（同名的參數與順序都不變），以及換回清單不帶那一筆與 `notice`。驗證：`cd frontend && pnpm exec vitest run src/lib/annotation-address.test.ts` 與「前端檢查」 [@frontend-developer]
 
 ## 6. 關卡：第一次審查
 
