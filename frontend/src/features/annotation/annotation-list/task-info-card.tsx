@@ -14,7 +14,13 @@ import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
+import {
+  isInfoCardTarget,
+  QUICK_REVIEW_TARGET,
+  RETRY_TITLE_TARGET,
+  TITLE_TARGET,
+} from "./pagination-focus";
+import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
 
 /** Props of {@link TaskInfoCard}. */
@@ -24,9 +30,6 @@ export interface TaskInfoCardProps {
   /** What the address says; the link into the workspace carries its view. */
   address: TaskAddress;
 }
-
-/** The focus target of 「快速審核」, asked back after the address changed. */
-const QUICK_REVIEW_TARGET = "quick-review";
 
 /** Adds `notice` to the address by replacing, so it is not a history entry of its own. */
 function useQuickReview(): () => void {
@@ -60,6 +63,7 @@ function QuickEntry({
         type="button"
         variant="cta"
         size="md"
+        className={TASK_ACTION_WIDTH}
         onClick={() => {
           // Changing the address mounts the page again; focus is asked back to this button.
           requestListFocus(LIST_FOCUS_KEY, QUICK_REVIEW_TARGET);
@@ -77,6 +81,7 @@ function QuickEntry({
           type="button"
           variant="cta"
           size="md"
+          className={TASK_ACTION_WIDTH}
           aria-disabled="true"
           aria-describedby={reason}
           data-testid="list-quick-continue-btn"
@@ -90,7 +95,7 @@ function QuickEntry({
     );
   }
   return (
-    <Button asChild variant="cta" size="md">
+    <Button asChild variant="cta" size="md" className={TASK_ACTION_WIDTH}>
       <Link
         to={workspaceHref(address, task.resumeDatasetItemId)}
         data-testid="list-quick-continue-btn"
@@ -116,10 +121,14 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
   const quick = useRef<HTMLButtonElement>(null);
   const find = useCallback(
     (target: string) =>
-      target === "title" ? title.current : target === QUICK_REVIEW_TARGET ? quick.current : null,
+      target === TITLE_TARGET || target === RETRY_TITLE_TARGET
+        ? title.current
+        : target === QUICK_REVIEW_TARGET
+          ? quick.current
+          : null,
     [],
   );
-  useRestoreListFocus(LIST_FOCUS_KEY, find);
+  useRestoreListFocus({ key: LIST_FOCUS_KEY, accepts: isInfoCardTarget, find });
   const isAnnotator = task.actingRole === "annotator";
   const stats = isAnnotator ? task.workStats : null;
   const summary = joinSummary([

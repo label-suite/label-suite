@@ -234,16 +234,32 @@ async def _add(db: AsyncSession, args: argparse.Namespace) -> object:
     return [{"id": str(await _add_one(db, args, name)), "name": name} for name in names]
 
 
-def _made_up_file(rows: int) -> tuple[UploadedFile, ImportPlan]:
-    """Return ``rows`` made-up records and the declarations that import them."""
-    content = json.dumps([{"text": f"第 {n} 句範例文字"} for n in range(1, rows + 1)]).encode()
+def _made_up_file(rows: int, marked: bool = False) -> tuple[UploadedFile, ImportPlan]:
+    """Return ``rows`` made-up records and the declarations that import them.
+
+    With ``marked``, every record also has a protected column and an answer column, each with a
+    mark of its own (``PROTMARK-n``, ``ANSWERMARK-n``) and the public text a third (``PUBMARK-n``),
+    so a journey can tell whether any of them reaches a screen it must not.
+    """
+    if marked:
+        records: list[dict[str, str]] = [
+            {
+                "text": f"PUBMARK-{n} 第 {n} 句範例文字",
+                "pii_note": f"PROTMARK-{n}",
+                "answer_gold": f"ANSWERMARK-{n}",
+            }
+            for n in range(1, rows + 1)
+        ]
+        classification = FileClassification(("text",), ("answer_gold",), (), ("pii_note",))
+    else:
+        records = [{"text": f"第 {n} 句範例文字"} for n in range(1, rows + 1)]
+        classification = FileClassification(("text",), (), (), ())
+    content = json.dumps(records).encode()
     file = UploadedFile(
         "made-up.json", io.BytesIO(content), len(content), hashlib.sha256(content).hexdigest()
     )
     review = FileReview("deidentified_before_upload", "The content is made up.")
-    plan = ImportPlan(
-        (), (FilePlan(FileClassification(("text",), (), (), ()), review, None),), ColumnNeeds()
-    )
+    plan = ImportPlan((), (FilePlan(classification, review, None),), ColumnNeeds())
     return file, plan
 
 
@@ -274,7 +290,7 @@ async def _add_dataset(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     storage = UploadStorage(Path(os.environ.get("UPLOAD_STORAGE_ROOT", "./data/uploads")))
     service = DatasetImportService(storage, key, GUIDELINE_ATTACHMENT_POLICY)
-    file, plan = _made_up_file(args.rows)
+    file, plan = _made_up_file(args.rows, args.marked)
     creator = await db.get_one(User, task.created_by_user_id)
     actor = AuditActor.user(creator.id, creator.role)
     context = ImportContext(creator.id, actor, task.id, datetime.now(UTC))
@@ -594,7 +610,7 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
                 run_id=slot.task_run_id,
                 assignment_id=slot.id,
                 author_membership_id=slot.assignee_membership_id,
-                answer_payload={"made_up": True},
+                answer_payload={"made_up": True, **({"mark": args.mark} if args.mark else {})},
                 version=1,
                 status="submitted" if submitted else "saved",
                 saved_at=now,
@@ -762,6 +778,7 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     submit.add_argument(
         "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
     )
+    submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
     submit.add_argument("--at", help="ISO 8601 time with an offset, when they were saved or submitted")
     submit.set_defaults(run=_submit_work)
     exclude = commands.add_parser(
@@ -772,6 +789,11 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     dataset = commands.add_parser("add-dataset", help="import made-up records and bind them")
     dataset.add_argument("--task", required=True, help="the task's id")
     dataset.add_argument("--rows", type=int, default=100, help="how many records")
+    dataset.add_argument(
+        "--marked",
+        action="store_true",
+        help="also a protected and an answer column, each record with marks of its own",
+    )
     dataset.set_defaults(run=_add_dataset)
     pool = commands.add_parser("set-pool", help="store the sample count, or use up the pool")
     pool.add_argument("--task", required=True, help="the task's id")

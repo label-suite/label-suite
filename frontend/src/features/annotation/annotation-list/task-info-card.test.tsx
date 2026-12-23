@@ -227,3 +227,23 @@ describe("審核員的卡", () => {
     expect(within(region).getByRole("heading", { level: 2, name: "CANARY-任務甲" })).toBeVisible();
   });
 });
+
+describe("按鈕的最小寬度", () => {
+  it("gives the quick entry the prototype's 138px at least, as a link, as a disabled button and as 「快速審核」", () => {
+    const { unmount } = renderCard(taskData());
+    expect(screen.getByRole("link", { name: "快速繼續" })).toHaveClass("min-w-34.5");
+    unmount();
+    const second = renderCard(taskData({ resumeDatasetItemId: null }));
+    expect(screen.getByRole("button", { name: "快速繼續" })).toHaveClass("min-w-34.5");
+    second.unmount();
+    renderCard(
+      taskData({
+        actingRole: "reviewer",
+        itemCount: null,
+        workStats: null,
+        resumeDatasetItemId: null,
+      }),
+    );
+    expect(screen.getByRole("button", { name: "快速審核" })).toHaveClass("min-w-34.5");
+  });
+});

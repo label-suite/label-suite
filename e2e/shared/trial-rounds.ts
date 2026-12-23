@@ -207,6 +207,8 @@ export interface WorkOptions {
   status?: "submitted" | "draft";
   /** When they were saved or submitted, ISO 8601 with an offset; now by default. */
   at?: string;
+  /** A mark written into the made-up answer, so it can be told from another person's. */
+  mark?: string;
 }
 
 /**
@@ -218,6 +220,7 @@ export function submitWork(taskId: string, count: number, options: WorkOptions =
   if (options.member !== undefined) args.push("--member", options.member.email);
   if (options.status !== undefined) args.push("--status", options.status);
   if (options.at !== undefined) args.push("--at", options.at);
+  if (options.mark !== undefined) args.push("--mark", options.mark);
   runHelper(args);
 }
 

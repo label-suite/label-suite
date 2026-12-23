@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RefreshCw } from "lucide-react";
@@ -7,16 +7,12 @@ import { ListPagination } from "@/components/list-pagination";
 import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
+import { requestListFocus } from "@/lib/list-focus";
 import { DEFAULT_PAGE_SIZE } from "@/lib/use-page-params";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import {
-  findPaginationTarget,
-  isSameMountTarget,
-  LIMIT_TARGET,
-  pageTarget,
-} from "./pagination-focus";
+import { FIRST_LINK_TARGET, LIMIT_TARGET, pageTarget } from "./pagination-focus";
+import { usePickerFocus } from "./use-picker-focus";
 import { TaskPickerCard } from "./task-picker-card";
 import { TaskPickerEmpty } from "./task-picker-empty";
 import { useTaskPicker } from "./use-task-picker";
@@ -39,8 +35,7 @@ export function TaskPicker({ params }: TaskPickerProps) {
   const area = useTaskPicker(params, true);
   const words = usePaginationWords();
   const root = useRef<HTMLElement>(null);
-  const find = useCallback((target: string) => findPaginationTarget(root.current, target), []);
-  useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "cards" && !area.busy, isSameMountTarget);
+  usePickerFocus(area, root);
 
   if (area.kind === "empty") return <TaskPickerEmpty />;
   if (area.kind === "error") {
@@ -54,7 +49,10 @@ export function TaskPicker({ params }: TaskPickerProps) {
             variant="outline"
             size="sm"
             loading={area.retrying}
-            onClick={area.retry}
+            onClick={() => {
+              requestListFocus(LIST_FOCUS_KEY, FIRST_LINK_TARGET);
+              area.retry();
+            }}
           >
             {area.retrying ? null : <RefreshCw aria-hidden="true" />}
             {t("picker.loadError.retry")}

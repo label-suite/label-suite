@@ -1,7 +1,7 @@
 import { DataTableCell, DataTableRow } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { COLUMNS, type Column } from "./annotation-columns";
+import { CELL_DIVIDER, COLUMNS, type Column } from "./annotation-columns";
 
 /** How many placeholder rows the first read shows. */
 const SKELETON_ROWS = 5;
@@ -20,9 +20,9 @@ const BAR_WIDTHS = {
  */
 export function AnnotationTableSkeleton() {
   return Array.from({ length: SKELETON_ROWS }, (_, row) => (
-    <DataTableRow key={row} aria-hidden="true">
+    <DataTableRow key={row} aria-hidden="true" className="group">
       {COLUMNS.map((column) => (
-        <DataTableCell key={column}>
+        <DataTableCell key={column} className={CELL_DIVIDER}>
           {column === "actions" ? (
             <Skeleton className="h-7.5 w-14" />
           ) : (

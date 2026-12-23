@@ -15,7 +15,7 @@ import {
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { formatLocalDateTime } from "@/lib/date";
 
-import { COLUMNS } from "./annotation-columns";
+import { CELL_DIVIDER, COLUMNS, COLUMN_WIDTHS } from "./annotation-columns";
 import { CompletionStatusPill } from "./completion-status-pill";
 
 /** Props of {@link AnnotationTable}. */
@@ -31,11 +31,18 @@ export function AnnotationTable({ busy, children }: AnnotationTableProps) {
   const { t } = useTranslation("annotationList");
 
   return (
-    <DataTable label={t("table.label")} busy={busy} containerClassName="@container">
+    <DataTable
+      label={t("table.label")}
+      busy={busy}
+      containerClassName="@container"
+      className="table-fixed"
+    >
       <DataTableHeader>
         <DataTableRow>
           {COLUMNS.map((column) => (
-            <DataTableHead key={column}>{t(`table.columns.${column}`)}</DataTableHead>
+            <DataTableHead key={column} className={`bg-surface-subtle ${COLUMN_WIDTHS[column]}`}>
+              {t(`table.columns.${column}`)}
+            </DataTableHead>
           ))}
         </DataTableRow>
       </DataTableHeader>
@@ -71,7 +78,7 @@ export function AnnotationRow({ item, address }: AnnotationRowProps) {
 
   return (
     <DataTableRow
-      className="cursor-pointer"
+      className="group cursor-pointer"
       onClick={(event) => {
         // A link or a button in the row handles its own click.
         if (event.target instanceof Element && event.target.closest("a, button") !== null) return;
@@ -79,16 +86,16 @@ export function AnnotationRow({ item, address }: AnnotationRowProps) {
         void navigate(href);
       }}
     >
-      <DataTableCell className="max-w-60 break-all whitespace-normal">
+      <DataTableCell className={`${CELL_DIVIDER} break-all whitespace-normal`}>
         {item.sampleId}
       </DataTableCell>
-      <DataTableCell>
+      <DataTableCell className={CELL_DIVIDER}>
         <CompletionStatusPill status={item.status} />
       </DataTableCell>
-      <DataTableCell>
+      <DataTableCell className={CELL_DIVIDER}>
         {item.submittedAt === null ? null : formatLocalDateTime(item.submittedAt)}
       </DataTableCell>
-      <DataTableCell>
+      <DataTableCell className={CELL_DIVIDER}>
         <Button asChild variant="default" size="xs">
           <Link to={href} aria-label={t("table.editName", { id: item.sampleId })}>
             {t("table.edit")}

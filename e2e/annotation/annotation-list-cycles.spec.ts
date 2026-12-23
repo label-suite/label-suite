@@ -30,9 +30,14 @@ test.beforeEach(async ({ page }) => {
   await signIn(page, member("標記清單回合負責人"));
 });
 
-/** A published task whose first round ended and whose task was sent back to draft: the second cycle has no round yet. */
+/**
+ * A published task whose rounds R1 and R2 both ended and which was sent back to draft: the second
+ * cycle has no round yet, so the summary's round R1 is a fallback and differs from the R2 left over.
+ */
 async function sentBack(page: Page): Promise<PublishedTask> {
   const made = await publishedTask(page);
+  finishRound(made.task.id);
+  await publishRound(page, made.task.id);
   finishRound(made.task.id);
   await closeCycle(page, made.task.id, "測試用的退回原因");
   return made;
@@ -87,7 +92,8 @@ test("[04-01-S47] 讀不到回合就預設第一回合: a cycle with no round ye
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 
-  await expect(infoCard(person.page).getByText(/試標回合 R1/)).toBeVisible();
+  await expect(infoCard(person.page).getByText(/第 2 輪 · 試標回合 R1/)).toBeVisible();
+  await expect(infoCard(person.page).getByText(/試標回合 R2/)).toHaveCount(0);
 });
 
 test("[04-01-S211] 退回草稿的任務打得開: 「目前尚無資料。」, only the cycle and round in the summary, the bar at 0 and still in progress", async ({

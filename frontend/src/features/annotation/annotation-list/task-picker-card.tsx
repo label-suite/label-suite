@@ -13,7 +13,7 @@ import { listHref, readListAddress } from "@/lib/annotation-address";
 import { requestListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
+import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { workStatsText } from "./work-summary";
 
 /** Props of {@link TaskPickerCard}. */
@@ -100,7 +100,7 @@ export function TaskPickerCard({ option }: TaskPickerCardProps) {
             </div>
           }
           action={
-            <Button asChild variant="cta" size="md">
+            <Button asChild variant="cta" size="md" className={TASK_ACTION_WIDTH}>
               <Link
                 to={href}
                 onClick={open}

@@ -27,7 +27,11 @@ import {
   trail,
 } from "../shared/annotation-list-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
-import { createTask, setTaskMember } from "../shared/tasks.ts";
+import { DATASET_MARKS, createTask, setTaskMember } from "../shared/tasks.ts";
+import { submitWork } from "../shared/trial-rounds.ts";
+
+/** A mark in the other annotator's answer. */
+const OTHER_MARK = "OTHERMARK-7f3a";
 import { urlIs } from "../shared/workspace-tabs.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -202,30 +206,54 @@ test("找不到不自己換回去: after the role is lost the page says not foun
   await expect(infoCard(person.page).getByRole("heading", { name: task.name })).toBeVisible();
 });
 
-test("別人的姓名不在畫面、網址與瀏覽器儲存: nothing of the other annotator, the reviewer or the leader is drawn, addressed or stored", async ({
+test("別人的姓名與受保護、答案欄位不在回應、畫面、網址與瀏覽器儲存: a dataset with marks in a public, a protected and an answer column, and another annotator's own work", async ({
   browser,
   page,
 }) => {
-  const { team, task } = await publishedTask(page);
-  const person = await signedInPerson(browser, team.annotators[0]!);
-  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
-  await expect(listTable(person.page)).toBeVisible();
-  const others = [
-    team.annotators[1]!,
-    team.reviewer,
-    ...(team.arbiter === null ? [] : [team.arbiter]),
-  ];
+  const { team, task } = await publishedTask(page, 10, {}, {}, [], true);
+  const [mine, other] = [team.annotators[0]!, team.annotators[1]!];
+  // The other annotator's work: submitted, with a mark in the answer, at a time of her own.
+  submitWork(task.id, 5, { member: other, mark: OTHER_MARK, at: "2026-12-21T03:30:00+00:00" });
+  const person = await signedInPerson(browser, mine);
+  const bodies: string[] = [];
+  person.page.on("response", async (response) => {
+    if (new URL(response.url()).pathname.includes("/annotation-")) {
+      bodies.push(`${response.url()}\n${await response.text()}`);
+    }
+  });
 
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+  await expect(listTable(person.page).locator("tbody tr")).toHaveCount(10);
+
+  // Mine are all still pending: the other person's state is not mine.
+  await expect(listTable(person.page).getByText("待處理", { exact: true })).toHaveCount(10);
+  await expect(listTable(person.page).getByText("已送出")).toHaveCount(0);
+  const forbidden = [
+    DATASET_MARKS.protected,
+    DATASET_MARKS.answer,
+    DATASET_MARKS.public,
+    OTHER_MARK,
+    "made_up",
+    other.name,
+    other.id,
+    team.reviewer.name,
+    "2026-12-21",
+  ];
   const shown = await person.page.locator("body").innerText();
   const stored = await person.page.evaluate(() =>
     JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }]),
   );
-  for (const other of others) {
-    expect(shown).not.toContain(other.name);
-    expect(person.page.url()).not.toContain(other.id);
-    expect(stored).not.toContain(other.name);
+  expect(bodies.length).toBeGreaterThanOrEqual(2);
+  for (const mark of forbidden) {
+    for (const [where, text] of [
+      ["the screen", shown],
+      ["the address", person.page.url()],
+      ["the browser storage", stored],
+      ["a response", bodies.join("\n")],
+    ] as const) {
+      expect(text, `${mark} in ${where}`).not.toContain(mark);
+    }
   }
-  expect(shown).not.toContain("made_up");
   await expect(heading(person.page)).toBeVisible();
   await expect(person.page.getByText(NOT_SELECTED_TITLE)).toHaveCount(0);
 });

@@ -3,3 +3,17 @@ export const COLUMNS = ["id", "status", "completedAt", "actions"] as const;
 
 /** One of {@link COLUMNS}. */
 export type Column = (typeof COLUMNS)[number];
+
+/**
+ * The width of each column, the same for the skeleton and the rows: the table lays its
+ * columns out by these (`table-fixed`), so nothing moves when the data arrive.
+ */
+export const COLUMN_WIDTHS = {
+  id: "w-[34%]",
+  status: "w-[22%]",
+  completedAt: "w-[26%]",
+  actions: "w-[18%]",
+} as const satisfies Record<Column, string>;
+
+/** A body cell's divider, drawn on the cell as the prototype does (it merges with the row's own line). */
+export const CELL_DIVIDER = "border-b border-muted group-last:border-b-0";
