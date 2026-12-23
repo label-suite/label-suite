@@ -25,6 +25,7 @@
     "input": "Text",
     "evidence": "Background reference (Evidence)",
     "empty": "No content",
+    "missingContent": "This item has no content in “{{field}}”, so it cannot be submitted. Tell the project leader.",
     "loadError": "Couldn't load this sample",
     "readOnly": "For now you can only read the sample. You can't annotate it yet.",
     "incomplete": "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader."

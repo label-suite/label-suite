@@ -8,10 +8,15 @@ import { SampleContent } from "@/components/sample-content/sample-content";
 import { SegmentBlock } from "@/components/sample-content/segment-block";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
+import { inputFields, missingInputs, segmentNames } from "./item-pair";
+import { MissingContent } from "./missing-content";
 import { QuestionSkeleton } from "./question-skeleton";
 import { WorkspaceLoadError } from "./workspace-load-error";
 import type { QuestionState } from "./workspace-model";
+
+const CARD = "min-w-0 p-(--space-lg) [overflow-wrap:anywhere]";
 
 /** One field's whole text; the card around it is the only frame. */
 function FieldText({ field }: { field: ItemFieldData }) {
@@ -27,16 +32,31 @@ function FieldText({ field }: { field: ItemFieldData }) {
 interface InputFieldsProps {
   /** The input fields, in order. */
   fields: readonly ItemFieldData[];
+  /** The task's names for the texts of a pair; empty when the item is not a pair. */
+  itemNames: readonly string[];
   /** The title, for the page that places the focus. */
   titleRef?: Ref<HTMLHeadingElement>;
 }
 
-/** The input fields under 「原始文本」; each has its name once there are two. */
-function InputFields({ fields, titleRef }: InputFieldsProps) {
+/**
+ * The input fields under 「原始文本」. A pair stands in two columns where the
+ * card has the room, and is not drawn at all when one side has no content.
+ * Without a pair, each field has its name once there are two.
+ */
+function InputFields({ fields, itemNames, titleRef }: InputFieldsProps) {
   const { t } = useTranslation("annotationWorkspace");
   const title = useId();
+  const paired = segmentNames(fields, itemNames);
+  const isPair = paired.length > 0;
+  const missing = missingInputs(fields, itemNames);
+  const names = isPair ? paired : fields.map(({ name }) => (fields.length > 1 ? name : null));
+  const texts = fields.map((field, index) => (
+    <SegmentBlock key={field.name} name={names[index] ?? null}>
+      <FieldText field={field} />
+    </SegmentBlock>
+  ));
   return (
-    <section aria-labelledby={title} className="flex min-w-0 flex-col gap-1.5">
+    <section aria-labelledby={title} className="@container flex min-w-0 flex-col gap-1.5">
       <h2
         ref={titleRef}
         id={title}
@@ -45,24 +65,49 @@ function InputFields({ fields, titleRef }: InputFieldsProps) {
       >
         {t("question.input")}
       </h2>
-      <div className="flex min-w-0 flex-col gap-(--space-md)">
-        {fields.map((field) => (
-          <SegmentBlock key={field.name} name={fields.length > 1 ? field.name : null}>
-            <FieldText field={field} />
-          </SegmentBlock>
-        ))}
+      <div
+        data-testid={isPair ? "ws-item-pair" : undefined}
+        className={cn(
+          "min-w-0 gap-(--space-md)",
+          isPair && missing.length === 0
+            ? "grid grid-cols-1 items-start @sm:grid-cols-2"
+            : "flex flex-col",
+        )}
+      >
+        {missing.length === 0 ? texts : <MissingContent fields={missing} />}
       </div>
     </section>
   );
 }
 
-/** The fields: the background above, the input below, each in the order given. */
-function QuestionFields({ fields, titleRef }: InputFieldsProps) {
+/** Props of {@link QuestionCard}. */
+export interface QuestionCardProps {
+  /** The item's fields, whole, in the task's order. */
+  fields: readonly ItemFieldData[];
+  /** The task's names for the texts of a pair; empty when the item is not a pair. */
+  itemNames?: readonly string[];
+  /** Whether the input stands here; false when a control shows it itself. */
+  showsInput?: boolean;
+  /** Whether the background stands here; false when a control shows it itself. */
+  showsEvidence?: boolean;
+  /** 「原始文本」, for the page that places the focus. */
+  titleRef?: Ref<HTMLHeadingElement>;
+}
+
+/** The fields to show: the background above, the input below; no card when there are none. */
+export function QuestionCard({
+  fields,
+  itemNames = [],
+  showsInput = true,
+  showsEvidence = true,
+  titleRef,
+}: QuestionCardProps) {
   const { t } = useTranslation("annotationWorkspace");
-  const evidence = fields.filter(({ role }) => role === "evidence");
-  const input = fields.filter(({ role }) => role === "input");
+  const evidence = showsEvidence ? fields.filter(({ role }) => role === "evidence") : [];
+  const input = showsInput ? inputFields(fields) : [];
+  if (evidence.length === 0 && input.length === 0) return null;
   return (
-    <>
+    <Card data-testid="ws-question-card" className={CARD}>
       {evidence.length === 0 ? null : (
         <EvidenceBlock
           title={t("question.evidence")}
@@ -74,8 +119,10 @@ function QuestionFields({ fields, titleRef }: InputFieldsProps) {
           }))}
         />
       )}
-      {input.length === 0 ? null : <InputFields fields={input} titleRef={titleRef} />}
-    </>
+      {input.length === 0 ? null : (
+        <InputFields fields={input} itemNames={itemNames} titleRef={titleRef} />
+      )}
+    </Card>
   );
 }
 
@@ -110,24 +157,26 @@ export function QuestionArea({ question, retryRef, titleRef, opening = false }: 
   }
   return (
     <>
-      <Card
-        data-testid="ws-question-card"
-        aria-busy={question.kind === "loading" ? true : undefined}
-        className="min-w-0 p-(--space-lg) [overflow-wrap:anywhere]"
-      >
-        {question.kind === "loading" ? <QuestionSkeleton /> : null}
-        {question.kind === "failed" ? (
-          <WorkspaceLoadError
-            title={t("question.loadError")}
-            onRetry={question.retry}
-            retrying={question.retrying}
-            retryRef={retryRef}
-          />
-        ) : null}
-        {question.kind === "ready" ? (
-          <QuestionFields fields={question.fields} titleRef={titleRef} />
-        ) : null}
-      </Card>
+      {question.kind === "ready" ? (
+        <QuestionCard fields={question.fields} titleRef={titleRef} />
+      ) : (
+        <Card
+          data-testid="ws-question-card"
+          aria-busy={question.kind === "loading" ? true : undefined}
+          className={CARD}
+        >
+          {question.kind === "loading" ? (
+            <QuestionSkeleton />
+          ) : (
+            <WorkspaceLoadError
+              title={t("question.loadError")}
+              onRetry={question.retry}
+              retrying={question.retrying}
+              retryRef={retryRef}
+            />
+          )}
+        </Card>
+      )}
       {opening ? null : (
         <Alert variant="info" role="note" data-testid="ws-read-only-note">
           <Info aria-hidden="true" />

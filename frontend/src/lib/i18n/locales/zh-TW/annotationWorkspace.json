@@ -25,6 +25,7 @@
     "input": "原始文本",
     "evidence": "背景參考 (Evidence)",
     "empty": "沒有內容",
+    "missingContent": "這筆資料缺少「{{field}}」的內容，無法送出，請回報專案負責人",
     "loadError": "這一筆載入失敗",
     "readOnly": "目前只能閱讀題目，還不能作答。",
     "incomplete": "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。"
