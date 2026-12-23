@@ -125,7 +125,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 46 | `task_creation_request` | task | task |
 | 47 | `task_member_invitation` | task | task |
 | 48 | `task_guideline_confirmation`（規劃中） | task | task |
-| 49 | `task_run_item_text`（規劃中） | run | task |
+| 49 | `task_item_search_text`（規劃中） | run | task |
 
 `user_deletion_request` 歸 `account`，由帳號刪除寫入；`ai_runs`、`ai_run_events` 兩張在字典是「提案」，歸屬未決，見 [§待決](#待決) 第 2 列；表中先照字典的分組放。
 
@@ -4075,17 +4075,18 @@ sequenceDiagram
 標記員的清單多文本摘要、最後動作與搜尋。沒有新的端點，都在 `listAnnotationItems`。
 
 - **摘要與搜尋的字**：純函式 `item_summary.py` 是選欄位、取文字的唯一實作，一次給畫面的摘要，一次給搜尋比對的字。只點名編號、用途是輸入的欄位與指定成清單標題的背景欄位；用途是輸出、沒有用途與受保護的欄位不會被問到。
-- **發布時寫下**：`RunTextWriter` 在發布的同一個交易替每一筆寫一列 `task_run_item_text`；失敗就整個發布退回。
-- **搜尋**：資料庫只在自己受派的那幾筆裡比對文字；完成狀態的字、依裝置時區寫的完成時間、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。這一次執行的文字不齊時丟錯，不少找。
+- **發布之前備妥**：`task_item_search_text` 以設定版本加資料為鍵。發布鎖住任務、檢查條件之後，寫入之前數這一版的字；不齊就放開鎖，由 `SearchTextWriter` 分批補齊、各自提交，再從頭走一次。重送與被擋下的不會走到這一步。
+- **既有的與沒有人用的**：`app/scripts/fill_search_texts.py` 補任務目前那一輪凍結的版本，由 `migrate` 容器在升版之後跑；每日工作 `purge_unused_search_texts` 刪掉其他版本的。
+- **搜尋**：資料庫只在自己受派的那幾筆裡比對文字；完成狀態的字、依裝置時區寫的完成時間、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。他那一份有任何一筆還沒有字時丟錯，不少找。
 - **最後動作**：只問標記歷程的 `HistoryReader.activity`，標記員只得到自己的動作。
 - **不外露**：存著的字不進任何回應與紀錄；搜尋看不到的內容和搜尋不存在的詞，結果相同。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Service | `service/item_search.py`、`service/run_texts.py` | `ItemSearch`；`RunTextWriter` |
+| Service | `service/item_search.py`、`service/search_texts.py` | `ItemSearch`；`SearchTextWriter` |
 | 純函式 | `item_summary.py`、`search_rules.py` | 摘要與搜尋的字；比對、時間與切頁 |
-| Repository | `repository/run_texts.py`、`repository/annotator_share.py` | 文字的寫入與比對；自己那一份 |
-| Models | `models/run_item_texts.py` | `TaskRunItemText` |
+| Repository | `repository/search_texts.py`、`repository/annotator_share.py` | 文字的寫入與比對；自己那一份 |
+| Models | `models/item_search_texts.py` | `TaskItemSearchText` |
 
 ```mermaid
 classDiagram
@@ -4096,13 +4097,13 @@ classDiagram
   class ItemSearch {
     <<service>>
   }
-  class RunTextWriter {
+  class SearchTextWriter {
     <<service>>
   }
   class ItemTextReader {
     <<service>>
   }
-  class RunTextRepository {
+  class SearchTextRepository {
     <<repository>>
   }
   class AnnotatorShareRepository {
@@ -4110,10 +4111,10 @@ classDiagram
   }
   AnnotationItemService --> ItemSearch
   AnnotationItemService --> ItemTextReader
-  ItemSearch --> RunTextRepository
+  ItemSearch --> SearchTextRepository
   ItemSearch --> AnnotatorShareRepository
-  RunTextWriter --> ItemTextReader
-  RunTextWriter --> RunTextRepository
+  SearchTextWriter --> ItemTextReader
+  SearchTextWriter --> SearchTextRepository
 ```
 
 ```mermaid
@@ -5811,7 +5812,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
-| 2026-12-23 | 標記清單的搜尋與處理狀況（規劃，待實作後依程式校正）：比對的字在發布時整理好存下來；比對只看自己受派的；最後動作只經標記歷程（[§04-01 標記清單的搜尋與處理狀況（規劃中）](#04-01-標記清單的搜尋與處理狀況規劃中)） | 清單沒有摘要與搜尋 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
+| 2026-12-23 | 標記清單的搜尋與處理狀況（規劃，待實作後依程式校正）：比對的字以設定版本為鍵，在發布鎖住任務之前備妥；比對只看自己受派的；最後動作只經標記歷程（[§04-01 標記清單的搜尋與處理狀況（規劃中）](#04-01-標記清單的搜尋與處理狀況規劃中)） | 清單沒有摘要與搜尋 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-23 | 標記歷程的寫入、讀取與登入紀錄的引用，已依實作校正：放在 `task`，不另開 `annotation` 模組；一個寫入函式、一個判斷級別的純函式、一個讀取出口，審核那一側的事實由 `REVIEW_STANDINGS` 一個接點提供、缺了就給最少；每日清除的引用來源由 `app/worker.py` 以字串登記，`NoSessionReferences` 移除；沒有新端點、不加 `ignore_imports`；作答的形狀登錄在輸出類型清單，由 `answer_values.py` 檢查（[§標記歷程](#標記歷程)、[§account](#account)、[§每日排程](#每日排程)、[§已知限制](#已知限制)） | 第一個寫歷程的功能自己接上引用檢查；`NoSessionReferences` 一律回「沒有引用」 | [#774](https://github.com/label-suite/label-suite/issues/774) |
 | 2026-12-23 | 任務封存與任務成員的加入、停用、啟用、移除寫進共用稽核（規劃中，待實作後依程式校正）：登錄五個 `event` 動作 `task.archived`、`member.added`、`member.deactivated`、`member.activated`、`member.removed`；成員事件的對象是成員資格那一列、`details` 只有帳號識別碼與任務角色；事件在鎖住任務之後、commit 之前與異動同一個交易，經 `service/membership_events.py` 一處寫入（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 「刪除草稿任務不寫 `audit_events`」；`task` 一節寫的「不寫稽核」 | 規格 03-01 §刪除任務 第 10 條、規格 03-03 §成員異動的稽核；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core) |
 | 2026-12-23 | 讀已匯入的資料集時，每一欄多說有幾筆是空清單、每一筆缺值多說是不是空清單；空清單仍算在缺值裡，因為平台不知道使用者會把用途改成什麼，由畫面依用途換算（[§03-03 換資料集](#03-03-換資料集)） | 只有缺值的筆數 | [#1159](https://github.com/label-suite/label-suite/issues/1159) |
