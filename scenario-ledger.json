@@ -107,6 +107,11 @@
       "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
     },
     {
+      "id": "01-05-S07",
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because being taken back to the sign-in page is something only the browser journey can observe."
+    },
+    {
       "id": "03-02-S143",
       "owner": "unit",
       "note": "The backend integration test serves a stand-in eighth output type from configuration and the frontend page test (through the real router) shows it in step one and step two; unit owns it because the Then is what the creator sees on screen."

@@ -9,7 +9,7 @@ No other file in ``app/`` writes a cookie; a unit test checks that.
 ``Secure`` cookies are only stored over HTTPS or on ``localhost`` (system-design T9).
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
 from starlette.requests import HTTPConnection
@@ -18,6 +18,7 @@ from starlette.responses import Response
 __all__ = [
     "ACCESS_COOKIE",
     "CSRF_COOKIE",
+    "ENDED_SESSION_GRACE",
     "OIDC_FLOW_COOKIE",
     "OIDC_FLOW_MAX_AGE",
     "REFRESH_COOKIE",
@@ -34,6 +35,12 @@ OIDC_FLOW_COOKIE = "__Host-ls_oidc"
 """Carries the signed Google sign-in flow state (``state``, ``nonce``, PKCE verifier)."""
 OIDC_FLOW_MAX_AGE = 600
 """The Google flow cookie lives ten minutes."""
+ENDED_SESSION_GRACE = timedelta(days=30)
+"""How long the refresh cookie and the stored refresh token outlive an expired session.
+
+They only let a refresh answer "expired" instead of "sign in"; the session's own limits
+do not change. The daily clean-up uses the same value (``RetentionPolicy``).
+"""
 
 _SAME_SITE: Literal["lax"] = "lax"
 _SESSION_COOKIES = ((ACCESS_COOKIE, True), (REFRESH_COOKIE, True), (CSRF_COOKIE, False))
@@ -72,9 +79,11 @@ class SessionCookies:
     ) -> None:
         """Set the access, refresh and CSRF cookies on ``response``.
 
-        All three live until ``expires_at``, the refresh token's expiry, so the CSRF
-        check can still read the session from an access token whose own ``exp`` has
-        passed (``api-contract.md`` §共用約定).
+        The access and CSRF cookies live until ``expires_at``, the refresh token's
+        expiry, so the CSRF check can still read the session from an access token whose
+        own ``exp`` has passed (``api-contract.md`` §共用約定). The refresh cookie lives
+        ``ENDED_SESSION_GRACE`` longer, so that a refresh can still say the session
+        expired; the token in it is refused all the same.
 
         Args:
             response: The response to add the ``Set-Cookie`` headers to.
@@ -83,21 +92,22 @@ class SessionCookies:
             csrf_value: The CSRF value bound to the session.
             expires_at: When the refresh token expires (timezone-aware).
             now: The current time (timezone-aware); ``Max-Age`` is the whole seconds
-                between the two, never below zero.
+                until each cookie's end, never below zero.
 
         Raises:
             ValueError: When ``expires_at`` or ``now`` is naive.
         """
         if expires_at.utcoffset() is None or now.utcoffset() is None:
             raise ValueError("expires_at and now must be timezone-aware")
-        max_age = max(0, int((expires_at - now).total_seconds()))
         values = {
-            ACCESS_COOKIE: access_value,
-            REFRESH_COOKIE: refresh_value,
-            CSRF_COOKIE: csrf_value,
+            ACCESS_COOKIE: (access_value, expires_at),
+            REFRESH_COOKIE: (refresh_value, expires_at + ENDED_SESSION_GRACE),
+            CSRF_COOKIE: (csrf_value, expires_at),
         }
         for name, http_only in _SESSION_COOKIES:
-            _set(response, name, values[name], max_age=max_age, http_only=http_only)
+            value, ends_at = values[name]
+            max_age = max(0, int((ends_at - now).total_seconds()))
+            _set(response, name, value, max_age=max_age, http_only=http_only)
 
     @staticmethod
     def set_oidc_flow(response: Response, value: str) -> None:

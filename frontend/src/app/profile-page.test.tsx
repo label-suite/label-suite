@@ -47,6 +47,7 @@ import {
   accountErrorResponse,
   authOptionsHandler,
   sessionBody,
+  sessionCreatedResponse,
   signedInHandler,
   signedOutHandlers,
 } from "@/test/session-fixtures";
@@ -456,6 +457,8 @@ describe("未登入的人開個人設定頁被帶到登入頁", () => {
   });
 
   it("[01-04-S02] a 401 on the profile after a failed refresh ends on the sign-in page", async () => {
+    // A signed-in browser holds this cookie; without it nobody counts as signed in.
+    const cookie = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=01-04-S02");
     let sessionAlive = true;
     server.use(
       http.get(CURRENT_SESSION_URL, () =>
@@ -476,6 +479,7 @@ describe("未登入的人開個人設定頁被帶到登入頁", () => {
       expect(opened.state.location.pathname).toBe("/account/login");
     });
     expect(screen.queryByRole("region", { name: "個人資料" })).not.toBeInTheDocument();
+    cookie.mockRestore();
   });
 });
 
@@ -580,6 +584,49 @@ describe("讀取失敗的橫幅與重試", () => {
       http.get(CURRENT_PROFILE_URL, () => profileErrorResponse("DATABASE_UNAVAILABLE", 503)),
     );
 
+    openAt(PROFILE_PATH);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+    expect(screen.getByRole("button", { name: "重試" })).toBeInTheDocument();
+  });
+});
+
+describe("a 401 while the sign-in is good", () => {
+  const refused = () => profileErrorResponse("AUTH_REQUIRED", 401);
+
+  beforeEach(() => {
+    server.use(http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse(SPEC_MEMBER)));
+  });
+
+  it("on the profile shows the banner, and Retry reads it again", async () => {
+    const user = userEvent.setup();
+    server.use(http.get(CURRENT_PROFILE_URL, refused));
+    openAt(PROFILE_PATH);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+    server.use(profileHandler());
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByRole("region", { name: "個人資料" })).toBeInTheDocument();
+  });
+
+  it("on the preferences fails in its own section only", async () => {
+    server.use(http.get(NOTIFICATION_PREFERENCES_URL, refused));
+    openAt(PROFILE_PATH);
+
+    const section = await screen.findByRole("region", { name: "通知設定" });
+    expect(await within(section).findByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "個人資料" })).toBeInTheDocument();
+  });
+
+  it("in the recheck after a 403 is a failure with Retry, not the blocked page", async () => {
+    let reads = 0;
+    server.use(
+      http.get(CURRENT_PROFILE_URL, () => {
+        reads += 1;
+        return reads === 1 ? profileErrorResponse("PERMISSION_DENIED", 403) : refused();
+      }),
+    );
     openAt(PROFILE_PATH);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);

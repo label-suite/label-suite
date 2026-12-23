@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 
 import { useDeleteCurrentSession } from "@/api/generated/label-suite";
+import { leaveSession } from "@/api/session-watch";
 
 import { markSignedOut } from "./session-query";
 
@@ -33,6 +34,8 @@ export function useSignOut(): SignOut {
       return;
     }
     sent.current = true;
+    // From here on a refusal is no news: the sign-in page explains nothing to who left.
+    leaveSession();
     mutate(undefined, {
       onSettled: () => {
         markSignedOut(queryClient);

@@ -18,6 +18,7 @@ from typing import Any, get_args
 
 from app.core.i18n import SUPPORTED_LOCALES
 from app.modules.task.output_settings_parts import (
+    check_answer_rules,
     check_entity_sources,
     check_template,
     default_settings,
@@ -366,8 +367,8 @@ class OutputSettingsCatalog:
                 of the wrong type; a field key repeats or is a shared, rejected or retired
                 key; a text misses a supported language; two preview orders tie; a
                 default or template fails ``validate_output_settings`` in some language;
-                or ``alwaysOnKeys``, ``prefill`` or ``entitySource`` breaks a rule of
-                ``output_settings_parts``. The message names every problem found.
+                or ``alwaysOnKeys``, ``prefill``, ``entitySource`` or an answer rule breaks
+                a rule of ``output_settings_parts``. The message names every problem found.
         """
         if not isinstance(data, Mapping):
             raise OutputSettingsError("the output settings are not an object")
@@ -389,6 +390,7 @@ class OutputSettingsCatalog:
                 reader.defaults(entry, common)
                 check_template(entry, common, reader.problems)
         check_entity_sources(built, shared, set(catalog.keys()), reader.problems)
+        check_answer_rules(built, catalog, reader.problems)
         if reader.problems or common is None:
             raise OutputSettingsError("; ".join(reader.problems))
         return cls(built, common)
