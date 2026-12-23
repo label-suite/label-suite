@@ -5882,7 +5882,7 @@
       /* label-suite/label-suite#187: the reason is optional, so only a missing
          disposition stops a write here. Guarding on the reason too would make
          an enabled button that silently does nothing. */
-      if (!selectedAction) return;
+      if (!selectedAction || refuseSubmitForOwnAnnotation()) return;
       if (dispositionVersion(item.outKey) !== openedVersion) {
         showToast(function () { return t('exceptionPoolChanged'); }, 'error');
         return;
