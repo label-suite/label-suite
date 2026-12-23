@@ -256,7 +256,7 @@
         },
         {
           "name": "操作指引小標",
-          "prototype": "#wsTaskBrief >> .guideline-brief-title >> nth=1",
+          "prototype": "#wsTaskBrief >> .guideline-brief-title >> nth=0",
           "frontend": "[data-testid=ws-instructions-title]",
           "exceptions": [
             {
@@ -272,7 +272,7 @@
         },
         {
           "name": "操作指引內文",
-          "prototype": "#wsTaskBrief >> .guideline-summary-text >> nth=1",
+          "prototype": "#wsTaskBrief >> .guideline-summary-text >> nth=0",
           "frontend": "[data-testid=ws-instructions-text]"
         }
       ]
