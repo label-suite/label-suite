@@ -10,13 +10,14 @@ statistics of a new run it would search all events of the task. Nothing here com
 """
 
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.modules.task.history_types import EventContent, EventHeader, HistoryWrite
 from app.modules.task.models import (
@@ -32,7 +33,7 @@ from app.modules.task.models import (
 from app.modules.task.repository.slot_states import join_slot_state, slot_state
 from app.modules.task.work_states import HistoryAction, RunType
 
-__all__ = ["HistoryRepository", "UnitRow"]
+__all__ = ["HistoryRepository", "UnitRow", "referenced_sessions"]
 
 type Units = Mapping[uuid.UUID, uuid.UUID]
 """Slots, each with the run it belongs to."""
@@ -79,6 +80,19 @@ class UnitRow:
     completed_at: datetime | None
     submitted: bool
     open_work: bool
+
+
+def referenced_sessions(db: Session, session_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+    """Return the sign-in sessions among ``session_ids`` that an event names.
+
+    Synchronous, for the daily purge on the worker. It reads no other column of the events.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    column = AnnotationHistoryEvent.account_session_id
+    found = db.scalars(select(column).where(column.in_(session_ids)).distinct())
+    return {session_id for session_id in found if session_id is not None}
 
 
 class HistoryRepository:

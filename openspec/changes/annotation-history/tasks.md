@@ -104,7 +104,7 @@
 
 ## 6. 登入紀錄的清除
 
-- [ ] 6.1 在 `repository/history.py` 加同步的 `referenced_sessions`，新增 `service/history_session_references.py`；在 `backend/app/modules/account/` 新增 `service/session_references.py`（Protocol、`CombinedSessionReferences`、`load_session_references`），改 `service/retention.py`（刪 `NoSessionReferences`，`purge_login_sessions(references)` 必填）與 `tasks.py`；在 `backend/app/worker.py` 登記 `SESSION_REFERENCE_SOURCES`。五處同一個 task，因為分開提交時每日清除會失敗。先寫失敗的測試：
+- [x] 6.1 在 `repository/history.py` 加同步的 `referenced_sessions`，新增 `service/history_session_references.py`；在 `backend/app/modules/account/` 新增 `service/session_references.py`（Protocol、`CombinedSessionReferences`、`load_session_references`），改 `service/retention.py`（刪 `NoSessionReferences`，`purge_login_sessions(references)` 必填）與 `tasks.py`；在 `backend/app/worker.py` 登記 `SESSION_REFERENCE_SOURCES`。五處同一個 task，因為分開提交時每日清除會失敗。先寫失敗的測試：
   - `backend/tests/integration/account/test_account_retention_references.py`：以真的歷程事件驗「每日清除對被引用與沒被引用的登入紀錄各走各的」「任何一個來源引用就保留」「沒有登記引用來源時什麼都不刪」「查詢引用失敗時那一批什麼都不動」；清掉來源之後經 `HistoryReader` 讀同一筆，驗「登入來源清掉後耗時不變」；另經真正的 `app.worker` 執行一次（子行程）
   - `backend/tests/unit/test_worker_assembly.py`：來源的字串都載入得到，而 import `app.worker` 仍不載入業務模組
 
