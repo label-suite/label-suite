@@ -2732,6 +2732,9 @@
       memberStatusActive: '啟用',
       memberStatusDisabled: '停用',
       memberStatusInvited: '邀請中',
+      memberStatusInviteExpired: '邀請已過期',
+      actionResendInvite: '重寄邀請',
+      memberResendNoMail: '這個平台沒有設定寄信服務，無法重寄邀請。',
       taskRoleReviewer: '審核員',
       taskRoleAnnotator: '標記員',
       taskRoleProjectLeader: '專案負責人',
@@ -2951,6 +2954,8 @@
       toastMemberUpdated: '成員設定已更新',
       toastClose: '關閉通知',
       toastMemberInvited: '邀請已寄出，等待對方接受後加入任務',
+      toastInviteResent: '邀請已重寄，先前的連結已失效',
+      toastMemberChanged: '這位成員的狀態已經改變，清單已更新。',
       memberActionModalTitle: '確認成員操作',
       memberActionCancelBtn: '取消',
       memberActionConfirmBtn: '確認',
@@ -3484,9 +3489,12 @@
       thSearchEmail: 'Email',
       thSearchTaskCount: 'Current task count',
       thSearchActions: 'Actions',
-      memberStatusActive: 'active',
-      memberStatusDisabled: 'disabled',
-      memberStatusInvited: 'invited',
+      memberStatusActive: 'Active',
+      memberStatusDisabled: 'Disabled',
+      memberStatusInvited: 'Invited',
+      memberStatusInviteExpired: 'Invitation expired',
+      actionResendInvite: 'Resend invite',
+      memberResendNoMail: 'This platform has no mail service set up, so invitations cannot be resent.',
       taskRoleReviewer: 'Reviewer',
       taskRoleAnnotator: 'Annotator',
       taskRoleProjectLeader: 'Project leader',
@@ -3694,6 +3702,8 @@
       toastMemberUpdated: 'Member setting updated',
       toastClose: 'Dismiss notification',
       toastMemberInvited: 'Invitation sent. The member will join after accepting it',
+      toastInviteResent: 'Invitation resent. The previous link no longer works',
+      toastMemberChanged: "This member's status has changed. The list has been refreshed.",
       memberActionModalTitle: 'Confirm member action',
       memberActionCancelBtn: 'Cancel',
       memberActionConfirmBtn: 'Confirm',
@@ -5328,6 +5338,7 @@ function interpolate(template, payload) {
     TASK_RUNS = [];
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
+    addDemoInvites();
     if (listEntry) {
       TASK_DATA.taskNameZh = listEntry.nameZh;
       TASK_DATA.taskNameEn = listEntry.nameEn;
@@ -5923,7 +5934,7 @@ function interpolate(template, payload) {
   function persistTaskMembers() {
     persistTaskState({
       members: {
-        roster: cloneData(TASK_MEMBERS),
+        roster: cloneData(TASK_MEMBERS.filter(function(member) { return !member.isDemo; })),
         runs: { cycle: getCurrentTrialCycle(), stages: cloneData(TASK_RUNS) }
       }
     });
@@ -9591,9 +9602,74 @@ function interpolate(template, payload) {
     return role === 'reviewer' ? t('taskRoleReviewer') : t('taskRoleAnnotator');
   }
 
+  /* ── 邀請的期限與重寄（規格 03-03 §邀請的期限與重寄、Q104，#1311）──────────────────
+     從最近一封信寄出的那一刻起 7 天有效；過期是時間到了就成立，所以每次都用寄出時間算，不另存狀態。
+     原型的現在是固定的時間，和這一頁寫進清單的時間一致。 */
+  var INVITE_NOW = '2026-04-21 10:30';
+  var INVITE_VALID_DAYS = 7;
+
+  function isInviteExpired(member) {
+    var sentAt = member.inviteSentAt || member.joinedAt;
+    return new Date(INVITE_NOW.replace(' ', 'T')) - new Date(sentAt.replace(' ', 'T')) >= INVITE_VALID_DAYS * 24 * 60 * 60 * 1000;
+  }
+
+  function buildResendButton(member, index) {
+    var button = document.createElement('button');
+    button.className = 'mini-btn';
+    button.type = 'button';
+    button.textContent = t('actionResendInvite');
+    button.setAttribute('data-resend-index', String(index));
+    button.disabled = state.taskRole !== 'project_leader';
+    if (isMailServiceOff()) {
+      /* 停用但用鍵盤停得到，讀得到下方的原因。 */
+      button.setAttribute('aria-disabled', 'true');
+      button.setAttribute('aria-describedby', 'resendNoMail' + index);
+      return button;
+    }
+    button.addEventListener('click', function() { resendInvite(member); });
+    return button;
+  }
+
+  /* 不另外確認。寄出就重新算 7 天、「加入時間」不變；沒有寄出什麼都不變；對方已經接受或邀請已被移除就不寄信、
+     重新載入清單。後兩種原型以 `sim_resend=error|accepted|removed` 重現。 */
+  function resendInvite(member) {
+    var sim = new URLSearchParams(window.location.search).get('sim_resend');
+    var index = TASK_MEMBERS.indexOf(member);
+    if (sim === 'error') {
+      showToast(t('memberInviteFailed'), true);
+      return;
+    }
+    if (sim === 'accepted' || sim === 'removed') {
+      if (sim === 'accepted') Object.assign(member, { status: 'active', lastActive: INVITE_NOW });
+      else TASK_MEMBERS.splice(index, 1);
+      showToast(t('toastMemberChanged'), 'warning');
+    } else {
+      member.inviteSentAt = INVITE_NOW;
+      showToast(t('toastInviteResent'));
+    }
+    persistTaskMembers();
+    renderMemberManagement();
+    renderReviewEditState();
+    /* 清單重畫過，焦點放回同一列；那一列已經沒有這顆按鈕時放在清單標題。 */
+    var again = document.querySelector('[data-resend-index="' + index + '"]');
+    if (sim === 'accepted' || sim === 'removed' || !again) again = document.getElementById('memberListTitle');
+    if (again.id === 'memberListTitle') again.setAttribute('tabindex', '-1');
+    again.focus({ preventScroll: true });
+  }
+
+  /* 原型專用：`sim_invites=1` 多兩筆還沒接受的邀請，一筆寄出 3 天、一筆寄出 8 天。只在這一頁，不寫進瀏覽器。
+     過期的那一位有平台帳號，用「搜尋平台成員」以審核員把他加入，那一筆邀請就消失。 */
+  function addDemoInvites() {
+    if (new URLSearchParams(window.location.search).get('sim_invites') !== '1') return;
+    TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return !member.isDemo; }).concat([
+      { id: 'user_wang_xiaowen', name: 'xiaowen.wang@example.com', email: 'xiaowen.wang@example.com', taskRole: 'annotator', status: 'invited', joinedAt: '2026-04-18 09:20', lastActive: '', isDemo: true },
+      { id: 'user_alex', name: 'Alex Wang', email: 'alex.wang@labelsuite.io', taskRole: 'reviewer', status: 'invited', joinedAt: '2026-04-13 09:05', lastActive: '', isDemo: true }
+    ]);
+  }
+
   function getMemberStatusBadgeClass(status) {
     if (status === 'active') return 'badge-member-active';
-    /* 邀請中、停用、已移除共用灰色標籤，與前端相同。 */
+    /* 邀請中、邀請已過期、停用、已移除共用灰色標籤，與前端相同。 */
     return 'badge-member-disabled';
   }
 
@@ -9894,7 +9970,7 @@ function interpolate(template, payload) {
       statusBadge.textContent = member.status === 'active'
         ? t('memberStatusActive')
         : member.status === 'invited'
-          ? t('memberStatusInvited')
+          ? t(isInviteExpired(member) ? 'memberStatusInviteExpired' : 'memberStatusInvited')
           : t('memberStatusDisabled');
       tdStatus.appendChild(statusBadge);
       tr.appendChild(tdStatus);
@@ -9919,6 +9995,7 @@ function interpolate(template, payload) {
       });
 
       wrap.appendChild(removeBtn);
+      if (member.status === 'invited') wrap.appendChild(buildResendButton(member, item.index));
       if (member.status !== 'invited') {
         var toggleBtn = document.createElement('button');
         toggleBtn.className = member.status === 'active' ? 'mini-btn mini-btn-warning' : 'mini-btn mini-btn-success';
@@ -9933,6 +10010,13 @@ function interpolate(template, payload) {
         wrap.appendChild(toggleBtn);
       }
       tdActions.appendChild(wrap);
+      if (member.status === 'invited' && isMailServiceOff()) {
+        var noMailNote = document.createElement('p');
+        noMailNote.className = 'member-action-note';
+        noMailNote.id = 'resendNoMail' + item.index;
+        noMailNote.textContent = t('memberResendNoMail');
+        tdActions.appendChild(noMailNote);
+      }
       if (isLastLeader) {
         var leaderNote = document.createElement('p');
         leaderNote.className = 'member-action-note';
@@ -10027,8 +10111,10 @@ function interpolate(template, payload) {
   var MEMBER_SEARCH_MIN_CHARS = 2;
   var MEMBER_SEARCH_LIMIT = 10;
 
-  function memberHoldsRole(email, role) {
+  /* 還沒接受邀請的人還沒有持有角色：搜尋時照樣找得到（`joinedOnly`），但不能再邀一次，要用「重寄邀請」。 */
+  function memberHoldsRole(email, role, joinedOnly) {
     return TASK_MEMBERS.some(function(member) {
+      if (joinedOnly && member.status === 'invited') return false;
       return String(member.email || '').toLowerCase() === String(email || '').toLowerCase() && member.taskRole === role;
     });
   }
@@ -10037,7 +10123,7 @@ function interpolate(template, payload) {
     var needle = String(query || '').trim().toLowerCase();
     if (needle.length < MEMBER_SEARCH_MIN_CHARS) return [];
     return PLATFORM_USERS.filter(function(user) {
-      if (memberHoldsRole(user.email, role)) return false;
+      if (memberHoldsRole(user.email, role, true)) return false;
       return [user.account, user.name, user.email].some(function(value) {
         return String(value || '').toLowerCase().indexOf(needle) >= 0;
       });
@@ -10061,8 +10147,12 @@ function interpolate(template, payload) {
   }
 
   function addPlatformUserToTask(user, role) {
-    if (!user || memberHoldsRole(user.email, role)) return;
+    if (!user || memberHoldsRole(user.email, role, true)) return;
     var wasActive = hasActiveRoleInTask(user.email);
+    /* §邀請的期限與重寄 第 10 條：以同一個角色加入之後，還沒接受的那一筆邀請（含已過期的）消失。 */
+    TASK_MEMBERS = TASK_MEMBERS.filter(function(member) {
+      return !(member.status === 'invited' && member.taskRole === role && member.email.toLowerCase() === user.email.toLowerCase());
+    });
     TASK_MEMBERS.push({
       id: user.id || deriveUserIdFromEmail(user.email),
       name: user.name,
