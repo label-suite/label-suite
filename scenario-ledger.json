@@ -4816,6 +4816,30 @@
       "status": "moved",
       "issue": 1312,
       "note": "Added by a spec change (#1326); no test yet. #1312 builds the expiry of invitations and their actions."
+    },
+    {
+      "id": "04-02-S425",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the choice of the reviewer; the item with two reviewers needs a submitted review (#1229)."
+    },
+    {
+      "id": "04-02-S426",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S427",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-01-S177",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1326); no test yet. #776 builds the reviewer view of the annotation list."
     }
   ]
 }
