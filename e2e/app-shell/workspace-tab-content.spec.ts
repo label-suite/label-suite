@@ -369,3 +369,92 @@ test.describe("closing while the content changes", () => {
     await expectTitles(page, ["儀表板", LIST]);
   });
 });
+
+test.describe("every tab is a page of its own", () => {
+  test("點頁籤在兩個任務之間切換", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openList(page);
+    await follow(page, "T-1001 第 2 筆");
+    await expectItem(page, 2);
+    await follow(page, "T-1002 第 1 筆");
+    await expectItem(page, 1, itemPath(1, "T-1002"));
+    await tab(page, ANNOTATE).click();
+    await expectItem(page, 2);
+    await press(page, "可展開的區段");
+    await typeDraft(page, "還沒送出");
+
+    await tab(page, OTHER).click();
+
+    await expectItem(page, 1, itemPath(1, "T-1002"));
+    await expectSection(page, false);
+    await expect(panel(page).getByLabel("示意作答欄")).toHaveValue("");
+
+    // Closed from the other task: its own page asks, and the way back is that task.
+    await closeTab(page, ANNOTATE);
+    const dialog = page.getByRole("dialog", { name: "要捨棄還沒送出的內容嗎？" });
+    await expect(dialog).toBeVisible();
+    await expectActive(page, ANNOTATE);
+    await expectItem(page, 2);
+    await dialog.getByRole("button", { name: "捨棄並關閉" }).click();
+    await expectTitles(page, ["儀表板", LIST, OTHER]);
+    await expectActive(page, OTHER);
+    await expectItem(page, 1, itemPath(1, "T-1002"));
+    await closeTab(page, OTHER);
+    await expectTitles(page, ["儀表板", LIST]);
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("重開時同一個頁籤已開著就停在目前那一筆", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openList(page);
+    await follow(page, "T-1001 第 2 筆");
+    await expectItem(page, 2);
+    await closeTab(page, ANNOTATE);
+    await expectTitles(page, ["儀表板", LIST]);
+    await follow(page, "T-1001 第 5 筆");
+    await expectItem(page, 5);
+    await toList(page);
+
+    const menu = await openOverview(page);
+    await menu.getByRole("button", { name: "重開剛關閉的" }).click();
+
+    await expectItem(page, 5);
+    await expectActive(page, ANNOTATE);
+    await expectTitles(page, ["儀表板", LIST, ANNOTATE]);
+  });
+
+  test("沒帶任務代碼不算任何任務", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openList(page);
+    await follow(page, "T-1001 第 2 筆");
+    await expectItem(page, 2);
+
+    await page.goto("/dev/tabs/item-workspace?role=annotator&sample_id=5");
+
+    // No task can be entered there, so that arrival goes back to the list.
+    await expect(heading(page, LIST)).toBeVisible();
+    await expectTitles(page, ["儀表板", LIST, ANNOTATE]);
+    await tab(page, ANNOTATE).click();
+    await expectItem(page, 2);
+  });
+
+  test("從清單切到已開著的標記工作區而進不去", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page);
+    await openList(page);
+    await follow(page, "T-1001 第 2 筆");
+    await expectItem(page, 2);
+    await toList(page);
+    await press(page, "收回權限 T-1001");
+
+    await follow(page, "T-1001 第 5 筆");
+
+    await expect(heading(page, NOT_FOUND)).toBeVisible();
+    await expect(page).toHaveURL(urlIs(itemPath(5)));
+    await expectActive(page, ANNOTATE);
+    await expectTitles(page, ["儀表板", LIST, ANNOTATE]);
+  });
+});
