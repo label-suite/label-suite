@@ -49,5 +49,6 @@
 
 #### Scenario: 同時接受與搜尋加入同一個人只有一筆事件
 
-- **WHEN** 受邀者接受邀請的同時，專案負責人以搜尋把同一個人加為同一個角色
-- **THEN** 只有一列成員資格、恰好一筆 `member.added`；後到的請求不新增成員：搜尋加入得 `409 TASK_MEMBER_DUPLICATE`，或接受得 `{ "accepted": true }` 但沒有新成員列
+- **WHEN** 受邀者接受邀請與專案負責人以搜尋把同一個人加為同一個角色同時送出，兩種先後各做一次
+- **THEN** 搜尋加入先成立時，接受回 `{ "accepted": false }`；接受先成立時，搜尋加入回 `409 TASK_MEMBER_DUPLICATE`
+- **AND** 兩種先後都只有一列成員資格、恰好一筆 `member.added`
