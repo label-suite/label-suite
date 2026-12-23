@@ -150,20 +150,37 @@ class AnnotatorShareRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        statement = join_slot_state(
-            select(
-                TaskAnnotationAssignment.dataset_item_id,
-                TaskRunItem.list_position,
-                slot_state(),
-                case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)),
-            )
-            .select_from(TaskAnnotationAssignment)
+        slot = TaskAnnotationAssignment
+        places = (
+            select(slot.id, TaskRunItem.list_position)
+            .select_from(slot)
             .join(TaskRunItem, _listed())
-        ).where(*_of([share]))
-        if state is not None:
-            statement = statement.where(slot_state() == state)
+        )
+        if state is None:
+            # The records are not needed to find the page, and reading all of them is slow.
+            places = places.outerjoin(
+                TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id
+            )
+        else:
+            places = join_slot_state(places).where(slot_state() == state)
+        page = (
+            places.where(*_of([share]))
+            .order_by(TaskRunItem.list_position)
+            .limit(limit)
+            .offset(offset)
+            .subquery("page")
+        )
         rows = await self._session.execute(
-            statement.order_by(TaskRunItem.list_position).limit(limit).offset(offset)
+            join_slot_state(
+                select(
+                    slot.dataset_item_id,
+                    page.c.list_position,
+                    slot_state(),
+                    case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)),
+                )
+                .select_from(page)
+                .join(slot, slot.id == page.c.id)
+            ).order_by(page.c.list_position)
         )
         return [ShareItemRow(*row) for row in rows]
 
