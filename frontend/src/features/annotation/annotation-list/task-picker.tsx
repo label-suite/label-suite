@@ -30,6 +30,7 @@ export interface TaskPickerProps {
  */
 export function TaskPicker({ params }: TaskPickerProps) {
   const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
   const area = useTaskPicker(params, true);
   const words = usePaginationWords();
   const root = useRef<HTMLElement>(null);
@@ -43,7 +44,7 @@ export function TaskPicker({ params }: TaskPickerProps) {
     return (
       <div aria-busy="true" className="flex flex-col gap-(--space-sm)">
         <p role="status" className="sr-only">
-          {t("loading")}
+          {tCommon("annotation.loading")}
         </p>
         {[0, 1, 2].map((index) => (
           <Skeleton key={index} animation="shimmer" className="h-24 w-full rounded-md" />
