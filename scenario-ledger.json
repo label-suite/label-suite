@@ -149,12 +149,6 @@
       "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #781 and #782 lands last, recorded against #782."
     },
     {
-      "id": "07-02-S61",
-      "status": "moved",
-      "issue": 737,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet."
-    },
-    {
       "id": "01-05-S33",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because being refused as the same address is observed at the registration endpoint, the unit test only pins the normalisation."
@@ -2016,6 +2010,180 @@
       "note": "Rewritten by a spec change (#1294); no test yet. #1200 builds the replacement of a dataset; the version a round has used stays."
     },
     {
+      "id": "07-05-S57",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S58",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S59",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S60",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S61",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S62",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S63",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S64",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S65",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S66",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S67",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S68",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S69",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S70",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S71",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S72",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S73",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S74",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S75",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S52",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S53",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S54",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S55",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S56",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S57",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S58",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S59",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S60",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S61",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
       "id": "07-06-S01",
       "status": "moved",
       "issue": 962,
@@ -2919,7 +3087,7 @@
       "id": "04-02-S363",
       "status": "moved",
       "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
       "id": "04-02-S364",
@@ -3946,6 +4114,36 @@
       "status": "partial",
       "issue": 1295,
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
+    },
+    {
+      "id": "02-01-S46",
+      "status": "moved",
+      "issue": 736,
+      "note": "Rewritten by a spec change (#1294); no test yet. #736 builds the reviewer's block of the dashboard and its quick review."
+    },
+    {
+      "id": "04-01-S183",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-02-S182",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1229 builds submitting a review and where it leads."
+    },
+    {
+      "id": "04-02-S253",
+      "status": "moved",
+      "issue": 781,
+      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S286",
+      "status": "moved",
+      "issue": 781,
+      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
     }
   ]
 }
