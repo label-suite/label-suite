@@ -17,19 +17,19 @@
 | 視圖 | 怎麼走到 |
 | :--- | :--- |
 | `#role-super-admin` | `localStorage` 的 `labelsuite.systemRole`（`sidebar.js:5`）設成 `super_admin` |
-| `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:671`–`:673`） |
-| `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:643`–`:645`）點收合鈕（`sidebar-collapsed`，`:656`） |
+| `#state-admin-submenu-open` | 系統管理員 ＋ 桌機 ＋ 側欄未收合，點「系統管理」（`System Administration` 子選單，`sidebar.js:678`–`:680`） |
+| `#state-sidebar-collapsed` | 桌機（`shouldEnableDesktopSidebarCollapse`，`sidebar.js:650`–`:652`）點收合鈕（`sidebar-collapsed`，`:663`） |
 | `#state-mobile` | 視窗 ≤ 767px（`max-width: 767px`，`sidebar.css:937`） |
-| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2291`）或 `#mobileThemeToggleBtn`（`:2253`） |
-| `#state-lang-en` | 點 `#langToggle`（`:2245`）或 `#mobileLangToggle`（`:2249`） |
-| `#state-user-chip` | `#userAvatar`（`:2308`）、`#userName`、`#roleIndicator`（`:2311`） |
-| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2155`–`:2157`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；在標記清單或工作區點它，沿用當下的網址回到同一個任務，任務讀不到時只帶 `entry=nav`（`bindAnnotationNavContext`，`:2443`，規格 07-01 Q34）；視覺沒有變 |
-| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1709`） |
-| `#state-logout` | 點 `#logoutBtn`（`:2314`）或 `#mobileLogoutBtn`（`:2269`）：一次清掉 7 個 storage 鍵 |
-| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:873`，只在 `pageKind === 'task-detail'` 生效） |
-| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2600`、`:2625`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2828`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2778`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。打開時焦點移到「全部標為已讀」，按 `Esc` 關閉並回到打開它的那顆鈴鐺（桌機或手機，#1311）。清單只列最近 50 則、未讀數量算全部（`NOTIF_LIST_LIMIT`），操作者的帳號被刪除時寫「已刪除的使用者 #短碼」（#1311）。`?sim_notifications=empty`／`error`／`many`／`deleted` 叫出空的、載入失敗、超過 50 則與操作者已刪除（`:437`） |
+| `#state-theme-dark` | 點 `#sidebarThemeToggleBtn`（`sidebar.js:2300`）或 `#mobileThemeToggleBtn`（`:2262`） |
+| `#state-lang-en` | 點 `#langToggle`（`:2254`）或 `#mobileLangToggle`（`:2258`） |
+| `#state-user-chip` | `#userAvatar`（`:2317`）、`#userName`、`#roleIndicator`（`:2320`） |
+| `#state-active-task-type` | 改 `labelsuite.activeTaskType`（`:7`）。「標記作業」那一項的連結另帶 `entry=nav`（`:2164`–`:2166`，#610），標記清單據此分辨站內點進來與深連結，見 `annotation/annotation-list#param-entry-nav`；在標記清單或工作區點它，沿用當下的網址回到同一個任務，任務讀不到時只帶 `entry=nav`（`bindAnnotationNavContext`，`:2452`，規格 07-01 Q34）；視覺沒有變 |
+| `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1716`） |
+| `#state-logout` | 點 `#logoutBtn`（`:2323`）或 `#mobileLogoutBtn`（`:2278`）：一次清掉 7 個 storage 鍵 |
+| `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:880`，只在 `pageKind === 'task-detail'` 生效） |
+| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2609`、`:2634`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2837`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2787`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。打開時焦點移到「全部標為已讀」，按 `Esc` 關閉並回到打開它的那顆鈴鐺（桌機或手機，#1311）。清單只列最近 50 則、未讀數量算全部（`NOTIF_LIST_LIMIT`），操作者的帳號被刪除時寫「已刪除的使用者 #短碼」（#1311）。`?sim_notifications=empty`／`error`／`many`／`deleted` 叫出空的、載入失敗、超過 50 則與操作者已刪除（`:444`） |
 | 回報視窗 | 點「回報問題」（`issueReportBtn`），或任何頁面帶 `?sim_report=new`／`shots`／`mine`（`pages/shared/issue-report.js`，規格 07-05；交付包還沒有收）。#1301 起有「模組」選單（`.ir-select`、`.ir-options`，鍵盤可操作，兩種語言）；#1306 起可以附截圖：縮圖 `.ir-shots`、放大 `.ir-zoom`（`issue-report.css:168`、`issue-report.css:178`），回報管理的詳情用同一份（`renderShots`，`issue-report.js:314`） |
-| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2319`、`:2545`） |
+| `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2328`、`:2554`） |
 
 ## 這一頁專屬的
 
@@ -45,7 +45,7 @@
 
 連回規格 [`07-shared/01-sidebar.mdx`](../../../docs/specs/07-shared/01-sidebar.mdx)。
 
-`sidebar.css:1075` 與 `sidebar.js:868` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
+`sidebar.css:1075` 與 `sidebar.js:875` 都引用「`MASTER.md` 的 terminology note」來區分「工作頁籤」與「Content Tabs」的命名——**本批次建立 `MASTER.md` 時要寫進那一節**，否則這兩處註解指向不存在的東西（G-25）。
 
 ## 散佈範圍
 

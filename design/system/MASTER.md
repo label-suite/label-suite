@@ -30,7 +30,7 @@
 
 ### 「工作頁籤」與「Content Tabs」是兩個東西
 
-`sidebar.css:1075` 與 `sidebar.js:868` 都引用「MASTER.md 的 terminology note」來區分這兩者。本節就是那一節，內容由那兩處註解與程式碼反推：
+`sidebar.css:1075` 與 `sidebar.js:875` 都引用「MASTER.md 的 terminology note」來區分這兩者。本節就是那一節，內容由那兩處註解與程式碼反推：
 
 | 名稱 | 是什麼 | 元件 |
 | :--- | :--- | :--- |
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:859`、`:3636`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2364`、`:2417`，`annotation-list.html:2197`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4532`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:887`、`:3737`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2425`、`:2478`，`annotation-list.html:2197`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4790`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果
@@ -256,7 +256,7 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 同一次重跑點名 b1～b3 的 prototype 沒有動、但視圖指向的規格頁改過。逐條核對後只記差異，不改畫面：
 
 - **b1**（#558，`01-account/04-profile.mdx`）：新增 **2 筆**——G-58 換 Email 的驗證連結失效面板、G-59 連結 Google 帳號時取消或不通過的狀態，原型都沒有。
-- **b2**：新增 **1 筆**——G-60 沒有設定寄信服務的狀態與「信未寄出」標記（`06-admin/01-user-management.mdx`）。#551 的另外兩項與原型一致：側欄「系統管理」次選單已有「角色設定」（`pages/shared/sidebar.js:855`–`:856`），「只能查看的系統管理員」這種被刪掉的狀態原型本來就沒有。#434 的刪除確認點遮罩不關閉與原型一致，記在 G-45 的複核。
+- **b2**：新增 **1 筆**——G-60 沒有設定寄信服務的狀態與「信未寄出」標記（`06-admin/01-user-management.mdx`）。#551 的另外兩項與原型一致：側欄「系統管理」次選單已有「角色設定」（`pages/shared/sidebar.js:862`–`:863`），「只能查看的系統管理員」這種被刪掉的狀態原型本來就沒有。#434 的刪除確認點遮罩不關閉與原型一致，記在 G-45 的複核。
 - **b3**（#434，`04-annotation/02-annotation-workspace.mdx`）：指引閘門的兩個出口、Esc 與點遮罩不關、初始焦點在確認，與原型一致，記在 G-46 的複核；沒有新差異。
 - `07-shared/*` 只改來源說明與一條不洩漏存在的規則，沒有改畫面該有的東西（`handoff/coverage.md` §九 第十三次），不另記。
 
