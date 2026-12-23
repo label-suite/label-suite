@@ -1129,7 +1129,7 @@ import PluginView from '@/components/PluginView.astro';
 | `trial_round_id` | 試標回合 | `uuid` | **可空** | **複合 FK `(task_id, trial_round_id)` → `task_trial_round(task_id, id)`**；**CHECK** `run_type='official_run' → trial_round_id IS NULL` | **正式標記沒有回合** |
 | `sample_snapshot_id` | 本次專屬快照 | `uuid` | NOT NULL | **FK → `task_sample_snapshot.id`，RESTRICT**；**唯一**（一個快照只屬一次執行） | — |
 | `guideline_version_id` | 本次的指引版本 | `uuid` | NOT NULL | **複合 FK `(task_id, guideline_version_id)` → `task_guideline_version(task_id, id)`** | 試標須與回合一致（**應用層**：DB 比不到另一張表的同名欄） |
-| `item_count` | 本次的項目數 | `integer` | NOT NULL | CHECK `>= 1` | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) 的「清單筆數」讀它 |
+| `item_count` | 本次的項目數 | `integer` | NOT NULL | CHECK `>= 1` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的階段總筆數讀它；標記員在 [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) 看到的「清單筆數」是他自己受派的名額數，不讀它 |
 | `publication_idempotency_key` | 發布重試鍵 | `varchar` | NOT NULL | **唯一 `(trial_round_id, publication_idempotency_key)`**；正式標記另以 **部分唯一 `(task_id, publication_idempotency_key) WHERE run_type='official_run'`** | 避免重複發布 |
 | `publication_request_digest` | 請求內容摘要 | `char(64)` | NOT NULL | — | 同一個 key 但內容不同時要擋下 |
 | `created_by_user_id` | 發布者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |
@@ -1169,7 +1169,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:731`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1136`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:731`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1150`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1281,7 +1281,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- |
 | 標記作業狀態 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 明寫**推導值不另存**；由排除、紀錄與受派者依序判定 |
 | 審核單位的狀態 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) | 明寫**推導而非寫入，判定式恰五句** |
-| 完成率、清單筆數、尚未提交的樣本數 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算 |
+| 完成率、清單筆數、尚未提交的樣本數 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；標記員的前兩個只算自己受派、沒有被排除的名額，完成率四捨五入到小數一位，還沒全部送出時最多 99.9 |
 | 最新 IAA、品質旗標 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 擁有者是 05-02，這一頁唯讀 |
 
 ---
@@ -1441,7 +1441,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_exception_resolution` — 例外池收尾
 
-**規劃，由 [#781](https://github.com/label-suite/label-suite/issues/781) 落地並校正。** **一次收尾新增一列，只新增、不更新也不刪除。** 一個子項目前的處置，是它 `version_no` 最大的那一列；一列都沒有就是還沒收尾。
+**規劃，由 [#1350](https://github.com/label-suite/label-suite/issues/1350) 落地並校正。** **一次收尾新增一列，只新增、不更新也不刪除。** 一個子項目前的處置，是它 `version_no` 最大的那一列；一列都沒有就是還沒收尾。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1595,7 +1595,7 @@ import PluginView from '@/components/PluginView.astro';
 | `task_id` | 同任務作用域 | `uuid` | NOT NULL | 見上**兩組**複合 FK | **刻意的反正規化**：它讓「匯出與執行必須屬同一任務」用兩個複合 FK 就擋得住 |
 | `position` | 清單中的順序 | `integer` | NOT NULL | **唯一 `(export_id, position)`**；CHECK `>= 1` | 從 1 開始。順序寫進產物的有序清單 |
 
-**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1146`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1160`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **這張表是反推出來的六項之一**（[盤點總帳§二](./data-field-inventory.mdx#二九條流程的反推)）：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。
 
@@ -1648,7 +1648,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- |
 | 上線時長、工作時長 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 見上方警示框 |
 | 標記／審核／仲裁筆數 | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) | 從紀錄數出來；**三欄分開**，角色用不到的顯示 `—` |
-| 今日完成筆數、平均速度 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；**與儀表板同源** |
+| 今日完成筆數、平均速度 | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) | 每次讀取重算；**與儀表板同源**；「今日」從台北時間 00:00 起，看 `annotation_record.submitted_at`（第一次送出的時間） |
 | 日報投影 | — | 規格沒有定義日報；原始字典的 `WorkLogEntry` 是唯讀投影，**不另建表** |
 
 ---
@@ -1708,6 +1708,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 新增 `task_guideline_confirmation`（規劃，待 Alembic 落地後校正）：4 欄，唯一 `(user_id, guideline_version_id)`，兩個 RESTRICT 外鍵；以帳號為鍵、不存任務，只有本人的請求讀得到 | 表 48 → 49、欄 423 → 427、單欄 FK 50 → 52；`task` 組 7 → 8 張；讀過說明的確認沒有地方存 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-23 | `task_config_version.config_payload` 加 `field_order[]`（規劃，待實作後校正），記欄位用途的宣告順序；表、欄、索引與限制都不變，不需要 migration | 順序靠 `field_role_map{}` 的鍵順序，瀏覽器與 PostgreSQL 都不保證 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-23 | 排除紀錄表已落地並依實作校正：`task_annotation_exclusion` 以 Alembic revision `a7d3e5f1b208`（接在 `a7c3e5190b42` 之後）只建這一張空表，五欄、唯一鍵與兩個 RESTRICT 外鍵、非空字串 CHECK 照字典，不改既有表、不寫資料；降版只刪這一張，已寫入的排除證據會遺失、被排除的名額變回未指派，所以有排除紀錄時不要降版；兩種資料庫同一句 `CREATE TABLE`；表、欄與單欄 FK 的數目不變 | 排除紀錄表的規劃標記 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |

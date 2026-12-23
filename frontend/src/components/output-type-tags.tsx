@@ -1,10 +1,5 @@
-import { useTranslation } from "react-i18next";
-
-import type { OutputTypeOption } from "@/api/generated/label-suite.schemas";
-import { Badge } from "@/components/ui/badge";
+import { Badge, TASK_BADGE_SHAPE } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-
-import { TASK_BADGE_SHAPE } from "./task-status-badge";
 
 /*
  * The tag colour groups read data-palette.css directly through
@@ -27,40 +22,43 @@ const GROUP_TONES: Record<string, string> = {
 
 const DEFAULT_TONE = "border-border bg-surface-subtle text-muted-foreground";
 
+/** One output type tag. */
+export interface OutputTypeTag {
+  /** The type's key; shown as is when the platform's list has no name for it. */
+  key: string;
+  /** The type's name in the current language, from the backend's catalog. */
+  name?: string;
+  /** The colour group from the catalog; an unknown or missing one is neutral. */
+  group?: string;
+}
+
 /** Props of {@link OutputTypeTags}. */
 export interface OutputTypeTagsProps {
-  /** The task's output type keys, in the task configuration's order. */
-  keys: readonly string[];
-  /** The catalog by key, in the current language. */
-  catalog: ReadonlyMap<string, OutputTypeOption>;
+  /** The task's output types, in the task configuration's order. */
+  tags: readonly OutputTypeTag[];
+  /** The whole group's accessible name, e.g. 「輸出類型：實體辨識、關係識別」 (S40). */
+  label: string;
 }
 
 /**
- * A task's output types, one read-only tag each, in the task's order (S37);
+ * A task's output types, one read-only tag each, in the given order (S37);
  * every tag shows its name, so colour is only a hint (S39). The group is read
- * as one list named 「輸出類型：〈名稱〉、〈名稱〉」 (S40). Names come only from
- * the backend's catalog (Hard Rule 5); a key the catalog lacks shows as is.
+ * as one list named by `label` (S40). Names come only from the backend's
+ * catalog through the caller (Hard Rule 5); a key without a name shows as is.
+ * It reads no locale file.
  */
-export function OutputTypeTags({ keys, catalog }: OutputTypeTagsProps) {
-  const { t } = useTranslation("taskList");
-  const tags = keys.map((key) => ({ key, option: catalog.get(key) }));
-  const names = tags.map(({ key, option }) => option?.name ?? key);
-
+export function OutputTypeTags({ tags, label }: OutputTypeTagsProps) {
   return (
     <ul
-      aria-label={t("row.outputTypesLabel", { names: names.join(t("row.outputTypesSeparator")) })}
+      aria-label={label}
       className="flex max-w-70 min-w-0 flex-wrap items-center gap-1 whitespace-normal"
     >
-      {tags.map(({ key, option }, index) => (
+      {tags.map(({ key, name, group }) => (
         <li key={key} className="max-w-full">
           <Badge
-            className={cn(
-              TASK_BADGE_SHAPE,
-              "max-w-full",
-              GROUP_TONES[option?.group ?? ""] ?? DEFAULT_TONE,
-            )}
+            className={cn(TASK_BADGE_SHAPE, "max-w-full", GROUP_TONES[group ?? ""] ?? DEFAULT_TONE)}
           >
-            {names[index]}
+            {name ?? key}
           </Badge>
         </li>
       ))}

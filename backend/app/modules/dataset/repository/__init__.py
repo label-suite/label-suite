@@ -18,6 +18,8 @@ from app.modules.dataset.repository.lineage import (
     SourceLineage,
     VersionLineage,
 )
+from app.modules.dataset.repository.public_columns import PublicColumnRepository
+from app.modules.dataset.repository.public_items import PublicItemRepository
 from app.modules.dataset.repository.stored_references import StoredReferenceRepository
 from app.modules.dataset.repository.versions import (
     DatasetVersionRepository,
@@ -39,6 +41,8 @@ __all__ = [
     "FileReference",
     "ItemRow",
     "JsonText",
+    "PublicColumnRepository",
+    "PublicItemRepository",
     "PublicRow",
     "PublicUpdate",
     "SealingBatchRow",

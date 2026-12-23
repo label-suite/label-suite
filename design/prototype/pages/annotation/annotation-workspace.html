@@ -218,6 +218,11 @@
       border: 1px solid var(--color-border);
       border-radius: var(--radius-sm);
     }
+    .sample-group.has-active { position: relative; }
+    .sample-group.has-active::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      border-radius: var(--radius-full); background: var(--color-primary);
+    }
     .sample-group.has-active .sample-group-id { color: var(--color-primary-strong); }
 
     /* Reviewer-only: names the review unit the entry stands for by its
@@ -236,6 +241,8 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* 短碼不截斷，要截就截姓名（規格 04-02 §審核員視角的左欄 第 17 條）。 */
+    .sample-unit-code { flex-shrink: 0; margin-left: 4px; font-weight: 600; color: var(--color-ink); }
     .sample-status-label {
       display: block;
       font-size: 12px;
@@ -562,6 +569,9 @@
       max-width: none;
     }
     .rv-review-note .tooltip-bubble::after { display: none; }
+    /* 按鈕有字，形狀沿用旁邊的 .rv-flow-trigger；泡泡在滑過、聚焦或點一下時出現，Esc 收起（appendReviewNoteTooltip）。 */
+    .rv-review-note.is-open .tooltip-bubble { visibility: visible; opacity: 1; }
+
 
     /* issue singyichen/label-suite#880: finalized cards summarize the answer, not the audit trail.
        A complex route adds original/final/basis rows and one chain per conflict;
@@ -695,8 +705,10 @@
       color: var(--color-ink-muted);
       margin: 12px 0 6px;
     }
-    .rv-merged-decision { display: flex; align-items: center; gap: 6px; }
-    .rv-merged-decision .rv-section-label { margin: 0; }
+    /* 合併列：兩組決策上下排，各佔滿一行，理由欄緊接在自己那一組下面（規格 04-02 §實體辨識與關係識別合併成一列 第 4 條）。 */
+    .rv-merged-decision { flex: 1 1 100%; min-width: 0; }
+    .rv-merged-decision + .rv-merged-decision { margin-top: var(--space-sm); }
+    .rv-merged-decision .rv-section-label { margin: 0 0 6px; font-size: 12px; }
 
     /* ── Reviewer mode: decision row, separate from the answer Bypass row
        (issue singyichen/label-suite#926/singyichen/label-suite#927/#928, FR-014P revision) ── */
@@ -715,15 +727,33 @@
        arbitration's choice buttons and the exception-pool action buttons
        (issue singyichen/label-suite#907), which also use the base .mini-btn/.rv-choice-group
        rules, are unaffected. */
-    .rv-decision-row .rv-choice-group,
-    .rv-decision-row .rv-merged-decision { flex: 1 1 240px; flex-wrap: wrap; min-width: 0; }
+    .rv-decision-row .rv-choice-group { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; }
+    /* 三顆永遠在同一行、一樣高；字放不下時在按鈕裡換行。 */
     .rv-decision-row .mini-btn {
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
       justify-content: center;
+      height: auto;
       min-height: 44px;
       padding: 10px var(--space-md);
       font-size: 14px;
+      white-space: normal;
     }
+    .rv-decision-row .rv-btn-icon { flex-shrink: 0; }
+    .rv-decision-row .rv-btn-text { line-height: 1.3; word-break: keep-all; }
+    .rv-decision-row { container-type: inline-size; }
+    /* 看這一排自己的寬度，不看視窗：768 的三欄版中欄比手機還窄。窄的時候依字的長短分，再窄就把圖示放到字的上面。 */
+    @container (max-width: 420px) {
+      .rv-decision-row .mini-btn { flex: 1 1 auto; padding: 10px 6px; }
+    }
+    @container (max-width: 290px) {
+      .rv-decision-row .mini-btn { flex-direction: column; }
+    }
+    /* 決策草稿沒有存下來時，操作列上方的一行（§決策草稿 第 12、13 條） */
+    .review-draft-note { display: none; }
+    #wsRoot[data-role="reviewer"] .action-bar { flex-wrap: wrap; row-gap: 0; }
+    #wsRoot[data-role="reviewer"] .review-draft-note { display: block; flex: 0 0 100%; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
+    #wsRoot[data-role="reviewer"] .review-draft-note:not(:empty) { margin-bottom: 10px; }
     /* ── Action bar ──────────────────────────────────────────── */
     .action-bar {
       flex-shrink: 0;
@@ -934,6 +964,12 @@
     .guideline-summary-text { white-space: pre-line; font-size: 13px; line-height: 1.7; color: var(--color-ink); }
     .guideline-brief-title { margin-top: var(--space-sm); font-family: inherit; font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
     .guideline-brief-mobile { margin-bottom: var(--space-md); }
+    /* 審核員看得到兩組說明，各一區（§右欄 第 11 條）；任務名稱只寫一次 */
+    .guideline-task-name { margin: 0 0 var(--space-md); font-size: 14px; font-weight: 700; color: var(--color-ink); overflow-wrap: anywhere; }
+    .guideline-group + .guideline-group { margin-top: var(--space-lg); }
+    .guideline-group-title { margin: 0 0 var(--space-sm); font-family: inherit; font-size: 14px; font-weight: 700; color: var(--color-ink); }
+    .guideline-group .guideline-summary { margin-bottom: 12px; }
+    .guideline-group .guideline-summary-title { margin-top: 0; font-family: inherit; }
     /* issue singyichen/label-suite#988: read-only review-gate callout (OFF_ROSTER/NOT_ASSIGNED/
        EMPTY) -- reuses .guideline-summary's soft-blue/ⓘ token so it reads
        as system copy, not as sample content sharing the .content-card's
@@ -1140,7 +1176,9 @@
       visibility: hidden;
       transition: opacity var(--dur-fast), visibility 0s var(--dur-fast);
     }
-    .toast.visible { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    /* `show` 是外殼的通知（例如「全部關閉」跳過了幾個頁籤，sidebar.js）用的 class */
+    .toast.visible, .toast.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    .toast.show { color: var(--color-info); background: var(--color-info-bg); border-color: var(--color-info-border); }
     .toast-success { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
     .toast-info    { color: var(--color-info);    background: var(--color-info-bg);    border-color: var(--color-info-border); }
     .toast-warning { color: var(--color-warning); background: var(--color-warning-bg); border-color: var(--color-warning-border); }
@@ -1166,6 +1204,19 @@
     /* issue singyichen/label-suite#1082 (AC-3.66): the annotator's own Bypass reason, a sibling of
        .rv-answer-origin rather than appended text on it. */
     .rv-answer-origin-reason { font-size: 12px; color: var(--color-ink-muted); margin-top: 2px; }
+    /* 帶著範圍、關係或整段文字的原答案自己一塊，超過 160px 就在裡面捲，不把決策推遠（§審核卡 第 9 條） */
+    .rv-answer-list {
+      margin-top: 4px; padding: var(--space-sm) 12px; max-height: 160px; overflow: auto;
+      border: 1px solid var(--color-border); border-radius: var(--radius-md);
+      line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere;
+    }
+    .rv-answer-list:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    .rv-answer-item { display: inline-block; margin-right: 14px; }
+    .rv-answer-item--line { display: block; margin-right: 0; }
+    /* 只能看的單位：卡片本身就是框 */
+    .rv-readonly-answers .rv-answer-origin:first-child { margin-top: 0; }
+    .rv-readonly-answers .rv-answer-list { padding: 0; border: none; border-radius: 0; }
+    .review-blocked-note { margin-bottom: var(--space-md); }
 
     /* ── Reviewer mode: review reason (issue singyichen/label-suite#552/singyichen/label-suite#596, FR-016A) ────────── */
     .rv-review-reason { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
@@ -1174,6 +1225,8 @@
        reason was required; spec 04-02 §審核員送出被擋 point 7 made it optional,
        and red reads as "you still owe us this". */
     .rv-review-reason-label { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+    .rv-review-reason-hint { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
+    .rv-review-reason-hint:empty { display: none; }
 
     .rv-review-reason textarea {
       min-height: 0;
@@ -1323,6 +1376,19 @@
   </div>
 </div>
 
+<!-- 關閉審核頁籤前，列出還沒存下來的審核單位（規格 04-02 §決策草稿 第 10 條）。內文由 openReviewCloseDialog() 填入；
+     點遮罩不關，Esc 等於「取消」。 -->
+<div class="modal-overlay" id="wsReviewCloseModal" role="alertdialog" aria-modal="true" aria-labelledby="wsReviewCloseTitle" aria-describedby="wsReviewCloseDesc" data-testid="ws-review-close-modal">
+  <div class="modal">
+    <h2 class="modal-title" id="wsReviewCloseTitle"></h2>
+    <p class="modal-desc" id="wsReviewCloseDesc"></p>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" id="wsReviewCloseCancel" data-testid="ws-review-close-cancel"></button>
+      <button class="btn btn-danger" type="button" id="wsReviewCloseDiscard" data-testid="ws-review-close-discard"></button>
+    </div>
+  </div>
+</div>
+
 <!-- Review-flow drawer (issue singyichen/label-suite#525 PR-A, spec 015 FR-064 / AC-4.36): the
      five-state review track used to sit inline in the FR-064 banner, where
      `pending` -- every unreviewed unit's default and the state with the least
@@ -1394,7 +1460,8 @@
         <div class="content-card hidden" id="wsReviewHistory" data-testid="ws-review-history"></div>
       </div>
 
-      <div class="action-bar">
+      <div class="action-bar" id="wsActionBar">
+        <div class="review-draft-note" id="wsReviewDraftNote" role="status" data-testid="ws-review-draft-note"></div>
         <div class="autosave-status" data-testid="ws-autosave-status">
           <div class="autosave-dot initial" id="wsAutosaveDot"></div>
           <span id="wsAutosaveLabel"></span>
@@ -1431,6 +1498,7 @@
         <button class="admin-tab" type="button" id="wsTabHistory" data-testid="ws-guideline-tab-history"><span id="wsTabHistoryLabel"></span></button>
       </div>
       <div class="guideline-panel" id="wsGuidelinePanel">
+        <div id="wsGuidelineGroups" data-testid="ws-guideline-groups"></div>
         <div class="guideline-summary">
           <div class="guideline-summary-title">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -1458,6 +1526,7 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
     </button>
     <div class="mobile-drawer-content">
+      <div id="wsMobileGuidelineGroups"></div>
       <p class="guideline-summary-text" id="wsMobileGuidelineSummaryText"></p>
       <div class="guideline-brief-mobile" id="wsMobileTaskBrief"></div>
       <div class="guideline-file-list" id="wsGuidelineFileListMobile"></div>

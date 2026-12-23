@@ -17,6 +17,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import { listHrefFromWorkspace } from "@/lib/annotation-address";
+
 import type { NavKey, ShellNavClickHandler } from "@/components/app-shell/types";
 import {
   NO_TASK_ROLE,
@@ -28,6 +30,7 @@ import {
   type SidebarNavInput,
   type SidebarNavModel,
 } from "@/features/app-shell";
+import { ANNOTATION_LIST_PATH } from "@/lib/route-paths";
 import type { TaskRole } from "@/lib/task-roles";
 
 import { noteSidebarLink } from "./workspace-tabs/use-workspace-tabs";
@@ -60,6 +63,27 @@ function readWithin(
   });
 }
 
+/** The annotation workspace's path (built with #1279); its link back is made from its address. */
+const ANNOTATION_WORKSPACE_PATH = "/annotation/annotation-workspace";
+
+/**
+ * Where 標記作業 goes inside the annotation module (spec 07-01 Q34): on the
+ * list, its own address, as it is; on the workspace, the list made from its
+ * address. Only while the page reports a readable task; otherwise `undefined`,
+ * and the link carries the entry mark only.
+ */
+function annotationLink(
+  pathname: string,
+  search: string,
+  source: ReturnType<typeof useTaskRoleSource>,
+): string | undefined {
+  if (source.status !== "ready" || source.answer.currentTaskRole === null) return undefined;
+  if (pathname === ANNOTATION_LIST_PATH) return `${pathname}${search}`;
+  if (pathname === ANNOTATION_WORKSPACE_PATH)
+    return listHrefFromWorkspace(new URLSearchParams(search));
+  return undefined;
+}
+
 /** What {@link useSidebarNav} returns. */
 export interface SidebarNavWiring {
   /** The items to draw, the clicked one marked busy while its read is out. */
@@ -81,7 +105,7 @@ export function useSidebarNav(
   const taskRoleSource = useTaskRoleSource();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [busy, setBusy] = useState<ReadonlySet<NavKey>>(() => new Set());
   const reading = useRef(new Set<NavKey>());
 
@@ -92,6 +116,7 @@ export function useSidebarNav(
     // ... but draws nothing disabled on that guess (clarification Q7).
     taskRolesStatus: taskRoleSource.status,
     route: readRouteDeclaration(handles),
+    annotationHref: annotationLink(pathname, search, taskRoleSource),
   };
   const model = buildSidebarNav(navInput);
 

@@ -176,6 +176,10 @@ updatedAt: '2026-12-23'
 - 每一個檔案的每一種代碼最多列前 20 筆，整個回應最多 200 項。
 - `getTaskDatasetLineage` 回既有的 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
+### task 的標記清單
+
+沒有自己的碼。[`getAnnotationTask`](/view/diagrams/architecture/api.openapi#op/getAnnotationTask) 與 [`listAnnotationItems`](/view/diagrams/architecture/api.openapi#op/listAnnotationItems) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；[`listAnnotationTasks`](/view/diagrams/architecture/api.openapi#op/listAnnotationTasks) 只回 `AUTH_REQUIRED` 與 `VALIDATION_FAILED`。任務不存在、已封存、從沒發布過、沒有路徑上那個作用角色，都是同一個 `NOT_FOUND`，不帶原因與送來的值；`PERMISSION_DENIED` 只在有那個角色、任務發布過而平台關掉那一格時出現。沒有資料、篩不到、頁次超過最後一頁都不是錯誤。
+
 ### task 的標記工作區（規劃中）
 
 本節是規劃，實作後併入 [§task](#task) 並依程式校正。
@@ -200,6 +204,8 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記清單的三個讀取已落地並依實作校正：回的碼與規劃相同（[§task 的標記清單](#task-的標記清單)） | 同日規劃列 | [#773](https://github.com/label-suite/label-suite/issues/773) |
+| 2026-12-23 | 標記清單的三個讀取（規劃，待實作後依程式校正）：沒有新的碼；看不到任務的四種情況共用同一個 `NOT_FOUND`（[§task 的標記清單](#task-的標記清單)） | 無 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 標記員的說明檔案與確認（規劃，待實作後依程式校正）：沒有新的碼；說明附件不在儲存裡由 `INTERNAL_ERROR` 改成 `NOT_FOUND`，任務詳情的下載一起改（[§task 的說明檔案與確認（規劃中）](#task-的說明檔案與確認規劃中)） | 附件不在儲存裡回 `500` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-23 | 標記工作區的三個讀取（規劃，待實作後依程式校正）：沒有新的碼；看不到任務與不是自己的那一筆共用同一個 `NOT_FOUND`（[§task 的標記工作區（規劃中）](#task-的標記工作區規劃中)） | 無 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：兩個碼、HTTP 狀態、訊息鍵、兩種語言的訊息、規則代碼與會回它們的端點都和規劃相同，併入 task 表；`TASK_PUBLICATION_STATE_CHANGED` 多比對 `cycleNo`（[§task](#task)） | 2026-12-22 規劃列的「待實作後依程式校正」與另立的一節；已知限制「其餘狀態轉換的 `409`」 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |

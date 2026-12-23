@@ -271,6 +271,498 @@
         "title": "AccountStatusUpdateRequest",
         "type": "object"
       },
+      "AnnotationItemData": {
+        "additionalProperties": false,
+        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.",
+        "properties": {
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "saved",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "sampleId",
+          "status",
+          "submittedAt"
+        ],
+        "title": "AnnotationItemData",
+        "type": "object"
+      },
+      "AnnotationItemDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationItemData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "AnnotationItemDataPage",
+        "type": "object"
+      },
+      "AnnotationItemDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationItemDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationItemDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationTaskData": {
+        "additionalProperties": false,
+        "description": "A task as one role sees it in one stage.\n\nAttributes:\n    task_id: The task ID.\n    task_name: The task name.\n    acting_role: The role of the request.\n    run_type: The stage of the request.\n    output_types: The output types that were published last, in the task's order.\n    cycle_no: The dry run's cycle, the next one for a task that is a draft again; ``None``\n        for the official run.\n    round_no: The latest dry-run round of that cycle, 1 before there is one; ``None`` for\n        the official run.\n    item_count: How many items the annotator has; ``None`` for a reviewer.\n    work_stats: The annotator's own progress; ``None`` without any item and for a reviewer.\n    resume_dataset_item_id: The item an annotator goes on with; ``None`` without any item\n        and for a reviewer.",
+        "properties": {
+          "actingRole": {
+            "enum": [
+              "annotator",
+              "reviewer"
+            ],
+            "title": "Actingrole",
+            "type": "string"
+          },
+          "cycleNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycleno"
+          },
+          "itemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemcount"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/OutputTypeOption"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "resumeDatasetItemId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumedatasetitemid"
+          },
+          "roundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          },
+          "taskId": {
+            "format": "uuid",
+            "title": "Taskid",
+            "type": "string"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          },
+          "workStats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationWorkStatsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "taskName",
+          "actingRole",
+          "runType",
+          "outputTypes",
+          "cycleNo",
+          "roundNo",
+          "itemCount",
+          "workStats",
+          "resumeDatasetItemId"
+        ],
+        "title": "AnnotationTaskData",
+        "type": "object"
+      },
+      "AnnotationTaskDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationTaskData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationTaskDataResponse",
+        "type": "object"
+      },
+      "AnnotationTaskOptionData": {
+        "additionalProperties": false,
+        "description": "A task the caller can work on in one role; the task and the role identify it.\n\nAttributes:\n    task_id: The task ID.\n    task_name: The task name.\n    acting_role: The role to work in.\n    run_type: The stage the task is in now; a draft counts as a dry run.\n    output_types: The output types that were published last, in the task's order.\n    work_stats: The annotator's own progress in that stage; ``None`` without any item and\n        for a reviewer.",
+        "properties": {
+          "actingRole": {
+            "enum": [
+              "annotator",
+              "reviewer"
+            ],
+            "title": "Actingrole",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/OutputTypeOption"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          },
+          "taskId": {
+            "format": "uuid",
+            "title": "Taskid",
+            "type": "string"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          },
+          "workStats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationWorkStatsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "taskName",
+          "actingRole",
+          "runType",
+          "outputTypes",
+          "workStats"
+        ],
+        "title": "AnnotationTaskOptionData",
+        "type": "object"
+      },
+      "AnnotationTaskOptionDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationTaskOptionData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "AnnotationTaskOptionDataPage",
+        "type": "object"
+      },
+      "AnnotationTaskOptionDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationTaskOptionDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationTaskOptionDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationWorkStatsData": {
+        "additionalProperties": false,
+        "description": "How far one annotator is with their own items of one stage.\n\nAttributes:\n    completion_rate: Submitted items in percent, to one decimal place; at most 99.9 while\n        anything is left.\n    submitted_today: Items submitted since 00:00 today in Taipei.\n    average_minutes_per_item: Minutes per item, or ``None`` while it is not known.\n    all_submitted: Whether every item is submitted.",
+        "properties": {
+          "allSubmitted": {
+            "title": "Allsubmitted",
+            "type": "boolean"
+          },
+          "averageMinutesPerItem": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averageminutesperitem"
+          },
+          "completionRate": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Completionrate",
+            "type": "number"
+          },
+          "submittedToday": {
+            "minimum": 0.0,
+            "title": "Submittedtoday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completionRate",
+          "submittedToday",
+          "averageMinutesPerItem",
+          "allSubmitted"
+        ],
+        "title": "AnnotationWorkStatsData",
+        "type": "object"
+      },
       "BooleanField": {
         "additionalProperties": false,
         "description": "A switch.",
@@ -7574,6 +8066,131 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/annotation-tasks": {
+      "get": {
+        "description": "List the tasks the caller can annotate or review, most recently updated first.\n\nA task the caller holds both roles in is listed once for each, as an annotator first. Only\ntasks that have been published and are not archived are listed, and only for a role the\nplatform lets work. An annotator gets their own progress in the stage the task is in. The\nnames of the output types follow the request's language.",
+        "operationId": "listAnnotationTasks",
+        "parameters": [
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationTaskOptionDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Annotation Tasks",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/auth-options": {
       "get": {
         "description": "Return which sign-in options this deployment offers. Needs no credentials.",
@@ -11974,6 +12591,350 @@
           }
         },
         "summary": "Get Task",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items": {
+      "get": {
+        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found.",
+        "operationId": "listAnnotationItems",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "description": "The caller's task role to act in.",
+              "enum": [
+                "annotator",
+                "reviewer"
+              ],
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep one completion status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "submitted",
+                    "saved",
+                    "pending"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one completion status.",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationItemDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Annotation Items",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-task": {
+      "get": {
+        "description": "Return a task as one of the caller's roles sees it in one annotation stage.\n\nAn annotator gets the number of their own items, their progress and the item to go on with.\nFor a reviewer these are null. A task that does not exist, is archived, was never published\nor that the caller does not hold the role in is reported as not found.",
+        "operationId": "getAnnotationTask",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "description": "The caller's task role to act in.",
+              "enum": [
+                "annotator",
+                "reviewer"
+              ],
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationTaskDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Annotation Task",
         "tags": [
           "task"
         ]

@@ -16,5 +16,23 @@
     "copy": "複製",
     "copied": "已複製",
     "copyLabel": "複製追蹤碼"
+  },
+  "runStage": {
+    "dry_run": "試標",
+    "official_run": "正式標記"
+  },
+  "taskRole": {
+    "project_leader": "專案負責人",
+    "reviewer": "審核員",
+    "annotator": "標記員"
+  },
+  "outputTypes": {
+    "label": "輸出類型：{{names}}",
+    "separator": "、"
+  },
+  "noActionableReview": {
+    "title": "這個任務沒有待你處理的審核",
+    "description": "你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。",
+    "announcement": "這個任務沒有待你處理的審核。你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。"
   }
 }
