@@ -239,7 +239,7 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
     spec: "05-03",
     label: "資料匯入與版本",
     path: "05-dataset/03-ingestion-lineage",
-    standalone: true,
+    standalone: false,
     features: [
       { title: "匯入來源檔", anchor: "匯入來源檔" },
       { title: "宣告哪些欄位可以公開", anchor: "宣告哪些欄位可以公開" },
