@@ -199,6 +199,7 @@
   - 證據：契約只有 `createTask` 四段說明文字改成「一定要帶資料集」，欄位與端點沒有差異；`test_exported_document.py` 與 `pnpm check:specs` 通過，「後端檢查」全過（`tests/lint` 134 則）。`endpoint-authorization.mdx` 的「規劃中」一節已清空移除
 - [ ] 10.3 E2E 確認入口真的關了：`task-settings.spec.ts` 的「舊草稿準備得出來」加上 API 那一半，不帶資料集建立是 `400`；`git grep -n "datasetRecordCount" -- e2e` 裡沒有不帶資料集的建立。驗證：`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
 - [ ] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
+  - 證據：答案欄位表和 `sample-tasks.test.mjs` 的 `ANSWERS` 逐檔相同，沒有少標的；照 05-03-S77 逐筆核對，每一筆都有答案，沒有範例帶切分欄。假伺服器對四種不完整的資料集回 `400 incomplete_dataset`。`sample-tasks-stack.e2e.mjs` 在本機 Lite 層建好 16 個、總筆數都相同，`getTaskDataset` 與 `getTaskLabelPreview` 沒有任何範例的答案欄名與內容，`nli` 的標記預覽畫面也沒有。那一次畫面的預覽還是範例文本，9.1 接上真實資料後要再跑一次才勾
 
 ## 11. E2E
 
