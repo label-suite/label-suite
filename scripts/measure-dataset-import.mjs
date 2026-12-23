@@ -726,13 +726,19 @@ async function append(stack, dir, path, headers, added) {
   });
 }
 
+/**
+ * How much later the change starts. It is half as large, so sent together it has read its file
+ * before the other upload has ended, and the two would not read at once.
+ */
+const HEAD_START_MS = 5_000;
+
 /** Changes one of the task's two files while somebody else creates a task as large as it. */
 async function createAndChange(stack, dir, path, headers, { base, half }, baseBlobs) {
   const [reader, creator] = [await stack.signIn(), await stack.signIn()];
   return withFiles(dir, "half", half, async (blobs) => {
     const stopPolls = startPolls(stack.base, reader, POLLED.createAndChange);
     const [change, creation] = await Promise.all([
-      changeFiles(path, headers, [1], half, blobs),
+      setTimeout(HEAD_START_MS).then(() => changeFiles(path, headers, [1], half, blobs)),
       create(stack, creator, "creation", base, baseBlobs, randomUUID()),
     ]);
     const polls = await stopPolls();
