@@ -251,14 +251,13 @@ function readTriples(given: readonly PrefillTripleData[], rules: OutputRules): P
   for (const { first, relation, second, relationType } of given) {
     const parts = [first, relation, second];
     if (!parts.every(({ position }) => position === null || places.allows(position))) continue;
+    const [e1, rel, e2] = [read(first), read(relation), read(second)];
     const known = relationType === null || types.has(relationType);
-    if (!known) mismatched += 1;
-    const triple = {
-      e1: read(first),
-      rel: read(relation),
-      e2: read(second),
-      type: known ? relationType : null,
-    };
+    // An answer cannot be stored with a part that has no text.
+    const blank = [e1, rel, e2].some(({ text }) => text === "");
+    if (blank || !known) mismatched += 1;
+    if (blank) continue;
+    const triple = { e1, rel, e2, type: known ? relationType : null };
     const key = relationKey(triple);
     if (!triples.has(key)) triples.set(key, triple);
   }

@@ -244,6 +244,14 @@ describe("範圍", () => {
     expect(found.skipped).toEqual([]);
   });
 
+  it("never takes a range without a text, so every one can be stored", () => {
+    const { value } = read("spans", spans(span(2, 2), span(20, 21), span(19, 20)));
+
+    expect(toStored(value, { ...rules, dimensions: [], entities: [] })).toEqual({
+      spans: [{ label: "ORG", text: "十", start: 19, end: 20 }],
+    });
+  });
+
   it("carries no label and no text in what it says about one left out", () => {
     const { skipped } = read("spans", spans(span(18, 25, "CANARY-label")));
 
@@ -321,6 +329,28 @@ describe("三元組", () => {
     ).toMatchObject({
       value: { triples: [{ type: null }, { type: "causes" }] },
       mismatched: 1,
+    });
+  });
+
+  it.each(["first", "relation", "second"] as const)(
+    "leaves a triple out when its %s part has no text, and counts it once",
+    (part) => {
+      const blank = triple({ [part]: { text: "", position: null }, relationType: "CANARY-type" });
+
+      expect(read("triples", triples(blank, triple()))).toMatchObject({
+        value: { triples: [{ e1: { text: "左心耳" } }] },
+        skipped: [],
+        mismatched: 1,
+      });
+    },
+  );
+
+  it("keeps a part without a text of its own when its place has one", () => {
+    const placed = triple({ first: { text: "", position: at(0, 2) } });
+
+    expect(read("triples", triples(placed))).toMatchObject({
+      value: { triples: [{ e1: { text: "一二" } }] },
+      mismatched: 0,
     });
   });
 
