@@ -36,11 +36,11 @@
 
 ## 5. 讀取端、洩漏與既有行為
 
-- [ ] 5.1 新增 `backend/tests/integration/task/test_membership_audit_readers.py`：03-03-S413 做完封存、加入、停用後，以系統管理員呼叫使用者異動紀錄端點與角色設定操作紀錄端點，以專案負責人讀任務詳情、成員清單與抽樣設定，回應都沒有新事件（比對動作名稱與成員資格識別碼）；另以靜態斷言固定三個讀取端的篩選不含新動作（D5）。這一組在 1 到 4 之後就應為綠，不需改讀取端程式。驗證：同檔通過 [@backend-developer]
-- [ ] 5.2 新增 `backend/tests/integration/task/test_membership_audit_leak.py`：用帶有可辨識姓名與 Email 的帳號做完五種異動，掃五筆事件的每一欄（含 `payload_summary`、`pii_values`、`target_id`）、請求期間的記錄（`caplog`）與五個端點的回應，找不到姓名與 Email；五筆的 `pii_values` 都是 `NULL`；回應的欄位集合與本單之前相同。驗證：同檔通過 [@backend-developer]
-- [ ] 5.3 在 `backend/tests/integration/task/test_task_sampling_update.py` 加兩個測試。標題帶 `[03-03-S414]`：草稿任務、隔離開著，只改最少標記者數儲存，`audit_events` 沒有任何新列。標題帶 `[03-03-S259]`：任務離開草稿後先關掉隔離（帶確認）、再開啟，恰好兩筆 `task.isolation_changed`，各有操作者、時間、前後值與原因碼；之後讀抽樣設定與任務詳情，`isolationLastChange` 只有最後一次（`before` 為 `false`、`after` 為 `true`），整份回應找不到先前關掉那一次。S259 是改寫的驗收標準，這個測試是它的證據，`scenario-ledger.json` 對 S259 加一句註記。驗證：`uv run pytest tests/integration/task/test_task_sampling_update.py` [@backend-developer]
-- [ ] 5.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` 的 §03-03 成員管理（交接點、類別圖、停用與接受邀請兩張循序圖、`MemberEventWriter`）、`core/` 的 `audit_registry.py` 列與 §稽核紀錄的「讀取」列、決策紀錄，把「規劃中」改成現況。驗證：`pnpm check:specs`、`pnpm check:er` [@backend-developer]
-- [ ] 5.5 確認契約沒有變動：`cd backend && uv run python -m app.scripts.export_openapi` 後，在儲存庫根目錄跑 `git diff --exit-code backend/openapi.json docs/diagrams/architecture/api.openapi.json` 沒有差異（逐字相同），前端型別不需重新產生（`git status` 沒有 `frontend/src/api/generated/` 的變更）；`uv run pytest tests/unit/test_openapi.py` 通過 [@backend-developer]
+- [x] 5.1 新增 `backend/tests/integration/task/test_membership_audit_readers.py`：03-03-S413 做完封存、加入、停用後，以系統管理員呼叫使用者異動紀錄端點與角色設定操作紀錄端點，以專案負責人讀任務詳情、成員清單與抽樣設定，回應都沒有新事件（比對動作名稱與成員資格識別碼）；另以靜態斷言固定三個讀取端的篩選不含新動作（D5）。這一組在 1 到 4 之後就應為綠，不需改讀取端程式。驗證：同檔通過 [@backend-developer]
+- [x] 5.2 新增 `backend/tests/integration/task/test_membership_audit_leak.py`：用帶有可辨識姓名與 Email 的帳號做完五種異動，掃五筆事件的每一欄（含 `payload_summary`、`pii_values`、`target_id`）、請求期間的記錄（`caplog`）與五個端點的回應，找不到姓名與 Email；五筆的 `pii_values` 都是 `NULL`；回應的欄位集合與本單之前相同。驗證：同檔通過 [@backend-developer] （加入、停用、啟用的回應本來就帶那一列成員的 `name`、`email`；測試先拿掉這兩欄再掃，欄位集合另驗）
+- [x] 5.3 在 `backend/tests/integration/task/test_task_sampling_update.py` 加兩個測試。標題帶 `[03-03-S414]`：草稿任務、隔離開著，只改最少標記者數儲存，`audit_events` 沒有任何新列。標題帶 `[03-03-S259]`：任務離開草稿後先關掉隔離（帶確認）、再開啟，恰好兩筆 `task.isolation_changed`，各有操作者、時間、前後值與原因碼；之後讀抽樣設定與任務詳情，`isolationLastChange` 只有最後一次（`before` 為 `false`、`after` 為 `true`），整份回應找不到先前關掉那一次。S259 是改寫的驗收標準，這個測試是它的證據，`scenario-ledger.json` 對 S259 加一句註記。驗證：`uv run pytest tests/integration/task/test_task_sampling_update.py` [@backend-developer] （抽樣設定只有草稿能存，離開草稿後回 `409`；S259 照規格頁的寫法在草稿驗）
+- [x] 5.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` 的 §03-03 成員管理（交接點、類別圖、停用與接受邀請兩張循序圖、`MemberEventWriter`）、`core/` 的 `audit_registry.py` 列與 §稽核紀錄的「讀取」列、決策紀錄，把「規劃中」改成現況。驗證：`pnpm check:specs`、`pnpm check:er` [@backend-developer]
+- [x] 5.5 確認契約沒有變動：`cd backend && uv run python -m app.scripts.export_openapi` 後，在儲存庫根目錄跑 `git diff --exit-code backend/openapi.json docs/diagrams/architecture/api.openapi.json` 沒有差異（逐字相同），前端型別不需重新產生（`git status` 沒有 `frontend/src/api/generated/` 的變更）；`uv run pytest tests/unit/test_openapi.py` 通過 [@backend-developer]
 
 ## 6. 前端缺的三個測試（可與 2 到 5 平行）
 
