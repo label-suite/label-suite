@@ -18,6 +18,8 @@ import { isRecord } from "@/lib/type-guards";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+// Without it Node 26 cannot send the chosen file, and the save fails by itself.
+import "@/test/blob-stream";
 import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_PROFILE_URL,
@@ -215,6 +217,9 @@ describe("avatar drafts", () => {
       await waitFor(() => {
         expect(reached).toBe(1);
       });
+      // Still under way: nothing has failed by itself.
+      expect(screen.getByRole("button", { name: "載入中" })).toBeDisabled();
+      expect(screen.queryByRole("alert")).toBeNull();
       const cancel = vi.spyOn(client, "cancelQueries");
       const write = vi.spyOn(client, "setQueryData");
 

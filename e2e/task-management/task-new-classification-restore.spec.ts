@@ -248,7 +248,7 @@ test.describe("還原更新前畫面留下的內容", () => {
   test("更新前就開著的畫面: the creation without a dataset is refused; after F5 every column is open, the rest is kept, and it is created", async ({
     page,
   }) => {
-    const statuses: number[] = [];
+    const refusals: unknown[] = [];
     await arrive(page);
     await reachClassification(page, "更新前的任務", dataset());
     await halfDone(page);
@@ -271,11 +271,27 @@ test.describe("還原更新前畫面留下的內容", () => {
         },
         multipart: { payload: JSON.stringify({ ...SINGLE_OUTPUT, name: "更新前的任務" }) },
       });
-      statuses.push(refused.status());
+      const { code, errors } = (await refused.json()) as {
+        code: string;
+        errors: { field: string; code: string }[];
+      };
+      refusals.push({
+        status: refused.status(),
+        code,
+        errors: errors.map((error) => ({ field: error.field, code: error.code })),
+      });
       await route.fulfill({ response: refused });
     });
     await action(page, "建立任務").click();
-    await expect.poll(() => statuses).toEqual([400]);
+    await expect
+      .poll(() => refusals)
+      .toEqual([
+        {
+          status: 400,
+          code: "TASK_CREATE_INVALID",
+          errors: [{ field: "payload.dataset", code: "incomplete_dataset" }],
+        },
+      ]);
     await expect(action(page, "建立任務")).toBeEnabled();
     await expect(page).toHaveURL(new RegExp(`${NEW_PATH}$`));
     await page.unroute(creation);

@@ -16,6 +16,7 @@ import {
   clearWorkspaceTabs,
   getWorkspaceTabsSnapshot,
 } from "@/features/app-shell";
+import { getToastSnapshot } from "@/features/app-shell/toast-store";
 import {
   createErrorResponse,
   createdResponse,
@@ -74,10 +75,14 @@ import {
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import {
+  CURRENT_PASSWORD_URL,
   CURRENT_PROFILE_URL,
+  EMAIL_CHANGES_URL,
+  NOTIFICATION_PREFERENCES_URL,
   SPEC_PROFILE,
   preferencesHandler,
   profileBody,
+  profileErrorResponse,
   profileHandler,
 } from "@/test/profile-fixtures";
 import { ROLE_MATRIX_URL, roleMatrixHandler } from "@/test/role-matrix-fixtures";
@@ -119,6 +124,15 @@ function signInElsewhere(user: SessionUserData): void {
 }
 
 const notices = () => screen.queryAllByText((text) => Object.values<string>(NOTICE).includes(text));
+
+/**
+ * No notice was raised. It asks the shell's store, which is set at the moment
+ * of the change: the notice itself is drawn a little later, so its absence
+ * from the page would prove nothing yet.
+ */
+function expectNoNotice(): void {
+  expect(Object.values<string | undefined>(NOTICE)).not.toContain(getToastSnapshot()?.message);
+}
 
 const recentlyClosed = () => getWorkspaceTabsSnapshot().state.recentlyClosed;
 
@@ -172,7 +186,7 @@ describe("the workspace tabs", () => {
     expect(recentlyClosed()).toEqual([]);
     expect(document.body.textContent).not.toContain(TASK_NAME);
     expect(window.sessionStorage.getItem(WORKSPACE_TABS_STORAGE_KEY)).not.toContain(TASK_NAME);
-    expect(notices()).toEqual([]);
+    expectNoNotice();
   }
 
   it("[07-02-S87] 別的分頁換了帳號時清空頁籤 (1): a search on the task list lists B's tasks under one tab", async () => {
@@ -264,7 +278,7 @@ describe("the workspace tabs", () => {
     expect(getTaskNewDraft()).toMatchObject({ taskName: "機密任務" });
     expect(getTaskNewDraft().files).toHaveLength(1);
     expect(tabNames()).toHaveLength(3);
-    expect(notices()).toEqual([]);
+    expectNoNotice();
   });
 
   it("[07-02-S88] 同一個帳號重新登入時內容還在 (2): the sampling settings are saved", async () => {
@@ -295,7 +309,7 @@ describe("the workspace tabs", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ minAnnotators: 4 });
     expect(tabNames()).toHaveLength(3);
-    expect(notices()).toEqual([]);
+    expectNoNotice();
   });
 });
 
@@ -460,7 +474,7 @@ describe("New Task", () => {
         await expectBlank();
         expect(currentUrl()).toBe(NEW_PATH);
         expect(screen.queryByRole("alert")).toBeNull();
-        expect(document.querySelector("[data-slot='toast']")).toBeNull();
+        expect(getToastSnapshot()).toBeNull();
       },
     );
 
@@ -473,7 +487,7 @@ describe("New Task", () => {
       await reload();
 
       await expectBlank();
-      expect(notices()).toEqual([]);
+      expectNoNotice();
     });
   });
 
@@ -561,8 +575,39 @@ describe("unsaved settings", () => {
       expect(
         await screen.findByRole("button", { name: /編輯抽樣設定|Edit sampling/i }),
       ).toBeInTheDocument();
-      expect(notices()).toEqual([]);
+      expectNoNotice();
     });
+  });
+});
+
+describe("a reload without a change of account", () => {
+  it("mounts the page once and reads what it shows once", async () => {
+    let reads = 0;
+    const first = openAt(LIST_PATH);
+    await screen.findByRole("heading", { level: 1, name: "任務列表" });
+    first.dispose();
+    cleanup();
+    server.use(
+      http.get(TASKS_URL, () => {
+        reads += 1;
+        return HttpResponse.json(pageBody({ items: [taskItem({ name: "甲的任務" })] }));
+      }),
+    );
+    const headings = new Set<Node>();
+    const watching = new MutationObserver(() => {
+      for (const heading of document.querySelectorAll("h1")) headings.add(heading);
+    });
+    watching.observe(document.body, { childList: true, subtree: true });
+
+    openAt(LIST_PATH);
+    await screen.findByRole("link", { name: "甲的任務" });
+    // Whatever would be mounted or read a second time has had its turn.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    watching.disconnect();
+
+    expect(headings.size).toBe(1);
+    expect(reads).toBe(1);
+    expectNoNotice();
   });
 });
 
@@ -601,6 +646,118 @@ describe("the forms of a page", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  /** The other forms of 個人設定: what is typed, what sends it, and where it goes. */
+  const FORMS = [
+    {
+      form: "密碼",
+      url: CURRENT_PASSWORD_URL,
+      method: http.put,
+      fill: async (user: UserEvent) => {
+        await user.type(screen.getByLabelText("現有密碼", { selector: "input" }), "OldPass123");
+        await user.type(screen.getByLabelText("新密碼", { selector: "input" }), "NewPass456");
+        await user.type(screen.getByLabelText("確認新密碼", { selector: "input" }), "NewPass456");
+      },
+      send: "修改密碼",
+    },
+    {
+      form: "換 Email",
+      url: EMAIL_CHANGES_URL,
+      method: http.post,
+      fill: async (user: UserEvent) => {
+        await user.click(screen.getByRole("button", { name: "變更電子郵件" }));
+        await user.type(
+          await screen.findByRole("textbox", { name: "新電子郵件" }),
+          "new@example.com",
+        );
+        await user.type(screen.getByLabelText("現有密碼", { selector: "input" }), "OldPass123");
+      },
+      send: "下一步",
+    },
+    {
+      form: "通知設定",
+      url: NOTIFICATION_PREFERENCES_URL,
+      method: http.put,
+      fill: async (user: UserEvent) => {
+        const [first] = await screen.findAllByRole("switch");
+        if (first === undefined) throw new Error("no switch");
+        await user.click(first);
+      },
+      send: "儲存設定",
+    },
+  ];
+
+  it.each(FORMS)(
+    "$form: what was typed goes with one notice, and nothing is sent",
+    async (entry) => {
+      const user = userEvent.setup();
+      const reached = vi.fn();
+      await openProfile();
+      server.use(
+        entry.method(entry.url, () => {
+          reached();
+          return profileErrorResponse("DATABASE_UNAVAILABLE", 503);
+        }),
+      );
+      await entry.fill(user);
+
+      signInElsewhere(OTHER);
+      await user.click(screen.getByRole("button", { name: entry.send }));
+
+      expect(await screen.findByText(NOTICE["zh-TW"])).toBeInTheDocument();
+      expect(await screen.findByRole("textbox", { name: /姓名/ })).toBeInTheDocument();
+      expect(notices()).toHaveLength(1);
+      expect(reached).not.toHaveBeenCalled();
+      expect(document.body.textContent).not.toContain("new@example.com");
+    },
+  );
+
+  it.each(FORMS)("$form: what had been sent before goes without a notice", async (entry) => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reached = vi.fn();
+    await openProfile();
+    server.use(
+      entry.method(entry.url, async () => {
+        reached();
+        await held;
+        return profileErrorResponse("DATABASE_UNAVAILABLE", 503);
+      }),
+    );
+    await entry.fill(user);
+    await user.click(screen.getByRole("button", { name: entry.send }));
+    await waitFor(() => {
+      expect(reached).toHaveBeenCalledTimes(1);
+    });
+
+    signInElsewhere(OTHER);
+    server.use(profileHandler({ ...SPEC_PROFILE, name: OTHER.name }));
+    release();
+
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: /姓名/ })).toHaveValue(OTHER.name);
+    });
+    expectNoNotice();
+    expect(getToastSnapshot()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("several forms with something in them give one notice", async () => {
+    const user = userEvent.setup();
+    await openProfile();
+    await user.type(screen.getByRole("textbox", { name: /姓名/ }), "改過的姓名");
+    await FORMS[0]?.fill(user);
+    await FORMS[2]?.fill(user);
+
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("button", { name: "修改密碼" }));
+
+    expect(await screen.findByText(NOTICE["zh-TW"])).toBeInTheDocument();
+    expect(notices()).toHaveLength(1);
+  });
+
   it("個人設定 without a change goes on for the other account without a notice", async () => {
     const user = userEvent.setup();
     const { saves } = await openProfile();
@@ -612,7 +769,7 @@ describe("the forms of a page", () => {
     await waitFor(() => {
       expect(screen.getByRole("textbox", { name: /姓名/ })).toHaveValue(OTHER.name);
     });
-    expect(notices()).toEqual([]);
+    expectNoNotice();
     expect(saves()).toBe(0);
   });
 
