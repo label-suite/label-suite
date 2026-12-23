@@ -49,6 +49,8 @@ def _refusal(response: httpx.Response, status: int, code: str) -> tuple[Any, lis
     assert (response.status_code, body["code"], body["data"]) == (status, code, None)
     assert "CANARY" not in response.text
     assert "itemCount" not in response.text
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert "Accept-Language" in response.headers["Vary"]
     # Which request it was and when it was answered: neither says anything about the task.
     del body["traceId"], body["timestamp"]
     return body, sorted(response.headers)
@@ -214,5 +216,7 @@ async def test_a_wrong_shape_is_not_guessed_and_comes_after_the_task(
     unseen = await outsider.request("GET", path, params=sent, headers={"Accept-Language": "en"})
 
     assert (wrong.status_code, wrong.json()["code"]) == (422, "VALIDATION_FAILED")
+    assert wrong.headers["Cache-Control"] == "private, no-store"
+    assert "Accept-Language" in wrong.headers["Vary"]
     assert [error["field"] for error in wrong.json()["errors"]] == [field]
     _refusal(unseen, 404, "NOT_FOUND")

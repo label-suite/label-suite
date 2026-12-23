@@ -43,6 +43,7 @@
       "backend": [
         "backend/app/modules/dataset/classification.py",
         "backend/app/modules/dataset/repository/private_items.py",
+        "backend/app/modules/dataset/repository/drafts.py",
         "backend/app/modules/dataset/service/scoring_access.py",
         "backend/app/modules/dataset/repository/answer_gaps.py",
         "backend/app/modules/dataset/service/answer_gaps.py",

@@ -3892,7 +3892,7 @@ sequenceDiagram
 - **欄位順序**：`StoredSettings.field_roles` 照 `config_payload.field_order[]` 排，因為 PostgreSQL 的 `jsonb` 不保留物件的鍵順序；設定裡沒有這個鍵時照物件的順序。
 - **文字怎麼來**：`item_summary.pick_text` 選欄位、取文字，和語言無關、不截斷；`summarise` 再加上語言、1,000 個字元的上限、則數與人數。`item_fields.py` 自己以堆疊寫 JSON：數字照檔案的寫法，層數再多也不會失敗。對話串只顯示設定點名的子欄位，這條規則是 `thread_value` 一個函式，摘要與題目都用它。
 - **記憶體與時間**：左欄每 20 筆一句，一筆一筆解碼、取完摘要就放掉；數字先當浮點數讀，只有摘要要顯示數字的那一筆才照檔案的寫法再讀一次，所以一頁都是 1 MB 的內容也不會用完記憶體；題目的文字在快照結束之後才在另一個執行緒裡組。讀一筆題目只看那一筆的名額，和自己那一份多大無關。
-- **靜態檢查**：和標記清單同一份名單（`tests/lint/test_annotation_list_readers.py`）；`tests/lint/test_answer_isolation_paths.py` 另外要求讀內容的檔案列進 `critical-coverage.json` 的「答案隔離」。
+- **靜態檢查**：和標記清單同一支檢查（`tests/lint/test_annotation_list_readers.py`）：從兩頁的 router 與 service 出發，沿著 `task` 裡的匯入一路找，新的輔助檔也在內；`tests/lint/test_answer_isolation_paths.py` 另外要求讀內容的檔案列進 `critical-coverage.json` 的「答案隔離」。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -4843,7 +4843,7 @@ service 只丟例外、不組回應；例外在下表那一層變成錯誤外層
 錯誤碼的格式與通用碼見 `openspec/specs/api-envelope/spec.md`。
 
 :::note{title="外層的組法與逐欄位錯誤" collapsible}
-- Router 透過 `ok(data, request)` 組出帶 `Success` 的成功外層。Handler 與中介層透過 `error_response()` 組出錯誤外層及其 `Content-Language`。兩者都補上 `timestamp`（UTC、毫秒、`Z` 結尾）與 `traceId`（目前的 correlation id）
+- Router 透過 `ok(data, request)` 組出帶 `Success` 的成功外層。Handler 與中介層透過 `error_response()` 組出錯誤外層及其 `Content-Language`，並一律帶 `Cache-Control: private, no-store` 與 `Vary: Accept-Language`。兩者都補上 `timestamp`（UTC、毫秒、`Z` 結尾）與 `traceId`（目前的 correlation id）
 - 錯誤外層的 `data` 固定 `null`；`errors` 只在兩種情況是非空陣列，其餘為 `null`：Pydantic 的 `422 VALIDATION_FAILED`（schema 驗證），以及帶 `errors` 的 `AppError` 子類別（應用規則錯誤，`400`、自己的 `code`，例如角色設定的 `ADMIN_ROLE_MATRIX_INVALID`）；`AppError` 的 `errors` 只收 `status_code` 為 `400` 或 `422` 的類別，建構時就檢查，並複製成不可變的序列
 - `ErrorDetail` 的 `location` 取 Pydantic `loc` 的第一段，`field` 是其餘各段以 `.` 串接；body 無法解析（`json_invalid`）時 `field` 為空字串
 - 只留 Pydantic 的 `type`（成為 `code`）與 `msg`（成為 `message`，英文）；`input`、`ctx`、`url` 一律丟掉，送進來的值不會回顯
