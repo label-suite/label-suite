@@ -49,7 +49,7 @@ async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[UUID, .
 | 交易     | 用呼叫端的 Session，會 flush，不 commit、不 rollback。放在自己的結果寫完之後、commit 之前                                                                                                                                                                                                          |
 | 鎖       | 呼叫端先鎖好：`task` → 自己的成員資格 → 名額 → 作答紀錄，可以跳過、不可以倒過來。存草稿與提交不鎖 `task`，也不經過 `ClosingActionRunner.run`                                                                                                                                                       |
 | 例外     | `HistoryEntryError(reason, action, key)`：呼叫端的程式錯誤，**不要接住、不要轉成 `4xx`**，讓它成為 `500`。`key` 只在鍵名屬於固定名單（受保護鍵名與字典的固定鍵名）時才有，其他一律 `None`：那可能是使用者打的字，會進紀錄檔。資料庫例外原樣往上；只有 `is_write_conflict` 的那一種可以整個動作重試 |
-| 不要做的 | 審核草稿不呼叫；同內容重送不呼叫（函式不判斷重複，由呼叫端鎖到名額之後比對保證）；審核員送出之前改過再送，**要**再呼叫一次，多一筆「已送出」；不要在 Celery 工作裡呼叫（只有非同步版本）                                                                                                           |
+| 不要做的 | 審核草稿不呼叫；同內容的提交重送、同內容的草稿都不呼叫（函式不判斷重複，由呼叫端鎖到名額之後比對保證）；審核員送出之前改過再送、而且規格准他改時，**要**再呼叫一次，多一筆「已送出」；不要在 Celery 工作裡呼叫（只有非同步版本）                                                                   |
 
 `HistoryEntryError.reason`：`empty_write`、`action_role`、`actor_role`（角色和成員資格不符）、`snapshot_required`、`snapshot_forbidden`、`snapshot_shape`、`protected_key`、`output_key`、`reason_not_allowed`、`timing_range`、`nul_text`、`unknown_unit`。
 
@@ -61,7 +61,55 @@ async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[UUID, .
 | 耗時                     | 可以沒有。範圍是 0 到 2147483647 的整數（毫秒），資料庫欄位是 32 位元；超出時回 `422`，**或改記成 `unknown(started_at)`**。存草稿與提交（#1317）選後者：量不到、負的、過大、比經過的時間還長都記成未知，不擋作答 |
 | 理由、作答裡的每一個字串 | 不含 NUL（`\u0000`）                                                                                                                                                                                             |
 | 輸出類型                 | 在這次釘住的設定裡，也就一定在目錄裡                                                                                                                                                                             |
-| 作答                     | 形狀用 `answer_values.py` 驗過，整份作答要給 `expected_dimensions`（只有一個爭議項的定案值給 `None`）；標籤、分數範圍、位置再對照設定與原文                                                                      |
+| 作答                     | 形狀用 `check_answer_payload` 驗過，見[§檢查作答的形狀](#檢查作答的形狀)；標籤、分數範圍、位置再對照設定與原文                                                                                                   |
+
+### 檢查作答的形狀
+
+`app.modules.task.answer_values` 的純函式，`record_history` 與 #1317、#781、#1258 用同一個：
+
+```python
+def check_answer_payload(
+    payload: object,
+    catalog: OutputTypeCatalog,
+    *,
+    draft: bool,
+    bypass_reason_required: bool,
+    empty_lists_allowed: bool,
+    expected_dimensions: Mapping[str, tuple[str, ...]] | None,
+) -> tuple[AnswerProblem, ...]: ...
+
+def dimension_names(config: Mapping[str, Any]) -> Mapping[str, tuple[str, ...]]: ...
+
+@dataclass(frozen=True, slots=True)
+class AnswerProblem:
+    code: AnswerProblemCode
+    position: str
+```
+
+- `payload` 是整份作答 `{"outputs": [...]}`，型別還沒驗過；只有一個爭議項的定案值也包成一筆的 `outputs` 再給。四個參數都沒有預設值：
+
+| 誰在檢查                 | `draft` | `bypass_reason_required` | `empty_lists_allowed` | `expected_dimensions`     |
+| :----------------------- | :------ | :----------------------- | :-------------------- | :------------------------ |
+| 存草稿                   | `True`  | `False`                  | `True`                | `dimension_names(config)` |
+| 標記員提交，與它的快照   | `False` | `True`                   | `False`               | `dimension_names(config)` |
+| 其他動作的快照、整份定案 | `False` | `False`                  | `True`                | `dimension_names(config)` |
+| 只有一個爭議項的定案值   | `False` | `False`                  | `True`                | `None`                    |
+
+- **沒有錯誤回空的 tuple；有錯誤時一次全部回**，不遇到第一個就停，依 `outputs` 與裡面各筆的順序。某一筆的形狀不對時，那一筆不再往下查，其他筆照查。
+- `position` 是第幾種輸出、第幾筆，從 0 起算，用存放的鍵名：`outputs`、`outputs.1`、`outputs.1.bypass_reason`、`outputs.1.value.spans.0`。多出來的鍵只指到放它的那一層，**不寫出那個鍵名**；標籤、維度、文字與分數一律不出現。端點要用 camelCase 時自己換。
+
+| `code`                   | 意思                                                                                                                        | `position` 指到 |
+| :----------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :-------------- |
+| `invalid_shape`          | 多或少一個鍵、型別不對、不認得的輸出類型、位置不成對或 `start >= end`、必填的位置沒有、超過 `max_paths`、空的 `scores`      | 出錯的那一層    |
+| `duplicate`              | 同一種輸出類型裡兩筆的合併鍵相同                                                                                            | 後面的那一筆    |
+| `unknown_option`         | 分數有設定沒有的維度                                                                                                        | 那一筆分數      |
+| `required`               | 還沒作答：`value` 是 `null` 又沒勾無法判定、缺維度、文字去掉前後空白後沒有字、`empty_lists_allowed` 是 `False` 時清單是空的 | 那一種輸出類型  |
+| `bypass_reason_required` | 勾了無法判定卻沒有理由；空字串與只有空白都算沒有                                                                            | 那一段理由      |
+
+- `required` 在 `draft` 是 `True` 時不會出現；`bypass_reason_required` 只在同名的參數是 `True` 時出現。
+- `catalog` 裡登錄成評分的輸出類型不在 `expected_dimensions` 的鍵裡，是呼叫端的程式錯誤，丟 `ValueError`。
+- 不丟使用者造成的例外。`record_history` 拿到任何一個錯誤就丟 `HistoryEntryError("snapshot_shape", …)`；端點把整份清單轉成自己的錯誤回應。
+- 這裡不查的（標籤在不在設定裡、分數範圍、字數、相交、位置有沒有超出原文、NUL）由呼叫端另外查，錯誤代碼也由它定。
 
 ### 讀取
 

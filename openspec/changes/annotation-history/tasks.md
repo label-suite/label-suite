@@ -26,7 +26,7 @@
 - [ ] 1.2 新增 revision（`backend/alembic/versions/<日期>_<revision>_protect_annotation_history.py`，接 `a7d3e5f1b208`）並改 `models/history_events.py`：拿掉成對的 CHECK、加 `ix_annotation_history_event_account_session_id`、加兩種資料庫的觸發器；升版與降版照 sd §Migration，docstring 寫明 B5 的例外理由與降版會拒絕的情況。先寫失敗的測試：
   - `backend/tests/integration/test_annotation_history_migration.py`：「有事件時升版只改這三件事」「起算時間與耗時的四種組合都存得下」「成對的事件可以降版再升版」「有未知耗時的事件時降版被拒絕」
   - `backend/tests/integration/test_annotation_history_migration_resume.py`（自己的 SQLite 檔）：「升版中斷後重跑」「降版中斷後重跑」，各三個中斷點
-  - `backend/tests/integration/task/test_history_append_only.py`：「SQLite 拒絕修改與刪除」「PostgreSQL 拒絕修改、刪除與清空」
+  - `backend/tests/integration/task/test_history_append_only.py`：「SQLite 拒絕修改與刪除」「PostgreSQL 拒絕修改、刪除與清空」；SQLite 的取代式新增含只沿用 `rowid`、其他鍵都是新的那一種，先看它在少了 `rowid = NEW.rowid` 時換掉舊事件
 
   同一個 task 改會因此失敗的既有測試：`integration/task/conftest.py` 與 `integration/test_annotation_work_migration.py` 的 `work_engine`、`integration/test_trial_iaa_result_migration.py` 的 `iaa_engine`（降版前先清歷程）；`integration/test_annotation_exclusion_migration.py`（唯一寫死 head 的）與 `integration/test_task_creation_migration.py` 的 `chain`；`unit/task/test_annotation_work_models.py`、`integration/task/test_annotation_work_schema.py` 的名稱清單；`unit/test_check_constraints_match_migrations.py` 的歷程表。驗證：兩種資料庫全部通過，`uv run alembic heads` 只有一個（D5、D8、D10；clarification M1、M5；spec `database-migration`、`annotation-history`「歷程事件只能追加」） [@dba]
 
@@ -35,14 +35,14 @@
 
 ## 2. 作答的形狀（可與群組 3 同時）
 
-- [ ] 2.1（#773 也改：`data-table-dictionary.mdx`）核對字典 `annotation_record` 的「`answer_payload` 的結構」、它在決策紀錄的那一列與 `database-schema.er.json` 的 `answer_payload` 說明：規劃階段已逐字帶入，這裡不改寫。併入 #773 之後五種形狀、「看誰寫入」、「維度齊不齊」、碼位單位與合併鍵都還在；和 `git show origin/feat/task-progress-results:docs/diagrams/architecture/data-table-dictionary.mdx` 的同一節逐字比對，有差異就停下回報。驗證：比對沒有差異，`pnpm check:er`、`pnpm check:specs` 通過（D7；clarification R1、R3、M11） [@dba]
+- [ ] 2.1（#773 也改：`data-table-dictionary.mdx`）核對字典 `annotation_record` 的「`answer_payload` 的結構」、它在決策紀錄的那一列與 `database-schema.er.json` 的 `answer_payload` 說明：規劃階段已帶入，這裡不改寫。併入 #773 之後五種形狀、「看誰寫入」（含只有空白的理由也算沒填）、「維度齊不齊」、碼位單位與合併鍵都還在；和規劃提交 `a220b2549` 的同一節比對，只准多那一格，有別的差異就停下回報。驗證：比對的結果如上，`pnpm check:er`、`pnpm check:specs` 通過（D7；clarification R1、R3、M11） [@dba]
 - [ ] 2.2（#773 也改：`output_types.py`）在 `output_types.json` 的每一種加 `presentation`（標籤、評分、範圍、關係、文字之一）與 `answer_rules`（`max_paths`、`positions_required`、`overlap_setting`，哪一種形狀收哪幾項照 D7 的表），由 `output_types.py` 載入時檢查；`overlap_setting` 指的欄位要是那一種輸出類型在 `output_settings.json` 宣告的布林欄位，由 `output_settings.py` 載入時檢查，寫成可以檢查任何「值是設定欄位名」項目的一個函式。先寫失敗的測試：`backend/tests/unit/task/test_output_types.py`（缺欄、不認得的形狀、那種形狀不收的項目、少一項、以平台沒有的 `probe_output` 登錄成每一種形狀）、`backend/tests/unit/task/test_output_settings.py`（欄位不存在、欄位不是布林）。同一個 task 替自己組目錄的既有測試補上兩欄：`backend/tests/support/agreement.py`、`backend/tests/support/iaa.py`、`unit/task/` 的 `test_creation_options.py`、`test_iaa_calculators.py`、`test_agreement_targets.py`、`test_task_settings_resets.py`、`integration/task/` 的 `test_task_overview_agreement.py`、`test_task_creation_options_isolation.py`、`test_task_output_type_catalog.py`。驗證：上列各檔通過，`getTaskOutputTypeCatalog` 的回應沒有新欄位（D7；spec `annotation-answer-format`「每種輸出類型都登錄呈現方式與作答規則」的前兩個 Scenario；`AGENTS.md` Hard Rule 5） [@backend-developer]
-- [ ] 2.3 新增 `answer_values.py`：五種形狀的檢查與讀出的型別，四個參數 `bypass_reason_required`、`empty_lists_allowed`、`draft`、`expected_dimensions` 都沒有預設值；純函式 `dimension_names(config)` 只看 `output_settings.json` 宣告為 `dimension`、`dimension_list` 的欄位。形狀、鍵名、碼位與合併鍵照 2.1 的字典，每種輸出類型的差別只看 2.2 的目錄，不看名稱；不讀資料庫。先寫案例檔 `backend/tests/contracts/answer_value_cases.json` 與失敗的 `backend/tests/unit/task/test_answer_values.py`。案例檔三組：
-  - 整筆作答，每一例有四個參數與預期通過或錯誤代碼：五種形狀各自的正確作答；維度叫 `split`、標籤叫 `gold` 通過；多一個鍵、少一個鍵、`null` 位置、只有起點、`end` 等於 `start`、合併鍵重複、單一標籤有兩條路徑、序列標註沒有位置都拒絕；「無法判定而理由是空字串」與「清單是空的」在標記員提交時拒絕，在草稿與定案時通過；維度剛好通過、順序不同也通過、缺一個與多一個（valence、arousal 再加 dominance）都拒絕；草稿缺維度通過，一個都沒填時 `value` 是 `null` 通過；不給維度名稱時只有一個維度通過；維度的值是 `null`、空的 `scores` 不論哪一種都拒絕
+- [ ] 2.3 新增 `answer_values.py`，介面照 ac §檢查作答的形狀：`check_answer_payload` 一次回全部錯誤（`AnswerProblem` 的代碼與位置），五種形狀讀出的型別，四個參數 `bypass_reason_required`、`empty_lists_allowed`、`draft`、`expected_dimensions` 都沒有預設值；純函式 `dimension_names(config)` 只看 `output_settings.json` 宣告為 `dimension`、`dimension_list` 的欄位。形狀、鍵名、碼位與合併鍵照 2.1 的字典，每種輸出類型的差別只看 2.2 的目錄，不看名稱；不讀資料庫。先寫案例檔 `backend/tests/contracts/answer_value_cases.json` 與失敗的 `backend/tests/unit/task/test_answer_values.py`。案例檔三組：
+  - 整筆作答，每一例有四個參數與預期的錯誤清單（代碼與位置，空的就是通過）：五種形狀各自的正確作答；維度叫 `split`、標籤叫 `gold` 通過；多一個鍵、少一個鍵、`null` 位置、只有起點、`end` 等於 `start`、合併鍵重複、單一標籤有兩條路徑、序列標註沒有位置都拒絕；「無法判定而理由是空字串」「無法判定而理由只有空白」與「清單是空的」在標記員提交時拒絕，在草稿與定案時通過；維度剛好通過、順序不同也通過、缺一個與多一個（valence、arousal 再加 dominance）都拒絕；草稿缺維度通過，一個都沒填時 `value` 是 `null` 通過；不給維度名稱時只有一個維度通過；維度的值是 `null`、空的 `scores` 不論哪一種都拒絕
   - 兩筆算不算同一筆：同樣文字在兩則發言、配對的兩段同起訖是不同筆；起訖與類型相同是同一筆；只有關係觸發詞沒有位置
   - 文字、碼位位置與對應的 UTF-16 位置，含「😀台積電」的 1、4 與 2、5，給前端的換算用
 
-  `dimension_names` 另測單一維度、多個維度、完全沒有維度的設定，與測試用的輸出類型宣告維度欄位；`probe_output` 登錄成五種呈現方式各檢查一份正確與一份不合的。驗證：案例全部通過，錯誤訊息不含作答的文字，`mypy --strict` 通過（D7；spec `annotation-answer-format` 前五條與「平台沒有的輸出類型照登錄檢查」；clarification R1、M11；sd §快照用哪一種寬嚴） [@backend-developer]
+  `dimension_names` 另測單一維度、多個維度、完全沒有維度的設定，與測試用的輸出類型宣告維度欄位；`probe_output` 登錄成五種呈現方式各檢查一份正確與一份不合的。五個代碼各至少一例，另有好幾處錯誤一次列出、錯誤裡找不到標記字串。驗證：案例全部通過，`mypy --strict` 通過（D7；spec `annotation-answer-format` 前六條與「平台沒有的輸出類型照登錄檢查」；clarification R1、M11、M13；sd §快照用哪一種寬嚴） [@backend-developer]
 
 - [ ] 2.4 跑「全套」，回報摘要 [@backend-developer]
 
