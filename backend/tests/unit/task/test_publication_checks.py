@@ -270,6 +270,7 @@ def test_the_length_is_counted_in_code_points(character: str) -> None:
 def _request(**changes: Any) -> TaskPublicationCreate:
     values: dict[str, Any] = {
         "kind": "dry_run",
+        "cycleNo": 1,
         "latestRoundNo": 1,
         "revisionNotes": {
             "priorRoundFindings": "測試用的前一輪發現",
@@ -287,6 +288,8 @@ def test_the_digest_tells_a_repeat_from_other_content() -> None:
     assert same == request_digest(_request())
     others = [
         _request(kind="official_run"),
+        _request(cycleNo=2),
+        _request(cycleNo=None),
         _request(latestRoundNo=2),
         _request(latestRoundNo=None),
         _request(revisionNotes=None),

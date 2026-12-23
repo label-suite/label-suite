@@ -8,7 +8,7 @@
   /* Annotator work items only: a reviewer's summary and progress are
      derived at render time, so its seed carries neither (reviewWorkItem).
      Which sample Quick Continue opens is derived too (dashboard.js
-     firstUnsubmittedSampleId), so no sample id is seeded either. */
+     latestUnfinishedSampleId), so no sample id is seeded either. */
   function workItem(detailZh, detailEn, progress, runType, status) {
     return {
       detail: text(detailZh, detailEn),

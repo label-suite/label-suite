@@ -470,9 +470,7 @@ test.describe("the overview", () => {
     }
   });
 
-  test("[03-03-S56] 草稿任務的概覽: no round yet, and only the total in the sample pool", async ({
-    page,
-  }) => {
+  test("草稿任務的概覽: no round yet, and only the total in the sample pool", async ({ page }) => {
     const task = await leaderOfReadyTask(page, 20);
     await openDetail(page, task.id, task.name);
     const card = overview(page);
@@ -497,9 +495,7 @@ test.describe("the overview", () => {
     await expect(page.getByTestId("sample-pool-legend-item")).toHaveCount(0);
   });
 
-  test("[03-03-S18] 已用試標顯示成分數 (the total of a real dataset waits for #1199)", async ({
-    page,
-  }) => {
+  test("已用試標顯示成分數", async ({ page }) => {
     const task = await leaderOfReadyTask(page, 20);
     await publishRound(page, task.id);
 
@@ -508,7 +504,7 @@ test.describe("the overview", () => {
     expect(await metricValues(page)).toEqual(["R1", "—", "20 / 100", "80"]);
   });
 
-  test("[03-03-S20][03-03-S68] 樣本池分配 of two rounds: three colours by share, three sums and a legend (the total of a real dataset waits for #1199)", async ({
+  test("[03-03-S20] 樣本池分配 of two rounds: three colours by share, three sums and a legend", async ({
     page,
   }) => {
     const task = await leaderOfReadyTask(page, 10);
@@ -547,7 +543,7 @@ test.describe("the overview", () => {
     expect(dots).toEqual(colors);
   });
 
-  test("[03-03-S21] 概覽顯示下一步該做什麼 (the draft's conditions and the pools while waiting; people, IAA, reminders and the other statuses wait for #1147)", async ({
+  test("[03-03-S21] 概覽顯示下一步該做什麼, from the draft to the official run", async ({
     page,
   }) => {
     const task = await leaderOfReadyTask(page, 20);
@@ -563,9 +559,22 @@ test.describe("the overview", () => {
       "已滿足 啟用中審核員 ≥ 1 目前 2 位",
       "提醒 IAA 提醒 第一回合結束後才會計算，不阻擋發布",
     ]);
-    await expect(card.getByText(/尚未開放/)).toHaveCount(0);
 
     await publishRound(page, task.id);
+    await page.reload();
+
+    await expect(card.getByRole("heading", { level: 3 })).toHaveText("下一步：完成本回合");
+    await expect(card.getByRole("button")).toHaveText(["新增試標回合 R2"]);
+    await expect(card.getByRole("button")).toBeDisabled();
+    await expect(card.getByTestId("condition-group-title")).toHaveText(["這個動作需要"]);
+    await expect(card.getByTestId("condition-label")).toHaveText([
+      "沒有未指派的作業",
+      "標註全部送出",
+      "審核單位全部定稿",
+      "爭議都已仲裁",
+      "最終例外池已處置",
+    ]);
+
     finishRound(task.id);
     await page.reload();
 
@@ -583,12 +592,35 @@ test.describe("the overview", () => {
     await expect(buttons.nth(2)).not.toHaveAttribute("data-variant", "cta");
     await expect(buttons.nth(0)).toBeEnabled();
     await expect(buttons.nth(1)).toBeEnabled();
-    await expect(buttons.nth(2)).toBeDisabled();
-    await expect(buttons.nth(2)).toHaveAccessibleDescription("退回草稿尚未開放");
+    await expect(buttons.nth(2)).toBeEnabled();
     expect((await boxOf(buttons.nth(0))).x).toBeGreaterThan((await boxOf(heading)).x);
+    await expect(card.getByTestId("condition-group-title")).toHaveText([
+      "兩個動作都需要",
+      "「開始正式標記」需要",
+      "「新增試標回合 R2」需要",
+      "提醒",
+    ]);
     await expect(card.getByRole("listitem")).toHaveText([
+      "已滿足 啟用中標記者 ≥ 2 目前 2 位",
+      "已滿足 啟用中審核員 ≥ 1 目前 2 位",
       "已滿足 正式標記池有剩餘 剩餘 80 筆",
       "已滿足 抽樣後正式標記池仍有剩餘 剩餘 60 筆",
+      "提醒 IAA 無法判定 R1 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
+    ]);
+
+    await startOfficialRun(page, task.id);
+    await page.reload();
+
+    await expect(card.getByRole("heading", { level: 3 })).toHaveText("下一步：完成正式標記");
+    await expect(buttons).toHaveText(["標記完成"]);
+    await expect(buttons).toBeDisabled();
+    await expect(card.getByTestId("condition-group-title")).toHaveText(["這個動作需要"]);
+    await expect(card.getByRole("listitem")).toHaveText([
+      "未滿足 標註全部送出 尚有 80 筆標註未送出",
+      "未滿足 審核單位全部定稿 尚無審核資料，所有審核單位須定稿後才能結案",
+      "未滿足 爭議都已仲裁 尚無審核資料，爭議須仲裁完畢後才能結案",
+      "已滿足 最終例外池已處置 已完成",
+      "已滿足 品質指標就緒 已完成",
     ]);
   });
 
@@ -599,7 +631,6 @@ test.describe("the overview", () => {
 
     await expect(card).toHaveText("任務已完成，無待執行動作");
     await expect(card.getByRole("button")).toHaveCount(0);
-    await expect(card.getByText("這個動作需要的條件尚未開放。")).toHaveCount(0);
   });
 
   test("[03-03-S04] 審核員的概覽是唯讀", async ({ page }) => {
@@ -629,7 +660,6 @@ test.describe("the overview", () => {
       await expect(button).toHaveAccessibleDescription("只有專案負責人能操作");
     }
     await expect(card.getByText("只有專案負責人能操作")).toBeVisible();
-    await expect(card.getByText("這個動作需要的條件尚未開放。")).toHaveCount(0);
     await expect(card.getByRole("list")).toHaveCount(0);
   });
 });

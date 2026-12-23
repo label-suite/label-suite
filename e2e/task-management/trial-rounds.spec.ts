@@ -2,7 +2,7 @@
  * Trial rounds from the overview, in a real browser against the real backend
  * and Vite dev server (trial-rounds tasks 10.7; design D9). Every round is
  * really published, from the screen or through the API; the end of a round and
- * its IAA status are written by shared/task_db.py until #1147. Waits are
+ * its IAA status are written by shared/task_db.py until #781. Waits are
  * web-first assertions or expect.poll; there is no fixed sleep.
  */
 import type { Locator, Page } from "@playwright/test";
@@ -28,7 +28,7 @@ import {
 } from "../shared/task-list-page.ts";
 import { rowButton } from "../shared/task-members.ts";
 import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
-import { setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { addDataset, setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -135,6 +135,7 @@ test("成員改變後回到概覽: enabling the missing annotator makes R1 possi
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("試標回合旅程"));
   const task = await createConfiguredTask(page, SINGLE_OUTPUT);
+  addDataset(task.id, 100);
   const { annotators } = await addTeam(page, task.id);
   const [away] = annotators;
   if (away === undefined) throw new Error("the team has no annotator");
@@ -225,25 +226,30 @@ test.describe("the round table", () => {
     ]);
   });
 
-  test("[03-03-S331] 回合結果分得出計算中與失敗, and a stored value is not shown", async ({
+  test("[03-03-S331] 回合結果分得出計算中與失敗, and only a computed round shows a value", async ({
     page,
   }) => {
     const task = await leaderWithTask(page);
     await publishRound(page, task.id);
-    const cases: [RoundIaa, string, string][] = [
-      ["pending", "—", "計算中"],
-      ["failed", "—", "計算失敗"],
-      ["uncomputable", "無法計算", "無法判定"],
-      ["computed", "—", "無法判定"],
+    const cases: [RoundIaa, string[]][] = [
+      ["pending", ["—", "—", "計算中"]],
+      ["failed", ["—", "—", "計算失敗"]],
+      ["uncomputable", ["無法計算", "無法計算", "無法判定"]],
+      ["computed", ["0.82", "—", "已通過"]],
     ];
-    for (const [iaa, value, result] of cases) {
+    for (const [iaa, shown] of cases) {
       finishRound(task.id, iaa);
 
       await openDetail(page, task.id, task.name);
 
-      await expect(page.getByTestId("trial-round-result")).toHaveText(result);
-      expect((await rows(page))[0]?.slice(3, 6)).toEqual([value, "—", result]);
-      await expect(overview(page)).not.toContainText(/0\.00|0\.82/);
+      await expect(page.getByTestId("trial-round-row").locator("td")).toHaveText([
+        "R1",
+        "10",
+        "2",
+        ...shown,
+        /^\d{4}-\d{2}-\d{2}$/,
+      ]);
+      await expect(overview(page)).not.toContainText("0.00");
     }
   });
 });

@@ -36,8 +36,6 @@ pytestmark = pytest.mark.integration
 REVIEWER_DATASET_REVISION = "cb38db9c3dd0"
 TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
-CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
-LATER_TASK_COLUMNS = frozenset({"target_agreement_overrides", "current_run_cycle_id"})
 TABLE = "task_trial_iaa_result"
 COLUMNS = [
     "trial_round_id",
@@ -59,7 +57,7 @@ def test_the_revision_sits_on_the_reviewer_dataset_fix_under_the_head() -> None:
     revision = script.get_revision(TRIAL_IAA_REVISION)
 
     assert script.get_revision(TARGET_AGREEMENT_REVISION) is not None
-    assert script.get_heads() == [CURRENT_CYCLE_REVISION]
+    assert len(script.get_heads()) == 1
     assert revision is not None
     assert revision.down_revision == REVIEWER_DATASET_REVISION
 
@@ -94,9 +92,9 @@ async def _write_result(engine: AsyncEngine, row: dict[str, Any]) -> None:
         await conn.execute(insert(TaskTrialIaaResult), [row])
 
 
-async def _write_done_round(engine: AsyncEngine, email: str) -> WorkChain:
+async def _write_done_round(engine: AsyncEngine, email: str, *, dataset: bool = True) -> WorkChain:
     """Write one row of every annotation work table, its round done and with a result."""
-    chain = await write_chain(engine, email)
+    chain = await write_chain(engine, email, dataset=dataset)
     async with engine.begin() as conn:
         await conn.execute(
             update(TaskTrialRound)
@@ -191,7 +189,8 @@ async def test_stepping_down_with_a_result_drops_only_the_table_and_up_restores_
     iaa_engine: AsyncEngine,
 ) -> None:
     """有結果時也能還原與再升級."""
-    chain = await _write_done_round(iaa_engine, "trial-iaa-migration@example.test")
+    await run_alembic(iaa_engine, "downgrade", TRIAL_IAA_REVISION)
+    chain = await _write_done_round(iaa_engine, "trial-iaa-migration@example.test", dataset=False)
     async with iaa_engine.connect() as conn:
         before = await conn.run_sync(_shapes)
     written = await _result_rounds(iaa_engine)
@@ -212,17 +211,9 @@ async def test_stepping_down_with_a_result_drops_only_the_table_and_up_restores_
         again = await conn.run_sync(_shapes)
 
     assert written == {chain.trial_round_id}
-    # The columns of the later revisions are not part of this revision's round trip.
-    task_columns, task_names = before["task"]
-    without_column = before | {
-        "task": (
-            [column for column in task_columns if column[0] not in LATER_TASK_COLUMNS],
-            task_names - {"fk_task_current_run_cycle_id_task_run_cycle"},
-        )
-    }
-    assert downgraded == {t: shape for t, shape in without_column.items() if t != TABLE}
+    assert downgraded == {t: shape for t, shape in before.items() if t != TABLE}
     assert status == "done"
-    assert again == without_column
+    assert again == before
     assert await _result_rounds(iaa_engine) == set()
 
 

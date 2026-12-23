@@ -14,7 +14,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import Principal
-from app.modules.task.repository import TaskRepository
+from app.modules.task.repository import TaskMemberWriteRepository, TaskRepository
 from app.modules.task.service import TaskArchiveService, TaskRoleReader
 
 FAILURE = OperationalError("COMMIT", {}, Exception("connection lost"))
@@ -46,13 +46,26 @@ class ArchivingTasks:
         return True
 
 
+class HeldLock:
+    """A lock that is always free; it records for whom it was asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[uuid.UUID, uuid.UUID | None]] = []
+
+    async def lock_task(self, task_id: uuid.UUID, leader: uuid.UUID | None, _now: datetime) -> bool:
+        self.asked.append((task_id, leader))
+        return True
+
+
 async def test_a_failed_commit_rolls_back_and_propagates_unchanged() -> None:
     session = FailingCommitSession()
     tasks = ArchivingTasks()
+    locks = HeldLock()
     service = TaskArchiveService(
         cast(AsyncSession, session),
         roles=TaskRoleReader(),
         tasks=cast(TaskRepository, tasks),
+        locks=cast(TaskMemberWriteRepository, locks),
     )
     leader = Principal(user_id=uuid.uuid4(), session_id=uuid.uuid4(), role="user")
     task_id = uuid.uuid4()
@@ -61,5 +74,6 @@ async def test_a_failed_commit_rolls_back_and_propagates_unchanged() -> None:
         await service.archive(leader, task_id, NOW)
 
     assert raised.value is FAILURE
+    assert locks.asked == [(task_id, leader.user_id)]
     assert tasks.archived == [task_id]
     assert session.calls == ["commit", "rollback"]

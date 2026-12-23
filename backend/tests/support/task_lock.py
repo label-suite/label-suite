@@ -24,7 +24,7 @@ from app.core.clock import utc_now
 from app.core.db import Base
 from app.modules.task.models import Task
 
-__all__ = ["WAIT_SECONDS", "held_task", "start_waiting", "touch"]
+__all__ = ["WAIT_SECONDS", "held_task", "start_waiting", "touch", "until_one_waits"]
 
 WAIT_SECONDS = 10.0
 """How long a request may take to start waiting for the lock."""
@@ -101,7 +101,7 @@ async def start_waiting[T](
                     f"the request's first write was {first_write.result()}, not the task's lock"
                 )
             if engine.dialect.name != "sqlite":
-                await _until_one_waits(engine, patience)
+                await until_one_waits(engine, patience)
             if running.done():
                 pytest.fail("the request went on although the task's lock was held")
         except BaseException:
@@ -111,7 +111,7 @@ async def start_waiting[T](
     return running
 
 
-async def _until_one_waits(engine: AsyncEngine, patience: float) -> None:
+async def until_one_waits(engine: AsyncEngine, patience: float = WAIT_SECONDS) -> None:
     """Return once PostgreSQL shows a request waiting for a lock; fail when none ever does."""
     deadline = asyncio.get_running_loop().time() + patience
     async with engine.connect() as probe:

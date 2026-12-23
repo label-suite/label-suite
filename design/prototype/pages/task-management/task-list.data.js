@@ -303,7 +303,7 @@
     {
       id: 'T019',
       nameZh: '多種輸出類型示範：等待 IAA 確認',
-      nameEn: 'Several Output Types Demo: Waiting for IAA Confirmation',
+      nameEn: 'Several Output Types Demo: Awaiting IAA Confirmation',
       sourceFile: 'multi-output-iaa.json',
       outputTypes: ['single_label', 'entity_recognition', 'relation_identification', 'sequence_tagging'],
       runType: 'dry_run',

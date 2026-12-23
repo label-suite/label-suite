@@ -82,12 +82,29 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
 the two Google link actions of the account's own settings and sign-in."""
 
 
-def test_the_shipped_registry_holds_the_user_matrix_and_task_actions() -> None:
+def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == [
         *USER_ACTIONS,
         "role_permission.updated",
         "task.isolation_changed",
         "task.status_changed",
+        "dataset_version.sealed",
+    ]
+
+
+def test_the_sealing_of_a_dataset_registers_three_numbers_only() -> None:
+    spec = AUDIT_REGISTRY.get("dataset_version.sealed")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == (
+        "dataset_version",
+        "event",
+        "required",
+    )
+    assert [(field.name, field.pii) for field in spec.fields] == [
+        ("version_no", False),
+        ("batch_count", False),
+        ("item_count", False),
     ]
 
 
@@ -150,7 +167,18 @@ def test_the_status_change_registers_only_fixed_values() -> None:
     assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "change", "required")
     assert {field.name: (field.pii, field.allowed_values) for field in spec.fields} == {
         "status": (False, frozenset(TASK_STATUSES)),
-        "reason_code": (False, frozenset({"dry_run_published", "official_run_published"})),
+        "reason_code": (
+            False,
+            frozenset(
+                {
+                    "dry_run_published",
+                    "official_run_published",
+                    "trial_round_completed",
+                    "returned_to_draft",
+                    "official_run_completed",
+                }
+            ),
+        ),
     }
 
 

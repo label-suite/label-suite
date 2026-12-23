@@ -86,7 +86,7 @@ def test_default_output_is_backend_openapi_json() -> None:
     assert DEFAULT_OUTPUT == BACKEND_DIR / "openapi.json"
 
 
-def test_placeholder_settings_name_all_six_fields_explicitly() -> None:
+def test_placeholder_settings_name_every_field_they_need() -> None:
     assert PLACEHOLDER_SETTINGS.model_fields_set == {
         "cors_allowed_origins",
         "cors_allow_credentials",
@@ -94,6 +94,7 @@ def test_placeholder_settings_name_all_six_fields_explicitly() -> None:
         "database_url",
         "sqlite_path",
         "auth_secret",
+        "dataset_digest_key",
     }
     assert PLACEHOLDER_SETTINGS.database_url is None
     assert PLACEHOLDER_SETTINGS.api_docs_enabled is True

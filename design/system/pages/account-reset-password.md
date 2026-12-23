@@ -19,7 +19,7 @@
 | `#state-success` | 填一致且合格的新密碼後送出：`#successPanel` 加上 `visible`（`:554`） | [State Panel](../components/state-panel.md)（本頁的 class 是 `.success-panel`，`:554`） |
 | `#sim-logged-out` | 加 `?sim_logged_out=1` | 同 `#proto-valid` |
 
-本頁與 `login`／`register`／`forgot-password` 是**唯四**呼叫 `redirectIfLoggedIn()` 的畫面（`sidebar.js:199`）。
+本頁與 `login`／`register`／`forgot-password` 是**唯四**呼叫 `redirectIfLoggedIn()` 的畫面（`sidebar.js:200`）。
 
 ## 這一頁專屬的
 

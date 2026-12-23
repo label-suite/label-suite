@@ -13,11 +13,13 @@ from typing import Any, Protocol
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import SecretStr
 
 from app.core.auth_secret import resolve_auth_secret
 from app.core.celery_app import create_celery_app
 from app.core.config import Settings, load_settings
 from app.core.csrf import CSRF_HEADER, CsrfMiddleware
+from app.core.dataset_digest_key import resolve_dataset_digest_key
 from app.core.db import create_engine, create_sessionmaker
 from app.core.errors import register_exception_handlers
 from app.core.i18n import MessageCatalog
@@ -39,6 +41,7 @@ from app.core.openapi import (
 from app.core.paths import API_V1_PREFIX
 from app.core.schemas import ErrorResponse
 from app.core.tokens import AccessTokenCodec, TokenKeys
+from app.core.upload_storage import UploadStorage
 from app.mail import MailService
 from app.modules.account.router import router as account_router
 from app.modules.account.router.profile import EXPECTED_ACCOUNT_HEADER
@@ -46,11 +49,13 @@ from app.modules.account.service import AccountPrincipalLoader, create_login_fai
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.dataset.service import DatasetImportService
 from app.modules.health.router import router as health_router
 
 # Registers the IAA task with this process's Celery app: ``IaaScheduleService`` publishes
 # through the task object, because a publish by name ignores in-process execution.
 from app.modules.task import tasks as _task_tasks  # noqa: F401
+from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
 from app.modules.task.router import IDEMPOTENCY_KEY_HEADER, OPENAPI_COMPONENT_MODELS
 from app.modules.task.router import router as task_router
 from app.modules.task.service import TaskRoleReader
@@ -93,9 +98,6 @@ chapter's position and is mounted with ``include_router(tags=["<module>"])``.
 
 SCHEDULER_DISABLED_LINE = "scheduler=disabled reason=in_process_tasks hint=run_daily_jobs"
 """The start-up ``WARNING`` when background tasks run in-process: nothing triggers daily jobs."""
-
-DATASET_STAND_IN_LINE = "datasetSource=stand_in reason=made_up_items hint=lite_tier_only"
-"""The start-up ``WARNING`` when tasks get a made-up dataset instead of an imported one."""
 
 _log = logging.getLogger(__name__)
 
@@ -184,16 +186,25 @@ def _attach_credentials(
     app.state.email_change_limit_store = store
 
 
+def _with_secrets(settings: Settings) -> tuple[Settings, SecretStr, SecretStr]:
+    """Return the settings with both API secrets filled in, then the two secrets themselves."""
+    auth_secret = resolve_auth_secret(settings)
+    digest_key = resolve_dataset_digest_key(settings)
+    secrets = {"auth_secret": auth_secret, "dataset_digest_key": digest_key}
+    return settings.model_copy(update=secrets), auth_secret, digest_key
+
+
+def _attach_datasets(app: FastAPI, settings: Settings, digest_key: SecretStr) -> None:
+    """Put the one ``DatasetImportService`` in ``app.state``; it limits concurrent reads."""
+    app.state.dataset_import_service = DatasetImportService(
+        UploadStorage(settings.upload_storage_root), digest_key, GUIDELINE_ATTACHMENT_POLICY
+    )
+
+
 def _flag_missing_scheduler(settings: Settings) -> None:
     """Write the ``scheduler=disabled`` ``WARNING`` when background tasks run in-process."""
     if settings.celery_task_always_eager:
         _log.warning(SCHEDULER_DISABLED_LINE)
-
-
-def _flag_dataset_stand_in(settings: Settings) -> None:
-    """Write the ``datasetSource=stand_in`` ``WARNING`` when tasks get a made-up dataset."""
-    if settings.dataset_source_stand_in_enabled:
-        _log.warning(DATASET_STAND_IN_LINE)
 
 
 def _mount_modules(app: FastAPI) -> None:
@@ -226,10 +237,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         no queue and no beat), writes one ``WARNING``
         ``scheduler=disabled reason=in_process_tasks hint=run_daily_jobs``: daily jobs
         are not triggered there and run only through ``app.scripts.run_daily_jobs``.
-        When ``DATASET_SOURCE_STAND_IN_ENABLED`` is true, writes one ``WARNING``
-        ``datasetSource=stand_in reason=made_up_items hint=lite_tier_only``.
         Resolves ``AUTH_SECRET`` (``resolve_auth_secret``): on the Lite tier
-        without it, reads or creates ``auth_secret`` next to the SQLite file.
+        without it, reads or creates ``auth_secret`` next to the SQLite file. Resolves
+        ``DATASET_DIGEST_KEY`` the same way (``resolve_dataset_digest_key``).
         Derives the purpose keys from it into ``app.state.token_keys`` and puts the
         access-token codec in ``app.state.access_codec``, the account module's
         ``AccountPrincipalLoader`` in ``app.state.principal_loader`` and the admin
@@ -243,7 +253,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         values. Builds the Celery app
         (``create_celery_app``), makes it Celery's default app and puts it in
         ``app.state.celery_app``, and puts the mail entry's ``MailService`` in
-        ``app.state.mail_service``; neither opens a connection. Puts the task module's
+        ``app.state.mail_service``; neither opens a connection. Puts the dataset module's
+        ``DatasetImportService`` in ``app.state.dataset_import_service``, one per process so
+        that it can limit how many imports read files at once. Puts the task module's
         ``TaskRoleReader`` in ``app.state.task_membership_reader`` for step 2 of
         task-scoped authorization.
 
@@ -258,19 +270,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     Raises:
         ConfigError: When ``settings`` is ``None`` and the environment is not a
-            valid configuration, or when ``AUTH_SECRET`` cannot be resolved (the
-            production tier without it); the message names the variable, never
-            its value.
+            valid configuration, or when ``AUTH_SECRET`` or ``DATASET_DIGEST_KEY`` cannot
+            be resolved (the production tier without it); the message names the variable,
+            never its value.
         MessageCatalogError: When the message files are missing or out of sync.
         OperationIdCollisionError: When two operations share an operationId.
     """
     loaded = settings if settings is not None else load_settings(Settings)
     configure_logging(loaded)
     _flag_missing_scheduler(loaded)
-    _flag_dataset_stand_in(loaded)
-    # Before any component is built, so every later reader sees the final secret.
-    auth_secret = resolve_auth_secret(loaded)
-    resolved = loaded.model_copy(update={"auth_secret": auth_secret})
+    # Before any component is built, so every later reader sees the final secrets.
+    resolved, auth_secret, digest_key = _with_secrets(loaded)
     keys = TokenKeys.derive(auth_secret)
     codec = AccessTokenCodec(keys.access)
     # Built here rather than in the lifespan, so a test can swap it before the first request.
@@ -300,6 +310,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # core.authz only defines the protocol; the task module owns the memberships.
     app.state.task_membership_reader = TaskRoleReader()
     _attach_mail(app, resolved)
+    _attach_datasets(app, resolved, digest_key)
 
     # add_middleware puts each new layer outside the previous ones, so this runs
     # innermost first: Csrf, Locale, Unhandled, AccessLog, CORS, Correlation (design D3;

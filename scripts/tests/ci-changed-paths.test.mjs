@@ -55,9 +55,10 @@ describe("touchesCompose", () => {
     }
   });
 
-  test("the header check, the e2e config and the public-entry and shared e2e files: true", () => {
+  test("the header and db log checks, the e2e config and the public-entry and shared e2e files: true", () => {
     for (const path of [
       "scripts/check-security-headers.sh",
+      "scripts/check-dataset-db-log.sh",
       "e2e/playwright.config.ts",
       "e2e/public-entry/shell.spec.ts",
       "e2e/public-entry/another.spec.ts",
@@ -141,6 +142,9 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["scripts", "docs/product/task-configs/nli.json", "docs/product/story-map.mdx"],
     ["scripts", "backend/app/modules/task/output_types.json", "backend/app/main.py"],
     ["scripts", "backend/app/modules/task/creation_options.json", "backend/app/modules/task/x.py"],
+    // compare-prototype-styles.test.mjs reads every prototype file and the token names (issue #1290).
+    ["scripts", "design/prototype/pages/login.html", "design/system/MASTER.md"],
+    ["scripts", "design/system/tokens/tokens.css", "design/system/components/tooltip.md"],
     ["api_contract", "frontend/src/api/client.ts", "frontend/src/pages/Login.tsx"],
     [
       "api_contract",
