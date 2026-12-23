@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RefreshCw } from "lucide-react";
@@ -11,6 +11,7 @@ import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 import { DEFAULT_PAGE_SIZE } from "@/lib/use-page-params";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
+import { findPaginationTarget, LIMIT_TARGET, pageTarget } from "./pagination-focus";
 import { TaskPickerCard } from "./task-picker-card";
 import { TaskPickerEmpty } from "./task-picker-empty";
 import { useTaskPicker } from "./use-task-picker";
@@ -23,19 +24,6 @@ export interface TaskPickerProps {
   params: AnnotationListParams;
 }
 
-/** Where focus returns after a page change: the page button just pressed, or the select. */
-function findFocusTarget(target: string): HTMLElement | null {
-  if (target === "limit") {
-    return document.querySelector<HTMLElement>("[data-testid='list-task-picker'] select");
-  }
-  const page = target.startsWith("page:") ? target.slice("page:".length) : null;
-  if (page === null) return null;
-  const buttons = document.querySelectorAll<HTMLElement>(
-    "[data-testid='list-task-picker'] nav button",
-  );
-  return Array.from(buttons).find((button) => button.textContent === page) ?? null;
-}
-
 /**
  * The tasks to pick, one card per task and role (annotation-list-shell
  * ui-design §挑任務): three skeleton cards with one 「載入中」 while reading, the
@@ -45,7 +33,8 @@ export function TaskPicker({ params }: TaskPickerProps) {
   const { t } = useTranslation("annotationList");
   const area = useTaskPicker(params, true);
   const words = usePaginationWords();
-  const find = useCallback((target: string) => findFocusTarget(target), []);
+  const root = useRef<HTMLElement>(null);
+  const find = useCallback((target: string) => findPaginationTarget(root.current, target), []);
   useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "cards");
 
   if (area.kind === "empty") return <TaskPickerEmpty />;
@@ -84,6 +73,7 @@ export function TaskPicker({ params }: TaskPickerProps) {
 
   return (
     <section
+      ref={root}
       aria-label={t("picker.label")}
       data-testid="list-task-picker"
       aria-busy={area.busy ? true : undefined}
@@ -104,11 +94,11 @@ export function TaskPicker({ params }: TaskPickerProps) {
           pageCount={area.totalPages}
           limit={params.page.params.limit}
           onPageChange={(page) => {
-            requestListFocus(LIST_FOCUS_KEY, `page:${String(page)}`);
+            requestListFocus(LIST_FOCUS_KEY, pageTarget(page));
             params.page.setPage(page);
           }}
           onLimitChange={(limit) => {
-            requestListFocus(LIST_FOCUS_KEY, "limit");
+            requestListFocus(LIST_FOCUS_KEY, LIMIT_TARGET);
             params.page.setLimit(limit);
           }}
           {...words}
