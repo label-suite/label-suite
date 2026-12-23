@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 
+import { completeColumns, profileFields } from "../dataset/field-profile";
 import type { FieldRole } from "../field-role";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { BLANK_EDITOR } from "./config-editor";
@@ -55,7 +56,7 @@ function prefillOf({ records, roles, keys, inputType = "single_item" }: Prefille
     outputSettings: defaults,
     itemNames: [],
   };
-  const plan = planPrefill(merged, draft, CATALOG);
+  const plan = planPrefill(merged, draft, CATALOG, completeColumns(profileFields(records)));
   const record = previewRecord(records[0] ?? {}, roles);
   const checked = checkPrefillPositions(
     merged.firstRecord,

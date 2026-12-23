@@ -52,7 +52,12 @@ function broken() {
 
 describe("stepTwoConditions", () => {
   it("用預設值就能前進: proceeds on the defaults, empty semantic types included", () => {
-    expect(stepTwoConditions(inputs())).toEqual({ canProceed: true, reason: null, problem: null });
+    expect(stepTwoConditions(inputs())).toEqual({
+      canProceed: true,
+      reason: null,
+      problem: null,
+      problems: [],
+    });
   });
 
   it("帶入讀取中下一步不能點: while the prefill reads, only that reason shows", () => {
@@ -69,6 +74,7 @@ describe("stepTwoConditions", () => {
       canProceed: false,
       reason: { kind: "prefill_reading" },
       problem: null,
+      problems: [],
     });
   });
 
@@ -89,6 +95,24 @@ describe("stepTwoConditions", () => {
     });
   });
 
+  it("gives every settings problem for the fields, while the reason stays the first", () => {
+    const values = defaultValues(KEYS);
+    const conditions = stepTwoConditions(
+      inputs({
+        configProblems: problemsOf({
+          ...values,
+          single_label: { label_options: [{ name: "", color: "#10B981" }], allow_bypass: "no" },
+        }),
+      }),
+    );
+
+    expect(conditions.problems).toEqual([
+      { outputType: "single_label", path: ["label_options", 0, "name"], code: "blank_item" },
+      { outputType: "single_label", path: ["allow_bypass"], code: "wrong_type" },
+    ]);
+    expect(conditions.problem).toEqual(conditions.problems[0]);
+  });
+
   it("a whole-config problem outside a fragment is its own reason", () => {
     const problem = {
       path: ["item_names", 0],
@@ -102,6 +126,7 @@ describe("stepTwoConditions", () => {
       canProceed: false,
       reason: { kind: "config", problem },
       problem: null,
+      problems: [],
     });
   });
 
@@ -112,6 +137,7 @@ describe("stepTwoConditions", () => {
       canProceed: false,
       reason: { kind: "data", problem: DATA },
       problem: null,
+      problems: [],
     });
   });
 
@@ -122,6 +148,7 @@ describe("stepTwoConditions", () => {
         canProceed: false,
         reason: { kind: "editor_unsaved" },
         problem: null,
+        problems: [],
       });
     },
   );

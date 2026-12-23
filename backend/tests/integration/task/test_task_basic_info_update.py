@@ -25,10 +25,13 @@ from tests.support.task_list import stored_task
 from tests.support.task_settings import (
     RULES,
     basic_info_path,
+    category_of,
     create_task,
     detail_path,
+    label_config_path,
     read_detail,
     send,
+    store_fragments,
     version_count,
 )
 
@@ -282,6 +285,35 @@ async def test_a_name_only_save_writes_the_task_without_a_version(
     assert data["revision"] != before["revision"]
     assert data["config"] == before["config"]
     assert await version_count(account_db, task_id) == 1
+
+
+async def test_an_old_switch_that_reads_as_on_is_no_change_of_the_settings(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 只差在這個值時不多設定版本."""
+    chosen = ["sequence_tagging"]
+    leader, task_id = await create_task(
+        client,
+        account_db,
+        categories=[category_of(chosen[0])],
+        outputTypes=chosen,
+        config=config_for("single_item", chosen),
+    )
+    await store_fragments(account_db, task_id, sequence_tagging={"allow_bypass": False})
+    version = (await stored_task(account_db, task_id)).current_config_version_id
+
+    renamed = await _save(leader, task_id, name="A better name")
+    read = await read_detail(leader, task_id)
+    body = {"revision": read["revision"], "config": read["config"], "configFileName": None}
+    unchanged = await send(leader, "PUT", label_config_path(task_id), body)
+
+    assert renamed.status_code == 200, renamed.text
+    assert unchanged.status_code == 200, unchanged.text
+    assert unchanged.json()["data"] == read
+    assert read["name"] == "A better name"
+    assert read["config"] == config_for("single_item", chosen)
+    assert await version_count(account_db, task_id) == 1
+    assert (await stored_task(account_db, task_id)).current_config_version_id == version
 
 
 async def test_a_reset_without_acknowledgement_writes_nothing(

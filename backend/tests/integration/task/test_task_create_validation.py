@@ -36,6 +36,7 @@ from tests.support.task_create import (
     with_dataset,
 )
 from tests.support.task_list import sign_in
+from tests.support.task_settings import category_of
 
 pytestmark = pytest.mark.integration
 
@@ -310,6 +311,37 @@ async def test_the_whole_configuration_is_checked_again(
     assert ("body", "payload.config.outputs.0.config.label_options.0.color", "branch_color") in (
         problems
     )
+    await assert_nothing_written(account_db, uploads)
+
+
+async def test_a_step_larger_than_the_range_is_refused(
+    member: Browser, account_db: AsyncSession, uploads: Path
+) -> None:
+    """Scenario: 建立任務時間距過大回 400."""
+    chosen = ["single_dimension"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["step"] = 7
+    body = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+
+    problems = _invalid(await send_create(member, body))
+
+    assert problems == [("body", "payload.config.outputs.0.config.step", "step_exceeds_range")]
+    await assert_nothing_written(account_db, uploads)
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+async def test_an_always_on_switch_that_is_no_boolean_is_refused(
+    member: Browser, account_db: AsyncSession, uploads: Path, value: str | None
+) -> None:
+    """Scenario: 型別不對照樣拒絕."""
+    chosen = ["entity_recognition"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["allow_bypass"] = value
+    body = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+
+    problems = _invalid(await send_create(member, body))
+
+    assert problems == [("body", "payload.config.outputs.0.config.allow_bypass", "wrong_type")]
     await assert_nothing_written(account_db, uploads)
 
 

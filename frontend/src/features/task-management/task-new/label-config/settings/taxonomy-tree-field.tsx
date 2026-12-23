@@ -6,7 +6,7 @@ import type { LabelTreeField } from "@/api/generated/label-suite.schemas";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 
-import { describedProps, type FieldEditorProps } from "./field-a11y";
+import type { FieldEditorProps } from "./field-a11y";
 import { FieldFrame } from "./field-frame";
 import { TaxonomyDeleteDialog } from "./taxonomy-delete-dialog";
 import { deleteNow, rowActions } from "./taxonomy-tree-actions";
@@ -137,7 +137,6 @@ export function TaxonomyTreeField({
   outputType,
   settings,
   onChange,
-  blocker,
 }: FieldEditorProps<LabelTreeField>) {
   const { t } = useTranslation("taskNew");
   const state = useTaxonomyTree(field, settings[field.key], onChange);
@@ -149,10 +148,6 @@ export function TaxonomyTreeField({
     if (count === 0) deleteNow(state, path, t("labelConfig.tree.announce.deleted"));
     else setDeleting({ path, name: node.name === "" ? node.id : node.name, count, button });
   };
-  const describedBy = [
-    state.message === null ? null : `${id}-tree-error`,
-    describedProps(blocker, [field.key])["aria-describedby"] ?? null,
-  ].filter((entry) => entry !== null);
   return (
     <FieldFrame
       htmlFor={null}
@@ -161,13 +156,16 @@ export function TaxonomyTreeField({
       required={field.required}
       hint={field.hint}
       hintId={`${id}-hint`}
+      id={id}
+      // The tree words its own problems below it (ui-design §欄位與訊息 #12).
+      message={null}
     >
       <div data-testid="taxonomy-tree-editor" className="flex flex-col gap-(--space-sm)">
         <div
           ref={state.treeRef}
           role="tree"
           aria-label={t("labelConfig.tree.name")}
-          aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(" ")}
+          aria-describedby={state.message === null ? undefined : `${id}-tree-error`}
           className="flex flex-col divide-y divide-border rounded-(--radius-lg) border border-border bg-card p-(--space-xs) empty:hidden"
         >
           <TreeLevel

@@ -2366,6 +2366,145 @@
     ]
   },
   {
+    "name": "boolean: turning off a switch that is always on has no problem",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": false
+    },
+    "expected": []
+  },
+  {
+    "name": "boolean: a switch that is always on is wrong_type when it is null",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": null
+    },
+    "expected": [
+      {
+        "path": ["allow_bypass"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
+    "name": "boolean: a switch that is always on is wrong_type when it is a string",
+    "outputType": "entity_recognition",
+    "declaration": {
+      "fields": [
+        {
+          "key": "entities",
+          "kind": "label_list",
+          "required": true
+        },
+        {
+          "key": "snap_unit",
+          "kind": "choice",
+          "required": true,
+          "options": ["character", "word"]
+        },
+        {
+          "key": "allow_overlapping",
+          "kind": "boolean",
+          "required": false
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "entities": [
+        {
+          "name": "target",
+          "color": "#EC4899"
+        }
+      ],
+      "snap_unit": "character",
+      "allow_overlapping": false,
+      "allow_bypass": "no"
+    },
+    "expected": [
+      {
+        "path": ["allow_bypass"],
+        "code": "wrong_type"
+      }
+    ]
+  },
+  {
     "name": "number: the minimum itself has no problem",
     "outputType": "multi_label",
     "declaration": {
@@ -4095,6 +4234,452 @@
       {
         "path": ["legacy"],
         "code": "unknown_key"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a step of 7 in a range of 5 is step_exceeds_range",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 6,
+      "step": 7
+    },
+    "expected": [
+      {
+        "path": ["step"],
+        "code": "step_exceeds_range"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a step equal to the range has no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 6,
+      "step": 5
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a step that does not divide the range has no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1,
+      "max": 6,
+      "step": 2
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a step of 0.2 from 0.1 to 0.3 has no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 0.1,
+      "max": 0.3,
+      "step": 0.2
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a step of 0.21 from 0.1 to 0.3 is step_exceeds_range",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 0.1,
+      "max": 0.3,
+      "step": 0.21
+    },
+    "expected": [
+      {
+        "path": ["step"],
+        "code": "step_exceeds_range"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a step of 0.5 from 0.2 to 0.7 has no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 0.2,
+      "max": 0.7,
+      "step": 0.5
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a step of 0.31 from 0.1 to 0.4 is step_exceeds_range",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 0.1,
+      "max": 0.4,
+      "step": 0.31
+    },
+    "expected": [
+      {
+        "path": ["step"],
+        "code": "step_exceeds_range"
+      }
+    ]
+  },
+  {
+    "name": "dimension: a step beyond the range is not told when min is above max",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 5,
+      "max": 1,
+      "step": 7
+    },
+    "expected": [
+      {
+        "path": ["min"],
+        "code": "min_not_below_max"
+      }
+    ]
+  },
+  {
+    "name": "dimension: exponent notation is compared exactly",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1e-7,
+      "max": 3e-7,
+      "step": 2e-7
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a range of more than 20 decimals with a fitting step has no problem",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1e-21,
+      "max": 3e-21,
+      "step": 1e-21
+    },
+    "expected": []
+  },
+  {
+    "name": "dimension: a range of more than 20 decimals with a larger step is step_exceeds_range",
+    "outputType": "single_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimension",
+          "kind": "dimension",
+          "required": true,
+          "dimensionKeys": {
+            "name": "dimension_name",
+            "min": "min",
+            "max": "max",
+            "step": "step"
+          }
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimension_name": "score",
+      "min": 1e-21,
+      "max": 3e-21,
+      "step": 5e-21
+    },
+    "expected": [
+      {
+        "path": ["step"],
+        "code": "step_exceeds_range"
+      }
+    ]
+  },
+  {
+    "name": "dimension_list: the problems of one field follow the rule order",
+    "outputType": "multi_dimension",
+    "declaration": {
+      "fields": [
+        {
+          "key": "dimensions",
+          "kind": "dimension_list",
+          "required": true,
+          "minItems": 1
+        },
+        {
+          "key": "allow_bypass",
+          "kind": "boolean",
+          "required": false
+        }
+      ],
+      "rejectedKeys": [],
+      "retiredKeys": []
+    },
+    "settings": {
+      "dimensions": [
+        {
+          "name": "a",
+          "min": 1,
+          "max": 6,
+          "step": 7
+        },
+        {
+          "name": "b",
+          "min": 1,
+          "max": 9,
+          "step": 0
+        },
+        {
+          "name": "c",
+          "min": 9,
+          "max": 1,
+          "step": 20
+        }
+      ],
+      "allow_bypass": true
+    },
+    "expected": [
+      {
+        "path": ["dimensions", 2, "min"],
+        "code": "min_not_below_max"
+      },
+      {
+        "path": ["dimensions", 1, "step"],
+        "code": "step_not_positive"
+      },
+      {
+        "path": ["dimensions", 0, "step"],
+        "code": "step_exceeds_range"
       }
     ]
   },

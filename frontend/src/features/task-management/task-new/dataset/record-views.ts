@@ -19,6 +19,7 @@
  *   `PREVIEW_TURNS_MAX` turns. Built per column, not per role, so changing a
  *   role in step one never reads the file again.
  */
+import { textLength } from "../label-config/text-positions";
 import { boundedJson } from "./bounded-json";
 import { isPlainObject, type DatasetRecord } from "./record-source";
 
@@ -337,7 +338,9 @@ function firstRecordCell(value: unknown): FirstRecordCell {
   if (value === undefined || value === null) return { kind: "empty" };
   if (typeof value === "string") {
     const text = headOf(value, PREVIEW_TEXT_MAX);
-    return { kind: "text", text, length: value.length, truncated: text.length < value.length };
+    // In characters, as the dataset's positions are, and over the whole text.
+    const length = textLength(value);
+    return { kind: "text", text, length, truncated: text.length < value.length };
   }
   // Never the whole JSON: a huge nested value would cost the Worker its memory.
   const { text, truncated } = boundedJson(value, PREVIEW_TEXT_MAX);

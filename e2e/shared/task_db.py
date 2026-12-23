@@ -22,10 +22,11 @@ one account's membership of a task while a journey has the task open (task-detai
 design D11): no member-management page exists yet to do it through. ``set-status`` moves a
 task out of draft (task-settings-edit design D16): no transition endpoint exists yet, so it
 writes only ``task.status`` and ``updated_at``, the way the backend's own tests store a
-status. ``add-invitation`` writes pending invitations and prints their link codes
-(task-members-settings design D19): only for a journey where an already signed-in invitee
-opens the link, or one that needs many rows in the member list, so no mail has to be sent
-for them. Like the backend, it stores only each code's hash.
+status. ``turn-off-bypass`` stores a switch off that the API only stores on (#1159), which
+only a draft from before that rule can hold. ``add-invitation`` writes pending invitations
+and prints their link codes (task-members-settings design D19): only for a journey where an
+already signed-in invitee opens the link, or one that needs many rows in the member list, so
+no mail has to be sent for them. Like the backend, it stores only each code's hash.
 
 A task gets its dataset through the real API: ``createTask`` carries it. A task made by
 ``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
@@ -415,6 +416,23 @@ async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "status": args.status}
 
 
+async def _turn_off_bypass(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the switch of ``--output-type`` off in the task's current settings.
+
+    The API stores a switch the platform keeps on as on, so a draft from before that
+    rule (#1159) can only be made here.
+    """
+    task = await _task(db, args.task)
+    version = await db.get(TaskConfigVersion, task.current_config_version_id)
+    stored = None if version is None else version.config_payload["output_configs"]
+    if version is None or stored is None or "allow_bypass" not in stored.get(args.output_type, {}):
+        raise SystemExit(f"the task's settings have no such switch: {args.output_type}")
+    settings = {**stored, args.output_type: {**stored[args.output_type], "allow_bypass": False}}
+    version.config_payload = {**version.config_payload, "output_configs": settings}
+    await db.commit()
+    return {"id": args.task, "off": args.output_type}
+
+
 async def _task(db: AsyncSession, task_id: str) -> Task:
     task = await db.get(Task, uuid.UUID(task_id))
     if task is None:
@@ -768,6 +786,12 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     status.add_argument("--task", required=True, help="the task's id")
     status.add_argument("--status", choices=_STATUSES, required=True)
     status.set_defaults(run=_set_status)
+    bypass = commands.add_parser(
+        "turn-off-bypass", help="store one output type's switch off, as before it was fixed"
+    )
+    bypass.add_argument("--task", required=True, help="the task's id")
+    bypass.add_argument("--output-type", required=True, help="the output type's key")
+    bypass.set_defaults(run=_turn_off_bypass)
 
 
 def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

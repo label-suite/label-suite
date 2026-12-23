@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.core.upload_storage import StoredUpload
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
@@ -99,7 +100,8 @@ def build_config_payload(
 
     Returns:
         ``categories``, ``input_type``, ``item_names`` (only when ``config`` has them),
-        ``outputs`` (keys in order), ``output_configs`` (fragment by key),
+        ``outputs`` (keys in order), ``output_configs`` (fragment by key, with the switches
+        that cannot be turned off on whatever ``config`` says),
         ``field_role_map``, ``list_title``, ``thread_field_map``, ``row_source``,
         ``dataset_record_count`` and, when given, ``config_file_name`` and ``field_order``:
         exactly the keys of ``field_role_map``, as a list because an object loses its order in
@@ -113,7 +115,9 @@ def build_config_payload(
         stored["item_names"] = list(config["item_names"])
     stored.update(
         outputs=[str(item["type"]) for item in outputs],
-        output_configs={str(item["type"]): item["config"] for item in outputs},
+        output_configs=OUTPUT_SETTINGS_CATALOG.keep_always_on(
+            {str(item["type"]): item["config"] for item in outputs}
+        ),
         field_role_map=used,
         list_title=list_title,
         thread_field_map=None if thread_field_map is None else dict(thread_field_map),

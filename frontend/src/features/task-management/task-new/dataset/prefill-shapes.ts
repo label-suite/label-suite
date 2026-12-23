@@ -26,7 +26,7 @@ export type PrefillSegment = number | null | "invalid";
 export interface PrefillPosition {
   /** Which input column's text it is in. */
   segment: PrefillSegment;
-  /** Where it starts, a JavaScript string index. */
+  /** Where it starts, in characters (`text-positions.ts`). */
   start: number;
   /** Where it ends, exclusive. */
   end: number;

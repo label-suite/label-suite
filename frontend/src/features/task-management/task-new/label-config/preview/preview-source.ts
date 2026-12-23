@@ -16,6 +16,7 @@ import {
   type PreviewRecord,
 } from "../preview-text";
 import type { SpanRange } from "../span-rules";
+import { positionToIndex } from "../text-positions";
 import type { OutputPreviewProps } from "./output-preview-props";
 
 /** One input text's place and name. */
@@ -109,7 +110,8 @@ export function sourceItems(
 
 /** The characters of `range` in its own text; empty when that text was omitted. */
 export function textAt(items: readonly SourceItem[], range: SpanRange): string {
-  return textOf(items, range.segment).slice(range.start, range.end);
+  const text = textOf(items, range.segment);
+  return text.slice(positionToIndex(text, range.start), positionToIndex(text, range.end));
 }
 
 /** The name of `segment`'s text; null for a single item. */

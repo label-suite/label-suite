@@ -106,7 +106,8 @@
       "examples": "如：{{refs}}",
       "separator": "、",
       "present": "全部 {{t, number}} 筆有值",
-      "coverage": "{{p, number}}/{{t, number}} 筆有預標記"
+      "coverage": "{{p, number}}/{{t, number}} 筆有預標記",
+      "notPrefilled": "有 {{n, number}} 筆沒有值，所以這一欄不會用來預填。"
     },
     "cell": {
       "array": "陣列 · {{n, number}} 筆",
@@ -276,6 +277,9 @@
     "help": "說明：{{field}}",
     "enabled": "已啟用",
     "disabled": "已停用",
+    "bypassFixed": "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+    "bypassNotApplied": "「{{types}}」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+    "bypassTypeSeparator": "、",
     "dimension": {
       "name": "維度名稱",
       "min": "最小值",
@@ -341,6 +345,7 @@
       "tooLong": "「{{field}}」不可超過 {{max}} 字",
       "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
       "stepNotPositive": "「{{name}}」的間距要大於 0",
+      "stepTooLarge": "「{{name}}」的間距不能大於最大值與最小值的差（{{range}}）",
       "tooFewItems": "{{name}}至少要有一個維度",
       "prefix": "{{n}}. {{name}}：{{message}}",
       "prefillReading": "正在從資料集帶入預設值，請稍候",
