@@ -33,3 +33,37 @@ export function findPaginationTarget(root: ParentNode | null, target: string): H
 export function isSameMountTarget(target: string): boolean {
   return target === LIMIT_TARGET || target.startsWith("page:");
 }
+
+/** The task's name on the information card: after a successful retry of the whole page. */
+export const TITLE_TARGET = "title";
+
+/** The list's table region: after a retry of the list alone, and after clearing the filter. */
+export const TABLE_TARGET = "table";
+
+/** The first link of the picker, or the way back when it is empty: after a successful retry. */
+export const FIRST_LINK_TARGET = "first-link";
+
+/** 「快速審核」, asked back after the address changed. */
+export const QUICK_REVIEW_TARGET = "quick-review";
+
+/** The targets the list card serves: the page bar and the table. */
+export function isListCardTarget(target: string): boolean {
+  return target === LIMIT_TARGET || target === TABLE_TARGET || target.startsWith("page:");
+}
+
+/** The targets the picker serves. */
+export function isPickerTarget(target: string): boolean {
+  return target === LIMIT_TARGET || target === FIRST_LINK_TARGET || target.startsWith("page:");
+}
+
+/** The targets the information card serves. */
+export function isInfoCardTarget(target: string): boolean {
+  return target === TITLE_TARGET || target === QUICK_REVIEW_TARGET;
+}
+
+/** Finds the list card's element for a target: the page bar's, or the table region. */
+export function findListCardTarget(root: ParentNode | null, target: string): HTMLElement | null {
+  if (target === TABLE_TARGET)
+    return root?.querySelector<HTMLElement>("[data-slot=data-table]") ?? null;
+  return findPaginationTarget(root, target);
+}

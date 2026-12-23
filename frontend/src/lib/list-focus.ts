@@ -60,39 +60,68 @@ export function clearListFocus(): void {
 }
 
 /**
- * Focuses what the list was asked to. A list that is on screen reacts to a new
- * request at once (the address changing does not mount it again); one that
- * mounts later takes the request then. While `ready` is false the request
- * waits, so the rows of the page being left are never what it finds; once
- * ready, a target that is not on screen is dropped, so it cannot fire at a
- * later, unrelated time. A request meant for this mount only (`sameMount`)
- * is dropped, too, when the list goes away.
+ * Reads the request for `key` without taking it.
  *
  * @param key Names the list.
- * @param find Finds the element for a target, or null.
- * @param ready True once the elements a target may name are on screen.
- * @param sameMount True for a target that only makes sense while this list stays.
+ * @returns The target, or null when nothing was asked.
  */
-export function useRestoreListFocus(
-  key: string,
-  find: (target: string) => HTMLElement | null,
+export function peekListFocus(key: string): string | null {
+  return waiting.get(key) ?? null;
+}
+
+/** Drops the request for `key`, when nobody can serve it any more. */
+export function dropListFocus(key: string): void {
+  waiting.delete(key);
+}
+
+/** What {@link useRestoreListFocus} needs. */
+export interface RestoreListFocusOptions {
+  /** Names the list. Several parts of one list share a key. */
+  key: string;
+  /** True for a target this part serves; only a part that accepts takes the request. */
+  accepts: (target: string) => boolean;
+  /** Finds the element for a target this part accepts, or null. */
+  find: (target: string) => HTMLElement | null;
+  /** True once the elements a target may name are on screen. Waiting while false. */
+  ready?: boolean;
+  /** True for a target that only makes sense while this part stays. */
+  sameMount?: (target: string) => boolean;
+}
+
+/**
+ * Focuses what the list was asked to. Every part of a list that has focus
+ * targets calls this with the targets it accepts: a request is taken, and
+ * deleted, only by a part that accepts it, so another part never throws a
+ * request away. A list that is on screen reacts to a new request at once (the
+ * address changing does not mount it again); one that mounts later takes the
+ * request then. While `ready` is false the request waits, so the rows of the
+ * page being left are never what it finds; once ready, a target that is not
+ * on screen is dropped, so it cannot fire at a later, unrelated time. A request
+ * meant for this mount only (`sameMount`) is dropped, too, when the part goes away.
+ */
+export function useRestoreListFocus({
+  key,
+  accepts,
+  find,
   ready = true,
-  sameMount: (target: string) => boolean = () => false,
-): void {
+  sameMount = () => false,
+}: RestoreListFocusOptions): void {
   const requests = useSyncExternalStore(subscribe, snapshot);
 
   useEffect(() => {
     if (!ready) return;
-    const target = takeListFocus(key);
-    if (target !== null) find(target)?.focus();
-  }, [key, find, ready, requests]);
+    const target = peekListFocus(key);
+    if (target === null || !accepts(target)) return;
+    dropListFocus(key);
+    find(target)?.focus();
+  }, [key, accepts, find, ready, requests]);
 
   useEffect(
     () => () => {
       const pending = waiting.get(key);
-      if (pending !== undefined && sameMount(pending)) waiting.delete(key);
+      if (pending !== undefined && accepts(pending) && sameMount(pending)) waiting.delete(key);
     },
-    // The predicate is read when the list goes away; a changing one changes nothing earlier.
+    // The predicates are read when the part goes away; a changing one changes nothing earlier.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key],
   );

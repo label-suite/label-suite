@@ -14,6 +14,7 @@ import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
+import { isInfoCardTarget, QUICK_REVIEW_TARGET } from "./pagination-focus";
 import { TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
 
@@ -24,9 +25,6 @@ export interface TaskInfoCardProps {
   /** What the address says; the link into the workspace carries its view. */
   address: TaskAddress;
 }
-
-/** The focus target of 「快速審核」, asked back after the address changed. */
-const QUICK_REVIEW_TARGET = "quick-review";
 
 /** Adds `notice` to the address by replacing, so it is not a history entry of its own. */
 function useQuickReview(): () => void {
@@ -119,7 +117,7 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
       target === "title" ? title.current : target === QUICK_REVIEW_TARGET ? quick.current : null,
     [],
   );
-  useRestoreListFocus(LIST_FOCUS_KEY, find);
+  useRestoreListFocus({ key: LIST_FOCUS_KEY, accepts: isInfoCardTarget, find });
   const isAnnotator = task.actingRole === "annotator";
   const stats = isAnnotator ? task.workStats : null;
   const summary = joinSummary([

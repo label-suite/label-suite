@@ -22,11 +22,12 @@ interface ListProps {
 
 /** A list that takes back the focus it was asked to. */
 function List({ focusKey, ready = true }: ListProps) {
-  useRestoreListFocus(
-    focusKey,
-    (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+  useRestoreListFocus({
+    key: focusKey,
+    accepts: () => true,
+    find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
     ready,
-  );
+  });
   return (
     <div>
       <button type="button" data-focus="page-2">
@@ -136,11 +137,12 @@ describe("a request made while the list is on screen (no new mount)", () => {
 
   it("keeps a request while the list is not ready, and takes it when it is", () => {
     function Late({ show }: { show: boolean }) {
-      useRestoreListFocus(
-        "list-a",
-        (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
-        show,
-      );
+      useRestoreListFocus({
+        key: "list-a",
+        accepts: () => true,
+        find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+        ready: show,
+      });
       return show ? (
         <button type="button" data-focus="page-3">
           3
@@ -160,12 +162,13 @@ describe("a request made while the list is on screen (no new mount)", () => {
 
   it("drops a same-mount request when the list goes away, so it cannot fire when the person comes back", () => {
     function Page() {
-      useRestoreListFocus(
-        "list-a",
-        (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
-        false,
-        (target) => target.startsWith("page:"),
-      );
+      useRestoreListFocus({
+        key: "list-a",
+        accepts: () => true,
+        find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+        ready: false,
+        sameMount: (target) => target.startsWith("page:"),
+      });
       return null;
     }
     const view = render(<Page />);
@@ -179,5 +182,56 @@ describe("a request made while the list is on screen (no new mount)", () => {
     expect(takeListFocus("list-a")).toBeNull();
     // A request meant for the next mount stays.
     expect(takeListFocus("list-b")).toBe("title");
+  });
+});
+
+describe("two parts of one list sharing a key", () => {
+  it("leaves a request alone that it does not accept, so the part that does can take it", () => {
+    function Card() {
+      useRestoreListFocus({
+        key: "list-a",
+        accepts: (target) => target === "title",
+        find: () => null,
+      });
+      return null;
+    }
+    function Bar() {
+      useRestoreListFocus({
+        key: "list-a",
+        accepts: (target) => target.startsWith("page:"),
+        find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+      });
+      return (
+        <button type="button" data-focus="page:2">
+          2
+        </button>
+      );
+    }
+    render(
+      <>
+        <Card />
+        <Bar />
+      </>,
+    );
+
+    act(() => {
+      requestListFocus("list-a", "page:2");
+    });
+
+    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+  });
+
+  it("keeps a request for a target no part accepts, for a part that mounts later", () => {
+    function Card() {
+      useRestoreListFocus({ key: "list-a", accepts: () => false, find: () => null });
+      return null;
+    }
+    render(<Card />);
+
+    act(() => {
+      requestListFocus("list-a", "title");
+    });
+
+    expect(takeListFocus("list-a")).toBe("title");
   });
 });

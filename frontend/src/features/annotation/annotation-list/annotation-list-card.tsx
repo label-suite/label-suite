@@ -1,11 +1,11 @@
-import { useCallback, useRef } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ListPagination } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { TaskAddress } from "@/lib/annotation-address";
-import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
+import { requestListFocus } from "@/lib/list-focus";
 import type { PageSize } from "@/lib/use-page-params";
 
 import { NoActionableReview } from "../no-actionable-review";
@@ -15,12 +15,8 @@ import { AnnotationLoadError } from "./annotation-load-error";
 import { AnnotationRow, AnnotationTable } from "./annotation-table";
 import { AnnotationTableSkeleton } from "./annotation-table-skeleton";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import {
-  findPaginationTarget,
-  isSameMountTarget,
-  LIMIT_TARGET,
-  pageTarget,
-} from "./pagination-focus";
+import { LIMIT_TARGET, pageTarget, TABLE_TARGET } from "./pagination-focus";
+import { useListCardFocus } from "./use-list-card-focus";
 import { usePaginationWords } from "./use-pagination-words";
 
 /** Props of {@link AnnotationListCard}. */
@@ -45,7 +41,8 @@ export interface AnnotationListCardProps {
 function ReviewerBlock({
   area,
   noActionable,
-}: Pick<AnnotationListCardProps, "area" | "noActionable">) {
+  onRetry,
+}: Pick<AnnotationListCardProps, "area" | "noActionable"> & { onRetry: () => void }) {
   const { t } = useTranslation("annotationList");
 
   return (
@@ -60,7 +57,7 @@ function ReviewerBlock({
         </div>
       ) : null}
       {area.kind === "error" ? (
-        <AnnotationLoadError onRetry={area.retry} retrying={area.retrying} />
+        <AnnotationLoadError onRetry={onRetry} retrying={area.retrying} />
       ) : null}
       {area.kind === "empty" && !noActionable ? (
         <AnnotationListEmpty filtered={false} onClear={() => undefined} />
@@ -88,13 +85,21 @@ export function AnnotationListCard({
   const { t } = useTranslation("annotationList");
   const words = usePaginationWords();
   const root = useRef<HTMLDivElement>(null);
-  const find = useCallback((target: string) => findPaginationTarget(root.current, target), []);
-  useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "rows" && !area.busy, isSameMountTarget);
+  useListCardFocus(area, root);
+  const retry = area.kind === "error" ? area.retry : undefined;
+  const retryWithFocus = () => {
+    requestListFocus(LIST_FOCUS_KEY, TABLE_TARGET);
+    retry?.();
+  };
+  const clearWithFocus = () => {
+    requestListFocus(LIST_FOCUS_KEY, TABLE_TARGET);
+    onClearFilters();
+  };
 
   return (
     <Card ref={root} className="min-w-0 gap-0 overflow-hidden py-0 shadow-none">
       {address.role === "reviewer" ? (
-        <ReviewerBlock area={area} noActionable={noActionable} />
+        <ReviewerBlock area={area} noActionable={noActionable} onRetry={retryWithFocus} />
       ) : (
         <div aria-busy={area.kind === "skeleton" ? true : undefined}>
           {area.kind === "skeleton" ? (
@@ -111,10 +116,10 @@ export function AnnotationListCard({
               : null}
           </AnnotationTable>
           {area.kind === "empty" ? (
-            <AnnotationListEmpty filtered={area.filtered} onClear={onClearFilters} />
+            <AnnotationListEmpty filtered={area.filtered} onClear={clearWithFocus} />
           ) : null}
           {area.kind === "error" ? (
-            <AnnotationLoadError onRetry={area.retry} retrying={area.retrying} />
+            <AnnotationLoadError onRetry={retryWithFocus} retrying={area.retrying} />
           ) : null}
         </div>
       )}
