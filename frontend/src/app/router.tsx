@@ -65,6 +65,7 @@ import { TaskListPage } from "@/pages/task-management-task-list";
 
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
+import { TaskInvitationGate } from "./task-invitation-gate";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
@@ -319,7 +320,12 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
         {
           // Every signed-in route lives in the shell and declares its sidebar item
           // (sidebar-nav D4) and its workspace tab (workspace-tabs D2).
-          element: <AppShellLayout />,
+          // An invitation link is handled before any of it is drawn.
+          element: (
+            <TaskInvitationGate>
+              <AppShellLayout />
+            </TaskInvitationGate>
+          ),
           // Every signed-in page lists the Tabs shortcut group (workspace-tabs D8).
           handle: { shortcutGroups: [WORKSPACE_TAB_SHORTCUT_GROUP] },
           children: [

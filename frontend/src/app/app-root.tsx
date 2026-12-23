@@ -5,6 +5,7 @@ import { Outlet, useLocation } from "react-router";
 
 import {
   clearWorkspaceTabs,
+  dismissToast,
   getWorkspaceTabsSnapshot,
   showToast,
   subscribeWorkspaceTabs,
@@ -17,9 +18,31 @@ import {
 } from "@/features/task-management";
 
 import { onAccountChange } from "@/lib/account-change";
+import { clearInvalidInvitation } from "@/lib/invalid-invitation";
 
 import { dropPreviousAccount, leavePages } from "./account-change";
 import { SessionCheckContext, createSessionCheckMark } from "./session-check";
+
+/**
+ * Takes the notices of the person who was signed in away as the sign-in ends,
+ * whoever ended it: the next one to sign in must not read them. Only on that
+ * step, and not whenever nobody is signed in, so somebody who opens an
+ * invitation link before signing in loses nothing.
+ *
+ * @param accountId The signed-in account, null for nobody, undefined while not known.
+ */
+function useNoticesOfTheSignIn(accountId: string | null | undefined): void {
+  const wasSignedIn = useRef(false);
+
+  useEffect(() => {
+    if (accountId === undefined) return;
+    if (accountId === null && wasSignedIn.current) {
+      clearInvalidInvitation();
+      dismissToast();
+    }
+    wasSignedIn.current = accountId !== null;
+  }, [accountId]);
+}
 
 /**
  * The root layout around every route, the developer pages and `*` included
@@ -57,6 +80,10 @@ import { SessionCheckContext, createSessionCheckMark } from "./session-check";
  * drops all of the above at once and says so if something unsent was among it
  * (dataset-classify design D17). It also has every request ask who is signed
  * in once the browser has another session than the one asked about.
+ *
+ * What the shell still has to tell the person who was signed in, the notice on
+ * show and an invitation link that had stopped working, goes with the sign-in
+ * ({@link useNoticesOfTheSignIn}).
  */
 export function AppRoot() {
   const mark = useRef(createSessionCheckMark());
@@ -74,6 +101,7 @@ export function AppRoot() {
     () =>
       onAccountChange(() => {
         const dropped = dropPreviousAccount();
+        clearInvalidInvitation();
         leavePages();
         if (dropped) showToast({ variant: "warning", message: t("accountChanged") });
       }),
@@ -83,6 +111,8 @@ export function AppRoot() {
   useEffect(() => {
     if (session?.kind === "signedOut") clearWorkspaceTabs();
   }, [session]);
+
+  useNoticesOfTheSignIn(accountId);
 
   useEffect(() => {
     if (accountId !== undefined) purgeTaskNewSavedDrafts(accountId);

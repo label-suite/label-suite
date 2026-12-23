@@ -73,6 +73,7 @@ import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
 import { createQueryClient } from "./query-client";
 import { createAppRouter, type AppRouter } from "./router";
+import { TaskInvitationGate } from "./task-invitation-gate";
 
 let seen: string[] = [];
 let router: AppRouter | undefined;
@@ -1320,8 +1321,12 @@ function drawsPage(route: RouteNode): boolean {
   return (route.element !== undefined || route.lazy !== undefined) && route.children === undefined;
 }
 
+/** Whether `route` draws the shell, on its own or behind the gate that handles an invitation link. */
 function drawsShell(route: RouteNode): boolean {
-  return isValidElement(route.element) && route.element.type === AppShellLayout;
+  const { element } = route;
+  if (!isValidElement<{ children?: ReactNode }>(element)) return false;
+  const drawn = element.type === TaskInvitationGate ? element.props.children : element;
+  return isValidElement(drawn) && drawn.type === AppShellLayout;
 }
 
 /** A declaration the shell can read: the same check AppShellLayout uses, so a typo fails here. */

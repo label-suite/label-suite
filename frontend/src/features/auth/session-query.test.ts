@@ -39,10 +39,12 @@ import {
   clearSessionNotice,
   markSignedOut,
   reloadSessionState,
+  removeQueriesOtherThanSession,
   sessionQueryKey,
   watchSession,
   type SessionState,
 } from "./session-query";
+import { dropTaskInvitation, keepTaskInvitation, keptTaskInvitation } from "./task-invitation";
 
 const READ = ["/api/v1/sample"];
 
@@ -164,6 +166,40 @@ afterEach(() => {
   cookie = "";
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("the invitation link this tab still has to handle", () => {
+  afterEach(() => {
+    dropTaskInvitation();
+  });
+
+  it("goes when the person signs out", () => {
+    const { client } = setup();
+    keepTaskInvitation("abc123", SAMPLE_MEMBER.id);
+
+    markSignedOut(client);
+
+    expect(keptTaskInvitation()).toBeNull();
+  });
+
+  it("stays when the cache alone is dropped, as a finished registration does", () => {
+    const { client } = setup();
+    keepTaskInvitation("abc123");
+
+    removeQueriesOtherThanSession(client);
+
+    expect(keptTaskInvitation()?.token).toBe("abc123");
+  });
+
+  it("stays when the sign-in ends by itself", async () => {
+    const { client } = setup();
+    server.use(...signedOutHandlers());
+    keepTaskInvitation("abc123", SAMPLE_MEMBER.id);
+
+    expect((await reloadSessionState(client)).kind).toBe("signedOut");
+
+    expect(keptTaskInvitation()?.token).toBe("abc123");
+  });
 });
 
 describe("why the sign-in ended", () => {
