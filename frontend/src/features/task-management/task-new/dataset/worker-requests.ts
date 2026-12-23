@@ -2,6 +2,7 @@
  * What the page asks of a dataset Worker, one request per job (task-new-basics
  * design D2); what it sends back is in worker-messages.ts.
  */
+import type { ReadLimits } from "./analyze-dataset";
 import type { PrefillLimits } from "./prefill-scan";
 import type { AppendContext, SourcePath } from "./record-source";
 
@@ -15,6 +16,8 @@ export type DatasetWorkerRequest =
       file: File;
       append: AppendContext | null;
       sourcePath: SourcePath | null;
+      /** The limits on what the file holds. */
+      limits: ReadLimits;
     }
   | {
       /** Read the file and send one page of the single-file preview's record. */

@@ -42,7 +42,13 @@
       "encoding": "「{{name}}」不是 UTF-8 編碼，請轉成 UTF-8 後重新上傳",
       "notJson": "不支援此格式，請上傳 JSON 檔案（.json）",
       "columns": "欄位不一致：「{{name}}」的欄位與已上傳的檔案不同",
-      "unreadable": "「{{name}}」無法讀取，請重新上傳"
+      "unreadable": "「{{name}}」無法讀取，請重新上傳",
+      "name": "「{{name}}」的檔名有不能用的符號，請改名後重新上傳。不能用：\\ / : < > \" | ? *",
+      "files": "資料集超過 {{max}} 個檔案上限",
+      "totalSize": "所有檔案合計超過 {{max}} MB 上限",
+      "records": "資料列合計 {{n}} 筆，超過 {{max}} 筆上限",
+      "columnLimit": "欄位超過 {{max}} 個上限",
+      "recordSize": "第 {{n}} 筆超過 {{max}} MB 上限"
     },
     "previewDialog": {
       "title": "資料集預覽",

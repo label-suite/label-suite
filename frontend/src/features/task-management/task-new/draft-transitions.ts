@@ -25,7 +25,7 @@ import {
   type ClassificationState,
 } from "../dataset-classification/classification-state";
 import { guessInputs } from "./dataset/auto-input-guess";
-import type { DatasetReadFailure } from "./dataset/dataset-worker-client";
+import type { DatasetBlock } from "./dataset/dataset-limits";
 import type { FileSummary } from "./dataset/analyze-dataset";
 import type { SourceSummary } from "./dataset/field-profile";
 import { sourceKey, type RecordSourceCandidate, type SourcePath } from "./dataset/record-source";
@@ -73,13 +73,11 @@ export interface DraftFile {
 }
 
 /** One line below the file list for a file kept out of the dataset. */
-export interface BlockedNote {
+export interface BlockedNote extends DatasetBlock {
   /** The line's id. */
   id: string;
   /** The file's name. */
   fileName: string;
-  /** Why it was kept out. */
-  reason: DatasetReadFailure;
 }
 
 /** One record source's roles and the columns ever assigned there. */

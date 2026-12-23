@@ -75,11 +75,11 @@ export const MAX_NAME = 1_000;
 /** How many steps a record source's path may have. */
 const MAX_PATH = 16;
 
-const BLOCK_REASONS: readonly OutcomeBlockReason[] = [
-  "format",
-  "size",
+/** Why a Worker keeps a file out; a record that is too large also says which one. */
+const BLOCK_REASONS: readonly Exclude<OutcomeBlockReason, "recordSize">[] = [
   "encoding",
   "notJson",
+  "columnLimit",
   "columns",
   "unreadable",
 ];
@@ -247,6 +247,12 @@ function readOutcome(value: unknown): DatasetReadOutcome | null {
   if (exact(value, ["status", "reason"]) && value.status === "blocked") {
     const reason = BLOCK_REASONS.find((known) => known === value.reason);
     return reason === undefined ? null : { status: "blocked", reason };
+  }
+  if (exact(value, ["status", "reason", "n"])) {
+    const { status, reason, n } = value;
+    return status === "blocked" && reason === "recordSize" && count(n)
+      ? { status, reason, n }
+      : null;
   }
   if (!exact(value, ["status", "summary"]) || value.status !== "accepted") return null;
   const summary = readSummary(value.summary);

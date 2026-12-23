@@ -9,7 +9,7 @@
  * thread creates it with
  * `new Worker(new URL("./dataset-worker.ts", import.meta.url), { type: "module" })`.
  */
-import { analyzeDatasetText, previewDatasetPage } from "./analyze-dataset";
+import { analyzeDatasetText, previewDatasetPage, type ReadLimits } from "./analyze-dataset";
 import { scanPrefillText, type PrefillLimits, type PrefillScanRequest } from "./prefill-scan";
 import { readDatasetText } from "./read-dataset-stream";
 import { checkSplitText } from "./split-check";
@@ -59,6 +59,15 @@ function limitsOf(value: unknown): PrefillLimits | null {
     distinctValuesMax: limits.distinctValuesMax ?? 0,
     errorsMax: limits.errorsMax ?? 0,
   };
+}
+
+/** The summary job's limits; null when they are not shaped as the page sends them. */
+function readLimitsOf(value: unknown): ReadLimits | null {
+  if (!isPlainObject(value)) return null;
+  const { maxColumns, maxRecordBytes } = value;
+  return typeof maxColumns === "number" && typeof maxRecordBytes === "number"
+    ? { maxColumns, maxRecordBytes }
+    : null;
 }
 
 /** The prefill job's request; null when it is not shaped as the page sends it. */
@@ -116,7 +125,11 @@ async function run(
     type: "result",
     requestId,
     outcome: read.ok
-      ? analyzeDatasetText(read.text, { append: appendContext(request.append), sourcePath })
+      ? analyzeDatasetText(read.text, {
+          append: appendContext(request.append),
+          sourcePath,
+          limits: readLimitsOf(request.limits),
+        })
       : { status: "blocked", reason: "encoding" },
   });
 }

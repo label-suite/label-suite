@@ -16,7 +16,7 @@
  * does not carry it is refused, and `cancelJob` stops one job (terminating its
  * Worker, or dropping it from the queue) so a stale answer never arrives.
  *
- * The extension and the size are checked here, on the main thread, before a
+ * The extension, the name and the size are checked here, on the main thread, before a
  * first read's Worker exists: an oversized file is never read. Everything a
  * Worker sends is validated (worker-messages.ts); anything unexpected, an
  * `error` or a `messageerror`, is reported as unreadable. A cancelled job
@@ -26,7 +26,8 @@
  * file: the CSP has no `worker-src` and falls back to `script-src`, so no blob
  * or data URL may be used.
  */
-import type { FileSummary, PreviewPage } from "./analyze-dataset";
+import type { FileSummary, PreviewPage, ReadLimits } from "./analyze-dataset";
+import { isAcceptedName } from "./dataset-limits";
 import type { PrefillFileSummary, PrefillLimits } from "./prefill-scan";
 import type { AppendContext, DatasetBlockReason, SourcePath } from "./record-source";
 import type { SplitCheckResult } from "./split-check";
@@ -69,8 +70,11 @@ export type TrackedJob = DatasetJob & {
   readonly id: number;
 };
 
+/** What is checked before a Worker reads a file. */
+export type PrecheckReason = "format" | "name" | "size";
+
 /** What `enqueue` did: blocked a first read at once, or queued the job. */
-export type EnqueueResult = { blocked: "format" | "size" } | { jobId: number };
+export type EnqueueResult = { blocked: PrecheckReason } | { jobId: number };
 
 /** The part of a Worker the reader uses; tests pass a stand-in. */
 export interface DatasetWorkerPort {
@@ -96,8 +100,8 @@ export interface DatasetReaderEvents {
   analyzing: (fileId: string, job: TrackedJob) => void;
   /** The file passed every check; its summary under the asked source. */
   accepted: (fileId: string, summary: FileSummary, job: TrackedJob) => void;
-  /** The Worker blocked the file, or it could not be read. */
-  blocked: (fileId: string, reason: DatasetReadFailure, job: TrackedJob) => void;
+  /** The Worker blocked the file, or it could not be read; `n` is the record at fault. */
+  blocked: (fileId: string, reason: DatasetReadFailure, job: TrackedJob, n?: number) => void;
   /** One page of the single-file preview; null when the file could not be shown. */
   preview: (fileId: string, page: PreviewPage | null, job: TrackedJob) => void;
   /** A prefill job's summary; null when the file could not be read again. */
@@ -112,6 +116,8 @@ export interface DatasetReaderOptions {
   createWorker?: DatasetWorkerFactory;
   /** The creation options' `limits.datasetFileMaxBytes`. */
   maxBytes: () => number;
+  /** The limits on what a file holds, from the same options. */
+  readLimits: () => ReadLimits;
   /** The append context when a first read starts; null for the dataset's first file. */
   appendContext: () => AppendContext | null;
   /** Where results go. */
@@ -153,12 +159,13 @@ export function createBrowserDatasetWorker(): DatasetWorkerPort {
   };
 }
 
-/** The extension and size checks, in that order (system-design §前端檢查的順序與規則 1). */
+/** The extension, name and size checks, in that order (system-design §前端檢查的順序與規則 1). */
 export function precheckDatasetFile(
   file: { name: string; size: number },
   maxBytes: number,
-): "format" | "size" | null {
+): PrecheckReason | null {
   if (!file.name.toLowerCase().endsWith(".json")) return "format";
+  if (!isAcceptedName(file.name)) return "name";
   return file.size > maxBytes ? "size" : null;
 }
 
@@ -178,7 +185,10 @@ interface ActiveJob extends QueuedJob {
   percent: number;
 }
 
-function requestFor(queued: QueuedJob, append: () => AppendContext | null): DatasetWorkerRequest {
+function requestFor(
+  queued: QueuedJob,
+  { appendContext, readLimits }: Pick<DatasetReaderOptions, "appendContext" | "readLimits">,
+): DatasetWorkerRequest {
   const { file, job } = queued;
   const requestId = job.id;
   if (job.kind === "preview") {
@@ -200,10 +210,9 @@ function requestFor(queued: QueuedJob, append: () => AppendContext | null): Data
       limits: job.limits,
     };
   }
-  if (job.kind === "summarize") {
-    return { kind: "summarize", requestId, file, append: null, sourcePath: job.sourcePath };
-  }
-  return { kind: "summarize", requestId, file, append: append(), sourcePath: null };
+  const append = job.kind === "read" ? appendContext() : null;
+  const sourcePath = job.kind === "read" ? null : job.sourcePath;
+  return { kind: "summarize", requestId, file, append, sourcePath, limits: readLimits() };
 }
 
 /** How each job ends: a preview with a page, a prefill and a split check with their own answer. */
@@ -254,7 +263,9 @@ function deliver(
       if (message.outcome.status === "accepted") {
         events.accepted(current.id, message.outcome.summary, current.job);
       } else {
-        events.blocked(current.id, message.outcome.reason, current.job);
+        const { outcome } = message;
+        const at = outcome.reason === "recordSize" ? [outcome.n] : [];
+        events.blocked(current.id, outcome.reason, current.job, ...at);
       }
       return true;
   }
@@ -308,7 +319,7 @@ export function createDatasetReader(options: DatasetReaderOptions): DatasetReade
         if (active === current) fail(current);
       },
     });
-    current.worker.postMessage(requestFor(current, options.appendContext));
+    current.worker.postMessage(requestFor(current, options));
   }
 
   return {

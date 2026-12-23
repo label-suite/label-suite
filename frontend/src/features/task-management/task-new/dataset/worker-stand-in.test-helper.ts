@@ -95,8 +95,11 @@ export function workerStandIns(pageSize = PREVIEW_PAGE_CHARACTERS): WorkerStandI
           });
           return;
         }
-        const { append, sourcePath } = request;
-        deliver({ type: "result", outcome: analyzeDatasetBytes(bytes, { append, sourcePath }) });
+        const { append, sourcePath, limits } = request;
+        deliver({
+          type: "result",
+          outcome: analyzeDatasetBytes(bytes, { append, sourcePath, limits }),
+        });
       },
       fail: () => {
         failure();

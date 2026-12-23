@@ -42,7 +42,13 @@
       "encoding": "\"{{name}}\" is not UTF-8 encoded. Convert it to UTF-8 and upload it again.",
       "notJson": "Unsupported format. Please upload a JSON file (.json).",
       "columns": "Column mismatch: \"{{name}}\" has different columns from the uploaded files.",
-      "unreadable": "\"{{name}}\" couldn't be read. Upload it again."
+      "unreadable": "\"{{name}}\" couldn't be read. Upload it again.",
+      "name": "The name \"{{name}}\" has characters that aren't allowed. Rename it and upload it again. Not allowed: \\ / : < > \" | ? *",
+      "files": "the dataset is over the limit of {{max}} files",
+      "totalSize": "the files together are over the {{max}} MB limit",
+      "records": "{{n}} records in total, over the limit of {{max}}",
+      "columnLimit": "over the limit of {{max}} columns",
+      "recordSize": "record {{n}} is over the {{max}} MB limit"
     },
     "previewDialog": {
       "title": "Dataset Preview",

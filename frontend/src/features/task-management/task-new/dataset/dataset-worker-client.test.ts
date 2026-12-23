@@ -18,6 +18,8 @@ const MAX_BYTES = 1000;
 /** A compact result, as a Worker sends it. */
 const SUMMARY = { candidates: [], sourcePath: null, source: null };
 
+const READ_LIMITS = { maxColumns: 1_000, maxRecordBytes: 1_048_576 };
+
 /** A Worker stand-in: records what it was sent and lets the test answer. */
 class FakeWorker implements DatasetWorkerPort {
   requests: DatasetWorkerRequest[] = [];
@@ -75,6 +77,7 @@ function setup() {
       return worker;
     },
     maxBytes: () => MAX_BYTES,
+    readLimits: () => READ_LIMITS,
     appendContext: () => ({ sourcePath: ["train"], columns: ["id"] }),
     events,
   });
@@ -96,6 +99,7 @@ describe("createDatasetReader", () => {
       file: null,
       append: { sourcePath: ["train"], columns: ["id"] },
       sourcePath: null,
+      limits: READ_LIMITS,
     });
 
     workers[0]?.accept();
@@ -171,6 +175,19 @@ describe("createDatasetReader", () => {
     expect(events.blocked).toHaveBeenCalledWith("a", "encoding", { kind: "read", id: 1 });
   });
 
+  it("passes on which record the Worker found too large, and sends it the limits", () => {
+    const { reader, workers, events } = setup();
+    reader.enqueue("a", file("a.json"));
+    expect(workers[0]?.requests[0]).toMatchObject({ kind: "summarize", limits: READ_LIMITS });
+
+    workers[0]?.send({
+      type: "result",
+      outcome: { status: "blocked", reason: "recordSize", n: 7 },
+    });
+
+    expect(events.blocked).toHaveBeenCalledWith("a", "recordSize", { kind: "read", id: 1 }, 7);
+  });
+
   it("reports progress in increasing whole percents, then analyzing", () => {
     const { reader, workers, events } = setup();
     reader.enqueue("a", file("a.json"));
@@ -212,6 +229,7 @@ describe("createDatasetReader", () => {
       file: null,
       append: null,
       sourcePath: ["test"],
+      limits: READ_LIMITS,
     });
     workers[0]?.accept();
     expect(events.accepted).toHaveBeenCalledWith("a", SUMMARY, {

@@ -8,10 +8,11 @@ import { describe, expect, it } from "vitest";
 import {
   PREVIEW_PAGE_CHARACTERS,
   analyzeDatasetBytes,
+  analyzeDatasetText,
   previewDatasetPage,
 } from "./analyze-dataset";
 import { datasetSample } from "./dataset-samples.test-helper";
-import { decodeDatasetText } from "./record-source";
+import { decodeDatasetText, type AppendContext } from "./record-source";
 
 const FIRST_FILE = { append: null, sourcePath: null };
 
@@ -49,6 +50,23 @@ describe("analyzeDatasetBytes", () => {
     });
 
     expect(outcome.status === "accepted" && outcome.summary.source).toBeNull();
+  });
+
+  it("[03-02-S263] says which limit the file is over, before comparing its columns", () => {
+    const limits = { maxColumns: 2, maxRecordBytes: 20 };
+    const run = (value: unknown, append: AppendContext | null = null) =>
+      analyzeDatasetText(JSON.stringify(value), { append, sourcePath: null, limits });
+
+    expect(run([{ a: 1, b: 2, c: 3 }], { sourcePath: [], columns: ["a"] })).toEqual({
+      status: "blocked",
+      reason: "columnLimit",
+    });
+    expect(run([{ a: 1 }, 5, { a: 2 }, { a: 3 }, { a: 4 }, { a: "x".repeat(20) }])).toEqual({
+      status: "blocked",
+      reason: "recordSize",
+      n: 6,
+    });
+    expect(run([{ a: 1, b: 2 }]).status).toBe("accepted");
   });
 
   it("keeps the BOM and Big5 behaviour", () => {

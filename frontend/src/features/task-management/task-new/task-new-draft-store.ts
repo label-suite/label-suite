@@ -23,11 +23,19 @@ import { useSyncExternalStore } from "react";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
 import {
+  blockWithLimit,
+  overFileLimits,
+  overRecordLimit,
+  type DatasetBlock,
+} from "./dataset/dataset-limits";
+import {
   createDatasetReader,
+  precheckDatasetFile,
   type DatasetJob,
   type DatasetReader,
   type DatasetWorkerFactory,
 } from "./dataset/dataset-worker-client";
+import type { FileSummary } from "./dataset/analyze-dataset";
 import { sourceKey, type SourcePath } from "./dataset/record-source";
 import {
   acceptFile,
@@ -36,6 +44,7 @@ import {
   chooseSource,
   currentRoles,
   removeFile,
+  type BlockedNote,
   type TaskNewDraft,
   type TaskNewStep,
 } from "./draft-transitions";
@@ -114,10 +123,47 @@ function updateFile(fileId: string, change: Partial<TaskNewDraft["files"][number
   }));
 }
 
+/** The dataset file `fileName` kept out, as a line below the list. */
+function blockedNote(fileName: string, block: DatasetBlock): BlockedNote {
+  return { id: newId("note"), fileName, ...block };
+}
+
+/** Takes a file out after a Worker looked at it, and says why. */
+function blockFile(fileId: string, block: DatasetBlock): void {
+  forgetPending(fileId);
+  update((current) => {
+    const file = current.files.find((entry) => entry.id === fileId);
+    if (file === undefined) return current;
+    // A file not read yet leaves no trace; a read one starts the roles over.
+    const removed =
+      file.candidates === null
+        ? { ...current, files: current.files.filter((entry) => entry.id !== fileId) }
+        : removeFile(current, fileId, options);
+    return { ...removed, blockedNotes: [...removed.blockedNotes, blockedNote(file.name, block)] };
+  });
+}
+
+/** Why a read file's records do not fit beside the other files'; null when they do. */
+function recordsBlock(fileId: string, { sourcePath, source }: FileSummary): DatasetBlock | null {
+  if (sourcePath === null || source === null) return null;
+  const key = sourceKey(sourcePath);
+  const others = draft.files.filter((file) => file.id !== fileId);
+  const total = others.reduce((sum, file) => sum + (file.summaries.get(key)?.count ?? 0), 0);
+  return overRecordLimit(source.count, total, options?.limits ?? null);
+}
+
+function maxFileBytes(): number {
+  return options?.limits.datasetFileMaxBytes ?? Number.POSITIVE_INFINITY;
+}
+
 function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
   return createDatasetReader({
     createWorker,
-    maxBytes: () => options?.limits.datasetFileMaxBytes ?? Number.POSITIVE_INFINITY,
+    maxBytes: maxFileBytes,
+    readLimits: () => ({
+      maxColumns: options?.limits.datasetMaxColumns ?? Number.POSITIVE_INFINITY,
+      maxRecordBytes: options?.limits.datasetRecordMaxBytes ?? Number.POSITIVE_INFINITY,
+    }),
     appendContext: () => {
       const columns = draft.dataset.profile?.columns;
       return draft.sourcePath === null || columns === undefined
@@ -134,27 +180,16 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
       },
       accepted: (fileId, summary, job) => {
         settle(fileId, job);
+        const block = recordsBlock(fileId, summary);
+        if (block !== null) {
+          blockFile(fileId, block);
+          return;
+        }
         update((current) => acceptFile(current, fileId, summary, job.kind === "read", options));
       },
-      blocked: (fileId, reason, job) => {
+      blocked: (fileId, reason, job, n) => {
         settle(fileId, job);
-        forgetPending(fileId);
-        update((current) => {
-          const file = current.files.find((entry) => entry.id === fileId);
-          if (file === undefined) return current;
-          // A file not read yet leaves no trace; a read one starts the roles over.
-          const removed =
-            file.candidates === null
-              ? { ...current, files: current.files.filter((entry) => entry.id !== fileId) }
-              : removeFile(current, fileId, options);
-          return {
-            ...removed,
-            blockedNotes: [
-              ...removed.blockedNotes,
-              { id: newId("note"), fileName: file.name, reason },
-            ],
-          };
-        });
+        blockFile(fileId, blockWithLimit(reason, options?.limits ?? null, n));
       },
       prefill: (fileId, summary) => {
         stepTwo.receivePrefillAnswer(fileId, summary);
@@ -316,40 +351,32 @@ export function setInputTypeKey(key: string | null): void {
   update((current) => chooseInputType(current, key, options));
 }
 
+/** Queues one chosen file; one that is refused before it is read is only named. */
+function addDatasetFile(file: File): void {
+  const { name, size } = file;
+  const reason = precheckDatasetFile(file, maxFileBytes());
+  const block =
+    reason === null ? overFileLimits(file, draft.files, options?.limits ?? null) : { reason };
+  if (block !== null) {
+    update((current) => ({
+      ...current,
+      blockedNotes: [...current.blockedNotes, blockedNote(name, block)],
+    }));
+    return;
+  }
+  const id = newId("file");
+  const row = { id, file, name, size, status: "queued" as const, progress: 0 };
+  update((current) => ({
+    ...current,
+    files: [...current.files, { ...row, candidates: null, summaries: new Map() }],
+  }));
+  reader.enqueue(id, file);
+}
+
 /** Queues the chosen files; the previous selection's blocked notes go away. */
 export function addDatasetFiles(files: readonly File[]): void {
   update((current) => ({ ...current, blockedNotes: [] }));
-  for (const file of files) {
-    const id = newId("file");
-    update((current) => ({
-      ...current,
-      files: [
-        ...current.files,
-        {
-          id,
-          file,
-          name: file.name,
-          size: file.size,
-          status: "queued",
-          progress: 0,
-          candidates: null,
-          summaries: new Map(),
-        },
-      ],
-    }));
-    const queued = reader.enqueue(id, file);
-    if ("blocked" in queued) {
-      const { blocked } = queued;
-      update((current) => ({
-        ...current,
-        files: current.files.filter((entry) => entry.id !== id),
-        blockedNotes: [
-          ...current.blockedNotes,
-          { id: newId("note"), fileName: file.name, reason: blocked },
-        ],
-      }));
-    }
-  }
+  files.forEach(addDatasetFile);
 }
 
 /** Removes a file, cancelling it if it is still being read. */

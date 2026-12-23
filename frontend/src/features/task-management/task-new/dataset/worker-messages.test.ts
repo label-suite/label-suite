@@ -127,7 +127,7 @@ describe("readWorkerMessage", () => {
     for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
   });
 
-  it("carries step two's first record, and accepts it null", () => {
+  it("carries the label settings' first record, and accepts it null", () => {
     const { outcome, summary, source } = accepted();
     expect(source.firstRecord?.cells).toHaveLength(source.columns.length);
 
@@ -208,6 +208,15 @@ describe("readWorkerMessage", () => {
     expect(
       readWorkerMessage(result({ ...outcome, summary: { ...summary, source: heavy } })),
     ).toBeNull();
+  });
+
+  it("passes on which record is over the limit, and nothing else beside it", () => {
+    const outcome = { status: "blocked", reason: "recordSize", n: 7 };
+
+    expect(readWorkerMessage(result(outcome))).toMatchObject({ type: "result", outcome });
+    expect(readWorkerMessage(result({ ...outcome, n: "7" }))).toBeNull();
+    expect(readWorkerMessage(result({ ...outcome, value: "CANARY" }))).toBeNull();
+    expect(readWorkerMessage(result({ status: "blocked", reason: "recordSize" }))).toBeNull();
   });
 
   it("passes on a file the Worker blocked as unreadable for its size", () => {
