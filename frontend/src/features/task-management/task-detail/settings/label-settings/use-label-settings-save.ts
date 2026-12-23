@@ -23,8 +23,9 @@ export interface LabelSettingsSave {
   /** True while a save is out. */
   saving: boolean;
   /**
-   * False while a setting is wrong: its field and the line below the panels say
-   * why. A text not applied yet can be pressed, because the notice tells what to do.
+   * False while a setting is wrong, also under a text not applied yet: its
+   * field and the line below the panels say why. With the settings right, such
+   * a text can be pressed, because the notice tells what to do.
    */
   canSave: (edit: LabelEdit) => boolean;
   /** 「儲存」. */
@@ -72,7 +73,7 @@ export function useLabelSettingsSave(): LabelSettingsSave {
 
   return {
     saving,
-    canSave: (edit) => edit.editor.status !== "synced" || !hasProblem(edit),
+    canSave: (edit) => !hasProblem(edit),
     save,
   };
 }
