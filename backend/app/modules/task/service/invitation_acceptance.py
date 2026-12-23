@@ -47,6 +47,7 @@ __all__ = [
     "AcceptOutcome",
     "TaskInvitationAcceptanceService",
     "get_task_invitation_acceptance_service",
+    "invited_role",
 ]
 
 
@@ -65,7 +66,7 @@ class AcceptOutcome(enum.Enum):
     UNCHANGED = "unchanged"
 
 
-def _role(value: str) -> AssignableRole:
+def invited_role(value: str) -> AssignableRole:
     """Return a stored invitation role, which its CHECK keeps to the assignable two."""
     return "reviewer" if value == "reviewer" else "annotator"
 
@@ -137,7 +138,7 @@ class TaskInvitationAcceptanceService:
         self, principal: Principal, task_id: uuid.UUID, role: str
     ) -> AcceptOutcome:
         """Answer a link that no longer works, by whether the caller holds its role."""
-        holders = await self._memberships.holders(task_id, _role(role))
+        holders = await self._memberships.holders(task_id, invited_role(role))
         held = principal.user_id in holders
         return await self._unchanged(
             AcceptOutcome.UNCHANGED if held else AcceptOutcome.LINK_INVALID
@@ -157,7 +158,7 @@ class TaskInvitationAcceptanceService:
             ``False`` when the task was archived, or the invitation sent again, removed or
             accepted since it was read; the caller of this method then rolls back.
         """
-        task_id, role = invitation.task_id, _role(invitation.task_role)
+        task_id, role = invitation.task_id, invited_role(invitation.task_role)
         if not await self._writes.lock_task(task_id, None, now):
             return False
         if not await self._invitations.consume(task_id, invitation.id, token_hash, sent_after(now)):

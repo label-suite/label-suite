@@ -1,11 +1,13 @@
 """Accepting task invitations in tests, at a chosen time (spec task-invitations).
 
 ``clock_at`` serves the services that judge or stamp an invitation with a fixed clock and counts
-its readings; the routes, the authorization and the database stay the real ones. ``answers`` names
-the three possible answers of accepting an invitation. ``outcomes`` reads the traces as committed.
+its readings; the routes, the authorization and the database stay the real ones. ``ACCEPTED``,
+``LINK_INVALID`` and ``NOTHING_TO_SAY`` are the three answers of accepting. ``outcomes`` reads
+the traces as committed, ``sent_codes`` the codes from the mails.
 """
 
 import hashlib
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -25,6 +27,7 @@ from app.modules.task.service import (
     get_task_member_service,
 )
 from tests.support.browser import Browser
+from tests.support.resend import FakeResend
 
 __all__ = [
     "ACCEPTANCES",
@@ -35,6 +38,7 @@ __all__ = [
     "clock_at",
     "code_hash",
     "outcomes",
+    "sent_codes",
 ]
 
 ACCEPTANCES = "/api/v1/task-invitation-acceptances"
@@ -48,6 +52,14 @@ NOTHING_TO_SAY = {"accepted": False, "linkInvalid": False}
 def code_hash(code: str) -> str:
     """Return how the platform stores the link code ``code``."""
     return hashlib.sha256(code.encode()).hexdigest()
+
+
+def sent_codes(resend: FakeResend) -> list[str]:
+    """Return the link code of every invitation mail the stand-in took, in order."""
+    found = [
+        re.search(r"taskInvitation=([A-Za-z0-9_-]+)", mail.body["text"]) for mail in resend.requests
+    ]
+    return [match.group(1) for match in found if match is not None]
 
 
 async def accept(browser: Browser, code: str) -> httpx.Response:

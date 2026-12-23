@@ -1,9 +1,10 @@
 """Reads and writes of pending task member invitations (repository layer; B1, B4, B5).
 
 An invitation row is added once the mail went out and deleted when it is accepted, removed, or
-settled by adding the same Email with the same role; the caller then adds a trace of its link in
-the same transaction. A trace is only ever added and looked up by its key. Only the hash of a
-link token is stored. Nothing here commits: the caller owns the transaction.
+settled by adding the same Email with the same role. Sending it again replaces its link; nothing
+else of it ever changes. Whatever ends a link, the caller adds its trace in the same transaction.
+A trace is only ever added and looked up by its key. Only the hash of a link token is
+stored. Nothing here commits: the caller owns the transaction.
 """
 
 import typing
@@ -11,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CursorResult, delete, exists, func, select
+from sqlalchemy import CursorResult, delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskMemberInvitation, TaskMemberInvitationTrace
@@ -111,6 +112,28 @@ class TaskInvitationRepository:
         """
         self._session.add(trace)
         await self._session.flush()
+
+    async def replace_token(
+        self, task_id: uuid.UUID, invitation_id: uuid.UUID, token_hash: str, resent_at: datetime
+    ) -> bool:
+        """Give one invitation of the task a new link, valid from ``resent_at``.
+
+        Returns:
+            Whether the invitation was there.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        result = await self._session.execute(
+            update(TaskMemberInvitation)
+            .where(
+                TaskMemberInvitation.id == invitation_id,
+                TaskMemberInvitation.task_id == task_id,
+            )
+            .values(token_hash=token_hash, resent_at=resent_at)
+            .execution_options(synchronize_session=False)
+        )
+        return int(typing.cast("CursorResult[Any]", result).rowcount) == 1
 
     async def consume(
         self, task_id: uuid.UUID, invitation_id: uuid.UUID, token_hash: str, sent_after: datetime

@@ -32,6 +32,7 @@ from tests.support.task_members import (
     invitations_path,
     json_request,
     overview,
+    resend_path,
 )
 from tests.support.task_settings import create_task
 
@@ -143,16 +144,20 @@ async def test_an_acceptance_that_adds_no_one_writes_no_record(
     assert [event.action for event in await audit_events(audit_db)] == archived
 
 
-async def test_sending_and_removing_an_invitation_write_no_record(
+async def test_sending_sending_again_and_removing_an_invitation_write_no_record(
     mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
 ) -> None:
-    """[03-03-S411] (1) and (4)."""
+    """[03-03-S411] (1), (2) and (4)."""
     leader, task_id = await create_task(mail_client, audit_db)
     body = {"email": INVITED, "taskRole": "reviewer"}
 
     sent = await json_request(leader, "POST", invitations_path(task_id), body)
     assert sent.status_code == 201, sent.text
-    invitation = invitation_path(task_id, sent.json()["data"]["id"])
+    invitation_id = sent.json()["data"]["id"]
+    again = await json_request(leader, "POST", resend_path(task_id, invitation_id))
+    assert again.status_code == 201, again.text
+    assert await audit_events(audit_db) == []
+    invitation = invitation_path(task_id, invitation_id)
     assert (await json_request(leader, "DELETE", invitation)).status_code == 204
 
     assert await audit_events(audit_db) == []

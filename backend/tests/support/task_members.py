@@ -32,6 +32,7 @@ __all__ = [
     "memberships_path",
     "overview",
     "overview_path",
+    "resend_path",
     "search_path",
     "status_path",
 ]
@@ -99,6 +100,11 @@ def invitations_path(task_id: uuid.UUID | str) -> str:
 def invitation_path(task_id: uuid.UUID | str, invitation_id: uuid.UUID | str) -> str:
     """The path of ``deleteTaskMemberInvitation``."""
     return f"/api/v1/tasks/{task_id}/task-member-invitations/{invitation_id}"
+
+
+def resend_path(task_id: uuid.UUID | str, invitation_id: uuid.UUID | str) -> str:
+    """The path of ``createTaskMemberInvitationMail``."""
+    return f"{invitation_path(task_id, invitation_id)}/task-member-invitation-mails"
 
 
 async def add_member(
