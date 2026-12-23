@@ -1568,30 +1568,6 @@
       "note": "Rewritten by a spec change (#1321); no test yet. The work log tab does not exist and #771 builds it."
     },
     {
-      "id": "03-02-S226",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step."
-    },
-    {
-      "id": "03-02-S227",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1158); no test yet. #1159 builds the error below the field next to the summary in the panel."
-    },
-    {
-      "id": "03-02-S228",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step that does not divide the range must pass."
-    },
-    {
-      "id": "03-02-S229",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step equal to the range must pass."
-    },
-    {
       "id": "03-02-S254",
       "status": "partial",
       "issue": 778,
@@ -3115,12 +3091,6 @@
       "note": "Added by a spec change (#1267); no test yet. #778 builds the answer controls and their prefill."
     },
     {
-      "id": "03-02-S272",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1267); no test yet. #1159 makes the preview count positions by code point, as the workspace does. #1159 instead of #778: the row is about the preview of the settings step, not about the workspace (#1294)."
-    },
-    {
       "id": "05-02-S214",
       "status": "moved",
       "issue": 784,
@@ -3493,64 +3463,14 @@
       "note": "Rewritten by a spec change (#1281); no test yet. #1318 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
     },
     {
-      "id": "03-02-S273",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
-    },
-    {
-      "id": "03-02-S274",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
-    },
-    {
       "id": "03-03-S391",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the switch is read and tried in the real settings tab of a real draft; the component test checks the same in both languages."
     },
     {
       "id": "03-03-S392",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
-    },
-    {
-      "id": "03-03-S393",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 fixes the bypass switch on for the three span types on both settings screens."
-    },
-    {
-      "id": "03-02-S29",
-      "status": "partial",
-      "issue": 1159,
-      "note": "Rewritten by a spec change (#1294). The existing test verifies that the step is not blocked and shows the coverage; #1159 adds the line saying the column will not prefill. #1159 instead of #778: the line belongs to the field preview, not to the workspace. This row covers the preview in the wizard and in the settings; the workspace side is 04-02-S146 and 04-02-S385 in #778."
-    },
-    {
-      "id": "03-02-S275",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 instead of #778: the row is about the preview of the settings step, not about the workspace. This row covers the preview in the wizard and in the settings; the workspace side is 04-02-S146 and 04-02-S385 in #778."
-    },
-    {
-      "id": "03-02-S276",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1320); no test yet. #1159 builds the coverage line and the preview; the workspace side is 04-02-S106, 04-02-S146 and 04-02-S385 in #778."
-    },
-    {
-      "id": "03-02-S277",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1320); no test yet. #1159 builds the coverage line and the preview; the workspace side is 04-02-S106, 04-02-S146 and 04-02-S385 in #778."
-    },
-    {
-      "id": "03-02-S278",
-      "status": "moved",
-      "issue": 1159,
-      "note": "Added by a spec change (#1320); no test yet. #1159 builds the coverage line and the preview; the workspace side is 04-02-S106, 04-02-S146 and 04-02-S385 in #778."
+      "owner": "e2e",
+      "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
     },
     {
       "id": "04-02-S385",
@@ -3761,6 +3681,12 @@
       "status": "partial",
       "issue": 1295,
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
+    },
+    {
+      "id": "05-03-S78",
+      "status": "moved",
+      "issue": 1295,
+      "note": "Added by a spec change (#1389); no test yet. #1295 deletes a replaced version that no round has ever used."
     },
     {
       "id": "02-01-S46",

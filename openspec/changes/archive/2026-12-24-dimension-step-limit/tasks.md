@@ -120,7 +120,9 @@
 ## 10. 整體檢查
 
 - [ ] 10.1 把最新的 `origin/main` 併入，重新產生契約，確認差異仍只有 `alwaysOn`、`emptyListCount` 與 `isEmptyList`。後端全部：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪（PostgreSQL 0 skipped）；「後端檢查」；`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json` [@backend-developer]
+  - 由主 session 在合併前以 PR 1388 的 CI 確認
 - [ ] 10.2 前端與文件全部：「前端檢查」；`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated`；`pnpm --filter e2e exec playwright test task-management`；`pnpm check:specs`；`pnpm check:er`；`pnpm exec openspec validate dimension-step-limit --strict`；`pnpm exec prettier --check openspec/changes/dimension-step-limit docs/diagrams/architecture`；`pnpm exec notecraftapp build docs --rebuild`。`pnpm check:scenarios --page 03-02,03-03` 的結束碼永遠是 0，要讀輸出：15 個編號都不在 `UNMATCHED`。`scenario-ledger.json` 由歸檔時的 `ops` 結清，這之前出現 `EXEMPT_WITH_TESTS` 是預期的 [@frontend-developer]
+  - 由主 session 在合併前以 PR 1388 的 CI 確認
 
 ## 編號對照
 
