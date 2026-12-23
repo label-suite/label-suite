@@ -11,6 +11,7 @@ import { emailAccepted } from "@/lib/email-policy";
 
 import { EntryCard, RoleSelect } from "./member-search-entry";
 import type { MemberActions } from "./use-member-actions";
+import { useMemberReport } from "./use-member-report";
 
 /** Props of {@link EmailInviteEntry}. */
 export interface EmailInviteEntryProps {
@@ -56,6 +57,7 @@ function useInviteForm(
   field: RefObject<HTMLInputElement | null>,
 ): InviteForm {
   const { t } = useTranslation("taskDetail");
+  const startReport = useMemberReport({ notify, onAccessLoss });
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TaskMemberInvitationCreateTaskRole>("annotator");
   const [error, setError] = useState<InviteError | null>(null);
@@ -73,22 +75,18 @@ function useInviteForm(
       return;
     }
     setSending(true);
+    const report = startReport();
     const result = await actions.invite(email.trim(), role);
     setSending(false);
+    if (!result.ok && result.outcome.place === "field") {
+      fail({ key: result.outcome.key, role: roleName });
+      return;
+    }
     if (result.ok) {
       setEmail("");
       setError(null);
-      notify({
-        variant: "success",
-        message: t("members.notices.invited"),
-        placement: "bottom-end",
-      });
-      return;
     }
-    const { outcome } = result;
-    if (outcome.place === "page") onAccessLoss();
-    else if (outcome.place === "field") fail({ key: outcome.key, role: roleName });
-    else notify({ variant: outcome.variant, message: t(outcome.key), placement: "bottom-end" });
+    report(result, { taskRole: role }, "members.notices.invited");
   };
 
   return {

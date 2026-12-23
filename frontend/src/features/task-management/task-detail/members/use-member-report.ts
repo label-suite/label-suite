@@ -8,13 +8,14 @@ import { sessionSignal } from "@/lib/session-signal";
 import type { MemberActionResult } from "./use-member-actions";
 
 /**
- * Reports an action's result for `row`: a notice, or the page's
+ * Reports an action's result for `row`, or for the role somebody was added or
+ * invited as: a notice, or the page's
  * lost-permission handling. `done` is the sentence of a success, left out for
  * the general one. False when the person who acted has gone, so nothing is told.
  */
 export type MemberReport = (
   result: MemberActionResult,
-  row: TaskMemberData,
+  row: Pick<TaskMemberData, "taskRole">,
   done?: string,
 ) => boolean;
 

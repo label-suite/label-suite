@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { ToastNotice } from "@/components/ui/toast";
 
 import type { MemberActions } from "./use-member-actions";
+import { useMemberReport } from "./use-member-report";
 import {
   ADDABLE_ROLES,
   SEARCH_MAX_LENGTH,
@@ -271,6 +272,7 @@ export function MemberSearchEntry({
 }: MemberSearchEntryProps) {
   const { t } = useTranslation("taskDetail");
   const search = useMemberSearch(taskId, minLength);
+  const startReport = useMemberReport({ notify, onAccessLoss });
   const [adding, setAdding] = useState<string | null>(null);
   const roleName = t(`taskRole.${search.role}`, { ns: "common" });
   const lost = search.state.kind === "accessLoss";
@@ -281,21 +283,10 @@ export function MemberSearchEntry({
 
   const add = async (item: TaskMemberSearchItemData) => {
     setAdding(item.userId);
+    const report = startReport();
     const result = await actions.add(item.userId, search.role);
     setAdding(null);
-    if (!result.ok && result.outcome.place === "page") {
-      onAccessLoss();
-      return;
-    }
-    notify(
-      result.ok
-        ? { variant: "success", message: t("members.notices.updated"), placement: "bottom-end" }
-        : {
-            variant: result.outcome.variant,
-            message: t(result.outcome.key, { role: roleName }),
-            placement: "bottom-end",
-          },
-    );
+    report(result, { taskRole: search.role });
   };
 
   return (

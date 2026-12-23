@@ -1,7 +1,7 @@
 /**
  * A member action whose answer comes after the person has gone (spec
- * task-invitations 「登出之後下一個人看不到」, applied to every action of the member
- * list): signed out, or another account signed in from another browser tab.
+ * task-invitations 「登出之後下一個人看不到」, applied to every action of member
+ * management): signed out, or another account signed in from another browser tab.
  * Whoever is here by then hears nothing of it. Through the real router, guards
  * and shell; the CSRF cookie's value stands for the session.
  */
@@ -21,6 +21,7 @@ import {
   memberRow,
   memberUrl,
   overviewData,
+  searchItem,
 } from "@/features/task-management/task-detail/members/member-fixtures.test-helper";
 import { taskData } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import { server } from "@/test/msw-server";
@@ -98,6 +99,17 @@ beforeEach(() => {
       memberUrl(`task-memberships/${HUA.id}`),
       held(() => new HttpResponse(null, { status: 204 })),
     ),
+    http.get(memberUrl("task-member-search"), () =>
+      HttpResponse.json(envelope({ items: [searchItem({ name: "陳小明" })] })),
+    ),
+    http.post(
+      memberUrl("task-memberships"),
+      held(() => HttpResponse.json(envelope(HUA), { status: 201 })),
+    ),
+    http.post(
+      memberUrl("task-member-invitations"),
+      held(() => HttpResponse.json(envelope(HUA), { status: 201 })),
+    ),
     http.put(
       memberUrl("task-membership-statuses/:id"),
       held(() => HttpResponse.json(envelope(HUA))),
@@ -137,6 +149,23 @@ const ACTIONS: Array<[string, (user: UserEvent) => Promise<void>]> = [
     "啟用",
     async (user) => {
       await user.click(await screen.findByRole("button", { name: "啟用吳大同（標記員）" }));
+    },
+  ],
+  [
+    "加入任務",
+    async (user) => {
+      await user.type(await screen.findByRole("searchbox", { name: "搜尋平台成員" }), "陳小明");
+      await user.click(await screen.findByRole("button", { name: "以標記員加入陳小明" }));
+    },
+  ],
+  [
+    "寄送邀請",
+    async (user) => {
+      await user.type(
+        await screen.findByRole("textbox", { name: "邀請的電子郵件" }),
+        "new@example.com",
+      );
+      await user.click(screen.getByRole("button", { name: "寄送邀請" }));
     },
   ],
 ];
