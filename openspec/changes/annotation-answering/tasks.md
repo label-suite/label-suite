@@ -202,5 +202,7 @@
   - #1280（在 #1317 之後）：彈窗出現時作答控制項不能操作，04-02-S61、S393 以真的控制項驗；右欄在本單只有操作指引的文字
   - #1351：S113；#1350：自訂答案用同一組控制項；#784、#1229：S101
 - 歸檔前 #1279、#1159、#1200、#774 要先歸檔；從主規格重新複製本單改過的條文，`frontend-i18n` 另要對 #1200 的版本。
+- 之後替 `task` 加欄位的單：`BT/integration/test_dataset_migration.py` 的 `test_the_revision_goes_down_and_up_again_without_datasets`、`test_the_upgrade_clears_the_rounds_of_the_stand_in`，與 `test_task_current_cycle_migration.py` 的 `test_existing_tasks_point_at_their_cycle_after_the_upgrade`、`test_stepping_down_with_rows_drops_only_the_column_and_up_fills_it_again`、`test_both_directions_run_in_one_transaction_with_rows` 會失敗，因為它們以現在的 model 讀寫較舊的版本；改用 `BT/integration/revision_rows.py` 的 `write_rows`，讀取時點名欄位。
+- 替 `users` 加欄位時，`test_task_current_cycle_migration.py` 與 `test_task_creation_migration.py` 可能也一樣（經 `add_user`，沒有試過）。
 - `ops` 更新 `docs/specs/` 的 03、04 模組索引裡 03-02、04-02 的實作進度。
 - PR 本文列出 ui §待維護者確認（W1 到 W15）、補寫的文字，與 `clarification.md` 的二十題。
