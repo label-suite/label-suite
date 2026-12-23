@@ -150,7 +150,7 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 
 ### 每日清理
 
-`remove_replaced_datasets` 登記在 `DAILY_JOBS`，時間上限用預設（270／300 秒）。從一個隨機的識別碼之後開始，做到底再從頭繞回到起點，所以前面幾個每次都很慢地失敗，也不會讓後面的永遠輪不到；起點由外面傳入，工作給隨機的，測試給固定的。每個版本一個交易；開始下一個之前看有沒有超過 200 秒，超過就停。一個版本失敗，記一次、接著做下一個，所以壞掉的那個不會擋住別人。升級後第一次執行就會刪掉以前留下來的（S74 (2)）；一天做不完，隔天接著做。
+`remove_replaced_datasets` 登記在 `DAILY_JOBS`，時間上限用預設（270／300 秒）。從一個隨機的識別碼之後開始，做到底再從頭繞回到起點，所以前面幾個每次都很慢地失敗，也不會讓後面的永遠輪不到；起點由外面傳入，工作給隨機的，測試給固定的。每個版本一個交易；開始下一個之前看有沒有超過 170 秒，超過就停：最後一個就算先等鎖 60 秒、再做滿上限 50 秒，也在 300 秒之內；碰到 270 秒的軟性上限時，那一個退回，隔天重做。一個版本失敗，記一次、接著做下一個，所以壞掉的那個不會擋住別人。升級後第一次執行就會刪掉以前留下來的（S74 (2)）；一天做不完，隔天接著做。
 
 ### 對其他人的影響
 
@@ -178,7 +178,7 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 
 - 標記設定的預覽因此不會在換檔的瞬間說「這個任務還沒有資料集」：它會讀到新版本的第 1 筆。進入編輯的讀取也不會變成 `5xx`。不需要新的文字。
 - 這個檢查是一次主鍵查詢。它在讀完之後做，因為先檢查再讀，中間仍可能被刪。
-- `version_facts` 一句就讀完狀態與筆數，不會讀到一半。`BoundDatasetSource.binding` 在版本不是已定版時重看一次任務現在綁誰，不同就讀新的；所以概覽、設定與發布條件不會在那一瞬間寫 0 筆。任務詳情本來就在一個快照裡讀。
+- `version_facts` 一句就讀完狀態與筆數，不會讀到一半。`BoundDatasetSource.binding` 只有在呼叫的人沒有指定版本時，才在版本不是已定版時重看一次任務現在綁誰，不同就讀新的；指定了回合凍結的版本（`publication_facts.py`）就照現在的樣子回 `not_sealed`，不改讀別的版本。所以概覽、設定與發布條件不會在那一瞬間寫 0 筆。任務詳情本來就在一個快照裡讀。
 
 ### 哪些讀取函式要包
 
@@ -188,7 +188,7 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 | :----------------------------------------------------------------------------------------------------------------------------------------------- | :----- | :--------------------------------------------------------------- |
 | `version_preview`、`first_public_record`、`kept_files`、`check_kept`、`check_version`、`usable_columns`、`version_lineage`、`version_item_count` | 包     | 讀任務現在綁著的版本                                             |
 | `version_item_ids`、`version_answer_gaps`                                                                                                        | 包     | 發布草稿任務時讀它綁著的版本；發布拿著任務的鎖，正常不會遇到換檔 |
-| `public_values`、`is_public_in_every_record`、#778 的 `version_column_facts`                                                                     | 不包   | 只給標記清單與標記作業用，讀的是回合凍結的版本                   |
+| `public_values`、`iter_public_values`（#1279，`item_texts.py` 用）、`is_public_in_every_record`、#778 的 `version_column_facts`                  | 不包   | 只給標記清單與標記作業用，讀的是回合凍結的版本                   |
 | `version_facts`                                                                                                                                  | 不包   | 一句就讀完狀態與筆數，狀態本身就是答案                           |
 
 `tests/lint/test_dataset_version_readers.py` 讀 `dataset.service` 轉出的每一個讀取函式：不是真的用了 `whole_version`，就是在「不包」的名單裡，兩邊都不是或兩邊都是就失敗。之後新增讀取函式的人因此一定要選一邊。
@@ -447,7 +447,7 @@ sequenceDiagram
   participant DB
   B->>J: 每天一次，沒有參數
   J->>S: sweep(隨機的識別碼)
-  loop 從起點做到底、再繞回起點，而且沒有超過 200 秒
+  loop 從起點做到底、再繞回起點，而且沒有超過 170 秒
     S->>D: candidates(after, through, 100)
     D->>DB: 同一個查詢，不限定版本；ROLLBACK
     S->>D: delete_content(版本)
@@ -598,6 +598,7 @@ sequenceDiagram
 | 05-03-S74 (1)、(2) | `integration/task/test_replaced_version_sweep.py::test_the_daily_run_removes_what_was_left`，兩個參數：刪檔案失敗過一次的、升級前就換掉的（每日工作沒有登記或查詢漏掉其中一種） |
 | 05-03-S75          | `test_replaced_version_removal.py::test_a_file_the_new_version_uses_stays`，甲、乙同一次上傳；之後每一筆與甲的檔案都讀得到（以整批刪除，或不扣掉共用的）                        |
 | 05-03-S76          | 同檔 `::test_only_the_record_of_the_version_stays`，逐欄比對版本列，再換一次得到第 3 版（漏清任一個摘要欄；版本號跳過已刪除的）                                                 |
+| 05-03-S78          | 同檔 `::test_the_old_task_settings_stay`：刪除之後，第一份存下的設定連同標籤與欄位名稱都沒有變，也沒有任何端點的回應帶著它們（刪除動到 `task_config_version`）                  |
 | 05-03-S41 (2)      | `integration/task/test_deleted_version_refused.py::test_a_deleted_version_can_neither_be_bound_nor_published`（把任一處的條件放寬成「不是草稿」）                               |
 
 | 主題           | 檔案                                                                                                                                                           | 看什麼                                                                                                                                                                                                                      |
