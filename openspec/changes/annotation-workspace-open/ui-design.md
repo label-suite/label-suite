@@ -9,7 +9,7 @@ change `annotation-workspace-open`（issue #1279）的畫面設計：開啟標�
 - [#777 規劃時的決定](https://github.com/label-suite/label-suite/issues/777#issuecomment-7965506736)，下稱「決定 N」
 - [畫面設計的決定](https://github.com/label-suite/label-suite/issues/1279#issuecomment-7966332114)（主 session 2026-12-23，依維護者 2026-12-22 的授權，維護者可覆核），下稱「畫面決定」
 - 長相：`design/prototype/pages/annotation/annotation-workspace.html`，2026-12-23 以 390、768、1024、1440 實際開過，淺色與深色、中文與英文都看過；樣式數值由 `compare-prototype-impl.mjs --prototype-only` 量到
-- #773 的 `ui-design.md`（分支 `feat/annotation-list-shell`，正在做）：網址、頁籤、標籤與共用元件沿用它，不另訂一套。已建好的名稱：`frontend/src/lib/annotation-address.ts` 的 `readTaskAddress`、`workspaceHref`、`listHrefFromWorkspace`，`frontend/src/lib/list-focus.ts`，`C/task-role-badge.tsx`、`C/run-stage-badge.tsx`，`common` 語言檔的 `runStage.*`、`taskRole.*`
+- #773 的 `ui-design.md`（分支 `feat/annotation-list-shell`，程式已對過 `75a950e4c`）：網址、頁籤、標籤與共用元件沿用它，不另訂一套。已建好的名稱：`frontend/src/lib/annotation-address.ts` 的 `readTaskAddress`、`workspaceHref`、`listHrefFromWorkspace`，`frontend/src/lib/list-focus.ts`，`C/task-role-badge.tsx`、`C/run-stage-badge.tsx`，`common` 語言檔的 `runStage.*`、`taskRole.*`
 
 規格 04-01、04-02 以外的條文會寫出規格編號；只寫「§」的是規格 04-02。
 
@@ -197,14 +197,15 @@ AnnotationWorkspacePage            新建，放 frontend/src/pages/annotation-an
 
 不是元件的檔案：
 
-| 檔案                                                                            | 異動                                                                                                     |
-| :------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------- |
-| `frontend/src/lib/annotation-address.ts`                                        | #773 建立；本單補「只換那一筆、其他參數不動」                                                            |
-| `AW/use-annotation-workspace.ts`                                                | 新建。把三個讀取折成畫面狀態；判斷回到第一筆、自己一筆都沒有、看不到任務、無權限，並在失去角色時清掉快取 |
-| `frontend/src/pages/annotation-annotation-workspace/use-workspace-tab-marks.ts` | 新建。依上一列的狀態與「剛開啟」記號，決定導回清單或留在原地；放在頁面層，做法同個人設定頁               |
-| `AW/use-sample-shortcuts.ts`                                                    | 新建。四組按鍵的攔截；只觸發按鈕，不自己判斷能不能換                                                     |
-| `AW/annotation-workspace-cache.ts`                                              | 新建。頁籤關閉與失去角色時釋放快取，接進 `app/workspace-tabs/use-tab-cache-release.ts`                   |
-| 語言檔                                                                          | 新建 `annotationWorkspace`；和清單相同的字放 `common`                                                    |
+| 檔案                                                                            | 異動                                                                                                                                        |
+| :------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------ |
+| `frontend/src/lib/annotation-address.ts`                                        | #773 建立；本單補 `replaceSample`：只換那一筆、其他參數不動                                                                                 |
+| `AW/use-annotation-workspace.ts`                                                | 新建。把三個讀取折成畫面狀態；判斷回到第一筆、自己一筆都沒有、看不到任務、無權限，並在失去角色時清掉快取                                    |
+| `frontend/src/pages/annotation-annotation-workspace/use-workspace-tab-marks.ts` | 新建。依上一列的狀態與「剛開啟」記號，決定導回清單或留在原地；放在頁面層，做法同個人設定頁                                                  |
+| `AW/use-sample-shortcuts.ts`                                                    | 新建。四組按鍵的攔截；只觸發按鈕，不自己判斷能不能換                                                                                        |
+| `features/annotation/guarded-read.ts`、`read-failure.ts`                        | 由 `annotation-list/` 搬到兩張頁面共用的位置，行為不變：登入結束時取消讀取；把錯誤分成找不到、無權限、失敗與等待                            |
+| `AW/annotation-workspace-cache.ts`                                              | 新建。頁籤關閉與失去角色時釋放快取，接進 `app/workspace-tabs/use-tab-cache-release.ts`                                                      |
+| 語言檔                                                                          | 新建 `annotationWorkspace`；和清單相同的字由 `annotationList` 移到 `common`（找不到、麵包屑、載入中、重試、已送出與已儲存），清單改讀那一份 |
 
 **覆蓋率清單 `answer-isolation` 的前端檔案**（`critical-coverage.json`，`system-design.md` §答案隔離的覆蓋率門檻）：
 
