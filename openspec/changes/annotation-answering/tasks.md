@@ -4,14 +4,14 @@
 
 ## 怎麼分工
 
-| 線   | 群組    | 只改這些                                                                                                                                    | 什麼時候開始                                 |
-| :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------- |
-|      | 1       | 核對與試驗；只留 1.2 的 `frontend-routes.mdx`                                                                                               | #1279、#1280、#1159、#1307、#1294 都合併之後 |
-| 後端 | 2、3、4 | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`scripts/`、`critical-coverage.json`、`CHANGELOG.md`、`frontend/src/api/generated/`      | 群組 1 之後，依序                            |
-| 前端 | 5       | `frontend/src/`（`api/generated/` 除外）、`scripts/check-component-reuse.mjs`、`design/system/design-gaps.md` 的一行                        | 群組 1 之後，依序                            |
-|      | 6       | 關卡，不改功能                                                                                                                              | 2 到 5 都完成之後                            |
-| 前端 | 7 到 11 | `frontend/src/`、`e2e/`、`frontend-routes.mdx`、`critical-coverage.json` 的前端清單、本 change 的 `style-map.json` 與 `ui-design.md` 的數值 | 關卡 6.1 通過之後，依序                      |
-|      | 12      | 不改功能，只檢查                                                                                                                            | 全部完成後                                   |
+| 線   | 群組    | 只改這些                                                                                                                                    | 什麼時候開始                                        |
+| :--- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------- |
+|      | 1       | 核對與試驗；只留 1.2 的 `frontend-routes.mdx`                                                                                               | #1279、#1280、#1159、#1307、#1294、#1320 都合併之後 |
+| 後端 | 2、3、4 | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`scripts/`、`critical-coverage.json`、`CHANGELOG.md`、`frontend/src/api/generated/`      | 群組 1 之後，依序                                   |
+| 前端 | 5       | `frontend/src/`（`api/generated/` 除外）、`scripts/check-component-reuse.mjs`、`design/system/design-gaps.md` 的一行                        | 群組 1 之後，依序                                   |
+|      | 6       | 關卡，不改功能                                                                                                                              | 2 到 5 都完成之後                                   |
+| 前端 | 7 到 11 | `frontend/src/`、`e2e/`、`frontend-routes.mdx`、`critical-coverage.json` 的前端清單、本 change 的 `style-map.json` 與 `ui-design.md` 的數值 | 關卡 6.1 通過之後，依序                             |
+|      | 12      | 不改功能，只檢查                                                                                                                            | 全部完成後                                          |
 
 一個 worktree，同時最多一位後端與一位前端。**可以同時做的只有：群組 2 到 4（後端）和群組 5（前端）。** 2.2 是 `[@dba]`，算在後端那一位的時間裡。其他都依序。兩條線各自以路徑 `git add`，不同時提交。每個群組一次做完、檢查通過就提交；**群組 5 與 8 例外：每個 task 的檢查通過就各自提交**，壞了可以退回那一個。
 
@@ -32,14 +32,14 @@
 
 ## 1. 認領時核對與先試的
 
-- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #778。**#1294、#1307**：規格 04-02 的 75 列、Q66 到 Q71（Q71 是 #1307 補的四條，變體寫在 S95、S104、S107、S109、S318）對 `specs/` 與 ui 的每一句字面，兩種語言。**#1279**：`TK/service/item_texts.py` 的 `content`、`TK/service/annotation_workspace.py` 的 `open` 與 `item`、`TK/schemas/annotation_workspace.py`、`AnnotationTaskRepository.find`、`DS/service/public_values.py` 的 `NumberText`、`BT/integration/task/test_annotation_workspace_isolation.py` 固定識別碼與種子的工具、`BT/unit/task/test_annotation_workspace_schemas.py`、`BT/lint/test_answer_isolation_paths.py`、`critical-coverage.json` 的 `answer-isolation`、`scripts/measure-annotation-reads.mjs`。**#1280**：外框多的三個欄位。**#1159**：清單登錄的固定允許無法判定（規劃叫 `alwaysOn`）與讀它的函式。**#1200**：`field_order[]`、`TK/service/dataset_update.py`、`DS/prepared_import.py`、`DS/repository/drafts.py` 現在的樣子（D11）。**#1258**：字典的五種形狀有沒有變。前四張有一張沒合併，或行為不同就停下回報；只有名稱不同時先改本文件。驗證：核對表在 #778；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-answering --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
+- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #778。**#1294、#1307、#1320**：規格 04-02 的 75 列、Q66 到 Q71 與 Q74（Q71 是 #1307 補的四條，變體寫在 S95、S104、S107、S109、S318）對 `specs/` 與 ui 的每一句字面，兩種語言。**#1279**：`TK/service/item_texts.py` 的 `content`、`TK/service/annotation_workspace.py` 的 `open` 與 `item`、`TK/schemas/annotation_workspace.py`、`AnnotationTaskRepository.find`、`DS/service/public_values.py` 的 `NumberText`、`BT/integration/task/test_annotation_workspace_isolation.py` 固定識別碼與種子的工具、`BT/unit/task/test_annotation_workspace_schemas.py`、`BT/lint/test_answer_isolation_paths.py`、`critical-coverage.json` 的 `answer-isolation`、`scripts/measure-annotation-reads.mjs`。**#1280**：外框多的三個欄位。**#1159**：清單登錄的固定允許無法判定（規劃叫 `alwaysOn`）與讀它的函式；空清單算有值的那一半（03-02-S276 到 S278）。**#1200**：`field_order[]`、`TK/service/dataset_update.py`、`DS/prepared_import.py`、`DS/repository/drafts.py` 現在的樣子（D11）。**#1258**：字典的五種形狀有沒有變。前四張有一張沒合併，或行為不同就停下回報；只有名稱不同時先改本文件。驗證：核對表在 #778；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-answering --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
 - [ ] 1.2 核對前端，補進同一則核對表：**#1159** 的 `LC/text-positions.ts`（`textLength`、`positionToIndex`、`indexToPosition`）是不是純函式、`PV/regression-slider.tsx` 的停點；**#1279** 的 `AW/annotation-workspace-view.tsx`、`question-card.tsx`、`use-annotation-workspace.ts`、`frontend/src/components/sample-content/`、語言檔 `annotationWorkspace`；**#1280** 的 `AW/use-sample-shortcuts.ts`；`PV/` 現在有哪些檔案，對 ui §搬到共用處的東西 的表。照 ui §常駐文件異動 先改 `docs/diagrams/architecture/frontend-routes.mdx`，標為規劃中。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answering/style-map.json --prototype-only`，量到不同時校正 `style-map.json` 與 `ui-design.md`。驗證：結束碼 0，輸出補進核對表；`pnpm check:specs` [@frontend-developer]
 - [ ] 1.3 **先試手指圈選**（D9）。用一段不提交的程式，把新增任務的原文接上選取改變的事件，以 Playwright 的裝置模擬（一種 iOS、一種 Android）與瀏覽器的手機模式：長按選字、拖兩端的把手、選字後直接點標籤、先點類型再選字。記下每一步的事件順序、最後一次選取改變到停住的時間、0.8 秒會不會在調整途中就算完成。手邊有真的手機就再試一次。驗證：結果寫進核對表，`git status --short` 沒有留下程式。**0.8 秒不可行，或兩種順序有一種做不到，停下回報**；沒有真的手機就寫明，留給 `acceptance.md` 的「沒有查到的」 [@frontend-developer]
 - [ ] 1.4 **先試匯入的記憶體**（D8）。用不提交的程式，在 `DS/prepared_import.py` 讀每一筆時只判斷形狀並累計，不寫進資料庫。照 2.5 的指令，在加上前後各量 `records370`、`columns1000` 與 `concurrent`（`--concurrent-mb 60`），另以不提交的案例量一個每筆都是 1 MiB 三元組、合計 200 MB 的檔案；兩種部署、每一種三次，取最高的。Lite 的記憶體超過上限時**不放寬、不必先問**，接著試 D8 的第二種做法（寫入之後、定版之前，分批讀回可公開的內容再算），再量一次。驗證：兩種做法（有試的）的最高值與選了哪一種，寫進核對表，2.3 照選定的做；`git status --short` 沒有留下程式。**第二種也超過時間或記憶體，或改動之前就超過，才停下回報**，附數字與 D8 的兩個選擇 [@backend-developer]
 
 ## 2. 後端：匯入時記下整欄的事實
 
-- [ ] 2.1 案例檔與純函式：新增 `BT/contracts/prefill_source_cases.json`，一例給幾筆紀錄、欄位用途與選了哪些輸出類型，期望每一欄的形狀、有沒有缺，與每一種由哪一欄預填；涵蓋 sd §測試 第一列的每一項；兩邊不同的（只有三元組沒有位置）寫明另一邊的答案。新增 `DS/column_facts.py`（`value_shape` 只判斷形狀、不建立整理過的內容；`classify_value` 才整理；`ColumnFactsScan`、`merge_facts`；缺值用 `DS/reading_rules.py` 的 `is_missing`；只留每一欄的狀態，不留值）。先寫失敗的 `BT/unit/dataset/test_column_facts.py`：「缺值與形狀的規則和瀏覽器相同」的事實那一半、一個與多個檔案、空的檔案、某個檔案沒有那一欄、合併的順序不影響、零筆的檔案略過、有一個檔案沒有紀錄時整個版本沒有、`value_shape` 和 `classify_value` 對全部案例的形狀相同、段落寫成字串或小數給 `-1`、多的子欄位不留。驗證：該檔與「後端檢查」通過（D1、D2） [@backend-developer]
+- [ ] 2.1 案例檔與純函式：新增 `BT/contracts/prefill_source_cases.json`，一例給幾筆紀錄、欄位用途與選了哪些輸出類型，期望每一欄的形狀、有沒有缺，與每一種由哪一欄預填；涵蓋 sd §測試 第一列的每一項；兩邊不同的（只有三元組沒有位置）寫明另一邊的答案；**空清單的案例**：有幾筆是、全部是（`empty` 而且每一筆都有值，對不到任何一種）、和 `null` 一起、在字串欄位裡、和另一個同形狀的欄位一起（全部是空清單的那一欄不搶）。新增 `DS/column_facts.py`（`value_shape` 只判斷形狀、不建立整理過的內容；`classify_value` 才整理；`ColumnFactsScan`、`merge_facts`；缺值用 `DS/reading_rules.py` 的 `is_missing`，**空清單除外、算有值**，`is_missing` 本身不改；只留每一欄的狀態，不留值）。先寫失敗的 `BT/unit/dataset/test_column_facts.py`：「缺值與形狀的規則和瀏覽器相同」的事實那一半、一個與多個檔案、空的檔案、某個檔案沒有那一欄、合併的順序不影響、零筆的檔案略過、有一個檔案沒有紀錄時整個版本沒有、`value_shape` 和 `classify_value` 對全部案例的形狀相同、段落寫成字串或小數給 `-1`、多的子欄位不留。驗證：該檔與「後端檢查」通過（D1、D2） [@backend-developer]
 - [ ] 2.2 欄位與遷移：`DS/models/import_batches.py` 加 `public_column_facts`；`backend/alembic/versions/` 一支新的遷移，接在當時最新的一版之後，兩種資料庫都用原生的加欄與減欄，**不用 batch 模式**。先寫失敗的 `BT/integration/dataset/test_column_facts_migration.py`：spec database-migration 的三個 Scenario（含每一個觸發器還在）與欄位說明。依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`，標記已落地與 Alembic revision；`config_payload` 的 `prefill_fields{}` 與 `annotation_record` 的五種形狀一起核對，前者由 3.2 落地。驗證：該檔與 `BT/integration/test_migrations.py`、`test_dataset_migration.py`、`test_db_comments_postgres.py` 兩輪；`pnpm check:er && pnpm check:specs`；「後端檢查」（等 2.1） [@dba]
 - [ ] 2.3 匯入與草稿：`DS/prepared_import.py`（`PreparedFile.column_facts`，只累計可公開的欄位；1.4 選了第二種做法時，改在 `DS/service/importing.py` 寫入之後、定版之前分批算）、`DS/service/importing.py` 的 `add_files`、`DS/repository/drafts.py` 的 `_COPIED_BATCH_COLUMNS` 與改成受保護的那一句 `UPDATE`、`DS/service/sealing.py`。先寫失敗的 `BT/integration/dataset/test_column_facts_stored.py`：「每個可公開欄位都有紀錄」「紀錄裡沒有受保護的欄位」「整欄紀錄和分類不同不得定版」「保留的批次帶著整欄的紀錄」、草稿的 `note` 改成受保護後紀錄也沒有它、定版後改不動。`#1295` 已合併時加「內容已刪除的版本」。驗證：該檔與 `BT/integration/dataset/` 全部兩輪，舊的斷言不改；「後端檢查」（等 2.2） [@backend-developer]
 - [ ] 2.4 讀的入口：`DS/repository/column_facts.py`（只選兩欄，不碰分類清單）、`DS/service/column_facts.py`（`version_column_facts`、`read_prefill`），由 `DS/service/__init__.py` 匯出。先在 2.3 的測試檔寫失敗的案例：跨檔合併、沒有紀錄的批次、**一個沒有紀錄的舊檔案加一個新檔案（整個版本沒有事實，不是錯誤）**、一個零筆的檔案加一個新檔案（照新檔案）、草稿與不存在的版本是程式錯誤。`critical-coverage.json` 的 `answer-isolation` 加三個檔；先在 `BT/lint/test_answer_isolation_paths.py` 寫失敗的「漏列讀內容的檔案時失敗」另一半（讀整欄紀錄的檔案）。驗證：兩輪、「後端檢查」、`node --test scripts/tests/check-critical-coverage.test.mjs`（等 2.3） [@backend-developer]
@@ -51,12 +51,12 @@
 - [ ] 3.1 哪一欄預填哪一種：`TK/prefill_sources.py`（`candidate_columns`、`prefill_sources`），照 sd 的五步，只看清單登錄的形狀與 `entitySource`。先寫失敗的 `BT/unit/task/test_prefill_source_cases.py`，跑 2.1 的全部案例；另驗宣告的欄位：輸出、沒有用途、空字串、不存在、不可公開、形狀不符、物件陣列而沒有宣告、宣告了別的輸出類型時不理它。驗證：該檔與「後端檢查」（D2） [@backend-developer]
 - [ ] 3.2 宣告的預填欄位原樣保留：`TK/task_settings_rules.py` 的 `StoredSettings.prefill_fields`、`TK/service/task_create_payload.py` 的 `build_config_payload`、`TK/service/settings_update.py` 與其他每一條會寫新設定版本的路；#1200 已合併時含 `TK/service/dataset_update.py`，還沒合併時在 #1200 留言交代（D11）。先寫失敗的 `BT/integration/task/test_prefill_fields_kept.py`：spec task-settings 的三個 Scenario，與上傳的設定檔寫了它時被拒絕。驗證：該檔、`BT/integration/task/test_task_basic_info_update.py`、`test_task_label_config_update.py`、`test_task_sampling_update.py`、`test_task_settings_read.py` 兩輪；「後端檢查」（等 3.1） [@backend-developer]
 - [ ] 3.3 外框的設定：`TK/workspace_settings.py` 的 `workspace_outputs`、`TK/schemas/annotation_workspace.py`、`AnnotationWorkspaceService.open`。先寫失敗的 `BT/unit/task/test_workspace_settings.py`（「缺少必要的設定」每一種、「選填的缺了照常」、固定允許的三種、帶記號的鍵都不見、log 有設定版本與原因代碼而沒有內容），改 `BT/unit/task/test_annotation_workspace_schemas.py` 的名單（外框加兩個 Scenario 的欄位），在 `BT/integration/task/test_annotation_workspace_frame.py` 加「每一種輸出類型只給登錄的設定」「設定不完整時的外框」。同一次跑 `pnpm api:sync`，產生的檔案一起提交。驗證：兩輪；`cd backend && uv run pytest tests/unit/test_openapi.py tests/unit/test_openapi_components.py`；`pnpm --filter frontend typecheck`；「後端檢查」（等 3.2） [@backend-developer]
-- [ ] 3.4 一筆題目的預填：`TK/service/item_texts.py` 的 `content` 改成 `answering`，`AnnotationTaskRepository.find` 多回資料集版本，`AnnotationWorkspaceService.item`，`prefills` 的 schema。先寫失敗的 `BT/integration/task/test_workspace_prefill.py`，都經真的匯入與路由：`[04-02-S133]`、`[04-02-S134]`、`[04-02-S135]`、`[04-02-S136]`、`[04-02-S137]`、`[04-02-S366]`、「八種形狀都帶得進」「對不準就不帶入」「少一筆就整欄不預填」的兩種、「以前匯入的資料集」「舊檔案和新檔案在同一個版本」（`200`，不是 `500`）「只給列出的內容」「存著的資料壞了」、沒有位置的三元組給 `null`；以 SQL 監聽確認沒有來源的欄位沒被點名、不讀受保護的表與分類清單、比 #1279 最多多一句、句數不隨資料集大小改變。#1279 的「題目裡完全沒有的」照新的 spec 改成「沒有拿來預填的輸出欄位」。驗證：該檔與 `BT/integration/task/test_annotation_workspace_item.py` 兩輪；「後端檢查」（等 3.3） [@backend-developer]
+- [ ] 3.4 一筆題目的預填：`TK/service/item_texts.py` 的 `content` 改成 `answering`，`AnnotationTaskRepository.find` 多回資料集版本，`AnnotationWorkspaceService.item`，`prefills` 的 schema。先寫失敗的 `BT/integration/task/test_workspace_prefill.py`，都經真的匯入與路由：`[04-02-S133]`、`[04-02-S134]`、`[04-02-S135]`、`[04-02-S136]`、`[04-02-S137]`、`[04-02-S366]`、「八種形狀都帶得進」「對不準就不帶入」「少一筆就整欄不預填」的三種、「空清單怎樣算」（四種，`empty` 的內容固定；宣告的欄位也驗）、「純模式不給編實體」四種的回應、「以前匯入的資料集」「舊檔案和新檔案在同一個版本」（`200`，不是 `500`）「只給列出的內容」「存著的資料壞了」、沒有位置的三元組給 `null`；以 SQL 監聽確認沒有來源的欄位沒被點名、不讀受保護的表與分類清單、比 #1279 最多多一句、句數不隨資料集大小改變。#1279 的「題目裡完全沒有的」照新的 spec 改成「沒有拿來預填的輸出欄位」。驗證：該檔與 `BT/integration/task/test_annotation_workspace_item.py` 兩輪；「後端檢查」（等 3.3） [@backend-developer]
 - [ ] 3.5 重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致，逐欄核對兩個回應。`critical-coverage.json` 的 `answer-isolation` 加 `TK/prefill_sources.py`、`TK/workspace_settings.py`。驗證：`pnpm api:sync` 之後沒有新的差異；`BT/integration/test_exported_document.py` 兩輪；`pnpm --filter frontend typecheck`；`node --test scripts/tests/check-critical-coverage.test.mjs`；「後端檢查」（等 3.4） [@backend-developer]
 
 ## 4. 後端：隔離、輸出類型與回應大小
 
-- [ ] 4.1 隔離。先寫失敗的 `BT/integration/task/test_workspace_prefill_isolation.py`：`[04-02-S147]`、`[03-02-S254]` 的預填那一部分、「只差受保護內容的兩份資料集」（有預填、少一筆、宣告的欄位三種任務；每一筆、兩種語言、兼任專案負責人；**比對前不得排序**）、「比對真的抓得到」（常駐的兩個反例，不改產品的程式）、「沒有預填的回應都相同」的六種（每一種的每個變體各讀一次，含一個舊檔案加一個新檔案）、「每一筆的幾種預填相同」；`BT/integration/test_dataset_leak_scan.py` 的受派標記員改用有預填的任務，不加例外。驗證：兩輪與「後端檢查」（D7；等 3.5） [@backend-developer]
+- [ ] 4.1 隔離。先寫失敗的 `BT/integration/task/test_workspace_prefill_isolation.py`：`[04-02-S147]`、`[03-02-S254]` 的預填那一部分、「只差受保護內容的兩份資料集」（有預填、少一筆、宣告的欄位三種任務；每一筆、兩種語言、兼任專案負責人；**比對前不得排序**）、「比對真的抓得到」（常駐的兩個反例，不改產品的程式）、「沒有預填的回應都相同」的六種（每一種的每個變體各讀一次，含一個舊檔案加一個新檔案）、「每一筆的幾種預填相同」（含空清單，只差切分的兩筆空清單逐字相同）；`BT/integration/test_dataset_leak_scan.py` 的受派標記員改用有預填的任務，不加例外。驗證：兩輪與「後端檢查」（D7；等 3.5） [@backend-developer]
 - [ ] 4.2 不依輸出類型的名稱：先寫失敗的 `BT/integration/task/test_workspace_new_output_type.py`（清單多一種虛構的、沿用既有的互動種類與形狀，外框與預填都有它）與 `BT/lint/test_answering_no_type_names.py`（本單新增的後端檔案、`AW/` 與 `AC/`，字串常數不得等於任何輸出類型的鍵。`free_text` 也是互動種類：只有 `AW/answering/output-controls.tsx` 可以寫八種互動種類，而且只能當查表的鍵。**反例都要失敗**：別的檔案寫 `"free_text"`；拿 `key` 和 `"free_text"` 比，寫在別的檔案與寫在查表的檔案各一；資料夾還不存在時不算失敗，群組 9 再確認掃到檔案）。驗證：前者兩輪；「後端檢查」（D6；等 4.1） [@backend-developer]
 - [ ] 4.3 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」，併到 #1279 的節底下；`error-codes.mdx` 確認不必改。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；`pnpm api:sync` 後那三處 `git status --porcelain` 沒有輸出；「後端檢查」（等 4.2） [@backend-developer]
 - [ ] 4.4 **量一筆 1 MiB。** `scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加「一筆 1 MiB 的預填」：幾乎全是只有空字串的三元組，資料集 10 筆與 200,000 筆。先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端限 1 GB、2 顆 CPU，主機閒置，兩種資料庫各量，記下時間、回應大小與記憶體高點，寫進 PR，並校正 `api-contract.md` §大小 的「算出來的」。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；兩次結束碼 0。**回應超過 10 MiB，或任何一次超過 PostgreSQL 5 秒、SQLite 10 秒，停下回報，不進關卡**（D8；等 4.3） [@backend-developer]
@@ -78,7 +78,7 @@
 ## 7. 前端：答案的規則（還沒有畫面）
 
 - [ ] 7.1 兩邊的對應相同：先寫 `frontend/src/features/task-management/task-new/dataset/prefill-source-cases.test.ts`（「和新增任務的對應相同」），讀 `backend/tests/contracts/prefill_source_cases.json` 跑全部案例，照標明的例外比對。預期不改產品程式就通過；不通過時先判斷是案例寫錯還是兩邊真的不同，真的不同就停下回報。另做一次暫時改掉一邊的規則、確認測試會紅，不提交。驗證：該檔與「前端檢查」（D2） [@frontend-developer]
-- [ ] 7.2 答案的形狀與預填：`AW/answering/answer-values.ts`（控制項的值與字典五種形狀互換）、`AW/answering/read-prefill.ts`（七種 `shape` 變成起始值，加沒帶入的清單與個數）。先寫失敗的同名測試：`[04-02-S112]`、`[04-02-S300]`、sd §畫面用這些資料時要守的 的每一列、「兩種輸出類型合成一句」的個數、「不認得的關係類型」「選得太多」「起訖顛倒與小於 0」、互換之後不變、沒有的位置不放鍵、位置照字元。驗證：`cd frontend && pnpm exec vitest run src/features/annotation/annotation-workspace/answering` 與「前端檢查」（等 7.1） [@frontend-developer]
+- [ ] 7.2 答案的形狀與預填：`AW/answering/answer-values.ts`（控制項的值與字典五種形狀互換）、`AW/answering/read-prefill.ts`（八種 `shape` 變成起始值，`empty` 是空白、個數不加，加沒帶入的清單與個數）。先寫失敗的同名測試：`[04-02-S112]`、`[04-02-S300]`、sd §畫面用這些資料時要守的 的每一列、「兩種輸出類型合成一句」的個數、「不認得的關係類型」「選得太多」「起訖顛倒與小於 0」、互換之後不變、沒有的位置不放鍵、位置照字元。驗證：`cd frontend && pnpm exec vitest run src/features/annotation/annotation-workspace/answering` 與「前端檢查」（等 7.1） [@frontend-developer]
 - [ ] 7.3 狀態與整筆答案：`AW/answering/answer-check.ts`、`AW/answering/use-item-answer.ts`。先寫失敗的同名測試：`[04-02-S102]`（五種句子）、`[04-02-S103]`、「每一種怎樣算已作答」、「重新讀取不蓋掉已改的」、取消「無法判定」後照預填重新開始、一塊的改變不動到別塊、答案完全由 `use-item-answer` 拿得到。`read-prefill.ts`、`answer-values.ts` 加進 `critical-coverage.json` 的 `answer-isolation` 前端清單。驗證：同 7.2，加 `node --test scripts/tests/check-critical-coverage.test.mjs`（D5；等 7.2） [@frontend-developer]
 
 ## 8. 前端：共用控制項加上工作區的行為
@@ -89,7 +89,7 @@
 - [ ] 8.2 評分：`AC/regression-slider.tsx`、`score-control.tsx` 的 `unscored`、`cleared`、`error`，以及「有沒有動過」。先寫失敗的測試：`[04-02-S87]`、`[04-02-S88]`、`[04-02-S90]`、`[04-02-S91]`、`[04-02-S92]`、`[04-02-S93]`、`[04-02-S94]`、`[04-02-S316]`；範圍不看級距；小標與錯誤連到滑桿與輸入框。驗證：上面的指令（等 8.1） [@frontend-developer]
 - [ ] 8.3 圈範圍與實體：`AC/sequence-control.tsx`、`entity-control.tsx`、`use-entity-marks.ts`、`span-rejection.tsx` 的 `refuseOverlap`、`overlapMessage`、`snapNotice`。先寫失敗的測試：`[04-02-S96]`、`[04-02-S97]`、`[04-02-S98]`、`[04-02-S99]`、`[04-02-S100]`、`[04-02-S101]`、`[04-02-S105]`、`[04-02-S292]`、`[04-02-S306]`、`[04-02-S319]`、`[04-02-S320]`；拒絕訊息裡長的文字只寫前 30 個字。驗證：上面的指令（等 8.2） [@frontend-developer]
 - [ ] 8.4 鍵盤與手指圈選：`AC/span-text.tsx` 的 `keyboardSelect`、`touchSettle`，超過 300 行時把游標與計時各搬成 `AC/use-span-cursor.ts`、`AC/use-touch-settle.ts`；照 1.3 量到的順序做。先寫失敗的測試（假的時鐘）：「手指停住就算選好」「滑鼠不必等」「鍵盤的取消與換筆」、換筆與勾「無法判定」時取消計時、方向鍵、`Shift`、`Home`、`End`、`Enter`、`Esc`、不攔 `Alt`、一次只在一段、游標不停在一個字元中間（😀）；上下與行首行尾要看實際的折行，由 10.3 在瀏覽器裡證明。驗證：上面的指令（D9；等 8.3） [@frontend-developer]
-- [ ] 8.5 三元組與整合：`AC/relation-builder.tsx`、`relation-triples.ts`（主體與客體可以沒有位置）、`relation-control.tsx`、`entity-relation-control.tsx` 的 `duplicateMessage`、`cascadeMessage`、`framed`、`onAnnounce`。先寫失敗的測試：`[04-02-S106]`、`[04-02-S108]`、`[04-02-S109]`、`[04-02-S110]`、`[04-02-S111]`、`[04-02-S113]`、`[04-02-S318]`（三種，含整合模式）；S109 含整合模式的三種與兩種語言；「選取不是既有實體」「沒有位置的一端不算用到」「再圈一次時選定的類型不變」、重複時比合併鍵、「焦點與朗讀」。驗證：上面的指令（等 8.4） [@frontend-developer]
+- [ ] 8.5 三元組與整合：`AC/relation-builder.tsx`、`relation-triples.ts`（主體與客體可以沒有位置）、`relation-control.tsx`、`entity-relation-control.tsx` 的 `duplicateMessage`、`cascadeMessage`、`framed`、`onAnnounce`。先寫失敗的測試：純模式的控制項與沒有實體的那一句（S106 由 10.5 主責）、`[04-02-S108]`、`[04-02-S109]`、`[04-02-S110]`、`[04-02-S111]`、`[04-02-S113]`、`[04-02-S318]`（四種，含整合模式；滑鼠、鍵盤、手指與兩種語言，部分重疊時圈選一完成就拒絕）；S109 五種、兩種語言；「選取不是既有實體」「沒有位置的一端不算用到」「再圈一次時選定的類型不變」、重複時比合併鍵、「焦點與朗讀」。驗證：上面的指令（等 8.4） [@frontend-developer]
 - [ ] 8.6 自由文本與無法判定：`AC/free-text-control.tsx` 的 `limitMessage`、`counter`（字數用 `text-positions.ts`），`AC/bypass-tick.tsx` 的 `ruled`，各控制項的 `headingLevel`。先寫失敗的測試：`[04-02-S114]`、`[04-02-S115]`（打字、貼上、輸入法選字三種）、「勾了只清空那一塊」、自由文本勾「無法判定」時題目讀得到、整合時兩個勾選。驗證：上面的指令；重跑 5.5 的 (a)、(b)、(c)，既有的斷言仍然一個都沒改，(c) 只多長標籤那一處（等 8.5） [@frontend-developer]
 
 ## 9. 前端：接進標記工作區
@@ -101,11 +101,11 @@
 
 ## 10. E2E
 
-- [ ] 10.1 準備資料：新增 `e2e/shared/annotation-answering.ts`，以產品的操作建立並發布八種輸出類型、配對、有預填與少一筆的任務；`e2e/shared/annotation-workspace-page.ts` 加圈選（滑鼠、鍵盤、手指）與各控制項的操作；`e2e/shared/task_db.py` 只加「宣告預填欄位」，只對草稿、防護不變。驗證：每一種各建一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
+- [ ] 10.1 準備資料：新增 `e2e/shared/annotation-answering.ts`，以產品的操作建立並發布八種輸出類型、配對、有預填、少一筆與有空清單的任務；`e2e/shared/annotation-workspace-page.ts` 加圈選（滑鼠、鍵盤、手指）與各控制項的操作；`e2e/shared/task_db.py` 只加「宣告預填欄位」，只對草稿、防護不變。驗證：每一種各建一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
 - [ ] 10.2 新增 `e2e/annotation/annotation-answering-controls.spec.ts`：`[04-02-S83]`、`[04-02-S84]`（1440 與 375）、`[04-02-S86]`（量到 100 毫秒內）。驗證：以自己的埠、`--repeat-each=3` 通過（等 10.1） [@frontend-developer]
-- [ ] 10.3 新增 `e2e/annotation/annotation-answering-spans.spec.ts`，都用真的拖曳：`[04-02-S95]`、`[04-02-S104]`、`[04-02-S290]`、`[04-02-S298]`、`[04-02-S307]`、`[04-02-S373]`；S95 與 S104 的滑鼠、鍵盤、手指三種都在主責的那一則裡，手指用裝置模擬。另加「折成好幾行的文字」：上、下、`Home`、`End` 依畫面上的行移動。驗證：同 10.2（等 10.2） [@frontend-developer]
+- [ ] 10.3 新增 `e2e/annotation/annotation-answering-spans.spec.ts`，都用真的拖曳：`[04-02-S95]`、`[04-02-S104]`、`[04-02-S290]`、`[04-02-S298]`、`[04-02-S307]`、`[04-02-S373]`；S95 的三種與 S104 的四種方式（含手指停住 0.8 秒與提早點類型）都在主責的那一則裡，手指用裝置模擬。另加「折成好幾行的文字」：上、下、`Home`、`End` 依畫面上的行移動。驗證：同 10.2（等 10.2） [@frontend-developer]
 - [ ] 10.4 新增 `e2e/annotation/annotation-answering-relations.spec.ts`：`[04-02-S107]`（四種，含全程只用鍵盤；兩種語言）、整合區塊刪除實體。驗證：同 10.2（等 10.3） [@frontend-developer]
-- [ ] 10.5 新增 `e2e/annotation/annotation-answering-prefill.spec.ts`：`[04-02-S146]`、`[04-02-S385]`（兩種，缺值的那一筆指派給別人）、「宣告欄位用途是背景參考就載入」的畫面、「受保護的資料不在預填裡」（畫面、網址與瀏覽器儲存都沒有記號）。驗證：同 10.2（等 10.4） [@frontend-developer]
+- [ ] 10.5 新增 `e2e/annotation/annotation-answering-prefill.spec.ts`：`[04-02-S106]`（四種，兩種語言）、`[04-02-S146]`（四種，空清單的不算已作答）、`[04-02-S385]`（三種，不同的那一筆指派給別人）、「宣告欄位用途是背景參考就載入」的畫面、「受保護的資料不在預填裡」（畫面、網址與瀏覽器儲存都沒有記號）。驗證：同 10.2（等 10.4） [@frontend-developer]
 - [ ] 10.6 新增 `e2e/annotation/annotation-answering-layout.spec.ts`：`[04-02-S01]`（從 #1279 的測試移過來，加上作答那一半）；「很長的名稱在手機」；375、768、1024、1440 整頁不左右滑，八種都按得到。驗證：同 10.2；`e2e/annotation/` 全部以自己的埠通過（等 10.5） [@frontend-developer]
 
 ## 11. 原型對照與第二次審查
@@ -131,7 +131,7 @@
 | 前端             | 8.1  | S81、S82、S85                                                  |    3 |
 | 前端             | 8.2  | S87、S88、S90、S91、S92＊、S93、S94、S316                      |    8 |
 | 前端             | 8.3  | S96、S97、S98、S99、S100、S101＊、S105、S292、S306、S319、S320 |   11 |
-| 前端             | 8.5  | S106、S108、S109、S110＊、S111、S113＊、S318                   |    7 |
+| 前端             | 8.5  | S108、S109、S110＊、S111、S113＊、S318                         |    6 |
 | 前端             | 8.6  | S114、S115                                                     |    2 |
 | 前端             | 9.1  | S73、S74、S75＊、S76、S78、S79、S80、S322                      |    8 |
 | 前端             | 9.2  | S37、S71、S72、S77、S145                                       |    5 |
@@ -139,26 +139,28 @@
 | E2E              | 10.2 | S83、S84、S86                                                  |    3 |
 | E2E              | 10.3 | S95、S104、S290、S298、S307、S373                              |    6 |
 | E2E              | 10.4 | S107                                                           |    1 |
-| E2E              | 10.5 | S146＊、S385                                                   |    2 |
+| E2E              | 10.5 | S106、S146＊、S385                                             |    3 |
 
 剩下的由誰驗：
 
 | 編號                      | 剩下的               | 接手        |
 | :------------------------ | :------------------- | :---------- |
-| S75、S89、S92、S102、S103 | 按下送出被擋與提示   | #779        |
-| S110、S146、S317、S321    | 送得出去，存下的值   | #779        |
-| S133、S135                | 輸入是對話串的畫面   | #779        |
+| S75、S89、S92、S102、S103 | 按下送出被擋與提示   | #1317       |
+| S110、S146、S317、S321    | 送得出去，存下的值   | #1317       |
+| S133、S135                | 輸入是對話串的畫面   | #1318       |
 | S101                      | 一致性計算；差異比對 | #784；#1229 |
 | S113                      | 前後兩筆的差異       | #781        |
 
-不計入 75 條、一起驗的：S01 的作答（10.6）、S05 缺少必要內容的畫面（9.4，按下送出仍由 #779 驗）、03-02-S254 的預填那一部分（4.1）。
+不計入 75 條、一起驗的：S01 的作答（10.6）、S05 缺少必要內容的畫面（9.4，按下送出仍由 #1317 驗）、03-02-S254 的預填那一部分（4.1）。
 
 ## Workflow follow-up
 
 - `acceptance-verifier` 覆蓋 75 條：62 條完整、13 條「部分驗證」，另記上面三項。兩個量測的數字與 `coverage` 的實測值貼進 `acceptance.md`；手指圈選沒有用真的手機試過時，寫進「沒有查到的」。
-- `ops` 更新 `scenario-ledger.json`：62 條與 S01 結清；部分的 13 條指向上面的接手單。#779 會超過 75 條，它規劃時依 Size gate 拆單後再改一次帳本。
+- `ops` 更新 `scenario-ledger.json`：62 條與 S01 結清；部分的 13 條指向上面的接手單。
 - `ops` 在接手的 issue 加移交清單：
-  - #779：拿掉「還不能儲存」與「這一項要在對話串上標記」兩句；`use-item-answer.ts` 有整筆答案、`answer-check.ts` 有每一塊的狀態與句子；理由欄與整合時的連帶；只讀的樣子見 ui §畫面狀態；草稿讀回來時代替預填；換筆與切頁籤前的提醒；對話串與可摺疊的「原始 JSON（尚未設定對話串欄位）」；送出時在自己的寫入裡用 `workspace_outputs` 擋設定不完整
+  - #1317：拿掉「還不能儲存」那一句；`use-item-answer.ts` 有整筆答案、`answer-check.ts` 有每一塊的狀態與句子；理由欄與整合時的連帶；草稿讀回來時代替預填；換筆與關頁籤時的保留與提醒；送出時在自己的寫入裡用 `workspace_outputs` 擋設定不完整
+  - #1318：拿掉「這一項要在對話串上標記」那一句；對話串與 `DialogueThread`；可摺疊的「原始 JSON（尚未設定對話串欄位）」；S133、S135 的畫面
+  - #1319：只讀的樣子見 ui §畫面狀態
   - #1228：同一組控制項，初始值經 `answer-values.ts` 從受審的答案來，不用預填
   - #781：S113；#784、#1229：S101
 - 歸檔前 #1279、#1280、#1159 要先歸檔；從主規格重新複製本單改過的條文，`frontend-i18n` 另要對 #1200 的版本。
