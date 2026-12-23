@@ -30,6 +30,7 @@ import { SampleColumn } from "./sample-column";
 import { SampleNavigation } from "./sample-navigation";
 import type { AnnotationWorkspaceModel } from "./use-annotation-workspace";
 import type { AnswerWrites } from "./submission/use-answer-writes";
+import { useScrollRoom } from "./use-scroll-room";
 import { useSampleShortcuts, type SampleShortcut } from "./use-sample-shortcuts";
 import { useStickyTops } from "./use-sticky-tops";
 import {
@@ -288,6 +289,7 @@ export function AnnotationWorkspaceView({ model, leaving }: AnnotationWorkspaceV
   const ask = useWorkspaceFocus(screen, { root, title, question });
   const wasOpen = useWasOpen(screen.kind);
   useStickyTops(root, bar);
+  useScrollRoom(bar, "top");
   useSampleShortcuts(buttons);
   useLedOn(screen, model.ledTo, ask);
 

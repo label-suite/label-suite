@@ -90,7 +90,7 @@ function MarkedBlock({ name, faults, children }: MarkedBlockProps) {
       data-fault={isMarked ? "" : undefined}
       aria-describedby={words.length === 0 ? undefined : id}
       className={cn(
-        "flex min-w-0 scroll-mt-[calc(var(--ws-head)+var(--space-2xl))] scroll-mb-40 flex-col gap-3",
+        "flex min-w-0 flex-col gap-3",
         isFramed && "rounded-(--radius-md) outline-2 outline-offset-8 outline-error",
       )}
     >

@@ -18,6 +18,7 @@ import {
 } from "../shared/annotation-answering.ts";
 import {
   DESKTOP,
+  PHONE,
   infoCard,
   listAddress,
   listTable,
@@ -33,6 +34,7 @@ import {
   SAVED_AT,
   TRIPLE_STEPS,
   actionNote,
+  actionRow,
   annotationCard,
   answerBlock,
   bypassTick,
@@ -539,4 +541,31 @@ test("配對與另外兩種: marks in both texts, a tree and two scores, bypasse
   // Closing the tab with nothing unsaved asks nothing.
   await closeTab(own, `標記 ${task.name}`);
   await expectTitles(own, ["儀表板"]);
+});
+
+test("打字的欄位看得到: on a phone whose keyboard is open the last reason is between the two bars while it is written", async ({
+  browser,
+  page,
+}) => {
+  const { task, team } = await answeringTask(page, {
+    name: "手機的理由",
+    outputs: [OUTPUTS.singleLabel, OUTPUTS.entity, OUTPUTS.freeText],
+    records: questions(2),
+  });
+  const { page: own } = await signedInPerson(browser, team.annotators[0]!, PHONE);
+  const [item] = await readOwnItems(own, { taskId: task.id });
+  await openToAnswer(own, workspaceAddress({ taskId: task.id }, item!.datasetItemId));
+  const last = answerBlock(own, "自由文字");
+  await bypassTick(last).click();
+  // The keyboard takes the lower part of the screen; no journey can open a real one.
+  await own.setViewportSize({ width: PHONE.width, height: PHONE.height - 300 });
+  await reasonBox(last).focus();
+  await reasonBox(last).pressSequentially("看不出來");
+
+  const row = await actionRow(own).boundingBox();
+  const navigation = await own.getByTestId("ws-sample-nav").boundingBox();
+  const field = await reasonBox(last).boundingBox();
+  if (row === null || navigation === null || field === null) throw new Error("not drawn");
+  expect(field.y + field.height).toBeLessThanOrEqual(row.y);
+  expect(field.y).toBeGreaterThanOrEqual(navigation.y + navigation.height);
 });

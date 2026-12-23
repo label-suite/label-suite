@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Save } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +8,7 @@ import { formatLocalMonthDayTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 import { ACTION_PLACE } from "../dimensions";
+import { useScrollRoom } from "../use-scroll-room";
 import type { AnswerWrite } from "./unsaved-answers";
 
 /** What the row says of the item: nothing is stored, he changed something, or when it was stored. */
@@ -77,11 +78,14 @@ export function ActionRow(props: ActionRowProps) {
   const { state, writing, note, saveOff = false, submitOff = false, onPress, buttons } = props;
   const { t } = useTranslation("annotationWorkspace");
   const id = useId();
+  const row = useRef<HTMLElement>(null);
+  useScrollRoom(row, "bottom");
   const noteId = note === null ? undefined : `${id}-note`;
   const stateId = `${id}-state`;
   const isBusy = writing !== null;
   return (
     <section
+      ref={row}
       aria-label={t("actions.region")}
       data-testid="ws-action-row"
       className={cn(

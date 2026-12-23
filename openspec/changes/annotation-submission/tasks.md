@@ -113,7 +113,7 @@
 
 ## 10. 原型對照與第二次審查
 
-- [ ] 10.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異。量不到的照 ui §版面與控制項對照 與 §操作列 的表逐格看，1470 與 390、淺色與深色、中文與英文，含 N11、N12 折成幾行。手機鍵盤彈出時用裝置模擬看，沒有真的手機就記下「沒有驗」。驗證：結束碼與輸出回報 [@frontend-developer]
+- [x] 10.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異。量不到的照 ui §版面與控制項對照 與 §操作列 的表逐格看，1470 與 390、淺色與深色、中文與英文，含 N11、N12 折成幾行。手機鍵盤彈出時用裝置模擬看，沒有真的手機就記下「沒有驗」。驗證：結束碼與輸出回報 [@frontend-developer]
 - [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看：說「已儲存」時是不是真的寫了、沒存的內容會不會跑到別筆或下一個人、上一輪的內容、晚到的回應、只能看時有沒有漏掉能改的地方、焦點。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D9） [@frontend-developer]
 
 ## 11. 整體檢查
