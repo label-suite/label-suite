@@ -105,11 +105,14 @@
   "itemCount": 10,
   "submittedCount": 4,
   "guidelineText": "先讀完整則評論，再判斷。",
-  "currentItem": { "datasetItemId": "e3f0c2a7-94d1-4b6e-a7f8-10c5d2b86f43", "position": 10 }
+  "currentItem": { "datasetItemId": "e3f0c2a7-94d1-4b6e-a7f8-10c5d2b86f43", "position": 10 },
+  "guidelineId": "7a1d9e44-3c0b-4f7e-9d52-b8e6f1c02a93",
+  "guidelineFiles": [],
+  "guidelineConfirmationRequired": false
 }
 ```
 
-項目對時：`"itemNames": ["前提", ""]`，第二段的小標退回它的欄位名稱。設定不完整時：`"outputTypes": []`，其他欄位照常。
+最後三個欄位來自 #1280，本單不改。項目對時：`"itemNames": ["前提", ""]`，第二段的小標退回它的欄位名稱。設定不完整時：`"outputTypes": []`，其他欄位照常。
 
 ### 欄位遮蔽
 
@@ -231,7 +234,7 @@
 - 一欄對到兩種輸出類型，或兩欄對到同一種
 - 宣告的預填欄位用途是輸出、沒有用途、不存在或不可公開
 - 輸入是物件陣列，而實體或關係沒有宣告預填欄位
-- 資料集在本單之前匯入，平台沒有整欄的事實
+- 資料集有任何一個檔案在本單之前匯入，平台沒有它的整欄事實
 
 有沒有預填由整份資料集與凍結的設定決定，和是哪一筆、誰來讀無關。所以同一次執行裡，**每一筆的 `prefills` 都是同樣幾種輸出類型**。畫面也不說明，只是空白的控制項。
 
