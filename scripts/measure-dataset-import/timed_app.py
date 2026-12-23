@@ -86,6 +86,7 @@ def _line(key: str, marks: dict[str, Any]) -> str:
             "write": between("write_start", "write_end"),
             "hold": between("first_write_end", "commit_end") if wrote else None,
             "backend": between("received", "responded"),
+            "backendSpan": [marks.get("received"), marks.get("responded")],
         }
     )
 

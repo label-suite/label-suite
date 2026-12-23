@@ -183,13 +183,15 @@ function judgeTwoImports(tier, one, over) {
  * the second writer waits, but not for longer than the platform lets it.
  */
 function judgeCreateAndChange(tier, name, one, over) {
-  const { sends = [], readsAtOnce } = one;
+  const { sends = [], workedOnAtOnce } = one;
   if (sends.length !== 2) return [`${name}: ${sends.length} of 2 requests measured`];
   const found = sends.flatMap((send) =>
     judgeSend(tier, `${name}: the ${send.what}`, send, over, send.what === "change" ? 200 : 201),
   );
-  if (readsAtOnce !== LIMITS.readsAtOnce)
-    found.push(`${name}: ${readsAtOnce} imports read at once, expected ${LIMITS.readsAtOnce}`);
+  // From the first part received to the answer; that two files are read at once is what
+  // `readDuringImports` shows.
+  if (workedOnAtOnce !== 2)
+    found.push(`${name}: ${workedOnAtOnce} requests in the back end at once, expected 2`);
   return [...found, ...judgePolls(name, one.polls ?? [])];
 }
 
@@ -727,8 +729,8 @@ async function append(stack, dir, path, headers, added) {
 }
 
 /**
- * How much later the change starts. It is half as large, so sent together it has read its file
- * before the other upload has ended, and the two would not read at once.
+ * How much later the change starts. It is half as large, so it comes in the middle of the other
+ * and not first.
  */
 const HEAD_START_MS = 5_000;
 
@@ -747,8 +749,8 @@ async function createAndChange(stack, dir, path, headers, { base, half }, baseBl
       { what: "creation", ...creation },
     ];
     const sends = withTimings(stack, answers);
-    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
-    return { sends, polls, readsAtOnce };
+    const workedOnAtOnce = mostAtOnce(sends.map(({ backendSpan }) => backendSpan));
+    return { sends, polls, workedOnAtOnce };
   });
 }
 
@@ -837,8 +839,9 @@ function printCase(name, one) {
     const slowest = Math.max(...mine.map((poll) => poll.seconds));
     console.log(`  ${what}: ${mine.length} reads, slowest ${cell(slowest)} s`);
   }
-  if (["concurrent", "createAndChange"].includes(name))
-    console.log(`  imports reading at once: ${one.readsAtOnce}`);
+  if (name === "concurrent") console.log(`  imports reading at once: ${one.readsAtOnce}`);
+  if (name === "createAndChange")
+    console.log(`  requests in the back end at once: ${one.workedOnAtOnce}`);
 }
 
 async function measureCase(stack, dir, name, concurrentMb) {
