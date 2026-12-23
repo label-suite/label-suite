@@ -52,7 +52,7 @@ describe("analyzeDatasetBytes", () => {
     expect(outcome.status === "accepted" && outcome.summary.source).toBeNull();
   });
 
-  it("[03-02-S263] says which limit the file is over, before comparing its columns", () => {
+  it("超過資料集上限時擋下那一個檔案: says which limit the file is over, before comparing its columns", () => {
     const limits = { maxColumns: 2, maxRecordBytes: 20 };
     const run = (value: unknown, append: AppendContext | null = null) =>
       analyzeDatasetText(JSON.stringify(value), { append, sourcePath: null, limits });

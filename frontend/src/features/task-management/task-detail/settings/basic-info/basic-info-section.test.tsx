@@ -423,7 +423,7 @@ describe("a draft without a dataset", () => {
     fieldOrder: ["message", "source"],
   });
 
-  it("[03-03-S368] 沒有資料集的草稿可以補上: the note, the files, their classification, and nothing left to do", async () => {
+  it("沒有資料集的草稿可以補上: the note, the files, their classification, and nothing left to do", async () => {
     const { user, edit, upload } = renderBasics({ detail: stored, dataset: [null] });
     await edit();
     expect(
