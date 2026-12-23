@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-03 回報管理
 
-:badge[已定案]{variant="success"} :badge[變更 #1160]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1160"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1300]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1300"} :badge[系統管理]{variant="neutral"}
 
 > 來源：[#1069](https://github.com/label-suite/label-suite/issues/1069)、[#1070](https://github.com/label-suite/label-suite/issues/1070)；[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q18 裁定把系統管理員的畫面拆成這一頁，本頁的題目由維護者 2026-12-14 逐題裁定（[§已確認決議](#已確認決議) Q1～Q14）；截圖的規則來自 [#1160](https://github.com/label-suite/label-suite/issues/1160)，維護者 2026-12-22 裁定（Q15），Q16 由主 session 依授權裁定。**沒有舊來源**，所以沒有「附錄：舊編號對照」。
 > 參考畫面：`design/prototype/pages/admin/report-management.html`，原型由 [#1073](https://github.com/label-suite/label-suite/issues/1073) 補上（[§已確認決議](#已確認決議) Q11）。
@@ -19,10 +19,10 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 ## 目標
 
-- 讓 :ref[系統管理員]{id="term.system-admin"} 在一個地方看到全平台的問題回報，依狀態、類別、影響程度找出要先處理的
-- 讓系統管理員回放回報附上的:ref[操作錄製]{id="term.operation-recording"}<mark>、看附上的截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>，並用:ref[追蹤碼]{id="term.trace-code"}反查是哪一筆回報
+- 讓 :ref[系統管理員]{id="term.system-admin"} 在一個地方看到全平台的問題回報，依狀態、類別、<mark>模組、</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>影響程度找出要先處理的
+- 讓系統管理員回放回報附上的:ref[操作錄製]{id="term.operation-recording"}、看附上的截圖，並用:ref[追蹤碼]{id="term.trace-code"}反查是哪一筆回報
 - 讓還沒送到:ref[議題追蹤]{id="term.issue-tracker"}的回報不會被遺漏：清單上看得出卡了多久，系統管理員可以手動重送
-- 讓錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>帶到不該留的內容、或回報者要求時，系統管理員可以在保存期限前刪掉<mark>它們</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>，並留下是誰刪的
+- 讓錄製或截圖帶到不該留的內容、或回報者要求時，系統管理員可以在保存期限前刪掉它們，並留下是誰刪的
 
 ## 使用角色
 
@@ -38,7 +38,7 @@ R：Read（可讀取）　C：Create（可新增）　E：Edit（可編輯）　
 | :ref[Seeder 管理員]{id="term.seeder-admin"} | R／E | 矩陣沒有這一欄；PRD §使用者角色 寫明他權限同系統管理員 |
 | :ref[平台成員]{id="term.platform-member"} | **進不來** | 同一列給平台成員 `—` |
 
-- `E` 只有兩件事：手動重送、刪除錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>。回報的文字內容與狀態不能在這一頁修改；狀態跟著議題追蹤（[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q12）
+- `E` 只有兩件事：手動重送、刪除錄製或截圖。回報的文字內容與狀態不能在這一頁修改；狀態跟著議題追蹤（[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q12）
 - 這一頁固定給系統管理員、固定不給平台成員，不在[規格 06-02 角色設定](./02-role-settings.mdx)開權限鍵（[§已確認決議](#已確認決議) Q2）
 - 回放錄製不需要在那個任務有:ref[任務角色]{id="term.task-role"}：錄製裡沒有任何任務資料的內容（[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q8）
 
@@ -72,7 +72,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
   - 前置條件：系統管理員已登入，沒有在個人設定關掉這個通知
   - 主流程：
     1. 系統管理員點那一則通知 → 打開回報管理，顯示那一筆的詳情
-    2. 系統管理員看內容<mark>與截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>、回放錄製 → 判斷要怎麼處理
+    2. 系統管理員看內容與截圖、回放錄製 → 判斷要怎麼處理
     3. 系統管理員按「在議題追蹤開啟」 → 在新分頁打開議題追蹤上的那張單，在那裡處理
   - 替代流程：
     - A1（第 1 步）已經在個人設定關掉這個通知 → 從側欄「系統管理」的次選單進入回報管理，在清單找到這一筆，回到第 2 步
@@ -90,14 +90,14 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
     - E2（第 2 步）這一筆在這之前已經被自動送出 → 顯示「這筆已經送出」，詳情更新成「已送出」，流程結束（見 [§邊界情況](#邊界情況edge-case)）
   - 結果：回報在議題追蹤上有一張單
 - **刪除錄製或截圖**
-  - 觸發：錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>有不該留的內容，或回報者要求刪除
-  - 前置條件：系統管理員在那一筆的詳情，這筆還有錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+  - 觸發：錄製或截圖有不該留的內容，或回報者要求刪除
+  - 前置條件：系統管理員在那一筆的詳情，這筆還有錄製或截圖
   - 主流程：
-    1. 系統管理員按「刪除錄製」<mark>或「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> → 顯示確認對話框
-    2. 系統管理員按<mark>對話框裡同名的按鈕</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> → 錄製刪除，詳情的錄製區塊改成「錄製已刪除」，處理紀錄多一筆「刪除錄製」；<mark>刪除截圖時，截圖區塊改成「截圖已刪除」，處理紀錄多一筆「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+    1. 系統管理員按「刪除錄製」或「刪除截圖」 → 顯示確認對話框
+    2. 系統管理員按對話框裡同名的按鈕 → 錄製刪除，詳情的錄製區塊改成「錄製已刪除」，處理紀錄多一筆「刪除錄製」；刪除截圖時，截圖區塊改成「截圖已刪除」，處理紀錄多一筆「刪除截圖」
   - 替代流程：
-    - A1（第 2 步）系統管理員按「取消」 → 關閉對話框，錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>保留，流程結束
-  - 結果：錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>不可復原；回報者在「我的回報」看到「錄製已刪除」（[§已確認決議](#已確認決議) Q10）<mark>或「截圖已刪除」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+    - A1（第 2 步）系統管理員按「取消」 → 關閉對話框，錄製或截圖保留，流程結束
+  - 結果：錄製或截圖不可復原；回報者在「我的回報」看到「錄製已刪除」（[§已確認決議](#已確認決議) Q10）或「截圖已刪除」
 
 ## 規格
 
@@ -113,22 +113,24 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 4. 平台成員開啟本頁 → 導向儀表板，看不到任何回報
 
 - 每次開啟或操作，都依帳號「當下」的系統角色判斷；被降級成平台成員的人，下一次操作就被擋下，導向儀表板
-- 手機寬度下仍能搜尋、篩選、看詳情、回放、<mark>看截圖、</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>重送、刪除錄製<mark>與截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+- 手機寬度下仍能搜尋、篩選、看詳情、回放、看截圖、重送、刪除錄製與截圖
 
 ### 回報清單
 
-系統管理員在清單看到全平台的回報，依關鍵字、狀態、類別、影響程度找出要處理的（Q5）。
+系統管理員在清單看到全平台的回報，依關鍵字、狀態、類別、<mark>模組、</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>影響程度找出要處理的（Q5<mark>、Q18</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>）。
 
 1. 在搜尋框輸入關鍵字（提示文字「搜尋編號、摘要、回報者或追蹤碼…」） → 只顯示回報編號、摘要、回報者姓名或 Email、或附上的追蹤碼含有關鍵字的回報，部分符合、不分大小寫
 2. 在狀態篩選選擇等待送出、已送出、已解決或不處理（預設「全部狀態」） → 只顯示該狀態的回報
 3. 在類別篩選選擇四個類別之一（預設「全部類別」） → 只顯示該類別
-4. 在影響程度篩選選擇三個程度之一（預設「全部程度」） → 只顯示該程度
-5. 沒有符合的回報 → 顯示「找不到符合條件的回報」與「清除篩選」
-6. 點擊「清除篩選」 → 清空關鍵字與三個篩選，回到完整清單
-7. 點擊一列 → 打開那一筆的詳情（[§回報詳情](#回報詳情)）
+4. <mark>在模組篩選選擇[規格 07-05 §填寫回報](../07-shared/05-issue-report.mdx#填寫回報)的七個模組之一（預設「全部模組」，英文 `All Modules`） → 只顯示該模組</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>
+5. 在影響程度篩選選擇三個程度之一（預設「全部程度」） → 只顯示該程度
+6. 沒有符合的回報 → 顯示「找不到符合條件的回報」與「清除篩選」
+7. 點擊「清除篩選」 → 清空關鍵字與<mark>四個</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>篩選，回到完整清單
+8. 點擊一列 → 打開那一筆的詳情（[§回報詳情](#回報詳情)）
 
-- 每列顯示回報編號、摘要、類別、影響程度、回報者、狀態、回報時間
+- 每列顯示回報編號、摘要、類別、<mark>模組、</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>影響程度、回報者、狀態、回報時間
 - 狀態是「等待送出」的列，另外顯示「已嘗試 \{N\} 次 · 最後失敗 \{時間\}」（Q4）
+- <mark>幾個篩選與關鍵字可以同時使用，只列出全部符合的回報；關鍵字不比對模組。模組是回報者選的，系統管理員不能改；和「頁面」對不上時兩個都照原樣顯示</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>
 - 預設依回報時間由新到舊；每頁預設 20 筆，可以切換為 50 或 100 筆，下方顯示總筆數與目前頁數；換頁或切換筆數時保留關鍵字與篩選
 - 每次進入這一頁，狀態都更新到議題追蹤上的最新狀態；議題追蹤沒有回應時顯示上一次取得的狀態，清單上方顯示「狀態暫時無法更新」
 - 時間依瀏覽者裝置的時區顯示，同[規格 06-01 §已確認決議](./01-user-management.mdx#已確認決議) Q2
@@ -137,7 +139,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 系統管理員在清單點一列，在側邊面板看這一筆的完整內容並處理。
 
-1. 面板顯示回報編號、狀態、摘要、類別、影響程度、問題描述、預期與實際、追蹤碼、會一起送出的資訊（角色、頁面、介面語言、瀏覽器與畫面大小、回報時間）、回報者姓名與 Email
+1. 面板顯示回報編號、狀態、摘要、類別、<mark>模組、</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup>影響程度、問題描述、預期與實際、追蹤碼、會一起送出的資訊（角色、頁面、介面語言、瀏覽器與畫面大小、回報時間）、回報者姓名與 Email
 2. 每個追蹤碼旁有「複製」，行為同[規格 07-01 §卡控機制](../07-shared/01-sidebar.mdx#卡控機制)的追蹤碼那一行
 3. 狀態是已送出、已解決或不處理時，有「在議題追蹤開啟」 → 在新分頁打開議題追蹤上的那張單（Q3）
 4. 狀態是「等待送出」時，沒有「在議題追蹤開啟」，改顯示「已嘗試 \{N\} 次 · 最後失敗 \{時間\}」與「重送」（Q3、Q4）
@@ -180,7 +182,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 ### 查看與刪除截圖
 
-<mark>系統管理員在回報詳情看回報者附上的截圖，也可以在保存期限前刪除</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>（Q15）。
+系統管理員在回報詳情看回報者附上的截圖，也可以在保存期限前刪除（Q15）。
 
 1. 這筆有截圖時，截圖區塊顯示每一張的縮圖與「刪除截圖」
 2. 點擊一張縮圖 → 在面板裡放大顯示；按「關閉」或 `Esc` 回到詳情
@@ -192,7 +194,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 - 格式、張數與回報者的同意見[規格 07-05 §附上截圖](../07-shared/05-issue-report.mdx#附上截圖)；保存與刪除的規則同[§回放錄製](#回放錄製)、[§刪除錄製](#刪除錄製)
 - 截圖沒有遮掉資料內容，可能拍到任務資料或標準答案；系統管理員在那個任務沒有任務角色時也看得到，因為回報者已經同意提供給系統管理員
-- <mark>系統管理員即使同時是該任務的標記員，仍可查看其他人回報的截圖（[§已確認決議](#已確認決議) Q17）</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+- 系統管理員即使同時是該任務的標記員，仍可查看其他人回報的截圖（[§已確認決議](#已確認決議) Q17）
 - 錄製與截圖各自刪除，刪一種不影響另一種
 - 一筆回報有好幾張截圖時，「刪除截圖」一次刪除這筆的全部截圖，處理紀錄只有一筆；不能只刪其中一張（[§已確認決議](#已確認決議) Q16）
 
@@ -201,7 +203,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 回報詳情最下方列出系統管理員對這筆回報做過的事（Q9）。
 
 - 每筆紀錄有時間、操作、操作者；由新到舊
-- 操作只有<mark>三種</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>：「手動重送」（附「成功」或「失敗」）、「刪除錄製」<mark>、「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+- 操作只有三種：「手動重送」（附「成功」或「失敗」）、「刪除錄製」、「刪除截圖」
 - 沒有任何紀錄時顯示「尚無處理紀錄」
 - 操作者的帳號後來被刪除時，顯示「已刪除的使用者 #短碼」
 - 處理紀錄只在這一頁看得到，回報者看不到
@@ -227,7 +229,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 已嘗試次數 | 數字 | 等待送出期間自動與手動嘗試的總次數，送出成功後不再顯示 | 原值 |
 | 最後失敗時間 | 時間 | 最近一次送出失敗的時間 | 依裝置時區 |
 | 議題追蹤的單 | 連結 | 送出成功後才有 | 「在議題追蹤開啟」 |
-| 處理紀錄 | 清單 | 時間、操作（手動重送成功或失敗、刪除錄製<mark>、刪除截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>）、操作者 | 原值；操作者帳號被刪除後顯示「已刪除的使用者 #短碼」 |
+| 處理紀錄 | 清單 | 時間、操作（手動重送成功或失敗、刪除錄製、刪除截圖）、操作者 | 原值；操作者帳號被刪除後顯示「已刪除的使用者 #短碼」 |
 
 :::note{title="資料規劃入口"}
 這一頁的「資料欄位」還沒有進[資料欄位盤點總帳](../../diagrams/architecture/data-field-inventory.mdx)逐列分類（要不要存、存在哪一層）。字典裡**沒有任何一張表把本頁列為規格來源**，所以這裡沒有表清單；全站的候選表與關聯見[候選資料表字典](../../diagrams/architecture/data-table-dictionary.mdx)與 [ER 圖](/view/diagrams/architecture/database-schema.er)。
@@ -245,8 +247,8 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 狀態不是「等待送出」 | 沒有「重送」 |
 | 狀態是「等待送出」 | 沒有「在議題追蹤開啟」 |
 | 沒有錄製、錄製已過期或已刪除 | 沒有「回放」與「刪除錄製」 |
-| <mark>沒有截圖、截圖已過期或已刪除</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 沒有縮圖與「刪除截圖」 |
-| 刪除錄製<mark>或截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | 一定要經過確認對話框 |
+| 沒有截圖、截圖已過期或已刪除 | 沒有縮圖與「刪除截圖」 |
+| 刪除錄製或截圖 | 一定要經過確認對話框 |
 | 回報的文字內容與狀態 | 這一頁不能修改；回報不能刪除 |
 | 回報者自己是系統管理員 | 他不會收到自己這筆的新回報通知（Q8） |
 
@@ -266,7 +268,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 - **刪除錄製**
   - 對話框開著時，錄製剛好過了保存期限 → 按「刪除錄製」後錄製區塊顯示「錄製已超過保存期限」，不留處理紀錄
   - 兩位系統管理員同時刪除同一段錄製 → 後按的人看到「錄製已刪除」，處理紀錄只有一筆
-- <mark>**查看與刪除截圖**</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup>
+- **查看與刪除截圖**
   - 對話框開著時，截圖剛好過了保存期限 → 同刪除錄製：截圖區塊顯示「截圖已超過保存期限」，不留處理紀錄
   - 兩位系統管理員同時刪除同一筆的截圖 → 後按的人看到「截圖已刪除」，處理紀錄只有一筆
 - **新回報通知**
@@ -284,9 +286,9 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S02 | 從分頁進入 | 系統管理員在使用者管理 | 點「回報管理」分頁 | 進入回報管理；分頁依序是使用者管理、角色設定、回報管理 |
 | 06-03-S03 | 未登入導向登入頁 | 訪客未登入 | 開啟回報管理的網址 | 導向登入頁 |
 | 06-03-S04 | 平台成員進不來 | 平台成員已登入 | 開啟回報管理的網址 | 導向儀表板，沒有看到任何回報 |
-| 06-03-S05 | Seeder 管理員可以進入 | Seeder 管理員已登入 | 進入回報管理 | 顯示回報清單，可以重送與刪除錄製<mark>，也可以查看、放大與刪除截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 06-03-S05 | Seeder 管理員可以進入 | Seeder 管理員已登入 | 進入回報管理 | 顯示回報清單，可以重送與刪除錄製，也可以查看、放大與刪除截圖 |
 | 06-03-S06 | 中途被降級 | 系統管理員在回報管理，另一位管理員把他降級成平台成員 | 點一列 | 導向儀表板 |
-| 06-03-S07 | 清單欄位與排序 | 有 3 筆回報 | 進入回報管理 | 由新到舊列出，每列有編號、摘要、類別、影響程度、回報者、狀態、回報時間 |
+| 06-03-S07 | 清單欄位與排序 | 有 3 筆回報 | 進入回報管理 | <mark>由新到舊列出，每列有編號、摘要、類別、模組、影響程度、回報者、狀態、回報時間</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 | 06-03-S08 | 等待送出顯示嘗試次數 | 一筆回報已自動嘗試 3 次，最後一次在 14:20 失敗 | 查看清單 | 那一列顯示「已嘗試 3 次 · 最後失敗 14:20」 |
 | 06-03-S09 | 依狀態篩選 | 有等待送出與已送出各一筆 | 在狀態篩選選「等待送出」 | 只列出等待送出的那一筆 |
 | 06-03-S10 | 依影響程度篩選 | 有「無法繼續工作」與「小問題」各一筆 | 在影響程度篩選選「無法繼續工作」 | 只列出那一筆 |
@@ -294,11 +296,11 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S12 | 用追蹤碼搜尋 | R-0042 附上了追蹤碼 `9c1d7e2a` | 在搜尋框輸入 `9C1D` | 列出 R-0042 |
 | 06-03-S13 | 用回報者搜尋 | 王小明送出過 R-0042 | 在搜尋框輸入「小明」 | 列出 R-0042 |
 | 06-03-S14 | 沒有符合的回報 | 有回報，但沒有一筆含「匯入」 | 在搜尋框輸入「匯入」 | 顯示「找不到符合條件的回報」與「清除篩選」 |
-| 06-03-S15 | 清除篩選 | 已輸入關鍵字並選了狀態篩選 | 點擊「清除篩選」 | 關鍵字與三個篩選都清空，列出所有回報 |
+| 06-03-S15 | 清除篩選 | <mark>已輸入關鍵字「匯出」，並選了狀態「已送出」、類別「系統錯誤」、模組「任務管理」、影響程度「小問題」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | 點擊「清除篩選」 | <mark>關鍵字清空；四個篩選依序回到「全部狀態」「全部類別」「全部模組」「全部程度」；列出所有回報</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 | 06-03-S16 | 還沒有回報 | 平台上沒有任何回報 | 進入回報管理 | 顯示「目前沒有回報」 |
 | 06-03-S17 | 換頁保留篩選 | 狀態篩選選了「已送出」，共 25 筆 | 換到第 2 頁 | 第 2 頁仍只列已送出的回報 |
 | 06-03-S18 | 狀態暫時無法更新 | 議題追蹤沒有回應 | 進入回報管理 | 清單顯示上一次取得的狀態，上方顯示「狀態暫時無法更新」 |
-| 06-03-S19 | 打開回報詳情 | 清單上有 R-0042 | 點那一列 | 側邊面板顯示 R-0042 的所有內容與回報者姓名、Email |
+| 06-03-S19 | 打開回報詳情 | <mark>清單上有 R-0042，回報者把模組從預選的「任務管理」改成「其他」，頁面是任務列表</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | 點那一列 | <mark>側邊面板顯示 R-0042 的所有內容與回報者姓名、Email；模組是「其他」，頁面是任務列表，模組沒有可以修改的控制項</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 | 06-03-S20 | 複製追蹤碼 | 詳情顯示追蹤碼 `9c1d7e2a` | 點它旁邊的「複製」 | 剪貼簿內容是 `9c1d7e2a`，按鈕字變「已複製」 |
 | 06-03-S21 | 在議題追蹤開啟 | R-0042 的狀態是已送出 | 點「在議題追蹤開啟」 | 新分頁打開議題追蹤上的那張單 |
 | 06-03-S22 | 等待送出沒有議題追蹤連結 | R-0043 的狀態是等待送出 | 打開詳情 | 沒有「在議題追蹤開啟」，有「重送」與嘗試次數 |
@@ -331,20 +333,23 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S49 | 升回後舊通知重新出現 | A 被降級後，R-0045 的通知已從清單消失 | A 被升回系統管理員後查看側欄通知清單 | R-0045 那一則重新出現，已讀狀態與降級前相同 |
 | 06-03-S50 | 郵件不含回報內容 | A 的電子郵件通知開著 | 平台成員送出摘要「匯出沒反應」的 R-0045 | A 收到的郵件有「有新的問題回報」、R-0045 與回報管理的連結，沒有「匯出沒反應」與回報者姓名 |
 | 06-03-S51 | 重送時單已存在 | 議題追蹤已為 R-0043 開好單，但平台沒有收到結果，R-0043 仍是等待送出 | 點「重送」 | 顯示「已送到議題追蹤」，R-0043 變成已送出，議題追蹤上只有一張單 |
-| 06-03-S52 | 查看截圖 | <mark>R-0042 附了兩張截圖，詳情已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點其中一張縮圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>在面板裡放大顯示這一張，有「關閉」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S53 | 看截圖不需要任務角色 | <mark>系統管理員在 R-0042 回報時所在的任務沒有任務角色，R-0042 附了一張截圖；或系統管理員同時是那個任務的標記員，R-0042 是別人回報的</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>看得到這張截圖的縮圖，兩種情況都一樣，不因為他在那個任務是標記員而被擋</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S54 | 截圖超過保存期限 | <mark>R-0021 的截圖已超過 90 天</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「截圖已超過保存期限」，沒有縮圖與「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S55 | 沒有附截圖 | <mark>R-0044 回報時沒有附截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>打開詳情</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「沒有附上截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S56 | 刪除截圖要確認 | <mark>R-0042 有一張截圖</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>顯示「刪除這筆回報的截圖？」與「取消」「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S57 | 刪除截圖 | <mark>R-0042 有一段錄製與兩張截圖，刪除截圖的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>兩張縮圖都消失，截圖區塊顯示「截圖已刪除」，顯示「已刪除截圖」，處理紀錄只多一筆「刪除截圖」與操作者；錄製仍可回放</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S58 | 取消刪除截圖 | <mark>刪除截圖的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「取消」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>對話框關閉，縮圖仍在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S59 | 刪除錄製時截圖保留 | <mark>R-0042 有一段錄製與一張截圖，刪除錄製的確認對話框已打開</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除錄製」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>錄製區塊顯示「錄製已刪除」，截圖的縮圖仍在</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S60 | 兩人同時刪除截圖 | <mark>R-0042 有一張截圖，兩位系統管理員都開著刪除截圖的確認對話框</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>兩人先後點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>後按的人看到「截圖已刪除」，處理紀錄只有一筆「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
-| 06-03-S61 | 確認時截圖剛好過期 | <mark>R-0042 有一張截圖，刪除截圖的確認對話框開著時截圖過了保存期限</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>點「刪除截圖」</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> | <mark>截圖區塊顯示「截圖已超過保存期限」，處理紀錄沒有增加</mark><sup>[#1160](https://github.com/label-suite/label-suite/issues/1160)</sup> |
+| 06-03-S52 | 查看截圖 | R-0042 附了兩張截圖，詳情已打開 | 點其中一張縮圖 | 在面板裡放大顯示這一張，有「關閉」 |
+| 06-03-S53 | 看截圖不需要任務角色 | 系統管理員在 R-0042 回報時所在的任務沒有任務角色，R-0042 附了一張截圖；或系統管理員同時是那個任務的標記員，R-0042 是別人回報的 | 打開詳情 | 看得到這張截圖的縮圖，兩種情況都一樣，不因為他在那個任務是標記員而被擋 |
+| 06-03-S54 | 截圖超過保存期限 | R-0021 的截圖已超過 90 天 | 打開詳情 | 截圖區塊顯示「截圖已超過保存期限」，沒有縮圖與「刪除截圖」 |
+| 06-03-S55 | 沒有附截圖 | R-0044 回報時沒有附截圖 | 打開詳情 | 截圖區塊顯示「沒有附上截圖」 |
+| 06-03-S56 | 刪除截圖要確認 | R-0042 有一張截圖 | 點「刪除截圖」 | 顯示「刪除這筆回報的截圖？」與「取消」「刪除截圖」 |
+| 06-03-S57 | 刪除截圖 | R-0042 有一段錄製與兩張截圖，刪除截圖的確認對話框已打開 | 點「刪除截圖」 | 兩張縮圖都消失，截圖區塊顯示「截圖已刪除」，顯示「已刪除截圖」，處理紀錄只多一筆「刪除截圖」與操作者；錄製仍可回放 |
+| 06-03-S58 | 取消刪除截圖 | 刪除截圖的確認對話框已打開 | 點「取消」 | 對話框關閉，縮圖仍在 |
+| 06-03-S59 | 刪除錄製時截圖保留 | R-0042 有一段錄製與一張截圖，刪除錄製的確認對話框已打開 | 點「刪除錄製」 | 錄製區塊顯示「錄製已刪除」，截圖的縮圖仍在 |
+| 06-03-S60 | 兩人同時刪除截圖 | R-0042 有一張截圖，兩位系統管理員都開著刪除截圖的確認對話框 | 兩人先後點「刪除截圖」 | 後按的人看到「截圖已刪除」，處理紀錄只有一筆「刪除截圖」 |
+| 06-03-S61 | 確認時截圖剛好過期 | R-0042 有一張截圖，刪除截圖的確認對話框開著時截圖過了保存期限 | 點「刪除截圖」 | 截圖區塊顯示「截圖已超過保存期限」，處理紀錄沒有增加 |
+| 06-03-S62 | 依模組篩選 | <mark>有三筆回報：甲是「標記作業」、系統錯誤；乙是「標記作業」、功能建議；丙是「其他」、系統錯誤。分兩種：(1) 沒有其他篩選；(2) 類別篩選已選「系統錯誤」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>在模組篩選選「標記作業」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>(1) 列出甲與乙；(2) 只列出甲</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
+| 06-03-S63 | 模組篩選的選項 | <mark>系統管理員在回報管理；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>打開模組篩選</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>有八個選項，預設是第一個，依序是 (1) 全部模組、帳號與登入、儀表板、任務管理、標記作業、資料集分析、系統管理、其他；(2) `All Modules`、`Account & Sign-in`、`Dashboard`、`Task Management`、`Annotation`、`Dataset Analysis`、`System Administration`、`Other`</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
+| 06-03-S64 | 關鍵字不比對模組 | <mark>有兩筆回報，模組都是「任務管理」：甲的摘要是「任務管理打不開」；乙的摘要是「匯出沒反應」，編號、回報者與追蹤碼也都沒有「任務管理」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>在搜尋框輸入「任務管理」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>只列出甲</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q15 由維護者 2026-12-22 裁定，Q16 由主 session 依授權裁定，Q17 由維護者 2026-12-23 裁定。
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)；Q15 由維護者 2026-12-22 裁定，Q16 由主 session 依授權裁定，Q17、Q18 由維護者 2026-12-23 裁定。
 
 ## 已確認決議
 
@@ -481,10 +486,22 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 > 理由：截圖可能拍到標準答案，這位系統管理員因此可能在標記員身分之外看到答案；維護者權衡後接受，因為系統管理員本來就有權處理回報，且回報者已同意提供給系統管理員。
 > 來源：[Issue #1160](https://github.com/label-suite/label-suite/issues/1160)
 
+### Q18. 回報管理要不要顯示與篩選模組？（已定案，維護者裁定 2026-12-23）
+
+- [x] 要：清單每列與詳情都顯示，篩選列加「全部模組」；類別與模組都能篩選
+- [ ] 只在詳情顯示
+
+> 理由：處理的人可以先挑出自己負責的那一部分；欄位的由來與選項見[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q28。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：系統管理員不能改模組，和回報的其他內容相同；關鍵字搜尋不比對模組；新回報通知與電子郵件的內容不變。
+> 落地位置：[§回報清單](#回報清單)第 4、7 條、[§回報詳情](#回報詳情)第 1 條、06-03-S07、S15、S19、S62～S64。
+> 依據：維護者 2026-12-23 以問答裁定
+> 來源：[Issue #1300](https://github.com/label-suite/label-suite/issues/1300)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1300](https://github.com/label-suite/label-suite/issues/1300) | 2026-12-23 | 頁首、§目標、§規格（回報清單 新增第 4 條、原本的第 4～7 條改為第 5～8 條，回報詳情 第 1 條）、§驗收標準（改寫 `06-03-S07`、`06-03-S15`、`06-03-S19`，新增 `06-03-S62`～`06-03-S64`）、§待釐清、§已確認決議；清掉上一輪（#1160）的變更標示 | 清單有三個篩選，看不到模組 | 清單與詳情顯示模組，多一個模組篩選 | **新增 Q18**（維護者裁定 2026-12-23） |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-23 | §查看與刪除截圖、§驗收標準（改寫 S53）、§已確認決議 | 未寫系統管理員同時是標記員時的截圖 | 看得到，和其他系統管理員一樣 | Q17 |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「查看與刪除截圖」，改寫「存取與分頁切換」「處理紀錄」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（新增 S52–S61）、§待釐清、§已確認決議 | 只能回放與刪除操作錄製 | 也可以看截圖與刪除截圖，保存與刪除同錄製；處理紀錄多一種「刪除截圖」 | Q15、Q16 |
 | [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（`admin/report-management`），頁首改指向該原型頁。只加嵌入與導覽，規則一條未改 | 無新決議 |
