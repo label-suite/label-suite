@@ -74,6 +74,7 @@ def _basic_body(detail: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         "outputTypes": ["single_label", "free_text"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": True,
     }
 

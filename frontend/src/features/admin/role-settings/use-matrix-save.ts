@@ -30,6 +30,8 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 
 import type { AdminNotice, Notify } from "../notice";
+import { useUnsentContent } from "@/lib/unsent-content";
+
 import { cellId, type CellId } from "./matrix-cells";
 import { isRoleKey, permissionNameKey, roleNameKey } from "./matrix-labels";
 import { isRoleMatrixChangesRead } from "./role-matrix-reads";
@@ -103,8 +105,9 @@ export function useMatrixSave(options: MatrixSaveOptions): MatrixSave {
   const { t: translate } = useTranslation("admin");
   const t: Translate = (key, values) => translate(key, { ...values });
   const client = useQueryClient();
-  const mutation = useUpdateRoleMatrix();
   const { notify, matrix, draft } = options;
+  const unsent = useUnsentContent(draft.isDirty);
+  const mutation = useUpdateRoleMatrix({ request: { onSent: unsent.onSent } });
 
   const failed = (error: unknown) => {
     const general: AdminNotice = {
@@ -167,6 +170,7 @@ export function useMatrixSave(options: MatrixSaveOptions): MatrixSave {
           notify({ variant: "success", message: t("roleSettings.notices.saved") });
         },
         onError: failed,
+        onSettled: unsent.onSettled,
       },
     );
   };

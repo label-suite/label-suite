@@ -4,10 +4,16 @@
  * (ui-design §欄位預覽區; spec task-creation 「資料列來源」「欄位預覽」
  * 「欄位用途與缺值回饋」「欄位用途的重設與依來源保存」「自動猜測只指定輸入」).
  */
-import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
+import { summarizeRecords } from "../dataset/field-profile";
+import { completeSource, type DatasetDraft } from "../dataset-draft";
+import { BLANK_DRAFT } from "../draft-transitions";
+import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
 import { setInputTypeKey } from "../task-new-draft-store";
+import { FieldPreview, type FieldPreviewProps } from "./field-preview";
 import { jsonFile, renderStepOne, sample } from "./render-step-one.test-helper";
 
 function roleSelect(column: string): HTMLSelectElement {
@@ -325,5 +331,65 @@ describe("Input count", () => {
     expect(
       screen.getByText("輸入類型是「項目對」，請恰好指定 2 個輸入欄位（目前 1 個）"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("given its data and actions by the page", () => {
+  /** A draft whose two records are imported: no file of this browser. */
+  function importedDraft(): DatasetDraft {
+    const summary = summarizeRecords([
+      { id: "1", text: "一" },
+      { id: "2", text: "二" },
+    ]);
+    if (summary === null) throw new Error("no summary");
+    const { inputTypeKey, ...blank } = BLANK_DRAFT;
+    const imported = { path: ["rows"], files: [], summary, partial: new Set<string>() };
+    return completeSource({ ...blank, inputTypeKey, sourcePath: ["rows"], imported }, OPTIONS_ZH);
+  }
+
+  function renderWith(props: Partial<FieldPreviewProps> = {}) {
+    const actions = {
+      onSourceChange: vi.fn(),
+      onListTitleChange: vi.fn(),
+      onRoleChange: vi.fn(),
+      onDialogueEnabledChange: vi.fn(),
+      onDialogueFieldChange: vi.fn(),
+    };
+    render(
+      <FieldPreview
+        draft={importedDraft()}
+        options={OPTIONS_ZH}
+        actions={actions}
+        messages={{ recordSource: null, inputCount: [] }}
+        showFeedback
+        {...props}
+      />,
+    );
+    return { actions, user: userEvent.setup() };
+  }
+
+  it("來源不能換: the source is disabled and described by why, the list title is not", () => {
+    renderWith({ sourceNote: "要換資料列來源，請先移除已匯入的檔案。" });
+
+    expect(sourceSelect()).toBeDisabled();
+    expect(sourceSelect()).toHaveAccessibleDescription("要換資料列來源，請先移除已匯入的檔案。");
+    expect(within(sourceSelect()).getByRole("option")).toHaveTextContent("rows · 2 筆");
+    expect(screen.getByTestId("list-title-field-select")).toBeEnabled();
+  });
+
+  it("hands every choice to the page and draws the page's messages", async () => {
+    const { actions, user } = renderWith({
+      messages: { recordSource: "來源的說明", inputCount: ["數量的說明"] },
+      firstRoleId: "first-role",
+    });
+
+    await user.selectOptions(roleSelect("id"), "evidence");
+    await user.selectOptions(screen.getByTestId("list-title-field-select"), "text");
+
+    expect(actions.onRoleChange).toHaveBeenCalledWith("id", "evidence");
+    expect(actions.onListTitleChange).toHaveBeenCalledWith("text");
+    expect(screen.getByText("來源的說明")).toBeInTheDocument();
+    expect(screen.getByText("數量的說明")).toBeInTheDocument();
+    expect(document.getElementById("first-role")).toBe(roleSelect("id"));
   });
 });

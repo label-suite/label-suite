@@ -1,12 +1,12 @@
 """Copying, changing and deleting the rows of a draft inside the database.
 
-Copies are ``INSERT … SELECT`` statements, so no value passes through the program. The only
-content read here is the public part of a batch whose column is being protected. Protected rows
-are copied, changed and deleted by ``private_items``.
+Copies are ``INSERT … SELECT`` statements, so no value passes through the program and no content
+is read here. The public part is read by ``public_contents``; protected rows are copied, changed
+and deleted by ``private_items``.
 """
 
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypedDict
@@ -28,9 +28,9 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
-from app.modules.dataset.repository.json_text import JsonText, json_as_text
+from app.modules.dataset.repository.json_text import JsonText
 
-__all__ = ["DatasetDraftRepository", "FileReference", "PublicRow", "PublicUpdate"]
+__all__ = ["DatasetDraftRepository", "FileReference", "PublicUpdate"]
 
 _COPIED_BATCH_COLUMNS = (
     "source_name",
@@ -52,15 +52,6 @@ _COPIED_BATCH_COLUMNS = (
     "missing_answer_rows",
 )
 """What a kept batch takes over unchanged, its digest and salt included: the file is the same."""
-
-
-@dataclass(frozen=True)
-class PublicRow:
-    """One item's public part as JSON text."""
-
-    item_id: uuid.UUID
-    row_no: int
-    payload: str = field(repr=False)
 
 
 class PublicUpdate(TypedDict):
@@ -174,50 +165,6 @@ class DatasetDraftRepository:
                 include_defaults=False,
             )
         )
-
-    async def public_pages(
-        self, batch_id: uuid.UUID, max_rows: int, max_length: int
-    ) -> AsyncIterator[list[PublicRow]]:
-        """Read the public part of a batch in row order, in pages of bounded size.
-
-        Args:
-            batch_id: The batch.
-            max_rows: The most items of a page.
-            max_length: The most characters of a page, unless one item alone has more.
-        """
-        length = func.length(json_as_text(DatasetItem.public_payload))
-        sizes = (
-            await self._db.execute(
-                select(DatasetItem.source_row_no, length)
-                .where(DatasetItem.dataset_import_batch_id == batch_id)
-                .order_by(DatasetItem.source_row_no)
-            )
-        ).all()
-        start = 0
-        while start < len(sizes):
-            end, held = start, 0
-            while end < len(sizes) and end - start < max_rows:
-                held += sizes[end][1]
-                if end > start and held > max_length:
-                    break
-                end += 1
-            yield await self._public_page(batch_id, sizes[start][0], sizes[end - 1][0])
-            start = end
-
-    async def _public_page(self, batch_id: uuid.UUID, first: int, last: int) -> list[PublicRow]:
-        rows = await self._db.execute(
-            select(
-                DatasetItem.id,
-                DatasetItem.source_row_no,
-                json_as_text(DatasetItem.public_payload),
-            )
-            .where(
-                DatasetItem.dataset_import_batch_id == batch_id,
-                DatasetItem.source_row_no.between(first, last),
-            )
-            .order_by(DatasetItem.source_row_no)
-        )
-        return [PublicRow(*row) for row in rows]
 
     async def set_public(self, rows: Sequence[PublicUpdate]) -> None:
         """Replace the public part of the given items with one statement."""

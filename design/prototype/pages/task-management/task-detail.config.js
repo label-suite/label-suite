@@ -350,9 +350,10 @@ function bindTaskConfigEvents() {
     clearTimeout(codeValidateTimer);
     /* Applying only backfills Visual; header 儲存 is the sole submit, so use
        the task-detail toast instead of the shared (task-new) toastCodeSaved. */
+    var keptBypass = describeKeptBypass(el('codeEditor').value);
     if (saveCodeToVisual(false)) {
       if (state._pendingConfigFileName) state._appliedConfigFileName = state._pendingConfigFileName;
-      showToast(t('settingsCodeAppliedToast'));
+      showToast(keptBypass || t('settingsCodeAppliedToast'), keptBypass ? 'warning' : 'success');
     }
   });
 }

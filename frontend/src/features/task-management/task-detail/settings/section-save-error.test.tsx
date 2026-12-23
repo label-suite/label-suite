@@ -32,6 +32,7 @@ function SaveHarness() {
       inputType: "single_item",
       outputTypes: ["single_label"],
       fieldRoles: { message: "input" },
+      listTitle: null,
       threadFields: null,
       acknowledgeResets: false,
     });
@@ -66,8 +67,14 @@ describe("SectionSaveError", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
   });
 
-  it("draws nothing without an outcome", () => {
-    render(<SectionSaveError outcome={null} />);
+  it("說檔案清單和平台上的不同", () => {
+    render(<SectionSaveError outcome="filesChanged" />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("檔案清單和平台上的不同");
+  });
+
+  it.each([null, "unknown", "unreadable"] as const)("draws nothing for %s", (outcome) => {
+    render(<SectionSaveError outcome={outcome} />);
 
     expect(screen.queryByRole("alert")).toBeNull();
   });

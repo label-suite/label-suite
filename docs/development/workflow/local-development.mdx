@@ -93,6 +93,8 @@ docker compose run --rm -it backend python -m app.scripts.create_seeder --email 
 
 正式層在 `docker compose` 後面加 `-f docker-compose.prod.yml`。這支指令的行為見 [§建立第一位系統管理員](#建立第一位系統管理員)。只有要清除資料時才使用 `docker compose down -v`，正式層同樣加 `-f docker-compose.prod.yml`。此操作會刪除選定專案的資料庫與上傳 volume，該層的帳號和上傳檔案也會一起刪除。
 
+Lite 層請一次只匯入一個很大的資料集（幾百 MB、接近二十萬筆）。同時送出兩個時，後到的那一個可能等太久而失敗；它不會留下任何東西，等前一個完成後再送一次就好。
+
 登入的 cookie 只在 HTTPS 或 `localhost` 上存得進瀏覽器，所以 Lite 層要用 `http://localhost:8080` 開，不要用區網位址；原因見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)的「登入 cookie 的前提」列。
 
 兩層的 `scheduler` 每天在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）觸發一次已登記的每日工作；不想等到那個時刻，可以手動觸發（正式層同樣加 `-f docker-compose.prod.yml`），結束碼與輸出見 [§每日工作](#每日工作)：
@@ -107,7 +109,7 @@ Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維
 
 ## 備份與升級
 
-升級正式層前先備份；升級後出問題，回頭的路只有一條：還原升級前的備份。
+升級正式層前先備份；升級後出問題，一律可行的回頭路是還原升級前的備份；只換回舊映像的條件見 [§前後端一起更新](#前後端一起更新)。
 
 ### 兩個 volume 各放什麼
 
@@ -122,9 +124,9 @@ Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維
 
 1. 備份資料庫、`.env` 與 `label-suite-uploads`，指令見下方。
 2. 產生至少 32 字元的 `DATASET_DIGEST_KEY`，寫進 `.env`，並把更新後的 `.env` 再存進備份。之後不要更換。
-3. 確認磁碟還有空間：每個接近上限的資料集永久約 900 MB（來源檔加資料庫），匯入時暫存約 1.2 GB。
-4. 前面另有代理的，把建立任務那個路徑（`/api/v1/tasks`）的上限放寬到 1,010 MB。用外部 PostgreSQL 的，自己設 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`，讓寫入失敗時資料庫的紀錄不帶被拒絕的內容。
-5. 更新映像並重啟。前端映像要一起更新，因為入口的上限在前端映像裡。
+3. 確認磁碟還有空間：每個接近上限的資料集永久約 900 MB（來源檔加資料庫），匯入時暫存約 1.2 GB。每次更換草稿的來源檔，保留的紀錄會再存一份，舊版本不刪，所以磁碟只增不減；Lite 層更換期間另外要留一份新版本大小的空間，完成後釋出。
+4. 前面另有代理的，把建立任務那個路徑（`/api/v1/tasks`）的上限放寬到 1,010 MB，更換來源檔的路徑（`/api/v1/tasks/<任務 ID>/task-dataset`）放寬到 610 MB；兩個都不要先把請求存成檔案再轉送，等待至少 300 秒。用外部 PostgreSQL 的，自己設 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`，讓寫入失敗時資料庫的紀錄不帶被拒絕的內容。
+5. 更新映像並重啟。前端映像要一起更新，因為入口的上限在前端映像裡，而且前後端的三個端點要相符，見 [§前後端一起更新](#前後端一起更新)。
 
 Lite 層不必做第 2、4 步。
 
@@ -132,9 +134,39 @@ Lite 層不必做第 2、4 步。
 
 - 用替身發布過的任務，其回合會被清掉，任務回到草稿，沒有資料集；任務的設定、成員、指引與稽核紀錄都還在。這只會發生在 Lite 層。
 - 遷移認得出每一輪都是替身產生的才會清；有認不出來的回合，或正式層有任何回合時，升級會停下並說明原因，什麼都不改。
-- 在 [#1200](https://github.com/label-suite/label-suite/issues/1200) 之前從畫面建立的任務沒有資料集，不能發布。
+- 升級前沒有帶資料集就建立的任務，現在還是沒有資料集：看得到、改得了標記設定與標記說明，但不能發布，也存不了「基本資料」。專案負責人開任務詳情的「任務設定」，編輯「基本資料」，加入來源檔、完成欄位分類與個資審查再儲存，就補上了。只有草稿能補。
+- 已經建好的範例任務（`pnpm run sample-tasks`）不會自動換成有資料集的：指令看到同名任務就略過。先在任務列表刪除 `[範例]` 開頭的那幾個，再跑一次。
 
 升級停下時，`up` 會失敗並說 `migrate` 容器以結束碼 1 結束，後端與前端不會啟動；原因在 `docker compose -f docker-compose.prod.yml logs migrate`，訊息開頭是 `there are N publication cycle(s), which cannot come from the stand-in dataset on PostgreSQL`（正式層），或 `N of M publication cycle(s) were not made by the stand-in dataset`（Lite 層）。遷移在動任何資料之前就停了，資料庫還在升級前的版本。照 [§回滾](#回滾還原升級前的備份) 還原備份，再回報維護者；不要自己刪回合。
+
+### 前後端一起更新
+
+三個端點的請求和舊版不相容：
+
+| 端點 | 改變 |
+| :--- | :--- |
+| `POST /api/v1/tasks`（`createTask`） | 一定要帶資料集：`payload.dataset` 與同樣個數的 `datasetFiles`。沒有帶是 `400 TASK_CREATE_INVALID`、`incomplete_dataset`；24 小時內以同樣內容重送升級前的建立，仍回原本的任務 |
+| `PUT /api/v1/tasks/<任務 ID>/task-basic-info`（`updateTaskBasicInfo`） | 多一個必填的 `listTitle`，自動時是 `null`；沒有資料集的任務回 `400 TASK_SETTINGS_INVALID`、`dataset_required` |
+| `POST /api/v1/tasks/<任務 ID>/task-basic-info-impacts`（`createTaskBasicInfoImpact`） | 同上 |
+
+- 自己寫的腳本有呼叫這三個端點的，一起改。
+- 兩個映像要一起換；分開換時先後端、再前端，和隨附的編排相同。中間那段時間，已經開著的舊畫面按「建立任務」會得到 `400`、存「基本資料」會得到 `422`，已填的內容都留在畫面上，重新整理後再繼續。
+- 更新後核對一次：建立一個帶資料集的任務、更換一次來源檔、發布，再替一個沒有資料集的草稿補上。
+
+更換來源檔本身沒有改資料表。新舊兩個後端映像的 revision 相同時，要退回升級前的版本，前後端一起換回舊映像就好，不必還原備份；不同時照 [§回滾](#回滾還原升級前的備份)還原備份：
+
+```bash
+# 兩行印出的 revision 要相同，才能往下做
+docker run --rm label-suite-backend:before-upgrade alembic heads
+docker run --rm label-suite-backend:latest alembic heads
+
+docker compose -f docker-compose.prod.yml down
+docker tag label-suite-backend:before-upgrade label-suite-backend:latest
+docker tag label-suite-frontend:before-upgrade label-suite-frontend:latest
+docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 300
+```
+
+更換過來源檔的任務照常可讀、可發布；更換與欄位分類的畫面沒有了，從畫面建立的任務又沒有資料集。
 
 ### 備份指令
 
@@ -180,7 +212,7 @@ docker compose -f docker-compose.prod.yml up --build -d --wait --wait-timeout 30
 
 換一台機器還原（例如原機器壞了）同樣照這幾步，只是不必刪 volume：在新機器放好 `.env`，先只起 `db`（`up -d --wait db`）還原資料庫，還原上傳檔案，再起其餘服務。備份裡有 `DATASET_DIGEST_KEY`，所以同一個識別的重送仍會回到原本的任務。
 
-不提供兩種做法：舊映像配新資料庫，因為兩份編排檔都先跑 `migrate`，舊映像不認得新的 revision，整套起不來；降版，因為有資料集時遷移會停下，定版的資料不能刪。
+不提供兩種做法：舊映像配新的資料表版本，因為兩份編排檔都先跑 `migrate`，舊映像不認得新的 revision，整套起不來；降版，因為有資料集時遷移會停下，定版的資料不能刪。
 
 ### Lite 層的備份、升級與回滾
 

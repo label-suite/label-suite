@@ -4,6 +4,7 @@ import { isRecord } from "@/lib/type-guards";
 
 const NAMESPACES = [
   "admin",
+  "annotationList",
   "appShell",
   "auth",
   "common",

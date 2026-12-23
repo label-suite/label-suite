@@ -15,6 +15,7 @@ import { useSessionState, useSignOut } from "@/features/auth";
 import { avatarOwnerKey, useSavedAvatar } from "@/features/account-profile";
 import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
+import { AccountBoundary } from "./account-boundary";
 import { useSessionCheckOnArrival } from "./session-check";
 import { useSidebarNav } from "./use-sidebar-nav";
 import { useTabCacheRelease } from "./workspace-tabs/use-tab-cache-release";
@@ -29,7 +30,7 @@ import { useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
  * It also wires the workspace tabs (workspace-tabs task 3.2) and hosts the
  * shell's single notice (design D11).
  */
-export function AppShellLayout() {
+function AccountShell() {
   const session = useSessionState();
   const { refetch } = session;
   const { signOut, signingOut } = useSignOut();
@@ -107,5 +108,14 @@ export function AppShellLayout() {
        */}
       {tabs.showPage ? <Outlet key={`${signedInUser.id} ${String(tabs.view.activeId)}`} /> : null}
     </AppShell>
+  );
+}
+
+/** The signed-in shell, page included, which starts anew for another account ({@link AccountBoundary}). */
+export function AppShellLayout() {
+  return (
+    <AccountBoundary>
+      <AccountShell />
+    </AccountBoundary>
   );
 }

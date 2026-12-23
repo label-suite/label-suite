@@ -73,6 +73,13 @@ export interface ReadingCase {
     missing?: Partial<Record<string, number>>;
     error?: { code: string; row: number | null };
   };
+  /** The types and the first records' shapes, for a file the platform reads (#1200). */
+  profile?: {
+    /** Each column's kinds of value over every record. */
+    types: Partial<Record<string, string[]>>;
+    /** Per record, each column that is there: null, or its sub-fields' flags by name. */
+    shapes: Partial<Record<string, Partial<Record<string, string[]>> | null>>[];
+  };
   /** Given when the browser differs: `reads` a file the platform refuses, or `refused`. */
   browser?: string;
 }

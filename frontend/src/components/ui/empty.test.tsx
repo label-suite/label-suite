@@ -104,3 +104,34 @@ describe("EmptyCompact", () => {
     expect(box).not.toHaveClass("text-[13px]");
   });
 });
+
+describe("Empty page size", () => {
+  it("draws no frame and no icon, only a centred description with the page padding", () => {
+    const { container } = render(<Empty size="page" description="Nothing matches" />);
+    const root = container.firstElementChild;
+
+    expect(root).toHaveAttribute("data-variant", "page");
+    expect(root).toHaveClass("text-center", "py-(--space-2xl)", "px-(--space-lg)");
+    expect(root).not.toHaveClass("border-dashed");
+    expect(container.querySelector("svg")).toBeNull();
+    expect(screen.getByText("Nothing matches")).toBeVisible();
+    expect(container.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("draws the title at 14px and 600 when one is given, and the action under the description", () => {
+    render(
+      <Empty
+        size="page"
+        title="No data yet"
+        description="Nothing here"
+        action={<button type="button">Back</button>}
+      />,
+    );
+
+    expect(screen.getByText("No data yet")).toHaveClass(
+      "text-(length:--text-caption)",
+      "font-semibold",
+    );
+    expect(screen.getByRole("button", { name: "Back" })).toBeVisible();
+  });
+});

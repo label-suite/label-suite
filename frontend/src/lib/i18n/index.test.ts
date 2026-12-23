@@ -105,6 +105,18 @@ describe("任務列表的語言檔啟動時就在 (task-list 5.4)", () => {
     expect(instance.t("stages.none", { ns: "taskList", lng: "en" })).toBe("No List Yet");
   });
 
+  it("has the annotation list's two empty states and the quick entry at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+    const read = (key: string, lng: string) => instance.t(key, { ns: "annotationList", lng });
+
+    expect(read("empty.none", "zh-TW")).toBe("目前尚無資料。");
+    expect(read("empty.none", "en")).toBe("No data yet.");
+    expect(read("empty.filtered", "zh-TW")).toBe("找不到符合條件的資料。");
+    expect(read("empty.filtered", "en")).toBe("No matching data.");
+    expect(read("quick.continue", "zh-TW")).toBe("快速繼續");
+    expect(read("quick.continue", "en")).toBe("Quick Resume");
+  });
+
   it("has the profile and admin namespaces loaded in both languages too", () => {
     const instance = mod.initI18n();
 
@@ -120,10 +132,10 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
     const instance = mod.initI18n();
 
     expect(instance.t("subtitle", { ns: "taskNew", lng: "zh-TW" })).toBe(
-      "依序完成四個步驟以建立標記任務",
+      "依序完成五個步驟以建立標記任務",
     );
     expect(instance.t("subtitle", { ns: "taskNew", lng: "en" })).toBe(
-      "Complete four steps to create an annotation task",
+      "Complete five steps to create an annotation task",
     );
     expect(instance.t("leave.title", { ns: "taskNew", lng: "zh-TW" })).toBe("離開此頁面？");
     expect(instance.t("leave.title", { ns: "taskNew", lng: "en" })).toBe("Leave this page?");
