@@ -25,6 +25,11 @@ export function selectListTitle(field: string | null): void {
   store.update((current) => ({ ...current, listTitle: { field, stale: false } }));
 }
 
+/** The platform takes the chosen column no more: back to auto, with the fall-back notice. */
+export function revertListTitle(): void {
+  store.update((current) => ({ ...current, listTitle: { field: null, stale: true } }));
+}
+
 /** Ticks or unticks the dialogue proposal. */
 export function setDialogueEnabled(enabled: boolean): void {
   store.update((current) => {

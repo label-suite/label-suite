@@ -13,7 +13,11 @@ import { useTranslation } from "react-i18next";
 
 import { isAccessLoss, isApiError } from "@/api/api-error";
 import { getListTasksQueryKey, useCreateTask } from "@/api/generated/label-suite";
-import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import type {
+  ErrorDetail,
+  TaskCreateFields,
+  TaskCreationOptionsData,
+} from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { getTaskNewSnapshot } from "../draft-later-steps";
@@ -31,16 +35,25 @@ import {
   failCreateAttempt,
   getCreateAttempt,
   succeedCreateAttempt,
+  type CreateRefusal,
   type CreateTaskErrorKind,
 } from "./create-attempt-store";
-import { buildTaskCreateFields, buildTaskCreateForm, datasetParts } from "./create-task-payload";
+import { revertListTitle } from "../task-new-draft-store";
+import {
+  buildTaskCreateFields,
+  buildTaskCreateForm,
+  datasetParts,
+  type DatasetParts,
+} from "./create-task-payload";
 
-/** A failure's kind, and for `configInvalid` the problem it names. */
+/** A failure's kind, and what it names. */
 export interface ClassifiedCreateError {
-  /** Which of the five sentences. */
+  /** Which failure. */
   kind: CreateTaskErrorKind;
   /** The config problem behind `configInvalid`; null otherwise. */
   problem: ConfigProblem | null;
+  /** The platform's problems behind `refused`; none otherwise. */
+  errors: readonly ErrorDetail[];
 }
 
 /**
@@ -66,33 +79,75 @@ function pathOf(field: string): SettingsPath {
     .map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment));
 }
 
-/**
- * Sorts a failed send (ui-design §資料來源 錯誤對照): the account check, lost
- * access (`isAccessLoss`), a conflicting resend, a config the platform
- * refused (named by its output, `outputTypes` in the order sent), and every
- * other failure alike, `CSRF_FAILED`, `413`, `422`, `5xx` and the network
- * included.
- */
-export function classifyCreateError(
-  error: unknown,
+/** A refused creation: the first problem of its config, or else every problem by position. */
+function classifyRefusal(
+  errors: readonly ErrorDetail[],
   outputTypes: readonly string[],
 ): ClassifiedCreateError {
-  const plain = (kind: CreateTaskErrorKind): ClassifiedCreateError => ({ kind, problem: null });
-  if (!isApiError(error) || error.kind !== "http") return plain("failed");
-  if (error.code === "TASK_CREATE_ACCOUNT_MISMATCH") return plain("accountMismatch");
-  if (isAccessLoss(error)) return plain("permissionDenied");
-  if (error.code === "TASK_CREATE_CONFLICT") return plain("conflict");
-  if (error.code !== "TASK_CREATE_INVALID") return plain("failed");
-  const found = (error.fieldErrors ?? []).find((entry) => entry.field.startsWith(CONFIG_FIELD));
-  if (found === undefined) return plain("failed");
+  const found = errors.find((entry) => entry.field.startsWith(CONFIG_FIELD));
+  if (found === undefined) {
+    return { kind: errors.length === 0 ? "failed" : "refused", problem: null, errors };
+  }
   const path = pathOf(found.field);
   const [outputs, index] = path;
   const outputType =
     outputs === "outputs" && typeof index === "number" ? (outputTypes[index] ?? null) : null;
   // The platform runs the same checker (design D2); a code it alone has reads generically.
   const code = isProblemCode(found.code) ? found.code : "wrong_type";
-  return { kind: "configInvalid", problem: { path, code, outputType } };
+  return { kind: "configInvalid", problem: { path, code, outputType }, errors: [] };
 }
+
+/**
+ * Sorts a failed send (ui-design §資料來源 錯誤對照): the account check, lost
+ * access (`isAccessLoss`), a conflicting resend, a request that is too large
+ * (also when the public entry says so, without an envelope), a config the
+ * platform refused (named by its output, `outputTypes` in the order sent),
+ * anything else it refused, and every other failure alike, `CSRF_FAILED`,
+ * `422`, `5xx` and the network included.
+ */
+export function classifyCreateError(
+  error: unknown,
+  outputTypes: readonly string[],
+): ClassifiedCreateError {
+  const plain = (kind: CreateTaskErrorKind): ClassifiedCreateError => ({
+    kind,
+    problem: null,
+    errors: [],
+  });
+  if (isApiError(error) && error.status === 413) return plain("tooLarge");
+  if (!isApiError(error) || error.kind !== "http") return plain("failed");
+  if (error.code === "TASK_CREATE_ACCOUNT_MISMATCH") return plain("accountMismatch");
+  if (isAccessLoss(error)) return plain("permissionDenied");
+  if (error.code === "TASK_CREATE_CONFLICT") return plain("conflict");
+  if (error.code !== "TASK_CREATE_INVALID") return plain("failed");
+  return classifyRefusal(error.fieldErrors ?? [], outputTypes);
+}
+
+/** What was sent, for the positions the platform's problems are given in. */
+function refusalOf(
+  errors: readonly ErrorDetail[],
+  fields: TaskCreateFields,
+  { dataset, files, evidence }: DatasetParts,
+  options: TaskCreationOptionsData,
+): CreateRefusal {
+  const { fieldRoles, listTitle, threadFields, datasetRecordCount: total } = fields;
+  return {
+    errors,
+    context: {
+      place: "wizard",
+      limits: options.limits,
+      inputType: options.inputTypes.find((type) => type.key === fields.inputType) ?? null,
+      sent: { fieldRoles, listTitle, threadFields, dataset },
+      fileNames: files.map((file) => file.name),
+      evidenceNames: evidence.map((file) => file.name),
+      imported: [],
+    },
+    sampling: { total, max: total - 1 },
+  };
+}
+
+/** The platform's codes for a list title it takes no more. */
+const LOST_LIST_TITLE: readonly string[] = ["role_not_allowed", "list_title_column"];
 
 /** What the create button needs. */
 export interface CreateTaskSubmit {
@@ -164,8 +219,10 @@ export function useCreateTaskSubmit(
       },
       (error: unknown) => {
         if (!current()) return;
-        const classified = classifyCreateError(error, draft.outputTypeKeys);
-        failCreateAttempt(classified.kind, classified.problem);
+        const { kind, problem, errors } = classifyCreateError(error, draft.outputTypeKeys);
+        const refusal = kind === "refused" ? refusalOf(errors, fields, parts, options) : null;
+        if (errors.some(({ code }) => LOST_LIST_TITLE.includes(code))) revertListTitle();
+        failCreateAttempt(kind, problem, refusal);
       },
     );
   };

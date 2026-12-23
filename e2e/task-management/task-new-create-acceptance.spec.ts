@@ -524,8 +524,8 @@ test.describe("建立任務的請求與結果", () => {
       ["409", CONFLICT],
       ["403 PERMISSION_DENIED", DENIED],
       ["403 TASK_CREATE_ACCOUNT_MISMATCH", SWITCHED],
-      ["400 out_of_range", FAILED],
-      ["413", FAILED],
+      ["400 out_of_range", `每回合抽樣筆數要小於資料集總筆數 10 筆，請改成 9 筆以下。${FAILED}`],
+      ["413", "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"],
       ["422", FAILED],
       ["403 CSRF_FAILED", FAILED],
     ];

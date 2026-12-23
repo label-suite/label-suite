@@ -48,7 +48,26 @@
       "totalSize": "the files together are over the {{max}} MB limit",
       "records": "{{n}} records in total, over the limit of {{max}}",
       "columnLimit": "over the limit of {{max}} columns",
-      "recordSize": "record {{n}} is over the {{max}} MB limit"
+      "recordSize": "record {{n}} is over the {{max}} MB limit",
+      "refused": "\"{{name}}\" didn't pass the platform's check. Check its classification and content, then try again."
+    },
+    "platform": {
+      "duplicateField": "\"{{name}}\": record {{n}} has columns with the same name. Fix the source file and upload it again.",
+      "duplicateFieldOutside": "\"{{name}}\" has columns with the same name. Fix the source file and upload it again.",
+      "unsupportedNumber": "\"{{name}}\": record {{n}} has a number the platform can't store. Fix the source file and upload it again.",
+      "tooDeep": "\"{{name}}\": record {{n}} is nested more than 100 levels deep. Fix the source file and upload it again.",
+      "recordNotJson": "\"{{name}}\": record {{n}} isn't valid JSON. Fix the source file and upload it again.",
+      "unknownSplit": "\"{{name}}\": the data split of record {{n}} isn't train, validation or test. Fix the source file and upload it again.",
+      "missingValue": "\"{{name}}\": record {{n}} is missing a value in a column that has a role. Fix the source file and upload it again.",
+      "differsFromImported": "\"{{name}}\" has different columns from the imported files. Check it and upload it again.",
+      "importedMissing": "\"{{column}}\" has missing values in the imported data, for example record {{n}} of \"{{name}}\", so it can't be Input or Evidence. Set it to not used.",
+      "unusableColumn": "\"{{column}}\" isn't a column you can use. Choose another one.",
+      "filesChanged": "The file list differs from the one on the platform, so your changes were not saved. Press Cancel to discard them, then edit again.",
+      "rowSourceFixed": "To change the record source, remove the imported files first.",
+      "tooFewRecords": "The dataset needs at least {{min}} records.",
+      "tooManyFiles": "The dataset is over the limit of {{max}} files.",
+      "totalTooLarge": "The files together are over the {{max}} MB limit.",
+      "tooManyRecords": "The dataset is over the limit of {{max}} records."
     },
     "previewDialog": {
       "title": "Dataset Preview",
@@ -497,7 +516,8 @@
     "permissionDenied": "You don't have permission to create tasks.",
     "accountMismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
     "configInvalid": "Step 3 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
-    "configInvalidRoot": "Step 3 settings didn't pass the check: {{reason}}. Select Back to fix them."
+    "configInvalidRoot": "Step 3 settings didn't pass the check: {{reason}}. Select Back to fix them.",
+    "tooLarge": "The files sent are too large, so the task wasn't created. Remove some files and try again."
   },
   "restore": {
     "dataset": "Select the dataset files again after reloading.",

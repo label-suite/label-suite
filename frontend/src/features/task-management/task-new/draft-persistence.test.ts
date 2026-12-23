@@ -73,6 +73,7 @@ const ATTEMPT: CreateAttempt = {
   phase: "submitting",
   lastError: "failed",
   lastProblem: null,
+  lastRefusal: null,
   createdTaskId: null,
 };
 

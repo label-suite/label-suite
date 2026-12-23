@@ -20,6 +20,7 @@ import { setGuidelineText } from "./guidelines/task-new-guidelines-store";
 import {
   addDatasetFiles,
   getTaskNewDraft,
+  selectListTitle,
   setCategoryKeys,
   setInputTypeKey,
   setOutputSetting,
@@ -29,6 +30,7 @@ import {
 } from "./task-new-draft-store";
 import { optionsHandler } from "./task-new-fixtures.test-helper";
 import {
+  classifyEverything,
   reachStep,
   recordsFile,
   renderTaskNewHost,
@@ -114,7 +116,6 @@ describe("建立沒有成功時留在標記說明", () => {
   it.each([
     ["500", () => createErrorResponse("INTERNAL_ERROR", 500)],
     ["a network failure", () => HttpResponse.error()],
-    ["413", () => createErrorResponse("TASK_CREATE_REQUEST_TOO_LARGE", 413)],
     ["422", () => createErrorResponse("VALIDATION_FAILED", 422)],
     ["403 CSRF_FAILED", () => createErrorResponse("CSRF_FAILED", 403)],
   ])("[03-02-S207] 建立失敗後留在標記說明: %s says the same sentence", async (_name, answer) => {
@@ -158,7 +159,7 @@ describe("建立沒有成功時留在標記說明", () => {
     expectStillOnGuidelines();
   });
 
-  it("平台端的其他檢查沒過時顯示建立失敗", async () => {
+  it("平台端的抽樣筆數沒過時說明原因", async () => {
     server.use(
       createTaskHandler(() =>
         createErrorResponse("TASK_CREATE_INVALID", 400, [
@@ -168,8 +169,65 @@ describe("建立沒有成功時留在標記說明", () => {
     );
     const host = await atGuidelines();
 
-    expect(await pressAndSee(host)).toHaveTextContent(FAILED);
+    const alert = await pressAndSee(host);
+    expect(alert).toHaveTextContent("每回合抽樣筆數要小於資料集總筆數 100 筆");
+    expect(alert).toHaveTextContent(FAILED);
     expectStillOnGuidelines();
+  });
+
+  it("讀不了的紀錄在畫面上說出第幾筆: the page's own file name, and the content stays", async () => {
+    server.use(
+      createTaskHandler(() =>
+        createErrorResponse("TASK_CREATE_INVALID", 400, [
+          {
+            field: "datasetFiles.0.records.7",
+            code: "duplicate_field",
+            location: "body",
+            message: "m",
+          },
+        ]),
+      ).handler,
+    );
+    const host = await atGuidelines();
+
+    const alert = await pressAndSee(host);
+
+    expect(alert).toHaveTextContent(
+      "「rows-100.json」：第 7 筆有同名的欄位，請修正來源檔後重新上傳",
+    );
+    expect(alert).not.toHaveTextContent(FAILED);
+    expectStillOnGuidelines();
+  });
+
+  it("送出的內容太大: 413 says so, and Create task can be pressed again", async () => {
+    server.use(
+      createTaskHandler(() => createErrorResponse("TASK_CREATE_REQUEST_TOO_LARGE", 413)).handler,
+    );
+    const host = await atGuidelines();
+
+    expect(await pressAndSee(host)).toHaveTextContent(
+      "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。",
+    );
+    expectStillOnGuidelines();
+  });
+
+  it("a list title the platform takes no more goes back to auto, as the sentence says", async () => {
+    server.use(
+      createTaskHandler(() =>
+        createErrorResponse("TASK_CREATE_INVALID", 400, [
+          { field: "payload.listTitle", code: "list_title_column", location: "body", message: "m" },
+        ]),
+      ).handler,
+    );
+    const host = await atGuidelines();
+    act(() => {
+      selectListTitle("id");
+    });
+
+    expect(await pressAndSee(host)).toHaveTextContent(
+      "原本選定的欄位已不可用，清單標題已改回自動。",
+    );
+    expect(getTaskNewDraft().listTitle).toEqual({ field: null, stale: true });
   });
 
   it("平台端的設定重驗沒過時說明是哪一個面板", async () => {
@@ -193,6 +251,7 @@ describe("建立沒有成功時留在標記說明", () => {
       setCategoryKeys(["sequence", "classification"]);
       setOutputTypeKeys(["sequence_tagging", "multi_label"]);
       setInputTypeKey("single_item");
+      classifyEverything();
       setStep("labelConfig");
       await finishAll(host.standIns);
       setStep("startup");

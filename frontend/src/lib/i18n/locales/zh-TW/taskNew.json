@@ -48,7 +48,26 @@
       "totalSize": "所有檔案合計超過 {{max}} MB 上限",
       "records": "資料列合計 {{n}} 筆，超過 {{max}} 筆上限",
       "columnLimit": "欄位超過 {{max}} 個上限",
-      "recordSize": "第 {{n}} 筆超過 {{max}} MB 上限"
+      "recordSize": "第 {{n}} 筆超過 {{max}} MB 上限",
+      "refused": "「{{name}}」沒有通過平台的檢查，請確認分類與檔案內容後再試一次。"
+    },
+    "platform": {
+      "duplicateField": "「{{name}}」：第 {{n}} 筆有同名的欄位，請修正來源檔後重新上傳",
+      "duplicateFieldOutside": "「{{name}}」有同名的欄位，請修正來源檔後重新上傳",
+      "unsupportedNumber": "「{{name}}」：第 {{n}} 筆有平台存不下的數字，請修正來源檔後重新上傳",
+      "tooDeep": "「{{name}}」：第 {{n}} 筆的內容超過 100 層，請修正來源檔後重新上傳",
+      "recordNotJson": "「{{name}}」：第 {{n}} 筆不是合法的 JSON，請修正來源檔後重新上傳。",
+      "unknownSplit": "「{{name}}」：第 {{n}} 筆的資料切分不是訓練、驗證或測試，請修正來源檔後重新上傳。",
+      "missingValue": "「{{name}}」：第 {{n}} 筆在有用途的欄位缺值，請修正來源檔後重新上傳。",
+      "differsFromImported": "「{{name}}」的欄位和已匯入的檔案不同，請確認後重新上傳。",
+      "importedMissing": "「{{column}}」在已匯入的資料裡有缺值，例如「{{name}}」第 {{n}} 筆，不能當輸入或背景。請改成不使用。",
+      "unusableColumn": "「{{column}}」不是可以用的欄位，請改選其他欄位。",
+      "filesChanged": "檔案清單和平台上的不同，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
+      "rowSourceFixed": "要換資料列來源，請先移除已匯入的檔案。",
+      "tooFewRecords": "資料集至少要 {{min}} 筆資料。",
+      "tooManyFiles": "資料集超過 {{max}} 個檔案上限。",
+      "totalTooLarge": "所有檔案合計超過 {{max}} MB 上限。",
+      "tooManyRecords": "資料列合計超過 {{max}} 筆上限。"
     },
     "previewDialog": {
       "title": "資料集預覽",
@@ -497,7 +516,8 @@
     "permissionDenied": "無權限建立任務",
     "accountMismatch": "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
     "configInvalid": "第三步的設定沒有通過檢查：{{n}}. {{name}}：{{reason}}。請按「上一步」回去修正。",
-    "configInvalidRoot": "第三步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。"
+    "configInvalidRoot": "第三步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。",
+    "tooLarge": "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"
   },
   "restore": {
     "dataset": "重新整理後需要重新選擇資料集檔案。",

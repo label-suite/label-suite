@@ -19,6 +19,7 @@ const INITIAL = {
   phase: "idle",
   lastError: null,
   lastProblem: null,
+  lastRefusal: null,
   createdTaskId: null,
 };
 

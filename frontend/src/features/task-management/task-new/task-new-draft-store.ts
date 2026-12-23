@@ -63,6 +63,7 @@ export {
   openDatasetPreview,
 } from "./task-new-preview-store";
 export {
+  revertListTitle,
   selectListTitle,
   setDialogueEnabled,
   setDialogueField,

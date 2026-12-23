@@ -172,6 +172,7 @@ const SNAPSHOT: TaskNewSnapshot = {
     phase: "idle",
     lastError: null,
     lastProblem: null,
+    lastRefusal: null,
     createdTaskId: null,
   },
 };

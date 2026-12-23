@@ -9,12 +9,31 @@
  */
 import { useSyncExternalStore } from "react";
 
+import type { ErrorDetail } from "@/api/generated/label-suite.schemas";
+
+import type { DatasetErrorContext } from "../../dataset-classification/dataset-error-text";
 import type { ConfigProblem } from "../label-config/validate-task-config";
 import { createSliceStore } from "../slice-store";
 
-/** The five ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照). */
+/** The ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照; #1200 §錯誤碼對到畫面上的字). */
 export type CreateTaskErrorKind =
-  "accountMismatch" | "permissionDenied" | "conflict" | "configInvalid" | "failed";
+  | "accountMismatch"
+  | "permissionDenied"
+  | "conflict"
+  | "configInvalid"
+  | "refused"
+  | "tooLarge"
+  | "failed";
+
+/** What the platform refused, and what was sent, to say it in the page's own words. */
+export interface CreateRefusal {
+  /** The problems, by position. */
+  errors: readonly ErrorDetail[];
+  /** What the positions point into. */
+  context: DatasetErrorContext;
+  /** The dataset's total and the largest sample count, as this page counted them. */
+  sampling: { total: number; max: number };
+}
 
 /** Where the create attempt is. */
 export type CreateAttemptPhase = "idle" | "submitting" | "succeeded";
@@ -31,6 +50,8 @@ export interface CreateAttempt {
   lastError: CreateTaskErrorKind | null;
   /** For `configInvalid`, the first problem of the whole config; null otherwise. */
   lastProblem: ConfigProblem | null;
+  /** For `refused`, what the platform refused; null otherwise. */
+  lastRefusal: CreateRefusal | null;
   /** The created task's ID, once it succeeded. */
   createdTaskId: string | null;
 }
@@ -49,6 +70,7 @@ const INITIAL: CreateAttempt = {
   phase: "idle",
   lastError: null,
   lastProblem: null,
+  lastRefusal: null,
   createdTaskId: null,
 };
 
@@ -86,18 +108,20 @@ export function beginCreateAttempt(
     phase: "submitting",
     lastError: null,
     lastProblem: null,
+    lastRefusal: null,
   }));
   return { key, expectedAccountId: store.get().expectedAccountId };
 }
 
 /**
  * The send failed, or the config failed before sending (`configInvalid`, with
- * its first problem); a conflict drops the key so the next press is a new
- * creation.
+ * its first problem), or the platform refused what was sent (`refused`, with
+ * its problems); a conflict drops the key so the next press is a new creation.
  */
 export function failCreateAttempt(
   kind: CreateTaskErrorKind,
   problem: ConfigProblem | null = null,
+  refusal: CreateRefusal | null = null,
 ): void {
   store.set((current) => ({
     ...current,
@@ -105,13 +129,16 @@ export function failCreateAttempt(
     phase: "idle",
     lastError: kind,
     lastProblem: problem,
+    lastRefusal: refusal,
   }));
 }
 
 /** Takes the last failure's sentence away, as leaving the guidelines does. */
 export function dismissCreateError(): void {
   store.set((current) =>
-    current.lastError === null ? current : { ...current, lastError: null, lastProblem: null },
+    current.lastError === null
+      ? current
+      : { ...current, lastError: null, lastProblem: null, lastRefusal: null },
   );
 }
 
@@ -122,6 +149,7 @@ export function succeedCreateAttempt(taskId: string): void {
     phase: "succeeded",
     lastError: null,
     lastProblem: null,
+    lastRefusal: null,
     createdTaskId: taskId,
   }));
 }

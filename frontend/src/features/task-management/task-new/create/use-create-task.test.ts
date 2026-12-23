@@ -39,11 +39,17 @@ describe("classifyCreateError", () => {
     expect(classifyCreateError(http(403, "TASK_CREATE_ACCOUNT_MISMATCH"), [])).toEqual({
       kind: "accountMismatch",
       problem: null,
+      errors: [],
     });
     expect(classifyCreateError(http(403, "PERMISSION_DENIED"), []).kind).toBe("permissionDenied");
     expect(classifyCreateError(http(409, "TASK_CREATE_CONFLICT"), []).kind).toBe("conflict");
     expect(classifyCreateError(http(403, "CSRF_FAILED"), []).kind).toBe("failed");
-    expect(classifyCreateError(http(413, "TASK_CREATE_REQUEST_TOO_LARGE"), []).kind).toBe("failed");
+    expect(classifyCreateError(http(413, "TASK_CREATE_REQUEST_TOO_LARGE"), []).kind).toBe(
+      "tooLarge",
+    );
+    // The public entry refuses the largest requests itself, without an envelope.
+    const entry = new ApiError({ kind: "invalidResponse", status: 413, message: "m" });
+    expect(classifyCreateError(entry, []).kind).toBe("tooLarge");
     expect(classifyCreateError(http(422, "VALIDATION_FAILED"), []).kind).toBe("failed");
     expect(classifyCreateError(http(500, "INTERNAL_ERROR"), []).kind).toBe("failed");
     expect(classifyCreateError(new ApiError({ kind: "network", message: "m" }), []).kind).toBe(
@@ -52,11 +58,16 @@ describe("classifyCreateError", () => {
     expect(classifyCreateError(new Error("x"), []).kind).toBe("failed");
   });
 
-  it("a 400 on another field is a plain failure; one on payload.config names the output", () => {
+  it("a 400 on another field keeps the platform's positions; one on payload.config names the output", () => {
     const sampling = http(400, "TASK_CREATE_INVALID", [
       { field: "payload.samplingValue", code: "out_of_range", location: "body", message: "m" },
     ]);
-    expect(classifyCreateError(sampling, ["sequence_tagging", "multi_label"]).kind).toBe("failed");
+    expect(classifyCreateError(sampling, ["sequence_tagging", "multi_label"])).toEqual({
+      kind: "refused",
+      problem: null,
+      errors: sampling.fieldErrors,
+    });
+    expect(classifyCreateError(http(400, "TASK_CREATE_INVALID", []), []).kind).toBe("failed");
 
     const config = http(400, "TASK_CREATE_INVALID", [
       {
@@ -73,6 +84,7 @@ describe("classifyCreateError", () => {
         code: "branch_color",
         outputType: "multi_label",
       },
+      errors: [],
     });
   });
 });

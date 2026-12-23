@@ -101,6 +101,7 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
         <CreateTaskError
           kind={attempt.lastError}
           problem={attempt.lastProblem}
+          refusal={attempt.lastRefusal}
           chosen={stepTwo.chosen}
         />
       ) : null}
