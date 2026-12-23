@@ -2798,8 +2798,8 @@
     {
       "id": "04-01-S195",
       "status": "moved",
-      "issue": 773,
-      "note": "Rewritten by a spec change (#1294); no test yet. #773 builds opening the list and its role in use."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1294); no test yet. #773 verifies opening the list with each role; #1338 completes it with the search and the two columns it adds."
     },
     {
       "id": "04-02-S313",
@@ -3944,8 +3944,8 @@
     {
       "id": "04-01-S22",
       "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
+      "issue": 1338,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1279 verifies the four values carried in the address; #1338 completes it with the filter and the search of the list."
     },
     {
       "id": "04-02-S119",
@@ -4635,7 +4635,7 @@
       "id": "04-02-S409",
       "status": "moved",
       "issue": 1229,
-      "note": "Added by a spec change (#1321); no test yet. #1229 builds submitting a review."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1229 builds submitting a review."
     },
     {
       "id": "04-01-S92",
@@ -4683,13 +4683,13 @@
       "id": "04-02-S204",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S240",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S308",
@@ -4719,7 +4719,7 @@
       "id": "04-02-S417",
       "status": "moved",
       "issue": 1228,
-      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S418",
@@ -4984,6 +4984,30 @@
       "status": "moved",
       "issue": 1228,
       "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S202",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S213",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-01-S33",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Handed over by the planning of #773; no test yet. #773 verifies its half with the shell of the list; #1338 completes it with the text summary and \"expand\"."
+    },
+    {
+      "id": "04-01-S101",
+      "status": "moved",
+      "issue": 1338,
+      "note": "Handed over by the planning of #773; no test yet. #773 verifies its half with the frame of the list; #1338 completes it with the shortened text summary and the layout of the row."
     }
   ]
 }
