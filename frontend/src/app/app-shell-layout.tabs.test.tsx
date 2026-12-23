@@ -1134,6 +1134,22 @@ describe("a page told apart by named params keeps its page (workspace-tab-conten
     expect(await tabNames()).toEqual(["標記 T-1"]);
   });
 
+  it("starts the page anew at another item while it is blocked, so it is checked again", async () => {
+    const memory = openAt(itemUrl(1), itemUrl(2));
+    const page = await screen.findByTestId("item-page");
+    act(() => {
+      reportBlocked(true);
+    });
+
+    await act(async () => {
+      await memory.navigate(-1);
+    });
+
+    expect(await screen.findByRole("heading", { name: "T-1 item 1" })).toBeInTheDocument();
+    expect(screen.getByTestId("item-page")).not.toBe(page);
+    expect(await tabNames()).toEqual(["標記 T-1"]);
+  });
+
   it("點頁籤在兩個任務之間切換: each tab has its own page, and the unsaved one still asks", async () => {
     const user = userEvent.setup();
     openAt(itemUrl(2));

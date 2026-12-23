@@ -141,4 +141,17 @@ describe("pageStays: a page told apart by named params", () => {
     expect(stays(itemUrl("2", "T-2"), options)).toBe(false);
     expect(stays(itemUrl("2", "T-1", "reviewer"), options)).toBe(false);
   });
+
+  it("leaves the screen without permission, so the next item is checked anew", () => {
+    const options = { tabs, declaration: ITEM_WORKSPACE, blockedIds: ["A"] };
+    expect(stays(itemUrl("2"), options)).toBe(false);
+    expect(stays(itemUrl("1"), options)).toBe(true);
+  });
+
+  it("leaves when the page on screen is another tab's, or a sidebar link was followed", () => {
+    const options = { tabs, declaration: ITEM_WORKSPACE };
+    expect(stays(itemUrl("2"), { ...options, pageTabId: "B" })).toBe(false);
+    expect(stays(itemUrl("2"), { ...options, pageTabId: null })).toBe(false);
+    expect(stays(itemUrl("2"), { ...options, sidebarLink: true })).toBe(false);
+  });
 });

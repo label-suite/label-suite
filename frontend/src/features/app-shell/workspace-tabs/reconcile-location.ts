@@ -196,19 +196,20 @@ export interface PageStaysInput {
  * is sure to do no more than rewrite the tab the page belongs to: the same
  * tab, path and task, no other tab open at that view state, no sidebar link,
  * and no blocked screen, which has to be checked anew. The task is read from
- * both addresses; a route parameter is the same on the same path. Pages told
- * apart by named params keep their own rule (workspace-tab-content design D1).
+ * both addresses; a route parameter is the same on the same path. A page told
+ * apart by named params stays by its own identity instead of path and task
+ * (workspace-tab-content design D1).
  */
 export function pageStays({ state, arrival, pageTabId, sidebarLink }: PageStaysInput): boolean {
   const { url, declaration, params } = arrival;
   const active = findTab(state, state.activeId);
   if (active === undefined) return false;
   if (active.url === url) return true;
+  if (pageTabId !== active.id || sidebarLink || state.blockedIds.includes(active.id)) {
+    return false;
+  }
   if (typeof declaration.identity !== "string") return isSameParamsTab(active, declaration, url);
   return (
-    pageTabId === active.id &&
-    !sidebarLink &&
-    !state.blockedIds.includes(active.id) &&
     pathOf(url) === pathOf(active.url) &&
     taskIdFor(declaration, params, url) === taskIdFor(declaration, params, active.url) &&
     findSameTab(state, displayFor(declaration, url), url, active.id) === undefined
