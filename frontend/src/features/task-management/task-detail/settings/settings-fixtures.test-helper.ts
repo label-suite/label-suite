@@ -15,6 +15,8 @@ import type {
   TaskBasicInfoImpactData,
   TaskBasicInfoImpactDataResponse,
   TaskCreationOptionsData,
+  TaskDatasetContentData,
+  TaskDatasetDataResponse,
   TaskSettingsDetailData,
   TaskSettingsDetailDataResponse,
 } from "@/api/generated/label-suite.schemas";
@@ -252,6 +254,73 @@ export function settingsOptionsHandler(
     if (options instanceof Response) return options.clone();
     const english = request.headers.get("Accept-Language") === "en";
     return HttpResponse.json(optionsBody(options ?? (english ? OPTIONS_EN : OPTIONS_ZH)));
+  });
+  return { handler, requests: () => seen };
+}
+
+/**
+ * The public part of an imported dataset as the editor reads it: two files,
+ * 1,698 records, `id`, `message`, `channel` (one value missing) and `intent`.
+ */
+export function datasetData(
+  overrides: Partial<TaskDatasetContentData> = {},
+): TaskDatasetContentData {
+  const column = (name: string) => ({
+    name,
+    types: ["string" as const],
+    presentCount: 1698,
+    missingCount: 0,
+    missingRecords: [],
+  });
+  const names = ["id", "message", "channel", "intent"];
+  return {
+    versionNo: 1,
+    itemCount: 1698,
+    rowSource: [],
+    sources: [
+      { ordinal: 1, name: "complaints.json", byteSize: 482_133, itemCount: 1198 },
+      { ordinal: 2, name: "refunds.json", byteSize: 2048, itemCount: 500 },
+    ],
+    columns: names.map(column),
+    records: [1, 2, 3].map((rowNo) => ({
+      sourceOrdinal: 1,
+      rowNo,
+      content: JSON.stringify({
+        id: `c-${String(rowNo)}`,
+        message: `第 ${String(rowNo)} 則訊息`,
+        channel: "app",
+        intent: "",
+      }),
+    })),
+    threadShapes: [1, 2, 3].map(() => ({
+      columns: names.map((name) => ({ name, fields: null })),
+    })),
+    ...overrides,
+  };
+}
+
+/** The `200` envelope of `getTaskDataset`; null for a draft without a dataset. */
+export function datasetBody(dataset: TaskDatasetContentData | null): TaskDatasetDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "Success",
+    data: { dataset },
+    timestamp: "2026-12-23T02:41:07.318Z",
+    traceId: "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  };
+}
+
+/** Answers `getTaskDataset` with each dataset (null for none) or response in turn. */
+export function datasetHandler(
+  ...answers: (TaskDatasetContentData | Response | null)[]
+): RecordingHandler {
+  const seen: Recorded[] = [];
+  const list = answers.length > 0 ? answers : [datasetData()];
+  const handler = http.get(settingsUrl("task-dataset"), () => {
+    const answer = list[Math.min(seen.length, list.length - 1)] ?? null;
+    seen.push({ body: null });
+    return answer instanceof Response ? answer.clone() : HttpResponse.json(datasetBody(answer));
   });
   return { handler, requests: () => seen };
 }

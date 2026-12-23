@@ -21,6 +21,8 @@ import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-
 import {
   REVISION,
   basicInfoHandler,
+  datasetData,
+  datasetHandler,
   detailHandler,
   impactHandler,
   labelConfigHandler,
@@ -33,6 +35,7 @@ import {
   classifySaveError,
   markSectionSwitch,
   useSaveTaskSettings,
+  useTaskDataset,
   useTaskSettings,
 } from "./use-task-settings";
 
@@ -130,6 +133,103 @@ describe("useTaskSettings when reading again fails", () => {
       expect(again.result.current.status).toBe("failed");
     });
     expect(detail.requests()).toHaveLength(2);
+  });
+});
+
+describe("useTaskDataset", () => {
+  function renderDataset(reading: boolean, ...answers: Parameters<typeof datasetHandler>) {
+    const dataset = datasetHandler(...answers);
+    server.use(dataset.handler);
+    const client = createQueryClient();
+    const view = renderHook(
+      (props: { reading: boolean }) => useTaskDataset(TASK_ID, props.reading),
+      {
+        wrapper: wrapper(client),
+        initialProps: { reading },
+      },
+    );
+    return { ...view, dataset, client };
+  }
+
+  function cached(client: QueryClient): string {
+    return JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    );
+  }
+
+  it("檢視狀態不讀: nothing is asked until the basics are in edit", async () => {
+    const view = renderDataset(false);
+
+    expect(view.result.current.status).toBe("idle");
+    expect(view.dataset.requests()).toHaveLength(0);
+
+    view.rerender({ reading: true });
+    expect(view.result.current.status).toBe("loading");
+    await waitFor(() => {
+      expect(view.result.current).toMatchObject({ status: "ready", dataset: datasetData() });
+    });
+  });
+
+  it("離開編輯就丟掉: the cache holds no file name or record, and the next edit reads again", async () => {
+    const view = renderDataset(true);
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+    expect(cached(view.client)).toContain("complaints.json");
+
+    view.rerender({ reading: false });
+
+    expect(cached(view.client)).not.toContain("complaints.json");
+    expect(cached(view.client)).not.toContain("則訊息");
+    expect(view.result.current).toMatchObject({ status: "idle", dataset: null });
+
+    view.rerender({ reading: true });
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+    expect(view.dataset.requests()).toHaveLength(2);
+    view.unmount();
+    expect(cached(view.client)).not.toContain("complaints.json");
+  });
+
+  it("answers null for a draft without a dataset", async () => {
+    const view = renderDataset(true, null);
+
+    await waitFor(() => {
+      expect(view.result.current).toMatchObject({ status: "ready", dataset: null });
+    });
+  });
+
+  it.each([
+    [500, "INTERNAL_ERROR", "failed"],
+    [403, "PERMISSION_DENIED", "denied"],
+    [409, "TASK_NOT_DRAFT", "notDraft"],
+    [404, "NOT_FOUND", "accessLoss"],
+  ])("reads %i %s as %s", async (status, code, expected) => {
+    const view = renderDataset(true, settingsError(status, code));
+
+    await waitFor(() => {
+      expect(view.result.current.status).toBe(expected);
+    });
+  });
+
+  it("重試 reads again after a failure", async () => {
+    const view = renderDataset(true, settingsError(500, "INTERNAL_ERROR"), datasetData());
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("failed");
+    });
+
+    act(() => {
+      view.result.current.retry();
+    });
+
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+    expect(view.dataset.requests()).toHaveLength(2);
   });
 });
 

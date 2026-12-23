@@ -16,17 +16,19 @@
  *   A `401` goes to the sign-in guard and is not classified here.
  */
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { classifyRejection, isApiError } from "@/api/api-error";
 import {
+  getGetTaskDatasetQueryKey,
   getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getGetTaskSettingsOptionsQueryKey,
   type updateTaskBasicInfo,
   useCreateTaskBasicInfoImpact,
+  useGetTaskDataset,
   useGetTaskSettingsDetail,
   useGetTaskSettingsOptions,
   useUpdateTaskBasicInfo,
@@ -37,6 +39,7 @@ import type {
   TaskBasicInfoImpactData,
   TaskBasicInfoUpdate,
   TaskCreationOptionsData,
+  TaskDatasetContentData,
   TaskLabelConfigUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
@@ -196,6 +199,61 @@ export function useTaskSettings(taskId: string): TaskSettingsRead {
     status: readStatus([detail.error, options.error], detailData !== null && optionsData !== null),
     detail: detailData,
     options: optionsData,
+  };
+}
+
+/**
+ * Where the read of the imported dataset is: not asked for, on its way,
+ * failed, refused (`denied` for the dataset alone, `accessLoss` for the task),
+ * found out of draft, or answered.
+ */
+export type TaskDatasetStatus =
+  "idle" | "loading" | "failed" | "denied" | "notDraft" | "accessLoss" | "ready";
+
+/** The imported dataset's public part, for the basics in edit. */
+export interface TaskDatasetRead {
+  /** Where the read is. */
+  status: TaskDatasetStatus;
+  /** The dataset once ready; null for a draft that has none. */
+  dataset: TaskDatasetContentData | null;
+  /** Reads again after a failure. */
+  retry: () => void;
+}
+
+function datasetStatus(reading: boolean, fetching: boolean, error: unknown): TaskDatasetStatus {
+  if (!reading) return "idle";
+  if (fetching) return "loading";
+  if (error === null) return "ready";
+  if (classifyRejection(error) === "denied") return "denied";
+  const { kind } = classifySaveError(error);
+  return kind === "notDraft" || kind === "accessLoss" ? kind : "failed";
+}
+
+/**
+ * Reads the imported files and the public part of their records while
+ * `reading`, which is only while the basics are in edit (spec
+ * dataset-editing-preview): the answer is the one place with the files' names,
+ * so it leaves the cache as soon as reading stops, on unmount too.
+ */
+export function useTaskDataset(taskId: string, reading: boolean): TaskDatasetRead {
+  const queryClient = useQueryClient();
+  const pathId = pathIdOf(taskId);
+  const read = useGetTaskDataset(pathId, { query: { enabled: reading, gcTime: 0 } });
+
+  useEffect(() => {
+    if (!reading) return;
+    return () => {
+      queryClient.removeQueries({ queryKey: getGetTaskDatasetQueryKey(pathId), exact: true });
+    };
+  }, [reading, pathId, queryClient]);
+
+  const { refetch } = read;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  const fetching = read.isFetching || read.isPending;
+  return {
+    status: datasetStatus(reading, fetching, read.error),
+    dataset: reading ? (read.data?.data.dataset ?? null) : null,
+    retry,
   };
 }
 
