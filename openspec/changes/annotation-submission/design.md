@@ -62,6 +62,7 @@ sd B11、§也負責審核或管理的人；clarification Q3。在鎖住名額**
 | 停用或移除，第一次送出 | 停用的時間晚於送出：不能再改 | 送出的時間晚於停用：照一般規則改 |
 
 - **接受的誤差**：送出前停用、送出後才移除的那一列，時間是移除的那一次，會多鎖住。只會多鎖，不會少鎖
+- **這兩處鎖不擋外鍵**：用 `FOR NO KEY UPDATE`（sd §交易裡）。用 `FOR UPDATE` 的話，會和把審核單位指派給同一個人的交易（#1327）互相等成死結；弱一點的鎖仍然擋得住停用與移除
 - **放棄**：送出時記下「他另有角色」。送出之後才加上的角色抓不到，還要多一個欄位
 - **放棄**：另存角色的每一段期間。最準，但要多一張表，也補不出已經發生過的
 - **代價**：以後任何更新成員資格的程式都要記得不動那個時間；用測試守住，並寫進常駐文件
@@ -129,14 +130,15 @@ ui §只能看的作答。`frontend/src/components/answer-controls/` 的控制�
 
 ## 和其他單的重疊
 
-| 單           | 重疊的地方                                                                                             | 怎麼對齊                                                   |
-| :----------- | :----------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
-| #774         | `output_types.json`、`output_types.py`、`answer_values.py`、`backend/tests/support/annotation_work.py` | 先合併；本單只在 `answer_rules` 加項目                     |
-| #778         | 工作區的 `answering/`、`components/answer-controls/`、題目的讀取                                       | 先合併；新增任務的既有測試一個斷言都不改                   |
-| #1258        | `answer_rules`、`repository/annotation_work.py`、「作答內容只有名單上的檔案讀」的檢查                  | 在本單之後；它把 `service/annotation_writes.py` 登記進名單 |
-| #1228        | 審核單位、`task_membership` 的 `updated_at`                                                            | 在本單之後；照 D3 不動那個時間                             |
-| #1200        | `frontend/nginx.conf`                                                                                  | 各加自己的路徑，後合併的一方兩邊都留                       |
-| 另一張產品單 | `frontend/src/app/`、`components/`                                                                     | 不並行（`AGENTS.md` Dispatch）                             |
+| 單           | 重疊的地方                                                                                             | 怎麼對齊                                                                          |
+| :----------- | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- |
+| #774         | `output_types.json`、`output_types.py`、`answer_values.py`、`backend/tests/support/annotation_work.py` | 先合併；本單只在 `answer_rules` 加項目                                            |
+| #778         | 工作區的 `answering/`、`components/answer-controls/`、題目的讀取                                       | 先合併；新增任務的既有測試一個斷言都不改                                          |
+| #1258        | `answer_rules`、`repository/annotation_work.py`、「作答內容只有名單上的檔案讀」的檢查                  | 在本單之後；它把 `service/annotation_writes.py` 登記進名單                        |
+| #1228        | 審核單位、`task_membership` 的 `updated_at`                                                            | 在本單之後；照 D3 不動那個時間                                                    |
+| #1200        | `frontend/nginx.conf`                                                                                  | 各加自己的路徑，後合併的一方兩邊都留                                              |
+| #1327        | 第一次送出的交易                                                                                       | 在本單之後；分派接在寫完歷程、找下一筆之前（sd 第 12、13 步之間）。本單不先建接點 |
+| 另一張產品單 | `frontend/src/app/`、`components/`                                                                     | 不並行（`AGENTS.md` Dispatch）                                                    |
 
 ## Migration Plan
 
