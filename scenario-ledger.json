@@ -5022,6 +5022,12 @@
       "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 completes it with the number of dispute items."
     },
     {
+      "id": "03-03-S436",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1358); no test yet. #1200 builds the explanation of a publication blocked by the dataset."
+    },
+    {
       "id": "04-02-S148",
       "status": "moved",
       "issue": 1319,
