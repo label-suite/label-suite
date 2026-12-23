@@ -54,18 +54,12 @@ export function useWorkspaceUnsaved(tabId: string): UnsavedDialogProps {
   );
   useEffect(() => registerUnsavedConfirm(ask), [ask]);
 
-  // What it asks about has changed, or the page is gone: he is not asked any more, and the tab stays.
+  // What it asks about has changed: he is not asked any more, and the tab stays. When the page is
+  // gone the shell takes its question back itself.
   const isOutdated = asked !== null && asked !== names;
   useEffect(() => {
     if (isOutdated) reply(false);
   }, [isOutdated, reply]);
-  useEffect(
-    () => () => {
-      reply(false);
-    },
-    [reply, tabId],
-  );
-
   return {
     items: asked === null || isOutdated ? null : unsavedAnswers(tabId),
     onKeep: () => {
