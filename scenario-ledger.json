@@ -1672,7 +1672,7 @@
       "id": "03-03-S361",
       "status": "moved",
       "issue": 771,
-      "note": "Added by a spec change (#1169); no test yet. The work log tab does not exist and #771 builds it."
+      "note": "Rewritten by a spec change (#1321); no test yet. The work log tab does not exist and #771 builds it."
     },
     {
       "id": "03-03-S365",
@@ -4546,6 +4546,18 @@
       "status": "moved",
       "issue": 774,
       "note": "Rewritten by a spec change (#1321); no test yet. #774 builds the handling column of the annotation list."
+    },
+    {
+      "id": "04-02-S411",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Added by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
+    },
+    {
+      "id": "03-03-S419",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1321); no test yet. #1258 builds the annotation progress and result tabs."
     }
   ]
 }
