@@ -87,7 +87,7 @@ async def test_a_link_works_until_the_minute_before_seven_days(
         response = await accept(amy, CODE)
 
     assert response.json()["data"] == ACCEPTED
-    assert len(readings) == 1
+    assert len(readings) == 2, "once to judge the link, once more under the lock"
     assert await _rows(leader, task_id) == [("membership", "active")]
     assert await outcomes(account_db) == {code_hash(CODE): "accepted"}
 

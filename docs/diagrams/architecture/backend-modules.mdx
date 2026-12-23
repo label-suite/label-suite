@@ -3353,7 +3353,7 @@ sequenceDiagram
 | Service | `service/members.py` | `TaskMemberService(TaskMemberReads)`：`add`、`set_status`、`remove`、`remove_invitation`；每個異動先 `lock_task`，鎖不到以 `explain_refusal` 回 `404`／`403`；停用與移除依序 await `member_lapse.MEMBERSHIP_LAPSE_HANDLERS`（呼叫當下讀模組屬性）；目標狀態相同時 rollback 鎖、不寫 |
 | Service | `service/membership_events.py` | `MemberEventWriter.record`：把一次成員異動組成 `AuditEntry` 交給 `AuditRecorder.record`，不 flush、不 commit；`MemberAction` 是四個動作名稱 |
 | Service | `service/member_invitations.py` | `TaskMemberInvitationService`：`invite(grant, request)`（唯讀檢查 → rollback → `send_now` → 新交易鎖任務、再查重複、寫邀請）、`resend(grant, invitation_id)`（同一個順序，鎖內重讀邀請再換代碼） |
-| Service | `service/invitation_acceptance.py` | `TaskInvitationAcceptanceService.accept(principal, token)` 回 `AcceptOutcome`（`ACCEPTED`、`LINK_INVALID`、`UNCHANGED`），router 轉成 `TaskInvitationAcceptanceData` 的兩個布林；時鐘一次呼叫只讀一次；和寄信沒有共用的步驟，建構子不收寄信服務 |
+| Service | `service/invitation_acceptance.py` | `TaskInvitationAcceptanceService.accept(principal, token)` 回 `AcceptOutcome`（`ACCEPTED`、`LINK_INVALID`、`UNCHANGED`），router 轉成 `TaskInvitationAcceptanceData` 的兩個布林；時鐘讀來判斷連結，鎖住任務之後再讀一次，刪邀請、成員資格與稽核事件都用後一次；和寄信沒有共用的步驟，建構子不收寄信服務 |
 | Service | `service/member_directory.py` | 呼叫 `account` 三個公開函式的唯一一處；回本模組自己的 `MemberAccount` 值物件 |
 | Service | `service/member_lapse.py` | `MembershipLapse`、Protocol `MembershipLapseHandler`、`MEMBERSHIP_LAPSE_HANDLERS`（`(AnnotatorWorkRelease(),)`） |
 | Service | `service/workload.py` | Protocol `TaskWorkloadReader`、`OpenWork`、`ReviewPools`、`RecordedWorkload`、`TASK_WORKLOAD`（`RecordedWorkload()`） |
@@ -3653,7 +3653,7 @@ sequenceDiagram
   alt 沒有登入
     P-->>Client: 401 AUTH_REQUIRED
   else 已登入
-    P->>Service: accept(principal, token)，時鐘只讀一次
+    P->>Service: accept(principal, token)，讀時鐘
     Service->>Repo: find_by_token_hash(hash_token(token))，找不到再 find_trace
     alt 沒有這一筆邀請、已滿 7 天，或任務已封存
       Service->>DB: 認得出任務與角色時，看他是否持有那個角色（未移除，含停用）
@@ -3663,9 +3663,9 @@ sequenceDiagram
       opt Email 不同
         Service-->>Client: 200 envelope（兩個布林都是假，邀請不變）
       end
-      Service->>W: lock_task(task_id, None, now)
+      Service->>W: lock_task(task_id, None, now)，鎖到之後再讀一次時鐘
       Service->>Repo: consume(邀請、代碼、期限)
-      opt 鎖不到或 0 列（剛被封存、重寄、移除或接受）
+      opt 鎖不到或 0 列（剛過期、被封存、重寄、移除或接受）
         Service->>DB: ROLLBACK，照第一種情況判斷
         Service-->>Client: 200 envelope
       end

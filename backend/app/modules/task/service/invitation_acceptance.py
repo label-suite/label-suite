@@ -4,8 +4,9 @@
 works is judged first and for everyone alike: an invitation that is not there any more, was last
 sent 7 days ago or longer, or whose task is archived is a dead link, whoever opens it. Only a link
 that works is compared with the caller's current Email. Joining then happens under the task's lock:
-the invitation is consumed first, by its ID, the code that was presented and its age together, so
-one that was sent again, removed or accepted since it was read adds no one.
+the time is read again and the invitation is consumed first, by its ID, the code that was presented
+and its age together, so one that expired, was sent again, removed or accepted since it was read
+adds no one.
 
 A dead link has two answers. Whoever already holds that role in that task, disabled or not, needs
 to be told nothing and gets the same answer as someone whose Email was not invited; everyone else
@@ -76,7 +77,8 @@ class TaskInvitationAcceptanceService:
 
     Args:
         db: The request's session.
-        clock: The time the invitation is judged at and accepted; read once per call.
+        clock: The time; read once to judge the link and again under the task's lock, which is
+            the moment that decides and that dates the membership.
         recorder: Writes the audit record; given by tests only, to let it fail.
     """
 
@@ -155,12 +157,14 @@ class TaskInvitationAcceptanceService:
         """Consume the invitation under the task's lock and make the caller a member.
 
         Returns:
-            ``False`` when the task was archived, or the invitation sent again, removed or
-            accepted since it was read; the caller of this method then rolls back.
+            ``False`` when the task was archived, or the invitation expired, was sent
+            again, removed or accepted since it was read; the caller of this method then rolls back.
         """
         task_id, role = invitation.task_id, invited_role(invitation.task_role)
         if not await self._writes.lock_task(task_id, None, now):
             return False
+        # The wait for the lock may have crossed the deadline: joining counts, not asking to.
+        now = self._clock()
         if not await self._invitations.consume(task_id, invitation.id, token_hash, sent_after(now)):
             return False
         await self._invitations.add_trace(

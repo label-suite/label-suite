@@ -18,6 +18,7 @@ from fastapi import Depends, FastAPI, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import Clock
 from app.core.db import get_db
 from app.modules.task.models import TaskMemberInvitationTrace
 from app.modules.task.service import (
@@ -79,8 +80,12 @@ async def outcomes(db: AsyncSession) -> dict[str, str]:
 
 
 @contextmanager
-def clock_at(app: FastAPI, moment: datetime) -> Iterator[list[datetime]]:
+def clock_at(app: FastAPI, moment: datetime | Clock) -> Iterator[list[datetime]]:
     """Serve reading the members and accepting an invitation as if it were ``moment``.
+
+    Args:
+        app: The app to serve.
+        moment: The time, or a clock when it moves on during the test.
 
     Yields:
         The readings of the clock so far, to count them.
@@ -88,8 +93,9 @@ def clock_at(app: FastAPI, moment: datetime) -> Iterator[list[datetime]]:
     readings: list[datetime] = []
 
     def clock() -> datetime:
-        readings.append(moment)
-        return moment
+        now = moment if isinstance(moment, datetime) else moment()
+        readings.append(now)
+        return now
 
     def members(
         request: Request, db: Annotated[AsyncSession, Depends(get_db)]

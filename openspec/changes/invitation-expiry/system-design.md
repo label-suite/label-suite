@@ -181,7 +181,7 @@ sequenceDiagram
   alt 沒有登入
     P-->>Client: 401 AUTH_REQUIRED
   else 已登入
-    P->>Service: accept(principal, token)，時鐘只讀一次
+    P->>Service: accept(principal, token)，讀時鐘
     Service->>DB: 以代碼雜湊找邀請，找不到再找痕跡
     alt 沒有邀請、已滿 7 天，或任務已封存
       Service->>DB: 認得出任務與角色時，看他是否持有那個角色（未移除，含停用）
@@ -189,7 +189,7 @@ sequenceDiagram
     else 有效，但他的 Email 不是受邀的
       Service-->>Client: 200，兩個都是假（邀請不變）
     else 有效而且 Email 相同
-      Service->>DB: lock_task，再以「同一筆、同一個代碼、未滿 7 天」刪邀請
+      Service->>DB: lock_task，再讀一次時鐘，以「同一筆、同一個代碼、未滿 7 天」刪邀請
       alt 鎖不到或沒有刪到（剛被封存、重寄、移除或接受）
         Service->>DB: ROLLBACK，照第一種情況判斷
         Service-->>Client: 200
@@ -203,6 +203,7 @@ sequenceDiagram
 
 - **先看連結死了沒有，再看 Email**：失效的連結不論誰點都是同一句（規格 §邀請的期限與重寄 第 5 條）。
 - **刪除時再比一次代碼**：讀到邀請與鎖住任務之間可能剛好重寄；只比識別碼的話，舊連結會加入成功。
+- **鎖住之後再讀一次時鐘**：期限看的是加入的那一刻，等鎖時可能剛好滿 7 天；刪邀請、成員資格與稽核事件都用鎖住之後的時間。`invite` 與 `resend` 不必：它們記的是信寄出的時間，不拿它和期限比。
 - **不多說**：回應只有兩個布林，不帶任務、邀請人、角色、原因，也看不出那個 Email 有沒有帳號。
 - 認不得的連結（被截斷、改過，或這次改版前就接受過的）顯示同一句。
 
