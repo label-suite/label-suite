@@ -247,3 +247,37 @@ def test_the_same_choices_in_another_order_reset_nothing() -> None:
     stored = _sequence({"one": 0.9})
 
     assert _thresholds(stored, "three", "two", "one") == ResetPlan.keeping(stored)
+
+
+def test_other_files_give_the_sample_their_own_suggestion() -> None:
+    """Only the count of the records changes, so the thresholds and their marks stay."""
+    mark = "target_agreement_overrides.single_label"
+    stored = stored_settings(
+        sampling_value=60, agreement_overrides={"single_label": 0.9}, reset_setting_keys=(mark,)
+    )
+
+    plan = plan_resets(stored, SELECTION, TASK_CREATION_OPTIONS, OUTPUT_TYPE_CATALOG, 1_698)
+
+    assert plan == ResetPlan(
+        resets=(SettingReset("samplingValue", 60, 204),),
+        sampling_value=204,
+        agreement_overrides={"single_label": 0.9},
+        reset_setting_keys=(mark, "sampling_value"),
+    )
+
+
+def test_other_files_that_suggest_the_same_sample_reset_nothing() -> None:
+    stored = stored_settings(sampling_value=12, datasetRecordCount=5_000)
+
+    plan = plan_resets(stored, SELECTION, TASK_CREATION_OPTIONS, OUTPUT_TYPE_CATALOG, 100)
+
+    assert plan == ResetPlan.keeping(stored)
+
+
+def test_other_files_and_choices_together_clear_the_thresholds_too() -> None:
+    stored = stored_settings(sampling_value=12, agreement_overrides={"single_label": 0.9})
+    selection = _selection(input_type="item_pair")
+
+    plan = plan_resets(stored, selection, TASK_CREATION_OPTIONS, OUTPUT_TYPE_CATALOG, 200)
+
+    assert (plan.sampling_value, plan.agreement_overrides) == (24, {})

@@ -8,10 +8,12 @@
  *
  * Check order, after the main thread has checked the extension and size:
  * strict UTF-8 (BOM stripped) → whole-document JSON or one record per line →
- * for an appended file, records under the current source with the same
+ * at most the allowed columns, none of its records too large → for an appended
+ * file, records under the current source with the same
  * first-level key set as the files already uploaded.
  */
 import { summarizeRecords, type SourceSummary } from "./field-profile";
+import { firstRecordOver } from "./record-sizes";
 import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
 import {
   decodeDatasetText,
@@ -28,12 +30,22 @@ import {
   type SourcePath,
 } from "./record-source";
 
+/** The limits on what a file holds, from the options' `limits`. */
+export interface ReadLimits {
+  /** `datasetMaxColumns`. */
+  maxColumns: number;
+  /** `datasetRecordMaxBytes`, as the record is written in the file. */
+  maxRecordBytes: number;
+}
+
 /** What the page asks of one file. */
 export interface SummaryRequest {
   /** For an appended file: the current source and columns it must match; null otherwise. */
   append: AppendContext | null;
   /** The source to summarize; null for the file's own best one (or the append source). */
   sourcePath: SourcePath | null;
+  /** The limits to check; none are checked without them. */
+  limits?: ReadLimits | null;
 }
 
 /** What one file gives the page. */
@@ -54,7 +66,16 @@ export type OutcomeBlockReason = DatasetBlockReason | "unreadable";
 
 /** The result of the per-file checks. */
 export type DatasetReadOutcome =
-  { status: "accepted"; summary: FileSummary } | { status: "blocked"; reason: OutcomeBlockReason };
+  | { status: "accepted"; summary: FileSummary }
+  | { status: "blocked"; reason: Exclude<OutcomeBlockReason, "recordSize"> }
+  | {
+      status: "blocked";
+      reason: "recordSize";
+      /** Which record of the list it is, from 1. */
+      n: number;
+    };
+
+type Blocked = Extract<DatasetReadOutcome, { status: "blocked" }>;
 
 /**
  * The single-file preview's page size. The preview shows the whole first
@@ -97,6 +118,21 @@ function fitFileSummary(
     : { status: "accepted", summary: { candidates, sourcePath, source } };
 }
 
+/** The limit the records under `sourcePath` are over; null for none. */
+function overLimits(
+  text: string,
+  sourcePath: SourcePath | null,
+  records: DatasetRecord[] | null,
+  limits: ReadLimits | null,
+): Blocked | null {
+  if (limits === null || sourcePath === null || records === null) return null;
+  if (recordColumns(records).length > limits.maxColumns) {
+    return { status: "blocked", reason: "columnLimit" };
+  }
+  const n = firstRecordOver(text, sourcePath, limits.maxRecordBytes);
+  return n === null ? null : { status: "blocked", reason: "recordSize", n };
+}
+
 /**
  * Runs the checks on the decoded text and summarizes the requested source
  * within `budget`, which covers the whole `FileSummary`: the candidates and
@@ -110,17 +146,19 @@ export function analyzeDatasetText(
 ): DatasetReadOutcome {
   const parsed = parseDatasetText(text);
   if (!parsed.ok) return { status: "blocked", reason: "notJson" };
-  const { append } = request;
-  if (append !== null) {
-    const records = extractRecords(parsed.root, append.sourcePath);
-    if (records === null || !sameKeySet(recordColumns(records), append.columns)) {
-      return { status: "blocked", reason: "columns" };
-    }
-  }
+  const { append, limits = null } = request;
   // The best sources only: a document can hold any number of arrays.
   const candidates = findRecordSources(parsed.root).slice(0, MAX_SOURCE_CANDIDATES);
   const sourcePath = request.sourcePath ?? append?.sourcePath ?? candidates[0]?.path ?? null;
   const records = sourcePath === null ? null : extractRecords(parsed.root, sourcePath);
+  const over = overLimits(text, sourcePath, records, limits);
+  if (over !== null) return over;
+  if (append !== null) {
+    const appended = extractRecords(parsed.root, append.sourcePath);
+    if (appended === null || !sameKeySet(recordColumns(appended), append.columns)) {
+      return { status: "blocked", reason: "columns" };
+    }
+  }
   return fitFileSummary(candidates, sourcePath, records, budget);
 }
 
@@ -153,21 +191,33 @@ function pageEnds(json: string, size: number): number[] {
   return ends;
 }
 
+/** The column's value in the current source's first record; undefined when it has none. */
+function firstColumnValue(root: unknown, current: SourcePath | null, column: string): unknown {
+  const first = current === null ? undefined : extractRecords(root, current)?.[0];
+  return first !== undefined && Object.hasOwn(first, column) ? first[column] : undefined;
+}
+
 /**
  * Page `index` of the single-file preview: the record `previewRecord` picks,
  * as indented JSON, cut into pages of at most `size` characters that never
- * split a surrogate pair. Null past the last page, or when the text does not parse.
+ * split a surrogate pair. With `column` it is only that column's value in the
+ * current source's first record (「看內容」 of the classification). Null past the last page, or when the text does not parse.
  */
 export function previewDatasetPage(
   text: string,
   current: SourcePath | null,
   index: number,
   size = PREVIEW_PAGE_CHARACTERS,
+  column?: string,
 ): PreviewPage | null {
   const parsed = parseDatasetText(text);
   if (!parsed.ok) return null;
-  const record = previewRecord(parsed.root, findRecordSources(parsed.root), current);
-  const json = JSON.stringify(record, null, 2);
+  const shown =
+    column === undefined
+      ? previewRecord(parsed.root, findRecordSources(parsed.root), current)
+      : firstColumnValue(parsed.root, current, column);
+  if (shown === undefined) return null;
+  const json = JSON.stringify(shown, null, 2);
   const ends = pageEnds(json, size);
   const end = ends[index];
   if (!Number.isInteger(index) || index < 0 || end === undefined) return null;

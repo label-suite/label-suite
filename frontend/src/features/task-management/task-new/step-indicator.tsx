@@ -4,8 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-/** The four steps, in order (spec 03-02 §四個步驟). */
-const STEPS = ["basicInfo", "labelConfig", "startup", "guidelines"] as const;
+import { TASK_NEW_STEPS, type TaskNewStep } from "./wizard-steps";
 
 /** Where a step is relative to the current one. */
 type StepState = "done" | "current" | "upcoming";
@@ -24,25 +23,26 @@ const LABEL_CLASSES: Record<StepState, string> = {
 
 /** Props of {@link StepIndicator}. */
 export interface StepIndicatorProps {
-  /** The current step, 1-based. */
-  current: number;
+  /** The current step. */
+  current: TaskNewStep;
 }
 
 /**
- * The four-step progress (design/system step-indicator.md; ui-design
+ * The five-step progress (design/system step-indicator.md; ui-design
  * §design token 對應「進度指示」, §響應式與 a11y): done steps show a check and
  * a screen-reader 「已完成」, the current one carries `aria-current="step"`.
  * Below 768px the labels are read out but not drawn.
  */
 export function StepIndicator({ current }: StepIndicatorProps) {
   const { t } = useTranslation("taskNew");
+  const position = TASK_NEW_STEPS.indexOf(current) + 1;
 
   return (
     <ol aria-label={t("steps.label")} className="flex items-center">
-      {STEPS.map((step, index) => {
+      {TASK_NEW_STEPS.map((step, index) => {
         const number = index + 1;
         const state: StepState =
-          number < current ? "done" : number === current ? "current" : "upcoming";
+          number < position ? "done" : number === position ? "current" : "upcoming";
         return (
           <Fragment key={step}>
             {index > 0 ? (
@@ -50,7 +50,7 @@ export function StepIndicator({ current }: StepIndicatorProps) {
                 aria-hidden="true"
                 className={cn(
                   "mx-(--space-sm) h-0.5 min-w-4 flex-1 md:mb-4.5",
-                  number <= current ? "bg-cta" : "bg-border",
+                  number <= position ? "bg-cta" : "bg-border",
                 )}
               />
             ) : null}

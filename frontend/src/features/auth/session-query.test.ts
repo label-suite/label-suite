@@ -4,11 +4,12 @@
  */
 import type { QueryClient } from "@tanstack/react-query";
 import { http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import { sessionSignal } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_SESSION_URL,
   SAMPLE_ADMIN,
@@ -62,9 +63,22 @@ describe("dropping the cache of an account", () => {
     ],
   ])("%s ends the session before anything is dropped", async (_, end) => {
     const { client, session, endedAtDrop } = setup();
+    // One request still out, as a long upload is; it goes on, only the cache lets go of it.
+    let answer: (value: string) => void = () => undefined;
+    const sending = client
+      .getMutationCache()
+      .build(client, { mutationFn: () => new Promise<string>((resolve) => (answer = resolve)) })
+      .execute({ file: "sample" });
+    await vi.waitFor(() => {
+      expect(heldVariables(client)).toHaveLength(1);
+    });
 
     await end(client);
 
+    expect(heldVariables(client)).toEqual([]);
+    answer("done");
+    await expect(sending).resolves.toBe("done");
+    expect(heldVariables(client)).toEqual([]);
     expect(endedAtDrop).toEqual([true]);
     expect(client.getQueryData(READ)).toBeUndefined();
     expect(session.aborted).toBe(true);

@@ -7,7 +7,8 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pauseTaskNewAutosave, startTaskNewAutosave } from "./draft-autosave";
+import { beginCreateAttempt, succeedCreateAttempt } from "./create/create-attempt-store";
+import { startTaskNewAutosave } from "./draft-autosave";
 import { createDraftPersistence, type DraftPersistence } from "./draft-persistence";
 import { purgeTaskNewSavedDrafts, setDraftPersistence } from "./draft-persistence-browser";
 import {
@@ -50,7 +51,6 @@ beforeEach(() => {
   saving = createDraftPersistence({ ...tabDeps(database, channelHub(), "tab-a"), tabIds });
   setDraftPersistence(saving);
   resetTaskNewDraft();
-  pauseTaskNewAutosave(false);
 });
 
 afterEach(() => {
@@ -85,6 +85,19 @@ describe("startTaskNewAutosave", () => {
       await restoreTaskNew("account-b", saving);
     });
     expect(getTaskNewDraft().taskName).toBe("");
+  });
+
+  it("saves nothing once the task is created, though the page still shows its content", async () => {
+    startTaskNewAutosave("account-a");
+    setTaskName("A 的任務");
+    beginCreateAttempt();
+    await settle();
+    await saving.clear();
+
+    succeedCreateAttempt("T-1");
+    await settle();
+
+    expect(database.entries.size).toBe(0);
   });
 
   it("saves for B again once A's content has been cleared", async () => {

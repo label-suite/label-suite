@@ -2,7 +2,8 @@
 
 The error response reference, the ``Cache-Control`` and ``Vary`` header descriptions and
 their setter, the request's resolved language, the ``taskId`` path parameter, the
-``task.detail.view`` grant of the task-scoped reads, and the bounded JSON body reader of
+``task.detail.view`` grant of the task-scoped reads, the grant of what somebody does as an
+annotator or as a reviewer, and the bounded JSON body reader of
 the writes with its ``openapi_extra`` request body, and the ``Idempotency-Key`` reader of the
 two creations that can be sent again.
 """
@@ -14,6 +15,7 @@ from fastapi import Depends, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
 
 from app.core.authz import AccessGrant, require_permission
+from app.core.authz_acting import require_acting_permission
 from app.core.i18n import MessageCatalog
 from app.core.permissions import PermissionKey
 from app.core.schemas import ErrorResponse, RequestModel
@@ -21,13 +23,16 @@ from app.modules.task.errors import TaskSettingsRequestTooLargeError
 from app.modules.task.multipart_form import bounded_chunks, declared_size
 from app.modules.task.request_body import validated_body
 from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
+from app.modules.task.service import TASK_PUBLISHED
 
 __all__ = [
+    "ACTING_GRANT",
     "ERROR",
     "IDEMPOTENCY_KEY_HEADER",
     "NO_STORE",
     "NO_STORE_HEADER",
     "VARY_HEADER",
+    "ActingGrant",
     "DetailGrant",
     "TaskId",
     "headers",
@@ -43,6 +48,18 @@ ERROR: dict[str, object] = {"model": ErrorResponse}
 
 REQUIRE_DETAIL = require_permission(PermissionKey.TASK_DETAIL_VIEW, task_id_param="taskId")
 DetailGrant = Annotated[AccessGrant, Depends(REQUIRE_DETAIL)]
+ACTING_GRANT = require_acting_permission(
+    {
+        "annotator": PermissionKey.ANNOTATION_ANNOTATE,
+        "reviewer": PermissionKey.ANNOTATION_REVIEW,
+    },
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""What an annotator or a reviewer does in a task: only the role in the path counts, with its own
+cell, and a task that was never published is not found. A project leader has no key here."""
+ActingGrant = Annotated[AccessGrant, Depends(ACTING_GRANT)]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
 
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"

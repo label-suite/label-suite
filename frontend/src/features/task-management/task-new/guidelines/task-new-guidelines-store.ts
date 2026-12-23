@@ -7,13 +7,12 @@
 import { useSyncExternalStore } from "react";
 
 import { createSliceStore } from "../slice-store";
-import { extensionOf } from "./attachment-rules";
+import { attachmentKind, type GuidelineFileKind } from "./attachment-rules";
+
+export type { GuidelineFileKind } from "./attachment-rules";
 
 /** The two guideline groups. */
 export type GuidelineGroupKey = "annotator" | "reviewer";
-
-/** The kind shown on an attachment's tag. */
-export type GuidelineFileKind = "pdf" | "image" | "markdown";
 
 /** One attachment row. */
 export interface GuidelineFile {
@@ -54,12 +53,6 @@ const INITIAL: GuidelinesState = {
 const store = createSliceStore(INITIAL);
 let nextId = 0;
 
-function kindOf(name: string): GuidelineFileKind {
-  const extension = extensionOf(name);
-  if (extension === "pdf") return "pdf";
-  return extension === "md" || extension === "markdown" ? "markdown" : "image";
-}
-
 function changeGroup(key: GuidelineGroupKey, change: (group: GuidelineGroup) => GuidelineGroup) {
   store.set((current) => ({ ...current, [key]: change(current[key]) }));
 }
@@ -85,7 +78,7 @@ export function addGuidelineFiles(key: GuidelineGroupKey, files: readonly File[]
   if (files.length === 0) return;
   const added = files.map((file): GuidelineFile => {
     nextId += 1;
-    return { id: `guideline-${String(nextId)}`, file, kind: kindOf(file.name) };
+    return { id: `guideline-${String(nextId)}`, file, kind: attachmentKind(file.name) };
   });
   changeGroup(key, (group) => ({ ...group, files: [...group.files, ...added] }));
 }

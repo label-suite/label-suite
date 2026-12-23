@@ -1,0 +1,90 @@
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
+
+import { ListPagination } from "@/components/list-pagination";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useRequestListFocus } from "@/lib/list-focus";
+import { DEFAULT_PAGE_SIZE } from "@/lib/use-page-params";
+
+import { useFocusDestinations } from "./focus-destination";
+import { LIST_FOCUS_KEY } from "./list-focus-key";
+import { LIMIT_TARGET, pageTarget } from "./pagination-focus";
+import { usePickerFocus } from "./use-picker-focus";
+import { TaskPickerError } from "./task-picker-error";
+import { TaskPickerCard } from "./task-picker-card";
+import { TaskPickerEmpty } from "./task-picker-empty";
+import { useTaskPicker } from "./use-task-picker";
+import type { AnnotationListParams } from "./use-annotation-list-params";
+import { usePaginationWords } from "./use-pagination-words";
+
+/** Props of {@link TaskPicker}. */
+export interface TaskPickerProps {
+  /** The address and its page controls. */
+  params: AnnotationListParams;
+}
+
+/**
+ * The tasks to pick, one card per task and role (annotation-list-shell
+ * ui-design §挑任務): three skeleton cards with one 「載入中」 while reading, the
+ * cards with a page bar past twenty, the empty panel, or the load error.
+ */
+export function TaskPicker({ params }: TaskPickerProps) {
+  const { t } = useTranslation("annotationList");
+  const area = useTaskPicker(params, true);
+  const words = usePaginationWords();
+  const root = useRef<HTMLElement>(null);
+  usePickerFocus(area, root);
+  const request = useRequestListFocus(LIST_FOCUS_KEY);
+  const where = useFocusDestinations();
+
+  if (area.kind === "empty") return <TaskPickerEmpty />;
+  if (area.kind === "error") return <TaskPickerError retry={area.retry} retrying={area.retrying} />;
+  if (area.kind === "loading") {
+    return (
+      <div aria-busy="true" className="flex flex-col gap-(--space-sm)">
+        <p role="status" className="sr-only">
+          {t("loading")}
+        </p>
+        {[0, 1, 2].map((index) => (
+          <Skeleton key={index} animation="shimmer" className="h-24 w-full rounded-md" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      ref={root}
+      aria-label={t("picker.label")}
+      data-testid="list-task-picker"
+      aria-busy={area.busy ? true : undefined}
+      className="flex flex-col gap-(--space-sm)"
+    >
+      <ul className="m-0 flex list-none flex-col gap-(--space-sm) p-0">
+        {area.items.map((option) => (
+          <TaskPickerCard
+            key={`${option.taskId}:${option.actingRole}:${option.runType}`}
+            option={option}
+          />
+        ))}
+      </ul>
+      {area.total > DEFAULT_PAGE_SIZE ? (
+        <ListPagination
+          total={area.total}
+          page={params.page.params.page}
+          pageCount={area.totalPages}
+          limit={params.page.params.limit}
+          onPageChange={(page) => {
+            request(pageTarget(page), { to: where.page({ page }) });
+            params.page.setPage(page);
+          }}
+          onLimitChange={(limit) => {
+            request(LIMIT_TARGET, { to: where.page({ limit, page: 1 }) });
+            params.page.setLimit(limit);
+          }}
+          {...words}
+        />
+      ) : null}
+    </section>
+  );
+}

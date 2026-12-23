@@ -29,12 +29,11 @@ from tests.factories.datasets import (
     import_context,
     source_file,
 )
-from tests.factories.tasks import add_membership
+from tests.factories.tasks import add_draft_without_dataset, add_membership
 from tests.support.browser import Browser
 from tests.support.dataset_drafts import draft_service
 from tests.support.profile import assert_error
 from tests.support.publications import overview_path, send_publication
-from tests.support.task_create import payload, send_create
 from tests.support.task_create_dataset import (
     assert_no_canary,
     canary_request,
@@ -188,7 +187,7 @@ async def test_two_source_files(leader: Browser, audit_db: AsyncSession) -> None
     assert [
         (s["ordinal"], s["recordPath"], s["preprocessingVersion"], s["itemCount"])
         for s in version["sources"]
-    ] == [(1, "$", "dataset-reader/1", 98), (2, "$", "dataset-reader/1", 0)]
+    ] == [(1, "$", "dataset-reader/2", 98), (2, "$", "dataset-reader/2", 0)]
     for digest in (version["digest"], *(source["digest"] for source in version["sources"])):
         assert HEX.fullmatch(digest)
     assert_no_canary(response)
@@ -222,9 +221,10 @@ async def test_the_file_name_and_size_are_told_to_nobody(
         assert not re.search(r"(?i)sourceName|byteSize|fileSize", said)
 
 
-async def test_a_task_without_a_dataset(leader: Browser) -> None:
+async def test_a_task_without_a_dataset(leader: Browser, audit_db: AsyncSession) -> None:
     """Scenario: 沒有資料集的任務."""
-    task_id = await _created(await send_create(leader, payload()))
+    user = await user_id_of(audit_db, "leader@example.com")
+    task_id = (await add_draft_without_dataset(audit_db, user)).id
 
     response = await leader.request("GET", _path(task_id))
 

@@ -1,86 +1,58 @@
 /* annotation-workspace.demo.js
- * 標記工作區的示範資料：每個任務的任務目標與操作指引，以及 `sim_state` 模擬的畫面狀態。
+ * 標記工作區的示範資料：每個任務的操作指引，以及 `sim_state` 模擬的畫面狀態。
  * 必須在 annotation-workspace.data.js 之後、annotation-workspace.config.js 之前載入。
  */
 (function () {
   'use strict';
 
-  /* 每個示範任務自己的任務目標與操作指引（規格 04-02 §右欄：說明與檔案、操作紀錄 第 6 條）。
+  /* 每個示範任務自己的操作指引（規格 04-02 §右欄：說明與檔案、操作紀錄 第 6 條）。
      這裡只是資料：頁面讀任務帶著的內容，不看輸出類型。T018 刻意沒有設，右欄只顯示任務名稱。 */
   var TASK_BRIEFS = {
-    T001: {
-      goal: { zh: '判斷每一則就醫回饋對醫療服務的態度，選出一個標籤。', en: 'Judge how each piece of patient feedback feels about the care, and choose one label.' },
-      instructions: { zh: '先讀完全文再選。好壞都提到時，看整體比較偏哪一邊；兩邊差不多就選 neutral。', en: 'Read the whole text before choosing. When it is mixed, go with the side it leans to; choose neutral when neither side is stronger.' },
-    },
-    T002: {
-      goal: { zh: '找出病友在癌症歷程裡表達的情緒，最多選三個。', en: 'Find the emotions a patient expresses during cancer care. Choose up to three.' },
-      instructions: { zh: '只選文字看得出來的情緒，不要猜他沒說的。超過三個時，留下最強烈的三個。', en: 'Choose only the emotions the text shows; do not guess at others. If there are more than three, keep the strongest ones.' },
-    },
-    T003: {
-      goal: { zh: '從標籤樹選出病人的情緒，以及這段文字發生的照護情境。', en: 'From the label tree, choose the patient’s emotions and the care situation the text describes.' },
-      instructions: { zh: '盡量選到最下面一層。情緒和照護情境都有提到時，兩邊都要選。', en: 'Go down to the lowest level you can. When the text mentions both an emotion and a care situation, choose from both.' },
-    },
-    T004: {
-      goal: { zh: '評估一般民眾讀這段衛教文字有多容易懂。', en: 'Rate how easy this health text is for the general public to read.' },
-      instructions: { zh: '1 分是很難懂，5 分是一讀就懂。專有名詞多、句子長，分數就低。', en: '1 is very hard to understand and 5 is clear at first reading. Many technical terms and long sentences lower the score.' },
-    },
-    T005: {
-      goal: { zh: '比對原文和譯文，分別評流暢度、忠實度與連貫性。', en: 'Compare the translation with its source and score fluency, adequacy and coherence.' },
-      instructions: { zh: '三個分數分開評，不要互相影響。先只看譯文評流暢度，再對照原文評另外兩個。', en: 'Score the three separately. Rate fluency from the translation alone, then check the source for the other two.' },
-    },
-    T006: {
-      goal: { zh: '標出新聞句子裡的人名、組織、地點與時間。', en: 'Mark the people, organisations, places and times in each news sentence.' },
-      instructions: { zh: '圈選完整的名稱，不要包含職稱與標點。同一個名稱出現幾次就標幾次。', en: 'Select the full name without titles or punctuation. Mark a name every time it appears.' },
-    },
-    T007: {
-      goal: { zh: '標出評論談的產品、它的哪一個面向，以及評論者的看法。', en: 'Mark the product a review talks about, the aspect it mentions, and the opinion.' },
-      instructions: { zh: '產品標 target，面向標 aspect，看法標 opinion。看法只圈評價的字，不要連面向一起圈。', en: 'Use target for the product, aspect for the feature and opinion for the view. Select only the words of judgement as the opinion.' },
-    },
-    T008: {
-      goal: { zh: '從已標好的醫療實體裡找出關係，例如哪個疾病導致哪個症狀。', en: 'Find the relations between the medical entities already marked, such as which disease causes which symptom.' },
-      instructions: { zh: '只標文本明白寫出的關係。先選起因的一端，再選關係的字，最後選結果的一端。', en: 'Mark only the relations the text states. Select the source entity first, then the relation words, then the other entity.' },
-    },
-    T009: {
-      goal: { zh: '把醫療新聞寫成一段摘要。', en: 'Write a short summary of each medical news text.' },
-      instructions: { zh: '寫出主要的事實與數字，不要加自己的評論。背景參考只用來確認內容，不要照抄。', en: 'Keep the main facts and figures and leave out your own comments. Use the background reference to check facts, not to copy from.' },
-    },
-    T010: {
-      goal: { zh: '標出醫療文本裡的實體，再把有關係的兩個實體連成三元組。', en: 'Mark the entities in each medical text, then link the related ones into triples.' },
-      instructions: { zh: '先標完所有實體，再建立關係。同一個實體出現幾次就標幾次；只連文本明白寫出的關係。', en: 'Mark all the entities before you build relations. Mark an entity every time it appears, and link only the relations the text states.' },
-    },
-    T011: {
-      goal: { zh: '判斷第一段能不能推論出第二段。', en: 'Judge whether the second text follows from the first.' },
-      instructions: { zh: '能推論選 entailment，互相矛盾選 contradiction，看不出來選 neutral。只根據這兩段判斷。', en: 'Choose entailment if it follows, contradiction if they conflict, and neutral if you cannot tell. Use only these two texts.' },
-    },
-    T012: {
-      goal: { zh: '根據背景參考，回答病友的問題。', en: 'Answer the patient’s question from the background reference.' },
-      instructions: { zh: '只寫背景參考裡有的內容。找不到答案時，直接寫資料沒有提到。', en: 'Use only what the background reference says. If the answer is not there, say that the material does not mention it.' },
-    },
-    T013: {
-      goal: { zh: '在留言串裡標出評論對象、面向與意見，連成三元組，再評整串的情緒分數。', en: 'In each comment thread, mark the target, aspect and opinion, link them into triples, then score the emotion of the whole thread.' },
-      instructions: { zh: '先標實體，再連關係，最後評 valence（正負）與 arousal（激動程度）。一次圈選不要跨兩則留言。', en: 'Mark the entities, link the relations, then score valence (negative to positive) and arousal (calm to excited). Keep each selection within one comment.' },
-    },
-    T014: {
-      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
-      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
-    },
-    T015: {
-      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
-      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
-    },
-    T016: {
-      goal: { zh: '判斷每一則餐廳評論的態度，選出一個標籤。', en: 'Judge the attitude of each restaurant review and choose one label.' },
-      instructions: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
-    },
-    T019: {
-      goal: { zh: '判斷每一則餐廳評論的態度，再標出它談到的面向、意見、地點與時間。', en: 'Judge the attitude of each restaurant review, then mark the aspects, opinions, places and times it mentions.' },
-      instructions: { zh: '先選整體態度，再標面向與意見並連成三元組，最後標地點與時間。同一個詞在兩個區塊都要標時，兩邊各標一次。', en: 'Choose the overall attitude, mark aspects and opinions and link them, then mark places and times. When both parts need the same words, mark them in each.' },
-    },
+    T001: { zh: '先讀完全文再選。好壞都提到時，看整體比較偏哪一邊；兩邊差不多就選 neutral。', en: 'Read the whole text before choosing. When it is mixed, go with the side it leans to; choose neutral when neither side is stronger.' },
+    T002: { zh: '只選文字看得出來的情緒，不要猜他沒說的。超過三個時，留下最強烈的三個。', en: 'Choose only the emotions the text shows; do not guess at others. If there are more than three, keep the strongest ones.' },
+    T003: { zh: '盡量選到最下面一層。情緒和照護情境都有提到時，兩邊都要選。', en: 'Go down to the lowest level you can. When the text mentions both an emotion and a care situation, choose from both.' },
+    T004: { zh: '1 分是很難懂，5 分是一讀就懂。專有名詞多、句子長，分數就低。', en: '1 is very hard to understand and 5 is clear at first reading. Many technical terms and long sentences lower the score.' },
+    T005: { zh: '三個分數分開評，不要互相影響。先只看譯文評流暢度，再對照原文評另外兩個。', en: 'Score the three separately. Rate fluency from the translation alone, then check the source for the other two.' },
+    T006: { zh: '圈選完整的名稱，不要包含職稱與標點。同一個名稱出現幾次就標幾次。', en: 'Select the full name without titles or punctuation. Mark a name every time it appears.' },
+    T007: { zh: '產品標 target，面向標 aspect，看法標 opinion。看法只圈評價的字，不要連面向一起圈。', en: 'Use target for the product, aspect for the feature and opinion for the view. Select only the words of judgement as the opinion.' },
+    T008: { zh: '只標文本明白寫出的關係。先選起因的一端，再選關係的字，最後選結果的一端。', en: 'Mark only the relations the text states. Select the source entity first, then the relation words, then the other entity.' },
+    T009: { zh: '寫出主要的事實與數字，不要加自己的評論。背景參考只用來確認內容，不要照抄。', en: 'Keep the main facts and figures and leave out your own comments. Use the background reference to check facts, not to copy from.' },
+    T010: { zh: '先標完所有實體，再建立關係。同一個實體出現幾次就標幾次；只連文本明白寫出的關係。', en: 'Mark all the entities before you build relations. Mark an entity every time it appears, and link only the relations the text states.' },
+    T011: { zh: '能推論選 entailment，互相矛盾選 contradiction，看不出來選 neutral。只根據這兩段判斷。', en: 'Choose entailment if it follows, contradiction if they conflict, and neutral if you cannot tell. Use only these two texts.' },
+    T012: { zh: '只寫背景參考裡有的內容。找不到答案時，直接寫資料沒有提到。', en: 'Use only what the background reference says. If the answer is not there, say that the material does not mention it.' },
+    T013: { zh: '先標實體，再連關係，最後評 valence（正負）與 arousal（激動程度）。一次圈選不要跨兩則留言。', en: 'Mark the entities, link the relations, then score valence (negative to positive) and arousal (calm to excited). Keep each selection within one comment.' },
+    T014: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    T015: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    T016: { zh: '判準寫在「情感分類標記判準.md」。拿不準時先看判準，不要憑感覺選。', en: 'The criteria are in “情感分類標記判準.md”. Check them when you are unsure; do not choose by feel.' },
+    T019: { zh: '先選整體態度，再標面向與意見並連成三元組，最後標地點與時間。同一個詞在兩個區塊都要標時，兩邊各標一次。', en: 'Choose the overall attitude, mark aspects and opinions and link them, then mark places and times. When both parts need the same words, mark them in each.' },
   };
 
+  /* 提供給審核員的那一組說明（第 11 條）。T018 刻意沒有設，右欄就沒有那一區。 */
+  var REVIEWER_BRIEF = {
+    zh: '只看標記員有沒有照指引選，不看你自己會怎麼選。指引沒寫到的情況選「無法裁決」。',
+    en: 'Check only whether the annotator followed the guideline, not what you would have chosen. When the guideline does not cover the case, choose “Cannot adjudicate”.',
+  };
   function withTaskBrief(profile) {
-    return Object.assign({}, profile, { brief: TASK_BRIEFS[profile.id] || null });
+    var brief = TASK_BRIEFS[profile.id] || null;
+    return Object.assign({}, profile, {
+      brief: brief,
+      reviewerBrief: brief && REVIEWER_BRIEF,
+      reviewerGuidelineFiles: brief ? [{ name: '審核判準.pdf', type: 'pdf', url: '../../assets/guidelines/annotation-guideline-sample.pdf' }] : [],
+    });
   }
+
+  /* 示範帳號的姓名，審核員看到的只有姓名（規格 04-02 §審核員視角的左欄 第 17 條）。審核員的姓名和任務詳情的成員清單相同。 */
+  var PEOPLE = {
+    113450022: { name: '王小明' },
+    kioleemg12: { name: '李小華' },
+    tony0950127: { name: '陳怡君' },
+    reviewer_wang: { name: '王小明' },
+    reviewer_li: { name: '李大華' },
+    reviewer_chen: { name: '陳美玲' },
+    reviewer_lin: { name: '林佳蓉' },
+    'mandy@labelsuite.io': { name: 'Iris Tsai' },
+  };
+  function people(profile) { return Object.assign({}, PEOPLE, profile.people); }
 
   /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
      可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；每一種只對 SIM_ROLES 寫的角色有作用。
@@ -100,6 +72,8 @@
   /* 沒列在這裡的只對標記員視角有作用。 */
   var SIM_ROLES = {
     pair: ['annotator', 'reviewer'],
+    guideline_gate: ['annotator', 'reviewer', 'project_leader'],
+    guideline_links: ['annotator', 'reviewer'],
     finalized_mixed: ['reviewer'],
     dispute_items: ['reviewer'],
     pair_dispute: ['reviewer'],
@@ -107,6 +81,11 @@
     finalized_custom: ['reviewer'],
     vote_during_edit: ['reviewer'],
     lead_time_unknown: ['reviewer'],
+    draft_not_saved: ['reviewer'],
+    draft_newer: ['reviewer'],
+    answer_changed: ['reviewer'],
+    namesakes: ['reviewer'],
+    long_answers: ['reviewer'],
     exceptions_many: ['project_leader'],
     exception_excluded: ['project_leader'],
     exception_settled: ['project_leader'],
@@ -119,9 +98,8 @@
     while (Date.now() - from < 2) { /* 下一筆紀錄的時間要比較晚，操作紀錄才排得出先後 */ }
   }
 
-  /* 替同時有實體辨識與關係識別的任務準備第一筆的一個審核單位：標記員送出三個實體與兩筆
-     三元組，審核員改掉一個實體的類型、刪掉一個。回傳爭議項。 */
-  function seedReviewedUnit(profile, context, reviewerId, relationDecision) {
+  /* 同時有實體辨識與關係識別的任務：第一筆的前三個實體與前兩筆三元組，寫成標記員送出的樣子。 */
+  function annotatedFirstSample(profile, entityCount, tripleCount) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var types = (outputConfig(profile, 'entity_recognition').entities || []).map(function (entity) { return entity.name; });
     if (!types.length || !outputConfig(profile, 'relation_identification').relation_types) return null;
@@ -130,16 +108,25 @@
     var lists = Object.keys(record).map(function (col) { return record[col]; }).filter(isPositionedList);
     function halfOpen(slot) { return { text: slot.text, start: slot.start, end: slot.start + slot.text.length }; }
     function named(slot) { return slot.text + ' (' + slot.start + ',' + slot.end + ')'; }
-    var entities = lists.filter(function (list) { return !list[0].entity1; })[0].slice(0, 3).map(function (entity) {
+    var entities = lists.filter(function (list) { return !list[0].entity1; })[0].slice(0, entityCount).map(function (entity) {
       return Object.assign(halfOpen(entity), { type: entity.type });
     });
-    var triples = lists.filter(function (list) { return list[0].entity1; })[0].slice(0, 2).map(function (triple) {
+    var triples = lists.filter(function (list) { return list[0].entity1; })[0].slice(0, tripleCount).map(function (triple) {
       var e1 = halfOpen(triple.entity1), rel = halfOpen(triple.relation), e2 = halfOpen(triple.entity2);
       return {
         subj: named(e1), rel: named(rel), relStart: rel.start, relEnd: rel.end, obj: named(e2), relType: triple.relation_type,
         subjStart: e1.start, subjEnd: e1.end, objStart: e2.start, objEnd: e2.end,
       };
     });
+    return { sampleId: sampleId, types: types, entities: entities, triples: triples };
+  }
+
+  /* 替這種任務準備第一筆的一個審核單位：標記員送出三個實體與兩筆三元組，審核員改掉一個實體的類型、刪掉一個。
+     回傳爭議項。 */
+  function seedReviewedUnit(profile, context, reviewerId, relationDecision) {
+    var sample = annotatedFirstSample(profile, 3, 2);
+    if (!sample) return null;
+    var sampleId = sample.sampleId, types = sample.types, entities = sample.entities, triples = sample.triples;
     var retyped = Object.assign({}, entities[1], { type: types.filter(function (type) { return type !== entities[1].type; })[0] });
     return submitReviewedUnit(profile, context, sampleId, reviewerId,
       { previewState: {}, previewEntities: entities, previewTriples: triples },
@@ -198,8 +185,40 @@
       profile.guidelineFiles.forEach(function (file) { if (file.type === 'pdf') file.unavailable = true; });
     },
 
-    /* 任務要求先讀說明。T014～T016 有兩份 Markdown。 */
+    /* 同上，但是連線中斷：沒有追蹤碼，也沒有那一行。 */
+    guideline_offline: function (profile) {
+      profile.guidelineFiles.forEach(function (file) { if (file.type === 'pdf') file.unavailable = 'offline'; });
+    },
+
+    /* 多一份 Markdown：平台自己的圖片、其他網站的圖片（有、沒有替代文字），同一份說明的標題連結（找得到、
+       找不到），以及一般網址與信件位址。 */
+    guideline_links: function (profile) {
+      profile.guidelineFiles.push({
+        name: '圖片與連結.md',
+        type: 'markdown',
+        content: '# 圖片與連結\n\n看不懂時先看[難例](#難例)；連結找不到標題時會[留在原處](#沒有這個標題)。\n\n## 圖片\n\n' +
+          '![通用範例圖](../../assets/images/task-management/generic-guideline-example.svg)\n\n' +
+          '![其他網站的示意圖](https://example.com/guideline.png)\n\n![](https://example.com/no-alt.png)\n\n## 難例\n\n' +
+          '- [一般網址](https://example.com/)\n- [寫信詢問](mailto:guideline@example.com)\n- [不成立的網址](http://[)\n- ![不成立的圖片位址](http://[)',
+      });
+    },
+
+    /* 任務要求先讀說明，只有標記員會看到。T014～T016 有兩份 Markdown。 */
     guideline_gate: function (profile) { profile.forceShowGuideline = true; },
+
+    /* 要求先讀說明，但沒有說明內容也沒有檔案：不跳出視窗。 */
+    guideline_none: function (profile) {
+      profile.forceShowGuideline = true;
+      profile.brief = null;
+      profile.guidelineFiles = [];
+    },
+
+    /* 要求先讀說明，沒有說明內容也沒有 Markdown：退回檔名清單。 */
+    guideline_names: function (profile) {
+      profile.forceShowGuideline = true;
+      profile.brief = null;
+      profile.guidelineFiles = profile.guidelineFiles.filter(function (file) { return file.type !== 'markdown'; });
+    },
 
     /* 單筆改成項目對：每一筆文字從中間切成兩段，預標記改記它在哪一段。 */
     pair: function (profile, context) {
@@ -281,6 +300,60 @@
         if (pair) rows.push(broken(0, 2, null), broken(0, 2, 2));
         record[column] = record[column].concat(rows);
       });
+    },
+
+    /* 第一筆的預填和任務設定不符：標籤、實體類型或關係類型不在設定裡，超過最多可選數量，
+       超過字數上限，少一個維度。 */
+    prefill_mismatch: function (profile) {
+      var record = profile.datasetRecords[0];
+      Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'output' || isPositionedList(record[col]); }).forEach(function (col) {
+        var value = record[col];
+        if (isPositionedList(value)) {
+          var key = value[0].entity1 ? 'relation_type' : value[0].label != null ? 'label' : 'type';
+          value[value.length - 1][key] = 'not_in_settings';
+        } else if (Array.isArray(value)) {
+          var max = Number(outputConfig(profile, 'multi_label').max_selections);
+          record[col] = max ? outputConfig(profile, 'multi_label').label_options.slice(0, max + 1).map(function (label) { return label.id || label.name || label; }) : value.concat([['not_in_settings']]);
+        } else if (value && typeof value === 'object') {
+          delete value[Object.keys(value)[1]];
+        } else if (typeof value === 'string' && outputConfig(profile, 'free_text').max_length) {
+          outputConfig(profile, 'free_text').max_length = value.length - 1;
+        } else if (typeof value === 'string') {
+          record[col] = 'not_in_settings';
+        }
+      });
+    },
+
+    /* 第一筆的預填是空的清單（看過了，這裡沒有）：算有值，所以只有這一筆沒有實體可以連，其他筆照常預填。 */
+    no_entities: function (profile) {
+      var record = profile.datasetRecords[0];
+      Object.keys(record).forEach(function (col) { if (isPositionedList(record[col])) record[col] = []; });
+    },
+
+    /* 第一筆沒有預填的那幾欄：整欄都不預填，每一筆都是空的；只有關係識別的任務，每一筆都沒有實體可以連。 */
+    column_incomplete: function (profile) {
+      var declared = Object.values(profile.prefillFields || {});
+      Object.keys(profile.fieldRoleMap).forEach(function (col) {
+        if (profile.fieldRoleMap[col] === 'output' || declared.indexOf(col) >= 0) delete profile.datasetRecords[0][col];
+      });
+    },
+
+    /* 三元組清單的前兩筆只差關係類型：把第二筆改成和第一筆相同會被擋下。 */
+    triple_twins: function (profile) {
+      var record = profile.datasetRecords[0];
+      var types = outputConfig(profile, 'relation_identification').relation_types || [];
+      Object.keys(record).forEach(function (col) {
+        if (!isPositionedList(record[col]) || !record[col][0].entity1) return;
+        var first = record[col][0];
+        record[col].splice(1, 0, Object.assign({}, first, {
+          relation_type: types.filter(function (type) { return type !== first.relation_type; })[0],
+        }));
+      });
+    },
+
+    /* 任務以前存下來的設定把「無法判定」關掉。 */
+    bypass_off: function (profile) {
+      profile.outputs.forEach(function (output) { output.config = Object.assign({}, output.config, { allow_bypass: false }); });
     },
 
     /* 草稿裡有位置不合法的範圍；項目對是第一段的範圍超出第一段，另一筆記在不存在的段落。 */
@@ -451,6 +524,74 @@
         }), []);
     },
 
+    /* 選了決策之後沒有存進去，那一行留在操作列上方；瀏覽器回報網路恢復（online 事件）時自動存好。 */
+    draft_not_saved: function (profile) { profile.draftProblem = 'not_saved'; },
+
+    /* 畫面開著的時候，另一個視窗在同一個單位存過較新的決策：這裡再選就不覆寫，也不再試。 */
+    draft_newer: function (profile, context) {
+      profile.draftProblem = 'newer';
+      profile.afterLoad = function (sampleId) {
+        var decisions = {};
+        profile.outputs.forEach(function (output) { decisions[output.type] = { decision: 'bypass', corrected: false }; });
+        window.LabelSuiteAnnotationWorkspaceData.saveReviewRowDecisionDraft(
+          profile.id, context.runType, sampleId, decisions, context.identity);
+      };
+    },
+
+    /* 審核員兩種輸出類型都選了「通過」之後，標記員刪掉一個實體再送出：實體辨識要重新決定，關係識別照舊。 */
+    answer_changed: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      var sample = annotatedFirstSample(profile, 3, 2);
+      if (!sample) return;
+      var annotator = { annotatorId: context.identity.annotatorId };
+      function submit(entities) {
+        var answer = { previewState: {}, previewEntities: entities, previewTriples: sample.triples };
+        data.markSampleSubmitted(profile.id, 'annotator', context.runType, sample.sampleId, answer, '', annotator);
+        pause();
+        return answer;
+      }
+      var judged = submit(sample.entities);
+      var decisions = {};
+      ['entity_recognition', 'relation_identification'].forEach(function (type) {
+        decisions[type] = {
+          decision: 'approve', corrected: false, answer: data.answerToken(type, data.convertSubmissionAnswer(type, judged)),
+        };
+      });
+      data.saveReviewRowDecisionDraft(profile.id, context.runType, sample.sampleId, decisions, context.identity);
+      submit(sample.entities.slice(0, 2));
+    },
+
+    /* 同一筆有兩位同名的標記員，第三位的帳號已經刪除；要用一筆有三位標記員的任務。 */
+    namesakes: function (profile) {
+      profile.people = { kioleemg12: { name: '王小明' }, tony0950127: { deleted: true } };
+    },
+
+    /* 標記員的原答案很長：實體與關係是整份預填再加上原文每兩個字一個實體；自由文本是很多行。 */
+    long_answers: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      var annotator = { annotatorId: context.identity.annotatorId };
+      var sample = annotatedFirstSample(profile, 100, 100);
+      if (sample) {
+        var text = profile.datasetRecords[0][inputColumn(profile)];
+        for (var at = 0; at + 2 <= text.length; at += 2) {
+          var end = at + 2;
+          if (!sample.entities.some(function (entity) { return entity.start < end && at < entity.end; })) {
+            sample.entities.push({ text: text.slice(at, end), start: at, end: end, type: sample.types[at / 2 % sample.types.length] });
+          }
+        }
+        data.markSampleSubmitted(profile.id, 'annotator', context.runType, sample.sampleId,
+          { previewState: {}, previewEntities: sample.entities, previewTriples: sample.triples }, '', annotator);
+        return;
+      }
+      if (!profile.outputs.some(function (output) { return output.type === 'free_text'; })) return;
+      profile.datasetRecords.forEach(function (record, i) {
+        data.markSampleSubmitted(profile.id, 'annotator', context.runType, data.getRecordId(record, i), {
+          previewState: { free_text: { text: Array.from({ length: 30 }, function (_, n) { return '第 ' + (n + 1) + ' 行：這是標記員寫的內容。'; }).join('\n') } },
+          previewEntities: [], previewTriples: [],
+        }, '', annotator);
+      });
+    },
+
     /* 自由文本的字數上限剛好等於預填的字數。 */
     text_limit: function (profile) {
       var column = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'output'; })[0];
@@ -526,5 +667,5 @@
     return copy;
   }
 
-  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState };
+  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people };
 })();

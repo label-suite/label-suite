@@ -169,8 +169,17 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["hooks", "AGENTS.md", "README.md"],
     ["hooks", ".claude/settings.json", "openspec/config.yaml"],
     ["hooks", ".codex/hooks.json", ".notecraft/components/x.tsx"],
+    ["hooks", ".agents/skills/x/SKILL.md", "CHANGELOG.md"],
     ["hooks", ".semgrep/rules.yml", "CHANGELOG.md"],
     ["hooks", "e2e/x.spec.ts", "design/system/MASTER.md"],
+    // macOS runs only for the files that hold the checkers and their tests (issue #1353).
+    ["hooks_macos", "scripts/check-specs.mjs", "docs/index.mdx"],
+    ["hooks_macos", ".claude/settings.json", "openspec/config.yaml"],
+    ["hooks_macos", ".codex/hooks.json", ".notecraft/components/x.tsx"],
+    ["hooks_macos", ".agents/skills/x/SKILL.md", "design/system/MASTER.md"],
+    ["hooks_macos", ".semgrep/rules.yml", "CHANGELOG.md"],
+    ["hooks_macos", "AGENTS.md", "README.md"],
+    ["hooks_macos", "CLAUDE.md", "docs/development/architecture.mdx"],
     ["compose", "docker-compose.yml", "e2e/system-health/dev-health.spec.ts"],
   ];
 
@@ -200,8 +209,34 @@ describe("matchOutputs: one positive and one negative example per output", () =>
       docs_site: true,
       scripts: false,
       hooks: true,
+      hooks_macos: false,
       compose: false,
     });
+  });
+
+  // Issue #1353: macOS runners are scarce and the suites only test the checkers.
+  test("a back-end and front-end change runs hooks on ubuntu and Windows, not macOS", () => {
+    const outputs = matchOutputs(["backend/app/main.py", "frontend/src/main.tsx", "e2e/x.spec.ts"]);
+    assert.equal(outputs.hooks, true);
+    assert.equal(outputs.hooks_macos, false);
+  });
+
+  test("a tool file of any prefix turns hooks_macos on together with hooks", () => {
+    for (const path of ["scripts/dev.mjs", ".claude/agents/ops.md", ".codex/hooks.json"]) {
+      const outputs = matchOutputs([path]);
+      assert.equal(outputs.hooks, true, path);
+      assert.equal(outputs.hooks_macos, true, path);
+    }
+  });
+
+  test("a change to .agents/ alone runs hooks and hooks_macos, so all three systems", () => {
+    const outputs = matchOutputs([".agents/skills/x/SKILL.md"]);
+    assert.equal(outputs.hooks, true);
+    assert.equal(outputs.hooks_macos, true);
+  });
+
+  test("the workflow file turns hooks_macos on, through the global trigger", () => {
+    assert.equal(matchOutputs([".github/workflows/ci.yml"]).hooks_macos, true);
   });
 
   // Issue #1039 item 2: backend-sqlite, backend-postgres and backend-redis read `backend`.

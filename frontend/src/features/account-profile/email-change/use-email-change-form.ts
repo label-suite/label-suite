@@ -134,6 +134,12 @@ function focusTarget(
   return found.currentCredential === undefined ? null : password;
 }
 
+/** What is sent; the password only for an account that has one. */
+function requestOf(values: EmailChangeValues, hasPassword: boolean): EmailChangeRequest {
+  const newEmail = values.newEmail.trim();
+  return hasPassword ? { newEmail, currentPassword: values.currentPassword } : { newEmail };
+}
+
 /**
  * Holds the input state's fields and sends them.
  *
@@ -145,7 +151,8 @@ export function useEmailChangeForm(
   handlers: EmailChangeFormHandlers,
 ): EmailChangeFormControl {
   const queryClient = useQueryClient();
-  const mutation = useCreateEmailChange();
+  // Not kept once it is answered: the request holds the typed password.
+  const mutation = useCreateEmailChange({ mutation: { gcTime: 0 } });
   const [values, setValues] = useState<EmailChangeValues>(EMPTY);
   const [failure, setFailure] = useState<SubmitFailure>({});
   const sending = useRef(false);
@@ -191,12 +198,8 @@ export function useEmailChangeForm(
     if (sending.current || !canSubmit) return;
     sending.current = true;
     setFailure({});
-    const newEmail = values.newEmail.trim();
-    const data: EmailChangeRequest = hasPassword
-      ? { newEmail, currentPassword: values.currentPassword }
-      : { newEmail };
     mutation.mutate(
-      { data },
+      { data: requestOf(values, hasPassword) },
       {
         onSuccess: (response) => {
           void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
@@ -205,6 +208,7 @@ export function useEmailChangeForm(
         onError,
         onSettled: () => {
           sending.current = false;
+          mutation.reset();
         },
       },
     );

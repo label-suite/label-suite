@@ -93,9 +93,9 @@ pnpm run sample-tasks
 
 1. **轉換**：讀這兩個目錄、**不改原始快照**，把結果寫到不進版控的 `scripts/sample-tasks/out/`（每次執行重寫）。轉換內容：移除 `task_category`、`typical_tasks` 與 `absa-va` 的 `input_format`、`cross_utterance`；`single_dim`／`multi_dim` 改為 `single_dimension`／`multi_dimension`；`multi-label` 補標籤的 `id`、`children`，`multi-label-hierarchical` 補末層的 `children`；`nli` 補 `item_names`，`free-text`、`mrc` 補兩段標記說明，`medical-ner-re`、`absa-va` 補 `snap_unit`；`absa-va` 的資料補成 2 筆；`entity-recognition`、`medical-ner-re`、`relation-identification` 的實體 `type` 改為 `label`、三元組改為 `e1`／`rel`／`e2`，結束位置由「含最後一個字」改成「不含」。
 2. **檢查**：帶位置的資料逐筆核對 `text[start:end]` 等於標示的文字；16 份設定逐一通過後端的 `check_first_step` 與 `validate_task_config`。任一項不過就停，不開瀏覽器。
-3. **建立**：以真正的登入頁登入，再從同一個瀏覽器逐一送出 `createTask`：設定、欄位用途、來源檔、欄位分類與個資審查。不走新增任務的畫面，因為畫面還不能分類欄位（[#1200](https://github.com/label-suite/label-suite/issues/1200)）。平台數出來的筆數要和檔案相同，不同就算失敗。任務名稱是 `[範例] <檔名>`。
+3. **建立**：以真正的登入頁登入，再從同一個瀏覽器逐一送出 `createTask`：設定、欄位用途、來源檔、欄位分類與個資審查。不走新增任務的畫面：16 個任務的欄位分類已經寫在指令裡，不必逐一點選；走畫面的路由 E2E 檢查。平台不收沒有資料集的建立。平台數出來的筆數要和檔案相同，不同就算失敗。任務名稱是 `[範例] <檔名>`。
 
-**重跑**：已有同名任務的就略過，**從不刪除**任何任務；要重建某一個，先在畫面上自行刪除再跑。
+**重跑**：已有同名任務的就略過，**從不刪除**任何任務；要重建某一個，先在畫面上自行刪除再跑。以前建立、還沒有資料集的同名任務也會略過，所以升級後要先刪除它們，再跑一次才會有資料集；或在任務詳情編輯「基本資料」補上。
 
 **欄位用途**：每份資料只把題目欄設為「輸入」（`mrc` 的 `background`、`multi-dim` 的 `source` 設為「佐證」），答案欄沒有用途，不當成預標記。
 

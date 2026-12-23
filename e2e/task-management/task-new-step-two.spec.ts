@@ -28,8 +28,9 @@ import {
   nameField,
   newTaskTab,
   openNew,
-  reachStepTwo,
+  reachLabelConfig,
   roleOf,
+  toLabelConfig,
   upload,
   type Chips,
 } from "../shared/task-new-page.ts";
@@ -50,7 +51,7 @@ const SENTIMENT_AND_SEQUENCE: Chips = [
 
 async function arrive(page: Page, viewport = DESKTOP): Promise<void> {
   await page.setViewportSize(viewport);
-  await signIn(page, member("新增任務第二步旅程"));
+  await signIn(page, member("新增任務標記設定旅程"));
   await openNew(page);
 }
 
@@ -59,12 +60,12 @@ function sourceText(page: Page): Locator {
   return page.getByTestId("sequence-source-text");
 }
 
-test.describe("第二步的主要旅程", () => {
-  test("two files, renamed PER, a trial span, step three and back: settings kept, trial gone", async ({
+test.describe("標記設定檔的主要旅程", () => {
+  test("two files, renamed PER, a trial span, the startup settings and back: settings kept, trial gone", async ({
     page,
   }) => {
     await arrive(page);
-    await nameField(page).fill("第二步旅程");
+    await nameField(page).fill("標記設定旅程");
     await upload(page, datasetUpload("array"), datasetUpload("array", "array-more.json"));
     await roleOf(page, "label").selectOption("output");
     for (const [category, kind, ...types] of SENTIMENT_AND_SEQUENCE) {
@@ -72,9 +73,7 @@ test.describe("第二步的主要旅程", () => {
       for (const type of types) await page.getByRole(kind, { name: type, exact: true }).click();
     }
     await page.getByRole("radio", { name: "單一項目" }).click();
-    await action(page, "下一步").click();
-
-    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+    await toLabelConfig(page);
     await expect(page.getByTestId("output-accordion-toggle")).toHaveText([
       /1\. ?單一標籤/,
       /2\. ?序列標註/,
@@ -115,14 +114,14 @@ test.describe("第二步的主要旅程", () => {
     await expect(page.getByRole("heading", { name: "已標記清單" })).toHaveCount(0);
   });
 
-  test("第二步設定與試標都不送出: only the creation options are asked for, and no task is created", async ({
+  test("標記設定檔設定與試標都不送出: only the creation options are asked for, and no task is created", async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await signIn(page, member("新增任務第二步不送出"));
+    await signIn(page, member("新增任務標記設定不送出"));
     const sent = apiRequests(page);
     await openNew(page);
-    await reachStepTwo(page, SENTIMENT_AND_SEQUENCE, datasetUpload("array"));
+    await reachLabelConfig(page, SENTIMENT_AND_SEQUENCE, datasetUpload("array"));
     const before = sent.length;
 
     await page.getByRole("textbox", { name: "標籤類型 1" }).fill("機密標籤");
@@ -141,11 +140,11 @@ test.describe("第二步的主要旅程", () => {
     await expect(page.getByText("尚無任務")).toBeVisible();
   });
 
-  test("預覽上的試標不進瀏覽器儲存, 切回頁籤還原第二步的設定: the trial answer is never stored, and the settings come back after the dashboard", async ({
+  test("預覽上的試標不進瀏覽器儲存, 切回頁籤還原標記設定檔的設定: the trial answer is never stored, and the settings come back after the dashboard", async ({
     page,
   }) => {
     await arrive(page);
-    await reachStepTwo(
+    await reachLabelConfig(
       page,
       [
         ["分類", "radio", "單一標籤"],
@@ -157,14 +156,14 @@ test.describe("第二步的主要旅程", () => {
     await page.getByRole("textbox", { name: "標籤選項 1" }).fill("機密標籤");
     await page.getByTestId("generation-answer-input").fill("試答");
 
-    // The reload save is written 300 ms after a change; it holds step two's settings (clarification Q2).
+    // The reload save is written 300 ms after a change; it holds the label settings (clarification Q2).
     await expect.poll(() => browserStorage(page)).toContain("機密標籤");
     const stored = await browserStorage(page);
     // A trial on the preview is never stored.
     expect(stored).not.toContain("試答");
     await expect(page).toHaveURL(pathIs("/task-management/task-new"));
 
-    // Switching to the dashboard asks nothing; back on New Task, step two and its settings are kept.
+    // Switching to the dashboard asks nothing; back on New Task, the label settings and its settings are kept.
     await page.getByRole("button", { name: "neutral", exact: true }).click();
     await mainNav(page).getByRole("link", { name: "儀表板" }).click();
     await expect(page).toHaveURL(pathIs(LANDING_PATH));
@@ -180,10 +179,10 @@ test.describe("第二步的主要旅程", () => {
   });
 });
 
-test.describe("第二步的版面", () => {
+test.describe("標記設定檔的版面", () => {
   test("390: settings above the preview, both full width, no side scroll", async ({ page }) => {
     await arrive(page, PHONE);
-    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
+    await reachLabelConfig(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
 
     const workspace = page.getByTestId("label-config-workspace");
     await expect(workspace).toHaveAttribute("data-layout", "stacked");
@@ -206,7 +205,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     page,
   }) => {
     await arrive(page);
-    await reachStepTwo(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
+    await reachLabelConfig(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
     await applyConfig(page, SEQUENCE_PREVIEW.config);
 
     await checkSequencePreview(page, PER);
@@ -214,7 +213,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
 
   test("較大 chip 與「無法判定」 chip: the single label preview", async ({ page }) => {
     await arrive(page);
-    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
+    await reachLabelConfig(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
     await applyConfig(page, SINGLE_OUTPUT.config);
 
     await checkSingleLabelPreview(page, { label: "退款", color: "var(--data-entity-2)" });
@@ -224,7 +223,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     page,
   }) => {
     await arrive(page);
-    await reachStepTwo(
+    await reachLabelConfig(
       page,
       [["序列", "checkbox", "實體辨識", "關係識別"]],
       datasetUpload("array"),
@@ -240,7 +239,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
   ] as const) {
     test(`四種預覽的原文塊都是淺灰底, 其他預覽沒有白底內框: ${name} alone`, async ({ page }) => {
       await arrive(page);
-      await reachStepTwo(page, [["序列", "checkbox", name]], datasetUpload("array"));
+      await reachLabelConfig(page, [["序列", "checkbox", name]], datasetUpload("array"));
       await applyConfig(page, payload.config);
 
       await checkUnframedSource(page, TEXT);
@@ -332,8 +331,7 @@ async function enterWithRoles(
   }
   await page.getByRole("radio", { name: "單一項目" }).click();
   await watchForReading(page);
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+  await toLabelConfig(page);
 }
 
 const PREFILL_CHIPS: Chips = [
@@ -440,11 +438,11 @@ test.describe("從資料集帶入", () => {
 });
 
 test.describe("設定檔工具卡", () => {
-  test("template, save, an uploaded JSON config, format round trip, step three and back: draft and settings kept", async ({
+  test("template, save, an uploaded JSON config, format round trip, the startup settings and back: draft and settings kept", async ({
     page,
   }) => {
     await arrive(page);
-    await reachStepTwo(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
+    await reachLabelConfig(page, [["分類", "radio", "單一標籤"]], datasetUpload("array"));
     const first = page.getByRole("textbox", { name: "標籤選項 1" });
     await first.fill("正向");
     await expect(configEditor(page)).toHaveValue(/name: 正向/);
@@ -514,7 +512,7 @@ test.describe("工具卡與選擇器的版面", () => {
       page,
     }) => {
       await arrive(page, viewport);
-      await reachStepTwo(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
+      await reachLabelConfig(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
 
       const card = page.getByTestId("step2-supporting-tools");
       const title = await boxOf(card.getByText("從範本開始或者上傳設定檔"));
@@ -567,7 +565,7 @@ test.describe("工具卡與選擇器的版面", () => {
     page,
   }) => {
     await arrive(page, PHONE);
-    await reachStepTwo(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
+    await reachLabelConfig(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
 
     const row = page.getByTestId("taxonomy-treeitem").first();
     const name = await boxOf(row.getByTestId("taxonomy-node-name-input"));

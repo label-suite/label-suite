@@ -13,8 +13,10 @@
  * new account (Hard Rule 6). Saving resumes for the signed-in account once
  * the page is blank again.
  */
+import { getCreateAttempt } from "./create/create-attempt-store";
 import { getTaskNewSnapshot } from "./draft-later-steps";
 import { getDraftPersistence } from "./draft-persistence-browser";
+import { isRestoreUnderWay } from "./draft-restore-run";
 import { isTaskNewDirty, subscribeTaskNewDraft } from "./task-new-draft-store";
 
 /** The account signed in now. */
@@ -22,14 +24,15 @@ let signedIn: string | null = null;
 /** The account the content in memory belongs to; it changes only while the page is blank. */
 let owner: string | null = null;
 let started = false;
-let paused = false;
 
 function save(): void {
   if (!isTaskNewDirty()) {
     owner = signedIn;
     return;
   }
-  if (paused || owner === null || owner !== signedIn) return;
+  // A created task's content is being cleared; it is not written back meanwhile.
+  if (getCreateAttempt().phase === "succeeded") return;
+  if (isRestoreUnderWay() || owner === null || owner !== signedIn) return;
   getDraftPersistence().scheduleSave(getTaskNewSnapshot(), owner);
 }
 
@@ -43,9 +46,4 @@ export function startTaskNewAutosave(accountId: string): void {
   if (started) return;
   started = true;
   subscribeTaskNewDraft(save);
-}
-
-/** Holds saving while a reload is being put back. */
-export function pauseTaskNewAutosave(pause: boolean): void {
-  paused = pause;
 }

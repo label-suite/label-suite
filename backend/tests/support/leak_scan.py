@@ -31,6 +31,7 @@ from tests.support.leak_calls import Operation, Target
 
 __all__ = [
     "FILE_NAME",
+    "MAY_SELECT",
     "Scan",
     "Watch",
     "audit_text",
@@ -38,6 +39,7 @@ __all__ = [
     "found_in",
     "marked_file",
     "said",
+    "said_by",
     "secrets_of",
     "sent_statements",
     "worker_messages",
@@ -59,6 +61,74 @@ _FORBIDDEN = re.compile(
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
 )
+
+_PUBLIC_LIST = re.compile(
+    r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.classification_manifest"
+    r" AS TEXT\), '\\\\', '\\u005c'\), '\\u', '\\\\u'\)(?: AS JSON\))? -> 'public' AS TEXT\)"
+)
+"""The classification with nothing taken out of it but the ``public`` list, exactly as
+``json_member_as_text`` writes it; another key, or the whole column, does not match."""
+_COLUMNS_DIGEST = re.compile(
+    r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.content_digests"
+    r" AS TEXT\), '\\\\', '\\u005c'\), '\\u', '\\\\u'\)(?: AS JSON\))? -> 'columns' AS TEXT\)"
+)
+"""The content digests with nothing taken out of them but the one of the column names, which
+tells whether a new file has the same columns."""
+_SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
+_NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
+
+_BOUND = r"(?:\?|\$\d+::[A-Z][A-Z ]*)"
+"""One bound value as SQLite and as PostgreSQL gets it; ``:v`` in the statements below."""
+
+_REPLACING = tuple(
+    re.compile(rf"^{statement.replace(':v', _BOUND)}$")
+    for statement in (
+        # New files, and kept ones copied inside the database: no value comes back, so nothing
+        # may follow, a RETURNING least of all.
+        r"INSERT INTO dataset_(?:import_batch|item_private) \([\w, ]+\) VALUES \(:v(?:, :v)*\)",
+        r"INSERT INTO dataset_import_batch \([\w, ]+\) SELECT (?::v AS \w+, )+"
+        r"dataset_import_batch\.\w+(?:, dataset_import_batch\.\w+)* FROM dataset_import_batch"
+        r" WHERE dataset_import_batch\.id = :v",
+        r"INSERT INTO dataset_item_private \([\w, ]+\) SELECT (\w+)\.id, :v AS \w+"
+        r"(?:, dataset_item_private\.\w+)+ FROM dataset_item_private"
+        r" JOIN dataset_item AS (\w+) ON \2\.id = dataset_item_private\.dataset_item_id"
+        r" JOIN dataset_item AS \1 ON \1\.source_row_no = \2\.source_row_no"
+        r" WHERE \2\.dataset_import_batch_id = :v AND \1\.dataset_import_batch_id = :v",
+        # Sealing counts the protected rows and reads what its digest covers, as for a new task.
+        r"SELECT dataset_item\.dataset_import_batch_id,"
+        r" count\(dataset_item_private\.dataset_item_id\) AS \w+ FROM .*",
+        r"SELECT dataset_version\.id, dataset_version\.dataset_id, dataset_version\.version_no,"
+        r" dataset_version\.state, dataset_version\.content_digest, dataset_version\.digest_salt,"
+        r" dataset_version\.sealed_at FROM dataset_version WHERE dataset_version\.id = \S+",
+        r"SELECT dataset_import_batch\.id, dataset_import_batch\.source_ordinal,"
+        r" dataset_import_batch\.source_digest, dataset_import_batch\.record_path,"
+        r" dataset_import_batch\.preprocessing_version, dataset_import_batch\.item_count,"
+        r" dataset_import_batch\.classification_manifest, dataset_import_batch\.content_digests,"
+        r" dataset_import_batch\.review_outcome, dataset_import_batch\.review_basis"
+        r" FROM dataset_import_batch WHERE dataset_import_batch\.dataset_version_id = \S+"
+        r" ORDER BY dataset_import_batch\.source_ordinal",
+    )
+)
+"""The whole statements that write and seal the next version of a dataset."""
+
+MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
+    "getTaskDataset": (_PUBLIC_LIST, _NAME_AND_SIZE),
+    "getTaskLabelPreview": (_PUBLIC_LIST,),
+    "createTaskBasicInfoImpact": (_PUBLIC_LIST,),
+    "listAnnotationItems": (_PUBLIC_LIST,),
+    "updateTaskBasicInfo": (_PUBLIC_LIST,),
+    "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
+    # The whole statements first: the others take a part out, after which they match no more.
+    "updateTaskDataset": (*_REPLACING, _PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE),
+}
+"""What single operations may select on top of the others: the columns a project leader may see
+or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files
+(spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all, and
+the annotation list has to know whether the items' ``id`` is public in every file (#773)."""
+
+_NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
+_DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")
+_RECORD = re.compile(r"dataset\.files\.[1-9]\d*\.records\.[1-9]\d*")
 
 
 def marked_file(rows: int = 5, missing: Sequence[int] = ()) -> SourceFile:
@@ -106,6 +176,30 @@ def said(response: httpx.Response) -> str:
     return f"{response.status_code} {response.headers.multi_items()} {response.text}"
 
 
+def said_by(operation: str, response: httpx.Response) -> str:
+    """Return what a response says, without the one thing the operation may tell.
+
+    ``getTaskDataset`` tells the name of the source files (spec 05-03-S68). A refused save tells
+    which imported records have no value in a **public** column, at the place where a refused
+    publication tells which have no answer; so the place is left out only next to the code
+    ``missing_value`` (#1200). A refused change of the files also names places in the
+    declarations it was sent, which start with ``payload``. All the rest of the response is
+    still looked at.
+    """
+    if operation == "getTaskDataset" and response.status_code == 200:
+        return said(response).replace(FILE_NAME, "")
+    if operation in _NAMES_RECORDS and response.status_code == 400:
+        body = response.json()
+        for item in body["errors"]:
+            if item["code"] == "missing_value" and _RECORD.fullmatch(item["field"]):
+                item["field"] = ""
+            if operation == "updateTaskDataset":
+                item["field"] = _DECLARED.sub("", item["field"])
+        told = json.dumps(body, ensure_ascii=False)
+        return f"{response.status_code} {response.headers.multi_items()} {told}"
+    return said(response)
+
+
 async def audit_text(db: AsyncSession) -> str:
     """Return every column of every audit record as text."""
     await db.commit()
@@ -128,8 +222,15 @@ def sent_statements(engine: Engine) -> Iterator[list[str]]:
         event.remove(engine, "before_cursor_execute", record)
 
 
-def forbidden_statement(statement: str) -> bool:
-    """Whether a request's statement reads protected content, or how many answers are missing."""
+def forbidden_statement(statement: str, operation: str = "") -> bool:
+    """Whether a request's statement reads protected content, or how many answers are missing.
+
+    Args:
+        statement: The statement, in one line.
+        operation: The operation that sent it; its ``MAY_SELECT`` is overlooked.
+    """
+    for allowed in MAY_SELECT.get(operation, ()):
+        statement = allowed.sub("", statement)
     if _FORBIDDEN.search(statement):
         return True
     return "missing_answer_count" in re.sub(r"missing_answer_count > ", "", statement)
@@ -192,14 +293,16 @@ class Scan:
 
     def _note(self, name: str, response: httpx.Response, sent: list[str]) -> None:
         refused = name == "createTaskPublication" and "missing_answer_total" in response.text
+        text = said_by(name, response)
         self.leaks += [
-            f"{name}: {secret}"
-            for secret in found_in(said(response), self.secrets, hints=not refused)
+            f"{name}: {secret}" for secret in found_in(text, self.secrets, hints=not refused)
         ]
         # Creating a task writes the protected half itself, and the refused publication is the
         # one request that may ask which answers are missing (spec 05-03 Q21).
         if name != "createTask" and not refused:
-            self.leaks += [f"{name}: {each[:80]}" for each in sent if forbidden_statement(each)]
+            self.leaks += [
+                f"{name}: {each[:80]}" for each in sent if forbidden_statement(each, name)
+            ]
 
 
 @dataclass

@@ -1,6 +1,6 @@
 /**
  * Sending the creation (design D2, D5; ui-design §資料來源 錯誤對照; clarification
- * Q6, Q11; spec task-creation 「同一次建立帶同一個識別」「建立沒有成功時留在第四步」,
+ * Q6, Q11; spec task-creation 「同一次建立帶同一個識別」「建立沒有成功時留在標記說明」,
  * the sending half). MSW answers; the store holds the attempt.
  */
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -9,10 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/api-error";
 import { getListTasksQueryKey } from "@/api/generated/label-suite";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 
 import { optionsHandler } from "../task-new-fixtures.test-helper";
 import { reachStep, renderTaskNewHost, type TaskNewHost } from "../task-new-host.test-helper";
+import { getTaskNewDraft } from "../task-new-draft-store";
 import { getCreateAttempt } from "./create-attempt-store";
 import { createdResponse, createErrorResponse, createTaskHandler } from "./create-task.test-helper";
 import { CREATE_TASK_TIMEOUT_MS, classifyCreateError } from "./use-create-task";
@@ -21,7 +24,7 @@ const ACCOUNT = "5a1e2c3d-4b5f-4a6e-8c7d-9e0f1a2b3c4d";
 
 async function atStepFour(): Promise<TaskNewHost> {
   const host = await renderTaskNewHost(ACCOUNT);
-  await reachStep(host, 4);
+  await reachStep(host, "guidelines");
   return host;
 }
 
@@ -39,11 +42,17 @@ describe("classifyCreateError", () => {
     expect(classifyCreateError(http(403, "TASK_CREATE_ACCOUNT_MISMATCH"), [])).toEqual({
       kind: "accountMismatch",
       problem: null,
+      errors: [],
     });
     expect(classifyCreateError(http(403, "PERMISSION_DENIED"), []).kind).toBe("permissionDenied");
     expect(classifyCreateError(http(409, "TASK_CREATE_CONFLICT"), []).kind).toBe("conflict");
     expect(classifyCreateError(http(403, "CSRF_FAILED"), []).kind).toBe("failed");
-    expect(classifyCreateError(http(413, "TASK_CREATE_REQUEST_TOO_LARGE"), []).kind).toBe("failed");
+    expect(classifyCreateError(http(413, "TASK_CREATE_REQUEST_TOO_LARGE"), []).kind).toBe(
+      "tooLarge",
+    );
+    // The public entry refuses the largest requests itself, without an envelope.
+    const entry = new ApiError({ kind: "invalidResponse", status: 413, message: "m" });
+    expect(classifyCreateError(entry, []).kind).toBe("tooLarge");
     expect(classifyCreateError(http(422, "VALIDATION_FAILED"), []).kind).toBe("failed");
     expect(classifyCreateError(http(500, "INTERNAL_ERROR"), []).kind).toBe("failed");
     expect(classifyCreateError(new ApiError({ kind: "network", message: "m" }), []).kind).toBe(
@@ -52,11 +61,16 @@ describe("classifyCreateError", () => {
     expect(classifyCreateError(new Error("x"), []).kind).toBe("failed");
   });
 
-  it("a 400 on another field is a plain failure; one on payload.config names the output", () => {
+  it("a 400 on another field keeps the platform's positions; one on payload.config names the output", () => {
     const sampling = http(400, "TASK_CREATE_INVALID", [
       { field: "payload.samplingValue", code: "out_of_range", location: "body", message: "m" },
     ]);
-    expect(classifyCreateError(sampling, ["sequence_tagging", "multi_label"]).kind).toBe("failed");
+    expect(classifyCreateError(sampling, ["sequence_tagging", "multi_label"])).toEqual({
+      kind: "refused",
+      problem: null,
+      errors: sampling.fieldErrors,
+    });
+    expect(classifyCreateError(http(400, "TASK_CREATE_INVALID", []), []).kind).toBe("failed");
 
     const config = http(400, "TASK_CREATE_INVALID", [
       {
@@ -73,6 +87,7 @@ describe("classifyCreateError", () => {
         code: "branch_color",
         outputType: "multi_label",
       },
+      errors: [],
     });
   });
 });
@@ -116,6 +131,17 @@ describe("sending", () => {
       expect(host.client.getQueryState(getListTasksQueryKey({ keyword: "x" }))?.isInvalidated).toBe(
         true,
       );
+    });
+    expect(seen[0]?.parts).toEqual(["datasetFiles:rows-100.json", "payload:blob"]);
+    expect(JSON.parse(seen[0]?.payload ?? "{}")).toMatchObject({
+      dataset: {
+        files: [
+          {
+            classification: { public: ["id", "text"], answer: [], split: [], other: [] },
+            review: { outcome: "deidentified_before_upload", evidenceIndex: null },
+          },
+        ],
+      },
     });
     expect(host.notices).toContainEqual(
       expect.objectContaining({ variant: "success", message: "任務建立成功，正在前往任務詳情…" }),
@@ -161,7 +187,7 @@ describe("sending", () => {
     const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
     server.use(handler);
     const host = await renderTaskNewHost(null);
-    await reachStep(host, 4);
+    await reachStep(host, "guidelines");
 
     await host.user.click(create());
 
@@ -190,17 +216,32 @@ describe("the create request's timeout", () => {
     fireEvent.click(create());
   }
 
-  it("a large upload is not cut off at the 15-second default: an answer after 20 s still lands", async () => {
-    await sendAnsweredAfter(20_000);
+  it("上傳中的說明: an answer after 6 minutes still lands, with the note and no failure meanwhile", async () => {
+    await sendAnsweredAfter(360_000);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(20_500);
+      await vi.advanceTimersByTimeAsync(359_000);
+    });
+    expect(
+      screen.getByText("正在上傳並匯入資料集，檔案較大時可能要幾分鐘，請不要關閉這個分頁。"),
+    ).toHaveAttribute("role", "status");
+    expect(screen.getByRole("button", { name: "建立中…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
     });
 
     vi.useRealTimers();
     await waitFor(() => {
       expect(getCreateAttempt().phase).toBe("succeeded");
     });
+  });
+
+  it("waits 15 minutes for the platform", () => {
+    expect(CREATE_TASK_TIMEOUT_MS).toBe(15 * 60 * 1000);
   });
 
   it("still gives up after the create timeout, as a failure that can be pressed again", async () => {
@@ -213,6 +254,111 @@ describe("the create request's timeout", () => {
     vi.useRealTimers();
     await waitFor(() => {
       expect(getCreateAttempt()).toMatchObject({ phase: "idle", lastError: "failed" });
+    });
+  });
+});
+
+describe("the creation belongs to its account and session", () => {
+  /** Presses 「建立任務」 and holds the platform's answer. */
+  async function sendAndHold(answer: () => Response) {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { handler, seen } = createTaskHandler(async (n) => {
+      if (n === 1) await held;
+      return n === 1 ? answer() : createErrorResponse("TASK_CREATE_ACCOUNT_MISMATCH", 403);
+    });
+    server.use(handler);
+    const host = await atStepFour();
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    return { host, seen, release };
+  }
+
+  /** Lets an answer that must change nothing arrive and be dealt with. */
+  async function arrive(release: () => void): Promise<void> {
+    await act(async () => {
+      release();
+      await delay(50);
+    });
+  }
+
+  it.each([
+    ["created", () => createdResponse("T-1")],
+    ["refused", () => createErrorResponse("PERMISSION_DENIED", 403)],
+  ])("an answer after another account signed in changes nothing (%s)", async (_, answer) => {
+    const { host, release } = await sendAndHold(answer);
+    const invalidate = vi.spyOn(host.client, "invalidateQueries");
+    const before = getTaskNewDraft();
+
+    act(() => {
+      endSession(host.client);
+    });
+    expect(getCreateAttempt()).toMatchObject({ phase: "idle", lastError: null });
+    await arrive(release);
+
+    expect(getCreateAttempt()).toMatchObject({
+      phase: "idle",
+      lastError: null,
+      createdTaskId: null,
+    });
+    expect(getTaskNewDraft()).toBe(before);
+    expect(host.notices).toEqual([]);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the content still names the account it was made under, so the platform refuses it for another", async () => {
+    const { host, seen, release } = await sendAndHold(() => createdResponse("T-1"));
+    act(() => {
+      endSession(host.client);
+    });
+    await arrive(release);
+
+    await host.user.click(create());
+
+    await waitFor(() => {
+      expect(getCreateAttempt().lastError).toBe("accountMismatch");
+    });
+    expect(seen.map(({ expected }) => expected)).toEqual([ACCOUNT, ACCOUNT]);
+  });
+
+  it("a creation that succeeded unseen leaves nothing for the next account", async () => {
+    server.use(createTaskHandler(() => createdResponse("T-1")).handler);
+    const host = await atStepFour();
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(getCreateAttempt().phase).toBe("succeeded");
+    });
+
+    act(() => {
+      endSession(host.client);
+    });
+
+    expect(getCreateAttempt()).toMatchObject({ phase: "idle", createdTaskId: null });
+    expect(getTaskNewDraft().files).toEqual([]);
+  });
+
+  it("no mutation holds the files after a failure or a success", async () => {
+    const { handler } = createTaskHandler((n) =>
+      n === 1 ? createErrorResponse("INTERNAL_ERROR", 500) : createdResponse("T-1"),
+    );
+    server.use(handler);
+    const host = await atStepFour();
+
+    await host.user.click(create());
+    await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(heldVariables(host.client)).toEqual([]);
+    });
+
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(getCreateAttempt().phase).toBe("succeeded");
+      expect(heldVariables(host.client)).toEqual([]);
     });
   });
 });

@@ -155,14 +155,16 @@ export function markSignedOut(queryClient: QueryClient): void {
 }
 
 /**
- * Drops every cached query except the session itself, so nothing of the
- * account that was signed in stays behind (sign-out; a verification link
- * that signs a new account in, self-register design D13). Its session ends
- * first, so an answer still on its way is not written afterwards.
+ * Drops every cached query except the session itself, and every mutation with
+ * what it sent, so nothing of the account that was signed in stays behind
+ * (sign-out; a verification link that signs a new account in, self-register
+ * design D13). Its session ends first, so an answer still on its way is not
+ * written afterwards. A request under way is not cancelled by this.
  */
 export function removeQueriesOtherThanSession(queryClient: QueryClient): void {
   endSession(queryClient);
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== sessionQueryKey[0],
   });
+  queryClient.getMutationCache().clear();
 }

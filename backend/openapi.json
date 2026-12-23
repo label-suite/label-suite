@@ -271,6 +271,498 @@
         "title": "AccountStatusUpdateRequest",
         "type": "object"
       },
+      "AnnotationItemData": {
+        "additionalProperties": false,
+        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.",
+        "properties": {
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "sampleId": {
+            "title": "Sampleid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "saved",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submittedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submittedat"
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "sampleId",
+          "status",
+          "submittedAt"
+        ],
+        "title": "AnnotationItemData",
+        "type": "object"
+      },
+      "AnnotationItemDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationItemData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "AnnotationItemDataPage",
+        "type": "object"
+      },
+      "AnnotationItemDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationItemDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationItemDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationTaskData": {
+        "additionalProperties": false,
+        "description": "A task as one role sees it in one stage.\n\nAttributes:\n    task_id: The task ID.\n    task_name: The task name.\n    acting_role: The role of the request.\n    run_type: The stage of the request.\n    output_types: The output types that were published last, in the task's order.\n    cycle_no: The dry run's cycle, the next one for a task that is a draft again; ``None``\n        for the official run.\n    round_no: The latest dry-run round of that cycle, 1 before there is one; ``None`` for\n        the official run.\n    item_count: How many items the annotator has; ``None`` for a reviewer.\n    work_stats: The annotator's own progress; ``None`` without any item and for a reviewer.\n    resume_dataset_item_id: The item an annotator goes on with; ``None`` without any item\n        and for a reviewer.",
+        "properties": {
+          "actingRole": {
+            "enum": [
+              "annotator",
+              "reviewer"
+            ],
+            "title": "Actingrole",
+            "type": "string"
+          },
+          "cycleNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycleno"
+          },
+          "itemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemcount"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/OutputTypeOption"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "resumeDatasetItemId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumedatasetitemid"
+          },
+          "roundNo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roundno"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          },
+          "taskId": {
+            "format": "uuid",
+            "title": "Taskid",
+            "type": "string"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          },
+          "workStats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationWorkStatsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "taskName",
+          "actingRole",
+          "runType",
+          "outputTypes",
+          "cycleNo",
+          "roundNo",
+          "itemCount",
+          "workStats",
+          "resumeDatasetItemId"
+        ],
+        "title": "AnnotationTaskData",
+        "type": "object"
+      },
+      "AnnotationTaskDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationTaskData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationTaskDataResponse",
+        "type": "object"
+      },
+      "AnnotationTaskOptionData": {
+        "additionalProperties": false,
+        "description": "A task the caller can work on in one role; the task and the role identify it.\n\nAttributes:\n    task_id: The task ID.\n    task_name: The task name.\n    acting_role: The role to work in.\n    run_type: The stage the task is in now; a draft counts as a dry run.\n    output_types: The output types that were published last, in the task's order.\n    work_stats: The annotator's own progress in that stage; ``None`` without any item and\n        for a reviewer.",
+        "properties": {
+          "actingRole": {
+            "enum": [
+              "annotator",
+              "reviewer"
+            ],
+            "title": "Actingrole",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/OutputTypeOption"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          },
+          "taskId": {
+            "format": "uuid",
+            "title": "Taskid",
+            "type": "string"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          },
+          "workStats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationWorkStatsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "taskName",
+          "actingRole",
+          "runType",
+          "outputTypes",
+          "workStats"
+        ],
+        "title": "AnnotationTaskOptionData",
+        "type": "object"
+      },
+      "AnnotationTaskOptionDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationTaskOptionData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "AnnotationTaskOptionDataPage",
+        "type": "object"
+      },
+      "AnnotationTaskOptionDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationTaskOptionDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationTaskOptionDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationWorkStatsData": {
+        "additionalProperties": false,
+        "description": "How far one annotator is with their own items of one stage.\n\nAttributes:\n    completion_rate: Submitted items in percent, to one decimal place; at most 99.9 while\n        anything is left.\n    submitted_today: Items submitted since 00:00 today in Taipei.\n    average_minutes_per_item: Minutes per item, or ``None`` while it is not known.\n    all_submitted: Whether every item is submitted.",
+        "properties": {
+          "allSubmitted": {
+            "title": "Allsubmitted",
+            "type": "boolean"
+          },
+          "averageMinutesPerItem": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averageminutesperitem"
+          },
+          "completionRate": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Completionrate",
+            "type": "number"
+          },
+          "submittedToday": {
+            "minimum": 0.0,
+            "title": "Submittedtoday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completionRate",
+          "submittedToday",
+          "averageMinutesPerItem",
+          "allSubmitted"
+        ],
+        "title": "AnnotationWorkStatsData",
+        "type": "object"
+      },
       "BooleanField": {
         "additionalProperties": false,
         "description": "A switch.",
@@ -3103,7 +3595,7 @@
       },
       "TaskBasicInfoDraft": {
         "additionalProperties": false,
-        "description": "The basic info section as sent to the impact check; every field is required.\n\nAttributes:\n    revision: The ``revision`` last read.\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each stored column and its role; ``unused`` columns stop being stored.\n    thread_fields: The thread columns, or ``None`` when there is no thread.",
+        "description": "The basic info section as sent to the impact check; every field is required.\n\nAttributes:\n    revision: The ``revision`` last read.\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each stored column and its role; ``unused`` columns stop being stored.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.",
         "properties": {
           "categories": {
             "items": {
@@ -3129,6 +3621,17 @@
           "inputType": {
             "title": "Inputtype",
             "type": "string"
+          },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
           },
           "name": {
             "title": "Name",
@@ -3165,6 +3668,7 @@
           "inputType",
           "outputTypes",
           "fieldRoles",
+          "listTitle",
           "threadFields"
         ],
         "title": "TaskBasicInfoDraft",
@@ -3274,6 +3778,17 @@
             "title": "Inputtype",
             "type": "string"
           },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3309,6 +3824,7 @@
           "inputType",
           "outputTypes",
           "fieldRoles",
+          "listTitle",
           "threadFields",
           "acknowledgeResets"
         ],
@@ -3395,7 +3911,7 @@
       },
       "TaskCreateFields": {
         "additionalProperties": false,
-        "description": "The four New Task steps as one request; every field but ``dataset`` is required.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole step-two configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted; neither checked nor\n        used when source files are sent, because the platform counts them.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.\n    dataset: The declarations of the source files; ``None`` or left out for a task\n        without a dataset.",
+        "description": "The New Task steps as one request.\n\nAttributes:\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    config: The whole label configuration (``input_type``, ``item_names``,\n        ``outputs``), keys in snake_case.\n    field_roles: Each dataset column and what it is used for.\n    list_title: The column shown as each record's title, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.\n    row_source: The path to the records inside the dataset file.\n    dataset_record_count: How many records the browser counted; neither checked nor\n        used, because the platform counts them.\n    sampling_value: Records sampled per round.\n    isolation_enabled: Whether data isolation is on.\n    annotator_guideline_text: The annotators' guideline text; may be empty.\n    reviewer_guideline_text: The reviewers' guideline text; may be empty.\n    force_guideline: Whether the guideline is shown before annotating starts.\n    dataset: The declarations of the source files. A new creation without them is\n        refused; they may be left out only so that a creation made before they were\n        needed is recognised when it is sent again.",
         "properties": {
           "annotatorGuidelineText": {
             "title": "Annotatorguidelinetext",
@@ -3533,7 +4049,7 @@
       },
       "TaskCreatedData": {
         "additionalProperties": false,
-        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.\n    dataset_record_count: How many records the platform counted, or ``None`` for a task\n        without a dataset.",
+        "description": "The created task, or on a replay the task the first send created.\n\nAttributes:\n    task_id: The task ID.\n    dataset_record_count: How many records the platform counted; ``None`` only on a\n        replay of a task that has no dataset.",
         "properties": {
           "datasetRecordCount": {
             "anyOf": [
@@ -3940,6 +4456,34 @@
         "title": "TaskCycleClosureDataResponse",
         "type": "object"
       },
+      "TaskDatasetChange": {
+        "additionalProperties": false,
+        "description": "Which source files stay and what is declared for the new ones.\n\nAttributes:\n    kept_sources: The source orders that stay, ascending; empty replaces them all.\n    files: One declaration per new source file, in the order of the ``datasetFiles`` parts.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCreateDatasetFileFields"
+            },
+            "maxItems": 10,
+            "title": "Files",
+            "type": "array"
+          },
+          "keptSources": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "title": "Keptsources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "keptSources",
+          "files"
+        ],
+        "title": "TaskDatasetChange",
+        "type": "object"
+      },
       "TaskDatasetClassification": {
         "additionalProperties": false,
         "description": "Every first-level column of one source file, in exactly one of four lists.\n\nLists and not an object keyed by column: a repeated key of an object would vanish while\nthe JSON is read.\n\nAttributes:\n    public: Columns anyone in the task may see.\n    answer: Ground-truth answers.\n    split: The column that declares the data split; at most one.\n    other: Personal or other protected data.",
@@ -3980,6 +4524,350 @@
           "other"
         ],
         "title": "TaskDatasetClassification",
+        "type": "object"
+      },
+      "TaskDatasetColumnData": {
+        "additionalProperties": false,
+        "description": "One column that every source file with records has as a public one.\n\nAttributes:\n    name: Its name.\n    types: The kinds of value found in all records; several mean mixed, none means that\n        every value is missing.\n    present_count: How many records have a value in it.\n    missing_count: How many do not.\n    missing_records: The first of those, at most 3.",
+        "properties": {
+          "missingCount": {
+            "title": "Missingcount",
+            "type": "integer"
+          },
+          "missingRecords": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetMissingRecordData"
+            },
+            "title": "Missingrecords",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "presentCount": {
+            "title": "Presentcount",
+            "type": "integer"
+          },
+          "types": {
+            "items": {
+              "enum": [
+                "string",
+                "number",
+                "boolean",
+                "array",
+                "object"
+              ],
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "types",
+          "presentCount",
+          "missingCount",
+          "missingRecords"
+        ],
+        "title": "TaskDatasetColumnData",
+        "type": "object"
+      },
+      "TaskDatasetContentData": {
+        "additionalProperties": false,
+        "description": "What a project leader needs of the imported files to edit a draft's basic info.\n\nAttributes:\n    version_no: The number of the version the task is bound to, from 1.\n    item_count: How many records it has.\n    row_source: The stored path to the records inside every source file.\n    sources: Its source files in source order.\n    columns: The columns every file with records has as public ones, in the first such\n        file's order.\n    records: The first records of the whole dataset, at most 3.\n    thread_shapes: The shape of the first records, at most 20.",
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetColumnData"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetRecordData"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "rowSource": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Rowsource",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetFileData"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "threadShapes": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetThreadShapeData"
+            },
+            "title": "Threadshapes",
+            "type": "array"
+          },
+          "versionNo": {
+            "title": "Versionno",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "versionNo",
+          "itemCount",
+          "rowSource",
+          "sources",
+          "columns",
+          "records",
+          "threadShapes"
+        ],
+        "title": "TaskDatasetContentData",
+        "type": "object"
+      },
+      "TaskDatasetData": {
+        "additionalProperties": false,
+        "description": "The imported files of a draft task.\n\nAttributes:\n    dataset: Their public part, or ``None`` for a task without a dataset.",
+        "properties": {
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskDatasetContentData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dataset"
+        ],
+        "title": "TaskDatasetData",
+        "type": "object"
+      },
+      "TaskDatasetDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskDatasetData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskDatasetDataResponse",
+        "type": "object"
+      },
+      "TaskDatasetFileData": {
+        "additionalProperties": false,
+        "description": "One imported source file; the only place that tells its name and size.\n\nAttributes:\n    ordinal: Its source order, from 1.\n    name: The file name as uploaded.\n    byte_size: Its size in bytes.\n    item_count: How many records were taken from it; may be 0.",
+        "properties": {
+          "byteSize": {
+            "title": "Bytesize",
+            "type": "integer"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ordinal",
+          "name",
+          "byteSize",
+          "itemCount"
+        ],
+        "title": "TaskDatasetFileData",
+        "type": "object"
+      },
+      "TaskDatasetImpactChange": {
+        "additionalProperties": false,
+        "description": "Which source files would stay and how much the browser counted in the new ones.\n\nAttributes:\n    kept_sources: The source orders that stay, ascending.\n    new_file_count: How many new source files there are.\n    new_record_count: How many records they hold.\n    new_byte_size: How many bytes they have together.",
+        "properties": {
+          "keptSources": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "title": "Keptsources",
+            "type": "array"
+          },
+          "newByteSize": {
+            "minimum": 0,
+            "title": "Newbytesize",
+            "type": "integer"
+          },
+          "newFileCount": {
+            "minimum": 0,
+            "title": "Newfilecount",
+            "type": "integer"
+          },
+          "newRecordCount": {
+            "minimum": 0,
+            "title": "Newrecordcount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keptSources",
+          "newFileCount",
+          "newRecordCount",
+          "newByteSize"
+        ],
+        "title": "TaskDatasetImpactChange",
+        "type": "object"
+      },
+      "TaskDatasetImpactDraft": {
+        "additionalProperties": false,
+        "description": "The save that is about to be sent, without its files.\n\nAttributes:\n    revision: The ``revision`` last read.\n    dataset: The change of the source files.",
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/TaskDatasetImpactChange"
+          },
+          "fieldRoles": {
+            "additionalProperties": {
+              "enum": [
+                "unused",
+                "evidence",
+                "input",
+                "output"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 1000,
+            "title": "Fieldroles",
+            "type": "object"
+          },
+          "inputType": {
+            "title": "Inputtype",
+            "type": "string"
+          },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Revision",
+            "type": "string"
+          },
+          "rowSource": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "maxItems": 3,
+            "title": "Rowsource",
+            "type": "array"
+          },
+          "threadFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskThreadFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "categories",
+          "inputType",
+          "outputTypes",
+          "fieldRoles",
+          "listTitle",
+          "threadFields",
+          "rowSource",
+          "revision",
+          "dataset"
+        ],
+        "title": "TaskDatasetImpactDraft",
         "type": "object"
       },
       "TaskDatasetLineageData": {
@@ -4040,6 +4928,63 @@
           "traceId"
         ],
         "title": "TaskDatasetLineageDataResponse",
+        "type": "object"
+      },
+      "TaskDatasetMissingRecordData": {
+        "additionalProperties": false,
+        "description": "One record without a value in a column.\n\nAttributes:\n    source_ordinal: The source order of its file, from 1.\n    row_no: Its position in that file, from 1.\n    record_id: Its ``id``, when that column is public and holds a text or a number; at\n        most 200 characters.",
+        "properties": {
+          "recordId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordid"
+          },
+          "rowNo": {
+            "title": "Rowno",
+            "type": "integer"
+          },
+          "sourceOrdinal": {
+            "title": "Sourceordinal",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sourceOrdinal",
+          "rowNo",
+          "recordId"
+        ],
+        "title": "TaskDatasetMissingRecordData",
+        "type": "object"
+      },
+      "TaskDatasetRecordData": {
+        "additionalProperties": false,
+        "description": "The public columns of one record.\n\nAttributes:\n    source_ordinal: The source order of its file, from 1.\n    row_no: Its position in that file, from 1.\n    content: A JSON object as text, in the file's own writing, so that a number is not\n        rewritten; the reader parses it.",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "rowNo": {
+            "title": "Rowno",
+            "type": "integer"
+          },
+          "sourceOrdinal": {
+            "title": "Sourceordinal",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sourceOrdinal",
+          "rowNo",
+          "content"
+        ],
+        "title": "TaskDatasetRecordData",
         "type": "object"
       },
       "TaskDatasetReview": {
@@ -4112,6 +5057,189 @@
           "itemCount"
         ],
         "title": "TaskDatasetSourceData",
+        "type": "object"
+      },
+      "TaskDatasetThreadColumnData": {
+        "additionalProperties": false,
+        "description": "One column of a record as the detection of a conversation sees it.\n\nAttributes:\n    name: The column.\n    fields: The fields of its objects, or ``None`` when it is not a list of objects.",
+        "properties": {
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskDatasetThreadFieldData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "title": "TaskDatasetThreadColumnData",
+        "type": "object"
+      },
+      "TaskDatasetThreadFieldData": {
+        "additionalProperties": false,
+        "description": "What one field inside a list of objects looks like; never a value of it.\n\nAttributes:\n    name: Its name.\n    is_text: Every object has a text in it.\n    is_turn_id: Every object has a text or a number in it.\n    is_scalar: Every object has a text, a number, ``null`` or nothing in it.\n    is_filled: At least one object has a value in it.",
+        "properties": {
+          "isFilled": {
+            "title": "Isfilled",
+            "type": "boolean"
+          },
+          "isScalar": {
+            "title": "Isscalar",
+            "type": "boolean"
+          },
+          "isText": {
+            "title": "Istext",
+            "type": "boolean"
+          },
+          "isTurnId": {
+            "title": "Isturnid",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "isText",
+          "isTurnId",
+          "isScalar",
+          "isFilled"
+        ],
+        "title": "TaskDatasetThreadFieldData",
+        "type": "object"
+      },
+      "TaskDatasetThreadShapeData": {
+        "additionalProperties": false,
+        "description": "The public columns with a value in one record, without the values.\n\nAttributes:\n    columns: Those columns.",
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/TaskDatasetThreadColumnData"
+            },
+            "title": "Columns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "TaskDatasetThreadShapeData",
+        "type": "object"
+      },
+      "TaskDatasetUpdateFields": {
+        "additionalProperties": false,
+        "description": "The ``payload`` of a save that changes the source files.\n\nAttributes:\n    dataset: The change of the source files.\n    acknowledge_resets: Whether the caller confirmed the save; always needed.",
+        "properties": {
+          "acknowledgeResets": {
+            "title": "Acknowledgeresets",
+            "type": "boolean"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/TaskDatasetChange"
+          },
+          "fieldRoles": {
+            "additionalProperties": {
+              "enum": [
+                "unused",
+                "evidence",
+                "input",
+                "output"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 1000,
+            "title": "Fieldroles",
+            "type": "object"
+          },
+          "inputType": {
+            "title": "Inputtype",
+            "type": "string"
+          },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputTypes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "rowSource": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "maxItems": 3,
+            "title": "Rowsource",
+            "type": "array"
+          },
+          "threadFields": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskThreadFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "categories",
+          "inputType",
+          "outputTypes",
+          "fieldRoles",
+          "listTitle",
+          "threadFields",
+          "rowSource",
+          "dataset",
+          "acknowledgeResets"
+        ],
+        "title": "TaskDatasetUpdateFields",
         "type": "object"
       },
       "TaskDatasetVersionData": {
@@ -4832,6 +5960,97 @@
           "children"
         ],
         "title": "TaskLabelNode",
+        "type": "object"
+      },
+      "TaskLabelPreviewData": {
+        "additionalProperties": false,
+        "description": "What the preview of a draft task's label settings shows.\n\nAttributes:\n    record: The first record, or ``None`` for a task without a dataset.",
+        "properties": {
+          "record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskLabelPreviewRecordData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "title": "TaskLabelPreviewData",
+        "type": "object"
+      },
+      "TaskLabelPreviewDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskLabelPreviewData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "TaskLabelPreviewDataResponse",
+        "type": "object"
+      },
+      "TaskLabelPreviewRecordData": {
+        "additionalProperties": false,
+        "description": "The first record of a dataset, with the columns the preview shows only.\n\nAttributes:\n    input_columns: The input columns in the source file's order.\n    evidence_columns: The evidence columns, likewise.\n    content: A JSON object of those columns as text, in the file's own writing.",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "evidenceColumns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidencecolumns",
+            "type": "array"
+          },
+          "inputColumns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inputcolumns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "inputColumns",
+          "evidenceColumns",
+          "content"
+        ],
+        "title": "TaskLabelPreviewRecordData",
         "type": "object"
       },
       "TaskListAccessData": {
@@ -7034,7 +8253,7 @@
       },
       "TaskSettingsDetailData": {
         "additionalProperties": false,
-        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.\n    total_item_count: How many records the task's dataset has, or ``None`` without one;\n        never the count declared when the task was created.",
+        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    field_order: The names of ``field_roles`` in the source file's order, because an object\n        does not keep one; settings stored before there was an order have any.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.\n    total_item_count: How many records the task's dataset has, or ``None`` without one;\n        never the count declared when the task was created.",
         "properties": {
           "categories": {
             "items": {
@@ -7066,6 +8285,13 @@
           },
           "createdBy": {
             "$ref": "#/components/schemas/TaskCreatorData"
+          },
+          "fieldOrder": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fieldorder",
+            "type": "array"
           },
           "fieldRoles": {
             "additionalProperties": {
@@ -7159,6 +8385,7 @@
           "inputType",
           "outputTypes",
           "fieldRoles",
+          "fieldOrder",
           "listTitle",
           "threadFields",
           "config",
@@ -7345,7 +8572,7 @@
       },
       "TaskViewerData": {
         "additionalProperties": false,
-        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller leads the task, so may move it to its next\n        stage; whether that is possible now is part of the task's overview.",
+        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller leads the task, so may move it to its next\n        stage; whether that is possible now is part of the task's overview.\n    can_view_dataset: Whether the caller may read the imported dataset while editing the\n        task, whatever its status; each read decides again.\n    can_replace_dataset: Whether the caller may change the source files, likewise.",
         "properties": {
           "canEditSettings": {
             "title": "Caneditsettings",
@@ -7357,6 +8584,14 @@
           },
           "canManageMembers": {
             "title": "Canmanagemembers",
+            "type": "boolean"
+          },
+          "canReplaceDataset": {
+            "title": "Canreplacedataset",
+            "type": "boolean"
+          },
+          "canViewDataset": {
+            "title": "Canviewdataset",
             "type": "boolean"
           },
           "roles": {
@@ -7376,7 +8611,9 @@
           "roles",
           "canEditSettings",
           "canManageMembers",
-          "canManageLifecycle"
+          "canManageLifecycle",
+          "canViewDataset",
+          "canReplaceDataset"
         ],
         "title": "TaskViewerData",
         "type": "object"
@@ -7574,6 +8811,131 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/annotation-tasks": {
+      "get": {
+        "description": "List the tasks the caller can annotate or review, most recently updated first.\n\nA task the caller holds both roles in is listed once for each, as an annotator first. Only\ntasks that have been published and are not archived are listed, and only for a role the\nplatform lets work. An annotator gets their own progress in the stage the task is in. The\nnames of the output types follow the request's language.",
+        "operationId": "listAnnotationTasks",
+        "parameters": [
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationTaskOptionDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Annotation Tasks",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/auth-options": {
       "get": {
         "description": "Return which sign-in options this deployment offers. Needs no credentials.",
@@ -11533,7 +12895,7 @@
         ]
       },
       "post": {
-        "description": "Create a draft task from the four New Task steps, with its guideline attachments.\n\nWhen ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the\nplatform reads and classifies the files, seals the version and binds it, all or nothing\nwith the task. The response then holds the platform's own record count and nothing else\nabout the dataset.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
+        "description": "Create a draft task from the New Task steps, with its dataset and guideline attachments.\n\n``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new\ncreation without them is refused. The platform reads and classifies the files, seals the\nversion and binds it, all or nothing with the task. The response holds the platform's own\nrecord count and nothing else about the dataset.\n\nThe caller becomes the task's project leader. Sending the same creation again within\n24 hours returns the task it created without writing anything; sending other content\nunder the same key is a conflict. The task's configuration, guideline and settings\nare checked again here, the same way the page checks them.",
         "operationId": "createTask",
         "parameters": [
           {
@@ -11579,7 +12941,7 @@
                     "type": "array"
                   },
                   "datasetFiles": {
-                    "description": "JSON source files in source order; sent together with payload.dataset or not at all.",
+                    "description": "JSON source files in source order, one for each entry of payload.dataset.files.",
                     "items": {
                       "format": "binary",
                       "type": "string"
@@ -11974,6 +13336,350 @@
           }
         },
         "summary": "Get Task",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items": {
+      "get": {
+        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found.",
+        "operationId": "listAnnotationItems",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "description": "The caller's task role to act in.",
+              "enum": [
+                "annotator",
+                "reviewer"
+              ],
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep one completion status.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "submitted",
+                    "saved",
+                    "pending"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep one completion status.",
+              "title": "Status"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationItemDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Annotation Items",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-task": {
+      "get": {
+        "description": "Return a task as one of the caller's roles sees it in one annotation stage.\n\nAn annotator gets the number of their own items, their progress and the item to go on with.\nFor a reviewer these are null. A task that does not exist, is archived, was never published\nor that the caller does not hold the role in is reported as not found.",
+        "operationId": "getAnnotationTask",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "description": "The caller's task role to act in.",
+              "enum": [
+                "annotator",
+                "reviewer"
+              ],
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationTaskDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Annotation Task",
         "tags": [
           "task"
         ]
@@ -12442,6 +14148,485 @@
           }
         },
         "summary": "Create Task Cycle Closure",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-dataset": {
+      "get": {
+        "description": "Return what a draft task's basic info needs of its imported files.\n\nOnly project leaders who may edit the task and view its dataset get it, and only while\nthe task is a draft. It tells each source file's name and size, the columns that every\nfile with records has as public ones, the first three records of those columns and the\nshape of the first twenty. There is no way to ask for more records. ``dataset`` is null\nfor a task without a dataset. A task that does not exist, is archived or that the caller\nholds no role in is reported as not found.",
+        "operationId": "getTaskDataset",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDatasetDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Dataset",
+        "tags": [
+          "task"
+        ]
+      },
+      "put": {
+        "description": "Change a draft task's source files and save its whole basic info with them.\n\nAdding, removing or replacing files and giving a task its first ones all work the same:\nthe kept files and the new ones become the next version of the dataset, and the task is\nbound to it. All of it is saved, or none. Only project leaders who may edit the task, view\nits dataset and import one may save, and only while the task is a draft. The revision last\nread must be sent back; one that is out of date is refused before the files are received.\nThe platform's own record count decides the sample of each round.",
+        "operationId": "updateTaskDataset",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision of the task settings last read.",
+            "in": "header",
+            "name": "X-Expected-Revision",
+            "required": true,
+            "schema": {
+              "description": "The revision of the task settings last read.",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "X-Expected-Revision",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "payload": {
+                  "contentType": "application/json"
+                }
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "datasetFiles": {
+                    "description": "New JSON source files, after the kept ones in source order; one for each entry of payload.dataset.files.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "payload": {
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/TaskDatasetUpdateFields"
+                    },
+                    "type": "string"
+                  },
+                  "reviewEvidence": {
+                    "description": "Supporting documents; each is named by exactly one review's evidenceIndex.",
+                    "items": {
+                      "format": "binary",
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "payload"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskSettingsDetailDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Task Dataset",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-dataset-impacts": {
+      "post": {
+        "description": "Report what changing a draft task's source files would reset, without saving it.\n\nCall it before sending the files: everything that can be told without them is checked.\nThe same callers, task status and revision as the save apply. Each setting that would\nchange is listed with its current value and the value after the save; the save still needs\na confirmation when nothing is listed.",
+        "operationId": "createTaskDatasetImpact",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskDatasetImpactDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskBasicInfoImpactDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Task Dataset Impact",
         "tags": [
           "task"
         ]
@@ -13210,6 +15395,130 @@
           }
         },
         "summary": "Update Task Label Config",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-label-preview": {
+      "get": {
+        "description": "Return the first record of a draft task's dataset for the label settings' preview.\n\nThe same callers as reading the dataset get it. It holds the columns stored as input or\nevidence only, with nothing about the source file. ``record`` is null for a task without\na dataset.",
+        "operationId": "getTaskLabelPreview",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskLabelPreviewDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Label Preview",
         "tags": [
           "task"
         ]

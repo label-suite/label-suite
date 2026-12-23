@@ -25,6 +25,7 @@ from app.modules.task.models import MembershipStatus, Task
 from app.modules.task.statuses import TASK_STATUSES, TaskStatus
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
+from tests.support.bound_dataset import bind_dataset
 from tests.support.browser import Browser
 
 __all__ = [
@@ -100,7 +101,7 @@ async def add_creator(db: AsyncSession, email: str = "task-creator@example.com")
 
 
 async def seed_list(db: AsyncSession) -> ListSeed:
-    """Write one open task per status, a day apart, and one archived draft.
+    """Write one open task per status, a day apart and with a dataset, and one archived draft.
 
     The names are ``Seed 0`` to ``Seed 4`` in status order; none of them contains a status,
     stage or output-type word of either language.
@@ -122,6 +123,7 @@ async def seed_list(db: AsyncSession) -> ListSeed:
             outputs=SEED_OUTPUTS[status],
             updated_at=BASE_TIME + timedelta(days=day),
         )
+        await bind_dataset(db, task.id, rows=2)
         by_status[status] = task.id
     archived = await add_task(db, created_by=creator, name="Seed archived", archived_by=creator)
     return ListSeed(creator=creator, by_status=by_status, archived=archived.id)

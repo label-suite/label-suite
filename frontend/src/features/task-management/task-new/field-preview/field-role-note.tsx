@@ -21,11 +21,12 @@ export interface FieldRoleNoteProps {
  * The feedback under a column's role (spec 03-02 §欄位預覽與欄位的用途 第 7
  * 條; ui-design §欄位預覽區): Input or Evidence with missing values, red with
  * the first three records (all of them on hover); with every value, green;
- * Output, its pre-annotation coverage; not used, nothing.
+ * Output, its pre-annotation coverage; not used, or not counted in every file,
+ * nothing.
  */
 export function FieldRoleNote({ role, profile, total }: FieldRoleNoteProps) {
   const { t } = useTranslation("taskNew");
-  if (role === "unused") return null;
+  if (role === "unused" || profile.partial === true) return null;
 
   if (role === "output") {
     return (

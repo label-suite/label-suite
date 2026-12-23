@@ -87,9 +87,11 @@ def active_membership(user_id: uuid.UUID) -> ColumnElement[bool]:
     Returns:
         A SQL boolean expression over ``TaskMembership`` for a ``WHERE`` clause.
     """
-    task_is_open = exists().where(
-        Task.id == TaskMembership.task_id,
-        Task.archived_at.is_(None),
+    # Only the membership comes from outside: a statement may select from the tasks as well.
+    task_is_open = (
+        exists()
+        .where(Task.id == TaskMembership.task_id, Task.archived_at.is_(None))
+        .correlate(TaskMembership)
     )
     return and_(
         TaskMembership.user_id == user_id,

@@ -3,12 +3,13 @@
 §updateTaskLabelConfig).
 
 ``revision_of`` and ``updated_at_of`` round-trip the task's ``updated_at`` and refuse
-anything else. ``check_basic_info`` runs the creation rules on the stored columns, with
-every column problem under ``fieldRoles`` and never a column name in the path.
+anything else. ``check_basic_info`` runs the creation rules on the columns of the task's files,
+and no problem has a column name in its path.
 ``check_label_config`` checks a whole configuration against the stored choice, and
 ``check_config_file_name`` keeps only the last path segment of a file name.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -20,11 +21,15 @@ from app.modules.task.task_settings_rules import (
     check_config_file_name,
     check_label_config,
     config_file_name_of,
+    input_columns_changed,
     revision_of,
     updated_at_of,
 )
 from tests.support.task_create import config_for
 from tests.support.task_settings import RULES, stored_settings
+
+COLUMNS = ("text", "title", "label", "skip", "id")
+"""What is public in every file of the task."""
 
 Problems = list[tuple[tuple[str | int, ...], str]]
 
@@ -73,6 +78,7 @@ def _basic(
     name: str = "Sentiment review",
     selection: SettingsSelection = SELECTION,
     roles: dict[str, FieldRole] | None = None,
+    list_title: str | None = "title",
     thread: TaskThreadFields | None = None,
 ) -> Problems:
     field_roles: dict[str, FieldRole] = roles or {
@@ -80,7 +86,9 @@ def _basic(
         "title": "evidence",
         "label": "output",
     }
-    problems = check_basic_info(name, selection, field_roles, thread, STORED, RULES)
+    problems = check_basic_info(
+        name, selection, field_roles, list_title, thread, RULES, columns=COLUMNS
+    )
     return [(p.path, p.code) for p in problems]
 
 
@@ -88,25 +96,69 @@ def test_the_stored_basic_info_has_no_problem() -> None:
     assert _basic() == []
 
 
-def test_a_column_outside_the_stored_ones_is_not_a_column_without_its_name() -> None:
+def test_a_column_outside_the_files_is_not_a_column_without_its_name() -> None:
     problems = _basic(
         roles={"text": "input", "title": "evidence", "label": "output", "new": "evidence"}
     )
 
-    assert problems == [(("fieldRoles",), "not_a_column")]
+    assert problems == [(("fieldRoles", 3), "not_a_column")]
 
 
-def test_an_unused_stored_column_cannot_come_back() -> None:
-    problems = _basic(roles={"text": "input", "title": "evidence", "skip": "input"})
-
-    assert (("fieldRoles",), "not_a_column") in problems
+def test_a_column_without_a_role_can_come_back() -> None:
+    assert _basic(roles={"text": "unused", "title": "evidence", "skip": "input"}) == []
 
 
-@pytest.mark.parametrize("role", ["output", "unused"])
-def test_the_list_title_column_cannot_become_an_output_or_unused(role: str) -> None:
+def test_the_places_start_where_the_section_is() -> None:
+    problems = check_basic_info(
+        " ", SELECTION, {"gone": "input"}, "x", None, RULES, columns=COLUMNS, path=("payload",)
+    )
+
+    assert [(p.path, p.code) for p in problems] == [
+        (("payload", "name"), "blank"),
+        (("payload", "fieldRoles", 0), "not_a_column"),
+        (("payload", "listTitle"), "not_a_column"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("after", "changed"),
+    [
+        ({"b": "input", "a": "input", "c": "output"}, False),
+        ({"a": "input", "b": "evidence"}, True),
+        ({"a": "input", "c": "input"}, True),
+    ],
+)
+def test_other_input_columns_are_a_change_and_another_order_is_not(
+    after: dict[str, FieldRole], changed: bool
+) -> None:
+    assert input_columns_changed({"a": "input", "b": "input"}, after) is changed
+
+
+@pytest.mark.parametrize(
+    ("role", "code"), [("output", "role_not_allowed"), ("unused", "list_title_column")]
+)
+def test_the_list_title_sent_is_checked_with_the_roles_sent(role: str, code: str) -> None:
     problems = _basic(roles={"text": "input", "title": role, "label": "output"})
 
-    assert problems == [(("fieldRoles",), "list_title_column")]
+    assert problems == [(("listTitle",), code)]
+    assert _basic(list_title="text") == []
+    assert _basic(list_title="id") == []
+    assert _basic(list_title=None, roles={"text": "input", "title": role}) == []
+
+
+def test_the_stored_columns_follow_the_stored_order() -> None:
+    roles = {"1": "input", "2": "evidence", "note": "unused"}
+    stored = stored_settings(fieldRoles=roles)
+
+    def read(**changes: object) -> list[str]:
+        payload = {key: value for key, value in stored.payload.items() if key != "field_order"}
+        changed = replace(stored, payload={**payload, **changes})
+        assert changed.field_roles == {"1": "input", "2": "evidence"}
+        return list(changed.field_roles)
+
+    assert list(stored.field_roles) == ["1", "2"]
+    assert read(field_order=["2", "1"]) == ["2", "1"]
+    assert read() == ["1", "2"]
 
 
 def test_the_input_count_follows_the_new_input_type() -> None:

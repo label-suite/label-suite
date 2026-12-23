@@ -307,9 +307,14 @@ export function addInvitation(
 }
 
 /**
- * Gives `taskId` a sealed dataset of `rows` made-up records, through the application's
- * own import (shared/task_db.py `add-dataset`), and binds it to the task.
+ * A draft from before a task had a dataset, led by `leader` (shared/task_db.py
+ * `add-old-draft`): its settings can be read, and it only declares a record
+ * count. Every other task a journey saves or publishes carries a dataset.
  */
-export function addDataset(taskId: string, rows: number): void {
-  runHelper(["add-dataset", "--task", taskId, "--rows", String(rows)]);
+export function createOldDraft(leader: TestAccount, name: string): TestTask {
+  const answer = runHelper(["add-old-draft", "--leader", leader.email, "--name", name]);
+  if (typeof answer !== "object" || answer === null || !("id" in answer)) {
+    throw new Error("task_db.py answered something other than the old draft.");
+  }
+  return { id: String(answer.id), name };
 }

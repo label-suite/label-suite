@@ -6,7 +6,7 @@ choose the creator, the update time, the archive state and the members, so they 
 their tasks the way the backend's own test factory does
 (``backend/tests/factories/tasks.py``): through the ORM, a task with its first
 configuration and guideline versions in one transaction, then the memberships. The
-guideline version is empty, as when step four of task creation is left empty, unless
+guideline version is empty, as when the last step of New Task is left empty, unless
 ``--reviewer-guideline`` puts text in the reviewers' half for an answer-isolation journey;
 the task samples one record per round with data isolation on and no forced guideline. Nothing here
 issues a sign-in cookie; every journey still signs in through the real sign-in page. The
@@ -27,9 +27,9 @@ status. ``add-invitation`` writes pending invitations and prints their link code
 opens the link, or one that needs many rows in the member list, so no mail has to be sent
 for them. Like the backend, it stores only each code's hash.
 
-``add-dataset`` gives a task a dataset through the application's real import: the same
-service that creating a task with a dataset uses reads, splits, stores and seals made-up
-records, and the sealed version is bound to the task. A task made by ``add`` has none.
+A task gets its dataset through the real API: ``createTask`` carries it. A task made by
+``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
+#1200, whose settings the page can read although it has no dataset (design D11).
 Trial rounds are published and closed through the real API; ``finish-round`` and
 ``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
 round with its IAA status, until reviews can be finalized (#781), and a pool the settings
@@ -38,7 +38,8 @@ left into the latest round's list (dataset-import design D7), as a sealed datase
 can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
 cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
 slots of the run the task is on now (task-lifecycle system-design, test data): the first few
-as submitted with a made-up answer, and every one not submitted as excluded.
+as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
+member's and at a given time, and every one not submitted as excluded.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -50,9 +51,7 @@ standard output.
 import argparse
 import asyncio
 import hashlib
-import io
 import json
-import logging
 import os
 import sys
 import uuid
@@ -82,27 +81,18 @@ def _refuse_other_databases() -> None:
 # Before the imports below, so a refused run loads neither the backend nor a database driver.
 _refuse_other_databases()
 
-from pydantic import SecretStr
 from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.audit import AuditActor, AuditEvent
-from app.core.config import SECRET_MIN_LENGTH, DatabaseSettings, load_settings
-from app.core.dataset_digest_key import KEY_FILE_NAME
+from app.core.audit import AuditEvent
+from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
-from app.core.stored_secret import StoredSecretSpec, resolve_stored_secret
 from app.core.tokens import hash_token, new_opaque_token
-from app.core.upload_storage import UploadStorage
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
-from app.modules.dataset.classification import ColumnNeeds, FileClassification, FileReview
-from app.modules.dataset.import_plan import FilePlan, ImportPlan, UploadedFile
-from app.modules.dataset.service import DatasetImportService
-from app.modules.dataset.service.importing import ImportContext
 from app.modules.dataset.service.source import version_item_ids
-from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
 from app.modules.task.models import (
     AnnotationRecord,
     Task,
@@ -163,7 +153,7 @@ def _member(spec: str) -> tuple[str, str, str]:
 async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uuid.UUID:
     """Add one task with its first configuration and guideline versions and its members."""
     creator = await _user_id(db, args.creator)
-    payload: dict[str, object] = {"input_type": "single", "outputs": args.outputs.split(",")}
+    payload = args.config or {"input_type": "single", "outputs": args.outputs.split(",")}
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
     guideline_id = uuid.uuid4()
@@ -233,58 +223,41 @@ async def _add(db: AsyncSession, args: argparse.Namespace) -> object:
     return [{"id": str(await _add_one(db, args, name)), "name": name} for name in names]
 
 
-def _made_up_file(rows: int) -> tuple[UploadedFile, ImportPlan]:
-    """Return ``rows`` made-up records and the declarations that import them."""
-    content = json.dumps([{"text": f"第 {n} 句範例文字"} for n in range(1, rows + 1)]).encode()
-    file = UploadedFile(
-        "made-up.json", io.BytesIO(content), len(content), hashlib.sha256(content).hexdigest()
-    )
-    review = FileReview("deidentified_before_upload", "The content is made up.")
-    plan = ImportPlan(
-        (), (FilePlan(FileClassification(("text",), (), (), ()), review, None),), ColumnNeeds()
-    )
-    return file, plan
+_OLD_DRAFT_CONFIG: dict[str, object] = {
+    "categories": ["classification"],
+    "input_type": "single_item",
+    "outputs": ["single_label"],
+    "output_configs": {
+        "single_label": {
+            "label_options": [
+                {"name": "positive", "color": "#10B981"},
+                {"name": "negative", "color": "#EF4444"},
+            ],
+            "allow_bypass": True,
+        }
+    },
+    "field_role_map": {"text": "input", "label": "output"},
+    "list_title": None,
+    "thread_field_map": None,
+    "row_source": [],
+    "dataset_record_count": 100,
+}
+"""What New Task stored before it sent a dataset, as ``OLD_DRAFT_CONFIG`` in
+``backend/tests/factories/tasks.py``."""
 
 
-async def _add_dataset(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Import ``--rows`` made-up records for a task through the real import and bind the version.
-
-    The import seals the version in the same transaction, as creating a task does, so the
-    task ends up with a sealed dataset and its public and protected halves where the
-    application puts them.
-    """
-    if args.rows < 1:
-        raise SystemExit("add-dataset needs --rows of at least 1")
-    task = await _task(db, args.task)
-    if task.dataset_version_id is not None:
-        raise SystemExit(f"task already has a dataset: {args.task}")
-    # The backend's own defaults for the storage root and the Lite-tier key file, read
-    # without the full settings, which would ask for a CORS origin this helper never uses.
-    configured = os.environ.get("DATASET_DIGEST_KEY")
-    key = resolve_stored_secret(
-        load_settings(DatabaseSettings),
-        StoredSecretSpec(
-            variable="DATASET_DIGEST_KEY",
-            file_name=KEY_FILE_NAME,
-            min_length=SECRET_MIN_LENGTH,
-            configured=SecretStr(configured) if configured else None,
-            logger=logging.getLogger(__name__),
-        ),
+async def _add_old_draft(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add a draft without a dataset whose settings can be read, led by ``--leader``."""
+    row = argparse.Namespace(
+        creator=args.leader,
+        config=_OLD_DRAFT_CONFIG,
+        updated_at=None,
+        status="draft",
+        archived=False,
+        reviewer_guideline="",
+        member=[f"{args.leader}:project_leader"],
     )
-    storage = UploadStorage(Path(os.environ.get("UPLOAD_STORAGE_ROOT", "./data/uploads")))
-    service = DatasetImportService(storage, key, GUIDELINE_ATTACHMENT_POLICY)
-    file, plan = _made_up_file(args.rows)
-    creator = await db.get_one(User, task.created_by_user_id)
-    actor = AuditActor.user(creator.id, creator.role)
-    context = ImportContext(creator.id, actor, task.id, datetime.now(UTC))
-    dataset_id = uuid.uuid4()
-    with await service.prepare([file], plan) as prepared:
-        stored = await service.store(prepared, [], dataset_id)
-        sealed = await service.write(db, prepared, stored, dataset_id, context)
-        task.dataset_version_id = sealed.version_id
-        await db.commit()
-        stored.retain()
-    return {"id": args.task, "versionId": str(sealed.version_id), "items": sealed.item_count}
+    return {"id": str(await _add_one(db, row, args.name)), "name": args.name}
 
 
 async def _show(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -556,13 +529,36 @@ async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssign
     return list(rows)
 
 
+async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
+    """Return the id of the active membership the account with ``email`` holds in the task."""
+    user_id = await _user_id(db, email)
+    membership_id = await db.scalar(
+        select(TaskMembership.id).where(
+            TaskMembership.task_id == task.id,
+            TaskMembership.user_id == user_id,
+            TaskMembership.membership_status == "active",
+        )
+    )
+    if membership_id is None:
+        raise SystemExit(f"no active member in task: {email}")
+    return membership_id
+
+
 async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Submit the first ``--count`` slots of the current run, each as its assignee."""
+    """Write the first ``--count`` open slots of the current run as the assignee's records.
+
+    ``--member`` keeps the slots of one account, ``--status draft`` stores them as saved and
+    not submitted, and ``--at`` is the time they were saved or submitted (now by default).
+    """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
+    if args.member is not None:
+        mine = await _membership_of(db, task, args.member)
+        held = [each for each in held if each.assignee_membership_id == mine]
     if not 1 <= args.count <= len(held):
         raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
-    now = datetime.now(UTC)
+    now = datetime.fromisoformat(args.at) if args.at is not None else datetime.now(UTC)
+    submitted = args.status == "submitted"
     for slot in held[: args.count]:
         db.add(
             AnnotationRecord(
@@ -570,15 +566,20 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
                 run_id=slot.task_run_id,
                 assignment_id=slot.id,
                 author_membership_id=slot.assignee_membership_id,
-                answer_payload={"made_up": True},
+                answer_payload={"made_up": True, **({"mark": args.mark} if args.mark else {})},
                 version=1,
-                status="submitted",
+                status="submitted" if submitted else "saved",
                 saved_at=now,
-                submitted_at=now,
+                submitted_at=now if submitted else None,
             )
         )
     await db.commit()
-    return {"id": args.task, "submitted": args.count, "left": len(held) - args.count}
+    return {
+        "id": args.task,
+        "submitted": args.count if submitted else 0,
+        "saved": 0 if submitted else args.count,
+        "left": len(held) - args.count,
+    }
 
 
 async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -729,16 +730,18 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     submit = commands.add_parser("submit-work", help="submit slots of the current run")
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")
+    submit.add_argument("--member", help="only the slots of this account's email")
+    submit.add_argument(
+        "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
+    )
+    submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
+    submit.add_argument("--at", help="ISO 8601 time with an offset, when they were saved or submitted")
     submit.set_defaults(run=_submit_work)
     exclude = commands.add_parser(
         "exclude-work", help="exclude the slots of the current run nobody submitted"
     )
     exclude.add_argument("--task", required=True, help="the task's id")
     exclude.set_defaults(run=_exclude_work)
-    dataset = commands.add_parser("add-dataset", help="import made-up records and bind them")
-    dataset.add_argument("--task", required=True, help="the task's id")
-    dataset.add_argument("--rows", type=int, default=100, help="how many records")
-    dataset.set_defaults(run=_add_dataset)
     pool = commands.add_parser("set-pool", help="store the sample count, or use up the pool")
     pool.add_argument("--task", required=True, help="the task's id")
     pool.add_argument("--sampling-value", type=int)
@@ -746,6 +749,15 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
         "--use-up", action="store_true", help="put every item left into the latest round's list"
     )
     pool.set_defaults(run=_set_pool)
+
+
+def _add_add_old_draft(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    old_draft = commands.add_parser(
+        "add-old-draft", help="add a draft without a dataset, its settings readable"
+    )
+    old_draft.add_argument("--leader", required=True, help="the creator's and leader's Email")
+    old_draft.add_argument("--name", required=True)
+    old_draft.set_defaults(run=_add_old_draft)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -764,7 +776,9 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument(
         "--reviewer-guideline", default="", help="the reviewers' guideline text of version 1"
     )
-    add.set_defaults(run=_add)
+    add.set_defaults(run=_add, config=None)
+
+    _add_add_old_draft(commands)
 
     show = commands.add_parser("show", help="read one task back by id")
     show.add_argument("--id", required=True)

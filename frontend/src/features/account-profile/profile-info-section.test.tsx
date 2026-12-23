@@ -17,6 +17,7 @@ import { createQueryClient } from "@/app/query-client";
 import { isRecord } from "@/lib/type-guards";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_PROFILE_URL,
   SPEC_PROFILE,
@@ -199,7 +200,7 @@ describe("avatar drafts", () => {
       ),
     );
     try {
-      renderSection();
+      const client = renderSection();
       await user.type(contactField(), "Contact");
       select(pngFile);
       const preview = screen.getByTestId("avatar-preview");
@@ -207,11 +208,15 @@ describe("avatar drafts", () => {
       select(null);
       await user.click(saveButton());
       expect(await screen.findByRole("alert")).toHaveTextContent(UNAVAILABLE);
+      await waitFor(() => {
+        expect(heldVariables(client)).toEqual([]);
+      });
       expect(preview.querySelector("img")?.src).toMatch(/^blob:/);
       expect(contactField()).toHaveValue("Contact");
       await user.click(saveButton());
       await waitFor(() => {
         expect(notices).toHaveLength(1);
+        expect(heldVariables(client)).toEqual([]);
       });
       const uploads = fetchSpy.mock.calls.filter(([, init]) => init?.method === "PUT");
       expect(uploads).toHaveLength(2);

@@ -8,10 +8,11 @@ import { describe, expect, it } from "vitest";
 import {
   PREVIEW_PAGE_CHARACTERS,
   analyzeDatasetBytes,
+  analyzeDatasetText,
   previewDatasetPage,
 } from "./analyze-dataset";
 import { datasetSample } from "./dataset-samples.test-helper";
-import { decodeDatasetText } from "./record-source";
+import { decodeDatasetText, type AppendContext } from "./record-source";
 
 const FIRST_FILE = { append: null, sourcePath: null };
 
@@ -51,6 +52,23 @@ describe("analyzeDatasetBytes", () => {
     expect(outcome.status === "accepted" && outcome.summary.source).toBeNull();
   });
 
+  it("[03-02-S263] says which limit the file is over, before comparing its columns", () => {
+    const limits = { maxColumns: 2, maxRecordBytes: 20 };
+    const run = (value: unknown, append: AppendContext | null = null) =>
+      analyzeDatasetText(JSON.stringify(value), { append, sourcePath: null, limits });
+
+    expect(run([{ a: 1, b: 2, c: 3 }], { sourcePath: [], columns: ["a"] })).toEqual({
+      status: "blocked",
+      reason: "columnLimit",
+    });
+    expect(run([{ a: 1 }, 5, { a: 2 }, { a: 3 }, { a: 4 }, { a: "x".repeat(20) }])).toEqual({
+      status: "blocked",
+      reason: "recordSize",
+      n: 6,
+    });
+    expect(run([{ a: 1, b: 2 }]).status).toBe("accepted");
+  });
+
   it("keeps the BOM and Big5 behaviour", () => {
     expect(analyzeDatasetBytes(datasetSample("bom").bytes, FIRST_FILE).status).toBe("accepted");
     expect(analyzeDatasetBytes(datasetSample("big5").bytes, FIRST_FILE)).toEqual({
@@ -70,6 +88,21 @@ describe("previewDatasetPage", () => {
     expect(previewDatasetPage(text("noRecords"), null, 0)?.text).toBe(
       JSON.stringify({ title: "x", count: 3 }, null, 2),
     );
+  });
+
+  it("shows one column's whole first value under the current source", () => {
+    const turns = [{ text: "hi" }, { text: "yo" }];
+    const source = JSON.stringify({ rows: [{ id: 1, turns }], other: [{ turns: "no" }] });
+
+    expect(previewDatasetPage(source, ["rows"], 0, undefined, "turns")).toEqual({
+      text: JSON.stringify(turns, null, 2),
+      index: 0,
+      count: 1,
+    });
+    // Neither a column the record lacks nor the object's built-in has a value to show.
+    expect(previewDatasetPage(source, ["rows"], 0, undefined, "missing")).toBeNull();
+    expect(previewDatasetPage(source, ["rows"], 0, undefined, "constructor")).toBeNull();
+    expect(previewDatasetPage(source, ["gone"], 0, undefined, "turns")).toBeNull();
   });
 
   it("cuts the whole record's JSON into fixed pages that join back to every character", () => {

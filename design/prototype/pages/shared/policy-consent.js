@@ -10,7 +10,8 @@
  *   sim_consent=first|updated             還沒同意過／同意過 v1、目前是 v2
  *   sim_consent_submit=loading|changed|error
  *                                         按送出之後：停在送出中／剛好改版／
- *                                         平台沒有回應（後兩種只發生一次） */
+ *                                         平台沒有回應（後兩種只發生一次）
+ *                                         sim_seeder=1 = Seeder 管理員，個人設定不顯示撤回說明（Q24） */
 (function (window) {
   'use strict';
 
@@ -25,6 +26,9 @@
 
   var simConsent = params.get('sim_consent');
   var consentState = simConsent === 'first' || simConsent === 'updated' ? simConsent : null;
+
+  /* Seeder 管理員的帳號由部署平台的人建立，撤回是平台之外的事，所以不顯示撤回說明。 */
+  var isSeeder = params.get('sim_seeder') === '1';
 
   var version = { previous: 'v1', current: 'v2' };
 
@@ -49,6 +53,7 @@
       profileDesc: '查看你同意過的版本與時間',
       profileAgreed: '你在 {time} 同意了版本 {version}。',
       profileOutdated: '目前的版本是 {version}，下次登入時會請你同意。',
+      profileWithdraw: '要撤回同意，請聯絡系統管理員刪除你的帳號。',
       profileNone: '你還沒有同意紀錄，下次登入時會請你同意。'
     },
     en: {
@@ -74,6 +79,7 @@
       profileDesc: 'See which version you agreed to and when',
       profileAgreed: 'You agreed to version {version} on {time}.',
       profileOutdated: 'The current version is {version}. You will be asked to agree next time you sign in.',
+      profileWithdraw: 'To withdraw your consent, ask a system administrator to delete your account.',
       profileNone: 'You have not agreed yet. You will be asked to agree next time you sign in.'
     }
   };
@@ -222,6 +228,7 @@
   window.LabelSuitePolicyConsent = {
     docs: docs,
     consentState: consentState,
+    isSeeder: isSeeder,
     getVersion: function () { return version; },
     text: text,
     link: link,

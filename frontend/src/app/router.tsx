@@ -35,12 +35,14 @@ import {
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
 import {
+  ANNOTATION_LIST_PATH,
   PROFILE_HREF,
   ROLE_SETTINGS_HREF,
   TASK_LIST_HREF,
   TASK_NEW_HREF,
   USER_MANAGEMENT_HREF,
 } from "@/lib/route-paths";
+import { AnnotationListPage } from "@/pages/annotation-annotation-list";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { ProfilePage } from "@/pages/account-profile";
 import { RoleSettingsPage } from "@/pages/admin-role-settings";
@@ -162,6 +164,27 @@ function taskManagementRoutes(): RouteObject[] {
 const TASK_DETAIL_PATH = "/task-management/task-detail";
 
 /**
+ * The annotation list (annotation-list-shell ui-design §頁面與路由): no chip, no
+ * task name in the tab, one tab per full view state, and no unsaved work.
+ */
+function annotationListRoute(): RouteObject {
+  return {
+    path: ANNOTATION_LIST_PATH,
+    element: <AnnotationListPage />,
+    handle: {
+      navKey: "annotation",
+      workspaceTab: {
+        kind: "annotationList",
+        title: "workspaceTabs.pageName.annotationList",
+        iconNavKey: "annotation",
+        identity: "viewState",
+        reportsUnsaved: false,
+      },
+    },
+  };
+}
+
+/**
  * The system administration pages, behind the system-admin guard
  * (user-management D11; role-settings ui-design §頁面與路由).
  */
@@ -277,6 +300,7 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
               },
             },
             ...taskManagementRoutes(),
+            annotationListRoute(),
             adminRoutes(),
             ...devShellRoutes,
           ],

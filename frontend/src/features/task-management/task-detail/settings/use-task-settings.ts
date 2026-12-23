@@ -18,17 +18,20 @@
  *   arrives after the session it was sent in is over; it is not cached either.
  */
 import { keepPreviousData, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { classifyRejection, isApiError, isAuthError } from "@/api/api-error";
+import { classifyRejection, isApiError, isAuthError, type ApiError } from "@/api/api-error";
 import {
+  getGetTaskDatasetQueryKey,
   getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
   getGetTaskSettingsOptionsQueryKey,
+  getListTasksQueryKey,
   type updateTaskBasicInfo,
   useCreateTaskBasicInfoImpact,
+  useGetTaskDataset,
   useGetTaskSettingsDetail,
   useGetTaskSettingsOptions,
   useUpdateTaskBasicInfo,
@@ -39,6 +42,7 @@ import type {
   TaskBasicInfoImpactData,
   TaskBasicInfoUpdate,
   TaskCreationOptionsData,
+  TaskDatasetContentData,
   TaskLabelConfigUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
@@ -83,12 +87,21 @@ export interface SaveFieldError {
   code: string;
 }
 
+/**
+ * How a result was lost: the platform answered with an error of its own, so
+ * the request is over, or nothing of the platform's came back and it may
+ * still be working.
+ */
+export type LostAnswer = "platform" | "none";
+
 /** A save's failure. */
 export interface SaveFailure {
   /** How it failed. */
   kind: SaveFailureKind;
   /** A `400`'s items; empty otherwise. */
   errors: readonly SaveFieldError[];
+  /** Set when nobody can tell yet whether the save took effect. */
+  lost?: LostAnswer;
 }
 
 /** A save's result. */
@@ -105,9 +118,21 @@ const CODES: Readonly<Record<string, SaveFailureKind>> = {
   TASK_ISOLATION_OFF_UNCONFIRMED: "isolationUnconfirmed",
 };
 
-/** The failure a rejected save or read stands for, by its code alone. */
+/** How the answer was lost; null when the platform clearly refused. */
+function lostAnswer(error: ApiError): LostAnswer | null {
+  if (error.kind !== "http") return "none";
+  return (error.status ?? 0) >= 500 ? "platform" : null;
+}
+
+/**
+ * The failure a rejected save or read stands for, by its code alone; a `413`
+ * may also come from the public entry, which sends no code.
+ */
 export function classifySaveError(error: unknown): SaveFailure {
-  if (!isApiError(error)) return { kind: "failed", errors: [] };
+  if (!isApiError(error)) return { kind: "failed", errors: [], lost: "none" };
+  if (error.status === 413) return { kind: "tooLarge", errors: [] };
+  const lost = lostAnswer(error);
+  if (lost !== null) return { kind: "failed", errors: [], lost };
   const rejection = classifyRejection(error);
   if (rejection === "denied" || rejection === "notFound") return { kind: "accessLoss", errors: [] };
   const kind = (error.code === null ? undefined : CODES[error.code]) ?? "failed";
@@ -205,6 +230,71 @@ export function useTaskSettings(taskId: string): TaskSettingsRead {
   };
 }
 
+/**
+ * Where the read of the imported dataset is: not asked for, on its way,
+ * failed, refused (`denied` for the dataset alone, `accessLoss` for the task),
+ * found out of draft, or answered.
+ */
+export type TaskDatasetStatus =
+  "idle" | "loading" | "failed" | "denied" | "notDraft" | "accessLoss" | "ready";
+
+/** The imported dataset's public part, for the basics in edit. */
+export interface TaskDatasetRead {
+  /** Where the read is. */
+  status: TaskDatasetStatus;
+  /** The dataset once ready; null for a draft that has none. */
+  dataset: TaskDatasetContentData | null;
+  /** Reads again after a failure. */
+  retry: () => void;
+}
+
+function datasetStatus(reading: boolean, fetching: boolean, error: unknown): TaskDatasetStatus {
+  if (!reading) return "idle";
+  if (fetching) return "loading";
+  if (error === null) return "ready";
+  if (classifyRejection(error) === "denied") return "denied";
+  const { kind } = classifySaveError(error);
+  return kind === "notDraft" || kind === "accessLoss" ? kind : "failed";
+}
+
+/**
+ * Reads the imported files and the public part of their records while
+ * `reading`, which is only while the basics are in edit (spec
+ * dataset-editing-preview): the answer is the one place with the files' names,
+ * so it leaves the cache as soon as reading stops, on unmount too.
+ */
+export function useTaskDataset(taskId: string, reading: boolean): TaskDatasetRead {
+  const queryClient = useQueryClient();
+  const pathId = pathIdOf(taskId);
+  const read = useGetTaskDataset(pathId, {
+    query: { enabled: reading, gcTime: 0 },
+    request: { timeoutMs: DATASET_READ_TIMEOUT_MS },
+  });
+
+  useEffect(() => {
+    if (!reading) return;
+    return () => {
+      queryClient.removeQueries({ queryKey: getGetTaskDatasetQueryKey(pathId), exact: true });
+    };
+  }, [reading, pathId, queryClient]);
+
+  const { refetch } = read;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  const fetching = read.isFetching || read.isPending;
+  return {
+    status: datasetStatus(reading, fetching, read.error),
+    dataset: reading ? (read.data?.data.dataset ?? null) : null,
+    retry,
+  };
+}
+
+/**
+ * The timeout of what reads every record of the dataset, 60 seconds instead of
+ * the usual 15 (dataset-classify api-contract §前端要配合的 第 8 件): near the
+ * limits the platform scans it all, for two callers at a time.
+ */
+export const DATASET_READ_TIMEOUT_MS = 60_000;
+
 /** The three writes of the settings tab. */
 export interface TaskSettingsSaves {
   /** Saves the basics. */
@@ -217,7 +307,8 @@ export interface TaskSettingsSaves {
 
 const SIGNED_OUT = { ok: false, failure: { kind: "signedOut", errors: [] } } as const;
 
-async function settle<T, R>(
+/** Runs a request and gives its answer or its failure, both only for the session it was sent in. */
+export async function settleSettings<T, R>(
   client: QueryClient,
   run: () => Promise<R>,
   pick: (answer: R) => T,
@@ -241,7 +332,8 @@ export type SettingsWriter = (
 /**
  * The shared tail of every section save for `taskId`: the answer replaces the
  * settings cache, and the task and its overview (whose publishing conditions
- * count the sample, the annotators and the roster) are read again; a task that left its draft
+ * count the sample, the annotators and the roster) are read again, and the
+ * task list, which shows the name; a task that left its draft
  * mid-edit is read again, so the Edit entries follow. Nothing is optimistic.
  */
 export function useSettingsWriter(taskId: string): SettingsWriter {
@@ -257,11 +349,17 @@ export function useSettingsWriter(taskId: string): SettingsWriter {
       queryKey: getGetTaskOverviewQueryKey(pathId),
       exact: true,
     });
+    void queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
     return answer.data;
   };
   return async (send) => {
-    const result = await settle(queryClient, () => send(pathId), saved);
+    const result = await settleSettings(queryClient, () => send(pathId), saved);
     if (!result.ok && result.failure.kind === "notDraft") refreshTask();
+    if (!result.ok && result.failure.kind === "conflict") {
+      // The next edit has to start from what the other save stored.
+      const queryKey = getGetTaskSettingsDetailQueryKey(pathId);
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    }
     return result;
   };
 }
@@ -271,7 +369,7 @@ export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
   const queryClient = useQueryClient();
   const pathId = pathIdOf(taskId);
   const write = useSettingsWriter(taskId);
-  const basic = useUpdateTaskBasicInfo();
+  const basic = useUpdateTaskBasicInfo({ request: { timeoutMs: DATASET_READ_TIMEOUT_MS } });
   const label = useUpdateTaskLabelConfig();
   const impact = useCreateTaskBasicInfoImpact();
 
@@ -279,7 +377,7 @@ export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
     saveBasicInfo: (body) => write((id) => basic.mutateAsync({ taskId: id, data: body })),
     saveLabelConfig: (body) => write((id) => label.mutateAsync({ taskId: id, data: body })),
     checkImpact: (body) =>
-      settle(
+      settleSettings(
         queryClient,
         () => impact.mutateAsync({ taskId: pathId, data: body }),
         (answer) => answer.data.resets,

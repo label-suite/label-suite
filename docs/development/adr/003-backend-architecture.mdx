@@ -49,7 +49,7 @@ CI 的 E2E 分成五份平行跑：一般旅程（`chromium` 專案）四份，�
 
 :::
 
-CI 的後端測試在兩種資料庫各分成三份平行跑，以測試檔為單位，依 `backend/tests/part-weights.json` 的耗時分配。
+CI 的後端測試在兩種資料庫各分成四份平行跑，以測試檔為單位，依 `backend/tests/part-weights.json` 的耗時分配。
 
 :::note{title="後端分份的依據" collapsible}
 
@@ -746,6 +746,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 後端測試改為兩種資料庫各四份平行跑；下方分法比較取自三份時的實測，權重分配的做法不變 | 各分三份 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | CI 的後端測試在兩種資料庫各分三份平行跑，依簽入的耗時權重分配測試檔（[D1](#d1-前後端放在同一個-repo)） | 每種資料庫由單一 job 跑完 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | CI 的 E2E 分份平行跑：`chromium` 分四份，會改權限矩陣的專案另成一份（[D1](#d1-前後端放在同一個-repo)） | 維護者 2026-12-12 在 #1039 裁定 e2e 不分片 | [#1165](https://github.com/label-suite/label-suite/issues/1165)、[#1039](https://github.com/label-suite/label-suite/issues/1039) |
 | 2026-12-12 | 後端 job 的輸入雜湊（合併後內容、workflow、工具與服務版本）已有通過紀錄時略過測試、重用覆蓋率檔並回報成功，另一個緩解 CI 時間的做法；e2e 不套用（[D1](#d1-前後端放在同一個-repo)） | 內容已在全綠的 CI 測過，後端測試仍每次重跑 | [#1039](https://github.com/label-suite/label-suite/issues/1039) |
