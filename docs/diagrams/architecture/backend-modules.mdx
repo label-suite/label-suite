@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 # 後端模組與基礎建設
@@ -57,7 +57,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 `health` 不變、沒有表。07 共用介面不設後端模組：07-01、07-02 不持有業務資料（[字典 §逐欄要記的九項](./data-table-dictionary.mdx#逐欄要記的九項)），07-03 是前端畫面；07-04 通知事件沒有表，見 [§待決](#待決) 第 1 列。
 
-### 49 張表的歸屬
+### 50 張表的歸屬
 
 字典的九個分組照下表併進模組；每張表只屬一個模組。
 
@@ -66,7 +66,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | `account` | 10 | `account` |
 | `admin` | 5 | `admin` 4 張；`audit_events` 放 `app/core/` |
 | `dataset` | 5 | `dataset` |
-| `task`、`run`、`annotation`、`review`、`export`、`work` | 29 | `task` |
+| `task`、`run`、`annotation`、`review`、`export`、`work` | 30 | `task` |
 
 本節和[候選資料表字典 §九個領域分組](./data-table-dictionary.mdx#九個領域分組)說法不同的三處，以本節為準，字典的分組文字不跟著改：
 
@@ -74,7 +74,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 - `run` 組字典寫「03 加 04」，03 與 04 同在 `task`，不必再分
 - `admin` 組字典對應「06 系統管理」；06-01 的程式放 `account`，它讀寫的 `users`、`account_password_token` 本來就在 `account` 組，`admin` 組的表不變
 
-:::note{title="逐表對照（49 張）" collapsible}
+:::note{title="逐表對照（50 張）" collapsible}
 
 | # | 表 | 字典分組 | 模組 |
 | ---: | :--- | :--- | :--- |
@@ -125,6 +125,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 46 | `task_creation_request` | task | task |
 | 47 | `task_member_invitation` | task | task |
 | 48 | `task_guideline_confirmation`（規劃中） | task | task |
+| 49 | `task_member_invitation_trace`（規劃中） | task | task |
 
 `user_deletion_request` 歸 `account`，由帳號刪除寫入；`ai_runs`、`ai_run_events` 兩張在字典是「提案」，歸屬未決，見 [§待決](#待決) 第 2 列；表中先照字典的分組放。
 
@@ -3601,6 +3602,24 @@ sequenceDiagram
   end
 ```
 
+#### 邀請的期限與重寄（規劃中）
+
+本小節是規劃，還沒有程式；和上面「邀請」「接受邀請」兩條不同的地方，以實作後的程式為準。
+
+- **期限**：7 天的常數只在 `invitation_validity.py`。有效的條件是 `resent_at`（空值時用 `created_at`）晚於現在往前 7 天。讀清單與加入任務時各自算，沒有排程、不寫狀態；清單由 `page_members` 在 SQL 裡分出 `invited` 與 `invitation_expired`，過期的列仍算重複邀請。
+- **重寄**：`TaskMemberInvitationService.resend`，和第一次寄出同一個順序：唯讀檢查、結束交易、寄一次、開新交易鎖任務再寫。寄不出去什麼都不變。鎖住之後重讀那一筆邀請：還在就換上新代碼與 `resent_at`，已經被接受或移除就不生效、回 `404`。同時重寄時，後記下的那一封有效。
+- **不再有效的連結**：接受、重寄、移除、改用搜尋加入，都在同一個交易把代碼雜湊留進 `task_member_invitation_trace`，不含 Email 與人。
+- **接受**：先看連結有沒有失效（找不到、滿 7 天、任務已封存），再看 Email。鎖住任務之後，刪邀請的條件包含代碼與期限，所以剛好被重寄時舊連結加不進來。失效而且他沒有那個角色時 `linkInvalid` 為真；其他沒有加入的情況兩個布林都是假，不說原因。
+- **稽核**：重寄與過期都不寫。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 規則 | `invitation_validity.py` | 期限的常數與 `sent_after(now)`；信裡的天數也用它 |
+| Router | `router/members.py` | `create_task_member_invitation_mail` |
+| Service | `service/member_invitations.py` | `resend`；`accept` 回 `AcceptOutcome`（`accepted`、`link_invalid`、`unchanged`） |
+| Repository | `repository/invitations.py` | `replace_token`、`consume`、`add_trace`、`find_trace` |
+| Models | `models/invitations.py` | `TaskMemberInvitation.resent_at`、`TaskMemberInvitationTrace` |
+
 ### 03-03 換資料集
 
 草稿任務的基本資料可以追加、移除、換掉或補上資料集，並在編輯時讀回已匯入資料的可公開部分。四個端點都只給專案負責人、只在草稿，掛在 `task`，因為要先知道任務綁哪一個版本。
@@ -5749,6 +5768,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 邀請 7 天有效、可以重寄，失效的連結會說明（規劃，待實作後依程式校正）：期限在讀取與加入時算，沒有排程；重寄先寄後記，鎖內重讀邀請；不再有效的連結留在 `task_member_invitation_trace`；接受邀請多回 `linkInvalid`（[§03-03 成員管理](#03-03-成員管理)） | 邀請沒有期限、不能重寄，接受失敗分不出原因；49 張表 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
 | 2026-12-23 | 標記歷程的寫入、讀取與登入紀錄的引用，已依實作校正：放在 `task`，不另開 `annotation` 模組；一個寫入函式、一個判斷級別的純函式、一個讀取出口，審核那一側的事實由 `REVIEW_STANDINGS` 一個接點提供、缺了就給最少；每日清除的引用來源由 `app/worker.py` 以字串登記，`NoSessionReferences` 移除；沒有新端點、不加 `ignore_imports`；作答的形狀登錄在輸出類型清單，由 `answer_values.py` 檢查（[§標記歷程](#標記歷程)、[§account](#account)、[§每日排程](#每日排程)、[§已知限制](#已知限制)） | 第一個寫歷程的功能自己接上引用檢查；`NoSessionReferences` 一律回「沒有引用」 | [#774](https://github.com/label-suite/label-suite/issues/774) |
 | 2026-12-23 | 任務封存與任務成員的加入、停用、啟用、移除寫進共用稽核（規劃中，待實作後依程式校正）：登錄五個 `event` 動作 `task.archived`、`member.added`、`member.deactivated`、`member.activated`、`member.removed`；成員事件的對象是成員資格那一列、`details` 只有帳號識別碼與任務角色；事件在鎖住任務之後、commit 之前與異動同一個交易，經 `service/membership_events.py` 一處寫入（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 「刪除草稿任務不寫 `audit_events`」；`task` 一節寫的「不寫稽核」 | 規格 03-01 §刪除任務 第 10 條、規格 03-03 §成員異動的稽核；[ADR-003 的 D13](../../development/adr/003-backend-architecture.mdx#d13-稽核紀錄的-model-與寫入函式放在-core) |
