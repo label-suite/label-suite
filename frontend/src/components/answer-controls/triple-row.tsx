@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { PlacedText, Triple } from "./relation-triples";
 import { TripleEnd } from "./triple-end";
 import { REMOVES } from "./use-delete-focus";
+import type { RowPlace } from "./use-row-steps";
 
 /** Props of {@link TripleRow}. */
 export interface TripleRowProps {
@@ -20,6 +21,8 @@ export interface TripleRowProps {
   onType: (type: string) => void;
   /** Delete the triple; given its button. */
   onDelete: (button: HTMLElement) => void;
+  /** Its place in the whole list, where not every row is drawn. */
+  place: RowPlace | undefined;
   /** What is wrong with the type just chosen; null for nothing. */
   error: string | null;
 }
@@ -66,10 +69,19 @@ function offsetsOf({ position }: PlacedText): string | undefined {
 }
 
 /** One triple of the list: its three elements, its type, 「類型」 and 「刪除」. */
-export function TripleRow({ triple, types, itemNames, onType, onDelete, error }: TripleRowProps) {
+export function TripleRow({
+  triple,
+  types,
+  itemNames,
+  onType,
+  onDelete,
+  place,
+  error,
+}: TripleRowProps) {
   const { t } = useTranslation("answerControls");
   return (
     <li
+      {...place}
       data-testid="relation-triple-row"
       data-e1={offsetsOf(triple.e1)}
       data-e2={offsetsOf(triple.e2)}

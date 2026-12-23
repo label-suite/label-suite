@@ -9,16 +9,17 @@
  *   are checked again on every mount; focus and reconnect follow the app-wide
  *   defaults. Their keys carry the interface language, so a switch reads again
  *   while the old answer stays on screen.
- * - A refusal from any read (`401`, or `403 PERMISSION_DENIED`) goes to the
+ * - A refusal from any read (`403 PERMISSION_DENIED`) goes to the
  *   shared access recheck, which drops only this page's current list read. The
  *   recheck asks the session again and reads the same conditions once more,
- *   as the profile page does (design decision 9).
+ *   as the profile page does (design decision 9). A `401` is a failed read:
+ *   the HTTP boundary has asked for the session before it gets here.
  */
 import { hashKey, keepPreviousData, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   getGetTaskOutputTypeCatalogQueryKey,
@@ -115,7 +116,9 @@ export function useTaskList({ owner, fresh, blocked }: TaskListOptions): TaskLis
   });
   const access = useTaskListAccess(owner, reading);
 
-  const refused = [catalog.error, list.error, access.error].some(isAccessLoss);
+  const refused = [catalog.error, list.error, access.error].some(
+    (error) => classifyRejection(error) === "denied",
+  );
   const { report, outcome } = loss;
   useEffect(() => {
     if (refused) report();
@@ -179,7 +182,7 @@ function useListAccessLoss() {
       });
       return true;
     } catch (error) {
-      if (isAccessLoss(error)) return false;
+      if (classifyRejection(error) === "denied") return false;
       throw error;
     }
   }, [queryClient, current]);

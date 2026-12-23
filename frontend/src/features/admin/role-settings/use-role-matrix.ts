@@ -4,7 +4,7 @@
  * `code` only, never its words:
  * - loading: the first read, or access was lost and the session is rechecked;
  * - denied: refused for lack of access while still a system administrator;
- * - loadError: any other failure (network, 5xx), with the failed read's trace
+ * - loadError: any other failure (network, 5xx, a `401` with a good sign-in), with the failed read's trace
  *   id; a retry keeps the banner, marks 重試 busy and sends no notice (Q15);
  * - storedInvalid: `409 ADMIN_ROLE_MATRIX_STORED_INVALID`, whose `message` is
  *   both the banner title and a notice, sent again on every refused read.
@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { isAccessLoss, isApiError, traceIdOf } from "@/api/api-error";
+import { classifyRejection, isApiError, traceIdOf } from "@/api/api-error";
 import { useGetRoleMatrix } from "@/api/generated/label-suite";
 import type { RoleMatrixData } from "@/api/generated/label-suite.schemas";
 
@@ -80,7 +80,7 @@ export function useRoleMatrix({ notify, recheck }: RoleMatrixOptions): RoleMatri
     else if (isSuccess) setLastError(null);
   }, [query.error, isSuccess]);
   const error = query.error ?? (isFetching ? lastError : null);
-  const denied = isAccessLoss(query.error);
+  const denied = classifyRejection(query.error) === "denied";
   const refused = isApiError(error) && error.code === STORED_INVALID ? error.message : null;
   // The refusal outlives a failed re-read (a 5xx keeps the old data and swaps
   // the error): it ends only when a read succeeds, so the cached matrix never

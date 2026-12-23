@@ -4,6 +4,7 @@
  * three slots, the step buttons, 「退回」 and 「新增」, and the triple list.
  * The selection comes from the text above, which the caller owns.
  */
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { TAKES_SELECTION } from "./finger-selection";
 import { slotLabel, type TextSlot } from "./relation-triples";
+import { RowsEnd } from "./rows-end";
 import { TripleRow } from "./triple-row";
 import { ROWS, useDeleteFocus } from "./use-delete-focus";
 import {
@@ -20,6 +22,7 @@ import {
   SLOTS,
   useRelationBuilder,
 } from "./use-relation-builder";
+import { useRowSteps } from "./use-row-steps";
 
 const SLOT_KEY = { e1: "E1", rel: "Rel", e2: "E2" } as const;
 
@@ -140,6 +143,7 @@ export function RelationBuilder(props: RelationBuilderProps) {
   const { t } = useTranslation("answerControls");
   const builder = useRelationBuilder(props);
   const keepsFocus = onAnnounce !== undefined;
+  const steps = useRowSteps(triples.length);
   const leave = useDeleteFocus(triples.length);
   return (
     <div className="flex flex-col gap-(--space-sm)">
@@ -162,22 +166,29 @@ export function RelationBuilder(props: RelationBuilderProps) {
         </p>
       ) : (
         <ul {...ROWS} className="flex flex-col gap-1.5">
-          {triples.map((triple, index) => (
-            <TripleRow
-              key={index}
-              triple={triple}
-              types={types}
-              itemNames={itemNames}
-              onType={(type) => {
-                builder.setType(index, type);
-              }}
-              error={builder.rowError(index)}
-              onDelete={(button) => {
-                if (keepsFocus) leave(button, index);
-                builder.remove(index);
-              }}
-            />
-          ))}
+          {steps.rows.map((index) => {
+            const triple = triples[index];
+            if (triple === undefined) return null;
+            return (
+              <Fragment key={index}>
+                <TripleRow
+                  triple={triple}
+                  types={types}
+                  itemNames={itemNames}
+                  place={steps.placeOf(index)}
+                  onType={(type) => {
+                    builder.setType(index, type);
+                  }}
+                  error={builder.rowError(index)}
+                  onDelete={(button) => {
+                    if (keepsFocus) leave(button);
+                    builder.remove(index);
+                  }}
+                />
+                {steps.endAfter === index ? <RowsEnd ref={steps.end} /> : null}
+              </Fragment>
+            );
+          })}
         </ul>
       )}
     </div>

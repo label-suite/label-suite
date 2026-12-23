@@ -4,7 +4,7 @@ description: 'main 上後端現在的樣子：每個業務模組的分層、Clas
 category: '架構'
 tags: [架構, 後端, 模組, 基礎建設]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 # 後端模組與基礎建設
@@ -311,7 +311,7 @@ Email 與密碼登入有失敗鎖定：同一個正規化 Email 從同一個來�
 | `email_change_mail.py` | `EmailChangeMailComposer`：組換 Email 驗證信（中英雙語、繁中在前、`kind` 是 `email_change`、只有一條連結、不寫帳號狀態）與信中連結 `{PUBLIC_BASE_URL}/account/verify-email-change#token=<權杖>`；只組內容，寄送交給 `app.mail` |
 | `email_change_limit.py` | `EmailChangeLimitService`（`admit(user_id)`：以 `email-change-limit:v1:` 加 `HMAC-SHA256(TokenKeys.email_change_limit, user_id)` 為鍵，經 store 的 `hit` 計一次，這個帳號一小時內已滿 5 次時丟 `EmailChangeLimitedError`（`429`）；store 不可用時放行，寫一行 `WARNING emailChangeLimit=unavailable excType=…`，不含鍵與帳號）、`EMAIL_CHANGE_LIMIT`（值物件 `WindowLimit`：5 次、3600 秒；也是建構子 `limit`、`window_seconds` 的預設值）、Protocol `WindowCounterStore`，與依賴工廠 `get_email_change_limit_service`（從 `app.state.email_change_limit_store` 與 `app.state.token_keys.email_change_limit` 組） |
 | `reauth_limit.py` | `ReauthLimitService`（`verify_current_password(principal, hashed_password, supplied)`：以 `reauth-limit:v1:` 加 `HMAC-SHA256(TokenKeys.reauth_limit, session_id)` 為鍵，先經 store 的 `attempt` 計一次、到上限丟 `ReauthLimitedError`（`429`）不驗密碼；在 worker thread 驗證，不符丟 `CurrentPasswordInvalidError`（`400`）、計數保留；相符就 `clear`。store 不可用時放行、照常驗證，寫一行 `WARNING reauthLimit=unavailable step=… excType=…`，不含鍵）、`REAUTH_LIMIT_POLICY`（`LoginLockoutPolicy` 的另一個實例：10 次、30 分鐘、30 天）與依賴工廠 `get_reauth_limit_service`（從 `app.state.reauth_attempt_store` 與 `app.state.token_keys.reauth_limit` 組）；沿用 `lockout.py` 的 Protocol、政策與計數票，與 `LoginLockoutService` 的計數互不影響；改密碼、開始連結 Google 與送出新 Email 三處共用 |
-| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；截止日期的「現在」取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、延續憑證在自然到期後多留 1 天、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`（13 個月的回推用 `core.clock.months_before`）。`purge_login_sessions(references)` 的 checker 是必填參數，每一批先問完才刪；問的時候出錯，那一批整個 rollback |
+| `retention.py` | 同步的 `AccountRetentionService`（只給每日工作用：五個 `purge_*` 方法各清一種紀錄、各回 `RetentionOutcome`；每一批一筆交易並 commit，每批之間檢查時間預算，用完就回 `complete=False`；截止日期的「現在」取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；例外不接住，由 `worker_session` rollback 後原樣往上丟）、`RetentionPolicy`（13 個月、因期限到而結束的登入狀態，延續憑證不論有沒有 `revoked_at` 都多留 30 天（與登入 cookie 共用 `ENDED_SESSION_GRACE`），期限前撤銷的當天清、Email 變更申請在 `expires_at` 不晚於執行當下時清（`email_change_before` 直接回當下時間）、每批 500 列、預算 240 秒；兩條期限、註冊申請保留與重設時間窗取自 `SessionPolicy`、`RegistrationPolicy`、`PasswordResetPolicy`）、`SessionCutoffs`、`TokenCutoffs`、`RetentionOutcome`（13 個月的回推用 `core.clock.months_before`）。`purge_login_sessions(references)` 的 checker 是必填參數，每一批先問完才刪；問的時候出錯，那一批整個 rollback |
 | `session_references.py` | 誰還引用登入狀態：Protocol `SessionReferenceChecker`（同步、只讀、不帶參數就能建立）、把多個來源取聯集的 `CombinedSessionReferences`、`load_session_references(app)`。後者依 `app/worker.py` 登記的 `SESSION_REFERENCE_SOURCES`（`"模組:類別"` 字串）載入每一個來源；沒有登記、載入不了或載入的不是來源時丟 `RuntimeError`，清除在第一批之前就失敗，不當成「沒有引用」 |
 | `google_flow.py` | `GoogleOidcFlow`：登入與連結共用的 Google 流程，組 `GoogleOidcClient`（部署沒有設定 Google 時丟 `409`）、簽發流程 cookie（`state`、`nonce`、PKCE verifier、到期時刻，加上用途 `intent`（`login`、`link`、`change`）與連結、更換時綁定的帳號與登入狀態；連結用途的 `state` 以 `link.` 開頭，更換用途以 `change.` 開頭）、讀回並比對 `state` 與用途（`read`，不連 Google；用途不符、連結或更換的 cookie 缺綁定，或沒有用途欄卻要讀成連結或更換，一律當成流程不成立）、向 Google 換 ID token（`identify`；連結與更換時另收呼叫者的綁定，cookie 的綁定不符就在連 Google 之前丟出），以及以模組內函式 `display_email` 把 Google 回報的 Email 經 `normalize_email` 轉成顯示用 Email（超過 254 字為空值）；`identify` 的結果另帶 `recorded_email`，是稽核紀錄與通知信用的 Email，一定有值：顯示用 Email 為空時改用 `fold_email` 摺疊後的原值（摺疊後是空字串時用原值），截到 1024 字。唯讀屬性 `enabled` 表示部署有沒有設定 Google；依賴工廠 `get_google_oidc_flow`。建構子帶可注入的 `clock`，見下方摺疊區塊 |
 | `google.py` | `GoogleLoginService`（經 `GoogleOidcFlow` 以用途 `login` 開始與讀回流程；用途不是 `login` 的流程 cookie 一律當成流程不成立；已連結的帳號登入時更新 `google_email`；自動連結只對還沒連結任何 Google 帳號的帳號，經帳號寫入入口（`may_sign_in` 加讀到的憑證與 Email）鎖列重讀之後以 `link_google` 一併寫入，在同一筆交易、撤銷全部登入狀態之前以 `delete_for_user` 取消待驗證的 Email 變更，並以 `AuditRecorder` 寫 `user.google_linked`（操作者是被連結的帳號自己、角色取鎖住重讀的那一列）；已連結帳號的登入不取消；`EmailChangeRequestRepository` 可由建構子的關鍵字參數注入，失敗時由請求的 session 依賴 rollback）、`GoogleAuthorization`、依賴工廠 `get_google_login_service` |
@@ -1002,9 +1002,9 @@ classDiagram
 
 :::note{title="登入狀態的期限與寬限（SessionPolicy）" collapsible}
 - 絕對上限 90 天（從登入算起）、閒置上限 7 天（從最後一次延續算起），任一個到了就過期
-- access token 15 分鐘，但不超過 90 天上限；refresh token 到期是「現在加 7 天」與「90 天上限」取早的那個，三個 session cookie 都活到這個時間
+- access token 15 分鐘，但不超過 90 天上限；refresh token 到期是「現在加 7 天」與「90 天上限」取早的那個；access 與 CSRF cookie 活到這個時間，refresh cookie 再多留 30 天（`ENDED_SESSION_GRACE`），過期的 token 一樣不能用
 - 同一張 refresh token 第一次使用後 30 秒內再用，算同一個瀏覽器的另一個分頁，可以多發 1 次；寬限期內第三次用回 `409 ACCOUNT_REFRESH_CONFLICT`，什麼都不改；寬限期外重用視為疑似盜用，撤銷這個帳號全部的登入狀態並 commit 後才回 `401`
-- 延續的判定順序：token 查不到、登入狀態已撤銷或帳號不能登入 → 已過期（撤銷但不記登出）→ 重用；已撤銷的登入狀態不會有寬限
+- 延續的判定順序：token 查不到或帳號不能登入 → 登入狀態已撤銷（撤銷時已超過期限的回「過期」，其餘回「無效」，都不寫入；鎖住帳號後重讀時也這樣判定）→ 已過期（撤銷但不記登出）→ 沒用過的 token 過了自己的效期（回「過期」，什麼都不寫，登入狀態照舊）→ 重用；已撤銷的登入狀態不會有寬限
 - 登出只在 refresh token 對得到、登入狀態仍有效且未過期時才撤銷並記 `logged_out_at`；其他情況什麼都不寫，回應一律 `204`
 :::
 
@@ -4922,7 +4922,7 @@ backend/
 | `authz_acting.py` | 依作用角色授權的依賴：每個角色對到自己的權限鍵，只檢查那一個角色，不取聯集；角色不在對照表、呼叫者沒有它，或 `visible` 說看不到，都是同一個 `404`，格關掉才是 `403` | `require_acting_permission(keys, *, task_id_param, acting_role_param, visible)` |
 | `authz_paths.py` | 從具名的路徑參數讀任務與作用角色，轉不了就是 `404`；`authz.py` 與 `authz_acting.py` 共用 | `path_task_id(request, name)`、`path_task_role(request, name)`，只給這兩個檔案用 |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
-| `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly` | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數與 `OIDC_FLOW_MAX_AGE`（600 秒） |
+| `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly`。access 與 CSRF cookie 留到登入狀態結束，refresh cookie 再多留 30 天，延續時才說得出登入狀態已過期 | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數、`OIDC_FLOW_MAX_AGE`（600 秒）與 `ENDED_SESSION_GRACE`（30 天） |
 | `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共八條：密碼登入、Google 登入完成、延續、登出、點註冊驗證連結、檢查設定密碼連結、用連結設定密碼、點換 Email 驗證連結 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
 | `auth_secret.py` | `AUTH_SECRET` 的名稱、檔名與長度；來源的規則在 `stored_secret.py` | `resolve_auth_secret`、`KEY_FILE_NAME` |
 | `stored_secret.py` | 部署密鑰的來源：有設就用、太短就拒絕；Lite 層沒設就在 `SQLITE_PATH` 旁讀取或產生（權限 `0o600`、同時啟動只留一份），正式層沒設就失敗。`AUTH_SECRET` 與 `DATASET_DIGEST_KEY` 用它 | `resolve_stored_secret`、`StoredSecretSpec` |
@@ -5901,6 +5901,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
+| 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
 | 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入共用一個交易，由自己的成員資格開始上鎖而不鎖任務；重送比內容，不存請求的識別；已送出的在審核員送出之前可以再送，同一份紀錄加一版；不加表、不加 `ignore_imports`（[§04-02 儲存草稿與送出（規劃中）](#04-02-儲存草稿與送出規劃中)） | 沒有功能寫入標記紀錄 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |

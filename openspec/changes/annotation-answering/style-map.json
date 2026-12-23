@@ -10,7 +10,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -37,7 +37,7 @@
         {
           "name": "較大標籤鈕",
           "prototype": ".chip--lg >> nth=1",
-          "frontend": "[data-testid=ws-choice] >> nth=1",
+          "frontend": "[data-testid=ws-annotation-card] >> [role=group] >> button >> nth=1",
           "dataColors": ["border-color", "color"],
           "exceptions": [
             {
@@ -51,7 +51,7 @@
         {
           "name": "較大標籤鈕圓點",
           "prototype": ".chip--lg >> nth=1 >> .chip-mark",
-          "frontend": "[data-testid=ws-choice] >> nth=1 >> span >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [role=group] >> button >> nth=1 >> span >> nth=0",
           "dataColors": ["border-color", "color"],
           "exceptions": [
             {
@@ -65,7 +65,7 @@
         {
           "name": "較大標籤鈕（已選）",
           "prototype": ".chip--lg >> nth=0",
-          "frontend": "[data-testid=ws-choice] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [role=group] >> button >> nth=0",
           "dataColors": ["border-color", "background-color"],
           "exceptions": [
             {
@@ -120,7 +120,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -147,7 +147,7 @@
         {
           "name": "較大標籤鈕（手機）",
           "prototype": ".chip--lg >> nth=1",
-          "frontend": "[data-testid=ws-choice] >> nth=1",
+          "frontend": "[data-testid=ws-annotation-card] >> [role=group] >> button >> nth=1",
           "dataColors": ["border-color", "color"],
           "exceptions": [
             {
@@ -161,7 +161,7 @@
         {
           "name": "較大標籤鈕圓點（手機）",
           "prototype": ".chip--lg >> nth=1 >> .chip-mark",
-          "frontend": "[data-testid=ws-choice] >> nth=1 >> span >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [role=group] >> button >> nth=1 >> span >> nth=0",
           "dataColors": ["border-color", "color"],
           "exceptions": [
             {
@@ -175,7 +175,7 @@
         {
           "name": "較大標籤鈕（已選）（手機）",
           "prototype": ".chip--lg >> nth=0",
-          "frontend": "[data-testid=ws-choice] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [role=group] >> button >> nth=0",
           "dataColors": ["border-color", "background-color"],
           "exceptions": [
             {
@@ -235,7 +235,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -291,7 +291,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多選階層標籤（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多選階層標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -333,7 +333,7 @@
         {
           "name": "可選數量上限提示",
           "prototype": "[data-testid=ws-multi-label-limit-hint]",
-          "frontend": "[data-testid=taxonomy-limit-note]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=taxonomy-limit]",
           "exceptions": [
             {
               "id": "E3",
@@ -363,7 +363,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多選階層標籤（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多選階層標籤( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -378,7 +378,7 @@
         {
           "name": "選擇器裡的上限提示",
           "prototype": "[data-testid=ws-multi-label-limit-hint-open]",
-          "frontend": "[data-testid=taxonomy-limit-note-open]",
+          "frontend": "[role=dialog] >> p:has-text('已達最多可選數量')",
           "exceptions": [
             {
               "id": "E3",
@@ -403,7 +403,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單一維度評分（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單一維度評分( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -445,7 +445,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多維度評分（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多維度評分( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -457,12 +457,12 @@
         {
           "name": "維度名稱",
           "prototype": ".regression-dimension-title >> nth=0",
-          "frontend": "[data-testid=multi-dim-control] >> [data-testid=dimension-name] >> nth=0"
+          "frontend": "[data-testid=multi-dim-control] > div >> nth=0 >> span >> nth=0"
         },
         {
           "name": "滑桿的下限",
           "prototype": ".regression-slider-bound >> nth=0",
-          "frontend": "[data-testid=multi-dim-control] >> [data-testid=slider-min] >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] >> span:text-is('1') >> nth=0",
           "exceptions": [
             {
               "id": "E3",
@@ -478,7 +478,7 @@
         {
           "name": "「尚未評分」小標",
           "prototype": "[data-testid=ws-unscored] >> nth=0",
-          "frontend": "[data-testid=ws-unscored] >> nth=0",
+          "frontend": "[data-testid=multi-dim-control] >> :text-is('尚未評分') >> nth=0",
           "exceptions": [
             {
               "id": "E3",
@@ -503,7 +503,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 序列標註（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 序列標註( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -625,7 +625,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 序列標註（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 序列標註( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -663,7 +663,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 實體辨識（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 實體辨識( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -694,7 +694,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 關係識別（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 關係識別( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -716,7 +716,7 @@
         {
           "name": "E1 欄位（目前）",
           "prototype": "[data-testid=ws-ri-slot-e1]",
-          "frontend": "[data-testid=relation-slot-e1]",
+          "frontend": "[data-testid=ws-annotation-card] >> span:text-is('E1：—')",
           "exceptions": [
             {
               "id": "E3",
@@ -732,7 +732,7 @@
         {
           "name": "Rel 欄位（空的）",
           "prototype": "[data-testid=ws-ri-slot-rel]",
-          "frontend": "[data-testid=relation-slot-rel]",
+          "frontend": "[data-testid=ws-annotation-card] >> span:text-is('Rel：—')",
           "exceptions": [
             {
               "id": "E3",
@@ -840,7 +840,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 實體辨識與關係識別（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 實體辨識與關係識別( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -871,7 +871,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 自由文本（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 自由文本( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"
@@ -893,7 +893,7 @@
         {
           "name": "作答框",
           "prototype": "[data-testid=ws-free-text-input]",
-          "frontend": "[data-testid=ws-free-text-input]",
+          "frontend": "[data-testid=free-text-response-area] >> textarea",
           "exceptions": [
             {
               "id": "W7",
@@ -912,7 +912,7 @@
         {
           "name": "字數",
           "prototype": "[data-testid=ws-free-text-counter]",
-          "frontend": "[data-testid=ws-free-text-counter]",
+          "frontend": "[data-testid=free-text-response-area] >> span >> nth=-1",
           "exceptions": [
             {
               "id": "E3",
@@ -937,7 +937,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=list-task-picker] >> role=link[name=/ 配對（標記員）/]"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 配對( [0-9a-f]+)?（標記員）/]"
           },
           {
             "click": "role=link[name=/^編輯 /] >> nth=0"

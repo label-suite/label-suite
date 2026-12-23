@@ -105,8 +105,13 @@ export function SpanText(props: SpanTextProps) {
       {paragraph}
       <p
         id={help}
-        hidden={keyboard.cursor === null}
-        className="text-(length:--text-label) text-muted-foreground"
+        // It keeps its room: a line that goes when the text loses the focus would
+        // move the types below it between the press and the release of the mouse.
+        // Without a mouse it takes none.
+        className={cn(
+          "text-(length:--text-label) text-muted-foreground",
+          keyboard.cursor === null && "invisible pointer-coarse:hidden",
+        )}
       >
         {keyboardSelect}
       </p>

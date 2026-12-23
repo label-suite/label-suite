@@ -180,6 +180,22 @@ describe("選好之後再調整就換掉那一筆", () => {
     expect(rows()).toEqual(["ORG台積電"]);
   });
 
+  it("is still the same one after a touch that began nothing: the browser says so all the same", () => {
+    render(<Entities />);
+    fireEvent.click(chip("ORG"));
+    longPress(text(), 0, 2);
+    wait(800);
+    fingerDown(text());
+    fingerSelects(text(), 0, 3);
+    fingerUp(text());
+    // Chromium makes up a mouse press for a touch, whose selectstart changes no selection.
+    fingerSelects(text(), 0, 3, { fresh: true });
+    wait(800);
+
+    expect(rows()).toEqual(["ORG台積電"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("does not repeat itself for a selection that did not change", () => {
     render(<Entities />);
     fireEvent.click(chip("ORG"));

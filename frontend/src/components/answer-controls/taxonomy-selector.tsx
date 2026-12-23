@@ -135,8 +135,8 @@ function SheetAnchor() {
 interface SelectedTagsProps {
   /** The chosen nodes, in the order chosen. */
   nodes: readonly SelectorNode[];
-  /** The remove button of the node `id`, at `index`, was pressed. */
-  onRemove: (id: string, button: HTMLElement, index: number) => void;
+  /** The remove button of the node `id` was pressed. */
+  onRemove: (id: string, button: HTMLElement) => void;
 }
 
 /** The chosen labels above the trigger; nothing without any. */
@@ -144,13 +144,13 @@ function SelectedTags({ nodes, onRemove }: SelectedTagsProps) {
   if (nodes.length === 0) return null;
   return (
     <div {...ROWS} className="flex flex-wrap gap-(--space-xs)">
-      {nodes.map(({ id, name, path }, index) => (
+      {nodes.map(({ id, name, path }) => (
         <TaxonomySelectedTag
           key={id}
           name={name}
           path={path}
           onRemove={(button) => {
-            onRemove(id, button, index);
+            onRemove(id, button);
           }}
         />
       ))}
@@ -228,8 +228,8 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
     <div className="flex flex-col gap-(--space-sm)">
       <SelectedTags
         nodes={chosen.map((id) => byId.get(id)).filter((node) => node !== undefined)}
-        onRemove={(id, button, index) => {
-          if (props.keepsFocus === true) leave(button, index, trigger.current);
+        onRemove={(id, button) => {
+          if (props.keepsFocus === true) leave(button, trigger.current);
           toggle(id);
         }}
       />
