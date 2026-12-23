@@ -227,7 +227,7 @@ frontend/
 
 同一個瀏覽器的分頁共用 cookie，所以 `apiFetch` 在送出前與收到回應後都比對 `__Host-ls_csrf` 是不是上次讀登入狀態時的那一個（`src/api/session-watch.ts`；同一段登入狀態延續時值不變）。不同就先重新讀登入狀態，同時等待的請求共用一次：同一個帳號照常送出或交出回應，別的帳號則不送出、不交出，以 `aborted` 結束。這只用來發現換了登入狀態，不用來判斷權限。
 
-延續之後仍不通（`401` 的 `AUTH_REQUIRED`、`ACCOUNT_SESSION_EXPIRED`、`ACCOUNT_SESSION_INVALID`，或 `409 ACCOUNT_REFRESH_CONFLICT`），或寫入在重送之前 cookie 已經不見時，讀取與寫入都一樣：`apiFetch` 先重新讀一次登入狀態，同時失敗的請求共用這一次，之後才把錯誤交給呼叫端（規劃，待實作後依程式校正）。登入狀態已經結束時，等守門把人帶到登入頁之後才交出錯誤；還在，或平台沒有回應時，登入狀態不動，頁面拿到原本的失敗，照常顯示自己的失敗畫面。請求送出時的那段登入狀態已經不是現在這一段、已經得知未登入、或正在登出時不問。`403`、`404`、`5xx`、逾時、斷線與登入失敗的 `401` 也不問。
+延續之後仍不通（`401` 的 `AUTH_REQUIRED`、`ACCOUNT_SESSION_EXPIRED`、`ACCOUNT_SESSION_INVALID`，或 `409 ACCOUNT_REFRESH_CONFLICT`），或寫入在重送之前 cookie 已經不見時，讀取與寫入都一樣：`apiFetch` 先重新讀一次登入狀態，同時失敗的請求共用這一次，之後才把錯誤交給呼叫端，最多等 15 秒（規劃，待實作後依程式校正）。登入狀態已經結束時，等守門把人帶到登入頁之後才交出錯誤；還在，或平台沒有回應時，登入狀態不動，頁面拿到原本的失敗，照常顯示自己的失敗畫面。請求送出時的那段登入狀態已經不是現在這一段、已經得知未登入、或正在登出時不問。`403`、`404`、`5xx`、逾時、斷線與登入失敗的 `401` 也不問。
 
 畫面顯示「平台暫時沒有回應」這類通用錯誤、而那次失敗帶有追蹤碼時，說明下方多一行追蹤碼：`components/trace-id-line.tsx` 的 `TraceIdLine` 畫「追蹤碼：\{traceId\}」與「複製」按鈕，表單錯誤橫幅、區塊載入失敗、區段錯誤訊息與錯誤提示都用它；`traceId` 是 `null` 或空字串時整個不畫。要不要附上只看兩件事：畫面選的是通用說明，以及取到合格的追蹤碼，不看狀態碼；使用者管理頁「設定密碼信寄送失敗」的提示不是通用說明，是唯一照樣附上的例外。追蹤碼的每一個來源（錯誤物件、回應標頭、導覽 state、登入狀態快取）都經 `api-error.ts` 的 `traceIdOf` 或 `isTraceId`，只收完全符合 `^[A-Za-z0-9-]{8,64}$` 的值：`traceIdOf(error)` 只在錯誤是 `ApiError` 且其 `traceId` 合格時回值，連不上、逾時與取消沒有 `traceId`，那一行不出現；跟著說明帶到下一個畫面的值（被帶回登入頁、從 Google 回來），讀的一側只在說明本身是通用說明時才讀，再以 `isTraceId` 驗證，不合格就不顯示那一行。
 
@@ -252,7 +252,7 @@ frontend/
 
 | 元件 | 在哪裡 | 做什麼 |
 | :--- | :--- | :--- |
-| `useSessionState`、`sessionQueryOptions` | `features/auth/session-query.ts` | 以生成的 `getGetCurrentSessionQueryKey()` 為 key 查 `getCurrentSession`，`staleTime` 無限、視窗取得焦點與恢復連線都不重查；查詢**不會失敗**：除了取消，每一種拒絕或沒有回應都轉成 `{ kind: "signedOut", notice }`，守門只看資料分支；原本已登入、重查時平台沒有回應、也沒有記著結束的原因時，保留原本的答案（規劃，待實作後依程式校正）。重查發現換帳號或登出時，清除舊帳號查詢與寫入，以及還沒用到的列表焦點要求（`lib/list-focus`；焦點要求為規劃，待實作後依程式校正）；換成別的帳號時登入後的外殼與頁面由 `AccountBoundary` 整個重新掛載，舊帳號還沒送出的內容不留下。回 `200` 但 `data.user.role` 不是生成的 `SessionUserDataRole` 值（`user`、`super_admin`）時也轉成 `{ kind: "signedOut", notice: null }`：不登出、不送 `DELETE /api/v1/current-session`，三個守門與儀表板對同一個登入者給出同一個判定，只導向登入頁一次、不在登入頁與落點之間來回 |
+| `useSessionState`、`sessionQueryOptions` | `features/auth/session-query.ts` | 以生成的 `getGetCurrentSessionQueryKey()` 為 key 查 `getCurrentSession`，`staleTime` 無限、視窗取得焦點與恢復連線都不重查；查詢**不會失敗**：除了取消，每一種拒絕或沒有回應都轉成 `{ kind: "signedOut", notice }`，守門只看資料分支；原本已登入、因為某個請求失敗而重查、平台沒有回應、也沒有記著結束的原因時，保留原本的答案，直到下一次得到答案（規劃，待實作後依程式校正）。重查發現換帳號或登出時，清除舊帳號查詢與寫入，以及還沒用到的列表焦點要求（`lib/list-focus`；焦點要求為規劃，待實作後依程式校正）；換成別的帳號時登入後的外殼與頁面由 `AccountBoundary` 整個重新掛載，舊帳號還沒送出的內容不留下。回 `200` 但 `data.user.role` 不是生成的 `SessionUserDataRole` 值（`user`、`super_admin`）時也轉成 `{ kind: "signedOut", notice: null }`：不登出、不送 `DELETE /api/v1/current-session`，三個守門與儀表板對同一個登入者給出同一個判定，只導向登入頁一次、不在登入頁與落點之間來回 |
 | `RequireAuthRoute`、`PublicOnlyRoute`、`RootRedirect` | `features/auth/route-guards.tsx` | 查詢回來前只畫頁面底色，避免頁面閃一下再跳走；之後以取代歷史紀錄的方式導向登入頁或落點 |
 | `RequireSystemAdminRoute` | `features/auth/route-guards.tsx` | 包在 `RequireAuthRoute` 與登入後外殼之內，只看登入狀態裡的系統角色：不是系統管理員時以取代歷史紀錄的方式導向落點、不帶擋下說明，底下的頁面不掛載、不送請求；是系統管理員才畫子路由。被降級的人以舊的快取進來時，由頁面的讀取被拒為無權限後使登入狀態失效，重查後由它帶走 |
 | `useForgetSession` | `features/auth/use-sign-out.ts` | 不送請求就忘掉這一台的登入狀態：清掉登入狀態以外的查詢快取、記成未登入且不帶句子，守門以取代的方式導向登入頁。用在後端已在回應裡清掉 cookie 的時候（系統管理員改了自己的 Email 或停用自己） |

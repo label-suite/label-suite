@@ -997,7 +997,7 @@ classDiagram
 - 絕對上限 90 天（從登入算起）、閒置上限 7 天（從最後一次延續算起），任一個到了就過期
 - access token 15 分鐘，但不超過 90 天上限；refresh token 到期是「現在加 7 天」與「90 天上限」取早的那個，三個 session cookie 都活到這個時間
 - 同一張 refresh token 第一次使用後 30 秒內再用，算同一個瀏覽器的另一個分頁，可以多發 1 次；寬限期內第三次用回 `409 ACCOUNT_REFRESH_CONFLICT`，什麼都不改；寬限期外重用視為疑似盜用，撤銷這個帳號全部的登入狀態並 commit 後才回 `401`
-- 延續的判定順序：token 查不到、登入狀態已撤銷或帳號不能登入 → 已過期（撤銷但不記登出）→ 重用；已撤銷的登入狀態不會有寬限
+- 延續的判定順序：token 查不到或帳號不能登入 → 登入狀態已撤銷（撤銷時已超過期限的回「過期」，其餘回「無效」，都不寫入；規劃，待實作後依程式校正）→ 已過期（撤銷但不記登出）→ 重用；已撤銷的登入狀態不會有寬限
 - 登出只在 refresh token 對得到、登入狀態仍有效且未過期時才撤銷並記 `logged_out_at`；其他情況什麼都不寫，回應一律 `204`
 :::
 
@@ -4671,7 +4671,7 @@ backend/
 | `authz_acting.py` | 依作用角色授權的依賴：每個角色對到自己的權限鍵，只檢查那一個角色，不取聯集；角色不在對照表、呼叫者沒有它，或 `visible` 說看不到，都是同一個 `404`，格關掉才是 `403` | `require_acting_permission(keys, *, task_id_param, acting_role_param, visible)` |
 | `authz_paths.py` | 從具名的路徑參數讀任務與作用角色，轉不了就是 `404`；`authz.py` 與 `authz_acting.py` 共用 | `path_task_id(request, name)`、`path_task_role(request, name)`，只給這兩個檔案用 |
 | `tokens.py` | 從 `AUTH_SECRET` 以用途標籤衍生六把金鑰（access JWT、CSRF、Google 流程 cookie、登入失敗計數鍵的 HMAC 金鑰 `lockout`、現有密碼嘗試次數計數鍵的 HMAC 金鑰 `reauth_limit`、換 Email 次數計數鍵的 HMAC 金鑰 `email_change_limit`，`repr` 都不顯示）；access JWT 的簽發與驗證；不透明 token 與它的雜湊；綁定登入狀態的 CSRF 值；短期簽章 payload | `TokenKeys`（`derive`）、`AccessClaims`、`AccessTokenCodec`（`issue`、`decode`、給 CSRF 用的 `decode_ignoring_expiry`）、`InvalidAccessTokenError`、`new_opaque_token`、`hash_token`、`csrf_value_for`、`sign_payload`、`verify_payload` |
-| `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly`。access cookie 留到登入狀態結束，refresh 與 CSRF cookie 再多留 30 天，延續時才說得出登入狀態已過期（規劃，待實作後依程式校正） | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數、`OIDC_FLOW_MAX_AGE`（600 秒）與 `ENDED_SESSION_GRACE`（30 天，規劃，待實作後依程式校正） |
+| `cookies.py` | 發、清與讀登入 cookie 的唯一 helper（B12 入口 5）；四個 cookie 都是 `__Host-`、`Secure`、`Path=/`、`SameSite=Lax`，只有 CSRF cookie 不是 `HttpOnly`。access 與 CSRF cookie 留到登入狀態結束，refresh cookie 再多留 30 天，延續時才說得出登入狀態已過期（規劃，待實作後依程式校正） | `SessionCookies`：`set_session`（收 access、refresh、CSRF 三個純值與 `expires_at`、`now`）、`set_oidc_flow`、`clear`、`clear_oidc_flow`、`read_access`、`read_refresh`、`read_csrf`、`read_oidc_flow`；cookie 名稱常數、`OIDC_FLOW_MAX_AGE`（600 秒）與 `ENDED_SESSION_GRACE`（30 天，規劃，待實作後依程式校正） |
 | `csrf.py` | CSRF 驗證 middleware（B12 入口 6）；放行清單只寫在這裡，共八條：密碼登入、Google 登入完成、延續、登出、點註冊驗證連結、檢查設定密碼連結、用連結設定密碼、點換 Email 驗證連結 | `CsrfMiddleware`、`CsrfFailedError`、`CSRF_EXEMPT_OPERATIONS`、`CSRF_HEADER`（`X-CSRF-Token`） |
 | `auth_secret.py` | `AUTH_SECRET` 的名稱、檔名與長度；來源的規則在 `stored_secret.py` | `resolve_auth_secret`、`KEY_FILE_NAME` |
 | `stored_secret.py` | 部署密鑰的來源：有設就用、太短就拒絕；Lite 層沒設就在 `SQLITE_PATH` 旁讀取或產生（權限 `0o600`、同時啟動只留一份），正式層沒設就失敗。`AUTH_SECRET` 與 `DATASET_DIGEST_KEY` 用它 | `resolve_stored_secret`、`StoredSecretSpec` |
@@ -5649,7 +5649,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | refresh 與 CSRF cookie、自然到期的延續憑證都在登入狀態結束後多留 30 天（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
+| 2026-12-24 | refresh cookie 與自然到期的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」（規劃，待實作後校正；[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-23 | 發布以鎖住任務時持有的角色決定要不要讀缺答案的位置（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 以授權時讀到的角色決定 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 建立任務一定要帶資料集：`TaskCreateService` 先找重送紀錄再拒絕，`datasets` 是必填的參數，檢查不再看宣告的總筆數；類別圖與 Sequence 補上讀檔與存放（[§建立任務](#建立任務)） | 沒有資料集也能建立任務；那時檢查宣告的總筆數 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換檔、試算與基本資料的欄位檢查已落地並依實作校正：條件式寫入與試算的回應拆成 `settings_write.py`、`basic_info.py`，不必讀新檔案的檢查是 `dataset_import_plan.py` 的 `DatasetChangeChecker`；`dataset` 多一個給「檔案都留著」的 `check_version`；讀檔前與寫入時版本不符都重讀原因，所以上傳期間被發布或被移出任務各有自己的答案；`bind_dataset` 搬到 `repository/settings.py`（[§03-03 換資料集](#03-03-換資料集)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§dataset](#dataset)） | 同日規劃列的「待實作後依程式校正」；基本資料只能改存著的欄位 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
