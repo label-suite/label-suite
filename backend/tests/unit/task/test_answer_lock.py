@@ -10,8 +10,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.modules.task.answer_lock_rules import OtherRole, final_by_role
+from app.modules.task.repository import AnnotationRecordRow
 from app.modules.task.service.answer_lock import AnswerLockReader, AnswerTarget
 from app.modules.task.service.run_progress_reader import RunningRun
+from app.modules.task.work_states import AnnotationRecordStatus
 
 SUBMITTED = datetime(2027, 1, 4, 9, 0, tzinfo=UTC)
 BEFORE = SUBMITTED - timedelta(microseconds=1)
@@ -70,12 +72,42 @@ RUN = uuid.UUID(int=1)
 TARGET = AnswerTarget(assignment_id=uuid.UUID(int=2), run_id=RUN)
 
 
-def test_an_answer_can_be_written_while_its_run_is_in_progress() -> None:
-    assert AnswerLockReader().reason(TARGET, RunningRun(RUN, "dry_run")) is None
+RUNNING = RunningRun(RUN, "dry_run")
+REVIEWER = OtherRole("active", BEFORE)
+
+
+def _record(status: AnnotationRecordStatus) -> AnnotationRecordRow:
+    submitted_at = SUBMITTED if status == "submitted" else None
+    return AnnotationRecordRow(
+        uuid.UUID(int=4), uuid.UUID(int=5), status, {}, 1, BEFORE, submitted_at
+    )
+
+
+@pytest.mark.parametrize(
+    ("record", "others"),
+    [
+        (None, [REVIEWER]),
+        (_record("saved"), [REVIEWER]),
+        (_record("submitted"), []),
+        (_record("submitted"), [OtherRole("removed", BEFORE)]),
+    ],
+    ids=["none yet", "a draft", "no other role", "a role that ended before"],
+)
+def test_an_answer_can_be_written_while_its_run_is_in_progress(
+    record: AnnotationRecordRow | None, others: list[OtherRole]
+) -> None:
+    assert AnswerLockReader().reason(TARGET, RUNNING, record, others) is None
+
+
+def test_a_submitted_answer_of_a_reviewer_is_final() -> None:
+    reason = AnswerLockReader().reason(TARGET, RUNNING, _record("submitted"), [REVIEWER])
+
+    assert reason == "submission_final"
 
 
 @pytest.mark.parametrize(
     "running", [None, RunningRun(uuid.UUID(int=3), "official_run")], ids=["none", "another"]
 )
-def test_no_answer_is_written_when_its_run_is_not_in_progress(running: RunningRun | None) -> None:
-    assert AnswerLockReader().reason(TARGET, running) == "round_closed"
+def test_a_run_that_is_over_comes_before_every_other_reason(running: RunningRun | None) -> None:
+    for record in (None, _record("submitted")):
+        assert AnswerLockReader().reason(TARGET, running, record, [REVIEWER]) == "round_closed"

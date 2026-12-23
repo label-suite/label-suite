@@ -3,11 +3,11 @@
 One write goes this way. First, in a snapshot that only reads: whether the item is the caller's
 own now, and what the frozen settings and the item say. Then the answer is checked, off the event
 loop and without a transaction, because neither settings nor item can change any more. Last, in a
-transaction of its own: lock the caller's role and the slot, ask once more whether both still
+transaction of its own: lock the caller's roles and the slot, ask once more whether both still
 stand, and write the answer and its event.
 
 - The task is never locked, so annotators do not wait for each other. The locks are taken in the
-  global order, role before slot before record.
+  global order: the annotator's role, the caller's other roles, slot, record.
 - Whatever is asked of a table that is not locked is asked in a statement after the lock, because
   PostgreSQL judges it by the snapshot of its statement.
 - Content that is stored already, in the state that is asked for, is the first result again and
@@ -35,12 +35,14 @@ from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
 from app.core.errors import AppError, NotFoundError
 from app.modules.task.answer_check import AnsweredItem, CheckedAnswer, SentOutput, check_answer
+from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.answer_revision import AnswerRevision, decode, encode
 from app.modules.task.answer_settings import answer_rules
 from app.modules.task.errors import (
     AnnotationAlreadySubmittedError,
     AnnotationInvalidError,
     AnnotationRoundClosedError,
+    AnnotationSubmissionFinalError,
     AnnotationVersionConflictError,
 )
 from app.modules.task.history_types import HistoryItem, HistoryWrite
@@ -56,6 +58,7 @@ from app.modules.task.repository import (
     CurrentCycle,
     LockedSlot,
     RecordValues,
+    TaskMembershipRepository,
     TrialRoundRepository,
 )
 from app.modules.task.schemas import AnnotationWriteRequest
@@ -92,7 +95,10 @@ type WriteAction = Literal["draft", "submission"]
 type _Stored = Literal["saved", "submitted"]
 _WANTED: Mapping[WriteAction, _Stored] = {"draft": "saved", "submission": "submitted"}
 
-_REFUSALS: Mapping[AnswerLock, type[AppError]] = {"round_closed": AnnotationRoundClosedError}
+_REFUSALS: Mapping[AnswerLock, type[AppError]] = {
+    "round_closed": AnnotationRoundClosedError,
+    "submission_final": AnnotationSubmissionFinalError,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +204,8 @@ class AnnotationWriteService:
             AnnotationInvalidError: The answer does not fit the settings or the item, or is
                 not complete; it has everything that is wrong.
             AnnotationRoundClosedError: The item's run is over.
+            AnnotationSubmissionFinalError: The answer was submitted, and the caller has also
+                been reviewing or leading the task since then.
             AnnotationAlreadySubmittedError: A draft of a submitted answer.
             AnnotationVersionConflictError: Another answer was stored since the revision.
             Exception: Whatever the database raises, after a rollback, unchanged.
@@ -283,6 +291,11 @@ class AnnotationWriteService:
         )
         if member is None:
             raise NotFoundError
+        # The clock is read once these are locked too, so a role that ends meanwhile is dated
+        # after this submission, and one that ended before it is dated before.
+        others = await TaskMembershipRepository(self._db).other_roles(
+            question.task_id, grant.principal.user_id, for_update=True
+        )
         now = self._clock()
         slot = await self._writes.lock_slot(
             question.task_id, question.run_id, question.item_id, member
@@ -292,7 +305,7 @@ class AnnotationWriteService:
         record = await AnnotationWorkRepository(self._db).current_record(
             slot.task_id, slot.run_id, slot.id, member
         )
-        lock = await self._lock_of(question, slot)
+        lock = await self._lock_of(question, slot, record, others)
         status = _WANTED[action]
         if record is not None and (record.status, record.answer_payload) == (status, payload):
             outcome = await self._outcome(question, slot, record, action)
@@ -312,7 +325,13 @@ class AnnotationWriteService:
         all_done = action == "submission" and is_first and outcome.next_item_id is None
         return outcome, slot if all_done else None
 
-    async def _lock_of(self, question: _Question, slot: LockedSlot) -> AnswerLock | None:
+    async def _lock_of(
+        self,
+        question: _Question,
+        slot: LockedSlot,
+        record: AnnotationRecordRow | None,
+        others: Sequence[OtherRole],
+    ) -> AnswerLock | None:
         """Return why the locked slot takes no answer.
 
         Raises:
@@ -323,7 +342,7 @@ class AnnotationWriteService:
         if standing.is_excluded or _shown_run(cycle, question.run_type) != slot.run_id:
             raise NotFoundError
         running = running_run(as_task_status(standing.task_status), cycle)
-        return self._locks.reason(AnswerTarget(slot.id, slot.run_id), running)
+        return self._locks.reason(AnswerTarget(slot.id, slot.run_id), running, record, others)
 
     async def _remember(
         self,
