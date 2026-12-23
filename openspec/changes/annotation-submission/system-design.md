@@ -191,7 +191,7 @@ classDiagram
 
 **第 12 步與第 13 步之間**，在同一個交易裡，是 #1327 第一次送出時分派審核單位的地方：紀錄與歷程已經寫好、還沒 commit，順序接在既有的鎖後面。本單不為它建任何東西，只保證步驟的先後；所以也不假設歷程是交易裡最後一個寫入。
 
-任何一步不成立都 rollback，所以沒有紀錄、沒有事件，最後活動也不變。第 14 步之後才呼叫 `after_all_submitted`；它出錯只記 log。
+任何一步不成立都 rollback，所以沒有紀錄、沒有事件，最後活動也不變。第 14 步之後才呼叫 `after_all_submitted`，至少說一次：第一次送出，或同內容再送而沒有剩下的；它出錯只記 log。
 
 - **不會死結**：順序是 `task_membership`（自己的標記員那一列，再依 `id` 其他角色）→ 名額 → 紀錄 → 歷程，和既有的全域順序相同，只是跳過 `task`。停用成員是 `task` → 成員資格 → 名額；排除（#1258）是 `task` → 名額；收尾動作是 `task` → 名額。沒有人拿著名額去等成員資格或任務。寫入的外鍵只指向名額、成員資格與登入紀錄，不碰 `task` 那一列。
 - **成員資格的鎖不擋外鍵**：第 5a 步與 `lock_member` 用 `FOR NO KEY UPDATE`（SQLAlchemy 的 `with_for_update(key_share=True)`），不用 `FOR UPDATE`。別的交易新增或改一列、外鍵指向這個成員時，PostgreSQL 會在他那一列拿 `FOR KEY SHARE`；它和 `FOR UPDATE` 互斥，和 `FOR NO KEY UPDATE` 不互斥。不這樣的話，兼任審核員的人送出自己的標記，會和「正把單位指派給他」的人（#1327）互相等成死結。停用與移除是一般的 `UPDATE`，仍然互相擋得住。第 5 步的 `UPDATE` 不改鍵，本來就是這一種鎖。
@@ -448,12 +448,12 @@ sequenceDiagram
   end
   S->>Repo: write_record（submitted；submitted_at 只在第一次寫）
   S->>H: 已送出，整筆作答的快照，紀錄的識別
-  S->>N: 往後第一筆還沒送出的，沒有就從頭找
   S->>DB: commit
+  S->>N: 往後第一筆還沒送出的，沒有就從頭找
   alt 還有
     S-->>Client: 200：nextItemId 是第 4 筆（S170）；從頭找到第 2 筆（S324）
   else 全部送完
-    S->>S: after_all_submitted，只在第一次送出這一筆時
+    S->>S: after_all_submitted，第一次送出這一筆或同內容再送時；改了再送不說
     S-->>Client: 200：nextItemId 是 null（S171）
   end
 ```

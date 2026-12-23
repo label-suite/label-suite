@@ -433,10 +433,10 @@ async def test_the_next_item_is_looked_for_after_the_commit(
     assert any(written < commit_at <= min(searches) for commit_at in commits)
 
 
-async def test_the_last_first_submission_is_told_once(
+async def test_the_last_first_submission_is_told(
     app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Neither a draft nor sending again nor changing an answer tells it; a failure stays inside."""
+    """Neither a draft nor changing an answer tells it; a failure stays inside."""
     told: list[tuple[uuid.UUID, ...]] = []
 
     async def tell(*what: uuid.UUID) -> None:
@@ -446,11 +446,47 @@ async def test_the_last_first_submission_is_told_once(
     desk = await add_desk(client, account_db, texts=["one", "two"])
     with served_at(app, all_submitted=tell):
         await desk.wrote("submission", label())
+        await desk.wrote("submission", label())
         await desk.wrote("draft", label(), number=1)
         assert told == []
         await desk.wrote("submission", label(), number=1)
-        await desk.wrote("submission", label(), number=1)
+        assert told == [(desk.mine.task.id, desk.round.run_id, desk.mine.member)]
         await desk.wrote("submission", label("neutral"), number=1)
 
-    assert told == [(desk.mine.task.id, desk.round.run_id, desk.mine.member)]
+    assert len(told) == 1
     assert [record.status for record in await desk.records()] == ["submitted", "submitted"]
+
+
+async def test_sending_again_tells_what_a_failed_search_left_untold(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The answer is stored when the search fails, so only the same content again can tell it."""
+    told: list[tuple[uuid.UUID, ...]] = []
+
+    async def tell(*what: uuid.UUID) -> None:
+        told.append(what)
+
+    def fail(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
+        if "ORDER BY task_run_item.list_position" in " ".join(statement.split()):
+            raise RuntimeError("the search failed")
+
+    desk = await add_desk(client, account_db)
+    unread, engine = await desk.revision(), app.state.engine.sync_engine
+    with served_at(app, all_submitted=tell):
+        event.listen(engine, "before_cursor_execute", fail)
+        try:
+            assert (await desk.send("submission", label())).status_code == 500
+        finally:
+            event.remove(engine, "before_cursor_execute", fail)
+        assert told == []
+        assert [record.status for record in await desk.records()] == ["submitted"]
+
+        again = await desk.wrote("submission", label(), revision=unread)
+
+        assert again["nextItemId"] is None
+        assert told == [(desk.mine.task.id, desk.round.run_id, desk.mine.member)]
+        assert [each.action for each in await desk.events()] == ["submitted"]
+
+        await desk.wrote("submission", label("neutral"))
+
+    assert len(told) == 1
