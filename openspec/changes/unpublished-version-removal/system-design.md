@@ -11,7 +11,7 @@
 | R1  | 選版本只有一個查詢，換檔後的工作與每日清理共用。條件見 §哪些版本                                      | 換檔時順手記下一張待辦清單                   | 舊版本自己的狀態就是清單，不會漏也不必同步                                                           |
 | R2  | 工作放在 `task`，刪除的邏輯放在 `dataset`。`task` 把「誰還在用」的兩個查詢交給 `dataset`，由它組進 R1 | `dataset` 直接讀任務與發布週期的表           | 模組之間只有 `task` 呼叫 `dataset` 這個方向（ADR-003 D12）                                           |
 | R3  | 刪除在一個交易裡：先改狀態、刪資料列、寫稽核（都還沒 commit），再刪檔案，最後 commit                  | 先刪檔案再開交易；先 commit 再刪檔案         | 刪檔案之前，資料庫已經親自答應這個版本可以刪；任何一步失敗都回到「仍是已定版」（分析第 4 題 A）      |
-| R4  | 觸發器的例外以**狀態**為鑰匙，沒有開關。`content_deleted` 的版本底下只准刪除                          | 連線變數、暫存表、暫時停用觸發器             | 開關可能被別的程式誤用；狀態是資料本身，而且改成這個狀態時資料庫自己查有沒有用過                     |
+| R4  | 觸發器的例外以**狀態**為鑰匙，沒有開關。`content_deleted` 的版本底下只准刪除                          | 連線變數、暫存表、暫時停用觸發器             | 開關可能被別的程式誤用；狀態是資料本身，而且改成這個狀態時資料庫自己查同樣的四個條件                 |
 | R5  | SQLite 直接改資料表的定義文字，不重建資料表。見 §SQLite 怎麼放進新的狀態                              | 重建資料表；不加新的狀態值                   | 不搬資料、不拿掉外鍵，所有觸發器與索引都還在，而且和升級的其他步驟同一個交易                         |
 | R6  | 「讀到一半版本被刪」只有一個檢查點：`dataset` 讀完內容之後，再確認版本仍是已定版                      | 整段讀取放進資料庫快照；每個讀取各自檢查     | 狀態只往前走，內容和狀態同時消失，所以讀完時仍是已定版，就證明讀到的是完整的。掃描很久，不該占著快照 |
 | R7  | 不另外清除資料庫檔案裡騰出來的空間。見 §資料庫檔案裡騰出來的空間                                      | SQLite 開 `secure_delete`；刪除之後 `VACUUM` | 兩種資料庫做到一樣的程度；`secure_delete` 讓寫入鎖從 4.1 秒變 7.2 秒、WAL 從 44 MB 變 436 MB         |
@@ -29,7 +29,7 @@
 | 沒有任務綁著它                                           | 版本不在 `task.dataset_version_id` 裡（空值先濾掉）                                  |
 
 - 第二個條件讓「換檔失敗」「還沒綁定」的版本都選不到。任務封存了也算，因為它仍綁著新的版本。
-- 查詢以版本識別碼排序，每日清理從上一個識別碼之後接著取，每次 100 個。換檔後的工作用同一個查詢，只多一個「就是這個版本」。
+- 查詢以版本識別碼排序，每日清理從一個識別碼之後接著取，每次 100 個。換檔後的工作用同一個查詢，只多一個「就是這個版本」。
 - **版本很多時**：兩個「不在」是整張小表各讀一次（一個任務一列、一次發布一列），不是每個版本各查一次；找更大的版本走既有的唯一索引 `(dataset_id, version_no)`。刪完的版本不再是已定版，所以清單會變短。不為這個查詢加索引。
 - 條件一旦成立就永遠成立：能被新回合使用的只有任務現在綁的那一版，而任務只往前綁。
 
@@ -66,18 +66,19 @@ stateDiagram-v2
 
 兩種資料庫的觸發器相同，都在現有的上面改：
 
-| 動作                                              | 規則                                                                                                                                                                                |
-| :------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 更新版本                                          | 只放行 `sealed` → `content_deleted`，而且其他欄（識別碼、資料集、版本號、父版本、建立時間、匯入的人、定版時間）都沒有變、**沒有任務綁著、沒有發布週期指向它**。最後兩項資料庫自己查 |
-| 新增版本                                          | 只收草稿                                                                                                                                                                            |
-| 刪除版本                                          | 只收草稿                                                                                                                                                                            |
-| 刪除批次、項目、受保護紀錄                        | 版本是 `sealed` 時拒絕；`draft`、`content_deleted` 放行                                                                                                                             |
-| 新增或更新批次、項目、受保護紀錄                  | 版本不是 `draft` 就拒絕                                                                                                                                                             |
-| PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入、搬動 | 照舊一律拒絕；取代寫入的檢查從「已定版」改成「不是草稿」                                                                                                                            |
+| 動作                                              | 規則                                                                                                                                                                                                                               |
+| :------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 更新版本                                          | 只放行 `sealed` → `content_deleted`，而且其他欄（識別碼、資料集、版本號、父版本、建立時間、匯入的人、定版時間）都沒有變、而且 §哪些版本 的四個條件都成立：**已定版、已經被換掉、沒有回合用過、沒有任務綁著**。四項都由資料庫自己查 |
+| 新增版本                                          | 只收草稿                                                                                                                                                                                                                           |
+| 刪除版本                                          | 只收草稿                                                                                                                                                                                                                           |
+| 刪除批次、項目、受保護紀錄                        | 版本是 `sealed` 時拒絕；`draft`、`content_deleted` 放行                                                                                                                                                                            |
+| 新增或更新批次、項目、受保護紀錄                  | 版本不是 `draft` 就拒絕                                                                                                                                                                                                            |
+| PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入、搬動 | 照舊一律拒絕；取代寫入的檢查從「已定版」改成「不是草稿」                                                                                                                                                                           |
 
-- 只刪底下的列而不改狀態，會被擋；改了狀態而有人用過，也會被擋。所以沒有第二條路。
+- 只刪底下的列而不改狀態，會被擋；還沒被換掉、還綁著或有人用過而改狀態，也會被擋。所以沒有第二條路。
 - `content_deleted` 底下還有列的樣子只存在於刪除的那個交易裡面，外面看不到。
 - SQLite 更新觸發器裡「同一個版本號已經有已定版的版本」那一段要排除自己，否則放行的那一種也會被自己擋下。
+- **不擋的一種**：資料庫不擋「之後才把任務或發布週期指到內容已刪除的版本」。草稿版本也只由程式擋；綁定只有 `bind_dataset` 一個入口，而且帶著已定版的條件；在 `task` 上加觸發器，會讓以後每一次改這張表的升級都更麻煩。S41 (2) 的測試證明程式擋得住。
 - SQLite 的版本觸發器從此提到 `task` 與 `task_run_cycle`。之後在 SQLite 重建這兩張表的變更，要先拿掉、後加回這個觸發器；寫進 migration 的 docstring。
 
 ### 直接影響刪除時間的索引
@@ -111,7 +112,7 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 5. 前後各列一次資料表、索引與觸發器的名稱，只多預定的那一個索引
 6. 任何一項不成立就丟出錯誤，整個交易退回；`writable_schema` 在成功與失敗都關掉
 
-已經以真的 Alembic 變更檔試過（SQLite，有兩個已定版的版本、一個是另一個的父版本，底下都有批次與項目）：升版、降版、再升版都成功；降版之後整份定義與每一列都和升版前完全相同；有「內容已刪除」時降版被拒絕。PostgreSQL 以同等的 SQL 試過升版、保護與刪除；它的降版沒有試，由 migration 測試補。
+已經以真的 Alembic 變更檔試過（SQLite，有兩個已定版的版本、一個是另一個的父版本，底下都有批次與項目）：升版、降版、再升版都成功；降版之後整份定義與每一列都和升版前完全相同；有「內容已刪除」時降版被拒絕。PostgreSQL 以同等的 SQL 試過升版、保護與刪除；它的降版沒有試，由 migration 測試補。觸發器的四個條件在兩種資料庫都逐一試過：後繼版本沒有綁定、綁定的是另一個資料集、還綁著、只剩已關閉的週期、舊的綁著而要刪新的，都被拒絕；換掉而沒有用過的放行，任務封存了也一樣。
 
 這是 backend-agent-rules B5 的例外 (1)、(2)；補值是例外 (3)，docstring 寫明影響的列數（每個版本一列）、可以重跑與怎麼回復。
 
@@ -124,29 +125,32 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 3. 讀這個版本用到的檔案，扣掉同一個資料集其他版本用到的（草稿也算）
 4. 狀態改成 `content_deleted`、清空兩個摘要欄、寫刪除時間；資料庫的觸發器在這裡再查一次
 5. 依序刪受保護紀錄、項目、批次；不靠連帶刪除。#778 的那一欄在批次上，跟著走
-6. 加一筆稽核紀錄並送進資料庫
-7. 刪檔案；其中一個失敗也把其餘的試完，再當成失敗
-8. `COMMIT`
+6. 再數一次：這個版本底下的批次、項目與受保護紀錄都是 0 才往下走，不是就當成失敗，整個退回
+7. 加一筆稽核紀錄並送進資料庫
+8. 刪檔案；其中一個失敗也把其餘的試完，再當成失敗
+9. `COMMIT`
+
+第 6 步不能省：改成「內容已刪除」的版本不會再被選到，漏刪的列會一直留著而沒有人知道。
 
 | 斷在哪裡                 | 留下什麼                                         | 下一次每日清理                   |
 | :----------------------- | :----------------------------------------------- | :------------------------------- |
 | 換檔 commit 之後、送出前 | 舊版本完整                                       | 選到它，整個做一次               |
 | 佇列收不下               | 同上，使用者照樣得到 `200`                       | 同上                             |
-| 第 1 到 6 步             | 資料列全部退回，檔案沒有動                       | 同上                             |
-| 第 7 步，刪不掉某些檔案  | 資料列全部退回；有的檔案已經不在，版本仍是已定版 | 整個重做；已經不在的檔案也算刪好 |
-| 第 7 步之後、commit 之前 | 同上                                             | 同上                             |
+| 第 1 到 7 步             | 資料列全部退回，檔案沒有動                       | 同上                             |
+| 第 8 步，刪不掉某些檔案  | 資料列全部退回；有的檔案已經不在，版本仍是已定版 | 整個重做；已經不在的檔案也算刪好 |
+| 第 8 步之後、commit 之前 | 同上                                             | 同上                             |
 | commit 時斷線，結果不明  | 不是全部刪好，就是「檔案不在、版本仍是已定版」   | 前者選不到，後者重做             |
 
 檔案不在、紀錄還在的舊版本不影響任何人：沒有請求會打開來源檔，也沒有任務或回合能用它。
 
 - **共用的檔案（S75）**：保留的檔案在新版本的批次裡是同一個物件編號，第 3 步會扣掉。新的版本如果還沒 commit，它拿著資料集的鎖，第 1 步會等它。
-- **既有的每日清檔**：它以「一次上傳」為單位，只要其中一個檔案還有人用就整批不動。所以第 3、7 步逐檔刪除，不留給它。兩支同時跑也沒有關係：commit 之前，它看到這些檔案仍有人用；commit 之後，剩下的空資料夾它可以清掉。不改它。
+- **既有的每日清檔**：它以「一次上傳」為單位，只要其中一個檔案還有人用就整批不動。所以第 3、8 步逐檔刪除，不留給它。兩支同時跑也沒有關係：commit 之前，它看到這些檔案仍有人用；commit 之後，剩下的空資料夾它可以清掉。不改它。
 - **兩個刪除同時**：資料集的鎖讓後到的等，等到之後查不到而結束；刪除時間與稽核都只有一份。
 - **不重試**：兩支工作都是 `max_retries=0`，補做的人是每日清理。
 
 ### 每日清理
 
-`remove_replaced_datasets` 登記在 `DAILY_JOBS`，時間上限用預設（270／300 秒）。每個版本一個交易；開始下一個之前看有沒有超過 200 秒，超過就停。一個版本失敗，記一次、接著做下一個，所以壞掉的那個不會擋住別人。升級後第一次執行就會刪掉以前留下來的（S74 (2)）；一天做不完，隔天接著做。
+`remove_replaced_datasets` 登記在 `DAILY_JOBS`，時間上限用預設（270／300 秒）。從一個隨機的識別碼之後開始，做到底再從頭繞回到起點，所以前面幾個每次都很慢地失敗，也不會讓後面的永遠輪不到；起點由外面傳入，工作給隨機的，測試給固定的。每個版本一個交易；開始下一個之前看有沒有超過 200 秒，超過就停。一個版本失敗，記一次、接著做下一個，所以壞掉的那個不會擋住別人。升級後第一次執行就會刪掉以前留下來的（S74 (2)）；一天做不完，隔天接著做。
 
 ### 對其他人的影響
 
@@ -166,15 +170,28 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 
 三處分工，每一種情況只有一個地方決定：
 
-| 地方                             | 做什麼                                                                                                                                                                                                                                                       |
-| :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataset` 的 `whole_version`     | 包住所有讀版本內容的公開函式：`version_preview`、`first_public_record`、`kept_files`、`check_kept`、`check_version`、`usable_columns`、`version_lineage`、`version_item_count`。讀完之後版本不是已定版，就丟 `DatasetVersionGoneError`，不把讀到的東西交出去 |
-| `task` 的 `reread_when_replaced` | 給只讀的請求：`getTaskDataset`、`getTaskLabelPreview`、`getTaskDatasetLineage` 與建立任務的重送。收到上面的錯誤就**整個重讀**，從任務現在綁哪一版開始。同一個版本連續兩次不見，表示任務還綁著它，那是程式錯誤，丟出去。任務只往前綁，所以一定會停            |
-| 儲存與試算                       | 改成既有的「內容已經被更新」：試算與基本資料的儲存是 `409 TASK_SETTINGS_CONFLICT`；檔案送完之後的檢查沿用 `TaskSettingsWriter.explain`，任務已經發布時是 `409 TASK_NOT_DRAFT`。不說成缺欄位、缺值或平台錯誤                                                  |
+| 地方                             | 做什麼                                                                                                                                                                                                                                            |
+| :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dataset` 的 `whole_version`     | 包住每一個可能讀到草稿任務綁著的版本的公開函式，名單見下表。讀完之後版本不是已定版，就丟 `DatasetVersionGoneError`，不把讀到的東西交出去                                                                                                          |
+| `task` 的 `reread_when_replaced` | 給只讀的請求：`getTaskDataset`、`getTaskLabelPreview`、`getTaskDatasetLineage` 與建立任務的重送。收到上面的錯誤就**整個重讀**，從任務現在綁哪一版開始。同一個版本連續兩次不見，表示任務還綁著它，那是程式錯誤，丟出去。任務只往前綁，所以一定會停 |
+| 儲存與試算                       | 改成既有的「內容已經被更新」：試算與基本資料的儲存是 `409 TASK_SETTINGS_CONFLICT`；檔案送完之後的檢查沿用 `TaskSettingsWriter.explain`，任務已經發布時是 `409 TASK_NOT_DRAFT`。不說成缺欄位、缺值或平台錯誤                                       |
 
 - 標記設定的預覽因此不會在換檔的瞬間說「這個任務還沒有資料集」：它會讀到新版本的第 1 筆。進入編輯的讀取也不會變成 `5xx`。不需要新的文字。
 - 這個檢查是一次主鍵查詢。它在讀完之後做，因為先檢查再讀，中間仍可能被刪。
 - `version_facts` 一句就讀完狀態與筆數，不會讀到一半。`BoundDatasetSource.binding` 在版本不是已定版時重看一次任務現在綁誰，不同就讀新的；所以概覽、設定與發布條件不會在那一瞬間寫 0 筆。任務詳情本來就在一個快照裡讀。
+
+### 哪些讀取函式要包
+
+規則：只要可能讀到草稿任務綁著的版本，就包在 `whole_version` 裡；只讀回合凍結版本的不包，因為那些版本永遠不會刪。這張名單寫在 `whole_version` 的說明裡。
+
+| `dataset.service` 的讀取函式                                                                                                                     | 包不包 | 理由                                                             |
+| :----------------------------------------------------------------------------------------------------------------------------------------------- | :----- | :--------------------------------------------------------------- |
+| `version_preview`、`first_public_record`、`kept_files`、`check_kept`、`check_version`、`usable_columns`、`version_lineage`、`version_item_count` | 包     | 讀任務現在綁著的版本                                             |
+| `version_item_ids`、`version_answer_gaps`                                                                                                        | 包     | 發布草稿任務時讀它綁著的版本；發布拿著任務的鎖，正常不會遇到換檔 |
+| `public_values`、`is_public_in_every_record`、#778 的 `version_column_facts`                                                                     | 不包   | 只給標記清單與標記作業用，讀的是回合凍結的版本                   |
+| `version_facts`                                                                                                                                  | 不包   | 一句就讀完狀態與筆數，狀態本身就是答案                           |
+
+`tests/lint/test_dataset_version_readers.py` 讀 `dataset.service` 轉出的每一個讀取函式：不是真的用了 `whole_version`，就是在「不包」的名單裡，兩邊都不是或兩邊都是就失敗。之後新增讀取函式的人因此一定要選一邊。
 
 ### 內容已刪除的版本給誰用都被拒絕（S41 (2)、規則 8）
 
@@ -183,17 +200,17 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 | 綁給任務                                  | 既有的 `sealed_version` 條件                                           | 沒有綁成，整個交易退回                                    |
 | 發布試標或正式標記                        | `version_facts` 的 `sealed` 是否，`BoundDatasetSource` 給 `not_sealed` | 既有的 `400 TASK_PUBLICATION_INVALID`（`datasetReady`）   |
 | 開後繼版本；加檔案、改分類、丟棄、定版    | 既有的狀態條件                                                         | 既有的 `DatasetDraftError`、`LookupError`；沒有端點會走到 |
-| 讀內容的每一個函式                        | `whole_version`                                                        | 上一張表                                                  |
+| 包在 `whole_version` 裡的函式             | `whole_version`                                                        | 見 §讀到一半，版本不見了                                  |
 | 計分、標記清單、標記作業、#778 的欄位事實 | 只讀回合凍結的版本，那些版本永遠不會刪                                 | 碰不到；直接拿這種版本去問計分的讀取，沒有任何列          |
 | 版本號往下編                              | `newest` 算全部的版本                                                  | 不改；S76 的第 3 版靠它                                   |
 
 ## 稽核與執行紀錄
 
-| 項目         | 內容                                                                                                                                                                                                            |
-| :----------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 稽核         | 動作 `dataset_version.content_deleted`，對象 `dataset_version`，一定帶任務，操作者是系統；`details` 只有 `version_no`，不是個資。每個版本恰好一筆                                                               |
-| 換檔後的工作 | `datasetRemoval version=<uuid> outcome=deleted files=<數字>`；`outcome=kept`；失敗是 `outcome=failed reason=storage｜database｜timeout excType=<類別>`；送不進佇列是 `outcome=queue_unavailable excType=<類別>` |
-| 每日清理     | `datasetRemovalSweep deleted=<數字> kept=<數字> failed=<數字> complete=true｜false`，加上既有的 `dailyJob=` 行                                                                                                  |
+| 項目         | 內容                                                                                                                                                                                                                      |
+| :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 稽核         | 動作 `dataset_version.content_deleted`，對象 `dataset_version`，一定帶任務，操作者是系統；`details` 只有 `version_no`，不是個資。每個版本恰好一筆                                                                         |
+| 換檔後的工作 | `datasetRemoval version=<uuid> outcome=deleted files=<數字>`；`outcome=kept`；失敗是 `outcome=failed reason=storage｜database｜leftover｜timeout excType=<類別>`；送不進佇列是 `outcome=queue_unavailable excType=<類別>` |
+| 每日清理     | `datasetRemovalSweep deleted=<數字> kept=<數字> failed=<數字> complete=true｜false`，加上既有的 `dailyJob=` 行；`failed` 大於 0 時這一行是 `WARNING`，否則 `INFO`                                                         |
 
 - 不寫檔名、欄位名稱、任何值、摘要、路徑、物件編號、筆數與哪幾筆是測試集。
 - 失敗時在工作裡接住 `SQLAlchemyError`、`UploadStorageError` 與 `SoftTimeLimitExceeded`，只寫例外的類別名稱，不寫訊息也不帶 traceback；所以 Celery 自己也沒有東西可以印。
@@ -228,7 +245,7 @@ classDiagram
   class DatasetRemovalService {
     <<task service, 新, 同步 Session>>
     +remove(version_id UUID) RemovalOutcome
-    +sweep() RemovalSweepOutcome
+    +sweep(start UUID) RemovalSweepOutcome
   }
   class RereadWhenReplaced {
     <<task service 函式, 新>>
@@ -258,7 +275,7 @@ classDiagram
   }
   class ReplacedVersionService {
     <<dataset service, 新, 同步 Session>>
-    +candidates(after UUID | None, limit int) list~UUID~
+    +candidates(after UUID | None, through UUID | None, limit int) list~UUID~
     +delete_content(version_id UUID, now datetime) DiscardedFiles | None
   }
   class VersionUsage {
@@ -277,14 +294,16 @@ classDiagram
   class ReplacedVersionRepository {
     <<dataset repository, 新, 同步 Session>>
     +lock_dataset(version_id UUID) None
-    +replaced(usage VersionUsage, only UUID | None, after UUID | None, limit int) list~ReplacedVersion~
+    +replaced(usage VersionUsage, only UUID | None, after UUID | None, through UUID | None, limit int) list~ReplacedVersion~
     +file_references(dataset_id UUID, version_id UUID, inside bool) list~FileReference~
     +mark_deleted(version_id UUID, now datetime) None
     +delete_public(version_id UUID) None
+    +rows_left(version_id UUID) int
   }
   class PrivateItemEraser {
     <<dataset repository private_items.py, 新, 同步 Session>>
     +delete_all(version_id UUID) None
+    +rows_left(version_id UUID) int
   }
   class DatasetVersion {
     <<model, 改>>
@@ -328,12 +347,12 @@ classDiagram
 
 | 檔案（`backend/app/`）                                                                                                                                        | 異動                                                                                                                                                                                                                     |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `modules/task/service/dataset_removal.py`                                                                                                                     | 新。`DatasetRemovalService`（擁有交易：第 1 到 8 步的 commit 與 rollback、時間預算）、`DatasetRemovalSender`。後者照 `IaaScheduleService.dispatch` 的寫法在執行緒裡送出，接住 `QUEUE_ERRORS`，永遠不讓已經成功的換檔失敗 |
+| `modules/task/service/dataset_removal.py`                                                                                                                     | 新。`DatasetRemovalService`（擁有交易：第 1 到 9 步的 commit 與 rollback、時間預算）、`DatasetRemovalSender`。後者照 `IaaScheduleService.dispatch` 的寫法在執行緒裡送出，接住 `QUEUE_ERRORS`，永遠不讓已經成功的換檔失敗 |
 | `modules/task/service/dataset_rereading.py`                                                                                                                   | 新。`reread_when_replaced`                                                                                                                                                                                               |
 | `modules/task/repository/dataset_usage.py`                                                                                                                    | 新。兩個 `Select`：任務綁的版本（帶任務識別碼）、發布週期的版本                                                                                                                                                          |
 | `modules/task/tasks.py`、`worker.py`                                                                                                                          | `remove_replaced_dataset`（佇列 `default`，270／300 秒）與每日的 `remove_replaced_datasets`；`DAILY_JOBS` 加 `remove_replaced_datasets`                                                                                  |
 | `modules/task/service/` 的 `dataset_update`、`dataset_reading`、`dataset_lineage`、`dataset_sources`、`dataset_import_plan`、`settings_update`、`task_create` | 送出訊息；讀取與儲存遇到版本不見的處理                                                                                                                                                                                   |
-| `modules/dataset/service/replaced_versions.py`、`repository/replaced_versions.py`                                                                             | 新。第 2 到 6 步，不 commit、不碰檔案                                                                                                                                                                                    |
+| `modules/dataset/service/replaced_versions.py`、`repository/replaced_versions.py`                                                                             | 新。第 2 到 7 步，不 commit、不碰檔案                                                                                                                                                                                    |
 | `modules/dataset/service/whole_version.py`、`errors.py`                                                                                                       | 新的檢查點與 `DatasetVersionGoneError`（只有版本識別碼）                                                                                                                                                                 |
 | `modules/dataset/repository/private_items.py`                                                                                                                 | 加 `PrivateItemEraser`；刪除的語句與草稿的 `delete_all` 共用。它仍是唯一能 import 受保護 model 的檔案                                                                                                                    |
 | `modules/dataset/service/drafts.py`、`repository/drafts.py`                                                                                                   | 「扣掉別的版本還在用的檔案」與檔案參照的語句抽成兩邊共用的函式；`DiscardedFiles.delete` 的說明改成也能在 commit 之前用                                                                                                   |
@@ -380,7 +399,7 @@ sequenceDiagram
   D->>DB: 查：已定版、已換掉、沒有回合用過、沒有任務綁著
   D->>DB: 讀檔案參照，扣掉第 2 版還在用的
   D->>DB: 狀態改成 content_deleted（觸發器再查一次）
-  D->>DB: 刪受保護紀錄、項目、批次；一筆稽核
+  D->>DB: 刪受保護紀錄、項目、批次；再數一次都是 0；一筆稽核
   W->>F: 刪來源檔與證明文件
   W->>DB: COMMIT
 ```
@@ -427,12 +446,12 @@ sequenceDiagram
   participant F as UploadStorage
   participant DB
   B->>J: 每天一次，沒有參數
-  J->>S: sweep()
-  loop 還有版本，而且沒有超過 200 秒
-    S->>D: candidates(after, 100)
+  J->>S: sweep(隨機的識別碼)
+  loop 從起點做到底、再繞回起點，而且沒有超過 200 秒
+    S->>D: candidates(after, through, 100)
     D->>DB: 同一個查詢，不限定版本；ROLLBACK
     S->>D: delete_content(版本)
-    D->>DB: 鎖資料集、再查一次、改狀態、刪列、稽核
+    D->>DB: 鎖資料集、再查一次、改狀態、刪列、數到 0、稽核
     S->>F: 刪檔案
     alt 資料庫錯誤或檔案刪不掉
       S->>DB: ROLLBACK
@@ -458,7 +477,7 @@ sequenceDiagram
   W->>D: delete_content(第 1 版)
   D->>DB: 鎖資料集
   D->>DB: 第 1 版的檔案：甲、乙；其他版本的：甲、丙
-  D->>DB: 改狀態、刪第 1 版的列、稽核
+  D->>DB: 改狀態、刪第 1 版的列、數到 0、稽核
   D-->>W: 要刪的只有乙
   W->>F: delete(乙)；甲不碰，乙和甲同一次上傳也只刪乙
   W->>DB: COMMIT
@@ -546,7 +565,7 @@ sequenceDiagram
 
 **步驟（兩種資料庫）**：先寫入一次（不改任何列）讓 SQLite 真的開啟交易 → 拿掉版本的觸發器 → 加兩欄 → 補值 → PostgreSQL 先跑完延後的檢查（和 `a7c3e5190b42` 相同） → 改限制 → 換觸發器 → 加索引 → 檢查。
 
-**接在誰後面**：今晚有三個 revision 都從 `a7d3e5f1b208` 出發。本單最後合併，實作時把 `down_revision` 改成當時的 head，docstring 的 `Revises` 一起改，確認 `alembic heads` 只有一個。其他內容不必改：#774 只動操作歷程那張表，#778 只用 `ADD COLUMN` 在批次加一欄，都沒有碰 `dataset_version` 的定義文字；觸發器不列欄位名稱。要跟著改的是測試：各個降版測試的步數與目標，以及降到 #774 之前要先用它的 `empty_history`。
+**接在誰後面**：今晚有三個 revision 都從 `a7d3e5f1b208` 出發。本單最後合併，實作時把 `down_revision` 改成當時的 head，docstring 的 `Revises` 一起改，確認 `alembic heads` 只有一個。其他內容不必改：#774 只動操作歷程那張表，#778 只用 `ADD COLUMN` 在批次加一欄，都沒有碰 `dataset_version` 的定義文字；觸發器不列欄位名稱。#778 也改寫了主規格「後繼版本是自己的完整快照」那一條，本單的 delta 從它合併之後的條文開始。要跟著改的是測試：各個降版測試的步數與目標，以及降到 #774 之前要先用它的 `empty_history`。
 
 ## 給使用者的介面說明
 
@@ -581,18 +600,19 @@ sequenceDiagram
 | 05-03-S76          | 同檔 `::test_only_the_record_of_the_version_stays`，逐欄比對版本列，再換一次得到第 3 版（漏清任一個摘要欄；版本號跳過已刪除的）                                                 |
 | 05-03-S41 (2)      | `integration/task/test_deleted_version_refused.py::test_a_deleted_version_can_neither_be_bound_nor_published`（把任一處的條件放寬成「不是草稿」）                               |
 
-| 主題         | 檔案                                                                                                                                                           | 看什麼                                                                                                                                                                                                                      |
-| :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 資料庫的例外 | `integration/dataset/test_content_deleted_protection.py`                                                                                                       | 唯一放行的改變；多改任何一欄、有任務綁著、有關閉的週期、從草稿直接轉、直接新增、轉回去、刪版本列、`TRUNCATE`、取代寫入、只刪底下的列，全部拒絕                                                                              |
-| 等候中的引用 | `integration/dataset/test_content_deleted_races.py`（只有 PostgreSQL）                                                                                         | 另一個交易正要指向這個版本時，改狀態要等它，成立就拒絕                                                                                                                                                                      |
-| 同時發生     | `integration/task/test_replaced_version_removal_races.py`                                                                                                      | 兩個刪除同時；刪除與下一次換檔同時，共用的檔案留著；刪除與發布同時                                                                                                                                                          |
-| 失敗         | `integration/task/test_replaced_version_removal_failures.py`                                                                                                   | 每一個寫入點與 commit 各失敗一次、第二個檔案刪不掉、佇列收不下；每一次之後版本仍是已定版、換檔仍是 `200`，再跑一次就完成，稽核只有一筆                                                                                      |
-| 讀到一半     | `integration/task/test_task_dataset_reading_races.py`                                                                                                          | 以 `Pause` 停在讀取中間，做完換檔與刪除再放行：`::test_the_label_preview_reads_the_new_version`、`::test_editing_reads_the_new_version`、`::test_the_lineage_reads_the_new_version` 都是 `200` 與新版本；試算與儲存是 `409` |
-| 升級         | `integration/test_dataset_version_removal_migration.py`                                                                                                        | 有已定版的版本、批次、任務與週期指著它時，升、降、再升；定義與列和原本相同；補值的三個來源；有「內容已刪除」時拒絕降版；定義文字不是預期的樣子時停下且沒有改動；模型和資料庫沒有差異                                        |
-| 外露         | `integration/test_dataset_leak_scan.py`                                                                                                                        | 見 §權限檢查點                                                                                                                                                                                                              |
-| 純邏輯       | `unit/task/test_dataset_removal.py`                                                                                                                            | 紀錄的固定格式、時間預算、一個失敗接著做下一個、送出失敗只有一行                                                                                                                                                            |
-| 登記         | `unit/test_audit_registry.py`、`unit/test_worker_assembly.py`、`unit/test_check_constraints_match_migrations.py`、`unit/test_module_independence_exemption.py` | 新的動作、每日工作、CHECK 文字、兩條 `ignore_imports`                                                                                                                                                                       |
-| 手動量       | 沿用 dataset-import D9 的方式                                                                                                                                  | 接近 400 MB、`task_run_item` 100,000 列：Lite 層不超過 50 秒、正式層不超過 60 秒；期間讀取照常                                                                                                                              |
+| 主題           | 檔案                                                                                                                                                           | 看什麼                                                                                                                                                                                                                      |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 資料庫的例外   | `integration/dataset/test_content_deleted_protection.py`                                                                                                       | 唯一放行的改變；多改任何一欄、四個條件各缺一個（還沒被換掉、綁定的是另一個資料集、還綁著、只剩已關閉的週期）、從草稿直接轉、直接新增、轉回去、刪版本列、`TRUNCATE`、取代寫入、只刪底下的列，全部拒絕                        |
+| 等候中的引用   | `integration/dataset/test_content_deleted_races.py`（只有 PostgreSQL）                                                                                         | 另一個交易正要指向這個版本時，改狀態要等它，成立就拒絕                                                                                                                                                                      |
+| 同時發生       | `integration/task/test_replaced_version_removal_races.py`                                                                                                      | 兩個刪除同時；刪除與下一次換檔同時，共用的檔案留著；刪除與發布同時                                                                                                                                                          |
+| 失敗           | `integration/task/test_replaced_version_removal_failures.py`                                                                                                   | 每一個寫入點與 commit 各失敗一次、第二個檔案刪不掉、佇列收不下、故意漏刪一張表（`::test_a_forgotten_row_undoes_the_removal`）；每一次之後版本仍是已定版、換檔仍是 `200`，再跑一次就完成，稽核只有一筆                       |
+| 讀到一半       | `integration/task/test_task_dataset_reading_races.py`                                                                                                          | 以 `Pause` 停在讀取中間，做完換檔與刪除再放行：`::test_the_label_preview_reads_the_new_version`、`::test_editing_reads_the_new_version`、`::test_the_lineage_reads_the_new_version` 都是 `200` 與新版本；試算與儲存是 `409` |
+| 升級           | `integration/test_dataset_version_removal_migration.py`                                                                                                        | 有已定版的版本、批次、任務與週期指著它時，升、降、再升；定義與列和原本相同；補值的三個來源；有「內容已刪除」時拒絕降版；定義文字不是預期的樣子時停下且沒有改動；模型和資料庫沒有差異                                        |
+| 外露           | `integration/test_dataset_leak_scan.py`                                                                                                                        | 見 §權限檢查點                                                                                                                                                                                                              |
+| 讀取函式的名單 | `lint/test_dataset_version_readers.py`                                                                                                                         | 見 §哪些讀取函式要包                                                                                                                                                                                                        |
+| 純邏輯         | `unit/task/test_dataset_removal.py`                                                                                                                            | 紀錄的固定格式與 `WARNING`、時間預算、固定起點時繞一圈而且每個版本只做一次、一個失敗接著做下一個、送出失敗只有一行                                                                                                          |
+| 登記           | `unit/test_audit_registry.py`、`unit/test_worker_assembly.py`、`unit/test_check_constraints_match_migrations.py`、`unit/test_module_independence_exemption.py` | 新的動作、每日工作、CHECK 文字、兩條 `ignore_imports`                                                                                                                                                                       |
+| 手動量         | 沿用 dataset-import D9 的方式                                                                                                                                  | 接近 400 MB、`task_run_item` 100,000 列：Lite 層不超過 50 秒、正式層不超過 60 秒；期間讀取照常                                                                                                                              |
 
 直接寫 `dataset_version` 列的測試輔助（`integration/dataset_rows.py`、`tests/support/` 與 `tests/factories/` 裡的）要多帶匯入的人。換檔的測試會多送一則訊息，沿用既有攔截背景訊息的工具，不連 Redis。清資料用 #774 的 `triggers_lifted`。
 
@@ -604,6 +624,8 @@ sequenceDiagram
 | `dataset-version`           | 定版後不能原地改；刪掉的資料讀不到、任務只能綁已定版          | 加上例外與第三個狀態                                       |
 | `task-dataset-replacement`  | 換檔後「第 1 版的項目、受保護內容與來源檔沒有改變」           | 只對有回合用過的版本成立；沒有用過的在換檔成功之後刪掉內容 |
 | `dataset-protected-content` | 「稽核恰好每個成功的版本一筆」                                | 每個成功的版本一筆定版，刪掉內容時再一筆                   |
+| `dataset-item-source`       | S41 現有的條文：只有已定版的版本能發布                        | 加上內容已刪除的那一種，一樣被拒絕                         |
+| `backend-code-boundaries`   | 模組互相呼叫的放行條數寫成固定數字                            | 加上本單的兩條                                             |
 | `database-migration`        | 只加新的情境                                                  | 有資料時的升降版、拒絕降版                                 |
 
 測試檔裡對應的斷言（`test_discarding.py`、`test_task_dataset_update.py`、`test_task_dataset_update_leaks.py`）一起改。

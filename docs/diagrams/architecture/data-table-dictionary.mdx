@@ -716,7 +716,7 @@ import PluginView from '@/components/PluginView.astro';
 | 每筆項目恰有一筆受保護紀錄 | **應用層** | 主鍵擋住第二筆；「至少一筆」由定版前的核對擋 |
 | 宣告的切分只有三個值 | **DB** | CHECK；同義寫法在匯入時換成這三個值 |
 | 審查結果與依據 | **DB** | CHECK：三選一、長度 1 到 500 |
-| 定版後整組不可變 | **DB** | 觸發器，兩種資料庫各一套：版本定版後，四張表（版本、批次、項目、受保護紀錄）的新增、更新與刪除都被拒絕，也不能直接新增一個已定版的版本。**唯一放行的改變**（規劃，由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 落地）是 `sealed` → `content_deleted`：同一次操作裡刪掉這個版本的批次、項目與受保護紀錄，把 `content_digest` 與 `digest_salt` 改成空的、寫入 `content_deleted_at`，其他欄都不變；沒有任務綁著它、也沒有發布週期指向它才放行，由觸發器自己查。`content_deleted` 的版本底下只准刪除；改完之後這一列又完全不能改。四張表的識別碼與所屬的父列不論定版與否都不能改，所以沒有東西能搬進或搬出。PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入（含以隱藏的 `rowid` 取代）也擋；PostgreSQL 會鎖住版本列，所以和定版同時寫也擋得住。SQLite 的 batch migration 重建這四張表時觸發器會跟著消失，重建的 migration 要重新建立 |
+| 定版後整組不可變 | **DB** | 觸發器，兩種資料庫各一套：版本定版後，四張表（版本、批次、項目、受保護紀錄）的新增、更新與刪除都被拒絕，也不能直接新增一個已定版的版本。**唯一放行的改變**（規劃，由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 落地）是 `sealed` → `content_deleted`：同一次操作裡刪掉這個版本的批次、項目與受保護紀錄，把 `content_digest` 與 `digest_salt` 改成空的、寫入 `content_deleted_at`，其他欄都不變；同一個資料集有版本號更大而且有任務綁著的版本、沒有任務綁著它、也沒有發布週期指向它才放行，由觸發器自己查。`content_deleted` 的版本底下只准刪除；改完之後這一列又完全不能改。四張表的識別碼與所屬的父列不論定版與否都不能改，所以沒有東西能搬進或搬出。PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入（含以隱藏的 `rowid` 取代）也擋；PostgreSQL 會鎖住版本列，所以和定版同時寫也擋得住。SQLite 的 batch migration 重建這四張表時觸發器會跟著消失，重建的 migration 要重新建立 |
 | 撤回欄位定版後只能從空值寫一次 | **應用層** | DB 無法表達「這兩欄只能從空值寫一次」 |
 | 撤回欄位的前提成對 | **DB** | 兩條 CHECK（**提案**）：撤回只發生在已定版的版本；沒有撤回時間就不能有撤回原因 |
 | 任務只能綁已定版的版本 | **應用層** | 綁定的更新帶「版本已定版」的條件；發布時再看一次 |
@@ -1689,7 +1689,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | 資料集版本刪除內容的條件與補值（規劃，待 Alembic 落地後校正）：觸發器放行 `sealed` → `content_deleted` 時自己確認沒有任務綁著、沒有發布週期指向；既有版本的 `imported_by_user_id` 找不到定版稽核時，依序用最後一個來源檔的審查人與資料集的建立者；`task_run_item` 加索引 `ix_task_run_item_dataset_item_id`；ER 同步，表、欄、單欄 FK 與限制的數目不變 | 放行的條件沒有寫；只寫由稽核補 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
+| 2026-12-23 | 資料集版本刪除內容的條件與補值（規劃，待 Alembic 落地後校正）：觸發器放行 `sealed` → `content_deleted` 時自己確認它已經被換掉、沒有任務綁著、沒有發布週期指向；既有版本的 `imported_by_user_id` 找不到定版稽核時，依序用最後一個來源檔的審查人與資料集的建立者；`task_run_item` 加索引 `ix_task_run_item_dataset_item_id`；ER 同步，表、欄、單欄 FK 與限制的數目不變 | 放行的條件沒有寫；只寫由稽核補 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 排除紀錄表已落地並依實作校正：`task_annotation_exclusion` 以 Alembic revision `a7d3e5f1b208`（接在 `a7c3e5190b42` 之後）只建這一張空表，五欄、唯一鍵與兩個 RESTRICT 外鍵、非空字串 CHECK 照字典，不改既有表、不寫資料；降版只刪這一張，已寫入的排除證據會遺失、被排除的名額變回未指派，所以有排除紀錄時不要降版；兩種資料庫同一句 `CREATE TABLE`；表、欄與單欄 FK 的數目不變 | 排除紀錄表的規劃標記 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | `run` 組兩個指向 `dataset` 組的 FK 已落地：寫在同一個 revision `a7c3e5190b42`，都是 RESTRICT；補上之前先清掉 Lite 層替身發布的回合，認不出來就停；表、欄與單欄 FK 的數目都不變 | 兩個 FK 的規劃標記；項目存在只由應用層確認 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
