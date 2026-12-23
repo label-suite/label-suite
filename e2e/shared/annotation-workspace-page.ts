@@ -17,10 +17,7 @@ export const WORKSPACE_PATH = "/annotation/annotation-workspace";
 export const READ_ONLY_NOTE = "目前只能閱讀題目，還不能作答。";
 export const GUIDELINE_TEXT = "先讀完整句，再判斷。\n同一句有兩種意思時，以主要的為準。";
 
-/**
- * What makes a question readable: `addDataset` writes the made-up sentences into the
- * column `text`, so it is the input, and the annotators have instructions.
- */
+/** What makes a question readable: one input column with a made-up sentence, and instructions. */
 export const READABLE: Partial<TaskPayload> = {
   fieldRoles: { text: "input", [OUTPUT_COLUMN]: "output" },
   annotatorGuidelineText: GUIDELINE_TEXT,

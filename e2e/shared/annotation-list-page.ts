@@ -16,10 +16,11 @@ import {
   SINGLE_OUTPUT,
   apiOrigin,
   createConfiguredTask,
+  createDatasetTask,
   dataOf,
   type TaskPayload,
 } from "./task-settings.ts";
-import { addDataset, runHelper, type TestTask } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 import { addTeam, publishRound, type Team, type TeamOptions } from "./trial-rounds.ts";
 
 export const LIST_PATH = "/annotation/annotation-list";
@@ -63,6 +64,30 @@ export interface PublishedTask {
   team: Team;
 }
 
+/** The marks a `marked` dataset has in its protected, its answer and its public columns. */
+export const DATASET_MARKS = {
+  protected: "PROTMARK-",
+  answer: "ANSWERMARK-",
+  public: "PUBMARK-",
+} as const;
+
+/** Creates a draft whose every record has a mark of its own in a public, a protected and an answer column. */
+function createMarkedTask(page: Page, payload: TaskPayload): Promise<TestTask> {
+  const records = Array.from({ length: payload.datasetRecordCount }, (_, index) => {
+    const n = String(index + 1);
+    const columns = Object.entries(payload.fieldRoles).map(([name, role]) => [
+      name,
+      role === "output" ? null : `${DATASET_MARKS.public}${n} 第 ${n} 句範例文字`,
+    ]);
+    return {
+      ...Object.fromEntries(columns),
+      pii_note: `${DATASET_MARKS.protected}${n}`,
+      kept_answer: `${DATASET_MARKS.answer}${n}`,
+    };
+  });
+  return createDatasetTask(page, payload, records, { answer: "kept_answer", other: "pii_note" });
+}
+
 /**
  * Creates a task with a dataset of `samples` items and a team, and publishes its
  * first trial round, as the project leader signed in on `leaderPage`. The round
@@ -76,12 +101,8 @@ export async function publishedTask(
   alsoAnnotating: readonly TestAccount[] = [],
   marked = false,
 ): Promise<PublishedTask> {
-  const task = await createConfiguredTask(leaderPage, {
-    ...SINGLE_OUTPUT,
-    ...payload,
-    samplingValue: samples,
-  });
-  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount, { marked });
+  const create = marked ? createMarkedTask : createConfiguredTask;
+  const task = await create(leaderPage, { ...SINGLE_OUTPUT, ...payload, samplingValue: samples });
   const people = await addTeam(leaderPage, task.id, team);
   // A person who annotates two tasks: added as an annotator before the round is published.
   if (alsoAnnotating.length > 0) {

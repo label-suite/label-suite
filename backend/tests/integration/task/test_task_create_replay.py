@@ -75,7 +75,12 @@ def _serve(
     ) -> TaskCreateService:
         root = request.app.state.settings.upload_storage_root
         return TaskCreateService(
-            db, storage=UploadStorage(root), rules=RULES, requests=repository(db), clock=clock
+            db,
+            storage=UploadStorage(root),
+            rules=RULES,
+            requests=repository(db),
+            datasets=request.app.state.dataset_import_service,
+            clock=clock,
         )
 
     # nosemgrep: label-suite-test-dependency-overrides -- T6 the clock and a failing write
@@ -106,7 +111,7 @@ async def test_the_same_content_again_returns_the_first_task(
     again = await send_create(member, files=FILES, key=key)
 
     assert _task_id(again, 200) == first
-    assert again.json()["data"] == {"taskId": first, "datasetRecordCount": None}
+    assert again.json()["data"] == {"taskId": first, "datasetRecordCount": 100}
     assert "location" not in again.headers
     assert await row_counts(account_db) == before
     assert sorted(p for p in (tmp_path / "uploads").rglob("*") if p.is_file()) == files

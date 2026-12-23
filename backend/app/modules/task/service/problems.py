@@ -39,7 +39,7 @@ PROBLEM_MESSAGES: dict[str, str] = {
     "single_selection_exceeded": "Allows only one output type in a single-choice category",
     "input_count_mismatch": "The input columns do not match the input type",
     "not_a_column": "Is not a column of the dataset",
-    "list_title_column": "The list-title column must stay in use and not be an output",
+    "list_title_column": "Without a role, only a column named id can be the list title",
     "role_not_allowed": "An output column cannot be used here",
     "too_few_records": "The dataset has too few records",
     "out_of_range": "Must be at least 1 and less than datasetRecordCount",
@@ -86,6 +86,11 @@ DATASET_PROBLEM_MESSAGES: dict[str, str] = {
     "unsupported_number": "A number cannot be stored",
     "unknown_split": "The data split is not one of the accepted spellings",
     "missing_value": "A column used as input or evidence has no value",
+    "dataset_required": "The task needs at least one source file",
+    "dataset_unchanged": "The source files are the same as before",
+    "unknown_source": "Is not a source file of the current dataset, or is out of order",
+    "row_source_fixed": "Cannot change while an imported file is kept",
+    "too_many_files": "The dataset has too many source files",
 }
 """The fixed English message of each rule code only a dataset reports."""
 

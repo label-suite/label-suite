@@ -4,32 +4,58 @@
 sends every operation of ``leak_calls.CALLS`` to it as one ``Person``.
 """
 
+import io
 import json
+import os
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
+from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
+from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
 from tests.factories.accounts import add_user
-from tests.factories.datasets import stored_items
+from tests.factories.datasets import CANARIES, stored_items
 from tests.support.browser import Browser
 from tests.support.leak_calls import CALLS, Target, operations
-from tests.support.leak_scan import Scan
-from tests.support.publications import ReadyTask
+from tests.support.leak_scan import Scan, marked_file
+from tests.support.publications import ReadyTask, add_team
+from tests.support.task_create import PDF, FilePart
+from tests.support.task_create_dataset import send_dataset
 from tests.support.task_list import user_id_of
 from tests.support.task_members import add_invitation
 
-__all__ = ["DOCUMENT", "PEOPLE", "Person", "Scene", "call_everything", "target_of"]
+__all__ = [
+    "DOCUMENT",
+    "PEOPLE",
+    "ROLES",
+    "Person",
+    "Scene",
+    "call_everything",
+    "leave_an_orphan",
+    "marked_task",
+    "shape_of",
+    "target_of",
+]
 
 DOCUMENT: dict[str, Any] = json.loads(
     (Path(__file__).parents[2] / "openapi.json").read_text(encoding="utf-8")
 )
 """The exported contract: the operations to call are read from it."""
+
+
+_ATTACHMENT: FilePart = ("annotatorAttachments", "guide.pdf", PDF)
+_UNUSED = [CANARIES[f"{kind}_column"] for kind in ("answer", "split", "other")]
+ROLES = {"text": "input", **dict.fromkeys(_UNUSED, "unused")}
+"""The roles of a marked file's columns: the text is shown, the protected ones are not used."""
 
 
 @dataclass(frozen=True)
@@ -63,6 +89,24 @@ PEOPLE = {
     "super admin": Person(system="super_admin"),
 }
 """Every kind of caller the scan is run as."""
+
+
+async def marked_task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
+    """Create a task with its dataset, two annotators and a spare one, and a review roster."""
+    created = await send_dataset(
+        owner, [marked_file(5, missing)], fieldRoles=ROLES, attachments=[_ATTACHMENT]
+    )
+    assert created.status_code == 201, created.text
+    task_id = uuid.UUID(created.json()["data"]["taskId"])
+    team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
+    return ReadyTask(task_id, owner, team, roster)
+
+
+def shape_of(value: Any) -> Any:
+    """Return the keys of a body at every depth, without its values."""
+    if isinstance(value, dict):
+        return {name: shape_of(child) for name, child in value.items()}
+    return [shape_of(child) for child in value[:1]] if isinstance(value, list) else None
 
 
 async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID:
@@ -133,3 +177,15 @@ async def call_everything(scan: Scan, ready: Target, short: Target) -> str:
     for operation in writes[last:]:
         await scan.call(operation, ready, await CALLS[operation.id](ready))
     return refused
+
+
+def leave_an_orphan(root: Path) -> None:
+    """Store a marked file no batch refers to, and age every stored file by a day and an hour."""
+    batch = UploadStorage(root).begin(UploadScope(SOURCE_NAMESPACE, uuid.uuid4().hex))
+    anything = UploadPolicy(4096, {".json": "application/json"}, lambda _stream, _type: True)
+    batch.stage(io.BytesIO(marked_file().content), marked_file().name, anything)
+    batch.publish()
+    moment = (utc_now() - timedelta(hours=25)).timestamp()
+    namespace = root / SOURCE_NAMESPACE
+    for path in (*sorted(namespace.rglob("*"), reverse=True), namespace):
+        os.utime(path, (moment, moment))

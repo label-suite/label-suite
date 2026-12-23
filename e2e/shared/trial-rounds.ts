@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
  * published and sent back to draft, through the API with the project leader's
- * session, from a dataset the application's own import made (`addDataset`). Only
- * what nothing can do yet is written into the database by shared/task_db.py:
- * submitting, reassigning and excluding work, ending a round with its IAA status (until #781),
- * and a pool the settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
+ * session, from a dataset the create request itself carried. Only what nothing
+ * can do yet is written into the database by shared/task_db.py: submitting,
+ * reassigning and excluding work, ending a round with its IAA status (until #781), and a pool the
+ * settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -26,7 +26,7 @@ import {
   settingsApi,
   type TaskPayload,
 } from "./task-settings.ts";
-import { addDataset, runHelper, type TestTask } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 
 /** How far a finished round's IAA is; the values of `computed` are made up. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
@@ -297,7 +297,6 @@ export async function createReadyTask(
   team: TeamOptions = {},
 ): Promise<TestTask> {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
-  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount);
   await addTeam(page, task.id, team);
   return task;
 }

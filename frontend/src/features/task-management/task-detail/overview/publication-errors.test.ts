@@ -76,6 +76,41 @@ describe("classifyPublicationError", () => {
     });
   });
 
+  it("groups the records without an answer by file, in the platform's order, and leaves the readiness out", () => {
+    const failure = classifyPublicationError(
+      invalid(
+        refusal("dataset_not_ready"),
+        refusal("missing_answer_total", "dataset.missingAnswerTotal.60"),
+        refusal("missing_answer", "dataset.files.1.records.3"),
+        refusal("missing_answer", "dataset.files.1.records.12"),
+        refusal("missing_answer", "dataset.files.2.records.1"),
+      ),
+    );
+
+    expect(failure).toEqual({
+      kind: "refused",
+      notes: [],
+      conditions: [],
+      missingAnswers: {
+        total: 60,
+        files: [
+          { ordinal: 1, rows: [3, 12] },
+          { ordinal: 2, rows: [1] },
+        ],
+      },
+    });
+    // The card says it, so there is no notice besides; another condition still has one.
+    expect(publicationNotice(failure, "dry_run", draftOverview(), zhText)).toBeNull();
+    const both = invalid(
+      refusal("missing_answer_total", "dataset.missingAnswerTotal.1"),
+      refusal("annotators_short"),
+    );
+    const short = draftOverview({
+      publications: [draftOption({ annotators: { met: false, actual: 2 } })],
+    });
+    expect(notice(both, "dry_run", short)).toMatchObject({ variant: "error" });
+  });
+
   it.each([
     ["an unknown code only", invalid(refusal("from_the_future"))],
     ["no item at all", http(400, "TASK_PUBLICATION_INVALID")],

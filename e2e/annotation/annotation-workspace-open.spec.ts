@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  DATASET_MARKS,
   DESKTOP,
   NOT_FOUND_TITLE,
   infoCard,
@@ -41,7 +42,7 @@ import { recordApiRequests } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { member } from "../shared/task-list-page.ts";
-import { DATASET_MARKS, createTask } from "../shared/tasks.ts";
+import { createTask } from "../shared/tasks.ts";
 import {
   excludeItems,
   finishRound,
@@ -362,7 +363,8 @@ test("標記員拿不到受保護的內容: the public mark is on the screen, th
     "a response": (await Promise.all(bodies)).join("\n"),
   };
   expect(bodies.length).toBeGreaterThanOrEqual(3);
-  for (const mark of [DATASET_MARKS.protected, DATASET_MARKS.answer, "pii_note", "answer_gold"]) {
+  const kept = ["pii_note", "kept_answer", "answer_gold"];
+  for (const mark of [DATASET_MARKS.protected, DATASET_MARKS.answer, ...kept]) {
     for (const [where, text] of Object.entries(places)) {
       expect(text, `${mark} in ${where}`).not.toContain(mark);
     }

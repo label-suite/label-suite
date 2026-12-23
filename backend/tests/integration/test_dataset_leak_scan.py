@@ -13,12 +13,10 @@ PostgreSQL's own log is checked by ``scripts/check-dataset-db-log.sh``.
 import io
 import json
 import logging
-import os
 import tempfile
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import replace
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -30,19 +28,17 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.celery_app import create_celery_app
-from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset import tasks as dataset_tasks
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
-from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
 from tests.support.annotation_list import set_task
-from tests.support.browser import Browser
+from tests.support.dataset_change import Draft
 from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
 from tests.support.leak_scan import (
+    FILE_NAME,
     Scan,
     Watch,
     found_in,
@@ -51,17 +47,22 @@ from tests.support.leak_scan import (
     secrets_of,
     worker_messages,
 )
-from tests.support.leak_scene import DOCUMENT, PEOPLE, Scene, call_everything, target_of
+from tests.support.leak_scene import (
+    DOCUMENT,
+    PEOPLE,
+    ROLES,
+    Scene,
+    call_everything,
+    leave_an_orphan,
+    marked_task,
+    shape_of,
+    target_of,
+)
 from tests.support.publications import ReadyTask, add_team, published, send_publication
-from tests.support.task_create import PDF, FilePart
 from tests.support.task_create_dataset import send_dataset
 from tests.support.task_list import Role, sign_in
 
 pytestmark = pytest.mark.integration
-
-ATTACHMENT: FilePart = ("annotatorAttachments", "guide.pdf", PDF)
-UNUSED = [CANARIES[f"{kind}_column"] for kind in ("answer", "split", "other")]
-ROLES = {"text": "input", **dict.fromkeys(UNUSED, "unused")}
 
 
 @pytest.fixture
@@ -109,21 +110,10 @@ def watch(
         yield Watch(app.state.engine.sync_engine, db, spool, log, caplog, messages)
 
 
-async def _task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
-    """Create a task with its dataset, two annotators and a spare one, and a review roster."""
-    created = await send_dataset(
-        owner, [marked_file(5, missing)], fieldRoles=ROLES, attachments=[ATTACHMENT]
-    )
-    assert created.status_code == 201, created.text
-    task_id = uuid.UUID(created.json()["data"]["taskId"])
-    team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
-    return ReadyTask(task_id, owner, team, roster)
-
-
 @pytest.fixture
 async def scene(http: httpx.AsyncClient, db: AsyncSession) -> Scene:
     owner = await sign_in(http, db, "owner@example.com")
-    return Scene(owner, await _task(owner, db), await _task(owner, db, missing=[2, 4]))
+    return Scene(owner, await marked_task(owner, db), await marked_task(owner, db, missing=[2, 4]))
 
 
 # --- 每一個操作都要有呼叫方式 -----------------------------------------------------------
@@ -224,6 +214,51 @@ async def test_a_canary_outside_the_responses_is_named_with_its_place(watch: Wat
     assert await watch.leaks() == ["log: basis", "worker: other", "left behind: kept.tmp"]
 
 
+@pytest.mark.parametrize(
+    ("operation_id", "said_too_much", "leaks"),
+    [
+        ("getTask", FILE_NAME, ["file name", "SOURCE-NAME"]),
+        ("getTaskLabelPreview", FILE_NAME, ["file name", "SOURCE-NAME"]),
+        ("getTaskDataset", CANARIES["other"], ["other"]),
+        ("getTaskDataset", CANARIES["answer_column"], ["answer_column"]),
+        ("getTaskDataset", "source_name", ["source_name"]),
+    ],
+    ids=[
+        "the-name-elsewhere",
+        "the-name-in-the-preview",
+        "a-value",
+        "a-column",
+        "a-word-that-hints",
+    ],
+)
+async def test_the_file_name_excuses_nothing_else(
+    http: httpx.AsyncClient,
+    db: AsyncSession,
+    scene: Scene,
+    watch: Watch,
+    operation_id: str,
+    said_too_much: str,
+    leaks: list[str],
+) -> None:
+    """The dataset read may tell the file's name and nothing more; no other read may."""
+    [operation] = [each for each in operations(DOCUMENT) if each.id == operation_id]
+    target = await target_of(db, scene.ready, "owner@example.com")
+    clean = Scan(scene.owner, db, watch.engine)
+    assert FILE_NAME in await clean.call(
+        next(each for each in operations(DOCUMENT) if each.id == "getTaskDataset"), target, {}
+    )
+    assert clean.leaks == []
+
+    async def give_away(response: httpx.Response) -> None:
+        response.headers["X-Trace"] = said_too_much
+
+    http.event_hooks["response"].append(give_away)
+    scan = Scan(scene.owner, db, watch.engine)
+    await scan.call(operation, target, {})
+
+    assert scan.leaks == [f"{operation_id}: {leak}" for leak in leaks]
+
+
 # --- 六種人對每一個操作各呼叫一次 -------------------------------------------------------
 
 
@@ -265,14 +300,46 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
         assert not found_in(refused, {})
 
 
+SIZE = 1_357_913
+"""The size of a changed file: seven digits that no other number of an answer has."""
+
+
+@pytest.mark.parametrize("kind", ["reviewer", "annotator"])
+async def test_a_member_learns_nothing_of_a_changed_dataset(
+    http: httpx.AsyncClient,
+    db: AsyncSession,
+    matrix_db: AsyncEngine,
+    scene: Scene,
+    watch: Watch,
+    kind: str,
+) -> None:
+    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; items are
+    #1279 and #1228, prefilled labels #778, the lists #1338 and the results #1258)."""
+    person, file = PEOPLE[kind], marked_file(5)
+    larger = replace(file, content=file.content.ljust(SIZE))
+    changed = await Draft(scene.owner, scene.ready.id).replace([1], [larger], fieldRoles=ROLES)
+    assert changed.status_code == 200, changed.text
+    email = "caller@example.com"
+    roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
+    caller = await sign_in(http, db, email, *roles)
+    ready, short = [await target_of(db, task, email) for task in (scene.ready, scene.short)]
+    scan = Scan(caller, db, watch.engine, secrets={"file size": str(SIZE)})
+
+    detail = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}/task-settings-detail")
+    await call_everything(scan, ready, short)
+
+    assert scan.leaks == []
+    assert await watch.leaks() == []
+    if kind == "reviewer":
+        data = detail.json()["data"]
+        assert data["fieldRoles"] == {"text": "input"}
+        assert data["fieldOrder"] == ["text"]
+        assert found_in(said(detail), await secrets_of(db)) == []
+    else:
+        assert detail.status_code == 403
+
+
 # --- 標記員到得了的地方 -----------------------------------------------------------------
-
-
-def _shape(value: Any) -> Any:
-    """Return the keys of a body at every depth, without its values."""
-    if isinstance(value, dict):
-        return {name: _shape(child) for name, child in value.items()}
-    return [_shape(child) for child in value[:1]] if isinstance(value, list) else None
 
 
 async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
@@ -292,7 +359,7 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     for path in ("/api/v1/tasks", "/api/v1/dashboard-entry-access"):
         seen, usual = [await each.request("GET", path) for each in (caller, other)]
         assert (seen.status_code, usual.status_code) == (200, 200)
-        assert _shape(seen.json()["data"]) == _shape(usual.json()["data"])
+        assert shape_of(seen.json()["data"]) == shape_of(usual.json()["data"])
         assert found_in(said(seen), secrets) == []
     for name in ("", "/task-overview", "/task-settings-detail", "/task-dataset-lineage"):
         refused = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}{name}")
@@ -344,7 +411,7 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
         [field] = told["getAnnotationWorkspaceItem"]["fields"]
         assert field["text"]
         assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == field["text"]
-        shapes.append(_shape(told))
+        shapes.append(shape_of(told))
 
     assert shapes[0] == shapes[1]
     assert await watch.leaks() == []
@@ -393,18 +460,6 @@ def _failing_write(engine: Engine) -> Callable[[], None]:
     return lambda: event.remove(engine, "before_cursor_execute", fail)
 
 
-def _leave_an_orphan(root: Path) -> None:
-    """Store a marked file no batch refers to, and age every stored file by a day and an hour."""
-    batch = UploadStorage(root).begin(UploadScope(SOURCE_NAMESPACE, uuid.uuid4().hex))
-    anything = UploadPolicy(4096, {".json": "application/json"}, lambda _stream, _type: True)
-    batch.stage(io.BytesIO(marked_file().content), marked_file().name, anything)
-    batch.publish()
-    moment = (utc_now() - timedelta(hours=25)).timestamp()
-    namespace = root / SOURCE_NAMESPACE
-    for path in (*sorted(namespace.rglob("*"), reverse=True), namespace):
-        os.utime(path, (moment, moment))
-
-
 async def test_no_record_of_any_outcome_holds_protected_content(
     app: FastAPI, scene: Scene, watch: Watch
 ) -> None:
@@ -419,7 +474,7 @@ async def test_no_record_of_any_outcome_holds_protected_content(
     restore()
     await published(scene.ready)
     blocked = await send_publication(owner, scene.short.id)
-    _leave_an_orphan(settings.upload_storage_root)
+    leave_an_orphan(settings.upload_storage_root)
     worker = create_celery_app(settings)
     try:
         worker.tasks[dataset_tasks.SWEEP_ORPHAN_DATASET_FILES].apply(throw=True)

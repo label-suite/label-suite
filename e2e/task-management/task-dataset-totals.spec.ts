@@ -11,12 +11,7 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { metrics, nextStep, openDetail, overview } from "../shared/task-detail-page.ts";
 import { DESKTOP, member } from "../shared/task-list-page.ts";
-import {
-  OUTPUT_COLUMN,
-  SINGLE_OUTPUT,
-  createConfiguredTask,
-  createDatasetTask,
-} from "../shared/task-settings.ts";
+import { OUTPUT_COLUMN, SINGLE_OUTPUT, createDatasetTask } from "../shared/task-settings.ts";
 import { addTeam, finishRound, publishRound } from "../shared/trial-rounds.ts";
 import type { TestTask } from "../shared/tasks.ts";
 
@@ -46,9 +41,7 @@ async function leaderWithDataset(page: Page, samplingValue: number): Promise<Tes
   return task;
 }
 
-test("[03-03-S56] 草稿任務的概覽: the dataset's own total, no round yet, and a form without a dataset shows a dash", async ({
-  page,
-}) => {
+test("[03-03-S56] 草稿任務的概覽: the dataset's own total, no round yet", async ({ page }) => {
   const task = await leaderWithDataset(page, 20);
   await openDetail(page, task.id, task.name);
 
@@ -57,12 +50,6 @@ test("[03-03-S56] 草稿任務的概覽: the dataset's own total, no round yet, 
   await expect(page.getByTestId("sample-pool-legend-item")).toHaveText(["總筆數 100 筆"]);
   await expect(page.getByTestId("sample-pool-segment")).toHaveCount(1);
   await expect(overview(page).getByRole("table")).toHaveCount(0);
-
-  const oldForm = await createConfiguredTask(page, SINGLE_OUTPUT);
-  await openDetail(page, oldForm.id, oldForm.name);
-
-  expect(await metricValues(page)).toEqual(["—", "—", "—", "—"]);
-  await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
 });
 
 test("[03-03-S18] 已用試標顯示成分數: R1 of 20 records out of the dataset's 100", async ({

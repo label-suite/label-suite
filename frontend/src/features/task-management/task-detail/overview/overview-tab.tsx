@@ -41,7 +41,7 @@ export interface OverviewTabProps {
 /** Props of {@link OverviewContent}. */
 interface OverviewContentProps extends Pick<
   NextStepCardProps,
-  "sending" | "onPublish" | "onLifecycle"
+  "missingAnswers" | "sending" | "onPublish" | "onLifecycle"
 > {
   /** The overview, once read. */
   overview: TaskOverviewData;
@@ -117,6 +117,7 @@ export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: Ov
       {overview === null ? null : (
         <OverviewContent
           overview={overview}
+          missingAnswers={flow.missingAnswers}
           sending={sending}
           onPublish={flow.start}
           onLifecycle={lifecycle.start}

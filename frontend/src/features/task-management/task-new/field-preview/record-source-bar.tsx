@@ -18,6 +18,8 @@ export interface RecordSourceBarProps {
   current: string | null;
   /** Chooses a source by key. */
   onSourceChange: (key: string) => void;
+  /** Why the source cannot be changed, which disables the select; null when it can. */
+  sourceNote?: string | null;
   /** Read files with no records under the chosen source. */
   filesWithoutRecords: readonly string[];
   /** No records found, or too few, as a sentence: the row's last line. */
@@ -83,7 +85,8 @@ function ListTitleRow({ options, listTitle, onChange }: ListTitleRowProps) {
 /**
  * The record source row above the table (ui-design §欄位預覽區 資料列來源列;
  * spec 03-02 §資料列來源, §清單標題 第 1–4、9 條; Q1): the source select with
- * the candidate count, then the list title select and its fall-back notice,
+ * the candidate count, disabled with its reason below when imported files fix
+ * it (spec 03-03 §基本資料 第 17 條), then the list title select and its fall-back notice,
  * then no-records or too-few in red and per-file warnings for files without
  * records under the source.
  */
@@ -91,11 +94,20 @@ export function RecordSourceBar(props: RecordSourceBarProps) {
   const { t } = useTranslation("taskNew");
   const sourceId = useId();
   const messageId = useId();
+  const noteId = useId();
+  const { sourceNote = null } = props;
+  const describedBy = [
+    ...(sourceNote === null ? [] : [noteId]),
+    ...(props.message === null ? [] : [messageId]),
+  ].join(" ");
   const { candidates, current, message, listTitleOptions, listTitle } = props;
   const currentLabel = candidates.find((candidate) => candidate.key === current);
 
   return (
-    <div className="flex flex-col gap-(--space-sm) rounded-md border border-border bg-surface-subtle p-(--space-md) text-(length:--text-caption)">
+    <div
+      data-testid="record-source-bar"
+      className="flex flex-col gap-(--space-sm) rounded-md border border-border bg-surface-subtle p-(--space-md) text-(length:--text-caption)"
+    >
       <div className="flex flex-wrap items-center gap-(--space-sm)">
         <Database aria-hidden="true" className="size-4 text-muted-foreground" />
         <label htmlFor={sourceId} className="font-medium text-foreground">
@@ -105,8 +117,8 @@ export function RecordSourceBar(props: RecordSourceBarProps) {
           <NativeSelect
             id={sourceId}
             value={current ?? ""}
-            disabled={candidates.length < 2}
-            aria-describedby={message === null ? undefined : messageId}
+            disabled={sourceNote !== null || candidates.length < 2}
+            aria-describedby={describedBy === "" ? undefined : describedBy}
             wrapperClassName="max-w-full"
             onChange={(event) => {
               props.onSourceChange(event.target.value);
@@ -128,6 +140,11 @@ export function RecordSourceBar(props: RecordSourceBarProps) {
           </span>
         ) : null}
       </div>
+      {sourceNote === null ? null : (
+        <p id={noteId} className="text-(length:--text-label) text-muted-foreground">
+          {sourceNote}
+        </p>
+      )}
       {listTitleOptions === null ? null : (
         <ListTitleRow
           options={listTitleOptions}

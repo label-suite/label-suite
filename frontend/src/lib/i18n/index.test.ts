@@ -132,10 +132,10 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
     const instance = mod.initI18n();
 
     expect(instance.t("subtitle", { ns: "taskNew", lng: "zh-TW" })).toBe(
-      "依序完成四個步驟以建立標記任務",
+      "依序完成五個步驟以建立標記任務",
     );
     expect(instance.t("subtitle", { ns: "taskNew", lng: "en" })).toBe(
-      "Complete four steps to create an annotation task",
+      "Complete five steps to create an annotation task",
     );
     expect(instance.t("leave.title", { ns: "taskNew", lng: "zh-TW" })).toBe("離開此頁面？");
     expect(instance.t("leave.title", { ns: "taskNew", lng: "en" })).toBe("Leave this page?");

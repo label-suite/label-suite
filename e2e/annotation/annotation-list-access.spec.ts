@@ -9,6 +9,7 @@
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import {
+  DATASET_MARKS,
   DESKTOP,
   EMPTY_PICKER_TITLE,
   ENTRY_QUERY,
@@ -27,7 +28,7 @@ import {
   trail,
 } from "../shared/annotation-list-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
-import { DATASET_MARKS, createTask, setTaskMember } from "../shared/tasks.ts";
+import { createTask, setTaskMember } from "../shared/tasks.ts";
 import { submitWork } from "../shared/trial-rounds.ts";
 
 /** A mark in the other annotator's answer. */

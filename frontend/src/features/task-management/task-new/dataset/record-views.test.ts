@@ -117,6 +117,35 @@ describe("shapeRow", () => {
   });
 });
 
+describe("a sub-field named like something every object has", () => {
+  it("reads only what a turn itself holds, never the object's built-in", () => {
+    const turns: unknown[] = [{ text: "hi", constructor: "x", toString: "y" }, { text: "yo" }];
+
+    const shape = new Map(new Map(shapeRow({ turns })).get("turns")?.keys);
+    const joined = new Map(new Map(titleRow({ turns }).cells).get("turns")?.turns);
+
+    // Only the first turn has them, so they are not a text of every turn, but may be empty.
+    const absentOnce = { text: false, turnId: false, scalar: true, filled: true };
+    expect(shape.get("constructor")).toEqual(absentOnce);
+    expect(shape.get("toString")).toEqual(absentOnce);
+    expect(shape.get("text")).toEqual({ text: true, turnId: true, scalar: true, filled: true });
+    expect(joined.get("constructor")).toBe("x");
+  });
+
+  it("does not take the built-in for a value that is filled", () => {
+    const shape = new Map(
+      new Map(shapeRow({ turns: [{ valueOf: null }, { text: "yo" }] })).get("turns")?.keys,
+    );
+
+    expect(shape.get("valueOf")).toEqual({
+      text: false,
+      turnId: false,
+      scalar: true,
+      filled: false,
+    });
+  });
+});
+
 describe("firstRecordView (the step-two preview's first record, design D4)", () => {
   it("keeps 500 characters of an 800-character string, with its length and truncated", () => {
     const view = firstRecordView({ text: "a".repeat(800) }, ["text"]);

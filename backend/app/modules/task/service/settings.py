@@ -188,7 +188,7 @@ class TaskSettingsService:
             grant: A task-scoped grant (``task.detail.view`` or ``task.detail.edit``).
 
         Returns:
-            The eighteen fields of the allowlist.
+            The nineteen fields of the allowlist.
 
         Raises:
             NotFoundError: The task does not exist or was archived after the grant.
@@ -218,6 +218,7 @@ class TaskSettingsService:
             input_type=selection.input_type,
             output_types=list(selection.output_types),
             field_roles=_stored_roles(stored),
+            field_order=list(_stored_roles(stored)),
             list_title=stored.list_title,
             thread_fields=_thread(stored),
             config=stored.config(),

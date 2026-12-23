@@ -8,7 +8,6 @@ from app.modules.dataset.repository.answer_gaps import AnswerGapRepository
 from app.modules.dataset.repository.drafts import (
     DatasetDraftRepository,
     FileReference,
-    PublicRow,
     PublicUpdate,
 )
 from app.modules.dataset.repository.imports import DatasetImportRepository, ItemRow
@@ -19,6 +18,13 @@ from app.modules.dataset.repository.lineage import (
     VersionLineage,
 )
 from app.modules.dataset.repository.public_columns import PublicColumnRepository
+from app.modules.dataset.repository.public_contents import (
+    KeptBatch,
+    PublicBatch,
+    PublicContentRepository,
+    PublicRow,
+    SourceFacts,
+)
 from app.modules.dataset.repository.public_items import PublicItemRepository
 from app.modules.dataset.repository.stored_references import StoredReferenceRepository
 from app.modules.dataset.repository.versions import (
@@ -30,6 +36,10 @@ from app.modules.dataset.repository.versions import (
 )
 
 __all__ = [
+    "KeptBatch",
+    "PublicBatch",
+    "PublicContentRepository",
+    "SourceFacts",
     "AnswerGapRepository",
     "DatasetLineageRepository",
     "SourceLineage",

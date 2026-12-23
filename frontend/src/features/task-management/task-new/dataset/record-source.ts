@@ -27,7 +27,18 @@ export interface RecordSourceCandidate {
 }
 
 /** Why a file was kept out of the dataset. */
-export type DatasetBlockReason = "format" | "size" | "encoding" | "notJson" | "columns";
+export type DatasetBlockReason =
+  | "name"
+  | "format"
+  | "size"
+  | "files"
+  | "totalSize"
+  | "encoding"
+  | "notJson"
+  | "columnLimit"
+  | "recordSize"
+  | "columns"
+  | "records";
 
 /** What an appended file is checked against; null for the first file. */
 export interface AppendContext {
