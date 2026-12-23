@@ -21,8 +21,7 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.config import Settings
-from app.modules.dataset import prepared_import
-from app.modules.dataset.column_facts import ColumnFactsScan
+from app.modules.dataset.column_facts import ColumnFactsScan, stored_facts
 from tests.factories.datasets import SourceFile
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_prefills import (
@@ -146,28 +145,29 @@ def _with_one_more_key(told: Answers, tests: set[str]) -> Answers:
     }
 
 
-class _CountsTheAnswer(ColumnFactsScan):
-    """A wrong scan: it takes a record without an answer for one without a mood."""
-
-    def add(self, names: Sequence[str], values: Sequence[object]) -> None:
-        record = dict(zip(names, values, strict=True))
+def _facts_that_count_the_answer(file: SourceFile) -> dict[str, Any]:
+    """Return wrong facts: a record without an answer counts as one without a mood."""
+    scan = ColumnFactsScan(file.classification.public)
+    for record in json.loads(file.content):
         if record["gold"] is None:
             record["mood"] = None
-        super().add(list(record), list(record.values()))
+        scan.add(list(record), list(record.values()))
+    return stored_facts(scan.result())
 
 
 @pytest.mark.parametrize("wrong", [False, True], ids=["as it is", "counting the answer"])
 async def test_counting_a_protected_column_would_show(
-    app: FastAPI, migrated_engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch, wrong: bool
+    app: FastAPI, migrated_engine: AsyncEngine, wrong: bool
 ) -> None:
     """Scenario: 比對真的抓得到: facts that look at a protected column give it away."""
-    if wrong:
-        monkeypatch.setattr(prepared_import, "ColumnFactsScan", _CountsTheAnswer)
     config, _ = TASKS["prefilled"]
     answers = []
     for missing in ((), (1,)):
         file = _file(marked=True, without_answer=missing)
-        async with annotation_world(app, migrated_engine, file, config=config) as world:
+        facts = _facts_that_count_the_answer(file) if wrong else None
+        async with annotation_world(
+            app, migrated_engine, file, config=config, facts=facts
+        ) as world:
             answers.append(await workspace_answers(world, "annotator"))
 
     assert (answers[0] != answers[1]) is wrong

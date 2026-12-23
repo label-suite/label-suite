@@ -154,6 +154,7 @@ async def annotation_world(
     *,
     config: Mapping[str, Any] | None = None,
     worked: bool = True,
+    facts: Mapping[str, object] | None = None,
 ) -> AsyncIterator[World]:
     """Make a world in an empty database, serve it, and empty the database again.
 
@@ -163,6 +164,7 @@ async def annotation_world(
         file: The dataset: ``RECORDS`` items are drawn from it.
         config: Keys of the settings to change before they are published.
         worked: Whether the annotators have done something with their items.
+        facts: Column facts in the place of the ones the import counted.
     """
     await reset_audit_schema(engine)
     try:
@@ -175,7 +177,7 @@ async def annotation_world(
                 min_annotators=2,
                 annotators=0,
             )
-            await bind_fixed_dataset(db, task.id, [file])
+            await bind_fixed_dataset(db, task.id, [file], facts=facts)
             people = {
                 name: await sign_in(
                     http,
