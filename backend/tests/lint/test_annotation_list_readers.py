@@ -8,6 +8,9 @@ called. None of these files may import what reads answers or counts a whole run,
 module or through its package, nor name the column of the answers or take a whole record. The
 dataset module is reached through ``service/item_texts.py`` alone. The responses themselves are
 held by the two schema tests of the pages and by the isolation tests.
+
+It follows import statements and does not claim to see an import made at run time or an object
+handed in; that no answer gets out is proved by the isolation tests, with real answers.
 """
 
 import ast
@@ -167,6 +170,8 @@ def _imported(path: str, files: Mapping[str, str], names: Collection[str] | None
             continue
         if source.endswith("__init__.py"):
             reached |= _imported(source, files, None if "*" in asked else asked)
+            if "*" in asked:
+                reached.add(source)
         else:
             reached.add(source)
     # A name the package does not pass on is made in the package file itself.
@@ -251,6 +256,14 @@ async def fetch(db, task_id, run_id, slot_id, member_id):
     told = all_problems(files)
 
     assert "service/deeper.py: answers (current_record)" in told
+
+
+def test_a_star_brings_the_code_of_the_package_file_too() -> None:
+    files = _program()
+    files["service/annotation_workspace.py"] += "\nfrom ..service import *\n"
+    files["service/__init__.py"] += "\nquery = select(AnnotationRecord.answer_payload)\n"
+
+    assert "service/__init__.py: answers (answer_payload)" in all_problems(files)
 
 
 @pytest.mark.parametrize(

@@ -6,6 +6,9 @@ files in the program with ``ast``. It starts from what holds content: the column
 of a model with such a column. Every function of the dataset module or of a repository that
 touches one is a reader, and so is every one there that calls a reader; whoever uses a reader has
 to be listed too. A new one fails here until it is, and the coverage job then measures it.
+
+It reads names and does not claim to see through a name built at run time; that no answer gets
+out is proved by the isolation tests and the leak scan, with real answers.
 """
 
 import ast
@@ -103,13 +106,23 @@ class Readers:
     known: frozenset[tuple[str | None, str]] = frozenset()
 
     def used_by(self, tree: ast.AST, own_class: str | None = None) -> set[str]:
-        """Return the readers the code uses; a method only together with its class."""
-        names = _names(tree) | ({own_class} if own_class else set())
+        """Return the readers the code uses.
+
+        A method counts by its name alone, whatever it is called on, because nothing here knows
+        the type of a receiver. A private one counts inside its own class.
+        """
+        names, asked = _names(tree), _attributes(tree)
         return {
             name if owner is None else f"{owner}.{name}"
             for owner, name in self.known
-            if name in names and (owner is None or owner in names)
+            if (name in names if owner is None else name in asked)
+            and (not name.startswith("_") or owner == own_class)
         }
+
+
+@cache
+def _attributes(tree: ast.AST) -> set[str]:
+    return {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
 
 
 @cache
@@ -271,6 +284,15 @@ async def handy(db):
     assert [each.split(":")[0] for each in told] == [repository, service, outside]
     counting = {**files, service: "async def handy(db):\n    return OddRepository(db).count()\n"}
     assert [each.split(":")[0] for each in missing(counting, _listed())] == [repository]
+
+
+def test_a_reader_handed_in_is_found_by_its_method() -> None:
+    path = "backend/app/modules/task/service/relay.py"
+    source = "async def relay(repo, ids):\n    return await repo.payloads(ids)\n"
+
+    [told] = missing({**_program(), path: source}, _listed())
+
+    assert told.startswith(f"{path}: reads PublicItemRepository.payloads ")
 
 
 def test_a_listed_file_a_listed_directory_and_a_docstring_pass() -> None:
