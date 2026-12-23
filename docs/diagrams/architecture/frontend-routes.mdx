@@ -194,7 +194,7 @@ frontend/
    │  └─ ui/                shadcn/ui 原語，匯出 variant 陣列
    ├─ api/                  mutator.ts（唯一出口）、session-refresh.ts（延續）、session-watch.ts（是不是同一段登入狀態）、session-end.ts（登入狀態為什麼結束）、ApiError、外層判定、錯誤分類、config
    │  └─ generated/         Orval 產物，禁止手改
-   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、use-page-params（頁碼式表格網址上的頁次與每頁筆數：讀、整理、寫回與換算成 API 的 `offset`；列表自己的參數由列表提供改寫規則，在同一次寫入裡一起改）、use-keyword-box（列表的搜尋框：停頓 0.3 秒才套用，並記得自己寫進網址的字，套用之後又打的字不被蓋掉）、use-keeps-old-rows（換條件時舊的答案能不能留在畫面上：有列才留，空的與讀取失敗之後都換成載入中）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、use-locked-submit（對話框送出中鎖住）、password-policy（密碼組成規則）、email-policy（Email 的形狀與長度）、external-navigation（整頁前往外部網址）
+   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、use-page-params（頁碼式表格網址上的頁次與每頁筆數：讀、整理、寫回與換算成 API 的 `offset`；列表自己的參數由列表提供改寫規則，在同一次寫入裡一起改）、use-keyword-box（列表的搜尋框：停頓 0.3 秒才套用，輸入法選字途中不套用、選定才開始算；並記得自己寫進網址的字，套用之後又打的字不被蓋掉）、use-keeps-old-rows（換條件時舊的答案能不能留在畫面上：有列才留，空的與讀取失敗之後都換成載入中）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、use-locked-submit（對話框送出中鎖住）、password-policy（密碼組成規則）、email-policy（Email 的形狀與長度）、external-navigation（整頁前往外部網址）
    ├─ styles/               theme.css：shadcn 變數對到 tokens.css 的變數名
    └─ test/                 Vitest setup、MSW server、外層 fixture
 ```

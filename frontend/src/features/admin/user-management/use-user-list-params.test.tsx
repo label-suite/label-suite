@@ -358,3 +358,37 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
     expect(view.result.current.text).toBe("n");
   });
 });
+
+describe("useUserListParams and an input method (page-url-params)", () => {
+  it("選字途中不寫進網址: another condition takes the settled text, and the chosen word is written once", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt("/admin/user-management?q=old");
+
+    act(() => {
+      view.result.current.composition.onCompositionStart();
+    });
+    act(() => {
+      view.result.current.setText("oldㄒㄧ");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS * 2);
+    });
+    act(() => {
+      view.result.current.setStatus("active");
+    });
+    expect(view.location()).toBe("/admin/user-management?q=old&status=active");
+    expect(view.result.current.text).toBe("oldㄒㄧ");
+
+    act(() => {
+      view.result.current.composition.onCompositionEnd({ currentTarget: { value: "old新" } });
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+    expect(view.visits.map((visit) => decodeURIComponent(visit))).toEqual([
+      "POP ?q=old",
+      "REPLACE ?q=old&status=active",
+      "REPLACE ?q=old新&status=active",
+    ]);
+  });
+});

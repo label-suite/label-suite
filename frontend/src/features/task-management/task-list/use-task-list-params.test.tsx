@@ -499,3 +499,45 @@ describe("useTaskListParams while typed text waits for the pause", () => {
     expect(view.result.current.text).toBe("new");
   });
 });
+
+describe("useTaskListParams and the search box (page-url-params)", () => {
+  it("任務列表的網址帶太長的關鍵字: the first 200 characters are searched and shown", () => {
+    const view = renderAt(`${LIST}?keyword=${"a".repeat(201)}`);
+
+    expect(view.result.current.params.keyword).toBe("a".repeat(200));
+    expect(view.result.current.text).toBe("a".repeat(200));
+    expect(view.location()).toBe(`${LIST}?keyword=${"a".repeat(200)}`);
+  });
+
+  it("選字途中不寫進網址: another condition takes the settled text, and the chosen word is written once", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt(`${LIST}?keyword=old`);
+
+    act(() => {
+      view.result.current.composition.onCompositionStart();
+    });
+    act(() => {
+      view.result.current.setText("oldㄒㄧ");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS * 2);
+    });
+    act(() => {
+      view.result.current.setStatus("draft");
+    });
+    expect(view.location()).toBe(`${LIST}?keyword=old&status=draft`);
+    expect(view.result.current.text).toBe("oldㄒㄧ");
+
+    act(() => {
+      view.result.current.composition.onCompositionEnd({ currentTarget: { value: "old新" } });
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+    expect(view.entries.map((entry) => decodeURIComponent(entry))).toEqual([
+      `${LIST}?keyword=old`,
+      `${LIST}?keyword=old&status=draft`,
+      `${LIST}?keyword=old新&status=draft`,
+    ]);
+  });
+});

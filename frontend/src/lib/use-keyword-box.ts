@@ -5,8 +5,12 @@
  * back, so the box remembers what it wrote: that keyword coming back is no
  * reason to touch the text, which may have grown since. Any other change of
  * the keyword (going back, another link) replaces the text.
+ *
+ * While an input method is choosing a word, the letters in the box are not the
+ * word yet: nothing changes them, they are not applied, and any other write
+ * carries the text from before them. The pause starts when the word is chosen.
  */
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
 /** How long typed text waits after the last keystroke before it is applied. */
 export const SEARCH_DELAY_MS = 300;
@@ -21,13 +25,26 @@ export interface KeywordBoxOptions {
   maxLength?: number;
 }
 
+/** The events of an input method, for the box's `<input>`. */
+export interface KeywordComposition {
+  /** A word is being chosen from here on. */
+  onCompositionStart: () => void;
+  /** The word is chosen, or given up; the input holds the result. */
+  onCompositionEnd: (event: { currentTarget: { value: string } }) => void;
+}
+
 /** The box's text and the keyword it stands for. */
 export interface KeywordBox {
   /** The text as typed. */
   text: string;
   /** Takes what the box shows, cut to the limit. */
   setText: (text: string) => void;
-  /** The text trimmed and cut to the limit; the page writes it with every change of the URL. */
+  /** Spread on the box's `<input>`, so no letter is applied before its word is chosen. */
+  composition: KeywordComposition;
+  /**
+   * The text trimmed and cut to the limit, without a word still being chosen;
+   * the page writes it with every change of the URL.
+   */
   keyword: string;
   /**
    * Called before the page itself writes the URL with a keyword: the box's
@@ -42,14 +59,20 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
   const [seen, setSeen] = useState(applied);
   // The keyword of our own write that the URL does not show yet.
   const [written, setWritten] = useState<string | null>(null);
-  const keyword = text.trim().slice(0, maxLength).trim();
+  // The text from before the word an input method is choosing; null when it is not.
+  const [settled, setSettled] = useState<string | null>(null);
+  const composing = settled !== null;
+  const keyword = (settled ?? text).trim().slice(0, maxLength).trim();
 
   // Adjusted while rendering (React's "adjust state on a prop change"), so no
   // frame shows the new keyword's rows with the old text.
   if (applied !== seen) {
     setSeen(applied);
     setWritten(null);
-    if (applied !== written && applied !== keyword) setText(applied);
+    if (applied !== written && applied !== keyword) {
+      if (composing) setSettled(applied);
+      else setText(applied);
+    }
   }
 
   const noteWrite = useCallback(
@@ -57,6 +80,8 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
       // A write of the keyword the URL has changes nothing there, so it would
       // leave a mark that a later change from outside could match.
       setWritten(next === applied ? null : next);
+      // Clearing the filters drops the text from before the open word as well.
+      setSettled((current) => (current === null ? null : next));
     },
     [keyword, applied],
   );
@@ -66,23 +91,38 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
     apply(keyword);
   });
   useEffect(() => {
-    if (keyword === applied) return;
+    if (composing || keyword === applied) return;
     const timer = window.setTimeout(() => {
       applyPaused();
     }, SEARCH_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [keyword, applied]);
+  }, [composing, keyword, applied]);
+
+  const composition = useMemo<KeywordComposition>(
+    () => ({
+      onCompositionStart: () => {
+        setSettled(text);
+      },
+      onCompositionEnd: (event) => {
+        setSettled(null);
+        setText(event.currentTarget.value.slice(0, maxLength));
+      },
+    }),
+    [text, maxLength],
+  );
 
   return {
     text,
     setText: useCallback(
       (next: string) => {
-        setText(next.slice(0, maxLength));
+        // Cutting an open word would end the input method's choice.
+        setText(composing ? next : next.slice(0, maxLength));
       },
-      [maxLength],
+      [composing, maxLength],
     ),
+    composition,
     keyword,
     noteWrite,
   };

@@ -31,6 +31,18 @@ function boxAt(applied: string, maxLength?: number) {
         view.result.current.setText(text);
       });
     },
+    /** The input method opens its candidates. */
+    compose: () => {
+      act(() => {
+        view.result.current.composition.onCompositionStart();
+      });
+    },
+    /** The input method closes, leaving `text` in the input. */
+    settle: (text: string) => {
+      act(() => {
+        view.result.current.composition.onCompositionEnd({ currentTarget: { value: text } });
+      });
+    },
     note: (keyword?: string) => {
       act(() => {
         view.result.current.noteWrite(keyword);
@@ -159,5 +171,66 @@ describe("useKeywordBox", () => {
     expect(box().text).toBe("ㄒㄧㄣ");
     type("新");
     expect(box().text).toBe("新");
+  });
+});
+
+describe("useKeywordBox while an input method is choosing a word", () => {
+  it("選字超過停頓的時間也不套用: neither the open letters nor the pause that ran before them", () => {
+    const { apply, box, type, compose, pause } = boxAt("");
+    type("a");
+    compose();
+    type("aㄊ");
+    type("aㄊㄞ");
+    pause(SEARCH_DELAY_MS * 3);
+    expect(apply).not.toHaveBeenCalled();
+    expect(box()).toMatchObject({ text: "aㄊㄞ", keyword: "a" });
+  });
+
+  it("選定後才開始算停頓，只套用一次: whether the last input event comes before or after the end", () => {
+    const { apply, box, type, compose, settle, pause, arrive } = boxAt("");
+    compose();
+    type("ㄊㄞ");
+    pause();
+    type("台");
+    settle("台");
+    type("台");
+    pause(SEARCH_DELAY_MS - 1);
+    expect(apply).not.toHaveBeenCalled();
+    pause(1);
+    arrive("台");
+    pause();
+    expect(apply.mock.calls).toEqual([["台"]]);
+    expect(box().text).toBe("台");
+  });
+
+  it("選字中網址從外面變了不改框裡的字, and another condition then carries the keyword of the address", () => {
+    const { apply, box, type, compose, settle, pause, arrive } = boxAt("old");
+    compose();
+    type("oldㄒㄧ");
+    arrive("other");
+    expect(box()).toMatchObject({ text: "oldㄒㄧ", keyword: "other" });
+    settle("old新");
+    pause();
+    expect(apply.mock.calls).toEqual([["old新"]]);
+  });
+
+  it("does not bring back the text from before the word when the filters are cleared", () => {
+    const { box, type, compose, note, arrive } = boxAt("old");
+    compose();
+    type("oldㄒㄧ");
+    note("");
+    type("");
+    arrive("");
+    expect(box()).toMatchObject({ text: "", keyword: "" });
+  });
+
+  it("cuts the text to the limit once the word is chosen, not while it is being chosen", () => {
+    const { box, type, compose, settle } = boxAt("", 3);
+    type("abc");
+    compose();
+    type("abcㄒㄧ");
+    expect(box()).toMatchObject({ text: "abcㄒㄧ", keyword: "abc" });
+    settle("abc新");
+    expect(box()).toMatchObject({ text: "abc", keyword: "abc" });
   });
 });
