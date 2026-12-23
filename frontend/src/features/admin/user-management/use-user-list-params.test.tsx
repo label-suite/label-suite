@@ -392,3 +392,26 @@ describe("useUserListParams and an input method (page-url-params)", () => {
     ]);
   });
 });
+
+describe("useUserListParams and a keyboard that keeps an English word open", () => {
+  it("writes the word after the pause, though it is still open", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const view = renderAt("/admin/user-management");
+
+    act(() => {
+      view.result.current.composition.onCompositionStart();
+    });
+    act(() => {
+      view.result.current.composition.onCompositionUpdate({ data: "apple" });
+    });
+    act(() => {
+      view.result.current.setText("apple");
+    });
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=apple");
+    expect(view.result.current.text).toBe("apple");
+  });
+});

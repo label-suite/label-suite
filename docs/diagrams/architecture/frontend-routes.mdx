@@ -194,7 +194,7 @@ frontend/
    │  └─ ui/                shadcn/ui 原語，匯出 variant 陣列
    ├─ api/                  mutator.ts（唯一出口）、session-refresh.ts（延續）、session-watch.ts（是不是同一段登入狀態）、session-end.ts（登入狀態為什麼結束）、ApiError、外層判定、錯誤分類、config
    │  └─ generated/         Orval 產物，禁止手改
-   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、use-page-params（頁碼式表格網址上的頁次與每頁筆數：讀、整理、寫回與換算成 API 的 `offset`；列表自己的參數由列表提供改寫規則，在同一次寫入裡一起改）、use-keyword-box（列表的搜尋框：停頓 0.3 秒才套用，輸入法選字途中不套用、選定才開始算；並記得自己寫進網址的字，套用之後又打的字不被蓋掉）、use-keeps-old-rows（換條件時舊的答案能不能留在畫面上：有列才留，空的與讀取失敗之後都換成載入中）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、use-locked-submit（對話框送出中鎖住）、password-policy（密碼組成規則）、email-policy（Email 的形狀與長度）、external-navigation（整頁前往外部網址）
+   ├─ lib/                  i18n、theme（外觀偏好）、date（day.js 唯一入口）、abort、utils、route-paths（全站共用的路由位址）、use-page-params（頁碼式表格網址上的頁次與每頁筆數：讀、整理、寫回與換算成 API 的 `offset`；列表自己的參數由列表提供改寫規則，在同一次寫入裡一起改）、use-keyword-box（列表的搜尋框：停頓 0.3 秒才套用，輸入法裡還沒選定的字要選定才開始算，只有拉丁字母、數字、標點或完整韓文音節的除外；並記得自己寫進網址的字，套用之後又打的字不被蓋掉）、use-keeps-old-rows（換條件時舊的答案能不能留在畫面上：有列才留，空的與讀取失敗之後都換成載入中）、task-roles（任務角色）、type-guards（物件型別守衛）、use-focus-on-mount（掛載時取焦）、use-locked-submit（對話框送出中鎖住）、password-policy（密碼組成規則）、email-policy（Email 的形狀與長度）、external-navigation（整頁前往外部網址）
    ├─ styles/               theme.css：shadcn 變數對到 tokens.css 的變數名
    └─ test/                 Vitest setup、MSW server、外層 fixture
 ```
@@ -335,7 +335,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | 已落地並依實作校正：原語加 `status-pill`，展示頁加「Status Pill」一節；共用的搜尋框在輸入法選字途中不套用（[§目錄](#目錄)、[§元件展示頁](#元件展示頁)）；理由是同一個藥丸有了第二個使用者，而選到一半的注音不是要搜尋的字 | 藥丸的外形寫在標記清單裡；停頓 0.3 秒就套用選到一半的字 | [#1338](https://github.com/label-suite/label-suite/issues/1338)、`openspec/changes/annotator-list-view/` |
+| 2026-12-24 | 已落地並依實作校正：原語加 `status-pill`，展示頁加「Status Pill」一節；共用的搜尋框不套用輸入法裡還沒選定的注音、假名、韓文字母與漢字（[§目錄](#目錄)、[§元件展示頁](#元件展示頁)）；理由是同一個藥丸有了第二個使用者，而選到一半的注音不是要搜尋的字 | 藥丸的外形寫在標記清單裡；停頓 0.3 秒就套用選到一半的字 | [#1338](https://github.com/label-suite/label-suite/issues/1338)、`openspec/changes/annotator-list-view/` |
 | 2026-12-24 | 標記工作區的作答已落地並依實作校正：§路由 的標記工作區列寫上標記卡、預填的說明、什麼時候清掉與讀取失敗時留著；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `answering/` 的元件與純函式，`TaskNewPage` 列與 §目錄 的共用控制項拿掉規劃的標示（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是作答的畫面已經落地，儲存與送出還沒有 | 規劃中的描述 | [#778](https://github.com/label-suite/label-suite/issues/778)、`openspec/changes/annotation-answering/` |
 | 2026-12-24 | 規劃標記工作區的中欄可以作答：§路由 的標記工作區列加標記卡、預填與什麼時候清掉；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `answering/`，`TaskNewPage` 列的試標控制項改用共用的一份；§目錄 加 `components/answer-controls/`（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是兩個頁面要用同一個控制項，不各寫一份；規劃，待實作後依程式校正 | 工作區的題目只能讀；試標的控制項只在新增任務裡 | [#778](https://github.com/label-suite/label-suite/issues/778)、`openspec/changes/annotation-answering/` |
 | 2026-12-24 | 已落地並依實作校正：同一個對象只換檢視狀態時頁面留著，標記清單的路由宣告任務參數；兩個列表的搜尋框共用 `lib/use-keyword-box`，換條件時舊的列能不能留由 `lib/use-keeps-old-rows` 決定（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是整頁重建讓打字的人失去焦點與後面的字 | 以完整檢視狀態判斷同一頁的頁面，網址一變就重新掛載 | [#1395](https://github.com/label-suite/label-suite/issues/1395)、`openspec/changes/list-page-stays-mounted/` |

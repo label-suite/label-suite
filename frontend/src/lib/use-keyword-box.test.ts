@@ -6,7 +6,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SEARCH_DELAY_MS, useKeywordBox } from "./use-keyword-box";
+import { SEARCH_DELAY_MS, isWordAsTyped, useKeywordBox } from "./use-keyword-box";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -35,6 +35,15 @@ function boxAt(applied: string, maxLength?: number) {
     compose: () => {
       act(() => {
         view.result.current.composition.onCompositionStart();
+      });
+    },
+    /** The input method now has `word` open and the input holds `text`, in the browser's order. */
+    open: (word: string, text: string) => {
+      act(() => {
+        view.result.current.composition.onCompositionUpdate({ data: word });
+      });
+      act(() => {
+        view.result.current.setText(text);
       });
     },
     /** The input method closes, leaving `text` in the input. */
@@ -232,5 +241,95 @@ describe("useKeywordBox while an input method is choosing a word", () => {
     expect(box()).toMatchObject({ text: "abcㄒㄧ", keyword: "abc" });
     settle("abc新");
     expect(box()).toMatchObject({ text: "abc", keyword: "abc" });
+  });
+});
+
+describe("isWordAsTyped", () => {
+  it.each([
+    ["ㄊㄞ", false, "Bopomofo"],
+    ["ㄊㄞˊ", false, "Bopomofo with its tone"],
+    ["たい", false, "hiragana"],
+    ["タイ", false, "katakana"],
+    ["한", true, "a whole Korean syllable"],
+    ["한국", true, "whole Korean syllables"],
+    ["ㅎ", false, "a Korean letter"],
+    ["한ㄱ", false, "a syllable and a letter"],
+    ["日月", false, "Cangjie, Han characters"],
+    ["nihao", true, "Pinyin"],
+    ["ni好", false, "Pinyin chosen in part"],
+    ["apple", true, "an English word"],
+    ["apple-2", true, "with a digit and a mark"],
+    ["don't", true, "with an apostrophe"],
+    ["café", true, "an accented letter"],
+    ["cafe\u0301", true, "an accent of its own"],
+    ["", true, "nothing open"],
+  ])("%j is %s: %s", (word, expected) => {
+    expect(isWordAsTyped(word)).toBe(expected);
+  });
+});
+
+describe("useKeywordBox with a word that is open but already what it says", () => {
+  it("applies an English word that stays open after the pause, once for each pause", () => {
+    const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+    compose();
+    open("appl", "appl");
+    pause(SEARCH_DELAY_MS - 1);
+    open("apple", "apple");
+    pause(SEARCH_DELAY_MS - 1);
+    expect(apply).not.toHaveBeenCalled();
+    pause(1);
+    arrive("apple");
+    expect(box()).toMatchObject({ text: "apple", keyword: "apple" });
+    open("apples", "apples");
+    pause();
+    arrive("apples");
+    settle("apples");
+    pause();
+    expect(apply.mock.calls).toEqual([["apple"], ["apples"]]);
+  });
+
+  it("judges the open word, not the rest of the box", () => {
+    const { apply, compose, open, pause, arrive } = boxAt("台灣 ");
+    compose();
+    open("tea", "台灣 tea");
+    pause();
+    arrive("台灣 tea");
+    compose();
+    open("ㄊ", "台灣 teaㄊ");
+    pause(SEARCH_DELAY_MS * 3);
+    expect(apply.mock.calls).toEqual([["台灣 tea"]]);
+  });
+
+  it("waits again once the letters turn into characters, keeping what was applied", () => {
+    const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+    compose();
+    open("nihao", "nihao");
+    pause();
+    arrive("nihao");
+    open("你好", "你好");
+    pause(SEARCH_DELAY_MS * 3);
+    expect(box()).toMatchObject({ text: "你好", keyword: "nihao" });
+    settle("你好");
+    pause();
+    expect(apply.mock.calls).toEqual([["nihao"], ["你好"]]);
+  });
+
+  it("applies the rest when the open word is emptied, and nothing when a chosen word is opened again", () => {
+    const { apply, box, type, compose, open, settle, pause } = boxAt("台");
+    compose();
+    open("台", "台");
+    pause();
+    settle("台");
+    pause();
+    expect(apply).not.toHaveBeenCalled();
+    type("台a");
+    compose();
+    open("ㄊ", "台aㄊ");
+    pause();
+    expect(apply).not.toHaveBeenCalled();
+    open("", "台a");
+    pause();
+    expect(apply.mock.calls).toEqual([["台a"]]);
+    expect(box().text).toBe("台a");
   });
 });
