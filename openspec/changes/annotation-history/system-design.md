@@ -50,7 +50,7 @@
 | Service    | `service/history_session_references.py`                                     | 新增 | `HistorySessionReferences`，給每日清除用（同步）                                                                                                                   |
 | Repository | `repository/history.py`                                                     | 新增 | `HistoryRepository`（非同步）與模組層函式 `referenced_sessions`（同步）；不從 `repository/__init__.py` 匯出                                                        |
 | Repository | `repository/memberships.py`                                                 | 沿用 | `TaskMembershipRepository.active_id(task_id, user_id, task_role)`（#1147 已寫好），不另寫                                                                          |
-| Repository | `repository/slot_states.py` 的 `slot_state`、`join_slot_state`              | 沿用 | 名額現在的狀態（#773，先合併），用來知道「已送出了嗎」，不另寫一份判斷                                                                                             |
+| Repository | `repository/slot_states.py` 的 `slot_state`、`join_slot_state`              | 沿用 | 名額現在的狀態（#773 已合併），用來知道「已送出了嗎」，不另寫一份判斷                                                                                              |
 | Model      | `models/history_events.py`                                                  | 修改 | 拿掉成對的 CHECK，加索引                                                                                                                                           |
 | Service    | `account` 的 `service/session_references.py`                                | 新增 | Protocol `SessionReferenceChecker`（由 `retention.py` 移來）、合成多個來源的 `CombinedSessionReferences`、`load_session_references(app)`                           |
 | Service    | `account` 的 `service/retention.py`                                         | 修改 | 拿掉 `NoSessionReferences` 與建構參數 `references`；`purge_login_sessions(references)` 改成必填參數                                                                |
@@ -244,7 +244,7 @@ classDiagram
 | :------------------------------------------------ | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `backend/app/modules/task/answer_values.py`       | 新增 | `check_answer_payload`（上面四個參數，錯誤一次全部回）、五種形狀（標籤、評分、範圍、關係、文字）讀出的型別與 `dimension_names(config)`；介面在 `api-contract.md` §檢查作答的形狀。只收形狀與規則，不看輸出類型的名稱，不讀資料庫 |
 | `output_types.json`、`output_types.py`            | 修改 | 每種輸出類型加 `presentation` 與 `answer_rules`；沒有寫、不認得或不屬於那種形狀的項目，服務起不來。`getTaskOutputTypeCatalog` 的回應不變                                                                                         |
-| `output_settings.py`                              | 修改 | 載入時檢查 `answer_rules` 裡「值是設定欄位名」的項目指得到欄位，現在是 `overlap_setting`                                                                                                                                         |
+| `output_settings.py`                              | 修改 | 載入時檢查（檢查的函式在 `output_settings_parts.py`，因為這個檔案快到行數上限）`answer_rules` 裡「值是設定欄位名」的項目指得到欄位，現在是 `overlap_setting`                                                                     |
 | `backend/tests/contracts/answer_value_cases.json` | 新增 | 三組案例：整筆作答、兩筆算不算同一筆、碼位與 UTF-16 位置的對照。快照的測試直接讀它，不另寫一份正確的作答                                                                                                                         |
 | `backend/tests/unit/task/test_answer_values.py`   | 新增 | 跑案例檔全部，加 `dimension_names`                                                                                                                                                                                               |
 
@@ -574,7 +574,7 @@ sequenceDiagram
 
 ### Migration
 
-一個 revision，接在 `a7d3e5f1b208`（`add_task_annotation_exclusion`，`main` 現在唯一的 head）後面。#773 沒有 revision。別張單先合併了新的 revision 時，改接它。
+一個 revision，接在 `a7d3e5f1b208`（`add_task_annotation_exclusion`，`main` 現在唯一的 head）後面。#773、#1200 都沒有 revision。別張單先合併了新的 revision 時，改接它。
 
 **升版**，順序固定：
 
@@ -609,10 +609,10 @@ SQLite 的 DDL 不會跟著交易退回，所以每一步都要能重跑：在�
 
 ### 測試怎麼清資料
 
-`tests/integration/conftest.py` 已經有 `_triggers_lifted(conn, *tables)`：在清除的那個交易裡暫時拿掉幾張表的觸發器，`users` 與資料集四張表都用它（#1199）。**沿用它，不另寫一份**，搬到 `tests/support/protected_tables.py` 改名 `triggers_lifted`，給 `tests/integration/task/conftest.py` 也用：
+`tests/integration/conftest.py` 已經有 `_triggers_lifted(conn, *tables)`：在清除的那個交易裡暫時拿掉幾張表的觸發器，`users`、`audit_events` 與資料集四張表都用它（#1199、#1200）。**沿用它，不另寫一份**，搬到 `tests/support/protected_tables.py` 改名 `triggers_lifted`，給 `tests/integration/task/conftest.py` 也用：
 
 - `TASK_MODELS` 裡的 `AnnotationHistoryEvent` 清除時包在它裡面；表還沒有觸發器（退到較舊的 revision）時照樣能用
-- **補一個缺口**：SQLite 的驅動程式只在第一句寫入資料之前才送 `BEGIN`，`DROP TRIGGER` 不算。它若是交易裡的第一句，刪掉就立刻生效，rollback 救不回來。現在的兩個使用處前面都已經有刪除，所以沒有出事；`task/conftest.py` 的 `_reset` 會先清歷程，就會碰到。連線的 `in_transaction` 是否時，先明白送出一句 `BEGIN`（以 aiosqlite 試過：不送時觸發器消失，送了之後會回來）
+- **補一個缺口**：SQLite 的驅動程式只在第一句寫入資料之前才送 `BEGIN`，`DROP TRIGGER` 不算。它若是交易裡的第一句，刪掉就立刻生效，rollback 救不回來。現在的三個使用處前面都已經有寫入或刪除，所以沒有出事；`task/conftest.py` 的 `_reset` 會先清歷程，就會碰到。連線的 `in_transaction` 是否時，先明白送出一句 `BEGIN`（以 aiosqlite 試過：不送時觸發器消失，送了之後會回來）
 - 它有自己的測試：拿掉觸發器是交易裡的**第一個動作**，中途丟例外，之後觸發器與資料都還在
 
 `app/` 裡不提供任何關掉觸發器的函式。
