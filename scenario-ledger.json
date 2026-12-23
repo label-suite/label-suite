@@ -2124,6 +2124,60 @@
       "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
     },
     {
+      "id": "07-05-S76",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S77",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S78",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S79",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S80",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S81",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S82",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S36",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S39",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
       "id": "06-03-S52",
       "status": "moved",
       "issue": 1071,
@@ -2182,6 +2236,42 @@
       "status": "moved",
       "issue": 1071,
       "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S62",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S63",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S64",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S07",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S15",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S19",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Rewritten by a spec change (#1300); no test yet. #1071 builds the issue reports."
     },
     {
       "id": "07-06-S01",
