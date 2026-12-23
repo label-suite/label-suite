@@ -17,7 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { listHrefFromWorkspace } from "@/lib/annotation-address";
+import { ANNOTATION_WORKSPACE_PATH, listHrefFromWorkspace } from "@/lib/annotation-address";
 
 import type { NavKey, ShellNavClickHandler } from "@/components/app-shell/types";
 import {
@@ -62,9 +62,6 @@ function readWithin(
     });
   });
 }
-
-/** The annotation workspace's path (built with #1279); its link back is made from its address. */
-const ANNOTATION_WORKSPACE_PATH = "/annotation/annotation-workspace";
 
 /**
  * Where 標記作業 goes inside the annotation module (spec 07-01 Q34): on the

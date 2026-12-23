@@ -26,3 +26,40 @@ export const DRAWER_BOX = "bottom-21 max-h-[50dvh]";
 
 /** Where the closed drawer slides to: its own height less the handle's. */
 export const DRAWER_CLOSED = "translate-y-[calc(100%-52px)]";
+
+/**
+ * The columns: the list, the question and the guidelines side by side from
+ * 992px of the workspace's own width; under that the list and the guidelines
+ * share the left one. On a phone there is only the question.
+ */
+export const WORKSPACE_COLUMNS =
+  "grid grid-cols-1 md:grid-cols-[256px_minmax(0,1fr)_316px] md:@max-[991px]/workspace:grid-cols-[256px_minmax(0,1fr)] md:@max-[639px]/workspace:grid-cols-[200px_minmax(0,1fr)]";
+
+/** With the guidelines hidden the question takes their place, too. */
+export const WORKSPACE_COLUMNS_WITHOUT_GUIDE =
+  "grid grid-cols-1 md:grid-cols-[256px_minmax(0,1fr)] md:@max-[639px]/workspace:grid-cols-[200px_minmax(0,1fr)]";
+
+/** The left column: it stays while the page scrolls, down to the bottom of the screen. */
+export const LIST_PLACE =
+  "sticky top-(--ws-head) row-start-1 h-[calc(100dvh-var(--ws-head))] self-start max-md:hidden md:col-start-1";
+
+/** Narrow, with the guidelines under it: the upper half. */
+export const LIST_HALF = "@max-[991px]/workspace:h-[calc((100dvh-var(--ws-head))/2)]";
+
+/** The right column; narrow, the lower half of the left one. */
+export const GUIDE_PLACE =
+  "sticky top-(--ws-head) row-start-1 h-[calc(100dvh-var(--ws-head))] self-start border-l border-border max-md:hidden md:col-start-3 md:@max-[991px]/workspace:col-start-1 md:@max-[991px]/workspace:top-[calc(var(--ws-head)+(100dvh-var(--ws-head))/2)] md:@max-[991px]/workspace:mt-[calc((100dvh-var(--ws-head))/2)] md:@max-[991px]/workspace:h-[calc((100dvh-var(--ws-head))/2)] md:@max-[991px]/workspace:border-t md:@max-[991px]/workspace:border-r md:@max-[991px]/workspace:border-l-0";
+
+/**
+ * The line with 「上一筆」 and 「下一筆」 stays under the breadcrumb: its ground
+ * covers the whole width and the question passes under it. It takes up the
+ * column's padding, and all but 8px of that goes under the breadcrumb.
+ */
+export const NAVIGATION_PLACE =
+  "sticky top-[calc(var(--ws-head)-var(--space-sm))] z-(--z-raised) -mx-(--space-md) -mt-(--space-md) -mb-(--space-sm) px-(--space-md) pt-(--space-md) pb-(--space-sm) md:@min-[640px]/workspace:top-[calc(var(--ws-head)-var(--space-md))] md:@min-[640px]/workspace:-mx-(--space-lg) md:@min-[640px]/workspace:-mt-(--space-lg) md:@min-[640px]/workspace:px-(--space-lg) md:@min-[640px]/workspace:pt-(--space-lg)";
+
+/** Room under the question for the phone's drawer: its handle, or half the screen while it is open. */
+export const DRAWER_ROOM = {
+  closed: "max-md:pb-[calc(52px+var(--space-md))]",
+  open: "max-md:pb-[calc(50dvh+var(--space-md))]",
+} as const;

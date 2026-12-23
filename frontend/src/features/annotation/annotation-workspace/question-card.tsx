@@ -23,15 +23,25 @@ function FieldText({ field }: { field: ItemFieldData }) {
   return <SampleContent framed={false} testId="ws-field-text" content={content} />;
 }
 
+/** Props of {@link InputFields}. */
+interface InputFieldsProps {
+  /** The input fields, in order. */
+  fields: readonly ItemFieldData[];
+  /** The title, for the page that places the focus. */
+  titleRef?: Ref<HTMLHeadingElement>;
+}
+
 /** The input fields under 「原始文本」; each has its name once there are two. */
-function InputFields({ fields }: { fields: readonly ItemFieldData[] }) {
+function InputFields({ fields, titleRef }: InputFieldsProps) {
   const { t } = useTranslation("annotationWorkspace");
   const title = useId();
   return (
     <section aria-labelledby={title} className="flex min-w-0 flex-col gap-(--space-md)">
       <h2
+        ref={titleRef}
         id={title}
-        className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
+        tabIndex={-1}
+        className="outline-none text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
       >
         {t("question.input")}
       </h2>
@@ -45,7 +55,7 @@ function InputFields({ fields }: { fields: readonly ItemFieldData[] }) {
 }
 
 /** The fields: the background above, the input below, each in the order given. */
-function QuestionFields({ fields }: { fields: readonly ItemFieldData[] }) {
+function QuestionFields({ fields, titleRef }: InputFieldsProps) {
   const { t } = useTranslation("annotationWorkspace");
   const evidence = fields.filter(({ role }) => role === "evidence");
   const input = fields.filter(({ role }) => role === "input");
@@ -62,7 +72,7 @@ function QuestionFields({ fields }: { fields: readonly ItemFieldData[] }) {
           }))}
         />
       )}
-      {input.length === 0 ? null : <InputFields fields={input} />}
+      {input.length === 0 ? null : <InputFields fields={input} titleRef={titleRef} />}
     </>
   );
 }
@@ -73,6 +83,10 @@ export interface QuestionAreaProps {
   question: QuestionState;
   /** The 「重試」 button, for the page that places the focus. */
   retryRef?: Ref<HTMLButtonElement>;
+  /** 「原始文本」, for the page that places the focus. */
+  titleRef?: Ref<HTMLHeadingElement>;
+  /** The workspace itself is still being read, so nothing is said about it yet. */
+  opening?: boolean;
 }
 
 /**
@@ -82,7 +96,7 @@ export interface QuestionAreaProps {
  * the place of the card. The line that nothing can be answered yet is the
  * place where the answers go; #778 replaces it.
  */
-export function QuestionArea({ question, retryRef }: QuestionAreaProps) {
+export function QuestionArea({ question, retryRef, titleRef, opening = false }: QuestionAreaProps) {
   const { t } = useTranslation("annotationWorkspace");
   if (question.kind === "incomplete") {
     return (
@@ -108,12 +122,16 @@ export function QuestionArea({ question, retryRef }: QuestionAreaProps) {
             retryRef={retryRef}
           />
         ) : null}
-        {question.kind === "ready" ? <QuestionFields fields={question.fields} /> : null}
+        {question.kind === "ready" ? (
+          <QuestionFields fields={question.fields} titleRef={titleRef} />
+        ) : null}
       </Card>
-      <Alert variant="info" role="note" data-testid="ws-read-only-note">
-        <Info aria-hidden="true" />
-        <AlertDescription>{t("question.readOnly")}</AlertDescription>
-      </Alert>
+      {opening ? null : (
+        <Alert variant="info" role="note" data-testid="ws-read-only-note">
+          <Info aria-hidden="true" />
+          <AlertDescription>{t("question.readOnly")}</AlertDescription>
+        </Alert>
+      )}
     </>
   );
 }

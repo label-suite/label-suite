@@ -30,6 +30,8 @@ export type QuestionState =
       kind: "ready";
       /** The item's fields, whole, in the task's order. */
       fields: readonly ItemFieldData[];
+      /** Its own read has answered; false for one read ahead or kept from before. */
+      confirmed: boolean;
     };
 
 /** Which end of the left column. */

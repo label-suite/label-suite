@@ -125,7 +125,7 @@ export function foldQuestion({ stage, answer, sample, item, retry }: QuestionPar
   const failed = item.isError && failureOf(item.error) === "failed";
   if (stage.failedItem === sample || failed || retry.retrying) return { kind: "failed", ...retry };
   if (item.isError || item.data === undefined) return { kind: "loading" };
-  return { kind: "ready", fields: item.data.data.fields };
+  return { kind: "ready", fields: item.data.data.fields, confirmed: isFinal(item) };
 }
 
 /**
