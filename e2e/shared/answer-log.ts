@@ -4,7 +4,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 
 import { expect } from "./fixtures/index.ts";
 
@@ -24,21 +24,38 @@ export async function reachable(page: Page): Promise<string> {
 export interface AnswerLog {
   /**
    * Waits until every endpoint in `expected` (the end of its path) has
-   * answered and no API request is still out, then checks that no answer so
-   * far holds the canary.
+   * answered with a body and no API request is still out, then gives every
+   * body so far as one text. An answer that could not be read fails it.
    */
+  read: (...expected: string[]) => Promise<string>;
+  /** Waits like {@link AnswerLog.read}, then checks that no answer so far holds the canary. */
   expectClean: (...expected: string[]) => Promise<void>;
+}
+
+/** Whether `request` sends files, whose bytes Playwright does not hand on: the page has to send it itself. */
+async function sendsFiles(request: Request): Promise<boolean> {
+  return ((await request.headerValue("content-type")) ?? "").startsWith("multipart/form-data");
+}
+
+/** The body of the answer the page itself got; empty for a 204, which has none. */
+async function bodyForPage(request: Request): Promise<string> {
+  const response = await request.response();
+  if (response === null) throw new Error("no answer");
+  return response.status() === 204 ? "" : response.text();
 }
 
 /**
  * Follows every API request of `context` from now on. Each answer is read here
  * before the page gets it, so none is lost when the page is left meanwhile, as
- * a body asked for afterwards can be. `canary` is the text none may hold. The
- * context joins {@link followed}, which the spec closes.
+ * a body asked for afterwards can be; only a request with files goes out by
+ * itself, and its answer is read behind the page. `canary` is the text none may
+ * hold in {@link AnswerLog.expectClean}. The context joins {@link followed},
+ * which the spec cleans up.
  */
 export async function followAnswers(context: BrowserContext, canary: string): Promise<AnswerLog> {
   followed.push(context);
   const out = new Set<string>();
+  const unread: string[] = [];
   const answered: { path: string; body: string }[] = [];
 
   await context.route(
@@ -47,6 +64,16 @@ export async function followAnswers(context: BrowserContext, canary: string): Pr
       const { pathname } = new URL(route.request().url());
       const id = `${pathname} ${randomUUID()}`;
       out.add(id);
+      if (await sendsFiles(route.request())) {
+        await route.continue();
+        void bodyForPage(route.request())
+          .then(
+            (body) => answered.push({ path: pathname, body }),
+            () => unread.push(pathname),
+          )
+          .finally(() => out.delete(id));
+        return;
+      }
       try {
         // A connection the backend closed while idle is not an answer: ask again.
         const response = await route.fetch({ maxRetries: 2 });
@@ -63,14 +90,25 @@ export async function followAnswers(context: BrowserContext, canary: string): Pr
     },
   );
 
+  const settled = async (expected: string[]) => {
+    await expect
+      .poll(() => ({
+        missing: expected.filter(
+          (end) => !answered.some(({ path, body }) => path.endsWith(end) && body !== ""),
+        ),
+        out: [...out],
+        unread,
+      }))
+      .toEqual({ missing: [], out: [], unread: [] });
+  };
+
   return {
+    read: async (...expected) => {
+      await settled(expected);
+      return answered.map(({ body }) => body).join("\n");
+    },
     expectClean: async (...expected) => {
-      await expect
-        .poll(() => ({
-          missing: expected.filter((end) => !answered.some(({ path }) => path.endsWith(end))),
-          out: [...out],
-        }))
-        .toEqual({ missing: [], out: [] });
+      await settled(expected);
       for (const { path, body } of answered) {
         expect(body.includes(canary), `the canary in an answer of ${path}`).toBe(false);
       }
