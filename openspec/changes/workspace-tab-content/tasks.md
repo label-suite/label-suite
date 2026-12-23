@@ -37,7 +37,8 @@
       證據：C8 先改字後失敗（畫面仍是無權限），實作後 `dev-tab-fixtures.test.tsx` 15 個全過；`app-shell/workspace-tabs.spec.ts` 58 個旅程以自己的埠全過，只換兩個等待的標題
 - [x] 3.3 端對端：把兩個檔都用得到的步驟從 `e2e/app-shell/workspace-tabs.spec.ts` 搬到 `e2e/shared/workspace-tabs.ts`（D8），既有測試的斷言不改；新增 `e2e/app-shell/workspace-tab-content.spec.ts` 的 E1–E8，照 Q1 把「從清單點另一筆」（E1）與「在頁面裡換筆」（E2）分成兩個測試。比 ui 多驗的：E1 再點網址相同的一筆時還原捲動位置，並用網址列開第 5 筆；E2 換筆後切走再點頁籤，仍是換到的那一筆；E3 從標記點已開著、停在第 3 筆的審核，顯示審核第 1 筆、沒有提示，標記的網址不變；E5 前半做完時工作區頁籤已經不在，所以後半先從清單重新開一個讀得到的工作區、回到清單、確認它的頁籤還在，再用網址列開讀不到的一筆，結果回到清單、工作區頁籤不見；E6 改成照 07-02-S86 的次序，在清單重新整理之後才收回權限，再切回，不重新整理的一種也驗。驗證：`app-shell/workspace-tab-content.spec.ts` 加 `--repeat-each=3`、`app-shell/workspace-tabs.spec.ts`，都以自己的埠通過；`pnpm --filter e2e test:static`（等 3.2） [@frontend-developer]
       證據：E1–E8 共 13 個旅程，`--repeat-each=3` 三輪全過（含 setup 40 個）；`app-shell/workspace-tabs.spec.ts` 58 個全過；`test:static` 66 個全過
-- [ ] 3.4 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx` 在 1.1 改過的各處，§決策紀錄 加一列「已落地並依實作校正」。驗證：`pnpm check:specs`；逐處和 `FIX/fixture-routes.tsx`、`TABS/declaration.ts` 對照（等 3.3） [@frontend-developer]
+- [x] 3.4 依實作校正 `docs/diagrams/architecture/frontend-routes.mdx` 在 1.1 改過的各處，§決策紀錄 加一列「已落地並依實作校正」。驗證：`pnpm check:specs`；逐處和 `FIX/fixture-routes.tsx`、`TABS/declaration.ts` 對照（等 3.3） [@frontend-developer]
+      證據：`pnpm check:specs` 印出 `docs OK`；兩條夾具路由、`identity` 的寫法與 `fixture-routes.tsx`、`declaration.ts` 逐處對過
 
 ## 4. 整體檢查
 
