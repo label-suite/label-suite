@@ -1669,6 +1669,8 @@ describe("the deployment settings of datasets", () => {
       "~ ^/api/v1/tasks/[^/]+/task-dataset$": "610m",
       "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-dataset-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
         "3m",
+      "~ ^/api/v1/tasks/[^/]+/acting-roles/[^/]+/annotation-workspace-items/[^/]+/annotation-(draft|submission)$":
+        "6m",
       "= /api/v1/task-invitation-acceptances": "3m",
     });
   });

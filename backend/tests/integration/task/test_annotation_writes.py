@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
@@ -407,6 +407,30 @@ async def test_no_write_locks_the_task(
     assert not [each for each in locking if "FROM task " in each or "FROM task_run" in each]
     if account_db.get_bind().dialect.name != "sqlite":
         assert locking
+
+
+async def test_the_next_item_is_looked_for_after_the_commit(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """It can take a second in a long list, and nobody else may have to wait for it (D6)."""
+    desk = await add_desk(client, account_db, texts=["one", "two"])
+    engine, commits = app.state.engine.sync_engine, []
+
+    with sent_statements(engine) as sent:
+
+        def commit(_conn: object) -> None:
+            commits.append(len(sent))
+
+        event.listen(engine, "commit", commit)
+        try:
+            await desk.wrote("submission", label())
+        finally:
+            event.remove(engine, "commit", commit)
+
+    [written] = [n for n, each in enumerate(sent) if "INSERT INTO annotation_history_event" in each]
+    searches = [n for n, each in enumerate(sent) if "ORDER BY task_run_item.list_position" in each]
+    assert searches
+    assert any(written < commit_at <= min(searches) for commit_at in commits)
 
 
 async def test_the_last_first_submission_is_told_once(
