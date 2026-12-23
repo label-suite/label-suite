@@ -78,7 +78,9 @@ export class FingerSelection {
   /** A selection began since the last one that counted. */
   private fresh = true;
   private last: SpanRange | null = null;
-  /** What was selected when the browser last said that one began, and `fresh` before it. */
+  /** The mouse press a browser makes up once a touch is over came last, not a finger. */
+  private madeUp = false;
+  /** What was selected when such a press last began a selection, and `fresh` before it. */
   private began: { from: Selected; fresh: boolean } | null = null;
 
   constructor(
@@ -86,6 +88,9 @@ export class FingerSelection {
     private readonly handlers: FingerHandlers,
   ) {
     this.on("pointerdown", this.pressed);
+    this.on("mousedown", () => {
+      this.madeUp = this.byFinger;
+    });
     this.on("touchstart", () => {
       this.down = true;
       this.stop();
@@ -93,7 +98,8 @@ export class FingerSelection {
     this.on("touchend", this.lifted);
     this.on("touchcancel", this.lifted);
     this.on("selectstart", () => {
-      this.began = { from: selectedIn(this.root), fresh: this.fresh };
+      this.began =
+        this.madeUp && !this.down ? { from: selectedIn(this.root), fresh: this.fresh } : null;
       this.fresh = true;
     });
     this.on("selectionchange", this.changed);
@@ -176,6 +182,7 @@ export class FingerSelection {
   }
 
   private readonly pressed = (event: PointerEvent) => {
+    this.madeUp = false;
     this.byFinger = event.pointerType === "touch";
     if (!this.byFinger) this.end();
     // Before the browser drops the selection for the press.
@@ -196,7 +203,7 @@ export class FingerSelection {
       this.end();
       return;
     }
-    // Chromium makes up a mouse press for a touch: one is said to begin, and it is still the same.
+    // The made-up press is said to begin a selection, and it is still the same one.
     if (began !== null && sameSelection(began.from, now)) this.fresh = began.fresh;
     if (!this.live) this.handlers.onLive(true);
     this.live = true;

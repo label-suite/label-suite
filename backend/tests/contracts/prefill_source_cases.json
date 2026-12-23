@@ -555,6 +555,115 @@
       }
     },
     {
+      "name": "triplesWithEmptyTexts",
+      "note": "An empty text is a text: it changes no shape, and the screen decides what to do with it.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "",
+                  "start": 0,
+                  "end": 0
+                },
+                "rel": "",
+                "e2": {
+                  "text": "",
+                  "start": 0,
+                  "end": 0
+                }
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "",
+                  "start": 0,
+                  "end": 0
+                },
+                "rel": "",
+                "e2": {
+                  "text": "",
+                  "start": 0,
+                  "end": 0
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      }
+    },
+    {
+      "name": "triplesOfEmptyTexts",
+      "note": "As triplesAsTexts, each of them empty.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": "",
+                "rel": "",
+                "e2": ""
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": "",
+                "rel": "",
+                "e2": ""
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      },
+      "browser": {
+        "columns": {
+          "y": {
+            "shape": "unknown",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
       "name": "tripleHalfAPosition",
       "note": "A start without an end is no position and not the lack of one.",
       "files": [

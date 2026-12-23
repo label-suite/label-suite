@@ -5,6 +5,7 @@
  * mount the page again, as it does not on the route either.
  */
 import { act, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -76,5 +77,34 @@ describe("清單重讀時留在畫面上的列", () => {
 
     expect(screen.getByText("S-P1")).toBeVisible();
     expect(screen.getByRole("table", { name: "標記清單" })).toHaveAttribute("aria-busy", "true");
+  });
+});
+
+describe("原來是空的時換條件顯示載入中", () => {
+  it("draws the skeleton, not an empty wording, until the answer for the new conditions is there", async () => {
+    let release: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      taskHandler(() => HttpResponse.json(taskBody(taskData({ itemCount: 10 })))),
+      itemsHandler(async (request) => {
+        if (new URL(request.url).searchParams.get("status") !== null) {
+          return HttpResponse.json(itemsBody({ items: [] }));
+        }
+        await waiting;
+        return HttpResponse.json(itemsBody({ items: [itemData({ sampleId: "S-ALL" })] }));
+      }),
+    );
+    renderAnnotationList({ url: `${DRY}&status=pending` });
+    await userEvent.click(await screen.findByRole("button", { name: "清除篩選" }));
+
+    expect(screen.getByText("載入中")).toBeVisible();
+    expect(screen.queryByText("找不到符合條件的資料。")).toBeNull();
+    expect(screen.queryByText("目前尚無資料。")).toBeNull();
+
+    release();
+    expect(await screen.findByText("S-ALL")).toBeVisible();
+    expect(screen.queryByText("載入中")).toBeNull();
   });
 });

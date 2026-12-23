@@ -43,7 +43,6 @@ import {
 } from "./settings-fixtures.test-helper";
 import {
   classifySaveError,
-  markSectionSwitch,
   useSaveTaskSettings,
   useTaskDataset,
   useTaskSettings,
@@ -102,7 +101,7 @@ describe("useTaskSettings", () => {
     expect(view.detail.requests()).toHaveLength(1);
   });
 
-  it("reads again on mount after a tab switch, but not after a section switch", async () => {
+  it("reads again on every mount, which only a tab switch causes", async () => {
     const detail = detailHandler(settingsData());
     server.use(detail.handler, settingsOptionsHandler().handler);
     const client = createQueryClient();
@@ -111,12 +110,6 @@ describe("useTaskSettings", () => {
       expect(first.result.current.status).toBe("ready");
     });
     first.unmount();
-
-    markSectionSwitch(TASK_ID);
-    const afterSection = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
-    expect(afterSection.result.current.status).toBe("ready");
-    afterSection.unmount();
-    expect(detail.requests()).toHaveLength(1);
 
     const afterTab = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
     await waitFor(() => {

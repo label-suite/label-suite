@@ -264,6 +264,29 @@ test("[04-02-S104] 實體兩種順序都行: six ways to select, each exactly on
   });
 });
 
+test("選取結束之後是新的一筆: a second long press at the same place marks again after a deletion, and is refused without one", async ({
+  browser,
+  page,
+}) => {
+  const { phone } = await openTask(browser, page, { outputs: [OUTPUTS.entity] });
+  const hand = await phone();
+  const block = answerBlock(hand, ENTITY);
+  const text = markedText(block);
+  await tapIn(block, "ORG");
+  await touchOver(text, 1, 4);
+  await expect(markRows(block)).toHaveText(["ORG台積電(1, 4)刪除"]);
+  await tapIn(block, "刪除");
+  await expect(markRows(block)).toHaveCount(0);
+
+  await touchOver(text, 1, 4);
+  await expect(markRows(block)).toHaveText(["ORG台積電(1, 4)刪除"]);
+  await touchOver(text, 1, 4);
+  await expect(block.getByRole("alert")).toHaveText(
+    "新圈選的範圍與既有標記相交：ORG「台積電」，請重新圈選",
+  );
+  await expect(markRows(block)).toHaveCount(1);
+});
+
 const PAIR_TASK = { records: questions(2, () => ({}), PAIR), itemNames: ["前提", ""] } as const;
 
 for (const [id, block, type, noun] of [
