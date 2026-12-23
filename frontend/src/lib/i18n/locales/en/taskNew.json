@@ -119,7 +119,12 @@
       "firstItem": "{{column}} (first item text)",
       "reverted": "The selected field is no longer available; the list title was reset to auto.",
       "preview": "Labeling list preview",
-      "blank": "(empty)"
+      "blank": "(empty)",
+      "colon": ": ",
+      "items": "{{count}} items",
+      "itemsOne": "{{count}} item",
+      "fields": "{{count}} fields",
+      "fieldsOne": "{{count}} field"
     },
     "dialogue": {
       "title": "Dialogue fields ({{column}})",
