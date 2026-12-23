@@ -18,6 +18,7 @@ from app.modules.dataset.classification import ColumnNeeds, NamedColumn, NestedF
 from app.modules.dataset.errors import DatasetImportRefusedError
 from app.modules.dataset.import_plan import KeptFiles
 from app.modules.dataset.service import KeptScan, check_kept, kept_files, public_columns
+from app.modules.dataset.service.importing import WRITE_BATCH_ROWS
 from tests.factories.datasets import (
     SourceFile,
     canary_file,
@@ -310,19 +311,18 @@ async def test_the_missing_values_of_a_new_input(
     ]
 
 
-async def test_the_scan_stops_at_twenty(
-    db: AsyncSession, root: Path, user_id: uuid.UUID, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("app.modules.dataset.service.bound_files.WRITE_BATCH_ROWS", 10)
-    empty = source_file([{"t": n, "note": None} for n in range(100)], public=["t", "note"])
-    version = await _version(db, root, user_id, [empty, empty])
+async def test_the_scan_stops_at_twenty(db: AsyncSession, root: Path, user_id: uuid.UUID) -> None:
+    """The first two pages hold ten each; neither the third nor the second file is read."""
+    page = [{"t": 1, "note": None}] * 10 + [{"t": 1, "note": "x"}] * (WRITE_BATCH_ROWS - 10)
+    version = await _version(db, root, user_id, [source_file(page * 3, public=["t", "note"])] * 2)
     kept = await kept_files(db, version, [1, 2])
     needs = _needs("note")
 
     with sent_statements(db.get_bind()) as sent:  # type: ignore[arg-type]
         found = await _kept_problems(db, kept, needs, KeptScan(filled=needs.existing))
 
-    rows = [(("kept", 1, "records", row), "missing_value") for row in range(1, 21)]
+    places = [first + row for first in (1, WRITE_BATCH_ROWS + 1) for row in range(10)]
+    rows = [(("kept", 1, "records", row), "missing_value") for row in places]
     assert found == [(ROLE, "missing_value"), *rows]
     assert sum("BETWEEN" in statement for statement in sent) == 2
 
