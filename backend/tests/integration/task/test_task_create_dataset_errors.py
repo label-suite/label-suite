@@ -195,6 +195,15 @@ async def test_a_record_that_cannot_be_read(refused: Refuse, record: str, code: 
     assert await refused([GOOD, seventh]) == [("datasetFiles.1.records.7", code)]
 
 
+async def test_what_is_no_record_counts_for_the_place_of_the_next(refused: Refuse) -> None:
+    """Scenario: 不是物件的紀錄不影響第幾筆."""
+    good, twice = '{"CANARY-COL":"a"}', '{"CANARY-COL":"a","CANARY-COL":"b"}'
+
+    problems = await refused([_file(_records(good, "5", good, twice))])
+
+    assert problems == [("datasetFiles.0.records.4", "duplicate_field")]
+
+
 async def test_a_name_that_comes_twice_around_the_records(refused: Refuse) -> None:
     """[03-02-S265] Scenario: 紀錄外面的物件有同名欄位."""
     first = _file(b'{"data":[{"CANARY-COL":"a"}]}')

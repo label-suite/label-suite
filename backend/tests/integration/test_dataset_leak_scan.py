@@ -317,8 +317,8 @@ async def test_a_member_learns_nothing_of_a_changed_dataset(
     watch: Watch,
     kind: str,
 ) -> None:
-    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; the lists, the
-    items and the results are #775, #777 and #770)."""
+    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; items are
+    #1279 and #1228, prefilled labels #778, the lists #1338 and the results #1258)."""
     person, file = PEOPLE[kind], marked_file(5)
     larger = replace(file, content=file.content.ljust(SIZE))
     changed = await Draft(scene.owner, scene.ready.id).replace([1], [larger], fieldRoles=ROLES)
