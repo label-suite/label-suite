@@ -3,9 +3,10 @@
 ``critical-coverage.json`` lists the files of the item "answer-isolation" by hand, and a list by
 hand is forgotten (spec ci-quality-gates "漏列讀內容的檔案時失敗", #1279). This check finds the
 files in the program with ``ast``. It starts from what holds content: the columns, and whole rows
-of a model with such a column. Every function of the dataset module or of a repository that
-touches one is a reader, and so is every one there that calls a reader; whoever uses a reader has
-to be listed too. A new one fails here until it is, and the coverage job then measures it.
+of a model with such a column. Every function of the dataset module, of a repository or of a
+service in ``DOORS`` that touches one is a reader, and so is every one there that calls a reader;
+whoever uses a reader has to be listed too. A new one fails here until it is, and the coverage job
+then measures it.
 
 It reads names and does not claim to see through a name built at run time; that no answer gets
 out is proved by the isolation tests and the leak scan, with real answers.
@@ -39,6 +40,10 @@ ROWS = frozenset(
     {"DatasetItem", "DatasetItemPrivate", "AnnotationRecord", "AnnotationHistoryEvent"}
 )
 """The models whose whole row brings content along."""
+
+
+DOORS = ("/modules/task/service/history_reader.py",)
+"""Services that hand content on to others, so whoever calls them reads content as well."""
 
 
 def _said(node: ast.AST) -> set[str]:
@@ -156,11 +161,11 @@ def _functions(tree: ast.Module) -> list[tuple[str | None, str, ast.AST]]:
 
 
 def readers_in(files: Mapping[str, str]) -> Readers:
-    """Find every reader of the dataset module and of the repositories, however indirect."""
+    """Find every reader of the dataset module, the repositories and ``DOORS``, however indirect."""
     functions = [
         each
         for path, source in files.items()
-        if "/modules/dataset/" in path or "/repository/" in path
+        if "/modules/dataset/" in path or "/repository/" in path or path.endswith(DOORS)
         for each in _functions(_parsed(source))
     ]
     known = {(owner, name) for owner, name, body in functions if _touches(body)}
@@ -252,6 +257,8 @@ def test_every_file_that_reads_content_is_listed() -> None:
         "query = select(AnnotationHistoryEvent.result_snapshot)",
         "query = select(AnnotationHistoryEvent)",
         "told = await events.contents(event_ids)",
+        "rows = await HistoryReader(db).timeline(viewer, slot)",
+        "rows = await reader.timeline(viewer, slot)",
     ],
 )
 @pytest.mark.parametrize("name", ["new_reader.py", "new_package/__init__.py"])
