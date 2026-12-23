@@ -55,8 +55,8 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：新檔 `frontend/src/lib/use-keyword-box.ts`、`frontend/src/lib/use-keyword-box.test.ts`、`frontend/src/lib/use-keeps-old-rows.ts`、`frontend/src/lib/use-keeps-old-rows.test.ts`。
 
-- [ ] 3.1 `useKeywordBox`，介面與記號的三條規則照 sd §搜尋框；0.3 秒的常數放這裡。測試各一則：寫出去之後又打的字不被蓋掉；結尾空白留著；外來的改變會取代；回到剛寫過的字仍會顯示，中間只換過篩選或頁碼也一樣；要寫的字和網址相同時不留記號；清除後立刻打的字留著；有上限與沒有上限；組字中不改值 [@frontend-developer]
-- [ ] 3.2 `useKeepsOldRows`，介面與規則照 sd §換條件時的載入中；6.2、9.2、9.3 都用它。測試：上一份有列時留著；上一份是空的不留；上一次讀取失敗時不拿更早的列來墊；失敗之後真的答案回來，下一次換條件又能留著；不是暫代的答案一律留 [@frontend-developer]
+- [x] 3.1 `useKeywordBox`，介面與記號的三條規則照 sd §搜尋框；0.3 秒的常數放這裡。測試各一則：寫出去之後又打的字不被蓋掉；結尾空白留著；外來的改變會取代；回到剛寫過的字仍會顯示，中間只換過篩選或頁碼也一樣；要寫的字和網址相同時不留記號；清除後立刻打的字留著；有上限與沒有上限；組字中不改值 [@frontend-developer]
+- [x] 3.2 `useKeepsOldRows`，介面與規則照 sd §換條件時的載入中；6.2、9.2、9.3 都用它。測試：上一份有列時留著；上一份是空的不留；上一次讀取失敗時不拿更早的列來墊；失敗之後真的答案回來，下一次換條件又能留著；不是暫代的答案一律留 [@frontend-developer]
 
 ## 4. 任務列表
 
