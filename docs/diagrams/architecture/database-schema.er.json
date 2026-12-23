@@ -1057,7 +1057,7 @@
      "note": "撤回原因；CHECK withdrawn_at IS NOT NULL OR withdrawal_reason IS NULL（提案）。來源：ADR-008 D7：記錄撤回原因；是否必填見§待決第 3 列；之後的批次"
     }
    ],
-   "description": "**已落地**：Alembic revision `a7c3e5190b42`（九欄；`imported_by_user_id`、`content_deleted_at`、`withdrawn_at`、`withdrawal_reason` 是之後的批次）\n\n三條版本來源限制，只有兩條能由資料庫擋下——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)\n\n**定版後整列不可變**，由資料庫的觸發器擋；唯一放行的改變是 `sealed` → `content_deleted` 連同刪除它的內容（規劃，#1295）；`id` 與 `dataset_id` 在草稿時也不能改；撤回兩欄是之後的批次。**刪除內容**時這一列留著：批次、項目與受保護紀錄刪除，兩個摘要欄改成空的，狀態是 `content_deleted`。版本摘要以平台保管的密鑰計算。"
+   "description": "**已落地**：Alembic revision `a7c3e5190b42`（九欄；`imported_by_user_id`、`content_deleted_at`、`withdrawn_at`、`withdrawal_reason` 是之後的批次）\n\n三條版本來源限制，只有兩條能由資料庫擋下——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)\n\n**定版後整列不可變**，由資料庫的觸發器擋；唯一放行的改變是 `sealed` → `content_deleted` 連同刪除它的內容，而且沒有任務綁著、沒有發布週期指向它（規劃，#1295）；`id` 與 `dataset_id` 在草稿時也不能改；撤回兩欄是之後的批次。**刪除內容**時這一列留著：批次、項目與受保護紀錄刪除，兩個摘要欄改成空的，狀態是 `content_deleted`。版本摘要以平台保管的密鑰計算。"
   },
   {
    "name": "dataset_import_batch",
@@ -2099,7 +2099,7 @@
      "name": "dataset_item_id",
      "type": "uuid",
      "required": "required",
-     "note": "公開資料項目；複合 PK 之一；FK → dataset_item.id，RESTRICT",
+     "note": "公開資料項目；複合 PK 之一；FK → dataset_item.id，RESTRICT；索引 ix_task_run_item_dataset_item_id（規劃中）",
      "pk": true,
      "fk": "dataset_item"
     },
