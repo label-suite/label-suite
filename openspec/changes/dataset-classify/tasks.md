@@ -161,7 +161,8 @@
 
 ## 7. 建立任務送出資料集
 
-- [ ] 7.1 `TN/create/create-task-payload.ts`、`use-create-task.ts`：送 `dataset`、`datasetFiles`、`reviewEvidence`；`classification.public` 照畫面上欄位表的順序，平台用它記欄位的順序；等待改 15 分鐘；`UploadWaitNote` 接上。先改同名測試：送出的四個清單恰好是每個檔案的欄位、檔案順序、`evidenceIndex`、6 分鐘才回應、同一次的識別再送。`task-new-create.spec.ts` 裡「舊表單照常建立」的旅程改成建立後有總筆數。驗證：`pnpm --filter frontend test create-task` 通過；`pnpm --filter e2e exec playwright test task-management/task-new` 再跑一次通過 [@frontend-developer]
+- [x] 7.1 `TN/create/create-task-payload.ts`、`use-create-task.ts`：送 `dataset`、`datasetFiles`、`reviewEvidence`；`classification.public` 照畫面上欄位表的順序，平台用它記欄位的順序；等待改 15 分鐘；`UploadWaitNote` 接上。先改同名測試：送出的四個清單恰好是每個檔案的欄位、檔案順序、`evidenceIndex`、6 分鐘才回應、同一次的識別再送。`task-new-create.spec.ts` 裡「舊表單照常建立」的旅程改成建立後有總筆數。驗證：`pnpm --filter frontend test create-task` 通過；`pnpm --filter e2e exec playwright test task-management/task-new` 再跑一次通過 [@frontend-developer]
+  - 證據：相關測試 100 則通過；`task-management/task-new*` 的旅程在 7.1 到 2.7 都做完的狀態跑過（見 2.7）
 - [ ] 7.2 新增 `DC/dataset-error-text.ts`：規則代碼與序號換成畫面上的字，兩個流程共用；`TN/create/create-task-error.tsx` 用它。先寫失敗的 `dataset-error-text.test.ts`，ui §錯誤碼對到畫面上的字 的**每一列**一個案例，外加不認得的代碼、一次最多五句，`fieldRoles.<i>` 用送出的那個物件對回欄位（欄名 `"2"`、`"1"` 時和欄位表的位置不同）；`create-task-error.test.tsx` 加 `[03-02-S266]`、`413`、抽樣筆數。驗證：兩個檔通過；測試逐一比對 ui 表裡的代碼，少一個就失敗 [@frontend-developer]
 - [ ] 7.3 筆數不同與清不掉的暫存：前往任務詳情後的通知加第二、三行；`TN/draft-persistence.ts` 記下要清，打開平台時先清完才讀。先改 `task-new-view.create.test.tsx`、`draft-persistence-browser.test.ts`：`[03-02-S268]` 的畫面那一半、spec「暫存清不掉」「下次仍然清不掉」。驗證：以上與「前端檢查」通過 [@frontend-developer]
 

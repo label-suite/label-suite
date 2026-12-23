@@ -1,6 +1,6 @@
 /**
  * Sending the creation (design D2, D5; ui-design §資料來源 錯誤對照; clarification
- * Q6, Q11; spec task-creation 「同一次建立帶同一個識別」「建立沒有成功時留在第四步」,
+ * Q6, Q11; spec task-creation 「同一次建立帶同一個識別」「建立沒有成功時留在標記說明」,
  * the sending half). MSW answers; the store holds the attempt.
  */
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -117,6 +117,17 @@ describe("sending", () => {
         true,
       );
     });
+    expect(seen[0]?.parts).toEqual(["datasetFiles:rows-100.json", "payload:blob"]);
+    expect(JSON.parse(seen[0]?.payload ?? "{}")).toMatchObject({
+      dataset: {
+        files: [
+          {
+            classification: { public: ["id", "text"], answer: [], split: [], other: [] },
+            review: { outcome: "deidentified_before_upload", evidenceIndex: null },
+          },
+        ],
+      },
+    });
     expect(host.notices).toContainEqual(
       expect.objectContaining({ variant: "success", message: "任務建立成功，正在前往任務詳情…" }),
     );
@@ -190,17 +201,32 @@ describe("the create request's timeout", () => {
     fireEvent.click(create());
   }
 
-  it("a large upload is not cut off at the 15-second default: an answer after 20 s still lands", async () => {
-    await sendAnsweredAfter(20_000);
+  it("上傳中的說明: an answer after 6 minutes still lands, with the note and no failure meanwhile", async () => {
+    await sendAnsweredAfter(360_000);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(20_500);
+      await vi.advanceTimersByTimeAsync(359_000);
+    });
+    expect(
+      screen.getByText("正在上傳並匯入資料集，檔案較大時可能要幾分鐘，請不要關閉這個分頁。"),
+    ).toHaveAttribute("role", "status");
+    expect(screen.getByRole("button", { name: "建立中…" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
     });
 
     vi.useRealTimers();
     await waitFor(() => {
       expect(getCreateAttempt().phase).toBe("succeeded");
     });
+  });
+
+  it("waits 15 minutes for the platform", () => {
+    expect(CREATE_TASK_TIMEOUT_MS).toBe(15 * 60 * 1000);
   });
 
   it("still gives up after the create timeout, as a failure that can be pressed again", async () => {

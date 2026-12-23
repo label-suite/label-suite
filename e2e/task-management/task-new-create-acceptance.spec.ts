@@ -728,9 +728,8 @@ test.describe("畫面的請求與瀏覽器裡的資料", () => {
     const created = (await (await answer).json()) as { data: Record<string, unknown> };
     await expect(toast(page)).toContainText(CREATED);
 
-    // The old form carries no dataset, so the platform has no total to report.
     expect(Object.keys(created.data).sort()).toEqual(["datasetRecordCount", "taskId"]);
-    expect(created.data.datasetRecordCount).toBeNull();
+    expect(created.data.datasetRecordCount).toBe(10);
     expect(created.data.taskId).not.toBe(host.id);
     expect(reads.length).toBeGreaterThan(4);
     const everything = (await Promise.all(reads)).join("\n");

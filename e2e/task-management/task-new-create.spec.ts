@@ -289,29 +289,29 @@ test.describe("建立任務", () => {
     await expect(fileRows(page)).toHaveCount(0);
   });
 
-  test("舊表單照常建立: the task is created and its overview has no total and cannot publish", async ({
+  test("資料集和任務一起建立: the overview has the total the platform counted", async ({
     page,
   }) => {
-    await arrive(page, "舊表單建立旅程");
-    await reachStartup(page, recordsUpload(10), false, "舊表單任務");
+    await arrive(page, "帶資料集建立旅程");
+    await reachStartup(page, recordsUpload(10), false, "帶資料集的任務");
     await reachGuidelines(page, "1");
 
     await action(page, "建立任務").click();
 
     await expect(toast(page)).toContainText(CREATED);
     await expect(page).toHaveURL(/\/task-management\/task-detail\?task_id=[0-9a-f-]{36}$/);
-    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 10 筆");
     await expect(page.getByTestId("overview-metrics").locator("strong")).toHaveText([
       "—",
       "—",
-      "—",
-      "—",
+      "0 / 10",
+      "10",
     ]);
     const publish = page.getByTestId("next-step-card").getByRole("button", {
       name: "新增試標回合 R1",
     });
     await expect(publish).toBeDisabled();
-    await expect(publish).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+    await expect(publish).not.toHaveAccessibleDescription(/資料集/);
   });
 
   test("[03-02-S210] 建立成功後暫存清掉: New Task again is blank and the browser tab holds no save", async ({
@@ -334,7 +334,7 @@ test.describe("建立任務", () => {
     expect(await page.evaluate((key) => window.sessionStorage.getItem(key), TAB_ID_KEY)).toBeNull();
   });
 
-  test("建立請求不帶資料集內容, and nothing is sent before Create task", async ({ page }) => {
+  test("紀錄的值只在來源檔裡, and nothing is sent before Create task", async ({ page }) => {
     // Playwright does not expose a multipart body with files, so the page's own fetch records the parts.
     await page.addInitScript(() => {
       const parts: string[] = [];
@@ -346,7 +346,8 @@ test.describe("建立任務", () => {
           const body = init?.body;
           if (body instanceof FormData) {
             for (const [name, value] of body.entries()) {
-              parts.push(`${name}=${typeof value === "string" ? value : await value.text()}`);
+              if (name === "datasetFiles") parts.push(`${name}=${(value as File).name}`);
+              else parts.push(`${name}=${typeof value === "string" ? value : await value.text()}`);
             }
           }
           return original(input, init);
@@ -358,7 +359,7 @@ test.describe("建立任務", () => {
     page.on("request", (request) => {
       if (new URL(request.url()).pathname.startsWith("/api/")) api.push(request);
     });
-    await arrive(page, "請求不帶資料旅程");
+    await arrive(page, "請求內容旅程");
     await reachStartup(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
     await reachGuidelines(page, "1");
     for (const request of api) expect(request.postData() ?? "").not.toContain("GOLD-CANARY-5521");
@@ -372,6 +373,7 @@ test.describe("建立任務", () => {
       const parts: unknown = Reflect.get(window, "__createParts");
       return Array.isArray(parts) ? parts.map(String).join("\n") : "";
     });
+    expect(body).toContain("datasetFiles=");
     expect(body).toContain("payload=");
     expect(body).not.toContain("GOLD-CANARY-5521");
     expect(body).not.toContain("範例文字");

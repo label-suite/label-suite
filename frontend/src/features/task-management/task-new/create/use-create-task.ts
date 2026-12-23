@@ -33,7 +33,7 @@ import {
   succeedCreateAttempt,
   type CreateTaskErrorKind,
 } from "./create-attempt-store";
-import { buildTaskCreateFields, buildTaskCreateForm } from "./create-task-payload";
+import { buildTaskCreateFields, buildTaskCreateForm, datasetParts } from "./create-task-payload";
 
 /** A failure's kind, and for `configInvalid` the problem it names. */
 export interface ClassifiedCreateError {
@@ -44,11 +44,12 @@ export interface ClassifiedCreateError {
 }
 
 /**
- * The create request's own timeout: a request may carry about 402 MiB, and the
- * public entry waits 300 s for it (nginx `client_body_timeout` and
- * `proxy_read_timeout`, design D8), so the browser waits as long.
+ * The create request's own timeout, 15 minutes (dataset-classify api-contract
+ * §前端要配合的 第 2 件): sending 600 MB and importing it can take several. The
+ * public entry's 300 s are between two reads and for the answer, not for the
+ * whole request.
  */
-export const CREATE_TASK_TIMEOUT_MS = 300_000;
+export const CREATE_TASK_TIMEOUT_MS = 900_000;
 
 const CONFIG_FIELD = "payload.config.";
 
@@ -119,10 +120,16 @@ export function useCreateTaskSubmit(
       failCreateAttempt("configInvalid", problem);
       return;
     }
+    const parts = datasetParts(draft);
+    if (parts === null) {
+      failCreateAttempt("failed");
+      return;
+    }
     const headers = beginCreateAttempt();
     const fields = buildTaskCreateFields(
       {
         draft,
+        dataset: parts.dataset,
         startup,
         guidelines: {
           annotatorText: guidelines.annotator.text,
@@ -132,10 +139,11 @@ export function useCreateTaskSubmit(
       },
       catalog,
     );
-    const data = buildTaskCreateForm(fields, {
+    const attachments = {
       annotator: guidelines.annotator.files.map((entry) => entry.file),
       reviewer: guidelines.reviewer.files.map((entry) => entry.file),
-    });
+    };
+    const data = buildTaskCreateForm(fields, attachments, parts);
     // An answer for a creation left or cleared meanwhile changes nothing.
     const current = () =>
       getCreateAttempt().phase === "submitting" && getCreateAttempt().key === headers.key;
