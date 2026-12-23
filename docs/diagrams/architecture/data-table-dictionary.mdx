@@ -945,13 +945,13 @@ import PluginView from '@/components/PluginView.astro';
 | `token_hash` | 連結代碼的雜湊 | `char(64)` | NOT NULL | **PK** | 代碼原文不存，與 `task_member_invitation.token_hash` 同一種雜湊 |
 | `task_id` | 任務作用域 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT** | — |
 | `task_role` | 受邀的任務角色 | `varchar(24)` | NOT NULL | CHECK 限 `reviewer`／`annotator`（`ck_task_member_invitation_trace_task_role_allowed`） | 看點連結的人是否持有這個角色 |
-| `outcome` | 這個連結的下場 | `varchar(24)` | NOT NULL | CHECK 限 `accepted`／`resent`／`removed`／`added_by_search`／`not_recorded`（`ck_task_member_invitation_trace_outcome_allowed`） | 只供資料庫查核；`not_recorded` 是重寄的信已寄出、邀請卻在這段時間被接受或移除 |
+| `outcome` | 這個連結的下場 | `varchar(24)` | NOT NULL | CHECK 限 `accepted`／`resent`／`removed`／`added_by_search`／`not_recorded`（`ck_task_member_invitation_trace_outcome_allowed`） | 只供資料庫查核；`not_recorded` 是信已寄出、新代碼卻沒有生效：寄出之後才發現重複、邀請已不在、任務已封存，或寄的人不再是專案負責人 |
 
 沒有 Email、沒有人、沒有時間，也不記是誰寄的。
 
 | | |
 | :--- | :--- |
-| **寫入者** | 接受、重寄、移除邀請，以及改用搜尋加入時，和那個異動同一個交易 |
+| **寫入者** | 接受、重寄、移除邀請，以及改用搜尋加入時，和那個異動同一個交易；寄出的信沒有生效時只新增這一列 |
 | **讀取權限** | 只有接受邀請的流程以主鍵讀；任何回應都不帶 |
 | **不可變** | **整列不可變**，應用程式沒有修改或刪除的路徑 |
 | **保留** | 跟任務一起保留，不清理：一個連結最多一列，約 300 bytes，也沒有個資 |

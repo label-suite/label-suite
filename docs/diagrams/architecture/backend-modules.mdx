@@ -3607,8 +3607,8 @@ sequenceDiagram
 本小節是規劃，還沒有程式；和上面「邀請」「接受邀請」兩條不同的地方，以實作後的程式為準。
 
 - **期限**：7 天的常數只在 `invitation_validity.py`。有效的條件是 `resent_at`（空值時用 `created_at`）晚於現在往前 7 天。讀清單與加入任務時各自算，沒有排程、不寫狀態；清單由 `page_members` 在 SQL 裡分出 `invited` 與 `invitation_expired`，過期的列仍算重複邀請。
-- **重寄**：`TaskMemberInvitationService.resend`，和第一次寄出同一個順序：唯讀檢查、結束交易、寄一次、開新交易鎖任務再寫。寄不出去什麼都不變。鎖住之後重讀那一筆邀請：還在就換上新代碼與 `resent_at`，已經被接受或移除就不生效、回 `404`。同時重寄時，後記下的那一封有效。
-- **不再有效的連結**：接受、重寄、移除、改用搜尋加入，都在同一個交易把代碼雜湊留進 `task_member_invitation_trace`，不含 Email 與人。
+- **重寄**：`TaskMemberInvitationService.resend`，和第一次寄出同一個順序：唯讀檢查、結束交易、寄一次、開新交易鎖任務再寫。寄不出去什麼都不變。鎖住之後重讀那一筆邀請：還在就換上新代碼與 `resent_at`，已經被接受或移除就不生效、回 `404`。同時重寄時，後記下的那一封有效。第一次寄出之後也在鎖內再查一次重複，有就回 `409`。
+- **不再有效的連結**：接受、重寄、移除、改用搜尋加入，都在同一個交易把代碼雜湊留進 `task_member_invitation_trace`，不含 Email 與人。信寄出了卻沒有生效的代碼也留（重複、邀請已不在、任務剛封存、寄的人剛失去角色）；鎖不到任務時先 rollback，另開交易留。
 - **接受**：先看連結有沒有失效（找不到、滿 7 天、任務已封存），再看 Email。鎖住任務之後，刪邀請的條件包含代碼與期限，所以剛好被重寄時舊連結加不進來。失效而且他沒有那個角色時 `linkInvalid` 為真；其他沒有加入的情況兩個布林都是假，不說原因。
 - **稽核**：重寄與過期都不寫。
 
@@ -3616,7 +3616,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | 規則 | `invitation_validity.py` | 期限的常數與 `sent_after(now)`；信裡的天數也用它 |
 | Router | `router/members.py` | `create_task_member_invitation_mail` |
-| Service | `service/member_invitations.py` | `resend`；`accept` 回 `AcceptOutcome`（`accepted`、`link_invalid`、`unchanged`） |
+| Service | `service/member_invitations.py` | `resend`；`invite` 在鎖內再查重複；`accept` 回 `AcceptOutcome`（`accepted`、`link_invalid`、`unchanged`） |
 | Repository | `repository/invitations.py` | `replace_token`、`consume`、`add_trace`、`find_trace` |
 | Models | `models/invitations.py` | `TaskMemberInvitation.resent_at`、`TaskMemberInvitationTrace` |
 

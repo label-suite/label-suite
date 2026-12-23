@@ -1,6 +1,6 @@
 # API Contract
 
-對應 issue #1312。新增一個端點、修改兩個的回應，都是**加法**，沒有 BREAKING；`createTaskMemberInvitation`、`deleteTaskMemberInvitation`、`createTaskMembership` 的契約不變。
+對應 issue #1312。新增一個端點、修改兩個的回應，都是**加法**，沒有 BREAKING；`createTaskMemberInvitation`、`deleteTaskMemberInvitation`、`createTaskMembership` 的契約不變。`createTaskMemberInvitation` 寄出之後會在鎖內再檢查一次重複，回的仍是既有的 `409 TASK_MEMBER_DUPLICATE`，不多一列。
 
 共用約定：成功回應包 envelope；語言與 `Content-Language` 照 api-agent-rules A8（成功訊息固定 `Success`、`en`）；回應都帶 `Cache-Control: no-store`；寫入要過 CSRF。畫面依錯誤碼選自己的字，不顯示後端的 `message`。
 
@@ -160,7 +160,7 @@
 
 ### 錯誤
 
-不變。這些都**不代表連結失效**，畫面不顯示通知；除了 `422`，代碼留在分頁裡下次再試。
+不變。這些都**不代表連結失效**，畫面不顯示通知；除了 `422`，代碼不算用掉，留在分頁裡下次再試。畫面最多等 5 秒，超過就當成沒有答案。
 
 | HTTP | 觸發條件                              |
 | :--- | :------------------------------------ |
