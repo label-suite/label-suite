@@ -24,7 +24,7 @@
 
 ## 共同規則（五個端點都適用）
 
-- **成功回應**：與現在完全相同。`deleteTask` 仍是 `204` 無 body（沿用既有的明文例外，任務資料保留、不真的刪除）；其餘包一層 envelope，欄位不變。回應語言與 `Content-Language` 依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，不變。
+- **成功回應**：與現在完全相同。`deleteTask` 仍是 `204` 無 body（沿用既有的明文例外，任務資料保留、不真的刪除）；其餘包一層 envelope，欄位不變。回應語言與 `Content-Language` 依 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，不變。
 - **事件寫入時機**：在已鎖住任務、該寫入影響 1 列之後、commit 之前，與異動同一個交易；下面「事件內容」的值就是事件的欄位，不出現在回應。
 - **新增的失敗路徑**：事件寫不進去（登錄或欄位檢查被拒、資料庫 INSERT 或 commit 失敗）時整筆 rollback，回既有的 `500 INTERNAL_ERROR`，body 是既有的未預期錯誤格式與固定訊息，不回傳內部識別碼、堆疊或事件內容。這**不是**新的錯誤碼，也不是使用者能修正的拒絕，使用者重試即可。前端對這種失敗的現有處理：封存顯示「刪除未完成，任務仍在列表上，請重試」，成員異動顯示 `taskDetail.json` 的 `failed`（中文「操作失敗，請稍後再試。」、英文 `The action failed. Please try again later.`）；本卡只確認對得上，不改畫面。
 - **不寫事件的情況**：被擋下（`400`、`403`、`404`、`409`、`422`）、取消、狀態本來就相同、邀請未成立（`accepted` 為假）都不寫，回應與現在相同。

@@ -52,7 +52,7 @@
 ## 7. 整體檢查
 
 - [x] 7.1 併入最新的 `origin/main` 後依序執行並回報摘要：後端檢查與兩種資料庫的全部後端測試、在儲存庫根目錄跑 `git diff --exit-code backend/openapi.json docs/diagrams/architecture/api.openapi.json`、前端檢查、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-01,03-03`、`pnpm exec openspec validate membership-audit-events --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`backend/alembic/`。本機跑不動的，寫明由 PR 的哪個 CI job 證明 [@backend-developer] （完整的後端測試由 PR 的 `backend-sqlite`、`backend-postgres` 證明，前端由 `frontend` 證明；其餘在本機跑過）
-- [ ] 7.2 推上 PR，CI 每個 job 都是 `success`；偶發失敗要查出原因，不靠重跑過關。驗證：回報各 job 的結果 [@backend-developer]
+- [ ] 7.2 推上 PR，CI 每個 job 都是 `success`；偶發失敗要查出原因，不靠重跑過關。驗證：回報各 job 的結果 [@backend-developer] （由主 session 在合併前確認，連結在 PR 1391）
 
 ## 驗收標準由哪個測試證明
 
@@ -76,7 +76,7 @@
 
 ## Workflow follow-up
 
-- `codex exec` 審查，Critical 與 High 修完再審；特別看：事件是否都在 `lock_task` 之後、影響 1 列之後、`commit` 之前；失敗路徑有沒有被接住或轉成 `4xx`；事件有沒有任何姓名、Email 或作業欄位；接受邀請的事件掛在「新增成員」而不是「消耗邀請」。
+- `codex exec` 審查，Critical 與 High 修完再審；特別看：事件是否都在 `lock_task` 之後、影響 1 列之後、`commit` 之前；失敗路徑有沒有被接住或轉成 `4xx`；事件有沒有任何姓名、Email 或作業欄位；接受邀請的事件掛在「新增成員」而不是「消耗邀請」。結果：一輪，「No blocking findings」。
 - `acceptance-verifier` 逐條驗 Scenario（03-01-S79 至 S81、03-03-S410 至 S413；S259、S414 只驗既有行為），並記下 03-03-S411 的 (2)、(3) 由 #1312 補驗。
 - `ops` 歸檔並同步主規格 `task-list`、`task-members`、`task-invitations`；`scenario-ledger.json` 九條指到 #1310，S411 補一句「(2)、(3) 由 #1312 補驗」；`docs/specs/03-task-management/index.mdx` 的實作進度依驗收結果更新。
 - 沒有新環境變數、migration 或前端變更，不需要部署步驟。
