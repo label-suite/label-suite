@@ -8,7 +8,7 @@
 - 每一組結束時「前端檢查」全綠才提交：`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`
 - 先寫測試並看到它失敗。頁面測試在第 2 組之後會直接通過的，暫時讓 `pageStays` 回 `false` 看它失敗，再改回來，不提交
 - 「測試」後面引號裡是測試標題的開頭；每個行為由那一則證明
-- 打字的測試用 `userEvent.setup({ delay })` 或 `pressSequentially` 加間隔，不用一次填入
+- 打字的測試用 `userEvent.setup({ delay })` 或 `pressSequentially` 加間隔，不用一次填入。**至少有一處兩個字母之間停超過 0.3 秒，等網址變了才打下一個字**；等速打字會一直重新計時，沒修也會過
 - 每個檔案最多 300 行（`max-lines`，不算空行與註解）；放不下就拆，不加例外
 
 ### 不能碰的檔案
@@ -16,7 +16,7 @@
 | 單    | 不碰                                                                                                                                                                                                                                                                                                                                                                                                                |
 | :---- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | #778  | `frontend/src/features/annotation/annotation-workspace/`、`frontend/src/components/answer-controls/`、`frontend/src/features/task-management/task-new/`、`TD/members/member-list-panel.test.tsx`、`TL/task-delete.test.tsx`                                                                                                                                                                                         |
-| #1385 | `frontend/src/api/`、`frontend/src/features/auth/`、`APP/` 的 `profile-page.test.tsx`、`session-ended.test.tsx`、`task-detail-page.test.tsx`、`task-detail-page.members.test.tsx`；`TL/task-list-area.ts`、`TL/task-list-states.test.tsx`、`UM/user-list.test.tsx`、`TD/members/use-member-list.ts`、`TD/overview/use-task-overview.ts`。`TL/use-task-list.ts` 與 `UM/use-user-list.ts` 等它合併之後才改（第 9 組） |
+| #1385 | `frontend/src/api/`、`frontend/src/features/auth/`、`APP/` 的 `profile-page.test.tsx`、`session-ended.test.tsx`、`task-detail-page.test.tsx`、`task-detail-page.members.test.tsx`；`TL/task-list-states.test.tsx`、`UM/user-list.test.tsx`、`TD/members/use-member-list.ts`、`TD/overview/use-task-overview.ts`。`TL/use-task-list.ts`、`TL/task-list-area.ts` 與 `UM/use-user-list.ts` 等它合併之後才改（第 9 組） |
 
 sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-conditions.test.tsx`、`UM/user-list-conditions.test.tsx`、`TD/members/member-list-paging.test.tsx`。
 
@@ -64,7 +64,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 - [ ] 4.1 `use-task-list-params.ts` 換成 `useKeywordBox`（上限 200），刪掉自己那一份；篩選、換頁、每頁筆數、清除前呼叫 `noteWrite`，`correctOverflow` 不呼叫。測試：`use-task-list-params.test.tsx` 加「停頓之後接著打不掉字」；舊的案例照過 [@frontend-developer]
 - [ ] 4.2 共用的 `pagination.tsx`：按下的上一頁或下一頁在換頁後停用時，焦點給 `aria-current="page"`。測試 `pagination.test.tsx`：到底、到頂各一則；沒停用時留在原來那顆；焦點不在那顆時不搶 [@frontend-developer]
 - [ ] 4.3 `task-list-view.tsx` 清除篩選後焦點到表格框，工具列與空結果兩顆都是。測試 `task-list-conditions.test.tsx`「清除篩選後的焦點」 [@frontend-developer]
-- [ ] 4.4 真的外殼走一次：新檔 `APP/list-pages-stay.test.tsx`，任務列表打一串跨過 0.3 秒、含空白的字，輸入框是同一個元素、字完整、沒有「載入中」、舊的列標示忙碌；回應很慢時只畫最後一組條件的結果；「用鍵盤換到最後一頁」 [@frontend-developer]
+- [ ] 4.4 真的外殼走一次：新檔 `APP/list-pages-stay.test.tsx`，任務列表打含空白的字，中途照共同約定停下來等網址變了再接著打，輸入框是同一個元素、字完整、沒有「載入中」、舊的列標示忙碌；回應很慢時只畫最後一組條件的結果；「用鍵盤換到最後一頁」 [@frontend-developer]
 
 ## 5. 使用者管理
 
@@ -72,13 +72,14 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 - [ ] 5.1 `use-user-list-params.ts` 換成 `useKeywordBox`（不傳上限）；`SEARCH_DELAY_MS` 仍從這裡轉出，`UM/user-list.test.tsx` 才不必改。篩選、換頁、每頁筆數、清除都呼叫 `noteWrite`；**頁碼修正走同一個換頁、會帶輸入框的字，也要呼叫**（D4）。測試 `use-user-list-params.test.tsx`：「停頓之後接著打不掉字」；「a page correction that carries the box's text keeps what is typed after it」 [@frontend-developer]
 - [ ] 5.2 `user-management-view.tsx`：條件一換就 `reset()` 並再讀；`use-clear-focus.ts` 在列回來後把焦點給表格框，期間焦點到別處就不搶。測試 `user-list-conditions.test.tsx`：「重查失敗後換條件」「清除篩選後的焦點」（含不搶焦點） [@frontend-developer]
-- [ ] 5.3 `list-pages-stay.test.tsx` 加使用者管理：打字、保留舊的列、鍵盤換到最後一頁，斷言同 4.4 [@frontend-developer]
+- [ ] 5.3 `list-pages-stay.test.tsx` 加使用者管理：打字、保留舊的列、鍵盤換到最後一頁，打法與斷言同 4.4 [@frontend-developer]
 
 ## 6. 標記清單
 
-檔案：`AL/annotation-list-card.test.tsx`、`APP/list-pages-stay.test.tsx`。程式不改；要改才會過時，停下回報。
+檔案：`AL/use-annotation-list.ts`、`AL/use-annotation-list.test.tsx`、`AL/annotation-list-card.test.tsx`、`APP/list-pages-stay.test.tsx`。
 
 - [ ] 6.1 `list-pages-stay.test.tsx` 加標記清單：「換頁時保留目前的列」（資訊卡沒有重讀，焦點在目前頁碼）、「換任務時顯示載入中」（從挑任務點 A，焦點在 A 的名稱）。`annotation-list-card.test.tsx` 那一則改成假外殼不拿下頁面，落點不變 [@frontend-developer]
+- [ ] 6.2 `use-annotation-list.ts` 的 `areaOf`：暫代的答案沒有列時是載入中，只有真的回來的答案才能說空的；有列照舊保留並標示忙碌。測試 `use-annotation-list.test.tsx`「原來是空的時換條件顯示載入中」 [@frontend-developer]
 
 ## 7. 任務詳情
 
@@ -95,15 +96,15 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：新檔 `e2e/app-shell/list-page-stays.spec.ts`；需要的步驟沿用 `e2e/shared/`，不改 #778 與 #1385 在改的 `accounts.ts`、`annotation-workspace-page.ts`、`task_db.py`。
 
-- [ ] 8.1 旅程：任務列表往下捲，用 `pressSequentially` 加間隔打含空白、跨過 0.3 秒的字，字完整、焦點在、`scrollY` 不變、沒出現「載入中」（用觀察器從頭記到尾，不只看最後）；套用後立刻接著打；用鍵盤換到最後一頁；按上一頁被導回；結尾空白。使用者管理打字一次；任務詳情換成員頁、Email 還在。檔案不得依賴 Chromium 專有功能，驗收要用同一個檔跑 WebKit。驗證：`pnpm --filter e2e exec playwright test app-shell/list-page-stays.spec.ts` [@frontend-developer]
+- [ ] 8.1 旅程：任務列表往下捲，用 `pressSequentially` 加間隔打含空白的字，中途停超過 0.3 秒、等網址變了再接著打，字完整、焦點在、`scrollY` 不變、沒出現「載入中」（用觀察器從頭記到尾，不只看最後）；套用後立刻接著打；用鍵盤換到最後一頁；按上一頁被導回；結尾空白。使用者管理打字一次；任務詳情換成員頁、Email 還在。檔案不得依賴 Chromium 專有功能，驗收要用同一個檔跑 WebKit。先暫時讓 `pageStays` 回 `false`，看到打字、捲動與 Email 的旅程失敗，再改回來，不提交；失敗的訊息寫進回報。驗證：`pnpm --filter e2e exec playwright test app-shell/list-page-stays.spec.ts` [@frontend-developer]
 
 ## 9. 等 #1385 合併之後
 
-檔案：`TL/use-task-list.ts`、`UM/use-user-list.ts`、`TL/task-list-conditions.test.tsx`、`UM/user-list-conditions.test.tsx`、`frontend/src/lib/list-focus.ts`（只改檔頭註解）、`docs/diagrams/architecture/frontend-routes.mdx`。
+檔案：`TL/use-task-list.ts`、`TL/task-list-area.ts`、`UM/use-user-list.ts`、`TL/task-list-conditions.test.tsx`、`UM/user-list-conditions.test.tsx`、`frontend/src/lib/list-focus.ts`（只改檔頭註解）、`docs/diagrams/architecture/frontend-routes.mdx`。
 
 - [ ] 9.1 併入 `origin/main`。確認 `git merge-base --is-ancestor <#1385 的合併 commit> HEAD`；衝突兩邊都留，「前端檢查」全綠再往下 [@frontend-developer]
-- [ ] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限 [@frontend-developer]
-- [ ] 9.3 `use-user-list.ts`：只有真的回來的答案才導回第一頁，暫代的空頁仍畫骨架。測試 `user-list-conditions.test.tsx`「頁次超過時打字仍等停頓」 [@frontend-developer]
+- [ ] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限。`task-list-area.ts`：沒有列的暫代答案畫骨架，只有真的回來的答案才能說空的；測試同檔「清除篩選時不先說尚無任務」（回應延遲，用觀察器確認從頭到尾沒出現）「沒有結果之後換關鍵字」 [@frontend-developer]
+- [ ] 9.3 `use-user-list.ts`：只有真的回來的答案才導回第一頁或說「找不到」，沒有列的暫代答案畫骨架。測試 `user-list-conditions.test.tsx`「頁次超過時打字仍等停頓」「沒有結果之後換條件」；5.2 的「清除篩選後的焦點」在骨架期間按鈕不見之後仍要過 [@frontend-developer]
 - [ ] 9.4 `lib/list-focus.ts` 檔頭說頁面會拿下再放回的兩句改成現況，程式不改 [@frontend-developer]
 - [ ] 9.5 `frontend-routes.mdx`：§頁面與功能元件、§目錄 照 sd §常駐文件異動 改，§路由 對照程式，§決策紀錄 那一列由「規劃」改成已落地；#1385 與 #778 加的列都留。驗證：`pnpm check:specs`、`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
 - [ ] 9.6 完整檢查：「前端檢查」、`pnpm format:check`、`pnpm check:specs`、`pnpm exec openspec validate list-page-stays-mounted --strict`、`pnpm --filter e2e exec playwright test app-shell task-management annotation admin`；`git diff --name-only origin/main...HEAD` 沒有上表的檔案。回報通過與略過的數目；CI 要跑過這四個資料夾的旅程 [@frontend-developer]
@@ -113,4 +114,10 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 - WebKit 用倉庫外的暫時設定跑 8.1 的同一個檔，指令與結果寫進 `acceptance.md`（Q9）
 - 輸入法在 Chromium 與 WebKit 手動試：組字不中斷、字不重複
 - 記進「觀察」：打字打到已開頁籤的條件會切過去、還沒寫進網址的字不見（Q8）；成員清單換頁讀取失敗時 Email 不見（P7）；搜尋後螢幕報讀不說筆數（Q7）
+- 「原來是失敗就換成載入中」在標記清單要有篩選的控制項才走得到，由 #1338 驗
 - 模組索引的實作進度預期不變：沒有新結清的驗收列
+
+## 交給 #1338
+
+- 搜尋框沿用並擴充本單的 `frontend/src/lib/use-keyword-box.ts`，不另寫 `use-search-text.ts`
+- 兩張單都改 `annotation-list` 的「載入中、失敗與兩種空的分得出來」，換條件那一句用同樣的字；本單先歸檔，#1338 以歸檔後的條文重寫 delta，保留本單新增的 Scenario

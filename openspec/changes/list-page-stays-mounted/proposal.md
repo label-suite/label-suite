@@ -8,7 +8,7 @@
 
 沒有新的控制項、文字與配色，沒有破壞性變更。
 
-- **頁面留著**：同一個頁籤、同一頁、同一個任務，只換搜尋、篩選、頁碼或分頁時，頁面不重建。焦點、打到一半的字、捲動位置與開著的對話都還在，舊的列標示忙碌，新的結果回來才換掉
+- **頁面留著**：同一個頁籤、同一頁、同一個任務，只換搜尋、篩選、頁碼或分頁時，頁面不重建。焦點、打到一半的字、捲動位置與開著的對話都還在，舊的列標示忙碌，新的結果回來才換掉；原來沒有列時換成載入中，不先說「尚無任務」或「找不到」
 - **該重新開的照舊**：換成另一個任務、切到另一個頁籤、篩到另一個已開頁籤的條件，都是重新開的頁面；沒寄出的邀請 Email 與開著的對話不會帶過去
 - **搜尋框**：任務列表與使用者管理共用一份邏輯，寫進網址之後又打的字不會被蓋掉
 - **焦點**：換到第一頁或最後一頁而按鈕停用時，焦點到目前頁碼；清除篩選後，焦點到表格框
@@ -25,7 +25,7 @@
 - `workspace-tabs`：「只換內容時頁面留著」從標記工作區擴大到以完整檢視狀態判斷的頁面；新增一條，寫明換了任務、換了頁籤、從側欄來或停在攔阻畫面時重新開；「內容換了就取消還沒回答的關閉」補任務詳情的 Scenario
 - `task-list`：補上搜尋、篩選、換頁與清除篩選時，搜尋框的字與焦點怎麼處理。保留目前的列本來就有條文，不重寫
 - `user-management`：同上，另補換條件與換頁時保留目前的列
-- `annotation-list`：「載入中、失敗與兩種空的分得出來」寫明載入中指第一次讀取與換任務；同一份清單換頁或換條件時保留目前的列
+- `annotation-list`：「載入中、失敗與兩種空的分得出來」寫明換頁或換條件時原來有列就留著，原來是空的或失敗就換成載入中
 - `task-detail`：新增一條，同一個任務改網址時留著什麼（邀請 Email、分頁的焦點），以及找不到之後重新讀取、換頁時放棄影響檢查、再次被導回時再通知
 
 `frontend-routing`、`page-url-params`、`task-settings`、`task-members` 的條文不變，只當回歸驗證。
@@ -33,12 +33,12 @@
 ## Impact
 
 - **前端外殼**：`frontend/src/app/workspace-tabs/`、`frontend/src/app/router.tsx`、`frontend/src/features/app-shell/`
-- **頁面**：`frontend/src/features/task-management/`、`frontend/src/features/admin/user-management/`、`frontend/src/pages/task-management-task-detail/`；標記清單只改路由宣告、註解與測試
+- **頁面**：`frontend/src/features/task-management/`、`frontend/src/features/admin/user-management/`、`frontend/src/pages/task-management-task-detail/`；標記清單改路由宣告與 `use-annotation-list.ts`
 - **共用**：新檔 `frontend/src/lib/use-keyword-box.ts`、`frontend/src/components/ui/pagination.tsx`、`frontend/src/lib/list-focus.ts` 的檔頭說明
 - **測試**：新的外殼與頁面測試、`e2e/app-shell/list-page-stays.spec.ts`；CI 只跑 Chromium，WebKit 由驗收跑一次同一個旅程
 - **常駐文件**：`docs/diagrams/architecture/frontend-routes.mdx`
 - **API、資料表、權限、套件**：都不動
-- **別的單**：任務列表與使用者管理的讀取檔 #1385 也在改，那兩處等它合併之後才做；不碰 #778 的目錄
+- **別的單**：#1338 改同一條 `annotation-list` 的 Requirement，也需要搜尋框，由它沿用本單的 `use-keyword-box.ts` 並以本單的條文重寫 delta；任務列表與使用者管理的讀取檔 #1385 也在改，那兩處等它合併之後才做；不碰 #778 的目錄
 - **不在這次**：連到另一個任務的連結會改寫目前的頁籤（待決問題 5）；讓螢幕報讀說出結果筆數（Q7）；`docs/specs/`、`design/prototype/`、`design/system/tokens/`
 
 ## 引用的需求來源
