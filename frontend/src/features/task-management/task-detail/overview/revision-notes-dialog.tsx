@@ -86,7 +86,7 @@ function UnchangedBox({ checked, disabled, onChange }: UnchangedBoxProps) {
     <label className="inline-flex min-h-9 items-center gap-(--space-sm) self-start text-(length:--text-caption) text-foreground">
       <input
         type="checkbox"
-        className="size-4 accent-primary"
+        className="size-4 accent-primary dark:scheme-dark"
         checked={checked}
         disabled={disabled}
         onChange={(event) => {
