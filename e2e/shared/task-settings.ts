@@ -547,6 +547,26 @@ export async function createDatasetTask(
   return sendTask(page, payload, partsOf(records, payload.rowSource));
 }
 
+/**
+ * Creates a task from `payload` whose records hold `text` in every column but
+ * the outputs', so the label preview, which draws the first record, shows a
+ * text the look and the marks can be measured on.
+ */
+export async function createPreviewTask(
+  page: Page,
+  payload: TaskPayload,
+  text: string,
+): Promise<TestTask> {
+  const record = Object.fromEntries(
+    Object.entries(payload.fieldRoles).map(([name, role]) => [
+      name,
+      role === "output" ? null : text,
+    ]),
+  );
+  const records = Array.from({ length: payload.datasetRecordCount }, () => record);
+  return createDatasetTask(page, payload, records);
+}
+
 /** The path of one of the five settings endpoints of `taskId`. */
 export function settingsApi(
   taskId: string,

@@ -7,9 +7,7 @@
  * through the real createTask API (shared/task-settings.ts).
  *
  * Partial scenarios carry their ID and check this change's half only, as the
- * title says: S92 (the type change; a dataset change waits for #737) and S115 (the
- * sample text; comparing real input columns waits for #737). The moved S95,
- * S96, S114, S154 and S157 are not written here. Waits are web-first
+ * title says. Changing the source files is in task-dataset-replacement.spec.ts. Waits are web-first
  * assertions or expect.poll.
  */
 import type { Dialog, Page } from "@playwright/test";
@@ -76,6 +74,8 @@ import {
   configTools,
   countWrites,
   createConfiguredTask,
+  createDatasetTask,
+  createPreviewTask,
   csrfOf,
   dataOf,
   editButton,
@@ -412,7 +412,7 @@ test.describe("the basics editor", () => {
     await expectStoredMapping(page);
   });
 
-  test("[03-03-S92] 改任務類型後儲存要先確認影響 (this change's half: a type change resets the sample, read again as nothing left to reset; a dataset change waits for #737)", async ({
+  test("改任務類型後儲存要先確認影響: a type change resets the sample, read again as nothing left to reset", async ({
     page,
   }) => {
     const task = await leaderWith(page);
@@ -656,17 +656,28 @@ test.describe("the label settings editor", () => {
     await expect(card.getByRole("textbox", { name: "項目二名稱" })).toHaveValue("答句");
   });
 
-  test("[03-03-S115] 預覽不取 Output 欄位 (this change's half: the preview reads the sample text and never the output column; comparing real input columns waits for #737)", async ({
+  test("預覽不取 Output 欄位: the first record's input, and neither the output's name nor its value", async ({
     page,
   }) => {
-    const task = await leaderWith(page);
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("設定編輯旅程"));
+    const task = await createDatasetTask(
+      page,
+      SINGLE_OUTPUT,
+      Array.from({ length: 100 }, (_, index) => ({
+        message: `第 ${String(index + 1)} 筆的訊息`,
+        channel: "app",
+        [OUTPUT_COLUMN]: "CANARY-OUTPUT",
+      })),
+    );
     await openSettings(page, task, "標記設定");
     await startEdit(page, "標記設定");
 
     const preview = page.getByRole("region", { name: "標記預覽" });
-    await expect(preview).toContainText(SAMPLE_TEXT);
-    await expect(preview).toContainText("資料集內容不在平台上，預覽使用範例文本。");
+    await expect(preview).toContainText("第 1 筆的訊息");
+    await expect(preview).not.toContainText("範例文本");
     await expect(preview).not.toContainText(OUTPUT_COLUMN);
+    await expect(preview).not.toContainText("CANARY-OUTPUT");
   });
 });
 
@@ -674,8 +685,14 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
   const PER = { text: SPAN_SAMPLE_TEXT, type: "PER", color: "var(--data-entity-1)" };
 
   /** The label settings editor of a new task made from `payload`, its preview drawn. */
-  async function editPreview(page: Page, payload: TaskPayload): Promise<void> {
-    const task = await leaderWith(page, payload);
+  async function editPreview(
+    page: Page,
+    payload: TaskPayload,
+    text = SPAN_SAMPLE_TEXT,
+  ): Promise<void> {
+    await page.setViewportSize(DESKTOP);
+    await signIn(page, member("設定編輯旅程"));
+    const task = await createPreviewTask(page, payload, text);
     await openSettings(page, task, "標記設定");
     await startEdit(page, "標記設定");
     await expect(page.locator("[data-preview]")).toHaveCount(1);
@@ -708,7 +725,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     ["關係識別", RELATION_PREVIEW, SAMPLE_TEXT],
   ] as const) {
     test(`四種預覽的原文塊都是淺灰底, 其他預覽沒有白底內框: ${name} alone`, async ({ page }) => {
-      await editPreview(page, payload);
+      await editPreview(page, payload, text);
 
       await checkUnframedSource(page, text);
     });
