@@ -265,6 +265,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Inline | 選圖或點「移除頭像」 | 停留，只改預覽；要按「儲存」才生效（規格 01-04 §頭像）|
 | Inline | 點「連結 Google 帳號」 | 停留，第五個區塊切成已連結狀態（規格 01-04 §連結 Google 帳號）|
 | Outgoing | 點擊最後一個區塊的「隱私政策」「使用條款」 | 部署單位的網站，開新分頁 |
+| Inline | 最後一個區塊的最下方，撤回同意的說明（規格 07-06 §個人設定的同意狀態、Q24） | 一句說明，請聯絡系統管理員刪除帳號；本期沒有自助撤回，所以沒有按鈕。Seeder 管理員不顯示（`sim_seeder=1`） |
 
 ---
 
@@ -576,9 +577,10 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `sim_logged_in` ／ `sim_logged_out` | `/account/login`、`/account/register`、`/account/forgot-password`、`/account/reset-password` | 見上。**只有這四頁呼叫 `redirectIfLoggedIn()`**；其餘 16 頁帶這兩個參數沒有作用 |
 | `sim_no_mail` | `/account/login`、`/account/register`、`/account/profile`、`/task-management/task-detail` | 只認 `1`：模擬這個部署沒有設定寄信服務。任務詳情的成員管理停用「電子郵件邀請」的輸入框與按鈕並說明原因（`task-detail.html:10243`）。登入頁隱藏「還沒有帳號？ 前往註冊」整列（`login.html:576`）；註冊頁不顯示表單，改顯示說明卡（`register.html:668`），說明卡的「回到登入」帶著同一個參數；個人設定的「變更」Email 不可點並多一行說明（`profile.html:1683`） |
 | `sim_google_no_account` | `/account/login` | 只認 `1`：模擬用 Google 登入卻沒有對應帳號，進頁即顯示錯誤橫幅與那一句說明（`login.html:585`）；送出或換語言時收起 |
-| `sim_policy` | `/account/login`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶）、`/account/policy-consent`、`/account/profile` | 部署單位設定了哪幾份文件：`off` 兩個網址都沒有設定，連結、勾選框與個人設定的區塊都不出現，同意畫面直接進儀表板；`privacy`、`terms` 只設定那一份，文字只提那一份；不帶或其他值 = 兩份都有（`policy-consent.js:20`） |
-| `sim_consent` | `/account/login`、`/account/policy-consent`、`/account/profile` | 這個人的同意紀錄（`policy-consent.js:26`）：`first` 沒有同意過、`updated` 同意過 `v1` 而目前是 `v2`。登入頁帶了就在登入成功後先到同意畫面，不帶直接進儀表板；同意畫面只差說明那一句，不帶等同 `first`；個人設定換狀態句，不帶 = 同意過目前的版本 |
-| `sim_consent_submit` | `/account/policy-consent`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶） | 勾選並送出之後的結果（`policy-consent.js:194`）：`changed` 送出前剛好改版，勾選框變回沒有勾並顯示提示；另外兩個值只有同意畫面有作用：`loading` 停在送出中、`error` 平台沒有回應。`changed` 與 `error` 只發生一次，再送一次就成功 |
+| `sim_policy` | `/account/login`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶）、`/account/policy-consent`、`/account/profile` | 部署單位設定了哪幾份文件：`off` 兩個網址都沒有設定，連結、勾選框與個人設定的區塊都不出現，同意畫面直接進儀表板；`privacy`、`terms` 只設定那一份，文字只提那一份；不帶或其他值 = 兩份都有（`policy-consent.js:21`） |
+| `sim_consent` | `/account/login`、`/account/policy-consent`、`/account/profile` | 這個人的同意紀錄（`policy-consent.js:27`）：`first` 沒有同意過、`updated` 同意過 `v1` 而目前是 `v2`。登入頁帶了就在登入成功後先到同意畫面，不帶直接進儀表板；同意畫面只差說明那一句，不帶等同 `first`；個人設定換狀態句，不帶 = 同意過目前的版本 |
+| `sim_consent_submit` | `/account/policy-consent`、`/account/register`、`/account/reset-password`（要和 `sim_set_password=1` 一起帶） | 勾選並送出之後的結果（`policy-consent.js:200`）：`changed` 送出前剛好改版，勾選框變回沒有勾並顯示提示；另外兩個值只有同意畫面有作用：`loading` 停在送出中、`error` 平台沒有回應。`changed` 與 `error` 只發生一次，再送一次就成功 |
+| `sim_seeder` | `/account/profile` | 只認 `1`：登入的是 Seeder 管理員，個人設定最後一個區塊最下方不顯示「要撤回同意，請聯絡系統管理員刪除你的帳號。」那一句；不帶 = 一般帳號，有這一句（規格 07-06 Q24；`policy-consent.js:31`） |
 | `sim_set_password` | `/account/reset-password` | 只認 `1`：連結來自受邀者的設定密碼信，標題、副標、按鈕與成功面板換成「設定密碼」的字面，多一個同意勾選框（`reset-password.html:660`） |
 | `sim_no_response` | `/account/login` | 只認 `1`：第一次登入時平台沒有回應，留在登入頁顯示「平台暫時沒有回應，請稍後再試。」，已填的內容保留；再按一次就成功（`login.html:589`） |
 
@@ -592,7 +594,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/account/register` | `sim_no_mail`、`sim_policy`、`sim_consent_submit`（只認 `changed`） |
 | `/account/reset-password` | `sim_set_password`、`sim_policy`、`sim_consent_submit`（只認 `changed`） |
 | `/account/policy-consent` | `sim_policy`、`sim_consent`、`sim_consent_submit` |
-| `/account/profile` | `sim_no_mail`、`sim_policy`、`sim_consent` |
+| `/account/profile` | `sim_no_mail`、`sim_policy`、`sim_consent`、`sim_seeder` |
 | `/account/verify-email` | `sim_hold` |
 | `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情；讀完就從網址拿掉，不記進工作頁籤 |
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`page`（從 1 起算，不記 `offset`） |
@@ -672,6 +674,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.7.13 | 2026-12-23 | `/account/profile` 與 `/account/policy-consent` 照 #1244 的裁定更新（[Issue #1305](https://github.com/label-suite/label-suite/issues/1305)）：個人設定的同意區塊最下方多一句撤回說明，新增 `sim_seeder`（Seeder 管理員不顯示這一句）；§網址參數 與 `/account/profile` 的 Inline 補上。 |
 | 1.7.12 | 2026-12-23 | `/annotation/annotation-workspace` 讀說明的部分照 #1280、#1307 的裁定更新（[Issue #1308](https://github.com/label-suite/label-suite/issues/1308)）：`sim_state` 新增 `guideline_offline`、`guideline_links`、`guideline_none`、`guideline_names`；只有標記員要先讀說明；追蹤碼改在錯誤句子下方。 |
 | 1.7.11 | 2026-12-23 | `/annotation/annotation-list` 與 `/annotation/annotation-workspace` 照 #1294 的裁定更新（[Issue #1303](https://github.com/label-suite/label-suite/issues/1303)）：新增 `sim_own_pending` 與 `notice=own_annotation_first`；`sim_state` 新增 `prefill_mismatch`、`no_entities`、`column_incomplete`、`triple_twins`、`bypass_off`。輸出欄位少一筆就整欄不預填，空的清單算有值。 |
 | 1.7.10 | 2026-12-23 | `/dataset/dataset-analysis-detail` 的標記員與樣本品質照 #785 與 #1264 的裁定更新（[Issue #1262](https://github.com/label-suite/label-suite/issues/1262)）：清單、排名、風險、偏離與邊界分析由同一份標記資料算出，複合任務每一型都有；新增示範任務 `T122`。 |
