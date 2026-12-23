@@ -7,7 +7,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearListFocus,
@@ -182,7 +182,7 @@ describe("a request that leads to another address", () => {
     await screen.findByRole("button", { name: "2" });
 
     act(() => {
-      requestListFocusAt("list-a", "page-2", "/list?page=1");
+      requestListFocusAt("list-a", "page-2", "/list?page=1", { to: "/list?page=2" });
     });
     expect(peekListFocus("list-a")).toBe("page-2");
     act(() => {
@@ -193,29 +193,69 @@ describe("a request that leads to another address", () => {
     expect(peekListFocus("list-a")).toBeNull();
   });
 
-  it("is not served at the address the action was taken at, and ends under any other address", () => {
+  it("is served only under the exact address it names: under another one the focus is never moved, and the request ends", () => {
+    const moved = vi.spyOn(HTMLElement.prototype, "focus");
     render(
       <MemoryRouter initialEntries={["/list?page=1"]}>
         <Part />
-        <Go to="/list?page=2" />
         <Go to="/list?page=3" />
+        <Go to="/list?page=2" />
       </MemoryRouter>,
     );
     act(() => {
-      requestListFocusAt("list-a", "page-2", "/list?page=1");
+      requestListFocusAt("list-a", "page-2", "/list?page=1", { to: "/list?page=2" });
     });
-    expect(document.body).toHaveFocus();
+    // Not served where it was made, and not at all yet.
+    expect(moved).not.toHaveBeenCalled();
     expect(peekListFocus("list-a")).toBe("page-2");
 
-    // The action led to page 2, but the person went on to page 3 before it was served.
+    // The person goes to page 3 before page 2 is up: the request ends without a single focus.
     act(() => {
       screen.getByRole("button", { name: "go /list?page=3" }).click();
     });
+    expect(peekListFocus("list-a")).toBeNull();
     act(() => {
       screen.getByRole("button", { name: "go /list?page=2" }).click();
     });
 
+    expect(moved).not.toHaveBeenCalled();
+    expect(document.body).toHaveFocus();
+    moved.mockRestore();
+  });
+});
+
+describe("the window has lost the focus", () => {
+  it("does not serve the request, and ends it, while the person is in the address bar or another tab", () => {
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part />
+      </MemoryRouter>,
+    );
+
+    act(() => {
+      requestListFocusAt("list-a", "page-2", "/list", { stay: true });
+    });
+
+    expect(document.body).toHaveFocus();
     expect(peekListFocus("list-a")).toBeNull();
+    hasFocus.mockRestore();
+  });
+
+  it("serves it while the window has the focus", () => {
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part />
+      </MemoryRouter>,
+    );
+
+    act(() => {
+      requestListFocusAt("list-a", "page-2", "/list", { stay: true });
+    });
+
+    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    hasFocus.mockRestore();
   });
 });
 

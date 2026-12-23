@@ -298,7 +298,8 @@ describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () =
         limit={20}
         noActionable={false}
         onPageChange={(next) => {
-          void navigate(`/?page=${String(next)}`);
+          // The first page is the default and is never written, as the page does.
+          void navigate(next === 1 ? "/" : `/?page=${String(next)}`);
         }}
         onLimitChange={() => undefined}
         onClearFilters={() => undefined}

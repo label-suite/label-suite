@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRequestListFocus } from "@/lib/list-focus";
 import { DEFAULT_PAGE_SIZE } from "@/lib/use-page-params";
 
+import { useFocusDestinations } from "./focus-destination";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import { LIMIT_TARGET, pageTarget } from "./pagination-focus";
 import { usePickerFocus } from "./use-picker-focus";
@@ -34,6 +35,7 @@ export function TaskPicker({ params }: TaskPickerProps) {
   const root = useRef<HTMLElement>(null);
   usePickerFocus(area, root);
   const request = useRequestListFocus(LIST_FOCUS_KEY);
+  const where = useFocusDestinations();
 
   if (area.kind === "empty") return <TaskPickerEmpty />;
   if (area.kind === "error") return <TaskPickerError retry={area.retry} retrying={area.retrying} />;
@@ -73,11 +75,11 @@ export function TaskPicker({ params }: TaskPickerProps) {
           pageCount={area.totalPages}
           limit={params.page.params.limit}
           onPageChange={(page) => {
-            request(pageTarget(page));
+            request(pageTarget(page), { to: where.page({ page }) });
             params.page.setPage(page);
           }}
           onLimitChange={(limit) => {
-            request(LIMIT_TARGET);
+            request(LIMIT_TARGET, { to: where.page({ limit, page: 1 }) });
             params.page.setLimit(limit);
           }}
           {...words}

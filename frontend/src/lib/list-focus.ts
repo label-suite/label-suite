@@ -4,12 +4,12 @@
  * moment and puts it up again, so the answer to "who gets focus" cannot live in
  * a component; it lives here, in memory only, and is handed over once.
  *
- * A request belongs to the ADDRESS its action leads to. It is made at the
- * address the person is on; the first address the list is shown under that is a
- * different one is the one it waits for (an action that does not change the
- * address, `stay`, waits at this one). It survives the short unmount, is served
- * by the first mount under that address, and is dropped as soon as the list is
- * shown under any other address.
+ * A request belongs to the ADDRESS its action leads to, and the action names it
+ * when it is taken (`to`, the exact path and query; an action that leaves the
+ * address as it is says `stay`). The request survives the short unmount, is
+ * served by the first mount under that address only, and is dropped as soon as
+ * the list is shown under any other address than the one it was made at or the
+ * one it waits for. It is also dropped when the window has lost the focus.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
@@ -22,10 +22,8 @@ interface Request {
   from: Element | null;
   /** The address the action was taken at. */
   at: string;
-  /** The action does not change the address: it is served at `at`. */
-  stay: boolean;
-  /** The address the action led to, once the list has been shown under one; null before. */
-  arrived: string | null;
+  /** The address the action leads to; the one it was made at for an action that stays. */
+  to: string;
 }
 
 /** The requests waiting, by the key of the list that will take them. */
@@ -51,11 +49,8 @@ function changed(): void {
   for (const listener of listeners) listener();
 }
 
-/** Options of a request. */
-export interface RequestOptions {
-  /** The action does not change the address (a retry); the request is served where it was made. */
-  stay?: boolean;
-}
+/** Where an action leads: to an address it names exactly, or nowhere (a retry). */
+export type RequestOptions = { stay: true } | { to: string };
 
 /**
  * Asks the list under `key` to focus `target` after the action just taken at
@@ -64,21 +59,20 @@ export interface RequestOptions {
  * @param key Names the list.
  * @param target What the list should focus, in the list's own words.
  * @param at The address (path and query) the action is taken at.
- * @param options Whether the action leaves the address as it is.
+ * @param options The exact address (path and query) the action leads to, or `stay`.
  */
 export function requestListFocusAt(
   key: string,
   target: string,
   at: string,
-  options: RequestOptions = {},
+  options: RequestOptions,
 ): void {
   const active = typeof document === "undefined" ? null : document.activeElement;
   waiting.set(key, {
     target,
     from: active === document.body ? null : active,
     at,
-    stay: options.stay === true,
-    arrived: null,
+    to: "stay" in options ? at : options.to,
   });
   changed();
 }
@@ -91,7 +85,7 @@ export function requestListFocusAt(
  */
 export function useRequestListFocus(
   key: string,
-): (target: string, options?: RequestOptions) => void {
+): (target: string, options: RequestOptions) => void {
   const { pathname, search } = useLocation();
   const at = useRef(`${pathname}${search}`);
   at.current = `${pathname}${search}`;
@@ -138,22 +132,16 @@ export function clearListFocus(): void {
 
 /**
  * Tells the request for `key` which address the list is shown under, and drops
- * it when that is not the address it waits for.
+ * it when that is neither the address it was made at (where the page may still
+ * be while the action is under way) nor the one it waits for.
  *
  * @returns Whether the request is for this address now.
  */
 function observe(key: string, url: string): boolean {
   const request = waiting.get(key);
   if (request === undefined) return false;
-  if (request.stay) {
-    if (url === request.at) return true;
-    waiting.delete(key);
-    return false;
-  }
-  if (request.arrived === null && url !== request.at) request.arrived = url;
-  if (request.arrived === null) return false;
-  if (request.arrived === url) return true;
-  waiting.delete(key);
+  if (url === request.to) return true;
+  if (url !== request.at) waiting.delete(key);
   return false;
 }
 
@@ -205,7 +193,8 @@ export function useRestoreListFocus({
     if (!here || !ready) return;
     const target = peekListFocus(key);
     if (target === null || !accepts(target)) return;
-    const mine = focusIsStillHis(key);
+    // The window may have lost the focus (the address bar, another browser tab) while the answer was awaited.
+    const mine = document.hasFocus() && focusIsStillHis(key);
     dropListFocus(key);
     if (mine) find(target)?.focus();
   }, [key, url, accepts, find, ready, requests]);
