@@ -73,6 +73,22 @@ async def test_a_number_no_program_would_decode_is_read_too(
     assert found[items[0]] == {"id": "9" * 5000}
 
 
+@pytest.mark.parametrize("spelling", ["1e400", "-0"])
+async def test_a_number_that_decoding_would_change_keeps_its_spelling(
+    db: AsyncSession, root: Path, user_id: uuid.UUID, spelling: str
+) -> None:
+    """``1e400`` would become infinite and ``-0`` would lose its sign (#1279)."""
+    [item, *_] = await _items(
+        db, root, user_id, b'[{"id": 1, "deep": [1]}, {"id": 2, "deep": [2]}]', ["id", "deep"]
+    )
+    await store_public_text(db, item, f'{{"id": {spelling}, "deep": [{spelling}]}}')
+
+    found = await public_values(db, [item], ["id", "deep"])
+
+    assert found[item] == {"id": spelling, "deep": [spelling]}
+    assert isinstance(found[item]["id"], NumberText)
+
+
 async def test_awkward_text_in_another_column_does_not_matter(
     db: AsyncSession, root: Path, user_id: uuid.UUID
 ) -> None:
