@@ -683,7 +683,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `dataset_item_id` | 對應的項目 | `uuid` | NOT NULL | **PK**（與 `dataset_item` 一對一）；**FK → `dataset_item.id`，RESTRICT** | [05-03 §保存與刪除的四級規則](../../specs/05-dataset/03-ingestion-lineage.mdx#保存與刪除的四級規則)：依序刪除，不隨項目自動消失 |
 | `declared_split` | 來源宣告的切分 | `varchar(16)` | **可空** | CHECK 限 `train`／`validation`／`test` | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：訓練、驗證、測試三個值；**只是來源自己說的**，不是回合的抽樣結果。空值＝來源沒有宣告 |
-| `hidden_answer` | 隱藏的答案 | `json` | **可空** | — | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：就是標準答案；**儲存後只有經授權的計分程序讀得到**。空值＝全部的答案欄都缺值或沒有答案欄 |
+| `hidden_answer` | 隱藏的答案 | `json` | **可空** | — | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：就是標準答案；**儲存後只有經授權的計分程序讀得到**。空值＝全部的答案欄都缺值或沒有答案欄；空清單是答案，照原樣存 |
 | `protected_payload` | 受保護但非答案的值 | `json` | **可空** | — | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：鍵名**一律取自分類清單**；**不得存答案**。只有經授權的計分程序，而且和答案**分開授權** |
 | `created_at` | 建立時間 | `timestamptz` | 系統寫入 | — | — |
 

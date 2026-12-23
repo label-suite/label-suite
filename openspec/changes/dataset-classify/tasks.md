@@ -138,6 +138,7 @@
 - [ ] 4.6 「重新產生契約」；依實作校正 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，把這三份「規劃中」的節併進正文，類別圖與 Sequence 照程式。驗證：`test_exported_document.py`、`pnpm check:specs`、「後端檢查」；`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
 - [ ] 4.7 `frontend/nginx.conf`：換資料集的路徑 610 MB、不緩衝、收與等 300 秒；影響試算加進既有的 3m 那一段，兩個讀取不必改。先在 `scripts/tests/ci-workflow.test.mjs` 旁新增 `nginx-task-limits.test.mjs` 寫失敗的比對：兩個路徑的上限與其他路徑沒有放寬。驗證：該檔通過；兩種編排從公開入口各送一次 400 MB 換檔得到 `200`、611 MB 得到 `413` [@backend-developer]
 - [ ] 4.8 **先量一次寫入鎖，超過就停。** `scripts/measure-dataset-import.mjs` 加四種情況：20 萬筆 370 MB 的版本追加 10 筆、同一版本的 `getTaskDataset`、把沒有用途的欄位改成輸入再儲存、兩個接近上限的匯入進行中時的 `getTaskDataset`。先在 `scripts/tests/measure-dataset-import.test.mjs` 以假的數字寫失敗的判斷：寫入鎖 Lite 層 50 秒、正式層 60 秒（和 #1199 的匯入相同）、讀取與儲存各 15 秒、兩個匯入進行中的讀取 30 秒、整個請求 300 秒、期間的讀取都要是 `200`。後端容器限 2 顆 CPU、1 GB，兩種編排各量一次。**停止條件**：寫入鎖超過 Lite 層 50 秒或正式層 60 秒，讀取或儲存超過 15 秒，或兩個匯入進行中的讀取超過 30 秒 → 不改上限、不改設計、不往下做第 10 組，把數字寫在 issue 並回報主 session。驗證：`node --test scripts/tests/measure-dataset-import.test.mjs`；兩種編排的指令、輸出與數字貼進 PR [@backend-developer]
+- [x] 4.9 測試的標準答案是空清單時算有答案（規格 05-03 Q30、#1325，維護者 2026-12-23 裁定加進本單）：`DS/reading_rules.py` 加 `is_answer`，`PREPROCESSING_VERSION` 改成 `dataset-reader/2`；`DS/classification.py` 的 `missing_answer` 用它，空清單照原樣存成答案。誰看得到什麼不變；以前匯入的筆數不重算。先寫失敗的 `[05-03-S77]` 六種資料集（`BT/integration/task/test_task_publication_answer_gaps.py`）與 `BT/unit/dataset/test_classification.py`。驗證：兩個檔案、`test_importing.py`、`test_task_dataset_lineage.py` 兩輪通過 [@backend-developer]
 
 ## 5. 欄位分類的元件
 
@@ -242,6 +243,7 @@
 | 03-03  | S154；S365                                               | 4.4；4.3      | 11.4              |
 | 05-03  | S67；S69、S70、S71                                       | 4.4；4.5      | 11.4              |
 | 05-03  | S68；S23、S57、S58（瀏覽器那一半）                       | 11.5          | 3.4               |
+| 05-03  | S77                                                      | 4.9           | —                 |
 
 05-03-S23、S57、S58 的編號已標在 #1199 的測試；本單的測試標題寫「瀏覽器」並在 `scenario-ledger.json` 結清，不重複標編號。上表同一列兩半的，編號也只標在主責。
 

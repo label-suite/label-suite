@@ -24,7 +24,7 @@ from app.core.audit import AuditEvent
 from app.core.config import Settings
 from app.modules.dataset.service import AnswerGaps
 from app.modules.task.dataset_items import DatasetBlockReason, DatasetItemSource
-from tests.factories.datasets import SourceFile, source_file
+from tests.factories.datasets import SourceFile, source_file, stored_items
 from tests.factories.tasks import add_membership
 from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import (
@@ -133,6 +133,54 @@ async def test_what_counts_as_an_answer(
     assert no_column == [NOT_READY, _total(30), *(_gap(1, row) for row in range(1, 31))]
     for file in (two_answers("a", ""), plain):
         assert (await published(await ready(file)))["roundNo"] == 1
+
+
+def _answers(*answers: dict[str, object], columns: Collection[str] = (LABEL,)) -> SourceFile:
+    """Return 26 answered test records followed by one for each of ``answers``."""
+    given = [dict.fromkeys(columns, "a")] * 26 + list(answers)
+    rows = [{"text": "t", SPLIT: "test", **answer} for answer in given]
+    return source_file(rows, public=["text"], answer=list(columns), split=[SPLIT])
+
+
+def _all_empty() -> SourceFile:
+    rows = [{"text": "t", LABEL: [], SPLIT: "test"}] * 30
+    return source_file(rows, public=["text"], answer=[LABEL], split=[SPLIT])
+
+
+@pytest.mark.parametrize(
+    ("file", "rows"),
+    [
+        (_answers({LABEL: []}), []),
+        (_all_empty(), []),
+        (_answers({LABEL: [], SECOND: None}, columns=(LABEL, SECOND)), []),
+        (_answers({LABEL: []}, {LABEL: None}), [28]),
+        (_answers({LABEL: {}}), [27]),
+        (_answers({}, {LABEL: ""}, {LABEL: " \u3000"}, {LABEL: "b"}), [27, 28, 29]),
+    ],
+    ids=["one", "every", "of-two-columns", "next-to-null", "an-object", "the-others"],
+)
+async def test_an_empty_list_is_an_answer(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, file: SourceFile, rows: list[int]
+) -> None:
+    """[05-03-S77] Scenario: 標準答案是空清單時算有答案."""
+    task = await add_ready_task(audit_client, audit_db, files=[file])
+
+    if rows:
+        gaps = [NOT_READY, _total(len(rows)), *(_gap(1, row) for row in rows)]
+        assert await _refused(audit_db, task) == gaps
+    else:
+        assert (await published(task))["roundNo"] == 1
+
+
+async def test_an_empty_list_is_stored_as_the_answer(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    task = await add_ready_task(audit_client, audit_db, files=[_all_empty()])
+    assert task.dataset is not None
+
+    stored = await stored_items(audit_db, task.dataset.version_id)
+
+    assert [item.answer for item in stored] == [{LABEL: []}] * 30
 
 
 # --- 位置只告訴按下發布的專案負責人 -----------------------------------------------------

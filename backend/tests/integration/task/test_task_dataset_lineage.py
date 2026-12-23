@@ -188,7 +188,7 @@ async def test_two_source_files(leader: Browser, audit_db: AsyncSession) -> None
     assert [
         (s["ordinal"], s["recordPath"], s["preprocessingVersion"], s["itemCount"])
         for s in version["sources"]
-    ] == [(1, "$", "dataset-reader/1", 98), (2, "$", "dataset-reader/1", 0)]
+    ] == [(1, "$", "dataset-reader/2", 98), (2, "$", "dataset-reader/2", 0)]
     for digest in (version["digest"], *(source["digest"] for source in version["sources"])):
         assert HEX.fullmatch(digest)
     assert_no_canary(response)

@@ -13,7 +13,12 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.modules.dataset.reading_rules import JS_WHITESPACE, SPLIT_SPELLINGS, is_missing
+from app.modules.dataset.reading_rules import (
+    JS_WHITESPACE,
+    SPLIT_SPELLINGS,
+    is_answer,
+    is_missing,
+)
 from app.modules.dataset.record_reader import FileErrorCode, RecordProblemCode, SourceRecord
 from app.modules.dataset.value_sets import DeclaredSplit, ReviewOutcome
 
@@ -172,7 +177,8 @@ class ItemParts:
         row_no: The record's position in its file, from 1.
         public: The object of the public columns the record has.
         split: The declared split, ``None`` when the source does not declare one.
-        answer: The object of the answer columns; ``None`` when every one is missing.
+        answer: The object of the answer columns; ``None`` when none has an
+            answer (``is_answer``).
         other: The object of the other protected columns; ``None`` when it has none.
         missing_answer: The record is in the test set and has no answer.
     """
@@ -374,7 +380,7 @@ class RecordSplitter:
             split = SPLIT_SPELLINGS[written]
         if places.lacks_filled or any(is_missing(values[index]) for index in places.filled):
             return self._problem(record, "missing_value")
-        answered = not all(is_missing(values[index]) for index in places.answer)
+        answered = any(is_answer(values[index]) for index in places.answer)
         return ItemParts(
             record.row_no,
             _object(record.members, places.public),

@@ -82,8 +82,8 @@ async def test_every_item_can_be_traced_to_its_source(
         (b.source_ordinal, b.source_name, b.record_path, b.preprocessing_version, b.item_count)
         for b in batches
     ] == [
-        (1, "first.json", "/data/a~1b", "dataset-reader/1", 2),
-        (2, "second.json", "/data/a~1b", "dataset-reader/1", 1),
+        (1, "first.json", "/data/a~1b", "dataset-reader/2", 2),
+        (2, "second.json", "/data/a~1b", "dataset-reader/2", 1),
     ]
     assert [b.classification_manifest["answer"] for b in batches] == [["g"], []]
     assert len({b.source_digest for b in batches}) == 2
