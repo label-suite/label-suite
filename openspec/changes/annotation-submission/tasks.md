@@ -73,7 +73,7 @@
 
 ## 5. 後端：同時發生、隔離與量測
 
-- [ ] 5.1 兩條真的連線：先寫 `IT/test_annotation_writes_race.py`：「兩條連線送不同的內容」（存草稿、送出、第一次寫入）、同內容同時送出只有一筆、「加上角色與送出同時發生」「停用角色與送出同時發生」（停用與移除）、「每一對的兩種先後」（停用標記員、排除、退回草稿、最後一筆的收尾）、「等鎖的時候被排除」（排除與改派）、「鎖住角色時不擋住指向他的新資料」。每一對兩種先後都跑，用另一條連線拿著鎖控制先後，不用睡；每一則有時限，超過就是卡死。驗證：PostgreSQL 連跑 20 次都通過；依序拿掉第 5 步的鎖、第 5a 步的鎖、把 2.1 的時鐘移回去、把 6a 併回第 6 步的同一句、把第 5a 步與 `lock_member` 換成 `FOR UPDATE`，各有測試會紅（試過、不提交，寫在 PR）；「後端檢查」（D2、D3） [@backend-developer]
+- [x] 5.1 兩條真的連線：先寫 `IT/test_annotation_writes_race.py`：「兩條連線送不同的內容」（存草稿、送出、第一次寫入）、同內容同時送出只有一筆、「加上角色與送出同時發生」「停用角色與送出同時發生」（停用與移除）、「每一對的兩種先後」（停用標記員、排除、退回草稿、最後一筆的收尾）、「等鎖的時候被排除」（排除與改派）、「鎖住角色時不擋住指向他的新資料」。每一對兩種先後都跑，用另一條連線拿著鎖控制先後，不用睡；每一則有時限，超過就是卡死。驗證：PostgreSQL 連跑 20 次都通過；依序拿掉第 5 步的鎖、第 5a 步的鎖、把 2.1 的時鐘移回去、把 6a 併回第 6 步的同一句、把第 5a 步與 `lock_member` 換成 `FOR UPDATE`，各有測試會紅（試過、不提交，寫在 PR）；「後端檢查」（D2、D3） [@backend-developer]
 - [ ] 5.2 隔離：先寫失敗的 `IT/test_annotation_writes_isolation.py`：`[05-03-S22]`（從 #1279 的測試移過來；兩份只差受保護部分的資料集，存草稿、送出、讀回與每一種拒絕逐字比對，**比對前不得排序**；SQL 監聽；log 的記號）、「比對真的抓得到差異」（兩個常駐的反例，不改產品的程式）；`BT/integration/test_dataset_leak_scan.py` 讓受派的標記員走到兩個寫入，不加例外。驗證：兩輪；「後端檢查」（等 5.1） [@backend-developer]
 - [ ] 5.3 不看輸出類型的名稱：先寫失敗的 `IT/test_annotation_writes_new_output_type.py`：「虛構的輸出類型走完全程」（含連帶）；清單以 #778 的兩個 dependency 換掉，`history_writer.py` 用的是模組常數，測試要一起換 `OUTPUT_TYPE_CATALOG` 與 `dimension_names`；`BT/lint/test_answering_no_type_names.py` 的名單加本單的後端檔案與 `AW/submission/`。驗證：前者兩輪；「後端檢查」（等 5.2） [@backend-developer]
 - [ ] 5.4 公開入口：`frontend/nginx.conf` 只替兩個寫入路徑加 6m，讀取路徑不變。先寫失敗的 `e2e/public-entry/annotation-write-size.spec.ts`，做法照 `task-settings-request-size.spec.ts`：「接近上限的作答通過入口」「讀題目與其他路徑沒有放寬」。需要的標記員帳號與發布過的任務，由 `.github/workflows/ci.yml` 的 `compose` job 照現有的步驟準備。驗證：照 CI 起 Lite 編排，`E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080 pnpm --filter e2e test public-entry/` 全部通過；既有的不改（等 5.3） [@backend-developer]
@@ -109,7 +109,7 @@
 - [ ] 9.2 新增 `e2e/annotation/annotation-submission.spec.ts`：`[04-02-S163]`、`[04-02-S164]`、`[04-02-S165]`、`[04-02-S169]`（兩個瀏覽器分頁）、`[04-02-S170]`、`[04-02-S171]`、`[04-02-S172]`、`[04-02-S288]`、`[04-02-S324]`；另走一次八種輸出類型與配對，存草稿、重新整理、送出、再改再送。另用真的儲存與送出重跑前面以準備資料驗過的列，斷言不改：`annotation-list.spec.ts` 的 04-01-S02、S04、S19，`annotation-list-layout.spec.ts` 的 04-01-S33，`annotation-list-access.spec.ts` 查別人姓名與受保護欄位的那一則，`annotation-workspace-open.spec.ts` 的 04-02-S08、S11，`annotation-workspace-return.spec.ts` 的 04-01-S37、S38、S39、S213（issue 的移交清單）。驗證：以自己的埠、`--repeat-each=3` 通過（等 8.6、9.1） [@frontend-developer]
 - [ ] 9.3 新增 `e2e/annotation/annotation-unsaved-work.spec.ts`：`[04-02-S399]`、`[04-02-S400]`（真的瀏覽器的詢問，停在兩種頁籤）；檢查瀏覽器的儲存空間沒有作答。驗證：同 9.2（等 9.2） [@frontend-developer]
 - [ ] 9.4 新增 `e2e/annotation/annotation-final-answer.spec.ts`：`[04-02-S412]`（六種角色、兩種語言，文字真的選得起來）、`[04-02-S413]`（四種、兩種語言）。驗證：同 9.2（等 8.6、9.1） [@frontend-developer]
-- [ ] 9.5 新增 `e2e/annotation/annotation-action-row-layout.spec.ts`：「各種寬度的操作列」；375 寬打開抽屜、理由欄聚焦、錯誤的通知還在時，兩顆都按得到。驗證：同 9.2；`e2e/annotation/` 全部以自己的埠通過（等 9.4） [@frontend-developer]
+- [ ] 9.5 新增 `e2e/annotation/annotation-action-row-layout.spec.ts`：「各種寬度的操作列」；375 寬時理由欄聚焦、錯誤的通知還在，兩顆都按得到；抽屜打開時蓋在操作列上，收起就按得到。驗證：同 9.2；`e2e/annotation/` 全部以自己的埠通過（等 9.4） [@frontend-developer]
 
 ## 10. 原型對照與第二次審查
 
@@ -148,6 +148,7 @@ S396、S404 的平台那一半由 4.2 主責並帶編號；畫面那一半只寫
 ## Workflow follow-up
 
 - `acceptance-verifier` 覆蓋 64 條：61 條完整、3 條「部分驗證」。量到的數字與 `coverage` 的實測值貼進 `acceptance.md`；手機瀏覽器重新整理不一定會問、沒有用真的手機看過鍵盤，寫進「沒有查到的」。
+- `acceptance-verifier` 把這個已知的限制寫進 `acceptance.md`：某一筆改過沒存，之後在他看別筆時被改派走，而他沒有再打開它，頁籤的未儲存清單仍列著這一筆，直到他放棄。不會存錯任何內容（主 session，2026-12-24 接受）。
 - `ops` 更新 `scenario-ledger.json`：61 條結清，含 #1279、#778 移交的那一半；部分的 3 條指向上面的接手單。
 - `ops` 在接手的 issue 加移交清單：
   - #1318：`answer_check.py` 的「還不能作答」那一步與它的句子要拿掉；位置多一種「第幾則」；`unsaved-answers.ts` 不必改
