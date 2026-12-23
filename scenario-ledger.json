@@ -3982,7 +3982,7 @@
       "id": "03-03-S259",
       "status": "partial",
       "issue": 1310,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1310 writes the audit events of archiving and member changes."
+      "note": "Rewritten by a spec change (#1299). #1310 adds the back-end test of the new wording: two records, and only the last change in any answer (test_task_sampling_update.py)."
     },
     {
       "id": "03-01-S79",
