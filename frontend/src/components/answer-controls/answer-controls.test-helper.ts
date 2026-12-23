@@ -85,3 +85,49 @@ export function dragAcross(from: HTMLElement, start: number, to: HTMLElement, en
   selection?.addRange(range);
   fireEvent.mouseUp(to);
 }
+
+/** A finger comes down on `target`. */
+export function fingerDown(target: Element): void {
+  fireEvent.pointerDown(target, { pointerType: "touch" });
+  fireEvent.touchStart(target, { touches: [{ identifier: 1, target }] });
+}
+
+/** The finger leaves the screen, or the browser takes the gesture over (`touchCancel`). */
+export function fingerUp(target: Element, as: "touchEnd" | "touchCancel" = "touchEnd"): void {
+  fireEvent[as](target, { touches: [] });
+}
+
+/** The browser's selection becomes [start, end) of `container`'s text, `fresh` for a new one. */
+export function fingerSelects(
+  container: HTMLElement,
+  start: number,
+  end: number,
+  { fresh = false, to = container }: { fresh?: boolean; to?: HTMLElement } = {},
+): void {
+  if (fresh) fireEvent(container, new Event("selectstart", { bubbles: true }));
+  const range = document.createRange();
+  range.setStart(...point(container, start));
+  range.setEnd(...point(to, end));
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  fireEvent(document, new Event("selectionchange"));
+}
+
+/** A long press selects [start, end) of `container` and the finger leaves. */
+export function longPress(container: HTMLElement, start: number, end: number): void {
+  fingerDown(container);
+  fingerSelects(container, start, end, { fresh: true });
+  fingerUp(container);
+}
+
+/** A finger taps `target`: outside the text the browser drops its selection before the click. */
+export function fingerTap(target: Element, { keeps = false } = {}): void {
+  fingerDown(target);
+  fingerUp(target);
+  if (!keeps) {
+    window.getSelection()?.removeAllRanges();
+    fireEvent(document, new Event("selectionchange"));
+  }
+  fireEvent.click(target);
+}

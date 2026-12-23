@@ -3,7 +3,7 @@
  * spec task-label-config 「從資料集帶入預設值」), read by shape only (Hard
  * Rule 5). A value of another shape, or none, starts the preview empty.
  */
-import type { Triple } from "@/components/answer-controls/relation-triples";
+import { placed, type TextSlot, type Triple } from "@/components/answer-controls/relation-triples";
 import type { SpanRange } from "@/components/answer-controls/span-rules";
 
 import type { PrefillPosition, PrefillValue } from "../../dataset/prefill-scan";
@@ -63,8 +63,16 @@ export function prefilledNumbers(value: PrefillValue | null | undefined): {
   };
 }
 
+/** One prefilled triple: its two ends always have a place, its relation may not. */
+export interface PrefilledTriple extends Omit<Triple, "e1" | "e2"> {
+  /** The first argument. */
+  e1: TextSlot;
+  /** The second argument. */
+  e2: TextSlot;
+}
+
 /** The triples a prefilled value brings; none for any other shape. */
-export function prefilledTriples(value: PrefillValue | null | undefined): Triple[] {
+export function prefilledTriples(value: PrefillValue | null | undefined): PrefilledTriple[] {
   if (value?.shape !== "triples") return [];
   return value.value.map((triple) => ({
     e1: { ...prefilledRange(triple.e1), text: triple.e1.text },
@@ -75,4 +83,9 @@ export function prefilledTriples(value: PrefillValue | null | undefined): Triple
     e2: { ...prefilledRange(triple.e2), text: triple.e2.text },
     type: triple.relationType,
   }));
+}
+
+/** Prefilled triples as the relation control takes them. */
+export function asTriples(triples: readonly PrefilledTriple[]): Triple[] {
+  return triples.map(({ e1, e2, ...rest }) => ({ ...rest, e1: placed(e1), e2: placed(e2) }));
 }

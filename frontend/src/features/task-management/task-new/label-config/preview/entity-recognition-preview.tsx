@@ -1,74 +1,42 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
-import { TypeChips } from "@/components/answer-controls/type-chips";
+import { labelsOf } from "@/components/answer-controls/answer-settings";
+import { EntityControl } from "@/components/answer-controls/entity-control";
+import { uniqueEntities } from "@/components/answer-controls/use-entity-marks";
+
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
-import {
-  colorFor,
-  labelsOf,
-  nameOf,
-  snapUnitOf,
-  sourceItems,
-  spanFieldKeys,
-  textAt,
-} from "./preview-source";
-import { SpanSources } from "./span-sources";
-import { useEntityMarks } from "./use-entity-marks";
+import { snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
+import { OmittedSource } from "./span-parts";
 
 /**
- * The entity recognition preview (ui-design §八種預覽互動「實體辨識」): both
- * orders work. With a type active, a drag adds an entity at once (S87) and the
- * type stays active (S90). Without one, the drag stays highlighted, with no
- * nudging text (S88), until a type is pressed; a new drag replaces it (S89).
- * Pressing the active type again turns it off. An item pair has two texts over
- * one row of types and one list.
+ * The entity recognition preview (ui-design §八種預覽互動「實體辨識」): the
+ * entities are trial state, starting from the prefilled ones, each once.
  */
 export function EntityRecognitionPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
-  const { t: tc } = useTranslation("answerControls");
-  const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
   const items = sourceItems(props, t("labelConfig.preview.sequenceSample"), t);
-  const marks = useEntityMarks(
-    items,
-    snapUnitOf(props),
-    props.locale,
-    prefilledSpans(props.prefill?.value),
+  const [entities, setEntities] = useState(() =>
+    uniqueEntities(prefilledSpans(props.prefill?.value)),
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <SpanSources
-        items={items}
-        marks={marks.entities.map((entity) => ({
-          ...entity,
-          color: colorFor(labels, entity.label),
-        }))}
-        highlight={marks.pending === null ? null : { ...marks.pending, tone: "pending" }}
-        onSelect={marks.onSelect}
-        testId="sequence-source-text"
-      />
-      <PrefillErrorList
-        rejected={props.prefill?.rejected ?? []}
-        itemNames={items.map((item) => item.name)}
-      />
-      <TypeChips
-        title={tc("entityTypes")}
-        labels={labels}
-        pressed={(name) => marks.active === name}
-        onPress={marks.onType}
-      />
-      <MarkedSpanList
-        title={tc("entityList")}
-        spans={marks.entities.map((entity) => ({
-          ...entity,
-          text: textAt(items, entity),
-          itemName: nameOf(items, entity.segment),
-          color: colorFor(labels, entity.label),
-        }))}
-        onDelete={marks.onDelete}
-      />
-    </div>
+    <EntityControl
+      items={items}
+      labels={labelsOf(props.type.settings[spanFieldKeys(props).labels])}
+      entities={entities}
+      onChange={setEntities}
+      snap={snapUnitOf(props)}
+      locale={props.locale}
+      omitted={<OmittedSource />}
+      notes={
+        <PrefillErrorList
+          rejected={props.prefill?.rejected ?? []}
+          itemNames={items.map((item) => item.name)}
+        />
+      }
+    />
   );
 }

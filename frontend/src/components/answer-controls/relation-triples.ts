@@ -15,14 +15,14 @@ export interface PlacedText {
   position: SpanRange | null;
 }
 
-/** One relation triple. */
+/** One relation triple; each part may have its text only, as a prefilled one may. */
 export interface Triple {
   /** The first argument. */
-  e1: TextSlot;
-  /** The relation trigger; a prefilled one may have its text only. */
+  e1: PlacedText;
+  /** The relation trigger. */
   rel: PlacedText;
   /** The second argument. */
-  e2: TextSlot;
+  e2: PlacedText;
   /** Its semantic type; null when none is chosen. */
   type: string | null;
 }
@@ -30,6 +30,22 @@ export interface Triple {
 /** A slot's text with its place apart. */
 export function placed({ text, segment, start, end }: TextSlot): PlacedText {
   return { text, position: { segment, start, end } };
+}
+
+/**
+ * What makes two triples the same one in an answer: the places of the three
+ * parts, a text where there is no place, and the type (the data dictionary's
+ * merge key of an answer).
+ */
+export function tripleKey({ e1, rel, e2, type }: Triple): string {
+  const part = ({ text, position }: PlacedText) =>
+    position === null ? [text] : [position.segment, position.start, position.end];
+  return JSON.stringify([part(e1), part(rel), part(e2), type]);
+}
+
+/** Whether an end of `triple` is that place; one without a place never is, whatever it says. */
+export function usesPlace({ e1, e2 }: Triple, place: SpanRange): boolean {
+  return [e1, e2].some(({ position }) => position !== null && sameRange(position, place));
 }
 
 /**

@@ -17,6 +17,8 @@
  * relation (when it has one) and its second end. A rejected annotation leaves
  * the rest as they are, and never carries its label or text (Hard Rule 6).
  */
+import { positionProblem } from "@/components/answer-controls/prefill-position";
+
 import type {
   PrefillFirstRecord,
   PrefillPosition,
@@ -63,26 +65,6 @@ function lengthOf(cell: InputCell): number | null {
   return cell.kind === "empty" ? 0 : null;
 }
 
-/** Why `position` is refused among the texts of `cells`; null when it is legal. */
-function reasonOf(
-  position: PrefillPosition,
-  fieldCount: number,
-  cells: readonly InputCell[],
-): RejectionReason | null {
-  const { segment, start, end } = position;
-  let index = 0;
-  if (fieldCount > 1) {
-    if (segment === null) return "missingSegment";
-    if (segment === "invalid" || !Number.isInteger(segment)) return "unknownSegment";
-    if (segment < 0 || segment >= fieldCount) return "unknownSegment";
-    index = segment;
-  }
-  if (!Number.isInteger(start) || !Number.isInteger(end)) return "outOfRange";
-  if (start < 0 || start >= end) return "outOfRange";
-  const length = lengthOf(cells[index] ?? null);
-  return length === null || end <= length ? null : "outOfRange";
-}
-
 /** The positions of a triple in the order they are checked. */
 function positionsOf({ e1, rel, e2 }: PrefillTriple): PrefillPosition[] {
   return rel.position === null ? [e1, e2] : [e1, rel.position, e2];
@@ -117,10 +99,16 @@ export function checkPrefillPositions(
   /** An accepted position's segment is an index, or null with one text. */
   const place = <T extends PrefillPosition>(position: T): T =>
     inputFieldCount > 1 ? position : { ...position, segment: null };
+  const lengths = Array.from({ length: Math.max(1, inputFieldCount) }, (_, index) =>
+    lengthOf(cells[index] ?? null),
+  );
   const legal = (column: string, positions: readonly PrefillPosition[]): boolean => {
     for (const position of positions) {
-      const reason = reasonOf(position, inputFieldCount, cells);
-      if (reason === null) continue;
+      const problem = positionProblem(position, lengths);
+      if (problem === null) continue;
+      // The page has one sentence for a bad range and for one past the text.
+      const reason =
+        problem === "missingSegment" || problem === "unknownSegment" ? problem : "outOfRange";
       const { segment, start, end } = place(position);
       rejected.push({ column, segment, start, end, reason });
       return false;

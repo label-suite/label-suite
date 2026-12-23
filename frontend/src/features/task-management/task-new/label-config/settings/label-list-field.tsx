@@ -2,12 +2,12 @@ import { Plus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { LabelListField } from "@/api/generated/label-suite.schemas";
+import { paintColor, paletteColor } from "@/components/answer-controls/entity-palette";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { ColorDot } from "@/components/ui/color-dot";
 import { Input } from "@/components/ui/input";
 
-import { paintColor, paletteColor } from "@/components/answer-controls/entity-palette";
 import {
   describedProps,
   errorIdOf,

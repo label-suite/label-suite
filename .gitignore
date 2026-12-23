@@ -11,6 +11,9 @@ frontend/src/components/boundary-probe.tsx
 frontend/src/components/size-probe.tsx
 frontend/src/components/size-probe.test.tsx
 
+# Python bytecode of the helpers next to the scripts
+scripts/**/__pycache__/
+
 # Agent worktrees (issue-dispatch creates one per issue)
 .claude/worktrees/
 

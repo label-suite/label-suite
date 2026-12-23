@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LabelTreeField } from "@/api/generated/label-suite.schemas";
+import { type NodePath, type TreeNode, walk } from "@/components/answer-controls/answer-settings";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 
@@ -10,7 +11,7 @@ import type { FieldEditorProps } from "./field-a11y";
 import { FieldFrame } from "./field-frame";
 import { TaxonomyDeleteDialog } from "./taxonomy-delete-dialog";
 import { deleteNow, rowActions } from "./taxonomy-tree-actions";
-import { addRoot, walk, type NodePath, type TreeNode } from "./taxonomy-tree-model";
+import { addRoot } from "./taxonomy-tree-model";
 import { keyOf } from "./taxonomy-tree-nav";
 import { TaxonomyTreeRow } from "./taxonomy-tree-row";
 import { useTaxonomyTree, type TaxonomyTreeState } from "./use-taxonomy-tree";

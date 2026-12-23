@@ -3,9 +3,10 @@
 ``critical-coverage.json`` lists the files of the item "answer-isolation" by hand, and a list by
 hand is forgotten (spec ci-quality-gates "漏列讀內容的檔案時失敗", #1279). This check finds the
 files in the program with ``ast``. It starts from what holds content: the columns, and whole rows
-of a model with such a column. Every function of the dataset module or of a repository that
-touches one is a reader, and so is every one there that calls a reader; whoever uses a reader has
-to be listed too. A new one fails here until it is, and the coverage job then measures it.
+of a model with such a column. Every function of the dataset module, of a repository or of a
+service in ``DOORS`` that touches one is a reader, and so is every one there that calls a reader;
+whoever uses a reader has to be listed too. A new one fails here until it is, and the coverage job
+then measures it.
 
 It reads names and does not claim to see through a name built at run time; that no answer gets
 out is proved by the isolation tests and the leak scan, with real answers.
@@ -24,11 +25,32 @@ ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / "backend" / "app"
 LIST = ROOT / "critical-coverage.json"
 
-COLUMNS = frozenset({"public_payload", "hidden_answer", "protected_payload", "answer_payload"})
+COLUMNS = frozenset(
+    {
+        "public_payload",
+        "hidden_answer",
+        "protected_payload",
+        "answer_payload",
+        "result_snapshot",
+    }
+)
 """The columns that hold an item's content or an answer; their names count as strings too."""
 
-ROWS = frozenset({"DatasetItem", "DatasetItemPrivate", "AnnotationRecord"})
+ROWS = frozenset(
+    {"DatasetItem", "DatasetItemPrivate", "AnnotationRecord", "AnnotationHistoryEvent"}
+)
 """The models whose whole row brings content along."""
+
+
+FACTS = frozenset({"public_column_facts", "version_column_facts", "ColumnFactsRepository"})
+"""The facts of whole columns, and what reads them. They hold no value, but whether a column is
+filled everywhere is told to nobody (#778). Only a file's own use counts: ``add_files`` and
+``seal`` touch them on the way, and following every caller of such names would list the program."""
+DOORS = ("/modules/task/service/history_reader.py",)
+"""Services that hand content on to others, so whoever calls them reads content as well.
+
+A service that reads through one of them is one too (``not_a_door``).
+"""
 
 
 def _said(node: ast.AST) -> set[str]:
@@ -43,7 +65,7 @@ def _said(node: ast.AST) -> set[str]:
         return {node.name}
     if isinstance(node, ast.keyword):
         return {node.arg or ""}
-    if isinstance(node, ast.Constant) and node.value in COLUMNS:
+    if isinstance(node, ast.Constant) and node.value in COLUMNS | FACTS:
         return {str(node.value)}
     return set()
 
@@ -145,12 +167,12 @@ def _functions(tree: ast.Module) -> list[tuple[str | None, str, ast.AST]]:
     return found
 
 
-def readers_in(files: Mapping[str, str]) -> Readers:
-    """Find every reader of the dataset module and of the repositories, however indirect."""
+def readers_in(files: Mapping[str, str], doors: tuple[str, ...] = DOORS) -> Readers:
+    """Find every reader of the dataset module, the repositories and ``DOORS``, however indirect."""
     functions = [
         each
         for path, source in files.items()
-        if "/modules/dataset/" in path or "/repository/" in path
+        if "/modules/dataset/" in path or "/repository/" in path or path.endswith(doors)
         for each in _functions(_parsed(source))
     ]
     known = {(owner, name) for owner, name, body in functions if _touches(body)}
@@ -177,17 +199,44 @@ def reads(source: str, readers: Readers, *, package: bool = False) -> list[str]:
         return []
     # The protected half counts whatever is done with it; only one repository may import it.
     protected = _names(tree) & {"DatasetItemPrivate"}
-    return sorted(_touches(tree) | protected | readers.used_by(tree))
+    facts = _names(tree) & FACTS
+    return sorted(_touches(tree) | protected | facts | readers.used_by(tree))
 
 
-def missing(files: Mapping[str, str], listed: list[str]) -> list[str]:
+def not_a_door(files: Mapping[str, str], doors: tuple[str, ...] = DOORS) -> list[str]:
+    """Return a message for each service that reads through a door and is not one itself.
+
+    A router calls the service and not the door, so it would be named by nobody.
+    """
+    readers = readers_in(files, doors)
+    handed_on = {
+        (owner, name)
+        for path, source in files.items()
+        if path.endswith(doors)
+        for owner, name, _ in _functions(_parsed(source))
+    }
+    through = Readers(readers.known & handed_on)
+    return [
+        f"{path}: uses {', '.join(sorted(used))}; add it to DOORS, so that its callers are followed"
+        for path, source in sorted(files.items())
+        if "/service/" in path
+        and not path.endswith(doors)
+        and not (path.endswith("/__init__.py") and _is_only_exports(_parsed(source)))
+        and (used := through.used_by(_parsed(source)))
+    ]
+
+
+def missing(
+    files: Mapping[str, str], listed: list[str], doors: tuple[str, ...] = DOORS
+) -> list[str]:
     """Return a message for each file that reads content and is not listed.
 
     Args:
         files: The sources by path from the repository root.
         listed: The entries of the item; one that ends in ``/`` is a directory.
+        doors: The services whose callers are followed.
     """
-    readers = readers_in(files)
+    readers = readers_in(files, doors)
     return [
         f"{path}: reads {', '.join(found)} but is not under answer-isolation in {LIST.name}"
         for path, source in sorted(files.items())
@@ -239,6 +288,11 @@ def test_every_file_that_reads_content_is_listed() -> None:
         "query = select(DatasetItem)",
         "row = await db.get(AnnotationRecord, record_id)",
         "row = await AnnotationWorkRepository(db).current_record(task, run, slot, member)",
+        "query = select(AnnotationHistoryEvent.result_snapshot)",
+        "query = select(AnnotationHistoryEvent)",
+        "told = await events.contents(event_ids)",
+        "rows = await HistoryReader(db).timeline(viewer, slot)",
+        "rows = await reader.timeline(viewer, slot)",
     ],
 )
 @pytest.mark.parametrize("name", ["new_reader.py", "new_package/__init__.py"])
@@ -248,6 +302,27 @@ def test_a_file_that_is_not_listed_is_named(line: str, name: str) -> None:
     line = f"async def read(db):\n    {line}"
 
     [told] = missing({**_program(), path: f"{line}\n"}, _listed())
+
+    assert told.startswith(f"{path}: reads ")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "query = select(DatasetImportBatch.public_column_facts)",
+        "facts = batch.public_column_facts",
+        'row = {"public_column_facts": facts}',
+        "facts = await dataset_service.version_column_facts(db, version_id)",
+        "from app.modules.dataset.service import version_column_facts as facts",
+        "facts = await ColumnFactsRepository(db).files(version_id)",
+    ],
+)
+def test_a_file_that_uses_the_facts_of_columns_is_named_alone(line: str) -> None:
+    """Scenario: 漏列讀內容的檔案時失敗, the facts of whole columns; its callers are not named."""
+    path = "backend/app/modules/dataset/service/new_facts.py"
+    source = f"class Odd:\n    async def write(self, db):\n        {line}\n"
+
+    [told] = missing({**_program(), path: source}, _listed())
 
     assert told.startswith(f"{path}: reads ")
 
@@ -293,6 +368,47 @@ def test_a_reader_handed_in_is_found_by_its_method() -> None:
     [told] = missing({**_program(), path: source}, _listed())
 
     assert told.startswith(f"{path}: reads PublicItemRepository.payloads ")
+
+
+def test_every_service_that_hands_the_history_on_is_a_door() -> None:
+    assert not_a_door(_program()) == []
+
+
+def test_a_router_is_found_behind_two_services_in_a_row() -> None:
+    """Each service has to become a door, and only then whoever calls it is named."""
+    wrapping = "backend/app/modules/task/service/wrapping.py"
+    outer = "backend/app/modules/task/service/outer.py"
+    router = "backend/app/modules/task/router/told.py"
+    files = {**_program()} | {
+        wrapping: """\
+class WrappingService:
+    async def past_events(self, viewer, slot):
+        return await self._reader.timeline(viewer, slot)
+
+    async def how_many(self):
+        return 1
+""",
+        outer: "async def whole_story(service):\n    return await service.past_events()\n",
+        router: "async def told(service):\n    return await service.whole_story()\n",
+    }
+
+    [told] = not_a_door(files)
+    assert told.startswith(f"{wrapping}: uses HistoryReader.timeline; add it to DOORS")
+
+    doors = (*DOORS, wrapping)
+    [next_one] = not_a_door(files, doors)
+    assert next_one.startswith(f"{outer}: uses WrappingService.past_events; add it to DOORS")
+    assert _named(files, doors) == [outer, wrapping]
+
+    doors = (*doors, outer)
+    assert not_a_door(files, doors) == []
+    assert _named(files, doors) == [router, outer, wrapping]
+    counting = "async def told(service):\n    return await service.how_many()\n"
+    assert _named({**files, router: counting}, doors) == [outer, wrapping]
+
+
+def _named(files: Mapping[str, str], doors: tuple[str, ...]) -> list[str]:
+    return [each.split(":")[0] for each in missing(files, _listed(), doors)]
 
 
 def test_a_listed_file_a_listed_directory_and_a_docstring_pass() -> None:

@@ -1,7 +1,6 @@
+import { paintColor } from "@/components/answer-controls/entity-palette";
 import { ColorDot } from "@/components/ui/color-dot";
 import { Input } from "@/components/ui/input";
-
-import { paintColor } from "@/components/answer-controls/entity-palette";
 
 /** Props of {@link TaxonomyColorInput}. */
 export interface TaxonomyColorInputProps {

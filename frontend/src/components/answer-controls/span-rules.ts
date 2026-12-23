@@ -18,6 +18,12 @@ export interface SpanRange extends TextRange {
   segment: number | null;
 }
 
+/** A marked range and the type it is marked with. */
+export interface LabelledSpan extends SpanRange {
+  /** The type's name. */
+  label: string;
+}
+
 /** True when two half-open ranges of the same text share a character. */
 export function rangesIntersect(a: SpanRange, b: SpanRange): boolean {
   return a.segment === b.segment && a.start < b.end && b.start < a.end;

@@ -12,13 +12,13 @@
  * Any other pair seeds nothing; the backend refuses such a declaration at load.
  */
 import type { TaskOutputSettings } from "@/api/generated/label-suite.schemas";
+import { paletteColor } from "@/components/answer-controls/entity-palette";
 
 import type {
   PrefillColumnSummary,
   PrefillRange,
   PrefillTreeNode,
 } from "../../dataset/prefill-scan";
-import { paletteColor } from "@/components/answer-controls/entity-palette";
 
 /** One seeded setting. */
 export interface Seed {

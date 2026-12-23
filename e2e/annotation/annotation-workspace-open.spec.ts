@@ -23,7 +23,7 @@ import {
 } from "../shared/annotation-list-page.ts";
 import {
   GUIDELINE_TEXT,
-  READ_ONLY_NOTE,
+  NOT_SAVED_NOTE,
   crumb,
   currentRow,
   expectPlace,
@@ -99,7 +99,7 @@ test("[04-02-S01] 桌機三欄就位: a row of the list opens the list, the ques
   // No page header: the one title is for screen readers.
   const title = await person.page.getByRole("heading", { level: 1 }).boundingBox();
   expect(title!.height).toBeLessThanOrEqual(1);
-  await expect(person.page.getByText(READ_ONLY_NOTE)).toBeVisible();
+  await expect(person.page.getByText(NOT_SAVED_NOTE)).toBeVisible();
   await expect(person.page.getByRole("button", { name: /儲存草稿|送出標記/ })).toHaveCount(0);
 });
 

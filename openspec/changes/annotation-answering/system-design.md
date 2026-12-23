@@ -73,7 +73,6 @@ classDiagram
   }
   class prefill_sources {
     <<純函式，新增>>
-    +candidate_columns(config StoredSettings) tuple~str~
     +prefill_sources(config StoredSettings, facts Mapping~str, ColumnFacts~, declarations Mapping~str, OutputSettingsEntry~) Mapping~str, str~
   }
   class column_facts_service {
@@ -475,7 +474,7 @@ sequenceDiagram
 | 比對真的抓得到                   | 同上的反例：把測試集的那幾筆改成多一個鍵、或把事實改成連受保護的欄位一起算，比對必須失敗                                                                                                                                                                                                                                                                            |
 | 不說原因                         | 同上：`api-contract.md` §沒有預填時不說原因 的六種，每一種的每個變體都各讀一次，題目回應除了識別碼、時間與追蹤編號逐字相同                                                                                                                                                                                                                                          |
 | 每一筆的項目相同                 | 同上：同一個任務裡的每一筆，`prefills` 的 `outputType` 清單相同，包含切分是測試的那幾筆                                                                                                                                                                                                                                                                             |
-| 不該讀的沒有讀                   | `tests/integration/task/test_workspace_prefill.py` 以 SQL 監聽確認：沒有來源的輸出欄位、沒有用途的欄位，名稱不在參數裡；不讀 `dataset_item_private` 與 `classification_manifest`；開一筆比 #1279 最多多一句，和資料集大小無關                                                                                                                                       |
+| 不該讀的沒有讀                   | `tests/integration/task/test_workspace_prefill.py` 以 SQL 監聽確認：沒有來源的輸出欄位、沒有用途的欄位，名稱不在參數裡；不讀 `dataset_item_private` 與 `classification_manifest`；開一筆比 #1279 剛好多一句，沒有預填的每一種原因都送出相同的句子，和資料集大小無關                                                                                                 |
 | 每一種形狀與宣告的欄位           | 同上：八種輸出類型各一例；S133–S137、S366、S385 各一例；沒有位置的三元組；段落是字串或小數時給 `-1`；大的整數、`1.10`、代理字元                                                                                                                                                                                                                                     |
 | 設定只給登錄的                   | `tests/unit/task/test_workspace_settings.py`：片段與設定裡多放帶記號的鍵（含 `source_output`、已淘汰的鍵、`prefill_fields`、欄位用途表），回應找不到；鎖住回應的欄位名單                                                                                                                                                                                            |
 | 缺少必要內容                     | 同上：清單的每一種，拿掉每一個必填的設定都是空的清單；選填的拿掉不受影響；兩種裡一種壞掉也是空的；log 有設定版本與原因代碼，沒有設定的內容；用更嚴的檢查規則不影響舊任務                                                                                                                                                                                            |

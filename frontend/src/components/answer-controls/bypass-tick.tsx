@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { AnswerChip } from "./answer-chip";
 
 /** Props of {@link BypassChip}. */
@@ -34,24 +36,34 @@ export function BypassChip({ label, pressed, controls, onToggle }: BypassChipPro
 export interface BypassRowProps {
   /** The ticks. */
   children: ReactNode;
+  /** Draws the dashed rule above it. */
+  ruled?: boolean;
 }
 
 /** The row at the bottom of a preview: a dashed top rule, the ticks wrapping when they do not fit. */
-export function BypassRow({ children }: BypassRowProps) {
+export function BypassRow({ children, ruled = true }: BypassRowProps) {
   return (
-    <div className="flex flex-wrap gap-(--space-sm) border-t border-dashed border-border pt-2.5">
+    <div
+      className={cn(
+        "flex flex-wrap gap-(--space-sm)",
+        ruled && "border-t border-dashed border-border pt-2.5",
+      )}
+    >
       {children}
     </div>
   );
 }
 
+/** Props of {@link BypassTick}. */
+export interface BypassTickProps extends BypassChipProps, Pick<BypassRowProps, "ruled"> {}
+
 /**
  * The 「無法判定」 row at the bottom of a preview (ui-design §無法判定勾選): one
  * tick, pointing at the area it disables.
  */
-export function BypassTick(props: BypassChipProps) {
+export function BypassTick({ ruled, ...props }: BypassTickProps) {
   return (
-    <BypassRow>
+    <BypassRow ruled={ruled}>
       <BypassChip {...props} />
     </BypassRow>
   );

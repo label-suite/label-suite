@@ -14,8 +14,9 @@ import type {
   AnnotationWorkspaceItemContentDataResponse,
   AnnotationWorkspaceItemData,
   AnnotationWorkspaceItemDataPageResponse,
+  AnnotationWorkspaceOutputTypeData,
+  AnnotationWorkspacePrefillData,
   ItemFieldData,
-  OutputTypeOption,
 } from "@/api/generated/label-suite.schemas";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 
@@ -72,7 +73,8 @@ export interface WorkspaceBackend {
   /** What the frame says besides the share. */
   taskName: string;
   guidelineText: string;
-  outputTypes: OutputTypeOption[];
+  outputTypes: AnnotationWorkspaceOutputTypeData[];
+  itemNames: string[];
   /** The run's numbers he has submitted. */
   submitted: Set<number>;
   /** Every read is refused or fails like this. */
@@ -83,6 +85,8 @@ export interface WorkspaceBackend {
   total: number | null;
   /** The content of an item, by the run's number. */
   fields: (n: number) => ItemFieldData[];
+  /** What an item starts with, by the run's number. */
+  prefills: (n: number) => AnnotationWorkspacePrefillData[];
   /** Every request so far. */
   asked: Asked[];
   /** How many requests of a kind, or of one item. */
@@ -109,6 +113,21 @@ export function rowOf(
     ...overrides,
   };
 }
+
+/** The one output type of the stand-in's task, unless a test gives others. */
+const SINGLE_LABEL: AnnotationWorkspaceOutputTypeData = {
+  key: "single_label",
+  name: "單一標籤",
+  group: "single",
+  preview: "single_choice",
+  showsPreviewTitle: true,
+  rendersInput: false,
+  rendersEvidence: false,
+  entitySource: null,
+  allowsBypass: true,
+  fields: [{ key: "label_options", kind: "label_list", dimensionKeys: null }],
+  settings: { label_options: [{ name: "positive", color: "#10B981" }] },
+};
 
 /** A share of `count` items, numbered from 1. */
 export function workspaceBackend(count: number): WorkspaceBackend {
@@ -145,7 +164,8 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     share: Array.from({ length: count }, (_, index) => index + 1),
     taskName: "CANARY-任務甲",
     guidelineText: "CANARY-指引 第一行\n第二行",
-    outputTypes: [{ key: "single_label", name: "單一標籤", group: "single" }],
+    outputTypes: [SINGLE_LABEL],
+    itemNames: [],
     submitted: new Set(),
     access: null,
     trouble: new Map(),
@@ -153,6 +173,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     fields: (n) => [
       { name: "text", role: "input", format: "text", text: `CANARY-題目 ${String(n)}` },
     ],
+    prefills: () => [],
     asked: [],
     count: (part, id) =>
       backend.asked.filter((asked) => asked.part === part && (id === undefined || asked.id === id))
@@ -180,6 +201,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
             data: {
               taskName: backend.taskName,
               outputTypes: backend.outputTypes,
+              itemNames: backend.itemNames,
               itemCount: backend.share.length,
               submittedCount: backend.share.filter((n) => backend.submitted.has(n)).length,
               guidelineText: backend.guidelineText,
@@ -224,7 +246,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
           if (n === undefined) return troubleResponse("notFound");
           const body: AnnotationWorkspaceItemContentDataResponse = {
             ...ENVELOPE,
-            data: { datasetItemId: id, fields: backend.fields(n) },
+            data: { datasetItemId: id, fields: backend.fields(n), prefills: backend.prefills(n) },
           };
           return HttpResponse.json(body);
         });

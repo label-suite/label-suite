@@ -163,7 +163,7 @@ class HistoryRepository:
         )
         return {key: value for key, value in rows}
 
-    async def append(
+    async def add_events(
         self, write: HistoryWrite, units: Units, last_nos: Mapping[uuid.UUID, int]
     ) -> tuple[uuid.UUID, ...]:
         """Add the events of an action and flush them; return their identifiers in order.

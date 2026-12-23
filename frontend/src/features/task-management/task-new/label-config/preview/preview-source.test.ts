@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { colorFor, labelsOf } from "@/components/answer-controls/answer-settings";
+import { type SourceText, textAt } from "@/components/answer-controls/source-text";
 import { i18n } from "@/lib/i18n";
 
 import {
@@ -14,15 +16,11 @@ import {
 } from "../label-config.test-helper";
 import type { PreviewRecord } from "../preview-text";
 import {
-  colorFor,
   labelOptions,
-  labelsOf,
   previewItems,
   snapUnitOf,
   sourceItems,
-  type SourceText,
   spanFieldKeys,
-  textAt,
 } from "./preview-source";
 
 function props(key: string, settings?: Record<string, unknown>) {
