@@ -113,6 +113,26 @@ describe("BasicInfoSection", () => {
     );
   });
 
+  it.each(["input", "evidence"])(
+    "原本不使用的欄位可以改回來: a column that was not used is saved as %s",
+    async (role) => {
+      const write = basicInfoHandler();
+      server.use(write.handler, impactHandler().handler);
+      const { user, edit } = renderBasics();
+      await edit();
+      expect(roleSelect("id")).toHaveValue("unused");
+
+      // A single item has one input, so the old one makes room first.
+      if (role === "input") await user.selectOptions(roleSelect("message"), "evidence");
+      await user.selectOptions(roleSelect("id"), role);
+      await user.click(screen.getByRole("button", { name: "儲存" }));
+
+      await waitFor(() => {
+        expect(write.requests()[0]?.body).toMatchObject({ fieldRoles: { id: role } });
+      });
+    },
+  );
+
   it("改任務類型後儲存要先確認影響, 影響確認選取消回到編輯, then saves after 儲存並重設", async () => {
     const write = basicInfoHandler();
     const impact = impactHandler([{ setting: "samplingValue", current: 30, after: 18 }]);
