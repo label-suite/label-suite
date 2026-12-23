@@ -1,16 +1,25 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
+import { sessionSignal } from "@/lib/session-signal";
 
 import type { MemberActionResult } from "./use-member-actions";
 
 /**
  * Reports an action's result for `row`: a notice, or the page's
  * lost-permission handling. `done` is the sentence of a success, left out for
- * the general one.
+ * the general one. False when the person who acted has gone, so nothing is told.
  */
-export type MemberReport = (result: MemberActionResult, row: TaskMemberData, done?: string) => void;
+export type MemberReport = (
+  result: MemberActionResult,
+  row: TaskMemberData,
+  done?: string,
+) => boolean;
+
+/** Call it as an action starts; it returns how to tell that action's result. */
+export type StartMemberReport = () => MemberReport;
 
 /** Props of {@link useMemberReport}. */
 export interface MemberReportOptions {
@@ -20,10 +29,20 @@ export interface MemberReportOptions {
   onAccessLoss: () => void;
 }
 
-/** The notice for an action's result, worded by code alone. */
-export function useMemberReport({ notify, onAccessLoss }: MemberReportOptions): MemberReport {
+/**
+ * The notice for an action's result, worded by code alone. An answer that comes
+ * after a sign-out or a change of account is told to nobody: the shell's notice
+ * outlives the page, and the next person in this browser tab would read it.
+ */
+export function useMemberReport({ notify, onAccessLoss }: MemberReportOptions): StartMemberReport {
   const { t } = useTranslation("taskDetail");
-  return (result, row, done = "members.notices.updated") => {
+  const queryClient = useQueryClient();
+
+  const tell: (...told: Parameters<MemberReport>) => void = (
+    result,
+    row,
+    done = "members.notices.updated",
+  ) => {
     if (!result.ok && result.outcome.place === "page") {
       onAccessLoss();
       return;
@@ -39,5 +58,14 @@ export function useMemberReport({ notify, onAccessLoss }: MemberReportOptions): 
             placement: "bottom-end",
           },
     );
+  };
+
+  return () => {
+    const session = sessionSignal(queryClient);
+    return (...told) => {
+      if (session.aborted) return false;
+      tell(...told);
+      return true;
+    };
   };
 }

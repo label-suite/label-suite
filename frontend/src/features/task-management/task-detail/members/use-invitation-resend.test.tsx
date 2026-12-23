@@ -15,6 +15,7 @@ import { memberRow } from "./member-fixtures.test-helper";
 import { memberRowIds } from "./member-row-access";
 import { useInvitationResend } from "./use-invitation-resend";
 import type { MemberActionResult } from "./use-member-actions";
+import { useMemberReport } from "./use-member-report";
 
 const FIRST = memberRow({ kind: "invitation", status: "invited", name: null, email: "a@e.org" });
 const SECOND = memberRow({ kind: "invitation", status: "invited", name: null, email: "b@e.org" });
@@ -39,13 +40,17 @@ function setup() {
         answers.set(id, resolve);
       }),
   );
-  const report = vi.fn();
+  const notify = vi.fn();
   const client = createQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
-  const { result } = renderHook(() => useInvitationResend({ resend, report, headingId: HEADING }), {
-    wrapper,
-  });
+  const { result } = renderHook(
+    () => {
+      const startReport = useMemberReport({ notify, onAccessLoss: vi.fn() });
+      return useInvitationResend({ resend, startReport, headingId: HEADING });
+    },
+    { wrapper },
+  );
   const press = (row: typeof FIRST) => {
     act(() => {
       result.current.onResend(row);
@@ -57,7 +62,7 @@ function setup() {
       await Promise.resolve();
     });
   };
-  return { result, resend, report, press, answer, client };
+  return { result, resend, notify, press, answer, client };
 }
 
 /** The list's title and one button outside React, to watch where focus goes. */
@@ -77,7 +82,7 @@ afterEach(() => {
 
 describe("useInvitationResend", () => {
   it("keeps each row waiting until its own answer", async () => {
-    const { result, press, answer, report } = setup();
+    const { result, press, answer, notify } = setup();
 
     press(FIRST);
     press(SECOND);
@@ -85,7 +90,11 @@ describe("useInvitationResend", () => {
 
     await answer(SECOND, { ok: true });
     expect([...result.current.resending]).toEqual([FIRST.id]);
-    expect(report).toHaveBeenCalledExactlyOnceWith({ ok: true }, SECOND, "members.notices.resent");
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      variant: "success",
+      message: "邀請已重寄，先前的連結已失效",
+      placement: "bottom-end",
+    });
 
     await answer(FIRST, { ok: true });
     expect([...result.current.resending]).toEqual([]);
@@ -129,7 +138,7 @@ describe("useInvitationResend", () => {
   });
 
   it("tells nobody about an answer that comes after the sign-in ended", async () => {
-    const { result, press, answer, report, client } = setup();
+    const { result, press, answer, notify, client } = setup();
 
     press(FIRST);
     act(() => {
@@ -137,7 +146,7 @@ describe("useInvitationResend", () => {
     });
     await answer(FIRST, { ok: true });
 
-    expect(report).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
     expect([...result.current.resending]).toEqual([]);
   });
 });

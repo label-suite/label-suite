@@ -22,7 +22,7 @@ import { memberDisplayName, memberRowIds } from "./member-row-access";
 import { useInvitationResend } from "./use-invitation-resend";
 import type { MemberActionResult, MemberActions } from "./use-member-actions";
 import type { MemberListParams } from "./use-member-list-params";
-import { useMemberReport, type MemberReport } from "./use-member-report";
+import { useMemberReport, type StartMemberReport } from "./use-member-report";
 
 /** Props of {@link MemberListPanel}. */
 export interface MemberListPanelProps {
@@ -80,7 +80,7 @@ const IMPACT_FAILED: MemberActionResult = {
  * is checked first, with the stored minimum annotators when it warns about
  * them. A failed check is reported and asks nothing.
  */
-function useImpactQuestion({ taskId, actions }: FlowProps, report: MemberReport) {
+function useImpactQuestion({ taskId, actions }: FlowProps, startReport: StartMemberReport) {
   const { t } = useTranslation("taskDetail");
   const queryClient = useQueryClient();
 
@@ -112,6 +112,7 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: MemberReport)
       });
       return { row, action, copy, trigger };
     }
+    const report = startReport();
     const checked = await actions.checkImpact(row.id);
     const min = checked.ok && checked.impact.annotatorShortfall ? await minAnnotators() : 0;
     if (!checked.ok || min === null) {
@@ -135,11 +136,11 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: MemberReport)
  */
 function useMemberRowFlow(
   props: FlowProps,
-  report: MemberReport,
+  startReport: StartMemberReport,
   { page, limit }: PageParams,
   headingId: string,
 ) {
-  const question = useImpactQuestion(props, report);
+  const question = useImpactQuestion(props, startReport);
   const [pending, setPending] = useState<Pending>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -176,6 +177,7 @@ function useMemberRowFlow(
 
   const enable = async (row: TaskMemberData) => {
     const mine = { rowId: row.id, button: "toggle" } as const;
+    const report = startReport();
     setPending(mine);
     const result = await props.actions.setStatus(row.id, "active");
     endPending(mine);
@@ -183,6 +185,7 @@ function useMemberRowFlow(
   };
 
   const confirm = async (open: OpenDialog) => {
+    const report = startReport();
     setConfirming(true);
     const result =
       open.action === "disable"
@@ -231,11 +234,11 @@ export function MemberListPanel(props: MemberListPanelProps) {
   const { members, paging, pages, canManageMembers, invitationAvailable } = props;
   const { t } = useTranslation("taskDetail");
   const titleId = useId();
-  const report = useMemberReport(props);
-  const flow = useMemberRowFlow(props, report, pages.params, titleId);
+  const startReport = useMemberReport(props);
+  const flow = useMemberRowFlow(props, startReport, pages.params, titleId);
   const { resending, onResend } = useInvitationResend({
     resend: props.actions.resend,
-    report,
+    startReport,
     headingId: titleId,
   });
 
