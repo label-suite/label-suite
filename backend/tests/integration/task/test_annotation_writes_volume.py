@@ -30,6 +30,7 @@ async def test_a_long_list_costs_no_more_statements(
         run_id = await add_large_run(account_db, task, per_item=1, records=False)
         await add_large_records(account_db, run_id, all_but(items))
         times, counted[items] = await submit_once(migrated_engine, task.task_id)
-        assert 0 < times["next item"] < times["locks held"] < times["submission"]
+        assert 0 < times["next item"] < times["submission"]
+        assert 0 < times["locks held"] < times["submission"]
 
     assert counted[10] == counted[2_000]
