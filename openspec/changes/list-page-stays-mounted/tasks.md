@@ -73,13 +73,13 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 - [x] 5.1 `use-user-list-params.ts` 換成 `useKeywordBox`（不傳上限）；`SEARCH_DELAY_MS` 仍從這裡轉出，`UM/user-list.test.tsx` 才不必改。篩選、換頁、每頁筆數、清除都呼叫 `noteWrite`；**頁碼修正走同一個換頁、會帶輸入框的字，也要呼叫**（D4）。測試 `use-user-list-params.test.tsx`：「停頓之後接著打不掉字」；「a page correction that carries the box's text keeps what is typed after it」 [@frontend-developer]
 - [x] 5.2 `user-management-view.tsx`：條件一換就 `reset()` 並再讀；`use-clear-focus.ts` 在列回來後把焦點給表格框，期間焦點到別處就不搶。測試 `user-list-conditions.test.tsx`：「重查失敗後換條件」「清除篩選後的焦點」（含不搶焦點） [@frontend-developer]
-- [ ] 5.3 `list-pages-stay.test.tsx` 加使用者管理：打字、保留舊的列、鍵盤換到最後一頁，打法與斷言同 4.4 [@frontend-developer]
+- [x] 5.3 `list-pages-stay.test.tsx` 加使用者管理：打字、保留舊的列、鍵盤換到最後一頁，打法與斷言同 4.4 [@frontend-developer]
 
 ## 6. 標記清單
 
 檔案：`AL/use-annotation-list.ts`、`AL/use-annotation-list.test.tsx`、`AL/annotation-list-card.test.tsx`、`APP/list-pages-stay.test.tsx`。
 
-- [ ] 6.1 `list-pages-stay.test.tsx` 加標記清單：「換頁時保留目前的列」（資訊卡沒有重讀，焦點在目前頁碼）、「換任務時顯示載入中」（從挑任務點 A，焦點在 A 的名稱）。`annotation-list-card.test.tsx` 那一則改成假外殼不拿下頁面，落點不變 [@frontend-developer]
+- [x] 6.1 `list-pages-stay.test.tsx` 加標記清單：「換頁時保留目前的列」（資訊卡沒有重讀，焦點在目前頁碼）、「換任務時顯示載入中」（從挑任務點 A，焦點在 A 的名稱）。`annotation-list-card.test.tsx` 那一則改成假外殼不拿下頁面，落點不變 [@frontend-developer]
 - [ ] 6.2 `use-annotation-list.ts` 的 `areaOf` 用 `useKeepsOldRows`（3.2）：不能留時是載入中，只有真的回來的答案才能說空的；有列照舊保留並標示忙碌。測試 `use-annotation-list.test.tsx`「原來是空的時換條件顯示載入中」 [@frontend-developer]
 
 ## 7. 任務詳情

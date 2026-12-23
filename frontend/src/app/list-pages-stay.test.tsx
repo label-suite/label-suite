@@ -8,10 +8,21 @@
  */
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { clearWorkspaceTabs, dismissToast } from "@/features/app-shell";
+import {
+  TASK_ID,
+  itemData,
+  itemsBody,
+  itemsHandler,
+  taskBody,
+  taskData,
+  taskHandler,
+  taskOption,
+  tasksPageHandler,
+} from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
   accessHandler,
   catalogHandler,
@@ -19,9 +30,16 @@ import {
   pageBody,
   taskItem,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
-import { TASK_LIST_HREF } from "@/lib/route-paths";
+import { clearListFocus } from "@/lib/list-focus";
+import { ANNOTATION_LIST_PATH, TASK_LIST_HREF, USER_MANAGEMENT_HREF } from "@/lib/route-paths";
 import { server } from "@/test/msw-server";
-import { SPEC_MEMBER, authOptionsHandler, signedInHandler } from "@/test/session-fixtures";
+import {
+  SAMPLE_ADMIN,
+  SPEC_MEMBER,
+  authOptionsHandler,
+  signedInHandler,
+} from "@/test/session-fixtures";
+import { USERS_URL, managedUser, userPageBody } from "@/test/user-fixtures";
 
 import { App } from "./app";
 import { createQueryClient } from "./query-client";
@@ -88,6 +106,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   window.sessionStorage.clear();
   clearWorkspaceTabs();
+  clearListFocus();
 });
 
 describe("the task list", () => {
@@ -203,5 +222,156 @@ describe("the task list", () => {
     expect(pages.getByRole("button", { name: "下一頁" })).toBeDisabled();
     expect(pages.getByRole("button", { name: "2" })).toHaveFocus();
     expect(seen()).toEqual([]);
+  });
+});
+
+describe("the user management", () => {
+  const LIN = managedUser({ id: "11111111-0000-4000-8000-000000000001", name: "Lin Mei" });
+  const ALEX = managedUser({ id: "11111111-0000-4000-8000-000000000002", name: "Alex Wang" });
+
+  beforeEach(() => {
+    server.use(signedInHandler(SAMPLE_ADMIN));
+  });
+
+  it("打字時頁面留著: every letter and the focus stay, over a pause and a space", async () => {
+    const slow = held();
+    server.use(
+      http.get(USERS_URL, async ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q");
+        if (q === null) return HttpResponse.json(userPageBody([LIN, ALEX]));
+        await slow.wait;
+        return HttpResponse.json(userPageBody([LIN]));
+      }),
+    );
+    const user = typist();
+    openAt(USER_MANAGEMENT_HREF);
+    await screen.findByRole("cell", { name: "Alex Wang" });
+    const seen = watch("載入中");
+    const box = screen.getByRole("searchbox");
+
+    await user.click(box);
+    await user.keyboard("lin ");
+    await waitFor(() => {
+      expect(query().get("q")).toBe("lin");
+    });
+    await user.keyboard("mei");
+    expect(screen.getByRole("searchbox")).toBe(box);
+    expect(box).toHaveValue("lin mei");
+    expect(box).toHaveFocus();
+    expect(screen.getByRole("cell", { name: "Alex Wang" })).toBeVisible();
+    expect(screen.getByRole("table")).toHaveAttribute("aria-busy", "true");
+
+    await waitFor(() => {
+      expect(query().get("q")).toBe("lin mei");
+    });
+    slow.release();
+    await waitFor(() => {
+      expect(screen.queryByRole("cell", { name: "Alex Wang" })).toBeNull();
+    });
+    expect(screen.getByRole("cell", { name: "Lin Mei" })).toBeVisible();
+    expect(screen.getByRole("searchbox")).toBe(box);
+    expect(box).toHaveValue("lin mei");
+    expect(box).toHaveFocus();
+    expect(seen()).toEqual([]);
+  });
+
+  it("用鍵盤換到最後一頁: the old rows stay until the page is there, focus on its number", async () => {
+    const slow = held();
+    server.use(
+      http.get(USERS_URL, async ({ request }) => {
+        const second = new URL(request.url).searchParams.get("offset") === "20";
+        if (second) await slow.wait;
+        return HttpResponse.json(
+          userPageBody([second ? ALEX : LIN], { total: 21, offset: second ? 20 : 0 }),
+        );
+      }),
+    );
+    const user = typist();
+    openAt(USER_MANAGEMENT_HREF);
+    await screen.findByRole("cell", { name: "Lin Mei" });
+    const seen = watch("載入中");
+
+    screen.getByRole("button", { name: "下一頁" }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(query().get("page")).toBe("2");
+    });
+    const pages = within(screen.getByRole("navigation", { name: "分頁" }));
+    expect(screen.getByRole("cell", { name: "Lin Mei" })).toBeVisible();
+    expect(pages.getByRole("button", { name: "下一頁" })).toBeDisabled();
+    expect(pages.getByRole("button", { name: "2" })).toHaveFocus();
+    slow.release();
+
+    expect(await screen.findByRole("cell", { name: "Alex Wang" })).toBeVisible();
+    expect(pages.getByRole("button", { name: "2" })).toHaveFocus();
+    expect(seen()).toEqual([]);
+  });
+});
+
+describe("the annotation list", () => {
+  /** Serves a card, and two pages of rows of which `slow` holds back the ones it names. */
+  function serve(slow: { second?: Promise<void>; first?: Promise<void> }) {
+    const card = taskHandler(() => HttpResponse.json(taskBody(taskData({ itemCount: 21 }))));
+    server.use(
+      card,
+      itemsHandler(async (request) => {
+        const second = new URL(request.url).searchParams.get("offset") === "20";
+        await (second ? slow.second : slow.first);
+        return HttpResponse.json(
+          itemsBody({
+            items: [itemData({ sampleId: second ? "S-LAST" : "S-FIRST" })],
+            total: 21,
+            offset: second ? 20 : 0,
+          }),
+        );
+      }),
+    );
+    return card;
+  }
+
+  it("換頁時保留目前的列: the card is not read again, focus ends on the page number", async () => {
+    const slow = held();
+    const card = serve({ second: slow.wait });
+    const user = typist();
+    openAt(`${ANNOTATION_LIST_PATH}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`);
+    await screen.findByText("S-FIRST");
+    const name = screen.getByRole("heading", { level: 2, name: "CANARY-任務甲" });
+    const reads = card.count();
+    const seen = watch("載入中");
+
+    screen.getByRole("button", { name: "下一頁" }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(query().get("page")).toBe("2");
+    });
+    expect(screen.getByText("S-FIRST")).toBeVisible();
+    slow.release();
+
+    expect(await screen.findByText("S-LAST")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    });
+    expect(screen.getByRole("heading", { level: 2, name: "CANARY-任務甲" })).toBe(name);
+    expect(card.count()).toBe(reads);
+    expect(seen()).toEqual([]);
+  });
+
+  it("換任務時顯示載入中: picking a task starts the page anew, focus on its name", async () => {
+    const slow = held();
+    serve({ first: slow.wait });
+    server.use(tasksPageHandler({ items: [taskOption()] }));
+    const user = typist();
+    openAt(`${ANNOTATION_LIST_PATH}?entry=nav`);
+
+    await user.click(await screen.findByRole("link", { name: "進入 CANARY-任務甲（標記員）" }));
+    expect(await screen.findByText("載入中")).toBeVisible();
+    expect(screen.queryByText("S-FIRST")).toBeNull();
+    slow.release();
+
+    expect(await screen.findByText("S-FIRST")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { level: 2, name: "CANARY-任務甲" })).toHaveFocus();
+    });
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
   });
 });
