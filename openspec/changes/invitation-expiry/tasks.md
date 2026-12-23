@@ -109,8 +109,8 @@
 
 ## 7. 前端：旅程與外觀
 
-- [ ] 7.1 `e2e/shared/task-members.ts` 加重寄、讀第 n 封信與切換語言要用的步驟。驗證：由 7.2 使用並通過；`pnpm --filter e2e exec tsc --noEmit` [@frontend-developer]
-- [ ] 7.2 `e2e/task-management/task-invitations.spec.ts`：S401、S407（Email 以 `FAILING_PREFIX` 開頭）、S408、S167、S168、S348；`e2e/task-management/task-members.spec.ts`：S403、S176（改名）。驗證：兩個檔案通過 [@frontend-developer]
+- [x] 7.1 `e2e/shared/task-members.ts` 加重寄、讀第 n 封信與切換語言要用的步驟。驗證：由 7.2 使用並通過；`pnpm --filter e2e exec tsc --noEmit` [@frontend-developer]
+- [x] 7.2 `e2e/task-management/task-invitations.spec.ts`：S401、S407（Email 以 `FAILING_PREFIX` 開頭）、S408、S167、S168、S348；`e2e/task-management/task-members.spec.ts`：S403、S176（改名）。驗證：兩個檔案通過 [@frontend-developer]
 - [ ] 7.3 新增 `e2e/account/task-invitation-expiry.spec.ts`：S402、S404、S418、S437、S439，時間以 `ageInvitation` 往前移；S418 過 10 秒還在的那一段用 Playwright 的 `page.clock` 前進，不真的等。改 `e2e/account/task-invitation-login.spec.ts` 不再成立的說明。驗證：兩個檔案通過 [@frontend-developer]
 - [ ] 7.4 `scenario-ledger.json`：20 列拿掉指向 #1312 的「移交」與「部分」；S404 改成部分，剩同意畫面，issue 962；S411 只留 owner。驗證：`pnpm check:scenarios` 對 03-03 沒有 UNMATCHED、NO_OWNER、EXPIRED 或 EXEMPT_WITH_TESTS 指到這 20 列 [@frontend-developer]
 - [ ] 7.5 校正 `style-map.json` 的前端網址與 selector（ui §selector 對照），跑 `node scripts/compare-prototype-impl.mjs openspec/changes/invitation-expiry/style-map.json --frontend http://localhost:5212`，淺色與深色；1470 與 390 逐項看 ui §版面與控制項對照。驗證：只剩 E1、E2、W1；新的差異照 F6 修正或回報 [@frontend-developer]

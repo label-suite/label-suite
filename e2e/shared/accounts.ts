@@ -61,17 +61,19 @@ export interface NewAccount {
   name?: string;
   /** The system role; defaults to user. */
   role?: "user" | "super_admin";
+  /** What the random Email starts with; the mail stub refuses `mail-fail-`. */
+  emailPrefix?: string;
 }
 
 /**
  * Creates an active account with a local password and a random Email.
  *
- * @param options The name and role.
+ * @param options The name, the role and how the Email starts.
  * @returns The account, with its random sign-in secret.
  */
 export function createAccount(options: NewAccount = {}): TestAccount {
   const tag = randomBytes(6).toString("hex");
-  const email = `member-${tag}@example.com`;
+  const email = `${options.emailPrefix ?? "member-"}${tag}@example.com`;
   const name = options.name ?? "王小明";
   const passphrase = `Aa1${randomBytes(12).toString("base64url")}`;
   const answer = runHelper(
