@@ -34,7 +34,7 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service import AnnotationWorkspaceService, get_annotation_workspace_service
 
-__all__ = ["router"]
+__all__ = ["ActingRolePath", "router"]
 
 router = APIRouter()
 

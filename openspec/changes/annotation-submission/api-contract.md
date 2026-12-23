@@ -42,11 +42,12 @@
 | :--- | :--------------------------------------------------------------------------------------------------- |
 | 標籤 | `{ "paths": string[][] }`                                                                            |
 | 評分 | `{ "scores": { "dimension": string, "value": number }[] }`，至少一筆；一個都沒填時 `value` 是 `null` |
-| 範圍 | `{ "spans": Mark[] }`，`Mark` 是 `{ text, label, start, end, segment }`                              |
+| 範圍 | `{ "spans": Mark[] }`，`Mark` 是 `{ text, label, start, end, segment, utterance }`                   |
 | 關係 | `{ "triples": { "subject": Mark, "relation": Mark, "object": Mark, "type": string }[] }`             |
 | 文字 | `{ "text": string }`                                                                                 |
 
 - 哪一種輸出類型用哪一種形狀、每個鍵什麼時候有，照資料表字典 `annotation_record` §`answer_payload` 的結構。沒有的鍵**不放**，不寫 `null`；例如沒選關係類型就沒有 `type`。
+- `utterance` 是第幾則發言，從 1 起算，只有輸入是對話串時才有。#1318 之前對話串還不能圈選，所以現在送來一律拒絕：不是對話串是 `segment_missing`，是對話串是 `not_answerable_yet`。
 - API 的 `outputType`、`bypassReason` 對到存著的 `kind`、`bypass_reason`；其他鍵同名。
 
 ## updateAnnotationDraft

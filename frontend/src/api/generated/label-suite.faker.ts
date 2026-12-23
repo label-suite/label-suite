@@ -17,11 +17,13 @@ import {
 import type {
   AccountChangeDataPageResponse,
   AnnotationItemDataPageResponse,
+  AnnotationSubmissionDataResponse,
   AnnotationTaskDataResponse,
   AnnotationTaskOptionDataPageResponse,
   AnnotationWorkspaceDataResponse,
   AnnotationWorkspaceItemContentDataResponse,
   AnnotationWorkspaceItemDataPageResponse,
+  AnnotationWriteDataResponse,
   BooleanField,
   ChoiceField,
   CreatedUserDataResponse,
@@ -199,6 +201,10 @@ export const getGetAnnotationWorkspaceItemResponseTriplesPrefillMock = (override
 export const getGetAnnotationWorkspaceItemResponseEmptyPrefillMock = (overrideResponse: Partial<EmptyPrefill> = {}): EmptyPrefill => ({...{shape: "empty", value: Array.from({ length: faker.number.int({min: 0, max: 0}) }, (_, i) => i + 1).map(() => ({}))}, ...overrideResponse});
 
 export const getGetAnnotationWorkspaceItemResponseMock = (overrideResponse: Partial<Extract<AnnotationWorkspaceItemContentDataResponse, object>> = {}): AnnotationWorkspaceItemContentDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {datasetItemId: faker.string.uuid(), fields: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({format: faker.helpers.arrayElement(['text','json'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(['input','evidence'] as const), text: faker.string.alpha({length: {min: 10, max: 20}})})), prefills: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({outputType: faker.string.alpha({length: {min: 10, max: 20}}), value: faker.helpers.arrayElement([{...getGetAnnotationWorkspaceItemResponseLabelPrefillMock()},{...getGetAnnotationWorkspaceItemResponseNumberPrefillMock()},{...getGetAnnotationWorkspaceItemResponseLabelListPrefillMock()},{...getGetAnnotationWorkspaceItemResponseLabelPathsPrefillMock()},{...getGetAnnotationWorkspaceItemResponseNumberMapPrefillMock()},{...getGetAnnotationWorkspaceItemResponseSpansPrefillMock()},{...getGetAnnotationWorkspaceItemResponseTriplesPrefillMock()},{...getGetAnnotationWorkspaceItemResponseEmptyPrefillMock()},])}))}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getUpdateAnnotationDraftResponseMock = (overrideResponse: Partial<Extract<AnnotationWriteDataResponse, object>> = {}): AnnotationWriteDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {revision: faker.string.alpha({length: {min: 10, max: 20}}), savedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', status: faker.helpers.arrayElement(['saved','submitted'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getUpdateAnnotationSubmissionResponseMock = (overrideResponse: Partial<Extract<AnnotationSubmissionDataResponse, object>> = {}): AnnotationSubmissionDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {nextItemId: faker.helpers.arrayElement([faker.string.uuid(),null,]), revision: faker.string.alpha({length: {min: 10, max: 20}}), savedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', status: faker.helpers.arrayElement(['saved','submitted'] as const)}, message: faker.string.alpha({length: {min: 10, max: 20}}), success: faker.datatype.boolean(), timestamp: faker.date.past().toISOString().slice(0, 19) + 'Z', traceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getUpdateTaskBasicInfoResponseMock = (overrideResponse: Partial<Extract<TaskSettingsDetailDataResponse, object>> = {}): TaskSettingsDetailDataResponse => ({code: faker.string.alpha({length: {min: 10, max: 20}}), data: {categories: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), config: {}, configFileName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), createdAt: faker.date.past().toISOString().slice(0, 19) + 'Z', createdBy: {deletedCode: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,]), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}),null,])}, fieldOrder: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), fieldRoles: {
         [faker.string.alphanumeric(5)]: faker.helpers.arrayElement(['evidence','input','output'] as const)

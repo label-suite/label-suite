@@ -50,6 +50,7 @@ from app.modules.task.errors import (
     TaskDeleteForbiddenError,
     TaskNotDraftError,
 )
+from tests.support.annotation_messages import ANNOTATION_MESSAGES
 from tests.unit.task.test_task_member_errors import CASES as MEMBER_ERROR_CASES
 from tests.unit.task.test_task_settings_errors import LIFECYCLE_CASES, PUBLICATION_CASES
 
@@ -297,6 +298,7 @@ EXPECTED_MESSAGES = {
         "This creation was already submitted with different content, so no new task was "
         "created. The earlier submission may have created a task. Check the task list first.",
     ),
+    **ANNOTATION_MESSAGES,
     "task.create_invalid": (
         "建立任務的內容沒有通過檢查。",
         "The task content didn't pass the checks.",

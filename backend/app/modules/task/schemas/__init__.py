@@ -5,9 +5,18 @@ import-linter still treats ``app.modules.task.schemas`` as one layer. Callers im
 here, not from the submodules.
 
 Every response lists its fields explicitly (security-agent-rules S4); nothing returns an
-ORM object, and no schema carries an answer of any kind (Hard Rule 6).
+ORM object, and no schema carries a ground-truth answer (Hard Rule 6). The only one with an
+annotation is ``AnnotationAnswerData``, the annotator's own.
 """
 
+from app.modules.task.schemas.annotation_answers import (
+    ANNOTATION_REQUEST_MAX_BYTES,
+    AnnotationAnswerData,
+    AnnotationOutputData,
+    AnnotationSubmissionData,
+    AnnotationWriteData,
+    AnnotationWriteRequest,
+)
 from app.modules.task.schemas.annotation_list import (
     MAX_ANNOTATION_PAGE,
     ActingRole,
@@ -204,6 +213,12 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "ANNOTATION_REQUEST_MAX_BYTES",
+    "AnnotationAnswerData",
+    "AnnotationOutputData",
+    "AnnotationSubmissionData",
+    "AnnotationWriteData",
+    "AnnotationWriteRequest",
     "ColumnValueType",
     "TaskDatasetChange",
     "TaskDatasetColumnData",
