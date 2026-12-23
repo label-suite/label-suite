@@ -148,12 +148,12 @@ async def bind_uncounted(db: AsyncSession, mine: Workspace, files: Sequence[Sour
 
 
 @contextmanager
-def sent_queries(app: FastAPI) -> Iterator[list[tuple[str, str]]]:
-    """Collect every statement the application sends, with its parameters as text."""
-    sent: list[tuple[str, str]] = []
+def sent_queries(app: FastAPI) -> Iterator[list[tuple[str, Any]]]:
+    """Collect every statement the application sends, with its parameters."""
+    sent: list[tuple[str, Any]] = []
 
     def keep(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
-        sent.append((statement, repr(parameters)))
+        sent.append((statement, parameters))
 
     engine = app.state.engine.sync_engine
     event.listen(engine, "before_cursor_execute", keep)

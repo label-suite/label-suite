@@ -11,6 +11,7 @@ import io
 import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 import httpx
@@ -237,6 +238,7 @@ REASONS: dict[str, Variant] = {
     "declared, no such column": _of(
         [{"text": "t", "fits": [SPAN]}] * 2, [ENTITIES], {"text": "input"}, **DECLARES
     ),
+    "incomplete settings": _of([GOOD] * 2, output_configs={}),
     "declared, protected": (
         [records_file([FITS] * 2, other=["marks"])],
         [ENTITIES],
@@ -247,26 +249,51 @@ REASONS: dict[str, Variant] = {
 """Every way to have no prefill that a file can show, each with the same question."""
 
 
-async def _question(app: FastAPI, mine: Workspace, item: object) -> tuple[str, list[str]]:
-    """Return all that is said of a question, with what differs between any two made the same,
-    and the statements that were sent for it, without their parameters."""
+@dataclass(frozen=True)
+class Read:
+    """One read of a question, with what differs between any two made the same.
+
+    Attributes:
+        said: The status, the headers and the text.
+        body: The raw answer.
+        queries: The statements sent for it, without their parameters.
+        rows: How many rows each query of them returns.
+    """
+
+    said: str
+    body: bytes
+    queries: tuple[str, ...]
+    rows: tuple[int, ...]
+
+
+async def _read(app: FastAPI, db: AsyncSession, mine: Workspace, item: object) -> Read:
     with sent_queries(app) as sent:
         response = await mine.ask(f"{QUEUE}/{item}")
     assert response.status_code == 200, response.text
+    body, envelope = response.content, response.json()
+    for value in (str(item), envelope["timestamp"], envelope["traceId"]):
+        body = body.replace(value.encode(), b"-" * len(value))
+    connection = await db.connection()
+    rows = []
+    for query, parameters in sent:
+        if query.lstrip().startswith("SELECT"):
+            result = await connection.exec_driver_sql(query, parameters)
+            rows.append(len(result.all()))
+    await db.rollback()
     said = plain(response, mine.task.id).replace(str(item), "-")
-    return said, [query for query, _ in sent]
+    return Read(said, body, tuple(query for query, _ in sent), tuple(rows))
 
 
 async def test_without_a_prefill_nothing_says_why(
     client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
 ) -> None:
-    """Scenario: 沒有預填的回應都相同, for a text; the way to the answer is the same as well."""
-    told, sent = {}, {}
+    """Scenario: 沒有預填的回應都相同, for a text: the answer, the way to it and the rows."""
+    found = {}
     for number, (reason, (files, outputs, roles, more)) in enumerate(REASONS.items()):
         mine = await prefilled(
             client, account_db, files, outputs, roles, email=f"a{number}@example.com", **more
         )
-        told[reason], sent[reason] = await _question(app, mine, mine.task.items[0])
+        found[reason] = await _read(app, account_db, mine, mine.task.items[0])
     for number in (0, 1):
         made = [records_file([GOOD] * 2)] * (1 + number)
         mine = await prefilled(
@@ -274,14 +301,16 @@ async def test_without_a_prefill_nothing_says_why(
         )
         await bind_uncounted(account_db, mine, made)
         [first, *_] = (await mine.queue())["items"]
-        reason = f"{number} new files"
-        told[reason], sent[reason] = await _question(app, mine, first["datasetItemId"])
+        found[f"{number} new files"] = await _read(app, account_db, mine, first["datasetItemId"])
 
-    usual = "no output column"
-    assert '"prefills":[]' in told[usual]
-    assert {reason for reason, each in told.items() if each != told[usual]} == set()
-    assert {reason for reason, each in sent.items() if each != sent[usual]} == set()
-    assert sum("public_column_facts" in query for query in sent[usual]) == 1
+    usual = found["no output column"]
+    assert '"prefills":[]' in usual.said
+    assert sum("public_column_facts" in query for query in usual.queries) == 1
+    # One row per source file is read of the facts, and this is the one with two files.
+    two_files = found.pop("1 new files")
+    assert replace(two_files, rows=usual.rows) == usual
+    assert sum(two_files.rows) == sum(usual.rows) + 1
+    assert {reason for reason, each in found.items() if each != usual} == set()
 
 
 async def test_an_input_of_objects_without_a_declaration_does_not_say_so(
@@ -294,9 +323,9 @@ async def test_an_input_of_objects_without_a_declaration_does_not_say_so(
         mine = await prefilled(
             client, account_db, [record] * 2, [ENTITIES], roles, email=f"a{number}@example.com"
         )
-        told.append(await _question(app, mine, mine.task.items[0]))
+        told.append(await _read(app, account_db, mine, mine.task.items[0]))
 
-    assert '"prefills":[]' in told[0][0]
+    assert '"prefills":[]' in told[0].said
     assert told[0] == told[1]
 
 

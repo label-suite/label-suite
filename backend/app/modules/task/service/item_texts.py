@@ -177,8 +177,8 @@ class ItemTextReader:
         They turn them into a question and are apart so that the work on a large item is done
         after the snapshot. Only a column that is shown or that does prefill is named in a
         query; whether one could is told by what was counted on import, never by the records.
-        That is read for every complete task, also when nothing can prefill, so that not even
-        the number of queries tells why there is no prefill.
+        That is read for every item, also when nothing can prefill or the settings are
+        incomplete, so that not even the number of queries tells why there is no prefill.
 
         Args:
             config: The settings frozen for the run's cycle.
@@ -192,12 +192,9 @@ class ItemTextReader:
             Exception: Whatever a read raises, unchanged.
         """
         columns = content_columns(config)
-        sources: Mapping[str, str] = {}
-        shapes: dict[str, str] = {}
-        if declarations:
-            facts = await dataset_service.version_column_facts(self._db, version_id)
-            sources = prefill_sources(config, facts, declarations)
-            shapes = {name: facts[name].shape for name in sources.values()}
+        facts = await dataset_service.version_column_facts(self._db, version_id)
+        sources = prefill_sources(config, facts, declarations)
+        shapes = {name: facts[name].shape for name in sources.values()}
         names = dict.fromkeys([*(column.name for column in columns), *sources.values()])
         values: Mapping[str, object] = {}
         if names:
