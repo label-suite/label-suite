@@ -254,10 +254,18 @@
       });
     },
 
-    /* 只有關係識別，而且沒有任何既有實體：第一筆的實體與三元組是空的，所以整欄都不預填，每一筆都一樣。 */
+    /* 第一筆的預填是空的清單（看過了，這裡沒有）：算有值，所以只有這一筆沒有實體可以連，其他筆照常預填。 */
     no_entities: function (profile) {
       var record = profile.datasetRecords[0];
       Object.keys(record).forEach(function (col) { if (isPositionedList(record[col])) record[col] = []; });
+    },
+
+    /* 第一筆沒有預填的那幾欄：整欄都不預填，每一筆都是空的；只有關係識別的任務，每一筆都沒有實體可以連。 */
+    column_incomplete: function (profile) {
+      var declared = Object.values(profile.prefillFields || {});
+      Object.keys(profile.fieldRoleMap).forEach(function (col) {
+        if (profile.fieldRoleMap[col] === 'output' || declared.indexOf(col) >= 0) delete profile.datasetRecords[0][col];
+      });
     },
 
     /* 三元組清單的前兩筆只差關係類型：把第二筆改成和第一筆相同會被擋下。 */

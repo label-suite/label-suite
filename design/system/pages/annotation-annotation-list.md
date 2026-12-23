@@ -13,17 +13,17 @@
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
 | `#state-default` | 開 `pages/annotation/annotation-list.html?task_id=<任務>` | [App Shell](../components/app-shell.md)、[Breadcrumb](../components/breadcrumb.md)（`#entryBreadcrumb`，`:529`）、[Badge](../components/badge.md)（本頁 `.badge`，`:182`–`:217`）、[Progress Bar](../components/progress-bar.md)（本頁 `.progress`，`:219`–`:231`、markup `:553`）、[Button](../components/button.md)（`.btn.btn-primary.slim` 快速繼續）、[List Toolbar](../components/list-toolbar.md)（`role="search"`，`:588`）、[Data Table](../components/data-table.md)（`.task-table`，`:611`）、[Status Pill](../components/status-pill.md)（`.status-badge`，`:336`–`:347`）、[Pagination](../components/pagination.md)（`:627`） |
-| `#state-empty` | 任務還沒有資料：`#emptyState` 顯示「目前尚無資料。」（`renderEmptyState`，`:2251`） | [Empty State](../components/empty-state.md)（`empty-state-page`，`:624`） |
-| `#state-filtered-empty` | 用 `?q=` 或 `?status=` 篩到 0 列：「找不到符合條件的資料。」＋清除篩選（`:2257`–`:2267`） | [Empty State](../components/empty-state.md)、[List Toolbar](../components/list-toolbar.md) |
-| `#state-no-task` | 網址不帶 `task_id`、也不帶 `entry=nav`（`renderNotFound`，`:2701`） | [Empty State](../components/empty-state.md)（`empty-state-panel`，`#taskNotFound`，`:564`） |
+| `#state-empty` | 任務還沒有資料：`#emptyState` 顯示「目前尚無資料。」（`renderEmptyState`，`:2250`） | [Empty State](../components/empty-state.md)（`empty-state-page`，`:624`） |
+| `#state-filtered-empty` | 用 `?q=` 或 `?status=` 篩到 0 列：「找不到符合條件的資料。」＋清除篩選（`:2256`–`:2266`） | [Empty State](../components/empty-state.md)、[List Toolbar](../components/list-toolbar.md) |
+| `#state-no-task` | 網址不帶 `task_id`、也不帶 `entry=nav`（`renderNotFound`，`:2700`） | [Empty State](../components/empty-state.md)（`empty-state-panel`，`#taskNotFound`，`:564`） |
 | `#state-task-not-found` | `task_id` 給一個不存在的代碼 | 同上 |
-| `#param-entry-nav` | `?entry=nav` 不帶 `task_id`（`renderTaskPicker`，`:2923`；資料 `listPickableTasks`，`:2792`） | [Card](../components/card.md)（`.list-item`，`#taskPicker`，`:578`）、[Badge](../components/badge.md)、[Progress Bar](../components/progress-bar.md)、[Button](../components/button.md)（`.btn.btn-primary.slim`「進入」） |
+| `#param-entry-nav` | `?entry=nav` 不帶 `task_id`（`renderTaskPicker`，`:2922`；資料 `listPickableTasks`，`:2791`） | [Card](../components/card.md)（`.list-item`，`#taskPicker`，`:578`）、[Badge](../components/badge.md)、[Progress Bar](../components/progress-bar.md)、[Button](../components/button.md)（`.btn.btn-primary.slim`「進入」） |
 | `#param-view-empty` | `?entry=nav&view=empty` 不帶 `task_id` | [Empty State](../components/empty-state.md)（`empty-state-panel`，`#taskPickerEmpty`，`role="status"`，`:579`）、[Button](../components/button.md)（`.btn.btn-secondary`「回儀表板」） |
-| `#state-dry-run-feedback` | 以標記員身分開一個試標中的任務（例：`?task_id=T014`）：試標歷史回饋卡 `#dryRunFeedbackCard`（`:562`，`renderDryRunFeedback`，`:2597`） | 同 `#state-default` 的任務資訊卡（本頁 `.list` 容器），內容全由資料產生 |
+| `#state-dry-run-feedback` | 以標記員身分開一個試標中的任務（例：`?task_id=T014`）：試標歷史回饋卡 `#dryRunFeedbackCard`（`:562`，`renderDryRunFeedback`，`:2596`） | 同 `#state-default` 的任務資訊卡（本頁 `.list` 容器），內容全由資料產生 |
 | `#role-reviewer` | `?role=reviewer`：一列是一個審核單位 | 同 `#state-default` |
 | `#role-project-leader` | `?role=project_leader`：角色解析只認標記員與審核員（`:1368`），這個值只改側欄的角色標籤（`:510`） | 同 `#state-default` |
 | `#param-run-type` | `?run_type=official_run`；缺值或不認得的值回退成試標 | [Badge](../components/badge.md)（`.badge-dry-run`／`.badge-official`，`:207`–`:214`） |
-| `#param-notice-no-actionable-review` | `?notice=no_actionable_review&role=reviewer`（條件在 `:2961`） | [Empty State](../components/empty-state.md)（`empty-state-panel`，`#noActionableNotice`，`:585`）；清單是空的時搬進清單卡片、換掉「目前尚無資料。」（`empty-state-page`，看 `?task_id=T018`），朗讀由 `#noActionableStatus` 負責（#1273） |
+| `#param-notice-no-actionable-review` | `?notice=no_actionable_review&role=reviewer`（條件在 `:2960`） | [Empty State](../components/empty-state.md)（`empty-state-panel`，`#noActionableNotice`，`:585`）；清單是空的時搬進清單卡片、換掉「目前尚無資料。」（`empty-state-page`，看 `?task_id=T018`），朗讀由 `#noActionableStatus` 負責（#1273） |
 
 **`#state-loading`**：`?view=skeleton` 停在載入中（`buildSkeletonRow`，骨架列欄數與表頭一致，文字欄三條灰條加一條展開控制項的高度，`#loadingStatus` 讀出「載入中」；規格 §空的與找不到 第 1、2 條、Q8，#1211）。與 `task-list` 的 `view=skeleton` 同名。
 
@@ -36,20 +36,20 @@
 | ID 欄與摘要退回列號 | `?task_id=T001&sim_row_number=1`（`describeItem`，`:945`） | 同 `#state-default` |
 | 被修改而沒寫理由的回饋 | `?task_id=T014&annotator_id=113450022&sim_feedback_no_reason=1` | 同 `#state-dry-run-feedback` |
 | 累計耗時「未知」 | `?task_id=T014&role=reviewer&reviewer_id=reviewer_li&sim_lead_time=unknown` | 同 `#role-reviewer` |
-| 沒有標記員身分的入口 | `?task_id=T015&role=reviewer&run_type=official_run&annotator_id=kioleemg12`：說明列的「查看 ofs-05-not-submitted」不轉發 `annotator_id`（`renderNotSubmittedNote`，`:2278`） | [Button](../components/button.md)（`.mini-btn`） |
-| 讀取失敗 | `?task_id=T001&view=error`（卡片與清單換成一塊）、`&view=list_error`（只有清單，表頭留著）、`?entry=nav&view=error`（可挑的任務）；按「重試」就成功 | `#loadError`（`:568`）、`#listLoadError`（`:626`）、[Empty State](../components/empty-state.md)（`empty-state-cell`，`renderLoadError`，`:2766`）、[Button](../components/button.md)（`.clear-btn`「重試」） |
-| 無權限 | `?task_id=T001&view=denied` | `#deniedScreen`（`:569`，`renderDenied`，`:2779`），版型同 `task-list` 的 `.denied-panel` |
+| 沒有標記員身分的入口 | `?task_id=T015&role=reviewer&run_type=official_run&annotator_id=kioleemg12`：說明列的「查看 ofs-05-not-submitted」不轉發 `annotator_id`（`renderNotSubmittedNote`，`:2277`） | [Button](../components/button.md)（`.mini-btn`） |
+| 讀取失敗 | `?task_id=T001&view=error`（卡片與清單換成一塊）、`&view=list_error`（只有清單，表頭留著）、`?entry=nav&view=error`（可挑的任務）；按「重試」就成功 | `#loadError`（`:568`）、`#listLoadError`（`:626`）、[Empty State](../components/empty-state.md)（`empty-state-cell`，`renderLoadError`，`:2765`）、[Button](../components/button.md)（`.clear-btn`「重試」） |
+| 無權限 | `?task_id=T001&view=denied` | `#deniedScreen`（`:569`，`renderDenied`，`:2778`），版型同 `task-list` 的 `.denied-panel` |
 | 從沒發布過的草稿 | `?task_id=T001&sim_draft=new`：和不存在的任務同一個畫面（`isNeverPublished`，`:886`）；`?entry=nav&sim_draft=new` 不列出那個任務 | 同 `#state-task-not-found` |
-| 退回草稿、清單是空的 | `?task_id=T001&sim_draft=sent_back`：「快速繼續」停用，原因由讀螢幕讀出 | 同 `#state-empty`；[Button](../components/button.md)（`aria-disabled`，`renderQuickEntry`，`:2425`） |
+| 退回草稿、清單是空的 | `?task_id=T001&sim_draft=sent_back`：「快速繼續」停用，原因由讀螢幕讀出 | 同 `#state-empty`；[Button](../components/button.md)（`aria-disabled`，`renderQuickEntry`，`:2424`） |
 | 審核員自己還沒送出標記的那幾列 | `?task_id=T001&role=reviewer&sim_own_pending=sent-001`：標記結果與標記分布統計寫「送出後顯示」、不著色，按鈕停用、原因寫在下方；點整列只把焦點移到那顆按鈕（`buildOwnPendingAction`，`:1596`，#1303） | [Button](../components/button.md)（`.mini-btn`，`aria-disabled`）、`.own-pending-text`（`:180`） |
-| 只剩自己還沒送出標記的單位 | `?task_id=T001&role=reviewer&sim_own_pending=sent-001,sent-004`，按「快速審核」：不說「沒有待你處理的審核」，只有「先送出自己的標記，才能審核這一筆」（`noActionableLabels`，`:2987`） | 同 `#param-notice-no-actionable-review` |
+| 只剩自己還沒送出標記的單位 | `?task_id=T001&role=reviewer&sim_own_pending=sent-001,sent-004`，按「快速審核」：不說「沒有待你處理的審核」，只有「先送出自己的標記，才能審核這一筆」（`noActionableLabels`，`:2986`） | 同 `#param-notice-no-actionable-review` |
 | 用網址開啟那種單位而被導回來 | `?task_id=T001&role=reviewer&notice=own_annotation_first`：同一句 | 同上 |
 
-標記員的「最後動作」與「最後活動時間」只取他自己的事件，試標（揭露前後）與正式標記都一樣（`buildSampleSummary`，`:1959`，#1303）；要看審核員改過的那一筆，用 `?task_id=T015&run_type=official_run`。
+標記員的「最後動作」與「最後活動時間」只取他自己的事件，試標（揭露前後）與正式標記都一樣（`buildSampleSummary`，`:1958`，#1303）；要看審核員改過的那一筆，用 `?task_id=T015&run_type=official_run`。
 
-審核員按「快速審核」與儀表板同一套推導（`openNextActionableUnit`，`:2459`）：開下一個他能處理的單位，自己還沒送出標記的那幾筆跳過（`own-annotation.js:37`，由 `findNextActionableReviewUnit` 換掉；儀表板沒有載入這支檔案）；一個都沒有就留在清單，網址補上 `notice`，顯示 `#param-notice-no-actionable-review` 那一段。
+審核員按「快速審核」與儀表板同一套推導（`openNextActionableUnit`，`:2458`）：開下一個他能處理的單位，自己還沒送出標記的那幾筆跳過（`own-annotation.js:37`，由 `findNextActionableReviewUnit` 換掉；儀表板沒有載入這支檔案）；一個都沒有就留在清單，網址補上 `notice`，顯示 `#param-notice-no-actionable-review` 那一段。
 
-**沒帶任務與找不到任務的標題分開**（#423）：`renderNotFound` 依有沒有 `task_id` 選標題（`:2711`）——沒帶是「尚未選擇任務／No task selected」（`noTaskTitle`，`:725`），帶了查不到才是「找不到這個任務」；說明照舊是「未指定任務，請回到儀表板重新選擇任務。」。規格 §路由上下文與回退 第 6 條只要那句說明與回儀表板的入口，沒有規定標題 → `../design-gaps.md` G-48。
+**沒帶任務與找不到任務的標題分開**（#423）：`renderNotFound` 依有沒有 `task_id` 選標題（`:2710`）——沒帶是「尚未選擇任務／No task selected」（`noTaskTitle`，`:725`），帶了查不到才是「找不到這個任務」；說明照舊是「未指定任務，請回到儀表板重新選擇任務。」。規格 §路由上下文與回退 第 6 條只要那句說明與回儀表板的入口，沒有規定標題 → `../design-gaps.md` G-48。
 
 可挑的任務清單與它的空狀態是 #610 加的，第十四次重跑收為 `#param-entry-nav`、`#param-view-empty`（`../design-gaps.md` G-61）。
 
@@ -72,4 +72,4 @@
 
 ## 業務行為
 
-連回規格 [`04-annotation/01-annotation-list.mdx`](../../../docs/specs/04-annotation/01-annotation-list.mdx)。UXC 落點：UXC-09（`renderEmptyState`，`:2251`–`:2268`）、UXC-11（清單狀態放網址，`syncUrlToListState`，`:1439`）。
+連回規格 [`04-annotation/01-annotation-list.mdx`](../../../docs/specs/04-annotation/01-annotation-list.mdx)。UXC 落點：UXC-09（`renderEmptyState`，`:2250`–`:2267`）、UXC-11（清單狀態放網址，`syncUrlToListState`，`:1439`）。

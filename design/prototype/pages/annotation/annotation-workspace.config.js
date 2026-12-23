@@ -1672,7 +1672,7 @@
       Object.keys(profile.fieldRoleMap || {}).forEach(function (col) {
         if (profile.fieldRoleMap[col] !== 'output') return;
         if (record[col] === undefined) return;
-        /* 整份資料集有任何一筆沒有值，整欄都不預填（規格 04-02 §預填 第 12 條，Q68）。 */
+        /* 整份資料集有任何一筆沒有值，整欄都不預填；空的清單算有值（規格 04-02 §預填 第 12 條，Q68）。 */
         if (!window.LabelSuiteWorkspaceSpans.isCompleteColumn(profile.datasetRecords, col)) return;
         sanitized[col] = deepClone(record[col]);
       });
@@ -1884,7 +1884,7 @@
   /* 自己也被指派標記這一筆、還沒送出（規格 04-02 §進不來的時候：導回清單 第 10 條）。負責人的例外處置照同一條。 */
   function isOwnAnnotationPending(sampleId) {
     return currentRole !== 'annotator' && window.LabelSuiteOwnAnnotation.isPending(currentProfile.id, currentRunType, sampleId,
-      currentRole === 'reviewer' ? currentIdentity.reviewerId : currentRole);
+      currentRole === 'reviewer' ? currentIdentity.reviewerId : window.LabelSuiteAnnotationWorkspaceData.DEFAULT_PROJECT_LEADER_ID);
   }
 
   function buildOwnAnnotationFirstUrl() {
