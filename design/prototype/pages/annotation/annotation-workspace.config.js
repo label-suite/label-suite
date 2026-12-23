@@ -7225,7 +7225,7 @@
       .replace(/"/g, '&quot;');
   }
   function isSafeMarkdownUrl(url) {
-    return /^(https?:\/\/|mailto:|\.{0,2}\/|#)/i.test(url);
+    return /^(https?:\/\/|mailto:|\.{0,2}\/|#)/i.test(url) && URL.canParse(url, window.location.href);
   }
   /* 圖片只直接顯示平台自己網站的；其他網站的不載入，改成開新分頁的連結（規格 04-02 §說明檔案的三種預覽 第 6 條）。
      `src` 與 `alt` 進來之前都已經跳脫。 */

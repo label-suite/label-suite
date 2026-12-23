@@ -163,7 +163,7 @@
         content: '# 圖片與連結\n\n看不懂時先看[難例](#難例)；連結找不到標題時會[留在原處](#沒有這個標題)。\n\n## 圖片\n\n' +
           '![通用範例圖](../../assets/images/task-management/generic-guideline-example.svg)\n\n' +
           '![其他網站的示意圖](https://example.com/guideline.png)\n\n![](https://example.com/no-alt.png)\n\n## 難例\n\n' +
-          '- [一般網址](https://example.com/)\n- [寫信詢問](mailto:guideline@example.com)',
+          '- [一般網址](https://example.com/)\n- [寫信詢問](mailto:guideline@example.com)\n- [不成立的網址](http://[)\n- ![不成立的圖片位址](http://[)',
       });
     },
 
