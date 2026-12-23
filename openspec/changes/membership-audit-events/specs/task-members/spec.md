@@ -80,7 +80,7 @@
 
 - **WHEN** 任務 T 的專案負責人是陳小華，各做一個操作：(1) 陳小華用搜尋把王小明加為標記員；(3) 停用王小明的標記員；(4) 重新啟用；(5) 移除
 - **THEN** 從資料庫查核，每個操作恰好多一筆，動作依序是 `member.added`、`member.deactivated`、`member.activated`、`member.removed`；`actor_user_id` 是陳小華、`actor_role` 是 `user`，`task_id` 是 T，`target_type` 是 `task_membership`，`target_id` 是王小明那一列成員資格的識別碼，`details` 恰為 `{"user_id": <王小明的識別碼>, "task_role": "annotator"}`
-- **AND** 事件的 `occurred_at` 與那一次異動寫下的時間相同；`pii_values` 是空值，事件的每一欄、請求期間的記錄與五個端點的回應都沒有「王小明」或他的 Email
+- **AND** 事件的 `occurred_at` 與那一次異動寫下的時間相同；`pii_values` 是空值，事件的每一欄與請求期間的記錄都沒有「王小明」或他的 Email；回應的欄位與本單之前相同
 
 #### Scenario: 同一個人有兩個角色時只寫被異動的那一個
 
@@ -111,7 +111,7 @@
 #### Scenario: 事件沒有姓名與 Email
 
 - **WHEN** 以帶有可辨識姓名與 Email 的帳號做完加入、停用、啟用、移除與接受邀請
-- **THEN** 五筆事件的每一欄（含 `payload_summary`、`pii_values`、`target_id`）、請求期間的記錄與五個端點的回應都找不到那個姓名與 Email；`pii_values` 都是空值，五個端點回應的欄位集合與本單之前相同
+- **THEN** 五筆事件的每一欄（含 `payload_summary`、`pii_values`、`target_id`）與請求期間的記錄都找不到那個姓名與 Email；`pii_values` 都是空值。五個端點的回應欄位集合與本單之前相同（加入、停用、啟用的回應本來就帶那一列成員自己的姓名與 Email，契約不變），回應不另帶事件
 
 ### Requirement: 不算成員異動的事不寫稽核事件
 
@@ -175,6 +175,6 @@
 
 #### Scenario: 隔離變動各寫一筆紀錄
 
-- **WHEN** 專案負責人在任務離開草稿後先關掉資料隔離並在二次確認選確認、儲存，再重新開啟並儲存，然後查看「抽樣設定」
+- **WHEN** 專案負責人在草稿任務先關掉資料隔離並在二次確認選確認、儲存，再重新開啟並儲存，然後查看「抽樣設定」
 - **THEN** 從資料庫查核，兩次各恰好多一筆 `task.isolation_changed`，各記下操作者、時間、變更前後的值與原因碼（行為與本單之前相同）
 - **AND** 讀取抽樣設定回的 `isolationLastChange` 只有最後一次（`before` 是 `false`、`after` 是 `true`）；整份回應沒有歷次紀錄，也沒有先前關掉的那一次（`before` 是 `true`、`after` 是 `false`）

@@ -35,7 +35,7 @@
 
 - **WHEN** 李小美的 Email 是任務 T 以審核員身分寄出的邀請的受邀 Email，陳小華是寄出邀請的專案負責人；李小美登入並帶那封信的代碼接受邀請
 - **THEN** 從資料庫查核，恰好多一筆 `member.added`，`actor_user_id` 是李小美、`actor_role` 是 `user`，`task_id` 是 T，`target_type` 是 `task_membership`，`target_id` 是新成員資格的識別碼，`details` 恰為 `{"user_id": <李小美的識別碼>, "task_role": "reviewer"}`；陳小華的識別碼不出現在事件裡
-- **AND** 事件與回應沒有姓名與 Email
+- **AND** 事件與請求期間的記錄沒有姓名與 Email；回應仍是 `{ "accepted": true }`，不含任務識別碼、名稱或角色
 
 #### Scenario: 沒有新增成員就沒有事件
 
