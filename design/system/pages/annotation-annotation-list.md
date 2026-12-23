@@ -47,7 +47,7 @@
 
 標記員的「最後動作」與「最後活動時間」只取他自己的事件，試標（揭露前後）與正式標記都一樣（`buildSampleSummary`，`:1958`，#1303）；要看審核員改過的那一筆，用 `?task_id=T015&run_type=official_run`。
 
-審核員按「快速審核」與儀表板同一套推導（`openNextActionableUnit`，`:2458`）：開下一個他能處理的單位，自己還沒送出標記的那幾筆跳過（`own-annotation.js:37`，由 `findNextActionableReviewUnit` 換掉；儀表板沒有載入這支檔案）；一個都沒有就留在清單，網址補上 `notice`，顯示 `#param-notice-no-actionable-review` 那一段。
+審核員按「快速審核」與儀表板同一套推導（`openNextActionableUnit`，`:2458`）：開下一個他能處理的單位，自己還沒送出標記的那幾筆跳過（`own-annotation.js:39`，由 `findNextActionableReviewUnit` 換掉；儀表板沒有載入這支檔案）；一個都沒有就留在清單，網址補上 `notice`，顯示 `#param-notice-no-actionable-review` 那一段。
 
 **沒帶任務與找不到任務的標題分開**（#423）：`renderNotFound` 依有沒有 `task_id` 選標題（`:2710`）——沒帶是「尚未選擇任務／No task selected」（`noTaskTitle`，`:725`），帶了查不到才是「找不到這個任務」；說明照舊是「未指定任務，請回到儀表板重新選擇任務。」。規格 §路由上下文與回退 第 6 條只要那句說明與回儀表板的入口，沒有規定標題 → `../design-gaps.md` G-48。
 
