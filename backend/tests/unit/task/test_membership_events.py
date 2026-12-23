@@ -6,7 +6,7 @@ the session and nothing more, so the caller's commit or rollback decides over bo
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast, get_args
+from typing import cast, get_args
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import AuditActor, AuditEntry, AuditEntryError, AuditEvent, AuditRecorder
 from app.core.auth import Principal, SystemRole
 from app.modules.task.service.membership_events import MemberAction, MemberEventWriter
+from tests.support.failing_writes import RefusingRecorder
 
 NOW = datetime(2026, 12, 24, 8, 0, tzinfo=UTC)
 
@@ -27,13 +28,6 @@ class AddOnlySession:
 
     def add(self, row: AuditEvent) -> None:
         self.added.append(row)
-
-
-class RefusingRecorder(AuditRecorder):
-    """Refuses every entry, as a registration mismatch would."""
-
-    def record(self, session: Any, entry: AuditEntry) -> AuditEvent | None:
-        raise AuditEntryError("unregistered_action", entry.action)
 
 
 def _principal(role: SystemRole = "user") -> Principal:
