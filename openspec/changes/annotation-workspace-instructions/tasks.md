@@ -6,25 +6,25 @@
 
 ## 怎麼分工
 
-| 線   | 群組    | 只改這些                                                                                                                                       | 什麼時候開始                     |
-| :--- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------- |
-|      | 1       | 試驗與核對，不留產品程式                                                                                                                       | 1.1 現在；1.2、1.3 等 #1317 合併 |
-| 後端 | 2、3    | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`critical-coverage.json` 的後端清單、`frontend/src/api/generated/`                          | 見下                             |
-| 前端 | 4       | `frontend/`（`src/api/generated/` 除外）、`pnpm-lock.yaml`、`.github/workflows/ci.yml`、`e2e/public-entry/`、`scripts/tests/`                  | 見下                             |
-|      | 5       | 關卡，不改功能                                                                                                                                 | 2 到 4 都完成之後                |
-| 前端 | 6、7、8 | `frontend/src/`、`e2e/`、`.github/workflows/ci.yml`、`critical-coverage.json` 的前端清單、`frontend-routes.mdx`、本 change 的 `style-map.json` | 關卡 5.1 通過之後，依序          |
-|      | 9       | 不改功能，只檢查                                                                                                                               | 全部完成後                       |
+| 線   | 群組    | 只改這些                                                                                                                                       | 什麼時候開始                       |
+| :--- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------- |
+|      | 1       | 試驗與核對，不留產品程式                                                                                                                       | 1.1 已完成；1.2、1.3 等 #1317 合併 |
+| 後端 | 2、3    | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`critical-coverage.json` 的後端清單、`frontend/src/api/generated/`                          | 見下                               |
+| 前端 | 4       | `frontend/`（`src/api/generated/` 除外）、`pnpm-lock.yaml`、`.github/workflows/ci.yml`、`e2e/public-entry/`、`scripts/tests/`                  | 見下                               |
+|      | 5       | 關卡，不改功能                                                                                                                                 | 2 到 4 都完成之後                  |
+| 前端 | 6、7、8 | `frontend/src/`、`e2e/`、`.github/workflows/ci.yml`、`critical-coverage.json` 的前端清單、`frontend-routes.mdx`、本 change 的 `style-map.json` | 關卡 5.1 通過之後，依序            |
+|      | 9       | 不改功能，只檢查                                                                                                                               | 全部完成後                         |
 
 一個 worktree，一位後端、一位前端。可以同時做的只有群組 2、3 和群組 4。同一組裡依序。各自以路徑 `git add`，不同時提交。
 
 ### 什麼可以先開始
 
-| 什麼時候                              | 後端                  | 前端                  |
-| :------------------------------------ | :-------------------- | :-------------------- |
-| #1317 還在做，**主 session 通知之後** | 2.1 → 2.2             | 1.1 → 4.1 → 4.2 → 4.3 |
-| #1317 的後端做完並推上（它的 5.6）    | 3.1 → 3.2 → 3.3 → 3.4 | 修 4 的問題           |
-| #1317 合併之後                        | 1.2；5.1              | 1.3                   |
-| 關卡 5.1 通過之後                     | 修審查的問題；9       | 6 → 7 → 8             |
+| 什麼時候                              | 後端                  | 前端            |
+| :------------------------------------ | :-------------------- | :-------------- |
+| #1317 還在做，**主 session 通知之後** | 2.1 → 2.2             | 4.1 → 4.2 → 4.3 |
+| #1317 的後端做完並推上（它的 5.6）    | 3.1 → 3.2 → 3.3 → 3.4 | 修 4 的問題     |
+| #1317 合併之後                        | 1.2；5.1              | 1.3             |
+| 關卡 5.1 通過之後                     | 修審查的問題；9       | 6 → 7 → 8       |
 
 - **第一列已准（clarification Q8），但要等通知**：一次最多兩張產品單，有空位時主 session 才通知；沒有通知不開始，也只做這一列
 - **第一列的程式檔案，#1317 都不碰**，只有兩處例外：`frontend/nginx.conf`（4.1 加一行在 `/api/v1/`，它加的是另外兩個路徑）；字典與 ER（2.1 改自己的那張表、已落地的張數與決策紀錄，它改 `annotation_record`、`task_membership`）。合併時兩邊都留
@@ -50,7 +50,7 @@
 
 ## 1. 試驗與核對（依序）
 
-- [ ] 1.1 **試一份真的 PDF。** 併入 `origin/main`，起 Lite 編排，用專案負責人的附件下載加一段**不提交**的修改改成 `inline`，在同源的頁面裡以內嵌框打開一份多頁、有文字的 PDF；整組安全標頭照 `frontend/nginx.conf`，不改值。分別在一般的 Chrome 與 Playwright 看：內容有沒有真的畫出來、有沒有 CSP 違規、`navigator.pdfViewerEnabled` 是什麼、自動測試要用哪一種瀏覽器模式才有檢視器、怎麼斷言看得到內容。**一般的 Chrome 畫不出來就停下回報，不放寬標頭、不改成下載。** 驗證：結果與截圖貼進 issue #1280；`git status --short` 沒有留下修改（D4） [@frontend-developer]
+- [x] 1.1 （2026-12-24 完成：畫得出來，沒有改標頭；結果在 issue #1280，寫進 D4、D12。沒有先併入 `origin/main`，用的是 Playwright 的 Chromium，不是一般的 Chrome）**試一份真的 PDF。** 併入 `origin/main`，起 Lite 編排，用專案負責人的附件下載加一段**不提交**的修改改成 `inline`，在同源的頁面裡以內嵌框打開一份多頁、有文字的 PDF；整組安全標頭照 `frontend/nginx.conf`，不改值。分別在一般的 Chrome 與 Playwright 看：內容有沒有真的畫出來、有沒有 CSP 違規、`navigator.pdfViewerEnabled` 是什麼、自動測試要用哪一種瀏覽器模式才有檢視器、怎麼斷言看得到內容。**一般的 Chrome 畫不出來就停下回報，不放寬標頭、不改成下載。** 驗證：結果與截圖貼進 issue #1280；`git status --short` 沒有留下修改（D4） [@frontend-developer]
 - [ ] 1.2 核對後端：逐項把「相同／不同／沒有」寫進 issue #1280，只看 2026-12-24 之後的差別。**#1317**：`TK/service/annotation_workspace.py` 的 `open`、`TK/service/own_answer.py`、`TK/router/common.py` 的 `read_json_body`、`BT/lint/test_annotation_list_readers.py` 的 `ENTRIES` 與例外、`critical-coverage.json`、`compose` job 準備的標記員與任務。**既有的**：`WORKSPACE_GRANT`、`find_granted_task`、`TK/repository/annotation_workspace.py` 的 `annotator_guideline`、`TK/router/settings_sections.py` 的 `_AttachmentResponse`、`TK/service/guideline_update.py` 的 `attachment`；`uv run alembic heads` 只有一個。**規格頁**：40 條 Scenario、Q72、Q73 與 ui §字面 的每一句再逐字比一次；不同時以規格頁為準，由主 session 派 `planner` 改規劃。`specs/` 的 delta 照開頭寫的底重新複製。#1317 沒合併或名稱不同就停下回報。驗證：核對表在 #1280；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-workspace-instructions --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
 - [ ] 1.3 核對前端：#1317 的 `AW/workspace-notice.ts`、`AW/submission/use-lead-time.ts`、`action-row.tsx`、`AW/use-sample-shortcuts.ts`（有視窗開著就只攔下）、`annotation-workspace-view.tsx` 的行數、`e2e/shared/annotation-submission.ts`；ui §元件樹 每一個「沿用」。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --prototype-only`；要改 `ui-design.md` 時回報。驗證：結束碼 0，結果補進同一則核對表（等 1.2） [@frontend-developer]
 
@@ -79,19 +79,19 @@
 ## 6. 前端：清單、預覽與彈窗（依序）
 
 - [ ] 6.1 讀檔案與清單：`AW/use-guideline-file.ts`（經 `guardedRead`）、`AW/guideline-file-list.tsx`，接在 `TaskGuide` 下方，接進 `guideline-column.tsx` 與 `guideline-drawer.tsx`；`workspace-model.ts` 與 `workspace-screen.ts` 帶出三個欄位與重讀外框的方法；`annotation-workspace-cache.ts` 加說明檔案的鍵（開頭和其他讀取相同，既有的清除就清得到）；`frontend/src/styles/theme.css` 補 `--file-markdown`；新增語言檔全部的鍵；`use-guideline-file.ts` 加進 `critical-coverage.json` 的前端清單。先寫失敗的同名測試：`[04-02-S47]`、「不認得的類型」的畫面那一半（照常列出、點了不送請求）、「沒有檔案」「換筆時檔案清單不變」「開檔案時發現說明換了版本」「看著檔案時失去角色」（快取是空的）、換了帳號時檔案也清掉、重讀外框只有一次；`frontend/src/app/annotation-workspace-page.guideline.test.tsx`：`[04-02-S48]`。驗證：`cd frontend && pnpm exec vitest run src/features/annotation src/app/annotation-workspace-page.guideline.test.tsx src/lib/i18n` 與「前端檢查」；`node --test scripts/tests/check-critical-coverage.test.mjs`（D2） [@frontend-developer]
-- [ ] 6.2 預覽視窗：`AW/guideline-preview-dialog.tsx` 與拿著它的 `AW/guideline-layer.tsx`；`annotation-workspace-view.tsx` 只掛上後者，不超過 300 行。打不開的通知用 `AW/workspace-notice.ts`，在上方置中。`AW/submission/use-lead-time.ts` 改成焦點在預覽的 PDF 裡時繼續計時；在 `use-lead-time.test.tsx` 先寫失敗的「看預覽的時間算作答」（假的時鐘與 `document.hasFocus()`：進到內嵌框、在框裡離開、回來），既有的「失焦時暫停」不改就通過。先寫失敗的同名測試：三種內容與標題、關閉鈕的名稱、關掉就取消讀取、不能內嵌時不畫框、通知收到的句子裡沒有追蹤碼而 `traceId` 是讀檔案那一次的、沒有回應時是空值（外殼不改）、記得剛點的那一列。驗證：同 6.1（等 6.1；D4、D12） [@frontend-developer]
+- [ ] 6.2 預覽視窗：`AW/guideline-preview-dialog.tsx` 與拿著它的 `AW/guideline-layer.tsx`；`annotation-workspace-view.tsx` 只掛上後者，不超過 300 行。打不開的通知用 `AW/workspace-notice.ts`，在上方置中。`AW/submission/use-lead-time.ts` 改成焦點在預覽的 PDF 裡時繼續計時，只加 `document.hasFocus()` 這一問，心跳與 `visibilitychange` 是 #1317 的（D12）；在 `use-lead-time.test.tsx` 先寫失敗的「看預覽的時間算作答」（假的時鐘與 `document.hasFocus()`：進到內嵌框時有 `blur` 而仍有焦點；在框裡離開、沒有任何事件；直接回到框裡、也沒有事件；在框裡換分頁），既有的測試一條都不改就通過，含失焦時暫停與停下時沒有心跳。先寫失敗的同名測試：三種內容與標題、關閉鈕的名稱、關掉就取消讀取、`pdfViewerEnabled` 是 `false` 或沒有時都沒有內嵌框、是 `true` 時問到 `200` 才有框而且下方有「下載檔案」、通知收到的句子裡沒有追蹤碼而 `traceId` 是讀檔案那一次的、沒有回應時是空值（外殼不改）、記得剛點的那一列。驗證：同 6.1（等 6.1；D4、D12） [@frontend-developer]
 - [ ] 6.3 進場彈窗：`AW/guideline-gate-dialog.tsx`、`AW/use-guideline-gate.ts`，由 `guideline-layer.tsx` 畫；`AW/submission/use-lead-time.ts` 在說明還沒確認時不計時。`use-sample-shortcuts.ts` 不改，加測試證明四個鍵都只攔下。先寫失敗的同名測試：`[04-02-S68]`、`[04-02-S69]`、`[04-02-S314]`、`[04-02-S382]`、`[04-02-S394]`、`[04-02-S395]`、「兩份之中一份已經不在」「伺服器沒有記下時有追蹤碼」「不能排版的說明可以確認」「較早的讀取晚回來」（舊的回應晚到、換語言、正等著外框重讀時確認各一則）、「讀說明的時間不算作答」、彈窗開著時兩顆按鈕與控制項都沒有作用而且沒有送出請求、spec error-trace-display「說明檔案的三句錯誤附上追蹤碼」的彈窗那兩句、一份一份讀、記下之後不重讀外框。驗證：同 6.1，加 `src/features/annotation/annotation-workspace/use-sample-shortcuts.test.tsx`、`submission/use-lead-time.test.tsx`，既有的斷言不改（等 6.2；D3、D7、D12） [@frontend-developer]
 
 ## 7. E2E（依序）
 
-- [ ] 7.1 準備資料：新增 `e2e/shared/annotation-guidelines.ts`，以產品的操作建立帶說明檔案的任務並發布，提供真的多頁 PDF、圖片與 Markdown；`e2e/shared/annotation-workspace-page.ts` 加檔案清單、預覽與彈窗的操作；`e2e/shared/task_db.py` 只加「把一個說明檔案從儲存拿掉」，防護不變。驗證：每一種各做一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
-- [ ] 7.2 新增 `e2e/annotation/annotation-guideline-files.spec.ts`：`[04-02-S38]`、`[04-02-S49]`、`[04-02-S52]`、`[04-02-S53]`（含從手機抽屜打開）、`[04-02-S56]`、`[04-02-S315]`（兩種、兩種語言，通知下方的追蹤碼那一行與「複製」；通知還在時作答、存草稿、再送出都成立，並以端點讀回）、`[04-02-S384]`（監聽請求，外部網站一個都沒有）、`[04-02-S389]`、`[04-02-S390]`（進頁面前把 `navigator.pdfViewerEnabled` 設成 `false`，真的下載）、「寬的表格」；375、768、1440 整頁不左右滑。驗證：以自己的埠、`--repeat-each=3` 通過（等 7.1） [@frontend-developer]
+- [ ] 7.1 準備資料：新增 `e2e/shared/annotation-guidelines.ts`，以產品的操作建立帶說明檔案的任務並發布，提供真的多頁 PDF（每一頁有不同的文字與色塊）、圖片與 Markdown；`e2e/shared/annotation-workspace-page.ts` 加檔案清單、預覽與彈窗的操作；`e2e/shared/task_db.py` 只加「把一個說明檔案從儲存拿掉」，防護不變。驗證：每一種各做一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
+- [ ] 7.2 新增 `e2e/annotation/annotation-guideline-files.spec.ts`：`[04-02-S38]`、`[04-02-S49]`、`[04-02-S52]`、`[04-02-S53]`（含從手機抽屜打開；S52、S53 用圖片與 Markdown，有檢視器的 PDF 由 7.4 補）、`[04-02-S56]`、`[04-02-S315]`（兩種、兩種語言，通知下方的追蹤碼那一行與「複製」；通知還在時作答、存草稿、再送出都成立，並以端點讀回）、`[04-02-S384]`（監聽請求，外部網站一個都沒有）、`[04-02-S389]`、`[04-02-S390]`（Playwright 預設的模式本來就沒有檢視器，先斷言 `pdfViewerEnabled` 是 `false`，不另外設；開啟時沒有任何下載，按了才下載到 `guide.pdf`）、「寬的表格」；375、768、1440 整頁不左右滑。驗證：以自己的埠、`--repeat-each=3` 通過（等 7.1） [@frontend-developer]
 - [ ] 7.3 新增 `e2e/annotation/annotation-guideline-gate.spec.ts`：`[04-02-S40]`、`[04-02-S59]`、`[04-02-S60]`、`[04-02-S61]`、`[04-02-S62]`、`[04-02-S63]`、`[04-02-S64]`、`[04-02-S65]`、`[04-02-S393]`（用 7.1 真的拿掉檔案，兩種語言）。S60、S61、S393 用真的作答控制項、「儲存草稿」「送出標記」與四個快捷鍵驗：彈窗開著時沒有任何寫入，確認之後作答並存得下。驗證：同 7.2（等 7.2） [@frontend-developer]
-- [ ] 7.4 經公開入口：新增 `e2e/public-entry/annotation-guideline-pdf.spec.ts`：`[04-02-S50]`（照 1.1 定下的瀏覽器模式，斷言看得到 PDF 的內容、沒有新分頁、沒有 CSP 違規）、「看預覽的時間算作答」的真的瀏覽器那一半（點進 PDF 停幾秒再送出，看送出的請求帶的耗時含那幾秒）、「PDF 不下載兩次」（20 MB，第一次請求是被中止的）、「檔案下載沒有重複的安全標頭」的三種檔案。需要的標記員帳號沿用 #1317 在 `.github/workflows/ci.yml` 的 `compose` job 準備的；不夠才照同樣的步驟加，連同 `scripts/tests/ci-workflow.test.mjs`。驗證：經公開入口跑這一檔 `--repeat-each=3`；`node --test scripts/tests/ci-workflow.test.mjs`（等 7.3；D4） [@frontend-developer]
+- [ ] 7.4 經公開入口：新增 `e2e/public-entry/annotation-guideline-pdf.spec.ts`：`[04-02-S50]`（整個檔案在最上層設 `test.use({ channel: "chromium" })`，先斷言 `pdfViewerEnabled` 是 `true`。看得到內容要兩項都證明：在框裡全選、複製，剪貼簿有每一頁的文字；截圖裡第一頁色塊的像素，捲動後變成第二頁的顏色。沒有新分頁、沒有自動下載、沒有 CSP 違規，並以一個 `blob:` 的框證明抓得到違規）、PDF 預覽的三條關閉路徑與焦點歸還、「看預覽的時間算作答」的真的瀏覽器那一半（點進 PDF 停幾秒再送出，看送出的請求帶的耗時含那幾秒；Playwright 讓每一頁都有焦點，所以離開的那一段不在這裡驗）、「PDF 不下載兩次」（20 MB，第一次請求是被中止的）、「檔案下載沒有重複的安全標頭」的三種檔案。需要的標記員帳號沿用 #1317 在 `.github/workflows/ci.yml` 的 `compose` job 準備的；不夠才照同樣的步驟加，連同 `scripts/tests/ci-workflow.test.mjs`。驗證：經公開入口跑這一檔 `--repeat-each=3`；`node --test scripts/tests/ci-workflow.test.mjs`（等 7.3；D4） [@frontend-developer]
 
 ## 8. 原型對照與第二次審查
 
-- [ ] 8.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。手邊有 iPhone 就在真機開一次 PDF，沒有就記下「沒有驗到」。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
+- [ ] 8.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。用真的 Safari 開一次 PDF：說能顯示卻是空白或自動下載就停下回報（D4）；手邊有 iPhone 也在真機開一次；沒有就記下「沒有驗到」。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
 - [ ] 8.2 **第二次審查。** 本機檢查與 CI 同 5.1；主 session 以 `codex exec` 審查群組 6 到 8，特別看失去角色與換版本時殘留什麼、彈窗擋不擋得住、焦點，以及 PDF 測試是不是真的看到內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
 
 ## 9. 整體檢查
@@ -119,11 +119,11 @@ S378 的文字那一半先在 #1279 驗過，在這裡整條結清。
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 覆蓋 40 條，都完整。1.1 的試驗結果、`coverage` 的實測值與 iPhone 有沒有看過寫進 `acceptance.md`。
+- `acceptance-verifier` 覆蓋 40 條，都完整。1.1 的試驗結果、`coverage` 的實測值、Safari 與 iPhone 有沒有看過寫進 `acceptance.md`。另在沒鎖的螢幕上用一般的 Chrome 驗一次計時：焦點在 PDF 裡時換到別的視窗，再回到 PDF，離開的那一段不算、回來之後繼續算；看送出的請求帶的耗時。
 - `ops` 更新 `scenario-ledger.json`：40 條結清，S378 由部分改成完成。
 - `ops` 在接手的 issue 加移交清單：
   - #1228：外框與檔案端點加審核員的兩組，要另外決定怎麼分辨是哪一組；審核員不出現彈窗（S379、S381）
   - #1229、#775：排版用 `MarkdownDocument`；引用只存 `MD/heading-anchors.ts` 推導、沒有前綴的錨點，規則不得改
   - #781：右欄換成兩個頁籤時，檔案清單留在第一個
 - `ops` 更新 `docs/specs/04-annotation/index.mdx` 裡 04-02 的實作進度。歸檔前從主規格重新複製本單改過的條文；#778 與 #1317 要先歸檔，每份 delta 開頭寫著以哪一張為底。
-- PR 本文列出 ui §待維護者確認（W1、W2）、兩個新套件，與 clarification 的決議。
+- PR 本文列出 ui §待維護者確認（W1、W2、W4）、兩個新套件，與 clarification 的決議。

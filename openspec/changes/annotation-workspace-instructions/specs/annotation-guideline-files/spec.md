@@ -34,7 +34,7 @@
 
 ### Requirement: 三種檔案都在頁面內預覽
 
-點一列 SHALL 在頁面內的視窗打開預覽，MUST NOT 開新分頁：圖片顯示整張大圖，PDF 內嵌顯示，Markdown 顯示排版後的內容。PDF 與 Markdown 的標題是檔名。視窗 SHALL 能用關閉鈕、點背景與 `Esc` 關掉，打開時焦點在視窗裡，關掉後回到剛點的那一列。瀏覽器不能內嵌 PDF 時，SHALL 說明原因並給「下載檔案」，MUST NOT 顯示空白的框或開新分頁。作答途中看預覽的時間 SHALL 算進那一筆的耗時，焦點在預覽的 PDF 裡時也一樣。
+點一列 SHALL 在頁面內的視窗打開預覽，MUST NOT 開新分頁：圖片顯示整張大圖，PDF 內嵌顯示，Markdown 顯示排版後的內容。PDF 與 Markdown 的標題是檔名。視窗 SHALL 能用關閉鈕、點背景與 `Esc` 關掉，打開時焦點在視窗裡，關掉後回到剛點的那一列。瀏覽器不能內嵌 PDF 時，SHALL 說明原因並給「下載檔案」，MUST NOT 顯示空白的框、開新分頁，或在他按下之前自動下載；能內嵌時，PDF 下方也 SHALL 有「下載檔案」。作答途中看預覽的時間 SHALL 算進那一筆的耗時，焦點在預覽的 PDF 裡時也一樣。
 
 來源：規格 04-02 §說明檔案的三種預覽 第 1–4、12 條、Q72、§耗時 第 2 條；04-02-S49、S50、S52、S53、S390；clarification Q7。
 
@@ -46,7 +46,7 @@
 #### Scenario: PDF 不開新分頁
 
 - **WHEN** 經公開入口開啟工作區，點一份 PDF 說明
-- **THEN** 頁面內的視窗畫出 PDF 的內容，標題是檔名；沒有新分頁，也沒有任何安全政策的違規
+- **THEN** 頁面內的視窗畫出 PDF 的內容，標題是檔名，下方有「下載檔案」；沒有新分頁，沒有自動下載，也沒有任何安全政策的違規
 
 #### Scenario: 三條關閉路徑
 
@@ -66,7 +66,7 @@
 #### Scenario: 瀏覽器不能顯示 PDF 時可以下載
 
 - **WHEN** 瀏覽器不能在頁面裡顯示 PDF，中文與英文介面各做一次：(1) 點 `guide.pdf`；(2) 在打開的視窗按「下載檔案」
-- **THEN** (1) 標題是檔名，內容是「這個瀏覽器不能在頁面裡顯示 PDF。你可以下載後再看。」／`This browser can't show PDFs on the page. You can download the file instead.`，按鈕是「下載檔案」／`Download file`；沒有空白的框，也沒有開新分頁
+- **THEN** (1) 標題是檔名，內容是「這個瀏覽器不能在頁面裡顯示 PDF。你可以下載後再看。」／`This browser can't show PDFs on the page. You can download the file instead.`，按鈕是「下載檔案」／`Download file`；沒有空白的框，沒有開新分頁，也沒有自動下載
 - **AND** (2) 下載到 `guide.pdf`
 
 ### Requirement: 檔案打不開不影響其他部分
