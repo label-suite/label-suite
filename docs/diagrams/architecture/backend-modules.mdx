@@ -3877,6 +3877,70 @@ classDiagram
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
 
+### 04-02 送出審核與定稿（規劃中）
+
+審核員送出整份審核，單位因此定稿或進入爭議；爭議中而還沒有仲裁票時，同一個人可以再送一次。
+
+- **一條路**：第一次送出與修改自己的審核都是 `ReviewSubmissionService.submit`，在 `ClosingActionRunner.run` 裡成立；試標的最後一件事會一起結束回合。重送由它的 `replay` 回答，先於「執行還在不在進行」。
+- **結果由平台算**：純函式 `review_outcome` 一次算出擋下的原因、每一種有沒有改過、定稿或爭議、爭議項的個數。全部通過而且沒有改過才定稿。
+- **上鎖的順序**：任務 → 自己的成員資格 → 名額 → 單位。拿到之後再確認自己沒有同一筆還沒送出的、單位仍歸他、答案仍是他看的那一版、送出過幾次和他看到的相同。
+- **寫入**：審核的修訂（只能新增）、單位的次數與時間、決策草稿失效、每一種輸出類型一筆歷程、最後活動。不碰標記紀錄，也不動成員資格的 `updated_at`。
+- **可處理**只有 `ReviewerShareRepository.actionable` 一處：歸他、待審、自己沒有同一筆還沒送出的。下一個單位與剩餘量都出自它。
+- **定稿卡的責任鏈**經 `HistoryReader.settled_chain`，只給已定稿的單位；純函式 `conflict_chain` 排成每一項一列，不另存。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Service | `service/review_submission.py`、`service/review_events.py` | 送出；commit 之後的接點 |
+| 純函式 | `review_outcome.py`、`conflict_chain.py` | 見上 |
+| Repository | `repository/review_units.py`、`repository/review_revisions.py`、`repository/reviewer_share.py` | 單位；修訂；可處理的單位 |
+
+```mermaid
+classDiagram
+  direction LR
+  class ReviewSubmissionService {
+    <<service>>
+  }
+  class ClosingActionRunner {
+    <<service>>
+  }
+  class review_outcome {
+    <<純函式>>
+  }
+  class ReviewUnitRepository {
+    <<repository>>
+  }
+  class ReviewRevisionRepository {
+    <<repository>>
+  }
+  class ReviewerShareRepository {
+    <<repository>>
+  }
+  ReviewSubmissionService --> ClosingActionRunner
+  ReviewSubmissionService ..> review_outcome
+  ReviewSubmissionService --> ReviewUnitRepository
+  ReviewSubmissionService --> ReviewRevisionRepository
+  ReviewSubmissionService --> ReviewerShareRepository
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ReviewSubmissionService
+  participant R as ClosingActionRunner
+  participant DB
+  C->>S: 決策、答案與兩個記號
+  S->>S: review_outcome
+  S->>R: run
+  R->>DB: 鎖住任務；重送就回現在的結果
+  R->>DB: 成員資格、名額、單位；再確認
+  R->>DB: 修訂、單位、草稿、歷程
+  opt 試標的最後一件事
+    R->>DB: 結束回合
+  end
+  R->>DB: COMMIT
+  S-->>C: 狀態與下一個可處理的單位
+```
+
 ### 試標 IAA 計算
 
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
@@ -5215,6 +5279,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 送出審核與定稿（規劃，待實作後依程式校正）：送出與改判同一條路，經收尾動作成立；結果由平台比對；爭議項只存個數（[§04-02 送出審核與定稿（規劃中）](#04-02-送出審核與定稿規劃中)） | 審核沒有寫入 | [#1229](https://github.com/label-suite/label-suite/issues/1229) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
