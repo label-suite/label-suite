@@ -4545,7 +4545,7 @@
       "id": "04-02-S150",
       "status": "moved",
       "issue": 1319,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     },
     {
       "id": "04-02-S396",
@@ -5056,6 +5056,12 @@
       "status": "moved",
       "issue": 1229,
       "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
+    },
+    {
+      "id": "04-02-S154",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     }
   ]
 }
