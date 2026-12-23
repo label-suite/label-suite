@@ -90,7 +90,7 @@
 
   先改 `step-two-conditions.test.ts`、`settings/editors.test.tsx`、`settings/label-settings-panel.test.tsx`、`step-two-card.test.tsx`、`LS/label-settings-editor.test.tsx`、`LS/label-settings-view.test.tsx`：兩處顯示、兩個 id、改好後消失、預設沒有紅字、唯讀不顯示、已存草稿一打開就顯示、已發布凍結不顯示（後兩項用替代的回應）。驗證：以上通過 [@frontend-developer]
 
-- [ ] 5.5 長名稱：維度卡的容器與格子加 `min-w-0`、名稱輸入框寬 100%，訊息裡的名稱換行不截斷。把 `docs/diagrams/architecture/frontend-routes.mdx` 新增任務一列與決策紀錄裡本單的「規劃中」改成現況，正文不寫 issue 編號。390 px 的寬度在 8.1 量。驗證：「前端檢查」；`pnpm check:specs` [@frontend-developer]
+- [x] 5.5 長名稱：維度卡的容器與格子加 `min-w-0`、名稱輸入框寬 100%，訊息裡的名稱換行不截斷。把 `docs/diagrams/architecture/frontend-routes.mdx` 新增任務一列與決策紀錄裡本單的「規劃中」改成現況，正文不寫 issue 編號。390 px 的寬度在 8.1 量。驗證：「前端檢查」；`pnpm check:specs` [@frontend-developer]
 
 ## 6. 固定開啟，前端
 
@@ -107,7 +107,7 @@
 
 ## 8. E2E
 
-- [ ] 8.1 `e2e/task-management/task-new-step-two.spec.ts` 加一條旅程，標題開頭 `"[03-02-S226][03-02-S227][03-02-S228][03-02-S229] …"`：單維度 1 到 6 配 7 擋下、兩處顯示；改 0 兩處顯示；改 5 通過，拖曳與鍵盤只停在 1、6；改 2 通過，停在 1、3、5、6，End 到 6；390 px、45 個沒有空白的字母，`scrollWidth` 不大於 390。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-step-two.spec.ts`（要寫整個檔名，否則會多選到 `task-new-step-two-handover.spec.ts`） [@frontend-developer]
+- [x] 8.1 `e2e/task-management/task-new-step-two.spec.ts` 加一條旅程，標題開頭 `"[03-02-S226][03-02-S227][03-02-S228][03-02-S229] …"`：單維度 1 到 6 配 7 擋下、兩處顯示；改 0 兩處顯示；改 5 通過，拖曳與鍵盤只停在 1、6；改 2 通過，停在 1、3、5、6，End 到 6；390 px、45 個沒有空白的字母，`scrollWidth` 不大於 390。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-step-two.spec.ts`（要寫整個檔名，否則會多選到 `task-new-step-two-handover.spec.ts`） [@frontend-developer]
 - [ ] 8.2 新增 `e2e/task-management/task-new-prefill-rules.spec.ts`，用 `e2e/shared/task-new-page.ts` 的 `reachLabelConfig`，兩則：S272（真的檔案，每一筆都有值，標起來的是「天氣」，再用滑鼠圈一次）；S275（100 筆、第 5 筆沒有值：預覽沒有預選，標籤選項照樣有那 99 筆出現過的每一個值；接著換成補齊的檔案就預選「正向」）。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-prefill-rules.spec.ts` [@frontend-developer]
 - [ ] 8.3 同一個檔案加一則不標編號的旅程：上傳把實體辨識關掉的設定檔、儲存、看到提示、走完並建立任務，再從任務詳情讀到開啟。驗證：同上 [@frontend-developer]
 - [ ] 8.4 `e2e/shared/task_db.py` 加指令 `turn-off-bypass --task <id> --output-type <key>`：把目前設定版本裡那一種的 `allow_bypass` 改成 `false`，沿用檔案原有的資料庫限制；`e2e/shared/tasks.ts` 加對應的函式。`e2e/task-management/task-settings-edit.spec.ts` 加兩則：S393（序列標註的草稿，中文與英文，開關開啟、預覽有勾選、沒有錯誤）；不標編號的間距旅程（編輯中改成 7、0 都是兩處顯示、「儲存」不能點，改好可以儲存；已發布的任務唯讀、沒有訊息）。驗證：`pnpm --filter e2e test:static`；`pnpm --filter e2e exec playwright test task-management/task-settings-edit.spec.ts` [@frontend-developer]
