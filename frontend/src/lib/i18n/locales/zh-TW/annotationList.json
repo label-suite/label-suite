@@ -68,7 +68,11 @@
       "pending": "待處理"
     },
     "edit": "編輯",
-    "editName": "編輯 {{id}}"
+    "editName": "編輯 {{id}}",
+    "expand": "展開全文",
+    "expandName": "展開全文：{{id}}",
+    "collapse": "收合",
+    "collapseName": "收合：{{id}}"
   },
   "empty": {
     "none": "目前尚無資料。",

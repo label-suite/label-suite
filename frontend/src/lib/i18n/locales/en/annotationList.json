@@ -68,7 +68,11 @@
       "pending": "Pending"
     },
     "edit": "Edit",
-    "editName": "Edit {{id}}"
+    "editName": "Edit {{id}}",
+    "expand": "Show full text",
+    "expandName": "Show full text: {{id}}",
+    "collapse": "Collapse",
+    "collapseName": "Collapse: {{id}}"
   },
   "empty": {
     "none": "No data yet.",
