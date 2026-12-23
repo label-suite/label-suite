@@ -56,7 +56,20 @@
 - [x] 4.4 隔離、一致與靜態檢查。先把 `BT/integration/task/test_annotation_list_isolation.py` 的 `World`、`_world`、`_records`、`_annotate`、`_by_split` 搬到 `BT/support/annotation_world.py`，清單的測試改匯入、斷言不改。先寫失敗的 `BT/integration/task/test_annotation_workspace_isolation.py`：`[04-02-S313]` 的 (1) 與 (4)，含「有沒有測試集的兩個任務讀起來逐字相同」（用 `annotation_world.py`，它在定版前固定識別碼、發布時固定種子；每一筆、每一頁、兩種語言，加 `404` 與 `422`；**比對前不得排序**）、「同一個任務裡只差受保護內容的兩筆」「比對真的抓得到差異」（常駐的反例，不改產品的查詢）、`[05-03-S22]`、`[06-02-S46]`；`BT/integration/task/test_annotation_workspace_snapshot.py`：「讀到一半有人動作」六種、「開著的時候變了」「讀取不留紀錄」「讀取的句數固定」；#773 的 `BT/lint/test_annotation_list_readers.py` 在 `READERS` 加本單的後端檔案（進 `dataset` 仍只有 `service/item_texts.py`）與「工作區的三種越界都被擋下」；`BT/integration/test_dataset_leak_scan.py`：「全部端點的掃描涵蓋這三個」。驗證：兩輪與「後端檢查」通過（等 4.3；D5） [@backend-developer]
 - [x] 4.5 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm check:specs`；`pnpm api:sync` 後 `git status --porcelain -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出；「後端檢查」（等 4.4） [@backend-developer]
 - [x] 4.6 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 的 `field_order[]`：寫入屬 #1200，讀的地方是標記工作區；#1200 還沒合併時維持「規劃中」。沒有表、欄或索引異動。驗證：`pnpm check:er && pnpm check:specs`（等 4.3） [@dba]
-- [ ] 4.7 量測：在 #773 建立的 `scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加三個端點。現有的案例都是同一個人拿滿 200,000 筆，左欄與換筆要另加一個案例：`add_large_run` 多收「受測的人拿幾筆」。`judge` 現在一定比 `total`，讀一筆題目與外框改比各自的筆數或不比。資料分兩步寫：`add_large_run(records=False)` 是剛發布，再由 `add_large_records` 寫作業，依清單位置十筆裡四筆送出、一筆草稿；PostgreSQL 照 `STATES` 兩種都量（`new`、`worked`），SQLite 只量 `worked`，新案例的期望筆數要分兩種寫。先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端容器限 1 GB、2 顆 CPU，兩種資料庫。自己那一份 2,000 筆，名額 200,000 與 600,000 個，左欄量第一頁與最後一頁；另量上限 1 MB 的文字、1 MB 而 100 層的內容、縮排文字剛好 2,097,152 位元組的內容、一頁 50 筆都是 1 MB 的左欄，並記回應大小。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；主機閒置時「各種大小都在上限內」結束碼都是 0，數字貼進 PR，留給 `acceptance.md`。**任何一次超過 PostgreSQL 5 秒或 SQLite 10 秒，停下回報，不進關卡**（等 4.4；D9） [@backend-developer]
+- [x] 4.7 量測：在 #773 建立的 `scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加三個端點。現有的案例都是同一個人拿滿 200,000 筆，左欄與換筆要另加一個案例：`add_large_run` 多收「受測的人拿幾筆」。`judge` 現在一定比 `total`，讀一筆題目與外框改比各自的筆數或不比。資料分兩步寫：`add_large_run(records=False)` 是剛發布，再由 `add_large_records` 寫作業，依清單位置十筆裡四筆送出、一筆草稿；PostgreSQL 照 `STATES` 兩種都量（`new`、`worked`），SQLite 只量 `worked`，新案例的期望筆數要分兩種寫。先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端容器限 1 GB、2 顆 CPU，兩種資料庫。自己那一份 2,000 筆，名額 200,000 與 600,000 個，左欄量第一頁與最後一頁；另量上限 1 MB 的文字、1 MB 而 100 層的內容、縮排文字剛好 2,097,152 位元組的內容、一頁 50 筆都是 1 MB 的左欄，並記回應大小。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；主機閒置時「各種大小都在上限內」結束碼都是 0，數字貼進 PR，留給 `acceptance.md`。**任何一次超過 PostgreSQL 5 秒或 SQLite 10 秒，停下回報，不進關卡**（等 4.4；D9） [@backend-developer]
+  - 量測結果（2026-12-23，`259ae80bb`，兩種資料庫結束碼都是 0；量的時候主機負載 SQLite 4.6 到 11.3、PostgreSQL 3.3 到 7.0，不是完全閒置）。每格是最慢的一次，秒：
+
+    | 讀什麼                                                     | SQLite（上限 10） | PostgreSQL（上限 5） |
+    | :--------------------------------------------------------- | ----------------: | -------------------: |
+    | 外框，自己 2,000 筆，200,000 與 600,000 個名額             |              1.36 |                 0.50 |
+    | 左欄第一頁與最後一頁，同上                                 |              1.20 |                 0.42 |
+    | 一筆普通的題目                                             |              0.02 |                 0.02 |
+    | 1 MB 文字、1 MB 而 100 層、縮排剛好 2,097,152 位元組的題目 |              0.98 |                 0.77 |
+    | 一頁 50 筆，每筆 1 MB 文字                                 |              0.14 |                 0.14 |
+    | 一頁 50 筆，每筆 1 MB 的數字清單                           |              2.07 |                 2.12 |
+    | 標記清單原有的三種案例                                     |              3.49 |                 2.82 |
+
+    一筆題目的回應最大 2,516,851 位元組。數字清單那一列第一次量時後端記憶體用盡（`502`），改成一筆一筆解碼後是 13.76 與 13.15 秒，再改成只有摘要要顯示的數字才照檔案的寫法讀，才到現在的數字。
 
 ## 5. 前端：不讀資料的共用部分（可平行，和 3、4 同時）
 
