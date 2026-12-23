@@ -103,7 +103,7 @@ describe("麵包屑與任務資訊卡", () => {
     );
   });
 
-  it("[04-01-S23] 從工作區返回還原: the address made from a workspace address reads the same page of the same view", async () => {
+  it("從工作區返回還原: the address made from a workspace address reads the same page of the same view", async () => {
     const address = readTaskAddress(
       new URLSearchParams(
         `task_id=${TASK_ID}&role=annotator&run_type=dry_run&status=pending&q=客服&limit=50&page=2`,

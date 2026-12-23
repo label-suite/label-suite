@@ -593,14 +593,17 @@ async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
 async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
     """Write the first ``--count`` open slots of the current run as the assignee's records.
 
-    ``--member`` keeps the slots of one account, ``--status draft`` stores them as saved and
-    not submitted, and ``--at`` is the time they were saved or submitted (now by default).
+    ``--member`` keeps the slots of one account and ``--item`` those of the named items,
+    ``--status draft`` stores them as saved and not submitted, and ``--at`` is the time they
+    were saved or submitted (now by default).
     """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
     if args.member is not None:
         mine = await _membership_of(db, task, args.member)
         held = [each for each in held if each.assignee_membership_id == mine]
+    if args.item:
+        held = [each for each in held if str(each.dataset_item_id) in args.item]
     if not 1 <= args.count <= len(held):
         raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
     now = datetime.fromisoformat(args.at) if args.at is not None else datetime.now(UTC)
@@ -835,11 +838,14 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")
     submit.add_argument("--member", help="only the slots of this account's email")
+    submit.add_argument("--item", action="append", help="only the slots of this dataset item")
     submit.add_argument(
         "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
     )
     submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
-    submit.add_argument("--at", help="ISO 8601 time with an offset, when they were saved or submitted")
+    submit.add_argument(
+        "--at", help="ISO 8601 time with an offset, when they were saved or submitted"
+    )
     submit.set_defaults(run=_submit_work)
     exclude = commands.add_parser(
         "exclude-work", help="exclude the slots of the current run nobody submitted"

@@ -203,6 +203,8 @@ export function finishRound(
 export interface WorkOptions {
   /** Only the slots this account holds; the first ones of anyone by default. */
   member?: TestAccount;
+  /** Only the slots of these items (`datasetItemId`), so a gap can be left between them. */
+  items?: readonly string[];
   /** `draft` stores them saved and not submitted; submitted by default. */
   status?: "submitted" | "draft";
   /** When they were saved or submitted, ISO 8601 with an offset; now by default. */
@@ -218,6 +220,7 @@ export interface WorkOptions {
 export function submitWork(taskId: string, count: number, options: WorkOptions = {}): void {
   const args = ["submit-work", "--task", taskId, "--count", String(count)];
   if (options.member !== undefined) args.push("--member", options.member.email);
+  for (const item of options.items ?? []) args.push("--item", item);
   if (options.status !== undefined) args.push("--status", options.status);
   if (options.at !== undefined) args.push("--at", options.at);
   if (options.mark !== undefined) args.push("--mark", options.mark);
