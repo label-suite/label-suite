@@ -29,6 +29,14 @@ import { ColumnContentDialog } from "./column-content-dialog";
 import { PrivacyReviewForm } from "./privacy-review-form";
 import type { ClassificationPlace } from "./use-classification-text";
 
+/** A file the page asks to show, as when a save stops at its first problem. */
+export interface RevealedFile {
+  /** The file. */
+  fileId: string;
+  /** Rises with every request, so the same file can be asked for again. */
+  n: number;
+}
+
 /** Props of {@link DatasetClassification}. */
 export interface DatasetClassificationProps {
   /** The files to classify, in order: every file, or only the new ones of a draft. */
@@ -49,6 +57,8 @@ export interface DatasetClassificationProps {
   evidenceLost?: ReadonlySet<string>;
   /** The opened column's value, a page at a time. */
   content: Omit<PagedJsonProps, "onLoadMore">;
+  /** The file to show now; the user can still choose another one. */
+  reveal?: RevealedFile | null;
   /** Applies a change to the current state. */
   onChange: (change: (state: ClassificationState) => ClassificationState) => void;
   /** Starts reading a column's first value (a `preview` job with its `column`). */
@@ -216,6 +226,12 @@ export function DatasetClassification(props: DatasetClassificationProps) {
   const { files, state, check, place } = props;
   const { t } = useTranslation("taskNew");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(0);
+  const { reveal = null } = props;
+  if (reveal !== null && reveal.n !== revealed) {
+    setRevealed(reveal.n);
+    setSelectedId(reveal.fileId);
+  }
   const { announcement, markRest, apply } = useBatchActions(props);
   const file = files.find((entry) => entry.id === selectedId) ?? files[0];
   const fileCheck = check.files.find((entry) => entry.id === file?.id);

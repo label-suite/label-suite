@@ -97,6 +97,7 @@ export function BasicInfoSection() {
           read={read}
           canReplace={canReplaceDataset}
           actions={actions}
+          reveal={basics.reveal}
           errors={basics.errors}
           saving={basics.saving}
           onChange={(change, field) => {

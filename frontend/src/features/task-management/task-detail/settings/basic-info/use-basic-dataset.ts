@@ -95,7 +95,7 @@ export interface BasicDatasetActions {
 }
 
 /** The fields of the editor a dataset action changes, whose messages then go away. */
-export type DatasetTouched = "dataset" | "roles" | "selection";
+export type DatasetTouched = "dataset" | "roles" | "classification" | "selection";
 
 /** The dataset actions of the edit under `editKey`; `touched` hears which fields they change. */
 export function basicDatasetActions(
@@ -151,6 +151,7 @@ export function basicDatasetActions(
       editing().closePreview();
     },
     classify: (change) => {
+      touched("classification");
       editing().classify(change);
     },
     chooseInputType: (key) => {

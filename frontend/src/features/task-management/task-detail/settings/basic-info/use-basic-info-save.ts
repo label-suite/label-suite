@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 
+import type { RevealedFile } from "../../../dataset-classification/dataset-classification";
 import type { BasicInfoValues } from "../settings-edit-store";
 import { updateSettingsEdit } from "../settings-edit-store";
 import { impactDialog, needsImpactCheck, type ImpactDialog } from "../impact-plan";
@@ -41,6 +42,8 @@ export interface BasicInfoSave {
   errors: BasicErrors;
   /** Clears the messages of the fields being edited. */
   clearErrors: (...fields: BasicField[]) => void;
+  /** The new file 「儲存」 stopped at; null before it did. */
+  reveal: RevealedFile | null;
   /** The impact question open now, or null. */
   impact: ImpactDialog | null;
   /** 「儲存」. */
@@ -58,6 +61,7 @@ export function useBasicInfoSave(): BasicInfoSave {
   const apply = useSectionSave("basic");
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<BasicErrors>({});
+  const [reveal, setReveal] = useState<RevealedFile | null>(null);
   const [impact, setImpact] = useState<ImpactDialog | null>(null);
 
   const showInvalid = (failure: SaveFailure, draft: BasicInfoValues) => {
@@ -95,7 +99,11 @@ export function useBasicInfoSave(): BasicInfoSave {
     const first = firstError(found);
     setErrors(found);
     if (first !== null) {
-      focusBasicField(first);
+      const stopped = found[first];
+      if (stopped !== undefined && "fileId" in stopped) {
+        // The focus follows once that file is shown.
+        setReveal((last) => ({ fileId: stopped.fileId, n: (last?.n ?? 0) + 1 }));
+      } else focusBasicField(first);
       return;
     }
     updateSettingsEdit(editKey, (edit) => ({ ...edit, outcome: null }));
@@ -104,6 +112,7 @@ export function useBasicInfoSave(): BasicInfoSave {
 
   return {
     saving,
+    reveal,
     errors,
     clearErrors: (...fields) => {
       setErrors((current) => {

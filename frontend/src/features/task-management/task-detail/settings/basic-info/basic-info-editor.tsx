@@ -5,6 +5,7 @@ import type {
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
 
+import type { RevealedFile } from "../../../dataset-classification/dataset-classification";
 import { DialogueFields } from "../../../task-new/field-preview/dialogue-fields";
 import { FieldPreview } from "../../../task-new/field-preview/field-preview";
 import { currentRoles } from "../../../task-new/dataset-draft";
@@ -16,12 +17,14 @@ import {
   BASIC_FIELD_IDS,
   dataConditions,
   datasetDraftOf,
+  newFilesClassification,
   type BasicErrors,
   type BasicField,
   type FieldMessage,
 } from "./basic-info-form";
 import { DatasetEditField } from "./dataset-edit-field";
 import { FieldRoleList } from "./field-role-list";
+import { NewFilesClassification } from "./new-files-classification";
 import { TaskTypeChoices } from "./task-type-choices";
 import type { BasicDatasetActions, BasicDatasetRead } from "./use-basic-dataset";
 
@@ -39,6 +42,8 @@ export interface BasicInfoEditorProps {
   canReplace: boolean;
   /** What the dataset's controls do. */
   actions: BasicDatasetActions;
+  /** The new file 「儲存」 stopped at. */
+  reveal: RevealedFile | null;
   /** Each marked field's message. */
   errors: BasicErrors;
   /** True while a save is out: the fields take no input. */
@@ -52,7 +57,7 @@ function useMessageText(): (message: FieldMessage | undefined) => string | null 
   const { t } = useTranslation("taskDetail");
   const conditionText = useConditionText();
   return (message) => {
-    if (message === undefined) return null;
+    if (message === undefined || "fileId" in message) return null;
     return "condition" in message
       ? conditionText(message.condition)
       : t(message.key, message.values ?? {});
@@ -148,11 +153,12 @@ function Columns(props: BasicInfoEditorProps) {
 /**
  * The basics in edit (ui-design §元件樹 BasicInfoEditor; spec 03-03 §基本資料
  * 第 4–17 條), laid out as New Task's first step: the name, the files, the
- * field preview and the three choices. Each field's message sits below it.
+ * field preview, the classification of the files just added and the three choices. Each field's message sits below it.
  */
 export function BasicInfoEditor(props: BasicInfoEditorProps) {
   const { detail, options, values, errors, saving, actions, onChange } = props;
   const text = useMessageText();
+  const classification = newFilesClassification(values, options);
   return (
     <div
       inert={saving}
@@ -177,6 +183,16 @@ export function BasicInfoEditor(props: BasicInfoEditorProps) {
         error={text(errors.dataset)}
       />
       <Columns {...props} />
+      {classification.files.length === 0 ? null : (
+        <NewFilesClassification
+          values={values}
+          classification={classification}
+          limits={options.limits}
+          actions={actions}
+          reveal={props.reveal}
+          errors={[]}
+        />
+      )}
       <TaskTypeChoices
         options={options}
         value={values}

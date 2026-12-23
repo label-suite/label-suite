@@ -100,9 +100,11 @@ export function datasetParts(draft: DatasetDraft): DatasetParts | null {
   const parts: DatasetParts = { dataset: { files: [] }, files: [], evidence: [] };
   for (const { id, file, summaries } of draft.files) {
     const filled = fileClassification(draft.classification, id);
-    const own = new Set(summaries.get(key)?.columns);
+    const own = summaries.get(key)?.columns ?? [];
+    // Beside imported files the table leaves out columns the new file has.
+    const listed = order.filter((column) => own.includes(column));
     const classification = classificationOf(
-      order.filter((column) => own.has(column)),
+      [...listed, ...own.filter((column) => !order.includes(column))],
       filled,
     );
     const { outcome, basis, evidence } = filled.review;

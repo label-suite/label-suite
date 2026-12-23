@@ -4,7 +4,7 @@
  * per-file checks, since jsdom has no Worker. Only tests import it.
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 
@@ -153,4 +153,26 @@ export function renderBasics(
 /** A column's role select. */
 export function roleSelect(column: string): HTMLElement {
   return screen.getByRole("combobox", { name: `角色：${column}` });
+}
+
+/**
+ * Classifies every column of the new file `name` as public, but for `kinds`,
+ * and fills its review in.
+ */
+export async function classifyFile(
+  user: UserEvent,
+  name: string,
+  records: readonly Record<string, unknown>[],
+  kinds: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  const region = within(screen.getByRole("region", { name: "欄位分類" }));
+  await user.click(region.getByRole("button", { name: (label) => label.startsWith(name) }));
+  for (const column of Object.keys(records[0] ?? {})) {
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: `${column} 的分類` }),
+      kinds[column] ?? "public",
+    );
+  }
+  await user.click(screen.getByRole("radio", { name: "有，上傳前已經去識別化" }));
+  await user.type(screen.getByRole("textbox", { name: "審查依據" }), "依程序檢查過");
 }

@@ -10,8 +10,17 @@ import type {
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
 
+import {
+  classificationFile,
+  type ClassificationFile,
+} from "../../../dataset-classification/classification-files";
+import {
+  checkClassification,
+  type ClassificationCheck,
+} from "../../../dataset-classification/classification-problems";
 import { fieldRolesOf, threadFieldsOf } from "../../../task-new/create/create-task-payload";
 import { currentRoles } from "../../../task-new/dataset-draft";
+import { sourceKey } from "../../../task-new/dataset/record-source";
 import {
   evaluateStepOne,
   type DataCondition,
@@ -32,10 +41,14 @@ export type FieldMessage =
   | {
       /** New Task's condition, worded as there. */
       condition: DataCondition;
+    }
+  | {
+      /** The new file whose classification or review is not complete. */
+      fileId: string;
     };
 
 /** The fields a basics check can mark, in the editor's order. */
-export const BASIC_FIELDS = ["name", "dataset", "roles", "selection"] as const;
+export const BASIC_FIELDS = ["name", "dataset", "roles", "classification", "selection"] as const;
 
 /** One of those fields. */
 export type BasicField = (typeof BASIC_FIELDS)[number];
@@ -48,16 +61,22 @@ export const BASIC_FIELD_IDS: Readonly<Record<BasicField, string>> = {
   name: "settings-basic-name",
   dataset: "settings-basic-dataset",
   roles: "settings-basic-roles",
+  classification: "settings-basic-classification",
   selection: "settings-basic-selection",
 };
 
-/** Moves focus into `field`: the name, the upload area, the first role select, or the first choice. */
+/** What takes the focus inside a field that is a group: its first choice, or its first problem. */
+const FOCUS_INSIDE: Partial<Record<BasicField, string>> = {
+  classification:
+    "select[aria-invalid='true'], fieldset[aria-describedby] input, textarea[aria-invalid='true']",
+  selection: "[role='checkbox'], [role='radio']",
+};
+
+/** Moves focus into `field`: the control itself, or the right one inside a group. */
 export function focusBasicField(field: BasicField): void {
   const element = document.getElementById(BASIC_FIELD_IDS[field]);
-  const target =
-    field === "selection"
-      ? element?.querySelector<HTMLElement>("[role='checkbox'], [role='radio']")
-      : element;
+  const inside = FOCUS_INSIDE[field];
+  const target = inside === undefined ? element : element?.querySelector<HTMLElement>(inside);
   target?.focus();
 }
 
@@ -116,6 +135,28 @@ export function dataConditions(
   });
 }
 
+/** The files added in this edit, and what is still missing in them (design D9). */
+export function newFilesClassification(
+  values: BasicInfoValues,
+  options: TaskCreationOptionsData,
+): { files: ClassificationFile[]; check: ClassificationCheck } {
+  const { data } = values;
+  const key = data.sourcePath === null ? null : sourceKey(data.sourcePath);
+  const files = data.files.flatMap((file) => {
+    const summary = key === null ? null : file.summaries.get(key);
+    return summary == null || summary.count === 0
+      ? []
+      : [classificationFile(file.id, file.name, summary)];
+  });
+  const check = checkClassification({
+    files,
+    state: data.classification,
+    roles: currentRoles(datasetDraftOf(values)).roles,
+    basisMaxLength: options.limits.reviewBasisMaxLength,
+  });
+  return { files, check };
+}
+
 /** The files' message, if any: none at all, no records, too few, or a file without records. */
 function datasetMessage(
   { data }: BasicInfoValues,
@@ -170,6 +211,10 @@ export function checkBasicInfo(
   // Without a dataset there is no table to give a role in.
   const roles = dataset === undefined ? rolesMessage(values, options, conditions) : undefined;
   if (roles !== undefined) errors.roles = roles;
+  const { files, check } = newFilesClassification(values, options);
+  const stopped = check.files.find((file) => !file.complete);
+  // What is missing is said in the classification itself; this only names the file to show.
+  if (files.length > 0 && stopped !== undefined) errors.classification = { fileId: stopped.id };
   const chosen =
     values.categoryKeys.length > 0 &&
     values.inputTypeKey !== null &&

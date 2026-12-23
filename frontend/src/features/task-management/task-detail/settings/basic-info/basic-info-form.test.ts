@@ -6,6 +6,11 @@ import { describe, expect, it } from "vitest";
 
 import type { TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
 
+import { BLANK_CLASSIFICATION } from "../../../dataset-classification/classification-state";
+import { classified, reviewed } from "../../../dataset-classification/classification.test-helper";
+import { datasetParts } from "../../../task-new/create/create-task-payload";
+import { summarizeRecords } from "../../../task-new/dataset/field-profile";
+import { sourceKey } from "../../../task-new/dataset/record-source";
 import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import type { BasicInfoValues } from "../settings-edit-store";
 import { datasetData, settingsData } from "../settings-fixtures.test-helper";
@@ -14,6 +19,7 @@ import {
   basicDraftBody,
   basicValuesOf,
   checkBasicInfo,
+  datasetDraftOf,
   firstError,
   placeServerErrors,
 } from "./basic-info-form";
@@ -125,6 +131,37 @@ describe("checkBasicInfo", () => {
           params: { role: "evidence", column: "channel", count: 1 },
         },
       },
+    });
+  });
+});
+
+describe("datasetParts", () => {
+  it("classifies a new file's own columns too, after the ones the table lists", () => {
+    const record = { label: "a", message: "b", id: "1" };
+    const summary = summarizeRecords([record]);
+    if (summary === null) throw new Error("no summary");
+    const file = new File([], "b.json");
+    const row = {
+      id: "f",
+      file,
+      name: file.name,
+      size: 0,
+      status: "ready" as const,
+      progress: 100,
+      candidates: [],
+      summaries: new Map([[sourceKey([]), summary]]),
+    };
+    const kinds = { label: "answer", message: "public", id: "public" } as const;
+    const values = readValues(settingsData(), datasetData(), {
+      files: [row],
+      classification: reviewed(classified(BLANK_CLASSIFICATION, "f", kinds), "f"),
+    });
+
+    expect(datasetParts(datasetDraftOf(values))?.dataset.files[0]?.classification).toEqual({
+      public: ["id", "message"],
+      answer: ["label"],
+      split: [],
+      other: [],
     });
   });
 });
