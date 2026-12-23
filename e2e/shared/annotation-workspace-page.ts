@@ -14,8 +14,6 @@ import { OUTPUT_COLUMN, apiOrigin, dataOf, type TaskPayload } from "./task-setti
 import type { TeamOptions } from "./trial-rounds.ts";
 
 export const WORKSPACE_PATH = "/annotation/annotation-workspace";
-export const NOT_SAVED_NOTE =
-  "目前可以試著作答，還不能儲存或送出；換到別筆、切到別的頁籤或重新整理就會清掉。";
 export const GUIDELINE_TEXT = "先讀完整句，再判斷。\n同一句有兩種意思時，以主要的為準。";
 
 /** What makes a question readable: one input column with a made-up sentence, and instructions. */
