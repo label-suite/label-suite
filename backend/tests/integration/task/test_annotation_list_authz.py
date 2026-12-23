@@ -45,6 +45,8 @@ def _refusal(response: httpx.Response, status: int, code: str) -> tuple[Any, lis
     assert (response.status_code, body["code"], body["data"]) == (status, code, None)
     assert NAME not in response.text
     assert "itemCount" not in response.text
+    # The two accepted differences: which request it was and when it was answered. Neither says
+    # anything about the task; everything else has to be the same.
     del body["traceId"], body["timestamp"]
     return body, sorted(response.headers)
 
