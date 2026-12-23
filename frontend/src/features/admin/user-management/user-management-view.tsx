@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getListUsersQueryKey } from "@/api/generated/label-suite";
@@ -8,13 +8,18 @@ import type { SheetSide } from "@/components/ui/sheet";
 
 import { AuditLogSheet } from "../audit-log/audit-log-sheet";
 import type { Notify } from "../notice";
-import { useAccessLoss, type QueryKeyPicker } from "../use-access-loss";
+import { useAccessLoss, type AccessLoss, type QueryKeyPicker } from "../use-access-loss";
 import { DeleteUserDialog } from "./delete-user-dialog";
 import { DisableUserDialog } from "./disable-user-dialog";
+import { useClearFocus } from "./use-clear-focus";
 import { useDeleteFocus, type DeleteFocus } from "./use-delete-focus";
 import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
-import { useUserListParams, type UserListParamsControl } from "./use-user-list-params";
+import {
+  useUserListParams,
+  type UserListParams,
+  type UserListParamsControl,
+} from "./use-user-list-params";
 import { UserFormDialog } from "./user-form-dialog";
 import { UserListFilteredEmpty } from "./user-list-filtered-empty";
 import { UserListLoadError } from "./user-list-load-error";
@@ -47,6 +52,22 @@ function openedFrom(): HTMLElement | null {
   return document.activeElement instanceof HTMLElement ? document.activeElement : null;
 }
 
+/**
+ * Forgets a refusal once the conditions change, so the new ones are read: the
+ * page stays on screen, and after a recheck the platform did not answer it
+ * would otherwise show the skeleton for good (list-page-stays-mounted
+ * specs/user-management). A refusal that still holds is reported again.
+ */
+function useReadAgainOnChange(params: UserListParams, access: AccessLoss): void {
+  const conditions = JSON.stringify(params);
+  const forget = useEffectEvent(() => {
+    if (access.lost) access.reset();
+  });
+  useEffect(() => {
+    forget();
+  }, [conditions]);
+}
+
 /** Props of {@link UserManagementView}. */
 export interface UserManagementViewProps {
   /** Shows a toast in the shell. */
@@ -71,6 +92,7 @@ export interface UserManagementViewProps {
 export function UserManagementView(props: UserManagementViewProps) {
   const control = useUserListParams();
   const access = useAccessLoss({ clears: userManagementReads });
+  useReadAgainOnChange(control.params, access);
   const { setPage } = control;
   const list = useUserList({
     params: control.params,
@@ -88,6 +110,7 @@ export function UserManagementView(props: UserManagementViewProps) {
     onCreated: goToFirstPage,
   });
   const deleteFocus = useDeleteFocus(list);
+  const armClearFocus = useClearFocus(list);
   const [overlay, setOverlayState] = useState<Overlay | null>(null);
   const setOverlay = (next: OverlayKind) => {
     setOverlayState({ ...next, returnFocus: openedFrom() });
@@ -126,7 +149,16 @@ export function UserManagementView(props: UserManagementViewProps) {
           setOverlay({ kind: "create" });
         }}
       />
-      <UserListArea list={list} control={control} actions={actions} handlers={handlers} />
+      <UserListArea
+        list={list}
+        control={control}
+        actions={actions}
+        handlers={handlers}
+        onClear={() => {
+          armClearFocus();
+          control.clearFilters();
+        }}
+      />
       <UserOverlays
         overlay={overlay}
         actions={actions}
@@ -149,10 +181,12 @@ interface UserListAreaProps {
   actions: UserActions;
   /** What the row buttons do. */
   handlers: RowHandlers;
+  /** 「清除篩選」 was pressed. */
+  onClear: () => void;
 }
 
 /** The list in its four states: skeleton, error banner, filtered empty, or table with pagination. */
-function UserListArea({ list, control, actions, handlers }: UserListAreaProps) {
+function UserListArea({ list, control, actions, handlers, onClear }: UserListAreaProps) {
   const { t } = useTranslation("admin");
   const card = "overflow-hidden rounded-lg border border-border bg-card";
 
@@ -172,7 +206,7 @@ function UserListArea({ list, control, actions, handlers }: UserListAreaProps) {
         <p role="status" className="sr-only">
           {t("table.count", { total: 0 })}
         </p>
-        <UserListFilteredEmpty onClear={control.clearFilters} />
+        <UserListFilteredEmpty onClear={onClear} />
       </div>
     );
   }

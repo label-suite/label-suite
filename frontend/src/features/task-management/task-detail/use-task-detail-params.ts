@@ -129,7 +129,11 @@ export function useTaskDetailParams({
   const notifiedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (tidyText === search.toString()) return;
+    if (tidyText === search.toString()) {
+      // The page stays on screen: arriving at the same address again is told again.
+      notifiedFor.current = null;
+      return;
+    }
     if (redirected && notifiedFor.current !== search.toString()) {
       notifiedFor.current = search.toString();
       onReviewerRedirect();

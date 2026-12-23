@@ -3,9 +3,11 @@
  * read, the list read and the access recheck (task-list ui-design §畫面狀態
  * 列表區; D21, P1). The hook also carries out the page corrections a read
  * answers with: a page past the last one, and the end of the one-time
- * language mark.
+ * language mark. Only rows of earlier conditions may stay while new ones are
+ * read; "nothing here" and "could not be read" are said by their own answer
+ * alone (list-page-stays-mounted specs/task-list).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { classifyRejection } from "@/api/api-error";
 import type {
@@ -14,13 +16,14 @@ import type {
   TaskOutputTypeCatalogData,
 } from "@/api/generated/label-suite.schemas";
 import type { AccessOutcome } from "@/lib/use-access-loss";
+import { useKeepsOldRows } from "@/lib/use-keeps-old-rows";
 
 import type { TaskListParamsControl } from "./use-task-list-params";
 
 /** What the list area shows. */
 export type ListArea =
   | {
-      /** The first read, or a recheck on a tab that has drawn nothing: skeleton rows. */
+      /** The first read, a read after no rows, or a recheck on a tab that has drawn nothing. */
       kind: "skeleton";
     }
   | {
@@ -160,7 +163,7 @@ function decidedEarly(
   if (lost && (list.data === undefined || input.fresh)) return { kind: "skeleton" };
   // A retry keeps the error row, with Retry loading, until an answer arrives (S35).
   if (retrying) return { kind: "error", retry, retrying: true };
-  if (failed(catalog)) return { kind: "error", retry, retrying: false };
+  if (failed(catalog) && !catalog.isFetching) return { kind: "error", retry, retrying: false };
   if (catalog.data === undefined) return { kind: "skeleton" };
   if (failed(list) && !list.isPlaceholderData) return { kind: "error", retry, retrying: false };
   if (!params.ready || list.data === undefined) return { kind: "skeleton" };
@@ -194,9 +197,24 @@ function usePageCorrections(
   return { overflow, shown };
 }
 
-/** Retry, and whether a retry is waiting for its answer (S35). */
+/**
+ * Retry, and whether a retry is waiting for its answer (S35). New conditions
+ * end it, and read a catalog that had failed again, for the list waits for it.
+ */
 function useRetry(input: ListAreaInputs) {
   const [started, setStarted] = useState<Stamps | null>(null);
+  const conditions = JSON.stringify(input.params.params);
+  const [seen, setSeen] = useState(conditions);
+  if (seen !== conditions) {
+    setSeen(conditions);
+    setStarted(null);
+  }
+  const readCatalogAgain = useEffectEvent(() => {
+    if (failed(input.catalog)) void input.catalog.refetch();
+  });
+  useEffect(() => {
+    readCatalogAgain();
+  }, [conditions]);
   const now = stampsOf(input);
   const { catalog, list, refetchAccess } = input;
   const over = started !== null && retryOver(started, now);
@@ -223,10 +241,15 @@ export function useListArea(input: ListAreaInputs): ListArea {
   const answered = page !== undefined && !list.isPlaceholderData && !list.isFetching;
   const { overflow, shown } = usePageCorrections(params, page, answered);
   const { retry, retrying } = useRetry(input);
+  const keepsOldRows = useKeepsOldRows({
+    isPlaceholderData: list.isPlaceholderData,
+    isError: list.isError,
+    rowCount: page?.items.length ?? 0,
+  });
 
   const early = decidedEarly(input, retry, retrying);
   if (early !== null) return early;
-  if (page === undefined) return { kind: "skeleton" };
+  if (page === undefined || !keepsOldRows) return { kind: "skeleton" };
   if (overflow) {
     return shown === null ? { kind: "skeleton" } : rowsOf(shown, current, true);
   }
