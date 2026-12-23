@@ -185,6 +185,7 @@ const TABLE = {
       "scripts/",
       ".claude/",
       ".codex/",
+      ".agents/",
       ".semgrep/",
       "backend/",
       "frontend/",

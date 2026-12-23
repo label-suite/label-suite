@@ -169,6 +169,7 @@ describe("matchOutputs: one positive and one negative example per output", () =>
     ["hooks", "AGENTS.md", "README.md"],
     ["hooks", ".claude/settings.json", "openspec/config.yaml"],
     ["hooks", ".codex/hooks.json", ".notecraft/components/x.tsx"],
+    ["hooks", ".agents/skills/x/SKILL.md", "CHANGELOG.md"],
     ["hooks", ".semgrep/rules.yml", "CHANGELOG.md"],
     ["hooks", "e2e/x.spec.ts", "design/system/MASTER.md"],
     // macOS runs only for the files that hold the checkers and their tests (issue #1353).
@@ -226,6 +227,12 @@ describe("matchOutputs: one positive and one negative example per output", () =>
       assert.equal(outputs.hooks, true, path);
       assert.equal(outputs.hooks_macos, true, path);
     }
+  });
+
+  test("a change to .agents/ alone runs hooks and hooks_macos, so all three systems", () => {
+    const outputs = matchOutputs([".agents/skills/x/SKILL.md"]);
+    assert.equal(outputs.hooks, true);
+    assert.equal(outputs.hooks_macos, true);
   });
 
   test("the workflow file turns hooks_macos on, through the global trigger", () => {
