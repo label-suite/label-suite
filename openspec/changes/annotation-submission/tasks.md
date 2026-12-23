@@ -60,7 +60,7 @@
 
 - [x] 3.1 案例檔與登錄：新增 `BT/contracts/answer_check_cases.json`，一例給設定片段、題目各段文字、整筆作答、存草稿或送出，期望每一個錯誤的代碼與位置；涵蓋 sd §檢查什麼 第 1 到 3、5 到 12 步與連帶的兩個方向，草稿與送出各一次，含 😀、👍🏽、3.4、維度叫 `split`、沒有類型的三元組。`TK/output_types.json` 的 `answer_rules` 補「標籤的選項在哪一個欄位」與「字數上限在哪一個欄位」；`TK/answer_formats.py` 的 `_RULES`、`AnswerFormat` 與 `SETTINGS_RULES` 登錄它們，`SETTINGS_RULES` 改成可以收幾種欄位，因為標籤有清單、樹與標籤列三種；載入時的檢查沿用 `TK/output_settings_parts.py` 的 `check_answer_rules`（`output_settings.py` 已經 400 行，不動）。`BT/support/output_entries.py` 跟著補。先寫失敗的 `BT/unit/task/test_answer_formats.py` 與 `test_output_settings.py`：「規則指錯欄位時起不來」。驗證：該檔與「後端檢查」；案例檔的格式由 3.2、6.4 各自讀得懂（D7） [@backend-developer]
 - [x] 3.2 檢查：`TK/answer_check.py`，形狀與完不完整呼叫 #774 的 `check_answer_payload`，不重寫；連帶在它之前做；少一種、順序不同、重複與多的輸出類型也由它查（`expected_outputs`）。先寫失敗的 `BT/unit/task/test_answer_check.py`：跑全部案例、「對照設定與題目」「好幾種錯誤一次回報」「只勾關係不影響實體」、錯誤裡找不到 `CANARY-` 開頭的標籤與文字、位置由 `bypass_reason` 換成 `bypassReason`、十萬筆範圍不會變成兩兩比較。驗證：該檔與「後端檢查」（D7；等 3.1） [@backend-developer]
-- [ ] 3.3 記號與耗時：`TK/answer_revision.py`、`TK/work_timing.py`。先寫失敗的 `BT/unit/task/test_answer_revision.py`（來回一次相同、同一個名額沒有紀錄時每次相同、不同名額不同、看不懂的格式）與 `BT/unit/task/test_work_timing.py`（「耗時的每一種」，剛好 60 秒與 61 秒）。這一組不改契約，確認同 2.3。驗證：以上與「後端檢查」（等 3.2） [@backend-developer]
+- [x] 3.3 記號與耗時：`TK/answer_revision.py`、`TK/work_timing.py`。先寫失敗的 `BT/unit/task/test_answer_revision.py`（來回一次相同、同一個名額沒有紀錄時每次相同、不同名額不同、看不懂的格式）與 `BT/unit/task/test_work_timing.py`（「耗時的每一種」，剛好 60 秒與 61 秒）。這一組不改契約，確認同 2.3。驗證：以上與「後端檢查」（等 3.2） [@backend-developer]
 
 ## 4. 後端：契約、寫入與讀回
 

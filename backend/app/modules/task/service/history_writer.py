@@ -20,6 +20,7 @@ from app.modules.task.answer_values import (
     is_encodable,
 )
 from app.modules.task.history_types import (
+    MAX_LEAD_TIME_MS,
     HistoryEntryError,
     HistoryItem,
     HistoryWrite,
@@ -29,10 +30,7 @@ from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository.history import HistoryRepository
 from app.modules.task.work_states import ANSWER_CHANGING_ACTIONS, HistoryAction
 
-__all__ = ["MAX_LEAD_TIME_MS", "record_history"]
-
-MAX_LEAD_TIME_MS = 2_147_483_647
-"""The longest time the column holds: a signed 32-bit number of milliseconds."""
+__all__ = ["record_history"]
 
 _ROLES_OF_ACTION: Mapping[HistoryAction, frozenset[TaskRole]] = {
     "draft_saved": frozenset({"annotator"}),
