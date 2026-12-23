@@ -94,6 +94,37 @@ describe("span previews from the prefill", () => {
     expect(within(preview("序列標註")).getByRole("listitem")).toHaveTextContent("(550, 560)");
   });
 
+  it.each([
+    ["\u{1F600}好", 0, 1, "\u{1F600}"],
+    ["\u{1F600}好", 1, 2, "好"],
+    ["\u{1F468}\u200D\u{1F469}\u200D\u{1F467}家", 5, 6, "家"],
+    ["\u{1F1F9}\u{1F1FC}台灣", 2, 4, "台灣"],
+    ["\u2764\uFE0F愛", 2, 3, "愛"],
+    ["e\u0301a", 2, 3, "a"],
+    ["a\uD83Db", 2, 3, "b"],
+  ])("各種組合的字都照組成的部分算: %s (%i, %i) marks %s", (text, start, end, marked) => {
+    renderPrefilled({
+      records: [{ text, spans: [span(start, end, "PER")] }],
+      roles: SPAN_ROLES,
+      keys: ["sequence_tagging"],
+    });
+
+    expect(marks()).toEqual([["PER", marked]]);
+    expect(rejections()).toEqual([]);
+  });
+
+  it("範圍切在表情符號的兩個部分之間: it loads where it says, without growing", () => {
+    renderPrefilled({
+      records: [{ text: "\u{1F44D}\u{1F3FD}今天天氣很好", spans: [span(1, 2, "PER")] }],
+      roles: SPAN_ROLES,
+      keys: ["sequence_tagging"],
+    });
+
+    expect(marks()).toEqual([["PER", "\u{1F3FD}"]]);
+    expect(within(preview("序列標註")).getByRole("listitem")).toHaveTextContent("(1, 2)");
+    expect(rejections()).toEqual([]);
+  });
+
   it("starts the entity preview from the prefilled spans and lists the rejected ones", () => {
     renderPrefilled({
       records: [
@@ -139,6 +170,17 @@ describe("an item pair's prefill", () => {
     expect(marksIn(1)).toEqual([["LOC", "台北"]]);
     expect(rejections()).toEqual([]);
     expect(next()).toBeEnabled();
+  });
+
+  it("項目對的兩段各自以字元計: an emoji in the first text does not move the second", () => {
+    renderPair([at(0, 2, 3, "PER"), at(1, 2, 4, "LOC")], {
+      premise: "\u{1F44D}\u{1F3FD}好",
+      hypothesis: "今天天氣很好",
+    });
+
+    expect(marksIn(0)).toEqual([["PER", "好"]]);
+    expect(marksIn(1)).toEqual([["LOC", "天氣"]]);
+    expect(rejections()).toEqual([]);
   });
 
   it("[03-02-S218] leaves out only the one past its own text's end, naming the text", () => {

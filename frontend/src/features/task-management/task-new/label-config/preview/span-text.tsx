@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { cn } from "@/lib/utils";
 
 import type { TextRange } from "../span-rules";
+import { positionToIndex, textLength } from "../text-positions";
 import { cssVar } from "./css-vars";
 
 /** One marked range, painted in its type's colour. */
@@ -37,25 +38,22 @@ export interface SpanTextProps {
   testId?: string;
 }
 
-/** The character offset of a DOM point inside `container`. */
+/** The position in characters of a DOM point inside `container`. */
 function offsetIn(container: HTMLElement, node: Node, offset: number): number {
   const before = document.createRange();
   before.selectNodeContents(container);
   before.setEnd(node, offset);
-  return before.toString().length;
+  return textLength(before.toString());
 }
 
-/** Every offset where a mark or the highlight starts or ends. */
-function cuts(
-  length: number,
-  marks: readonly TextMark[],
-  highlight: TextHighlight | null,
-): number[] {
-  const points = new Set([0, length]);
-  for (const range of highlight === null ? marks : [...marks, highlight]) {
-    points.add(Math.max(0, Math.min(length, range.start)));
-    points.add(Math.max(0, Math.min(length, range.end)));
-  }
+/** `range` as string indexes of `text`, to cut it at. */
+function toIndexes(text: string, { start, end }: TextRange): TextRange {
+  return { start: positionToIndex(text, start), end: positionToIndex(text, end) };
+}
+
+/** Every string index where one of `ranges` starts or ends. */
+function cuts(length: number, ranges: readonly TextRange[]): number[] {
+  const points = new Set([0, length, ...ranges.flatMap(({ start, end }) => [start, end])]);
   return [...points].sort((a, b) => a - b);
 }
 
@@ -73,7 +71,13 @@ function within(range: TextRange | null, start: number): boolean {
  */
 export function SpanText({ text, marks, highlight, onSelect, segment, testId }: SpanTextProps) {
   const ref = useRef<HTMLParagraphElement>(null);
-  const points = cuts(text.length, marks, highlight);
+  // Cut by string index; the marks themselves, and what a drag reports, stay in characters.
+  const drawn = marks.map((mark) => ({ mark, at: toIndexes(text, mark) }));
+  const highlighted = highlight === null ? null : toIndexes(text, highlight);
+  const points = cuts(text.length, [
+    ...drawn.map(({ at }) => at),
+    ...(highlighted === null ? [] : [highlighted]),
+  ]);
 
   const onMouseUp = () => {
     const container = ref.current;
@@ -100,8 +104,8 @@ export function SpanText({ text, marks, highlight, onSelect, segment, testId }: 
       {points.slice(0, -1).map((start, index) => {
         const end = points[index + 1] ?? start;
         const piece = text.slice(start, end);
-        const mark = [...marks].reverse().find((entry) => within(entry, start));
-        const lit = within(highlight, start) ? highlight : null;
+        const mark = [...drawn].reverse().find(({ at }) => within(at, start))?.mark;
+        const lit = within(highlighted, start) ? highlight : null;
         if (lit !== null) {
           return (
             <span

@@ -144,6 +144,26 @@ describe("readWorkerMessage", () => {
     ).not.toBeNull();
   });
 
+  it.each([
+    ["有表情符號的短文字照樣讀得出來", "\u{1F600}好", 2, true],
+    ["a length below the text's characters", "\u{1F600}好", 1, false],
+  ])("measures a preview text in characters: %s", (_name, text, length, kept) => {
+    const { outcome, summary, source } = accepted();
+    const cells = [
+      { kind: "text", text, length, truncated: false },
+      ...(source.firstRecord?.cells.slice(1) ?? []),
+    ];
+
+    const message = readWorkerMessage(
+      result({
+        ...outcome,
+        summary: { ...summary, source: { ...source, firstRecord: { cells } } },
+      }),
+    );
+
+    expect(message !== null).toBe(kept);
+  });
+
   it("refuses a summary without firstRecord or with a first record of the wrong shape", () => {
     const { outcome, summary, source } = accepted();
     const withoutView = Object.fromEntries(
