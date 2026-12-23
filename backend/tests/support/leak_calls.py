@@ -307,6 +307,7 @@ LEADER_DOES = frozenset(
         "getTaskMemberOverview",
         "getTaskMemberSearch",
         "getTaskMembershipImpact",
+        "listAnnotationTasks",
         "createTask",
         "createTaskBasicInfoImpact",
         "updateTaskBasicInfo",
