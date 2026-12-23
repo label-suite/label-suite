@@ -139,7 +139,7 @@
 ## 5. 欄位分類的元件
 
 - [x] 5.1 修 `TN/dataset/record-views.ts` 的 `turnShape`：子欄位叫 `constructor`、`toString` 之類，而某一則沒有它時，會讀到物件內建的東西。3.1 的案例還沒併進來時，先在 `record-views.test.ts` 寫同樣內容的失敗測試；之後讓 `reading-cases.test.ts` 也比對型別、缺值與形狀。驗證：`pnpm --filter frontend test record-views reading-cases field-profile` 通過 [@frontend-developer]
-  - 證據：`record-views.test.ts`、`reading-cases.test.ts`、`field-profile.test.ts` 共 123 則通過。**還剩**：3.1 的案例提交後，`reading-cases.test.ts` 再接上型別與形狀的比對
+  - 證據：`record-views.test.ts`、`reading-cases.test.ts`、`field-profile.test.ts` 共 166 則通過；`reading-cases.test.ts` 已比對 3.1 的型別與形狀，換回修正前的 `turnShape` 時會失敗
 - [x] 5.2 新增 `DC/classification-state.ts`（分類、審查與改變它們的動作）與 `DC/classification-problems.ts`（還缺什麼、第一個問題，D9），都是純函式。先寫失敗的同名 `.test.ts`：`[03-02-S231]`、`[03-02-S235]`、`[03-02-S236]`、`[03-02-S237]`、`[03-02-S238]`、`[03-02-S243]`、`[03-02-S244]`、`[03-02-S247]` 到 `[03-02-S250]`、`[03-02-S256]`、`[03-02-S260]` 與「用途重設不影響分類」。驗證：兩個測試檔通過 [@frontend-developer]
   - 證據：`classification-state.test.ts` 16 則、`classification-problems.test.ts` 18 則、`classification-files.test.ts` 1 則通過，13 個編號都在標題開頭
 - [x] 5.3 讀檔的背景程式加「檢查切分的值」與「有沒有測試」：`TN/dataset/dataset-worker.ts`、`worker-messages.ts`、`dataset-worker-client.ts`，新增 `TN/dataset/split-check.ts`。先寫失敗的 `split-check.test.ts`：六個寫法、缺值、`Train`、第 50 筆不合法、不是物件的紀錄略過；取消與過時的結果不採用。驗證：該檔與 `worker-messages.test.ts`、`dataset-worker-client.test.ts` 通過 [@frontend-developer]
