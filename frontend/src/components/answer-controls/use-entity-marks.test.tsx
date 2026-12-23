@@ -3,12 +3,13 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SourceItem } from "./source-text";
-import { type Entity, uniqueEntities, useEntityMarks } from "./use-entity-marks";
+import type { LabelledSpan } from "./span-rules";
+import { uniqueEntities, useEntityMarks } from "./use-entity-marks";
 
 const ITEMS: SourceItem[] = [
   { segment: null, name: null, source: { kind: "text", text: "hello brave world" } },
 ];
-const entity = (start: number, end: number, label: string): Entity => ({
+const entity = (start: number, end: number, label: string): LabelledSpan => ({
   segment: null,
   start,
   end,
@@ -16,8 +17,8 @@ const entity = (start: number, end: number, label: string): Entity => ({
 });
 const PER = entity(0, 5, "PER");
 
-function marks(entities: readonly Entity[] = [PER]) {
-  const onChange = vi.fn<(entities: Entity[]) => void>();
+function marks(entities: readonly LabelledSpan[] = [PER]) {
+  const onChange = vi.fn<(entities: LabelledSpan[]) => void>();
   const hook = renderHook(() =>
     useEntityMarks({ items: ITEMS, snap: "character", locale: "en", entities, onChange }),
   );

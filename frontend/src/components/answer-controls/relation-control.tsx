@@ -1,0 +1,77 @@
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Separator } from "@/components/ui/separator";
+
+import { RelationBuilder } from "./relation-builder";
+import { entityAt, type TextSlot, type Triple } from "./relation-triples";
+import { type SourceItem, textAt } from "./source-text";
+import { SpanSources } from "./span-sources";
+
+/** Props of {@link RelationControl}. */
+export interface RelationControlProps {
+  /** The type's name, for the triple list's heading. */
+  name: string;
+  /** The texts to select in, in segment order. */
+  items: readonly SourceItem[];
+  /** The existing entities, read-only; an argument must be one of them. */
+  entities: readonly TextSlot[];
+  /** The semantic types. */
+  types: readonly string[];
+  /** The triples, in the order added. */
+  triples: readonly Triple[];
+  /** The triples changed: one added, given a type or deleted. */
+  onTriples: (triples: Triple[]) => void;
+  /** What the page says above the text, such as that there are no entities. */
+  notice?: ReactNode;
+  /** What stands in the place of a text that could not be brought back. */
+  omitted?: ReactNode;
+  /** What the page says under the text, such as the pre-annotations left out. */
+  notes?: ReactNode;
+}
+
+/**
+ * Relations over entities that already exist (ui-design §只選關係識別): they are
+ * highlighted read-only, with no type chips, entity list or entity controls
+ * (S94) and no inner title (S174). An argument must be one of them (S95).
+ */
+export function RelationControl({
+  name,
+  items,
+  entities,
+  types,
+  triples,
+  onTriples,
+  notice,
+  omitted,
+  notes,
+}: RelationControlProps) {
+  const { t } = useTranslation("answerControls");
+  const [selection, setSelection] = useState<TextSlot | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      {notice}
+      <SpanSources
+        items={items}
+        marks={entities.map((entity) => ({ ...entity, color: "var(--ring)" }))}
+        highlight={selection === null ? null : { ...selection, tone: "pending" }}
+        onSelect={(range) => {
+          setSelection({ ...range, text: textAt(items, range) });
+        }}
+        omitted={omitted}
+      />
+      {notes}
+      <Separator />
+      <RelationBuilder
+        name={name}
+        types={types}
+        triples={triples}
+        onTriples={onTriples}
+        itemNames={items.map((item) => item.name)}
+        selection={selection}
+        resolve={(selected) => entityAt(entities, selected)}
+        refusal={t("notEntity")}
+      />
+    </div>
+  );
+}

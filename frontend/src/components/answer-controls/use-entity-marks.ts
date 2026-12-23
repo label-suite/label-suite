@@ -3,22 +3,19 @@ import { useState } from "react";
 
 import { snapSelection } from "./snap-selection";
 import { type SourceItem, textOf } from "./source-text";
-import { sameRange, type SpanRange } from "./span-rules";
-
-/** One entity: a range and its type. */
-export interface Entity extends SpanRange {
-  /** The type's name. */
-  label: string;
-}
+import { type LabelledSpan, sameRange, type SpanRange } from "./span-rules";
 
 /** The entities with `entity` last; unchanged when the same type already marks the same place. */
-function withEntity(entities: readonly Entity[], entity: Entity): readonly Entity[] {
+function withEntity(
+  entities: readonly LabelledSpan[],
+  entity: LabelledSpan,
+): readonly LabelledSpan[] {
   const known = entities.some((each) => each.label === entity.label && sameRange(each, entity));
   return known ? entities : [...entities, entity];
 }
 
 /** `entities` with the same type on the same place once, the first kept, as a prefill may hold it twice. */
-export function uniqueEntities(entities: readonly Entity[]): Entity[] {
+export function uniqueEntities(entities: readonly LabelledSpan[]): LabelledSpan[] {
   return [...entities.reduce(withEntity, [])];
 }
 
@@ -31,9 +28,9 @@ export interface EntityMarksInput {
   /** The interface language, for word snapping. */
   locale: string;
   /** The entities, in the order added. */
-  entities: readonly Entity[];
+  entities: readonly LabelledSpan[];
   /** The entities changed. */
-  onChange: (entities: Entity[]) => void;
+  onChange: (entities: LabelledSpan[]) => void;
 }
 
 /**
@@ -50,7 +47,7 @@ export function useEntityMarks({ items, snap, locale, entities, onChange }: Enti
   const [active, setActive] = useState<string | null>(null);
   const [pending, setPending] = useState<SpanRange | null>(null);
 
-  const add = (entity: Entity) => {
+  const add = (entity: LabelledSpan) => {
     const next = withEntity(entities, entity);
     if (next !== entities) onChange([...next]);
   };

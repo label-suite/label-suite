@@ -27,6 +27,18 @@ export interface DimensionRange {
   step: number;
 }
 
+/** The range of three settings when a slider can be drawn for it; null for one set wrong. */
+export function usableRange(settings: {
+  min: unknown;
+  max: unknown;
+  step: unknown;
+}): DimensionRange | null {
+  const { min, max, step } = settings;
+  if (typeof min !== "number" || typeof max !== "number" || typeof step !== "number") return null;
+  if (![min, max, step].every(Number.isFinite)) return null;
+  return min < max && step > 0 ? { min, max, step } : null;
+}
+
 /** A number's shortest decimal text, as digits and how many of them are decimals. */
 function decimalOf(value: number): { digits: bigint; places: number } {
   if (!Number.isFinite(value)) return { digits: 0n, places: 0 };

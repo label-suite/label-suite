@@ -1,0 +1,149 @@
+import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Separator } from "@/components/ui/separator";
+
+import { colorFor } from "./answer-settings";
+import { BypassRegion, type BypassTickState } from "./bypass-region";
+import { BypassChip, BypassRow } from "./bypass-tick";
+import { EntityParts } from "./entity-parts";
+import { RelationBuilder } from "./relation-builder";
+import { entityAt, type TextSlot, type Triple } from "./relation-triples";
+import { type SourceItem, textAt } from "./source-text";
+import type { LabelledSpan } from "./span-rules";
+import { SpanSources } from "./span-sources";
+import { useEntityMarks } from "./use-entity-marks";
+
+/** One of the two output types of the control. */
+export interface UnifiedPart {
+  /** The type's name. */
+  name: string;
+  /** Its 「無法判定」 tick. */
+  tick: BypassTickState;
+  /** The type allows 「無法判定」: its tick is drawn. */
+  allowsBypass: boolean;
+}
+
+/** Props of {@link EntityRelationControl}. */
+export interface EntityRelationControlProps {
+  /** The texts to mark, in segment order. */
+  items: readonly SourceItem[];
+  /** The entity types with their stored colours. */
+  labels: readonly { name: string; color: string | null }[];
+  /** The entities, in the order added. */
+  entities: readonly LabelledSpan[];
+  /** The entities changed: one added or deleted. */
+  onEntities: (entities: LabelledSpan[]) => void;
+  /** The semantic types of a relation. */
+  types: readonly string[];
+  /** The triples, in the order added. */
+  triples: readonly Triple[];
+  /** The triples changed: one added, given a type or deleted. */
+  onTriples: (triples: Triple[]) => void;
+  /** Where a drag lands: `word` or `character`. */
+  snap: string;
+  /** The interface language, for word snapping. */
+  locale: string;
+  /** What stands in the place of a text that could not be brought back. */
+  omitted?: ReactNode;
+  /** What the page says under the text, such as the pre-annotations left out. */
+  notes?: ReactNode;
+  /** The type marking the entities. */
+  entity: UnifiedPart;
+  /** The type taking its entities. */
+  relation: UnifiedPart;
+}
+
+/**
+ * The shared text (an item pair's two), the entity part and the relation part.
+ * One drag is both the entity selection and the relation draft's selection
+ * (第 2 條); E1 and E2 must be a marked entity, as in the prototype. It starts
+ * over with the entity tick; the relation part also on its own, leaving the
+ * entities (S129).
+ */
+function UnifiedBody(props: EntityRelationControlProps) {
+  const { items, labels, entities, onEntities, snap, locale, relation } = props;
+  const { t } = useTranslation("answerControls");
+  const marking = useEntityMarks({ items, snap, locale, entities, onChange: onEntities });
+  const [selection, setSelection] = useState<TextSlot | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      <SpanSources
+        items={items}
+        marks={entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
+        highlight={marking.pending === null ? null : { ...marking.pending, tone: "pending" }}
+        onSelect={(range) => {
+          const snapped = marking.onSelect(range);
+          setSelection({ ...snapped, text: textAt(items, snapped) });
+        }}
+        omitted={props.omitted}
+        testId="sequence-source-text"
+      />
+      {props.notes}
+      <EntityParts items={items} labels={labels} entities={entities} marking={marking} />
+      <Separator />
+      <BypassRegion tick={relation.tick}>
+        <RelationBuilder
+          name={relation.name}
+          types={props.types}
+          triples={props.triples}
+          onTriples={props.onTriples}
+          itemNames={items.map((item) => item.name)}
+          selection={selection}
+          resolve={(selected) =>
+            entityAt(
+              entities.map((item) => ({ ...item, text: textAt(items, item) })),
+              selected,
+            )
+          }
+          refusal={t("notMarked")}
+        />
+      </BypassRegion>
+    </div>
+  );
+}
+
+/**
+ * Entities and the relations between them in one block (ui-design §整合預覽;
+ * design D8). Top to bottom: the text, 「實體類型」 and its chips, the entity
+ * list, a rule, the relation part, then one row with each type's prefixed
+ * 「無法判定」 tick (S127). The entity tick disables the whole block, relation
+ * part included (S128); the relation tick only the relation part (S129). What
+ * a tick clears is the caller's. The block has a card frame of its own, the
+ * prototype's `.preview-unified`, which no other control has; a tick fades
+ * what is in the frame, never the frame.
+ */
+export function EntityRelationControl(props: EntityRelationControlProps) {
+  const { t } = useTranslation("answerControls");
+  const title = t("unifiedTitle");
+  const ticks = [props.entity, props.relation].filter((part) => part.allowsBypass);
+  return (
+    <section
+      aria-label={title}
+      data-preview="entity_relation"
+      className="flex flex-col gap-2.5 rounded-(--radius-md) border border-border bg-card p-(--space-md)"
+    >
+      <h4 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+        {title}
+      </h4>
+      <div className="flex flex-col gap-3">
+        <BypassRegion tick={props.entity.tick}>
+          <UnifiedBody {...props} />
+        </BypassRegion>
+        {ticks.length > 0 ? (
+          <BypassRow>
+            {ticks.map(({ name, tick }) => (
+              <BypassChip
+                key={tick.id}
+                label={t("bypass.prefixed", { name })}
+                pressed={tick.on}
+                controls={tick.id}
+                onToggle={tick.onToggle}
+              />
+            ))}
+          </BypassRow>
+        ) : null}
+      </div>
+    </section>
+  );
+}
