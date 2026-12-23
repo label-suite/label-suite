@@ -204,13 +204,13 @@ describe("LabelSettingsEditor", () => {
 describe("LabelSettingsEditor: the switch for 無法判定", () => {
   const STORED = settingsData({
     categories: ["sequence"],
-    outputTypes: ["sequence_tagging"],
+    outputTypes: ["entity_recognition"],
     fieldRoles: { text: "input" },
     config: {
       input_type: "single_item",
       outputs: [
         {
-          type: "sequence_tagging",
+          type: "entity_recognition",
           config: {
             entities: [{ name: "PER", color: "#6366F1" }],
             snap_unit: "character",
@@ -220,19 +220,20 @@ describe("LabelSettingsEditor: the switch for 無法判定", () => {
       ],
     },
   });
+  const bypassSwitch = () => screen.getByRole("switch", { name: /Bypass/ });
   const LANGUAGES = [
     [
       "zh-TW" as const,
       OPTIONS_ZH,
       "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
-      "「序列標註」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+      "「實體辨識」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
       { editor: "YAML / JSON 設定", apply: "套用", applied: "已套用至 Visual，請按儲存送出" },
     ],
     [
       "en" as const,
       OPTIONS_EN,
       "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
-      '"Unable to determine (Bypass)" is always allowed for Sequence Tagging, so the setting that turns it off was not applied.',
+      '"Unable to determine (Bypass)" is always allowed for Entity Recognition, so the setting that turns it off was not applied.',
       {
         editor: "YAML / JSON config",
         apply: "Apply",
@@ -257,7 +258,7 @@ describe("LabelSettingsEditor: the switch for 無法判定", () => {
     "[03-03-S391] cannot be turned off, and says why, in %s",
     async (language, options, why) => {
       const { onEdit, user } = await renderIn(language, options);
-      const toggle = screen.getByRole("switch");
+      const toggle = bypassSwitch();
 
       await user.click(toggle);
       toggle.focus();
@@ -285,7 +286,7 @@ describe("LabelSettingsEditor: the switch for 無法判定", () => {
 
       await user.click(screen.getByRole("button", { name: words.apply }));
 
-      expect(screen.getByRole("switch")).toBeChecked();
+      expect(bypassSwitch()).toBeChecked();
       expect(screen.getAllByDisplayValue("PERSON").length).toBeGreaterThan(0);
       expect(box().value).toContain("allow_bypass: true");
       expect(notify).toHaveBeenCalledExactlyOnceWith({
@@ -330,6 +331,43 @@ describe("LabelSettingsEditor: a step larger than its range", () => {
 
     expect(screen.queryByTestId("settings-field-error")).toBeNull();
     expect(screen.queryByTestId("step-two-blocker")).toBeNull();
+  });
+});
+
+describe("LabelSettingsEditor: a step still wrong when the maximum is typed as infinity", () => {
+  const STORED = settingsData({
+    categories: ["scoring"],
+    outputTypes: ["single_dimension"],
+    config: {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_dimension",
+          config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+        },
+      ],
+    },
+  });
+
+  it("keeps the page and its error line instead of throwing", async () => {
+    const { user } = renderEditor(STORED);
+    const box = () =>
+      screen.getByRole<HTMLTextAreaElement>("textbox", { name: "YAML / JSON 設定" });
+    const typed = box().value;
+    await user.clear(box());
+    await user.click(box());
+    await user.paste(typed);
+    await user.click(screen.getByRole("button", { name: "套用" }));
+    expect(await screen.findByTestId("config-error")).toHaveTextContent(
+      "間距不能大於最大值與最小值的差（5）",
+    );
+
+    await user.clear(box());
+    await user.click(box());
+    await user.paste(typed.replace("max: 6", "max: .inf"));
+
+    expect(box().value).toContain("max: .inf");
+    expect(screen.getByTestId("config-error")).toBeVisible();
   });
 });
 
