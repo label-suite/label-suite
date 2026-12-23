@@ -3,7 +3,7 @@
 §getTaskSettingsOptions).
 
 The task is created through ``POST /api/v1/tasks``, so the settings read a real
-``config_payload``. The detail is an explicit allowlist of seventeen keys, the same for a
+``config_payload``. The detail is an explicit allowlist of nineteen keys, the same for a
 project leader and a reviewer; the options are the creation options of the same language,
 whatever the caller's ``task.create`` cell. Real login, real authorization and the real
 matrix.
@@ -58,6 +58,7 @@ async def test_a_leader_and_a_reviewer_read_the_same_allowlist(
     assert first["inputType"] == "single_item"
     assert first["outputTypes"] == ["single_label"]
     assert first["fieldRoles"] == {"text": "input", "title": "evidence", "label": "output"}
+    assert first["fieldOrder"] == ["text", "title", "label"]
     assert first["listTitle"] == "title"
     assert first["threadFields"] is None
     assert first["config"] == config_for("single_item", ["single_label"])

@@ -87,6 +87,8 @@ export interface FieldProfile {
   missing: number;
   /** The first missing records' `id` or `#row`, at most `MISSING_REFS_CAP`. */
   missingRefs: string[];
+  /** The counts are not known for every record, so nothing may be said about them. */
+  partial?: true;
 }
 
 /** The profile of the merged dataset. */

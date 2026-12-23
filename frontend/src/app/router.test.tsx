@@ -1223,7 +1223,13 @@ describe("createAppRouter in a production build", () => {
     });
   });
 
-  it.each(["/dev/health", "/dev/gallery", "/dev/tabs"])("does not register %s", async (path) => {
+  it.each([
+    "/dev/health",
+    "/dev/gallery",
+    "/dev/tabs",
+    "/dev/tabs/item-list",
+    "/dev/tabs/item-workspace",
+  ])("does not register %s", async (path) => {
     const current = openAt(path);
 
     await expectPath(current, "/account/login");
@@ -1402,8 +1408,9 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .find(drawsShell);
     const children = shell?.children ?? [];
     const [landing, profile] = children;
-    // The third to fifth children, the task list, New Task and Task Detail, are checked in their own tests.
-    const [adminGuard, ...fixtures] = children.slice(5);
+    // The third to fifth children, the task list, New Task and Task Detail, are checked in their own tests,
+    // and so is the sixth, the annotation list.
+    const [adminGuard, ...fixtures] = children.slice(6);
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
@@ -1422,7 +1429,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     ]);
     expect(declaresWorkspaceTab(userManagement?.handle)).toBe(true);
     // Development mode adds the tab fixtures (workspace-tabs design D9), each with a declaration.
-    expect(fixtures.length).toBe(22);
+    expect(fixtures.length).toBe(24);
     for (const fixture of fixtures) {
       expect(fixture.path?.startsWith("/dev/tabs")).toBe(true);
       expect(declaresNavKey(fixture.handle)).toBe(true);
@@ -1474,6 +1481,28 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     });
   });
 
+  it("declares the annotation list's sidebar item and workspace tab (annotation-list-shell 8.1)", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const shell = current.routes
+      .flatMap((route) => route.children ?? [])
+      .flatMap((route) => route.children ?? [])
+      .find(drawsShell);
+    const list = shell?.children?.[5];
+    expect([list?.path, readRouteDeclaration([list?.handle])]).toEqual([
+      "/annotation/annotation-list",
+      { navKey: "annotation" },
+    ]);
+    expect(readWorkspaceTabDeclaration([list?.handle])).toEqual({
+      kind: "annotationList",
+      title: "workspaceTabs.pageName.annotationList",
+      iconNavKey: "annotation",
+      identity: "viewState",
+      reportsUnsaved: false,
+    });
+  });
+
   it("puts the role settings page beside user management under the system-admin guard", () => {
     const current = createAppRouter();
     router = current;
@@ -1482,7 +1511,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const adminGuard = shell?.children?.[5];
+    const adminGuard = shell?.children?.[6];
     const roleSettings = adminGuard?.children?.[1];
     expect([roleSettings?.path, readRouteDeclaration([roleSettings?.handle])]).toEqual([
       "/admin/role-settings",

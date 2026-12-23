@@ -323,10 +323,6 @@ THREAD = {"column": "utterances", "text": "t", "speaker": None, "turnId": None, 
             "payload.fieldRoles.2",
         ),
         (
-            {"listTitle": COL, "fieldRoles": {"text": "input", COL: "unused"}},
-            "payload.listTitle",
-        ),
-        (
             {
                 "threadFields": {**THREAD, "column": COL},
                 "fieldRoles": {"text": "input", COL: "unused"},
@@ -341,7 +337,7 @@ THREAD = {"column": "utterances", "text": "t", "speaker": None, "turnId": None, 
             "payload.threadFields.speaker",
         ),
     ],
-    ids=["role", "list-title", "thread", "inside-the-thread"],
+    ids=["role", "thread", "inside-the-thread"],
 )
 async def test_a_column_in_use_that_no_file_has(
     refused: Refuse, fields: dict[str, Any], field: str
@@ -351,6 +347,15 @@ async def test_a_column_in_use_that_no_file_has(
     file = source_file(rows, public=["text", "id", "utterances"], name="CANARY.json")
 
     assert await refused([file], **fields) == [(field, "not_a_column")]
+
+
+async def test_only_an_id_that_a_file_has_can_be_the_list_title_without_a_role(
+    refused: Refuse,
+) -> None:
+    file = source_file([{"text": "a"}, {"text": "b"}], public=["text"], name="CANARY.json")
+    fields = {"listTitle": "id", "fieldRoles": {"text": "input", "id": "unused"}}
+
+    assert await refused([file], **fields) == [("payload.listTitle", "not_a_column")]
 
 
 async def test_a_thread_field_in_any_turn_is_enough(member: Browser) -> None:

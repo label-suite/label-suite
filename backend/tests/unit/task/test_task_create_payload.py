@@ -8,7 +8,10 @@ attachment order, and not with the order of JSON keys or the ``Idempotency-Key``
 """
 
 import inspect
+from collections.abc import Sequence
 from typing import Any
+
+import pytest
 
 from app.core.upload_storage import StoredUpload
 from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields
@@ -36,7 +39,7 @@ def test_the_configuration_is_stored_in_the_dictionary_shape() -> None:
         rowSource=["data", 0],
     )
 
-    stored = config_payload_of(fields)
+    stored = config_payload_of(fields, 50, ("text", "label", "ctx"))
 
     assert stored == {
         "categories": ["classification"],
@@ -52,8 +55,9 @@ def test_the_configuration_is_stored_in_the_dictionary_shape() -> None:
             "turn_id": "id",
             "reply_to": None,
         },
+        "field_order": ["text", "label", "ctx"],
         "row_source": ["data", 0],
-        "dataset_record_count": 100,
+        "dataset_record_count": 50,
     }
 
 
@@ -63,9 +67,11 @@ def test_item_names_are_kept_only_when_the_configuration_has_them() -> None:
             inputType="item_pair",
             config=config_for("item_pair", ["single_label"]),
             fieldRoles={"a": "input", "b": "input"},
-        )
+        ),
+        100,
+        ("a", "b"),
     )
-    single = config_payload_of(_fields())
+    single = config_payload_of(_fields(), 100, ("text",))
 
     assert pair["item_names"] == ["Sentence A", "Sentence B"]
     assert "item_names" not in single
@@ -77,7 +83,9 @@ def test_outputs_keep_their_order_and_fragments_their_keys() -> None:
     stored = config_payload_of(
         _fields(
             categories=["sequence"], outputTypes=chosen, config=config_for("single_item", chosen)
-        )
+        ),
+        100,
+        ("text",),
     )
 
     assert stored["outputs"] == chosen
@@ -151,7 +159,9 @@ def test_the_idempotency_key_is_not_part_of_the_digest() -> None:
     assert list(inspect.signature(request_digest).parameters) == ["fields", "attachments"]
 
 
-def _built(config_file_name: str | None) -> dict[str, Any]:
+def _built(
+    config_file_name: str | None, field_order: Sequence[str] | None = ("text", "label")
+) -> dict[str, Any]:
     return build_config_payload(
         categories=["classification"],
         input_type="single_item",
@@ -162,12 +172,13 @@ def _built(config_file_name: str | None) -> dict[str, Any]:
         row_source=[],
         dataset_record_count=100,
         config_file_name=config_file_name,
+        field_order=field_order,
     )
 
 
 def test_the_shared_builder_writes_what_a_create_request_writes() -> None:
     """task-settings-edit design D6: one writer of ``config_payload``."""
-    assert _built(None) == config_payload_of(_fields())
+    assert _built(None) == config_payload_of(_fields(), 100, ("text", "label"))
     assert "config_file_name" not in _built(None)
 
 
@@ -176,3 +187,31 @@ def test_the_shared_builder_writes_a_config_file_name_only_when_given() -> None:
 
     assert stored["config_file_name"] == "labels.yaml"
     assert {k: v for k, v in stored.items() if k != "config_file_name"} == _built(None)
+
+
+@pytest.mark.parametrize(
+    ("order", "stored"),
+    [
+        (["source", "label", "other", "text"], ["label", "text"]),
+        (["label"], ["label", "text"]),
+        ([], ["text", "label"]),
+    ],
+    ids=["columns-without-a-role", "a-column-the-order-lacks", "no-order"],
+)
+def test_the_order_names_exactly_the_columns_with_a_role(
+    order: list[str], stored: list[str]
+) -> None:
+    built = _built(None, order)
+
+    assert built["field_order"] == stored
+    assert set(built["field_order"]) == set(built["field_role_map"])
+
+
+def test_an_order_that_was_never_stored_is_not_made_up() -> None:
+    assert "field_order" not in _built(None, None)
+
+
+def test_a_request_with_a_dataset_takes_the_order_of_its_public_columns() -> None:
+    fields = _fields(fieldRoles={"text": "input", "label": "output"})
+
+    assert config_payload_of(fields, 3, ("label", "id", "text"))["field_order"] == ["label", "text"]

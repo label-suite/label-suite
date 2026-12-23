@@ -1,6 +1,6 @@
 /**
  * The step-two settings part of the New Task draft (design D5): which output
- * types keep settings, filling defaults on entering step two, and changing
+ * types keep settings, filling defaults on entering the label settings, and changing
  * one key. Pure transitions over `TaskNewDraft`.
  */
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
@@ -50,7 +50,7 @@ export function fillDefaultSettings(
 }
 
 /**
- * The item-pair names on entering step two (spec §項目對名稱 第 3、4、7 條;
+ * The item-pair names on entering the label settings (spec §項目對名稱 第 3、4、7 條;
  * S140): for an input type with fallback names, step one's Input columns in
  * order, a fallback where there is none. They are set again only when the
  * input type or the Input columns changed since; an input type without names
@@ -79,7 +79,7 @@ export function initItemNames(
 }
 
 /**
- * Moves to a step. Entering step two gives each chosen output type without
+ * Moves to a step. Entering the label settings gives each chosen output type without
  * settings its defaults, in the language of that moment, and sets the item
  * names when the data they come from changed.
  */
@@ -89,7 +89,9 @@ export function moveToStep(
   options: TaskCreationOptionsData | null,
 ): TaskNewDraft {
   const moved = { ...draft, step };
-  return step === 2 ? initItemNames(fillDefaultSettings(moved, options), options) : moved;
+  return step === "labelConfig"
+    ? initItemNames(fillDefaultSettings(moved, options), options)
+    : moved;
 }
 
 /** Sets one item name as typed; an empty name is kept and shown as the fallback. */

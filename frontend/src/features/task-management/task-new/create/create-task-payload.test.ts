@@ -1,6 +1,6 @@
 /**
  * The create request built from the New Task draft (design D5; api-contract
- * §TaskCreateFields; spec task-creation 「建立的請求與回應碰不到答案」). The
+ * §TaskCreateFields; spec task-creation 「答案在建立時只進不出」). The
  * dataset is read by Worker stand-ins through the real store, so the draft
  * holds the same bounded views of the records a user's would.
  */
@@ -8,6 +8,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CreateTaskBody } from "@/api/generated/label-suite.schemas";
 
+import {
+  setColumnKind,
+  setReviewBasis,
+  setReviewEvidence,
+  setReviewOutcome,
+} from "../../dataset-classification/classification-state";
+import { changeClassification } from "../classification/classification-store";
 import {
   finishAll,
   workerStandIns,
@@ -29,7 +36,8 @@ import {
   setTaskNewOptions,
 } from "../task-new-draft-store";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
-import { buildTaskCreateFields, buildTaskCreateForm } from "./create-task-payload";
+import { classifyEverything } from "../task-new-host.test-helper";
+import { buildTaskCreateFields, buildTaskCreateForm, datasetParts } from "./create-task-payload";
 
 const CANARY = "GOLD-CANARY-5521";
 const SECRET = "SECRET-INPUT";
@@ -58,13 +66,25 @@ async function fillDraft(): Promise<void> {
   setInputTypeKey("single_item");
   setFieldRole("text", "input");
   setFieldRole("label", "output");
-  setStep(2);
+  classifyEverything();
+  setStep("labelConfig");
   await finishAll(standIns);
+}
+
+function parts() {
+  const built = datasetParts(getTaskNewDraft());
+  if (built === null) throw new Error("the classification is not complete");
+  return built;
 }
 
 function fields() {
   return buildTaskCreateFields(
-    { draft: getTaskNewDraft(), startup: STARTUP, guidelines: GUIDELINES },
+    {
+      draft: getTaskNewDraft(),
+      dataset: parts().dataset,
+      startup: STARTUP,
+      guidelines: GUIDELINES,
+    },
     taskConfigCatalog(OPTIONS_ZH),
   );
 }
@@ -107,6 +127,7 @@ describe("buildTaskCreateFields", () => {
       "annotatorGuidelineText",
       "categories",
       "config",
+      "dataset",
       "datasetRecordCount",
       "fieldRoles",
       "forceGuideline",
@@ -152,6 +173,90 @@ describe("buildTaskCreateFields", () => {
   });
 });
 
+describe("datasetParts", () => {
+  /** `b.json` has the same columns in another order, and a document of its own. */
+  async function twoFiles(): Promise<void> {
+    addDatasetFiles([
+      new File([JSON.stringify(RECORDS)], "a.json"),
+      new File(
+        [
+          JSON.stringify(
+            RECORDS.map(({ text, label, gold_label }) => ({ gold_label, label, text })),
+          ),
+        ],
+        "b.json",
+      ),
+    ]);
+    await finishAll(standIns);
+    const [a, b] = getTaskNewDraft().files.map((file) => file.id);
+    for (const [id = "", basis] of [
+      [a, "  逐筆看過 "],
+      [b, "抽查過"],
+    ] as const) {
+      changeClassification((state) => setColumnKind(state, id, "gold_label", "answer"));
+      changeClassification((state) => setColumnKind(state, id, "label", "public"));
+      changeClassification((state) => setColumnKind(state, id, "text", "public"));
+      changeClassification((state) => setReviewBasis(state, id, basis));
+      changeClassification((state) => setReviewOutcome(state, id, "sensitive_fields_protected"));
+    }
+  }
+
+  it("lists exactly each file's columns, public ones in the table's order, in the files' order", async () => {
+    await twoFiles();
+
+    const { dataset, files } = parts();
+
+    expect(files.map((file) => file.name)).toEqual(["a.json", "b.json"]);
+    const classification = {
+      public: ["text", "label"],
+      answer: ["gold_label"],
+      split: [],
+      other: [],
+    };
+    expect(dataset.files).toEqual([
+      {
+        classification,
+        review: {
+          outcome: "sensitive_fields_protected",
+          basis: "逐筆看過",
+          evidenceIndex: null,
+        },
+      },
+      {
+        classification,
+        review: { outcome: "sensitive_fields_protected", basis: "抽查過", evidenceIndex: null },
+      },
+    ]);
+  });
+
+  it("numbers only the documents there are", async () => {
+    await twoFiles();
+    const proof = new File(["%PDF-1"], "proof.pdf");
+    const second = getTaskNewDraft().files[1]?.id ?? "";
+    changeClassification((state) =>
+      setReviewEvidence(state, second, { id: "evidence", file: proof, kind: "pdf" }),
+    );
+
+    const { dataset, evidence } = parts();
+
+    expect(evidence).toEqual([proof]);
+    expect(dataset.files.map((file) => file.review.evidenceIndex)).toEqual([null, 0]);
+  });
+
+  it("is nothing while a file has no review or a column no classification", async () => {
+    addDatasetFiles([new File([JSON.stringify(RECORDS)], "a.json")]);
+    await finishAll(standIns);
+    expect(datasetParts(getTaskNewDraft())).toBeNull();
+
+    classifyEverything();
+    expect(datasetParts(getTaskNewDraft())).not.toBeNull();
+
+    addDatasetFiles([new File([JSON.stringify(RECORDS)], "b.json")]);
+    await finishAll(standIns);
+    expect(datasetParts(getTaskNewDraft())).toBeNull();
+  });
+});
+
 describe("buildTaskCreateForm", () => {
   it("puts the payload as JSON and each group's attachments in the order added", async () => {
     await fillDraft();
@@ -160,25 +265,30 @@ describe("buildTaskCreateForm", () => {
     const b = new File(["b"], "b.png");
     const c = new File(["c"], "c.md");
 
-    const body = buildTaskCreateForm(built, { annotator: [b, a], reviewer: [c] });
+    const body = buildTaskCreateForm(built, { annotator: [b, a], reviewer: [c] }, parts());
 
     expect(JSON.parse(payloadText(body))).toEqual(built);
     expect(body.annotatorAttachments).toEqual([b, a]);
     expect(body.reviewerAttachments).toEqual([c]);
+    expect(body.datasetFiles).toEqual(getTaskNewDraft().files.map((row) => row.file));
+    expect(body.reviewEvidence).toEqual([]);
   });
 
-  it("建立請求不帶資料集內容 (form half): no record value reaches the payload or the form", async () => {
+  it("紀錄的值只在來源檔裡: no record value reaches the payload or another part", async () => {
     await fillDraft();
     expect(JSON.stringify([...getTaskNewDraft().dataset.views.tableRows])).toContain(CANARY);
 
     const built = fields();
-    const body = buildTaskCreateForm(built, { annotator: [], reviewer: [] });
+    const body = buildTaskCreateForm(built, { annotator: [], reviewer: [] }, parts());
     const text = await formText(body);
 
     expect(JSON.stringify(built)).not.toContain(CANARY);
     expect(JSON.stringify(built)).not.toContain(SECRET);
     expect(text).not.toContain(CANARY);
     expect(text).not.toContain(SECRET);
+    expect(await Promise.all(parts().files.map((file) => file.text()))).toEqual([
+      JSON.stringify(RECORDS),
+    ]);
     expect(built.fieldRoles.gold_label).toBe("unused");
   });
 });

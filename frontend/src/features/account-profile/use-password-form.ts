@@ -109,7 +109,8 @@ function sectionFor(
 export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordForm {
   const { t } = useTranslation("profile");
   const queryClient = useQueryClient();
-  const mutation = useUpdateCurrentPassword();
+  // Not kept once it is answered: the request holds the typed passwords.
+  const mutation = useUpdateCurrentPassword({ mutation: { gcTime: 0 } });
   const reportAccessLoss = useReportAccessLoss();
   const [values, setValues] = useState<PasswordValues>(EMPTY);
   const [errors, setErrors] = useState<PasswordErrors>({});
@@ -169,6 +170,7 @@ export function usePasswordForm(hasPassword: boolean, notify: Notify): PasswordF
         onError,
         onSettled: () => {
           sending.current = false;
+          mutation.reset();
         },
       },
     );

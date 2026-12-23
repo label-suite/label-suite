@@ -1,0 +1,205 @@
+"""Reading one annotator's own part of a run (repository layer; B1, B5).
+
+Every statement asks for the assignments of given memberships, so no count, item or progress of
+anybody else leaves the database. No answer is selected and no whole record is read. What is
+excluded or was taken back is not part of a share; the states come from ``slot_states``.
+"""
+
+import uuid
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import ColumnElement, and_, case, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
+from app.modules.task.models import (
+    AnnotationRecord,
+    TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
+    TaskRunItem,
+)
+from app.modules.task.repository.slot_states import (
+    SLOT_STATE,
+    SlotState,
+    join_slot_state,
+    slot_state,
+)
+
+__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow"]
+
+
+@dataclass(frozen=True, slots=True)
+class RunPosition:
+    """A place in a run's list, from 1."""
+
+    run_id: uuid.UUID
+    position: int
+
+
+@dataclass(frozen=True, slots=True)
+class ShareItemRow:
+    """One item of a share.
+
+    Attributes:
+        item_id: The dataset item.
+        position: Its place in the run's list, from 1; the same for everybody.
+        state: ``submitted``, ``draft`` or ``pending``.
+        submitted_at: When it was submitted; ``None`` unless it was.
+    """
+
+    item_id: uuid.UUID
+    position: int
+    state: str
+    submitted_at: datetime | None
+
+
+def _of(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
+    """Return the conditions of the shares' slots.
+
+    Both columns are compared on their own, so that either database can use its index of the
+    run; a pair nobody asked for is dropped by the caller.
+    """
+    slot = TaskAnnotationAssignment
+    return (
+        slot.task_run_id.in_({share.run_id for share in shares}),
+        slot.assignee_membership_id.in_({share.membership_id for share in shares}),
+        TaskAnnotationExclusion.id.is_(None),
+    )
+
+
+def _listed() -> ColumnElement[bool]:
+    return and_(
+        TaskRunItem.task_run_id == TaskAnnotationAssignment.task_run_id,
+        TaskRunItem.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
+    )
+
+
+class AnnotatorShareRepository:
+    """Reads annotators' shares; never commits.
+
+    Args:
+        session: The async session of the current request.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def counts(
+        self, shares: Collection[ShareKey], today_from: datetime
+    ) -> Mapping[ShareKey, ShareCounts]:
+        """Count the items of every share by state, in one ``SELECT``.
+
+        Args:
+            shares: The shares; at least one.
+            today_from: From when on a submission counts as today's.
+
+        Returns:
+            The counts of the shares that have an item; the others are missing.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        today = case(
+            (
+                and_(
+                    AnnotationRecord.status == "submitted",
+                    AnnotationRecord.submitted_at >= today_from,
+                ),
+                1,
+            )
+        )
+        rows = await self._session.execute(
+            join_slot_state(
+                select(
+                    slot.assignee_membership_id,
+                    slot.task_run_id,
+                    slot_state(),
+                    func.count(),
+                    func.count(today),
+                    func.max(TaskRunItem.list_position),
+                )
+                .select_from(slot)
+                .join(TaskRunItem, _listed())
+            )
+            .where(*_of(shares))
+            .group_by(slot.assignee_membership_id, slot.task_run_id, SLOT_STATE)
+        )
+        found: dict[ShareKey, dict[str, StateCounts]] = {}
+        for membership_id, run_id, state, items, since, last in rows:
+            if membership_id is not None:
+                key = ShareKey(membership_id, run_id)
+                found.setdefault(key, {})[state] = StateCounts(items, since, last)
+        return {key: ShareCounts(**found[key]) for key in shares if key in found}
+
+    async def page(
+        self, share: ShareKey, state: SlotState | None, limit: int, offset: int
+    ) -> list[ShareItemRow]:
+        """Return one page of a share in list order.
+
+        The position is unique in a run, so the order never depends on anything else.
+
+        Args:
+            share: The share.
+            state: Only the items in this state, or ``None`` for all of them.
+            limit: The page size.
+            offset: How many matches to skip.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        places = (
+            select(slot.id, TaskRunItem.list_position)
+            .select_from(slot)
+            .join(TaskRunItem, _listed())
+        )
+        if state is None:
+            # The records are not needed to find the page, and reading all of them is slow.
+            places = places.outerjoin(
+                TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id
+            )
+        else:
+            places = join_slot_state(places).where(slot_state() == state)
+        page = (
+            places.where(*_of([share]))
+            .order_by(TaskRunItem.list_position)
+            .limit(limit)
+            .offset(offset)
+            .subquery("page")
+        )
+        rows = await self._session.execute(
+            join_slot_state(
+                select(
+                    slot.dataset_item_id,
+                    page.c.list_position,
+                    slot_state(),
+                    case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)),
+                )
+                .select_from(page)
+                .join(slot, slot.id == page.c.id)
+            ).order_by(page.c.list_position)
+        )
+        return [ShareItemRow(*row) for row in rows]
+
+    async def items_at(self, positions: Collection[RunPosition]) -> Mapping[RunPosition, uuid.UUID]:
+        """Return the item at each place, in one ``SELECT``; a place without one is missing.
+
+        Args:
+            positions: The places; at least one. The caller found them in its own shares.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        rows = await self._session.execute(
+            select(
+                TaskRunItem.task_run_id, TaskRunItem.list_position, TaskRunItem.dataset_item_id
+            ).where(
+                TaskRunItem.task_run_id.in_({place.run_id for place in positions}),
+                TaskRunItem.list_position.in_({place.position for place in positions}),
+            )
+        )
+        found = {RunPosition(run_id, position): item_id for run_id, position, item_id in rows}
+        return {place: found[place] for place in positions if place in found}

@@ -4,19 +4,15 @@
  * 「改了任務類型的儲存先在影響確認對話框確認」「儲存的結果在區塊內呈現並以錯誤代碼
  * 選文字」). MSW answers the writes and only drives the screen states.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskDetailData, TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
-import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
-import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
-import { TASK_ID, taskData } from "../../task-detail-fixtures.test-helper";
-import { SettingsContext } from "../settings-context";
-import { pruneSettingsEdits, settingsEditKey } from "../settings-edit-store";
+import { taskData } from "../../task-detail-fixtures.test-helper";
+import { pruneSettingsEdits } from "../settings-edit-store";
 import {
   REVISION,
   basicInfoHandler,
@@ -24,51 +20,11 @@ import {
   settingsData,
   settingsError,
 } from "../settings-fixtures.test-helper";
-import { SettingsLeaveDialog } from "../settings-leave-dialog";
-import { useSettingsLeave } from "../use-settings-leave";
-import { BasicInfoSection } from "./basic-info-section";
+import { classifyFile, jsonFile, renderBasics, roleSelect } from "./basic-info.test-helper";
 
-const KEY = settingsEditKey("tab-1", TASK_ID);
-
-interface HarnessProps {
-  task: TaskDetailData;
-  detail: TaskSettingsDetailData;
-  notify: () => void;
-  onAccessLoss: () => void;
-}
-
-function Harness({ task, detail, notify, onAccessLoss }: HarnessProps) {
-  const leave = useSettingsLeave(KEY);
-  return (
-    <SettingsContext
-      value={{
-        task,
-        detail,
-        options: OPTIONS_ZH,
-        editKey: KEY,
-        guardLeave: leave.guardLeave,
-        onAccessLoss,
-        notify,
-      }}
-    >
-      <BasicInfoSection />
-      <SettingsLeaveDialog {...leave.dialog} />
-    </SettingsContext>
-  );
-}
-
-function renderSection(
-  detail: TaskSettingsDetailData = settingsData(),
-  task: TaskDetailData = taskData(),
-) {
-  const notify = vi.fn();
-  const onAccessLoss = vi.fn();
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <Harness task={task} detail={detail} notify={notify} onAccessLoss={onAccessLoss} />
-    </QueryClientProvider>,
-  );
-  return { notify, onAccessLoss, user: userEvent.setup() };
+/** The section in view, its imported files read once 「編輯」 is pressed. */
+function renderSection(detail?: TaskSettingsDetailData, task?: TaskDetailData) {
+  return renderBasics({ detail, task });
 }
 
 function nameField(): HTMLElement {
@@ -77,6 +33,7 @@ function nameField(): HTMLElement {
 
 afterEach(() => {
   pruneSettingsEdits([]);
+  vi.unstubAllGlobals();
 });
 
 describe("BasicInfoSection", () => {
@@ -127,21 +84,6 @@ describe("BasicInfoSection", () => {
 
     await user.type(nameField(), "新");
     expect(screen.queryByText("請輸入任務名稱")).toBeNull();
-  });
-
-  it("清單標題那一欄的角色不能改成輸出: stopped with a line under the table", async () => {
-    const write = basicInfoHandler();
-    server.use(write.handler);
-    const { user } = renderSection(settingsData({ listTitle: "channel" }));
-
-    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "角色：channel" }), "output");
-    await user.click(screen.getByRole("button", { name: "儲存" }));
-
-    expect(
-      screen.getByText("清單標題使用的欄位「channel」不能改成 Output 或不使用"),
-    ).toBeInTheDocument();
-    expect(write.requests()).toHaveLength(0);
   });
 
   it("只改名稱不問 and 儲存成功回到檢視並通知", async () => {
@@ -319,19 +261,19 @@ describe("BasicInfoSection", () => {
 
   it("取消編輯會還原對話串設定: discard, then the stored mapping comes back", async () => {
     const thread = {
-      column: "turns",
+      column: "message",
       text: "utterance",
       speaker: null,
       turnId: null,
       replyTo: null,
     };
-    const { user } = renderSection(settingsData({ threadFields: thread }));
+    const { user, edit } = renderSection(settingsData({ threadFields: thread }));
 
-    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+    await edit();
     await user.click(screen.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" }));
     await user.click(screen.getByRole("button", { name: "取消" }));
     await user.click(await screen.findByRole("button", { name: "放棄變更" }));
-    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+    await edit();
 
     expect(screen.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" })).toBeChecked();
   });
@@ -358,5 +300,191 @@ describe("BasicInfoSection", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/** Two records with the imported columns and one that only the new file has. */
+const NEW_RECORDS = [
+  { id: "n-1", message: "新的第一則", channel: "app", intent: "", label: "CANARY-1" },
+  { id: "n-2", message: "新的第二則", channel: "web", intent: "", label: "CANARY-2" },
+];
+
+function remove(name: string): HTMLElement {
+  return screen.getByRole("button", { name: `移除「${name}」` });
+}
+
+describe("what has to be there before 「儲存」", () => {
+  it("[03-03-S95] 資料集至少要留一個: nothing sent, said below the upload area, which has the focus", async () => {
+    const write = basicInfoHandler();
+    server.use(write.handler);
+    const { user, edit } = renderBasics();
+    await edit();
+    await user.click(remove("complaints.json"));
+    await user.click(remove("refunds.json"));
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(screen.getByTestId("dataset-error")).toHaveTextContent("至少要有一個資料集。");
+    expect(screen.getByTestId("dataset-drop-zone")).toHaveFocus();
+    expect(screen.getByTestId("dataset-drop-zone")).toHaveClass("border-error");
+    expect(write.requests()).toHaveLength(0);
+  });
+
+  it("[03-03-S367] 換上的檔案要分類與審查才能儲存: the first problem on top and in its cell, which has the focus", async () => {
+    const write = basicInfoHandler();
+    server.use(write.handler);
+    const { user, edit, upload } = renderBasics();
+    await edit();
+    await user.click(remove("complaints.json"));
+    await user.click(remove("refunds.json"));
+    await upload(jsonFile("b.json", NEW_RECORDS));
+    await user.selectOptions(roleSelect("message"), "input");
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    const region = screen.getByRole("region", { name: "欄位分類" });
+    expect(within(region).getByTestId("step-one-banner")).toHaveTextContent(
+      "b.json 的「id」還沒有分類，請選擇可公開或受保護。",
+    );
+    const first = within(region).getByRole("combobox", { name: "id 的分類" });
+    expect(first).toHaveAccessibleDescription(/還沒有分類，請選擇可公開或受保護。/);
+    expect(first).toHaveFocus();
+    expect(write.requests()).toHaveLength(0);
+  });
+
+  it("goes to the file with the first problem when another one is shown", async () => {
+    const { user, edit, upload } = renderBasics();
+    await edit();
+    await upload(jsonFile("b.json", NEW_RECORDS), jsonFile("c.json", NEW_RECORDS));
+    await classifyFile(user, "b.json", NEW_RECORDS, { label: "answer" });
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("table", { name: "欄位分類：c.json" })).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "id 的分類" })).toHaveFocus();
+    });
+  });
+
+  it("已匯入的檔案不用重做: only the new file is listed, with every column of its own", async () => {
+    const { edit, upload } = renderBasics();
+    await edit();
+    expect(screen.queryByRole("region", { name: "欄位分類" })).toBeNull();
+
+    await upload(jsonFile("b.json", NEW_RECORDS));
+
+    const region = screen.getByRole("region", { name: "欄位分類" });
+    expect(region).toHaveTextContent("只有這次新增的檔案要分類與審查，已匯入的檔案不用重做。");
+    expect(region).not.toHaveTextContent("complaints.json");
+    expect(within(region).getByRole("combobox", { name: "label 的分類" })).toBeInTheDocument();
+    // The imported files may protect it, so the table of roles does not mention it.
+    expect(screen.queryByRole("combobox", { name: "角色：label" })).toBeNull();
+  });
+
+  it("用途衝突 tells to change the role above, not to go back a step", async () => {
+    const { user, edit, upload } = renderBasics();
+    await edit();
+    await upload(jsonFile("b.json", NEW_RECORDS));
+    await user.selectOptions(screen.getByRole("combobox", { name: "id 的分類" }), "other");
+
+    await user.selectOptions(roleSelect("id"), "evidence");
+
+    expect(
+      screen.getAllByText(
+        "「id」的用途是背景，不能受保護。請改成可公開，或在上方把用途改成不使用。",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe("a draft without a dataset", () => {
+  const stored = settingsData({
+    fieldRoles: { message: "input", source: "evidence" },
+    fieldOrder: ["message", "source"],
+  });
+
+  it("[03-03-S368] 沒有資料集的草稿可以補上: the note, the files, their classification, and nothing left to do", async () => {
+    const { user, edit, upload } = renderBasics({ detail: stored, dataset: [null] });
+    await edit();
+    expect(
+      screen.getByText("這個任務還沒有資料集。上傳檔案，再完成欄位分類與個資審查，就能補上。"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "欄位分類" })).toBeNull();
+
+    await upload(jsonFile("b.json", NEW_RECORDS));
+    await classifyFile(user, "b.json", NEW_RECORDS, { label: "answer" });
+
+    expect(screen.getByTestId("step-one-banner")).toBeEmptyDOMElement();
+  });
+
+  it("存過的用途保留新檔案有的, and says which one went", async () => {
+    const { edit, upload } = renderBasics({ detail: stored, dataset: [null] });
+    await edit();
+
+    await upload(jsonFile("b.json", NEW_RECORDS));
+
+    expect(roleSelect("message")).toHaveValue("input");
+    expect(
+      screen.getByText("新檔案沒有「source」，原本的用途已拿掉。其他欄位的用途都保留。"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "id 的分類" })).toHaveValue("");
+  });
+});
+
+describe("沒有匯入或檢視的權限時說明原因", () => {
+  const task = (cells: { canViewDataset: boolean }) => {
+    const data = taskData();
+    return { ...data, viewer: { ...data.viewer, ...cells, canReplaceDataset: false } };
+  };
+
+  it("不能匯入的負責人: sees the files, changes the name and saves", async () => {
+    const write = basicInfoHandler();
+    server.use(write.handler);
+    const { user, edit, notify } = renderBasics({ task: task({ canViewDataset: true }) });
+    await edit();
+    expect(screen.getAllByTestId("imported-file-row")).toHaveLength(2);
+    expect(screen.queryByTestId("dataset-drop-zone")).toBeNull();
+    expect(screen.getByText("你沒有匯入資料集的權限，不能追加或移除檔案。")).toBeInTheDocument();
+
+    await user.type(nameField(), "改");
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "success" }));
+    });
+  });
+
+  it("也不能檢視的負責人: the total and the stored columns; the dataset is never asked for", async () => {
+    const detail = settingsData({ totalItemCount: 1698, listTitle: "channel" });
+    const write = basicInfoHandler();
+    server.use(write.handler);
+    const { user, dataset } = renderBasics({ detail, task: task({ canViewDataset: false }) });
+    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+
+    expect(screen.getByText("你沒有查看資料集的權限。")).toBeInTheDocument();
+    expect(screen.getByText("1,698 筆")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "欄位預覽・指定欄位角色" });
+    expect(within(table).getAllByRole("combobox")).toHaveLength(3);
+    expect(dataset.requests()).toHaveLength(0);
+
+    await user.selectOptions(roleSelect("channel"), "output");
+    expect(screen.getByText("原本選定的欄位已不可用，清單標題已改回自動。")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    await waitFor(() => {
+      expect(write.requests()[0]?.body).toMatchObject({
+        listTitle: null,
+        fieldRoles: { message: "input", channel: "output", intent: "output" },
+      });
+    });
+  });
+
+  it("舊草稿又沒有匯入權限: 儲存 cannot be pressed, and why", async () => {
+    const { edit } = renderBasics({ dataset: [null], task: task({ canViewDataset: true }) });
+    await edit();
+
+    expect(screen.getByRole("button", { name: "儲存" })).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByText("這個任務要先有資料集才能儲存基本資料，請洽系統管理員。"),
+    ).toBeInTheDocument();
   });
 });

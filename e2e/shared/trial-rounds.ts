@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
  * published and sent back to draft, through the API with the project leader's
- * session, from a dataset the application's own import made (`addDataset`). Only
- * what nothing can do yet is written into the database by shared/task_db.py:
- * submitting and excluding work, ending a round with its IAA status (until #781),
- * and a pool the settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
+ * session, from a dataset the create request itself carried. Only what nothing
+ * can do yet is written into the database by shared/task_db.py: submitting and
+ * excluding work, ending a round with its IAA status (until #781), and a pool the
+ * settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -26,7 +26,7 @@ import {
   settingsApi,
   type TaskPayload,
 } from "./task-settings.ts";
-import { addDataset, runHelper, type TestTask } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 
 /** How far a finished round's IAA is; the values of `computed` are made up. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
@@ -199,9 +199,29 @@ export function finishRound(
   ]);
 }
 
-/** Submits the first `count` slots nobody submitted yet of the run the task is on now. */
-export function submitWork(taskId: string, count: number): void {
-  runHelper(["submit-work", "--task", taskId, "--count", String(count)]);
+/** Which slots {@link submitWork} writes and how. */
+export interface WorkOptions {
+  /** Only the slots this account holds; the first ones of anyone by default. */
+  member?: TestAccount;
+  /** `draft` stores them saved and not submitted; submitted by default. */
+  status?: "submitted" | "draft";
+  /** When they were saved or submitted, ISO 8601 with an offset; now by default. */
+  at?: string;
+  /** A mark written into the made-up answer, so it can be told from another person's. */
+  mark?: string;
+}
+
+/**
+ * Writes the first `count` slots nobody submitted yet of the run the task is on now, as
+ * made-up records (the answer is `{"made_up": true}`).
+ */
+export function submitWork(taskId: string, count: number, options: WorkOptions = {}): void {
+  const args = ["submit-work", "--task", taskId, "--count", String(count)];
+  if (options.member !== undefined) args.push("--member", options.member.email);
+  if (options.status !== undefined) args.push("--status", options.status);
+  if (options.at !== undefined) args.push("--at", options.at);
+  if (options.mark !== undefined) args.push("--mark", options.mark);
+  runHelper(args);
 }
 
 /** Excludes every slot nobody submitted of the run the task is on now. */
@@ -249,7 +269,6 @@ export async function createReadyTask(
   team: TeamOptions = {},
 ): Promise<TestTask> {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
-  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount);
   await addTeam(page, task.id, team);
   return task;
 }

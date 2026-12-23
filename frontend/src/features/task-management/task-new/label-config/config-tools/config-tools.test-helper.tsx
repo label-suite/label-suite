@@ -1,4 +1,4 @@
-/** Puts the real draft store on step two and renders the config tool card's host. */
+/** Puts the real draft store on the label settings and renders the config tool card's host. */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -12,7 +12,7 @@ import {
 import { OPTIONS_ZH } from "../../task-new-fixtures.test-helper";
 import { ConfigToolsHost } from "./config-tools-host.test-helper";
 
-/** Puts the store on step two with `keys` chosen and renders the host. */
+/** Puts the store on the label settings with `keys` chosen and renders the host. */
 export function renderConfigTools(
   keys: readonly string[],
   { inputType = "single_item", options = OPTIONS_ZH } = {},
@@ -21,7 +21,7 @@ export function renderConfigTools(
   setTaskNewOptions(options);
   setInputTypeKey(inputType);
   setOutputTypeKeys(keys);
-  setStep(2);
+  setStep("labelConfig");
   render(<ConfigToolsHost options={options} />);
   return {
     user: userEvent.setup(),

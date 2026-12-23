@@ -105,8 +105,9 @@ export interface WorkspaceTabsState {
   blockedIds: readonly string[];
   /**
    * Tabs this arrival just opened, whose page has not yet had a final result
-   * (profile-permission-narrowing design D11): the page may drop such a tab
-   * with `removeTab` when it cannot be entered. Runtime only; never stored.
+   * and which the user has not left since (profile-permission-narrowing design
+   * D11; workspace-tab-content design D5): the page may drop such a tab with
+   * `removeTab` when it cannot be entered. Runtime only; never stored.
    */
   freshIds: readonly string[];
 }

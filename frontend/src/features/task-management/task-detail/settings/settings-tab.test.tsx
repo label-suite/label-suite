@@ -28,6 +28,7 @@ import {
   settingsOptionsHandler,
   type SettingsAnswer,
 } from "./settings-fixtures.test-helper";
+import { storedDataset } from "./basic-info/basic-dataset";
 import { SettingsTab } from "./settings-tab";
 
 const KEY = settingsEditKey("tab-1", TASK_ID);
@@ -150,16 +151,14 @@ describe("SettingsTab", () => {
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       },
       draft: {
         name: "b",
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       },
       outcome: null,
     });

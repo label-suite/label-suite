@@ -39,7 +39,7 @@ export function receivePrefillAnswer(fileId: string, summary: PrefillFileSummary
   if (getTaskNewDraft().prefill.status === "unreadable") cancelPrefillJobs();
 }
 
-/** Cancels a prefill that is reading; the next entry into step two reads again. */
+/** Cancels a prefill that is reading; the next entry into the label settings reads again. */
 export function stopPrefill(): void {
   cancelPrefillJobs();
   store.update(resetPrefill);

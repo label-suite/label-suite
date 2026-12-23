@@ -17,6 +17,7 @@ import {
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import {
   basicInfoHandler,
+  datasetHandler,
   detailHandler,
   settingsData,
   settingsError,
@@ -159,7 +160,10 @@ describe("the settings tab in the shell", () => {
 
   it("goes to sign-in when the session is over at a save, instead of saying it failed", async () => {
     const user = userEvent.setup();
+    server.use(datasetHandler().handler);
     await rename(user, "改過的名稱");
+    // Without its dataset the basics are refused on the page and nothing is sent.
+    await screen.findByText("complaints.json");
     server.use(
       ...signedOutHandlers(),
       basicInfoHandler(settingsError(401, "AUTH_REQUIRED")).handler,

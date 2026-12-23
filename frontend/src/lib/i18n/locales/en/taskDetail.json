@@ -286,6 +286,20 @@
         "unchanged": "Guideline unchanged this round",
         "submit": "Create R{{n}}",
         "incomplete": "Revision note incomplete, cannot add trial round R{{n}}: {{fields}}"
+      },
+      "missingAnswers": {
+        "title_one": "{{n}} test set record has no ground truth, so the trial round can't be published.",
+        "title_other": "{{n}} test set records have no ground truth, so the trial round can't be published.",
+        "fix": "Add the answers to the source file, then go to Task basics in Settings, remove the original file and upload it again.",
+        "listedFirst_one": "This is the first {{n}}. Files are in the same order as in Task basics, and records are counted by their position in the file.",
+        "listedFirst_other": "These are the first {{n}}. Files are in the same order as in Task basics, and records are counted by their position in the file.",
+        "listedAll_one": "This is the {{n}} record. Files are in the same order as in Task basics, and records are counted by their position in the file.",
+        "listedAll_other": "These are the {{n}} records. Files are in the same order as in Task basics, and records are counted by their position in the file.",
+        "file": "File {{n}}",
+        "rows_one": "record {{rows}}",
+        "rows_other": "records {{rows}}",
+        "separator": ", ",
+        "annotator": "You are also an annotator on this task, so the records aren't listed."
       }
     },
     "lifecycle": {
@@ -347,8 +361,7 @@
       "taskType": "Categories: {{categories}}; Input type: {{inputType}}; Output types: {{outputTypes}}",
       "nameSeparator": ", ",
       "deletedUser": "Deleted user #{{code}}",
-      "datasetNote": "The dataset's file list, adding files and removing files will be available once dataset import opens.",
-      "fieldRolesNote": "The dataset isn't on the platform, so only column names and roles are listed.",
+      "datasetTotal": "{{n}} items",
       "fieldColumn": "Column",
       "fieldRole": "Role",
       "errors": {
@@ -356,8 +369,20 @@
         "selectionIncomplete": "Pick at least one category, input type and output type.",
         "datasetRequired": "Keep at least one dataset.",
         "inputCount_one": "Input type \"{{name}}\" requires exactly {{count}} Input field in field preview",
-        "inputCount_other": "Input type \"{{name}}\" requires exactly {{count}} Input fields in field preview",
-        "listTitleColumn": "The list title column \"{{column}}\" can't become Output or unused"
+        "inputCount_other": "Input type \"{{name}}\" requires exactly {{count}} Input fields in field preview"
+      },
+      "dataset": {
+        "imported": "Imported",
+        "newFile": "New file",
+        "none": "This task has no dataset yet. Upload the files and complete the classification and review to add one.",
+        "cannotImport": "You don't have permission to import datasets, so you can't add or remove files.",
+        "cannotSave": "This task needs a dataset before Task basics can be saved. Contact a system administrator.",
+        "cannotView": "You don't have permission to view the dataset.",
+        "loadFailed": "Couldn't load the imported files.",
+        "retry": "Retry",
+        "columnSeparator": "\", \"",
+        "lostRole": "The new files don't have \"{{column}}\", so its role was removed. The other roles are kept.",
+        "rolesReset": "The file was removed and the column roles were reset. Check them again."
       }
     },
     "labeling": {
@@ -372,14 +397,17 @@
       "tagSeparator": ", ",
       "yes": "Yes",
       "no": "No",
-      "previewNote": "The dataset isn't on the platform, so the preview uses sample text.",
       "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, also select {{source}} in Task basics.",
       "apply": "Apply",
       "applied": "Applied to Visual. Click Save to submit.",
       "uploaded": "Config loaded. Press Apply, then Save.",
       "templateLoaded": "Template loaded. Press Apply, then Save.",
       "unapplied": "The config has unapplied changes. Press Apply, then Save.",
-      "formatLocked": "The config has unapplied changes. Press Apply before switching formats."
+      "formatLocked": "The config has unapplied changes. Press Apply before switching formats.",
+      "preview": {
+        "none": "This task has no dataset yet, so the preview uses sample text.",
+        "failed": "Couldn't load the first record, so the preview uses sample text."
+      }
     },
     "selectionPlace": "Task basics",
     "leave": {
@@ -415,7 +443,10 @@
       "failed": "Save failed and no changes took effect. Your edits are still here; press Save again.",
       "notDraft": "The task is no longer a draft, so this section can't be edited and these changes were not saved.",
       "conflict": "This section was updated while you were editing, so your changes were not saved. Press Cancel to discard them, then edit again.",
-      "tooLarge": "The settings are too large to save. Reduce the content, then press Save again."
+      "tooLarge": "The settings are too large to save. Reduce the content, then press Save again.",
+      "leftDraft": "The task is no longer a draft, so it can't be edited. The saved settings are shown here.",
+      "unknown": "We haven't received the result of the save yet. The platform may still be working on it. Press Save again in a moment to check.",
+      "unreadable": "We didn't get the result and couldn't read the current settings. Check your connection, then press Save again."
     },
     "guideline": {
       "rows": {
@@ -537,11 +568,6 @@
       "duplicate": "This email is already invited or added as {{role}}.",
       "notSent": "The invitation was not sent. Please try again later.",
       "unavailable": "This platform has no mail service set up, so invitations cannot be sent. Search to add members who already have an account."
-    },
-    "roles": {
-      "project_leader": "Project leader",
-      "reviewer": "Reviewer",
-      "annotator": "Annotator"
     },
     "statuses": {
       "active": "Active",

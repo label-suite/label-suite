@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { openOrSwitch } from "./open-tab";
 import {
+  ITEM_WORKSPACE,
   PLAIN,
   TASK_DETAIL,
   TASK_NEW,
@@ -17,6 +18,7 @@ import {
   closedUrls,
   context,
   ids,
+  itemUrl,
   plainTabs,
   stateOf,
   tab,
@@ -219,13 +221,14 @@ describe("openOrSwitch", () => {
       },
     };
     let state = stateOf([], null);
+    const shared = context();
     for (const url of ["/new-kind/T-1?mode=first", "/new-kind/T-1?mode=second"]) {
-      state = openOrSwitch(state, arrival(url, review, { taskId: "T-1" }), context()).state;
+      state = openOrSwitch(state, arrival(url, review, { taskId: "T-1" }), shared).state;
     }
     const third = openOrSwitch(
       state,
       arrival("/new-kind/T-1?mode=first", review, { taskId: "T-1" }),
-      context(),
+      shared,
     );
 
     expect(third.type).toBe("switched");
@@ -234,5 +237,88 @@ describe("openOrSwitch", () => {
       { chipKey: "test:chip.second" },
     ]);
     expect(PLAIN.kind).not.toBe(review.kind);
+  });
+});
+
+describe("openOrSwitch to an open page told apart by named params", () => {
+  /** The list active, and the annotator's workspace on item 2 behind it. */
+  function listAndWorkspace(scrollY = 0) {
+    const workspace = tab("W", itemUrl("2"), {
+      declaration: ITEM_WORKSPACE,
+      taskId: "T-1",
+      taskName: "新聞情緒標記",
+      unsaved: true,
+      scrollY,
+    });
+    const review = tab("R", itemUrl("3", "T-1", "reviewer"), {
+      declaration: ITEM_WORKSPACE,
+      taskId: "T-1",
+    });
+    return stateOf([tab("L", "/p/list"), workspace, review], "L");
+  }
+
+  it("從清單點另一筆: the tab takes the address that was clicked and keeps its name and flag", () => {
+    const state = listAndWorkspace();
+
+    const outcome = openOrSwitch(state, arrival(itemUrl("5"), ITEM_WORKSPACE), context(8000));
+
+    expect(outcome).toMatchObject({ type: "switched", tabId: "W", navigateTo: null });
+    expect(ids(outcome.state)).toEqual(["L", "W", "R"]);
+    expect(outcome.state.activeId).toBe("W");
+    expect(outcome.state.tabs[1]).toMatchObject({
+      url: itemUrl("5"),
+      taskId: "T-1",
+      taskName: "新聞情緒標記",
+      unsaved: true,
+      lastActiveAt: 8000,
+    });
+    expect(outcome.state.tabs[2]).toEqual(state.tabs[2]);
+  });
+
+  it("takes the display of the address that was clicked, such as a chip from the default mode", () => {
+    const outcome = openOrSwitch(
+      listAndWorkspace(),
+      arrival("/item?task_id=T-1&sample_id=5", ITEM_WORKSPACE),
+      context(),
+    );
+
+    expect(outcome.state.tabs[1]?.url).toBe("/item?task_id=T-1&sample_id=5");
+    expect(outcome.state.tabs[1]?.display.title).toMatchObject({
+      chipKey: "workspaceTabs.chip.annotate",
+    });
+    expect(outcome.state.tabs).toHaveLength(3);
+  });
+
+  it("starts another item at the top, and keeps the position of the same address", () => {
+    const other = openOrSwitch(
+      listAndWorkspace(600),
+      arrival(itemUrl("5"), ITEM_WORKSPACE),
+      context(),
+    );
+    const same = openOrSwitch(
+      listAndWorkspace(600),
+      arrival(itemUrl("2"), ITEM_WORKSPACE),
+      context(),
+    );
+
+    expect(other.state.tabs[1]?.scrollY).toBe(0);
+    expect(same.state.tabs[1]?.scrollY).toBe(600);
+  });
+
+  it("開滿未儲存的頁籤時仍點得到另一筆", () => {
+    const tabs = [
+      tab("W", itemUrl("2"), { declaration: ITEM_WORKSPACE }),
+      ...plainTabs("A", "B", "C", "D", "E", "F", "G"),
+    ].map((each) => ({ ...each, unsaved: true }));
+
+    const outcome = openOrSwitch(
+      stateOf(tabs, "G"),
+      arrival(itemUrl("5"), ITEM_WORKSPACE),
+      context(),
+    );
+
+    expect(outcome.type).toBe("switched");
+    expect(outcome.state.tabs).toHaveLength(8);
+    expect(outcome.state.tabs[0]).toMatchObject({ id: "W", url: itemUrl("5"), unsaved: true });
   });
 });

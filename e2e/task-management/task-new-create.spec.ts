@@ -1,13 +1,14 @@
 /**
- * New Task's steps three and four, creating the task, F5 and leaving
+ * New Task's startup settings and the guidelines, creating the task, F5 and leaving
  * (task-new-create tasks 8.1; spec task-creation 「建立時一次完成四件事並建出草稿」
  * 「建立成功後前往任務詳情並清掉暫存」「重新整理後還原到原本那一步」「按 F5 或關閉
  * 瀏覽器分頁時由瀏覽器先問」「建立的請求與回應碰不到答案」「深色模式、減少動畫與
- * 手機」, and #759's leave journeys again from steps three and four). Datasets
+ * 手機」, and #759's leave journeys again from the startup settings and the guidelines). Datasets
  * and attachments are built in memory; every value is synthetic.
  */
 import type { Locator, Page, Request } from "@playwright/test";
 
+import { lowContrast } from "../shared/contrast.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
 import { recordsUpload, type UploadPayload } from "../shared/fixtures/task-new-datasets.ts";
@@ -31,14 +32,21 @@ import {
   nameField,
   newTaskTab,
   openNew,
+  toLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
+import {
+  TAB_ID_KEY,
+  answerUnload,
+  browserStorage,
+  savedRecords,
+  saveHolds,
+} from "../shared/task-new-storage.ts";
 
 test.describe.configure({ timeout: 120_000 });
 
 const PDF = Buffer.from("%PDF-1.4\n% synthetic guideline\n");
 const CREATED = "任務建立成功，正在前往任務詳情…";
-const TAB_ID_KEY = "labelSuite.taskNew.tabId";
 
 type Viewport = typeof DESKTOP;
 
@@ -49,8 +57,8 @@ async function arrive(page: Page, name: string, viewport: Viewport = DESKTOP): P
   await openNew(page);
 }
 
-/** Step one with `file`, the chosen output types and 單一項目; then on to step three. */
-async function reachStepThree(
+/** Step one with `file`, the chosen output types and 單一項目; then on to the startup settings. */
+async function reachStartup(
   page: Page,
   file: UploadPayload = recordsUpload(100),
   generation = false,
@@ -65,8 +73,7 @@ async function reachStepThree(
     await page.getByRole("checkbox", { name: "自由文字" }).click();
   }
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+  await toLabelConfig(page);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
 }
@@ -90,8 +97,8 @@ async function attach(
   await group(page, name).locator('input[type="file"]').setInputFiles(files);
 }
 
-/** Steps three and four filled: the count `samples`, a guideline and guide.pdf. */
-async function reachStepFour(page: Page, samples = "7"): Promise<void> {
+/** The startup settings and the guidelines filled: the count `samples`, a guideline and guide.pdf. */
+async function reachGuidelines(page: Page, samples = "7"): Promise<void> {
   await count(page).fill(samples);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "標記說明" })).toBeVisible();
@@ -100,84 +107,6 @@ async function reachStepFour(page: Page, samples = "7"): Promise<void> {
     { name: "guide.pdf", mimeType: "application/pdf", buffer: PDF },
   ]);
   await expect(group(page, "提供給標記員").getByText("guide.pdf")).toBeVisible();
-}
-
-/** Waits until the reload save, written 300 ms after the last change, holds `text`. */
-async function saveHolds(page: Page, text: string): Promise<void> {
-  await expect.poll(() => browserStorage(page)).toContain(text);
-}
-
-/** Every value of this tab's sessionStorage and of every IndexedDB store, as one text. */
-async function browserStorage(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const dump = (name: string) =>
-      new Promise<string[]>((resolve, reject) => {
-        const opening = indexedDB.open(name);
-        opening.onerror = () => {
-          reject(opening.error ?? new Error(`cannot open ${name}`));
-        };
-        opening.onsuccess = () => {
-          const db = opening.result;
-          const stores = Array.from(db.objectStoreNames);
-          if (stores.length === 0) {
-            db.close();
-            resolve([]);
-            return;
-          }
-          const transaction = db.transaction(stores, "readonly");
-          const values: string[] = [];
-          for (const store of stores) {
-            const all = transaction.objectStore(store).getAll();
-            all.onsuccess = () => {
-              values.push(JSON.stringify(all.result));
-            };
-          }
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(values);
-          };
-          transaction.onerror = () => {
-            reject(transaction.error ?? new Error(`cannot read ${name}`));
-          };
-        };
-      });
-    const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
-    const contents = await Promise.all(
-      databases.flatMap((database) => (database.name === undefined ? [] : [dump(database.name)])),
-    );
-    return [JSON.stringify({ ...window.sessionStorage }), ...contents.flat()].join("\n");
-  });
-}
-
-/** How many records the reload database holds; 0 when it does not exist. */
-async function savedRecords(page: Page): Promise<number> {
-  return page.evaluate(async () => {
-    const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
-    if (!databases.some((database) => database.name === "label-suite-task-new")) return 0;
-    return new Promise<number>((resolve, reject) => {
-      const opening = indexedDB.open("label-suite-task-new");
-      opening.onerror = () => {
-        reject(opening.error ?? new Error("cannot open"));
-      };
-      opening.onsuccess = () => {
-        const db = opening.result;
-        const stores = Array.from(db.objectStoreNames);
-        if (stores.length === 0) {
-          db.close();
-          resolve(0);
-          return;
-        }
-        const counting = db
-          .transaction(stores, "readonly")
-          .objectStore(stores[0] ?? "")
-          .count();
-        counting.onsuccess = () => {
-          db.close();
-          resolve(counting.result);
-        };
-      };
-    });
-  });
 }
 
 /** Records every create request the page sends. */
@@ -191,82 +120,19 @@ function createRequests(page: Page): Request[] {
   return sent;
 }
 
-/** Answers every `beforeunload` question with continue and records that one was asked. */
-function answerUnload(page: Page): { asked: () => number } {
-  let asked = 0;
-  page.on("dialog", (dialog) => {
-    if (dialog.type() === "beforeunload") asked += 1;
-    void dialog.accept();
-  });
-  return { asked: () => asked };
-}
-
-/** The text elements of the main area whose contrast is under WCAG AA. */
-async function lowContrast(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const parse = (value: string): [number, number, number, number] | null => {
-      const match = /^rgba?\(([^)]+)\)$/.exec(value);
-      if (match === null) return null;
-      const parts = (match[1] ?? "")
-        .split(/[\s,/]+/)
-        .filter(Boolean)
-        .map(Number);
-      const [r = 0, g = 0, b = 0, a = 1] = parts;
-      return [r, g, b, a];
-    };
-    const luminance = ([r, g, b]: [number, number, number, number]) => {
-      const channel = (c: number) => {
-        const v = c / 255;
-        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-      };
-      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-    };
-    const background = (element: Element | null): [number, number, number, number] | null => {
-      for (let current = element; current !== null; current = current.parentElement) {
-        const color = parse(getComputedStyle(current).backgroundColor);
-        if (color === null) return null;
-        if (color[3] >= 1) return color;
-      }
-      return parse(getComputedStyle(document.body).backgroundColor);
-    };
-    const failures: string[] = [];
-    const main = document.querySelector("main") ?? document.body;
-    for (const element of Array.from(main.querySelectorAll<HTMLElement>("*"))) {
-      const ownText = Array.from(element.childNodes)
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .map((node) => node.textContent ?? "")
-        .join("")
-        .trim();
-      if (ownText === "" || element.closest("[aria-disabled='true'],:disabled") !== null) continue;
-      const style = getComputedStyle(element);
-      if (style.visibility === "hidden" || element.getClientRects().length === 0) continue;
-      const fg = parse(style.color);
-      const bg = background(element);
-      if (fg === null || bg === null) continue;
-      const [l1, l2] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
-      const ratio = ((l1 ?? 0) + 0.05) / ((l2 ?? 0) + 0.05);
-      const size = Number.parseFloat(style.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5))
-        failures.push(`${ownText.slice(0, 20)} ${ratio.toFixed(2)} ${element.tagName}`);
-    }
-    return failures;
-  });
-}
-
 test.describe("建立任務", () => {
   test("主要旅程: prefill 18, count 7, isolation off, a guideline with guide.pdf; created, listed, and New Task blank again", async ({
     page,
   }) => {
     const sent = createRequests(page);
     await arrive(page, "建立任務旅程");
-    await reachStepThree(page, recordsUpload(100), true, "建立旅程任務");
+    await reachStartup(page, recordsUpload(100), true, "建立旅程任務");
 
     await expect(count(page)).toHaveValue("18");
     await count(page).fill("7");
     await page.getByRole("switch", { name: "資料隔離" }).click();
     await expect(page.getByRole("switch", { name: "資料隔離" })).not.toBeChecked();
-    await reachStepFour(page);
+    await reachGuidelines(page);
     expect(sent).toHaveLength(0);
 
     await action(page, "建立任務").click();
@@ -289,37 +155,37 @@ test.describe("建立任務", () => {
     await expect(fileRows(page)).toHaveCount(0);
   });
 
-  test("舊表單照常建立: the task is created and its overview has no total and cannot publish", async ({
+  test("資料集和任務一起建立: the overview has the total the platform counted", async ({
     page,
   }) => {
-    await arrive(page, "舊表單建立旅程");
-    await reachStepThree(page, recordsUpload(10), false, "舊表單任務");
-    await reachStepFour(page, "1");
+    await arrive(page, "帶資料集建立旅程");
+    await reachStartup(page, recordsUpload(10), false, "帶資料集的任務");
+    await reachGuidelines(page, "1");
 
     await action(page, "建立任務").click();
 
     await expect(toast(page)).toContainText(CREATED);
     await expect(page).toHaveURL(/\/task-management\/task-detail\?task_id=[0-9a-f-]{36}$/);
-    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 —");
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 10 筆");
     await expect(page.getByTestId("overview-metrics").locator("strong")).toHaveText([
       "—",
       "—",
-      "—",
-      "—",
+      "0 / 10",
+      "10",
     ]);
     const publish = page.getByTestId("next-step-card").getByRole("button", {
       name: "新增試標回合 R1",
     });
     await expect(publish).toBeDisabled();
-    await expect(publish).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+    await expect(publish).not.toHaveAccessibleDescription(/資料集/);
   });
 
   test("[03-02-S210] 建立成功後暫存清掉: New Task again is blank and the browser tab holds no save", async ({
     page,
   }) => {
     await arrive(page, "建立後清掉旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
     await saveHolds(page, "guide.pdf");
     expect(await savedRecords(page)).toBeGreaterThan(0);
 
@@ -334,7 +200,7 @@ test.describe("建立任務", () => {
     expect(await page.evaluate((key) => window.sessionStorage.getItem(key), TAB_ID_KEY)).toBeNull();
   });
 
-  test("建立請求不帶資料集內容, and nothing is sent before Create task", async ({ page }) => {
+  test("紀錄的值只在來源檔裡, and nothing is sent before Create task", async ({ page }) => {
     // Playwright does not expose a multipart body with files, so the page's own fetch records the parts.
     await page.addInitScript(() => {
       const parts: string[] = [];
@@ -346,7 +212,8 @@ test.describe("建立任務", () => {
           const body = init?.body;
           if (body instanceof FormData) {
             for (const [name, value] of body.entries()) {
-              parts.push(`${name}=${typeof value === "string" ? value : await value.text()}`);
+              if (name === "datasetFiles") parts.push(`${name}=${(value as File).name}`);
+              else parts.push(`${name}=${typeof value === "string" ? value : await value.text()}`);
             }
           }
           return original(input, init);
@@ -358,9 +225,9 @@ test.describe("建立任務", () => {
     page.on("request", (request) => {
       if (new URL(request.url()).pathname.startsWith("/api/")) api.push(request);
     });
-    await arrive(page, "請求不帶資料旅程");
-    await reachStepThree(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
-    await reachStepFour(page, "1");
+    await arrive(page, "請求內容旅程");
+    await reachStartup(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
+    await reachGuidelines(page, "1");
     for (const request of api) expect(request.postData() ?? "").not.toContain("GOLD-CANARY-5521");
     expect(sent).toHaveLength(0);
 
@@ -372,6 +239,7 @@ test.describe("建立任務", () => {
       const parts: unknown = Reflect.get(window, "__createParts");
       return Array.isArray(parts) ? parts.map(String).join("\n") : "";
     });
+    expect(body).toContain("datasetFiles=");
     expect(body).toContain("payload=");
     expect(body).not.toContain("GOLD-CANARY-5521");
     expect(body).not.toContain("範例文字");
@@ -381,7 +249,7 @@ test.describe("建立任務", () => {
 
   test("附件被擋下的通知: each file kept out is on its own line", async ({ page }) => {
     await arrive(page, "附件擋下旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await count(page).fill("1");
     await action(page, "下一步").click();
 
@@ -415,12 +283,12 @@ test.describe("建立任務", () => {
 });
 
 test.describe("F5 與關閉瀏覽器分頁", () => {
-  test("[03-02-S68] 重新整理後還原到原本那一步: step three with its count, and step one filled again", async ({
+  test("[03-02-S68] 重新整理後還原到原本那一步: the startup settings with its count, and step one filled again", async ({
     page,
     context,
   }) => {
     await arrive(page, "重新整理旅程");
-    await reachStepThree(page, recordsUpload(100));
+    await reachStartup(page, recordsUpload(100));
     await count(page).fill("13");
     await saveHolds(page, '"samplingRaw":"13"');
     const asked = answerUnload(page);
@@ -430,6 +298,7 @@ test.describe("F5 與關閉瀏覽器分頁", () => {
     await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
     await expect(count(page)).toHaveValue("13");
     expect(asked.asked()).toBe(1);
+    await action(page, "上一步").click();
     await action(page, "上一步").click();
     await action(page, "上一步").click();
     await expect(nameField(page)).toHaveValue("情感分類");
@@ -449,10 +318,10 @@ test.describe("F5 與關閉瀏覽器分頁", () => {
     await expect(fileRows(other)).toHaveCount(0);
   });
 
-  test("第四步的內容也還原: the guideline, guide.pdf and the step", async ({ page }) => {
-    await arrive(page, "第四步還原旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+  test("標記說明的內容也還原: the guideline, guide.pdf and the step", async ({ page }) => {
+    await arrive(page, "標記說明還原旅程");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
     await saveHolds(page, "guide.pdf");
     answerUnload(page);
 
@@ -492,10 +361,10 @@ test.describe("F5 與關閉瀏覽器分頁", () => {
   });
 });
 
-test.describe("#759 的離開與切換，從第三、四步再走一次", () => {
-  test("[03-02-S63] 再點新增任務切回既有頁籤 from step three", async ({ page }) => {
+test.describe("#759 的離開與切換，從啟動設定與標記說明再走一次", () => {
+  test("[03-02-S63] 再點新增任務切回既有頁籤 from the startup settings", async ({ page }) => {
     await arrive(page, "切回旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await mainNav(page).getByRole("link", { name: "儀表板" }).click();
     await mainNav(page).getByRole("link", { name: "任務管理" }).click();
     await expect(page).toHaveURL(pathIs(LIST_PATH));
@@ -506,10 +375,10 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     await expect(tabBar(page).getByRole("tab", { name: "新增任務" })).toHaveCount(1);
   });
 
-  test("[03-02-S64] 選繼續編輯就留在原處 on step four", async ({ page }) => {
+  test("[03-02-S64] 選繼續編輯就留在原處 on the guidelines", async ({ page }) => {
     await arrive(page, "繼續編輯旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
 
     await action(page, "取消").click();
     await page
@@ -521,9 +390,9 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     await expect(page.getByRole("textbox", { name: "標記說明內容" })).toHaveValue("先讀完整句");
   });
 
-  test("[03-02-S66] 點側欄切頁籤不跳確認 from step three", async ({ page }) => {
+  test("[03-02-S66] 點側欄切頁籤不跳確認 from the startup settings", async ({ page }) => {
     await arrive(page, "側欄切換旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
 
     await mainNav(page).getByRole("link", { name: "儀表板" }).click();
 
@@ -532,10 +401,10 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     await expect(newTaskTab(page)).toHaveCount(1);
   });
 
-  test("[03-02-S67] 關閉頁籤也會先確認 on step four", async ({ page }) => {
+  test("[03-02-S67] 關閉頁籤也會先確認 on the guidelines", async ({ page }) => {
     await arrive(page, "關頁籤旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
 
     await tabBar(page).getByRole("button", { name: "關閉 新增任務" }).click();
 
@@ -546,8 +415,8 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     page,
   }) => {
     await arrive(page, "離開清掉旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
     await saveHolds(page, "guide.pdf");
     expect(await savedRecords(page)).toBeGreaterThan(0);
 
@@ -569,7 +438,7 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     page,
   }) => {
     await arrive(page, "登出清掉旅程");
-    await reachStepThree(
+    await reachStartup(
       page,
       recordsUpload(10, { note: "PRIVATE-NOTE-4471" }),
       false,
@@ -589,11 +458,11 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
 
 test.describe("視窗、深色模式與減少動畫", () => {
   for (const viewport of [DESKTOP, PHONE]) {
-    test(`[03-02-S213] ${String(viewport.width)}: steps three and four fit and their messages show`, async ({
+    test(`[03-02-S213] ${String(viewport.width)}: the startup settings and the guidelines fit and their messages show`, async ({
       page,
     }) => {
       await arrive(page, `手機旅程${String(viewport.width)}`, viewport);
-      await reachStepThree(page, recordsUpload(10));
+      await reachStartup(page, recordsUpload(10));
 
       await count(page).fill("0");
       await expect(page.getByTestId("sampling-error")).toBeVisible();
@@ -608,7 +477,7 @@ test.describe("視窗、深色模式與減少動畫", () => {
     });
   }
 
-  test("[03-02-S211] 深色模式下四步都看得清楚: no text under WCAG AA contrast on any step", async ({
+  test("[03-02-S211] 深色模式下五步都看得清楚: no text under WCAG AA contrast on any step", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -616,7 +485,7 @@ test.describe("視窗、深色模式與減少動畫", () => {
     });
     await arrive(page, "深色模式旅程");
     await expect.poll(() => lowContrast(page)).toEqual([]);
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await expect.poll(() => lowContrast(page)).toEqual([]);
     await count(page).fill("1");
     await action(page, "下一步").click();
@@ -625,6 +494,9 @@ test.describe("視窗、深色模式與減少動畫", () => {
     await action(page, "上一步").click();
     await action(page, "上一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+    await expect.poll(() => lowContrast(page)).toEqual([]);
+    await action(page, "上一步").click();
+    await expect(page.getByRole("heading", { level: 2, name: "欄位分類" })).toBeVisible();
     await expect.poll(() => lowContrast(page)).toEqual([]);
   });
 
@@ -646,7 +518,7 @@ test.describe("視窗、深色模式與減少動畫", () => {
       });
     });
     await arrive(page, "減少動畫旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await count(page).fill("1");
     await action(page, "下一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "標記說明" })).toBeVisible();
