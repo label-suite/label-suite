@@ -107,7 +107,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 - [x] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限。`task-list-area.ts` 用 `useKeepsOldRows`（3.2）：不能留時畫骨架，只有真的回來的答案才能說空的；測試同檔「清除篩選時不先說尚無任務」（回應延遲，用觀察器確認從頭到尾沒出現）「沒有結果之後換關鍵字」「載入失敗之後換條件」 [@frontend-developer]
 - [x] 9.3 `use-user-list.ts`：只有真的回來的答案才導回第一頁或說「找不到」；用 `useKeepsOldRows`（3.2），不能留時畫骨架。測試 `user-list-conditions.test.tsx`「頁次超過時打字仍等停頓」「沒有結果之後換條件」「載入失敗之後換條件」；5.2 的「清除篩選後的焦點」在骨架期間按鈕不見之後仍要過 [@frontend-developer]
 - [x] 9.4 `lib/list-focus.ts` 檔頭說頁面會拿下再放回的兩句改成現況，程式不改 [@frontend-developer]
-- [ ] 9.5 `frontend-routes.mdx`：§頁面與功能元件、§目錄 照 sd §常駐文件異動 改，§路由 對照程式，§決策紀錄 那一列由「規劃」改成已落地；#1385 與 #778 加的列都留。驗證：`pnpm check:specs`、`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
+- [x] 9.5 `frontend-routes.mdx`：§頁面與功能元件、§目錄 照 sd §常駐文件異動 改，§路由 對照程式，§決策紀錄 那一列由「規劃」改成已落地；#1385 與 #778 加的列都留。驗證：`pnpm check:specs`；文件站的建置由 CI 跑（在 worktree 裡建會污染共用的快取） [@frontend-developer]
 - [ ] 9.6 完整檢查：「前端檢查」、`pnpm format:check`、`pnpm check:specs`、`pnpm exec openspec validate list-page-stays-mounted --strict`、`pnpm --filter e2e exec playwright test app-shell task-management annotation admin`；`git diff --name-only origin/main...HEAD` 沒有上表的檔案。回報通過與略過的數目；CI 要跑過這四個資料夾的旅程 [@frontend-developer]
 
 ## 交給驗收
