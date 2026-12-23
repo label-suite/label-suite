@@ -6,10 +6,12 @@
  * reason to touch the text, which may have grown since. Any other change of
  * the keyword (going back, another link) replaces the text.
  *
- * While an input method is choosing a word, the letters in the box may not be
- * the word yet ({@link isWordAsTyped}): then nothing changes them, they are not
- * applied, and any other write carries the last text that could be. The pause
- * starts when the word is chosen.
+ * While an input method has a word open, whatever it is made of, this hook does
+ * not change the text: that would end the word and lose letters. A keyword from
+ * outside is shown when the word closes, unless the person went on typing. Apart
+ * from that, the letters may not be the word yet ({@link isWordAsTyped}): then
+ * they are not applied, any other write carries the last text that could be, and
+ * the pause starts when the word is chosen.
  */
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
@@ -71,15 +73,25 @@ export interface KeywordBox {
   noteWrite: (keyword?: string) => void;
 }
 
+/** A word an input method has open. */
+interface OpenWord {
+  /** The text from before it. */
+  before: string;
+  /** The keyword to write while the word itself cannot be applied; null when it can. */
+  settled: string | null;
+  /** The text when a keyword from outside came that the box does not show yet; else null. */
+  missed: string | null;
+}
+
 /** Holds the search box's text and applies it after {@link SEARCH_DELAY_MS} without typing. */
 export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions): KeywordBox {
   const [text, setText] = useState(applied);
   const [seen, setSeen] = useState(applied);
   // The keyword of our own write that the URL does not show yet.
   const [written, setWritten] = useState<string | null>(null);
-  // The last text that could be applied, while a word is still to be chosen; else null.
-  const [settled, setSettled] = useState<string | null>(null);
-  const waiting = settled !== null;
+  const [open, setOpen] = useState<OpenWord | null>(null);
+  const settled = open?.settled ?? null;
+  const composing = open !== null;
   const keyword = (settled ?? text).trim().slice(0, maxLength).trim();
 
   // Adjusted while rendering (React's "adjust state on a prop change"), so no
@@ -88,8 +100,8 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
     setSeen(applied);
     setWritten(null);
     if (applied !== written && applied !== keyword) {
-      if (waiting) setSettled(applied);
-      else setText(applied);
+      if (open === null) setText(applied);
+      else setOpen({ ...open, settled: applied, missed: text });
     }
   }
 
@@ -99,7 +111,14 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
       // leave a mark that a later change from outside could match.
       setWritten(next === applied ? null : next);
       // Clearing the filters drops the text from before the open word as well.
-      setSettled((current) => (current === null ? null : next));
+      setOpen(
+        (word) =>
+          word && {
+            ...word,
+            settled: word.settled === null ? null : next,
+            missed: next === applied ? word.missed : null,
+          },
+      );
     },
     [keyword, applied],
   );
@@ -109,29 +128,39 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
     apply(keyword);
   });
   useEffect(() => {
-    if (waiting || keyword === applied) return;
+    if (settled !== null || keyword === applied) return;
     const timer = window.setTimeout(() => {
       applyPaused();
     }, SEARCH_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [waiting, keyword, applied]);
+  }, [settled, keyword, applied]);
 
   const composition = useMemo<KeywordComposition>(
     () => ({
       onCompositionStart: () => {
-        setSettled(text);
+        setOpen({ before: text, settled: text, missed: null });
       },
       onCompositionUpdate: ({ data }) => {
-        setSettled((current) => (isWordAsTyped(data) ? null : (current ?? text)));
+        setOpen((word) => {
+          const {
+            before,
+            settled: held,
+            missed,
+          } = word ?? { before: text, settled: null, missed: null };
+          // An emptied word is given up: it does not write over what came from outside.
+          const applies = isWordAsTyped(data) && (data !== "" || missed === null);
+          return { before, settled: applies ? null : (held ?? text), missed };
+        });
       },
-      onCompositionEnd: (event) => {
-        setSettled(null);
-        setText(event.currentTarget.value.slice(0, maxLength));
+      onCompositionEnd: ({ currentTarget: { value } }) => {
+        const untouched = open !== null && (value === open.missed || value === open.before);
+        setText(open?.missed != null && untouched ? applied : value.slice(0, maxLength));
+        setOpen(null);
       },
     }),
-    [text, maxLength],
+    [text, open, applied, maxLength],
   );
 
   return {
@@ -139,9 +168,9 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
     setText: useCallback(
       (next: string) => {
         // Cutting an open word would end the input method's choice.
-        setText(waiting ? next : next.slice(0, maxLength));
+        setText(composing ? next : next.slice(0, maxLength));
       },
-      [waiting, maxLength],
+      [composing, maxLength],
     ),
     composition,
     keyword,

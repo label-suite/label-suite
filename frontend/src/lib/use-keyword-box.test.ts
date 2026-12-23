@@ -333,3 +333,86 @@ describe("useKeywordBox with a word that is open but already what it says", () =
     expect(box().text).toBe("台a");
   });
 });
+
+describe("useKeywordBox with a word open while something else would change the text", () => {
+  it.each([
+    ["apple", "apples"],
+    ["한", "한국"],
+    ["ㄊㄞ", "台"],
+  ])(
+    "leaves an open %s alone when the address changes from outside, and what follows wins",
+    (word, next) => {
+      const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+      compose();
+      open(word, word);
+      arrive("other");
+      expect(box()).toMatchObject({ text: word, keyword: "other" });
+      pause(SEARCH_DELAY_MS * 3);
+      expect(apply).not.toHaveBeenCalled();
+
+      open(next, next);
+      settle(next);
+      expect(box().text).toBe(next);
+      pause();
+      expect(apply.mock.calls).toEqual([[next]]);
+    },
+  );
+
+  it.each(["apple", "한", "ㄊㄞ"])(
+    "shows what came from outside once an open %s is chosen as it was, or given up",
+    (word) => {
+      for (const left of [`old ${word}`, "old "]) {
+        const { apply, box, type, compose, open, settle, pause, arrive } = boxAt("old");
+        type("old ");
+        compose();
+        open(word, `old ${word}`);
+        arrive("other");
+        if (left === "old ") open("", left);
+        pause();
+        expect(box().text).toBe(left);
+        settle(left);
+        expect(box().text).toBe("other");
+        pause();
+        expect(apply).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it("still shows it when only a filter was changed in between", () => {
+    const { box, compose, open, settle, note, arrive } = boxAt("");
+    compose();
+    open("apple", "apple");
+    arrive("other");
+    note();
+    settle("apple");
+    expect(box().text).toBe("other");
+  });
+
+  it("does not take its own write for a change from outside", () => {
+    const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+    compose();
+    open("apple", "apple");
+    arrive("other");
+    open("apples", "apples");
+    pause();
+    arrive("apples");
+    open("apple", "apple");
+    settle("apple");
+    expect(box().text).toBe("apple");
+    pause();
+    expect(apply.mock.calls).toEqual([["apples"], ["apple"]]);
+  });
+
+  it("does not cut an open English word at the limit, only the keyword and the chosen word", () => {
+    const { apply, box, type, compose, open, settle, pause } = boxAt("", 200);
+    const start = "x".repeat(197);
+    type(start);
+    compose();
+    open("apple", `${start}apple`);
+    expect(box().text).toBe(`${start}apple`);
+    pause();
+    expect(apply.mock.calls).toEqual([[`${start}app`]]);
+    settle(`${start}apple`);
+    expect(box().text).toBe(`${start}app`);
+  });
+});
