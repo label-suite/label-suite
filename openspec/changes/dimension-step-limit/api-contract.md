@@ -1,23 +1,42 @@
 # API Contract
 
-本次沒有新端點、欄位或錯誤碼，只在兩個既有端點的 400 明細裡多一個規則代碼。成功回應的 envelope、狀態碼與形狀都不變。
+本次沒有新端點或錯誤碼。變動有三：
+
+- 間距的規則：兩個既有端點的 400 明細多一個規則代碼。
+- 固定開啟的宣告：兩個讀選項的端點，`boolean` 欄位多一個 `alwaysOn`。
+- 固定開啟的值：寫入時存成 `true`，讀取時一律是 `true`，形狀不變。
+
+缺值不預填（B）與位置的單位（C）全在瀏覽器，不經過 API。
 
 ## 端點總覽
 
-| Method | Path                                       | operationId             | 模組（tag） | 角色       | 異動                   |
-| :----- | :----------------------------------------- | :---------------------- | :---------- | :--------- | :--------------------- |
-| POST   | `/api/v1/tasks`                            | `createTask`            | `task`      | 既有，不變 | 400 明細多一個規則代碼 |
-| PUT    | `/api/v1/tasks/{taskId}/task-label-config` | `updateTaskLabelConfig` | `task`      | 既有，不變 | 400 明細多一個規則代碼 |
+| Method | Path                                           | operationId              | 模組（tag） | 角色       | 異動                                                         |
+| :----- | :--------------------------------------------- | :----------------------- | :---------- | :--------- | :----------------------------------------------------------- |
+| POST   | `/api/v1/tasks`                                | `createTask`             | `task`      | 既有，不變 | 400 明細多一個規則代碼；固定開啟的類型送 `false` 存成 `true` |
+| PUT    | `/api/v1/tasks/{taskId}/task-label-config`     | `updateTaskLabelConfig`  | `task`      | 既有，不變 | 同上                                                         |
+| GET    | `/api/v1/task-creation-options`                | `getTaskCreationOptions` | `task`      | 既有，不變 | 回應多 `alwaysOn`                                            |
+| GET    | `/api/v1/tasks/{taskId}/task-settings-options` | `getTaskSettingsOptions` | `task`      | 既有，不變 | 同上，同一個 schema                                          |
+| GET    | `/api/v1/tasks/{taskId}/task-settings-detail`  | `getTaskSettingsDetail`  | `task`      | 既有，不變 | 固定開啟的類型一律讀到 `true`                                |
+| PUT    | `/api/v1/tasks/{taskId}/task-basic-info`       | `updateTaskBasicInfo`    | `task`      | 既有，不變 | 回應的設定同上                                               |
 
-沒有其他端點執行這項檢查：`createTaskBasicInfoImpact` 與 `updateTaskBasicInfo` 只走 `check_basic_info`，不呼叫 `check_config`；沒有標記設定的試算端點。
+間距的檢查沒有其他端點執行：`createTaskBasicInfoImpact` 與 `updateTaskBasicInfo` 只走 `check_basic_info`，不呼叫 `check_config`；沒有標記設定的試算端點。
 
 ## 常駐文件異動
 
-本次無常駐文件異動。查證方式：
+兩份 API 的常駐文件都不改：
 
-- `backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`：對 `step_not_positive`、`min_not_below_max` 搜尋都是 0 筆，兩份只把 `code` 當字串欄位，不列舉規則代碼，所以新增 `step_exceeds_range` 不改它們（實作後重新匯出，確認沒有差異）。
-- `error-codes.mdx` §task：`TASK_CREATE_INVALID`、`TASK_SETTINGS_INVALID` 的列只寫「`code` 是規則代碼」，沒有逐一列出；錯誤碼、HTTP 狀態、訊息鍵、產生位置都沒變。
-- `endpoint-authorization.mdx`：角色、權限格、遮蔽欄位都沒變。
+- `error-codes.mdx`：沒有新的錯誤碼。`TASK_CREATE_INVALID`、`TASK_SETTINGS_INVALID` 只寫「`code` 是規則代碼」，沒有逐一列出。
+- `endpoint-authorization.mdx`：角色、權限格、遮蔽欄位都沒變。讀選項的兩列已寫「設定宣告」，`alwaysOn` 是其中一個屬性，仍只有平台設定。
+
+契約檔**要改**，都由指令重新產生，不手改。先前「`openapi.json` 不變」的決定只對規則代碼成立：
+
+| 檔案                                          | 差異                                                     |
+| :-------------------------------------------- | :------------------------------------------------------- |
+| `backend/openapi.json`                        | `BooleanField` 多 `alwaysOn`：`boolean`，列進 `required` |
+| `docs/diagrams/architecture/api.openapi.json` | 同上，後端契約的副本                                     |
+| `frontend/src/api/generated/`                 | 型別 `BooleanField` 多 `alwaysOn: boolean`               |
+
+其他 schema 不變。#1147、#1200 也改這三處：併入 `origin/main` 後重新產生。
 
 ## 規則代碼 `step_exceeds_range`
 
@@ -43,11 +62,57 @@
 
 `errors` 的一項示意：`{ "location": "body", "field": "config.outputs.0.config.dimensions.1.step", "code": "step_exceeds_range" }`；外層欄位、訊息與 `Content-Language` 照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 與既有錯誤相同。
 
+## 固定開啟的欄位
+
+### getTaskCreationOptions、getTaskSettingsOptions
+
+- **Method / Path**：`GET /api/v1/task-creation-options`、`GET /api/v1/tasks/{taskId}/task-settings-options`；**模組（tag）**：`task`；**角色**：既有，不變（前者看 `task.create`，後者看 `task.detail.view`）。
+- Request：不變。
+- Response：`categories[].outputTypes[].settings.fields[]` 裡 `kind` 是 `boolean` 的欄位多一個值。
+
+| 欄位       | 型別    | nullable | 說明                                                                                                              |
+| :--------- | :------ | :------- | :---------------------------------------------------------------------------------------------------------------- |
+| `alwaysOn` | boolean | 否       | `true`：這個開關固定開啟，畫面不能關。序列標註、實體辨識、關係識別的 `allow_bypass` 是 `true`，其他五種是 `false` |
+
+```json
+{
+  "key": "allow_bypass",
+  "kind": "boolean",
+  "label": "允許無法判定 (Bypass)",
+  "required": false,
+  "hint": null,
+  "default": true,
+  "alwaysOn": true
+}
+```
+
+- 錯誤：不變。欄位遮蔽：無。
+- 測試集答案隔離：無。內容只有平台設定；只有標記員身分的人讀 `getTaskSettingsOptions` 是 `403`。
+
+### 寫入與讀取的值
+
+`createTask`、`updateTaskLabelConfig` 的 `config.outputs[].config`，`alwaysOn` 的那個鍵：
+
+| 送來的               | 結果                                |
+| :------------------- | :---------------------------------- |
+| `true`，或沒有這個鍵 | 存 `true`                           |
+| `false`              | 存 `true`。不報錯，回應也不另外說明 |
+| `null` 或其他型別    | 照舊 `400`，`code` 是 `wrong_type`  |
+
+- `updateTaskBasicInfo` 不收設定，但會重組整份設定，存下來的同樣是 `true`。
+- `getTaskSettingsDetail` 與兩個儲存的回應：以前存的 `false` 讀到 `true`，草稿與已發布相同，不改資料庫。只有這樣的差異時，儲存算「沒有改變」，不多一個設定版本。
+- `createTask` 的重送以送來的內容比對：先送 `false`、再以同一個 `Idempotency-Key` 送 `true`，仍是 `409 TASK_CREATE_CONFLICT`。
+- `alwaysOn` 是 `false` 的欄位照送來的存。
+- 沒有匯入設定檔的端點。設定檔由瀏覽器讀，「維持開啟」的提示也由瀏覽器自己判斷，平台不回哪幾種被改過。
+- 欄位遮蔽：這兩個讀取的值對看得到的角色都相同，沒有新的遮蔽。測試集答案隔離：無（設定裡沒有答案；標記員讀不到這幾個端點）。
+
 ## BREAKING
 
-沒有欄位或形狀變更；行為上，過去能存的「間距大於範圍」設定現在會被 400 擋下。前端要認得新代碼：檢查器、第二步的提示句、設定內容區的錯誤文字。已發布任務不受影響。
+沒有破壞性的形狀變更：`alwaysOn` 是回應多一個欄位，請求不變。行為上，過去能存的「間距大於範圍」設定現在會被 400 擋下。前端要認得新代碼：檢查器、第二步的提示句、設定內容區的錯誤文字。已發布任務不受影響。
 
 ## 測試
+
+`alwaysOn` 與存取的測試見 [system-design](system-design.md) §接手的八條「測試」；另在 `test_task_creation_options.py` 斷言三種是 `true`、五種是 `false`，兩種語言相同。以下是間距的測試。
 
 - 共用案例清單 `backend/tests/unit/task/output_settings_cases.json`（前後端各一個讀取者，答案要一致）：
   - 0.1 到 0.3：間距 0.2 通過、0.21 回 `step_exceeds_range`（浮點會誤擋 0.2）

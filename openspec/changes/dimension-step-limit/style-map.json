@@ -34,6 +34,56 @@
         }
       ],
       "_note": "URL, steps and selectors are corrected after implementation (tasks); the step-too-large state is not reachable by clicks, the E2E measures it"
+    },
+    {
+      "name": "task detail labeling settings, bypass toggle card",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=TODO&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "TODO edit button"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-detail?task_id=TODO&tab=settings&section=labeling",
+        "steps": [
+          {
+            "click": "TODO edit button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "toggle card (layout only; fixed-on state has no prototype)",
+          "prototype": ".schema-toggle-card >> nth=0",
+          "frontend": "[data-testid=bypass-toggle-card] >> nth=0"
+        }
+      ],
+      "_note": "selectors corrected after implementation; the fixed-on look and its sentence have no prototype, so only the card layout is compared (ui-design W3)"
+    },
+    {
+      "name": "task new step one, output field coverage note",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-new.html#state-step1",
+        "steps": []
+      },
+      "frontend": {
+        "url": "/task-management/task-new",
+        "steps": [],
+        "path": "/task-management/task-new"
+      },
+      "elements": [
+        {
+          "name": "output field feedback",
+          "prototype": "[data-testid=field-role-feedback][data-field-role=output] >> nth=0",
+          "frontend": "[data-testid=field-role-feedback] >> nth=0"
+        }
+      ],
+      "_note": "the extra missing-values line needs a dataset with missing rows; URL and steps are corrected after implementation (ui-design W5)"
     }
   ]
 }

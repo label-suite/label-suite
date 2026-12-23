@@ -1,35 +1,124 @@
 # Tasks
 
-順序：共用案例清單先寫、兩端各自確認紅燈，再各自轉綠（後端與前端可平行），接著契約確認、E2E、畫面比對，最後全部檢查。每個 task 同時交付測試與實作。測試標題開頭寫規格編號，格式 `"[03-02-S226][03-02-S227] …"`（編號緊接在字串的開頭引號後）。
+依據：行為看 `specs/`，做法看 [system-design.md](system-design.md)（下稱 sd）與 [design.md](design.md)（下稱 D），欄位看 [api-contract.md](api-contract.md)，畫面與文字看 [ui-design.md](ui-design.md)（下稱 ui）。
 
-## 1. 共用案例清單與兩端的紅燈
+縮寫：`TK/` 是 `backend/app/modules/task/`，`BT/` 是 `backend/tests/`，`TN/` 是 `frontend/src/features/task-management/task-new/`，`LC/` 是 `TN/label-config/`，`LS/` 是 `frontend/src/features/task-management/task-detail/settings/label-settings/`。
 
-- [ ] 1.1 在 `backend/tests/unit/task/output_settings_cases.json` 先加主案例：0.1 到 0.3 配 0.2 通過、配 0.21 回 `step_exceeds_range`（顯示的差是 0.2）；0.2 到 0.7 配 0.5 通過（這兩組用一般浮點比較會被誤擋，才能證明整數比較）；再加 1 到 6 配 5 通過、配 7 回；剛好等於與除不盡通過；0.1 到 0.4 配 0.31 只用來驗顯示的差沒有雜訊；最小值不小於最大值時只有 `min_not_below_max`；同欄位多問題的順序；一個超過 20 位小數的案例；預設與範本不受影響。執行 `cd backend && uv run pytest tests/unit/task/test_output_settings_cases.py`，確認以目前的浮點比較是紅的，並把失敗的案例名稱記進 commit 說明 [@backend-developer]
-- [ ] 1.2 前端確認紅燈（依賴 1.1 的案例清單）：前端讀取者 `frontend/src/features/task-management/task-new/label-config/validation-cases.test-helper.ts` 不改邏輯，執行 `pnpm --filter frontend test -- validate-label-config.test.ts`，確認新案例以目前的前端檢查器是紅的，失敗的案例名稱記進 commit 說明 [@frontend-developer]
+## 順序與誰能同時做
 
-## 2. 後端規則（可平行）
+一個 worktree，至多一個後端、一個前端的實作者。各自只提交自己的檔案，用 `git add <路徑>`，不用 `git add -A`、不用 `git stash`。
 
-- [ ] 2.1 `backend/app/modules/task/output_settings_rules.py`：加私有 `_scaled`（整數換算，超過 20 位小數退回浮點）；`ProblemCode` 在 `step_not_positive` 之後、`too_few_items` 之前加 `step_exceeds_range`；`_dimension` 改用整數比較並加新規則；`backend/tests/unit/task/test_output_settings.py`、`test_output_settings_cases.py` 轉綠 [@backend-developer]
-- [ ] 2.2 整合測試：`backend/tests/integration/task/test_task_create_validation.py`（`createTask`）與 `test_task_label_config_update.py`（`updateTaskLabelConfig`）各加一個間距過大案例，斷言 400、`TASK_CREATE_INVALID`／`TASK_SETTINGS_INVALID`、`field` 與 `code`、沒有寫入；已發布任務回 409 `TASK_NOT_DRAFT` 且不回 `step_exceeds_range` 在 `test_task_label_config_update.py` 加一個斷言。401、403、404 由授權測試證明，本單只核對它們仍涵蓋這兩個端點、不新增：`backend/tests/integration/task/test_task_create_authz.py`（建立任務）與 `test_task_settings_write_authz.py`（儲存標記設定，其中 `Write("label", …)` 一列）[@backend-developer]
-- [ ] 2.3 重新匯出契約並確認與 api-contract 一致、沒有差異：`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json`；`pnpm --filter frontend api:generate` 後前端型別也無差異；PR 說明寫「`openapi.json` 與 `error-codes.mdx` 查過，不需要改」。`backend-modules.mdx` 沒有新模組或類別，核對後不改 [@backend-developer]
+| 群組               | 角色 | 要等                            | 可以同時的 |
+| :----------------- | :--- | :------------------------------ | :--------- |
+| 1 併入與核對       | 後端 | #1200、#1294 合併，#1200 已封存 | 無         |
+| 2 位置以字元計     | 前端 | 1                               | 3、4       |
+| 3 間距的規則，後端 | 後端 | 1                               | 2          |
+| 4 固定開啟，後端   | 後端 | 3；4.4 要等 5.1 提交            | 2、5       |
+| 5 間距的規則，前端 | 前端 | 2；5.1 要等 3.1                 | 4          |
+| 6 固定開啟，前端   | 前端 | 5；6.1 要等 4.4                 | 無         |
+| 7 缺值整欄不預填   | 前端 | 6                               | 無         |
+| 8 E2E              | 前端 | 7                               | 無         |
+| 9 畫面比對         | 前端 | 8                               | 無         |
+| 10 整體檢查        | 兩者 | 9                               | 無         |
 
-## 3. 前端規則與顯示（可平行，與第 2 組無相依，只讀第 1 組的案例清單）
+有兩處要一起提交，因為中間的狀態另一端是紅的：
 
-- [ ] 3.1 `frontend/src/features/task-management/task-new/label-config/validate-label-config.ts`：`settingsProblemCodes` 在 `step_not_positive` 之後加 `step_exceeds_range`；整數比較（`BigInt`，超過 20 位退回浮點）、最小值與最大值同改；差的格式化（依最長小數位數，退回時四捨五入到 15 位有效數字）；`validate-label-config.test.ts` 轉綠，新增格式化的案例 [@frontend-developer]
-- [ ] 3.2 語系與訊息：`frontend/src/lib/i18n/locales/zh-TW/taskNew.json`、`en/taskNew.json` 加 `labelConfig.blocker.stepTooLarge`；`use-step-two-reason-message.ts` 與 `config-tools/config-error-text.ts` 認得新代碼，測試 `config-tools/config-error-text.test.ts` 確認貼上的設定內容顯示同一句、設定沒有被套用 [@frontend-developer]
-- [ ] 3.3 預覽滑桿的停點：`frontend/src/features/task-management/task-new/label-config/preview/regression-slider.tsx`（停點是最小值、每次加一個間距、最後一格是最大值；拖曳連續移動、放開落到最近的停點；方向鍵、Home、End；目前值不在停點上時箭頭移到相鄰停點；小數間距照同一個小數位數整理），測試 `preview/regression-slider.test.tsx` 涵蓋 1–6 間距 2 是 1、3、5、6，間距 5 是 1、6，1–7 間距 2 是 1、3、5、7，2.5 的箭頭，小數間距沒有浮點雜訊；`preview/dimension-preview.tsx` 與 `dimension-preview.test.tsx` 隨之核對 [@frontend-developer]
-- [ ] 3.4 欄位下方訊息，「全部問題」的來源：`step-two-conditions.ts` 除了第一個原因 `problem` 之外，另提供全部設定問題的清單（對每個設定檢查的問題取 `fragmentProblem`），`step-two-card.tsx` 把這份清單傳進面板；任務詳情的 `task-detail/settings/label-settings/label-settings-editor.tsx` 改用 `stepTwoProblems(chosen)` 的全部結果（今天只取第一個），彙總仍只傳第一個。`settings/field-a11y.ts` 改成接全部問題，有提示的欄位 `aria-describedby` 同時指向提示與自己的訊息；`settings/output-type-panel.tsx`、`settings/toggle-card.tsx` 往下傳全部問題（折疊面板的標題維持指向最下方那一行）；`settings/dimension-cards.tsx`、`label-list-field.tsx`、`tag-list-field.tsx`、`number-field.tsx`、`instruction-field.tsx`、`snap-unit-field.tsx` 各加欄位下方訊息；`settings/taxonomy-tree-field.tsx` 只核對、不重複加；共用 `frontend/src/components/field-error.tsx` 加 `overflow-wrap:anywhere`，訊息帶 `data-testid="settings-field-error"`；`label-settings-panel.tsx` 傳全部問題。測試 `step-two-conditions.test.ts`、`settings/editors.test.tsx`、`settings/label-settings-panel.test.tsx`、`step-two-card.test.tsx`、`label-settings-editor.test.tsx`、`label-settings-view.test.tsx` 涵蓋：兩處顯示、有提示的欄位同時指向提示與自己的訊息、改好後消失、預設沒有紅字、唯讀不顯示、已存草稿一打開就顯示（以替代的回應提供設定）、已發布凍結不顯示 [@frontend-developer]
-- [ ] 3.5 長名稱：維度卡的欄位容器與格子加 `min-w-0`、名稱輸入框寬 100%，名稱換行不截斷；在 390 px、45 個沒有空白的字母量 `scrollWidth`（不大於 390），結果記進第 4 組的 E2E。依實作核對 `docs/diagrams/architecture/frontend-routes.mdx`（規劃時已改，正文只寫現況、沒有 issue 編號）[@frontend-developer]
-- [ ] 3.6 驗證：`pnpm --filter frontend lint`、`typecheck`、`test`、`build`；契約漂移指令（見 `openspec/config.yaml` apply 段）[@frontend-developer]
+- 3.1 改了共用案例，前端檢查器會失敗，直到 5.1 做完。前端做完第 2 組就接 5.1；兩個一起提交。
+- 4.4 產生的 client 會讓前端型別檢查失敗，直到 6.1 做完。兩個一起提交。
 
-## 4. E2E 與畫面比對
+## 共同約定
 
-- [ ] 4.1 新增任務一條旅程，加在 `e2e/task-management/task-new-step-two.spec.ts`，標題開頭寫 `"[03-02-S226][03-02-S227][03-02-S228][03-02-S229] …"`：單維度 1–6 配 7 擋下且間距欄位下方與最下方兩處顯示；改成 0 時兩處顯示「間距要大於 0」（S227 的步驟）；改成 5 通過，滑桿用拖曳與鍵盤都只停在 1 與 6（S229）；改成 2 通過，停點是 1、3、5、6，`End` 到 6（S228）；390 px 長名稱 `scrollWidth` 不大於 390。執行 `pnpm --filter e2e exec playwright test task-management/task-new-step-two.spec.ts`（整個檔名；只寫 `task-new-step-two` 會同時選到 `task-new-step-two-handover.spec.ts`）[@frontend-developer]
-- [ ] 4.2 任務詳情一條旅程，加在 `e2e/task-management/task-settings-edit.spec.ts`，標題開頭寫 `"[03-02-S226][03-02-S227] …"`：專案負責人在草稿按「編輯」，把間距改成 7 立即兩處顯示、「儲存」不能點，改成 0 兩處顯示，改好後可儲存；已發布任務的設定唯讀、沒有訊息。已存草稿一打開就顯示由 3.4 的元件測試負責（建立端點存不下間距過大的草稿，端對端無法準備）。執行 `pnpm --filter e2e exec playwright test task-management/task-settings-edit.spec.ts` [@frontend-developer]
-- [ ] 4.3 校正 `openspec/changes/dimension-step-limit/style-map.json` 的網址、步驟與選擇器（TODO 改成實際值，間距過大的狀態用 E2E 的步驟輸入取得），執行 `node scripts/compare-prototype-impl.mjs openspec/changes/dimension-step-limit/style-map.json`，原樣貼進 `acceptance.md`；腳本量不到的以 `getComputedStyle` 補量 [@frontend-developer]
+- **TDD**：先寫失敗的測試，確認紅燈是因為行為還沒做，再實作。測試與實作同一個 task。
+- **編號**：寫在測試標題開頭的引號後面。每個編號只標在下面 §編號對照 的那一則；其他測試寫 Scenario 名稱，不寫編號。
+- **兩輪**：同一組後端測試跑 `cd backend && uv run pytest <檔案>` 與 `cd backend && TEST_DATABASE_URL=postgresql+asyncpg://... uv run pytest <檔案>`（本機 `docker run postgres:16`），PostgreSQL 那一輪 0 skipped。
+- **後端檢查**：`cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy --strict app tests/support && uv run lint-imports && uv run pytest -m lint -p no:xdist tests/lint && uv run pytest tests/unit/test_size_limits.py`
+- **前端檢查**：`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`
+- **重新產生契約**：`pnpm api:sync`，再逐欄和 `api-contract.md` 核對。只由後端的 task 做，不手動合併。
+- 程式的註解與識別字是英文；畫面的字放語言檔，不寫第幾步。測試資料都是編造的。
 
-## 5. 合併前檢查
+## 1. 併入與核對
 
-- [ ] 5.1 合併順序：本單沒有改 `task_create_rules.py`、兩份 `openapi.json`、`error-codes.mdx`，這四份與 #1199、#1147 沒有文字衝突。`docs/diagrams/architecture/frontend-routes.mdx` 的 `task-new` 一列與決策紀錄表頂端，三張單都可能改到：後合併的一張先把 `origin/main` 併進分支，手動解決這份檔案（本單只留自己那一句與一列紀錄），再重跑 2.3 的契約漂移指令，確認沒有本單造成的差異 [@backend-developer]
-- [ ] 5.2 後端全部檢查：SQLite `cd backend && uv run pytest -m 'not redis and not lint'`；PostgreSQL 同指令加 `TEST_DATABASE_URL=...`，確認 0 skipped；`uv run ruff check . && uv run ruff format --check .`；`uv run mypy --strict app tests/support`；`uv run pytest -m lint -p no:xdist tests/lint` [@backend-developer]
-- [ ] 5.3 前端與文件全部檢查：`pnpm --filter frontend lint`、`typecheck`、`test`、`build`、契約漂移；根目錄 `pnpm check:specs`；`pnpm check:scenarios` 的結束碼永遠是 0，要讀輸出，確認 `03-02-S226` 到 `S229` 不在 UNMATCHED 清單；`pnpm exec openspec validate dimension-step-limit --strict`；Prettier 格式化 `openspec/changes/dimension-step-limit/` [@frontend-developer]
+- [ ] 1.1 確認 #1200 與 #1294 都已合併、#1200 已封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；「後端檢查」「前端檢查」通過 [@backend-developer]
+- [ ] 1.2 核對規格。跑 `pnpm exec openspec validate dimension-step-limit --strict`，不得再有 `Archive would refuse`。逐一比對三份 delta 的每個 MODIFIED：主規格同名 Requirement 的 Scenario 都還在，原文沒有比本單改寫時多出內容（每個從哪一份改起，寫在各檔開頭的註解）。再比對 12 條在 `docs/specs/03-task-management/02-task-new.mdx`、`03-task-detail.mdx` 的文字與 delta 相同。有不同就停下回報，由 `planner` 改。驗證：貼出指令輸出與「不同的地方：0」 [@backend-developer]
+- [ ] 1.3 核對 #1200 之後的檔名與函式名。規劃時兩邊的檔名都相同，要再看的是：`TaskSettingsUpdateService._write` 在 `TK/service/settings_update.py` 還是 `settings_write.py`；`syncEditor` 仍在 `TN/draft-settings.ts`；`setTaskNewOptions` 仍在 `TN/task-new-draft-store.ts`；`saveConfigText` 仍在 `TN/task-new-step-two-store.ts`；`FieldRoleNote` 仍在 `TN/field-preview/field-role-note.tsx`；`e2e/shared/task-new-page.ts` 有 `reachLabelConfig` 與 `applyConfig`；檔案行數與 D11 相差多少。換了位置就用新的，並在這裡記下；換了簽章就停下回報。驗證：貼出 `git grep -n` 的結果 [@backend-developer]
+
+## 2. 位置以字元計（自成一組，做完可以先給 #778 用）
+
+- [ ] 2.1 新增 `LC/text-positions.ts` 的 `textLength`、`positionToIndex`、`indexToPosition`（sd C）。先寫失敗的 `LC/text-positions.test.ts`：sd「特殊的字」每一列的長度與來回換算、位置小於 0、超過結尾、索引落在一個字元中間、空字串。期望值以 `python3 -c` 算出，指令寫進 commit 說明。檔案沒有任何 import。驗證：`pnpm --filter frontend test text-positions` [@frontend-developer]
+- [ ] 2.2 資料進來：`TN/dataset/record-views.ts` 的 `firstRecordCell`，文字格的 `length` 改用 `textLength`，在截斷之前算；`TN/dataset/first-record-check.ts` 的 `isPreviewText` 改比字元數。`raw` 格不改。先改 `record-views.test.ts`、`worker-messages.test.ts`：spec「有表情符號的短文字照樣讀得出來」、600 個表情符號的文字被截斷但長度仍是整段。驗證：`pnpm --filter frontend test record-views worker-messages reading-cases` [@frontend-developer]
+- [ ] 2.3 畫出來與圈下來：`LC/preview/span-text.tsx`（`SpanText` 先換成索引再切字，`offsetIn` 回字元）、`LC/preview/preview-source.ts` 的 `textAt`、`LC/snap-selection.ts` 的 `snapSelection`（進來換索引、出去換回字元，簽章不變）。`TN/dataset/prefill-shapes.ts` 等處寫「JavaScript string index」的註解一起改。先改 `span-text.test.tsx`、`preview-source.test.ts`、`snap-selection.test.ts`、`LC/prefill/check-prefill-positions.test.ts`、`LC/preview/prefill-previews.test.tsx`：spec「各種組合的字」「範圍切在表情符號的兩個部分之間」「終點等於字元數時通過，多一就拒絕」「在預覽圈選得到的位置也以字元計」「吸附到詞界後位置仍以字元計」「項目對的兩段各自以字元計」。驗證：以上五檔與 `sequence-tagging-preview`、`entity-recognition-preview`、`relation-preview`、`entity-relation-preview` 通過；`git grep -n "string index" -- frontend/src` 只剩 `text-positions.ts`；「前端檢查」 [@frontend-developer]
+
+## 3. 間距的規則，後端
+
+- [ ] 3.1 在 `BT/unit/task/output_settings_cases.json` 加間距的案例：0.1 到 0.3 配 0.2 通過、配 0.21 回 `step_exceeds_range`；0.2 到 0.7 配 0.5 通過；1 到 6 配 5 通過、配 7 回、配 2 通過；0.1 到 0.4 配 0.31；最小值不小於最大值時只有 `min_not_below_max`；同欄位多問題的順序；一個超過 20 位小數。跑 `cd backend && uv run pytest tests/unit/task/test_output_settings_cases.py` 確認紅燈，再改 `TK/output_settings_rules.py`：私有的 `_scaled`；`ProblemCode` 在 `step_not_positive` 之後加 `step_exceeds_range`；`_dimension` 改用整數比較（sd §規則定義）。驗證：`test_output_settings_cases.py`、`test_output_settings.py` 通過；和 5.1 一起提交 [@backend-developer]
+- [ ] 3.2 整合測試：`BT/integration/task/test_task_create_validation.py`（`createTask`）與 `test_task_label_config_update.py`（`updateTaskLabelConfig`）各加間距過大一例，斷言 400、錯誤碼、`field`、`code`、沒有寫入；後者再加已發布的任務回 `409 TASK_NOT_DRAFT` 且沒有 `step_exceeds_range`。401、403、404 由 `test_task_create_authz.py` 與 `test_task_settings_write_authz.py` 證明，只核對它們仍涵蓋這兩個端點。驗證：四個檔兩輪通過 [@backend-developer]
+
+## 4. 固定開啟，後端
+
+- [ ] 4.1 宣告：先把 `default_settings` 從 `TK/output_settings.py` 搬到 `TK/output_settings_parts.py`，原處照樣轉出（D11）。`TK/output_settings.json` 每一種加 `alwaysOnKeys`；`output_settings_rules.py` 的 `OutputSettingsEntry` 加 `always_on_keys`；讀取與三項檢查放 `output_settings_parts.py`；`OutputSettingsCatalog.keep_always_on` 放 `output_settings.py`（sd A）。先寫 `BT/unit/task/test_output_settings.py` 的失敗測試：spec task-creation「固定的宣告不合規則時服務起不來」每一種、`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著。`output_settings_cases.json` 加固定類型的 `false` 沒有問題、`null` 與 `"no"` 是 `wrong_type`（前後端現在就是綠的，用來守住）。驗證：`uv run pytest tests/unit/task`；「後端檢查」 [@backend-developer]
+- [ ] 4.2 寫入：`TK/service/task_create_payload.py` 的 `build_config_payload` 經 `keep_always_on`。先寫失敗的測試：`BT/unit/task/test_task_create_payload.py`；`BT/integration/task/test_task_create_service.py`「直接送關閉也存成開啟」；`test_task_create_validation.py`「型別不對照樣拒絕」；`test_task_create_replay.py`「重送以送來的內容比對」；`test_task_label_config_update.py`「儲存時送關閉也存成開啟」「儲存時型別不對照樣拒絕」「已離開草稿的任務不能藉儲存改動」。驗證：以上兩輪通過 [@backend-developer]
+- [ ] 4.3 讀取：`TK/service/settings.py` 的 `stored_settings_of` 經 `keep_always_on`；儲存時「有沒有改變」改成和 `stored_settings_of(row).payload` 比（D15）。先寫失敗的測試，舊資料直接寫進資料庫：`BT/integration/task/test_task_settings_read.py`「已發布的任務也讀成開啟」（草稿也讀一次，讀完資料列沒有變）；`test_task_basic_info_update.py`「只差在這個值時不多設定版本」。權限由 `test_task_settings_read_authz.py`、`test_task_settings_write_authz.py` 證明，只核對。再跑一次 `BT/integration/test_dataset_leak_scan.py`，確認讀取沒有多出內容。驗證：以上兩輪通過 [@backend-developer]
+- [ ] 4.4 選項：`TK/schemas/creation_options.py` 的 `BooleanField` 加必填的 `alwaysOn`；`TK/service/creation.py` 組欄位時填。先寫失敗的 `BT/integration/task/test_task_creation_options.py`：三種 `true`、五種 `false`、兩種語言相同、任務設定選項相同；`BT/unit/task/test_creation_options.py`「改設定就能多固定一種」。依實作把 `docs/diagrams/architecture/backend-modules.mdx` 的「規劃中」改成現況，正文不寫 issue 編號。最後「重新產生契約」：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 的差異只有 `BooleanField.alwaysOn`；`error-codes.mdx`、`endpoint-authorization.mdx` 查過不必改，寫進 PR。驗證：`uv run pytest tests/integration/test_exported_document.py`；以上兩輪與「後端檢查」通過；`pnpm check:specs`；和 6.1 一起提交 [@backend-developer]
+
+## 5. 間距的規則與兩處顯示，前端
+
+- [ ] 5.1 `LC/validate-label-config.ts`：先跑 `pnpm --filter frontend test validate-label-config`，確認 3.1 的案例是紅的。`settingsProblemCodes` 在 `step_not_positive` 之後加 `step_exceeds_range`；整數比較用 `BigInt`，超過 20 位退回浮點；差的格式化（退回時取 15 位有效數字）。`validate-label-config.test.ts` 加格式化的案例：0.2、0.3、超過 20 位不帶長串尾數。驗證：該檔通過；和 3.1 一起提交 [@frontend-developer]
+- [ ] 5.2 文字：`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json` 加 `labelConfig.blocker.stepTooLarge`；`LC/use-step-two-reason-message.ts` 與 `LC/config-tools/config-error-text.ts` 認得新代碼。先改 `config-tools/config-error-text.test.ts`、`config-tools/config-tools-card.test.tsx`：貼上的設定內容顯示同一句、沒有套用。驗證：兩檔通過 [@frontend-developer]
+- [ ] 5.3 預覽滑桿的停點：`LC/preview/regression-slider.tsx`（ui §預覽滑桿的停點）。先寫失敗的 `LC/preview/regression-slider.test.tsx`：1 到 6 間距 2 是 1、3、5、6；間距 5 是 1、6；1 到 7 間距 2 是 1、3、5、7；2.5 的左右箭頭；Home、End；小數間距沒有雜訊。`dimension-preview.test.tsx` 隨之核對。驗證：兩檔通過 [@frontend-developer]
+- [ ] 5.4 欄位下方的訊息：
+  - `LC/step-two-conditions.ts` 另給全部設定問題；`step-two-card.tsx` 與 `LS/label-settings-editor.tsx` 把全部傳進面板，最下方仍只傳第一個
+  - `LC/settings/field-a11y.ts` 接全部問題，有提示的欄位 `aria-describedby` 同時指向提示與自己的訊息；`label-settings-panel.tsx`、`output-type-panel.tsx`、`toggle-card.tsx` 往下傳（折疊面板的標題維持指向最下方那一行）
+  - `dimension-cards.tsx`、`label-list-field.tsx`、`tag-list-field.tsx`、`number-field.tsx`、`instruction-field.tsx`、`snap-unit-field.tsx` 各加訊息；`taxonomy-tree-field.tsx` 只核對
+  - `frontend/src/components/field-error.tsx` 加 `overflow-wrap:anywhere`；訊息帶 `data-testid="settings-field-error"`
+
+  先改 `step-two-conditions.test.ts`、`settings/editors.test.tsx`、`settings/label-settings-panel.test.tsx`、`step-two-card.test.tsx`、`LS/label-settings-editor.test.tsx`、`LS/label-settings-view.test.tsx`：兩處顯示、兩個 id、改好後消失、預設沒有紅字、唯讀不顯示、已存草稿一打開就顯示、已發布凍結不顯示（後兩項用替代的回應）。驗證：以上通過 [@frontend-developer]
+
+- [ ] 5.5 長名稱：維度卡的容器與格子加 `min-w-0`、名稱輸入框寬 100%，訊息裡的名稱換行不截斷。核對 `docs/diagrams/architecture/frontend-routes.mdx` 規劃時改的那一句仍符合實作，正文不寫 issue 編號。390 px 的寬度在 8.1 量。驗證：「前端檢查」；`pnpm check:specs` [@frontend-developer]
+
+## 6. 固定開啟，前端
+
+- [ ] 6.1 開關卡：`LC/settings/toggle-card.tsx` 讀 `field.alwaysOn`，固定時照 ui §A 顯示，點擊與按鍵都不改值（D16）；語言檔加 `labelConfig.bypassFixed`。`TN/task-new-fixtures.test-helper.ts` 與其他建出 `BooleanField` 的測試資料補 `alwaysOn`，三種 `true`、五種 `false`；用固定類型測「關掉開關」的既有測試改用單一標籤。先寫失敗的 `LC/step-two-card.test.tsx`：S273（三種、兩種語言、預覽的勾選還在）；`settings/config-field.test.tsx`：其他五種關得掉、只看宣告、可以 Tab、說明連到那一句。驗證：兩檔與「前端檢查」通過；和 4.4 一起提交 [@frontend-developer]
+- [ ] 6.2 整理：`LC/output-config.ts` 加 `keepAlwaysOn`，由 `normalizeLoadedSettings` 最後呼叫；`LC/config-document.ts` 加 `keptOnTypes`（D14）。`TN/draft-settings.ts` 的 `syncEditor` 先整理（D12）；`TN/task-new-draft-store.ts` 的 `setTaskNewOptions` 第一次拿到選項時走一次 `update`（D13）。先改 `output-config.test.ts`、`config-document.test.ts`、`task-new-draft-store.test.ts`：spec「還原存著關閉的舊草稿」兩種先後、設定內容有未儲存改動時也整理、沒有變就回同一個物件、`"no"` 與 `null` 不動、`keptOn` 的順序。驗證：三檔通過；`pnpm --filter frontend lint` 沒有行數錯誤 [@frontend-developer]
+- [ ] 6.3 新增任務的套用：`LC/config-editor.ts` 的 `saveEditor`、`TN/task-new-step-two-store.ts` 的 `saveConfigText` 與 `config-tools/config-tools-card.tsx` 的 `onSave` 改成回 `keptOn` 的清單，沒存成是 `null`；新增 `config-tools/bypass-fixed-notice.ts`；語言檔加 `labelConfig.bypassNotApplied`、`labelConfig.bypassTypeSeparator`；提示放在同一則通知的說明行，變體 `warning`（ui §A）。先寫失敗的 `TN/task-new-view.step-two.test.tsx`：S274（兩種語言、「下一步」可以點）；`config-tools-card.test.tsx`：好幾種的順序與分隔、沒寫不提示、`null` 與 `"no"` 是錯誤、有其他錯誤時不提示、沒有固定類型被關掉時通知與原本相同。驗證：兩檔通過 [@frontend-developer]
+- [ ] 6.4 任務詳情：`LS/label-settings-form.ts` 的 `checkConfigText` 多回 `keptOn`；`LS/config-apply-card.tsx` 用同一個 `bypass-fixed-notice.ts`。先寫失敗的 `LS/label-settings-editor.test.tsx`：S391、S392（兩種語言，文字區改寫成開啟、「儲存」可以按）；`LS/label-settings-form.test.ts`、`LS/config-apply-card.test.tsx`：沒通過時不回、其他類型照樣可以關掉。驗證：三檔與「前端檢查」通過 [@frontend-developer]
+
+## 7. 缺值整欄不預填，前端
+
+- [ ] 7.1 規則：`LC/prefill/plan-prefill.ts` 的 `planPrefill` 多收 `completeColumns`；`TN/draft-prefill.ts` 的 `finish` 從 `draft.dataset.profile` 傳進去；`LC/prefilled-step-two.test-helper.tsx` 補這個參數。先改 `plan-prefill.test.ts`、`draft-prefill.test.ts`：sd B 表的三列、兩個檔案只有一個缺欄位、空陣列、`0` 算有值、選太多不擋、有缺值的欄位仍占著它的輸出類型。`LC/preview/prefill-previews.test.tsx`：八種輸出類型有缺值時都沒有預填，關係識別顯示原本的提示、語意類型照樣帶入。驗證：三檔通過 [@frontend-developer]
+- [ ] 7.2 第一步的說明：`TN/field-preview/field-role-note.tsx` 在覆蓋率的分支加一行（ui §B）；語言檔加 `fieldPreview.feedback.notPrefilled`。先改 `TN/field-preview/field-preview.test.tsx`：S29（編號留在既有的那一則，加上兩種語言與「下一步」可以點）、全部有值時沒有、輸入與背景沒有；`frontend/src/features/task-management/task-detail/settings/basic-info/basic-info-editor.test.tsx`：任務詳情沒有覆蓋率也沒有這一句。驗證：兩檔與「前端檢查」通過 [@frontend-developer]
+
+## 8. E2E
+
+- [ ] 8.1 `e2e/task-management/task-new-step-two.spec.ts` 加一條旅程，標題開頭 `"[03-02-S226][03-02-S227][03-02-S228][03-02-S229] …"`：單維度 1 到 6 配 7 擋下、兩處顯示；改 0 兩處顯示；改 5 通過，拖曳與鍵盤只停在 1、6；改 2 通過，停在 1、3、5、6，End 到 6；390 px、45 個沒有空白的字母，`scrollWidth` 不大於 390。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-step-two.spec.ts`（要寫整個檔名，否則會多選到 `task-new-step-two-handover.spec.ts`） [@frontend-developer]
+- [ ] 8.2 新增 `e2e/task-management/task-new-prefill-rules.spec.ts`，用 `e2e/shared/task-new-page.ts` 的 `reachLabelConfig`，兩則：S272（真的檔案，每一筆都有值，標起來的是「天氣」，再用滑鼠圈一次）；S275（100 筆、第 5 筆沒有值，接著換成補齊的檔案就預選「正向」）。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-prefill-rules.spec.ts` [@frontend-developer]
+- [ ] 8.3 同一個檔案加一則不標編號的旅程：上傳把實體辨識關掉的設定檔、儲存、看到提示、走完並建立任務，再從任務詳情讀到開啟。驗證：同上 [@frontend-developer]
+- [ ] 8.4 `e2e/shared/task_db.py` 加指令 `turn-off-bypass --task <id> --output-type <key>`：把目前設定版本裡那一種的 `allow_bypass` 改成 `false`，沿用檔案原有的資料庫限制；`e2e/shared/tasks.ts` 加對應的函式。`e2e/task-management/task-settings-edit.spec.ts` 加兩則：S393（序列標註的草稿，中文與英文，開關開啟、預覽有勾選、沒有錯誤）；不標編號的間距旅程（編輯中改成 7、0 都是兩處顯示、「儲存」不能點，改好可以儲存；已發布的任務唯讀、沒有訊息）。驗證：`pnpm --filter e2e test:static`；`pnpm --filter e2e exec playwright test task-management/task-settings-edit.spec.ts` [@frontend-developer]
+
+## 9. 畫面比對
+
+- [ ] 9.1 校正 `openspec/changes/dimension-step-limit/style-map.json` 的網址、步驟與選擇器，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/dimension-step-limit/style-map.json`。結束碼 2 是沒有量成，不算通過。腳本做不到的狀態（間距過大、固定開啟、缺值一句、通知）以 `getComputedStyle` 量同一組屬性。輸出交給驗收寫進 `acceptance.md`。驗證：沒有兩張例外表以外的差異 [@frontend-developer]
+- [ ] 9.2 以瀏覽器逐列核對 ui 的兩張「版面與控制項對照」與 §C 的十項：1470 與 390，淺色與深色；固定的開關再用鍵盤走一次。驗證：每一列寫出相符或例外的編號 [@frontend-developer]
+
+## 10. 整體檢查
+
+- [ ] 10.1 把最新的 `origin/main` 併入，重新產生契約，確認差異仍只有 `alwaysOn`。後端全部：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪（PostgreSQL 0 skipped）；「後端檢查」；`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json` [@backend-developer]
+- [ ] 10.2 前端與文件全部：「前端檢查」；`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated`；`pnpm --filter e2e exec playwright test task-management`；`pnpm check:specs`；`pnpm check:er`；`pnpm exec openspec validate dimension-step-limit --strict`；`pnpm exec prettier --check openspec/changes/dimension-step-limit docs/diagrams/architecture`；`pnpm exec notecraftapp build docs --rebuild`。`pnpm check:scenarios --page 03-02,03-03` 的結束碼永遠是 0，要讀輸出：12 個編號都不在 `UNMATCHED`。`scenario-ledger.json` 由歸檔時的 `ops` 結清，這之前出現 `EXEMPT_WITH_TESTS` 是預期的 [@frontend-developer]
+
+## 編號對照
+
+每一條只有一則主要的證明，編號只標在那裡。
+
+| 驗收標準   | 主要的證明                                                | 種類 | task | 其他補充的測試（不標編號）             |
+| :--------- | :-------------------------------------------------------- | :--- | :--- | :------------------------------------- |
+| 03-02-S226 | `e2e/task-management/task-new-step-two.spec.ts`           | E2E  | 8.1  | 3.1、3.2、5.1、5.2、5.4、8.4           |
+| 03-02-S227 | 同上，同一則                                              | E2E  | 8.1  | 5.4、8.4                               |
+| 03-02-S228 | 同上，同一則                                              | E2E  | 8.1  | 3.1、5.3                               |
+| 03-02-S229 | 同上，同一則                                              | E2E  | 8.1  | 3.1、5.3                               |
+| 03-02-S272 | `e2e/task-management/task-new-prefill-rules.spec.ts`      | E2E  | 8.2  | 2.1、2.2、2.3                          |
+| 03-02-S273 | `LC/step-two-card.test.tsx`                               | 元件 | 6.1  | 4.4、`settings/config-field.test.tsx`  |
+| 03-02-S274 | `TN/task-new-view.step-two.test.tsx`                      | 元件 | 6.3  | 4.2、`config-tools-card.test.tsx`、8.3 |
+| 03-02-S275 | `e2e/task-management/task-new-prefill-rules.spec.ts`      | E2E  | 8.2  | 7.1                                    |
+| 03-02-S29  | `TN/field-preview/field-preview.test.tsx`（既有的那一則） | 元件 | 7.2  | 無                                     |
+| 03-03-S391 | `LS/label-settings-editor.test.tsx`                       | 元件 | 6.4  | 4.4、6.1                               |
+| 03-03-S392 | `LS/label-settings-editor.test.tsx`                       | 元件 | 6.4  | 4.2、`LS/config-apply-card.test.tsx`   |
+| 03-03-S393 | `e2e/task-management/task-settings-edit.spec.ts`          | E2E  | 8.4  | 4.3                                    |

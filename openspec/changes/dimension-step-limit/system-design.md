@@ -1,6 +1,8 @@
 # System Design
 
-本次只改一條共用檢查規則，沒有新端點、新類別、新表。Router、Repository、Model 都不動，下面只畫被改的函式。
+本單有兩部分：間距的規則（下面 §分層與類別 到 §關鍵情境），與接手的八條（§接手的八條）。沒有新端點、新表、新類別。Router、Repository、Model 都不動，下面只畫被改的函式。
+
+本次無共用元件異動（`app/core/` 不動），也沒有用到別的模組，不加 `ignore_imports`。
 
 ## 分層與類別
 
@@ -101,9 +103,221 @@ sequenceDiagram
 
 同上兩張圖的成功分支：規則不觸發，行為與現況相同。
 
+## 接手的八條
+
+開工前 #1200 已合併，它把標記設定變成第三步。三件事只有 A 動到平台，B、C 全在瀏覽器。三個待決問題照主 session 2026-12-23 的決定：
+
+| 待決問題 | 決定                                                                          | 寫在哪裡 |
+| :------- | :---------------------------------------------------------------------------- | :------- |
+| 9        | 固定開啟的類型送來 `false` 時存成 `true`，不報錯；以前存的讀成 `true`，不遷移 | A        |
+| 10       | 缺值那一句跟著覆蓋率走：有覆蓋率的地方才有它，任務詳情兩者都沒有              | B        |
+| 11       | 有缺值的欄位照樣帶入設定，「最多可選數量」照用；不列它的預填資料錯誤          | B        |
+
+### A. 無法判定固定開啟（03-02-S273、S274；03-03-S391 到 S393）
+
+**宣告**：`output_settings.json` 的每一種輸出類型多一個 `alwaysOnKeys`，和 `rejectedKeys`、`retiredKeys` 並列，都必填。序列標註、實體辨識、關係識別寫 `["allow_bypass"]`，其他五種寫 `[]`。程式裡沒有任何類型名稱（Hard Rule 5），以後哪一種要固定只改這個檔案。
+
+- 載入時多檢查三件事，不成立就起不來：每個鍵都是這一種自己的或共通的 `boolean` 欄位；不重複；預設值與範本裡那個鍵都是 `true`。
+- 給畫面的方式：`boolean` 欄位的宣告多一個 `alwaysOn`。`TaskCreationService` 組欄位時，鍵在 `alwaysOnKeys` 裡就是 `true`。新增任務（`getTaskCreationOptions`）與任務詳情（`getTaskSettingsOptions`）用同一份回應，所以兩頁同時拿到。
+- 開關下方那一句與套用後的提示寫在前端的語言檔，不放進清單：它們是畫面的字，三種都相同。
+
+**整理**：只有一個函式 `OutputSettingsCatalog.keep_always_on(output_configs)`。它收「輸出類型 → 設定片段」，把每一種 `alwaysOnKeys` 的鍵設成 `true` 後回一份新的；清單沒有的類型原樣留著，不丟例外。
+
+| 時機 | 在哪裡呼叫                                            | 效果                                                                        |
+| :--- | :---------------------------------------------------- | :-------------------------------------------------------------------------- |
+| 寫入 | `build_config_payload`，`config_payload` 唯一的組出處 | 建立任務、儲存標記設定、儲存基本資料三條路都經過它                          |
+| 讀取 | `stored_settings_of`                                  | 任務詳情、編輯、重新組設定都讀到 `true`，草稿與已發布相同；資料庫裡的列不改 |
+
+- **先檢查，後整理。** `validate_output_settings` 不改：`false` 是合法的布林，所以通過；`null`、文字、數字照舊是 `wrong_type`。不多規則代碼。
+- 重送的摘要仍以送來的內容計算，不受整理影響。
+- 「有沒有改變」要用整理過的比：`TaskSettingsUpdateService._write` 今天拿新的 `payload` 和 `row.config_payload` 比，改成和 `stored_settings_of(row).payload` 比。否則舊草稿只改名稱時，會因為 `false` 變 `true` 多寫一個設定版本。代價是資料庫裡那個 `false` 會留到設定真的改了那一次。
+- 所以**直接讀 `config_payload.output_configs` 的程式不能自己解釋 `allow_bypass`**。今天只有 IAA 計算直接讀片段，它不看這個鍵。#778 讀凍結的設定時用同一個 `keep_always_on`。
+
+```mermaid
+classDiagram
+  class TaskCreationService {
+    <<service creation.py>>
+    +options(locale str) TaskCreationOptionsData  «boolean 欄位多 alwaysOn»
+  }
+  class OutputSettingsCatalog {
+    <<config output_settings.py>>
+    +declaration(key str) OutputSettingsEntry
+    +keep_always_on(output_configs Mapping~str, Any~) dict~str, Any~  «新»
+  }
+  class OutputSettingsEntry {
+    <<config output_settings_rules.py>>
+    +always_on_keys tuple~str~  «新»
+  }
+  class build_config_payload {
+    <<function service/task_create_payload.py>>
+    +build_config_payload(...) dict~str, Any~  «寫入時整理»
+  }
+  class stored_settings_of {
+    <<function service/settings.py>>
+    +stored_settings_of(row TaskSettingsRow) StoredSettings  «讀取時整理»
+  }
+  class TaskSettingsUpdateService {
+    <<service settings_update.py>>
+    -_write(...) TaskSettingsDetailData  «改：和整理過的比»
+  }
+  OutputSettingsCatalog *-- OutputSettingsEntry
+  TaskCreationService --> OutputSettingsCatalog
+  build_config_payload ..> OutputSettingsCatalog : keep_always_on
+  stored_settings_of ..> OutputSettingsCatalog : keep_always_on
+  TaskSettingsUpdateService ..> build_config_payload
+  TaskSettingsUpdateService ..> stored_settings_of
+```
+
+搜過 `backend/app/`，沒有現成的「依宣告改寫設定片段」；`compose_config` 只加減實體來源的鍵，所以新增這一個方法。兩個呼叫處用模組載入時驗過的 `OUTPUT_SETTINGS_CATALOG`，函式的參數都不變。宣告的讀取與檢查放 `output_settings_parts.py`，和其他宣告一起；`output_settings_rules.py` 已近 400 行。
+
+**設定檔的「套用」只在瀏覽器**，平台沒有匯入設定檔的端點：
+
+- `output-config.ts` 新增 `keepAlwaysOn(declaration, settings)`：`alwaysOn` 的欄位是 `false` 時改成 `true`，其他值不動，所以 `"no"`、`null` 仍由檢查器報錯。`normalizeLoadedSettings` 最後呼叫它，兩頁的套用都經過這裡。
+- `config-document.ts` 新增 `keptOnTypes(document, outputTypeKeys, catalog)`：看**整理之前**的內容，回哪幾種把固定的鍵寫成 `false`，依選擇的順序。沒寫那個鍵不算。
+- `saveEditor`（新增任務）與 `checkConfigText`（任務詳情）在通過時多回 `keptOn`，畫面用它組提示。沒通過時不回，也沒有提示。`saveConfigText` 由回布林改成回 `keptOn` 的清單，沒存成是 `null`。
+- 新增任務的設定內容本來就在存成後由設定重新產生，所以自動改寫成開啟。任務詳情的「套用」走同一種重新產生。
+- 瀏覽器暫存的舊草稿：`syncEditor` 每次變更都會執行而且拿得到選項，在它開頭對每一種已選的類型呼叫 `keepAlwaysOn`，沒有變就回同一個物件。暫存可能比選項先還原，所以 `setTaskNewOptions` 第一次拿到選項時也走一次 `update`。`draft-restore.ts`、`draft-restore-parse.ts` 不改。暫存還原**不經過** `normalizeLoadedSettings`，所以要這一步。
+- 任務詳情讀回的設定已由平台整理，畫面不再整理一次。
+
+#### Scenario: 03-02-S274 設定檔關掉也維持開啟（送到平台的那一段）
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as 認證與授權依賴
+  participant Router
+  participant Service as TaskCreateService
+  participant Rules as check_task_create
+  participant Payload as build_config_payload
+  participant Repo as TaskCreationRepository
+  participant DB
+  Client->>Auth: POST /api/v1/tasks（固定的類型是 true，或直接送 false）
+  alt 401 / 403
+    Auth-->>Client: 既有錯誤
+  end
+  Auth->>Router: 通過
+  Router->>Service: 建立（摘要用送來的內容）
+  Service->>Rules: 檢查整份設定
+  alt 不是布林，或有其他問題
+    Rules-->>Service: problems
+    Service-->>Router: TaskCreateInvalidError
+    Router-->>Client: 400 TASK_CREATE_INVALID
+  end
+  Service->>Payload: 組 config_payload
+  Note over Payload: keep_always_on：固定的鍵一律 true
+  Service->>Repo: 寫入任務與第一個設定版本
+  Repo->>DB: INSERT
+  Service-->>Router: 結果
+  Router-->>Client: 201（沒有提示欄位）
+```
+
+03-03-S392 儲存時相同：`updateTaskLabelConfig` 走同一個 `build_config_payload`，回應是整理過的設定。
+
+#### Scenario: 03-03-S393 舊草稿存著的關閉當成開啟
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant Auth as 認證與授權依賴
+  participant Router
+  participant Service as TaskSettingsService
+  participant Repo as TaskSettingsRepository
+  participant DB
+  Client->>Auth: GET /api/v1/tasks/{taskId}/task-settings-detail
+  alt 401 / 403 / 404
+    Auth-->>Client: 既有錯誤
+  end
+  Auth->>Router: 通過
+  Router->>Service: detail(grant)
+  Service->>Repo: find_settings(task_id)
+  Repo->>DB: SELECT
+  DB-->>Repo: 片段裡 allow_bypass 是 false
+  Repo-->>Service: TaskSettingsRow
+  Note over Service: stored_settings_of 經 keep_always_on 變成 true，不寫回
+  Service-->>Router: TaskSettingsDetailData
+  Router-->>Client: 200，config 裡是 true
+```
+
+03-02-S273、03-03-S391 讀選項的流程與 `backend-modules.mdx` 現有的圖相同，只是欄位多 `alwaysOn`，不重畫。
+
+### B. 缺值整欄不預填（03-02-S29、S275）
+
+平台不參與。在 `label-config/prefill/plan-prefill.ts` 的同一個迴圈裡分開兩件事：
+
+| 這一欄               | 從欄位帶入設定 | 用欄位預填 | 列資料錯誤       |
+| :------------------- | :------------- | :--------- | :--------------- |
+| 每一筆都有值         | 照舊           | 照舊       | 照舊，會擋下一步 |
+| 有缺值，讀得懂       | 照舊           | 不做       | 不列、不擋       |
+| 有缺值，也有資料錯誤 | 不做，留預設值 | 不做       | 不列、不擋       |
+
+- `planPrefill` 多收一個參數 `completeColumns: ReadonlySet<string>`。`draft-prefill.ts` 的 `finish` 從 `draft.dataset.profile` 取缺值是 0 的欄位傳進去。這份統計涵蓋全部檔案，和覆蓋率是同一份，不必再讀一次。
+- 不在集合裡的欄位，`firstValues`、`selectionCounts`、`errors` 都不加；`seeded` 與 `sources` 照舊。預覽只認 `firstValues`，被拒絕的位置也以它過濾，所以 `draft-preview.ts`、`checkPrefillPositions` 與預覽元件都不改。
+- 配對先於缺值的判斷：有缺值的欄位仍占著它對到的類型，另一欄不會頂替。#778 的平台端規則相同。
+- 最後一列的理由：讀不懂的欄位建不出可靠的標籤樹，規格 03-02 §從資料集帶入預設值 第 4 條說「不猜也不截斷」。它不預填，所以也沒有要列的錯誤。
+- **「最多可選數量」不是從資料算出來的**（system-analysis 待決問題 11 的說法與程式不同）：程式只拿選取數量去查有沒有超過上限。所以沒有東西要另外帶入，上限照建立者填的值；有缺值的欄位不預填，不再查「選了超過上限」。
+- 缺值那一句放在 `field-preview/field-role-note.tsx` 顯示覆蓋率的同一個分支，用同一個 `profile.missing`。覆蓋率不出現的地方，它就不出現，不必分辨是哪一頁。
+
+### C. 位置以字元計（03-02-S272）
+
+**單位**：所有存起來、傳來傳去、顯示出來的位置都是**字元**（Unicode 碼位），和資料檔、Python 相同。只有碰到 JavaScript 字串的那一刻換成索引，用完就丟。不選「一進來就換成索引」：那樣清單、三元組、錯誤句子顯示時都要換回去，#778 的答案也要存字元。
+
+**模組**：新增 `label-config/text-positions.ts`，三個純函式。它不 import 任何東西，不讀設定，也不認得預覽的型別，所以 #778 能原樣搬到 `frontend/src/components/answer-controls/`。
+
+| 函式                              | 做什麼                                                                                        |
+| :-------------------------------- | :-------------------------------------------------------------------------------------------- |
+| `textLength(text)`                | 字元數                                                                                        |
+| `positionToIndex(text, position)` | 第幾個字元 → 字串索引。小於 0 當 0，超過結尾當結尾                                            |
+| `indexToPosition(text, index)`    | 字串索引 → 第幾個字元。索引落在一個字元中間時，算到那個字元之後（瀏覽器圈選不會產生這種索引） |
+
+以 `for…of` 走訪字串即可，不用 `Intl.Segmenter`：它數的是看起來的個數。
+
+**兩個邊界**：
+
+| 邊界     | 要改的函式                                          | 改成                                                                                      |
+| :------- | :-------------------------------------------------- | :---------------------------------------------------------------------------------------- |
+| 資料進來 | `dataset/record-views.ts` 的 `firstRecordCell`      | 文字格的 `length` 用 `textLength(value)`，在 Worker 裡以整段文字算，早於 500 個索引的截斷 |
+| 資料進來 | `dataset/first-record-check.ts` 的 `isPreviewText`  | 比 `textLength(value) <= length`。不改的話，有表情符號的短文字會被當成壞資料拒收          |
+| 畫出來   | `preview/span-text.tsx` 的 `SpanText`               | 標記與圈選的範圍先換成索引，再切字                                                        |
+| 畫出來   | `preview/preview-source.ts` 的 `textAt`             | 兩端換成索引再 `slice`                                                                    |
+| 圈下來   | `preview/span-text.tsx` 的 `offsetIn`               | 回 `textLength(before.toString())`                                                        |
+| 圈下來   | `label-config/snap-selection.ts` 的 `snapSelection` | 進來換成索引、比詞界，出去換回字元；參數與回傳不變                                        |
+
+- 資料檔的 `start`、`end` 本來就是字元，**不轉換**。`check-prefill-positions.ts`、`span-rules.ts`、三元組、已標記清單、錯誤清單與 `data-start` 等屬性都只比較或顯示位置，邏輯不改；`prefill-shapes.ts` 等處寫「JavaScript string index」的註解要改。
+- 截斷不會切開一個字元，所以截斷後的文字是原文的開頭，位置仍然對得上；超出截斷處的標記照舊只列在清單。`raw` 格的 `length` 不和位置比，不改。
+- 字數上限那幾處 `Array.from(text).length` 算的是同一種數，但不是位置，本單不動。
+
+**特殊的字**（已用 Python 與 Node 對過）：
+
+| 文字                               | 字元數 | 起點、終點 | 標起來的 |
+| :--------------------------------- | -----: | :--------- | :------- |
+| `👍🏽今天天氣很好`                   |      8 | 4、6       | 天氣     |
+| `😀好`（代理對）                   |      2 | 0、1；1、2 | 😀；好   |
+| `👨‍👩‍👧家`（以連接符組合）             |      6 | 5、6       | 家       |
+| `🇹🇼台灣`                           |      4 | 2、4       | 台灣     |
+| `❤️愛`（帶變體選擇符）             |      3 | 2、3       | 愛       |
+| `e`、U+0301、`a`                   |      3 | 2、3       | a        |
+| `a`、U+D83D、`b`（單獨的代理字元） |      3 | 2、3       | b        |
+
+- 範圍切在組合的中間（例如 👍 與 🏽 之間）是合法的，照位置切成兩段，不擴大也不報錯。
+- 平台目前沒有計算位置的程式，#778 的平台也只原樣照給，所以**沒有前後端共用的案例檔**。上表寫進 `text-positions.test.ts`，期望值來自 Python。
+- 每次轉換走一遍文字。這裡的文字最多 500 個索引，夠快；#778 用整段原文時要自己量，15 萬個索引走一遍約 7 毫秒。
+
+### 測試（接手的八條）
+
+| 件  | 測什麼                                                                                                                                         | 在哪裡                                                                                                                                                                 |
+| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | 載入檢查：鍵不存在、不是布林、重複、預設或範本是 `false` 都起不來；`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著               | `backend/tests/unit/task/test_output_settings.py`                                                                                                                      |
+| A   | `false` 沒有問題、`null` 與文字是 `wrong_type`，前後端相同                                                                                     | 共用的 `output_settings_cases.json`                                                                                                                                    |
+| A   | 建立與儲存送 `false` 存成 `true`，可關的類型照存 `false`；存著 `false` 的草稿與已發布任務都讀到 `true`，資料列不變；舊草稿只改名稱不多設定版本 | `backend/tests/integration/task/` 的 `test_task_create_service.py`、`test_task_label_config_update.py`、`test_task_settings_read.py`、`test_task_basic_info_update.py` |
+| A   | 套用後的值、改寫的文字與 `keptOn` 的順序；沒寫那個鍵不提示；暫存先還原、選項後到                                                               | `output-config.test.ts`、`config-document.test.ts`、`label-settings-form.ts` 的測試、`task-new-draft-store.test.ts`                                                    |
+| B   | 上表三列、兩個檔案只有一個缺欄位、選太多不擋                                                                                                   | `plan-prefill.test.ts`、`draft-prefill.test.ts`                                                                                                                        |
+| C   | 上表每一列來回轉換；畫、圈、吸附、`textAt`、長度與 Worker 訊息的檢查                                                                           | `text-positions.test.ts` 與各檔案同名的測試                                                                                                                            |
+
 ## 資料模型異動
 
 無。不新增表、欄位、索引，沒有 Alembic migration（SQLite 與 PostgreSQL 都不受影響）。已存任務的設定不遷移：草稿重新送出時才被新規則擋下；已發布任務設定凍結，後端不重新檢查（儲存端點在檢查之前就以 `TASK_NOT_DRAFT` 拒絕）。
+
+接手的八條也沒有：`config_payload` 的形狀不變，以前存的 `allow_bypass: false` 留在資料庫裡，由讀取時整理（§接手的八條 A）。
 
 ## 技術待決問題
 
@@ -111,4 +325,5 @@ sequenceDiagram
 
 ## 常駐文件異動
 
-本次無常駐文件異動。`backend-modules.mdx` 的分層與圖不變（沒有新模組或新類別）。
+- `docs/diagrams/architecture/backend-modules.mdx`：§03-02 新增任務 的設定宣告、「設定」兩列、設定的存法與 Class 圖，§03-03 調整任務設定 的「全有或全無」，加上 `alwaysOnKeys`、`alwaysOn` 與 `keep_always_on`，標「規劃中」；決策紀錄一列。
+- `data-table-dictionary.mdx`、`database-schema.er.json`：不改。間距的規則也不動任何常駐文件。
