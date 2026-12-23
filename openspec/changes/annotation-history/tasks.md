@@ -52,7 +52,7 @@
 
   同一個 task 改會因此失敗的既有測試：`integration/task/conftest.py` 與 `integration/test_annotation_work_migration.py` 的 `work_engine`、`integration/test_trial_iaa_result_migration.py` 的 `iaa_engine`（降版前先清歷程）；`integration/test_annotation_exclusion_migration.py`（唯一寫死 head 的）與 `integration/test_task_creation_migration.py` 的 `chain`；`unit/task/test_annotation_work_models.py`、`integration/task/test_annotation_work_schema.py` 的名稱清單；`unit/test_check_constraints_match_migrations.py` 的歷程表（`ANNOTATION_WORK_TABLES`）。驗證：上列各檔在兩種資料庫通過，其餘由 1.4 證明；`uv run alembic heads` 只有一個（D5、D8、D10；clarification M1、M5；spec `database-migration`、`annotation-history`「歷程事件只能追加」） [@dba]
 
-- [ ] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：歷程表原有的已落地標記保留，另寫明這次 revision 落地了哪三件事，拿掉這三件事的「規劃」字樣；決策紀錄那一列同步。寫入者、讀取者的「規劃」留給 4.2、5.3。驗證：`pnpm check:er`、`pnpm check:specs` 通過 [@dba]
+- [x] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：歷程表原有的已落地標記保留，另寫明這次 revision 落地了哪三件事，拿掉這三件事的「規劃」字樣；決策紀錄那一列同步。寫入者、讀取者的「規劃」留給 4.2、5.3。驗證：`pnpm check:er`、`pnpm check:specs` 通過 [@dba]
 - [ ] 1.4 跑「全套」，回報兩種資料庫的 pytest 摘要與 skipped 數 [@dba]
 
 ## 2. 作答的形狀（可與群組 3 同時）

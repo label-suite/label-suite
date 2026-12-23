@@ -1511,7 +1511,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **已落地**：Alembic revision `4ae0a68be1b3`
 
-**append-only。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 明寫「事件**永不刪除**，一般寫入路徑**只能追加**」。
+**append-only。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 明寫「事件**永不刪除**，一般寫入路徑**只能追加**」。只能追加的觸發器、`account_session_id` 的索引，以及起算時間與耗時各自可空，落地於 Alembic revision `b4e8d1c60a27`；有一筆事件只有其中一個時，那個 revision 拒絕降版。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1520,12 +1520,12 @@ import PluginView from '@/components/PluginView.astro';
 | `event_no` | 單位內單調序號 | `integer` | NOT NULL | **唯一 `(run_id, assignment_id, event_no)`**；CHECK `>= 1` | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)：「最後活動時間」**同時戳時取最後寫入的那一筆**——所以需要時戳以外的排序 |
 | `actor_membership_id` | 當次真實操作者 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**真實身分**，不得用「目前這位」之類的字面值 |
 | `actor_task_role` | 當次角色快照 | `varchar(24)` | NOT NULL | — | 同上。**快照而非即時 JOIN**，角色事後改了歷程要留當時的 |
-| `account_session_id` | 可驗證的登入狀態 | `uuid` | **可空** | **FK → `account_session.id`，RESTRICT**；索引 `ix_annotation_history_event_account_session_id`（規劃） | **不得由操作者或時間猜測補值**；每日清除登入紀錄時靠這個索引查有沒有被引用 |
+| `account_session_id` | 可驗證的登入狀態 | `uuid` | **可空** | **FK → `account_session.id`，RESTRICT**；索引 `ix_annotation_history_event_account_session_id` | **不得由操作者或時間猜測補值**；每日清除登入紀錄時靠這個索引查有沒有被引用 |
 | `action` | 動作 | `varchar(24)` | NOT NULL | CHECK 限八值：`draft_saved`、`submitted`、`modified`、`accepted`、`bypassed`、`adjudicated`、`exception_resolved`、`excluded` | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**不得是自由字串**；集合外的舊值**原樣顯示英文原值**（有兩個例外仍顯示中文標籤） |
 | `output_key` | 動作所涉輸出類型 | `varchar(120)` | **可空** | — | 「已存草稿」與「已送出」是整筆，為空；其他六種動作必填（**應用層**，規劃） |
 | `reason` | 當次理由 | `text` | **NOT NULL，允許空字串** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#責任鏈與它誠實的那一句)：**欄位仍然必須隨每筆事件寫入**，空值以空字串表示，**不得用「沒有這個欄位」來表示空**。與 `annotation_review_decision.reason` 同一條原則 |
 | `result_snapshot` | 結果快照 | `jsonb` | **可空** | **CHECK** 三種改變答案的 action（`submitted`、`modified`、`adjudicated`）→ 非空；空值是 SQL `NULL`，不是 JSON 的 `null`，CHECK 才擋得住；Lite 層（SQLite）是 JSON 文字 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**會改變答案的事件（提交、審核修正、仲裁定案）必須保存**；改過答案的「審核通過」「無法裁決」與「例外收尾」也必須保存，由**應用層**擋；「已存草稿」與「已排除」一律沒有快照（**應用層**）；形狀照 `annotation_record` 的 `answer_payload`；**必須排除原始文本與資料集欄位**；**差異在呈現時由相鄰兩筆計算、不另存** |
-| `started_at` | 起算時間 | `timestamptz` | **可空** | 與 `lead_time_ms` 各自可空，組合的意義見下表（規劃：拿掉「同時為空或同時非空」的 CHECK `ck_annotation_history_event_lead_time_pair`） | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**一次作業只記一份**；審核員一次送出多筆事件時**只有第一筆帶** |
+| `started_at` | 起算時間 | `timestamptz` | **可空** | 與 `lead_time_ms` 各自可空，組合的意義見下表 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**一次作業只記一份**；審核員一次送出多筆事件時**只有第一筆帶** |
 | `lead_time_ms` | 耗時 | `integer` | **可空** | CHECK `>= 0`；見上 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**頁面可見時間累計**，切到背景暫停；**不得用事件時間相減**；**登入狀態失效的時間不得當結束時間**；算不出來就**留空並顯示「未知」、不補推估值**（不論原因） |
 | `occurred_at` | 動作完成時間 | `timestamptz` | NOT NULL | 索引 | — |
 | `annotation_record_id` | 來源：標記紀錄 | `uuid` | **可空** | **CHECK** 四個來源欄**至多一個非空** | 由哪一種動作產生的 |
@@ -1550,7 +1550,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- |
 | **寫入者** | `task` 的 `record_history`（規劃），在產生事件的那個動作自己的交易裡寫；沒有別的寫入函式 |
 | **讀取權限** | 只經 `task` 的 `HistoryReader`（規劃），依檢視者**目前的作用角色**、他和這個審核單位的關係與回合狀態，逐筆決定給事件列、內容還是耗時，見[後端模組 §標記歷程](./backend-modules.mdx#標記歷程)。事件列只有角色、姓名、時間與動作；`output_key`、`result_snapshot`、`reason` 屬於內容。**別的標記員的事件不得進入標記員的輸出（連事件列都不行）**；**試標回合揭露之前（`task_trial_round.completed_at` 為空），標記員的歷程輸出只含他本人的事件**，清單的最後動作則一律只算他本人的；審核員、仲裁者與處置例外的專案負責人自己還沒送出同一筆的標記時，歷程是空的；標記員的輸出沒有 `started_at`、`lead_time_ms`。登入紀錄的每日清除只讀 `account_session_id` 有沒有被引用，不讀事件 |
-| **不可變** | **整列不可變，只能追加**。兩層資料庫都以觸發器擋（規劃）：拒絕每一種 `UPDATE` 與 `DELETE`、拒絕沿用既有 `id`、既有 `(run_id, assignment_id, event_no)` 或既有 `rowid` 的取代式新增（SQLite 的 `INSERT OR REPLACE`），PostgreSQL 另拒絕 `TRUNCATE`。**之後以重建表的方式改這張表時，SQLite 的觸發器會消失，必須在同一個 revision 重建** |
+| **不可變** | **整列不可變，只能追加**。兩層資料庫都以觸發器擋：拒絕每一種 `UPDATE` 與 `DELETE`、拒絕沿用既有 `id`、既有 `(run_id, assignment_id, event_no)` 或既有 `rowid` 的取代式新增（SQLite 的 `INSERT OR REPLACE`），PostgreSQL 另拒絕 `TRUNCATE`。**之後以重建表的方式改這張表時，SQLite 的觸發器會消失，必須在同一個 revision 重建** |
 | **保留** | **永不刪除**（與 `audit_events` 的「紀錄一直保留、其中的個資自寫下起 13 個月後清除」是兩套政策，見 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)） |
 
 ### `annotation` 與 `review` 組的關聯與限制
@@ -1568,7 +1568,7 @@ import PluginView from '@/components/PluginView.astro';
 | 修正時修正值不得為空 | **DB** | CHECK |
 | 只有排除沒有定案值 | **DB** | CHECK |
 | 四個來源欄至多一個非空 | **DB** | CHECK |
-| 歷程只能追加 | **DB** | 兩層資料庫的觸發器（規劃），見 `annotation_history_event` 的「不可變」 |
+| 歷程只能追加 | **DB** | 兩層資料庫的觸發器，見 `annotation_history_event` 的「不可變」 |
 | 改答案的事件必須有快照 | **DB** | CHECK |
 | **決策完整性**（每個釘住的輸出恰一次） | **應用層** | DB 不知道那次釘住的設定有幾個輸出 |
 | **仲裁資格**（名冊勾選且在該單位沒有自己的審核提交） | **應用層** | 跨表條件 |
@@ -1754,7 +1754,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | 標記歷程的寫入與讀取（規劃，待以 Alembic 落地後校正）：`annotation_history_event` 拿掉「起算時間與耗時同時有或同時沒有」的 CHECK，改以組合分辨量到、量不到、沒有自己的耗時；加 `account_session_id` 的索引；兩層資料庫以觸發器擋修改與刪除；寫明唯一的寫入者與讀取者、改過答案的通過、無法裁決與例外收尾也要留快照；`task_trial_round.completed_at` 寫明就是揭露的依據；`answer_payload` 寫明標記員提交時只有空白的「無法判定」理由也算沒填；ER 同步 | CHECK `ck_annotation_history_event_lead_time_pair`；「歷程只能追加」由應用層擋；落在 DB 的限制維持 37 條、應用層維持 27 條，表、欄與單欄 FK 的數目不變 | [#774](https://github.com/label-suite/label-suite/issues/774) |
+| 2026-12-23 | 標記歷程的寫入與讀取：`annotation_history_event` 以 Alembic revision `b4e8d1c60a27`（接在 `a7d3e5f1b208` 之後）拿掉「起算時間與耗時同時有或同時沒有」的 CHECK，改以組合分辨量到、量不到、沒有自己的耗時；加 `account_session_id` 的索引；兩層資料庫以觸發器擋修改與刪除；寫明唯一的寫入者與讀取者（規劃，待寫入與讀取的程式落地後校正）、改過答案的通過、無法裁決與例外收尾也要留快照；`task_trial_round.completed_at` 寫明就是揭露的依據；`answer_payload` 寫明標記員提交時只有空白的「無法判定」理由也算沒填；ER 同步 | CHECK `ck_annotation_history_event_lead_time_pair`；「歷程只能追加」由應用層擋；落在 DB 的限制維持 37 條、應用層維持 27 條，表、欄與單欄 FK 的數目不變 | [#774](https://github.com/label-suite/label-suite/issues/774) |
 | 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組；「無法判定」的理由必填與清單至少一筆只在標記員提交時成立；維度齊不齊以凍結的設定為準，草稿缺維度就不放那一筆，單一爭議項的定案值只有那一個維度。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 排除紀錄表已落地並依實作校正：`task_annotation_exclusion` 以 Alembic revision `a7d3e5f1b208`（接在 `a7c3e5190b42` 之後）只建這一張空表，五欄、唯一鍵與兩個 RESTRICT 外鍵、非空字串 CHECK 照字典，不改既有表、不寫資料；降版只刪這一張，已寫入的排除證據會遺失、被排除的名額變回未指派，所以有排除紀錄時不要降版；兩種資料庫同一句 `CREATE TABLE`；表、欄與單欄 FK 的數目不變 | 排除紀錄表的規劃標記 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
