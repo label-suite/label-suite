@@ -22,12 +22,13 @@ const zh = i18n.getFixedT("zh-TW", ["taskNew", "taskDetail"]);
 const en = i18n.getFixedT("en", ["taskNew", "taskDetail"]);
 
 const [SINGLE] = OPTIONS_ZH.inputTypes;
+const [SINGLE_EN] = OPTIONS_EN.inputTypes;
 
 /** What was sent: two files, of which `b.json` protects `note`. */
 const CONTEXT: DatasetErrorContext = {
   place: "wizard",
   limits: OPTIONS_ZH.limits,
-  inputType: SINGLE ?? null,
+  inputs: { name: SINGLE?.name ?? "", count: 1 },
   sent: {
     // Named so that the object's own order is `1`, `2`, `note`, not the table's.
     fieldRoles: { "2": "input", "1": "unused", note: "evidence" },
@@ -254,7 +255,7 @@ describe("datasetErrorLines", () => {
     for (const error of errors) {
       const { lines } = linesOf(
         [error],
-        { ...CONTEXT, inputType: OPTIONS_EN.inputTypes[0] ?? null },
+        { ...CONTEXT, inputs: { name: SINGLE_EN?.name ?? "", count: 1 } },
         en,
       );
       expect(lines.join()).not.toMatch(/[一-鿿]|platform message/);

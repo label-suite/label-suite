@@ -133,12 +133,13 @@ function refusalOf(
   options: TaskCreationOptionsData,
 ): CreateRefusal {
   const { fieldRoles, listTitle, threadFields, datasetRecordCount: total } = fields;
+  const type = options.inputTypes.find(({ key }) => key === fields.inputType);
   return {
     errors,
     context: {
       place: "wizard",
       limits: options.limits,
-      inputType: options.inputTypes.find((type) => type.key === fields.inputType) ?? null,
+      inputs: type === undefined ? null : { name: type.name, count: type.inputFieldCount },
       sent: { fieldRoles, listTitle, threadFields, dataset },
       fileNames: files.map((file) => file.name),
       evidenceNames: evidence.map((file) => file.name),

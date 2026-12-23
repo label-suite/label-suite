@@ -12,7 +12,6 @@ import type {
   TaskCreateFields,
   TaskCreationLimits,
   TaskDatasetChange,
-  TaskInputTypeOption,
 } from "@/api/generated/label-suite.schemas";
 
 import { blockWithLimit, type DatasetBlock } from "../task-new/dataset/dataset-limits";
@@ -37,8 +36,8 @@ export interface DatasetErrorContext {
   place: ClassificationPlace;
   /** The options' limits, whose numbers the sentences name. */
   limits: TaskCreationLimits;
-  /** The chosen input type; null when there is none. */
-  inputType: TaskInputTypeOption | null;
+  /** How many input columns the task takes, and the name of that choice; null for none. */
+  inputs: { name: string; count: number } | null;
   /** What was sent. */
   sent: SentDataset;
   /** The names of the files sent, in order. */
@@ -186,7 +185,7 @@ function evidenceLine(name: string, code: string, { t, context }: Words): string
 
 /** The problems of the whole dataset, by code. */
 function wholeLine(code: string, { t, context, number }: Words): string | null {
-  const { limits, inputType, sent } = context;
+  const { limits, inputs, sent } = context;
   switch (code) {
     case "dataset_required":
       return t("settings.basic.errors.datasetRequired", { ns: "taskDetail" });
@@ -208,8 +207,8 @@ function wholeLine(code: string, { t, context, number }: Words): string | null {
     case "list_title_column":
       return t("fieldPreview.listTitle.reverted");
     case "input_count_mismatch": {
-      if (inputType === null) return null;
-      const { name, inputFieldCount: count } = inputType;
+      if (inputs === null) return null;
+      const { name, count } = inputs;
       if (context.place === "basics") {
         return t("settings.basic.errors.inputCount", { ns: "taskDetail", name, count });
       }

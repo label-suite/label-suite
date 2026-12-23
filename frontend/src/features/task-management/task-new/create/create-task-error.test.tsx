@@ -21,7 +21,7 @@ function refused(...fields: [field: string, code: string][]): CreateRefusal {
     context: {
       place: "wizard",
       limits: OPTIONS_ZH.limits,
-      inputType: null,
+      inputs: null,
       sent: { fieldRoles: {}, listTitle: null, threadFields: null, dataset: { files: [] } },
       fileNames: ["a.json", "b.json"],
       evidenceNames: [],
