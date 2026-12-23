@@ -29,6 +29,7 @@ __all__ = [
     "ColumnUse",
     "PublicUseCode",
     "UsedColumns",
+    "check_dataset_change",
     "check_dataset_parts",
     "is_dataset_sent",
     "request_path",
@@ -117,6 +118,41 @@ def check_dataset_parts(
             problems.append(CreateProblem((REVIEW_EVIDENCE, document.index), "unsupported_format"))
         elif document.byte_size > GUIDELINE_ATTACHMENT_MAX_BYTES:
             problems.append(CreateProblem((REVIEW_EVIDENCE, document.index), "too_large"))
+    return problems
+
+
+def check_dataset_change(
+    sent: Sequence[int],
+    found: Sequence[int],
+    source_count: int,
+    new_file_count: int,
+    *,
+    same_row_source: bool,
+    path: Path = (),
+) -> list[CreateProblem]:
+    """Check which imported files a save keeps, before anything is known of the new ones.
+
+    Args:
+        sent: The source orders to keep, as sent.
+        found: Those of them the task's version has, ascending and each once.
+        source_count: How many source files that version has; 0 without a dataset.
+        new_file_count: How many new files there are.
+        same_row_source: The records are where they were when the kept files were imported.
+        path: Where the section is in the request.
+
+    Returns:
+        ``dataset_required`` or ``dataset_unchanged``, then ``unknown_source``, then
+        ``row_source_fixed``.
+    """
+    problems: list[CreateProblem] = []
+    if not sent and not new_file_count:
+        problems.append(CreateProblem((*path, "dataset"), "dataset_required"))
+    elif not new_file_count and len(found) == source_count and list(sent) == list(found):
+        problems.append(CreateProblem((*path, "dataset"), "dataset_unchanged"))
+    if list(sent) != list(found):
+        problems.append(CreateProblem((*path, "dataset", "keptSources"), "unknown_source"))
+    if sent and not same_row_source:
+        problems.append(CreateProblem((*path, "rowSource"), "row_source_fixed"))
     return problems
 
 

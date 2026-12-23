@@ -37,6 +37,7 @@ __all__ = [
     "TaskDatasetImpactDraft",
     "TaskDatasetMissingRecordData",
     "TaskDatasetRecordData",
+    "TaskDatasetSettings",
     "TaskDatasetThreadColumnData",
     "TaskDatasetThreadFieldData",
     "TaskDatasetThreadShapeData",

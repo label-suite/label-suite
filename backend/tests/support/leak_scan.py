@@ -68,6 +68,13 @@ _PUBLIC_LIST = re.compile(
 )
 """The classification with nothing taken out of it but the ``public`` list, exactly as
 ``json_member_as_text`` writes it; another key, or the whole column, does not match."""
+_COLUMNS_DIGEST = re.compile(
+    r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.content_digests"
+    r" AS TEXT\), '\\\\', '\\u005c'\), '\\u', '\\\\u'\)(?: AS JSON\))? -> 'columns' AS TEXT\)"
+)
+"""The content digests with nothing taken out of them but the one of the column names, which
+tells whether a new file has the same columns."""
+_SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
 MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
@@ -75,10 +82,11 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "getTaskLabelPreview": (_PUBLIC_LIST,),
     "createTaskBasicInfoImpact": (_PUBLIC_LIST,),
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
+    "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
 }
 """What single operations may select on top of the others: the columns a project leader may see
 or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files
-(spec 05-03-S68, #1200)."""
+(spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo"})
 _RECORD = re.compile(r"dataset\.files\.[1-9]\d*\.records\.[1-9]\d*")

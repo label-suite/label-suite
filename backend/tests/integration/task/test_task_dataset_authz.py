@@ -61,7 +61,7 @@ READS = [
     Endpoint("GET", "task-dataset", done=True),
     Endpoint("GET", "task-label-preview", done=True),
 ]
-WRITES = [Endpoint("PUT", "task-dataset"), Endpoint("POST", "task-dataset-impacts")]
+WRITES = [Endpoint("PUT", "task-dataset"), Endpoint("POST", "task-dataset-impacts", done=True)]
 ENDPOINTS = [*READS, *WRITES]
 
 

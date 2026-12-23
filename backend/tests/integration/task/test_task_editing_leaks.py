@@ -113,6 +113,25 @@ def test_only_a_public_value_that_is_missing_has_its_place_told(
     assert bool(found_in(said_by(operation, response), {})) is caught
 
 
+def test_the_impact_reads_the_sizes_and_the_digest_of_the_names_only() -> None:
+    """The two it may read pass where they stand; a name or all the digests with them do not."""
+    [size, digest] = [
+        "SELECT dataset_import_batch.source_byte_size FROM dataset_import_batch",
+        "SELECT CAST(replace(replace(CAST(dataset_import_batch.content_digests AS TEXT),"
+        r" '\\', '\u005c'), '\u', '\\u') -> 'columns' AS TEXT) FROM dataset_import_batch",
+    ]
+    for allowed in (size, digest):
+        assert not forbidden_statement(allowed, "createTaskDatasetImpact")
+        assert forbidden_statement(allowed, "updateTaskBasicInfo")
+    for wrong in (
+        size.replace("SELECT ", "SELECT dataset_import_batch.source_name, "),
+        digest.replace("'columns'", "'protected'"),
+        str(select(DatasetImportBatch.content_digests)),
+        str(select(DatasetImportBatch.classification_manifest)),
+    ):
+        assert forbidden_statement(wrong, "createTaskDatasetImpact")
+
+
 @pytest.mark.parametrize("operation", ["updateTaskBasicInfo", "createTaskBasicInfoImpact"])
 @pytest.mark.parametrize(
     "column",

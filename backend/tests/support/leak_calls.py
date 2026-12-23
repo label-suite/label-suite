@@ -328,6 +328,7 @@ LEADER_DOES = frozenset(
         "getTaskMembershipImpact",
         "createTask",
         "createTaskBasicInfoImpact",
+        "createTaskDatasetImpact",
         "updateTaskBasicInfo",
         "updateTaskLabelConfig",
         "updateTaskSampling",
