@@ -13,7 +13,6 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from fastapi.exceptions import RequestValidationError
 from pydantic import WithJsonSchema
 
 from app.core.authz import AccessGrant, require_permission
@@ -22,17 +21,18 @@ from app.core.paths import API_V1_PREFIX
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse
 from app.modules.task.creation_form import (
-    TaskCreateRequestLimits,
     get_task_create_request_limits,
     task_create_form,
     task_create_multipart_schema,
 )
 from app.modules.task.errors import TaskCreateAccountMismatchError
+from app.modules.task.multipart_form import FormLimits
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
     VARY_HEADER,
     headers,
+    idempotency_key,
     locale_of,
     no_store,
 )
@@ -46,7 +46,6 @@ from app.modules.task.service import (
 
 __all__ = [
     "EXPECTED_ACCOUNT_HEADER",
-    "IDEMPOTENCY_KEY_HEADER",
     "Creation",
     "require_expected_account",
     "router",
@@ -58,10 +57,9 @@ REQUIRE_CREATE = require_permission(PermissionKey.TASK_CREATE)
 CreateGrant = Annotated[AccessGrant, Depends(REQUIRE_CREATE)]
 Creation = Annotated[TaskCreationService, Depends(get_task_creation_service)]
 Creating = Annotated[TaskCreateService, Depends(get_task_create_service)]
-RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
+RequestLimits = Annotated[FormLimits, Depends(get_task_create_request_limits)]
 
 EXPECTED_ACCOUNT_HEADER = "X-Expected-Account-Id"
-IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 ExpectedAccountId = Annotated[
     uuid.UUID | None,
     WithJsonSchema({"type": "string", "format": "uuid"}),
@@ -110,25 +108,6 @@ async def require_expected_account(
 CreatingGrant = Annotated[AccessGrant, Depends(require_expected_account)]
 
 
-def _idempotency_key(request: Request) -> uuid.UUID:
-    """Return the ``Idempotency-Key`` header as a UUID; missing or malformed is ``422``."""
-    value = request.headers.get(IDEMPOTENCY_KEY_HEADER)
-    if value is not None:
-        try:
-            return uuid.UUID(value)
-        except ValueError:
-            pass
-    raise RequestValidationError(
-        [
-            {
-                "type": "missing" if value is None else "uuid_parsing",
-                "loc": ("header", IDEMPOTENCY_KEY_HEADER),
-                "msg": "Field required" if value is None else "Input should be a valid UUID",
-            }
-        ]
-    )
-
-
 _CREATED: dict[str, object] = {
     "description": "The task was created as a draft led by the caller.",
     "headers": {
@@ -163,16 +142,31 @@ async def create_task(
 ) -> ApiResponse[TaskCreatedData]:
     """Create a draft task from the four New Task steps, with its guideline attachments.
 
+    When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
+    platform reads and classifies the files, seals the version and binds it, all or nothing
+    with the task. The response then holds the platform's own record count and nothing else
+    about the dataset.
+
     The caller becomes the task's project leader. Sending the same creation again within
     24 hours returns the task it created without writing anything; sending other content
     under the same key is a conflict. The task's configuration, guideline and settings
     are checked again here, the same way the page checks them.
     """
-    key = _idempotency_key(request)
+    key = idempotency_key(request)
     async with task_create_form(request, limits=limits) as form:
-        outcome = await service.create(grant.principal, key, form.fields, form.attachments)
+        outcome = await service.create(
+            grant.principal,
+            key,
+            form.fields,
+            form.attachments,
+            dataset_files=form.dataset_files,
+            review_evidence=form.review_evidence,
+        )
     if outcome.replayed:
         response.status_code = 200
     else:
         response.headers["Location"] = f"{API_V1_PREFIX}/tasks/{outcome.task_id}"
-    return ok(TaskCreatedData(task_id=outcome.task_id), request)
+    data = TaskCreatedData(
+        task_id=outcome.task_id, dataset_record_count=outcome.dataset_record_count
+    )
+    return ok(data, request)

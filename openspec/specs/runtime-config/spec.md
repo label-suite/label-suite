@@ -193,7 +193,7 @@
 
 #### Scenario: 編排檔把 LOG_LEVEL 傳進後端容器
 
-- **WHEN** 以 `.env.example` 複製出 `.env` 並加上 `LOG_LEVEL=WARNING`，分別展開 `docker-compose.yml` 與 `docker-compose.prod.yml` 的有效設定（正式層另以環境提供 `POSTGRES_PASSWORD`）
+- **WHEN** 以 `.env.example` 複製出 `.env` 並加上 `LOG_LEVEL=WARNING`，分別展開 `docker-compose.yml` 與 `docker-compose.prod.yml` 的有效設定（正式層另以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`）
 - **THEN** 兩份的後端服務、`worker` 服務與 `scheduler` 服務 `environment` 都含 `LOG_LEVEL`，值為 `WARNING`
 - **AND** `.env` 不設 `LOG_LEVEL` 時，兩份的後端服務、`worker` 服務與 `scheduler` 服務 `LOG_LEVEL` 都是 `INFO`
 
@@ -343,13 +343,13 @@
 
 ### Requirement: worker 只需要自己的設定
 
-worker SHALL 只讀取資料庫、佇列、寄信、`LOG_LEVEL`、每日觸發時刻與 IAA 替身開關的設定，並套用相同的驗證；它 MUST NOT 要求 `CORS_ALLOWED_ORIGINS` 與 `AUTH_SECRET`，正式層也一樣。`scheduler` 與觸發指令讀取與 worker 相同的設定。
+worker SHALL 只讀取資料庫、佇列、寄信、`LOG_LEVEL`、每日觸發時刻與 IAA 替身開關的設定，並套用相同的驗證；它 MUST NOT 要求 `CORS_ALLOWED_ORIGINS`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`，正式層也一樣。`scheduler` 與觸發指令讀取與 worker 相同的設定。
 
 來源：backend-agent-rules B10；email-celery-worker clarification 技術預設「Settings 分層」；daily-scheduler clarification Q1、Q3、T2；iaa-calculation-interface clarification Q1。
 
 #### Scenario: worker 不需要 API 專用的設定
 
-- **WHEN** 不設 `CORS_ALLOWED_ORIGINS` 與 `AUTH_SECRET`，分別在不設與設定 `DATABASE_URL` 的情況下載入 worker 的設定
+- **WHEN** 不設 `CORS_ALLOWED_ORIGINS`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`，分別在不設與設定 `DATABASE_URL` 的情況下載入 worker 的設定
 - **THEN** 兩次都載入成功
 
 #### Scenario: worker 的設定不合格時拒絕啟動
@@ -359,7 +359,7 @@ worker SHALL 只讀取資料庫、佇列、寄信、`LOG_LEVEL`、每日觸發�
 
 #### Scenario: scheduler 只靠佇列與觸發時刻的設定就能載入
 
-- **WHEN** 只設 `REDIS_URL=redis://redis:6379`、`LOG_LEVEL=INFO` 與 `DAILY_JOBS_UTC_TIME=18:00`，不設資料庫、寄信、`CORS_ALLOWED_ORIGINS` 與 `AUTH_SECRET`，載入 worker 的設定
+- **WHEN** 只設 `REDIS_URL=redis://redis:6379`、`LOG_LEVEL=INFO` 與 `DAILY_JOBS_UTC_TIME=18:00`，不設資料庫、寄信、`CORS_ALLOWED_ORIGINS`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`，載入 worker 的設定
 - **THEN** 載入成功，每日觸發時刻為 `18:00`
 
 ### Requirement: 兩層編排把佇列與寄信設定傳進後端與 worker
@@ -370,7 +370,7 @@ worker SHALL 只讀取資料庫、佇列、寄信、`LOG_LEVEL`、每日觸發�
 
 #### Scenario: 兩個服務都帶佇列與寄信設定
 
-- **WHEN** 以 `.env.example` 複製出 `.env`，對兩份編排檔各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD` 與 `AUTH_SECRET`）
+- **WHEN** 以 `.env.example` 複製出 `.env`，對兩份編排檔各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`）
 - **THEN** `backend` 與 `worker` 的 `environment` 都含 `REDIS_URL`（值 `redis://redis:6379`）、`RESEND_API_KEY`、`MAIL_FROM`
 - **AND** Lite 層 `worker` 的 `SQLITE_PATH` 為 `./data/label_suite.db`，與 `backend` 相同
 
@@ -475,7 +475,7 @@ worker SHALL 只讀取資料庫、佇列、寄信、`LOG_LEVEL`、每日觸發�
 
 #### Scenario: scheduler 不帶資料庫設定與祕密
 
-- **WHEN** 以 `.env.example` 複製出 `.env`，對兩份編排檔各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD` 與 `AUTH_SECRET`）
+- **WHEN** 以 `.env.example` 複製出 `.env`，對兩份編排檔各執行 `docker compose config --format json`（正式層另以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`）
 - **THEN** `scheduler` 的 `environment` 鍵集合恰為 `LOG_LEVEL`、`REDIS_URL`、`DAILY_JOBS_UTC_TIME`，`REDIS_URL` 為 `redis://redis:6379`
 - **AND** `scheduler` 的 `environment` 沒有 `DATABASE_URL`、`SQLITE_PATH`、`RESEND_API_KEY`、`MAIL_FROM`、`PUBLIC_BASE_URL`、`AUTH_SECRET`
 
@@ -530,5 +530,42 @@ Lite 層的編排檔 SHALL 把 `.env` 的 `IAA_STAND_IN_ENABLED` 傳入後端與
 
 #### Scenario: 正式層編排不傳替身設定
 
-- **WHEN** 以 `--env-file` 疊加含 `IAA_STAND_IN_ENABLED=true` 的檔案，展開 `docker-compose.prod.yml` 的有效設定（另以環境提供 `POSTGRES_PASSWORD` 與 `AUTH_SECRET`）
+- **WHEN** 以 `--env-file` 疊加含 `IAA_STAND_IN_ENABLED=true` 的檔案，展開 `docker-compose.prod.yml` 的有效設定（另以環境提供 `POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY`）
 - **THEN** 所有服務的 `environment` 都沒有 `IAA_STAND_IN_ENABLED`
+
+### Requirement: `DATASET_DIGEST_KEY` 的來源依資料庫層而定
+
+有設 `DATASET_DIGEST_KEY` 時兩層都 SHALL 用它，不足 32 字元 MUST 拒絕啟動。沒設或為空時：正式層 MUST 拒絕啟動；Lite 層 SHALL 讀 SQLite 檔同目錄的 `dataset_digest_key`，不存在就產生一把、只有擁有者可讀寫，之後重用。它 MUST NOT 和 `AUTH_SECRET` 共用。錯誤與日誌只說變數名，MUST NOT 印出值、長度或雜湊。
+
+來源：規格 05-03 Q25；`AGENTS.md` Hard Rule 8；backend-agent-rules B10；security-agent-rules S9；system-design §摘要的密鑰。
+
+#### Scenario: 正式層沒設摘要密鑰時拒絕啟動
+
+- **WHEN** 其他設定都合法，正式層不設 `DATASET_DIGEST_KEY` 啟動服務；另一次設成空字串
+- **THEN** 兩次都以非零狀態結束，錯誤訊息含 `DATASET_DIGEST_KEY`
+
+#### Scenario: 摘要密鑰太短時拒絕啟動
+
+- **WHEN** 以 `DATASET_DIGEST_KEY=CANARY-short` 啟動服務
+- **THEN** 拒絕啟動，錯誤訊息含 `DATASET_DIGEST_KEY`，不含 `CANARY-short`
+
+#### Scenario: Lite 層自動產生並重用
+
+- **WHEN** Lite 層不設它，啟動後建立一個帶資料集的任務；重新啟動後以同一個 `Idempotency-Key` 與相同內容重送
+- **THEN** SQLite 檔的目錄有 `dataset_digest_key`，權限 `0600`，重新啟動前後內容不變；重送回 `200` 與原本的任務；日誌沒有它的內容
+
+#### Scenario: 換登入的祕密不影響摘要
+
+- **WHEN** 建立一個帶資料集的任務後換掉 `AUTH_SECRET` 並重啟，同一個人重新登入，以同一個 `Idempotency-Key` 與相同內容重送
+- **THEN** 回 `200` 與原本的任務，不是 `409`
+
+### Requirement: 摘要密鑰只傳給後端
+
+兩層的編排檔 SHALL 把 `DATASET_DIGEST_KEY` 只傳給 `backend`；`worker`、`scheduler`、`migrate` 與前端 MUST NOT 拿到。
+
+來源：backend-agent-rules B10；ADR-008 D3；system-design §摘要的密鑰。
+
+#### Scenario: 只有後端拿到摘要密鑰
+
+- **WHEN** 以環境提供 `DATASET_DIGEST_KEY` 與其他必要的值，展開兩份編排檔的有效設定
+- **THEN** 只有 `backend` 的環境有它

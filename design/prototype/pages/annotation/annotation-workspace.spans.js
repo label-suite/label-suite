@@ -109,6 +109,14 @@
     if (!slot || slot.segment == null || slot.start == null) return engineFmtRelSpan(slot);
     return slot.text + ' ' + itemPairNames()[slot.segment] + ' (' + slot.start + ',' + slot.end + ')';
   };
+  /* 關係觸發詞和主體、客體一樣，記下自己的起訖與所在的段落或發言；沒有的就不記（§關係識別 第 13、14 條）。 */
+  function triggerPlace(slot) {
+    var place = {};
+    if (slot.start != null && slot.end != null) { place.relStart = slot.start; place.relEnd = slot.end; }
+    if (slot.segment != null) place.relSegment = slot.segment;
+    if (slot.utt_id != null) place.relUttId = slot.utt_id;
+    return place;
+  }
   var engineBuildRelationStateMachine = buildRelationStateMachine;
   buildRelationStateMachine = function (container, relationTypes, refresh, allowEntityEditing) {
     var draft = state.relDraft;
@@ -117,6 +125,7 @@
       var added = state.previewTriples[count];
       if (added && draft.e1 && draft.e1.segment != null) added.subjSegment = draft.e1.segment;
       if (added && draft.e2 && draft.e2.segment != null) added.objSegment = draft.e2.segment;
+      if (added && draft.rel) Object.assign(added, triggerPlace(draft.rel));
       refresh();
     }, allowEntityEditing);
   };
@@ -180,30 +189,44 @@
     return column ? state.datasetRawFirstRow[column] : [];
   }
 
+  /* 實體與三元組的預填來源（§對話串資料的整合預覽 第 19～21 條）：任務宣告了預填欄位就只看
+     那一欄，沒通過用途的守門就不預填，也不改用輸出欄位（Q48）；輸入是物件陣列時只能用宣告的。 */
+  function prefillRows(kind, outKey) {
+    if (state.prefillFields && state.prefillFields[kind]) {
+      var declared = getPrefillColumnValue(kind);
+      return Array.isArray(declared) ? declared : [];
+    }
+    return getObjectArrayInput() ? [] : outputRows(outKey);
+  }
+
   function prefilledEntities() {
-    var declared = getPrefillColumnValue('entities');
-    var source = Array.isArray(declared) && declared.length ? declared : outputRows('entity_recognition');
+    var source = prefillRows('entities', 'entity_recognition');
     if (!source[0] || !source[0].text) return [];
     return source.map(function (entity) {
       return Object.assign(spanSlot(entity), { type: entity.type });
     });
   }
 
+  /* 一筆三元組的三個部分，依內容認，不看它放在哪個欄位：每個部分是帶文字的物件，或只有文字。 */
+  function tripleParts(item) {
+    function slot(value) { return value && typeof value === 'object' ? spanSlot(value) : value ? { text: String(value) } : {}; }
+    var first = item.entity1 || item.e1 || item.subj;
+    if (!first) return null;
+    return {
+      e1: slot(first), rel: slot(item.relation || item.rel), e2: slot(item.entity2 || item.e2 || item.obj),
+      relType: item.relation_type || null,
+    };
+  }
+
   /* 三種資料形狀都只帶資料裡有的內容：扁平的觀點列沒有寫關係是什麼，就留未知，
      不補寫死的類型，也不依設定的順序猜（§關係識別 第 11、15 條）。 */
   function prefilledTriples() {
-    var declared = getPrefillColumnValue('triples');
-    var source = Array.isArray(declared) && declared.length ? declared : outputRows('relation_identification');
     var triples = [];
-    source.forEach(function (item) {
+    prefillRows('triples', 'relation_identification').forEach(function (item) {
       if (!item || typeof item !== 'object') return;
-      if (item.entity1) {
-        triples.push({
-          e1: spanSlot(item.entity1), rel: spanSlot(item.relation || {}), e2: spanSlot(item.entity2 || {}),
-          relType: item.relation_type || null,
-        });
-      } else if (item.subj) {
-        triples.push({ e1: { text: item.subj }, rel: { text: item.rel }, e2: { text: item.obj }, relType: item.relation_type || null });
+      var parts = tripleParts(item);
+      if (parts) {
+        triples.push(parts);
       } else {
         [item.aspect_text, item.opinion_text].forEach(function (text) {
           if (item.target_text && text) triples.push({ e1: { text: item.target_text }, rel: {}, e2: { text: text }, relType: null });
@@ -213,9 +236,10 @@
     return triples;
   }
 
-  function takePrefilledTriples(errors) {
+  function takePrefilledTriples(errors, inTurns) {
     var texts = sourceTexts();
     return prefilledTriples().filter(function (triple) {
+      if (inTurns) return true;
       return ![triple.e1, triple.rel, triple.e2].some(function (slot) {
         var reason = slot.start == null ? null : prefillProblem(slot, texts);
         if (reason) errors.push({ reason: reason, start: slot.start, end: slot.end, segment: slot.segment });
@@ -230,7 +254,9 @@
       };
       if (triple.e1.segment != null) out.subjSegment = triple.e1.segment;
       if (triple.e2.segment != null) out.objSegment = triple.e2.segment;
-      return out;
+      if (triple.e1.utt_id != null) out.subjUttId = triple.e1.utt_id;
+      if (triple.e2.utt_id != null) out.objUttId = triple.e2.utt_id;
+      return Object.assign(out, triggerPlace(triple.rel));
     });
   }
 
@@ -238,7 +264,12 @@
   initPreviewState = function () {
     engineInitPreviewState();
     state.prefillErrors = { entity_recognition: [], relation_identification: [] };
-    if (getObjectArrayInput()) return;
+    if (getObjectArrayInput()) {
+      /* 對話串的位置從所屬發言算起，照帶著的座標放，不和整份文字的長度比。 */
+      state.previewEntities = prefilledEntities();
+      state.previewTriples = takePrefilledTriples([], true);
+      return;
+    }
     var editable = state.selectedOutputTypes.indexOf('entity_recognition') >= 0;
     state.previewEntities = takePrefilledSpans(
       prefilledEntities(), !editable || entitiesMayOverlap(), state.prefillErrors.entity_recognition);
@@ -388,6 +419,8 @@
   /* ── 序列標記 ─────────────────────────────────────────────────── */
   function sequenceState(outKey) {
     var ps = ensurePreviewState(outKey, { spans: [], pendingSelection: null, prefillErrors: [], textKey: null, _seeded: false });
+    /* 作答帶著原始文本走：清單、差異比對與仲裁都用它取出範圍的文字。 */
+    ps.textKey = getDatasetPreviewText() || '';
     if (ps._seeded || state.previewBypass[outKey]) return ps;
     ps._seeded = true;
     ps.prefillErrors = [];
@@ -421,6 +454,8 @@
     var cfg = state.outputConfigs[outKey] || {};
     var labels = (Array.isArray(cfg.entities) ? cfg.entities : []).filter(function (label) { return label && label.name; });
     var ps = sequenceState(outKey);
+    /* 項目對的起訖從自己那一段算起，離開這一頁就查不回文字，所以跟著範圍記下來。 */
+    ps.spans.forEach(function (span) { if (span.segment != null) span.text = spanText(span); });
     var colors = {};
     labels.forEach(function (label, i) { colors[label.name] = safeCssColor(label.color, ENTITY_COLORS[i % ENTITY_COLORS.length]); });
     var marks = ps.spans.map(function (span) {
@@ -486,9 +521,8 @@
   function addEntity(slot, type) {
     var entity = Object.assign(spanSlot(slot), { type: type });
     if (!entitiesMayOverlap() && state.previewEntities.some(function (other) { return intersects(other, entity); })) return false;
-    var known = state.previewEntities.some(function (other) {
-      return other.type === type && sameSource(other, entity) && other.start === entity.start && other.end === entity.end;
-    });
+    var keyOf = window.LabelSuiteAnnotationWorkspaceData.itemMergeKey.bind(null, 'entity_recognition');
+    var known = state.previewEntities.some(function (other) { return keyOf(other) === keyOf(entity); });
     if (!known) state.previewEntities.push(entity);
     return true;
   }
@@ -589,24 +623,47 @@
   };
 
   /* ── 送出前的位置驗證（04-02-S102、S293、S297）────────────────── */
-  function firstInvalidSpan(outKey) {
-    var spans = [];
-    if (outKey === 'sequence_tagging') spans = (state.previewState[outKey] || {}).spans || [];
-    if (outKey === 'entity_recognition' && !getObjectArrayInput()) spans = state.previewEntities;
+  function spansToCheck(outKey) {
+    if (getObjectArrayInput()) return [];
+    if (outKey === 'sequence_tagging') return ((state.previewState[outKey] || {}).spans || []).map(function (span) { return [span]; });
+    if (outKey === 'entity_recognition') return state.previewEntities.map(function (entity) { return [entity]; });
+    if (outKey !== 'relation_identification') return [];
+    return state.previewTriples.map(function (triple) {
+      var label = triple.subj + ' → ' + triple.obj;
+      return [
+        { start: triple.subjStart, end: triple.subjEnd, segment: triple.subjSegment, label: label },
+        { start: triple.relStart, end: triple.relEnd, segment: triple.relSegment, label: label },
+        { start: triple.objStart, end: triple.objEnd, segment: triple.objSegment, label: label },
+      ];
+    });
+  }
+
+  /* 第一筆位置不合法的作答要顯示的句子；都合法就回傳空字串。 */
+  function invalidSpanText(outKey) {
     var texts = sourceTexts();
-    for (var i = 0; i < spans.length; i += 1) {
-      if (spans[i].start != null && prefillProblem(spans[i], texts)) return { index: i + 1, label: spans[i].label || spans[i].type };
-    }
-    return null;
+    var message = '';
+    spansToCheck(outKey).some(function (slots, i) {
+      return slots.some(function (slot) {
+        var reason = slot.start == null ? null : prefillProblem(slot, texts);
+        if (!reason) return false;
+        var noSegment = reason === 'missing_segment' || reason === 'unknown_segment';
+        var key = noSegment ? 'wsSpanUnknownSegment' : texts.length > 1 ? 'wsSpanOutOfSegment' : 'wsSpanOutOfText';
+        message = t(key).replace('{i}', i + 1).replace('{label}', slot.label || slot.type)
+          .replace('{segment}', noSegment || texts.length < 2 ? '' : texts[slot.segment].name);
+        return true;
+      });
+    });
+    return message;
   }
 
   window.LabelSuiteWorkspaceSpans = {
     itemPairNames: itemPairNames,
+    sourceTexts: sourceTexts,
     missingPairFields: missingPairFields,
     missingPairAlert: missingPairAlert,
     alertBox: alertBox,
     toHalfOpenRecord: toHalfOpenRecord,
     spanText: spanText,
-    firstInvalidSpan: firstInvalidSpan,
+    invalidSpanText: invalidSpanText,
   };
 })();

@@ -9,10 +9,18 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import {
+  draftOption,
+  draftOverview,
+  overviewError,
+  overviewHandler,
+  publicationHandler,
+} from "@/features/task-management/task-detail/overview/overview-fixtures.test-helper";
+import {
   TASK_ID,
   TASK_NAME,
   taskData,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import { server } from "@/test/msw-server";
 
 import {
   DENIED_NOTICE,
@@ -126,6 +134,34 @@ describe("an open task detail that loses access", () => {
     ).toBeInTheDocument();
     expect(currentUrl()).toBe(`${DETAIL_URL}&tab=work-log`);
   });
+});
+
+describe("losing access while publishing", () => {
+  it.each([
+    ["PERMISSION_DENIED", 403, "無權限檢視此任務"],
+    ["NOT_FOUND", 404, "找不到任務"],
+  ] as const)(
+    "發布時失去權限 (%s): the dialog closes and the whole page changes",
+    async (code, status, heading) => {
+      const user = userEvent.setup();
+      answerTask([taskData(), code]);
+      server.use(
+        overviewHandler(
+          draftOverview({ publications: [draftOption({}, { arbiterMissing: true })] }),
+          overviewError(status, code),
+        ).handler,
+        publicationHandler(overviewError(status, code)).handler,
+      );
+      openAt(DETAIL_URL);
+      await user.click(await screen.findByRole("button", { name: "新增試標回合 R1" }));
+
+      await user.click(screen.getByRole("button", { name: "發布" }));
+
+      expect(await screen.findByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(screen.queryByTestId("next-step-card")).toBeNull();
+    },
+  );
 });
 
 describe("a task that cannot be found", () => {

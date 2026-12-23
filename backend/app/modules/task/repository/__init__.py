@@ -38,12 +38,27 @@ from app.modules.task.repository.memberships import (
     TaskMembershipRepository,
     active_membership,
 )
+from app.modules.task.repository.publications import (
+    CycleValues,
+    PublicationRepository,
+    PublishedRun,
+    RoundValues,
+    RunValues,
+)
 from app.modules.task.repository.rosters import (
     ReviewRosterRepository,
     RosterCounts,
     RosterEntry,
     RosterRow,
 )
+from app.modules.task.repository.rounds import (
+    CurrentCycle,
+    CycleRow,
+    LatestRound,
+    TrialRoundRepository,
+    TrialRoundRow,
+)
+from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -61,6 +76,15 @@ __all__ = [
     "AnnotationRecordRow",
     "AnnotationWorkRepository",
     "AsyncIaaJobRepository",
+    "CurrentCycle",
+    "CycleRow",
+    "CycleValues",
+    "PublicationRepository",
+    "PublishedRun",
+    "RoundValues",
+    "RunProgressRepository",
+    "RunValues",
+    "SlotCounts",
     "ISOLATION_CHANGED",
     "IaaJobContext",
     "IaaJobRepository",
@@ -68,6 +92,7 @@ __all__ = [
     "IaaResultValues",
     "IaaRunRow",
     "LIKE_ESCAPE",
+    "LatestRound",
     "MemberPage",
     "MemberRow",
     "GuidelineRow",
@@ -92,6 +117,8 @@ __all__ = [
     "TaskScope",
     "TaskSettingsRepository",
     "TaskSettingsRow",
+    "TrialRoundRepository",
+    "TrialRoundRow",
     "active_membership",
     "leads_task",
 ]

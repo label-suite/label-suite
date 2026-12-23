@@ -7,19 +7,30 @@ status with ``TaskRepository.find_for_archive`` over the request's session and o
 Routes pass its instances to ``require_permission(conditions=)``: ``TASK_DRAFT_ONLY`` for
 the writes that only a draft accepts, ``TASK_GUIDELINE_WRITABLE`` for the guideline, which
 stays editable while the task waits for IAA confirmation.
+
+``TASK_LEADER_ONLY`` is "only the task's project leader": publishing uses it because the
+cell that advances a task is registered but not enabled. It decides on the roles step 3
+checked and reads nothing; the write that follows checks again that the caller still leads
+the task (trial-rounds system-design §權限檢查點).
 """
 
 from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.authz import AccessContext, ConditionKind
+from app.core.authz import AccessContext, ConditionKind, PermissionDeniedError
 from app.core.errors import AppError, NotFoundError
 from app.modules.task.errors import TaskGuidelineLockedError, TaskNotDraftError
 from app.modules.task.repository import TaskRepository
 from app.modules.task.statuses import TaskStatus
 
-__all__ = ["TASK_DRAFT_ONLY", "TASK_GUIDELINE_WRITABLE", "TaskStatusCondition"]
+__all__ = [
+    "TASK_DRAFT_ONLY",
+    "TASK_GUIDELINE_WRITABLE",
+    "TASK_LEADER_ONLY",
+    "TaskLeaderCondition",
+    "TaskStatusCondition",
+]
 
 
 @dataclass(frozen=True)
@@ -58,6 +69,33 @@ class TaskStatusCondition:
             raise self.refusal
 
 
+@dataclass(frozen=True)
+class TaskLeaderCondition:
+    """The caller must lead the task of a task-scoped operation.
+
+    Attributes:
+        kind: Always ``task_ownership``.
+    """
+
+    kind: ConditionKind = field(default="task_ownership")
+
+    async def check(self, context: AccessContext, db: AsyncSession) -> None:
+        """Return when the caller's checked roles include project leader; otherwise raise.
+
+        Args:
+            context: The step-4 input; its ``effective_roles`` decide.
+            db: The request's session; not used.
+
+        Raises:
+            ValueError: The context is not task-scoped (a route wiring error).
+            PermissionDeniedError: The caller holds a role in the task but does not lead it.
+        """
+        if context.task_id is None:
+            raise ValueError("TaskLeaderCondition needs a task-scoped operation")
+        if "project_leader" not in context.effective_roles:
+            raise PermissionDeniedError
+
+
 TASK_DRAFT_ONLY = TaskStatusCondition(frozenset({"draft"}), TaskNotDraftError)
 """Only a draft: the basic info, label settings, sampling and review roster writes."""
 
@@ -65,3 +103,6 @@ TASK_GUIDELINE_WRITABLE = TaskStatusCondition(
     frozenset({"draft", "waiting_iaa_confirmation"}), TaskGuidelineLockedError
 )
 """A draft or a task waiting for IAA confirmation: the guideline write."""
+
+TASK_LEADER_ONLY = TaskLeaderCondition()
+"""Only the task's project leader, whatever the task's status: publishing."""

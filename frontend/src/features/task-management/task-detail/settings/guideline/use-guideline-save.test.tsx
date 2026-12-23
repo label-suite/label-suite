@@ -150,7 +150,7 @@ describe("useGuidelineSave", () => {
     expect(document.body.textContent).not.toMatch(/CANARY-/);
   });
 
-  it("sends nothing and focuses the text over the limit", async () => {
+  it("[03-03-S355] 說明超過字數時存不進去: sends nothing, focuses the text, keeps it and says the limit", async () => {
     const sent = guidelineHandler(() => HttpResponse.json(settingsBody(DETAIL)));
     const { user } = renderSection(<GuidelineSection />, DETAIL);
     await user.click(screen.getByRole("button", { name: "編輯標記說明" }));
@@ -164,6 +164,8 @@ describe("useGuidelineSave", () => {
       expect(text).toHaveFocus();
     });
     expect(sent).toEqual([]);
+    expect(text).toHaveValue("x".repeat(10001));
+    expect(text).toHaveAccessibleDescription("說明最多 10000 字，目前 10001 字，請刪減後再儲存。");
   });
 
   it("lets the leader edit the texts while IAA waits, with the switch locked", async () => {

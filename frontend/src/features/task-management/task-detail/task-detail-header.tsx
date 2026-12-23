@@ -14,7 +14,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { TASK_LIST_HREF } from "@/lib/route-paths";
 
-import { stageLabelKey } from "./stage-label";
+import { stageLabelKey, stageRoundNo } from "./stage-label";
 
 /** What the header shows: the task, the first read's skeleton, or the fallback title. */
 export type TaskDetailHeaderState =
@@ -24,9 +24,31 @@ export type TaskDetailHeaderState =
       name: string;
       /** The status the stage word comes from. */
       status: TaskDetailDataStatus;
+      /** The current cycle's latest round, shown after the stage word in the trial stage. */
+      currentRoundNo: number | null;
     }
   | { kind: "loading" }
   | { kind: "fallback" };
+
+/** Props of {@link StageText}. */
+interface StageTextProps {
+  /** The task's status. */
+  status: TaskDetailDataStatus;
+  /** The current cycle's latest round. */
+  currentRoundNo: number | null;
+}
+
+/** The stage as plain text, with 「· 第 N 回合」 after a trial stage that has a round. */
+function StageText({ status, currentRoundNo }: StageTextProps) {
+  const { t } = useTranslation("taskDetail");
+  const stage = t(stageLabelKey(status));
+  const round = stageRoundNo(status, currentRoundNo);
+  return (
+    <p className="text-(length:--text-meta) text-muted-foreground">
+      {round === null ? stage : `${stage} ${t("header.roundSuffix", { n: round })}`}
+    </p>
+  );
+}
 
 /** Props of {@link TaskDetailHeader}. */
 export interface TaskDetailHeaderProps {
@@ -50,7 +72,7 @@ const TITLE =
 /**
  * The shared task header (spec 03-03 §共用任務標頭; ui-design §元件樹
  * TaskDetailHeader): the task name as the only h1 with the stage as plain
- * text on its right, and the breadcrumb 「任務管理 / 任務名稱」 below (the
+ * text on its right (with the round in the trial stage), and the breadcrumb 「任務管理 / 任務名稱」 below (the
  * same name as the h1, truncated on one line). While the first read is out
  * the name and stage are two skeleton bars; when the page cannot show the
  * task the title is 「任務詳情」 and the breadcrumb keeps only 「任務管理」
@@ -66,9 +88,7 @@ export function TaskDetailHeader({ state, guardLeave }: TaskDetailHeaderProps) {
         {state.kind === "ready" ? (
           <>
             <h1 className={TITLE}>{state.name}</h1>
-            <p className="text-(length:--text-meta) text-muted-foreground">
-              {t(stageLabelKey(state.status))}
-            </p>
+            <StageText status={state.status} currentRoundNo={state.currentRoundNo} />
           </>
         ) : null}
         {state.kind === "fallback" ? <h1 className={TITLE}>{t("header.fallbackTitle")}</h1> : null}

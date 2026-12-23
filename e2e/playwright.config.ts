@@ -29,6 +29,9 @@
  * - The backend computes trial-round IAA with the stand-in
  *   (IAA_STAND_IN_ENABLED=true), so a trial round can finish computing; compose
  *   mode passes no such value (iaa-calculation-interface design D4).
+ * - A task gets its dataset through the real import (shared/task_db.py
+ *   `add-dataset`, or a create request that carries one); the backend has no
+ *   dataset stand-in to switch on.
  * - The backend runs on a SQLite file under the Playwright output directory,
  *   which Playwright clears before it starts the web servers, so every run
  *   migrates a fresh database.

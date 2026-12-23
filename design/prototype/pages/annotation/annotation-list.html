@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../../assets/data-palette.css" />
   <link rel="stylesheet" href="../shared/sidebar.css" />
   <link rel="stylesheet" href="../shared/button.css" />
+  <link rel="stylesheet" href="../shared/modal.css" />
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/list-page.css" />
   <script src="../../assets/theme-fouc.js"></script>
@@ -118,15 +119,28 @@
       align-items: center;
       flex-shrink: 0;
     }
+    /* 兩種卡片看自己的寬度排版，不看視窗：側欄佔 240px，視窗 768 時並排會把名稱擠成一字一行
+       （規格 04-01 §不同螢幕寬度的呈現 第 1 條，#1273）。不到 896px 就上下排，按鈕自成一列靠左。 */
+    #taskInfoCard, #taskPicker { container-type: inline-size; }
+    @container (max-width: 895.98px) {
+      .task-item-header { flex-direction: column; align-items: flex-start; }
+      .task-item-meta { width: 100%; margin-left: 0; flex-wrap: wrap; }
+      .task-item-badges { justify-content: flex-start; flex-shrink: 1; min-width: 0; }
+      .task-item-actions { flex-basis: 100%; }
+    }
     /* 規格 04-01 §路由上下文與回退 第 11 條（Issue #610）：可挑的任務卡沿用任務資訊卡的 .list-item，
-       整張卡可點；角色徽章的配色與任務詳情成員管理的角色徽章相同。 */
+       整張卡可點；角色徽章的形狀與配色和任務詳情成員管理的 .role-badge 相同（#1273）。
+       選擇器帶 .badge，才蓋得過後面 .badge 的圓角、內距與透明框。 */
     .task-picker-card { cursor: pointer; }
-    .badge-role-annotator {
+    .badge.badge-role-annotator {
       color: var(--color-success);
       background: var(--color-success-bg);
       border-color: var(--color-success-border);
+      border-radius: var(--radius-full);
     }
-    .badge-role-reviewer {
+    .badge.badge-role-reviewer {
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
       color: var(--color-primary-strong);
       background: var(--color-primary-soft-bg);
       border-color: var(--color-primary-border);
@@ -152,6 +166,12 @@
       padding: 10px 18px;
       min-width: 138px;
     }
+    /* 「進入」「快速繼續」「編輯」是換頁，所以是連結，長相照舊是按鈕（#1273）。 */
+    a.btn, a.mini-btn { text-decoration: none; }
+    /* 停用的「快速繼續」用鍵盤仍然停得到（規格 04-01 §兩種入口並存 第 11 條），所以不用 disabled 屬性；
+       長相與 button.css 的 :disabled 相同。 */
+    .btn-primary[aria-disabled="true"],
+    .btn-primary[aria-disabled="true"]:hover { opacity: 0.4; cursor: not-allowed; transform: none; }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -219,10 +239,6 @@
       transition: background var(--dur-fast);
     }
     #sampleRows tr:hover { background: var(--color-slate-50); }
-    #sampleRows tr:focus-visible {
-      outline: 2px solid var(--color-primary);
-      outline-offset: -2px;
-    }
     /* Issue singyichen/label-suite#407: separates one sample's review-unit group (one row per
        annotator, FR-055) from the next without inventing a new component --
        a top border on every group-start row after the first. */
@@ -290,6 +306,24 @@
     /* 「展開全文」控制項的位置：與它同高，上方留同樣 4px 的間距。 */
     .skel-toggle { height: 23.4px; width: 64px; margin: 4px 0 0; }
     .skel-btn { height: 30px; width: 56px; }
+    /* 無權限的畫面（規格 07-03 §無權限的畫面，#1273）；版型同 task-list.html 的 .denied-panel。 */
+    .denied-panel {
+      display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md);
+      padding: var(--space-lg); border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg); background: var(--color-white);
+    }
+    .denied-title { font-family: var(--font-sans); font-size: var(--text-body); font-weight: 700; line-height: 1.4; color: var(--color-ink); outline: none; }
+    .denied-desc { font-size: var(--text-caption); color: var(--color-ink-muted); }
+    .denied-back {
+      display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
+      border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-on-cta);
+      font-size: var(--text-caption); font-weight: 600; text-decoration: none;
+    }
+    .denied-back:hover { opacity: 0.9; }
+    .denied-back:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    /* 清單卡片裡的「沒有可處理的審核」：字級同這張卡的其他空狀態（規格 04-01 §沒有可處理的審核單位 第 82 條，#1273）。 */
+    #noActionableNotice.empty-state-page strong { font-size: var(--text-caption); font-weight: 600; }
+    #noActionableNotice.empty-state-page span { font-size: 13px; color: var(--color-ink-muted); }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
     .status-badge {
@@ -323,8 +357,7 @@
     .task-table:has(.reviewer-stats-cell) th,
     .task-table:has(.reviewer-stats-cell) td { padding-left: 8px; padding-right: 8px; }
     .task-table:has(.reviewer-stats-cell) td.text-snippet { min-width: 160px; }
-    /* English copy is longer (record ids, "Finalized by arbitration adopting B",
-       "Finalized . locked"): let the ID, review status and answer cells wrap
+    /* English copy is longer (record ids, "Finalized . locked"): let the ID, review status and answer cells wrap
        inside a capped width so the table fits with margin in zh and en. */
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1),
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(3),
@@ -333,7 +366,7 @@
     }
     /* Only record ids are unbroken tokens; status and answer text break at spaces. */
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1) { overflow-wrap: anywhere; }
-    /* A label chip never breaks inside a word; the arbitration note still wraps. */
+    /* A label chip never breaks inside a word. */
     .task-table:has(.reviewer-stats-cell) td:nth-child(6) .annotator-result-tag { white-space: nowrap; }
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(1) { min-width: 100px; max-width: 120px; }
     .task-table:has(.reviewer-stats-cell) :is(th, td):nth-child(3) { min-width: 96px; max-width: 110px; }
@@ -349,6 +382,33 @@
       line-height: 1.6;
     }
     .list-summary-line { font-family: monospace; }
+    /* 最後動作的徽章（規格 04-01 §處理狀況 第 55、58 條）。動作對應哪個 modifier 只寫在
+       shared/annotation-history.js 的 badgeClassFor()；這裡只放顏色，與工作區的歷程徽章同色。
+       集合以外的舊動作沒有 modifier，用底下這個中性樣式，而且原樣顯示英文值，不轉大寫。 */
+    .history-action-badge {
+      align-self: flex-start;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      font-family: var(--font-sans);
+      font-weight: 700;
+      background: var(--color-surface);
+      color: var(--color-text-soft);
+    }
+    .history-action-badge.draft-saved { background: var(--color-warning-bg); color: var(--color-warning); }
+    .history-action-badge.submitted { background: var(--color-surface); color: var(--color-cta); }
+    .history-action-badge.modified { background: var(--color-info-bg); color: var(--color-info); }
+    .history-action-badge.accepted { background: var(--color-success-bg); color: var(--color-success); }
+    .history-action-badge.bypassed { background: var(--color-error-bg); color: var(--color-error); }
+    .history-action-badge.adjudicated { background: var(--color-primary-soft-bg); color: var(--color-primary-strong); }
+    .history-action-badge.exception-resolved { background: var(--color-accent-bg); color: var(--color-accent); }
+    .history-action-badge.excluded { background: var(--color-border); color: var(--color-ink); }
+    /* 被別人鎖住的列（規格 04-01 §被鎖定的資料 第 60 條）。 */
+    .row-lock {
+      display: flex; align-items: center; gap: 4px;
+      margin-top: 4px; font-size: 12px; font-weight: 600;
+      white-space: nowrap; color: var(--color-warning);
+    }
+    .row-lock svg { width: 14px; height: 14px; flex-shrink: 0; }
     /* One review unit's answers: one tag per composed output type, wrapping
        rather than widening the cell on multi-output tasks. */
     .annotator-answer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -359,15 +419,6 @@
       padding: 3px 12px; font-family: monospace; min-width: 80px; text-align: center;
     }
     .annotator-row-actions { display: flex; gap: 6px; margin-left: auto; }
-    /* Issue singyichen/label-suite#400/singyichen/label-suite#888: marks a review unit whose displayed outcome came
-       from arbitration or the project leader, rather than its original
-       annotator answer. */
-    .review-overwritten-badge {
-      font-size: 11px; color: var(--color-warning);
-      background: var(--color-warning-bg);
-      border: 1px solid var(--color-warning-border);
-      border-radius: var(--radius-md); padding: 1px 8px;
-    }
     /* FR-096 試標歷史回饋 (issue singyichen/label-suite#596): kept visually close to
        .annotator-answer's tag styling so "my answer -> finalized result"
        reads as the same kind of value the review table already shows. */
@@ -399,6 +450,7 @@
       .task-item-badges {
         justify-content: flex-start;
       }
+      .task-item-actions { flex-basis: auto; }
       .toolbar {
         flex-direction: column;
         align-items: stretch;
@@ -473,7 +525,7 @@
     <article class="list-item">
       <div class="task-item-header">
         <div class="task-item-summary">
-          <span class="list-item-title" id="taskInfoTitle">-</span>
+          <span class="list-item-title" id="taskInfoTitle" tabindex="-1">-</span>
           <span class="list-item-detail" id="taskInfoDetail">-</span>
           <span class="list-item-detail hidden" id="taskInfoNotSubmittedNote" data-testid="list-not-submitted-note"></span>
         </div>
@@ -484,7 +536,10 @@
             <span class="badge" id="taskInfoStatus">-</span>
           </div>
           <div class="task-item-actions">
+            <!-- 標記員有目標時由 renderQuickEntry() 換成連結；沒有目標時停用，原因給讀螢幕的人聽
+                 （規格 04-01 §兩種入口並存 第 11 條）。 -->
             <button class="btn btn-primary slim" id="taskQuickContinueBtn" type="button" data-testid="list-quick-continue-btn">快速繼續</button>
+            <span class="sr-only hidden" id="quickContinueReason"></span>
           </div>
         </div>
       </div>
@@ -501,6 +556,15 @@
 
   <section class="empty-state empty-state-panel hidden" id="taskNotFound" data-testid="list-task-not-found"></section>
 
+  <!-- #1273：讀取失敗與無權限。平常走不到，用 view=error、view=list_error、view=denied 重現；
+       前者由 renderLoadError() 產生，只有清單讀不到時寫在清單卡片的 #listLoadError。 -->
+  <section class="table-container hidden" id="loadError" data-testid="list-load-error"></section>
+  <section class="denied-panel hidden" id="deniedScreen" aria-labelledby="deniedTitle" data-testid="list-denied">
+    <h2 class="denied-title" id="deniedTitle" tabindex="-1"></h2>
+    <p class="denied-desc" id="deniedDesc"></p>
+    <a class="denied-back" id="deniedBack" href="../dashboard/dashboard.html"></a>
+  </section>
+
   <!-- Issue #610（規格 04-01 §路由上下文與回退 第 11、12 條）：網址沒帶任務、但帶著入口標記
        entry=nav 時，列出可挑的任務；一個都沒有就顯示這一頁的空狀態，不退回儀表板。
        兩區都由 renderTaskPicker() 依資料產生。原型用 view=empty 重現空狀態。 -->
@@ -508,8 +572,11 @@
   <section class="empty-state empty-state-panel hidden" id="taskPickerEmpty" role="status" data-testid="list-task-picker-empty"></section>
 
   <!-- Issue singyichen/label-suite#449: shown when the reviewer arrived from the quick-review CTA
-       and no review unit on this task is actionable for them. -->
-  <section class="empty-state empty-state-panel hidden" id="noActionableNotice" role="status" data-testid="list-no-actionable-notice"></section>
+       and no review unit on this task is actionable for them.
+       #1273：清單是空的時，這一段搬進清單卡片、換掉「目前尚無資料。」；有列時留在這裡。
+       朗讀交給一直都在的 #noActionableStatus，因為從隱藏變成顯示的區塊，讀螢幕不一定會說。 -->
+  <section class="empty-state empty-state-panel hidden" id="noActionableNotice" data-testid="list-no-actionable-notice"></section>
+  <span class="sr-only" id="noActionableStatus" role="status"></span>
 
   <div class="toolbar" role="search" aria-label="標記清單搜尋與篩選" id="listToolbar">
     <div class="toolbar-left">
@@ -533,7 +600,7 @@
 
   <section class="table-container" id="tableContainer">
     <span class="sr-only hidden" id="loadingStatus" role="status" aria-label="載入中" data-testid="list-loading-status">載入中</span>
-    <div class="task-table-wrap">
+    <div class="task-table-wrap" id="tableWrap" tabindex="-1">
       <table class="task-table" aria-label="標記清單" id="taskTable">
         <thead>
           <tr>
@@ -548,6 +615,8 @@
       </table>
     </div>
     <div class="empty-state empty-state-page hidden" id="emptyState"></div>
+    <!-- 只有清單讀不到（#1273）：寫在表頭下方，不放進表格，窄螢幕才不會跟著表格捲到畫面外。 -->
+    <div class="error-row empty-state-td hidden" id="listLoadError"></div>
     <div class="pagination hidden" id="paginationBar">
       <div class="pagination-left">
         <span class="pagination-info" id="paginationInfo"></span>
@@ -569,6 +638,18 @@
   </section>
 </main>
 
+<!-- 點被別人鎖住的列時擋下寫入模式（規格 04-01 §被鎖定的資料 第 61、62 條）。文字由 openLockDialog() 依語言填入。 -->
+<div class="modal-overlay" id="lockModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lockModalTitle" aria-describedby="lockModalBody" data-testid="list-lock-modal">
+  <div class="modal">
+    <h2 id="lockModalTitle"></h2>
+    <p id="lockModalBody"></p>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="lockRetryLaterBtn" data-testid="list-lock-retry-later"></button>
+      <button class="btn btn-primary" type="button" id="lockViewReadonlyBtn" data-testid="list-lock-view-readonly"></button>
+    </div>
+  </div>
+</div>
+
 <script src="../../assets/theme.js"></script>
 <script src="../../assets/analytics.js"></script>
 <script src="../task-management/task-list.data.js"></script>
@@ -578,6 +659,7 @@
      annotation-workspace.data.js must load first (dashboard.html already
      orders them this way). -->
 <script src="../shared/annotation-history.js"></script>
+<script src="../shared/modal-focus.js"></script>
 <script src="annotation-workspace.data.js"></script>
 <script src="../dashboard/dashboard.assignments.js"></script>
 <script>
@@ -618,13 +700,19 @@
       pageSizeTpl: '{size} / 頁',
       roleLabelAnnotator: '標記員',
       roleLabelReviewer: '審核員',
+      workStatsTpl: '完成率 {pct}% · 今日完成 {today} 筆',
+      avgSpeedTpl: '平均速度 {speed} 分/筆',
+      avgSpeedUnknown: '平均速度 未知',
       sampleCountTpl: '共 {total} 筆資料',
       trialCycleRoundTpl: '第 {cycle} 輪 · 試標回合 R{round}',
       trialCycleOpenTpl: '第 {cycle} 輪試標（進行中）',
       trialCycleClosedTpl: '第 {cycle} 輪試標（已退回）',
       trialCyclePlainTpl: '第 {cycle} 輪試標',
       trialListCountTpl: '本回合清單 {total} 筆',
-      openSampleAriaTpl: '開啟樣本 {id}',
+      lockedRowLabel: '他人編輯中',
+      lockDialogMessage: '這筆資料正由其他人編輯，你可以先唯讀檢視，或稍後再試。',
+      lockViewReadonlyBtn: '唯讀檢視',
+      lockRetryLaterBtn: '稍後再試',
       notFoundTitle: '找不到這個任務',
       noTaskTitle: '尚未選擇任務',
       notFoundMessage: '任務代碼 {taskId} 不存在，請確認網址或回到儀表板重新選擇任務。',
@@ -633,8 +721,15 @@
       pageSubtitlePicker: '選一個任務，查看它的資料清單。',
       taskPickerAria: '可挑的任務',
       taskPickerEnterBtn: '進入',
+      taskPickerEnterAriaTpl: '進入 {task}（{role}）',
       taskPickerEmptyTitle: '目前沒有可處理的標記任務',
-      taskPickerEmptyDesc: '專案負責人把你加入任務、指派為標記員或審核員之後，任務會出現在這裡。',
+      taskPickerEmptyDesc: '專案負責人把你加入任務、指派為標記員或審核員，並發布任務之後，任務會出現在這裡。',
+      loadErrorTitle: '標記清單載入失敗',
+      pickerErrorTitle: '可挑的任務載入失敗',
+      loadErrorDesc: '請重試，或稍後再回到這一頁。',
+      retryBtn: '重試',
+      deniedTitle: '無法開啟標記清單',
+      deniedDesc: '目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。',
       thLabelStats: '標記分布統計',
       thAnswer: '標記結果',
       thReviewStatus: '審核狀態',
@@ -643,14 +738,8 @@
       reviewUnitDisputed: '爭議中',
       arbitrateBtnLabel: '仲裁',
       reviewUnitFinalized: '已定稿',
-      reviewFreeTextStats: '自由文本任務 — 請並列比對各標記員結果',
+      reviewFreeTextStats: '自由文本任務——請並列比對各標記員結果',
       reviewBypassPill: window.LabelSuiteSharedSidebar.BYPASS_WORDING.zh.answer,
-      reviewFinalizationArbitrationAdoptB: '仲裁採 B 定稿',
-      reviewFinalizationPlCustom: 'PL 自訂答案定稿',
-      reviewFinalizationPlAdoptAnnotator: 'PL 採標記員答案定稿',
-      reviewFinalizationPlAdoptReviewer: 'PL 採審核員答案定稿',
-      reviewFinalizationPlExclude: 'PL 已排除資料',
-      reviewFinalizationLegacy: '定稿值已覆寫',
       reviewNoAnswer: '（無）',
       textExpandLabel: '展開全文',
       textCollapseLabel: '收合',
@@ -663,6 +752,7 @@
       dryRunFeedbackSummaryTpl: '共 {total} 筆，其中 {modified} 筆經審核修正（{pct}%）',
       dryRunFeedbackSourceTpl: '{action}・{actor}',
       dryRunFeedbackGuidelineLink: '查看指南段落',
+      dryRunFeedbackNoReason: '未填寫理由',
     },
     en: {
       pageTitle: 'Annotation List',
@@ -674,8 +764,8 @@
       thProcessingSummary: 'Processing',
       thTextSummary: 'Text Summary',
       thActions: 'Actions',
-      runTypeLabelOfficial: 'Official',
-      runTypeLabelDry: 'Trial',
+      runTypeLabelOfficial: 'Official Run',
+      runTypeLabelDry: 'Dry Run',
       crumbWorkAreaReviewer: 'Review',
       crumbWorkAreaAnnotator: 'Annotate',
       crumbTaskTpl: '{name} ({run})',
@@ -698,13 +788,19 @@
       pageSizeTpl: '{size} / page',
       roleLabelAnnotator: 'Annotator',
       roleLabelReviewer: 'Reviewer',
+      workStatsTpl: 'Completion {pct}% · {today} done today',
+      avgSpeedTpl: 'Avg speed {speed} min/item',
+      avgSpeedUnknown: 'Avg speed Unknown',
       sampleCountTpl: '{total} samples total',
       trialCycleRoundTpl: 'Cycle {cycle} · trial round R{round}',
       trialCycleOpenTpl: 'Trial cycle {cycle} (in progress)',
       trialCycleClosedTpl: 'Trial cycle {cycle} (sent back)',
       trialCyclePlainTpl: 'Trial cycle {cycle}',
       trialListCountTpl: 'This round: {total} items',
-      openSampleAriaTpl: 'Open sample {id}',
+      lockedRowLabel: 'Being edited by someone else',
+      lockDialogMessage: 'Someone else is editing this item. You can view it read-only, or try again later.',
+      lockViewReadonlyBtn: 'View Read-only',
+      lockRetryLaterBtn: 'Try Again Later',
       notFoundTitle: 'Task not found',
       noTaskTitle: 'No task selected',
       notFoundMessage: 'Task {taskId} does not exist. Please check the URL or return to the dashboard to pick another task.',
@@ -713,8 +809,15 @@
       pageSubtitlePicker: 'Pick a task to see its data list.',
       taskPickerAria: 'Tasks you can pick',
       taskPickerEnterBtn: 'Open',
+      taskPickerEnterAriaTpl: 'Open {task} ({role})',
       taskPickerEmptyTitle: 'No annotation tasks to work on yet',
-      taskPickerEmptyDesc: 'Tasks appear here after a project leader adds you to a task and assigns you as an annotator or reviewer.',
+      taskPickerEmptyDesc: 'Tasks appear here after a project leader adds you to a task, assigns you as an annotator or reviewer, and publishes the task.',
+      loadErrorTitle: "Couldn't load the annotation list",
+      pickerErrorTitle: "Couldn't load your tasks",
+      loadErrorDesc: 'Retry, or come back to this page later.',
+      retryBtn: 'Retry',
+      deniedTitle: "Can't open the annotation list",
+      deniedDesc: "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
       thLabelStats: 'Label Distribution',
       thAnswer: 'Annotation Result',
       thReviewStatus: 'Review Status',
@@ -725,12 +828,6 @@
       reviewUnitFinalized: 'Finalized',
       reviewFreeTextStats: 'Free-text task — compare annotator answers side by side',
       reviewBypassPill: window.LabelSuiteSharedSidebar.BYPASS_WORDING.en.answer,
-      reviewFinalizationArbitrationAdoptB: 'Finalized by arbitration adopting B',
-      reviewFinalizationPlCustom: 'Finalized with PL custom answer',
-      reviewFinalizationPlAdoptAnnotator: 'Finalized by PL adopting annotator answer',
-      reviewFinalizationPlAdoptReviewer: 'Finalized by PL adopting reviewer answer',
-      reviewFinalizationPlExclude: 'Excluded by PL',
-      reviewFinalizationLegacy: 'Finalized value overwritten',
       reviewNoAnswer: '(none)',
       textExpandLabel: 'Show full text',
       textCollapseLabel: 'Collapse',
@@ -743,6 +840,7 @@
       dryRunFeedbackSummaryTpl: '{total} total, {modified} modified by review ({pct}%)',
       dryRunFeedbackSourceTpl: '{action}・{actor}',
       dryRunFeedbackGuidelineLink: 'View guideline section',
+      dryRunFeedbackNoReason: 'No reason provided',
     }
   };
   function t(key, vars) {
@@ -775,7 +873,19 @@
     return CURRENT_LANG === 'en' ? meta.en : meta.zh;
   }
 
-  var ANNOTATION_COMPLETION_KEY = 'labelsuite.prototypeAnnotationCompletion';
+  /* 規格 04-01 §路由上下文與回退 第 14、15 條（Q40，#1273）：草稿分兩種。從沒發布過任何回合的，
+     和任務不存在完全相同；發布過又退回的打得開，但新的一輪還沒有回合，清單是空的。 */
+  function isNeverPublished(listEntry, detailProfile) {
+    return listEntry.status === 'draft' &&
+      (Number(detailProfile.trialCycle) || 1) === 1 &&
+      !(detailProfile.trialRounds || []).length &&
+      !detailProfile.materializedRuns;
+  }
+
+  function isSentBackDraft(profile) {
+    return profile.status === 'draft' &&
+      window.LabelSuiteAnnotationWorkspaceData.getCurrentTrialCycle(profile.id) > 1;
+  }
 
   /*
    * Resolves a TaskProfile by task_id from the shared task-list/task-detail
@@ -797,70 +907,93 @@
 
     var detailProfile = detailData.profiles ? detailData.profiles[taskId] : null;
     if (!detailProfile) return null;
+    if (isNeverPublished(listEntry, detailProfile)) return null;
 
     return {
       id: taskId,
-      nameZh: listEntry.nameZh,
-      nameEn: listEntry.nameEn,
+      /* 任務名稱不分語言，切換語言時不換（規格 03-01 Q34，#1273）。 */
+      name: listEntry.nameZh,
       status: listEntry.status,
+      updatedAt: listEntry.updatedAt,
       outputTypes: listEntry.outputTypes || [],
       fieldRoleMap: detailProfile.fieldRoleMap || {},
       listTitleField: detailProfile.list_title_field ?? null,
       dialogueFields: detailProfile.dialogue_fields ?? null,
+      protectedFields: detailProfile.protected_fields || [],
       guidelineFiles: detailProfile.guidelineFiles || [],
       datasetRecords: detailProfile.datasetRecords || [],
       materializedRuns: detailProfile.materializedRuns || null
     };
   }
 
-  /*
-   * Dataset record id-field names vary across seed profiles (id / ID /
-   * article_id / ...). Resolve generically instead of assuming `record.id`.
-   */
-  function getRecordId(record, index) {
-    if (!record) return String(index);
-    if (record.id !== undefined && record.id !== null) return String(record.id);
-    if (record.ID !== undefined && record.ID !== null) return String(record.ID);
-    var idKey = Object.keys(record).filter(function (key) { return (/_id$/i).test(key); })[0];
-    if (idKey) return String(record[idKey]);
-    return String(index);
+  /* FR-106: delegates to the helper shared with the workspace left rail.
+     `item` is one entry of listRunItems(). No usable text and no usable `id` -> the
+     row number, i.e. the item's place in this round's list, never its place in the
+     source file (規格 04-01 §文本摘要怎麼來 第 31 條, Q35).
+     `displayId` is what the ID column shows and a search compares, under the same
+     rule; the internal key stays the item's sampleId.
+     `text` is what the row shows; `summarySearchText` is the same summary without
+     the shown colon; a search compares it and the text of every input field (第 17、21 條). */
+  function describeItem(item, profile) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var args = [item.record, profile.fieldRoleMap, profile.listTitleField, CURRENT_LANG,
+      profile.dialogueFields, profile.protectedFields];
+    var rowNumber = String(item.position);
+    return {
+      position: item.position,
+      displayId: data.getRecordDisplayId(item.record, profile.fieldRoleMap, profile.protectedFields) || rowNumber,
+      text: data.getRecordSummaryText.apply(null, args) || rowNumber,
+      summarySearchText: data.getRecordSummarySearchText.apply(null, args) || rowNumber,
+      searchText: data.getRecordSearchText(
+        item.record, profile.fieldRoleMap, CURRENT_LANG, profile.dialogueFields, profile.protectedFields)
+    };
   }
 
-  /* FR-106: delegates to the helper shared with the workspace left rail. */
-  function getRecordSnippet(record, fieldRoleMap, listTitleField, dialogueFields) {
-    if (!record) return '-';
-    return window.LabelSuiteAnnotationWorkspaceData.getRecordSummaryText(
-      record, fieldRoleMap, listTitleField, CURRENT_LANG, dialogueFields
-    ) || '-';
+  function listProfileRunItems(profile, runType) {
+    if (isSentBackDraft(profile)) return [];
+    return window.LabelSuiteAnnotationWorkspaceData.listRunItems(profile.id, runType);
   }
 
-  function getRecordSearchText(record, fieldRoleMap, dialogueFields) {
-    return window.LabelSuiteAnnotationWorkspaceData.getRecordSearchText(
-      record, fieldRoleMap, CURRENT_LANG, dialogueFields
-    );
+  function listRunItems(context) {
+    return listProfileRunItems(context.profile, context.runType);
   }
 
-  function completionStateKey(role, taskId, runType) {
-    return [role, taskId, runType].join('|');
-  }
+  /* 標記員的完成率與摘要，任務資訊卡和可挑的任務卡共用。摘要、進度條與徽章讀同一個由每一筆狀態算出的
+     百分比：送出的筆數除以全部，還有沒送出的就最多 99.9%（規格 04-01 §任務資訊卡 第 10、11、18 條）；
+     一筆都沒有時沒有完成率，也不算全數送出（第 20 條）。今日完成也由送出的時間算，以台北時間為準（第 19 條）；
+     只有平均速度讀指派種子，一筆都沒送出就算不出來。 */
+  function annotatorProgress(profile, runType, identity, work) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    var items = listProfileRunItems(profile, runType);
+    if (!items.length) return { allSubmitted: false, pct: 0, text: '' };
 
-  function readCompletionStateMap() {
-    try {
-      var raw = window.localStorage.getItem(ANNOTATION_COMPLETION_KEY);
-      if (!raw) return {};
-      var parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
-    } catch (error) {
-      // Ignore storage errors in prototype mode.
+    function taipeiDate(value) {
+      return new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
     }
-    return {};
+    var submitted = items.filter(function (item) {
+      return data.getSampleStatus(profile.id, 'annotator', runType, item.sampleId, identity) === 'submitted';
+    });
+    var today = submitted.filter(function (item) {
+      var at = data.getSampleSubmittedAt(profile.id, 'annotator', runType, item.sampleId, identity);
+      return at && taipeiDate(at) === taipeiDate(Date.now());
+    }).length;
+    var allSubmitted = submitted.length === items.length;
+    var pct = allSubmitted ? 100 : Math.min(99.9, Math.round(submitted.length / items.length * 1000) / 10);
+    var speed = submitted.length && work && work.detail ? /([\d.]+) 分\/筆/.exec(work.detail.zh) : null;
+    return {
+      allSubmitted: allSubmitted,
+      pct: pct,
+      text: t('workStatsTpl', { pct: pct.toFixed(1), today: today }) + ' · ' +
+        (speed ? t('avgSpeedTpl', { speed: speed[1] }) : t('avgSpeedUnknown'))
+    };
   }
 
-  function formatCompletedAt(timestamp) {
-    var date = new Date(timestamp);
-    if (isNaN(date.getTime())) return '-';
-    var pad = function (value) { return String(value).padStart(2, '0'); };
-    return [date.getFullYear(), '-', pad(date.getMonth() + 1), '-', pad(date.getDate())].join('');
+  /* 退回草稿之後，舊一輪的審核單位不得算進目前的摘要（規格 04-01 §審核員的任務摘要 第 44 條）。 */
+  function reviewSummaryOf(profile, runType) {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    return isSentBackDraft(profile)
+      ? { total: 0, pending: 0, disputed: 0, finalized: 0, unfinalized: 0, coveragePct: 0 }
+      : data.computeReviewSummary(profile.id, runType);
   }
 
   function runTypeLabel(runType) {
@@ -887,6 +1020,14 @@
     return ['annotator_id', 'reviewer_id'].map(function (key) {
       return values[key] ? '&' + key + '=' + encodeURIComponent(values[key]) : '';
     }).join('');
+  }
+
+  /* The same context addressing someone else's bucket than the URL named:
+     `null` drops a param instead of forwarding it. */
+  function withIdentityParams(context, params) {
+    return Object.assign({}, context, {
+      identityParams: Object.assign({}, context.identityParams, params)
+    });
   }
 
   /* FR-081 (issue singyichen/label-suite#456 AC-4): the workspace ignores params it does not know,
@@ -979,25 +1120,159 @@
     return foundSyntax;
   }
 
-  function getSampleStatus(profile, context, record, index) {
+  function getSampleStatus(profile, context, sampleId) {
     return window.LabelSuiteAnnotationWorkspaceData.getSampleStatus(
-      profile.id, context.role, context.runType, getRecordId(record, index), context.identity);
+      profile.id, context.role, context.runType, sampleId, context.identity);
   }
 
-  /* Quick-continue target (spec 015 FR-004B): prefer the LAST pending
-     record, else the last saved record, else fall back to the task's last
-     record (everything already submitted). */
+  /* Quick-continue target of an annotator (spec 015 FR-004B): prefer the LAST
+     pending item, else the last saved one, else fall back to the last item of
+     the list (everything already submitted). */
   function findLatestUnfinishedSampleId(profile, context) {
-    var records = profile.datasetRecords || [];
-    if (records.length === 0) return '';
+    var items = listRunItems(context);
+    if (items.length === 0) return '';
     var lastPending = '';
     var lastSaved = '';
-    records.forEach(function (record, index) {
-      var status = getSampleStatus(profile, context, record, index);
-      if (status === 'pending') lastPending = getRecordId(record, index);
-      else if (status === 'saved') lastSaved = getRecordId(record, index);
+    items.forEach(function (item) {
+      var status = getSampleStatus(profile, context, item.sampleId);
+      if (status === 'pending') lastPending = item.sampleId;
+      else if (status === 'saved') lastSaved = item.sampleId;
     });
-    return lastPending || lastSaved || getRecordId(records[records.length - 1], records.length - 1);
+    return lastPending || lastSaved || items[items.length - 1].sampleId;
+  }
+
+  /* ── 被鎖定的資料（規格 04-01 §被鎖定的資料 第 60–62 條，標記員視圖） ─────── */
+  var LOCKED_SAMPLES = {};
+
+  /* 標記員進工作區的每個入口（整列、「編輯」、「快速繼續」）都先問這裡：這一筆現在
+     有沒有被鎖住，有就擋下並提示、回傳 true，連結不換頁。清單開著的期間才被鎖住的
+     （sim_lock=later）也是在點下去的這一刻查到，列上的標示同時補上。 */
+  function blockLockedSample(context, sampleId, event) {
+    if (context.demo.lock === 'later' && sampleId === demoLockedSampleId(context) && !LOCKED_SAMPLES[sampleId]) {
+      LOCKED_SAMPLES[sampleId] = true;
+      renderRows(context);
+    }
+    if (!LOCKED_SAMPLES[sampleId]) return false;
+    event.preventDefault();
+    openLockDialog(context, sampleId);
+    return true;
+  }
+
+  function openLockDialog(context, sampleId) {
+    var modal = document.getElementById('lockModal');
+    var retryLaterBtn = document.getElementById('lockRetryLaterBtn');
+    var viewReadonlyBtn = document.getElementById('lockViewReadonlyBtn');
+    document.getElementById('lockModalTitle').textContent = t('lockedRowLabel');
+    document.getElementById('lockModalBody').textContent = t('lockDialogMessage');
+    retryLaterBtn.textContent = t('lockRetryLaterBtn');
+    viewReadonlyBtn.textContent = t('lockViewReadonlyBtn');
+
+    function close() {
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden', 'true');
+      window.LabelSuiteModalFocus.close(modal);
+    }
+    retryLaterBtn.onclick = close;
+    modal.onclick = function (event) { if (event.target === modal) close(); };
+    /* 工作區原型還沒有「因別人編輯而唯讀」的狀態，所以這裡只示範去處。 */
+    viewReadonlyBtn.onclick = function () {
+      window.location.href = buildWorkspaceUrl(context.profile.id, sampleId, context);
+    };
+
+    /* renderRows() 剛重畫過、或用滑鼠點列時沒有焦點元素，改還給那一列的「編輯」。 */
+    var trigger = document.activeElement;
+    if (!trigger || !trigger.matches('a, button')) {
+      var position = listRunItems(context).filter(function (item) { return item.sampleId === sampleId; })[0].position;
+      trigger = document.querySelector('#sampleRows tr[data-position="' + position + '"] a');
+    }
+    modal.classList.add('show');
+    modal.setAttribute('aria-hidden', 'false');
+    window.LabelSuiteModalFocus.open(modal, { trigger: trigger, onClose: close });
+  }
+
+  function buildRowLock(id) {
+    var el = document.createElement('span');
+    el.className = 'row-lock';
+    el.id = id;
+    el.setAttribute('data-testid', 'list-row-lock');
+    /* Lucide lock (assets/icons/lock.svg). */
+    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+    el.appendChild(document.createTextNode(t('lockedRowLabel')));
+    return el;
+  }
+
+  /* ── PROTOTYPE-ONLY 示範開關（sim_*）：不帶參數時畫面不變 ───────────────── */
+  function demoLockedSampleId(context) {
+    var items = listRunItems(context);
+    return items.length ? items[Math.min(1, items.length - 1)].sampleId : '';
+  }
+
+  /* 示範任務的狀態（#1273）：指派種子說這個任務已經在試標或正式標記，任務列表的種子卻還是草稿，
+     而從沒發布過的草稿打不開。這一頁以指派種子的狀態為準，和儀表板同一個任務列一致；
+     task-list.data.js 不改，因為任務詳情要靠那些草稿示範設定的編輯。 */
+  function applyAssignmentStatuses() {
+    (window.LabelSuiteAssignmentSeeds || []).forEach(function (assignment) {
+      var detail = window.LabelSuiteTaskDetailData.profiles[assignment.exampleTaskId];
+      window.LabelSuiteTaskListData.tasks.forEach(function (task) {
+        if (task.id !== assignment.exampleTaskId || task.status !== 'draft') return;
+        if (detail && Number(detail.trialCycle) > 1) return;
+        task.status = assignment.annotator.status;
+      });
+    });
+  }
+
+  /* sim_draft：new 是從沒發布過的草稿，sent_back 是第 1 輪試標後退回的草稿。
+     不帶任務（挑任務）時作用在第一個示範任務。 */
+  function applyDemoDraft(context) {
+    if (context.demo.draft !== 'new' && context.demo.draft !== 'sent_back') return;
+    var firstSeed = (window.LabelSuiteAssignmentSeeds || [])[0];
+    var taskId = context.taskId || (firstSeed && firstSeed.exampleTaskId);
+    var detail = window.LabelSuiteTaskDetailData.profiles[taskId];
+    if (!detail) return;
+    var sentBack = context.demo.draft === 'sent_back';
+    detail.trialCycle = sentBack ? 2 : 1;
+    detail.trialRounds = sentBack ? [{ cycle: 1, round: 1 }] : [];
+    detail.materializedRuns = null;
+    window.LabelSuiteTaskListData.tasks.forEach(function (task) {
+      if (task.id === taskId) task.status = 'draft';
+    });
+  }
+
+  /* 只改這一頁記憶體裡的種子，不寫進 localStorage，所以離開這一頁就沒有作用。 */
+  function applyDemoSeeds(context) {
+    applyAssignmentStatuses();
+    applyDemoDraft(context);
+    var seed = window.LabelSuiteTaskDetailData.profiles[context.taskId];
+    if (!seed) return;
+    var records = seed.datasetRecords || [];
+    /* 兩個試標回合各抽一組，其餘是正式標記；R2 是目前的回合，順序刻意和來源檔相反。 */
+    if (context.demo.rounds && records.length >= 3) {
+      var ids = records.map(window.LabelSuiteAnnotationWorkspaceData.getRecordId);
+      var size = Math.max(1, Math.floor((ids.length - 1) / 2));
+      seed.trialCycle = 1;
+      seed.trialRounds = [
+        { round: 1, sampleIds: ids.slice(0, size) },
+        { round: 2, sampleIds: ids.slice(size, size * 2).reverse() }
+      ];
+      seed.materializedRuns = { dry_run: { round: 2, total: size } };
+    }
+    /* `id` 用途是輸入但受保護，其他輸入欄位都是空的：ID 欄與摘要只剩列號，搜 `id` 也找不到。 */
+    if (context.demo.rowNumber) {
+      Object.assign(seed, { protected_fields: ['id'], fieldRoleMap: Object.assign({}, seed.fieldRoleMap, { id: 'input' }) });
+      seed.datasetRecords = records.map(function (record) {
+        var copy = Object.assign({}, record);
+        Object.keys(seed.fieldRoleMap || {}).forEach(function (key) {
+          if (seed.fieldRoleMap[key] === 'input' && key !== 'id') copy[key] = '';
+        });
+        return copy;
+      });
+    }
+    /* 目前的回合已結束，回饋才會開放；理由在 renderDryRunFeedback() 清空。 */
+    if (context.demo.feedbackNoReason) {
+      window.LabelSuiteTaskListData.tasks.forEach(function (task) {
+        if (task.id === context.taskId) task.status = 'waiting_iaa_confirmation';
+      });
+    }
   }
 
   function statusBadgeClass(status) {
@@ -1090,15 +1365,27 @@
         reviewer_id: params.get('reviewer_id')
       },
       notice: params.get('notice') || '',
-      /* 入口標記（規格 04-01 §路由上下文與回退 第 1、11 條，Q22）：只有側欄「標記作業」與
-         儀表板行動入口卡的連結帶 entry=nav，用來分開站內點進來與深連結。 */
+      /* 入口標記（規格 04-01 §路由上下文與回退 第 1、11 條，Q22）：只有側欄「標記作業」的
+         連結帶 entry=nav，用來分開站內點進來與深連結。 */
       entryNav: params.get('entry') === 'nav',
       /* PROTOTYPE-ONLY demo switch, same name as task-list / dataset-analysis-list:
          view=empty 讓可挑的任務清單變成空的，以重現第 12 條的空狀態。 */
       demoEmpty: params.get('view') === 'empty',
       /* PROTOTYPE-ONLY: view=skeleton 停在載入中，方便檢視骨架列（規格 04-01 §空的與找不到 第 1 條，
          與 task-list 的 view=skeleton 同名）。 */
-      demoLoading: params.get('view') === 'skeleton'
+      demoLoading: params.get('view') === 'skeleton',
+      /* PROTOTYPE-ONLY（#1273）：error 整塊讀不到（任務，或可挑的任務）、list_error 只有清單讀不到、
+         denied 平台把這個角色的格關掉。按「重試」就成功。 */
+      demoFailure: ['error', 'list_error', 'denied'].indexOf(params.get('view')) !== -1 ? params.get('view') : '',
+      /* PROTOTYPE-ONLY：其他正常走不到的狀態，說明在 docs/prototype/navigation.mdx §模擬旗標。 */
+      demo: {
+        lock: params.get('sim_lock') || '',
+        draft: params.get('sim_draft') || '',
+        rounds: params.get('sim_rounds') === '1',
+        rowNumber: params.get('sim_row_number') === '1',
+        feedbackNoReason: params.get('sim_feedback_no_reason') === '1',
+        leadTimeUnknown: params.get('sim_lead_time') === 'unknown'
+      }
     };
   }
 
@@ -1182,6 +1469,9 @@
     paginationControls.querySelectorAll('[data-page]').forEach(function (btn) { btn.remove(); });
     updatePageSizeLabels();
 
+    /* 超過最後一頁就回第 1 頁，0 筆也一樣；網址由 syncUrlToListState() 一起整理（規格 04-01 S208）。 */
+    if (PAGINATION_STATE.page > totalPages) PAGINATION_STATE.page = 1;
+
     if (totalCount === 0) {
       paginationBar.classList.add('hidden');
       paginationInfo.textContent = '';
@@ -1189,8 +1479,6 @@
       nextPageBtn.disabled = true;
       return totalPages;
     }
-
-    if (PAGINATION_STATE.page > totalPages) PAGINATION_STATE.page = totalPages;
 
     paginationBar.classList.remove('hidden');
     paginationInfo.textContent = t('paginationTpl', { total: totalCount, page: PAGINATION_STATE.page, totalPages: totalPages });
@@ -1210,6 +1498,7 @@
         btn.textContent = String(pageNumber);
         btn.addEventListener('click', function () {
           PAGINATION_STATE.page = pageNumber;
+          clearNotice(context);
           renderRows(context);
         });
         nextPageBtn.insertAdjacentElement('beforebegin', btn);
@@ -1226,11 +1515,11 @@
 
       var query = FILTER_STATE.query.toLowerCase();
       return (
-        item.recordId.toLowerCase().indexOf(query) !== -1 ||
+        item.displayId.toLowerCase().indexOf(query) !== -1 ||
         item.statusLabel.toLowerCase().indexOf(query) !== -1 ||
         (item.annotator || '').toLowerCase().indexOf(query) !== -1 ||
         item.completedAt.toLowerCase().indexOf(query) !== -1 ||
-        item.text.toLowerCase().indexOf(query) !== -1 ||
+        item.summarySearchText.toLowerCase().indexOf(query) !== -1 ||
         item.searchText.toLowerCase().indexOf(query) !== -1
       );
     });
@@ -1280,6 +1569,29 @@
     }
 
     return td;
+  }
+
+  /* 一列的動作是連結，才能開新的瀏覽器分頁；給讀螢幕的名稱接上那一列的 ID。
+     `block` 回傳 true 表示擋下（被鎖住的那一筆）。 */
+  function buildRowLink(label, displayId, url, block) {
+    var link = document.createElement('a');
+    link.className = 'mini-btn mini-btn-primary';
+    link.href = url;
+    link.textContent = label;
+    link.setAttribute('aria-label', label + ' ' + displayId);
+    if (block) link.addEventListener('click', block);
+    return link;
+  }
+
+  /* 點整列等於點那一列的連結，只給滑鼠：列不進 Tab 順序，表格的列與欄才讀得出來（#1273）。
+     點到列裡的連結或「展開全文」、或正在選取文字時不換頁。 */
+  function bindRowOpen(tr, url, block) {
+    tr.addEventListener('click', function (event) {
+      if (event.target.closest('a, button')) return;
+      if (String(window.getSelection())) return;
+      if (block && block(event)) return;
+      window.location.href = url;
+    });
   }
 
   function makeTh(text, width) {
@@ -1339,145 +1651,13 @@
     });
   }
 
-  /* A FINALIZED unit's displayed answers must follow its per-output
-     responsibility chain (issues singyichen/label-suite#400/singyichen/label-suite#888). PL exception records settle a
-     whole output, while arbitration records settle individual dispute
-     items, so composite answers are rebuilt from the annotator value plus
-     each settled sub-item. */
-  function sameCompositeItem(outKey, left, right) {
-    return window.LabelSuiteAnnotationWorkspaceData.compareOutputAnswer(
-      outKey, [left], [right]).equal;
-  }
-
-  function applyFinalizedDisputeItem(outKey, answer, item, resolvedValue) {
-    if (item.key === item.outKey) return resolvedValue;
-    if (outKey === 'multi_dim') {
-      var dims = {};
-      Object.keys(answer || {}).forEach(function (name) { dims[name] = answer[name]; });
-      dims[item.key] = resolvedValue;
-      return dims;
-    }
-    if (Array.isArray(answer)) {
-      var next = answer.filter(function (entry) {
-        return !sameCompositeItem(outKey, entry, item.annotatorValue);
-      });
-      if (resolvedValue !== null &&
-          !next.some(function (entry) { return sameCompositeItem(outKey, entry, resolvedValue); })) {
-        next.push(resolvedValue);
-      }
-      return next;
-    }
-    return answer;
-  }
-
-  function getFinalizedOverwrites(profile, context, recordId, identity, originalAnswers) {
-    var data = window.LabelSuiteAnnotationWorkspaceData;
-    var items = data.getDisputeItems(profile.id, context.runType, recordId, identity, profile.outputTypes);
-    var arbState = data.getArbitrationState(profile.id, context.runType, recordId, identity);
-    var exceptionPool = data.getExceptionPool(profile.id, context.runType, recordId, identity);
-    var overwrites = null;
-    var wholeOutKeys = {};
-    profile.outputTypes.forEach(function (outKey) {
-      /* issue singyichen/label-suite#1151: a bare-outKey record or a custom_answer settles the
-         whole output; an itemId-keyed adopt_* record settles one item. */
-      data.exceptionPoolEntries(exceptionPool, outKey).forEach(function (entry) {
-        var record = entry.record;
-        if (record.action === 'exclude_from_dataset' || !data.hasLegitimateFinalizedValue(record)) return;
-        if (entry.itemKey !== null && record.action !== 'custom_answer') return;
-        overwrites = overwrites || {};
-        overwrites[outKey] = record.finalized_value;
-        wholeOutKeys[outKey] = true;
-      });
-    });
-    items.forEach(function (item) {
-      if (wholeOutKeys[item.outKey]) return;
-      var resolvedValue;
-      var stored = arbState[item.outKey + '::' + item.key];
-      /* A whole-output disposition returned above; what is left is arbitration
-         or an itemId-keyed pool record (issue singyichen/label-suite#1151). A unit with neither a
-         `finalized_by` nor a legitimate finalized_value (issue singyichen/label-suite#914) has
-         nothing legitimate to overwrite with, so the row keeps the
-         annotator's original answer (issue singyichen/label-suite#903). */
-      var poolRecord = data.exceptionPoolRecordFor(exceptionPool, item);
-      if (stored && stored.finalized_by && data.hasLegitimateFinalizedValue(stored)) {
-        resolvedValue = stored.finalized_value;
-      } else if (poolRecord && poolRecord.action !== 'exclude_from_dataset' &&
-          data.hasLegitimateFinalizedValue(poolRecord)) {
-        resolvedValue = poolRecord.finalized_value;
-      }
-      if (resolvedValue !== undefined) {
-        overwrites = overwrites || {};
-        var currentAnswer = Object.prototype.hasOwnProperty.call(overwrites, item.outKey)
-          ? overwrites[item.outKey]
-          : originalAnswers[item.outKey];
-        overwrites[item.outKey] = applyFinalizedDisputeItem(
-          item.outKey, currentAnswer, item, resolvedValue);
-      }
-    });
-    return overwrites;
-  }
-
-  function getFinalizationSourceKeys(profile, context, recordId, identity, overwrites) {
-    var data = window.LabelSuiteAnnotationWorkspaceData;
-    var exceptionPool = data.getExceptionPool(profile.id, context.runType, recordId, identity);
-    var exceptionSourceKeys = {
-      custom_answer: 'reviewFinalizationPlCustom',
-      adopt_annotator: 'reviewFinalizationPlAdoptAnnotator',
-      adopt_reviewer: 'reviewFinalizationPlAdoptReviewer',
-      exclude_from_dataset: 'reviewFinalizationPlExclude'
-    };
-    var sourceKeys = {};
-    profile.outputTypes.forEach(function (outKey) {
-      // issue singyichen/label-suite#1151: records may be keyed by bare outKey or itemId; the
-      // badge reports the first one that counts.
-      data.exceptionPoolEntries(exceptionPool, outKey).forEach(function (entry) {
-        var poolRecord = entry.record;
-        // issue singyichen/label-suite#914: exclude_from_dataset deliberately carries no
-        // finalized_value (D2 sentinel) and always counts; the other three
-        // actions must additionally carry a legitimate value, or the badge
-        // would claim a disposition getFinalizedOverwrites() didn't apply.
-        if (!sourceKeys[outKey] && exceptionSourceKeys[poolRecord.action] &&
-            (poolRecord.action === 'exclude_from_dataset' || data.hasLegitimateFinalizedValue(poolRecord))) {
-          sourceKeys[outKey] = exceptionSourceKeys[poolRecord.action];
-        }
-      });
-    });
-    var arbState = data.getArbitrationState(profile.id, context.runType, recordId, identity);
-    var itemIds = Object.keys(arbState);
-    profile.outputTypes.forEach(function (outKey) {
-      if (sourceKeys[outKey]) return;
-      var hasAdoptB = false;
-      var hasLegacyFinalization = false;
-      itemIds.forEach(function (itemId) {
-        if (itemId.indexOf(outKey + '::') !== 0) return;
-        var stored = arbState[itemId];
-        if (!stored || !stored.finalized_by || !data.hasLegitimateFinalizedValue(stored)) return;
-        var votes = Array.isArray(stored.votes) ? stored.votes : [];
-        var finalizedVote = null;
-        votes.forEach(function (vote) {
-          if (vote.arbiter_id === stored.finalized_by) finalizedVote = vote;
-        });
-        if (finalizedVote && finalizedVote.choice === 'adopt_b') hasAdoptB = true;
-        if (!finalizedVote) hasLegacyFinalization = true;
-      });
-      if (hasAdoptB) {
-        sourceKeys[outKey] = 'reviewFinalizationArbitrationAdoptB';
-      } else if (hasLegacyFinalization && overwrites &&
-                 Object.prototype.hasOwnProperty.call(overwrites, outKey)) {
-        sourceKeys[outKey] = 'reviewFinalizationLegacy';
-      }
-    });
-    return Object.keys(sourceKeys).length ? sourceKeys : null;
-  }
-
   function buildReviewStatsText(profile, mockRows) {
-    if (mockRows.length === 0) return '-';
     var multi = profile.outputTypes.length > 1;
     return profile.outputTypes.map(function (outKey) {
       var stats = window.LabelSuiteAnnotationWorkspaceData.computeReviewStats(
-        outKey, buildOutKeyRows(outKey, mockRows));
+        outKey, buildOutKeyRows(outKey, mockRows), CURRENT_LANG);
       if (stats === null) stats = t('reviewFreeTextStats');
-      if (stats === '') stats = '-';
+      if (stats === '') stats = t('reviewNoAnswer');
       return multi ? getOutputTypeLabel(outKey) + '：' + stats : stats;
     }).join('\n');
   }
@@ -1516,58 +1696,31 @@
     return window.LabelSuiteAnnotationWorkspaceData.dimDeviationClass(outKey, buildOutKeyRows(outKey, mockRows), rowIdx);
   }
 
-  /* This unit's own answers, one tag per composed output type. Read-only:
-     the reviewer edits them in the workspace, never on the list.
-     A FINALIZED unit's overwritten value (issue singyichen/label-suite#400) gets an explanatory
-     badge -- appended as a SIBLING of the tag wrapper, not inside it, so the
-     wrapper's own data-testid text stays exactly the answer text callers
-     already assert on. */
+  /* This row's annotator's own answers, one tag per composed output type, in
+     every review status: a finalized unit still shows what the annotator
+     answered, not the finalized value (規格 04-01 §審核員視圖的清單 第 8 條).
+     Read-only: the reviewer edits them in the workspace, never on the list. */
   function buildAnswerCell(profile, item) {
-    var outer = document.createDocumentFragment();
     var wrap = document.createElement('div');
     wrap.className = 'annotator-answer';
     wrap.setAttribute('data-testid', 'list-review-answer');
-    outer.appendChild(wrap);
-    var sourceBadges = [];
     profile.outputTypes.forEach(function (outKey) {
       var tagSpan = document.createElement('span');
       var colorClass = dimColorClass(outKey, item.rowIdx, item.mockRows);
       tagSpan.className = 'annotator-result-tag' + (colorClass ? ' ' + colorClass : '');
       tagSpan.setAttribute('data-output-key', outKey);
       var bypassed = !!(item.mockRow.bypass && item.mockRow.bypass[outKey]);
-      var overwritten = !bypassed && item.overwrites &&
-        Object.prototype.hasOwnProperty.call(item.overwrites, outKey);
-      var answer = overwritten
-        ? item.overwrites[outKey]
-        : (item.mockRow.answers ? item.mockRow.answers[outKey] : undefined);
+      var answer = item.mockRow.answers ? item.mockRow.answers[outKey] : undefined;
       tagSpan.textContent = bypassed ? t('reviewBypassPill') : formatCompactAnswer(outKey, answer);
       wrap.appendChild(tagSpan);
-      var sourceKey = item.finalizationSourceKeys && item.finalizationSourceKeys[outKey];
-      if (sourceKey) {
-        var badge = document.createElement('span');
-        badge.className = 'review-overwritten-badge';
-        badge.setAttribute('data-testid', 'list-review-finalization-source-badge');
-        badge.setAttribute('data-output-key', outKey);
-        var legacyBadge = document.createElement('span');
-        legacyBadge.setAttribute('data-testid', 'list-review-overwritten-badge');
-        legacyBadge.setAttribute('data-output-key', outKey);
-        legacyBadge.textContent = t(sourceKey);
-        badge.appendChild(legacyBadge);
-        sourceBadges.push(badge);
-      }
     });
-    sourceBadges.forEach(function (badge) { outer.appendChild(badge); });
-    return outer;
+    return wrap;
   }
 
   function renderReviewerRows(pagedRows, tbodyEl, context) {
     var profile = context.profile;
     pagedRows.forEach(function (item, index) {
       var tr = document.createElement('tr');
-      tr.style.cursor = 'pointer';
-      tr.setAttribute('tabindex', '0');
-      tr.setAttribute('role', 'button');
-      tr.setAttribute('aria-label', t('openSampleAriaTpl', { id: item.recordId }));
       tr.setAttribute('data-testid', 'ws-sample-item');
 
       /* Visual grouping (issue singyichen/label-suite#407, RV-08): a sample with N annotators
@@ -1581,10 +1734,8 @@
       var isGroupStart = index === 0 || pagedRows[index - 1].recordId !== item.recordId;
       tr.setAttribute('data-group-start', isGroupStart ? 'true' : 'false');
 
-      function openWorkspace() {
-        window.location.href = buildWorkspaceUrl(profile.id, item.recordId, context, item.annotator);
-      }
-      tr.addEventListener('click', openWorkspace);
+      var url = buildWorkspaceUrl(profile.id, item.recordId, context, item.annotator);
+      bindRowOpen(tr, url);
 
       var annotatorSpan = document.createElement('span');
       annotatorSpan.className = 'annotator-username';
@@ -1600,17 +1751,10 @@
 
       /* A disputed unit this reviewer may claim (FR-060) swaps the entry
          label to 仲裁 -- same navigation, the workspace decides the layout. */
-      var editBtn = document.createElement('button');
-      editBtn.className = 'mini-btn mini-btn-primary';
-      editBtn.type = 'button';
-      if (item.arbiterEntry) {
-        editBtn.textContent = t('arbitrateBtnLabel');
-        editBtn.setAttribute('data-testid', 'list-arbitrate-entry');
-      } else {
-        editBtn.textContent = t('editBtnLabel');
-      }
-      editBtn.addEventListener('click', function (e) { e.stopPropagation(); openWorkspace(); });
-      actionsDiv.appendChild(editBtn);
+      var editLink = buildRowLink(
+        t(item.arbiterEntry ? 'arbitrateBtnLabel' : 'editBtnLabel'), item.displayId, url);
+      if (item.arbiterEntry) editLink.setAttribute('data-testid', 'list-arbitrate-entry');
+      actionsDiv.appendChild(editLink);
 
       /* Stats stay a per-sample cross-annotator figure (FR-047) and so
          repeat across that sample's units — read-only context for judging
@@ -1622,7 +1766,7 @@
 
       var textTd = buildTextCell(item.text);
 
-      var idTd = makeTd(item.recordId);
+      var idTd = makeTd(item.displayId);
       idTd.setAttribute('data-testid', 'list-review-id');
       if (!isGroupStart) {
         idTd.classList.add('list-review-id-muted');
@@ -1649,19 +1793,17 @@
      submitted / saved / pending can coexist in one list. */
   function buildAnnotatorRows(context) {
     var profile = context.profile;
-    return profile.datasetRecords.map(function (record, index) {
-      var recordId = getRecordId(record, index);
-      var status = getSampleStatus(profile, context, record, index);
+    return listRunItems(context).map(function (runItem) {
+      var recordId = runItem.sampleId;
+      var status = getSampleStatus(profile, context, recordId);
       var submittedAt = window.LabelSuiteAnnotationWorkspaceData.getSampleSubmittedAt(
         profile.id, context.role, context.runType, recordId, context.identity);
-      return {
+      return Object.assign({
         recordId: recordId,
         status: status,
         statusLabel: statusText(status),
-        completedAt: submittedAt ? formatCompletedAt(submittedAt) : '-',
-        text: getRecordSnippet(record, profile.fieldRoleMap, profile.listTitleField, profile.dialogueFields),
-        searchText: getRecordSearchText(record, profile.fieldRoleMap, profile.dialogueFields)
-      };
+        completedAt: submittedAt ? formatActivityAt(submittedAt) : ''
+      }, describeItem(runItem, profile));
     });
   }
 
@@ -1679,22 +1821,17 @@
     var profile = context.profile;
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var units = [];
-    profile.datasetRecords.forEach(function (record, index) {
-      var recordId = getRecordId(record, index);
+    listRunItems(context).forEach(function (runItem) {
+      var recordId = runItem.sampleId;
       var mockRows = getMockRows(context, recordId);
-      var text = getRecordSnippet(record, profile.fieldRoleMap, profile.listTitleField, profile.dialogueFields);
-      var searchText = getRecordSearchText(record, profile.fieldRoleMap, profile.dialogueFields);
+      var description = describeItem(runItem, profile);
       mockRows.forEach(function (mockRow, rowIdx) {
         var identity = { annotatorId: mockRow.annotator, reviewerId: context.identity.reviewerId };
         var status = data.getReviewUnitStatus(
           profile.id, context.runType, recordId, identity, profile.outputTypes) || REVIEW_UNIT_STATUS.PENDING;
         var submittedAt = data.getSampleSubmittedAt(
           profile.id, 'annotator', context.runType, recordId, identity);
-        var overwrites = status === REVIEW_UNIT_STATUS.FINALIZED
-          ? getFinalizedOverwrites(
-            profile, context, recordId, identity, mockRow.answers || {})
-          : null;
-        units.push({
+        units.push(Object.assign({
           recordId: recordId,
           annotator: mockRow.annotator,
           arbiterEntry: status === REVIEW_UNIT_STATUS.DISPUTED &&
@@ -1704,13 +1841,8 @@
           rowIdx: rowIdx,
           status: status,
           statusLabel: reviewUnitStatusText(status),
-          completedAt: submittedAt ? formatCompletedAt(submittedAt) : '-',
-          text: text,
-          searchText: searchText,
-          overwrites: overwrites,
-          finalizationSourceKeys: getFinalizationSourceKeys(
-            profile, context, recordId, identity, overwrites)
-        });
+          completedAt: submittedAt ? formatActivityAt(submittedAt) : ''
+        }, description));
       });
     });
     return units;
@@ -1741,7 +1873,10 @@
      Filtering to assigned units alone would therefore delete every row on
      which 仲裁 could appear and leave FR-060 unreachable. It stays narrow:
      `arbiterEntry` is already `爭議中 AND isArbiterCandidate`, so a reviewer
-     without the flag gains nothing when a unit turns disputed. */
+     without the flag gains nothing when a unit turns disputed.
+
+     他送出過仲裁裁定的單位一直留著，定稿之後也一樣：工作區的左欄這樣列（規格 04-02
+     §審核員的導覽單位 第 9、12 條），兩邊的筆數必須相同。 */
   function filterToAssignedUnits(context, units) {
     var reviewerId = context.identity && context.identity.reviewerId;
     if (!reviewerId) return units;
@@ -1757,7 +1892,10 @@
       mine[unit.sample_id + '\u0000' + unit.annotator_id] = true;
     });
     return units.filter(function (unit) {
-      return mine[unit.recordId + '\u0000' + unit.annotator] === true || unit.arbiterEntry;
+      return mine[unit.recordId + '\u0000' + unit.annotator] === true || unit.arbiterEntry ||
+        window.LabelSuiteAnnotationWorkspaceData.isArbitrationSubmitted(
+          context.taskId, context.runType, unit.recordId,
+          { annotatorId: unit.annotator, reviewerId: reviewerId }, context.profile.outputTypes);
     });
   }
 
@@ -1776,6 +1914,10 @@
       { role: context.role, actorId: viewerActorId(context, identity) });
     if (!events.length) return null;
     var latest = events[events.length - 1];
+    /* PROTOTYPE-ONLY（sim_lead_time=unknown）：最後一筆事件的耗時算不出來。 */
+    if (context.demo.leadTimeUnknown) {
+      events = events.slice(0, -1).concat(Object.assign({}, latest, { lead_time: null }));
+    }
     /* Per open session, not per event (issue singyichen/label-suite#606): legacy (pre-issue singyichen/label-suite#583)
        data had one submit write the envelope plus one decision per outKey
        and copy the same timing onto all of them, so the reduce this
@@ -1793,9 +1935,9 @@
       : (identity && identity.annotatorId) || null;
   }
 
-  /* Minute precision, unlike the 完成時間 column's date-only rendering --
-     "last activity" is read to judge how recently someone touched the
-     sample, which a bare date cannot answer. */
+  /* Minute precision, shared by the 完成時間 column (#1273) and "last activity":
+     both are read to tell rows of the same day apart, which a bare date
+     cannot do. */
   function formatActivityAt(timestamp) {
     var date = new Date(timestamp);
     if (isNaN(date.getTime())) return '-';
@@ -1816,7 +1958,7 @@
       el.className = 'list-summary-line';
       el.setAttribute('data-testid', testId);
       if (summary) {
-        var value = read(summary);
+        var value = read(summary, el);
         el.textContent = value[0];
         el.setAttribute(attrName, value[1]);
       } else {
@@ -1828,9 +1970,12 @@
 
     /* The localized label, same lookup the workspace 歷程 badge uses
        (issue singyichen/label-suite#600), so the two surfaces cannot drift into naming the same
-       event differently. data-action stays the raw value (FR-086's closed
-       set) for stable, language-independent selectors. */
-    line('list-summary-last-action', 'data-action', function (s) {
+       event differently. The badge modifier comes from the same module; '' for
+       a retired action keeps the neutral badge. data-action stays the raw
+       value (FR-086's closed set) for stable, language-independent selectors. */
+    line('list-summary-last-action', 'data-action', function (s, el) {
+      var modifier = window.LabelSuiteAnnotationHistory.badgeClassFor(s.action);
+      el.className = 'history-action-badge' + (modifier ? ' ' + modifier : '');
       return [window.LabelSuiteAnnotationHistory.actionLabelFor(s.action), s.action];
     });
     line('list-summary-last-activity', 'data-at', function (s) { return [formatActivityAt(s.at), s.at]; });
@@ -1838,7 +1983,10 @@
        the annotator view omits the element rather than blanking it. */
     if (context.role === 'reviewer') {
       line('list-summary-lead-time', 'data-lead-time-ms', function (s) {
-        return [window.LabelSuiteAnnotationHistory.formatLeadTime(s.totalLeadMs), String(s.totalLeadMs)];
+        return [
+          window.LabelSuiteAnnotationHistory.formatLeadTime(s.totalLeadMs, CURRENT_LANG),
+          s.totalLeadMs === null ? 'unknown' : String(s.totalLeadMs)
+        ];
       });
     }
     return wrap;
@@ -1894,10 +2042,23 @@
     loadingEl.textContent = t('loadingLabel');
     loadingEl.setAttribute('aria-label', t('loadingLabel'));
     loadingEl.classList.toggle('hidden', !context.demoLoading);
+    var noticeInCard = renderNoActionableNotice(context);
     if (context.demoLoading) {
       emptyEl.classList.add('hidden');
       document.getElementById('paginationBar').classList.add('hidden');
+      /* 清單還在讀就按了「快速審核」：說明直接換掉骨架。 */
+      if (noticeInCard) return;
       for (var s = 0; s < 5; s++) tbodyEl.appendChild(buildSkeletonRow(context));
+      return;
+    }
+
+    var listErrorEl = document.getElementById('listLoadError');
+    listErrorEl.innerHTML = '';
+    listErrorEl.classList.toggle('hidden', context.demoFailure !== 'list_error');
+    if (context.demoFailure === 'list_error') {
+      emptyEl.classList.add('hidden');
+      document.getElementById('paginationBar').classList.add('hidden');
+      listErrorEl.appendChild(buildLoadError(context, 'loadErrorTitle', '#tableWrap'));
       return;
     }
 
@@ -1906,13 +2067,14 @@
       : buildAnnotatorRows(context);
 
     var visibleRows = filterRows(rows);
-    var totalPages = renderPagination(visibleRows.length, context);
-    if (PAGINATION_STATE.page > totalPages) PAGINATION_STATE.page = totalPages;
+    renderPagination(visibleRows.length, context);
     syncUrlToListState();
+    /* 「快速繼續」的連結帶著清單的檢視狀態，篩選或換頁之後要跟著換。 */
+    renderQuickEntry(context);
 
     if (visibleRows.length === 0) {
       renderEmptyState(emptyEl, rows.length > 0, context);
-      emptyEl.classList.remove('hidden');
+      emptyEl.classList.toggle('hidden', noticeInCard);
       return;
     }
     emptyEl.classList.add('hidden');
@@ -1927,38 +2089,34 @@
 
     pagedRows.forEach(function (item) {
       var tr = document.createElement('tr');
-      tr.setAttribute('tabindex', '0');
-      tr.setAttribute('role', 'button');
-      tr.setAttribute('aria-label', t('openSampleAriaTpl', { id: item.recordId }));
+      var locked = !!LOCKED_SAMPLES[item.recordId];
       tr.setAttribute('data-testid', 'ws-sample-item');
+      tr.setAttribute('data-position', String(item.position));
 
-      function openWorkspace() {
-        window.location.href = buildWorkspaceUrl(profile.id, item.recordId, context);
-      }
+      var url = buildWorkspaceUrl(profile.id, item.recordId, context); /* 原型的 sample_id 是資料的 `id`；產品用平台自己的識別碼，受保護的 `id` 不得進網址（規格 04-01 §標記員視圖的清單 第 1 條）。 */
 
       var statusSpan = document.createElement('span');
       statusSpan.className = 'status-badge ' + statusBadgeClass(item.status);
       statusSpan.textContent = statusText(item.status);
-
-      var editBtn = document.createElement('button');
-      editBtn.className = 'mini-btn mini-btn-primary';
-      editBtn.type = 'button';
-      editBtn.textContent = t('editBtnLabel');
-      editBtn.addEventListener('click', function (e) { e.stopPropagation(); openWorkspace(); });
+      var statusTd = makeTd(statusSpan);
+      function block(event) { return blockLockedSample(context, item.recordId, event); }
+      var editLink = buildRowLink(t('editBtnLabel'), item.displayId, url, block);
+      if (locked) {
+        var lockId = 'rowLock' + item.position;
+        statusTd.appendChild(buildRowLock(lockId));
+        editLink.setAttribute('aria-describedby', lockId);
+      }
 
       var textTd = buildTextCell(item.text);
 
-      tr.appendChild(makeTd(item.recordId));
-      tr.appendChild(makeTd(statusSpan));
+      tr.appendChild(makeTd(item.displayId));
+      tr.appendChild(statusTd);
       tr.appendChild(makeTd(item.completedAt));
       tr.appendChild(textTd);
       tr.appendChild(makeTd(buildSummaryCell(context, item.recordId, context.identity)));
-      tr.appendChild(makeTd(editBtn));
+      tr.appendChild(makeTd(editLink));
 
-      tr.addEventListener('click', openWorkspace);
-      tr.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWorkspace(); }
-      });
+      bindRowOpen(tr, url, block);
 
       tbodyEl.appendChild(tr);
     });
@@ -1974,6 +2132,7 @@
         var nextPageSize = parseInt(event.target.value, 10);
         PAGINATION_STATE.pageSize = Number.isFinite(nextPageSize) ? nextPageSize : 20;
         resetPaginationToFirstPage();
+        clearNotice(context);
         renderRows(context);
       });
     }
@@ -1982,6 +2141,7 @@
       prevPageBtn.addEventListener('click', function () {
         if (PAGINATION_STATE.page <= 1) return;
         PAGINATION_STATE.page -= 1;
+        clearNotice(context);
         renderRows(context);
       });
     }
@@ -1989,6 +2149,7 @@
     if (nextPageBtn) {
       nextPageBtn.addEventListener('click', function () {
         PAGINATION_STATE.page += 1;
+        clearNotice(context);
         renderRows(context);
       });
     }
@@ -2073,42 +2234,41 @@
     buildAllReviewUnitRows(context).forEach(function (unit) {
       recordIdsWithUnits[unit.recordId] = true;
     });
-    var notSubmittedIds = profile.datasetRecords
-      .map(function (record, index) { return getRecordId(record, index); })
-      .filter(function (recordId) { return !recordIdsWithUnits[recordId]; });
+    var notSubmittedItems = listRunItems(context)
+      .filter(function (runItem) { return !recordIdsWithUnits[runItem.sampleId]; });
 
-    if (notSubmittedIds.length === 0) {
+    if (notSubmittedItems.length === 0) {
       noteEl.classList.add('hidden');
       return;
     }
 
     noteEl.classList.remove('hidden');
     var textSpan = document.createElement('span');
-    textSpan.textContent = t('notSubmittedNoteTpl', { count: notSubmittedIds.length });
+    textSpan.textContent = t('notSubmittedNoteTpl', { count: notSubmittedItems.length });
     noteEl.appendChild(textSpan);
 
-    notSubmittedIds.forEach(function (recordId) {
+    notSubmittedItems.forEach(function (runItem) {
       var entryBtn = document.createElement('button');
       entryBtn.type = 'button';
       entryBtn.className = 'mini-btn';
       entryBtn.setAttribute('data-testid', 'list-not-submitted-entry');
-      entryBtn.textContent = t('notSubmittedEntryLabel', { id: recordId });
+      entryBtn.textContent = t('notSubmittedEntryLabel', { id: describeItem(runItem, profile).displayId });
+      /* 沒有任何標記員可以指定，所以網址原本帶著 annotator_id 也不轉發（規格 04-01 第 37 條）。 */
       entryBtn.addEventListener('click', function () {
-        window.location.href = buildWorkspaceUrl(profile.id, recordId, context);
+        window.location.href = buildWorkspaceUrl(
+          profile.id, runItem.sampleId, withIdentityParams(context, { annotator_id: null }));
       });
       noteEl.appendChild(entryBtn);
     });
   }
 
   function renderTaskInfo(context, profile) {
-    document.getElementById('taskInfoCard').classList.remove('hidden');
-    document.getElementById('listToolbar').classList.remove('hidden');
-    document.getElementById('tableContainer').classList.remove('hidden');
-    document.getElementById('taskNotFound').classList.add('hidden');
+    hideListChrome();
+    ['taskInfoCard', 'listToolbar', 'tableContainer']
+      .forEach(function (id) { document.getElementById(id).classList.remove('hidden'); });
 
     var isEn = CURRENT_LANG === 'en';
-    document.getElementById('taskInfoTitle').textContent =
-      (isEn && profile.nameEn) ? profile.nameEn : profile.nameZh;
+    document.getElementById('taskInfoTitle').textContent = profile.name;
 
     /* Issue singyichen/label-suite#450: a reviewer's summary, progress bar and completion badge
        are DERIVED from the live review-unit state via the shared
@@ -2122,40 +2282,38 @@
        them differently is how they would start disagreeing. */
     var reviewSummary = null;
     if (context.role === 'reviewer') {
-      reviewSummary = window.LabelSuiteAnnotationWorkspaceData.computeReviewSummary(
-        profile.id, context.runType);
+      reviewSummary = reviewSummaryOf(profile, context.runType);
     }
 
-    var completionMap = readCompletionStateMap();
-    var completionState = completionMap[completionStateKey(context.role, profile.id, context.runType)];
     /* 審核覆蓋率 100% is not "done": a covered unit may still be awaiting
        quorum, modified or disputed, so only a fully finalized task counts
-       as completed for a reviewer (issue singyichen/label-suite#310/singyichen/label-suite#450). */
+       as completed for a reviewer (issue singyichen/label-suite#310/singyichen/label-suite#450).
+       #1273：一個審核單位都沒有不是「都定稿了」，徽章是「進行中」。 */
+    var stats = findAssignmentStats(profile.id, context.role);
+    var ownProgress = reviewSummary
+      ? null
+      : annotatorProgress(profile, context.runType, context.identity, stats);
     var isCompleted = reviewSummary
-      ? reviewSummary.unfinalized === 0
-      : Boolean(completionState && completionState.allSubmitted);
+      ? reviewSummary.total > 0 && reviewSummary.unfinalized === 0
+      : ownProgress.allSubmitted;
 
     /* Count follows the materialized run context when the profile declares
        one for this run_type (spec 015: list items are materialized by
        task-detail run publish events, not raw dataset size). */
     var runCtx = profile.materializedRuns && profile.materializedRuns[context.runType];
-    var totalCount = runCtx && typeof runCtx.total === 'number'
+    var totalCount = !isSentBackDraft(profile) && runCtx && typeof runCtx.total === 'number'
       ? runCtx.total
-      : profile.datasetRecords.length;
+      : listRunItems(context).length;
     /* Progress summary reuses the dashboard assignment seeds so the card
        shows the exact stats/progress of the matching dashboard row
        (FR-007C/FR-007D: same progress contract as the dashboard list).
        Reviewers override that seed with the derived summary above -- both
        pages compose it from the same formula, so they still agree. */
-    var stats = findAssignmentStats(profile.id, context.role);
     var summaryText = reviewSummary
       ? window.LabelSuiteAnnotationWorkspaceData.formatReviewSummary(
-          reviewSummary, stats ? stats.iaa : undefined)
-      : (stats ? stats.detail : null);
-    var detailParts = [];
-    if (summaryText) {
-      detailParts.push(isEn ? summaryText.en : summaryText.zh);
-    }
+          reviewSummary, stats ? stats.iaa : undefined)[isEn ? 'en' : 'zh']
+      : ownProgress.text;
+    var detailParts = summaryText ? [summaryText] : [];
     if (context.runType === 'dry_run') {
       /* label-suite/label-suite#282：規格 04-01 §任務資訊卡 第 8 條的字面已經加上
          輪次（維護者 2026-11-14 裁定，Q20），第 17 條另外要求**一律顯示**、不因為
@@ -2200,20 +2358,86 @@
     statusEl.textContent = isCompleted ? t('taskStatusCompleted') : t('taskStatusInProgress');
     statusEl.className = 'badge ' + (isCompleted ? 'badge-success' : 'badge-info');
 
-    var progressPct = reviewSummary
-      ? reviewSummary.coveragePct
-      : (isCompleted
-        ? 100
-        : (stats && typeof stats.progress === 'number' ? stats.progress : 0));
+    var progressPct = reviewSummary ? reviewSummary.coveragePct : ownProgress.pct;
     document.getElementById('taskInfoProgressBar').style.width = progressPct + '%';
 
-    var quickBtn = document.getElementById('taskQuickContinueBtn');
-    quickBtn.textContent = context.role === 'reviewer' ? t('quickContinueBtnReviewer') : t('quickContinueBtnAnnotator');
-    quickBtn.onclick = function () {
-      var sampleId = findLatestUnfinishedSampleId(profile, context);
-      if (!sampleId) return;
-      window.location.href = buildWorkspaceUrl(profile.id, sampleId, context);
-    };
+    renderQuickEntry(context);
+  }
+
+  /* 任務資訊卡的快速入口。標記員有目標時是連結（換頁，才能開新的瀏覽器分頁）；自己那一份一筆都沒有時
+     留在原位但停用，仍然聚焦得到，原因由 aria-describedby 讀出（規格 04-01 §兩種入口並存 第 11 條）。
+     審核員按之前不知道去哪裡，所以是按鈕，而且不停用（§沒有可處理的審核單位 第 82 條）。 */
+  function renderQuickEntry(context) {
+    var reviewer = context.role === 'reviewer';
+    var sampleId = reviewer ? '' : findLatestUnfinishedSampleId(context.profile, context);
+    var el = document.getElementById('taskQuickContinueBtn');
+    var tag = sampleId ? 'a' : 'button';
+    if (el.tagName.toLowerCase() !== tag) {
+      var next = document.createElement(tag);
+      ['id', 'class', 'data-testid'].forEach(function (name) { next.setAttribute(name, el.getAttribute(name)); });
+      if (tag === 'button') next.type = 'button';
+      el.replaceWith(next);
+      el = next;
+    }
+    el.textContent = t(reviewer ? 'quickContinueBtnReviewer' : 'quickContinueBtnAnnotator');
+    if (sampleId) el.href = buildWorkspaceUrl(context.profile.id, sampleId, context);
+    el.onclick = reviewer
+      ? function () { openNextActionableUnit(context); }
+      : function (event) { if (sampleId) blockLockedSample(context, sampleId, event); };
+
+    var disabled = !reviewer && !sampleId;
+    var reason = document.getElementById('quickContinueReason');
+    reason.textContent = t('emptyNoData');
+    reason.classList.toggle('hidden', !disabled);
+    if (disabled) {
+      el.setAttribute('aria-disabled', 'true');
+      el.setAttribute('aria-describedby', 'quickContinueReason');
+    } else {
+      el.removeAttribute('aria-disabled');
+      el.removeAttribute('aria-describedby');
+    }
+  }
+
+  /* 審核員的「快速審核」與儀表板同一套推導（規格 04-01 §沒有可處理的審核單位
+     第 76–86 條，Q27）：落在下一個他能處理的單位，五項身分全部帶出；一個都沒有就留在
+     清單，網址補上 notice，顯示同一段說明。 */
+  function openNextActionableUnit(context) {
+    var reviewerId = context.identity.reviewerId;
+    var unit = isSentBackDraft(context.profile) ? null
+      : window.LabelSuiteAnnotationWorkspaceData.findNextActionableReviewUnit(
+        context.profile.id, context.runType, reviewerId);
+    if (unit) {
+      window.location.href = buildWorkspaceUrl(context.profile.id, unit.sampleId,
+        withIdentityParams(context, { reviewer_id: reviewerId }), unit.annotatorId);
+      return;
+    }
+    context.notice = 'no_actionable_review';
+    var params = new URLSearchParams(window.location.search);
+    params.set('notice', context.notice);
+    window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+    renderRows(context);
+    announceNoActionable();
+  }
+
+  /* 換頁與改每頁筆數之後說明就消失，網址也拿掉 notice；重新整理不算，說明還在。
+     換任務、角色或標記階段是另一個網址，本來就不帶它。 */
+  function clearNotice(context) {
+    context.notice = '';
+    document.getElementById('noActionableStatus').textContent = '';
+    var params = new URLSearchParams(window.location.search);
+    if (!params.has('notice')) return;
+    params.delete('notice');
+    window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+  }
+
+  /* 焦點留在「快速審核」，由讀螢幕說出標題與說明；再按一次再說一次，所以先清空、下一拍才填字。 */
+  function announceNoActionable() {
+    var el = document.getElementById('noActionableStatus');
+    el.textContent = '';
+    window.setTimeout(function () {
+      var labels = noActionableLabels();
+      el.textContent = labels.title + (CURRENT_LANG === 'en' ? '. ' : '。') + labels.message;
+    }, 100);
   }
 
   /* My answer -> finalized result, one tag per composed output type.
@@ -2293,6 +2517,14 @@
         link.href = buildWorkspaceUrl(profile.id, row.sampleId, context);
         rowEl.appendChild(link);
       }
+    } else if (row.modified) {
+      /* 答案被修改而沒寫理由：對照照樣顯示，理由處是佔位文案，也沒有指南入口
+         （規格 04-01 §試標歷史回饋 第 9–12 條）。沒被修改的那一筆不出現理由。 */
+      var noReasonEl = document.createElement('span');
+      noReasonEl.className = 'dry-run-feedback-reason';
+      noReasonEl.setAttribute('data-testid', 'ws-dry-run-feedback-no-reason');
+      noReasonEl.textContent = t('dryRunFeedbackNoReason');
+      rowEl.appendChild(noReasonEl);
     }
 
     return rowEl;
@@ -2339,6 +2571,7 @@
     var rowsByRound = {};
     window.LabelSuiteAnnotationWorkspaceData.getDryRunFeedback(
       profile.id, context.runType, context.identity).forEach(function (row) {
+      if (context.demo.feedbackNoReason) row.reason = null;
       var key = (row.cycle || 1) + ':' + row.round;
       (rowsByRound[key] = rowsByRound[key] || []).push(row);
     });
@@ -2405,7 +2638,8 @@
   }
 
   function hideListChrome() {
-    ['taskInfoCard', 'listToolbar', 'tableContainer', 'taskNotFound', 'taskPicker', 'taskPickerEmpty']
+    ['taskInfoCard', 'dryRunFeedbackCard', 'noActionableNotice', 'listToolbar', 'tableContainer',
+      'taskNotFound', 'taskPicker', 'taskPickerEmpty', 'loadError', 'deniedScreen']
       .forEach(function (id) { document.getElementById(id).classList.add('hidden'); });
   }
 
@@ -2440,6 +2674,62 @@
     el.appendChild(linkRow);
   }
 
+  /* 讀取失敗（#1273）：整塊讀不到時換掉卡片與清單，只有清單讀不到時寫在清單卡片裡、表頭留著。
+     不寫成 0 筆，也不寫「目前尚無資料。」。標題由讀螢幕立刻說出（role="alert"）。 */
+  function buildLoadError(context, titleKey, focusAfterRetry) {
+    var wrap = document.createElement('div');
+    wrap.className = 'empty-state empty-state-cell';
+    var title = document.createElement('p');
+    title.className = 'empty-state-title';
+    title.setAttribute('role', 'alert');
+    title.textContent = t(titleKey);
+    var desc = document.createElement('p');
+    desc.className = 'empty-state-desc';
+    desc.textContent = t('loadErrorDesc');
+    var retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'clear-btn empty-state-action';
+    retry.setAttribute('data-testid', 'list-load-error-retry');
+    /* Lucide refresh-cw. */
+    retry.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>';
+    retry.appendChild(document.createTextNode(t('retryBtn')));
+    retry.addEventListener('click', function () {
+      context.demoFailure = '';
+      var params = new URLSearchParams(window.location.search);
+      params.delete('view');
+      window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+      renderPage(context);
+      var target = document.querySelector(focusAfterRetry);
+      if (target) target.focus();
+    });
+    wrap.appendChild(title);
+    wrap.appendChild(desc);
+    wrap.appendChild(retry);
+    return wrap;
+  }
+
+  function renderLoadError(context) {
+    hideListChrome();
+    var el = document.getElementById('loadError');
+    el.innerHTML = '';
+    var body = document.createElement('div');
+    body.className = 'error-row empty-state-td';
+    body.appendChild(context.profile
+      ? buildLoadError(context, 'loadErrorTitle', '#taskInfoTitle')
+      : buildLoadError(context, 'pickerErrorTitle', '#taskPicker a, #taskPickerEmpty a'));
+    el.appendChild(body);
+    el.classList.remove('hidden');
+  }
+
+  function renderDenied() {
+    hideListChrome();
+    var title = document.getElementById('deniedTitle');
+    title.textContent = t('deniedTitle');
+    document.getElementById('deniedDesc').textContent = t('deniedDesc');
+    document.getElementById('deniedBack').textContent = t('notFoundBackBtn');
+    document.getElementById('deniedScreen').classList.remove('hidden');
+  }
+
   /* Issue #610（規格 04-01 §沒帶任務時挑一個任務、§路由上下文與回退 第 11、12 條，Q21–Q23）：
      可挑的任務來自儀表板共用的指派種子 LabelSuiteAssignmentSeeds，也就是儀表板上
      「我是標記員／審核員」的那些任務列；同一個任務兩種角色各列一張，因為角色要帶進網址。
@@ -2458,19 +2748,17 @@
           profile: profile,
           role: role,
           runType: work.runType === 'official_run' ? 'official_run' : 'dry_run',
-          work: work,
-          taskType: seed.annotationTaskType || ''
+          work: work
         });
       });
     });
-    /* 網址帶的角色排在前面（Array.prototype.sort 是穩定排序，同角色維持種子順序）。 */
+    /* 依最近更新排序，網址的角色不影響順序（#1273）；同一個任務的兩張卡維持標記員在前（穩定排序）。 */
     return picks.sort(function (a, b) {
-      return (a.role === context.role ? 0 : 1) - (b.role === context.role ? 0 : 1);
+      return String(b.profile.updatedAt).localeCompare(String(a.profile.updatedAt));
     });
   }
 
-  /* 與儀表板任務列 openAnnotationList() 帶的參數相同：任務、角色、標記階段、task_type，
-     審核員另帶種子指定的審核員身分；種子沒指定時轉發這一頁原本帶的身分參數。 */
+  /* 帶任務、角色、標記階段，不帶 task_type（規格 07-01 Q6，#1273）；審核員另帶種子指定的審核員身分；種子沒指定時轉發這一頁原本帶的身分參數。 */
   function buildPickedTaskUrl(context, pick) {
     var reviewerId = pick.role === 'reviewer'
       ? (pick.work.reviewerId || context.identityParams.reviewer_id)
@@ -2480,42 +2768,37 @@
       '?task_id=' + encodeURIComponent(pick.profile.id) +
       '&role=' + encodeURIComponent(pick.role) +
       '&run_type=' + encodeURIComponent(pick.runType) +
-      (pick.taskType ? '&task_type=' + encodeURIComponent(pick.taskType) : '') +
       (annotatorId ? '&annotator_id=' + encodeURIComponent(annotatorId) : '') +
       (reviewerId ? '&reviewer_id=' + encodeURIComponent(reviewerId) : '');
   }
 
   /* 進度與摘要的算法與任務資訊卡 renderTaskInfo() 相同：審核員由審核單位即時推導，
-     標記員讀指派種子，已全部送出時算 100%。 */
-  function pickProgress(pick) {
-    var isEn = CURRENT_LANG === 'en';
-    if (pick.role === 'reviewer') {
-      var data = window.LabelSuiteAnnotationWorkspaceData;
-      var summary = data.computeReviewSummary(pick.profile.id, pick.runType);
-      var text = data.formatReviewSummary(summary, pick.work.iaa);
-      return { pct: summary.coveragePct, text: text ? (isEn ? text.en : text.zh) : '' };
+     標記員見 annotatorProgress()。 */
+  function pickProgress(context, pick) {
+    if (pick.role !== 'reviewer') {
+      return annotatorProgress(pick.profile, pick.runType, context.identity, pick.work);
     }
-    var completionState = readCompletionStateMap()[completionStateKey('annotator', pick.profile.id, pick.runType)];
-    var done = Boolean(completionState && completionState.allSubmitted);
-    var detail = pick.work.detail;
-    return {
-      pct: done ? 100 : (typeof pick.work.progress === 'number' ? pick.work.progress : 0),
-      text: detail ? (isEn ? detail.en : detail.zh) : ''
-    };
+    var summary = reviewSummaryOf(pick.profile, pick.runType);
+    var text = window.LabelSuiteAnnotationWorkspaceData.formatReviewSummary(summary, pick.work.iaa);
+    return { pct: summary.coveragePct, text: text[CURRENT_LANG === 'en' ? 'en' : 'zh'] };
   }
 
   function buildTaskPickerCard(context, pick) {
-    var isEn = CURRENT_LANG === 'en';
     var url = buildPickedTaskUrl(context, pick);
-    var progress = pickProgress(pick);
-    var taskName = (isEn && pick.profile.nameEn) ? pick.profile.nameEn : pick.profile.nameZh;
+    var progress = pickProgress(context, pick);
+    var taskName = pick.profile.name;
+    var roleLabel = t(pick.role === 'reviewer' ? 'roleLabelReviewer' : 'roleLabelAnnotator');
 
     var card = document.createElement('article');
     card.className = 'list-item task-picker-card';
     card.setAttribute('data-testid', 'list-task-picker-card');
     card.setAttribute('data-task-id', pick.profile.id);
     card.setAttribute('data-role', pick.role);
-    card.addEventListener('click', function () { window.location.href = url; });
+    /* 整張卡只給滑鼠點；鍵盤與讀螢幕用「進入」連結。 */
+    card.addEventListener('click', function (event) {
+      if (event.target.closest('a') || String(window.getSelection())) return;
+      window.location.href = url;
+    });
 
     var header = document.createElement('div');
     header.className = 'task-item-header';
@@ -2550,7 +2833,7 @@
     badges.className = 'task-item-badges';
     var roleBadge = document.createElement('span');
     roleBadge.className = 'badge badge-role-' + pick.role;
-    roleBadge.textContent = t(pick.role === 'reviewer' ? 'roleLabelReviewer' : 'roleLabelAnnotator');
+    roleBadge.textContent = roleLabel;
     var runBadge = document.createElement('span');
     runBadge.className = 'badge ' + runTypeBadgeClass(pick.runType);
     runBadge.textContent = runTypeLabel(pick.runType);
@@ -2560,17 +2843,13 @@
 
     var actions = document.createElement('div');
     actions.className = 'task-item-actions';
-    var enterBtn = document.createElement('button');
-    enterBtn.type = 'button';
-    enterBtn.className = 'btn btn-primary slim';
-    enterBtn.setAttribute('data-testid', 'list-task-picker-enter');
-    enterBtn.setAttribute('aria-label', t('taskPickerEnterBtn') + ' ' + taskName);
-    enterBtn.textContent = t('taskPickerEnterBtn');
-    enterBtn.addEventListener('click', function (event) {
-      event.stopPropagation();
-      window.location.href = url;
-    });
-    actions.appendChild(enterBtn);
+    var enterLink = document.createElement('a');
+    enterLink.className = 'btn btn-primary slim';
+    enterLink.href = url;
+    enterLink.setAttribute('data-testid', 'list-task-picker-enter');
+    enterLink.setAttribute('aria-label', t('taskPickerEnterAriaTpl', { task: taskName, role: roleLabel }));
+    enterLink.textContent = t('taskPickerEnterBtn');
+    actions.appendChild(enterLink);
     meta.appendChild(actions);
     header.appendChild(meta);
     card.appendChild(header);
@@ -2618,19 +2897,22 @@
 
   /* Issue singyichen/label-suite#449: the reviewer quick-review CTA sends `notice` instead of
      opening an arbitrary read-only unit when it finds nothing actionable.
-     Rendered from renderContext() so the language toggle re-renders it with
-     everything else. */
+     Rendered from renderRows(), because where it goes depends on the list
+     (#1273): an empty (or still loading) list shows it inside its own card instead of
+     「目前尚無資料。」, a list with rows (or one that failed to load) keeps it
+     above. Returns whether it took the empty state's place. */
   function renderNoActionableNotice(context) {
     var el = document.getElementById('noActionableNotice');
-    if (!el) return;
     if (context.notice !== 'no_actionable_review' || context.role !== 'reviewer') {
       el.classList.add('hidden');
-      return;
+      return false;
     }
-    /* FR-100 §3 (issue singyichen/label-suite#766): the wording is defined once in the data layer
-       and shared with the workspace's finalized-card zero state. */
-    var allLabels = window.LabelSuiteAnnotationWorkspaceData.NO_ACTIONABLE_REVIEW_LABELS;
-    var labels = allLabels[CURRENT_LANG] || allLabels.zh;
+    var inCard = context.demoLoading ||
+      (context.demoFailure !== 'list_error' && buildReviewUnitRows(context).length === 0);
+    el.className = 'empty-state ' + (inCard ? 'empty-state-page' : 'empty-state-panel');
+    if (inCard) document.getElementById('emptyState').before(el);
+    else document.getElementById('listToolbar').before(el);
+    var labels = noActionableLabels();
     el.innerHTML = '';
     var title = document.createElement('strong');
     title.style.display = 'block';
@@ -2640,7 +2922,14 @@
     message.textContent = labels.message;
     el.appendChild(title);
     el.appendChild(message);
-    el.classList.remove('hidden');
+    return inCard;
+  }
+
+  /* FR-100 §3 (issue singyichen/label-suite#766): the wording is defined once in the data layer
+     and shared with the workspace's finalized-card zero state. */
+  function noActionableLabels() {
+    var allLabels = window.LabelSuiteAnnotationWorkspaceData.NO_ACTIONABLE_REVIEW_LABELS;
+    return allLabels[CURRENT_LANG] || allLabels.zh;
   }
 
   /*
@@ -2656,7 +2945,7 @@
     nav.innerHTML = '';
     var workArea = t(context.role === 'reviewer' ? 'crumbWorkAreaReviewer' : 'crumbWorkAreaAnnotator');
 
-    if (!context.profile) {
+    if (!context.profile || context.demoFailure === 'denied') {
       nav.appendChild(breadcrumbCurrent(workArea));
       return;
     }
@@ -2665,6 +2954,8 @@
     root.href = '../dashboard/dashboard.html';
     root.textContent = workArea;
     nav.appendChild(root);
+    /* 任務讀不到，就沒有第 2 層的名稱可寫。 */
+    if (context.demoFailure === 'error') return;
 
     var sep = document.createElement('span');
     sep.className = 'breadcrumb-sep';
@@ -2672,9 +2963,8 @@
     sep.textContent = '\u203A';
     nav.appendChild(sep);
 
-    var isEn = CURRENT_LANG === 'en';
     nav.appendChild(breadcrumbCurrent(t('crumbTaskTpl', {
-      name: (isEn && context.profile.nameEn) ? context.profile.nameEn : context.profile.nameZh,
+      name: context.profile.name,
       run: runTypeLabel(context.runType)
     })));
   }
@@ -2686,7 +2976,7 @@
     return span;
   }
 
-  function renderContext(context) {
+  function renderPage(context) {
     renderEntryBreadcrumb(context);
     document.getElementById('pageTitle').textContent = t('pageTitle');
     var isPicking = !context.taskId && context.entryNav;
@@ -2705,10 +2995,14 @@
 
     renderTableHeader(context.role);
 
-    if (context.profile) {
+    if (context.profile && context.demoFailure === 'denied') {
+      renderDenied();
+    } else if (context.demoFailure === 'error' && (context.profile || isPicking)) {
+      renderLoadError(context);
+    } else if (context.profile) {
       renderTaskInfo(context, context.profile);
       renderDryRunFeedback(context, context.profile);
-      renderNoActionableNotice(context);
+      renderRows(context);
     } else if (isPicking) {
       renderTaskPicker(context);
     } else {
@@ -2719,10 +3013,14 @@
   function init() {
     var context = parseContext();
     CURRENT_LANG = window.LabelSuiteSharedSidebar ? window.LabelSuiteSharedSidebar.getStoredLang() : 'zh';
+    applyDemoSeeds(context);
     context.profile = resolveTaskProfile(context.taskId);
     applyListStateFromUrl();
+    /* notice 只認這一個值，而且只對審核員有作用；其他情況從網址拿掉。 */
+    if (context.notice !== 'no_actionable_review' || context.role !== 'reviewer') clearNotice(context);
+    if (context.profile && context.demo.lock === '1') LOCKED_SAMPLES[demoLockedSampleId(context)] = true;
 
-    renderContext(context);
+    renderPage(context);
 
     if (context.profile) {
       var searchInput = document.getElementById('searchInput');
@@ -2733,7 +3031,14 @@
       bindFilters(context);
       updateClearFilterState();
       updatePageSizeLabels();
-      renderRows(context);
+      if (context.role === 'reviewer' && context.notice === 'no_actionable_review' && !context.demoFailure) {
+        announceNoActionable();
+      }
+    }
+
+    /* 等共用側欄把內容搬進頁籤之後再給焦點，不然搬動時會掉。 */
+    if (context.demoFailure === 'denied') {
+      window.addEventListener('load', function () { document.getElementById('deniedTitle').focus(); });
     }
 
     if (window.LabelSuiteAnalytics) {
@@ -2763,8 +3068,7 @@
             roleLabel: context.role === 'reviewer' ? t('roleLabelReviewer') : t('roleLabelAnnotator'),
           });
         }
-        renderContext(context);
-        if (context.profile) renderRows(context);
+        renderPage(context);
       });
     });
   }

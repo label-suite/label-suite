@@ -71,9 +71,9 @@ _EMPTY_POOLS = ReviewPools(unassigned_reviews=0, disputes_pending=0, exceptions_
 class RecordedWorkload:
     """The workload source over the recorded annotation work; only reads.
 
-    A membership's open annotations are its slots in a cycle that is not closed and that
-    have no submitted record. Reviews are not recorded yet, so every review number and
-    pool is zero without a query.
+    A membership's open annotations are its slots in a cycle that is not closed that have
+    no submitted record and were not excluded. Reviews are not recorded yet, so
+    every review number and pool is zero without a query.
     """
 
     async def open_work(

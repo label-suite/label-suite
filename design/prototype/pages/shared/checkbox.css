@@ -1,0 +1,75 @@
+/* Shared checkbox (issue label-suite/label-suite#1243) -- brand.md 鐵律 13、規格 07-06.
+ * .checkbox 用在原生 <input type="checkbox">：外框 --color-border-control、圓角 4px，
+ * 勾選後填主色；勾是 Lucide check，用 mask 上色，才能跟著主題換 --color-on-cta。
+ * .checkbox-row 把勾選框和可點的說明文字（.checkbox-label，一定是 <label>）排成一列。 */
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast);
+}
+
+.checkbox::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: var(--color-on-cta);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  visibility: hidden;
+}
+
+.checkbox:hover:not(:disabled) { border-color: var(--color-primary); }
+
+.checkbox:checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.checkbox:checked::before { visibility: visible; }
+
+.checkbox:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.checkbox.error {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 8%, transparent);
+}
+
+.checkbox:disabled,
+.checkbox:disabled + .checkbox-label { opacity: 0.7; cursor: not-allowed; }
+
+.checkbox-label {
+  font-size: var(--text-caption);
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+/* 高對比模式會拿掉背景色，勾就看不見：退回瀏覽器自己的勾選框。 */
+@media (forced-colors: active) {
+  .checkbox { appearance: auto; -webkit-appearance: auto; }
+  .checkbox::before { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkbox { transition: none; }
+}
