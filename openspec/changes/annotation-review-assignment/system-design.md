@@ -1,6 +1,6 @@
 # System Design
 
-本文件是 change `annotation-review-assignment`（issue #1327）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，用詞也照它。它的第 2 到 5 題照建議；第 1 題（平台帳號被停用的審核員）還在問，本文**先照 (b)**，(a) 會改什麼寫在[§待決](#待決)。這是預先規劃，還沒有程式。
+本文件是 change `annotation-review-assignment`（issue #1327）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，用詞也照它。它的五題都已決定，全部照建議；決議與後來發現的問題在 `clarification.md`，本文以 Qn 指它。這是預先規劃，還沒有程式。
 
 沒有畫面，也沒有新的端點。本單接在 #774 與 #1317 之後；它們實作後改了名稱就跟著改。
 
@@ -28,10 +28,12 @@
 | Service    | `service/review_facts.py`                                           | 新增 | 給後面的單的讀取，見 `api-contract.md`                                                                                                   |
 | Repository | `repository/review_units.py`                                        | 新增 | 單位的查詢與寫入；狀態的運算式 `unit_state`；列舉 `review_units`                                                                         |
 | Repository | `repository/review_drafts.py`                                       | 新增 | 只有 `invalidate`；讀寫由 #1228 加在這裡                                                                                                 |
-| Repository | `repository/rosters.py`                                             | 修改 | `append`：排到名冊最後；`assignable`：可分派的人                                                                                         |
+| Repository | `repository/rosters.py`                                             | 修改 | `append`：排到名冊最後                                                                                                                   |
 | Service    | `service/member_lapse.py`                                           | 修改 | 登錄 `ReviewerWorkRelease`                                                                                                               |
 | Service    | `service/members.py`、`service/member_invitations.py`               | 修改 | 加入、啟用、接受邀請之後呼叫 `reviewer_available`，在同一個交易裡、commit 之前                                                           |
 | Service    | `service/annotation_writes.py`（#1317）                             | 修改 | 第一次送出多一步；第 5a 步的鎖改弱                                                                                                       |
+| Service    | `service/ready_roster.py`                                           | 新增 | `ready_roster`、`assignable`：誰現在能接審核工作                                                                                         |
+| Service    | `service/publication_facts.py`、`service/member_reads.py`           | 修改 | 審核員人數與 `reviewer_shortfall` 改用 `ready_roster`                                                                                    |
 | Service    | `service/workload.py`                                               | 修改 | 待審、已完成、未指派三個數換成真的                                                                                                       |
 | Service    | `service/run_progress_reader.py`                                    | 修改 | `REVIEW_PROGRESS` 指向 `RecordedReviews`，刪掉 `SubmittedAwaitReview`                                                                    |
 | Service    | `service/history_reader.py`（#774）                                 | 修改 | `REVIEW_STANDINGS` 接上 `reviews` 那一項                                                                                                 |
@@ -84,7 +86,6 @@ classDiagram
   class ReviewRosterRepository {
     <<repository，修改>>
     +append(task_id UUID, membership_id UUID) None
-    +assignable(task_id UUID) list~RosterRow~
   }
   class AnnotationReviewUnit {
     <<model>>
@@ -157,7 +158,7 @@ classDiagram
 | 爭議中 `disputed`  | 送出過審核，`settled_at` 是空的        |
 | 已定稿 `finalized` | `settled_at` 有值                      |
 
-`unit_state(assignment_id)` 回一段 SQL 運算式（以主鍵查這一列的子查詢），任何讀名額的查詢都能拿來選、篩、分組；不收「是誰在問」。它就是 #1258 規劃在 `REVIEW_PROGRESS` 上的 `unit_state`；先做完的那一張把它放上 Protocol，後做的接同一個。Python 端的合計用同一段條件，不另寫。
+`unit_state(assignment_id)` 回一段 SQL 運算式（以主鍵查這一列的子查詢），任何讀名額的查詢都能拿來選、篩、分組；不收「是誰在問」。它就是 #1258 規劃在 `REVIEW_PROGRESS` 上的 `unit_state`；本單先做（Q7），把它放上 Protocol，#1258 接同一個。Python 端的合計用同一段條件，不另寫。
 
 **誰寫 `settled_at`**：
 
@@ -178,7 +179,17 @@ classDiagram
 
 ### 誰可以分派
 
-`assignable(task_id)`：名冊上、不是仲裁者、成員資格啟用中，照 `sort_order`；再由 service 濾掉**平台帳號**停用或刪除的人（第 1 題 (b)）。每次分派都重讀。
+`service/ready_roster.py` 的 `ready_roster(db, task_id)`：名冊上、成員資格啟用中、**平台帳號也啟用中**的人，照名冊順序，標著是不是仲裁者（Q2）。扣掉仲裁者就是可分派的人（`assignable`）。每次分派都重讀。
+
+**同一個條件用在三個地方**，不各寫一份（Q4）：
+
+| 誰                                                       | 用來判斷                                                                               |
+| :------------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| `distribute` 之前                                        | 分給誰                                                                                 |
+| `PublicationFactsReader.read` 的 `reviewers`、`arbiters` | 發布的審核員人數夠不夠，與概覽寫的目前人數。不夠時照現有的代碼與句子，不說是帳號的關係 |
+| 停用與移除的試算 `reviewer_shortfall`                    | 之後還有沒有別人能收新的審核工作                                                       |
+
+標記員那一側不變：帳號停用而成員資格啟用中的標記員照樣算人數、照樣被指派（#1146 的裁定）。設定分頁的「已勾選 N 人」也不變，它說的是名冊。
 
 ### `distribute`
 
@@ -256,14 +267,14 @@ classDiagram
 
 ## 四個數字
 
-一律由單位這張表數，範圍是還沒關閉的那一輪（和「未送出的標記作業」相同）：
+一律由單位這張表數，範圍是**任務指著的那一輪**（`task.current_run_cycle_id`，Q5）：上次退回草稿之後的全部回合。結案會關閉那一輪，但任務仍指著它，所以完成之後數字還在；退回草稿之後才歸零。「未送出的標記作業」照舊只看還沒關閉的，結案時本來就是 0。
 
-| 數字         | 條件                                                                       |
-| :----------- | :------------------------------------------------------------------------- |
-| 待審         | 歸他、`review_version = 0`。同一輪裡較早的回合都已定稿，所以就是目前的執行 |
-| 已完成       | 歸他、`review_version > 0`（第 3 題）                                      |
-| 未指派的審核 | 沒有審核員、`review_version = 0`                                           |
-| 待仲裁、例外 | 0，由 #781、#1259 換                                                       |
+| 數字         | 條件                                                                         |
+| :----------- | :--------------------------------------------------------------------------- |
+| 待審         | 歸他、`review_version = 0`。同一輪裡較早的回合都已定稿，所以就是目前這一回合 |
+| 已完成       | 歸他、`review_version > 0`（第 3 題）                                        |
+| 未指派的審核 | 沒有審核員、`review_version = 0`                                             |
+| 待仲裁、例外 | 0，由 #781、#1259 換                                                         |
 
 完成檢查的 `counts`：一句數三種狀態。待審、爭議照數；單位的總數**少於**剛才數到的已送出筆數時丟錯，不回 0：那代表有送出沒有成立單位，回合會提早結束。多出來是正常的，兩句之間剛好有人送出。`exceptions` 仍是 0。它要通過 `tests/support/closing.py` 的 `assert_review_counts_hold`。
 
@@ -436,22 +447,23 @@ sequenceDiagram
 
 整合測試兩種資料庫都跑，路徑在 `backend/tests/`。
 
-| 驗什麼                                                                                                                              | 檔案                                                                                                              |
-| :---------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
-| 分法：最少、平手、粒度、同一筆的三個順序、一次分很多                                                                                | `unit/task/test_review_distribution.py`；另以隨機案例和「每分一個就重新找最小」的笨方法比                         |
-| S355、S421、S422、S423                                                                                                              | `integration/task/test_review_assignment_submit.py`，走 #1317 的真端點                                            |
-| S424，與第 2 題的三個順序                                                                                                           | `integration/task/test_review_assignment_trial.py`                                                                |
-| 03-03-S420（五種，含新加入的排在平手的最後）、S344、S345（三種），仲裁者重新啟用不接手，草稿時不排，舊回合不動，送出過審核的不動    | `integration/task/test_review_assignment_members.py`                                                              |
-| #1229 要驗的 S326、S367 等，以準備好的審核紀錄各跑一次，不標編號                                                                    | 同上                                                                                                              |
-| 同時：上面那張表的每一列，20 條連線同時送出後每人相差不超過 1；**審核員自己也在送出時沒有死結**，把 R4 改回 `FOR UPDATE` 測試要失敗 | `integration/task/test_review_assignment_race.py`，PostgreSQL 真的連線                                            |
-| 狀態：每一種組合；`unit_state` 數起來等於 `counts`；少一列就丟錯；沒有人接手擋住回合完成                                            | `integration/task/test_review_unit_state.py`；`assert_review_counts_hold`                                         |
-| 四個數字：成員清單、審核指派區塊、確認視窗同一個來源                                                                                | `integration/task/test_review_workload.py`                                                                        |
-| 平台帳號停用的人：不給新的、手上的不動；只剩他時沒有人接手                                                                          | `integration/task/test_review_assignment_accounts.py`                                                             |
-| 草稿失效；沒有讀取的路                                                                                                              | `integration/task/test_review_draft_release.py`；`lint/test_review_draft_access.py`                               |
-| 遷移：補分平均、補排名冊、別輪不分、有審核時拒絕降版、觸發器                                                                        | `integration/test_review_unit_migration.py`                                                                       |
-| 隔離                                                                                                                                | `integration/task/test_review_assignment_isolation.py`：兩份資料集、送出的回應在有人與沒有人可分派時逐字相同、log |
-| 歷程的可見範圍重跑，`reviews` 是真的                                                                                                | #774 的 `test_history_reader_reviewer.py` 加真的指派                                                              |
-| 大量                                                                                                                                | `integration/task/test_review_assignment_volume.py`：20 萬個單位，查詢計畫沒有掃整張表；時間量測並記下            |
+| 驗什麼                                                                                                                              | 檔案                                                                                                                    |
+| :---------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| 分法：最少、平手、粒度、同一筆的三個順序、一次分很多                                                                                | `unit/task/test_review_distribution.py`；另以隨機案例和「每分一個就重新找最小」的笨方法比                               |
+| 04-02-S355、S421、S422、S423                                                                                                        | `integration/task/test_review_assignment_submit.py`，走 #1317 的真端點                                                  |
+| 04-02-S424，與第 2 題的三個順序（S425 的情境，以準備好的審核紀錄，不標編號）                                                        | `integration/task/test_review_assignment_trial.py`                                                                      |
+| 03-03-S420（五種，含新加入的排在平手的最後）、S344、S345（三種），仲裁者重新啟用不接手，草稿時不排，舊回合不動，送出過審核的不動    | `integration/task/test_review_assignment_members.py`                                                                    |
+| #1229 要驗的 03-03-S174、S326 與 04-02-S367，以準備好的審核紀錄各跑一次，不標編號                                                   | 同上                                                                                                                    |
+| 同時：上面那張表的每一列，20 條連線同時送出後每人相差不超過 1；**審核員自己也在送出時沒有死結**，把 R4 改回 `FOR UPDATE` 測試要失敗 | `integration/task/test_review_assignment_race.py`，PostgreSQL 真的連線                                                  |
+| 狀態：每一種組合；`unit_state` 數起來等於 `counts`；少一列就丟錯；沒有人接手擋住回合完成                                            | `integration/task/test_review_unit_state.py`；`assert_review_counts_hold`                                               |
+| 四個數字：成員清單、審核指派區塊、確認視窗同一個來源；結案之後仍在、退回草稿之後歸零                                                | `integration/task/test_review_workload.py`                                                                              |
+| 04-02-S426（四種）、S427（兩種）                                                                                                    | `integration/task/test_review_assignment_accounts.py`                                                                   |
+| 草稿失效；沒有讀取的路                                                                                                              | `integration/task/test_review_draft_release.py`；`lint/test_review_draft_access.py`                                     |
+| 遷移：補分平均、補排名冊、別輪不分、有審核時拒絕降版、觸發器                                                                        | `integration/test_review_unit_migration.py`                                                                             |
+| 隔離                                                                                                                                | `integration/task/test_review_assignment_isolation.py`：兩份資料集、送出的回應在有人與沒有人可分派時逐字相同、log       |
+| 歷程的可見範圍重跑，`reviews` 是真的                                                                                                | #774 的 `test_history_reader_reviewer.py` 加真的指派                                                                    |
+| 發布的人數與確認視窗的警告用同一個條件                                                                                              | `integration/task/test_publication_reviewers.py`；改 `test_publication_facts.py` 裡「帳號停用仍算」那一則的審核員那一半 |
+| 大量                                                                                                                                | `integration/task/test_review_assignment_volume.py`：20 萬個單位，查詢計畫沒有掃整張表；時間量測並記下                  |
 
 會因此失敗的既有測試：`tests/support/annotation_work.py` 的 `add_record` 寫已送出的紀錄時要同時寫單位，否則 `counts` 會丟錯；`SubmittedAwaitReview` 的單元測試刪掉；清資料的兩份名單加三張表，修訂那一張用 `triggers_lifted`；`test_workload.py` 的固定 0。
 
@@ -474,17 +486,14 @@ sequenceDiagram
 
 ## 要請別的單改的
 
-| 單        | 要改什麼                                                                                                |
-| :-------- | :------------------------------------------------------------------------------------------------------ |
-| **#1317** | 第 5a 步與 `lock_member` 的鎖改成 `FOR NO KEY UPDATE`（R4）。它先實作，最好一開始就這樣寫；否則由本單改 |
-| #1229     | 停用、移除的動作不再由它登錄；它寫修訂、`review_version`、`reviewed_at`、`settled_at`                   |
-| #1228     | 草稿表已經有了，讀寫加在 `repository/review_drafts.py`；存之前先鎖單位再確認仍歸自己                    |
-| #1258     | `unit_state` 用本單的運算式；它的 `arbitration_items` 照舊由它加，本單的實作回 0                        |
-| #781      | 仲裁票的 `review_revision_id` 仍指修訂那一張，表名不變                                                  |
+| 單        | 要改什麼                                                                                                                                               |
+| :-------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **#1317** | 已照改：第 5a 步與 `lock_member` 是 `FOR NO KEY UPDATE`，並在第 12、13 步之間留了位置。`unit_submitted` 就接在那裡                                     |
+| #1229     | 停用、移除的動作不再由它登錄；改判要比成員資格仍是歸他的那一份，重新加入的人不能改判（Q9）；它寫修訂、`review_version`、`reviewed_at`、`settled_at`    |
+| #1228     | 草稿表已經有了；規格要逐輸出類型判斷要不要重設時，由 `sd` 先改這張表再開工（P5）。讀寫加在 `repository/review_drafts.py`；存之前先鎖單位再確認仍歸自己 |
+| #1258     | `unit_state` 用本單的運算式；它的 `arbitration_items` 照舊由它加，本單的實作回 0                                                                       |
+| #781      | 仲裁票的 `review_revision_id` 仍指修訂那一張，表名不變                                                                                                 |
 
-## 待決
+## 換版
 
-| #   | 問題                                                                             | 本設計                                                                                     | 改變時影響                                                                                                                                                                                                                         |
-| :-- | :------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | 平台帳號被停用或刪除的審核員，還分不分給他？（維護者）                           | **(b)**：不給新的；手上的等他在任務裡被停用或移除才動。只有 `assignable` 之後的一個過濾    | **(a)** 多三件事：帳號停用與刪除時要走遍他的每一個任務、各自鎖任務並 `hand_over`；帳號啟用時同樣 `distribute`；`account` 要通知 `task`，方向和現在相反，得由組裝點接一個接點，或改用背景工作並接受晚幾秒。**(c)** 只要拿掉那個過濾 |
-| 2   | 照 (b)，全部審核員的帳號都停用時送出的單位沒有人接手；帳號重新啟用時任務不會知道 | 下一次有人送出、或名冊有任何變動時就補上。全部都送完了的話，專案負責人停用再啟用那位審核員 | 和第 1 題一起看；(a) 沒有這個問題                                                                                                                                                                                                  |
+完成檢查遇到「已送出卻沒有單位」就失敗。升版之後還有舊的程式在收送出，就會留下這種紀錄，那個任務從此結束不了。所以**先停舊的服務，再升版**（Q8）：Compose 的換版會重建 `backend`，但一次性的 `migrate` 在它之前跑，要先明白停掉 `backend`。寫進 `CHANGELOG.md` 的升版事項與 `docs/development/workflow/local-development.mdx`。不寫相容的程式。
