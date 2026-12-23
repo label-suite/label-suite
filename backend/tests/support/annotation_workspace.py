@@ -21,7 +21,7 @@ from app.modules.task.models import (
     TaskGuidelineVersion,
 )
 from tests.factories.datasets import SourceFile
-from tests.support.annotation_list import acting_path, member_of, ok_data
+from tests.support.annotation_list import acting_path, member_of, ok_data, set_config
 from tests.support.annotation_work import WHEN
 from tests.support.browser import Browser
 from tests.support.publications import ReadyTask, add_ready_task
@@ -101,8 +101,9 @@ async def add_workspace(
     email: str = "caller@example.com",
     **task: Any,
 ) -> Workspace:
-    """Write a task in its dry run, without a round, and sign an annotator of it in."""
+    """Write a task whose input is ``text``, without a round, and sign an annotator of it in."""
     ready = await add_ready_task(client, db, status="dry_run_in_progress", files=files, **task)
+    await set_config(db, ready.id, field_role_map={"text": "input"})
     browser = await sign_in(client, db, email, Role(ready.id, "annotator"))
     return Workspace(ready, browser, await member_of(db, ready.id, email))
 

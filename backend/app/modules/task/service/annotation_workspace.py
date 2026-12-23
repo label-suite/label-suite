@@ -9,6 +9,7 @@ Nothing here knows how many items a stage has, who else works on it or that a te
 """
 
 import uuid
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import Depends
@@ -18,11 +19,13 @@ from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
 from app.core.schemas import PaginatedResponse
+from app.modules.task.item_summary import ItemSummary
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
     AnnotationTaskRepository,
     AnnotationWorkspaceRepository,
     AnnotatorShareRepository,
+    ShareItemRow,
 )
 from app.modules.task.schemas import (
     AnnotationWorkspaceCurrentItemData,
@@ -30,8 +33,14 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceItemContentData,
     AnnotationWorkspaceItemData,
 )
-from app.modules.task.service.annotation_tasks import find_granted_task, output_types_of
+from app.modules.task.service.annotation_tasks import (
+    STATUS_OF,
+    find_granted_task,
+    frozen_settings,
+    output_types_of,
+)
 from app.modules.task.service.annotator_work import AnnotatorWorkReader, ShareKey
+from app.modules.task.service.item_texts import ItemTextReader
 from app.modules.task.work_states import RunType
 
 __all__ = ["AnnotationWorkspaceService", "get_annotation_workspace_service"]
@@ -64,6 +73,7 @@ class AnnotationWorkspaceService:
         self._shares = AnnotatorShareRepository(db)
         self._workspace = AnnotationWorkspaceRepository(db)
         self._work = AnnotatorWorkReader(db)
+        self._texts = ItemTextReader(db)
 
     async def open(
         self, grant: AccessGrant, run_type: RunType, wanted: str | None, locale: str
@@ -107,8 +117,52 @@ class AnnotationWorkspaceService:
     async def items(
         self, grant: AccessGrant, run_type: RunType, limit: int, offset: int, locale: str
     ) -> PaginatedResponse[AnnotationWorkspaceItemData]:
-        """Return one page of the left column."""
-        raise NotImplementedError
+        """Return one page of the left column, in list order.
+
+        Args:
+            grant: The grant of an annotator.
+            run_type: The stage; empty when it has not started.
+            limit: The page size, at most 100.
+            offset: How many of the caller's items to skip; past the end the page is empty.
+            locale: The request's language, for the counts in a summary.
+
+        Raises:
+            NotFoundError: The task or the role cannot be seen any more.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
+        """
+        now = self._clock()
+        total = 0
+        rows: list[ShareItemRow] = []
+        summaries: Mapping[uuid.UUID, ItemSummary] = {}
+        async with read_snapshot(self._db):
+            row = await find_granted_task(self._tasks, grant)
+            run_id = row.run_id(run_type)
+            if run_id is not None:
+                share = ShareKey(row.membership_id, run_id)
+                total = (await self._work.read([share], now=now))[share].item_count
+                if offset < total:
+                    rows = await self._shares.page(share, None, limit, offset)
+                    summaries = await self._texts.queue_summaries(
+                        frozen_settings(row), [each.item_id for each in rows], locale
+                    )
+        return PaginatedResponse[AnnotationWorkspaceItemData](
+            items=[
+                AnnotationWorkspaceItemData(
+                    dataset_item_id=each.item_id,
+                    # Not ``each.position``: that one is the place in everybody's list.
+                    position=position,
+                    status=STATUS_OF[each.state],
+                    summary=summaries[each.item_id].text,
+                    turn_count=summaries[each.item_id].turn_count,
+                    speaker_count=summaries[each.item_id].speaker_count,
+                )
+                for position, each in enumerate(rows, start=offset + 1)
+            ],
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
 
     async def item(
         self, grant: AccessGrant, run_type: RunType, item_id: str
