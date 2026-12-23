@@ -1,0 +1,122 @@
+/**
+ * Where focus goes after a page change or a task pick (annotation-list-shell
+ * ui-design §狀態管理, §響應式與 a11y): the answer is kept in memory, not in the
+ * component, because changing the URL mounts the page again.
+ */
+import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { clearListFocus, requestListFocus, takeListFocus, useRestoreListFocus } from "./list-focus";
+
+afterEach(() => {
+  clearListFocus();
+});
+
+interface ListProps {
+  /** The key the list asks under. */
+  focusKey: string;
+  /** Whether the list has what it needs on screen. */
+  ready?: boolean;
+}
+
+/** A list that takes back the focus it was asked to. */
+function List({ focusKey, ready = true }: ListProps) {
+  useRestoreListFocus(
+    focusKey,
+    (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+    ready,
+  );
+  return (
+    <div>
+      <button type="button" data-focus="page-2">
+        2
+      </button>
+      <h2 tabIndex={-1} data-focus="title">
+        Task
+      </h2>
+    </div>
+  );
+}
+
+describe("requestListFocus and takeListFocus", () => {
+  it("hands a request over once", () => {
+    requestListFocus("list-a", "page-2");
+
+    expect(takeListFocus("list-a")).toBe("page-2");
+    expect(takeListFocus("list-a")).toBeNull();
+  });
+
+  it("keeps requests of two lists apart, and the newer one wins on one key", () => {
+    requestListFocus("list-a", "page-2");
+    requestListFocus("list-b", "title");
+    requestListFocus("list-a", "title");
+
+    expect(takeListFocus("list-b")).toBe("title");
+    expect(takeListFocus("list-a")).toBe("title");
+  });
+
+  it("forgets every request when cleared", () => {
+    requestListFocus("list-a", "page-2");
+    clearListFocus();
+
+    expect(takeListFocus("list-a")).toBeNull();
+  });
+});
+
+describe("useRestoreListFocus", () => {
+  it("focuses the element a request names when the page mounts again", () => {
+    requestListFocus("list-a", "page-2");
+
+    render(<List focusKey="list-a" />);
+
+    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+  });
+
+  it("does not take focus without a request, or for another list's request", () => {
+    requestListFocus("list-b", "title");
+
+    render(<List focusKey="list-a" />);
+
+    expect(document.body).toHaveFocus();
+    expect(takeListFocus("list-b")).toBe("title");
+  });
+
+  it("waits until the list is ready, then takes focus once", () => {
+    requestListFocus("list-a", "title");
+    function Wrapper() {
+      const [ready, setReady] = useState(false);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setReady(true);
+            }}
+          >
+            ready
+          </button>
+          <List focusKey="list-a" ready={ready} />
+        </>
+      );
+    }
+    render(<Wrapper />);
+    expect(screen.getByRole("heading", { name: "Task" })).not.toHaveFocus();
+
+    screen.getByRole("button", { name: "ready" }).click();
+
+    return screen.findByRole("heading", { name: "Task" }).then((heading) => {
+      expect(heading).toHaveFocus();
+      expect(takeListFocus("list-a")).toBeNull();
+    });
+  });
+
+  it("drops the request when the element is not there", () => {
+    requestListFocus("list-a", "nowhere");
+
+    render(<List focusKey="list-a" />);
+
+    expect(document.body).toHaveFocus();
+    expect(takeListFocus("list-a")).toBeNull();
+  });
+});

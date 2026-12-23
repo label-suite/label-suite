@@ -1,0 +1,371 @@
+/**
+ * The annotation module's one address rule (annotation-list-shell ui-design
+ * §網址參數, §進工作區與回來; spec annotation-navigation): the list's URL, the
+ * link into the workspace and the link back are all built here, so the way
+ * back equals the way out.
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  ANNOTATION_WORKSPACE_PATH,
+  annotatorStatusFilter,
+  listHref,
+  listHrefFromWorkspace,
+  readListAddress,
+  readTaskAddress,
+  tidyListSearch,
+  workspaceHref,
+  type ListAddress,
+  type TaskAddress,
+} from "./annotation-address";
+import { ANNOTATION_LIST_PATH } from "./route-paths";
+
+const TASK = "11111111-1111-4111-8111-111111111111";
+const ITEM = "22222222-2222-4222-8222-222222222222";
+
+/** The address a list at `query` holds. */
+function read(query: string): ListAddress {
+  return readListAddress(new URLSearchParams(query));
+}
+
+/** A complete task address with the given overrides. */
+function address(overrides: Partial<TaskAddress> = {}): TaskAddress {
+  const base = readTaskAddress(new URLSearchParams(`task_id=${TASK}`));
+  if (base === null) throw new Error("the fixture names a task");
+  return { ...base, ...overrides };
+}
+
+/** The query of an href. */
+function queryOf(href: string): URLSearchParams {
+  return new URL(href, "http://localhost").searchParams;
+}
+
+describe("readListAddress, one row of 網址參數 each", () => {
+  it("task_id: names the task, or none", () => {
+    expect(read(`task_id=${TASK}`).taskId).toBe(TASK);
+    expect(read("").taskId).toBeNull();
+    expect(read("task_id=").taskId).toBeNull();
+  });
+
+  it("role: annotator or reviewer, and the annotator for anything else", () => {
+    expect(read(`task_id=${TASK}&role=reviewer`).role).toBe("reviewer");
+    expect(read(`task_id=${TASK}&role=annotator`).role).toBe("annotator");
+    expect(read(`task_id=${TASK}&role=owner`).role).toBe("annotator");
+    expect(read(`task_id=${TASK}`).role).toBe("annotator");
+  });
+
+  it("run_type: dry_run or official_run, and the dry run for anything else", () => {
+    expect(read(`task_id=${TASK}&run_type=official_run`).runType).toBe("official_run");
+    expect(read(`task_id=${TASK}&run_type=final`).runType).toBe("dry_run");
+    expect(read(`task_id=${TASK}`).runType).toBe("dry_run");
+  });
+
+  it("annotator_id and reviewer_id: kept as they are, not judged, none when empty", () => {
+    const view = read(`task_id=${TASK}&annotator_id=someone-else&reviewer_id=`);
+    expect(view.annotatorId).toBe("someone-else");
+    expect(view.reviewerId).toBeNull();
+  });
+
+  it("entry: nav counts only without a task", () => {
+    expect(read("entry=nav").entry).toBe(true);
+    expect(read("entry=other").entry).toBe(false);
+    expect(read(`task_id=${TASK}&entry=nav`).entry).toBe(false);
+  });
+
+  it("status: the annotator's three values are kept and others dropped", () => {
+    for (const status of ["submitted", "saved", "pending"]) {
+      expect(read(`task_id=${TASK}&status=${status}`).view.status).toBe(status);
+    }
+    expect(read(`task_id=${TASK}&status=disputed`).view.status).toBeNull();
+  });
+
+  it("q: trimmed, none when only blanks", () => {
+    expect(read(`task_id=${TASK}&q=%20%20客服%20`).view.q).toBe("客服");
+    expect(read(`task_id=${TASK}&q=%20%20`).view.q).toBe("");
+  });
+
+  it("limit and page: 20, 50 or 100 and 1-based, defaults for anything else", () => {
+    expect(read(`task_id=${TASK}&limit=50&page=3`).view).toMatchObject({ limit: 50, page: 3 });
+    expect(read(`task_id=${TASK}&limit=7&page=0`).view).toMatchObject({ limit: 20, page: 1 });
+    expect(read(`task_id=${TASK}`).view).toMatchObject({ limit: 20, page: 1 });
+  });
+
+  it("notice: only no_actionable_review is known", () => {
+    expect(read(`task_id=${TASK}&notice=no_actionable_review`).notice).toBe("no_actionable_review");
+    expect(read(`task_id=${TASK}&notice=other`).notice).toBeNull();
+  });
+});
+
+describe("tidyListSearch", () => {
+  it("writes role and run_type in full once there is a task", () => {
+    expect(tidyListSearch(new URLSearchParams(`task_id=${TASK}`)).toString()).toBe(
+      `task_id=${TASK}&role=annotator&run_type=dry_run`,
+    );
+    expect(
+      tidyListSearch(new URLSearchParams(`task_id=${TASK}&role=owner&run_type=final`)).toString(),
+    ).toBe(`task_id=${TASK}&role=annotator&run_type=dry_run`);
+  });
+
+  it("takes entry off when there is a task and keeps nav when there is none", () => {
+    expect(tidyListSearch(new URLSearchParams(`entry=nav&task_id=${TASK}`)).has("entry")).toBe(
+      false,
+    );
+    expect(tidyListSearch(new URLSearchParams("entry=nav")).toString()).toBe("entry=nav");
+    expect(tidyListSearch(new URLSearchParams("entry=x")).toString()).toBe("");
+  });
+
+  it("takes an unknown status from an annotator and an unknown notice from anyone", () => {
+    const search = tidyListSearch(
+      new URLSearchParams(`task_id=${TASK}&status=disputed&notice=other`),
+    );
+    expect(search.has("status")).toBe(false);
+    expect(search.has("notice")).toBe(false);
+  });
+
+  it("[reviewer's status is kept for now] leaves the reviewer's status and notice in the URL", () => {
+    const search = tidyListSearch(
+      new URLSearchParams(
+        `task_id=${TASK}&role=reviewer&status=disputed&notice=no_actionable_review`,
+      ),
+    );
+    expect(search.get("status")).toBe("disputed");
+    expect(search.get("notice")).toBe("no_actionable_review");
+  });
+
+  it("trims q, drops an empty q, and leaves out defaults and invalid page values", () => {
+    const search = tidyListSearch(new URLSearchParams(`task_id=${TASK}&q=%20a%20&limit=20&page=1`));
+    expect(search.get("q")).toBe("a");
+    expect(search.has("limit")).toBe(false);
+    expect(search.has("page")).toBe(false);
+    expect(tidyListSearch(new URLSearchParams(`task_id=${TASK}&q=%20&page=x`)).toString()).toBe(
+      `task_id=${TASK}&role=annotator&run_type=dry_run`,
+    );
+  });
+
+  it("leaves a parameter it does not know where it is, and the tidy form is stable", () => {
+    const once = tidyListSearch(new URLSearchParams(`extra=1&task_id=${TASK}&task_type=x`));
+    expect(once.toString()).toBe(
+      `extra=1&task_id=${TASK}&task_type=x&role=annotator&run_type=dry_run`,
+    );
+    expect(tidyListSearch(once).toString()).toBe(once.toString());
+  });
+});
+
+describe("annotatorStatusFilter", () => {
+  it("sends the annotator's status and never the reviewer's", () => {
+    expect(annotatorStatusFilter(read(`task_id=${TASK}&status=pending`))).toBe("pending");
+    expect(
+      annotatorStatusFilter(read(`task_id=${TASK}&status=pending&role=reviewer`)),
+    ).toBeUndefined();
+    expect(annotatorStatusFilter(read(`task_id=${TASK}`))).toBeUndefined();
+  });
+});
+
+describe("listHref", () => {
+  it("builds the list's URL in a fixed order and leaves defaults and empty values out", () => {
+    expect(listHref(address())).toBe(
+      `${ANNOTATION_LIST_PATH}?task_id=${TASK}&role=annotator&run_type=dry_run`,
+    );
+    const full = listHref(
+      address({
+        role: "reviewer",
+        runType: "official_run",
+        annotatorId: "a-1",
+        reviewerId: "r-1",
+        view: { status: "disputed", q: "客服", limit: 50, page: 2 },
+      }),
+    );
+    expect([...queryOf(full).keys()]).toEqual([
+      "task_id",
+      "role",
+      "run_type",
+      "annotator_id",
+      "reviewer_id",
+      "status",
+      "q",
+      "limit",
+      "page",
+    ]);
+  });
+
+  it("is the tidy form of what it reads", () => {
+    const href = listHref(address({ view: { status: "pending", q: "x", limit: 100, page: 4 } }));
+    const query = queryOf(href);
+    expect(tidyListSearch(query).toString()).toBe(query.toString());
+    expect(readListAddress(query)).toMatchObject({
+      taskId: TASK,
+      view: { status: "pending", q: "x", limit: 100, page: 4 },
+    });
+  });
+});
+
+describe("workspaceHref", () => {
+  it("[04-01-S22] 檢視狀態帶進工作區: the four values, the task, role and stage, only the item differs", () => {
+    const view = { status: "pending", q: "客服", limit: 50 as const, page: 2 };
+    const first = queryOf(workspaceHref(address({ view }), ITEM));
+    const second = queryOf(
+      workspaceHref(address({ view }), "33333333-3333-4333-8333-333333333333"),
+    );
+
+    for (const query of [first, second]) {
+      expect(query.get("status")).toBe("pending");
+      expect(query.get("q")).toBe("客服");
+      expect(query.get("limit")).toBe("50");
+      expect(query.get("page")).toBe("2");
+      expect(query.get("task_id")).toBe(TASK);
+      expect(query.get("role")).toBe("annotator");
+      expect(query.get("run_type")).toBe("dry_run");
+    }
+    expect(first.get("sample_id")).toBe(ITEM);
+    expect(second.get("sample_id")).not.toBe(first.get("sample_id"));
+  });
+
+  it("goes to the workspace and leaves defaults out", () => {
+    const href = workspaceHref(address(), ITEM);
+    expect(href.startsWith(`${ANNOTATION_WORKSPACE_PATH}?`)).toBe(true);
+    expect([...queryOf(href).keys()]).toEqual(["task_id", "sample_id", "role", "run_type"]);
+  });
+
+  it("carries the identities when they have a value, and the reviewer's status as it is", () => {
+    const query = queryOf(
+      workspaceHref(
+        address({
+          role: "reviewer",
+          annotatorId: "a-1",
+          reviewerId: "r-1",
+          view: { status: "disputed", q: "", limit: 20, page: 1 },
+        }),
+        ITEM,
+      ),
+    );
+    expect(query.get("annotator_id")).toBe("a-1");
+    expect(query.get("reviewer_id")).toBe("r-1");
+    expect(query.get("status")).toBe("disputed");
+  });
+
+  it("never carries notice, task_type, or any value but the platform item id", () => {
+    const href = workspaceHref(address({ notice: "no_actionable_review" }), ITEM);
+    const query = queryOf(href);
+    expect(query.has("notice")).toBe(false);
+    expect(query.has("task_type")).toBe(false);
+    expect(query.getAll("sample_id")).toEqual([ITEM]);
+    expect(href).not.toContain("sampleId");
+  });
+});
+
+describe("listHrefFromWorkspace", () => {
+  it("[04-01-S18] 麵包屑第二層回帶上下文: the task, role and stage stay, the item goes", () => {
+    const back = queryOf(
+      listHrefFromWorkspace(
+        queryOf(workspaceHref(address({ role: "reviewer", runType: "official_run" }), ITEM)),
+      ),
+    );
+    expect(back.get("task_id")).toBe(TASK);
+    expect(back.get("role")).toBe("reviewer");
+    expect(back.get("run_type")).toBe("official_run");
+    expect(back.has("sample_id")).toBe(false);
+  });
+
+  it("goes back to the list's path", () => {
+    expect(
+      listHrefFromWorkspace(queryOf(workspaceHref(address(), ITEM))).startsWith(
+        `${ANNOTATION_LIST_PATH}?`,
+      ),
+    ).toBe(true);
+  });
+
+  it("[04-01-S24] 三條返回路徑都還原: one rule, so the three routes give one result", () => {
+    const view = { status: "saved", q: "客服", limit: 100 as const, page: 3 };
+    const workspace = queryOf(workspaceHref(address({ view }), ITEM));
+    const sidebar = listHrefFromWorkspace(workspace);
+    const redirect = listHrefFromWorkspace(new URLSearchParams(workspace.toString()));
+    const breadcrumb = listHrefFromWorkspace(workspace);
+
+    expect(redirect).toBe(sidebar);
+    expect(breadcrumb).toBe(sidebar);
+    const back = queryOf(sidebar);
+    expect([back.get("status"), back.get("q"), back.get("limit"), back.get("page")]).toEqual([
+      "saved",
+      "客服",
+      "100",
+      "3",
+    ]);
+  });
+
+  it("[04-01-S52] 返回路徑也轉發身分: both identities stay", () => {
+    const back = queryOf(
+      listHrefFromWorkspace(
+        queryOf(workspaceHref(address({ annotatorId: "a-1", reviewerId: "r-1" }), ITEM)),
+      ),
+    );
+    expect(back.get("annotator_id")).toBe("a-1");
+    expect(back.get("reviewer_id")).toBe("r-1");
+  });
+
+  it("does not bring the item's `sample_id` or a notice back", () => {
+    const back = queryOf(
+      listHrefFromWorkspace(
+        new URLSearchParams(
+          `task_id=${TASK}&sample_id=${ITEM}&role=annotator&run_type=dry_run&notice=no_actionable_review`,
+        ),
+      ),
+    );
+    expect(back.has("sample_id")).toBe(false);
+    expect(back.has("notice")).toBe(false);
+  });
+});
+
+describe("the list and the workspace round-trip", () => {
+  const roles = ["annotator", "reviewer"] as const;
+  const runTypes = ["dry_run", "official_run"] as const;
+  const views = [
+    { status: null, q: "", limit: 20 as const, page: 1 },
+    { status: "pending", q: "", limit: 20 as const, page: 1 },
+    { status: null, q: "客服 & 退款", limit: 50 as const, page: 1 },
+    { status: "saved", q: "客服", limit: 100 as const, page: 7 },
+    { status: null, q: "", limit: 50 as const, page: 2 },
+  ];
+  const identities = [
+    { annotatorId: null, reviewerId: null },
+    { annotatorId: "a-1", reviewerId: null },
+    { annotatorId: "a-1", reviewerId: "r-1" },
+  ];
+
+  const combinations = roles.flatMap((role) =>
+    runTypes.flatMap((runType) =>
+      views.flatMap((view) => identities.map((identity) => ({ role, runType, view, ...identity }))),
+    ),
+  );
+
+  it.each(combinations.map((combination) => [JSON.stringify(combination), combination] as const))(
+    "gives back the same URL after going to the workspace and returning: %s",
+    (_name, combination) => {
+      const here = address(combination);
+      const out = workspaceHref(here, ITEM);
+      expect(listHrefFromWorkspace(queryOf(out))).toBe(listHref(here));
+    },
+  );
+
+  it.each(combinations.map((combination) => [JSON.stringify(combination), combination] as const))(
+    "builds no notice into the list or the workspace: %s",
+    (_name, combination) => {
+      const here = address({ ...combination, notice: "no_actionable_review" });
+      expect(queryOf(listHref(here)).has("notice")).toBe(false);
+      expect(queryOf(workspaceHref(here, ITEM)).has("notice")).toBe(false);
+    },
+  );
+
+  it("builds no notice when the task, role, stage, page or page size changes", () => {
+    const base = address({ notice: "no_actionable_review" });
+    const changes: TaskAddress[] = [
+      { ...base, taskId: "33333333-3333-4333-8333-333333333333" },
+      { ...base, role: "reviewer" },
+      { ...base, runType: "official_run" },
+      { ...base, view: { ...base.view, page: 3 } },
+      { ...base, view: { ...base.view, limit: 100, page: 1 } },
+    ];
+    for (const change of changes) {
+      expect(queryOf(listHref(change)).has("notice")).toBe(false);
+    }
+  });
+});
