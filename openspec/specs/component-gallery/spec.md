@@ -91,9 +91,9 @@
 
 ### Requirement: 展示頁列出每個宣告的項目
 
-元件展示頁 SHALL 以二十七個區塊展示，區塊的名稱與順序以 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections` 為準，見 Scenario「新原語各有一個區塊」；原語宣告的每一個 variant、尺寸，以及 Button 的 `disabled`、`loading`、Input 的預設、驗證錯誤、停用狀態、Skeleton 的兩種動畫、Empty 的面板、精簡與表格儲存格三個樣本、Metric 的一個樣本、Content Tabs 的連結型與按鈕型、Toast 的四個 variant、Chip 的兩種選擇方式、Progress 的一個樣本，以及 Accordion、Color Dot、Tooltip、Textarea、Breadcrumb 各一個樣本、Content Tabs 的方向鍵巡覽樣本，各在頁面上出現一次，且可被測試辨識為「元件、維度、值」。Dialog 區塊每個尺寸與有分隔線的按鈕列各有一個開啟範例的按鈕，Popover 區塊有一個，Toast 區塊每個 variant 各有一個觸發按鈕。每個區塊標頭的計數 SHALL 由宣告的集合算出。`components/ui/` 的每一個原語都 MUST 出現在展示頁。
+元件展示頁 SHALL 以二十七個區塊展示，區塊的名稱與順序以 `frontend/src/pages/dev-gallery/variant-catalog.ts` 的 `gallerySections` 為準，見 Scenario「新原語各有一個區塊」；原語宣告的每一個 variant、尺寸，以及 Button 的 `disabled`、`loading`、Input 的預設、驗證錯誤、停用狀態、Skeleton 的兩種動畫、Empty 的面板、精簡、表格儲存格與整頁四個樣本、Metric 的一個樣本、Content Tabs 的連結型與按鈕型、Toast 的四個 variant、Chip 的兩種選擇方式、Progress 的一個樣本，以及 Accordion、Color Dot、Tooltip、Textarea、Breadcrumb 各一個樣本、Content Tabs 的方向鍵巡覽樣本，各在頁面上出現一次，且可被測試辨識為「元件、維度、值」。Dialog 區塊每個尺寸與有分隔線的按鈕列各有一個開啟範例的按鈕，Popover 區塊有一個，Toast 區塊每個 variant 各有一個觸發按鈕。每個區塊標頭的計數 SHALL 由宣告的集合算出。`components/ui/` 的每一個原語都 MUST 出現在展示頁。
 
-來源：ADR-005 D3；frontend-agent-rules F5；clarification Q9、Q19（UI-4）；畫面 artifact 第 4 版 Gallery.dc.html；login-auth-guard PL7；sidebar-nav、denied-and-not-found 的 `ui-design.md` §元件樹；denied-and-not-found clarification Q8；dashboard-shell `ui-design.md` §元件樹「原語的兩處擴充」、`design/system/components/metric.md` §結構；workspace-tabs `ui-design.md` §元件樹（新增 `popover`、`toast` 兩個原語）、`design/system/components/toast.md` §可重現樣本；role-settings `ui-design.md` §元件樹（`content-tabs` 加按鈕型，#729）；task-list `ui-design.md` §共用層異動（Badge 加 `official`、Empty 加表格儲存格尺寸，`design/system/components/empty-state.md` 的 `.empty-state-cell`）；task-new-basics `ui-design.md` §共用層異動（新增 `chip`、`progress` 兩個原語，`design/system/components/chip.md`、`progress-bar.md`）；task-new-output-settings `ui-design.md` §共用層異動（新增 `accordion`、`color-dot`、`tooltip`、`textarea` 四個原語，`design/system/components/accordion.md`、`color-dot.md`、`tooltip.md`、`input.md` 的 `.input-textarea`）；issue #1162（Button 計數與實際宣告一致：十二個 variant、五個尺寸）；task-detail-overview `ui-design.md` §元件樹（新增 `breadcrumb` 原語、`content-tabs` 加方向鍵巡覽，`design/system/components/breadcrumb.md`、`content-tabs.md`）；issue #1185（Dialog 的尺寸與有分隔線的按鈕列）；issue #1177（Button 十六個 variant、六個尺寸）。
+來源：ADR-005 D3；frontend-agent-rules F5；clarification Q9、Q19（UI-4）；畫面 artifact 第 4 版 Gallery.dc.html；login-auth-guard PL7；sidebar-nav、denied-and-not-found 的 `ui-design.md` §元件樹；denied-and-not-found clarification Q8；dashboard-shell `ui-design.md` §元件樹「原語的兩處擴充」、`design/system/components/metric.md` §結構；workspace-tabs `ui-design.md` §元件樹（新增 `popover`、`toast` 兩個原語）、`design/system/components/toast.md` §可重現樣本；role-settings `ui-design.md` §元件樹（`content-tabs` 加按鈕型，#729）；task-list `ui-design.md` §共用層異動（Badge 加 `official`、Empty 加表格儲存格尺寸，`design/system/components/empty-state.md` 的 `.empty-state-cell`）；task-new-basics `ui-design.md` §共用層異動（新增 `chip`、`progress` 兩個原語，`design/system/components/chip.md`、`progress-bar.md`）；task-new-output-settings `ui-design.md` §共用層異動（新增 `accordion`、`color-dot`、`tooltip`、`textarea` 四個原語，`design/system/components/accordion.md`、`color-dot.md`、`tooltip.md`、`input.md` 的 `.input-textarea`）；issue #1162（Button 計數與實際宣告一致：十二個 variant、五個尺寸）；task-detail-overview `ui-design.md` §元件樹（新增 `breadcrumb` 原語、`content-tabs` 加方向鍵巡覽，`design/system/components/breadcrumb.md`、`content-tabs.md`）；issue #1185（Dialog 的尺寸與有分隔線的按鈕列）；issue #1177（Button 十六個 variant、六個尺寸）；annotation-list-shell `ui-design.md` §元件樹（Empty 補整頁尺寸，`design/system/components/empty-state.md`）。
 
 #### Scenario: 每個宣告的 variant 都在頁面上
 
@@ -143,7 +143,7 @@
 #### Scenario: Empty 區塊有表格儲存格樣本
 
 - **WHEN** 渲染元件展示頁的「Skeleton · Empty」區塊
-- **THEN** Empty 依序有 `panel`、`compact`、`cell` 三個展示項目；`cell` 樣本沒有虛線框與圖示，內容寬度不超過 520px 並置中
+- **THEN** Empty 依序有 `panel`、`compact`、`cell`、`page` 四個展示項目；`cell` 樣本沒有虛線框與圖示，內容寬度不超過 520px 並置中
 
 #### Scenario: Chip 與 Progress 區塊
 
@@ -167,6 +167,11 @@
 - **WHEN** 渲染元件展示頁的 Dialog 區塊
 - **THEN** 區塊依序有 `sm`、`default`、`lg`、`xl` 四個尺寸的展示項目，以及一個按鈕列有分隔線的展示項目，每一個都有可存取名稱不同的開啟按鈕
 - **AND** 區塊標頭的計數含「size × 4」
+
+#### Scenario: Empty 區塊有整頁樣本
+
+- **WHEN** 渲染元件展示頁的「Skeleton · Empty」區塊
+- **THEN** `page` 樣本沒有外框與圖示、沒有標題，只有置中的說明與一個動作
 
 ### Requirement: Token 對照與對照層樣式檔一致
 

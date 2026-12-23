@@ -25,8 +25,8 @@ operationId 由路徑最後一段與回應的形狀算出，和現在的產生�
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、`Cache-Control: private, no-store`。沒有 envelope 的例外。都是 `GET`，沒有 CSRF。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`；`errors[].message` 固定英文。畫面只看 `code`。`listAnnotationTasks` 與 `getAnnotationTask` 帶 `Vary: Accept-Language`，因為輸出類型的名稱依請求語言；`listAnnotationItems` 沒有依語言的內容，不帶。
-- **分頁**：[A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁) 的七個欄位 `items`、`total`、`limit`、`offset`、`hasMore`、`totalPages`、`nextOffset`；`limit` 預設 20、上限 100，`offset` 預設 0。超過總數回空的 `items`，不是錯誤，`total` 照給；前端據此回第 1 頁。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`；`errors[].message` 固定英文。畫面只看 `code`。`listAnnotationTasks` 與 `getAnnotationTask` 帶 `Vary: Accept-Language`，因為輸出類型的名稱依請求語言；`listAnnotationItems` 沒有依語言的內容，不帶。
+- **分頁**：[A3](../../../../docs/development/rules/api-agent-rules.mdx#a3-分頁) 的七個欄位 `items`、`total`、`limit`、`offset`、`hasMore`、`totalPages`、`nextOffset`；`limit` 預設 20、上限 100，`offset` 預設 0。超過總數回空的 `items`，不是錯誤，`total` 照給；前端據此回第 1 頁。
 - **一致**：一個回應裡的全部內容讀自同一個時間點。
 - **沒有 `annotatorId`、`reviewerId` 參數**。自己那一份只由登入者決定；送了沒宣告的 query 參數會被忽略，不影響結果。
 - **算不出來是 `null`，不是 0**。

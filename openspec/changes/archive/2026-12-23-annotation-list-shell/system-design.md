@@ -27,7 +27,7 @@
 和 #774 相同，**同一個理由在這裡也成立**，而且本單更明顯：三個讀取要的是任務、成員資格、輪、執行、名額與標記紀錄，全部是 `task` 的表。
 
 - 另開 `annotation` 模組時，它要讀名額與執行（→ `task`），而 `task` 的概覽、成員管理與結案要讀標記紀錄（→ `annotation`），兩邊互相依賴
-- [ADR-003 D14](../../../docs/development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) 與 `backend-modules.mdx` §預定模組與資料表歸屬 已把 04-01、04-02 歸 `task`
+- [ADR-003 D14](../../../../docs/development/adr/003-backend-architecture.mdx#d14-後端業務模組的切分) 與 `backend-modules.mdx` §預定模組與資料表歸屬 已把 04-01、04-02 歸 `task`
 - 方向：`task` → `dataset`（讀 `id`，經 `service/item_texts.py`，加一條 `ignore_imports`）；#736 的 `dashboard` → `task`（那張單加）。沒有別的
 
 ## 分層與類別

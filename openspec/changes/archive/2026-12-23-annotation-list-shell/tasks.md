@@ -64,8 +64,9 @@
 
 ## 7. 關卡：第一次審查
 
-- [ ] 7.1 確認 PR #1298（#1294 的規格頁）已合併，併入最新的 `origin/main`，`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`；跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`；再由主 session 以 `codex exec` 審查群組 1 到 6 的差異，特別看標記員拿得到什麼、四種 `404`、作用角色與數字的唯一來源，結果留在 PR。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8**（D10） [@backend-developer]
+- [x] 7.1 確認 PR #1298（#1294 的規格頁）已合併，併入最新的 `origin/main`，`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`；跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`；再由主 session 以 `codex exec` 審查群組 1 到 6 的差異，特別看標記員拿得到什麼、四種 `404`、作用角色與數字的唯一來源，結果留在 PR。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8**（D10） [@backend-developer]
   - 順序異動（主 session 決定）：群組 8 現在就和群組 4、5 同時開始；7.1 的審查仍在群組 9（E2E）之前。審查若在群組 8 的底子上發現問題，到時再修
+  - 證據：第一次審查的兩條 High 都已處理；[CI](https://github.com/label-suite/label-suite/actions/runs/51261907319) 在 `523e3369e` 除了被取消的 `hooks (macos-latest)`，每個 job 都是 `success`
 
 ## 8. 前端：標記清單的頁面
 
@@ -86,12 +87,15 @@
 ## 10. 畫面對照與第二次審查
 
 - [x] 10.1 校正 `style-map.json` 的 selector 與任務名稱，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-list-shell/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」，並改 §已知限制 與側欄連結那兩段。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
-- [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看角色回退、切換任務時的殘留、停用的入口與側欄。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer]
+- [x] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看角色回退、切換任務時的殘留、停用的入口與側欄。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer]
+  - 證據：`codex exec` 共八輪，最後一輪在 `e7c04d57e` 是「No blocking findings」
 
 ## 11. 整體檢查
 
-- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；#1200 在這段期間合併時，由主 session 派 `planner` 照 `specs/backend-code-boundaries/spec.md` 開頭寫的數目改 delta，程式的清單兩邊都留。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,07-01`、`pnpm exec openspec validate annotation-list-shell --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
+- [x] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊；#1200 在這段期間合併時，由主 session 派 `planner` 照 `specs/backend-code-boundaries/spec.md` 開頭寫的數目改 delta，程式的清單兩邊都留。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-01,07-01`、`pnpm exec openspec validate annotation-list-shell --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
+  - 證據：`1bc4d26c1` 已含最新的 `origin/main`
 - [ ] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+  - 由主 session 在合併前確認，連結在 PR 1336
 
 ## 72 條的主責測試
 
