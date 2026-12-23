@@ -315,7 +315,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 點擊「使用者管理」或「角色設定」tab | `/admin/user-management`、`/admin/role-settings` |
 | Outgoing | 詳情的「在議題追蹤開啟 ↗」 | 新分頁（原型開空白頁，議題追蹤是模擬的） |
 | Outgoing | Shared sidebar 其他項目、使用者 chip、登出 | 同 `/admin/user-management` |
-| Inline | 搜尋 / 三個篩選 / 清除篩選 / 換頁與每頁筆數 | 停留，即時更新清單 |
+| Inline | 搜尋 / 四個篩選（狀態、類別、模組、影響程度） / 清除篩選 / 換頁與每頁筆數 | 停留，即時更新清單 |
 | Inline | 點一列 | 停留，右側打開詳情面板（767 以下從底部升起） |
 | Inline | 詳情的「回放」「重送」「刪除錄製」 | 停留：回放在面板裡播放；重送顯示「重送中」後依結果更新；刪除錄製先跳確認對話框 |
 | Inline | 詳情的截圖縮圖、「刪除截圖」 | 停留：縮圖在面板裡放大；「刪除截圖」先跳確認對話框，一次刪除這筆的全部截圖 |
@@ -541,7 +541,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
 | `task_roles` | `none`，或 `annotator`、`reviewer`、`lead` 其中幾個（用逗號疊加，例如 `annotator,reviewer`）；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:88`–`:114`）：`none` 時「標記作業」與「資料集分析」都停用；只有 `annotator`、`reviewer` 時只有「資料集分析」停用；有 `lead` 或不帶時兩項都可以點。通知清單也照它只列那個人收得到的（規格 07-04 §事件清單），不帶時三種角色的都列。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
 | `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:212`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:197`–`:198`） |
-| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1074`）：`new` 是空白的「新回報」，可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
+| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1194`）：`new` 是空白的「新回報」，「模組」依這一頁預選（資料夾就是模組）；可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
 | `sim_notifications` | `empty` \| `error` | `empty` 通知清單是空的、`error` 通知清單載入失敗（規格 07-01 §通知、07-01-S44，`sidebar.js:434`）。只在載入那一頁有效 |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
@@ -674,6 +674,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.7.16 | 2026-12-23 | 回報視窗與 `/admin/report-management` 加上「模組」（[Issue #1301](https://github.com/label-suite/label-suite/issues/1301)）；`/admin/report-management` 的語言切換開始有作用，外殼與模組的字會換，其他字規格還沒有英文。 |
 | 1.7.15 | 2026-12-23 | 回報視窗與 `/admin/report-management` 照 #1160 的裁定更新（[Issue #1306](https://github.com/label-suite/label-suite/issues/1306)）：回報可以附截圖；新增共用參數 `sim_report`。 |
 | 1.7.12 | 2026-12-23 | `/annotation/annotation-workspace` 讀說明的部分照 #1280、#1307 的裁定更新（[Issue #1308](https://github.com/label-suite/label-suite/issues/1308)）：`sim_state` 新增 `guideline_offline`、`guideline_links`、`guideline_none`、`guideline_names`；只有標記員要先讀說明；追蹤碼改在錯誤句子下方。 |
 | 1.7.11 | 2026-12-23 | `/annotation/annotation-list` 與 `/annotation/annotation-workspace` 照 #1294 的裁定更新（[Issue #1303](https://github.com/label-suite/label-suite/issues/1303)）：新增 `sim_own_pending` 與 `notice=own_annotation_first`；`sim_state` 新增 `prefill_mismatch`、`no_entities`、`column_incomplete`、`triple_twins`、`bypass_off`。輸出欄位少一筆就整欄不預填，空的清單算有值。 |
