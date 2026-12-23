@@ -653,8 +653,8 @@ import PluginView from '@/components/PluginView.astro';
 | | `moved{}` | 從可公開搬走的每一欄各一個摘要，所以搬動時不必重讀既有的受保護內容 |
 | `missing_answer_rows` | — | 正整數清單，由小到大 |
 | `public_column_facts` | `{欄位名}` | 這個檔案每一個可公開的欄位一項，和 `classification_manifest.public[]` 恰好相同；沒有紀錄的檔案是空物件。欄位從可公開改成受保護時，同一個交易拿掉那一項 |
-| | `{欄位名}.shape` | 整欄的形狀：`label`、`number`、`label_list`、`label_paths`、`number_map`、`spans`、`triples`、`mixed_lists`（一層清單與路徑混用）、`other`（其他或混用）、`empty`（沒有任何值） |
-| | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條 |
+| | `{欄位名}.shape` | 整欄的形狀：`label`、`number`、`label_list`、`label_paths`、`number_map`、`spans`、`triples`、`mixed_lists`（一層清單與路徑混用）、`other`（其他或混用）、`empty`（沒有任何值，或有值的都是空清單；空清單不算形狀） |
+| | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條，但空清單 `[]` 算有值（只用來判斷預填，不影響輸入與背景參考的缺值） |
 | | `{欄位名}.sound` | 標籤清單與路徑裡沒有不是字串的段，也沒有空的路徑；其他形狀一律為真 |
 | | `{欄位名}.objects` | 有任何一筆的值是含物件的清單，用來認出「輸入是物件陣列」 |
 
