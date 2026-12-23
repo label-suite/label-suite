@@ -391,6 +391,7 @@
       bellAriaLabel: '通知',
       bellUnreadTpl: '通知，{n} 則未讀',
       unread: '未讀',
+      deletedActorTpl: '已刪除的使用者 #{code}',
       dropdownTitle: '通知',
       markAllRead: '全部標為已讀',
       emptyText: '目前沒有通知',
@@ -411,6 +412,7 @@
       bellAriaLabel: 'Notifications',
       bellUnreadTpl: 'Notifications, {n} unread',
       unread: 'Unread',
+      deletedActorTpl: 'Deleted user #{code}',
       dropdownTitle: 'Notifications',
       markAllRead: 'Mark all as read',
       emptyText: 'No notifications',
@@ -429,7 +431,8 @@
     }
   };
 
-  /* PROTOTYPE-ONLY：sim_notifications=empty 清單是空的、=error 清單載入失敗（07-01-S44）。
+  /* PROTOTYPE-ONLY：sim_notifications=empty 清單是空的、=error 清單載入失敗（07-01-S44）、
+     =many 有 53 則、較早的 3 則未讀（07-01-S107）、=deleted 操作者的帳號都已刪除（07-04-S27、S28）。
      在頁面整理網址之前先讀。 */
   var simNotifications = new URLSearchParams(window.location.search).get('sim_notifications');
 
@@ -2728,6 +2731,24 @@
       }
     ];
     if (simNotifications === 'empty' || simNotifications === 'error') mockNotifs = [];
+    if (simNotifications === 'many') {
+      mockNotifs = Array.from({ length: 53 }, function (_, i) {
+        var source = mockNotifs.filter(function (n) { return n.to === 'lead'; })[i % 6];
+        return Object.assign({}, source, {
+          id: 'many-' + (i + 1),
+          time: { zh: (i + 1) + ' 天前', en: (i + 1) + (i ? ' days ago' : ' day ago') },
+          read: i < 50
+        });
+      });
+    }
+    if (simNotifications === 'deleted') {
+      var shortCodes = ['p8x1m4', 'k3f9q2', 't5w7b1', 'm2c8r6']; /* 每個帳號各一個 */
+      mockNotifs.forEach(function (n) {
+        if (!n.actorName) return;
+        delete n.actorName;
+        n.deletedActor = shortCodes.shift();
+      });
+    }
 
     /* 點一則就換頁，讀過的記在 sessionStorage，換到下一頁未讀數量才會少一（07-01-S105）。 */
     var READ_NOTIFS_KEY = 'labelsuite.readNotifications';
@@ -2776,6 +2797,8 @@
       report: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v2"/><path d="M12 13h.01"/>'
     };
 
+    /* 清單只列最近 50 則，沒有載入更多；未讀數量與「全部標為已讀」仍算全部（規格 07-01 §通知 第 5、9 條，Q35）。 */
+    var NOTIF_LIST_LIMIT = 50;
     function renderNotifList(lang) {
       if (!notifList) return;
       while (notifList.firstChild) notifList.removeChild(notifList.firstChild);
@@ -2791,7 +2814,7 @@
       var listEl = document.createElement('ul');
       /* Safari 遇到 list-style: none 會把清單語意拿掉，明寫 role 留住。 */
       listEl.setAttribute('role', 'list');
-      shown.forEach(function (n) {
+      shown.slice(0, NOTIF_LIST_LIMIT).forEach(function (n) {
         var li = document.createElement('li');
         li.appendChild(renderNotif(n, lang));
         listEl.appendChild(li);
@@ -2835,7 +2858,11 @@
       bodyDiv.appendChild(subjectP);
       var timeSpan = document.createElement('span');
       timeSpan.className = 'notif-item-time';
-      timeSpan.textContent = (n.actorName ? getLocalizedValue(n.actorName, lang) + ' · ' : '') + getLocalizedValue(n.time, lang);
+      /* 操作者的帳號被刪除後不留姓名，短碼和使用者管理列表上的相同（規格 07-04 Q16）。 */
+      var actor = n.deletedActor
+        ? notificationI18n[normalizeLang(lang)].deletedActorTpl.replace('{code}', n.deletedActor)
+        : getLocalizedValue(n.actorName, lang);
+      timeSpan.textContent = (actor ? actor + ' · ' : '') + getLocalizedValue(n.time, lang);
       bodyDiv.appendChild(timeSpan);
       itemLink.appendChild(bodyDiv);
 
