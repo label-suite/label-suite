@@ -5,7 +5,7 @@
  * selection changed. So a selection counts once no finger is down and it has
  * rested for 0.8 seconds. It stays afterwards, for the handles to adjust.
  */
-import type { SpanRange } from "./span-rules";
+import { sameRange, type SpanRange } from "./span-rules";
 import { textLength } from "./text-positions";
 
 /** How long a finger's selection must rest, in milliseconds. */
@@ -47,6 +47,12 @@ function selectedIn(root: HTMLElement): Selected {
   return "crossing";
 }
 
+/** Whether both are the same range of the same text. */
+function sameSelection(a: Selected, b: Selected): boolean {
+  if (a === null || b === null || a === "crossing" || b === "crossing") return false;
+  return sameRange(a, b);
+}
+
 /** Whether `next` is `last` with one end moved; when both moved it cannot be told, so it is not. */
 function adjusts(last: SpanRange | null, next: SpanRange): boolean {
   if (last === null || last.segment !== next.segment) return false;
@@ -72,6 +78,8 @@ export class FingerSelection {
   /** A selection began since the last one that counted. */
   private fresh = true;
   private last: SpanRange | null = null;
+  /** What was selected when the browser last said that one began, and `fresh` before it. */
+  private began: { from: Selected; fresh: boolean } | null = null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -85,6 +93,7 @@ export class FingerSelection {
     this.on("touchend", this.lifted);
     this.on("touchcancel", this.lifted);
     this.on("selectstart", () => {
+      this.began = { from: selectedIn(this.root), fresh: this.fresh };
       this.fresh = true;
     });
     this.on("selectionchange", this.changed);
@@ -179,11 +188,16 @@ export class FingerSelection {
   };
 
   private readonly changed = () => {
+    const { began } = this;
+    this.began = null;
     if (!this.byFinger) return;
-    if (selectedIn(this.root) === null) {
+    const now = selectedIn(this.root);
+    if (now === null) {
       this.end();
       return;
     }
+    // Chromium makes up a mouse press for a touch: one is said to begin, and it is still the same.
+    if (began !== null && sameSelection(began.from, now)) this.fresh = began.fresh;
     if (!this.live) this.handlers.onLive(true);
     this.live = true;
     this.rest();

@@ -51,19 +51,22 @@ const pending = () =>
 
 describe("the text with a keyboard", () => {
   it("is one tab stop, a read-only text box that says how, only while it has the focus", async () => {
+    // Its line keeps its room: else what is below moves while it is pressed, and the press is lost.
+    const says = () => !screen.getByText(HELP).classList.contains("invisible");
     const user = userEvent.setup();
     render(<Entities />);
     expect(box()).toHaveAttribute("aria-readonly", "true");
-    expect(screen.getByText(HELP)).not.toBeVisible();
+    expect(says()).toBe(false);
+    expect(screen.getByText(HELP)).toBeVisible();
     expect(screen.queryByTestId("span-cursor")).toBeNull();
 
     await user.tab();
     expect(box()).toHaveFocus();
-    expect(screen.getByText(HELP)).toBeVisible();
+    expect(says()).toBe(true);
     expect(box()).toHaveAccessibleDescription(HELP);
     expect(before()).toBe("");
     await user.tab();
-    expect(screen.getByText(HELP)).not.toBeVisible();
+    expect(says()).toBe(false);
     expect(screen.getByRole("button", { name: "ORG" })).toHaveFocus();
   });
 
