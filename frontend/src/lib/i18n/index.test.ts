@@ -105,6 +105,18 @@ describe("任務列表的語言檔啟動時就在 (task-list 5.4)", () => {
     expect(instance.t("stages.none", { ns: "taskList", lng: "en" })).toBe("No List Yet");
   });
 
+  it("has the annotation list's two empty states and the quick entry at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+    const read = (key: string, lng: string) => instance.t(key, { ns: "annotationList", lng });
+
+    expect(read("empty.none", "zh-TW")).toBe("目前尚無資料。");
+    expect(read("empty.none", "en")).toBe("No data yet.");
+    expect(read("empty.filtered", "zh-TW")).toBe("找不到符合條件的資料。");
+    expect(read("empty.filtered", "en")).toBe("No matching data.");
+    expect(read("quick.continue", "zh-TW")).toBe("快速繼續");
+    expect(read("quick.continue", "en")).toBe("Quick Resume");
+  });
+
   it("has the profile and admin namespaces loaded in both languages too", () => {
     const instance = mod.initI18n();
 

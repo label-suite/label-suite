@@ -27,7 +27,7 @@ from app.core.errors import NotFoundError
 from app.modules.dataset.service import (
     MAX_CONCURRENT_SCANS,
     check_version,
-    public_columns,
+    usable_columns,
 )
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS, TaskCreationOptions
 from app.modules.task.errors import (
@@ -259,7 +259,7 @@ class TaskSettingsUpdateService:
         if row.dataset_version_id is None:
             problems.append(CreateProblem(("dataset",), "dataset_required"))
         else:
-            columns = await public_columns(self._db, row.dataset_version_id)
+            columns = await usable_columns(self._db, row.dataset_version_id)
         problems.extend(
             check_basic_info(
                 draft.name,

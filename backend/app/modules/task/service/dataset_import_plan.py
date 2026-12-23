@@ -33,7 +33,7 @@ from app.modules.dataset.service import (
     check_kept,
     check_totals,
     kept_files,
-    public_columns,
+    usable_columns,
 )
 from app.modules.task.errors import (
     TaskSettingsConflictError,
@@ -276,7 +276,7 @@ class DatasetChangeChecker:
             kept = await kept_files(self._db, row.dataset_version_id, sources)
             columns: tuple[str, ...] = ()
             if kept.version_id is not None and kept.columns is not None:
-                columns = await public_columns(self._db, kept.version_id, kept.ordinals)
+                columns = await usable_columns(self._db, kept.version_id, kept.ordinals)
         finally:
             await self._db.rollback()
         known = None if kept.columns is None else columns

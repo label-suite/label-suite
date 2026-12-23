@@ -115,6 +115,7 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "getTaskDataset": (_PUBLIC_LIST, _NAME_AND_SIZE),
     "getTaskLabelPreview": (_PUBLIC_LIST,),
     "createTaskBasicInfoImpact": (_PUBLIC_LIST,),
+    "listAnnotationItems": (_PUBLIC_LIST,),
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
     # The whole statements first: the others take a part out, after which they match no more.
@@ -122,7 +123,8 @@ MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
 }
 """What single operations may select on top of the others: the columns a project leader may see
 or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files
-(spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all."""
+(spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all, and
+the annotation list has to know whether the items' ``id`` is public in every file (#773)."""
 
 _NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
 _DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")

@@ -62,6 +62,13 @@ class PublicRow:
     payload: str = field(repr=False)
 
 
+def _public_names(text: str | None) -> tuple[str, ...]:
+    names = None if text is None else json.loads(read_member_text(text))
+    if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
+        raise RuntimeError("a stored classification cannot be read")
+    return tuple(names)
+
+
 class PublicContentRepository:
     """Reads public content only.
 
@@ -127,6 +134,9 @@ class PublicContentRepository:
         Args:
             version_id: The version.
             ordinals: Only these source orders, or ``None`` for all of them.
+
+        Raises:
+            RuntimeError: A stored classification has no such list; the message says no more.
         """
         dialect = self._db.get_bind().dialect.name
         query = select(
@@ -140,7 +150,7 @@ class PublicContentRepository:
             query = query.where(DatasetImportBatch.source_ordinal.in_(ordinals))
         rows = await self._db.execute(query.order_by(DatasetImportBatch.source_ordinal))
         return [
-            PublicBatch(batch_id, ordinal, tuple(json.loads(read_member_text(names))))
+            PublicBatch(batch_id, ordinal, _public_names(names))
             for batch_id, ordinal, names in rows
         ]
 

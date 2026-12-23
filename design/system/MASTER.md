@@ -61,7 +61,7 @@
 | [auth-card.md](components/auth-card.md) | `features/auth/auth-card.tsx` | 無 |
 | [auth-navbar.md](components/auth-navbar.md) | `features/auth/auth-layout.tsx` | 無 |
 | [avatar.md](components/avatar.md) | 未實作 | 無 |
-| [badge.md](components/badge.md) | `components/ui/badge.tsx` | `#badge` |
+| [badge.md](components/badge.md) | `components/ui/badge.tsx`、`components/output-type-tags.tsx`、`components/run-stage-badge.tsx`、`components/task-role-badge.tsx` | `#badge` |
 | [brand-mark.md](components/brand-mark.md) | `components/brand-mark.tsx` | 無 |
 | [breadcrumb.md](components/breadcrumb.md) | `components/ui/breadcrumb.tsx` | `#breadcrumb` |
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |
@@ -87,7 +87,7 @@
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
 | [state-panel.md](components/state-panel.md) | `features/auth/state-panel.tsx` | 無 |
-| [status-pill.md](components/status-pill.md) | 未實作 | 無 |
+| [status-pill.md](components/status-pill.md) | `features/annotation/annotation-list/completion-status-pill.tsx` | 無 |
 | [step-indicator.md](components/step-indicator.md) | 未實作 | 無 |
 | [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
 | [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |

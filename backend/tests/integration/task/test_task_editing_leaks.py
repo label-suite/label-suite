@@ -211,6 +211,7 @@ MEMBERS = {
     "updateTaskBasicInfo": {"public"},
     "createTaskDatasetImpact": {"columns"},
     "updateTaskDataset": {"public", "columns"},
+    "listAnnotationItems": {"public"},
 }
 """The one member an operation may take out of the classification or the content digests."""
 

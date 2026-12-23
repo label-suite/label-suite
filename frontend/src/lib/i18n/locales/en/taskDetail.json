@@ -569,11 +569,6 @@
       "notSent": "The invitation was not sent. Please try again later.",
       "unavailable": "This platform has no mail service set up, so invitations cannot be sent. Search to add members who already have an account."
     },
-    "roles": {
-      "project_leader": "Project leader",
-      "reviewer": "Reviewer",
-      "annotator": "Annotator"
-    },
     "statuses": {
       "active": "Active",
       "disabled": "Disabled",

@@ -37,10 +37,10 @@ describe("split", () => {
 });
 
 describe("select", () => {
-  test("the three parts hold every backend test file once", () => {
-    const parts = [1, 2, 3].map((part) => {
+  test("the four parts hold every backend test file once", () => {
+    const parts = [1, 2, 3, 4].map((part) => {
       const out = join(root, `part-${part}.txt`);
-      const result = run("select", String(part), "3", out);
+      const result = run("select", String(part), "4", out);
       assert.equal(result.status, 0, result.stderr);
       return readFileSync(out, "utf8").trimEnd().split("\n");
     });
@@ -56,8 +56,8 @@ describe("select", () => {
   });
 
   test("a part that does not exist fails and writes nothing", () => {
-    for (const part of ["0", "4", "x", ""]) {
-      const result = run("select", part, "3", join(root, "none.txt"));
+    for (const part of ["0", "5", "x", ""]) {
+      const result = run("select", part, "4", join(root, "none.txt"));
       assert.equal(result.status, 1, part);
       assert.match(result.stderr, /there is no part/);
     }

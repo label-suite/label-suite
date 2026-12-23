@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.dataset.classification import ColumnNeeds, NamedColumn, NestedFields
 from app.modules.dataset.errors import DatasetImportRefusedError
 from app.modules.dataset.import_plan import KeptFiles
-from app.modules.dataset.service import KeptScan, check_kept, kept_files, public_columns
+from app.modules.dataset.service import KeptScan, check_kept, kept_files, usable_columns
 from app.modules.dataset.service.importing import WRITE_BATCH_ROWS
 from tests.factories.datasets import (
     SourceFile,
@@ -280,7 +280,7 @@ async def test_the_public_columns_in_order(
     ]
     version = await _version(db, root, user_id, files)
 
-    assert await public_columns(db, version) == ("2", "1")
+    assert await usable_columns(db, version) == ("2", "1")
     check = await check_kept(db, await kept_files(db, version, [3]), _needs("1"), KeptScan())
     assert check.public == ("1", "2", "g")
 

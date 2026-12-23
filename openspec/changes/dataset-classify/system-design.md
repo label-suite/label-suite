@@ -201,7 +201,7 @@
 | 層         | 檔案                                              | 狀態 | 做什麼                                                                                                                                                                                                           |
 | :--------- | :------------------------------------------------ | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Service    | `service/replacing.py`                            | 新增 | `DatasetReplacementService.replace`：沒有舊版本就 `write`，有就 `open_successor` 加 `seal`，回同一個 `SealedVersion`                                                                                             |
-| Service    | `service/bound_files.py`                          | 新增 | `kept_files`、`check_kept`、`public_columns`                                                                                                                                                                     |
+| Service    | `service/bound_files.py`                          | 新增 | `kept_files`、`check_kept`、`usable_columns`                                                                                                                                                                     |
 | Service    | `service/version_preview.py`                      | 新增 | `version_preview`；`first_public_record`：第 1 筆裡指定的欄位                                                                                                                                                    |
 | 純函式     | `column_profiles.py`                              | 新增 | 型別、缺值、對話串形狀；和瀏覽器的 `field-profile.ts`、`record-views.ts` 同一套規則                                                                                                                              |
 | Repository | `repository/public_contents.py`                   | 新增 | 來源檔的四個欄位、可公開欄位的交集、前幾筆、`public_pages`（由 `repository/drafts.py` 搬來，兩邊共用）                                                                                                           |
@@ -279,7 +279,7 @@ classDiagram
     <<dataset service 函式, 新增>>
     +kept_files(db, version_id UUID | None, ordinals) KeptFiles
     +check_kept(db, kept KeptFiles, needs ColumnNeeds, scan KeptScan) KeptCheck
-    +public_columns(db, version_id UUID) tuple~str~
+    +usable_columns(db, version_id UUID) tuple~str~
   }
   class VersionPreviewReader {
     <<dataset service 函式, 新增>>

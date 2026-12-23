@@ -2,7 +2,7 @@
 
 ``tests/support/leak_scan.py`` holds the rules and ``tests/integration/test_dataset_leak_scan.py``
 applies them to every request. Each exception here has its counter-example (#1200 system-design
-§接上洩漏掃描).
+§接上洩漏掃描; annotation-list-shell system-design §共用部分由本單建).
 """
 
 import re
@@ -14,7 +14,7 @@ from tests.support.leak_scan import forbidden_statement
 
 BATCH = "dataset_import_batch"
 MANIFEST = f"{BATCH}.classification_manifest"
-READS_PUBLIC = ("getTaskDataset", "getTaskLabelPreview")
+READS_PUBLIC = ("getTaskDataset", "getTaskLabelPreview", "listAnnotationItems")
 """The operations that have to know which columns are public."""
 
 
@@ -138,3 +138,10 @@ def test_protected_content_may_not_be_copied_to_another_place() -> None:
 
     for statement in (into_public, moved, joined, nested, two):
         assert forbidden_statement(statement, "updateTaskDataset"), statement
+
+
+def test_the_list_may_select_nothing_else_of_a_file() -> None:
+    for column in ("source_ref", "source_name", "source_digest_salt", "missing_answer_rows"):
+        assert forbidden_statement(_select(f"{BATCH}.{column}"), "listAnnotationItems")
+    protected = _select("dataset_item_private.hidden_answer", "dataset_item_private")
+    assert forbidden_statement(protected, "listAnnotationItems")

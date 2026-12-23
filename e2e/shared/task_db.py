@@ -38,7 +38,8 @@ left into the latest round's list (dataset-import design D7), as a sealed datase
 can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
 cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
 slots of the run the task is on now (task-lifecycle system-design, test data): the first few
-as submitted with a made-up answer, and every one not submitted as excluded.
+as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
+member's and at a given time, and every one not submitted as excluded.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -528,13 +529,36 @@ async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssign
     return list(rows)
 
 
+async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
+    """Return the id of the active membership the account with ``email`` holds in the task."""
+    user_id = await _user_id(db, email)
+    membership_id = await db.scalar(
+        select(TaskMembership.id).where(
+            TaskMembership.task_id == task.id,
+            TaskMembership.user_id == user_id,
+            TaskMembership.membership_status == "active",
+        )
+    )
+    if membership_id is None:
+        raise SystemExit(f"no active member in task: {email}")
+    return membership_id
+
+
 async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Submit the first ``--count`` slots of the current run, each as its assignee."""
+    """Write the first ``--count`` open slots of the current run as the assignee's records.
+
+    ``--member`` keeps the slots of one account, ``--status draft`` stores them as saved and
+    not submitted, and ``--at`` is the time they were saved or submitted (now by default).
+    """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
+    if args.member is not None:
+        mine = await _membership_of(db, task, args.member)
+        held = [each for each in held if each.assignee_membership_id == mine]
     if not 1 <= args.count <= len(held):
         raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
-    now = datetime.now(UTC)
+    now = datetime.fromisoformat(args.at) if args.at is not None else datetime.now(UTC)
+    submitted = args.status == "submitted"
     for slot in held[: args.count]:
         db.add(
             AnnotationRecord(
@@ -542,15 +566,20 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
                 run_id=slot.task_run_id,
                 assignment_id=slot.id,
                 author_membership_id=slot.assignee_membership_id,
-                answer_payload={"made_up": True},
+                answer_payload={"made_up": True, **({"mark": args.mark} if args.mark else {})},
                 version=1,
-                status="submitted",
+                status="submitted" if submitted else "saved",
                 saved_at=now,
-                submitted_at=now,
+                submitted_at=now if submitted else None,
             )
         )
     await db.commit()
-    return {"id": args.task, "submitted": args.count, "left": len(held) - args.count}
+    return {
+        "id": args.task,
+        "submitted": args.count if submitted else 0,
+        "saved": 0 if submitted else args.count,
+        "left": len(held) - args.count,
+    }
 
 
 async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -701,6 +730,12 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     submit = commands.add_parser("submit-work", help="submit slots of the current run")
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")
+    submit.add_argument("--member", help="only the slots of this account's email")
+    submit.add_argument(
+        "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
+    )
+    submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
+    submit.add_argument("--at", help="ISO 8601 time with an offset, when they were saved or submitted")
     submit.set_defaults(run=_submit_work)
     exclude = commands.add_parser(
         "exclude-work", help="exclude the slots of the current run nobody submitted"

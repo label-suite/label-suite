@@ -39,6 +39,7 @@ from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
+from tests.support.annotation_list import set_task
 from tests.support.browser import Browser
 from tests.support.dataset_change import Draft
 from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
@@ -383,6 +384,39 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
         refused = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}{name}")
         assert refused.status_code == 403
         assert found_in(said(refused), secrets) == []
+
+
+async def test_an_assigned_annotator_reads_a_list_like_any_other(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+) -> None:
+    """The annotation list of a task with a test set has the keys of one without (#773)."""
+    plain = await send_dataset(
+        scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
+    )
+    plain_id = uuid.UUID(plain.json()["data"]["taskId"])
+    team, roster = await add_team(db, plain_id, annotators=3, reviewers=1, arbiters=1)
+    shapes = []
+    for task in (scene.ready, ReadyTask(plain_id, scene.owner, team, roster)):
+        email = f"{task.id.hex}@example.com"
+        caller = await sign_in(http, db, email, Role(task.id, "annotator"))
+        # Every item goes to all four annotators, so the caller has one.
+        await set_task(db, task.id, min_annotators=4)
+        await published(task)
+        target = await target_of(db, task, email)
+        scan = Scan(caller, db, watch.engine)
+        told = {}
+        for operation in operations(DOCUMENT):
+            if operation.id in ("listAnnotationTasks", "getAnnotationTask", "listAnnotationItems"):
+                body = await scan.call(operation, target, await CALLS[operation.id](target))
+                told[operation.id] = json.loads(body)["data"]
+        assert set(scan.statuses.values()) == {200}
+        assert scan.leaks == []
+        assert told["listAnnotationItems"]["total"] == len(told["listAnnotationItems"]["items"])
+        assert told["listAnnotationItems"]["total"] == told["getAnnotationTask"]["itemCount"] == 1
+        shapes.append(_shape(told))
+
+    assert shapes[0] == shapes[1]
+    assert await watch.leaks() == []
 
 
 async def test_the_public_half_holds_public_columns_only(db: AsyncSession, scene: Scene) -> None:

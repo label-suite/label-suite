@@ -418,12 +418,15 @@ files = sum(len(names) for each in stored for _, _, names in os.walk(os.path.joi
 print(json.dumps({"tasks": count("task"), "versions": count("dataset_version"), "files": files}))
 `;
 
-/** One compose project of this run: started, used for some cases, and taken down for good. */
-class Stack {
-  constructor(composeFile, tier, port, dir) {
+/**
+ * One compose project of this run: started, used for some cases, and taken down for good.
+ * `name` and `subnet` keep it apart from the stacks of the other measuring scripts.
+ */
+export class Stack {
+  constructor(composeFile, tier, port, dir, { name = "ls-measure", subnet = "10.77.249" } = {}) {
     this.tier = tier;
     this.base = `http://127.0.0.1:${port}`;
-    this.project = `ls-measure-${tier}`;
+    this.project = `${name}-${tier}`;
     this.images = ["backend", "frontend"].map((name) => `${this.project}-${name}:latest`);
     this.accounts = 0;
     const [backend, frontend] = this.images;
@@ -450,15 +453,15 @@ services:
     mem_limit: 1g
     memswap_limit: 1g
     command: [uvicorn, "timed_app:create_app", --factory, --app-dir, /measure, --host, 0.0.0.0, --port, "8000"]
-    environment: { FORWARDED_ALLOW_IPS: 10.77.249.10 }
+    environment: { FORWARDED_ALLOW_IPS: ${subnet}.10 }
     volumes: [${JSON.stringify(`${join(ROOT, "scripts/measure-dataset-import")}:/measure:ro`)}]
   frontend:
     image: "${frontend}"
-    networks: { default: { ipv4_address: 10.77.249.10 } }
+    networks: { default: { ipv4_address: ${subnet}.10 } }
 networks:
   default:
     ipam: !override
-      config: [{ subnet: 10.77.249.0/24, ip_range: 10.77.249.128/25 }]
+      config: [{ subnet: ${subnet}.0/24, ip_range: ${subnet}.128/25 }]
 `;
     writeFileSync(join(dir, "override.yml"), override);
     this.options = ["compose", "-p", this.project, "--env-file", join(dir, "stack.env")];
@@ -493,10 +496,15 @@ networks:
     return this.compose(["exec", "-T", "backend", ...command], input);
   }
 
+  /** The email of the `number`th account `signIn` made. */
+  emailOf(number) {
+    return `measure-${number}@example.test`;
+  }
+
   /** Creates an account and signs it in; returns the headers its requests carry. */
   async signIn() {
     this.accounts += 1;
-    const email = `measure-${this.accounts}@example.test`;
+    const email = this.emailOf(this.accounts);
     const password = `Aa1${randomBytes(16).toString("hex")}`;
     this.compose(["cp", join(ROOT, "e2e/shared/account_db.py"), "backend:/tmp/account_db.py"]);
     const add = ["python", "/tmp/account_db.py", "add", "--email", email, "--name", "Measure"];

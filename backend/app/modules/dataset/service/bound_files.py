@@ -36,7 +36,7 @@ __all__ = [
     "check_kept",
     "check_version",
     "kept_files",
-    "public_columns",
+    "usable_columns",
 ]
 
 
@@ -111,7 +111,7 @@ async def kept_files(
     )
 
 
-async def public_columns(
+async def usable_columns(
     db: AsyncSession, version_id: uuid.UUID, ordinals: Collection[int] | None = None
 ) -> tuple[str, ...]:
     """Return the columns a task may use of a version: public in every file with records.
