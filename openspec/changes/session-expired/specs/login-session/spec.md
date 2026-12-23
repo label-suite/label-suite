@@ -4,7 +4,7 @@
 
 ### Requirement: 登入憑證只放在 cookie
 
-開始或延續一段登入狀態時，系統 SHALL 以 `__Host-ls_at`、`__Host-ls_rt`、`__Host-ls_csrf` 三個 cookie 交付憑證，三者都帶 `Secure`、`Path=/`、不帶 `Domain`、`SameSite=Lax`；`__Host-ls_at` 與 `__Host-ls_rt` MUST 帶 `HttpOnly`，`__Host-ls_csrf` MUST NOT 帶 `HttpOnly`。回應 body MUST NOT 含任何 token。`__Host-ls_at` SHALL 留到這段登入狀態的到期時間；`__Host-ls_rt` 與 `__Host-ls_csrf` SHALL 再多留 30 天，讓平台說得出登入狀態已過期。多留的憑證 MUST NOT 延長登入狀態，也 MUST NOT 讓任何需要登入的操作通過；延續因過期或無效被拒絕，或登出時，三個 cookie SHALL 一起清掉。
+開始或延續一段登入狀態時，系統 SHALL 以 `__Host-ls_at`、`__Host-ls_rt`、`__Host-ls_csrf` 三個 cookie 交付憑證，三者都帶 `Secure`、`Path=/`、不帶 `Domain`、`SameSite=Lax`；`__Host-ls_at` 與 `__Host-ls_rt` MUST 帶 `HttpOnly`，`__Host-ls_csrf` MUST NOT 帶 `HttpOnly`。回應 body MUST NOT 含任何 token。`__Host-ls_at` 與 `__Host-ls_csrf` SHALL 留到這段登入狀態的到期時間；`__Host-ls_rt` SHALL 再多留 30 天，讓平台說得出登入狀態已過期。多留的憑證 MUST NOT 延長登入狀態，也 MUST NOT 讓任何需要登入的操作通過；延續因過期或無效被拒絕，或登出時，三個 cookie SHALL 一起清掉。
 
 來源：ADR-004 D1、D3；security-agent-rules S1、S2；規格 01-05 §一次登入是一段登入狀態、§不能通行的登入狀態不說明原因 第 4 條、§邊界情況「剛剛還在操作，卻突然被要求重新登入」；clarification Q10；`api-contract.md` §共用約定。
 
@@ -18,7 +18,7 @@
 #### Scenario: 逾時的人回來時平台說得出已過期
 
 - **WHEN** 使用者登入後 8 天沒有使用平台，瀏覽器照每個 cookie 的 `Max-Age` 丟掉到期的，再送出 `GET /api/v1/current-session`，接著送出延續
-- **THEN** 瀏覽器只剩 `__Host-ls_rt` 與 `__Host-ls_csrf`；前者回覆 `401 AUTH_REQUIRED`，延續回覆 `401 ACCOUNT_SESSION_EXPIRED` 並清掉三個 cookie
+- **THEN** 瀏覽器只剩 `__Host-ls_rt`；查詢目前登入狀態回覆 `401 AUTH_REQUIRED`，延續回覆 `401 ACCOUNT_SESSION_EXPIRED` 並清掉三個 cookie
 
 #### Scenario: 多留的時間過了就只剩需要登入
 
@@ -27,12 +27,12 @@
 
 #### Scenario: 逾時之後別的帳號登入就蓋掉舊的憑證
 
-- **WHEN** 瀏覽器只剩帳號 A 過期的 `__Host-ls_rt` 與 `__Host-ls_csrf`，帳號 B 在這個瀏覽器登入
+- **WHEN** 瀏覽器只剩帳號 A 過期的 `__Host-ls_rt`，帳號 B 在這個瀏覽器登入
 - **THEN** 三個 cookie 都是 B 的新值，之後的延續回覆 `201`、`data.user` 是 B
 
 ### Requirement: 兩條期限先到先生效
 
-一段登入狀態 SHALL 在兩條限制內有效：從登入起算 90 天的絕對上限，以及連續 7 天沒有使用的閒置限制。延續成功 SHALL 讓閒置那條線往後延，但 MUST NOT 越過絕對上限；任一條到了，下一次操作與延續都被拒絕。期限一律在伺服器端判定。
+一段登入狀態 SHALL 在兩條限制內有效：從登入起算 90 天的絕對上限，以及連續 7 天沒有使用的閒置限制。延續成功 SHALL 讓閒置那條線往後延，但 MUST NOT 越過絕對上限；任一條到了，下一次操作與延續都被拒絕；因此失效的登入狀態，之後以同一張憑證再延續時 SHALL 仍回 `ACCOUNT_SESSION_EXPIRED`。期限到之前就已失效，或帳號已停用、刪除時，SHALL 回 `ACCOUNT_SESSION_INVALID`。期限一律在伺服器端判定。
 
 來源：規格 01-05 §登入狀態能撐多久 第 1–5 條、§卡控機制、§已確認決議 Q1、Q2、Q12；Scenario「達到絕對上限就要重新登入」「閒置超過限制就要重新登入」「持續使用會延長閒置那條線」「延長不會越過絕對上限」。
 
@@ -55,8 +55,14 @@
 #### Scenario: 延長不會越過絕對上限
 
 - **WHEN** 距絕對上限只剩一天，使用者延續成功
-- **THEN** 新發出的 `__Host-ls_at` 的到期時間不晚於登入起算滿 90 天的那一刻，`__Host-ls_rt` 與 `__Host-ls_csrf` 不晚於那一刻再加 30 天
+- **THEN** 新發出的 `__Host-ls_at` 與 `__Host-ls_csrf` 的到期時間不晚於登入起算滿 90 天的那一刻，`__Host-ls_rt` 不晚於那一刻再加 30 天
 - **AND** 滿 90 天之後以新發出的 `__Host-ls_rt` 送出延續，回覆 `401 ACCOUNT_SESSION_EXPIRED`
+
+#### Scenario: 兩個分頁同時發現逾時，兩邊都說已過期
+
+- **WHEN** 登入狀態閒置超過 7 天，同一台的兩個分頁帶著同一張 `__Host-ls_rt` 先後送出延續，後一個在前一個的回應清掉 cookie 之前就已送出
+- **THEN** 兩次都回覆 `401 ACCOUNT_SESSION_EXPIRED` 並清掉三個 cookie，兩個分頁的登入頁都顯示「登入已過期，請重新登入」
+- **AND** 這段登入狀態仍是失效的，失效時間與第一次延續之後相同，登出時間為空
 
 ### Requirement: 多個分頁同時延續不互相踢掉
 
