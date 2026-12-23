@@ -293,7 +293,7 @@ function viewOf({ team }: PublishedTask, states: string): string {
   return `&annotator_id=${team.annotators[0]!.id}&reviewer_id=${team.reviewer.id}${states}`;
 }
 
-test("[04-02-S171] [04-02-S172] 全部提交後返回清單，狀態都在: the last of her five, while others have theirs open", async ({
+test("[04-02-S171] 全部提交後返回清單，狀態都在: the last of her five, while others have theirs open", async ({
   browser,
   page,
 }) => {
