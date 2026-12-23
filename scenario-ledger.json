@@ -1067,9 +1067,7 @@
     {
       "id": "03-02-S01",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them.",
-      "status": "partial",
-      "issue": 1200
+      "note": "Both layers fully verify the Then; e2e owns it because the five steps and the sidebar's place are what the signed-in user sees after the real options read."
     },
     {
       "id": "03-02-S04",
@@ -1079,9 +1077,7 @@
     {
       "id": "03-02-S05",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them. Rewritten by a spec change (#1314): a file without records in the current source blocks the step, also built by #1200.",
-      "status": "partial",
-      "issue": 1200
+      "note": "Both layers fully verify the Then; e2e owns it because reaching step two, and a file without records in the current source holding it back, need real files read by the real Web Worker."
     },
     {
       "id": "03-02-S10",

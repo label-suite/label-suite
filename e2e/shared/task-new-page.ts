@@ -90,6 +90,38 @@ export function kindOf(page: Page, column: string): Locator {
   return classification(page).getByRole("combobox", { name: `${column} 的分類`, exact: true });
 }
 
+/** Fills step one with `files`, 分類 › 單一標籤 and 單一項目, and enters 「欄位分類」. */
+export async function reachClassification(
+  page: Page,
+  taskName: string,
+  ...files: UploadPayload[]
+): Promise<void> {
+  await nameField(page).fill(taskName);
+  await upload(page, ...files);
+  await page.getByRole("checkbox", { name: "分類" }).click();
+  await page.getByRole("radio", { name: "單一標籤" }).click();
+  await page.getByRole("radio", { name: "單一項目" }).click();
+  await action(page, "下一步").click();
+  await expect(page.getByRole("heading", { level: 2, name: "欄位分類" })).toBeFocused();
+}
+
+/** The button that shows `fileName` on 「欄位分類」, with what is still missing in it. */
+export function classificationFile(page: Page, fileName: string): Locator {
+  return page.getByTestId("classification-file").filter({ hasText: fileName });
+}
+
+/** The personal data review of `fileName`. */
+export function reviewOf(page: Page, fileName: string): Locator {
+  return classification(page).getByRole("region", { name: `個資審查：${fileName}`, exact: true });
+}
+
+/** Attaches the supporting document of the shown file's review. */
+export async function attachEvidence(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await page
+    .getByTestId("review-evidence-input")
+    .setInputFiles({ name, mimeType: "application/pdf", buffer });
+}
+
 /**
  * On 「欄位分類」: makes every column still open public and fills in every review
  * still empty, file by file; what a journey has chosen itself is kept.

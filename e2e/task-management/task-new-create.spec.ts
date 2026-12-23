@@ -8,6 +8,7 @@
  */
 import type { Locator, Page, Request } from "@playwright/test";
 
+import { lowContrast } from "../shared/contrast.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
 import { recordsUpload, type UploadPayload } from "../shared/fixtures/task-new-datasets.ts";
@@ -34,12 +35,18 @@ import {
   toLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
+import {
+  TAB_ID_KEY,
+  answerUnload,
+  browserStorage,
+  savedRecords,
+  saveHolds,
+} from "../shared/task-new-storage.ts";
 
 test.describe.configure({ timeout: 120_000 });
 
 const PDF = Buffer.from("%PDF-1.4\n% synthetic guideline\n");
 const CREATED = "任務建立成功，正在前往任務詳情…";
-const TAB_ID_KEY = "labelSuite.taskNew.tabId";
 
 type Viewport = typeof DESKTOP;
 
@@ -102,84 +109,6 @@ async function reachGuidelines(page: Page, samples = "7"): Promise<void> {
   await expect(group(page, "提供給標記員").getByText("guide.pdf")).toBeVisible();
 }
 
-/** Waits until the reload save, written 300 ms after the last change, holds `text`. */
-async function saveHolds(page: Page, text: string): Promise<void> {
-  await expect.poll(() => browserStorage(page)).toContain(text);
-}
-
-/** Every value of this tab's sessionStorage and of every IndexedDB store, as one text. */
-async function browserStorage(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const dump = (name: string) =>
-      new Promise<string[]>((resolve, reject) => {
-        const opening = indexedDB.open(name);
-        opening.onerror = () => {
-          reject(opening.error ?? new Error(`cannot open ${name}`));
-        };
-        opening.onsuccess = () => {
-          const db = opening.result;
-          const stores = Array.from(db.objectStoreNames);
-          if (stores.length === 0) {
-            db.close();
-            resolve([]);
-            return;
-          }
-          const transaction = db.transaction(stores, "readonly");
-          const values: string[] = [];
-          for (const store of stores) {
-            const all = transaction.objectStore(store).getAll();
-            all.onsuccess = () => {
-              values.push(JSON.stringify(all.result));
-            };
-          }
-          transaction.oncomplete = () => {
-            db.close();
-            resolve(values);
-          };
-          transaction.onerror = () => {
-            reject(transaction.error ?? new Error(`cannot read ${name}`));
-          };
-        };
-      });
-    const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
-    const contents = await Promise.all(
-      databases.flatMap((database) => (database.name === undefined ? [] : [dump(database.name)])),
-    );
-    return [JSON.stringify({ ...window.sessionStorage }), ...contents.flat()].join("\n");
-  });
-}
-
-/** How many records the reload database holds; 0 when it does not exist. */
-async function savedRecords(page: Page): Promise<number> {
-  return page.evaluate(async () => {
-    const databases = "databases" in indexedDB ? await indexedDB.databases() : [];
-    if (!databases.some((database) => database.name === "label-suite-task-new")) return 0;
-    return new Promise<number>((resolve, reject) => {
-      const opening = indexedDB.open("label-suite-task-new");
-      opening.onerror = () => {
-        reject(opening.error ?? new Error("cannot open"));
-      };
-      opening.onsuccess = () => {
-        const db = opening.result;
-        const stores = Array.from(db.objectStoreNames);
-        if (stores.length === 0) {
-          db.close();
-          resolve(0);
-          return;
-        }
-        const counting = db
-          .transaction(stores, "readonly")
-          .objectStore(stores[0] ?? "")
-          .count();
-        counting.onsuccess = () => {
-          db.close();
-          resolve(counting.result);
-        };
-      };
-    });
-  });
-}
-
 /** Records every create request the page sends. */
 function createRequests(page: Page): Request[] {
   const sent: Request[] = [];
@@ -189,69 +118,6 @@ function createRequests(page: Page): Request[] {
     }
   });
   return sent;
-}
-
-/** Answers every `beforeunload` question with continue and records that one was asked. */
-function answerUnload(page: Page): { asked: () => number } {
-  let asked = 0;
-  page.on("dialog", (dialog) => {
-    if (dialog.type() === "beforeunload") asked += 1;
-    void dialog.accept();
-  });
-  return { asked: () => asked };
-}
-
-/** The text elements of the main area whose contrast is under WCAG AA. */
-async function lowContrast(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const parse = (value: string): [number, number, number, number] | null => {
-      const match = /^rgba?\(([^)]+)\)$/.exec(value);
-      if (match === null) return null;
-      const parts = (match[1] ?? "")
-        .split(/[\s,/]+/)
-        .filter(Boolean)
-        .map(Number);
-      const [r = 0, g = 0, b = 0, a = 1] = parts;
-      return [r, g, b, a];
-    };
-    const luminance = ([r, g, b]: [number, number, number, number]) => {
-      const channel = (c: number) => {
-        const v = c / 255;
-        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-      };
-      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-    };
-    const background = (element: Element | null): [number, number, number, number] | null => {
-      for (let current = element; current !== null; current = current.parentElement) {
-        const color = parse(getComputedStyle(current).backgroundColor);
-        if (color === null) return null;
-        if (color[3] >= 1) return color;
-      }
-      return parse(getComputedStyle(document.body).backgroundColor);
-    };
-    const failures: string[] = [];
-    const main = document.querySelector("main") ?? document.body;
-    for (const element of Array.from(main.querySelectorAll<HTMLElement>("*"))) {
-      const ownText = Array.from(element.childNodes)
-        .filter((node) => node.nodeType === Node.TEXT_NODE)
-        .map((node) => node.textContent ?? "")
-        .join("")
-        .trim();
-      if (ownText === "" || element.closest("[aria-disabled='true'],:disabled") !== null) continue;
-      const style = getComputedStyle(element);
-      if (style.visibility === "hidden" || element.getClientRects().length === 0) continue;
-      const fg = parse(style.color);
-      const bg = background(element);
-      if (fg === null || bg === null) continue;
-      const [l1, l2] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
-      const ratio = ((l1 ?? 0) + 0.05) / ((l2 ?? 0) + 0.05);
-      const size = Number.parseFloat(style.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5))
-        failures.push(`${ownText.slice(0, 20)} ${ratio.toFixed(2)} ${element.tagName}`);
-    }
-    return failures;
-  });
 }
 
 test.describe("建立任務", () => {

@@ -78,7 +78,7 @@ test.describe("arriving", () => {
     await expect(stepItems(page).first()).toContainText("基本資料");
   });
 
-  test("[03-02-S01] 五個步驟依序顯示, with 任務管理 as the sidebar's place", async ({ page }) => {
+  test("五個步驟依序顯示, with 任務管理 as the sidebar's place", async ({ page }) => {
     await arrive(page);
 
     await expect(page.getByRole("heading", { level: 1, name: "新增任務" })).toBeVisible();
@@ -99,7 +99,7 @@ test.describe("arriving", () => {
 });
 
 test.describe("the first steps", () => {
-  test("[03-02-S04][03-02-S05] goes to the classification, on to the label settings and back with everything kept", async ({
+  test("[03-02-S04] goes to the classification, on to the label settings and back with everything kept", async ({
     page,
   }) => {
     await arrive(page);
