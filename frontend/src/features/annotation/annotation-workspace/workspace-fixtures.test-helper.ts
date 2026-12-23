@@ -15,6 +15,7 @@ import type {
   AnnotationWorkspaceItemData,
   AnnotationWorkspaceItemDataPageResponse,
   AnnotationWorkspaceOutputTypeData,
+  AnnotationWorkspacePrefillData,
   ItemFieldData,
 } from "@/api/generated/label-suite.schemas";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
@@ -84,6 +85,8 @@ export interface WorkspaceBackend {
   total: number | null;
   /** The content of an item, by the run's number. */
   fields: (n: number) => ItemFieldData[];
+  /** What an item starts with, by the run's number. */
+  prefills: (n: number) => AnnotationWorkspacePrefillData[];
   /** Every request so far. */
   asked: Asked[];
   /** How many requests of a kind, or of one item. */
@@ -170,6 +173,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     fields: (n) => [
       { name: "text", role: "input", format: "text", text: `CANARY-題目 ${String(n)}` },
     ],
+    prefills: () => [],
     asked: [],
     count: (part, id) =>
       backend.asked.filter((asked) => asked.part === part && (id === undefined || asked.id === id))
@@ -242,7 +246,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
           if (n === undefined) return troubleResponse("notFound");
           const body: AnnotationWorkspaceItemContentDataResponse = {
             ...ENVELOPE,
-            data: { datasetItemId: id, fields: backend.fields(n), prefills: [] },
+            data: { datasetItemId: id, fields: backend.fields(n), prefills: backend.prefills(n) },
           };
           return HttpResponse.json(body);
         });

@@ -1,17 +1,12 @@
-import { CircleAlert, Info } from "lucide-react";
 import { useId, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ItemFieldData } from "@/api/generated/label-suite.schemas";
 import { EvidenceBlock } from "@/components/sample-content/evidence-block";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 
 import { inputFields } from "./item-pair";
 import { FieldText, ItemTexts } from "./item-texts";
-import { QuestionSkeleton } from "./question-skeleton";
-import { WorkspaceLoadError } from "./workspace-load-error";
-import type { QuestionState } from "./workspace-model";
 
 const CARD = "min-w-0 p-(--space-lg) [overflow-wrap:anywhere]";
 
@@ -87,66 +82,5 @@ export function QuestionCard({
         <InputFields fields={input} itemNames={itemNames} titleRef={titleRef} />
       )}
     </Card>
-  );
-}
-
-/** Props of {@link QuestionArea}. */
-export interface QuestionAreaProps {
-  /** The question of the item in the address, or why it is not there. */
-  question: QuestionState;
-  /** The 「重試」 button, for the page that places the focus. */
-  retryRef?: Ref<HTMLButtonElement>;
-  /** 「原始文本」, for the page that places the focus. */
-  titleRef?: Ref<HTMLHeadingElement>;
-  /** The workspace itself is still being read, so nothing is said about it yet. */
-  opening?: boolean;
-}
-
-/**
- * The question and what stands under it (annotation-workspace-open ui-design
- * §中欄：題目). The card stays while its content is read or could not be. A
- * task without an output type has nothing to answer: one sentence stands in
- * the place of the card. The line that nothing can be answered yet is the
- * place where the answers go; #778 replaces it.
- */
-export function QuestionArea({ question, retryRef, titleRef, opening = false }: QuestionAreaProps) {
-  const { t } = useTranslation("annotationWorkspace");
-  if (question.kind === "incomplete") {
-    return (
-      <Alert variant="error" data-testid="ws-task-incomplete">
-        <CircleAlert aria-hidden="true" />
-        <AlertDescription>{t("question.incomplete")}</AlertDescription>
-      </Alert>
-    );
-  }
-  return (
-    <>
-      {question.kind === "ready" ? (
-        <QuestionCard fields={question.fields} titleRef={titleRef} />
-      ) : (
-        <Card
-          data-testid="ws-question-card"
-          aria-busy={question.kind === "loading" ? true : undefined}
-          className={CARD}
-        >
-          {question.kind === "loading" ? (
-            <QuestionSkeleton />
-          ) : (
-            <WorkspaceLoadError
-              title={t("question.loadError")}
-              onRetry={question.retry}
-              retrying={question.retrying}
-              retryRef={retryRef}
-            />
-          )}
-        </Card>
-      )}
-      {opening ? null : (
-        <Alert variant="info" role="note" data-testid="ws-read-only-note">
-          <Info aria-hidden="true" />
-          <AlertDescription>{t("question.readOnly")}</AlertDescription>
-        </Alert>
-      )}
-    </>
   );
 }

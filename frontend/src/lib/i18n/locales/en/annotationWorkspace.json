@@ -22,11 +22,25 @@
     "expandGuide": "Expand guidelines"
   },
   "answer": {
+    "limit": "You have selected the maximum of {{n}}. Remove one before adding another.",
+    "unscored": "Not scored yet",
+    "noEntities": "This item has no entities to connect. Select \"Unable to determine (Bypass)\".",
+    "notInTalk": "This item is marked on the conversation, which you can't do yet.",
     "unanswered": "Answer this item before submitting",
     "scoreRefused": "The prefilled score {{score}} is not within {{min}}–{{max}}. Score it again.",
     "spanOutside": "Item {{item}} “{{label}}” falls outside the text. Delete it and mark it again.",
     "spanOutsideNamed": "Item {{item}} “{{label}}” falls outside the text of “{{segment}}”. Delete it and mark it again.",
     "spanWithoutText": "Item {{item}} “{{label}}” refers to a text that does not exist. Delete it and mark it again."
+  },
+  "prefill": {
+    "mismatched": "Pre-annotations that do not match the task settings and were not loaded: {{n}}",
+    "pastEnd": "Pre-annotation ({{start}}–{{end}}) falls outside the text and was not loaded.",
+    "pastEndNamed": "Pre-annotation ({{start}}–{{end}}) in \"{{name}}\" falls outside the text and was not loaded.",
+    "overlap": "Pre-annotation ({{start}}–{{end}}) overlaps an earlier one and was not loaded.",
+    "invalidRange": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped.",
+    "invalidRangeNamed": "Pre-annotation offset ({{start}}, {{end}}) in \"{{name}}\" falls outside the text and was skipped.",
+    "missingSegment": "Pre-annotation offset ({{start}}, {{end}}) does not say which text it belongs to and was skipped.",
+    "unknownSegment": "Pre-annotation offset ({{start}}, {{end}}) refers to a text that does not exist and was skipped."
   },
   "question": {
     "input": "Text",
@@ -34,6 +48,7 @@
     "empty": "No content",
     "missingContent": "This item has no content in “{{field}}”, so it cannot be submitted. Tell the project leader.",
     "loadError": "Couldn't load this sample",
+    "notSaved": "You can try answering for now, but you can't save or submit yet. Moving to another sample, switching tabs or reloading the page clears it.",
     "readOnly": "For now you can only read the sample. You can't annotate it yet.",
     "incomplete": "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader."
   },

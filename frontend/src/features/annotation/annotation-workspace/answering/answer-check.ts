@@ -75,11 +75,15 @@ function isAnswered(value: AnswerValue): boolean {
   }
 }
 
-function scoreProblems(values: readonly (number | null)[], output: CheckedOutput): AnswerProblem[] {
-  return output.dimensions.flatMap(({ min, max }, index): AnswerProblem[] => {
-    const score = output.refusedScores[index] ?? null;
-    if (score === null || (values[index] ?? null) !== null) return [];
-    return [{ kind: "scoreRefused", score, min, max }];
+/** What is wrong with each dimension's score: a prefilled one out of range, until it is scored. */
+export function scoreProblems(
+  values: readonly (number | null)[],
+  { dimensions, refusedScores }: Pick<CheckedOutput, "dimensions" | "refusedScores">,
+): (AnswerProblem | null)[] {
+  return dimensions.map(({ min, max }, index) => {
+    const score = refusedScores[index] ?? null;
+    if (score === null || (values[index] ?? null) !== null) return null;
+    return { kind: "scoreRefused", score, min, max };
   });
 }
 
@@ -106,7 +110,7 @@ export function checkOutput(output: CheckedOutput): OutputCheck {
   const answered = isAnswered(value);
   const problems =
     value.kind === "scores"
-      ? scoreProblems(value.values, output)
+      ? scoreProblems(value.values, output).filter((problem) => problem !== null)
       : value.kind === "spans"
         ? spanProblems(value.spans, output)
         : [];

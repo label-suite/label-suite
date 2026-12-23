@@ -21,6 +21,8 @@ export interface OutputAnswer {
   bypassed: boolean;
   /** The prefilled scores out of range, by dimension; they count until that one is scored. */
   refusedScores: readonly (number | null)[];
+  /** What it started with; it never changes. */
+  start: PrefillStart;
 }
 
 /** The whole answer of an item, and the ways to change it. */
@@ -34,15 +36,17 @@ export interface ItemAnswer {
 }
 
 function begun({ key, start }: OutputStart): OutputAnswer {
-  return { key, value: start.value, bypassed: false, refusedScores: start.refusedScores };
+  const { value, refusedScores } = start;
+  return { key, value, bypassed: false, refusedScores, start };
 }
 
-function cleared({ key, start: { value, refusedScores } }: OutputStart): OutputAnswer {
+function cleared({ key, start }: OutputStart): OutputAnswer {
+  const { value, refusedScores } = start;
   const empty =
     value.kind === "scores"
       ? { ...value, values: value.values.map(() => null) }
       : emptyValue(value.kind, { dimensions: [] });
-  return { key, value: empty, bypassed: true, refusedScores: refusedScores.map(() => null) };
+  return { key, value: empty, bypassed: true, refusedScores: refusedScores.map(() => null), start };
 }
 
 /**
