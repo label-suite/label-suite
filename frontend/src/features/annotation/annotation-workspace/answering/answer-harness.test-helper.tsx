@@ -30,15 +30,25 @@ export function renderCard(
   { fields = [input("text", SENTENCE)], itemNames = [], prefills = [] }: CardOptions = {},
 ) {
   const held: { answer: ItemAnswer | null } = { answer: null };
+  const said: string[] = [];
   function Harness() {
     const item = answerItem(fields, itemNames);
     const answer = useItemAnswer(() => startsOf(outputs, item, prefills));
     held.answer = answer;
-    return <AnnotationCard outputs={outputs} item={item} answer={answer} />;
+    return (
+      <AnnotationCard
+        outputs={outputs}
+        item={item}
+        answer={answer}
+        announce={(sentence) => said.push(sentence)}
+      />
+    );
   }
   const view = render(<Harness />);
   return {
     ...view,
+    /** Every sentence for the status line so far. */
+    said: () => said,
     answer: (key: string) => {
       const found = held.answer?.outputs.find((each) => each.key === key);
       if (found === undefined) throw new Error(`no output ${key}`);

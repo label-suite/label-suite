@@ -18,6 +18,8 @@ export interface AnnotationCardProps {
   item: AnswerItem;
   /** The whole answer. */
   answer: ItemAnswer;
+  /** Takes a sentence for the status line. */
+  announce: (sentence: string) => void;
   /** The card, for who looks for its first title. */
   ref?: Ref<HTMLDivElement>;
 }
@@ -31,7 +33,7 @@ function showsInput(block: AnswerBlock): boolean {
  * for each output type, one below the other with room and no line between
  * them. There is no card when nothing can be answered for this item.
  */
-export function AnnotationCard({ outputs, item, answer, ref }: AnnotationCardProps) {
+export function AnnotationCard({ outputs, item, answer, announce, ref }: AnnotationCardProps) {
   const { t } = useTranslation("annotationWorkspace");
   if (!canAnswer(outputs, item)) return null;
   const blocks = blocksOf(outputs, item);
@@ -45,7 +47,7 @@ export function AnnotationCard({ outputs, item, answer, ref }: AnnotationCardPro
         sentences={mismatched === 0 ? [] : [t("prefill.mismatched", { n: countText(mismatched) })]}
       />
       {blocks.map((block) => {
-        const common = { item, answer, announced: block === first };
+        const common = { item, answer, announce, announced: block === first };
         return "relation" in block ? (
           <UnifiedBlock
             key={block.key}

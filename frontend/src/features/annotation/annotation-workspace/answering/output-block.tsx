@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  allowsOverlap,
   labelSettings,
   relationTypeSettings,
   snapSetting,
@@ -16,6 +17,7 @@ import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
 import { placedSpans, withPlaced } from "./answer-values";
 import { controlOf, isOpen } from "./output-controls";
 import { skippedText } from "./prefill-notes";
+import { useControlWords } from "./use-control-words";
 import type { ItemAnswer, OutputAnswer } from "./use-item-answer";
 
 /** What every block needs besides its output type. */
@@ -26,6 +28,8 @@ interface BlockProps {
   answer: ItemAnswer;
   /** Whether it is read out here that a side of a pair has no content. */
   announced: boolean;
+  /** Takes a sentence for the status line. */
+  announce: (sentence: string) => void;
 }
 
 /** An output type's own answer; every output type of the task has one. */
@@ -75,7 +79,8 @@ export interface OutputBlockProps extends BlockProps {
  * catalog shows it, its control and 「無法判定」. The name is the block's own in
  * any case, for who cannot see it.
  */
-export function OutputBlock({ output, item, answer, announced, questionShown }: OutputBlockProps) {
+export function OutputBlock(props: OutputBlockProps) {
+  const { output, item, answer, announced, announce, questionShown } = props;
   const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
   const id = useId();
   const { Control, disablesItself = false } = controlOf(output);
@@ -98,6 +103,7 @@ export function OutputBlock({ output, item, answer, announced, questionShown }: 
           }}
           questionShown={questionShown}
           announced={announced}
+          announce={announce}
           notes={<SkippedNotes answers={[own]} item={item} />}
         />
       </BypassRegion>
@@ -133,7 +139,9 @@ export interface UnifiedBlockProps extends BlockProps {
 }
 
 /** 「整合預覽」: the entities and the relations between them, two answers in one block. */
-export function UnifiedBlock({ entity, relation, item, answer, announced }: UnifiedBlockProps) {
+export function UnifiedBlock(props: UnifiedBlockProps) {
+  const { entity, relation, item, answer, announced, announce } = props;
+  const words = useControlWords(announce);
   const { i18n } = useTranslation("annotationWorkspace");
   const id = useId();
   const entities = answerOf(answer, entity);
@@ -147,6 +155,9 @@ export function UnifiedBlock({ entity, relation, item, answer, announced }: Unif
   });
   return (
     <EntityRelationControl
+      {...words}
+      touchSettle
+      refuseOverlap={!allowsOverlap(entity.fields, entity.settings)}
       framed={false}
       headingLevel={3}
       items={sourcesOf(item)}

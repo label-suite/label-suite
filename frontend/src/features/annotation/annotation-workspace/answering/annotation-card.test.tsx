@@ -3,7 +3,7 @@
  * §「無法判定」; annotation-answering ui-design §標記卡): one block for each
  * output type in the settings' order, with nothing between them but room.
  */
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -78,7 +78,7 @@ describe("區塊", () => {
 
     for (const pressed of within(card()).queryAllByRole("button", { pressed: true }))
       expect(pressed).not.toBeInTheDocument();
-    expect(within(card()).getByRole("textbox")).toHaveValue("");
+    expect(within(card()).getByRole("textbox", { name: "請輸入回答" })).toHaveValue("");
     expect(screen.queryAllByTestId("sequence-span")).toHaveLength(0);
     expect(screen.queryAllByTestId("relation-triple-row")).toHaveLength(0);
     expect(screen.queryAllByTestId("taxonomy-selected-path")).toHaveLength(0);
@@ -165,8 +165,32 @@ describe("自由文本", () => {
     expect(own.textContent).toMatch(/背景參考 \(Evidence\).*CANARY-背景.*台積電董事長/s);
     expect(headings()[0]).toBe("H3 背景參考 (Evidence)");
     const question = within(own).getAllByText(SENTENCE)[0];
-    const box = within(own).getByRole("textbox");
+    const box = within(own).getByRole("textbox", { name: "請輸入回答" });
     expect(question?.compareDocumentPosition(box)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("takes no more than the limit, says so, and writes large numbers with a comma", async () => {
+    const limited = { ...FREE_TEXT, settings: { ...FREE_TEXT.settings, max_length: 1000 } };
+    const { answer } = renderCard([limited], {
+      prefills: [{ outputType: limited.key, value: { shape: "label", value: "字".repeat(999) } }],
+    });
+    const box = within(card()).getByRole("textbox", { name: "請輸入回答" });
+
+    expect(card()).toHaveTextContent("999 / 1,000");
+    await userEvent.type(box, "😀呀");
+    expect(card()).toHaveTextContent("1,000 / 1,000");
+    expect(answer(limited.key).value).toEqual({ kind: "text", text: `${"字".repeat(999)}😀` });
+    expect(screen.getByText("已達字數上限 1,000 字")).toBeVisible();
+  });
+
+  it("writes only the count when there is no limit", () => {
+    const open = { ...FREE_TEXT, settings: { ...FREE_TEXT.settings, max_length: undefined } };
+    renderCard([open], {
+      prefills: [{ outputType: FREE_TEXT.key, value: { shape: "label", value: "很好😀" } }],
+    });
+
+    expect(within(card()).getByText("3")).toBeVisible();
+    expect(card()).not.toHaveTextContent("3 /");
   });
 
   it("does not repeat the question when entities are marked in it", () => {
@@ -266,7 +290,10 @@ describe("只有關係識別", () => {
     await press("刪除");
 
     expect(screen.queryAllByTestId("relation-triple-row")).toHaveLength(0);
-    expect(screen.getAllByTestId("sequence-span")).toHaveLength(2);
+    const places = screen
+      .getAllByTestId("sequence-span")
+      .map((mark) => mark.getAttribute("data-start"));
+    expect(new Set(places)).toEqual(new Set(["0", "6"]));
   });
 
   it("says above the text that there is nothing to connect, and keeps the builder", async () => {
@@ -319,7 +346,7 @@ describe("無法判定", () => {
     renderCard([FREE_TEXT]);
     await press(tick);
 
-    expect(within(card()).getByRole("textbox")).toBeDisabled();
+    expect(within(card()).getByRole("textbox", { name: "請輸入回答" })).toBeDisabled();
     expect(within(card()).getByText(SENTENCE).closest("[inert]")).toBeNull();
   });
 
@@ -337,6 +364,132 @@ describe("無法判定", () => {
     await press(`實體辨識：${tick}`);
     expect(answer(ENTITY.key)).toMatchObject({ bypassed: true, value: { spans: [] } });
     expect(within(card()).getByTestId("sequence-source-text").closest("[inert]")).not.toBeNull();
+  });
+});
+
+describe("工作區自己的句子", () => {
+  const overlap = "新圈選的範圍與既有標記相交：ORG「台積電」，請重新圈選";
+  const prefilled = (output: OutputType) => ({
+    prefills: [
+      {
+        outputType: output.key,
+        value: {
+          shape: "spans" as const,
+          value: [{ segment: null, start: 0, end: 3, label: "ORG" }],
+        },
+      },
+    ],
+  });
+
+  it.each([
+    ["序列標註", [SEQUENCE]],
+    ["實體辨識", [ENTITY]],
+    ["整合預覽", [ENTITY, RELATION]],
+  ] as [string, OutputType[]][])(
+    "refuses a crossing range in %s and names the mark",
+    (_name, outputs) => {
+      const [first] = outputs;
+      if (first === undefined) throw new Error("no output");
+      const { answer } = renderCard(outputs, prefilled(first));
+      dragSelect(within(card()).getByTestId("sequence-source-text"), 1, 5);
+
+      expect(within(card()).getByRole("alert")).toHaveTextContent(overlap);
+      expect(answer(first.key).value).toMatchObject({ spans: [{ start: 0, end: 3 }] });
+    },
+  );
+
+  it("takes a crossing entity where the task allows it", async () => {
+    const open = { ...ENTITY, settings: { ...ENTITY.settings, allow_overlapping: true } };
+    const { answer } = renderCard([open], prefilled(open));
+    dragSelect(within(card()).getByTestId("sequence-source-text"), 1, 5);
+    await press("PER");
+
+    expect(answer(open.key).value).toMatchObject({ spans: [{ start: 0 }, { start: 1 }] });
+    expect(within(card()).queryByRole("alert")).toBeNull();
+  });
+
+  it("says how to mark with the keyboard while the text has the focus, in both languages", async () => {
+    renderCard([SEQUENCE]);
+    act(() => {
+      within(card()).getByTestId("sequence-source-text").focus();
+    });
+    expect(
+      screen.getByText("用方向鍵移動，按住 Shift 選取，按 Enter 完成，按 Esc 取消。"),
+    ).toBeVisible();
+    await act(() => changeInterfaceLanguage("en"));
+    expect(
+      screen.getByText(
+        "Move with the arrow keys, hold Shift to select, press Enter to finish or Esc to cancel.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("deletes the triples of a deleted entity, says so, and tells it in one sentence", async () => {
+    const at = (text: string, start: number, end: number) => ({
+      text,
+      position: { segment: null, start, end },
+    });
+    const { answer, said } = renderCard([ENTITY, RELATION], {
+      prefills: [
+        ...prefilled(ENTITY).prefills,
+        {
+          outputType: RELATION.key,
+          value: {
+            shape: "triples",
+            value: [
+              {
+                first: at("台積電", 0, 3),
+                relation: { text: "r", position: null },
+                second: { text: "x", position: null },
+                relationType: null,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const [first] = within(card()).getAllByRole("button", { name: "刪除" });
+    if (first === undefined) throw new Error("nothing to delete");
+    await userEvent.click(first);
+
+    expect(answer(ENTITY.key).value).toMatchObject({ spans: [] });
+    expect(answer(RELATION.key).value).toMatchObject({ triples: [] });
+    expect(screen.getByText("已一併刪除用到它的 1 筆三元組")).toBeVisible();
+    expect(said()).toEqual(["已刪除 ORG「台積電」，共 0 筆；已一併刪除用到它的 1 筆三元組"]);
+  });
+
+  it("tells what was selected, added and deleted", async () => {
+    const { said } = renderCard([SEQUENCE]);
+    dragSelect(within(card()).getByTestId("sequence-source-text"), 0, 3);
+    await press("ORG");
+    await press("刪除");
+
+    expect(said()).toEqual([
+      "已選取「台積電」",
+      "已新增 ORG「台積電」，共 1 筆",
+      "已刪除 ORG「台積電」，共 0 筆",
+    ]);
+  });
+
+  it("does not add the same triple twice, and says that it is there", async () => {
+    const { answer, said } = renderCard([ENTITY, RELATION], prefilled(ENTITY));
+    const text = within(card()).getByTestId("sequence-source-text");
+    const fill = async () => {
+      dragSelect(text, 0, 3);
+      await press("E1/Arg1");
+      dragSelect(text, 3, 6);
+      await press("Relation");
+      dragSelect(text, 0, 3);
+      await press("E2/Arg2");
+      await press("新增");
+    };
+    await fill();
+    await fill();
+
+    expect(screen.getByText("這一筆已經在清單裡")).toBeVisible();
+    const { value } = answer(RELATION.key);
+    expect(value.kind === "triples" ? value.triples : []).toHaveLength(1);
+    expect(said()).toContain("已新增三元組，共 1 筆");
   });
 });
 

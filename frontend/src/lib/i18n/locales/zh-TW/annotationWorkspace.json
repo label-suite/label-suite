@@ -21,6 +21,14 @@
     "collapseGuide": "收合說明區",
     "expandGuide": "展開說明區"
   },
+  "announce": {
+    "selected": "已選取「{{text}}」",
+    "added": "已新增 {{label}}「{{text}}」，共 {{n}} 筆",
+    "deleted": "已刪除 {{label}}「{{text}}」，共 {{n}} 筆",
+    "tripleAdded": "已新增三元組，共 {{n}} 筆",
+    "tripleDeleted": "已刪除三元組，共 {{n}} 筆",
+    "both": "{{first}}；{{second}}"
+  },
   "answer": {
     "limit": "已達最多可選數量（{{n}}），請先移除一個再選",
     "unscored": "尚未評分",
@@ -30,7 +38,15 @@
     "scoreRefused": "預填的分數 {{score}} 不在 {{min}}–{{max}} 內，請重新評分",
     "spanOutside": "第 {{item}} 筆〈{{label}}〉的位置超出原始文本，請刪除後重標",
     "spanOutsideNamed": "第 {{item}} 筆〈{{label}}〉的位置超出〈{{segment}}〉的文字範圍，請刪除後重標",
-    "spanWithoutText": "第 {{item}} 筆〈{{label}}〉記的段落不存在，請刪除後重標"
+    "spanWithoutText": "第 {{item}} 筆〈{{label}}〉記的段落不存在，請刪除後重標",
+    "overlap": "新圈選的範圍與既有標記相交：{{list}}，請重新圈選",
+    "overlapItem": "{{label}}「{{text}}」",
+    "separator": "、",
+    "snapNotice": "此瀏覽器不支援詞界判定，圈選會停在放開滑鼠的位置，請自行對齊詞的起訖。",
+    "keyboardHelp": "用方向鍵移動，按住 Shift 選取，按 Enter 完成，按 Esc 取消。",
+    "duplicate": "這一筆已經在清單裡",
+    "cascade": "已一併刪除用到它的 {{n}} 筆三元組",
+    "textLimit": "已達字數上限 {{max}} 字"
   },
   "prefill": {
     "mismatched": "有 {{n}} 個預標記和任務設定不符，未帶入",

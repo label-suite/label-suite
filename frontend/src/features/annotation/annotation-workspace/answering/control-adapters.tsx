@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  allowsOverlap,
   dimensionSettings,
   instructionSettings,
   labelSettings,
@@ -35,6 +36,7 @@ import { problemText, scoreProblems } from "./answer-check";
 import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
 import { placedSpans, withPlaced, type AnswerTriple, type AnswerValue } from "./answer-values";
 import { rulesOf } from "./output-rules";
+import { useControlWords } from "./use-control-words";
 import type { OutputAnswer } from "./use-item-answer";
 
 /** Props of every control of the table. */
@@ -51,6 +53,8 @@ export interface AnswerControlProps {
   questionShown: boolean;
   /** Whether it is read out here that a side of a pair has no content. */
   announced: boolean;
+  /** Takes a sentence for the status line. */
+  announce: (sentence: string) => void;
   /** What is said under the text, such as the pre-annotations left out. */
   notes?: ReactNode;
 }
@@ -84,6 +88,7 @@ export function TreeAnswer({ output, answer: { value }, onChange }: AnswerContro
       limit={limit}
       limitMessage={t("answer.limit", { n: countText(limit) })}
       phoneSheet={false}
+      keepsFocus
       errors={[]}
       onToggle={(id) => {
         const next = selected.includes(id)
@@ -121,6 +126,9 @@ export function ScoreAnswer({ output, item, answer, onChange }: AnswerControlPro
 export function SequenceAnswer(props: AnswerControlProps) {
   const { output, item, answer, onChange, announced, notes } = props;
   const { i18n } = useTranslation("annotationWorkspace");
+  const { overlapMessage, snapNotice, keyboardSelect, onAnnounce } = useControlWords(
+    props.announce,
+  );
   const { value } = answer;
   if (value.kind !== "spans") return null;
   return (
@@ -134,6 +142,11 @@ export function SequenceAnswer(props: AnswerControlProps) {
       snap={snapSetting(output.fields, output.settings)}
       locale={i18n.language}
       headingLevel={3}
+      overlapMessage={overlapMessage}
+      snapNotice={snapNotice}
+      keyboardSelect={keyboardSelect}
+      touchSettle
+      onAnnounce={onAnnounce}
       omitted={<MissingContent fields={item.missing} announced={announced} />}
       notes={notes}
     />
@@ -144,6 +157,9 @@ export function SequenceAnswer(props: AnswerControlProps) {
 export function EntityAnswer(props: AnswerControlProps) {
   const { output, item, answer, onChange, announced, notes } = props;
   const { i18n } = useTranslation("annotationWorkspace");
+  const { overlapMessage, snapNotice, keyboardSelect, onAnnounce } = useControlWords(
+    props.announce,
+  );
   const { value } = answer;
   if (value.kind !== "spans") return null;
   return (
@@ -151,12 +167,18 @@ export function EntityAnswer(props: AnswerControlProps) {
       items={sourcesOf(item)}
       labels={labelSettings(output.fields, output.settings)}
       entities={placedSpans(value)}
+      refuseOverlap={!allowsOverlap(output.fields, output.settings)}
       onChange={(spans) => {
         onChange(withPlaced(value, spans));
       }}
       snap={snapSetting(output.fields, output.settings)}
       locale={i18n.language}
       headingLevel={3}
+      overlapMessage={overlapMessage}
+      snapNotice={snapNotice}
+      keyboardSelect={keyboardSelect}
+      touchSettle
+      onAnnounce={onAnnounce}
       omitted={<MissingContent fields={item.missing} announced={announced} />}
       notes={notes}
     />
@@ -177,12 +199,17 @@ function entitiesOf(triples: readonly AnswerTriple[]): TextSlot[] {
 export function RelationAnswer(props: AnswerControlProps) {
   const { output, item, answer, onChange, announced, notes } = props;
   const { t } = useTranslation("annotationWorkspace");
+  const { keyboardSelect, duplicateMessage, onAnnounce } = useControlWords(props.announce);
   if (answer.value.kind !== "triples" || answer.start.value.kind !== "triples") return null;
   const entities = entitiesOf(answer.start.value.triples);
   return (
     <RelationControl
       name={output.name}
       ruled={false}
+      keyboardSelect={keyboardSelect}
+      touchSettle
+      duplicateMessage={duplicateMessage}
+      onAnnounce={onAnnounce}
       items={sourcesOf(item)}
       entities={entities}
       types={relationTypeSettings(output.fields, output.settings)}
@@ -237,6 +264,10 @@ export function TextAnswer(props: AnswerControlProps) {
           onChange({ kind: "text", text });
         }}
         maxLength={limit > 0 ? limit : null}
+        limitMessage={t("answer.textLimit", { max: countText(limit) })}
+        counter={(count, max) =>
+          max === null ? countText(count) : `${countText(count)} / ${countText(max)}`
+        }
         disabled={answer.bypassed}
       />
     </div>

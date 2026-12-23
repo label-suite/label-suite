@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -66,6 +66,11 @@ export function ItemAnswering({
   const item = useMemo(() => answerItem(fields, itemNames), [fields, itemNames]);
   const answer = useItemAnswer(() => startsOf(outputs, item, prefills));
   const card = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState("");
+  const announce = useCallback((sentence: string) => {
+    // The same words again are read out only when the text changes.
+    setSaid((now) => (now === sentence ? `${sentence}\u00a0` : sentence));
+  }, []);
   useFirstTitle(card, titleRef);
   return (
     <>
@@ -81,7 +86,16 @@ export function ItemAnswering({
           {canAnswer(outputs, item) ? t("question.notSaved") : t("question.readOnly")}
         </AlertDescription>
       </Alert>
-      <AnnotationCard ref={card} outputs={outputs} item={item} answer={answer} />
+      <AnnotationCard
+        ref={card}
+        outputs={outputs}
+        item={item}
+        answer={answer}
+        announce={announce}
+      />
+      <p role="status" data-testid="ws-answer-status" className="sr-only">
+        {said}
+      </p>
     </>
   );
 }

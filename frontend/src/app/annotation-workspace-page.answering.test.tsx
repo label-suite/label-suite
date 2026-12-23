@@ -9,7 +9,10 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { dragSelect } from "@/components/answer-controls/answer-controls.test-helper";
+import {
+  dragSelect,
+  fingerSelects,
+} from "@/components/answer-controls/answer-controls.test-helper";
 import {
   itemData,
   itemsPageHandler,
@@ -327,7 +330,10 @@ describe("沒有任何寫入", () => {
     const kept = () => JSON.stringify([localStorage, sessionStorage]);
 
     await userEvent.click(choice("negative"));
-    await userEvent.type(within(card()).getByRole("textbox"), "CANARY-answer");
+    await userEvent.type(
+      within(card()).getByRole("textbox", { name: "請輸入回答" }),
+      "CANARY-answer",
+    );
     const [text] = within(card()).getAllByTestId("sequence-source-text");
     if (text === undefined) throw new Error("no text");
     dragSelect(text, 0, 3);
@@ -337,6 +343,48 @@ describe("沒有任何寫入", () => {
     expect(currentUrl()).toBe(url);
     expect(kept()).not.toMatch(/CANARY-answer|negative/);
     server.events.removeAllListeners();
+  });
+});
+
+describe("手指的選取還在時換筆", () => {
+  it("cancels the count, and takes neither the selection nor a mark to the next item", async () => {
+    backend.outputTypes = [ENTITY];
+    backend.prefills = () => [];
+    backend.fields = (n) => [input("text", `台積電董事長第 ${String(n)} 句`)];
+    await open();
+    const text = within(card()).getByTestId("sequence-source-text");
+    await userEvent.click(choice("ORG"));
+    fingerSelects(text, 0, 3);
+    await press("下一筆");
+    await waitFor(() => {
+      expect(within(card()).getByTestId("sequence-source-text")).toHaveTextContent("第 2 句");
+    });
+    // Longer than a selection has to rest until it counts.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
+
+    expect(screen.queryAllByTestId("sequence-span")).toHaveLength(0);
+    expect(within(card()).queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    await press("上一筆");
+    await waitFor(() => {
+      expect(within(card()).getByTestId("sequence-source-text")).toHaveTextContent("第 1 句");
+    });
+    expect(screen.queryAllByTestId("sequence-span")).toHaveLength(0);
+  });
+});
+
+describe("朗讀", () => {
+  it("tells what was marked in a line of its own, apart from the place in the list", async () => {
+    backend.outputTypes = [ENTITY];
+    backend.prefills = () => [];
+    backend.fields = () => [input("text", "台積電董事長")];
+    await open();
+    await userEvent.click(choice("ORG"));
+    dragSelect(within(card()).getByTestId("sequence-source-text"), 0, 3);
+
+    expect(screen.getByTestId("ws-answer-status")).toHaveTextContent(
+      "已新增 ORG「台積電」，共 1 筆",
+    );
+    expect(screen.getByTestId("ws-status")).toHaveTextContent(/^$/);
   });
 });
 
