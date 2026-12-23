@@ -2,7 +2,8 @@
 
 ``task_membership.updated_at`` says when the status of a role last changed, and whether a
 submitted answer may still be changed is decided by it. So writing down that an annotator worked
-moves only ``last_activity_at`` of the one row it is about.
+moves only ``last_activity_at`` of the one row it is about, and what is read for that decision are
+the account's other roles in the task.
 """
 
 import asyncio
@@ -14,8 +15,10 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.permissions import TaskRole
+from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.models import MembershipStatus, Task, TaskMembership
-from app.modules.task.repository import AnnotationWorkRepository
+from app.modules.task.repository import AnnotationWorkRepository, TaskMembershipRepository
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.task_lock import WAIT_SECONDS, held_task, until_one_waits
@@ -115,3 +118,83 @@ async def test_a_task_archived_while_the_row_is_awaited_is_noticed(
 
     assert touched is None
     assert await _rows(account_db) == before
+
+
+@pytest.mark.parametrize("lock", [False, True])
+async def test_the_other_roles_are_those_of_this_account_in_this_task(
+    account_db: AsyncSession, lock: bool
+) -> None:
+    """In the order of the ids, so that two who lock several of them never wait for each other."""
+    ann = await add_user(account_db, email="ann@example.com", name="Ann")
+    ben = await add_user(account_db, email="ben@example.com", name="Ben")
+    task = await add_task(account_db, created_by=ann.id)
+    other_task = await add_task(account_db, created_by=ann.id)
+    roles: list[tuple[TaskRole, MembershipStatus]] = [
+        ("reviewer", "removed"),
+        ("reviewer", "disabled"),
+        ("project_leader", "active"),
+    ]
+    expected = [
+        await add_membership(
+            account_db,
+            task_id=task.id,
+            user_id=ann.id,
+            task_role=role,
+            membership_status=status,
+        )
+        for role, status in roles
+    ]
+    await add_membership(account_db, task_id=task.id, user_id=ann.id, task_role="annotator")
+    await add_membership(account_db, task_id=task.id, user_id=ben.id, task_role="reviewer")
+    await add_membership(account_db, task_id=other_task.id, user_id=ann.id, task_role="reviewer")
+
+    found = await TaskMembershipRepository(account_db).other_roles(task.id, ann.id, lock=lock)
+
+    assert found == [
+        OtherRole(each.membership_status, each.updated_at)
+        for each in sorted(expected, key=lambda each: each.id.hex)
+    ]
+
+
+async def test_an_invitation_is_no_other_role(account_db: AsyncSession) -> None:
+    ann = await add_user(account_db, email="ann@example.com", name="Ann")
+    task = await add_task(account_db, created_by=ann.id)
+    await add_membership(
+        account_db,
+        task_id=task.id,
+        user_id=ann.id,
+        task_role="reviewer",
+        membership_status="invited",
+    )
+
+    assert await TaskMembershipRepository(account_db).other_roles(task.id, ann.id, lock=False) == []
+
+
+async def test_a_locked_role_is_read_as_it_is_after_the_wait(
+    account_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """Scenario: 停用角色與送出同時發生. What was read before the wait would be out of date."""
+    ann = await add_user(account_db, email="ann@example.com", name="Ann")
+    task = await add_task(account_db, created_by=ann.id)
+    role = await add_membership(account_db, task_id=task.id, user_id=ann.id, task_role="reviewer")
+    disabling = (
+        update(TaskMembership)
+        .where(TaskMembership.id == role.id)
+        .values(membership_status="disabled", updated_at=AT)
+    )
+    task_id, user_id = task.id, ann.id
+
+    async def read() -> list[OtherRole]:
+        async with AsyncSession(migrated_engine) as session:
+            await AnnotationWorkRepository(session).touch_membership(
+                task_id, user_id, "annotator", AT
+            )
+            return await TaskMembershipRepository(session).other_roles(task_id, user_id, lock=True)
+
+    async with held_task(migrated_engine, disabling):
+        reading = asyncio.create_task(read())
+        if migrated_engine.dialect.name != "sqlite":
+            await until_one_waits(migrated_engine)
+    found = await asyncio.wait_for(reading, WAIT_SECONDS)
+
+    assert found == [OtherRole("disabled", AT)]
