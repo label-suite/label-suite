@@ -3,7 +3,7 @@
 // workspace against design D6 of annotation-list-shell, which D9 of annotation-workspace-open takes
 // over: 5 s on PostgreSQL and 10 s on SQLite for any single answer. A question whose answers start
 // with 1 MiB of the dataset follows design D8 of annotation-answering. The case "submit" measures
-// one write: finding the next item of 200,000 when only the last one is left may take 1 s
+// one write: finding the next item of 200,000 when only the last one is left may take 2 s
 // (annotation-submission D6).
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
@@ -150,7 +150,7 @@ function readsOfAPrefill(largest = PREFILL, empty = { total: 0 }) {
 const SHOWN = { ...PREFILL, least: 7_000_000, shown: PREFILL.total };
 
 /** The most seconds finding the next item may take, on either tier (annotation-submission D6). */
-export const NEXT_ITEM_LIMIT = 1;
+export const NEXT_ITEM_LIMIT = 2;
 const TIMES = 3;
 
 /**

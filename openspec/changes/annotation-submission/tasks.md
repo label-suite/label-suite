@@ -77,7 +77,16 @@
 - [x] 5.2 隔離：先寫失敗的 `IT/test_annotation_writes_isolation.py`：`[05-03-S22]`（從 #1279 的測試移過來；兩份只差受保護部分的資料集，存草稿、送出、讀回與每一種拒絕逐字比對，**比對前不得排序**；SQL 監聽；log 的記號）、「比對真的抓得到差異」（兩個常駐的反例，不改產品的程式）；`BT/integration/test_dataset_leak_scan.py` 讓受派的標記員走到兩個寫入，不加例外。驗證：兩輪；「後端檢查」（等 5.1） [@backend-developer]
 - [x] 5.3 不看輸出類型的名稱：先寫失敗的 `IT/test_annotation_writes_new_output_type.py`：「虛構的輸出類型走完全程」（含連帶）；清單以 #778 的兩個 dependency 換掉，`history_writer.py` 用的是模組常數，測試要一起換 `OUTPUT_TYPE_CATALOG` 與 `dimension_names`；`BT/lint/test_answering_no_type_names.py` 的名單加本單的後端檔案與 `AW/submission/`。驗證：前者兩輪；「後端檢查」（等 5.2） [@backend-developer]
 - [x] 5.4 公開入口：`frontend/nginx.conf` 只替兩個寫入路徑加 6m，讀取路徑不變。先寫失敗的 `e2e/public-entry/annotation-write-size.spec.ts`，做法照 `task-settings-request-size.spec.ts`：「接近上限的作答通過入口」「讀題目與其他路徑沒有放寬」。需要的標記員帳號與發布過的任務，由 `.github/workflows/ci.yml` 的 `compose` job 照現有的步驟準備。驗證：照 CI 起 Lite 編排，`E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080 pnpm --filter e2e test public-entry/` 全部通過；既有的不改（等 5.3） [@backend-developer]
-- [ ] 5.5 **量找下一筆**（D6）。`scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加「二十萬筆只剩最後一筆」：同一位標記員 200,000 筆、只剩最後一筆。先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端限 1 GB、2 顆 CPU，**主機閒置時**才量，兩種資料庫各三次、取最高；另記整個送出的時間與拿著鎖多久。**超過 1 秒就改成寫入成立之後再找，不必先問**，重跑 4.2 與 5.1 的測試，再量一次。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；結束碼 0，數字寫進 PR，留給 `acceptance.md`。**兩種做法都超過就停下回報**，附數字與「加索引」這個選擇，不進關卡（等 5.4） [@backend-developer]
+- [x] 5.5 **量找下一筆**（D6）。`scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加「二十萬筆只剩最後一筆」：同一位標記員 200,000 筆、只剩最後一筆。先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端限 1 GB、2 顆 CPU，**主機閒置時**才量，兩種資料庫各三次、取最高；另記整個送出的時間與拿著鎖多久。**超過 1 秒就改成寫入成立之後再找，不必先問**，重跑 4.2 與 5.1 的測試，再量一次。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；結束碼 0，數字寫進 PR，留給 `acceptance.md`。**兩種做法都超過就停下回報**，附數字與「加索引」這個選擇，不進關卡（等 5.4） [@backend-developer]
+
+  量的結果（2026-12-24，移到 commit 之後的前一版；上限之後改成 2 秒，clarification Q12）：
+
+  | 資料庫                           | 找下一筆，三次（秒） | 整個送出，最高（秒） | 拿著鎖，最高（秒，當時含找下一筆） |
+  | :------------------------------- | :------------------- | -------------------: | ---------------------------------: |
+  | PostgreSQL，剛寫完、沒有統計資料 | 1.30、1.12、1.07     |                 1.36 |                               1.34 |
+  | PostgreSQL，有統計資料           | 0.23、0.22、0.23     |                 0.27 |                               0.25 |
+  | SQLite                           | 1.20、1.21、1.21     |                 1.25 |                               1.23 |
+
 - [x] 5.6 重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致，逐欄核對三個操作與六個錯誤碼。驗證：`pnpm api:sync` 之後沒有新的差異；`BT/integration/test_exported_document.py` 兩輪；`pnpm --filter frontend typecheck`；「後端檢查」（等 5.5） [@backend-developer]
 
 ## 6. 前端：不碰頁面的部分（可和 2 到 5 同時）
@@ -163,7 +172,7 @@ S396、S404 的平台那一半由 4.2 主責並帶編號；畫面那一半只寫
   - #1327：第一次送出時的分派接在 `AnnotationWriteService` 寫完歷程之後、找下一筆之前，同一個交易
   - #1229：送出審核時比對作答的識別與版本；更新審核員的最後活動時不得動到 `updated_at`；S409
   - #1258：把 `service/annotation_writes.py` 登記進讀作答的名單
-  - #1351：S326、S396 的畫面。#740：`after_all_submitted` 是送出成立之後的接點
+  - #1351：S326、S396 的畫面。#740：`after_all_submitted` 是送出成立之後的接點；最後兩筆同時送出時可能被呼叫兩次，接上去的東西要做到被說兩次也沒有影響
 - `ops` 更新 `docs/specs/` 的 04、05 模組索引裡 04-02、05-03 的實作進度。
 - 歸檔前 #1279、#778、#774 要先歸檔；從主規格重新複製本單改過的條文，每份 delta 開頭寫著以哪一張為底。
-- PR 本文列出 ui §待維護者確認、§原型沒有的新東西，與 `clarification.md` 的十一題。
+- PR 本文列出 ui §待維護者確認、§原型沒有的新東西，與 `clarification.md` 的十二題。

@@ -2,7 +2,8 @@
 
 ``after_all_submitted`` is the place for #740 to tell somebody. It is called after the commit and
 never for a submission that only changed an answer; what goes wrong in it must not reach the
-annotator, whose answer is stored by then.
+annotator, whose answer is stored by then. It can be called twice when the last two items are
+submitted at the same moment, so whatever hangs on it has to be harmless when it is told twice.
 """
 
 import logging

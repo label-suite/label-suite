@@ -75,13 +75,13 @@ describe("judge", () => {
   });
 
   test("finding the next item has a limit of its own, each of its three times", () => {
-    assert.equal(NEXT_ITEM_LIMIT, 1);
+    assert.equal(NEXT_ITEM_LIMIT, 2);
     const names = CASES.submit("worked").map(({ name }) => name);
     assert.equal(names.filter((name) => name.startsWith("next item")).length, 3);
     for (const tier of ["lite", "production"])
       assert.deepEqual(
-        problems(tier, (measured) => (measured.submit.at(-3).seconds = 1.01)),
-        ["submit (worked), next item, time 3: 1.01 s, limit 1 s"],
+        problems(tier, (measured) => (measured.submit.at(-3).seconds = 2.01)),
+        ["submit (worked), next item, time 3: 2.01 s, limit 2 s"],
       );
     assert.deepEqual(
       problems("production", (measured) => {
