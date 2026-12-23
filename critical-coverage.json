@@ -95,6 +95,7 @@
         "frontend/src/features/annotation/annotation-workspace/answering/read-prefill.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/apply-result.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/check-sent-answer.ts",
+        "frontend/src/features/annotation/annotation-workspace/submission/entry-faults.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/send-answer.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/sent-answer.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/use-answer-writes.ts",

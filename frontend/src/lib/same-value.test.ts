@@ -13,3 +13,16 @@ it("counts the order of a list, and tells an empty list from none", () => {
   expect(sameValue([], null)).toBe(false);
   expect(sameValue([], {})).toBe(false);
 });
+
+it("does not look into what is the very same object", () => {
+  const unreadable = new Proxy(
+    {},
+    {
+      ownKeys: () => {
+        throw new Error("looked into it");
+      },
+    },
+  );
+
+  expect(sameValue({ a: unreadable }, { a: unreadable })).toBe(true);
+});
