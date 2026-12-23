@@ -4224,6 +4224,12 @@
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
     },
     {
+      "id": "05-03-S77",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1325); no test yet. #1200 changes the import checks, which decide which test records count as unanswered."
+    },
+    {
       "id": "02-01-S46",
       "status": "moved",
       "issue": 736,
