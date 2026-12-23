@@ -12,7 +12,7 @@ import type { TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { recordsUpload, type UploadPayload } from "../shared/fixtures/task-new-datasets.ts";
-import { member } from "../shared/task-list-page.ts";
+import { member, toast } from "../shared/task-list-page.ts";
 import {
   NEW_PATH,
   action,
@@ -326,6 +326,9 @@ test.describe("登出或換人", () => {
     answerUnload(page);
     await page.reload();
 
+    await expect(toast(page)).toHaveText(
+      "已改用另一個帳號登入。上一個帳號還沒送出的內容已經清掉。",
+    );
     await expect(nameField(page)).toHaveValue("");
     await expect(fileRows(page)).toHaveCount(0);
     await expect(page.getByText("a.json")).toHaveCount(0);
