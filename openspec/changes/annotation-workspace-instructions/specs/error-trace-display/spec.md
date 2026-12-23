@@ -1,5 +1,7 @@
 # Spec Delta
 
+<!-- 以主規格為底；#778 與 #1317 都沒有改這兩條。被取代的那一條，它的 Scenario 留在新的一條裡。2026-12-24 比過。 -->
+
 ## MODIFIED Requirements
 
 ### Requirement: 只有通用錯誤說明附上追蹤碼

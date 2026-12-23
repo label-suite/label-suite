@@ -1,6 +1,6 @@
 # UI Design
 
-change `annotation-workspace-instructions`（issue #1280）的畫面設計：在標記工作區看說明檔案，以及任務要求時進場先讀說明。它接在 #1279（change `annotation-workspace-open`）之後：右欄、手機抽屜、任務名稱與「操作指引」都已經在那一份，這裡只寫多出來的。審核員的兩組說明是 #1228。
+change `annotation-workspace-instructions`（issue #1280）的畫面設計：在標記工作區看說明檔案，以及任務要求時進場先讀說明。它接在 #1279（change `annotation-workspace-open`，已歸檔）、#778（作答）與 #1317（儲存與送出）之後：右欄、手機抽屜、任務名稱與「操作指引」都已經在那一份，這裡只寫多出來的。審核員的兩組說明是 #1228。
 
 依據：
 
@@ -44,10 +44,11 @@ change `annotation-workspace-instructions`（issue #1280）的畫面設計：在
 `AW` 代表 `frontend/src/features/annotation/annotation-workspace/`，`MD` 代表 `frontend/src/features/annotation/markdown/`，`UI` 代表 `frontend/src/components/ui/`，`C` 代表 `frontend/src/components/`。
 
 ```text
-AnnotationWorkspaceView（#1279）
+AnnotationWorkspaceView（#1279）                      只掛上下面的 GuidelineLayer；它已經 273 行，上限 300
 ├─ GuidelineColumn、GuidelineDrawer（#1279）
 │  ├─ TaskGuide（#1279）           不改
 │  └─ GuidelineFileList            設計系統無；新建，放 AW/guideline-file-list.tsx（清單與每一列）
+├─ GuidelineLayer          設計系統無；新建，放 AW/guideline-layer.tsx，拿著哪一份開著，畫下面兩個視窗
 ├─ GuidelinePreviewDialog          modal.md：沿用 UI/dialog.tsx（lg）；新建，放 AW/guideline-preview-dialog.tsx（三種內容同一個視窗）
 │  ├─ MarkdownDocument             設計系統無；新建，放 MD/markdown-document.tsx
 │  ├─ 載入中                       skeleton.md：沿用 UI/skeleton.tsx
@@ -58,21 +59,24 @@ AnnotationWorkspaceView（#1279）
    ├─ 「重試」                     button.md：沿用 UI/button.tsx（neutral-outline、sm）
    ├─ 「返回標記清單」             button.md：沿用 UI/button.tsx（outline、md），是連結
    └─ 「我已閱讀，開始標記」       button.md：沿用 UI/button.tsx（cta、md，loading）
-檔案打不開的通知                   toast.md：沿用外殼的通知（features/app-shell 的 showToast）
+檔案打不開的通知 toast.md：沿用 AW/workspace-notice.ts（#1317），在上方置中
 ```
 
 不是元件的檔案：
 
-| 檔案                                        | 異動                                                                                                                                                                                     |
-| :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MD/heading-anchors.ts`                     | 新建，純函式。由標題文字推導錨點，見[§標題的錨點](#標題的錨點)                                                                                                                           |
-| `MD/markdown-address.ts`                    | 新建，純函式。一個位址是「可用」「其他網站」或「不接受」                                                                                                                                 |
-| `AW/use-guideline-file.ts`                  | 新建。讀一個檔案，折成載入中、內容、打不開；預覽與彈窗用同一個                                                                                                                           |
-| `AW/use-guideline-gate.ts`                  | 新建。要不要顯示彈窗、內容齊了沒有、記下確認                                                                                                                                             |
-| `AW/annotation-workspace-cache.ts`（#1279） | 修改。說明檔案一起清掉                                                                                                                                                                   |
-| `frontend/src/api/mutator.ts`               | 修改。`blob` 收哪些類型由呼叫端宣告，只有讀說明檔案的操作加收 `text/markdown`；加選項 `headersOnly`，收到 `200` 與 `application/pdf` 就中止，不讀本文（`api-contract.md` §打開一份 PDF） |
-| `frontend/src/styles/theme.css`             | 修改。對照層加 `--file-markdown`，指到既有的 `--color-file-markdown`；不改 token                                                                                                         |
-| 套件                                        | 以 `pnpm add` 新增 `react-markdown` 與 `remark-gfm`，第一次用到才載入（Q1）                                                                                                              |
+| 檔案                                                    | 異動                                                                                                                                                                                     |
+| :------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MD/heading-anchors.ts`                                 | 新建，純函式。由標題文字推導錨點，見[§標題的錨點](#標題的錨點)                                                                                                                           |
+| `MD/markdown-address.ts`                                | 新建，純函式。一個位址是「可用」「其他網站」或「不接受」                                                                                                                                 |
+| `AW/use-guideline-file.ts`                              | 新建。讀一個檔案，折成載入中、內容、打不開；預覽與彈窗用同一個                                                                                                                           |
+| `AW/use-guideline-gate.ts`                              | 新建。要不要顯示彈窗、內容齊了沒有、記下確認                                                                                                                                             |
+| `AW/annotation-workspace-cache.ts`（#1279）             | 修改。加說明檔案的鍵，開頭和其他讀取相同，所以失去角色、關頁籤與換帳號時既有的函式就會一起清掉；另加「換了版本就丟掉舊的檔案」與「把每一種語言的外框寫成已確認」                         |
+| `AW/workspace-model.ts`、`workspace-screen.ts`（#1279） | 修改。`OpenWorkspace` 多三個欄位，與「重讀外框」的方法（走 `workspace-course.ts` 既有的那一條）                                                                                          |
+| `AW/use-sample-shortcuts.ts`（#1279、#1317）            | 不改。它看到開著的視窗就只攔下，四個鍵都一樣；本單只加測試                                                                                                                               |
+| `AW/submission/use-lead-time.ts`（#1317）               | 修改。彈窗還沒按下確認時不計時                                                                                                                                                           |
+| `frontend/src/api/mutator.ts`                           | 修改。`blob` 收哪些類型由呼叫端宣告，只有讀說明檔案的操作加收 `text/markdown`；加選項 `headersOnly`，收到 `200` 與 `application/pdf` 就中止，不讀本文（`api-contract.md` §打開一份 PDF） |
+| `frontend/src/styles/theme.css`                         | 修改。對照層加 `--file-markdown`，指到既有的 `--color-file-markdown`；不改 token                                                                                                         |
+| 套件                                                    | 以 `pnpm add` 新增 `react-markdown` 與 `remark-gfm`，第一次用到才載入（Q1）                                                                                                              |
 
 覆蓋率清單 `answer-isolation` 的前端檔案加 `AW/use-guideline-file.ts`：失去角色之後，讀好的說明檔案不再顯示。
 
@@ -104,7 +108,7 @@ AnnotationWorkspaceView（#1279）
 
 - 右欄、抽屜與彈窗是同一份資料，切換語言不重讀檔案；換筆不影響任何一塊（S34、S43）
 - **開檔案或按確認得到 `404`**：先重讀外框。外框也是 `404` → 失去角色，預覽與彈窗關掉，照 #1279 換成「找不到這個任務」；`guidelineId` 換了 → 內容換成新的那一版；都沒變 → 那個檔案真的不見了
-- 不另設 store。哪一個預覽開著是 `AnnotationWorkspaceView` 的 state
+- 不另設 store。哪一個預覽開著是 `GuidelineLayer` 的 state
 
 ## 各區塊
 
@@ -134,7 +138,7 @@ AnnotationWorkspaceView（#1279）
 ### 檔案打不開
 
 - 通知的字永遠是規格的同一句：`無法開啟「{檔名}」。標記可以照常進行。` 錯誤色，不自動消失，由他自己關
-- 有追蹤碼時，下方是全站共用的那一行（`C/trace-id-line.tsx`，Q4）；斷線、沒有回應時沒有那一行。`showToast` 現在就收 `traceId`，外殼的 `C/app-shell/shell-main.tsx` 已經用 `TraceIdLine` 畫它，**兩個檔案都不必改**
+- 有追蹤碼時，下方是全站共用的那一行（`C/trace-id-line.tsx`，Q4）；斷線、沒有回應時沒有那一行。`showToast` 現在就收 `traceId`，外殼的 `C/app-shell/shell-main.tsx` 已經用 `TraceIdLine` 畫它；上方置中由 #1317 加，本單**都不必改**
 - **不認得的類型**（`application/octet-stream`）：那一列照常列出，點了不送請求、不開視窗，直接顯示同一句，沒有追蹤碼那一行
 - 換筆、讀題目與其他檔案都照常。再點一次就再試一次
 
@@ -198,7 +202,8 @@ AnnotationWorkspaceView（#1279）
 
 - 打開時焦點在「我已閱讀，開始標記」（S63）；內容框可以用鍵盤聚焦與捲動，`Tab` 不會跑出彈窗
 - `Esc` 與點背景都不關，焦點不動（S61）。沒有關閉鈕
-- 後面的工作區不能操作，上一筆、下一筆的快捷鍵只攔下、不換筆（同 #1279）
+- 後面的工作區不能操作：作答控制項、「儲存草稿」「送出標記」點不到，`Tab` 也走不到；四個快捷鍵只攔下，不換筆、不存、不送
+- 讀說明的時間不算作答，按下確認之後才開始計
 - **按確認**：按鈕顯示送出中，不能再按；記下之後彈窗關掉，焦點到 h1（只給讀螢幕的那一個）。沒記下就留著彈窗，內容框下方寫 N4，有追蹤碼時加上那一行，按鈕恢復，焦點留在按鈕上
 - **換了版本**：`404` 之後重讀到新的 `guidelineId`，內容換成新的，捲回最上面，寫一句 N5，再按一次才算
 - **返回標記清單**：和麵包屑第 2 層同一個連結，帶著篩選；不記下確認。工作區的頁籤還在，切回來彈窗照樣在（S62）
@@ -231,7 +236,7 @@ AnnotationWorkspaceView（#1279）
 | 彈窗按鈕                     | 我已閱讀，開始標記；返回標記清單                | I've read it, start annotating；Back to annotation list        | §指引閘門 第 3 條；英文原型 |
 | 新分頁的提示、重試、沒有內容 | 沿用任務詳情、#773 與 #1279 已有的字            | 同左                                                           | —                           |
 
-自己補的：
+規劃時補的，已由 #1307 逐字寫進規格：
 
 | 編號 | 位置                           | 中文                                               | 英文                                                                         |
 | :--- | :----------------------------- | :------------------------------------------------- | :--------------------------------------------------------------------------- |
@@ -256,7 +261,7 @@ AnnotationWorkspaceView（#1279）
 | 進場彈窗   | 1440、768 | `#modal-guideline-gate`                 | 已載入   | 寬 520px、置中，沒有關閉鈕。內容在自己的框裡捲，兩顆按鈕一直看得到、靠右同一列。原型 `.btn-cta` → `cta` 變體，底 `--color-cta`；`.btn-secondary` → `outline` 變體，底 `--color-white` | 內容框同 Markdown；檔名小標 12px、700、下緣 1px；按鈕 14px、600、10px 20px                               | E1、E4、W2 |
 | 進場彈窗   | 390、375  | 同上                                    | 已載入   | 寬 358px，不超出畫面。按鈕放不下時換行、靠右，字不折斷                                                                                                                                | 按鈕寬 128 與 169px                                                                                      | E4         |
 | 進場彈窗   | 1440、390 | 同上                                    | 剛打開   | 焦點在「我已閱讀，開始標記」；按 `Esc`、點背景都還在                                                                                                                                  | 無                                                                                                       | 無         |
-| 檔案打不開 | 1440、390 | `&sim_state=guideline_broken`           | 打不開   | 沒有視窗；一則錯誤通知，有檔名，下方是追蹤碼那一行與「複製」，不自動消失。焦點在那一列                                                                                                | `--color-error` 組；原型在畫面上方                                                                       | W3         |
+| 檔案打不開 | 1440、390 | `&sim_state=guideline_broken`           | 打不開   | 沒有視窗；一則錯誤通知，有檔名，下方是追蹤碼那一行與「複製」，不自動消失，在畫面上方置中，不蓋住操作列。焦點在那一列                                                                  | `--color-error` 組；原型在畫面上方                                                                       | 無         |
 
 ### selector 對照
 
@@ -275,13 +280,12 @@ AnnotationWorkspaceView（#1279）
 
 ### 待維護者確認
 
-都由主 session 依維護者 2026-12-22 的授權決定（Q6），等維護者覆核，不擋合併。補寫的字 N1–N6 合併後一起列給維護者看。
+都由主 session 依維護者 2026-12-22 的授權決定（Q6），等維護者覆核，不擋合併。補寫的字 N1–N6 都已由 #1307 逐字寫進規格，不必另外看。
 
-| 編號 | 區塊                    | 與原型的差異                                        | 偏離原型的理由                                                       | 裁定者與日期           |
-| :--- | :---------------------- | :-------------------------------------------------- | :------------------------------------------------------------------- | :--------------------- |
-| W1   | 預覽視窗（D9）          | 三種都是 760px；原型圖片 520、Markdown 720、PDF 860 | 760 是共用 `Dialog` 最接近的一級，不為一頁多加尺寸；圖片也因此比較大 | 主 session，2026-12-23 |
-| W2   | 返回標記清單、我已閱讀  | 字重前端 500，原型 600                              | 全站按鈕都是 500，只改這兩顆會讓粗細不一致                           | 主 session，2026-12-23 |
-| W3   | 檔案打不開的通知（D10） | 在內容區下方；原型在畫面上方                        | 位置由外殼決定，全站的通知都在那裡                                   | 主 session，2026-12-23 |
+| 編號 | 區塊                   | 與原型的差異                                        | 偏離原型的理由                                                       | 裁定者與日期           |
+| :--- | :--------------------- | :-------------------------------------------------- | :------------------------------------------------------------------- | :--------------------- |
+| W1   | 預覽視窗（D9）         | 三種都是 760px；原型圖片 520、Markdown 720、PDF 860 | 760 是共用 `Dialog` 最接近的一級，不為一頁多加尺寸；圖片也因此比較大 | 主 session，2026-12-23 |
+| W2   | 返回標記清單、我已閱讀 | 字重前端 500，原型 600                              | 全站按鈕都是 500，只改這兩顆會讓粗細不一致                           | 主 session，2026-12-23 |
 
 ## 和原型的差異
 
@@ -298,11 +302,11 @@ AnnotationWorkspaceView（#1279）
 | D7   | 四到六級標題       | 照原樣印出 `####`               | 排成標題，大小同三級 | 照規格 §說明檔案的三種預覽 第 5、7 條                            | 不做，示範檔案沒有用到 |
 | D8   | 同頁錨點的連結     | 開新分頁                        | 捲到那個標題         | 自訂（Q2）                                                       | 要                     |
 | D9   | 視窗寬度           | 圖片 520、Markdown 720、PDF 860 | 都是 760             | 自訂（W1）                                                       | 不做                   |
-| D10  | 通知的位置         | 畫面上方                        | 內容區下方           | 全站的通知都在那裡，由外殼決定（W3）                             | 不做                   |
+| D10  | 通知的位置         | 畫面上方                        | 相同                 | #1317 把這一頁的通知放到上方置中                                 | 不做                   |
 | D11  | 載入中、失敗、重試 | 沒有                            | 有                   | 照 F8                                                            | 不做                   |
 | D12  | 不能內嵌 PDF 時    | 空白的框                        | 說明與「下載檔案」   | 自訂（Q3）                                                       | 不做                   |
 
-原型同步單是 [#1308](https://github.com/label-suite/label-suite/issues/1308)：D2–D6、D8；D1 由 [#1303](https://github.com/label-suite/label-suite/issues/1303) 拿掉。它們不擋本單，沒有新的控制項。改完之後 `style-map.json` 要重量一次。
+原型同步單是 [#1308](https://github.com/label-suite/label-suite/issues/1308)：D2–D6、D8；D1 由 [#1303](https://github.com/label-suite/label-suite/issues/1303) 拿掉。兩張都已合併。2026-12-24 重量過一次，結束碼 0，17 個元素都量得到，數值和下表相同。
 
 ## 元件與 design token
 
@@ -350,7 +354,7 @@ AnnotationWorkspaceView（#1279）
 | 誰          | 要知道的事                                                                          |
 | :---------- | :---------------------------------------------------------------------------------- |
 | #775、#1229 | 排版用 `MarkdownDocument`，錨點只用 `MD/heading-anchors.ts`；引用存沒有前綴的那一個 |
-| #1317       | 作答區照樣被彈窗擋住；操作列不蓋住通知                                              |
+| #1317       | 已在本單之前完成；它移交的五件事寫在 `tasks.md`                                     |
 | #781        | 右欄換成兩個頁籤時，檔案清單留在第一個                                              |
 | #1228       | 兩組說明各用一次 `TaskGuide` 加 `GuidelineFileList`；審核員不出現彈窗               |
 
@@ -365,6 +369,6 @@ AnnotationWorkspaceView（#1279）
 | Q3  | 瀏覽器不能內嵌 PDF 時怎麼辦？規格沒寫                                                                     | S50；手機                        | 寫明原因並給「下載檔案」，不開新分頁。iPhone 會回報能內嵌，但可能只畫第一頁，驗收時手邊有 iPhone 就在真機看一次；真的如此，就在手機上一律附上「下載檔案」                   |
 | Q4  | 檔案打不開的通知要不要再多一行追蹤碼與「複製」？規格 07-01 的那一行管的是「平台暫時沒有回應」這類通用錯誤 | S315；回報問題的入口             | 加。規格 07-01 Q26（維護者裁定）定全站各種錯誤都用同一行，所以追蹤碼移出句子，改在下方用共用的那一行；原本決定不加，2026-12-23 隨 #1307 改過來                              |
 | Q5  | 彈窗裡有一份說明已經不見了，可不可以確認？                                                                | 進不進得了工作區                 | 可以，同 `system-design.md` O1；暫時讀不到的才擋。它取代 `system-analysis.md` §給設計的限制 第 5 條的「一律留著」                                                           |
-| Q6  | 三處和原型不同、沒有現成依據：視窗都用 760px；兩顆按鈕的字重是 500（原型 600）；通知在下方                | 外觀                             | 照本份，登記為 W1–W3；字重已補進 `style-map.json`                                                                                                                           |
+| Q6  | 三處和原型不同、沒有現成依據：視窗都用 760px；兩顆按鈕的字重是 500（原型 600）；通知在下方                | 外觀                             | 照本份，登記為 W1、W2；通知的位置後來由 #1317 改成和原型相同；字重已補進 `style-map.json`                                                                                   |
 
 超過 1 MB 的 Markdown 不排版，依 `system-design.md` O3，不另列。

@@ -1,6 +1,6 @@
 # System Design
 
-本文件是 change `annotation-workspace-instructions`（issue #1280）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，接在 #1279（change `annotation-workspace-open`）之後：作用角色、看哪一次執行、自己那一份與三個讀取都沿用它，這裡只寫多出來的。規格以 `main` 為準（04-02 Q59 到 Q63、Q65、Q72、Q73）；「任務目標」已拿掉，所以 04-02-S38 整條在本單。欄位與錯誤的全文在 `api-contract.md`。
+本文件是 change `annotation-workspace-instructions`（issue #1280）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，接在 #1279（change `annotation-workspace-open`，已歸檔）、#778 與 #1317 之後，2026-12-24 和程式逐項對過：作用角色、看哪一次執行、自己那一份與三個讀取都沿用它，這裡只寫多出來的。規格以 `main` 為準（04-02 Q59 到 Q63、Q65、Q72、Q73）；「任務目標」已拿掉，所以 04-02-S38 整條在本單。欄位與錯誤的全文在 `api-contract.md`。
 
 用詞沿用 `system-analysis.md`。**釘住的版本**是 `task_run.guideline_version_id` 指的那一列 `task_guideline_version`；**那一次執行**照 #1279，識別碼取自 `current_cycle` 的 `latest_round.run_id` 或 `official_run_id`。
 
@@ -20,23 +20,25 @@
 
 除了標明的檔案，都在 `backend/app/modules/task/`。
 
-| 層         | 檔案                                                                                                                             | 狀態       | 做什麼                                                                                                                      |
-| :--------- | :------------------------------------------------------------------------------------------------------------------------------- | :--------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| Router     | `router/annotation_guideline.py`                                                                                                 | 新增       | 檔案與確認兩個端點；沿用 #1279 的 `WORKSPACE_GRANT`                                                                         |
-| Router     | `router/guideline_files.py`                                                                                                      | 新增       | 由 `router/settings_sections.py` 搬出的 `_AttachmentResponse`，改名 `GuidelineFileResponse`，加「內嵌或下載」；兩個端點共用 |
-| Router     | `router/settings_sections.py`                                                                                                    | 修改       | 改用上一列；標頭與現在逐字相同                                                                                              |
-| Service    | `service/guideline_files.py`                                                                                                     | 新增       | `GuidelineFileOpener`：由 `TaskGuidelineUpdateService.attachment` 搬出「從儲存打開一個附件」；不在儲存裡丟 `NotFoundError`  |
-| Service    | `service/guideline_update.py`                                                                                                    | 修改       | `attachment` 改呼叫上一列                                                                                                   |
-| Service    | `service/annotation_guideline.py`                                                                                                | 新增       | `AnnotationGuidelineService`：開檔案、記下確認                                                                              |
-| Service    | `service/annotation_workspace.py`（#1279）                                                                                       | 修改       | `open` 多回三個欄位                                                                                                         |
-| 純函式     | `guideline_confirmation_rules.py`                                                                                                | 新增       | 要不要先讀說明：開關、有沒有內容、確認過沒有                                                                                |
-| Repository | `repository/annotation_workspace.py`（#1279）                                                                                    | 修改       | `annotator_guideline` 多選標記員那一組的附件清單與版本識別碼，連同本人確認過沒有，仍是一句；**不選審核員的兩欄**            |
-| Repository | `repository/guideline_confirmations.py`                                                                                          | 新增       | 加一列，已經有就不動                                                                                                        |
-| Model      | `models/guideline_confirmations.py`                                                                                              | 新增       | `TaskGuidelineConfirmation`                                                                                                 |
-| Schemas    | `schemas/annotation_workspace.py`（#1279）、`schemas/annotation_guideline.py`                                                    | 修改、新增 | 明列欄位                                                                                                                    |
-| 入口       | `frontend/nginx.conf`                                                                                                            | 修改       | `/api/v1/` 拿掉上游的 `X-Content-Type-Options`，只留入口自己的那一行                                                        |
-| 前端出口   | `frontend/src/api/mutator.ts`                                                                                                    | 修改       | 收 `text/markdown`；`headersOnly`，見[§檔案怎麼給](#檔案怎麼給)                                                             |
-| 沿用       | `guideline_attachments.py` 的 `GUIDELINE_ATTACHMENT_POLICY`、`guideline_scope`；`core/upload_storage.py` 的 `UploadStorage.open` | 不改       | 格式、大小、內容檢查與存放的位置                                                                                            |
+| 層         | 檔案                                                                                                                                                                              | 狀態       | 做什麼                                                                                                                                                                                |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Router     | `router/annotation_guideline.py`                                                                                                                                                  | 新增       | 檔案與確認兩個端點；沿用 #1279 的 `WORKSPACE_GRANT`                                                                                                                                   |
+| Router     | `router/guideline_files.py`                                                                                                                                                       | 新增       | 由 `router/settings_sections.py` 搬出的 `_AttachmentResponse`，改名 `GuidelineFileResponse`，加「內嵌或下載」；兩個端點共用                                                           |
+| Router     | `router/settings_sections.py`                                                                                                                                                     | 修改       | 改用上一列；標頭與現在逐字相同                                                                                                                                                        |
+| Service    | `service/guideline_files.py`                                                                                                                                                      | 新增       | `GuidelineFileOpener`：由 `TaskGuidelineUpdateService.attachment` 搬出「從儲存打開一個附件」；不在儲存裡丟 `NotFoundError`                                                            |
+| Service    | `service/guideline_update.py`                                                                                                                                                     | 修改       | `attachment` 改呼叫上一列                                                                                                                                                             |
+| Service    | `service/annotation_guideline.py`                                                                                                                                                 | 新增       | `AnnotationGuidelineService`：開檔案、記下確認                                                                                                                                        |
+| Service    | `service/annotation_workspace.py`（#1279）                                                                                                                                        | 修改       | `open` 多回三個欄位                                                                                                                                                                   |
+| 純函式     | `guideline_confirmation_rules.py`                                                                                                                                                 | 新增       | 要不要先讀說明：開關、有沒有內容、確認過沒有                                                                                                                                          |
+| Repository | `repository/annotation_workspace.py`（#1279）                                                                                                                                     | 修改       | `annotator_guideline` 多選標記員那一組的附件清單與版本識別碼，連同任務的 `force_guideline` 與本人確認過沒有，仍是一句；`AnnotationTaskRow` 沒有這個開關，也不加；**不選審核員的兩欄** |
+| Repository | `repository/guideline_confirmations.py`                                                                                                                                           | 新增       | 加一列，已經有就不動                                                                                                                                                                  |
+| Model      | `models/guideline_confirmations.py`                                                                                                                                               | 新增       | `TaskGuidelineConfirmation`                                                                                                                                                           |
+| Schemas    | `schemas/annotation_workspace.py`（#1279）、`schemas/annotation_guideline.py`                                                                                                     | 修改、新增 | 明列欄位                                                                                                                                                                              |
+| 入口       | `frontend/nginx.conf`                                                                                                                                                             | 修改       | `/api/v1/` 拿掉上游的 `X-Content-Type-Options`，只留入口自己的那一行                                                                                                                  |
+| 前端出口   | `frontend/src/api/mutator.ts`                                                                                                                                                     | 修改       | 收 `text/markdown`；`headersOnly`，見[§檔案怎麼給](#檔案怎麼給)                                                                                                                       |
+| 純函式     | `guideline_attachments.py`                                                                                                                                                        | 修改       | 加「存著的類型 → 給出去的類型」與「能不能內嵌」兩個純函式，外框、service 與 router 共用；檔頭「一律下載、不內嵌」那一句跟著改。`GUIDELINE_ATTACHMENT_POLICY`、`guideline_scope` 不變  |
+| 沿用       | `core/upload_storage.py` 的 `UploadStorage.open`；`router/common.py` 的 `WORKSPACE_GRANT`、`RunTypeQuery`、`read_json_body`；`service/annotation_tasks.py` 的 `find_granted_task` | 不改       | 存放的位置、授權、讀 body、快照裡再找一次任務                                                                                                                                         |
+| 靜態檢查   | `backend/tests/lint/test_annotation_list_readers.py`                                                                                                                              | 修改       | `ENTRIES` 加新的 router 與 service，它們背後也不能碰作答、整輪的進度與資料集                                                                                                          |
 
 **新增前搜過什麼**：讀說明附件的只有 `TaskGuidelineUpdateService.attachment` 與它的 `find_guideline`，後者把兩組一起讀出來，所以標記員這一側只共用「打開檔案」與「回檔案」，不共用「找版本」。頭像的檔案回應（`account`）在別的模組，不共用。`app/core/` 不加東西。
 
@@ -71,11 +73,11 @@ classDiagram
   }
   class GuidelineFileOpener {
     <<service，搬出>>
-    +open(task_id UUID, asset Mapping~str, Any~) GuidelineAttachmentFile
+    +open(task_id UUID, version_id UUID, index int, asset Mapping~str, Any~) GuidelineAttachmentFile
   }
   class guideline_confirmation_rules {
     <<純函式，新增>>
-    +confirmation_required(forced bool, guideline AnnotatorGuideline | None) bool
+    +confirmation_required(guideline AnnotatorGuideline | None) bool
   }
   class AnnotationWorkspaceRepository {
     <<repository，沿用 #1279，擴充>>
@@ -88,6 +90,7 @@ classDiagram
   class AnnotatorGuideline {
     <<value object，repr 不含內容>>
     +version_id UUID
+    +forced bool
     +text str
     +assets tuple
     +confirmed bool
@@ -211,6 +214,8 @@ body：`runType`、`guidelineId`，不收其他欄位（多了回 `422`）；帳
 | 主規格 `task-settings`「指引附件只以版本、組別與序號下載」末句                                                                 | 檔案不在儲存裡是 `500 INTERNAL_ERROR` | `404 NOT_FOUND`，由 specs 寫 delta                                                                                                               |
 | `error-codes.mdx`、`endpoint-authorization.mdx`、`backend-modules.mdx` 的對應說明                                              | 檔案不在儲存裡回 `500`                | 規劃中的一節先寫明，實作時改本文                                                                                                                 |
 
+`TaskGuidelineUpdateService.attachment` 現在丟的是 `LookupError`，由全站的處理變成 `500`；搬出之後改丟 `NotFoundError`。
+
 另加一個測試：儲存丟 `UploadStorageError` 時兩個端點仍是 `500`。
 
 ## 一定不會出現的
@@ -248,10 +253,10 @@ sequenceDiagram
   participant P as guideline_confirmation_rules
   participant DB
   Client->>S: GET …/annotation-workspace?runType=dry_run&datasetItemId=…（授權已通過）
-  S->>DB: read_snapshot：任務與開關、資格、哪一次執行、自己的筆數、位置（#1279）
+  S->>DB: read_snapshot：任務、資格、哪一次執行、自己的筆數、位置（#1279）
   S->>R: annotator_guideline(執行, 登入者的帳號)
-  R->>DB: 一句：釘住的版本的標記員兩欄，與這個帳號確認過沒有
-  S->>P: confirmation_required(開關, 這一份說明)
+  R->>DB: 一句：釘住的版本的標記員兩欄、任務的開關，與這個帳號確認過沒有
+  S->>P: confirmation_required(這一份說明，含開關)
   P-->>S: 是
   S-->>Client: 200：guidelineText、guidelineFiles、guidelineId、guidelineConfirmationRequired true
 ```
@@ -455,9 +460,9 @@ sequenceDiagram
 
 ## 和其他單的關係
 
-- 只依賴 #1279。#774、#1200 先後都不影響；#1258 排在 #1317 之後
+- 依賴 #1279、#778 與 #1317（維護者 2026-12-23 的順序）。外框與欄位名單的測試 #778 已改過，#1317 還會改同一個 service；#1317 沒有遷移，本單的遷移接在 `c6f2a9d41b73` 或當時最新的一版之後
 - #1228 加審核員時：外框多審核員那一組的欄位，檔案端點多一種作用角色；審核員看兩組，那時要另外決定怎麼在請求裡分辨是哪一組，標記員的形狀不變
-- #1317：送出不要求先確認（O2）
+- #1317：送出不要求先確認（O2）；它的 `use-lead-time.ts` 在彈窗按下確認之前不計時
 
 ## 技術待決問題
 

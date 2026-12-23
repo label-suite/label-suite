@@ -1,5 +1,7 @@
 # Spec Delta
 
+<!-- 以主規格（#1279 已歸檔）為底；#778 與 #1317 都沒有改這一條。2026-12-24 比過。 -->
+
 ## MODIFIED Requirements
 
 ### Requirement: 右欄與抽屜只由使用者開合

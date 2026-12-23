@@ -1,5 +1,7 @@
 # Spec Delta
 
+<!-- 以主規格為底；#778 與 #1317 都沒有改這兩條。2026-12-24 比過。 -->
+
 ## MODIFIED Requirements
 
 ### Requirement: 成功時交出資料與追蹤資訊

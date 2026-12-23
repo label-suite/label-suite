@@ -1,5 +1,7 @@
 # Spec Delta
 
+<!-- 以主規格為底；#778 的 delta 改的是別條。2026-12-24 比過。 -->
+
 ## MODIFIED Requirements
 
 ### Requirement: 指引附件只以版本、組別與序號下載

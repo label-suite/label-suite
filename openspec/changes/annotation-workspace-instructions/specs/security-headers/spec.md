@@ -1,5 +1,7 @@
 # Spec Delta
 
+<!-- 以主規格為底；#1317 改的是 container-runtime，不是這一條。2026-12-24 比過。 -->
+
 ## MODIFIED Requirements
 
 ### Requirement: 每個安全標頭只出現一次
