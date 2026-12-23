@@ -76,6 +76,10 @@
       wsSpanUnknownSegment: '第 {i} 筆〈{label}〉記的段落不存在，請刪除後重標',
       wsSpanOverlap: '新圈選的範圍與既有標記相交：{list}，請重新圈選',
       wsPrefillOutOfText: '預標記（{s}–{e}）超出原始文本範圍，未帶入',
+      wsPrefillOutOfTextInItem: '「{name}」的預標記（{s}–{e}）超出原始文本範圍，未帶入',
+      wsPrefillMismatch: '有 {n} 個預標記和任務設定不符，未帶入',
+      wsNoEntities: '這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。',
+      wsTripleDuplicate: '這一筆已經在清單裡',
       wsPrefillOverlap: '預標記（{s}–{e}）與前面的預標記相交，未帶入',
       wsPrefillBadRange: '預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
       wsPrefillBadRangeInItem: '「{name}」的預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
@@ -83,7 +87,6 @@
       wsPrefillUnknownSegment: '預標記 offset ({s}, {e}) 記的段落不存在，已略過該筆。',
       wsTextLimit: '已達字數上限 {max} 字',
       wsMultiLabelLimit: '已達最多可選數量（{n}），請先移除一個再選',
-      taskGoalTitle: '任務目標',
       taskInstructionsTitle: '操作指引',
       guidelineFileBroken: '無法開啟「{name}」（追蹤碼 {traceId}）。標記可以照常進行。',
       wsSubmitSuccess: '標記已送出',
@@ -289,6 +292,10 @@
       wsSpanUnknownSegment: 'Item {i} “{label}” refers to a text that does not exist. Delete it and mark it again.',
       wsSpanOverlap: 'The new selection overlaps existing marks: {list}. Select again.',
       wsPrefillOutOfText: 'Pre-annotation ({s}–{e}) falls outside the text and was not loaded.',
+      wsPrefillOutOfTextInItem: 'Pre-annotation ({s}–{e}) in "{name}" falls outside the text and was not loaded.',
+      wsPrefillMismatch: 'Pre-annotations that do not match the task settings and were not loaded: {n}',
+      wsNoEntities: 'This item has no entities to connect. Select "Unable to determine (Bypass)".',
+      wsTripleDuplicate: 'This triple is already in the list',
       wsPrefillOverlap: 'Pre-annotation ({s}–{e}) overlaps an earlier one and was not loaded.',
       wsPrefillBadRange: 'Pre-annotation offset ({s}, {e}) falls outside the text and was skipped.',
       wsPrefillBadRangeInItem: 'Pre-annotation offset ({s}, {e}) in "{name}" falls outside the text and was skipped.',
@@ -296,7 +303,6 @@
       wsPrefillUnknownSegment: 'Pre-annotation offset ({s}, {e}) refers to a text that does not exist and was skipped.',
       wsTextLimit: 'You have reached the {max}-character limit',
       wsMultiLabelLimit: 'You have selected the maximum of {n}. Remove one before adding another.',
-      taskGoalTitle: 'Task goal',
       taskInstructionsTitle: 'Instructions',
       guidelineFileBroken: 'Cannot open “{name}” (trace ID {traceId}). You can keep annotating.',
       wsSubmitSuccess: 'Submitted',
@@ -461,6 +467,10 @@
     previewTriples: [],
     /* 沒有帶入的預標記（annotation-workspace.spans.js 填），依輸出類型分開記。 */
     prefillErrors: {},
+    /* 預填和任務設定不符、沒有帶入的個數，依輸出類型分開記（同上）。 */
+    prefillMismatch: {},
+    /* 宣告的預填欄位裡，整份資料集有一筆以上沒有值的那幾欄。 */
+    incompletePrefillColumns: {},
     previewBypass: {},
     /* issue singyichen/label-suite#1082 (AC-2.29/FR-089 v10.0.0): per-outKey Bypass reason text,
        keyed the same way as previewBypass but kept as a separate map -- the
@@ -471,6 +481,8 @@
     /* 勾選實體辨識的「無法判定」時一併清掉的三元組筆數，只供說明那一行使用。 */
     linkedClearedTriples: 0,
     relDraft: { e1: null, rel: null, e2: null },
+    /* 剛被擋下的重複三元組：'add' 或清單裡的第幾列，只供焦點放回去使用。 */
+    relRefusedAt: null,
     activeEntityType: null,
     previewInited: false,
     datasetParsedColumns: [],
@@ -586,6 +598,7 @@
        entity+relation preview (patched separately by the
        renderAbsaUnifiedPreview monkeypatch below), not in this container. */
     if (outKey !== 'relation_identification') patchBypassChip(container, outKey);
+    placePrefillMismatch();
   }
   renderOutputPreview = patchedRenderOutputPreview;
 
@@ -606,8 +619,30 @@
     patchItemPairLayout();
     wrapAnnotatorCards();
     orderOutputBlocks();
+    placePrefillMismatch();
   }
   updateAnnotationPreview = patchedUpdateAnnotationPreview;
+
+  /* 預填和任務設定不符的那一句（規格 04-02 §預填 第 15 條）：整筆只寫一次，接在錯誤清單後面；
+     沒有錯誤清單時寫在題目下方，和錯誤清單同一個位置。局部重畫會清掉它，所以每次重畫都重放。 */
+  function placePrefillMismatch() {
+    var preview = document.getElementById('annotationPreview');
+    var old = preview.querySelector('[data-testid="ws-prefill-mismatch"]');
+    if (old) (old.tagName === 'P' && old.parentNode.children.length === 1 ? old.parentNode : old).remove();
+    if (currentRole !== 'annotator') return;
+    var count = state.selectedOutputTypes.reduce(function (sum, outKey) {
+      return sum + (isOutputBypassed(outKey) ? 0 : state.prefillMismatch[outKey] || 0);
+    }, 0);
+    var source = preview.querySelector('.annotation-preview-pair, .ws-span-area, [data-testid="ws-input-content"]');
+    if (!count || !source) return;
+    var box = window.LabelSuiteWorkspaceSpans.alertBox('sequence-span-prefill-error', 'status', [
+      t('wsPrefillMismatch').replace('{n}', count),
+    ]);
+    box.firstChild.setAttribute('data-testid', 'ws-prefill-mismatch');
+    var list = preview.querySelector('[data-testid="sequence-span-prefill-error"]');
+    if (list) list.appendChild(box.firstChild);
+    else source.parentNode.insertBefore(box, source.nextSibling);
+  }
 
   /* Regroup the engine's flat sibling output into two content-cards: the
      question block (evidence + input text) and the annotation block (all
@@ -1224,6 +1259,7 @@
     }
     originalRenderAbsaUnifiedPreview(container);
     patchAbsaUnifiedPreview(container);
+    placePrefillMismatch();
   }
 
   /* 整合模式勾了實體辨識的「無法判定」：關係識別一併記為無法判定、共用同一段理由
@@ -1342,6 +1378,19 @@
         });
       });
     }
+
+    /* 已經在清單裡而被擋下時，重畫會把剛按的按鈕換掉：說明要讀得出來，焦點放回那一顆。 */
+    if (state.relRefusedAt == null) return;
+    Array.prototype.forEach.call(relSection.children, function (child) {
+      if (child.textContent !== state.relMsg) return;
+      child.setAttribute('role', 'alert');
+      child.setAttribute('data-testid', 'ws-ri-duplicate');
+    });
+    var refused = state.relRefusedAt === 'add'
+      ? relSection.querySelector('[data-testid="ws-ri-add-btn"]')
+      : relSection.querySelectorAll('[data-testid="ws-ri-triple-type-btn"]')[state.relRefusedAt];
+    state.relRefusedAt = null;
+    if (refused) refused.focus({ preventScroll: true });
   }
 
   /* Bypass chips for this unified view are appended last, one per selected
@@ -1394,6 +1443,19 @@
     container.insertBefore(note, relSection);
   }
 
+  /* 只有關係識別、這筆資料又沒有任何既有實體：原始文本上方說明要勾「無法判定」，建構器照樣顯示
+     （規格 04-02 §關係識別 第 16 條，Q70）。審核員的修正區沒有「無法判定」可勾，不寫這一句。 */
+  function appendNoEntitiesNote(source) {
+    if (currentRole !== 'annotator' || state.previewEntities.length) return;
+    if (state.selectedOutputTypes.indexOf('entity_recognition') >= 0) return;
+    var note = document.createElement('p');
+    note.className = 'ws-bypass-linked';
+    note.setAttribute('role', 'status');
+    note.setAttribute('data-testid', 'ws-no-entities');
+    note.textContent = t('wsNoEntities');
+    source.parentNode.insertBefore(note, source);
+  }
+
   function patchAbsaUnifiedPreview(container) {
     /* renderAbsaUnifiedPreview() (engine.js ~2076) never tags its own raw-text
        node with a testid at all (unlike free_text's generation-input-preview
@@ -1403,6 +1465,7 @@
        relation_identification modes. */
     var textEl = container.querySelector('.absa-preview-text');
     if (textEl) textEl.setAttribute('data-testid', 'ws-input-content');
+    if (textEl) appendNoEntitiesNote(textEl.closest('.ws-span-area') || textEl);
 
     var hasSpanOut = state.selectedOutputTypes.indexOf('entity_recognition') >= 0;
     var hasRelOut = state.selectedOutputTypes.indexOf('relation_identification') >= 0;
@@ -1609,6 +1672,8 @@
       Object.keys(profile.fieldRoleMap || {}).forEach(function (col) {
         if (profile.fieldRoleMap[col] !== 'output') return;
         if (record[col] === undefined) return;
+        /* 整份資料集有任何一筆沒有值，整欄都不預填；空的清單算有值（規格 04-02 §預填 第 12 條，Q68）。 */
+        if (!window.LabelSuiteWorkspaceSpans.isCompleteColumn(profile.datasetRecords, col)) return;
         sanitized[col] = deepClone(record[col]);
       });
     }
@@ -1649,6 +1714,7 @@
       previewEntities: deepClone(state.previewEntities),
       previewTriples: deepClone(state.previewTriples),
       prefillErrors: deepClone(state.prefillErrors),
+      prefillMismatch: deepClone(state.prefillMismatch),
       previewBypass: deepClone(state.previewBypass),
       bypassReasons: deepClone(state.bypassReasons),
       linkedClearedTriples: state.linkedClearedTriples,
@@ -1696,6 +1762,7 @@
       state.previewEntities = deepClone(snap.previewEntities);
       state.previewTriples = deepClone(snap.previewTriples);
       state.prefillErrors = deepClone(snap.prefillErrors || {});
+      state.prefillMismatch = deepClone(snap.prefillMismatch || {});
       state.previewBypass = deepClone(snap.previewBypass);
       state.bypassReasons = deepClone(snap.bypassReasons || {});
       state.linkedClearedTriples = snap.linkedClearedTriples || 0;
@@ -1707,6 +1774,7 @@
       state.previewEntities = [];
       state.previewTriples = [];
       state.prefillErrors = {};
+      state.prefillMismatch = currentRole === 'annotator' ? window.LabelSuiteWorkspaceSpans.prefillMismatches() : {};
       state.previewBypass = {};
       state.bypassReasons = {};
       state.linkedClearedTriples = 0;
@@ -1764,6 +1832,10 @@
     });
     state.dialogueFields = profile.dialogueFields || null;
     state.prefillFields = profile.prefillFields || null;
+    state.incompletePrefillColumns = {};
+    Object.values(profile.prefillFields || {}).forEach(function (col) {
+      if (!window.LabelSuiteWorkspaceSpans.isCompleteColumn(profile.datasetRecords, col)) state.incompletePrefillColumns[col] = true;
+    });
   }
 
   /*
@@ -1806,7 +1878,26 @@
       var value = incoming.get(key);
       if (value) listParams.set(key, value);
     });
-    return 'annotation-list.html?' + listParams.toString();
+    return 'annotation-list.html?' + listParams.toString() + window.LabelSuiteOwnAnnotation.demoQuery();
+  }
+
+  /* 自己也被指派標記這一筆、還沒送出（規格 04-02 §進不來的時候：導回清單 第 10 條）。負責人的例外處置照同一條。 */
+  function isOwnAnnotationPending(sampleId) {
+    return currentRole !== 'annotator' && window.LabelSuiteOwnAnnotation.isPending(currentProfile.id, currentRunType, sampleId,
+      currentRole === 'reviewer' ? currentIdentity.reviewerId : window.LabelSuiteAnnotationWorkspaceData.DEFAULT_PROJECT_LEADER_ID);
+  }
+
+  function buildOwnAnnotationFirstUrl() {
+    return currentRole === 'project_leader' ? buildExceptionPoolUrl(currentProfile.id) : buildListReturnUrl() + '&notice=own_annotation_first';
+  }
+
+  /* 開著的時候才輪到自己標（第 11 條）：送出被拒絕、什麼都不寫入，選好的決策留在草稿裡。 */
+  function refuseSubmitForOwnAnnotation() {
+    window.LabelSuiteOwnAnnotation.assignOpenSampleIfLater(currentSampleId);
+    if (!isOwnAnnotationPending(currentSampleId)) return false;
+    clearUnsaved();
+    window.location.href = buildOwnAnnotationFirstUrl();
+    return true;
   }
 
   /* One place for the FR-099 §5 no-actionable exit URL, shared by the
@@ -2225,8 +2316,17 @@
     var idx = currentUnitIndex(units);
     var prevBtn = document.getElementById('wsPrevBtn');
     var nextBtn = document.getElementById('wsNextBtn');
-    if (prevBtn) prevBtn.disabled = idx <= 0;
-    if (nextBtn) nextBtn.disabled = idx >= total - 1;
+    if (prevBtn) prevBtn.disabled = !unitBeside(units, idx, -1);
+    if (nextBtn) nextBtn.disabled = !unitBeside(units, idx, 1);
+  }
+
+  /* 上一個或下一個開得了的單位：自己還沒送出標記的那幾筆跳過（規格 04-02 §審核員的導覽單位 第 14 條）。
+     審核單位用 recordId，例外佇列用 sampleId。 */
+  function unitBeside(units, at, delta) {
+    for (var i = at + delta; units[i]; i += delta) {
+      if (!isOwnAnnotationPending(units[i].recordId || units[i].sampleId)) return units[i];
+    }
+    return null;
   }
 
   function exceptionQueueIndex(queue) {
@@ -2246,8 +2346,8 @@
     var idx = exceptionQueueIndex(queue);
     var prevBtn = document.getElementById('wsPrevBtn');
     var nextBtn = document.getElementById('wsNextBtn');
-    if (prevBtn) prevBtn.disabled = idx <= 0;
-    if (nextBtn) nextBtn.disabled = idx >= queue.length - 1;
+    if (prevBtn) prevBtn.disabled = !unitBeside(queue, idx, -1);
+    if (nextBtn) nextBtn.disabled = !unitBeside(queue, idx, 1);
   }
 
   /* Bottom-bar autosave indicator (issue singyichen/label-suite#470): three honest, per-sample
@@ -3069,9 +3169,15 @@
     params.set('sample_id', sampleId);
     if (currentRole !== 'annotator') params.set('annotator_id', annotatorId);
     var row = document.createElement('a');
-    row.href = window.location.pathname + '?' + params.toString();
     row.className = 'sample-item' + (isActive ? ' active' : '');
     row.tabIndex = -1;
+    /* 自己還沒送出標記的那一筆：照樣列出、方向鍵停得到，但沒有網址可以開；原因由呼叫端用 appendOwnPendingReason() 寫進去。 */
+    if (isOwnAnnotationPending(sampleId)) {
+      row.setAttribute('role', 'link');
+      row.setAttribute('aria-disabled', 'true');
+      return row;
+    }
+    row.href = window.location.pathname + '?' + params.toString();
     row.addEventListener('click', function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
@@ -3079,6 +3185,15 @@
       selectSample(sampleId, annotatorId);
     });
     return row;
+  }
+
+  function appendOwnPendingReason(row, host) {
+    if (row.getAttribute('aria-disabled') !== 'true') return;
+    var reason = document.createElement('span');
+    reason.className = 'sample-own-pending';
+    reason.setAttribute('data-testid', 'ws-own-pending-reason');
+    reason.textContent = window.LabelSuiteOwnAnnotation.labels(state.lang).submitFirst;
+    host.appendChild(reason);
   }
 
   function appendSampleRow(container, row) {
@@ -3224,6 +3339,7 @@
           ? t(REVIEW_STATE_I18N_KEYS[reviewUnitState(unit)])
           : status === 'submitted' ? t('wsStatusSubmitted') : status === 'saved' ? t('wsStatusSaved') : t('wsStatusPending');
       meta.appendChild(statusLabel);
+      appendOwnPendingReason(item, meta);
       item.appendChild(meta);
       /* The visible entry no longer repeats the snippet, so its accessible
          name is spelled out rather than left to concatenated text nodes --
@@ -3235,7 +3351,8 @@
           t('wsSampleUnitAria')
             .replace('{sample}', recordId)
             .replace('{annotator}', unit.annotatorId)
-            .replace('{state}', statusLabel.textContent)
+            .replace('{state}', [statusLabel].concat(Array.from(item.querySelectorAll('.sample-own-pending')))
+              .map(function (part) { return part.textContent; }).join(state.lang === 'en' ? ', ' : '，'))
         );
       }
 
@@ -5387,6 +5504,7 @@
   }
 
   function handleArbitrationSubmit() {
+    if (refuseSubmitForOwnAnnotation()) return;
     var decisions = arbitrationOpenItemIds.map(function (id) { return arbitrationChoices[id]; });
     if (!decisions.length) return;
     if (decisions.some(function (decision) { return !decision; })) {
@@ -5760,7 +5878,7 @@
       /* label-suite/label-suite#187: the reason is optional, so only a missing
          disposition stops a write here. Guarding on the reason too would make
          an enabled button that silently does nothing. */
-      if (!selectedAction) return;
+      if (!selectedAction || refuseSubmitForOwnAnnotation()) return;
       if (dispositionVersion(item.outKey) !== openedVersion) {
         showToast(function () { return t('exceptionPoolChanged'); }, 'error');
         return;
@@ -5819,7 +5937,7 @@
       });
       clearUnsaved();
       showToast(t('wsExceptionPoolResolveSuccess'));
-      var remaining = pendingExceptionQueue();
+      var remaining = pendingExceptionQueue().filter(function (item) { return !isOwnAnnotationPending(item.sampleId); });
       if (!remaining.length) {
         /* 全部收尾完，回到他進來的地方（規格 04-02 §最終例外池是最後一道出口 第 9 條）。 */
         window.location.href = buildExceptionPoolUrl(currentProfile.id);
@@ -5859,7 +5977,9 @@
       box.textContent = t('reviewFinalizedRemaining').replace('{n}', String(count));
       return box;
     }
-    var labels = data.NO_ACTIONABLE_REVIEW_LABELS[state.lang] || data.NO_ACTIONABLE_REVIEW_LABELS.zh;
+    /* 只剩自己還沒送出標記而不能審的單位時，沒有標題，只有那一句（規格 04-02 §定稿卡上的剩餘可處理量 第 8 條）。 */
+    var labels = window.LabelSuiteOwnAnnotation.noActionableLabels(
+      currentProfile.id, currentRunType, currentIdentity.reviewerId, state.lang);
     var title = document.createElement('strong');
     title.style.display = 'block';
     title.setAttribute('data-testid', 'ws-finalized-remaining-title');
@@ -5876,7 +5996,7 @@
     link.style.cssText = 'display:inline-flex;align-items:center;min-height:44px;'
       + 'color:var(--color-primary-strong);text-decoration:underline;';
     link.textContent = t('reviewFinalizedBackToList');
-    box.appendChild(title);
+    if (labels.title) box.appendChild(title);
     box.appendChild(message);
     box.appendChild(link);
     return box;
@@ -6888,6 +7008,7 @@
   function handleReviewSubmit() {
     var history = document.getElementById('wsReviewHistory');
     if (!history) return;
+    if (refuseSubmitForOwnAnnotation()) return;
     /* issue singyichen/label-suite#307: a truly empty unit (no stored submission, no mock-row
        stand-in) yields zero review rows, so the all-decided check below
        would pass vacuously and submit an empty review. The render path
@@ -7356,23 +7477,21 @@
       return t('guidelineFileBroken').replace('{name}', name).replace('{traceId}', traceId);
     }, 'error');
   }
-  /* 任務目標與操作指引，各帶小標；任務沒有設的那一段不顯示。 */
+  /* 操作指引，帶小標；任務沒有設就不顯示。沒有「任務目標」（規格 04-02 §右欄 第 6 條，Q65）。 */
   function renderTaskBrief() {
     var brief = currentProfile.brief;
     ['wsTaskBrief', 'wsMobileTaskBrief'].forEach(function (id) {
       var host = document.getElementById(id);
       host.textContent = '';
-      [['goal', 'taskGoalTitle'], ['instructions', 'taskInstructionsTitle']].forEach(function (part) {
-        if (!brief || !brief[part[0]]) return;
-        var title = document.createElement('h2');
-        title.className = 'guideline-brief-title';
-        title.textContent = t(part[1]);
-        var text = document.createElement('p');
-        text.className = 'guideline-summary-text';
-        text.textContent = brief[part[0]][state.lang];
-        host.appendChild(title);
-        host.appendChild(text);
-      });
+      if (!brief) return;
+      var title = document.createElement('h2');
+      title.className = 'guideline-brief-title';
+      title.textContent = t('taskInstructionsTitle');
+      var text = document.createElement('p');
+      text.className = 'guideline-summary-text';
+      text.textContent = brief[state.lang];
+      host.appendChild(title);
+      host.appendChild(text);
     });
   }
   function renderGuidelinePanel() {
@@ -7466,13 +7585,13 @@
       if (currentRole === 'project_leader') {
         var queue = pendingExceptionQueue();
         var at = exceptionQueueIndex(queue);
-        var nextItem = queue[at + delta];
+        var nextItem = unitBeside(queue, at, delta);
         if (!nextItem) return;
         selectSample(nextItem.sampleId, nextItem.annotatorId);
         return;
       }
       var units = buildUnits();
-      var next = units[currentUnitIndex(units) + delta];
+      var next = unitBeside(units, currentUnitIndex(units), delta);
       if (!next) return;
       selectSample(next.recordId, next.annotatorId);
     }
@@ -7749,6 +7868,11 @@
        專案負責人進不了標記清單，回到他的最終例外池。 */
     if (!sampleId) {
       window.location.href = currentRole === 'project_leader' ? buildExceptionPoolUrl(taskId) : buildListReturnUrl();
+      return;
+    }
+    /* 自己還沒送出這一筆的標記：待審、爭議中與已定稿的單位都一樣開不了，先於其他判斷（第 10 條）。 */
+    if (isOwnAnnotationPending(sampleId)) {
+      window.location.href = buildOwnAnnotationFirstUrl();
       return;
     }
     currentProfile = window.LabelSuiteWorkspaceDemo.applySimState(window.LabelSuiteWorkspaceDemo.withTaskBrief(currentProfile), {
