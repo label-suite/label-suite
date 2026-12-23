@@ -4,6 +4,8 @@ import type { TaskPublicationOptionData } from "@/api/generated/label-suite.sche
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { MissingAnswerAlert } from "./missing-answer-alert";
+import type { MissingAnswers } from "./publication-errors";
 import { ConditionList, type ConditionGroup } from "./condition-list";
 import {
   NEXT_STEP_DESCRIPTION_ID,
@@ -20,6 +22,8 @@ export interface NextStepCardProps {
   nextStep: OverviewNextStep;
   /** The conditions, in order; none for a reviewer and for a status that lists none yet. */
   conditions: readonly ConditionGroup[];
+  /** Why the last publication was refused, when the test set lacks answers; null otherwise. */
+  missingAnswers?: MissingAnswers | null;
   /** What is being sent, or null. */
   publishing: TaskPublicationOptionData["kind"] | null;
   /** A publishing button was pressed. */
@@ -82,7 +86,10 @@ function ActionButton({
 }
 
 /** Props of {@link ActionColumn}. */
-interface ActionColumnProps extends Omit<NextStepCardProps, "nextStep" | "conditions"> {
+interface ActionColumnProps extends Omit<
+  NextStepCardProps,
+  "nextStep" | "conditions" | "missingAnswers"
+> {
   /** The card's state, with its buttons. */
   nextStep: Extract<OverviewNextStep, { kind: "actions" }>;
 }
@@ -133,9 +140,16 @@ function ActionColumn({ nextStep, publishing, onPublish }: ActionColumnProps) {
  * visible sentence some of them point at. A project leader also gets the
  * conditions, whose unmet rows say why a button is disabled; a reviewer gets
  * read-only names and no conditions. A completed task shows its one sentence
- * alone. The title can take focus, which goes there after a publication.
+ * alone. A publication refused for missing answers is explained between the
+ * buttons and the conditions. The title can take focus, which goes there after a publication.
  */
-export function NextStepCard({ nextStep, conditions, publishing, onPublish }: NextStepCardProps) {
+export function NextStepCard({
+  nextStep,
+  conditions,
+  missingAnswers = null,
+  publishing,
+  onPublish,
+}: NextStepCardProps) {
   const { t } = useTranslation("taskDetail");
 
   if (nextStep.kind === "completed") {
@@ -180,6 +194,7 @@ export function NextStepCard({ nextStep, conditions, publishing, onPublish }: Ne
         </div>
         <ActionColumn nextStep={nextStep} publishing={publishing} onPublish={onPublish} />
       </div>
+      {missingAnswers === null ? null : <MissingAnswerAlert missing={missingAnswers} />}
       {conditions.length === 0 ? null : <ConditionList groups={conditions} />}
       {nextStep.conditionsKey === null ? null : (
         <p className="text-(length:--text-meta) text-muted-foreground">

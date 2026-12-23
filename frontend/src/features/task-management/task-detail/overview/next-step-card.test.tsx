@@ -109,6 +109,23 @@ describe("NextStepCard for a project leader", () => {
     expect(card().queryByText(/尚未開放|（唯讀）|只有專案負責人能操作/)).toBeNull();
   });
 
+  it("缺答案的說明在按鈕下方、條件清單上方, and the button can still be pressed", () => {
+    renderCard(draftOverview(), {
+      missingAnswers: { total: 60, files: [{ ordinal: 1, rows: [2] }] },
+    });
+
+    const alert = card().getByTestId("missing-answer-alert");
+    const publish = button("新增試標回合 R1");
+    const [condition] = card()
+      .getAllByRole("listitem")
+      .filter((item) => !alert.contains(item));
+    expect(publish.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(alert.compareDocumentPosition(condition ?? alert)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(publish).toBeEnabled();
+  });
+
   it("已完成任務的下一步卡片: the one sentence, no button and no conditions", () => {
     renderCard(waitingOverview({ status: "completed", publications: [], nextRoundNo: null }));
 

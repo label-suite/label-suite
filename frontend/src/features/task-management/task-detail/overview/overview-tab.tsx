@@ -70,6 +70,7 @@ function OverviewContent({ overview, flow }: OverviewContentProps) {
       <NextStepCard
         nextStep={model.nextStep}
         conditions={nextStepConditions(overview, translate)}
+        missingAnswers={flow.missingAnswers}
         publishing={flow.publishing}
         onPublish={(option) => {
           flow.start(option);

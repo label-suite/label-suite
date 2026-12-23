@@ -52,10 +52,27 @@ const CONDITION_CODES = [
 /** A condition that did not hold when the publication was refused. */
 export type ConditionCode = (typeof CONDITION_CODES)[number];
 
+/** The test set's records without a ground truth, as the platform names them. */
+export interface MissingAnswers {
+  /** How many there are. */
+  total: number;
+  /**
+   * The first of them by source file, both counted from 1; none for a project
+   * leader who also annotates the task, who may not know which they are.
+   */
+  files: readonly { ordinal: number; rows: readonly number[] }[];
+}
+
 /** How a publication failed. */
 export type PublicationFailure =
   /** Refused for its notes or its conditions; both empty when no code was known. */
-  | { kind: "refused"; notes: NoteError[]; conditions: ConditionCode[] }
+  | {
+      kind: "refused";
+      notes: NoteError[];
+      conditions: ConditionCode[];
+      /** Set when the test set lacks answers; the card says so. */
+      missingAnswers?: MissingAnswers;
+    }
   /** The task moved on, or the key was used with other content. */
   | { kind: "changed" }
   /** The caller can no longer publish here, or no longer see the task. */
@@ -75,14 +92,43 @@ const NOTE_PROBLEMS: ReadonlyMap<string, NoteProblem> = new Map([
   ["invalid_characters", "invalidCharacters"],
 ]);
 
+const TOTAL = /^dataset\.missingAnswerTotal\.(\d+)$/;
+const RECORD = /^dataset\.files\.(\d+)\.records\.(\d+)$/;
+
+/** Groups the positions by file; null when the refusal is not about answers. */
+function missingAnswersOf(errors: readonly ErrorDetail[]): MissingAnswers | null {
+  const counted = errors.find((item) => item.code === "missing_answer_total");
+  const total = TOTAL.exec(counted?.field ?? "")?.[1];
+  if (total === undefined) return null;
+  const files = new Map<number, number[]>();
+  for (const item of errors) {
+    const match = item.code === "missing_answer" ? RECORD.exec(item.field) : null;
+    if (match === null) continue;
+    const ordinal = Number(match[1]);
+    files.set(ordinal, [...(files.get(ordinal) ?? []), Number(match[2])]);
+  }
+  return { total: Number(total), files: [...files].map(([ordinal, rows]) => ({ ordinal, rows })) };
+}
+
 function refusedBy(errors: readonly ErrorDetail[]): PublicationFailure {
   const notes = errors.flatMap((item): NoteError[] => {
     const field = NOTE_FIELDS.get(item.field);
     const problem = NOTE_PROBLEMS.get(item.code);
     return field === undefined || problem === undefined ? [] : [{ field, problem }];
   });
-  const conditions = CONDITION_CODES.filter((code) => errors.some((item) => item.code === code));
-  return { kind: "refused", notes, conditions };
+  const missingAnswers = missingAnswersOf(errors);
+  // The missing answers are why the dataset is not ready; it is said once.
+  const conditions = CONDITION_CODES.filter(
+    (code) =>
+      errors.some((item) => item.code === code) &&
+      !(missingAnswers !== null && code === "dataset_not_ready"),
+  );
+  return {
+    kind: "refused",
+    notes,
+    conditions,
+    ...(missingAnswers === null ? {} : { missingAnswers }),
+  };
 }
 
 /** Sorts a failed publication. */
@@ -184,7 +230,7 @@ export function publicationNotice(
     const option = publicationOption(overview, kind);
     const reasons = option === null ? [] : reasonsOf(failure.conditions, option, overview, t);
     if (reasons.length > 0) return { variant: "error", message: joined(reasons, t), placement };
-    if (failure.notes.length > 0) return null;
+    if (failure.notes.length > 0 || failure.missingAnswers !== undefined) return null;
   }
   return { variant: "warning", message: t("overview.publish.changed"), placement };
 }

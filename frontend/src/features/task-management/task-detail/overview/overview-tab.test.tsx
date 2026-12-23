@@ -437,6 +437,29 @@ describe("OverviewTab refused publications", () => {
     expect(nextStepTitle()).toHaveFocus();
   });
 
+  it("測試集缺答案: the card says which records, no notice, focus on the button; another press starts over", async () => {
+    const missing = (total: number) =>
+      overviewError(400, "TASK_PUBLICATION_INVALID", [
+        refusal("dataset_not_ready"),
+        refusal("missing_answer_total", `dataset.missingAnswerTotal.${String(total)}`),
+        refusal("missing_answer", "dataset.files.1.records.7"),
+      ]);
+    await renderPublishing([draftOverview()], missing(3), missing(1));
+
+    await press(R1_NAME);
+
+    const alert = await screen.findByTestId("missing-answer-alert");
+    expect(alert).toHaveTextContent("測試集有 3 筆沒有標準答案，不能發布試標。");
+    expect(notify).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: R1_NAME })).toHaveFocus();
+    expect(JSON.stringify(Object.entries(window.sessionStorage))).not.toContain("records");
+
+    await press(R1_NAME);
+    await waitFor(() => {
+      expect(screen.getByTestId("missing-answer-alert")).toHaveTextContent("以下是這 1 筆。");
+    });
+  });
+
   it("closes the confirmation when a condition refused it", async () => {
     const option = draftOption({}, { arbiterMissing: true });
     const short = draftOption({ annotators: { met: false, actual: 2 } }, { arbiterMissing: true });
