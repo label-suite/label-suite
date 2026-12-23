@@ -61,10 +61,12 @@ async function token(page: Page, name: string): Promise<string> {
   }, name);
 }
 
-/** `lower` starts at or under the end of `upper`. */
+/** `lower` starts at or under the end of `upper`, once the page has settled after a resize. */
 async function expectBelow(lower: Locator, upper: Locator): Promise<void> {
-  const [a, b] = [await boxOf(upper), await boxOf(lower)];
-  expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 0.5);
+  await expect(async () => {
+    const [a, b] = [await boxOf(upper), await boxOf(lower)];
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 0.5);
+  }).toPass({ timeout: 5_000 });
 }
 
 /** A leader at 1440 with a draft whose one imported file has a long name. */
@@ -225,7 +227,11 @@ test("發布被擋: the red note under the button and over the conditions, whole
     await expectBelow(condition, note);
     await expectNoSideScroll(page);
   }
-  expect((await boxOf(publish)).width).toBeGreaterThan(300);
+  // The whole width inside the card: as wide as the note, which spans it.
+  await expect(async () => {
+    const [button, full] = [await boxOf(publish), await boxOf(note)];
+    expect(Math.abs(button.width - full.width)).toBeLessThanOrEqual(1);
+  }).toPass({ timeout: 5_000 });
   await expect(note).toHaveCSS("background-color", await token(page, "--color-error-bg"));
   await page.setViewportSize(DESKTOP);
   await page.getByRole("banner").getByRole("button", { name: "切換為深色模式" }).click();
