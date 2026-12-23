@@ -474,6 +474,15 @@ test("the stopwatch starts at the first part of a request, not at every one", ()
   assert.match(app, /"backendSpan": \[marks\.get\("received"\), marks\.get\("responded"\)\]/);
 });
 
+test("the stopwatch wraps the method that changes the files by the name it has", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const [, wrapped] = /replacements\.(\w+) = _timed_async/.exec(
+    read("../measure-dataset-import/timed_app.py"),
+  );
+  const service = read("../../backend/app/modules/dataset/service/replacing.py");
+  assert.ok(service.includes(`async def ${wrapped}(`), `${wrapped} is no method there`);
+});
+
 test("a second stop signal does not kill the script while it takes its stack down", () => {
   // With `once` the handler is gone after the first signal, and the second one leaves the stack up.
   const source = readFileSync(SCRIPT, "utf8");
