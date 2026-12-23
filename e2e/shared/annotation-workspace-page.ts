@@ -391,7 +391,7 @@ export function actionNote(page: Page): Locator {
 
 /** The question before a tab with unsaved answers is closed. */
 export function unsavedDialog(page: Page): Locator {
-  return page.getByRole("dialog", {
+  return page.getByRole("alertdialog", {
     name: /^(放棄還沒儲存的標記？|Discard unsaved annotations\?)$/,
   });
 }

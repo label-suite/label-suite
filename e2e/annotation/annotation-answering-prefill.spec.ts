@@ -288,9 +288,17 @@ test.describe("[04-02-S385] 少一筆就整欄不預填", () => {
       await expect(drawn(block)).toHaveText(marks);
       await expectSilence(page);
       // The one that is different is not hers, and the answer gives no reason.
-      const { prefills, ...rest } = await readItem(page, taskId, itemId);
+      const { prefills, answer, ...rest } = await readItem(page, taskId, itemId);
       expect(prefills).toHaveLength(marks.length);
       expect(Object.keys(rest).sort()).toEqual(["datasetItemId", "fields"]);
+      // Her own answer, of which there is none yet: it says nothing of the column either.
+      expect(answer).toEqual({
+        changeableAfterSubmission: true,
+        outputs: null,
+        revision: expect.any(String),
+        savedAt: null,
+        status: "pending",
+      });
     });
   }
 });

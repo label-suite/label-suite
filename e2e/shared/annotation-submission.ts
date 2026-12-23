@@ -26,6 +26,7 @@ import { OUTPUTS, SENTENCE, type OutputSetting } from "./annotation-answering.ts
 import type { Context } from "./annotation-list-page.ts";
 import { expect } from "./fixtures/index.ts";
 import { apiOrigin, csrfOf, dataOf } from "./task-settings.ts";
+import { setTaskMember } from "./tasks.ts";
 import { write } from "./trial-rounds.ts";
 
 /** Characters [start, end) of the question, as an answer holds them. */
@@ -151,6 +152,15 @@ export async function submitAnswer(
     outputs,
     "/annotation-submission",
   )) as AnnotationSubmissionData;
+}
+
+/**
+ * Makes `account` one more project leader, so that the first can be removed.
+ * This is written straight into the database, as no page gives that role; the
+ * role a journey is about is always given and taken by member management.
+ */
+export function addSecondLeader(taskId: string, account: TestAccount): void {
+  setTaskMember(taskId, account, { role: "project_leader", status: "active" });
 }
 
 /** The roles member management can give. A project leader is who created the task. */

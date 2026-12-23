@@ -14,7 +14,7 @@ import {
   type OutputSetting,
 } from "../shared/annotation-answering.ts";
 import { DESKTOP, PHONE, TABLET, signedInPerson } from "../shared/annotation-list-page.ts";
-import { answersTo, saveDraft, submitAnswer } from "../shared/annotation-submission.ts";
+import { addRole, answersTo, saveDraft, submitAnswer } from "../shared/annotation-submission.ts";
 import {
   actionNote,
   actionRow,
@@ -52,11 +52,15 @@ async function openLong(
   leaderPage: Page,
   size: { width: number; height: number },
   leave: typeof saveDraft | typeof submitAnswer = saveDraft,
+  alsoReviews = false,
 ): Promise<Page> {
   const { task, team } = await answeringTask(leaderPage, {
     name: "操作列",
     outputs: OUTPUTS_HERE,
     records: questions(2, undefined, { message: LONG }),
+    beforeRound: async ({ id }, { annotators }) => {
+      if (alsoReviews) await addRole(leaderPage, id, annotators[0]!, "reviewer");
+    },
   });
   const { page } = await signedInPerson(browser, team.annotators[0]!, size);
   const context = { taskId: task.id };
@@ -142,7 +146,10 @@ for (const [name, size] of [
         expect((await boxOf(actionRow(page))).y).toBeCloseTo(y, 0);
         await expectReachable(page);
 
-        await page.mouse.wheel(0, 100_000);
+        // By script: a wheel this long is still being worked off when the next language begins.
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
         await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
         const row = await boxOf(actionRow(page));
         expect(row.y).toBeCloseTo(y, 0);
@@ -153,32 +160,73 @@ for (const [name, size] of [
   });
 }
 
-test("各種寬度的操作列 at 375: the line of a submitted item is whole, over both buttons", async ({
-  browser,
-  page: leaderPage,
-}) => {
-  const page = await openLong(browser, leaderPage, PHONE, submitAnswer);
-  for (const language of LANGUAGES) {
-    if (language === "en") await switchLanguage(page, language);
-    await expect(actionNote(page)).toHaveText(
-      language === "en"
-        ? "This item has been submitted. To change it, edit your answer and press “Submit” again."
-        : "這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。",
-    );
-    const cut = await actionNote(page).evaluate(
-      (element) =>
-        element.scrollWidth > element.clientWidth + 1 ||
-        element.scrollHeight > element.clientHeight + 1,
-    );
-    expect(cut).toBe(false);
-    expect((await boxOf(actionNote(page))).bottom).toBeLessThanOrEqual(
-      (await boxOf(saveButton(page))).y,
-    );
-    await expect(saveButton(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(submitButton(page)).toHaveAttribute("aria-disabled", "false");
-    await expectOneLine(page);
-  }
-});
+/** The line above the buttons in the three cases that have one, and whether each button is off. */
+const LINES = [
+  {
+    who: "an annotator's submitted item",
+    alsoReviews: false,
+    leave: submitAnswer,
+    off: ["true", "false"],
+    words: {
+      "zh-TW": "這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。",
+      en: "This item has been submitted. To change it, edit your answer and press “Submit” again.",
+    },
+  },
+  {
+    who: "a draft of who also reviews",
+    alsoReviews: true,
+    leave: saveDraft,
+    off: ["false", "false"],
+    words: {
+      "zh-TW": "你在這個任務也負責審核或管理，這一筆送出之後就不能再改。",
+      en: "You also review or manage this task, so you can't change this item after you submit it.",
+    },
+  },
+  {
+    who: "a submitted item of who also reviews",
+    alsoReviews: true,
+    leave: submitAnswer,
+    off: ["true", "true"],
+    words: {
+      "zh-TW":
+        "這一筆已經送出，不能再改，因為你在這個任務看得到或看過其他人的答案。有錯會在審核時修正。",
+      en: "This item has been submitted and can't be changed, because you can see, or have seen, other people's answers in this task. Any mistake is corrected in review.",
+    },
+  },
+] as const;
+
+for (const { who, alsoReviews, leave, off, words } of LINES) {
+  test(`各種寬度的操作列 at 375: the line is whole, over both buttons (${who})`, async ({
+    browser,
+    page: leaderPage,
+  }) => {
+    const page = await openLong(browser, leaderPage, PHONE, leave, alsoReviews);
+    for (const language of LANGUAGES) {
+      if (language === "en") await switchLanguage(page, language);
+      const note = actionNote(page);
+      await expect(note).toHaveText(words[language]);
+      const isCut = await note.evaluate(
+        (element) =>
+          element.scrollWidth > element.clientWidth + 1 ||
+          element.scrollHeight > element.clientHeight + 1,
+      );
+      expect(isCut).toBe(false);
+      expect((await boxOf(note)).bottom).toBeLessThanOrEqual((await boxOf(saveButton(page))).y);
+      await expect(saveButton(page)).toHaveAttribute("aria-disabled", off[0]);
+      await expect(submitButton(page)).toHaveAttribute("aria-disabled", off[1]);
+      await expectOneLine(page);
+
+      // The room for the row grows with the line.
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+      expect((await boxOf(annotationCard(page))).bottom).toBeLessThanOrEqual(
+        (await boxOf(actionRow(page))).y,
+      );
+    }
+  });
+}
 
 test("各種寬度的操作列 at 375: the drawer lies over it only while it is open", async ({
   browser,

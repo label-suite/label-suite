@@ -108,8 +108,8 @@
 - [x] 9.1 準備資料：新增 `e2e/shared/annotation-submission.ts`，以真的作答存草稿與送出；`e2e/shared/annotation-workspace-page.ts` 加操作列、確認視窗與說明的操作；角色的加上、停用、移除走產品的成員管理，不直接改資料庫。驗證：每一種各做一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
 - [x] 9.2 新增 `e2e/annotation/annotation-submission.spec.ts`：`[04-02-S163]`、`[04-02-S164]`、`[04-02-S165]`、`[04-02-S169]`（兩個瀏覽器分頁）、`[04-02-S170]`、`[04-02-S171]`、`[04-02-S172]`、`[04-02-S288]`、`[04-02-S324]`；另走一次八種輸出類型與配對，存草稿、重新整理、送出、再改再送。另用真的儲存與送出重跑前面以準備資料驗過的列，斷言不改：`annotation-list.spec.ts` 的 04-01-S02、S04、S19，`annotation-list-layout.spec.ts` 的 04-01-S33，`annotation-list-access.spec.ts` 查別人姓名與受保護欄位的那一則，`annotation-workspace-open.spec.ts` 的 04-02-S08、S11，`annotation-workspace-return.spec.ts` 的 04-01-S37、S38、S39、S213（issue 的移交清單）。驗證：以自己的埠、`--repeat-each=3` 通過（等 8.6、9.1） [@frontend-developer]
 - [x] 9.3 新增 `e2e/annotation/annotation-unsaved-work.spec.ts`：`[04-02-S399]`、`[04-02-S400]`（真的瀏覽器的詢問，停在兩種頁籤）；檢查瀏覽器的儲存空間沒有作答。驗證：同 9.2（等 9.2） [@frontend-developer]
-- [ ] 9.4 新增 `e2e/annotation/annotation-final-answer.spec.ts`：`[04-02-S412]`（六種角色、兩種語言，文字真的選得起來）、`[04-02-S413]`（四種、兩種語言）。驗證：同 9.2（等 8.6、9.1） [@frontend-developer]
-- [ ] 9.5 新增 `e2e/annotation/annotation-action-row-layout.spec.ts`：「各種寬度的操作列」；375 寬時理由欄聚焦、錯誤的通知還在，兩顆都按得到；抽屜打開時蓋在操作列上，收起就按得到。驗證：同 9.2；`e2e/annotation/` 全部以自己的埠通過（等 9.4） [@frontend-developer]
+- [x] 9.4 新增 `e2e/annotation/annotation-final-answer.spec.ts`：`[04-02-S412]`（六種角色、兩種語言，文字真的選得起來）、`[04-02-S413]`（四種、兩種語言）。驗證：同 9.2（等 8.6、9.1） [@frontend-developer]
+- [x] 9.5 新增 `e2e/annotation/annotation-action-row-layout.spec.ts`：「各種寬度的操作列」；375 寬時理由欄聚焦、錯誤的通知還在，兩顆都按得到；抽屜打開時蓋在操作列上，收起就按得到。驗證：同 9.2；`e2e/annotation/` 全部以自己的埠通過（等 9.4） [@frontend-developer]
 
 ## 10. 原型對照與第二次審查
 

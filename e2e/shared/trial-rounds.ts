@@ -104,6 +104,16 @@ export async function addTeam(
     ...reviewing.map((each) => `${each.email}:reviewer`),
   ];
   runHelper(["add-members", "--task", taskId, ...members.flatMap((each) => ["--member", each])]);
+  await storeRoster(page, taskId, team.arbiter === null ? [] : [team.arbiter]);
+  return team;
+}
+
+/** Puts every reviewer of a draft on the review roster, `arbiters` as the ones who arbitrate. */
+export async function storeRoster(
+  page: Page,
+  taskId: string,
+  arbiters: readonly TestAccount[],
+): Promise<void> {
   const path = settingsApi(taskId, "task-review-roster");
   const read = await page.context().request.get(`${await apiOrigin(page)}${path}`);
   const roster = (await dataOf(read)) as {
@@ -112,10 +122,9 @@ export async function addTeam(
   };
   const reviewers = roster.eligibleReviewers.map(({ membershipId, name }) => ({
     membershipId,
-    arbiter: name === team.arbiter?.name,
+    arbiter: arbiters.some((each) => each.name === name),
   }));
   await write(page, "PUT", path, { revision: roster.revision, reviewers }, 200);
-  return team;
 }
 
 /** Stores the sample count of a draft, and the minimum annotators when given, through the real settings API. */
