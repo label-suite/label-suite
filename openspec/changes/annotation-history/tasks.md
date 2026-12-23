@@ -99,7 +99,7 @@
   審核事實一律由建構子傳入，不替換模組裡的物件。驗證：全部在兩種資料庫通過（D2、D3；clarification R6、R9、M2、M4、M9；sd §`timeline`、§權限檢查點） [@backend-developer]
 
 - [x] 5.2 加 `HistoryReader.activity`。先寫失敗的 `backend/tests/integration/task/test_history_activity.py`（「看不到的事件不改變最後活動時間」、「改過再送是第二筆已送出」的最後動作與時間、「清單與歷程的結論相同」含不在這一頁的另一個單位、「標記員的清單只算自己的動作」的兩個 Scenario、「審核員的清單仍有動作與時間」含處置例外的專案負責人沒有結果、「送出自己的標記之後照常看得到」的累計耗時、「一筆都看不到的單位沒有結果」「其他人的結果沒有累計」「超過一百個時拒絕」）與 `test_history_activity_volume.py`（20 與 100 個單位的查詢次數相同，兩種資料庫的查詢計畫都沒有掃描整張歷程表；用批次寫入的大量名額與事件，PostgreSQL 在 `ANALYZE` 之前與之後各看一次）。驗證：兩檔在兩種資料庫通過（D3、D11、D12；clarification M6、M8、M9；sd §`activity`） [@backend-developer]
-- [ ] 5.3 新增 `backend/tests/support/history_access_check.py` 與 `backend/tests/lint/test_history_access.py`：四條規則各先寫一段會失敗的樣本，再讓整個 `app/` 通過。依實作校正 `backend-modules.mdx` §標記歷程 的讀取部分、類別圖與字典的讀取權限，拿掉已落地的「規劃」字樣；「標記結果」用途維持寫成還沒有。驗證：四段樣本各自失敗在對的規則與行，`app/` 沒有違規（D3、D4；spec「歷程只有一個寫入入口與一個讀取出口」） [@backend-developer]
+- [x] 5.3 新增 `backend/tests/support/history_access_check.py` 與 `backend/tests/lint/test_history_access.py`：四條規則各先寫一段會失敗的樣本，再讓整個 `app/` 通過。依實作校正 `backend-modules.mdx` §標記歷程 的讀取部分、類別圖與字典的讀取權限，拿掉已落地的「規劃」字樣；「標記結果」用途維持寫成還沒有。驗證：四段樣本各自失敗在對的規則與行，`app/` 沒有違規（D3、D4；spec「歷程只有一個寫入入口與一個讀取出口」） [@backend-developer]
 - [ ] 5.4 跑「全套」，回報摘要 [@backend-developer]
 
 ## 6. 登入紀錄的清除
@@ -110,8 +110,8 @@
 
   同一個 task 改 `integration/account/test_account_retention.py`（`references` 改傳給方法，預設 `ReferencedSessions([])`）與 `test_account_retention_tasks.py`（fixture 登記來源）。驗證：兩種資料庫通過，`uv run lint-imports` 通過且沒有新增 `ignore_imports`（D9；spec `account-retention`） [@backend-developer]
 
-- [ ] 6.2 依實作校正 `backend-modules.mdx` 的 §account、§每日排程、§標記作業資料、§已知限制，拿掉這一段的「規劃」字樣；`account-retention` 的說明與程式一致 [@backend-developer]
-- [ ] 6.3 改 `docs/deployment/privacy-policy-template.mdx` §規格已定但平台尚未收集的個資 的「被標記作業引用的登入紀錄」那一列：引用檢查已經接上，被引用的只清來源；還沒有功能寫入標記歷程，所以那一列留在這張表。驗證：全 repo 搜尋不到「目前排程沒有接上引用檢查」，`pnpm check:specs` 與文件站建置通過 [@technical-writer]
+- [x] 6.2 依實作校正 `backend-modules.mdx` 的 §account、§每日排程、§標記作業資料、§已知限制，拿掉這一段的「規劃」字樣；`account-retention` 的說明與程式一致 [@backend-developer]
+- [x] 6.3 改 `docs/deployment/privacy-policy-template.mdx` §規格已定但平台尚未收集的個資 的「被標記作業引用的登入紀錄」那一列：引用檢查已經接上，被引用的只清來源；還沒有功能寫入標記歷程，所以那一列留在這張表。驗證：全 repo 搜尋不到「目前排程沒有接上引用檢查」，`pnpm check:specs` 與文件站建置通過 [@technical-writer]
 - [ ] 6.4 跑「全套」，回報摘要 [@backend-developer]
 
 ## 7. 併入 main 與最後的核對
