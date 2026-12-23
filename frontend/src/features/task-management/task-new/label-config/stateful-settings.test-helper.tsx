@@ -34,11 +34,11 @@ export interface StatefulSettingsProps {
 export function StatefulSettings({ keys, initial, onValues }: StatefulSettingsProps) {
   const [values, setValues] = useState(initial ?? defaults(keys));
   const chosen = chosenOutputTypes(keys, OPTIONS_ZH, values);
-  const [problem = null] = stepTwoProblems(chosen);
+  const all = stepTwoProblems(chosen);
   return (
     <LabelSettingsPanel
       chosen={chosen}
-      blocker={{ problem, blockerId: "blocker" }}
+      problems={{ first: all[0] ?? null, all, blockerId: "blocker" }}
       footer={null}
       onChange={(outputType, key, value) => {
         setValues((current) => {

@@ -3,7 +3,7 @@
  * 「第二步的設定檢查」「阻擋訊息即時出現且只列第一個」「第二步分成標記設定與標記預覽兩塊」).
  */
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { StepTwoHost, type StepTwoHostProps } from "./step-two-card-host.test-helper";
@@ -14,6 +14,16 @@ function renderCard(props: StepTwoHostProps) {
 }
 
 const blocker = () => screen.queryByTestId("step-two-blocker");
+const fieldErrors = () =>
+  screen.queryAllByTestId("settings-field-error").map((error) => error.textContent);
+
+/** Replaces the number in the box called `name`. */
+async function setNumber(user: UserEvent, name: string, value: string, card = document.body) {
+  const box = within(card).getByRole("spinbutton", { name });
+  await user.clear(box);
+  await user.type(box, value);
+  return box;
+}
 
 describe("StepTwoCard", () => {
   it("用預設值進來沒有紅字: no message, no invalid field, Next enabled", () => {
@@ -22,6 +32,7 @@ describe("StepTwoCard", () => {
     expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeInTheDocument();
     expect(blocker()).toBeNull();
     expect(document.querySelector("[aria-invalid]")).toBeNull();
+    expect(fieldErrors()).toEqual([]);
     expect(next()).toBeEnabled();
   });
 
@@ -47,7 +58,8 @@ describe("StepTwoCard", () => {
     expect(next()).toBeDisabled();
     expect(blocker()).toHaveTextContent("1. 單一標籤：請完成所有必填欄位");
     expect(name).toHaveAttribute("aria-invalid", "true");
-    expect(name).toHaveAccessibleDescription("1. 單一標籤：請完成所有必填欄位");
+    expect(name).toHaveAccessibleDescription("請完成所有必填欄位");
+    expect(fieldErrors()).toEqual(["請完成所有必填欄位"]);
   });
 
   it("[03-02-S144] stops a minimum not below the maximum, naming the dimension", async () => {
@@ -77,6 +89,58 @@ describe("StepTwoCard", () => {
     expect(step).toHaveAccessibleDescription(/間距要大於 0/);
   });
 
+  it("間距大於範圍時擋下: under the step field and once below the panels", async () => {
+    const { user, next } = renderCard({ keys: ["single_dimension"] });
+    await setNumber(user, "最大值", "6");
+
+    const step = await setNumber(user, "間距", "7");
+
+    const sentence = "「score」的間距不能大於最大值與最小值的差（5）";
+    expect(next()).toBeDisabled();
+    expect(fieldErrors()).toEqual([sentence]);
+    expect(blocker()).toHaveTextContent(`1. 單維度：${sentence}`);
+    expect(step).toHaveAttribute("aria-invalid", "true");
+    expect(step).toHaveAccessibleDescription(sentence);
+    expect(document.querySelectorAll("[aria-invalid]")).toHaveLength(1);
+    // Told once: only the line below the panels is live.
+    expect(screen.getByTestId("settings-field-error").closest("[aria-live]")).toBeNull();
+
+    // 改好之後兩處一起消失
+    await setNumber(user, "間距", "5");
+    expect(fieldErrors()).toEqual([]);
+    expect(blocker()).toBeNull();
+    expect(step).not.toHaveAttribute("aria-invalid");
+    expect(step).not.toHaveAttribute("aria-describedby");
+    expect(next()).toBeEnabled();
+  });
+
+  it("最小值不小於最大值時只報最小值: the step says nothing", async () => {
+    const { user } = renderCard({ keys: ["single_dimension"] });
+    await setNumber(user, "最小值", "5");
+    await setNumber(user, "最大值", "1");
+    await setNumber(user, "間距", "7");
+
+    expect(fieldErrors()).toEqual(["「score」的最小值要小於最大值"]);
+    expect(screen.getByRole("spinbutton", { name: "間距" })).not.toHaveAttribute("aria-invalid");
+    expect(blocker()).toHaveTextContent("1. 單維度：「score」的最小值要小於最大值");
+  });
+
+  it("多維度的每個維度各自檢查, and every wrong field has its own message", async () => {
+    const { user } = renderCard({ keys: ["multi_dimension"] });
+    const [valence, arousal] = screen.getAllByTestId("regression-dimension-settings-card");
+    if (valence === undefined || arousal === undefined) throw new Error("two cards expected");
+    await setNumber(user, "最大值", "6", arousal);
+    await setNumber(user, "間距", "7", arousal);
+
+    const sentence = "「arousal」的間距不能大於最大值與最小值的差（5）";
+    expect(fieldErrors()).toEqual([sentence]);
+    expect(within(arousal).getByText(sentence)).toBeInTheDocument();
+
+    await setNumber(user, "間距", "0", valence);
+    expect(fieldErrors()).toEqual(["「valence」的間距要大於 0", sentence]);
+    expect(blocker()).toHaveTextContent("1. 多維度：「valence」的間距要大於 0");
+  });
+
   it("[03-02-S146] stops a multi dimension with no dimension, describing the group and the add button", async () => {
     const { user, next } = renderCard({ keys: ["multi_dimension"] });
 
@@ -85,8 +149,9 @@ describe("StepTwoCard", () => {
 
     expect(next()).toBeDisabled();
     expect(blocker()).toHaveTextContent("1. 多維度：多維度至少要有一個維度");
+    expect(fieldErrors()).toEqual(["多維度至少要有一個維度"]);
     expect(screen.getByRole("group", { name: "維度設定" })).toHaveAccessibleDescription(
-      /至少要有一個維度/,
+      "多維度至少要有一個維度",
     );
     expect(screen.getByRole("button", { name: /新增維度/ })).toHaveAccessibleDescription(
       /至少要有一個維度/,
@@ -117,6 +182,7 @@ describe("StepTwoCard", () => {
     expect(next()).toBeDisabled();
     expect(blocker()).toHaveTextContent("1. 自由文字：「作答區說明」不可超過 100 字");
     expect(output).toHaveAttribute("aria-invalid", "true");
+    expect(output).toHaveAccessibleDescription("「作答區說明」不可超過 100 字");
   });
 
   it("[03-02-S149] stops a blank instruction", async () => {
@@ -136,6 +202,7 @@ describe("StepTwoCard", () => {
 
     expect(blocker()).toHaveTextContent("1. 單一標籤：請完成所有必填欄位");
     expect(screen.getAllByTestId("step-two-blocker")).toHaveLength(1);
+    expect(fieldErrors()).toEqual(["請完成所有必填欄位", "請完成所有必填欄位"]);
   });
 
   it("收合的面板有問題時訊息照樣出現: the message shows and the collapsed panel stays closed", () => {

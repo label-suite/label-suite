@@ -1,7 +1,7 @@
 /**
  * The label settings section's 「儲存」 (task-settings-edit design D11; spec
  * 03-03 §標記設定 第 24–29 條; clarification Q70): a text not applied yet stops
- * the save with a notice; a settings problem stops it on the blocker line; else
+ * the save with a notice; a settings problem keeps it disabled, told under its field; else
  * the whole configuration goes out with the stored revision and the file name
  * an applied upload brought (null keeps the stored one). The save never resets
  * another value, so there is no impact question.
@@ -22,6 +22,11 @@ import { labelConfigBody } from "./label-settings-form";
 export interface LabelSettingsSave {
   /** True while a save is out. */
   saving: boolean;
+  /**
+   * False while a setting is wrong: its field and the line below the panels say
+   * why. A text not applied yet can be pressed, because the notice tells what to do.
+   */
+  canSave: (edit: LabelEdit) => boolean;
   /** 「儲存」. */
   save: (edit: LabelEdit) => void;
 }
@@ -47,6 +52,10 @@ export function useLabelSettingsSave(): LabelSettingsSave {
     }
   };
 
+  const hasProblem = (edit: LabelEdit) =>
+    stepTwoProblems(chosenOutputTypes(detail.outputTypes, options, edit.draft.outputSettings))
+      .length > 0;
+
   const save = (edit: LabelEdit) => {
     if (edit.editor.status !== "synced") {
       notify({
@@ -56,11 +65,14 @@ export function useLabelSettingsSave(): LabelSettingsSave {
       });
       return;
     }
-    const chosen = chosenOutputTypes(detail.outputTypes, options, edit.draft.outputSettings);
-    if (stepTwoProblems(chosen).length > 0) return;
+    if (hasProblem(edit)) return;
     updateSettingsEdit(editKey, (current) => ({ ...current, outcome: null }));
     void send(edit);
   };
 
-  return { saving, save };
+  return {
+    saving,
+    canSave: (edit) => edit.editor.status !== "synced" || !hasProblem(edit),
+    save,
+  };
 }
