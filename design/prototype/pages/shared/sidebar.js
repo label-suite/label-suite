@@ -2918,7 +2918,11 @@
       });
     }
 
-    function openNotifDropdown() {
+    /* 鍵盤（規格 07-01-S65）：清單掛在 body 最後面，所以打開時把焦點移進去；按 Esc 關閉並還給打開它的
+       那顆鈴鐺（桌機或手機）。點清單以外的地方關閉時不搶焦點。 */
+    var notifOpener = null;
+
+    function openNotifDropdown(opener) {
       if (!notifDropdown || !notifBellBtn) return;
       var lang = readStoredLang();
       var t = notificationI18n[normalizeLang(lang)];
@@ -2929,6 +2933,8 @@
       renderNotifList(lang);
       notifDropdown.classList.remove('hidden');
       setNotifBellsExpanded(true);
+      notifOpener = opener;
+      if (markAllEl) markAllEl.focus();
     }
 
     function closeNotifDropdown() {
@@ -2944,7 +2950,7 @@
         if (notifDropdown && !notifDropdown.classList.contains('hidden')) {
           closeNotifDropdown();
         } else {
-          openNotifDropdown();
+          openNotifDropdown(btn);
         }
       });
     });
@@ -2998,6 +3004,11 @@
       }
       if (event.key === 'Escape' && shortcutModal && !shortcutModal.classList.contains('hidden')) {
         closeShortcutHelp();
+      }
+      if (event.key === 'Escape' && notifDropdown && !notifDropdown.classList.contains('hidden')) {
+        event.preventDefault();
+        closeNotifDropdown();
+        if (notifOpener) notifOpener.focus();
       }
       if (event.key === 'Escape' && adminTrigger && adminTrigger.getAttribute('aria-expanded') === 'true') {
         setAdminSubmenuExpanded(adminTrigger, adminSubmenu, false);
