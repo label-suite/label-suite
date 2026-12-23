@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.cookies import ACCESS_COOKIE, REFRESH_COOKIE
+from app.core.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from tests.conftest import TEST_AUTH_SECRET
@@ -175,8 +175,99 @@ async def test_extending_never_passes_the_absolute_limit(
     newest = (await tokens_of(account_db, row.id))[-1]
     assert newest.expires_at <= limit
     seconds_left = (limit - datetime.now(UTC)).total_seconds()
-    for name in (ACCESS_COOKIE, REFRESH_COOKIE):
-        assert int(set_cookies(response)[name][1]["max-age"]) <= seconds_left + 1
+    max_ages = {
+        name: int(attributes["max-age"]) for name, (_, attributes) in set_cookies(response).items()
+    }
+    assert max_ages[ACCESS_COOKIE] <= seconds_left + 1
+    assert max_ages[CSRF_COOKIE] <= seconds_left + 1
+    assert max_ages[REFRESH_COOKIE] <= seconds_left + timedelta(days=30).total_seconds() + 1
+
+    await _shift(account_db, user, started=timedelta(days=90), idle=timedelta(minutes=1))
+    assert _code(await browser.refresh()) == (401, "ACCOUNT_SESSION_EXPIRED")
+
+
+async def test_a_browser_back_after_eight_days_hears_that_the_session_expired(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    browser = await _signed_in(client)
+    await _shift(account_db, user, started=timedelta(days=8), idle=timedelta(days=8))
+    browser.advance(timedelta(days=8))
+
+    assert set(browser.cookies) == {REFRESH_COOKIE}
+    assert _code(await browser.me()) == (401, "AUTH_REQUIRED")
+    response = await browser.refresh()
+
+    assert _code(response) == (401, "ACCOUNT_SESSION_EXPIRED")
+    assert cleared(response) == set(SESSION_COOKIES)
+    assert _code(await browser.refresh()) == (401, "AUTH_REQUIRED")
+
+
+async def test_a_browser_back_after_ninety_days_hears_that_the_session_expired(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    browser = await _signed_in(client)
+    await _shift(account_db, user, started=timedelta(days=89), idle=timedelta(days=1))
+    assert (await browser.refresh()).status_code == 201
+    await _shift(account_db, user, started=timedelta(days=90), idle=timedelta(days=1))
+    browser.advance(timedelta(days=1))
+
+    assert set(browser.cookies) == {REFRESH_COOKIE}
+    assert _code(await browser.me()) == (401, "AUTH_REQUIRED")
+    response = await browser.refresh()
+
+    assert _code(response) == (401, "ACCOUNT_SESSION_EXPIRED")
+    assert cleared(response) == set(SESSION_COOKIES)
+
+
+async def test_a_browser_back_after_thirty_eight_days_has_no_cookie_left(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    browser = await _signed_in(client)
+    await _shift(account_db, user, started=timedelta(days=38), idle=timedelta(days=38))
+    browser.advance(timedelta(days=38))
+
+    assert browser.cookies == {}
+    assert _code(await browser.refresh()) == (401, "AUTH_REQUIRED")
+
+
+async def test_signing_out_after_the_expiry_records_no_logout(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    browser = await _signed_in(client)
+    await _shift(account_db, user, started=timedelta(days=8), idle=timedelta(days=8))
+    browser.advance(timedelta(days=8))
+    assert set(browser.cookies) == {REFRESH_COOKIE}
+
+    response = await browser.sign_out()
+
+    assert response.status_code == 204
+    assert cleared(response) == set(SESSION_COOKIES)
+    (row,) = await sessions_of(account_db, user.id)
+    assert (row.revoked_at, row.logged_out_at) == (None, None)
+
+
+async def test_another_account_signing_in_replaces_the_expired_token(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    first = await add_user(account_db)
+    second = await add_user(account_db, email="second@example.com")
+    browser = await _signed_in(client)
+    await _shift(account_db, first, started=timedelta(days=8), idle=timedelta(days=8))
+    old = dict(browser.cookies)
+    browser.advance(timedelta(days=8))
+    assert set(browser.cookies) == {REFRESH_COOKIE}
+
+    assert (await browser.sign_in("second@example.com")).status_code == 201
+
+    assert set(browser.cookies) == set(SESSION_COOKIES)
+    assert all(browser.cookies[name] != old[name] for name in SESSION_COOKIES)
+    response = await browser.refresh()
+    assert response.status_code == 201
+    assert response.json()["data"]["user"]["id"] == str(second.id)
 
 
 async def test_two_tabs_refreshing_together_share_one_session(

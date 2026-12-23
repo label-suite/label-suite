@@ -138,7 +138,7 @@ async def _set_last_seen(db: AsyncSession, session_id: uuid.UUID, ago: timedelta
     await db.commit()
 
 
-# --- 已結束登入狀態的延續憑證每天清除 -------------------------------------------------------
+# --- 延續憑證在登入狀態結束後清除 -----------------------------------------------------------
 
 
 async def test_the_tokens_of_a_signed_out_session_go_and_the_session_stays(
@@ -156,14 +156,14 @@ async def test_the_tokens_of_a_signed_out_session_go_and_the_session_stays(
     assert outcome == RetentionOutcome(removed=3, scrubbed=0, batches=1, complete=True)
 
 
-async def test_tokens_of_a_natural_end_go_only_a_day_after_it(
+async def test_tokens_of_a_natural_end_go_only_thirty_days_after_it(
     worker: LabelSuiteCelery, client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     user = await add_user(account_db)
     browser = await _signed_in(client, account_db, user)
     [recent] = await _session_ids(account_db, user)
-    await _set_last_seen(account_db, recent, timedelta(days=7, hours=12))
-    older = await _add_session(account_db, user, seen_ago=timedelta(days=8, hours=1))
+    await _set_last_seen(account_db, recent, timedelta(days=36))
+    older = await _add_session(account_db, user, seen_ago=timedelta(days=38))
     recent_tokens = await _tokens(account_db, recent)
 
     _run(worker, "purge_refresh_tokens")

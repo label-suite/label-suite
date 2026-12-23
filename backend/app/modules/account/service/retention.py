@@ -16,6 +16,7 @@ from typing import Protocol
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, MonotonicClock, months_before, utc_now
+from app.core.cookies import ENDED_SESSION_GRACE
 from app.modules.account.repository.retention import RetentionRepository
 from app.modules.account.service.password_reset import PasswordResetPolicy
 from app.modules.account.service.registration import RegistrationPolicy
@@ -65,12 +66,14 @@ class RetentionPolicy:
     """The retention rules (spec 01-05 §登入狀態紀錄的保留與到期清理, Q17, Q22).
 
     The session limits, the registration retention and the reset window come from
-    the policies that already own them, so no number is written twice.
+    the policies that already own them, and the token grace from the login cookies, so
+    no number is written twice.
 
     Attributes:
         session_retention_months: How many calendar months an ended session is kept.
         token_grace_after_natural_end: How long after a session's natural end its
-            refresh tokens are kept.
+            refresh tokens are kept; as long as the refresh cookie, or a refresh
+            would answer "invalid" instead of "expired".
         batch_size: How many rows one batch, one transaction, handles.
         time_budget: How long one run may keep starting batches.
         sessions: The session limits.
@@ -85,7 +88,7 @@ class RetentionPolicy:
     """
 
     session_retention_months: int = 13
-    token_grace_after_natural_end: timedelta = timedelta(days=1)
+    token_grace_after_natural_end: timedelta = ENDED_SESSION_GRACE
     batch_size: int = 500
     time_budget: timedelta = timedelta(seconds=240)
     sessions: SessionPolicy = field(default_factory=SessionPolicy)
@@ -236,7 +239,8 @@ class AccountRetentionService:
         """Delete the refresh tokens of ended sessions; sessions themselves stay.
 
         Tokens of a revoked session go at once; those of a session that ended naturally
-        go one day after its end. Tokens of active sessions are never touched.
+        go ``token_grace_after_natural_end`` after its end. Tokens of active sessions are
+        never touched.
 
         Side effects:
             Deletes ``account_refresh_token`` rows, committing after each batch.
