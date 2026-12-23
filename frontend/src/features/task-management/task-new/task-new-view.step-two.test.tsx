@@ -1,6 +1,6 @@
 /**
- * Step two and the way on to step three inside the New Task body (spec
- * task-creation 「四個步驟的操作列與第三步骨架」「第二步的設定在換步與切換頁籤時保留」).
+ * The label settings and the way on to the startup settings inside the New Task body (spec
+ * task-creation 「各步驟的操作列」「標記設定檔的設定在換步、切換頁籤與重新整理時保留」).
  * The `task-new-view.test.tsx` host is reused: the real store, Worker stand-ins.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ import {
 } from "./dataset/worker-stand-in.test-helper";
 import { clearTaskNewDraft, getTaskNewDraft, resetTaskNewDraft } from "./task-new-draft-store";
 import { optionsHandler } from "./task-new-fixtures.test-helper";
+import { passClassification } from "./task-new-host.test-helper";
 import { TaskNewView } from "./task-new-view";
 import { useTaskNew } from "./use-task-new";
 
@@ -34,6 +35,18 @@ function Host() {
 }
 
 let standIns: WorkerStandIns;
+
+/** From step one through the classification, filled in, to the label settings. */
+async function toLabelConfig(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "下一步" }));
+  await passClassification(user);
+}
+
+/** From the label settings back to step one. */
+async function toBasics(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "上一步" }));
+  await user.click(screen.getByRole("button", { name: "上一步" }));
+}
 
 /** Step one filled with the `array` sample, single item, and these chips ticked. */
 async function reachStepTwo(user: UserEvent, chips: [category: string, ...types: string[]][]) {
@@ -54,7 +67,7 @@ async function reachStepTwo(user: UserEvent, chips: [category: string, ...types:
       );
   }
   await user.click(screen.getByRole("radio", { name: "單一項目" }));
-  await user.click(screen.getByRole("button", { name: "下一步" }));
+  await toLabelConfig(user);
   return screen.getByRole("heading", { level: 2, name: "標記設定檔" });
 }
 
@@ -81,8 +94,8 @@ beforeEach(() => {
   resetTaskNewDraft();
 });
 
-describe("TaskNewView step two", () => {
-  it("填完第一步才能進第二步: focus on 標記設定檔, the panel and the preview of the real first record", async () => {
+describe("TaskNewView label settings", () => {
+  it("欄位分類過關進標記設定檔: focus on 標記設定檔, the panel and the preview of the real first record", async () => {
     const user = renderHost();
 
     const title = await reachStepTwo(user, [["分類", "單一標籤"]]);
@@ -104,7 +117,7 @@ describe("TaskNewView step two", () => {
     ).toEqual(["取消", "上一步", "下一步"]);
   });
 
-  it("第二步過關進第三步, 從第三步回第二步設定還在", async () => {
+  it("標記設定檔過關進啟動設定, 從啟動設定回標記設定檔設定還在", async () => {
     const user = renderHost();
     await reachStepTwo(user, [["序列", "序列標註"]]);
     const per = screen.getByRole("textbox", { name: "標籤類型 1" });
@@ -129,8 +142,8 @@ describe("TaskNewView step two", () => {
     await user.clear(per);
     await user.type(per, "PERSON");
 
-    await user.click(back());
-    await user.click(next());
+    await toBasics(user);
+    await toLabelConfig(user);
 
     expect(screen.getByRole("textbox", { name: "標籤類型 1" })).toHaveValue("PERSON");
     expect(screen.queryByRole("heading", { name: "已標記清單" })).toBeNull();
@@ -143,11 +156,11 @@ describe("TaskNewView step two", () => {
     await user.clear(per);
     await user.type(per, "PERSON");
 
-    await user.click(back());
+    await toBasics(user);
     await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
     await user.click(screen.getByRole("checkbox", { name: "生成" }));
     await user.click(screen.getByRole("checkbox", { name: "自由文字" }));
-    await user.click(next());
+    await toLabelConfig(user);
 
     expect(screen.getByRole("textbox", { name: "標籤類型 1" })).toHaveValue("PERSON");
     expect(screen.queryByRole("button", { name: /實體辨識/ })).toBeNull();
@@ -158,7 +171,7 @@ describe("TaskNewView step two", () => {
     ]);
   });
 
-  it("確認離開後第二步的設定與預覽資料一起清掉: clearing drops the settings and every first record", async () => {
+  it("確認離開後標記設定檔的設定與預覽資料一起清掉: clearing drops the settings and every first record", async () => {
     const user = renderHost();
     await reachStepTwo(user, [["序列", "序列標註"]]);
     expect(getTaskNewDraft().dataset.firstRecord).not.toBeNull();
@@ -226,12 +239,12 @@ async function enterWith(
       );
   }
   await user.click(screen.getByRole("radio", { name: inputType }));
-  await user.click(next());
+  await toLabelConfig(user);
 }
 
 /** Back on step one: removes the file and reads `file` instead. */
 async function replaceDataset(user: UserEvent, file: File) {
-  await user.click(back());
+  await toBasics(user);
   await user.click(screen.getByRole("button", { name: /^移除/ }));
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');
   if (input === null) throw new Error("no file input");
@@ -244,7 +257,7 @@ const editorText = () =>
 const option = (n: number) => screen.getByRole("textbox", { name: `標籤選項 ${String(n)}` });
 const prefillJobs = () => standIns.workers.filter((worker) => worker.request?.kind === "prefill");
 
-describe("TaskNewView step two wiring (#761)", () => {
+describe("TaskNewView label settings wiring (#761)", () => {
   it("帶入讀取中下一步不能點, then the Output column's values fill the panel", async () => {
     const user = renderHost();
     await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
@@ -268,8 +281,8 @@ describe("TaskNewView step two wiring (#761)", () => {
     await user.type(option(1), "負面");
     const jobs = prefillJobs().length;
 
-    await user.click(back());
-    await user.click(next());
+    await toBasics(user);
+    await toLabelConfig(user);
 
     expect(prefillJobs()).toHaveLength(jobs);
     expect(option(1)).toHaveValue("負面");
@@ -282,7 +295,7 @@ describe("TaskNewView step two wiring (#761)", () => {
 
     await replaceDataset(user, sentimentFile(["好", "壞"], "b.json"));
     await user.selectOptions(roleSelect("sentiment"), "output");
-    await user.click(next());
+    await toLabelConfig(user);
     await finishReading();
 
     expect(option(1)).toHaveValue("好");
@@ -294,10 +307,10 @@ describe("TaskNewView step two wiring (#761)", () => {
     await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
     await finishReading();
 
-    await user.click(back());
+    await toBasics(user);
     await user.selectOptions(roleSelect("sentiment"), "unused");
     await user.selectOptions(roleSelect("summary"), "output");
-    await user.click(next());
+    await toLabelConfig(user);
     await finishReading();
 
     expect(option(1)).toHaveValue("摘要0");
@@ -308,11 +321,11 @@ describe("TaskNewView step two wiring (#761)", () => {
     await enterWith(user, sentimentFile(["neg", "pos"]), ["sentiment"], [["分類", "單一標籤"]]);
     const [job] = prefillJobs();
 
-    await user.click(back());
+    await toBasics(user);
 
     expect(job?.terminated).toBe(true);
     expect(getTaskNewDraft().prefill.status).toBe("idle");
-    await user.click(next());
+    await toLabelConfig(user);
     expect(screen.getByText("正在從資料集帶入預設值…")).toBeInTheDocument();
     await finishReading();
     expect(option(1)).toHaveValue("neg");
@@ -349,7 +362,7 @@ describe("TaskNewView step two wiring (#761)", () => {
 
     await replaceDataset(user, sentimentFile(["neg", "pos"], "b.json"));
     await user.selectOptions(roleSelect("sentiment"), "output");
-    await user.click(next());
+    await toLabelConfig(user);
     await finishReading();
 
     expect(bypass()).toHaveAttribute("aria-pressed", "false");
@@ -378,7 +391,7 @@ describe("TaskNewView step two wiring (#761)", () => {
     await replaceDataset(user, pair("claim", "evidence", "b.json"));
     await user.selectOptions(roleSelect("claim"), "input");
     await user.selectOptions(roleSelect("evidence"), "input");
-    await user.click(next());
+    await toLabelConfig(user);
 
     expect(first()).toHaveValue("claim");
     expect(screen.getByRole("textbox", { name: "項目二名稱" })).toHaveValue("evidence");
@@ -389,9 +402,9 @@ describe("TaskNewView step two wiring (#761)", () => {
     await reachStepTwo(user, [["序列", "實體辨識", "關係識別"]]);
     expect(editorText()).toContain("source_output: entity_recognition");
 
-    await user.click(back());
+    await toBasics(user);
     await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
-    await user.click(next());
+    await toLabelConfig(user);
 
     expect(editorText()).not.toContain("source_output");
     expect(editorText()).toContain("- type: relation_identification");
@@ -404,9 +417,9 @@ describe("TaskNewView step two wiring (#761)", () => {
     await user.type(tags, "causes{Enter}");
     expect(editorText()).toContain("- causes");
 
-    await user.click(back());
+    await toBasics(user);
     await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
-    await user.click(next());
+    await toLabelConfig(user);
 
     expect(editorText()).toContain("- causes");
     expect(editorText()).not.toContain("type: entity_recognition");
@@ -420,9 +433,9 @@ describe("TaskNewView step two wiring (#761)", () => {
     await user.clear(per);
     await user.type(per, "PERSON");
 
-    await user.click(back());
+    await toBasics(user);
     await user.click(screen.getByRole("checkbox", { name: "實體辨識" }));
-    await user.click(next());
+    await toLabelConfig(user);
 
     expect(screen.getByRole("textbox", { name: "標籤類型 1" })).toHaveValue("PERSON");
     expect(editorText()).toContain("name: PERSON");
@@ -435,8 +448,8 @@ describe("TaskNewView step two wiring (#761)", () => {
     const editor = screen.getByRole("textbox", { name: "YAML / JSON 設定" });
     await user.type(editor, "# typed");
 
-    await user.click(back());
-    await user.click(next());
+    await toBasics(user);
+    await toLabelConfig(user);
 
     expect(editorText()).toContain("# typed");
     expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();

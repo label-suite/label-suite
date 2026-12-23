@@ -3,7 +3,7 @@
  * revised): every file already read must be summarized under the chosen
  * record source. A file without that summary is read again by a fresh Worker
  * and shows as queued until it answers; the page never derives it from a
- * parsed file of its own. Step two's dataset prefill reads every read file
+ * parsed file of its own. The label settings' dataset prefill reads every read file
  * again for its Output columns (#761).
  */
 import type { DatasetJob } from "./dataset/dataset-worker-client";

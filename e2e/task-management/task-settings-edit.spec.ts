@@ -48,7 +48,7 @@ import {
   tabs,
   toast,
 } from "../shared/task-list-page.ts";
-import { applyConfig, openNew, reachStepTwo } from "../shared/task-new-page.ts";
+import { applyConfig, openNew, reachLabelConfig } from "../shared/task-new-page.ts";
 import {
   APPLIED_NOTICE,
   DIALOGUE,
@@ -718,7 +718,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     await cardButton(page, "取消").click();
 
     await openNew(page);
-    await reachStepTwo(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
+    await reachLabelConfig(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
     await applyConfig(page, SEQUENCE_PREVIEW.config);
     await mark(page, 0, 2, "PER");
 

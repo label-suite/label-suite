@@ -21,7 +21,7 @@ const ACCOUNT = "5a1e2c3d-4b5f-4a6e-8c7d-9e0f1a2b3c4d";
 
 async function atStepFour(): Promise<TaskNewHost> {
   const host = await renderTaskNewHost(ACCOUNT);
-  await reachStep(host, 4);
+  await reachStep(host, "guidelines");
   return host;
 }
 
@@ -161,7 +161,7 @@ describe("sending", () => {
     const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
     server.use(handler);
     const host = await renderTaskNewHost(null);
-    await reachStep(host, 4);
+    await reachStep(host, "guidelines");
 
     await host.user.click(create());
 

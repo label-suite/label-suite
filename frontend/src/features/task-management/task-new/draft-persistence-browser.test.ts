@@ -145,7 +145,7 @@ class StandInChannel extends EventTarget {
 const SNAPSHOT: TaskNewSnapshot = {
   draft: {
     ...BLANK_DRAFT,
-    step: 2,
+    step: "labelConfig",
     taskName: "情感分類",
     files: [
       {

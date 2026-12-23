@@ -13,9 +13,9 @@
  * never a parsed file or a record (design D2, revised): another record source
  * or a page of the single-file preview is read again by a fresh Worker.
  *
- * Step two adds (#761 design D3; system-design §狀態): the settings editor's
+ * The label settings add (#761 design D3; system-design §狀態): the settings editor's
  * draft, the dataset prefill's status and result, and the item names. The
- * prefill reads every file again for its Output columns on entering step two,
+ * prefill reads every file again for its Output columns on entering the label settings,
  * once per basis (Q4); going back a step or clearing cancels it.
  */
 import { useSyncExternalStore } from "react";
@@ -31,29 +31,20 @@ import {
 import { sourceKey, type SourcePath } from "./dataset/record-source";
 import {
   acceptFile,
-  assignRole,
   BLANK_DRAFT,
   chooseInputType,
   chooseSource,
   currentRoles,
-  inputFieldCount,
-  refreshDerived,
   removeFile,
   type TaskNewDraft,
   type TaskNewStep,
 } from "./draft-transitions";
 import { keepChosenSettings, moveToStep, syncEditor, withOutputSetting } from "./draft-settings";
 import { missingSummaries, pendingKey, readsFile, type SummaryJob } from "./draft-jobs";
+import { receiveSplitCheck } from "./classification/classification-store";
 import * as laterSteps from "./draft-later-steps";
+import { forgetLostDataset } from "./restore-notice-store";
 import * as stepTwo from "./task-new-step-two-store";
-import {
-  declineDialogue,
-  detectDialogue,
-  restartDialogue,
-  setDialogueMapping,
-  type DialogueMapping,
-} from "./field-preview/dialogue-detect";
-import type { FieldRole } from "./field-role";
 
 export { currentRoles };
 export type { TaskNewDraft, TaskNewStep };
@@ -62,6 +53,12 @@ export {
   loadMoreDatasetPreview,
   openDatasetPreview,
 } from "./task-new-preview-store";
+export {
+  selectListTitle,
+  setDialogueEnabled,
+  setDialogueField,
+  setFieldRole,
+} from "./task-new-field-store";
 export {
   editConfigText,
   loadConfigText,
@@ -162,6 +159,9 @@ function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
       prefill: (fileId, summary) => {
         stepTwo.receivePrefillAnswer(fileId, summary);
       },
+      splitCheck: (fileId, result, job) => {
+        if (job.kind === "splitCheck") receiveSplitCheck(fileId, job.column, job.id, result);
+      },
       preview: (fileId, page, job) => {
         update((current) => {
           const shown = current.preview;
@@ -200,7 +200,7 @@ export function getTaskNewDraft(): TaskNewDraft {
   return draft;
 }
 
-/** Subscribes to changes, steps three and four's too; returns the unsubscribe function. */
+/** Subscribes to changes, the startup settings' and the guidelines' too; returns the unsubscribe function. */
 export function subscribeTaskNewDraft(listener: () => void): () => void {
   listeners.add(listener);
   const stopLaterSteps = laterSteps.subscribeLaterSteps(listener);
@@ -227,7 +227,7 @@ export function setTaskNewOptions(next: TaskCreationOptionsData): void {
 
 /**
  * True when the page differs from a blank first step (ui-design §狀態管理「未儲存回報」),
- * step three differing from its prefill and anything in step four included.
+ * the startup settings differing from its prefill and anything in the guidelines included.
  */
 export function isTaskNewDirty(): boolean {
   return (
@@ -238,13 +238,13 @@ export function isTaskNewDirty(): boolean {
     draft.categoryKeys.length > 0 ||
     draft.inputTypeKey !== null ||
     draft.outputTypeKeys.length > 0 ||
-    draft.step !== 1
+    draft.step !== "basicInfo"
   );
 }
 
 /**
  * Empties the content and terminates every Worker still reading, the
- * prefill's too; steps three and four and the create attempt are emptied next.
+ * prefill's too; the startup settings, the guidelines and the create attempt are emptied next.
  */
 export function clearTaskNewDraft(): void {
   reader.cancelAll();
@@ -269,14 +269,16 @@ export function setTaskName(taskName: string): void {
 }
 
 /**
- * Moves to a step. Entering step two gives each chosen output type without
+ * Moves to a step. Entering the label settings gives each chosen output type without
  * settings its defaults, in the language of that moment (design D5), and
  * starts the dataset prefill; leaving it while the prefill reads cancels it.
+ * A dataset chosen again after a reload settles the note about it here.
  */
 export function setStep(step: TaskNewStep): void {
-  if (step !== 2 && draft.prefill.status === "reading") stepTwo.stopPrefill();
+  if (step !== "labelConfig" && draft.prefill.status === "reading") stepTwo.stopPrefill();
+  if (draft.files.length > 0) forgetLostDataset();
   update((current) => moveToStep(current, step, options));
-  if (step === 2) stepTwo.startPrefillIfNeeded();
+  if (step === "labelConfig") stepTwo.startPrefillIfNeeded();
   laterSteps.enterLaterStep(step);
 }
 
@@ -303,7 +305,7 @@ export function setCategoryKeys(categoryKeys: readonly string[]): void {
 
 /**
  * Sets the chosen output types. A dropped type's settings go; a kept type's
- * stay as they are; a new type gets its defaults on entering step two.
+ * stay as they are; a new type gets its defaults on entering the label settings.
  */
 export function setOutputTypeKeys(outputTypeKeys: readonly string[]): void {
   update((current) => keepChosenSettings({ ...current, outputTypeKeys }));
@@ -361,40 +363,4 @@ export function removeDatasetFile(fileId: string): void {
 export function setRecordSource(path: SourcePath): void {
   if (draft.sourcePath !== null && sourceKey(draft.sourcePath) === sourceKey(path)) return;
   update((current) => chooseSource(current, path, options));
-}
-
-/** Sets a column's role in the current source. */
-export function setFieldRole(column: string, role: FieldRole): void {
-  update((current) => assignRole(current, column, role, options));
-}
-
-/** Chooses the list title field (null for auto); the fall-back notice goes away. */
-export function selectListTitle(field: string | null): void {
-  update((current) => ({ ...current, listTitle: { field, stale: false } }));
-}
-
-/** Ticks or unticks the dialogue proposal. */
-export function setDialogueEnabled(enabled: boolean): void {
-  update((current) => {
-    if (!enabled) return { ...current, dialogue: declineDialogue(current.dialogue) };
-    const columns = current.dataset.profile?.columns ?? [];
-    const detection = detectDialogue(
-      current.dataset.views.shapeRows,
-      columns,
-      currentRoles(current).roles,
-      inputFieldCount(current, options),
-    );
-    return refreshDerived(
-      { ...current, dialogue: restartDialogue(current.dialogue, detection) },
-      options,
-    );
-  });
-}
-
-/** Changes one dialogue mapping by hand. */
-export function setDialogueField(part: keyof DialogueMapping, value: string | null): void {
-  update((current) => ({
-    ...current,
-    dialogue: setDialogueMapping(current.dialogue, part, value),
-  }));
 }

@@ -1,16 +1,18 @@
 {
   "title": "New Task",
-  "subtitle": "Complete four steps to create an annotation task",
+  "subtitle": "Complete five steps to create an annotation task",
   "steps": {
     "label": "Creation steps",
     "completed": "Completed",
     "basicInfo": "Basic info",
+    "classification": "Column classification",
     "labelConfig": "Label config",
     "startup": "Startup settings",
     "guidelines": "Guidelines"
   },
   "cards": {
     "basicInfo": "Basic info",
+    "classification": "Column classification",
     "labelConfig": "Label configuration",
     "startup": "Startup settings",
     "guidelines": "Annotation guidelines"
@@ -116,6 +118,7 @@
     "inputType": "Choose an input type first.",
     "noRecords": "No records found: the JSON contains no recognizable array of objects",
     "tooFewRecords": "The dataset needs at least 2 records; it has {{count}}.",
+    "fileWithoutRecords": "\"{{name}}\" has no records in the current record source. Remove it or choose another source.",
     "inputCount": "The input type is {{name}}; assign exactly {{count}} Input field(s) (currently {{current}}).",
     "missing": "{{role}} field \"{{column}}\" is missing values in {{count}} records. Fill them in or set it to \"not used\".",
     "roles": {
@@ -487,8 +490,8 @@
     "conflict": "This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first.",
     "permissionDenied": "You don't have permission to create tasks.",
     "accountMismatch": "You switched accounts in another tab, so the task wasn't created. Reload and try again with the current account.",
-    "configInvalid": "Step 2 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
-    "configInvalidRoot": "Step 2 settings didn't pass the check: {{reason}}. Select Back to fix them."
+    "configInvalid": "Step 3 settings didn't pass the check: {{n}}. {{name}}: {{reason}}. Select Back to fix them.",
+    "configInvalidRoot": "Step 3 settings didn't pass the check: {{reason}}. Select Back to fix them."
   },
   "restore": {
     "dataset": "Select the dataset files again after reloading.",

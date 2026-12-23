@@ -16,6 +16,14 @@
  */
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
+import {
+  BLANK_CLASSIFICATION,
+  clearForNewSource,
+  dropFile,
+  isProtected,
+  noteRevertedTitle,
+  type ClassificationState,
+} from "../dataset-classification/classification-state";
 import { guessInputs } from "./dataset/auto-input-guess";
 import type { DatasetReadFailure } from "./dataset/dataset-worker-client";
 import type { FileSummary } from "./dataset/analyze-dataset";
@@ -37,6 +45,9 @@ import type { FieldRole } from "./field-role";
 import { BLANK_EDITOR, type ConfigEditor } from "./label-config/config-editor";
 import type { OutputSettingsValue } from "./label-config/output-config";
 import { IDLE_PREFILL, type DraftPrefill } from "./label-config/prefill/prefill-state";
+import type { TaskNewStep } from "./wizard-steps";
+
+export type { TaskNewStep } from "./wizard-steps";
 
 /** Where one accepted file is in its reading. */
 export type DraftFileStatus = "queued" | "reading" | "analyzing" | "ready";
@@ -86,6 +97,8 @@ export interface SourceRoles {
 export interface DatasetPreview {
   /** The file shown. */
   fileId: string;
+  /** The one column shown (「看內容」); null for the whole record. */
+  column: string | null;
   /** The pages shown so far, in order. */
   pages: string[];
   /** How many pages the record has; null before the first one arrives. */
@@ -94,8 +107,15 @@ export interface DatasetPreview {
   jobId: number | null;
 }
 
-/** The four steps (spec 03-02 §四個步驟). */
-export type TaskNewStep = 1 | 2 | 3 | 4;
+/** What a dialog shows of an open preview: its pages, and whether more are coming. */
+export function previewContent(preview: DatasetPreview | null): {
+  pages: readonly string[];
+  loading: boolean;
+  more: boolean;
+} {
+  const { pages, count, jobId } = preview ?? { pages: [], count: null, jobId: null };
+  return { pages, loading: jobId !== null, more: count !== null && pages.length < count };
+}
 
 /** Everything the page keeps across mounts (ui-design §狀態管理). */
 export interface TaskNewDraft {
@@ -123,11 +143,13 @@ export interface TaskNewDraft {
   dialogue: DialogueState;
   /** The merged dataset under the chosen source. */
   dataset: DraftDataset;
+  /** Every file's column classification and personal data review. */
+  classification: ClassificationState;
   /** The single-file preview, while it is open. */
   preview: DatasetPreview | null;
   /** Each chosen output type's step-two settings, by output type key (design D5). */
   outputSettings: Readonly<Record<string, OutputSettingsValue>>;
-  /** Step two's settings editor: its text, format and status (#761 design D3). */
+  /** The settings editor: its text, format and status (#761 design D3). */
   configEditor: ConfigEditor;
   /** The dataset prefill: its status, what it was read from, and its result (#761). */
   prefill: DraftPrefill;
@@ -141,7 +163,7 @@ const NO_ROLES: SourceRoles = { roles: new Map(), assigned: new Set() };
 
 /** A blank first step. */
 export const BLANK_DRAFT: TaskNewDraft = {
-  step: 1,
+  step: "basicInfo",
   taskName: "",
   categoryKeys: [],
   inputTypeKey: null,
@@ -153,6 +175,7 @@ export const BLANK_DRAFT: TaskNewDraft = {
   listTitle: AUTO_LIST_TITLE,
   dialogue: EMPTY_DIALOGUE,
   dataset: EMPTY_DATASET,
+  classification: BLANK_CLASSIFICATION,
   preview: null,
   outputSettings: {},
   configEditor: BLANK_EDITOR,
@@ -184,6 +207,27 @@ function readFiles(files: readonly DraftFile[]): ReadFile[] {
   );
 }
 
+/** The current source's columns that no file protects: only these can title an item. */
+export function openColumns(draft: TaskNewDraft): string[] {
+  const columns = draft.dataset.profile?.columns ?? [];
+  return columns.filter((column) => !isProtected(draft.classification, column));
+}
+
+/**
+ * After the classification changed: a list title whose column is protected
+ * now goes back to auto, and the classification notes which column it was
+ * (ui-design N25).
+ */
+export function releaseProtectedTitle(draft: TaskNewDraft): TaskNewDraft {
+  const { field } = draft.listTitle;
+  if (field === null || !isProtected(draft.classification, field)) return draft;
+  return {
+    ...draft,
+    listTitle: { field: null, stale: true },
+    classification: noteRevertedTitle(draft.classification, field),
+  };
+}
+
 /** Reconciles the list title and the dialogue proposal with the current roles. */
 export function refreshDerived(
   draft: TaskNewDraft,
@@ -199,7 +243,7 @@ export function refreshDerived(
   );
   return {
     ...draft,
-    listTitle: reconcileListTitle(draft.listTitle, columns, roles),
+    listTitle: reconcileListTitle(draft.listTitle, openColumns(draft), roles),
     dialogue: reconcileDialogue(draft.dialogue, detection),
   };
 }
@@ -219,7 +263,17 @@ function guessCurrent(draft: TaskNewDraft, options: TaskCreationOptionsData | nu
   return { ...draft, sourceRoles };
 }
 
-/** Chooses `path` (null for none), guessing it on its first visit. */
+/** True when `path` is not the draft's record source. */
+function leavesSource({ sourcePath }: TaskNewDraft, path: SourcePath | null): boolean {
+  if (sourcePath === null) return false;
+  return path === null || sourceKey(path) !== sourceKey(sourcePath);
+}
+
+/**
+ * Chooses `path` (null for none), guessing it on its first visit. Another
+ * source has other columns, so every file's classification and review go
+ * (spec 03-02 §多個檔案、重新上傳與回上一步 第 4 條).
+ */
 export function chooseSource(
   draft: TaskNewDraft,
   path: SourcePath | null,
@@ -229,6 +283,9 @@ export function chooseSource(
     ...draft,
     sourcePath: path,
     dataset: deriveDataset(readFiles(draft.files), path),
+    classification: leavesSource(draft, path)
+      ? clearForNewSource(draft.classification)
+      : draft.classification,
   };
   return completeSource(chosen, options);
 }
@@ -265,6 +322,7 @@ export function redetect(
         sourceRoles: new Map(),
         listTitle: AUTO_LIST_TITLE,
         dataset: EMPTY_DATASET,
+        classification: BLANK_CLASSIFICATION,
       },
       options,
     );
@@ -311,7 +369,11 @@ export function removeFile(
   options: TaskCreationOptionsData | null,
 ): TaskNewDraft {
   const removed = draft.files.find((file) => file.id === fileId);
-  const next = { ...draft, files: draft.files.filter((file) => file.id !== fileId) };
+  const next = {
+    ...draft,
+    files: draft.files.filter((file) => file.id !== fileId),
+    classification: dropFile(draft.classification, fileId),
+  };
   if (next.files.length === 0) return redetect({ ...next, blockedNotes: [] }, options);
   return removed !== undefined && removed.candidates !== null ? redetect(next, options) : next;
 }

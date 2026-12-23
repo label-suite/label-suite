@@ -1,6 +1,6 @@
 /**
  * Pressing 「建立任務」 inside the New Task body (ui-design §建立任務, §建立失敗與
- * 其他四種狀態; spec task-creation 「送出中不能重複送出」「建立沒有成功時留在第四步」).
+ * 其他四種狀態; spec task-creation 「送出中不能重複送出」「建立沒有成功時留在標記說明」).
  * The real store and view; MSW answers the creation and only drives the
  * screen's states.
  */
@@ -37,9 +37,9 @@ import {
 
 const FAILED = "任務沒有建立成功。已填的內容都還在，請再按一次「建立任務」。";
 
-async function atStepFour(): Promise<TaskNewHost> {
+async function atGuidelines(): Promise<TaskNewHost> {
   const host = await renderTaskNewHost("account-a");
-  await reachStep(host, 4);
+  await reachStep(host, "guidelines");
   act(() => {
     setGuidelineText("annotator", "先讀完整句");
   });
@@ -53,7 +53,7 @@ async function pressAndSee(host: TaskNewHost): Promise<HTMLElement> {
   return screen.findByRole("alert");
 }
 
-function expectStillOnStepFour(): void {
+function expectStillOnGuidelines(): void {
   expect(screen.getByRole("heading", { level: 2, name: "標記說明" })).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "標記說明內容" })).toHaveValue("先讀完整句");
   expect(create()).toBeEnabled();
@@ -71,7 +71,7 @@ describe("送出中不能重複送出", () => {
       return createdResponse("T-1");
     });
     server.use(handler);
-    const host = await atStepFour();
+    const host = await atGuidelines();
 
     await host.user.click(create());
     const busy = screen.getByRole("button", { name: "建立中…" });
@@ -88,13 +88,13 @@ describe("送出中不能重複送出", () => {
       expect(seen).toHaveLength(1);
     });
     await host.user.click(screen.getByRole("button", { name: "上一步" }));
-    expect(getTaskNewDraft().step).toBe(4);
+    expect(getTaskNewDraft().step).toBe("guidelines");
   });
 
   it("設定沒過時不送出: no request, the C1 sentence above the action bar", async () => {
     const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
     server.use(handler);
-    const host = await atStepFour();
+    const host = await atGuidelines();
     act(() => {
       setOutputSetting("single_label", "label_options", "not a list");
     });
@@ -102,7 +102,7 @@ describe("送出中不能重複送出", () => {
     const alert = await pressAndSee(host);
 
     expect(alert.textContent).toMatch(
-      /^第二步的設定沒有通過檢查：1\. 單一標籤：.+請按「上一步」回去修正。$/,
+      /^第三步的設定沒有通過檢查：1\. 單一標籤：.+請按「上一步」回去修正。$/,
     );
     expect(alert).toHaveFocus();
     expect(seen).toEqual([]);
@@ -110,52 +110,52 @@ describe("送出中不能重複送出", () => {
   });
 });
 
-describe("建立沒有成功時留在第四步", () => {
+describe("建立沒有成功時留在標記說明", () => {
   it.each([
     ["500", () => createErrorResponse("INTERNAL_ERROR", 500)],
     ["a network failure", () => HttpResponse.error()],
     ["413", () => createErrorResponse("TASK_CREATE_REQUEST_TOO_LARGE", 413)],
     ["422", () => createErrorResponse("VALIDATION_FAILED", 422)],
     ["403 CSRF_FAILED", () => createErrorResponse("CSRF_FAILED", 403)],
-  ])("[03-02-S207] 建立失敗後留在第四步: %s says the same sentence", async (_name, answer) => {
+  ])("[03-02-S207] 建立失敗後留在標記說明: %s says the same sentence", async (_name, answer) => {
     server.use(createTaskHandler(answer).handler);
-    const host = await atStepFour();
+    const host = await atGuidelines();
 
     const alert = await pressAndSee(host);
 
     expect(alert).toHaveTextContent(FAILED);
     expect(alert).toHaveFocus();
-    expectStillOnStepFour();
+    expectStillOnGuidelines();
   });
 
-  it("重送衝突時留在第四步並說明", async () => {
+  it("重送衝突時留在標記說明並說明", async () => {
     server.use(createTaskHandler(() => createErrorResponse("TASK_CREATE_CONFLICT", 409)).handler);
-    const host = await atStepFour();
+    const host = await atGuidelines();
 
     expect(await pressAndSee(host)).toHaveTextContent(
       "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。",
     );
-    expectStillOnStepFour();
+    expectStillOnGuidelines();
   });
 
-  it("權限被收回時留在第四步", async () => {
+  it("權限被收回時留在標記說明", async () => {
     server.use(createTaskHandler(() => createErrorResponse("PERMISSION_DENIED", 403)).handler);
-    const host = await atStepFour();
+    const host = await atGuidelines();
 
     expect(await pressAndSee(host)).toHaveTextContent("無權限建立任務");
-    expectStillOnStepFour();
+    expectStillOnGuidelines();
   });
 
-  it("換了帳號時留在第四步並說明", async () => {
+  it("換了帳號時留在標記說明並說明", async () => {
     server.use(
       createTaskHandler(() => createErrorResponse("TASK_CREATE_ACCOUNT_MISMATCH", 403)).handler,
     );
-    const host = await atStepFour();
+    const host = await atGuidelines();
 
     expect(await pressAndSee(host)).toHaveTextContent(
       "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
     );
-    expectStillOnStepFour();
+    expectStillOnGuidelines();
   });
 
   it("平台端的其他檢查沒過時顯示建立失敗", async () => {
@@ -166,10 +166,10 @@ describe("建立沒有成功時留在第四步", () => {
         ]),
       ).handler,
     );
-    const host = await atStepFour();
+    const host = await atGuidelines();
 
     expect(await pressAndSee(host)).toHaveTextContent(FAILED);
-    expectStillOnStepFour();
+    expectStillOnGuidelines();
   });
 
   it("平台端的設定重驗沒過時說明是哪一個面板", async () => {
@@ -193,16 +193,16 @@ describe("建立沒有成功時留在第四步", () => {
       setCategoryKeys(["sequence", "classification"]);
       setOutputTypeKeys(["sequence_tagging", "multi_label"]);
       setInputTypeKey("single_item");
-      setStep(2);
+      setStep("labelConfig");
       await finishAll(host.standIns);
-      setStep(3);
-      setStep(4);
+      setStep("startup");
+      setStep("guidelines");
     });
 
     const alert = await pressAndSee(host);
 
     expect(alert.textContent).toMatch(
-      /^第二步的設定沒有通過檢查：2\. 多標籤：.+請按「上一步」回去修正。$/,
+      /^第三步的設定沒有通過檢查：2\. 多標籤：.+請按「上一步」回去修正。$/,
     );
     expect(alert.textContent).not.toContain("。。");
   });
@@ -218,7 +218,7 @@ describe("建立沒有成功時留在第四步", () => {
         return createdResponse("T-1");
       }).handler,
     );
-    const host = await atStepFour();
+    const host = await atGuidelines();
     await pressAndSee(host);
 
     await host.user.click(create());
@@ -231,9 +231,9 @@ describe("建立沒有成功時留在第四步", () => {
     });
   });
 
-  it("the sentence goes when going back to step three and on again", async () => {
+  it("the sentence goes when going back to the startup settings and on again", async () => {
     server.use(createTaskHandler(() => createErrorResponse("INTERNAL_ERROR", 500)).handler);
-    const host = await atStepFour();
+    const host = await atGuidelines();
     await pressAndSee(host);
 
     await host.user.click(screen.getByRole("button", { name: "上一步" }));

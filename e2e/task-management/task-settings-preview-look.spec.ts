@@ -32,7 +32,7 @@ import {
   sliderParts,
 } from "../shared/label-preview-styles.ts";
 import { DESKTOP, PHONE, member } from "../shared/task-list-page.ts";
-import { applyConfig, openNew, reachStepTwo } from "../shared/task-new-page.ts";
+import { applyConfig, openNew, reachLabelConfig } from "../shared/task-new-page.ts";
 import {
   DIMENSION_PREVIEW,
   DIMENSIONS_PREVIEW,
@@ -178,7 +178,7 @@ for (const [name, payload, chips, parts] of [
     await cardButton(page, "取消").click();
 
     await openNew(page);
-    await reachStepTwo(page, [[...chips]], datasetUpload("array"));
+    await reachLabelConfig(page, [[...chips]], datasetUpload("array"));
     await applyConfig(page, payload.config);
 
     expect(await measureLook(parts(page))).toEqual(detail);

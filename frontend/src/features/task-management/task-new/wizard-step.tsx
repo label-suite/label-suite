@@ -4,6 +4,8 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { BasicInfoCard } from "./basic-info-card";
+import { ClassificationCard } from "./classification/classification-card";
+import type { DraftClassification } from "./classification/use-draft-classification";
 import { DatasetField } from "./dataset/dataset-field";
 import { FieldPreview } from "./field-preview/field-preview";
 import { StepFourCard } from "./guidelines/step-four-card";
@@ -24,13 +26,15 @@ export interface WizardStepProps {
   model: TaskNewModel;
   /** The options, once read. */
   options: TaskCreationOptionsData;
-  /** Step two's model. */
+  /** The files to classify and what is still missing. */
+  classification: DraftClassification;
+  /** The label settings' model. */
   stepTwo: StepTwoModel;
   /** The input type's message of step one, as a sentence; null for none. */
   inputTypeMessage: string | null;
   /** The current card's title, focused on a step change. */
   titleRef: Ref<HTMLHeadingElement>;
-  /** A creation is being sent: step four is locked. */
+  /** A creation is being sent: the guidelines are locked. */
   locked: boolean;
   /** Raises a notice in the shell. */
   notify: (notice: ToastNotice) => void;
@@ -38,10 +42,11 @@ export interface WizardStepProps {
   restore: RestoreNotices;
 }
 
-/** The current step's card (ui-design §元件樹): one of the four. */
+/** The current step's card (ui-design §元件樹): one of the five. */
 export function WizardStep({
   model,
   options,
+  classification,
   stepTwo,
   inputTypeMessage,
   titleRef,
@@ -51,7 +56,7 @@ export function WizardStep({
 }: WizardStepProps) {
   const { draft } = model;
   switch (draft.step) {
-    case 1:
+    case "basicInfo":
       return (
         <BasicInfoCard titleRef={titleRef}>
           <TaskNameField
@@ -64,7 +69,17 @@ export function WizardStep({
           <OutputSelection options={options} inputTypeMessage={inputTypeMessage} />
         </BasicInfoCard>
       );
-    case 2: {
+    case "classification":
+      return (
+        <ClassificationCard
+          titleRef={titleRef}
+          draft={draft}
+          classification={classification}
+          limits={options.limits}
+          restore={restore}
+        />
+      );
+    case "labelConfig": {
       const hasItemNames =
         options.inputTypes.find((type) => type.key === draft.inputTypeKey)?.itemNameFallbacks !=
         null;
@@ -83,7 +98,7 @@ export function WizardStep({
         />
       );
     }
-    case 3:
+    case "startup":
       return (
         <StepThreeCard
           titleRef={titleRef}
@@ -93,7 +108,7 @@ export function WizardStep({
           onIsolationChange={setIsolationEnabled}
         />
       );
-    case 4:
+    case "guidelines":
       return (
         <StepFourCard
           titleRef={titleRef}

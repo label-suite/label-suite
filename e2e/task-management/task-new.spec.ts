@@ -31,14 +31,17 @@ import {
   action,
   apiRequests,
   banner,
+  completeClassification,
   dropZone,
   fileInput,
   fileRows,
   fillStepOne,
+  kindOf,
   nameField,
   openNew,
   roleOf,
   steps,
+  toLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
 
@@ -75,11 +78,17 @@ test.describe("arriving", () => {
     await expect(stepItems(page).first()).toContainText("基本資料");
   });
 
-  test("[03-02-S01] 四個步驟依序顯示, with 任務管理 as the sidebar's place", async ({ page }) => {
+  test("[03-02-S01] 五個步驟依序顯示, with 任務管理 as the sidebar's place", async ({ page }) => {
     await arrive(page);
 
     await expect(page.getByRole("heading", { level: 1, name: "新增任務" })).toBeVisible();
-    await expect(stepItems(page)).toHaveText([/基本資料/, /標記設定檔/, /啟動設定/, /標記說明/]);
+    await expect(stepItems(page)).toHaveText([
+      /基本資料/,
+      /欄位分類/,
+      /標記設定檔/,
+      /啟動設定/,
+      /標記說明/,
+    ]);
     await expect(stepItems(page).first()).toHaveAttribute("aria-current", "step");
     await expect(mainNav(page).getByRole("link", { name: "任務管理" })).toHaveAttribute(
       "aria-current",
@@ -89,21 +98,23 @@ test.describe("arriving", () => {
   });
 });
 
-test.describe("steps one and two", () => {
-  test("[03-02-S04][03-02-S05] goes to step two and back with everything kept", async ({
+test.describe("the first steps", () => {
+  test("[03-02-S04][03-02-S05] goes to the classification, on to the label settings and back with everything kept", async ({
     page,
   }) => {
     await arrive(page);
     await fillStepOne(page, datasetUpload("twoRecords"));
     await roleOf(page, "id").selectOption("evidence");
 
-    await action(page, "下一步").click();
-
-    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+    await toLabelConfig(page);
     await expect(stepItems(page).nth(0)).toHaveAttribute("data-state", "done");
-    await expect(stepItems(page).nth(1)).toHaveAttribute("aria-current", "step");
+    await expect(stepItems(page).nth(1)).toHaveAttribute("data-state", "done");
+    await expect(stepItems(page).nth(2)).toHaveAttribute("aria-current", "step");
     await expect(action(page, "下一步")).toBeEnabled();
 
+    await action(page, "上一步").click();
+    await expect(page.getByRole("heading", { level: 2, name: "欄位分類" })).toBeFocused();
+    await expect(kindOf(page, "id")).toHaveValue("public");
     await action(page, "上一步").click();
 
     await expect(page.getByRole("heading", { level: 2, name: "基本資料" })).toBeFocused();
@@ -410,7 +421,7 @@ test.describe("頁首與頁首說明", () => {
   test("390: stacked header, and one sentence within the content width", async ({ page }) => {
     await arrive(page, PHONE);
     const title = await boxOf(page.getByRole("heading", { level: 1, name: "新增任務" }));
-    const subtitle = await boxOf(page.getByText("依序完成四個步驟以建立標記任務"));
+    const subtitle = await boxOf(page.getByText("依序完成五個步驟以建立標記任務"));
     expect(subtitle.y).toBeGreaterThan(title.y);
     expect(Math.abs(subtitle.x - title.x)).toBeLessThan(2);
 
@@ -462,7 +473,7 @@ test.describe("欄位預覽表格", () => {
 });
 
 test.describe("進度指示", () => {
-  test("1470: four steps in a row above the card; then done and current on step two", async ({
+  test("1470: five steps in a row above the card; then done and current on the label settings", async ({
     page,
   }) => {
     await arrive(page);
@@ -471,7 +482,7 @@ test.describe("進度指示", () => {
     expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
     expect(boxes.every((box) => box.y < card.y)).toBe(true);
     await expect(stepItems(page).nth(0)).toHaveAttribute("data-state", "current");
-    for (const index of [1, 2, 3]) {
+    for (const index of [1, 2, 3, 4]) {
       await expect(stepItems(page).nth(index)).toHaveAttribute("data-state", "upcoming");
     }
 
@@ -488,7 +499,7 @@ test.describe("進度指示", () => {
 
     const boxes = await Promise.all((await stepItems(page).all()).map(boxOf));
     expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
-    for (const name of ["基本資料", "標記設定檔", "啟動設定", "標記說明"]) {
+    for (const name of ["基本資料", "欄位分類", "標記設定檔", "啟動設定", "標記說明"]) {
       const label = steps(page).getByText(name, { exact: true });
       expect((await boxOf(label)).width).toBeLessThanOrEqual(1);
     }
@@ -755,7 +766,7 @@ test.describe("三組選擇", () => {
 });
 
 test.describe("操作列", () => {
-  test("1470: Cancel left, Next right; a disabled Next ignores Enter; step two adds Back", async ({
+  test("1470: Cancel left, Next right; a disabled Next ignores Enter; the classification adds Back", async ({
     page,
   }) => {
     await arrive(page);
@@ -775,6 +786,9 @@ test.describe("操作列", () => {
 
     const back = await boxOf(action(page, "上一步"));
     expect(back.x).toBeLessThan((await boxOf(action(page, "下一步"))).x);
+    await expect(action(page, "下一步")).toBeDisabled();
+    await completeClassification(page);
+    await action(page, "下一步").click();
     await expect(action(page, "下一步")).toBeEnabled();
     await action(page, "下一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeFocused();
@@ -795,13 +809,13 @@ test.describe("操作列", () => {
   });
 });
 
-test.describe("第三步", () => {
-  test("1470: step two passes on the defaults; step three's card, its count held at 0 for two records, and Back returns to step two", async ({
+test.describe("啟動設定", () => {
+  test("1470: the label settings pass on the defaults; the card, its count held at 0 for two records, and Back returns to them", async ({
     page,
   }) => {
     await arrive(page);
     await fillStepOne(page, datasetUpload("twoRecords"));
-    await action(page, "下一步").click();
+    await toLabelConfig(page);
     await action(page, "下一步").click();
 
     const title = page.getByRole("heading", { level: 2, name: "啟動設定" });
@@ -809,20 +823,21 @@ test.describe("第三步", () => {
     await expect(page.getByText("完成任務建立後，再邀請標記員與審核員加入任務。")).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toHaveValue("0");
     await expect(page.getByRole("switch", { name: "資料隔離" })).toBeChecked();
-    await expect(stepItems(page).nth(2)).toHaveAttribute("aria-current", "step");
+    await expect(stepItems(page).nth(3)).toHaveAttribute("aria-current", "step");
     await expect(action(page, "下一步")).toBeDisabled();
     await action(page, "上一步").click();
 
     await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
     await action(page, "上一步").click();
+    await action(page, "上一步").click();
     await expect(nameField(page)).toHaveValue("情感分類");
     await expect(fileRows(page)).toHaveCount(1);
   });
 
-  test("390: the step-three card below the steps, and Back can be pressed", async ({ page }) => {
+  test("390: the card below the steps, and Back can be pressed", async ({ page }) => {
     await arrive(page, PHONE);
     await fillStepOne(page, datasetUpload("twoRecords"));
-    await action(page, "下一步").click();
+    await toLabelConfig(page);
     await action(page, "下一步").click();
 
     const title = await boxOf(page.getByRole("heading", { level: 2, name: "啟動設定" }));

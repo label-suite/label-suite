@@ -17,7 +17,7 @@ import { roleOf } from "../field-role";
 import { toConfigDocument } from "../label-config/config-document";
 import type { TaskConfigCatalog } from "../label-config/validate-task-config";
 
-/** Step three's part of the request. */
+/** The startup settings' part of the request. */
 export interface CreateStartupPart {
   /** The sample count as typed; it has passed `checkSampling` before sending. */
   samplingRaw: string;
@@ -25,7 +25,7 @@ export interface CreateStartupPart {
   isolationEnabled: boolean;
 }
 
-/** Step four's text part of the request. */
+/** The guidelines' text part of the request. */
 export interface CreateGuidelinesPart {
   /** The annotators' guideline text. */
   annotatorText: string;
@@ -37,11 +37,11 @@ export interface CreateGuidelinesPart {
 
 /** What the request is built from. */
 export interface TaskCreateSource {
-  /** Steps one and two. */
+  /** The first three steps. */
   draft: TaskNewDraft;
-  /** Step three. */
+  /** The startup settings. */
   startup: CreateStartupPart;
-  /** Step four, without its files. */
+  /** The guidelines, without its files. */
   guidelines: CreateGuidelinesPart;
 }
 
@@ -71,7 +71,7 @@ function fieldRolesOf(draft: TaskNewDraft): TaskCreateFields["fieldRoles"] {
   return Object.fromEntries(columns.map((column) => [column, roleOf(roles, column)]));
 }
 
-/** The `payload` part: the four steps as `TaskCreateFields`. */
+/** The `payload` part: the steps as `TaskCreateFields`. */
 export function buildTaskCreateFields(
   source: TaskCreateSource,
   catalog: TaskConfigCatalog,

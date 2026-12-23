@@ -6,6 +6,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  BLANK_CLASSIFICATION,
+  setReviewEvidence,
+  startSplitCheck,
+} from "../dataset-classification/classification-state";
+import { classified, reviewed } from "../dataset-classification/classification.test-helper";
 import type { CreateAttempt } from "./create/create-attempt-store";
 import {
   SAVE_DELAY_MS,
@@ -34,6 +40,8 @@ const OTHER = "account-b";
 const dataset = new File(["[{}]"], "data.json");
 const guide = new File(["%PDF-"], "guide.pdf");
 const rubric = new File(["# r"], "rubric.md");
+
+const proof = new File(["%PDF-p"], "proof.pdf");
 
 const datasetRow: DraftFile = {
   id: "file-1",
@@ -69,7 +77,21 @@ const ATTEMPT: CreateAttempt = {
 };
 
 const SNAPSHOT: TaskNewSnapshot = {
-  draft: { ...BLANK_DRAFT, step: 3, taskName: "情感分類", files: [datasetRow] },
+  draft: {
+    ...BLANK_DRAFT,
+    step: "startup",
+    taskName: "情感分類",
+    files: [datasetRow],
+    classification: setReviewEvidence(
+      startSplitCheck(
+        reviewed(classified(BLANK_CLASSIFICATION, "file-1", { split: "split" }), "file-1"),
+        { fileId: "file-1", column: "split" },
+        7,
+      ),
+      "file-1",
+      { id: "evidence", file: proof, kind: "pdf" },
+    ),
+  },
   startup: STARTUP,
   guidelines: GUIDELINES,
   attempt: ATTEMPT,
@@ -108,7 +130,7 @@ describe("saving and reading back", () => {
     expect(loaded).toEqual({
       savedAt: 1_000,
       draft: toSavedDraft(SNAPSHOT),
-      files: { dataset: [dataset], annotator: [guide], reviewer: [rubric] },
+      files: { dataset: [dataset], annotator: [guide], reviewer: [rubric], evidence: [proof] },
     });
   });
 
@@ -142,6 +164,7 @@ describe("saving and reading back", () => {
     expect(JSON.stringify(saved)).not.toContain("SECRET-VALUE");
     expect(Object.keys(saved.draft).sort()).toEqual([
       "categoryKeys",
+      "classification",
       "configEditor",
       "dialogue",
       "inputTypeKey",
@@ -157,6 +180,46 @@ describe("saving and reading back", () => {
       "taskName",
     ]);
     expect(saved.draft.prefill).toEqual({ basis: "basis-1" });
+  });
+
+  it("keeps each file's classification by position, its document apart and no check of the split", () => {
+    const second = { ...datasetRow, id: "file-2" };
+    const saved = toSavedDraft({
+      ...SNAPSHOT,
+      draft: { ...SNAPSHOT.draft, files: [second, datasetRow] },
+    });
+
+    expect(saved.draft.classification).toEqual({
+      files: [
+        null,
+        {
+          kinds: new Map([["split", "split"]]),
+          outcome: "deidentified_before_upload",
+          basis: "依 2026-11 的去識別化程序檢查過",
+          evidence: 0,
+        },
+      ],
+      sourceChanged: false,
+      revertedTitle: null,
+    });
+  });
+
+  it("只有證明文件存不下 (saving half): the refused documents leave everything else saved", async () => {
+    database.beforePut = (_key, value) => {
+      if (value.type === "files" && value.group === "evidence") {
+        throw new DOMException("full", "QuotaExceededError");
+      }
+    };
+    const { persistence } = tab("tab-a");
+
+    await saveNow(persistence);
+
+    expect((await persistence.load(OWNER))?.files).toEqual({
+      dataset: [dataset],
+      annotator: [guide],
+      reviewer: [rubric],
+      evidence: null,
+    });
   });
 
   it("is nothing for a tab that never saved", async () => {
@@ -185,7 +248,12 @@ describe("saving and reading back", () => {
     const loaded = await persistence.load(OWNER);
 
     expect(loaded?.draft).toEqual(toSavedDraft(SNAPSHOT));
-    expect(loaded?.files).toEqual({ dataset: null, annotator: [guide], reviewer: [rubric] });
+    expect(loaded?.files).toEqual({
+      dataset: null,
+      annotator: [guide],
+      reviewer: [rubric],
+      evidence: [proof],
+    });
   });
 
   it("writes only once for changes within 300 ms, and at once on pagehide", async () => {
@@ -229,7 +297,7 @@ describe("saving and reading back", () => {
     persistence.scheduleSave({ ...SNAPSHOT, startup: { ...STARTUP, samplingRaw: "9" } }, OWNER);
     await persistence.flush();
 
-    expect(groups).toEqual(["dataset", "annotator", "reviewer"]);
+    expect(groups).toEqual(["dataset", "annotator", "reviewer", "evidence"]);
   });
 });
 
@@ -401,6 +469,7 @@ describe("when the browser's storage fails", () => {
     await saveNow(persistence);
 
     database.entries.delete("tab-a/annotator");
+    database.entries.delete("tab-a/evidence");
     database.entries.set("tab-a/reviewer", { type: "files", files: [] });
     const store = await database.open();
     const read = store?.get;
@@ -413,6 +482,7 @@ describe("when the browser's storage fails", () => {
       dataset: null,
       annotator: null,
       reviewer: null,
+      evidence: null,
     });
   });
 
@@ -426,6 +496,7 @@ describe("when the browser's storage fails", () => {
       dataset: null,
       annotator: null,
       reviewer: null,
+      evidence: null,
     });
   });
 });

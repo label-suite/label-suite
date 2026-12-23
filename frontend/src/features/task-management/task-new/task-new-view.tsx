@@ -6,7 +6,7 @@ import type { ToastNotice } from "@/components/ui/toast";
 import { dismissCreateError } from "./create/create-attempt-store";
 import { CreateTaskError } from "./create/create-task-error";
 import { useCreateTaskSubmit } from "./create/use-create-task";
-import type { TaskNewStep } from "./draft-transitions";
+import { useDraftClassification } from "./classification/use-draft-classification";
 import { stepTwoModel } from "./label-config/draft-preview";
 import { DatasetRestoreNotice } from "./dataset-restore-notice";
 import { LeaveConfirmDialog, type LeaveConfirmDialogProps } from "./leave-confirm-dialog";
@@ -23,6 +23,7 @@ import type { TaskNewModel } from "./use-task-new";
 import { useWizardGate } from "./use-wizard-gate";
 import { WizardActionBar } from "./wizard-action-bar";
 import { WizardStep } from "./wizard-step";
+import { stepAfter, stepBefore, type TaskNewStep } from "./wizard-steps";
 /** Props of {@link TaskNewView}. */
 export interface TaskNewViewProps {
   /** The page's model from `useTaskNew`. */
@@ -43,18 +44,8 @@ interface WizardProps extends TaskNewViewProps {
   conditions: StepOneConditions;
 }
 
-/** The step before `step`. */
-function stepBefore(step: TaskNewStep): TaskNewStep {
-  return step === 4 ? 3 : step === 3 ? 2 : 1;
-}
-
-/** The step after `step`. */
-function stepAfter(step: TaskNewStep): TaskNewStep {
-  return step === 1 ? 2 : step === 2 ? 3 : 4;
-}
-
 /** Moves focus to the new step's card title on every step change, not on arrival. */
-function useStepFocus(step: number) {
+function useStepFocus(step: TaskNewStep) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shown = useRef(step);
   useEffect(() => {
@@ -80,7 +71,9 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
   const stepTwo = stepTwoModel(draft, options);
   const restore = useRestoreNotices();
   const datasetLost = restore.dataset && draft.files.length === 0;
-  const gate = useWizardGate(model, options, conditions, stepTwo, datasetLost);
+  const classification = useDraftClassification(draft, options);
+  const check = classification.check;
+  const gate = useWizardGate(model, options, { conditions, check, stepTwo, datasetLost });
   const { submit } = useCreateTaskSubmit(options, notify ?? IGNORE_NOTICE);
   const { attempt } = model;
   const submitting = attempt.phase === "submitting";
@@ -88,12 +81,15 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
   return (
     <>
       <TaskNewHeader />
-      {draft.step === 2 && !datasetLost ? null : <StepOneBlockerBanner message={gate.banner} />}
+      {draft.step === "labelConfig" && !datasetLost ? null : (
+        <StepOneBlockerBanner message={gate.banner} />
+      )}
       <StepIndicator current={draft.step} />
       {datasetLost ? <DatasetRestoreNotice /> : null}
       <WizardStep
         model={model}
         options={options}
+        classification={classification}
         stepTwo={stepTwo}
         inputTypeMessage={inputTypeMessage === null ? null : text(inputTypeMessage)}
         titleRef={titleRef}
@@ -101,7 +97,7 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
         notify={notify ?? IGNORE_NOTICE}
         restore={restore}
       />
-      {draft.step === 4 && attempt.lastError !== null ? (
+      {draft.step === "guidelines" && attempt.lastError !== null ? (
         <CreateTaskError
           kind={attempt.lastError}
           problem={attempt.lastProblem}
@@ -115,11 +111,11 @@ function Wizard({ model, options, conditions, onCancel, leave, notify }: WizardP
         onCancel={onCancel}
         onBack={() => {
           dismissCreateError();
-          if (draft.step > 1) setStep(stepBefore(draft.step));
+          setStep(stepBefore(draft.step));
         }}
         onNext={() => {
-          if (draft.step < 4) setStep(stepAfter(draft.step));
-          else submit();
+          if (draft.step === "guidelines") submit();
+          else setStep(stepAfter(draft.step));
         }}
       />
       <LeaveConfirmDialog {...leave} />

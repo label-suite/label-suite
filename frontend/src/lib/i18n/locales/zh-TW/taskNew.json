@@ -1,16 +1,18 @@
 {
   "title": "新增任務",
-  "subtitle": "依序完成四個步驟以建立標記任務",
+  "subtitle": "依序完成五個步驟以建立標記任務",
   "steps": {
     "label": "建立步驟",
     "completed": "已完成",
     "basicInfo": "基本資料",
+    "classification": "欄位分類",
     "labelConfig": "標記設定檔",
     "startup": "啟動設定",
     "guidelines": "標記說明"
   },
   "cards": {
     "basicInfo": "基本資料",
+    "classification": "欄位分類",
     "labelConfig": "標記設定檔",
     "startup": "啟動設定",
     "guidelines": "標記說明"
@@ -116,6 +118,7 @@
     "inputType": "請先選擇輸入類型",
     "noRecords": "找不到資料列：JSON 中沒有可辨識的物件陣列",
     "tooFewRecords": "資料集至少要 2 筆資料，目前只有 {{count}} 筆",
+    "fileWithoutRecords": "「{{name}}」在目前的資料列來源下取不出紀錄，請移除它，或換一個資料列來源。",
     "inputCount": "輸入類型是「{{name}}」，請恰好指定 {{count}} 個輸入欄位（目前 {{current}} 個）",
     "missing": "{{role}}欄位「{{column}}」有 {{count}} 筆缺值，請補齊資料或把它改成「不使用」",
     "roles": {
@@ -487,8 +490,8 @@
     "conflict": "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。",
     "permissionDenied": "無權限建立任務",
     "accountMismatch": "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
-    "configInvalid": "第二步的設定沒有通過檢查：{{n}}. {{name}}：{{reason}}。請按「上一步」回去修正。",
-    "configInvalidRoot": "第二步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。"
+    "configInvalid": "第三步的設定沒有通過檢查：{{n}}. {{name}}：{{reason}}。請按「上一步」回去修正。",
+    "configInvalidRoot": "第三步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。"
   },
   "restore": {
     "dataset": "重新整理後需要重新選擇資料集檔案。",

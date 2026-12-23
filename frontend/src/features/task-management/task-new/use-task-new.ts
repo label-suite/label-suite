@@ -2,7 +2,7 @@
  * The New Task page's model (ui-design §元件樹 非畫面的程式 `useTaskNew`):
  * the creation options read, the draft store and the step-one conditions in
  * one place. The options are handed to the store, whose guesses and limits
- * come from them (Hard Rule 5). Step three's content and condition join them;
+ * come from them (Hard Rule 5). The startup settings' content and condition join them;
  * the signed-in account the page passes is remembered once as the account
  * the creation expects (design D4; clarification Q6).
  */
@@ -40,11 +40,11 @@ export interface TaskNewModel {
   draft: TaskNewDraft;
   /** The step-one conditions; null without options. */
   conditions: StepOneConditions | null;
-  /** Step three's content. */
+  /** The startup settings' content. */
   startup: StartupState;
-  /** Step three's condition. */
+  /** The startup settings' condition. */
   stepThree: StepThreeCondition;
-  /** Step four's content. */
+  /** The guidelines' content. */
   guidelines: GuidelinesState;
   /** The create attempt. */
   attempt: CreateAttempt;

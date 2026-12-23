@@ -1,9 +1,9 @@
 /**
- * New Task's steps three and four, creating the task, F5 and leaving
+ * New Task's startup settings and the guidelines, creating the task, F5 and leaving
  * (task-new-create tasks 8.1; spec task-creation 「建立時一次完成四件事並建出草稿」
  * 「建立成功後前往任務詳情並清掉暫存」「重新整理後還原到原本那一步」「按 F5 或關閉
  * 瀏覽器分頁時由瀏覽器先問」「建立的請求與回應碰不到答案」「深色模式、減少動畫與
- * 手機」, and #759's leave journeys again from steps three and four). Datasets
+ * 手機」, and #759's leave journeys again from the startup settings and the guidelines). Datasets
  * and attachments are built in memory; every value is synthetic.
  */
 import type { Locator, Page, Request } from "@playwright/test";
@@ -31,6 +31,7 @@ import {
   nameField,
   newTaskTab,
   openNew,
+  toLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
 
@@ -49,8 +50,8 @@ async function arrive(page: Page, name: string, viewport: Viewport = DESKTOP): P
   await openNew(page);
 }
 
-/** Step one with `file`, the chosen output types and 單一項目; then on to step three. */
-async function reachStepThree(
+/** Step one with `file`, the chosen output types and 單一項目; then on to the startup settings. */
+async function reachStartup(
   page: Page,
   file: UploadPayload = recordsUpload(100),
   generation = false,
@@ -65,8 +66,7 @@ async function reachStepThree(
     await page.getByRole("checkbox", { name: "自由文字" }).click();
   }
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+  await toLabelConfig(page);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
 }
@@ -90,8 +90,8 @@ async function attach(
   await group(page, name).locator('input[type="file"]').setInputFiles(files);
 }
 
-/** Steps three and four filled: the count `samples`, a guideline and guide.pdf. */
-async function reachStepFour(page: Page, samples = "7"): Promise<void> {
+/** The startup settings and the guidelines filled: the count `samples`, a guideline and guide.pdf. */
+async function reachGuidelines(page: Page, samples = "7"): Promise<void> {
   await count(page).fill(samples);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "標記說明" })).toBeVisible();
@@ -260,13 +260,13 @@ test.describe("建立任務", () => {
   }) => {
     const sent = createRequests(page);
     await arrive(page, "建立任務旅程");
-    await reachStepThree(page, recordsUpload(100), true, "建立旅程任務");
+    await reachStartup(page, recordsUpload(100), true, "建立旅程任務");
 
     await expect(count(page)).toHaveValue("18");
     await count(page).fill("7");
     await page.getByRole("switch", { name: "資料隔離" }).click();
     await expect(page.getByRole("switch", { name: "資料隔離" })).not.toBeChecked();
-    await reachStepFour(page);
+    await reachGuidelines(page);
     expect(sent).toHaveLength(0);
 
     await action(page, "建立任務").click();
@@ -293,8 +293,8 @@ test.describe("建立任務", () => {
     page,
   }) => {
     await arrive(page, "舊表單建立旅程");
-    await reachStepThree(page, recordsUpload(10), false, "舊表單任務");
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10), false, "舊表單任務");
+    await reachGuidelines(page, "1");
 
     await action(page, "建立任務").click();
 
@@ -318,8 +318,8 @@ test.describe("建立任務", () => {
     page,
   }) => {
     await arrive(page, "建立後清掉旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
     await saveHolds(page, "guide.pdf");
     expect(await savedRecords(page)).toBeGreaterThan(0);
 
@@ -359,8 +359,8 @@ test.describe("建立任務", () => {
       if (new URL(request.url()).pathname.startsWith("/api/")) api.push(request);
     });
     await arrive(page, "請求不帶資料旅程");
-    await reachStepThree(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
+    await reachGuidelines(page, "1");
     for (const request of api) expect(request.postData() ?? "").not.toContain("GOLD-CANARY-5521");
     expect(sent).toHaveLength(0);
 
@@ -381,7 +381,7 @@ test.describe("建立任務", () => {
 
   test("附件被擋下的通知: each file kept out is on its own line", async ({ page }) => {
     await arrive(page, "附件擋下旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await count(page).fill("1");
     await action(page, "下一步").click();
 
@@ -415,12 +415,12 @@ test.describe("建立任務", () => {
 });
 
 test.describe("F5 與關閉瀏覽器分頁", () => {
-  test("[03-02-S68] 重新整理後還原到原本那一步: step three with its count, and step one filled again", async ({
+  test("[03-02-S68] 重新整理後還原到原本那一步: the startup settings with its count, and step one filled again", async ({
     page,
     context,
   }) => {
     await arrive(page, "重新整理旅程");
-    await reachStepThree(page, recordsUpload(100));
+    await reachStartup(page, recordsUpload(100));
     await count(page).fill("13");
     await saveHolds(page, '"samplingRaw":"13"');
     const asked = answerUnload(page);
@@ -430,6 +430,7 @@ test.describe("F5 與關閉瀏覽器分頁", () => {
     await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
     await expect(count(page)).toHaveValue("13");
     expect(asked.asked()).toBe(1);
+    await action(page, "上一步").click();
     await action(page, "上一步").click();
     await action(page, "上一步").click();
     await expect(nameField(page)).toHaveValue("情感分類");
@@ -449,10 +450,10 @@ test.describe("F5 與關閉瀏覽器分頁", () => {
     await expect(fileRows(other)).toHaveCount(0);
   });
 
-  test("第四步的內容也還原: the guideline, guide.pdf and the step", async ({ page }) => {
-    await arrive(page, "第四步還原旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+  test("標記說明的內容也還原: the guideline, guide.pdf and the step", async ({ page }) => {
+    await arrive(page, "標記說明還原旅程");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
     await saveHolds(page, "guide.pdf");
     answerUnload(page);
 
@@ -492,10 +493,10 @@ test.describe("F5 與關閉瀏覽器分頁", () => {
   });
 });
 
-test.describe("#759 的離開與切換，從第三、四步再走一次", () => {
-  test("[03-02-S63] 再點新增任務切回既有頁籤 from step three", async ({ page }) => {
+test.describe("#759 的離開與切換，從啟動設定與標記說明再走一次", () => {
+  test("[03-02-S63] 再點新增任務切回既有頁籤 from the startup settings", async ({ page }) => {
     await arrive(page, "切回旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await mainNav(page).getByRole("link", { name: "儀表板" }).click();
     await mainNav(page).getByRole("link", { name: "任務管理" }).click();
     await expect(page).toHaveURL(pathIs(LIST_PATH));
@@ -506,10 +507,10 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     await expect(tabBar(page).getByRole("tab", { name: "新增任務" })).toHaveCount(1);
   });
 
-  test("[03-02-S64] 選繼續編輯就留在原處 on step four", async ({ page }) => {
+  test("[03-02-S64] 選繼續編輯就留在原處 on the guidelines", async ({ page }) => {
     await arrive(page, "繼續編輯旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
 
     await action(page, "取消").click();
     await page
@@ -521,9 +522,9 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     await expect(page.getByRole("textbox", { name: "標記說明內容" })).toHaveValue("先讀完整句");
   });
 
-  test("[03-02-S66] 點側欄切頁籤不跳確認 from step three", async ({ page }) => {
+  test("[03-02-S66] 點側欄切頁籤不跳確認 from the startup settings", async ({ page }) => {
     await arrive(page, "側欄切換旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
 
     await mainNav(page).getByRole("link", { name: "儀表板" }).click();
 
@@ -532,10 +533,10 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     await expect(newTaskTab(page)).toHaveCount(1);
   });
 
-  test("[03-02-S67] 關閉頁籤也會先確認 on step four", async ({ page }) => {
+  test("[03-02-S67] 關閉頁籤也會先確認 on the guidelines", async ({ page }) => {
     await arrive(page, "關頁籤旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
 
     await tabBar(page).getByRole("button", { name: "關閉 新增任務" }).click();
 
@@ -546,8 +547,8 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     page,
   }) => {
     await arrive(page, "離開清掉旅程");
-    await reachStepThree(page, recordsUpload(10));
-    await reachStepFour(page, "1");
+    await reachStartup(page, recordsUpload(10));
+    await reachGuidelines(page, "1");
     await saveHolds(page, "guide.pdf");
     expect(await savedRecords(page)).toBeGreaterThan(0);
 
@@ -569,7 +570,7 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
     page,
   }) => {
     await arrive(page, "登出清掉旅程");
-    await reachStepThree(
+    await reachStartup(
       page,
       recordsUpload(10, { note: "PRIVATE-NOTE-4471" }),
       false,
@@ -589,11 +590,11 @@ test.describe("#759 的離開與切換，從第三、四步再走一次", () => 
 
 test.describe("視窗、深色模式與減少動畫", () => {
   for (const viewport of [DESKTOP, PHONE]) {
-    test(`[03-02-S213] ${String(viewport.width)}: steps three and four fit and their messages show`, async ({
+    test(`[03-02-S213] ${String(viewport.width)}: the startup settings and the guidelines fit and their messages show`, async ({
       page,
     }) => {
       await arrive(page, `手機旅程${String(viewport.width)}`, viewport);
-      await reachStepThree(page, recordsUpload(10));
+      await reachStartup(page, recordsUpload(10));
 
       await count(page).fill("0");
       await expect(page.getByTestId("sampling-error")).toBeVisible();
@@ -608,7 +609,7 @@ test.describe("視窗、深色模式與減少動畫", () => {
     });
   }
 
-  test("[03-02-S211] 深色模式下四步都看得清楚: no text under WCAG AA contrast on any step", async ({
+  test("[03-02-S211] 深色模式下五步都看得清楚: no text under WCAG AA contrast on any step", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -616,7 +617,7 @@ test.describe("視窗、深色模式與減少動畫", () => {
     });
     await arrive(page, "深色模式旅程");
     await expect.poll(() => lowContrast(page)).toEqual([]);
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await expect.poll(() => lowContrast(page)).toEqual([]);
     await count(page).fill("1");
     await action(page, "下一步").click();
@@ -625,6 +626,9 @@ test.describe("視窗、深色模式與減少動畫", () => {
     await action(page, "上一步").click();
     await action(page, "上一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+    await expect.poll(() => lowContrast(page)).toEqual([]);
+    await action(page, "上一步").click();
+    await expect(page.getByRole("heading", { level: 2, name: "欄位分類" })).toBeVisible();
     await expect.poll(() => lowContrast(page)).toEqual([]);
   });
 
@@ -646,7 +650,7 @@ test.describe("視窗、深色模式與減少動畫", () => {
       });
     });
     await arrive(page, "減少動畫旅程");
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await count(page).fill("1");
     await action(page, "下一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "標記說明" })).toBeVisible();

@@ -39,7 +39,7 @@ describe("CreateTaskError", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "第二步的設定沒有通過檢查：輸入類型與輸出類型要和第一步一致。請按「上一步」回去修正。",
+      "第三步的設定沒有通過檢查：輸入類型與輸出類型要和第一步一致。請按「上一步」回去修正。",
     );
   });
 });

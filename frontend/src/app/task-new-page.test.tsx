@@ -29,7 +29,10 @@ import {
   memoryDatabase,
   tabDeps,
 } from "@/features/task-management/task-new/draft-persistence.test-helper";
-import { recordsFile } from "@/features/task-management/task-new/task-new-host.test-helper";
+import {
+  classifyEverything,
+  recordsFile,
+} from "@/features/task-management/task-new/task-new-host.test-helper";
 import { server } from "@/test/msw-server";
 
 import { viewOpen } from "./task-list-page.test-helper";
@@ -46,8 +49,8 @@ import {
 const DETAIL = "/task-management/task-detail?task_id=T-1";
 const CREATED = "任務建立成功，正在前往任務詳情…";
 
-/** Fills steps one to three through the store and stands on step four. */
-async function reachStepFour(): Promise<void> {
+/** Fills the steps before the guidelines through the store and stands on them. */
+async function reachGuidelines(): Promise<void> {
   await stepOne();
   await act(async () => {
     setTaskName("情感分類");
@@ -56,10 +59,11 @@ async function reachStepFour(): Promise<void> {
     setCategoryKeys(["classification"]);
     setOutputTypeKeys(["single_label"]);
     setInputTypeKey("single_item");
-    setStep(2);
+    classifyEverything();
+    setStep("labelConfig");
     await finishAll(standIns);
-    setStep(3);
-    setStep(4);
+    setStep("startup");
+    setStep("guidelines");
   });
   await screen.findByRole("heading", { level: 2, name: "標記說明" });
 }
@@ -69,7 +73,7 @@ function pushedDetail(push: MockInstance<History["pushState"]>): boolean {
 }
 
 describe("TaskNewPage", () => {
-  it("[03-02-S01] 四個步驟依序顯示: step one, with 任務管理 as the sidebar's place", async () => {
+  it("[03-02-S01] 五個步驟依序顯示: step one, with 任務管理 as the sidebar's place", async () => {
     openAt(NEW_PATH);
 
     await stepOne();
@@ -79,6 +83,7 @@ describe("TaskNewPage", () => {
       .filter((item) => item.getAttribute("aria-hidden") !== "true");
     expect(steps.map((step) => step.textContent.replace(/^\d/, ""))).toEqual([
       "基本資料",
+      "欄位分類",
       "標記設定檔",
       "啟動設定",
       "標記說明",
@@ -116,7 +121,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     const push = vi.spyOn(window.history, "pushState");
     const user = userEvent.setup();
     openAt(NEW_PATH);
-    await reachStepFour();
+    await reachGuidelines();
 
     await user.click(screen.getByRole("button", { name: "建立任務" }));
 
@@ -137,7 +142,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     setDraftPersistence(saving);
     const user = userEvent.setup();
     const router = openAt(NEW_PATH);
-    await reachStepFour();
+    await reachGuidelines();
     await act(async () => {
       await saving.flush();
     });
@@ -153,7 +158,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     await user.click(await screen.findByRole("link", { name: "新增任務" }));
 
     expect(await stepOne()).toHaveValue("");
-    expect(getTaskNewDraft().step).toBe(1);
+    expect(getTaskNewDraft().step).toBe("basicInfo");
     expect(screen.queryAllByTestId("dataset-file-row")).toEqual([]);
     await act(async () => {
       await saving.flush();
@@ -166,7 +171,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     server.use(createTaskHandler(() => createdResponse("T-1")).handler);
     const user = userEvent.setup();
     const router = openAt(NEW_PATH);
-    await reachStepFour();
+    await reachGuidelines();
     await user.click(screen.getByRole("button", { name: "建立任務" }));
     await waitFor(() => {
       expect(currentUrl()).toBe(DETAIL);
@@ -195,7 +200,7 @@ describe("建立成功後前往任務詳情並清掉暫存", () => {
     const push = vi.spyOn(window.history, "pushState");
     const user = userEvent.setup();
     openAt(NEW_PATH);
-    await reachStepFour();
+    await reachGuidelines();
     await user.click(screen.getByRole("button", { name: "建立任務" }));
 
     await user.click(screen.getByRole("link", { name: "儀表板" }));

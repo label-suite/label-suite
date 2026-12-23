@@ -7,7 +7,12 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 import { sourceKey } from "../dataset/record-source";
 import { draftConditions } from "../draft-conditions";
 import { useConditionText } from "../use-condition-text";
-import { currentRoles, inputFieldCount, type TaskNewDraft } from "../draft-transitions";
+import {
+  currentRoles,
+  inputFieldCount,
+  openColumns,
+  type TaskNewDraft,
+} from "../draft-transitions";
 import type { FieldRoles } from "../field-role";
 import type { StepOneConditions } from "../step-one-conditions";
 import {
@@ -37,6 +42,8 @@ interface PreviewState {
   roles: FieldRoles;
   /** The current source's columns. */
   columns: readonly string[];
+  /** Those no file protects; only these can title an item. */
+  titleColumns: readonly string[];
   /** The step-one conditions. */
   conditions: StepOneConditions;
   /** The dialogue detection for the current roles. */
@@ -52,6 +59,7 @@ function previewState(draft: TaskNewDraft, options: TaskCreationOptionsData): Pr
   return {
     roles,
     columns,
+    titleColumns: openColumns(draft),
     conditions: draftConditions(draft, options),
     detection: detectDialogue(
       draft.dataset.views.shapeRows,
@@ -80,7 +88,7 @@ export function FieldPreview({ options }: FieldPreviewProps) {
 
   const { dataset } = draft;
   const { profile, views } = dataset;
-  const { roles, columns, conditions, detection, dialogue } = previewState(draft, options);
+  const { roles, titleColumns, conditions, detection, dialogue } = previewState(draft, options);
   const countMessage = conditions.fields.inputCount;
   const sourceMessage = conditions.fields.recordSource;
 
@@ -104,7 +112,9 @@ export function FieldPreview({ options }: FieldPreviewProps) {
         filesWithoutRecords={dataset.filesWithoutRecords}
         message={sourceMessage === null ? null : conditionText(sourceMessage)}
         listTitleOptions={
-          profile === null ? null : listTitleOptions(dataset.objectArrayColumns, columns, roles)
+          profile === null
+            ? null
+            : listTitleOptions(dataset.objectArrayColumns, titleColumns, roles)
         }
         listTitle={draft.listTitle}
         onListTitleChange={selectListTitle}
@@ -128,7 +138,7 @@ export function FieldPreview({ options }: FieldPreviewProps) {
             lines={listTitlePreview(
               views.titleRows,
               draft.listTitle.field,
-              columns,
+              titleColumns,
               roles,
               dialogue,
             )}

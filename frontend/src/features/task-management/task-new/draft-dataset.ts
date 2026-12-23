@@ -39,7 +39,7 @@ export interface ReadFile {
 }
 
 /**
- * Step two's preview record (task-new-output-settings design D4): the first
+ * The label settings' preview record (task-new-output-settings design D4): the first
  * record of the first file that gives records under the chosen source, with
  * that file's columns, since the view's cells follow them.
  */
@@ -64,7 +64,7 @@ export interface DraftDataset {
   profile: DatasetProfile | null;
   /** Read files that give no records under the chosen source. */
   filesWithoutRecords: string[];
-  /** Step two's preview record; null when there are no records. */
+  /** The label settings' preview record; null when there are no records. */
   firstRecord: DatasetFirstRecord | null;
 }
 

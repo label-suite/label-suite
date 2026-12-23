@@ -58,7 +58,7 @@ async function fillDraft(): Promise<void> {
   setInputTypeKey("single_item");
   setFieldRole("text", "input");
   setFieldRole("label", "output");
-  setStep(2);
+  setStep("labelConfig");
   await finishAll(standIns);
 }
 

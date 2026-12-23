@@ -8,6 +8,8 @@
  * again. A save that does not read back leaves a blank step one, without a
  * message; files that were not stored are named by the restore notices.
  */
+import { restoreClassification } from "./classification/classification-saved";
+import { checkSplits } from "./classification/classification-store";
 import { restoreCreateAttempt } from "./create/create-attempt-store";
 import { prefillBasis } from "./draft-jobs";
 import type { DraftPersistence } from "./draft-persistence";
@@ -86,6 +88,24 @@ async function restoreSource(choices: RestoredChoices): Promise<void> {
 }
 
 /**
+ * Puts each file's classification and review back under the files' new ids,
+ * and returns the files whose document was not stored. It comes after the
+ * record source, since choosing one clears the classification.
+ */
+function restoreReviews(
+  choices: RestoredChoices,
+  dataset: readonly File[],
+  evidence: readonly File[] | null,
+): ReadonlySet<string> {
+  const rows = getTaskNewDraft().files;
+  const ids = dataset.map((file) => rows.find((row) => row.file === file)?.id ?? null);
+  const { state, evidenceLost } = restoreClassification(choices.classification, ids, evidence);
+  store.update((current) => ({ ...current, classification: state }));
+  checkSplits();
+  return evidenceLost;
+}
+
+/**
  * Reads this browser tab's save for `accountId` and puts it back; resolves
  * once the page can be shown at the saved step.
  */
@@ -104,12 +124,16 @@ export async function restoreTaskNew(
     reviewer: files.reviewer ?? [],
   });
   restoreCreateAttempt(parsed.attempt);
-  setRestoreNotices({
+  const notices = {
     dataset: files.dataset === null,
     annotator: files.annotator === null,
     reviewer: files.reviewer === null,
-  });
+    evidence: new Set<string>(),
+  };
+  setRestoreNotices(notices);
   if (files.dataset === null || files.dataset.length === 0) return;
   addDatasetFiles(files.dataset);
   await restoreSource(parsed.choices);
+  const evidence = restoreReviews(parsed.choices, files.dataset, files.evidence);
+  setRestoreNotices({ ...notices, evidence });
 }

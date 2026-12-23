@@ -1,7 +1,7 @@
 /**
  * Sending the creation (design D2, D5; ui-design §建立任務, §資料來源 錯誤對照;
  * clarification Q6, Q11, Q14 U3). Pressing 「建立任務」 first checks the whole
- * config with step two's checker and sends nothing when it fails; otherwise
+ * config with the label settings' checker and sends nothing when it fails; otherwise
  * it sends one `createTask` with this creation's `Idempotency-Key` and the
  * expected account. The outcome lands in the create-attempt store, not in
  * the component, so a send survives switching tabs: the success notice is

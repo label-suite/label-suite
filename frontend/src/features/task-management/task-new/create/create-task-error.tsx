@@ -16,13 +16,13 @@ export interface CreateTaskErrorProps {
   kind: CreateTaskErrorKind;
   /** For `configInvalid`, the config's first problem. */
   problem: ConfigProblem | null;
-  /** Step two's panels, to number and name the output the problem is in. */
+  /** The label settings' panels, to number and name the output the problem is in. */
   chosen: readonly ChosenOutputType[];
 }
 
 const FULL_STOP = /[。.]$/;
 
-/** The config sentence's parts: the panel, if any, and step two's reason without its full stop. */
+/** The config sentence's parts: the panel, if any, and the label settings' reason without its full stop. */
 function useConfigReason(problem: ConfigProblem | null, chosen: readonly ChosenOutputType[]) {
   const messageOf = useStepTwoReasonMessage(chosen);
   const reason =

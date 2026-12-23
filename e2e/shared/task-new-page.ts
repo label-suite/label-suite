@@ -80,27 +80,66 @@ export async function fillStepOne(
   await expect(action(page, "下一步")).toBeEnabled();
 }
 
+/** The column classification of the step 「欄位分類」. */
+export function classification(page: Page): Locator {
+  return page.getByTestId("dataset-classification");
+}
+
+/** The classification select of `column`. */
+export function kindOf(page: Page, column: string): Locator {
+  return classification(page).getByRole("combobox", { name: `${column} 的分類`, exact: true });
+}
+
+/**
+ * On 「欄位分類」: makes every column still open public and fills in every review
+ * still empty, file by file; what a journey has chosen itself is kept.
+ */
+export async function completeClassification(page: Page): Promise<void> {
+  const files = classification(page)
+    .getByRole("group", { name: "資料集", exact: true })
+    .getByRole("button");
+  await expect(files.first()).toBeVisible();
+  for (const file of await files.all()) {
+    await file.click();
+    for (const select of await classification(page).getByRole("combobox").all()) {
+      if ((await select.inputValue()) === "") await select.selectOption({ label: "可公開" });
+    }
+    const basis = classification(page).getByRole("textbox", { name: "審查依據" });
+    if ((await basis.inputValue()) !== "") continue;
+    await classification(page).getByRole("radio", { name: "有，上傳前已經去識別化" }).check();
+    await basis.fill("編造的資料，沒有真實個資。");
+  }
+}
+
+/** From step one: through 「欄位分類」, filled in, to 「標記設定檔」. */
+export async function toLabelConfig(page: Page): Promise<void> {
+  await action(page, "下一步").click();
+  await expect(page.getByRole("heading", { level: 2, name: "欄位分類" })).toBeFocused();
+  await completeClassification(page);
+  await action(page, "下一步").click();
+  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+}
+
 /** The output type chips to tick, by category. */
 export type Chips = [category: string, kind: "radio" | "checkbox", ...types: string[]][];
 
-/** Fills step one with `files` and `chips` (single item) and enters step two. */
-export async function reachStepTwo(
+/** Fills step one with `files` and `chips` (single item) and enters the label settings. */
+export async function reachLabelConfig(
   page: Page,
   chips: Chips,
   ...files: UploadPayload[]
 ): Promise<void> {
-  await nameField(page).fill("第二步旅程");
+  await nameField(page).fill("標記設定旅程");
   await upload(page, ...files);
   for (const [category, kind, ...types] of chips) {
     await page.getByRole("checkbox", { name: category, exact: true }).click();
     for (const type of types) await page.getByRole(kind, { name: type, exact: true }).click();
   }
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+  await toLabelConfig(page);
 }
 
-/** On step two, uploads `config` as the settings file and applies it with 「儲存」. */
+/** On the label settings, uploads `config` as the settings file and applies it with 「儲存」. */
 export async function applyConfig(page: Page, config: Record<string, unknown>): Promise<void> {
   await page.locator('input[type="file"][accept*=".yaml"]').setInputFiles({
     name: "config.json",

@@ -108,7 +108,7 @@ export function failCreateAttempt(
   }));
 }
 
-/** Takes the last failure's sentence away, as leaving step four does. */
+/** Takes the last failure's sentence away, as leaving the guidelines does. */
 export function dismissCreateError(): void {
   store.set((current) =>
     current.lastError === null ? current : { ...current, lastError: null, lastProblem: null },

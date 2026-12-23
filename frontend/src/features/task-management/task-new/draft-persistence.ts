@@ -128,7 +128,12 @@ export interface DraftPersistence {
 
 type FileRecord<T> = Record<FileGroup, T>;
 
-const NONE_UNSAVED: FileRecord<boolean> = { dataset: false, annotator: false, reviewer: false };
+const NONE_UNSAVED: FileRecord<boolean> = {
+  dataset: false,
+  annotator: false,
+  reviewer: false,
+  evidence: false,
+};
 
 function flag(value: unknown, group: FileGroup): boolean {
   return isRecord(value) && value[group] === true;
@@ -283,6 +288,7 @@ class TabDraftPersistence implements DraftPersistence {
         dataset: files.dataset.length,
         annotator: files.annotator.length,
         reviewer: files.reviewer.length,
+        evidence: files.evidence.length,
       },
       unsaved,
     });
@@ -299,7 +305,12 @@ class TabDraftPersistence implements DraftPersistence {
       await this.deleteWhere((tab) => tab !== id);
       return null;
     }
-    const files: FileRecord<File[] | null> = { dataset: null, annotator: null, reviewer: null };
+    const files: FileRecord<File[] | null> = {
+      dataset: null,
+      annotator: null,
+      reviewer: null,
+      evidence: null,
+    };
     for (const group of FILE_GROUPS) files[group] = await readGroup(store, id, meta, group);
     return { savedAt: meta.savedAt, draft: meta.draft, files };
   }

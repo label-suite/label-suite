@@ -34,7 +34,7 @@ import {
   action,
   nameField,
   openNew,
-  reachStepTwo,
+  reachLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
 import {
@@ -119,7 +119,7 @@ test("離開新增任務：520px；焦點在繼續編輯，Esc 關閉後回到�
 
 test("刪除標籤分支：520px；焦點在刪除，點遮罩不關，Esc 關閉後回到刪除鈕", async ({ page }) => {
   await arriveNew(page);
-  await reachStepTwo(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
+  await reachLabelConfig(page, [["分類", "radio", "多標籤"]], datasetUpload("array"));
   // Only a label with children is asked about.
   await page.getByRole("button", { name: "新增子標籤至 emotion", exact: true }).click();
   const opener = page.getByRole("button", { name: "刪除 emotion", exact: true });
