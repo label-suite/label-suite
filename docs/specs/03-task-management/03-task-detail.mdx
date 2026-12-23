@@ -270,7 +270,10 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 15. 卡片的**卡身**是一份「這個動作需要」的條件清單，每一列是「圖示＋條件＋目前值」；**目前值一律由實際資料推導**，不顯示佔位值
 16. 圖示只有三種，而且**每一種都附看得見的文字、不只靠顏色**：已滿足、未滿足、提醒
 17. 未滿足**不用紅色的叉**表示——它是「還沒做到」，不是錯誤
-18. 任一「需要」的條件沒滿足 → **對應的按鈕停用**，而且讀螢幕的人聽得到是哪幾列沒滿足
+18. 任一「需要」的條件沒滿足 → **對應的按鈕停用**，而且讀螢幕的人聽得到是哪幾列沒滿足。**例外**：沒滿足的「需要」條件**只剩資料集那一項**（還沒有資料集，或測試集有幾筆缺答案）→ 發布的按鈕**仍然可以按**（[§已確認決議](#已確認決議) Q123）
+    - 條件那一列照樣是未滿足，只說資料集還不能發布，不說是哪幾筆，也不說是缺答案；讀螢幕的人同樣聽得到這一列
+    - 按下去平台照樣擋下、什麼都不改，並說明原因：缺答案時照[規格 05-03 §誰讀得到什麼](../05-dataset/03-ingestion-lineage.mdx#誰讀得到什麼)第 6 條說是哪幾筆或只說總共幾筆；還沒有資料集時說這個任務還沒有資料集
+    - 還沒有資料集時，抽樣筆數與正式標記池都算不出來，不另外算成沒滿足；有資料集而它們自己不合規則時，就是還有別的條件沒滿足，按鈕停用
 19. **「提醒」那一類不會讓任何按鈕停用**
 20. 同一時間**最多兩顆執行按鈕**，而且只有「等待 IAA 確認」那個狀態有兩顆；同一個狀態只有一個主要操作。「等待 IAA 確認」另有一個**退回草稿的入口**，它不是執行按鈕、以次要樣式呈現（[§已確認決議](#已確認決議) Q29 與 Q32）
 21. 審核員看到的卡片**結構一樣**：按鈕名稱跟著狀態、全部停用並標示唯讀，按鈕下方有一句看得見的說明（只有專案負責人能操作），而且**不顯示條件清單**
@@ -747,12 +750,12 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 28. 發布前要驗**每回合抽樣筆數是整數、大於等於 1、小於資料集總筆數**
 29. 每一次試標發布另外要驗：這一次要的筆數**不能把正式標記池吃光**，至少要留 1 筆給正式標記
 30. 不符時**整次拒絕**並提示還剩多少筆可用；**不得自己把筆數縮小之後硬發**
-31. 「開始正式標記」之前要驗**剩餘正式標記池筆數大於 0**；為 0 時擋下發布、任務狀態維持等待 IAA 確認，而且**不建立任何清單或指派**
+31. 「開始正式標記」之前要驗**剩餘正式標記池筆數大於 0**；為 0 時擋下發布、任務狀態維持等待 IAA 確認，而且**不建立任何清單或指派**；這是資料池的條件，不是[§概覽](#概覽)第 18 條例外說的資料集那一項，按鈕照樣停用
 32. 資料池不足的原因**要和 IAA 的狀態分開呈現**：不可以講成「IAA 未達標」或「IAA 計算中」，也不可以因為資料池不足就去改 IAA 的計算狀態
 33. 最新回合的 IAA 已經算完**而且達標**時，第 31 條的阻擋**照樣生效**——它的依據是資料池筆數，和 IAA 無關
-34. 任務還在草稿、而目前的抽樣設定會讓剩餘正式標記池變成 0 時，**要在發布前就說明原因**，並把對應的執行按鈕**以停用狀態呈現**
+34. 任務還在草稿、而目前的抽樣設定會讓剩餘正式標記池變成 0 時，**要在發布前就說明原因**，並把對應的執行按鈕**以停用狀態呈現**；還沒有資料集的草稿不屬於這一條，照[§概覽](#概覽)第 18 條的例外
 35. 第 34 條的提前揭露**不取代成員人數檢查**，兩者各自獨立逐項呈現
-36. 第 31 條的驗證**在實際執行發布的那一層也要做**：繞過停用的按鈕直接發，同樣必須失敗，不得改變任務狀態或建立任何清單
+36. 第 31 條的驗證與資料集的檢查**在實際執行發布的那一層也要做**：繞過停用的按鈕直接發，或照[§概覽](#概覽)第 18 條的例外按下發布，同樣必須失敗，不得改變任務狀態或建立任何清單
 37. 阻擋原因**不得只用滑過或顏色傳達**；原因文字要看得見，而且鍵盤與螢幕閱讀器都取得到
 38. 發布是**一次成功或一次都不算**：清單、指派、狀態轉換與紀錄要嘛全部成立，要嘛全部不成立，不會出現「清單建好了但狀態沒轉」或反過來的中間狀態
 39. 同一次發布重送 → **回傳原本那一次的結果**，不重新抽樣、不多建指派
@@ -1454,7 +1457,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S58 | 進行中的回合也在表上 | 任務正在試標的第二回合 | 查看試標回合表 | 第二回合也在表上，結果欄顯示「進行中」、完成時間留空 |
 | 03-03-S59 | 回合表有七個欄位 | 任務做過兩個回合 | 查看試標回合表的表頭 | 依序是回合、筆數、標記者、IAA、Std、結果、完成時間 |
 | 03-03-S60 | 下一步卡片列出條件 | 任務還是草稿 | 查看「下一步」卡片的卡身 | 一份「這個動作需要」的條件清單，每列有圖示、條件與由實際資料推導的目前值 |
-| 03-03-S61 | 條件沒滿足時按鈕停用 | 某一個「需要」的條件沒滿足 | 查看那一顆按鈕 | 停用，而且讀螢幕的人聽得到是哪幾列沒滿足 |
+| 03-03-S61 | 條件沒滿足時按鈕停用 | 資料集那一項以外的某一個「需要」條件沒滿足 | 查看那一顆按鈕 | 停用，而且讀螢幕的人聽得到是哪幾列沒滿足 |
 | 03-03-S62 | 提醒不會讓按鈕停用 | IAA 未達標、其餘條件都滿足 | 查看那一顆按鈕 | 可以按；IAA 未達標只是一列提醒 |
 | 03-03-S63 | 未滿足不用紅色的叉 | 某個條件沒滿足 | 查看它的圖示 | 不是紅色的叉，而且圖示旁邊有看得見的文字 |
 | 03-03-S64 | 審核員的下一步卡片沒有條件清單 | 使用者在某任務只有審核員的角色 | 查看「下一步」卡片 | 按鈕全部停用並標示唯讀，下方有一句說明只有專案負責人能操作，而且沒有條件清單；狀態是等待 IAA 確認時，「退回草稿」也在原位並停用 |
@@ -1812,21 +1815,22 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S422 | 移除邀請有自己的確認句子 | 成員清單有兩位還沒接受邀請的人：(1) `amy@example.com` 以標記員身分受邀，是「邀請中」；(2) `ben@example.com` 以審核員身分受邀，是「邀請已過期」。每一種的介面語言分中文與英文 | 按那一列的「移除」 | 兩種都出現確認視窗，沒有提到已提交或未提交的作業，確認之前那一列還在。(1) 中文是 `要移除寄給 amy@example.com 的標記員邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。`，英文是 `Remove the annotator invitation sent to amy@example.com? The link in the email will no longer let them join this task.`；(2) 中文是 `要移除寄給 ben@example.com 的審核員邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。`，英文是 `Remove the reviewer invitation sent to ben@example.com? The link in the email will no longer let them join this task.` |
 | 03-03-S423 | 帳號已停用的審核員不算在發布檢查裡 | 審核員名冊有甲與乙，兩人在任務裡都是啟用，乙是仲裁者。(1) 到 (3) 任務是草稿，甲的平台帳號分三種：(1) 啟用；(2) 已停用；(3) 已刪除。(4) 任務在等待 IAA 確認，IAA 已算完，其他條件都滿足，甲的平台帳號已停用 | (1) 到 (3) 按「新增試標回合 R1」；(4) 按「開始正式標記」 | (1) 照常發布。(2) 到 (4) 擋下發布，顯示「至少需 1 位未被指定為仲裁者的啟用中審核員」，沒有提到帳號：(2)、(3) 沒有建立回合，任務仍是草稿；(4) 沒有建立正式標記清單與指派，任務仍在等待 IAA 確認 |
 | 03-03-S424 | 試標的負責人裁定說明誰會看到理由 | 專案負責人開著一個要由他裁定的爭議項；分兩種：(1) 試標；(2) 正式標記。每一種的介面語言分中文與英文 | 查看理由欄 | (1) 欄位下方中文是 `這一回合結束後，標記員看得到你的姓名和這段理由。請不要寫出其他標記員的答案。`，英文是 `After this round ends, the annotator can see your name and this reason. Please don't mention other annotators' answers.`；(2) 沒有這一行 |
-| 03-03-S425 | 有效的連結用別的 Email 打開沒有通知 | <mark>`amy@example.com` 以標記員身分受邀，信寄出 1 天、還沒接受；拿到連結的是 Ben，他用 `ben@example.com` 的帳號，分兩種：(1) 還沒登入；(2) 已經登入</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>(1) 點連結並登入；(2) 點連結</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>兩種都進入儀表板，沒有「邀請已失效，請聯絡專案負責人重寄。」，也沒有其他關於邀請的說明；Ben 在這個任務沒有任何角色；成員清單上 `amy@example.com` 仍是「邀請中」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S426 | 別人打開過的連結仍可接受 | <mark>`amy@example.com` 的邀請還在期限內，Ben 已經用 `ben@example.com` 的帳號點過同一個連結</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>Amy 點那個連結，用 `amy@example.com` 登入</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>她以受邀的角色加入任務，成員清單上是「啟用」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S427 | 封存或已登入時失效連結也是同一句 | <mark>受邀者有平台帳號，不在任務裡；分兩種：(1) 還沒登入，邀請在期限內，任務在寄信之後被封存；(2) 已經用受邀的 Email 登入，邀請已過期。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>(1) 點連結並用受邀的 Email 登入；(2) 點連結</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>兩種都進入儀表板，中文是「邀請已失效，請聯絡專案負責人重寄。」，英文是 `This invitation is no longer valid. Please ask the project leader to resend it.`，沒有提到任務、封存或過期；他在那個任務沒有任何角色</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S428 | 當場匯出失敗不留列 | <mark>任務已完成，筆數在當場回應的門檻內；分三種：(1) 產生檔案時失敗；(2) 檔案超過 1 GB；(3) 平台一直沒有回應。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>在匯出對話框選一個回合並確認</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>都沒有拿到檔案，(1) 與 (2) 的記錄表沒有多一列；中文與英文依序是 (1)「匯出失敗，請稍後再試。」、`The export failed. Please try again later.`；(2)「匯出檔超過 1 GB，沒有產生檔案。請減少回合或縮小篩選範圍後再匯出。」、`The export is over 1 GB, so no file was created. Select fewer rounds or narrow the filters, then export again.`；(3)「平台暫時沒有回應，請稍後再試。」、`The platform is not responding. Please try again later.`</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S429 | 背景匯出的狀態留在記錄表 | <mark>任務已完成，筆數超過當場回應的門檻，匯出改在背景處理；任務另有一位專案負責人，兩位的站內與電子郵件通知都開著；分四種：(1) 11:09 送出，現在 11:10，還在處理；(2) 10:05 送出，10:20 處理中發生錯誤；(3) 10:05 送出，10:20 檔案超過 1 GB；(4) 10:05 送出，現在 11:10，還沒做完。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>查看匯出記錄表</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>那一次匯出都有一列，筆數是「—」，匯出時間是 (1) 11:09、(2) 到 (4) 10:05；(1) 標「處理中」（英文 `Processing`），「下載」停用；(2) 到 (4) 標「匯出失敗」（英文 `Failed`），四種都查核平台保存的資料：匯出人與另一位專案負責人都沒有新的通知事件，也沒有新的寄信工作</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S430 | 沒有檔案的匯出下載不了 | <mark>匯出記錄表有三筆：(1) 處理中發生錯誤而失敗；(2) 檔案超過 1 GB 而失敗；(3) 處理中。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>(1)、(2) 按那一筆的「下載」；(3) 不經過頁面要求下載那一筆</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>三種都拒絕，沒有給出檔案；中文與英文依序是 (1)「這筆匯出沒有完成，無法下載，請重新匯出」、`This export did not finish, so it cannot be downloaded. Please export again`；(2)「匯出檔超過 1 GB，沒有產生檔案。請減少回合或縮小篩選範圍後再匯出。」、`The export is over 1 GB, so no file was created. Select fewer rounds or narrow the filters, then export again.`；(3)「檔案還在處理中，目前無法下載」、`The file is still being prepared and cannot be downloaded yet`</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S431 | 超過一小時才做完也不能下載 | <mark>一筆背景匯出滿一小時沒做完，已標「匯出失敗」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>背景處理之後才做完</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>那一列仍是「匯出失敗」，沒有變成可以下載，匯出人沒有收到「匯出完成」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S432 | 同時到期與撤銷先說撤銷 | <mark>甲在 31 天前匯出過一次，之後甲被移出任務；乙是這個任務的專案負責人。介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>乙按那一筆的「下載」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>拒絕，只有一句原因：中文「這筆匯出已被撤銷，無法下載」，英文 `This export has been revoked and cannot be downloaded`，沒有提到 30 日或到期</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S433 | 匯出套用目前的篩選 | <mark>任務已完成。正式標記有王小明與李小美的結果，審核員分別是陳大同與林美玲，全部已提交、已定稿；試標 R1 也有兩人的結果。篩選列的標記階段是「試標」，JSON-MIN 的匯出對話框已打開、只選了正式標記；另外一個篩選分六種：(1) 標記員「王小明」；(2) 審核員「林美玲」；(3) 提交狀態「已提交」；(4) 提交狀態「待處理」；(5) 審核狀態「已定稿」；(6) 審核狀態「待審」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>按「確認匯出」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>檔案裡 (1) 只有王小明在正式標記的結果，沒有李小美的；(2) 只有李小美在正式標記的結果，沒有王小明的；(3) 與 (5) 有王小明與李小美在正式標記的全部結果；(4) 與 (6) 一筆結果都沒有，說明區仍在；六種都沒有 R1 的結果，記錄列的匯出類型都是「篩選匯出」，標記階段都是「正式標記」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S434 | 重送同一次匯出不會多一筆 | <mark>一次匯出平台已經完成並記下，但結果沒有回到畫面；介面語言分中文與英文。重送的內容分兩種：(1) 相同；(2) 回合不同</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>重送同一次匯出</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>記錄表都仍然只有原本那一筆；(1) 拿到原本那一個檔案；(2) 沒有檔案，中文「這次送出的內容和先前的不同，沒有再匯出一次。請重新載入後確認。」，英文 `This request doesn't match the one sent earlier, so nothing was exported again. Reload to check.`</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
-| 03-03-S435 | 匯出檔剛好 1 GB | <mark>匯出的內容產生出來剛好 1 GB</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>在匯出對話框選回合並確認</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>匯出完成，可以下載，沒有失敗的說明</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S436 | 只剩資料集沒滿足時仍可按發布 | 草稿任務的專案負責人在概覽，他在這個任務不是標記員；分三種：(1) 測試集有 2 筆缺答案，其他「需要」的條件都滿足；(2) 同 (1)，另外啟用中的標記員還差 1 位；(3) 還沒有資料集，其他條件都滿足 | 按「新增試標回合 R1」 | (1) 與 (3) 按得下去，平台擋下：(1) 說總共 2 筆與那 2 筆的來源檔順序、來源行序，(3) 說這個任務還沒有資料集；(2) 按鈕停用、按不下去，沒有出現是哪幾筆。三種在按之前，條件清單的資料集那一列都是未滿足，沒有說哪幾筆或缺答案；之後任務都仍是草稿，沒有建立回合與清單 |
+| 03-03-S437 | 有效的連結用別的 Email 打開沒有通知 | <mark>`amy@example.com` 以標記員身分受邀，信寄出 1 天、還沒接受；拿到連結的是 Ben，他用 `ben@example.com` 的帳號，分兩種：(1) 還沒登入；(2) 已經登入</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>(1) 點連結並登入；(2) 點連結</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>兩種都進入儀表板，沒有「邀請已失效，請聯絡專案負責人重寄。」，也沒有其他關於邀請的說明；Ben 在這個任務沒有任何角色；成員清單上 `amy@example.com` 仍是「邀請中」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S438 | 別人打開過的連結仍可接受 | <mark>`amy@example.com` 的邀請還在期限內，Ben 已經用 `ben@example.com` 的帳號點過同一個連結</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>Amy 點那個連結，用 `amy@example.com` 登入</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>她以受邀的角色加入任務，成員清單上是「啟用」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S439 | 封存或已登入時失效連結也是同一句 | <mark>受邀者有平台帳號，不在任務裡；分兩種：(1) 還沒登入，邀請在期限內，任務在寄信之後被封存；(2) 已經用受邀的 Email 登入，邀請已過期。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>(1) 點連結並用受邀的 Email 登入；(2) 點連結</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>兩種都進入儀表板，中文是「邀請已失效，請聯絡專案負責人重寄。」，英文是 `This invitation is no longer valid. Please ask the project leader to resend it.`，沒有提到任務、封存或過期；他在那個任務沒有任何角色</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S440 | 當場匯出失敗不留列 | <mark>任務已完成，筆數在當場回應的門檻內；分三種：(1) 產生檔案時失敗；(2) 檔案超過 1 GB；(3) 平台一直沒有回應。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>在匯出對話框選一個回合並確認</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>都沒有拿到檔案，(1) 與 (2) 的記錄表沒有多一列；中文與英文依序是 (1)「匯出失敗，請稍後再試。」、`The export failed. Please try again later.`；(2)「匯出檔超過 1 GB，沒有產生檔案。請減少回合或縮小篩選範圍後再匯出。」、`The export is over 1 GB, so no file was created. Select fewer rounds or narrow the filters, then export again.`；(3)「平台暫時沒有回應，請稍後再試。」、`The platform is not responding. Please try again later.`</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S441 | 背景匯出的狀態留在記錄表 | <mark>任務已完成，筆數超過當場回應的門檻，匯出改在背景處理；任務另有一位專案負責人，兩位的站內與電子郵件通知都開著；分四種：(1) 11:09 送出，現在 11:10，還在處理；(2) 10:05 送出，10:20 處理中發生錯誤；(3) 10:05 送出，10:20 檔案超過 1 GB；(4) 10:05 送出，現在 11:10，還沒做完。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>查看匯出記錄表</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>那一次匯出都有一列，筆數是「—」，匯出時間是 (1) 11:09、(2) 到 (4) 10:05；(1) 標「處理中」（英文 `Processing`），「下載」停用；(2) 到 (4) 標「匯出失敗」（英文 `Failed`），四種都查核平台保存的資料：匯出人與另一位專案負責人都沒有新的通知事件，也沒有新的寄信工作</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S442 | 沒有檔案的匯出下載不了 | <mark>匯出記錄表有三筆：(1) 處理中發生錯誤而失敗；(2) 檔案超過 1 GB 而失敗；(3) 處理中。每一種的介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>(1)、(2) 按那一筆的「下載」；(3) 不經過頁面要求下載那一筆</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>三種都拒絕，沒有給出檔案；中文與英文依序是 (1)「這筆匯出沒有完成，無法下載，請重新匯出」、`This export did not finish, so it cannot be downloaded. Please export again`；(2)「匯出檔超過 1 GB，沒有產生檔案。請減少回合或縮小篩選範圍後再匯出。」、`The export is over 1 GB, so no file was created. Select fewer rounds or narrow the filters, then export again.`；(3)「檔案還在處理中，目前無法下載」、`The file is still being prepared and cannot be downloaded yet`</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S443 | 超過一小時才做完也不能下載 | <mark>一筆背景匯出滿一小時沒做完，已標「匯出失敗」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>背景處理之後才做完</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>那一列仍是「匯出失敗」，沒有變成可以下載，匯出人沒有收到「匯出完成」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S444 | 同時到期與撤銷先說撤銷 | <mark>甲在 31 天前匯出過一次，之後甲被移出任務；乙是這個任務的專案負責人。介面語言分中文與英文</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>乙按那一筆的「下載」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>拒絕，只有一句原因：中文「這筆匯出已被撤銷，無法下載」，英文 `This export has been revoked and cannot be downloaded`，沒有提到 30 日或到期</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S445 | 匯出套用目前的篩選 | <mark>任務已完成。正式標記有王小明與李小美的結果，審核員分別是陳大同與林美玲，全部已提交、已定稿；試標 R1 也有兩人的結果。篩選列的標記階段是「試標」，JSON-MIN 的匯出對話框已打開、只選了正式標記；另外一個篩選分六種：(1) 標記員「王小明」；(2) 審核員「林美玲」；(3) 提交狀態「已提交」；(4) 提交狀態「待處理」；(5) 審核狀態「已定稿」；(6) 審核狀態「待審」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>按「確認匯出」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>檔案裡 (1) 只有王小明在正式標記的結果，沒有李小美的；(2) 只有李小美在正式標記的結果，沒有王小明的；(3) 與 (5) 有王小明與李小美在正式標記的全部結果；(4) 與 (6) 一筆結果都沒有，說明區仍在；六種都沒有 R1 的結果，記錄列的匯出類型都是「篩選匯出」，標記階段都是「正式標記」</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S446 | 重送同一次匯出不會多一筆 | <mark>一次匯出平台已經完成並記下，但結果沒有回到畫面；介面語言分中文與英文。重送的內容分兩種：(1) 相同；(2) 回合不同</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>重送同一次匯出</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>記錄表都仍然只有原本那一筆；(1) 拿到原本那一個檔案；(2) 沒有檔案，中文「這次送出的內容和先前的不同，沒有再匯出一次。請重新載入後確認。」，英文 `This request doesn't match the one sent earlier, so nothing was exported again. Reload to check.`</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
+| 03-03-S447 | 匯出檔剛好 1 GB | <mark>匯出的內容產生出來剛好 1 GB</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>在匯出對話框選回合並確認</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> | <mark>匯出完成，可以下載，沒有失敗的說明</mark><sup>[#1346](https://github.com/label-suite/label-suite/issues/1346)</sup> |
 
 ## 待釐清
 
-**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q123 起算。
+**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q124 起算。
 
 ## 已確認決議
 
@@ -2846,7 +2850,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 > 理由：照樣分給他，那些單位永遠沒有人審，回合會停在那裡。手上的也馬上交出去，等於讓帳號管理去改每一個任務的指派；專案負責人本來就能在任務裡停用他。
 > 由主 session 依授權裁定、維護者可覆核：沒有人可以接手時單位先等著；帳號重新啟用後，等下一次有標記員送出或名冊有變動時才分。
-> 落地位置：[§審核設定](#審核設定)第 6 條、[§移除與停用的後果](#移除與停用的後果)第 7 條、[§卡控機制](#卡控機制)；[規格 04-02 §審核指派](../04-annotation/02-annotation-workspace.mdx#審核指派)第 2、14 條、04-02-S426、S427。
+> 落地位置：[§審核設定](#審核設定)第 6 條、[§移除與停用的後果](#移除與停用的後果)第 7 條、[§卡控機制](#卡控機制)；[規格 04-02 §審核指派](../04-annotation/02-annotation-workspace.mdx#審核指派)第 2、14 條、04-02-S438、S439。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1326](https://github.com/label-suite/label-suite/issues/1326)
 
@@ -2877,7 +2881,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [ ] 顯示同一句「邀請已失效」
 
 > 理由：連結還有效，說它失效是錯的，受邀者也會以為要重寄。代價是拿到連結的人分得出它有沒有效。
-> 落地位置：[§邀請的期限與重寄](#邀請的期限與重寄)第 5 條、[§卡控機制](#卡控機制)、03-03-S425、S426。
+> 落地位置：[§邀請的期限與重寄](#邀請的期限與重寄)第 5 條、[§卡控機制](#卡控機制)、03-03-S437、S438。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1346](https://github.com/label-suite/label-suite/issues/1346)
 
@@ -2907,7 +2911,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [ ] 封存另外說明
 
 > 理由：說出封存等於透露任務的狀態給不在任務裡的人。
-> 落地位置：[§邀請的期限與重寄](#邀請的期限與重寄)第 5 條、[§邊界情況](#邊界情況edge-case)、03-03-S427。
+> 落地位置：[§邀請的期限與重寄](#邀請的期限與重寄)第 5 條、[§邊界情況](#邊界情況edge-case)、03-03-S439。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1346](https://github.com/label-suite/label-suite/issues/1346)
 
@@ -2919,7 +2923,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 理由：背景處理時人已經離開，要在記錄表看得到結果；當場失敗的，他已經看到訊息。
 > 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：開始在背景處理時就留列；處理中與失敗的列寫送出請求的時間，筆數是「—」；重送的內容相同時給出原本那一筆；失敗時不通知任何人；因為超過 1 GB 失敗的那一列，按「下載」顯示 1 GB 那一句，其他失敗用一般的那一句（主 session 2026-12-23）。
 > 處理中的標籤「處理中」與停用「下載」取自 [#770 的 Ready gate 紀錄](https://github.com/label-suite/label-suite/issues/770#issuecomment-7932691663) G10。
-> 落地位置：[§匯出](#匯出)第 52～54 條、[§卡控機制](#卡控機制)、03-03-S428～S430。
+> 落地位置：[§匯出](#匯出)第 52～54 條、[§卡控機制](#卡控機制)、03-03-S440～S442。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1346](https://github.com/label-suite/label-suite/issues/1346)
 
@@ -2930,7 +2934,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 > 理由：兩個原因同時成立時只說一個，才不會讓人以為處理好其中一個就能下載。
 > 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：下載的人自己沒有匯出權限時，先說沒有權限（第 49 條）。
-> 落地位置：[§匯出](#匯出)第 59 條、[§卡控機制](#卡控機制)、03-03-S432。
+> 落地位置：[§匯出](#匯出)第 59 條、[§卡控機制](#卡控機制)、03-03-S444。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1346](https://github.com/label-suite/label-suite/issues/1346)
 
@@ -2940,7 +2944,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [ ] 只寫在實作的規劃裡
 
 > 理由：兩個上限都會讓使用者看到失敗，要寫在規格才驗得到。
-> 落地位置：[§匯出](#匯出)第 55、56 條、[§卡控機制](#卡控機制)、03-03-S428、S429、S431、S435。
+> 落地位置：[§匯出](#匯出)第 55、56 條、[§卡控機制](#卡控機制)、03-03-S440、S441、S443、S447。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1346](https://github.com/label-suite/label-suite/issues/1346)
 
@@ -2951,15 +2955,27 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 > 理由：記錄表本來就分「全部匯出」與「篩選匯出」；回合另外選，所以不看篩選列的標記階段。
 > 七句畫面文字（匯出失敗、超過 1 GB、重送的內容不同、等太久、失敗的標籤、下載失敗的與處理中的那一筆）由維護者同日同意，寫在[§匯出](#匯出)第 52～58 條。
-> 落地位置：[§匯出](#匯出)第 51 條、[§邊界情況](#邊界情況edge-case)、03-03-S433。
+> 落地位置：[§匯出](#匯出)第 51 條、[§邊界情況](#邊界情況edge-case)、03-03-S445。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1346](https://github.com/label-suite/label-suite/issues/1346)
+
+### Q123. 只剩資料集沒滿足時，發布的按鈕要不要停用？（已定案，主 session 依授權裁定 2026-12-23）
+
+- [x] 不停用；按下去才說原因，平台照樣擋下。還有別的「需要」條件沒滿足時照樣停用
+- [ ] 停用，和其他條件一樣
+
+> 理由：測試集缺答案時，是哪幾筆只能在按下發布的那一刻告訴專案負責人（[規格 05-03 §誰讀得到什麼](../05-dataset/03-ingestion-lineage.mdx#誰讀得到什麼)第 6 條）；按鈕停用，那段說明就永遠不會出現，他也不知道要改哪幾筆。概覽自己不能說，因為說出是哪幾筆，等於說出那幾筆是測試集。
+> 還沒有資料集時，抽樣筆數與正式標記池不另外算成沒滿足，否則這一種永遠按不下去。
+> 落地位置：[§概覽](#概覽)第 18 條、[§試標回合與修訂紀錄](#試標回合與修訂紀錄)第 31、34、36 條、03-03-S61、S436。
+> 依據：主 session 2026-12-23，依維護者 2026-12-22 的授權裁定，維護者可覆核；根據維護者核可的 [#1200](https://github.com/label-suite/label-suite/issues/1200) 補圖「發布被擋」與規格 05-03
+> 來源：[Issue #1358](https://github.com/label-suite/label-suite/issues/1358)
 
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1346](https://github.com/label-suite/label-suite/issues/1346) | 2026-12-23 | 頁首、§規格 › 成員管理（第 29 條）、邀請的期限與重寄（第 5 條）、匯出（新增第 51～59 條）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S168`、`03-03-S418`，新增 `03-03-S425`～`03-03-S435`）、§待釐清、§已確認決議（Q104 的落地位置補上第 29 條）；清掉上一輪（#1340）的變更標示 | 有效的連結被別人打開、停用的成員點舊連結、任務已封存、受邀的 Email 已有帳號時顯示什麼都沒有寫；匯出失敗留不留紀錄、上限、同時到期與撤銷、套不套用篩選沒有寫 | 八題與七句畫面文字都寫定 | **新增 Q115～Q122**（維護者裁定 2026-12-23） |
+| [#1346](https://github.com/label-suite/label-suite/issues/1346) | 2026-12-23 | 頁首、§規格 › 成員管理（第 29 條）、邀請的期限與重寄（第 5 條）、匯出（新增第 51～59 條）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S168`、`03-03-S418`，新增 `03-03-S437`～`03-03-S447`）、§待釐清、§已確認決議（Q104 的落地位置補上第 29 條）；清掉上一輪（#1358、#1340）的變更標示 | 有效的連結被別人打開、停用的成員點舊連結、任務已封存、受邀的 Email 已有帳號時顯示什麼都沒有寫；匯出失敗留不留紀錄、上限、同時到期與撤銷、套不套用篩選沒有寫 | 八題與七句畫面文字都寫定 | **新增 Q115～Q122**（維護者裁定 2026-12-23） |
+| [#1358](https://github.com/label-suite/label-suite/issues/1358) | 2026-12-23 | 頁首、§規格 › 概覽（第 18 條）、試標回合與修訂紀錄（第 31、34、36 條）、§驗收標準（改寫 `03-03-S61`，新增 `03-03-S436`）、§待釐清、§已確認決議；清掉上一輪（#1340）的變更標示 | 任一「需要」的條件沒滿足，按鈕一律停用，規格 05-03 要在按下發布時說的原因就看不到 | 只剩資料集那一項時仍可以按，按下去說原因、照樣擋下 | **新增 Q123**（主 session 依授權裁定 2026-12-23） |
 | [#1340](https://github.com/label-suite/label-suite/issues/1340) | 2026-12-23 | 頁首、§規格 › 試標回合與修訂紀錄（第 24 條）、負責人裁定（第 8 條）、§卡控機制、§驗收標準（新增 `03-03-S423`、`03-03-S424`）、§待釐清、§已確認決議；清掉上一輪（#1326）的變更標示 | 發布檢查只看任務裡的成員狀態；裁定的理由欄沒有說標記員之後看得到 | 平台帳號停用或刪除的審核員不算；試標時理由欄下方有說明 | **新增 Q114**（主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）；理由欄依[規格 04-02 §已確認決議](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q91（維護者裁定 2026-12-23） |
 | [#1326](https://github.com/label-suite/label-suite/issues/1326) | 2026-12-23 | 頁首、§業務流程 › 管理成員（第 2 步、A3）、退回停用或移除成員的作業（A3），流程圖同步、§規格 › 審核設定（第 6 條，新增第 17 條）、成員管理（第 15、16、19 條）、移除與停用的後果（審核員兩列、第 7 條，新增第 9 條）、成員異動的稽核（第 5 條）、標記結果（第 39 條）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S174`、`03-03-S326`、`03-03-S345`、`03-03-S403`，新增 `03-03-S420`～`03-03-S422`）、§待釐清、§已確認決議（Q73 補註）；清掉上一輪（#1321）的變更標示 | 離開草稿之後加入的審核員收不到審核工作；待審的退回未指派池，沒有寫沒有人可分派時怎樣；依審核員篩選會列出歷程隱藏的那幾筆；移除邀請用移除成員的確認說明 | 加入的審核員自動排進名冊並接手；待審的在同一個動作裡交給別人；那幾筆不列出來；移除邀請有自己的句子 | **新增 Q109、Q112**（維護者裁定 2026-12-23）、**Q110、Q111、Q113**（主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核） |
 | [#1321](https://github.com/label-suite/label-suite/issues/1321) | 2026-12-23 | 頁首、§規格 › 標記進度（第 16 條）、工時紀錄（第 4 條）、§驗收標準（改寫 `03-03-S361`，新增 `03-03-S419`）；清掉上一輪（#1299）的變更標示 | 沒有寫同一筆送出不只一次時，提交時間與標記筆數怎麼算 | 提交時間看第一次送出；標記筆數不多算 | [規格 04-02 §已確認決議](../04-annotation/02-annotation-workspace.mdx#已確認決議) Q75（維護者裁定 2026-12-23），**本頁無新決議** |

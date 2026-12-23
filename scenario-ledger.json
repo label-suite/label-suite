@@ -5028,67 +5028,73 @@
       "note": "Rewritten by a spec change (#1346); the tests still show the earlier wording. The card verifies that the row is the same whether or not the Email has an account. #1312 builds the seven-day limit and resending of invitations."
     },
     {
-      "id": "03-03-S425",
+      "id": "03-03-S436",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1358); no test yet. #1200 builds the explanation of a publication blocked by the dataset."
+    },
+    {
+      "id": "03-03-S437",
       "status": "moved",
       "issue": 1312,
       "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
-      "id": "03-03-S426",
+      "id": "03-03-S438",
       "status": "moved",
       "issue": 1312,
       "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
-      "id": "03-03-S427",
+      "id": "03-03-S439",
       "status": "moved",
       "issue": 1312,
       "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
-      "id": "03-03-S428",
+      "id": "03-03-S440",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S429",
+      "id": "03-03-S441",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S430",
+      "id": "03-03-S442",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S431",
+      "id": "03-03-S443",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S432",
+      "id": "03-03-S444",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S433",
+      "id": "03-03-S445",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S434",
+      "id": "03-03-S446",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
-      "id": "03-03-S435",
+      "id": "03-03-S447",
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
