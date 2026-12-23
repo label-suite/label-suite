@@ -12,7 +12,7 @@
 - **該重新開的照舊**：換成另一個任務、切到另一個頁籤、篩到另一個已開頁籤的條件，都是重新開的頁面；沒寄出的邀請 Email 與開著的對話不會帶過去
 - **搜尋框**：任務列表與使用者管理共用一份邏輯，寫進網址之後又打的字不會被蓋掉
 - **焦點**：換到第一頁或最後一頁而按鈕停用時，焦點到目前頁碼；清除篩選後，焦點到表格框
-- **靠重建才發生的事改成自己做**：權限重查的結果只對當時的條件有效、切設定區塊的播報、審核員被導回的通知、按上一頁時收掉還沒回答的離開確認。逐項見 [system-design.md](./system-design.md) §各頁靠重建才發生的事
+- **靠重建才發生的事改成自己做**：權限重查與無權限的記號只對當時的條件有效、頁碼超過時打字仍等 0.3 秒、切設定區塊的播報、審核員被導回的通知、按上一頁時收掉還沒回答的離開確認、找不到之後重新讀取、換頁時放棄停用或移除的影響檢查。逐項見 [system-design.md](./system-design.md) §各頁靠重建才發生的事
 
 ## Capabilities
 
@@ -22,12 +22,13 @@
 
 ### Modified Capabilities
 
-- `workspace-tabs`：「只換內容時頁面留著」從標記工作區擴大到以完整檢視狀態判斷的頁面，寫明換了任務就重新開；「內容換了就取消還沒回答的關閉」補任務詳情的 Scenario
+- `workspace-tabs`：「只換內容時頁面留著」從標記工作區擴大到以完整檢視狀態判斷的頁面；新增一條，寫明換了任務、換了頁籤、從側欄來或停在攔阻畫面時重新開；「內容換了就取消還沒回答的關閉」補任務詳情的 Scenario
 - `task-list`：補上搜尋、篩選、換頁與清除篩選時，搜尋框的字與焦點怎麼處理。保留目前的列本來就有條文，不重寫
 - `user-management`：同上，另補換條件與換頁時保留目前的列
 - `annotation-list`：「載入中、失敗與兩種空的分得出來」寫明載入中指第一次讀取與換任務；同一份清單換頁或換條件時保留目前的列
+- `task-detail`：新增一條，同一個任務改網址時留著什麼（邀請 Email、分頁的焦點），以及找不到之後重新讀取、換頁時放棄影響檢查、再次被導回時再通知
 
-`frontend-routing`、`page-url-params`、`task-detail`、`task-settings` 的條文不變，只當回歸驗證。
+`frontend-routing`、`page-url-params`、`task-settings`、`task-members` 的條文不變，只當回歸驗證。
 
 ## Impact
 
@@ -37,8 +38,8 @@
 - **測試**：新的外殼與頁面測試、`e2e/app-shell/list-page-stays.spec.ts`；CI 只跑 Chromium，WebKit 由驗收跑一次同一個旅程
 - **常駐文件**：`docs/diagrams/architecture/frontend-routes.mdx`
 - **API、資料表、權限、套件**：都不動
-- **別的單**：實作排在 #1385 之後；不改 #778 的標記工作區
-- **不在這次**：連到另一個任務的連結會改寫目前的頁籤（待決問題 5）；`docs/specs/`、`design/prototype/`、`design/system/tokens/`
+- **別的單**：任務列表與使用者管理的讀取檔 #1385 也在改，那兩處等它合併之後才做；不碰 #778 的目錄
+- **不在這次**：連到另一個任務的連結會改寫目前的頁籤（待決問題 5）；讓螢幕報讀說出結果筆數（Q7）；`docs/specs/`、`design/prototype/`、`design/system/tokens/`
 
 ## 引用的需求來源
 
@@ -48,4 +49,4 @@
 - 規格 04-01 §空的與找不到 第 1、2 條、04-01-S29、04-01-S30；§分頁 第 63 條（分頁列與 03-01 一致）
 - 規格 03-03 §六個分頁 第 3 條、03-03-S10、03-03-S80
 - [issue #1395](https://github.com/label-suite/label-suite/issues/1395)
-- 待決問題：[system-analysis.md](./system-analysis.md) §待決問題 第 1–6 題，都照建議
+- 待決問題：[system-analysis.md](./system-analysis.md) §待決問題 第 1–6 題；決議見 [clarification.md](./clarification.md) Q1–Q9、P1–P7
