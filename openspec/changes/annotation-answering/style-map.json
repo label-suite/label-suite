@@ -303,12 +303,32 @@
         {
           "name": "已選標籤",
           "prototype": "[data-testid^=ws-multi-label-chip-] >> nth=0",
-          "frontend": "[data-testid=taxonomy-selected-path] >> nth=0"
+          "frontend": "[data-testid=taxonomy-selected-path] >> nth=0",
+          "exceptions": [
+            {
+              "id": "W5",
+              "properties": {
+                "padding": "2px 2px 2px 10px",
+                "border-color": {
+                  "light": "rgb(99 102 241 / 0.45)",
+                  "dark": "rgb(129 140 248 / 0.45)"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "選擇器觸發鈕",
           "prototype": "[data-testid=ws-multi-label-selector-toggle]",
-          "frontend": "[data-testid=taxonomy-selector-trigger]"
+          "frontend": "[data-testid=taxonomy-selector-trigger]",
+          "exceptions": [
+            {
+              "id": "W5",
+              "properties": {
+                "padding": "0px 12px"
+              }
+            }
+          ]
         },
         {
           "name": "可選數量上限提示",
@@ -400,7 +420,18 @@
         {
           "name": "分數輸入框",
           "prototype": "[data-testid=ws-single-dim-input]",
-          "frontend": "[data-testid=ws-annotation-card] >> input[type=number]"
+          "frontend": "[data-testid=ws-annotation-card] >> input[type=number]",
+          "exceptions": [
+            {
+              "id": "W6",
+              "properties": {
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -609,7 +640,16 @@
         {
           "name": "相交的拒絕提示",
           "prototype": "[data-testid=sequence-span-overlap-error]",
-          "frontend": "[data-testid=sequence-span-overlap-error]"
+          "frontend": "[data-testid=sequence-span-overlap-error]",
+          "exceptions": [
+            {
+              "id": "W8",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px 16px"
+              }
+            }
+          ]
         }
       ]
     },
@@ -853,7 +893,21 @@
         {
           "name": "作答框",
           "prototype": "[data-testid=ws-free-text-input]",
-          "frontend": "[data-testid=ws-free-text-input]"
+          "frontend": "[data-testid=ws-free-text-input]",
+          "exceptions": [
+            {
+              "id": "W7",
+              "properties": {
+                "font-size": "14px",
+                "border-width": "1.5px",
+                "padding": "10px 12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "字數",
@@ -895,12 +949,33 @@
         {
           "name": "配對小標",
           "prototype": ".item-pair-label >> nth=0",
-          "frontend": "[data-testid=item-name] >> nth=0"
+          "frontend": "[data-testid=item-name] >> nth=0",
+          "exceptions": [
+            {
+              "id": "W11",
+              "properties": {
+                "font-size": "12px",
+                "font-weight": "600",
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "配對文字",
           "prototype": ".item-pair-content >> nth=0",
-          "frontend": "[data-testid=ws-question-card] >> [data-testid=sample-content] >> nth=0"
+          "frontend": "[data-testid=ws-question-card] >> [data-testid=sample-content] >> nth=0",
+          "exceptions": [
+            {
+              "id": "W11",
+              "properties": {
+                "font-size": "14px"
+              }
+            }
+          ]
         }
       ]
     }
