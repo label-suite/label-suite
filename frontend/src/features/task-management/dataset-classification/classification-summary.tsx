@@ -58,6 +58,11 @@ export function ClassificationSummary({
           components={{
             num: <span className="font-semibold text-foreground" />,
             open: <span className={cn(counts.unclassified > 0 && "font-semibold text-error")} />,
+            openNum: (
+              <span
+                className={cn("font-semibold", counts.unclassified === 0 && "text-foreground")}
+              />
+            ),
           }}
         />
       </p>

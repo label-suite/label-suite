@@ -21,8 +21,8 @@ export function UploadWaitNote({ waiting, warning = null }: UploadWaitNoteProps)
     <p
       role="status"
       className={cn(
-        "text-left text-(length:--text-label) md:text-right",
-        waiting || warning === null ? "text-muted-foreground" : "text-warning",
+        "text-left text-(length:--text-meta) md:text-right",
+        waiting || warning === null ? "text-foreground" : "text-warning",
       )}
     >
       {waiting ? t("classification.uploading") : warning}

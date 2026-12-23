@@ -67,7 +67,7 @@ function FirstValue({
       </span>
       <span
         data-testid="classification-first-value"
-        className="line-clamp-3 [overflow-wrap:anywhere] text-foreground"
+        className="line-clamp-3 [overflow-wrap:anywhere] text-muted-foreground"
       >
         {text ?? t("fieldPreview.types.empty")}
       </span>
@@ -173,22 +173,24 @@ export function ClassificationRow({ onViewContent, ...field }: ClassificationRow
       )}
     >
       <th scope="row" role="rowheader" className={cn(CELL, "text-left font-normal")}>
-        <span
-          title={column.name}
-          className="mr-(--space-sm) line-clamp-3 font-mono font-semibold [overflow-wrap:anywhere] text-foreground"
-        >
-          {column.name}
+        <span className="flex flex-wrap items-center gap-x-(--space-sm) gap-y-(--space-xs)">
+          <span
+            title={column.name}
+            className="line-clamp-3 font-semibold [overflow-wrap:anywhere] text-foreground"
+          >
+            {column.name}
+          </span>
+          <Badge variant="neutral">{t(`fieldPreview.types.${column.type}`)}</Badge>
         </span>
-        <Badge variant="neutral">{t(`fieldPreview.types.${column.type}`)}</Badge>
       </th>
       <td role="cell" className={CELL}>
         <FirstValue column={column} onViewContent={onViewContent} />
       </td>
-      <td role="cell" className={cn(CELL, "text-muted-foreground")}>
+      <td role="cell" className={cn(CELL, "text-foreground")}>
         <span aria-hidden="true" className={BLOCK_LABEL}>
           {t("classification.table.role")}
         </span>
-        {t(`classification.roles.${role}`)}
+        {role === "unused" ? t("classification.roles.unused") : t(`fieldPreview.roles.${role}`)}
       </td>
       <td role="cell" className={CELL}>
         <KindField {...field} />

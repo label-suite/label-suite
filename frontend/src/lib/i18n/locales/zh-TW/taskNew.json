@@ -78,11 +78,11 @@
   },
   "fieldPreview": {
     "title": "欄位預覽・指定欄位角色",
-    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n}} 筆資料",
+    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n, number}} 筆資料",
     "source": {
       "label": "資料列來源",
-      "option": "{{path}} · {{n}} 筆",
-      "candidates": "偵測到 {{n}} 個候選陣列",
+      "option": "{{path}} · {{n, number}} 筆",
+      "candidates": "偵測到 {{n, number}} 個候選陣列",
       "unavailable": "「{{name}}」在資料列來源「{{path}}」下取不出紀錄，這個檔案的資料不算進總筆數"
     },
     "types": {
@@ -102,14 +102,14 @@
     },
     "roleLabel": "角色：{{column}}",
     "feedback": {
-      "missing": "{{m}}/{{t}} 筆缺值",
+      "missing": "{{m, number}}/{{t, number}} 筆缺值",
       "examples": "如：{{refs}}",
       "separator": "、",
-      "present": "全部 {{t}} 筆有值",
-      "coverage": "{{p}}/{{t}} 筆有預標記"
+      "present": "全部 {{t, number}} 筆有值",
+      "coverage": "{{p, number}}/{{t, number}} 筆有預標記"
     },
     "cell": {
-      "array": "陣列 · {{n}} 筆",
+      "array": "陣列 · {{n, number}} 筆",
       "fullInPreview": "完整內容請開預覽"
     },
     "listTitle": {
@@ -165,7 +165,7 @@
       "notReviewed": "審查未完成"
     },
     "summary": {
-      "counts": "可公開 <num>{{public}}</num>・標準答案 <num>{{answer}}</num>・資料切分 <num>{{split}}</num>・個資或其他 <num>{{other}}</num>・<open>未分類 {{unclassified}}</open>",
+      "counts": "可公開 <num>{{public}}</num>・標準答案 <num>{{answer}}</num>・資料切分 <num>{{split}}</num>・個資或其他 <num>{{other}}</num>・<open>未分類 <openNum>{{unclassified}}</openNum></open>",
       "markRest": "其餘都標成「個資或其他」",
       "apply": "把這份分類套用到其他檔案"
     },

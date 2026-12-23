@@ -78,11 +78,11 @@
   },
   "fieldPreview": {
     "title": "Column preview · assign field roles",
-    "hint": "First 2 rows · assign Evidence / Input / Output role to each field · {{n}} rows total",
+    "hint": "First 2 rows · assign Evidence / Input / Output role to each field · {{n, number}} rows total",
     "source": {
       "label": "Record source",
-      "option": "{{path}} · {{n}} rows",
-      "candidates": "{{n}} candidate arrays detected",
+      "option": "{{path}} · {{n, number}} rows",
+      "candidates": "{{n, number}} candidate arrays detected",
       "unavailable": "No records found in \"{{name}}\" under record source \"{{path}}\"; its records are not counted."
     },
     "types": {
@@ -102,14 +102,14 @@
     },
     "roleLabel": "Role for: {{column}}",
     "feedback": {
-      "missing": "{{m}}/{{t}} rows empty",
+      "missing": "{{m, number}}/{{t, number}} rows empty",
       "examples": "e.g. {{refs}}",
       "separator": ", ",
-      "present": "All {{t}} rows present",
-      "coverage": "{{p}}/{{t}} rows pre-annotated"
+      "present": "All {{t, number}} rows present",
+      "coverage": "{{p, number}}/{{t, number}} rows pre-annotated"
     },
     "cell": {
-      "array": "Array · {{n}} items",
+      "array": "Array · {{n, number}} items",
       "fullInPreview": "Open the preview for the full content"
     },
     "listTitle": {
@@ -165,7 +165,7 @@
       "notReviewed": "Review incomplete"
     },
     "summary": {
-      "counts": "Public <num>{{public}}</num> · Ground truth <num>{{answer}}</num> · Data split <num>{{split}}</num> · Personal or other <num>{{other}}</num> · <open>Not classified {{unclassified}}</open>",
+      "counts": "Public <num>{{public}}</num> · Ground truth <num>{{answer}}</num> · Data split <num>{{split}}</num> · Personal or other <num>{{other}}</num> · <open>Not classified <openNum>{{unclassified}}</openNum></open>",
       "markRest": "Mark the rest as \"Personal data or other\"",
       "apply": "Apply this classification to the other files"
     },

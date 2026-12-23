@@ -184,6 +184,9 @@ describe("the field preview", () => {
     expect(within(table).getAllByRole("combobox")).toHaveLength(4);
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(table).toHaveTextContent("第 1 則訊息");
+    expect(screen.getByTestId("field-preview-hint")).toHaveTextContent("共 1,698 筆資料");
+    expect(within(sourceSelect()).getByRole("option")).toHaveTextContent("1,698 筆");
+    expect(table).toHaveTextContent("全部 1,698 筆有值");
     expect(roleSelect("id")).toHaveValue("unused");
     expect(roleSelect("channel")).toHaveValue("evidence");
     expect(
