@@ -2535,7 +2535,7 @@
       "id": "07-06-S59",
       "status": "moved",
       "issue": 962,
-      "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use. Rewritten by a spec change (#1299): the event has no screen."
+      "note": "Added by a new spec page (#960); no test yet. #962 builds the consent to the privacy policy and terms of use."
     },
     {
       "id": "07-06-S60",
