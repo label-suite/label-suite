@@ -11,7 +11,12 @@ import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schema
 
 import { PREFILL_ERRORS_MAX, type PrefillLimits } from "./dataset/prefill-scan";
 import { sourceKey, type SourcePath } from "./dataset/record-source";
-import { currentRoles, type DraftFile, type TaskNewDraft } from "./draft-transitions";
+import {
+  currentRoles,
+  type DatasetDraft,
+  type DraftFile,
+  type TaskNewDraft,
+} from "./draft-transitions";
 import { columnsWithRole } from "./field-role";
 
 /** One summary to ask for. */
@@ -37,10 +42,10 @@ function needsSummary(file: DraftFile, key: string): boolean {
  * The summaries the chosen source still lacks and not yet asked for; those
  * files are marked queued. Returns the draft unchanged when there are none.
  */
-export function missingSummaries(
-  draft: TaskNewDraft,
+export function missingSummaries<D extends DatasetDraft>(
+  draft: D,
   pending: ReadonlySet<string>,
-): { draft: TaskNewDraft; jobs: SummaryJob[] } {
+): { draft: D; jobs: SummaryJob[] } {
   const path = draft.sourcePath;
   if (path === null) return { draft, jobs: [] };
   const key = sourceKey(path);

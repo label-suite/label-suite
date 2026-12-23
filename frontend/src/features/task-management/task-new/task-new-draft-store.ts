@@ -22,53 +22,25 @@ import { useSyncExternalStore } from "react";
 
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
+import type { DatasetWorkerFactory } from "./dataset/dataset-worker-client";
+import type { SourcePath } from "./dataset/record-source";
+import { DatasetEditing } from "./dataset-editing";
 import {
-  blockWithLimit,
-  overFileLimits,
-  overRecordLimit,
-  type DatasetBlock,
-} from "./dataset/dataset-limits";
-import {
-  createDatasetReader,
-  precheckDatasetFile,
-  type DatasetJob,
-  type DatasetReader,
-  type DatasetWorkerFactory,
-} from "./dataset/dataset-worker-client";
-import type { FileSummary } from "./dataset/analyze-dataset";
-import { sourceKey, type SourcePath } from "./dataset/record-source";
-import {
-  acceptFile,
   BLANK_DRAFT,
   chooseInputType,
-  chooseSource,
   currentRoles,
-  removeFile,
-  type BlockedNote,
   type TaskNewDraft,
   type TaskNewStep,
 } from "./draft-transitions";
 import { keepChosenSettings, moveToStep, syncEditor, withOutputSetting } from "./draft-settings";
-import { missingSummaries, pendingKey, readsFile, type SummaryJob } from "./draft-jobs";
-import { receiveSplitCheck } from "./classification/classification-store";
+import type { DialogueMapping } from "./field-preview/dialogue-detect";
+import type { FieldRole } from "./field-role";
 import * as laterSteps from "./draft-later-steps";
 import { forgetLostDataset } from "./restore-notice-store";
 import * as stepTwo from "./task-new-step-two-store";
 
 export { currentRoles };
 export type { TaskNewDraft, TaskNewStep };
-export {
-  closeDatasetPreview,
-  loadMoreDatasetPreview,
-  openDatasetPreview,
-} from "./task-new-preview-store";
-export {
-  revertListTitle,
-  selectListTitle,
-  setDialogueEnabled,
-  setDialogueField,
-  setFieldRole,
-} from "./task-new-field-store";
 export {
   editConfigText,
   loadConfigText,
@@ -79,155 +51,40 @@ export {
 
 let draft: TaskNewDraft = BLANK_DRAFT;
 let options: TaskCreationOptionsData | null = null;
-let nextId = 0;
 const listeners = new Set<() => void>();
-/** Summaries asked of a Worker and not yet answered, by `pendingKey`. */
-const pending = new Set<string>();
 
-/**
- * Applies a change, then asks for any summary the chosen source still lacks.
- * The jobs are queued only after the change is published, since a Worker may
- * answer at once and change the draft again.
- */
-function update(change: (current: TaskNewDraft) => TaskNewDraft): void {
-  const changed = syncEditor(draft, change(draft), options);
-  const { draft: next, jobs } = missingSummaries(changed, pending);
-  if (next === draft) return;
-  draft = next;
-  for (const listener of listeners) listener();
-  for (const job of jobs) askSummary(job);
-}
-
-function askSummary(job: SummaryJob): void {
-  pending.add(pendingKey(job.fileId, job.sourcePath));
-  reader.enqueue(job.fileId, job.file, { kind: "summarize", sourcePath: job.sourcePath });
-}
-
-/** The job's pending mark, cleared once it has answered. */
-function settle(fileId: string, job: DatasetJob): void {
-  if (job.kind === "summarize") pending.delete(pendingKey(fileId, job.sourcePath));
-}
-
-function forgetPending(fileId: string): void {
-  for (const key of pending) if (key.startsWith(`${fileId}|`)) pending.delete(key);
-}
-
-function newId(prefix: string): string {
-  nextId += 1;
-  return `${prefix}-${String(nextId)}`;
-}
-
-function updateFile(fileId: string, change: Partial<TaskNewDraft["files"][number]>): void {
-  update((current) => ({
-    ...current,
-    files: current.files.map((file) => (file.id === fileId ? { ...file, ...change } : file)),
-  }));
-}
-
-/** The dataset file `fileName` kept out, as a line below the list. */
-function blockedNote(fileName: string, block: DatasetBlock): BlockedNote {
-  return { id: newId("note"), fileName, ...block };
-}
-
-/** Takes a file out after a Worker looked at it, and says why. */
-function blockFile(fileId: string, block: DatasetBlock): void {
-  forgetPending(fileId);
-  update((current) => {
-    const file = current.files.find((entry) => entry.id === fileId);
-    if (file === undefined) return current;
-    // A file not read yet leaves no trace; a read one starts the roles over.
-    const removed =
-      file.candidates === null
-        ? { ...current, files: current.files.filter((entry) => entry.id !== fileId) }
-        : removeFile(current, fileId, options);
-    return { ...removed, blockedNotes: [...removed.blockedNotes, blockedNote(file.name, block)] };
-  });
-}
-
-/** Why a read file's records do not fit beside the other files'; null when they do. */
-function recordsBlock(fileId: string, { sourcePath, source }: FileSummary): DatasetBlock | null {
-  if (sourcePath === null || source === null) return null;
-  const key = sourceKey(sourcePath);
-  const others = draft.files.filter((file) => file.id !== fileId);
-  const total = others.reduce((sum, file) => sum + (file.summaries.get(key)?.count ?? 0), 0);
-  return overRecordLimit(source.count, total, options?.limits ?? null);
-}
-
-function maxFileBytes(): number {
-  return options?.limits.datasetFileMaxBytes ?? Number.POSITIVE_INFINITY;
-}
-
-function createReader(createWorker?: DatasetWorkerFactory): DatasetReader {
-  return createDatasetReader({
-    createWorker,
-    maxBytes: maxFileBytes,
-    readLimits: () => ({
-      maxColumns: options?.limits.datasetMaxColumns ?? Number.POSITIVE_INFINITY,
-      maxRecordBytes: options?.limits.datasetRecordMaxBytes ?? Number.POSITIVE_INFINITY,
-    }),
-    appendContext: () => {
-      const columns = draft.dataset.profile?.columns;
-      return draft.sourcePath === null || columns === undefined
-        ? null
-        : { sourcePath: draft.sourcePath, columns };
+function createEditing(createWorker?: DatasetWorkerFactory): DatasetEditing<TaskNewDraft> {
+  return new DatasetEditing<TaskNewDraft>({
+    get: () => draft,
+    set: (next) => {
+      draft = next;
+      for (const listener of listeners) listener();
     },
-    events: {
-      progress: (fileId, progress, job) => {
-        if (job.kind === "prefill") stepTwo.prefillAnswerProgress(fileId, progress);
-        else if (readsFile(job)) updateFile(fileId, { status: "reading", progress });
+    options: () => options,
+    createWorker,
+    sync: (before, after) => syncEditor(before, after, options),
+    prefill: {
+      progress: (fileId, percent) => {
+        stepTwo.prefillAnswerProgress(fileId, percent);
       },
-      analyzing: (fileId, job) => {
-        if (readsFile(job)) updateFile(fileId, { status: "analyzing", progress: 100 });
-      },
-      accepted: (fileId, summary, job) => {
-        settle(fileId, job);
-        const block = recordsBlock(fileId, summary);
-        if (block !== null) {
-          blockFile(fileId, block);
-          return;
-        }
-        update((current) => acceptFile(current, fileId, summary, job.kind === "read", options));
-      },
-      blocked: (fileId, reason, job, n) => {
-        settle(fileId, job);
-        blockFile(fileId, blockWithLimit(reason, options?.limits ?? null, n));
-      },
-      prefill: (fileId, summary) => {
+      answer: (fileId, summary) => {
         stepTwo.receivePrefillAnswer(fileId, summary);
       },
-      splitCheck: (fileId, result, job) => {
-        if (job.kind === "splitCheck") receiveSplitCheck(fileId, job.column, job.id, result);
-      },
-      preview: (fileId, page, job) => {
-        update((current) => {
-          const shown = current.preview;
-          // An answer for a preview closed or reopened since is stale.
-          if (shown?.fileId !== fileId || shown.jobId !== job.id) return current;
-          if (page === null) return { ...current, preview: { ...shown, count: 0, jobId: null } };
-          return {
-            ...current,
-            preview: {
-              ...shown,
-              pages: [...shown.pages, page.text],
-              count: page.count,
-              jobId: null,
-            },
-          };
-        });
-      },
     },
   });
 }
 
-let reader = createReader();
+let editing = createEditing();
 
-/**
- * The store's internals for its step-two half (task-new-step-two-store.ts)
- * only: applying a change, the reader and the current options.
- */
+function update(change: (current: TaskNewDraft) => TaskNewDraft): void {
+  editing.update(change);
+}
+
+/** The store's internals for the page's other stores only: the dataset's editing and the options. */
 export const taskNewStoreInternals = {
   update,
-  reader: (): DatasetReader => reader,
+  reader: () => editing.reader,
+  dataset: (): DatasetEditing<TaskNewDraft> => editing,
   options: (): TaskCreationOptionsData | null => options,
 };
 
@@ -283,17 +140,15 @@ export function isTaskNewDirty(): boolean {
  * prefill's too; the startup settings, the guidelines and the create attempt are emptied next.
  */
 export function clearTaskNewDraft(): void {
-  reader.cancelAll();
-  pending.clear();
+  editing.stop();
   update(() => BLANK_DRAFT);
   laterSteps.clearLaterSteps();
 }
 
 /** For tests: a blank store, optionally with a Worker stand-in. */
 export function resetTaskNewDraft(setup: { createWorker?: DatasetWorkerFactory } = {}): void {
-  reader.cancelAll();
-  pending.clear();
-  reader = createReader(setup.createWorker);
+  editing.stop();
+  editing = createEditing(setup.createWorker);
   options = null;
   draft = BLANK_DRAFT;
   laterSteps.clearLaterSteps();
@@ -352,43 +207,57 @@ export function setInputTypeKey(key: string | null): void {
   update((current) => chooseInputType(current, key, options));
 }
 
-/** Queues one chosen file; one that is refused before it is read is only named. */
-function addDatasetFile(file: File): void {
-  const { name, size } = file;
-  const reason = precheckDatasetFile(file, maxFileBytes());
-  const block =
-    reason === null ? overFileLimits(file, draft.files, options?.limits ?? null) : { reason };
-  if (block !== null) {
-    update((current) => ({
-      ...current,
-      blockedNotes: [...current.blockedNotes, blockedNote(name, block)],
-    }));
-    return;
-  }
-  const id = newId("file");
-  const row = { id, file, name, size, status: "queued" as const, progress: 0 };
-  update((current) => ({
-    ...current,
-    files: [...current.files, { ...row, candidates: null, summaries: new Map() }],
-  }));
-  reader.enqueue(id, file);
-}
-
 /** Queues the chosen files; the previous selection's blocked notes go away. */
 export function addDatasetFiles(files: readonly File[]): void {
-  update((current) => ({ ...current, blockedNotes: [] }));
-  files.forEach(addDatasetFile);
+  editing.addFiles(files);
 }
 
 /** Removes a file, cancelling it if it is still being read. */
 export function removeDatasetFile(fileId: string): void {
-  reader.cancel(fileId);
-  forgetPending(fileId);
-  update((current) => removeFile(current, fileId, options));
+  editing.removeFile(fileId);
 }
 
 /** Chooses a record source; a source seen before gets its roles back. */
 export function setRecordSource(path: SourcePath): void {
-  if (draft.sourcePath !== null && sourceKey(draft.sourcePath) === sourceKey(path)) return;
-  update((current) => chooseSource(current, path, options));
+  editing.setSource(path);
+}
+
+/** Sets a column's role in the current source. */
+export function setFieldRole(column: string, role: FieldRole): void {
+  editing.setRole(column, role);
+}
+
+/** Chooses the list title field (null for auto); the fall-back notice goes away. */
+export function selectListTitle(field: string | null): void {
+  editing.selectTitle(field);
+}
+
+/** The platform takes the chosen column no more: back to auto, with the fall-back notice. */
+export function revertListTitle(): void {
+  editing.revertTitle();
+}
+
+/** Ticks or unticks the dialogue proposal. */
+export function setDialogueEnabled(enabled: boolean): void {
+  editing.setDialogueEnabled(enabled);
+}
+
+/** Changes one dialogue mapping by hand. */
+export function setDialogueField(part: keyof DialogueMapping, value: string | null): void {
+  editing.setDialogueField(part, value);
+}
+
+/** Opens the single-file preview, or one column's value with `column` (「看內容」). */
+export function openDatasetPreview(fileId: string, column: string | null = null): void {
+  editing.openPreview(fileId, column);
+}
+
+/** Asks for the open preview's next page. */
+export function loadMoreDatasetPreview(): void {
+  editing.loadMorePreview();
+}
+
+/** Closes the single-file preview. */
+export function closeDatasetPreview(): void {
+  editing.closePreview();
 }
