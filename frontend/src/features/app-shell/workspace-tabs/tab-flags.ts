@@ -1,7 +1,7 @@
 /**
  * Small updates to one tab (workspace-tabs design D1, D4, D7): switching to
- * it, its unsaved flag, its blocked mark, its reported task name and its
- * remembered scroll position. Each returns a new state and leaves the others
+ * it, its unsaved flag, its blocked and "just opened" marks, its reported task
+ * name and its remembered scroll position. Each returns a new state and leaves the others
  * as they were; an unknown id changes nothing.
  */
 import { findTab, withActive, type WorkspaceTabsState } from "./tab-model";
@@ -79,4 +79,14 @@ export function rememberScroll(
   scrollY: number,
 ): WorkspaceTabsState {
   return updateTab(state, id, (tab) => (tab.scrollY === scrollY ? tab : { ...tab, scrollY }));
+}
+
+/**
+ * Takes the "just opened" mark off tab `id`: its page has a final result, or
+ * the user went to another tab, after which coming back is not an arrival
+ * (workspace-tab-content design D5).
+ */
+export function clearFresh(state: WorkspaceTabsState, id: string): WorkspaceTabsState {
+  if (!state.freshIds.includes(id)) return state;
+  return { ...state, freshIds: state.freshIds.filter((each) => each !== id) };
 }

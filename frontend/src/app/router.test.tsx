@@ -1223,7 +1223,13 @@ describe("createAppRouter in a production build", () => {
     });
   });
 
-  it.each(["/dev/health", "/dev/gallery", "/dev/tabs"])("does not register %s", async (path) => {
+  it.each([
+    "/dev/health",
+    "/dev/gallery",
+    "/dev/tabs",
+    "/dev/tabs/item-list",
+    "/dev/tabs/item-workspace",
+  ])("does not register %s", async (path) => {
     const current = openAt(path);
 
     await expectPath(current, "/account/login");
@@ -1422,7 +1428,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     ]);
     expect(declaresWorkspaceTab(userManagement?.handle)).toBe(true);
     // Development mode adds the tab fixtures (workspace-tabs design D9), each with a declaration.
-    expect(fixtures.length).toBe(22);
+    expect(fixtures.length).toBe(24);
     for (const fixture of fixtures) {
       expect(fixture.path?.startsWith("/dev/tabs")).toBe(true);
       expect(declaresNavKey(fixture.handle)).toBe(true);

@@ -57,7 +57,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 
 `health` 不變、沒有表。07 共用介面不設後端模組：07-01、07-02 不持有業務資料（[字典 §逐欄要記的九項](./data-table-dictionary.mdx#逐欄要記的九項)），07-03 是前端畫面；07-04 通知事件沒有表，見 [§待決](#待決) 第 1 列。
 
-### 48 張表的歸屬
+### 49 張表的歸屬
 
 字典的九個分組照下表併進模組；每張表只屬一個模組。
 
@@ -66,7 +66,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | `account` | 10 | `account` |
 | `admin` | 5 | `admin` 4 張；`audit_events` 放 `app/core/` |
 | `dataset` | 5 | `dataset` |
-| `task`、`run`、`annotation`、`review`、`export`、`work` | 28 | `task` |
+| `task`、`run`、`annotation`、`review`、`export`、`work` | 29 | `task` |
 
 本節和[候選資料表字典 §九個領域分組](./data-table-dictionary.mdx#九個領域分組)說法不同的三處，以本節為準，字典的分組文字不跟著改：
 
@@ -74,7 +74,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 - `run` 組字典寫「03 加 04」，03 與 04 同在 `task`，不必再分
 - `admin` 組字典對應「06 系統管理」；06-01 的程式放 `account`，它讀寫的 `users`、`account_password_token` 本來就在 `account` 組，`admin` 組的表不變
 
-:::note{title="逐表對照（48 張）" collapsible}
+:::note{title="逐表對照（49 張）" collapsible}
 
 | # | 表 | 字典分組 | 模組 |
 | ---: | :--- | :--- | :--- |

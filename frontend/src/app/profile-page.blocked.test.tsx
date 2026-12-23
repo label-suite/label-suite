@@ -180,6 +180,34 @@ describe("切回已開著的頁籤時顯示無權限畫面", () => {
   });
 });
 
+describe("還沒讀完就切走再切回", () => {
+  it("stays on the blocked screen: a tab left before its first result is no longer just opened", async () => {
+    const user = userEvent.setup();
+    const reading = gate();
+    server.use(
+      http.get(CURRENT_PROFILE_URL, async () => {
+        await reading.wait;
+        return denied();
+      }),
+    );
+    openAt(DASHBOARD_PATH);
+    await pageHeading("儀表板");
+    await user.click(screen.getByRole("link", { name: "前往個人設定" }));
+    expect(await screen.findByTestId("profile-skeleton")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+    await pageHeading("儀表板");
+    viewClosed();
+    reading.open();
+
+    await user.click(screen.getByRole("tab", { name: "個人設定" }));
+
+    await blockedTitle();
+    expect(currentPath()).toBe(PROFILE_PATH);
+    expect(tabNames()).toEqual(["儀表板", "個人設定"]);
+    expect(screen.queryByText(VIEW_NOTICE)).not.toBeInTheDocument();
+  });
+});
+
 describe("個人設定的無權限畫面不會自己變回去", () => {
   it("[01-04-S191] 檢視權限恢復後無權限畫面不自動變回去: focus returns and nothing is read", async () => {
     const user = userEvent.setup();

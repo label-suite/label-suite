@@ -297,15 +297,15 @@ const PAGES: PageNode[] = [
   },
   {
     id: "data-import",
-    parent: "analysis-list",
+    parent: null,
     label: "資料匯入與版本",
     module: "m05",
     spec: "05-03",
     specState: "written",
-    desc: "追溯每筆資料的來源與資料集版本。",
-    entry: "資料集分析列表",
+    desc: "不是獨立頁面：這一期沒有畫面，追溯每筆資料的來源與資料集版本。",
+    entry: "任務的資料匯入與定版",
     access: {
-      leader: { level: "op", note: "R/C" },
+      leader: { level: "op", note: "R/C：不是獨立頁面，這一期沒有畫面" },
     },
   },
   {

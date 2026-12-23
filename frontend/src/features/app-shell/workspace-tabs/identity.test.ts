@@ -5,9 +5,17 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { identityKey, pathOf } from "./identity";
+import { identityKey, isSameParamsTab, pathOf } from "./identity";
 import { displayFor, taskIdFor } from "./tab-model";
-import { PLAIN, TASK_DETAIL, TASK_NEW, WORKSPACE } from "./tab-fixtures.test-helper";
+import {
+  ITEM_WORKSPACE,
+  PLAIN,
+  TASK_DETAIL,
+  TASK_NEW,
+  WORKSPACE,
+  itemUrl,
+  tab,
+} from "./tab-fixtures.test-helper";
 
 function key(declarationUrl: string, declaration = PLAIN): string {
   return identityKey(displayFor(declaration, declarationUrl), declarationUrl);
@@ -33,6 +41,21 @@ describe("identityKey", () => {
     expect(key("/tasks/T-2/workspace?mode=annotate", WORKSPACE)).not.toBe(annotate);
   });
 
+  it.each([
+    ["absent", "/item?task_id=T-1&sample_id=5"],
+    ["empty", "/item?task_id=T-1&role=&sample_id=5"],
+    ["not an allowed value", "/item?task_id=T-1&role=nobody&sample_id=5"],
+  ])("網址沒帶模式: a mode that is %s counts as the default", (_label, url) => {
+    expect(key(url, ITEM_WORKSPACE)).toBe(key(itemUrl("2"), ITEM_WORKSPACE));
+    expect(key(url, ITEM_WORKSPACE)).not.toBe(key(itemUrl("2", "T-1", "reviewer"), ITEM_WORKSPACE));
+  });
+
+  it("沒帶任務代碼不算任何任務: a parameter without a default is compared as it is", () => {
+    const task = key(itemUrl("2"), ITEM_WORKSPACE);
+    expect(key("/item?role=annotator&sample_id=2", ITEM_WORKSPACE)).not.toBe(task);
+    expect(key("/item?task_id=&role=annotator", ITEM_WORKSPACE)).not.toBe(task);
+  });
+
   it("tells task-detail stages apart", () => {
     const dryRun = key("/tasks/T-1/detail?stage=dry_run&round=1", TASK_DETAIL);
     expect(key("/tasks/T-1/detail?stage=official", TASK_DETAIL)).not.toBe(dryRun);
@@ -40,6 +63,28 @@ describe("identityKey", () => {
 
   it("never mixes up two kinds", () => {
     expect(key("/x", PLAIN)).not.toBe(key("/x", TASK_NEW));
+  });
+});
+
+describe("isSameParamsTab", () => {
+  const open = tab("W", itemUrl("2"), { declaration: ITEM_WORKSPACE });
+
+  it("is true while the task and the mode stay, whichever item the URL names", () => {
+    expect(isSameParamsTab(open, ITEM_WORKSPACE, itemUrl("2"))).toBe(true);
+    expect(isSameParamsTab(open, ITEM_WORKSPACE, itemUrl("5"))).toBe(true);
+    expect(isSameParamsTab(open, ITEM_WORKSPACE, "/item?task_id=T-1&sample_id=5")).toBe(true);
+  });
+
+  it("is false for another task, another mode or another kind", () => {
+    expect(isSameParamsTab(open, ITEM_WORKSPACE, itemUrl("2", "T-2"))).toBe(false);
+    expect(isSameParamsTab(open, ITEM_WORKSPACE, itemUrl("2", "T-1", "reviewer"))).toBe(false);
+    expect(isSameParamsTab(open, { ...ITEM_WORKSPACE, kind: "other" }, itemUrl("2"))).toBe(false);
+  });
+
+  it("is false for a page told apart another way, even at the same URL", () => {
+    expect(isSameParamsTab(tab("A", "/p/A"), PLAIN, "/p/A")).toBe(false);
+    const single = tab("N", "/task-new", { declaration: TASK_NEW });
+    expect(isSameParamsTab(single, TASK_NEW, "/task-new")).toBe(false);
   });
 });
 
