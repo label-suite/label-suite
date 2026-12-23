@@ -87,7 +87,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 檔案：`TD/use-task-detail-params.ts`、`TD/task-detail-tabs.tsx`、`TD/visible-tabs.ts`（後兩個只改註解）、`TD/settings/` 的 `settings-section-nav.tsx`、`settings-tab.tsx`、`use-task-settings.ts`、`settings-focus.ts`（只改註解）、`TD/members/member-list-panel.tsx`、`frontend/src/pages/task-management-task-detail/` 的 `use-task-detail-unsaved.ts`、`use-task-detail-tab-marks.ts`，與下列測試檔。
 
 - [x] 7.1 設定：播報改成 `current` 一變就取；拿掉 `markSectionSwitch`。測試 `TD/settings/settings-tab.test.tsx`：「不重新掛載也播報」（連切兩次各一次）、「切區塊不重讀設定」（離開再回來重讀一次）；改表上的三則舊測試（`use-task-settings`、`settings-section-nav`、`task-detail-tabs`） [@frontend-developer]
-- [ ] 7.2 離開確認：網址一變就以「繼續編輯」收掉。測試 `use-task-detail-unsaved.test.ts`「任務詳情的離開確認開著時按上一頁」：確認不見、編輯還在、那次關閉作廢 [@frontend-developer]
+- [x] 7.2 離開確認：網址一變就以「繼續編輯」收掉。測試 `use-task-detail-unsaved.test.ts`「任務詳情的離開確認開著時按上一頁」：確認不見、編輯還在、那次關閉作廢 [@frontend-developer]
 - [x] 7.3 `use-task-detail-params.ts`：網址整理好就清掉 `notifiedFor`。測試 `TD/use-task-detail-params.test.tsx`「再次到達成員管理時再通知」 [@frontend-developer]
 - [ ] 7.4 `use-task-detail-tab-marks.ts`：找不到也 `reportBlocked(true)`。測試 `APP/list-pages-stay.test.tsx`「找不到之後按上一頁重新讀取」 [@frontend-developer]
 - [ ] 7.5 `member-list-panel.tsx`：頁碼或每頁筆數一變就放棄進行中的試算並清掉載入中；被拒絕的通知與失去權限照舊，已開的對話不關。測試新檔 `TD/members/member-list-paging.test.tsx`「換頁時放棄影響試算」：晚到的結果不開對話、不動新一頁的試算，新一頁的照常 [@frontend-developer]
