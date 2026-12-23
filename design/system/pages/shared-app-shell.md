@@ -27,7 +27,7 @@
 | `#state-workspace-tabs` | 開過兩個以上工作頁（`workspaceTabBar`，`:1709`） |
 | `#state-logout` | 點 `#logoutBtn`（`:2314`）或 `#mobileLogoutBtn`（`:2269`）：一次清掉 7 個 storage 鍵 |
 | `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:873`，只在 `pageKind === 'task-detail'` 生效） |
-| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2600`、`:2625`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2828`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2778`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。清單只列最近 50 則、未讀數量算全部（`NOTIF_LIST_LIMIT`），操作者的帳號被刪除時寫「已刪除的使用者 #短碼」（#1311）。`?sim_notifications=empty`／`error`／`many`／`deleted` 叫出空的、載入失敗、超過 50 則與操作者已刪除（`:437`） |
+| `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2600`、`:2625`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2828`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2778`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。打開時焦點移到「全部標為已讀」，按 `Esc` 關閉並回到打開它的那顆鈴鐺（桌機或手機，#1311）。清單只列最近 50 則、未讀數量算全部（`NOTIF_LIST_LIMIT`），操作者的帳號被刪除時寫「已刪除的使用者 #短碼」（#1311）。`?sim_notifications=empty`／`error`／`many`／`deleted` 叫出空的、載入失敗、超過 50 則與操作者已刪除（`:437`） |
 | `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2319`、`:2545`） |
 
 ## 這一頁專屬的

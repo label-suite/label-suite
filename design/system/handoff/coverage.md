@@ -219,7 +219,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 | :--- | :--- |
 | `#state-theme-dark` | 主題鈕 `sidebar.js:2291`／`:2253`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:494`–`:497` 提前 return），其餘 5 個帳號頁走 `:500`／`:504` |
 | `#state-lang-en` | `#langToggle` `sidebar.js:2245`／`#mobileLangToggle` `:2249` → `applyGlobalLanguage()` `:557` |
-| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:645` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:3012` |
+| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:645` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:3023` |
 | `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileIssueReportBtn`／`#mobileLogoutBtn` |
 | `#state-user-chip` | `#userAvatar` `sidebar.js:2308`、`#userName`、`#roleIndicator` `:2311`；頭像取自 `label-suite-profile-avatar` `:58` |
 | `#state-logout` | `#logoutBtn` `sidebar.js:2314`／`#mobileLogoutBtn` `:2269`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2536`） |
