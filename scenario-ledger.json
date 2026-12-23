@@ -1079,7 +1079,7 @@
     {
       "id": "03-02-S05",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them.",
+      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them. Rewritten by a spec change (#1314): a file without records in the current source blocks the step, also built by #1200.",
       "status": "partial",
       "issue": 1200
     },
