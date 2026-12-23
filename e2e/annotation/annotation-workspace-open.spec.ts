@@ -8,6 +8,8 @@
  */
 import { randomUUID } from "node:crypto";
 
+import type { Response } from "@playwright/test";
+
 import {
   DATASET_MARKS,
   DESKTOP,
@@ -26,6 +28,7 @@ import {
   currentRow,
   expectPlace,
   guidelineColumn,
+  nextButton,
   openWorkspace,
   progressText,
   questionCard,
@@ -38,6 +41,7 @@ import {
   sampleRows,
   workspaceAddress,
 } from "../shared/annotation-workspace-page.ts";
+import { ageSessions } from "../shared/accounts.ts";
 import { recordApiRequests } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
@@ -337,23 +341,49 @@ test("[04-02-S375] 沒有網址上的角色就不給進: a reviewer with the ann
   await expect(person.page.getByRole("button", { name: "快速審核" })).toHaveCount(0);
 });
 
+test("登入在平台上結束: the next move leads to the sign-in page, not to a question that loads for ever", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await readableTask(page);
+  const mine = team.annotators[0]!;
+  const person = await signedInPerson(browser, mine);
+  const own = await readOwnItems(person.page, { taskId: task.id });
+  await openWorkspace(person.page, workspaceAddress({ taskId: task.id }, own[0]!.datasetItemId));
+  // The backend itself refuses the session from here on, and its renewal too.
+  ageSessions(mine.email, 90, 0);
+
+  await nextButton(person.page).click();
+
+  await expect(person.page).toHaveURL(urlIs("/account/login"));
+  await expect(person.page.getByRole("region", { name: "登入", exact: true })).toBeVisible();
+  await expect(person.page.getByText(own[0]!.summary!)).toHaveCount(0);
+});
+
 test("標記員拿不到受保護的內容: the public mark is on the screen, the protected one and the answer are nowhere", async ({
   browser,
   page,
 }) => {
   const { team, task } = await readableTask(page, { marked: true });
   const person = await signedInPerson(browser, team.annotators[0]!);
-  const [first] = await readOwnItems(person.page, { taskId: task.id });
+  const [first, second] = await readOwnItems(person.page, { taskId: task.id });
   const bodies: Promise<string>[] = [];
-  person.page.on("response", (response) => {
+  const collect = (response: Response) => {
     if (/\/acting-roles\/.*\/annotation-workspace/.test(response.url()))
       bodies.push(response.text());
-  });
+  };
+  person.page.on("response", collect);
+  // The page also reads the next item ahead: its answer belongs to what she was given.
+  const ahead = person.page.waitForResponse((response) =>
+    response.url().includes(`/annotation-workspace-items/${second!.datasetItemId}`),
+  );
 
   await openWorkspace(person.page, workspaceAddress({ taskId: task.id }, first!.datasetItemId));
 
   await expect(questionText(person.page)).toContainText(DATASET_MARKS.public);
   await expect(currentRow(person.page)).toContainText(DATASET_MARKS.public);
+  await (await ahead).finished();
+  person.page.off("response", collect);
   const places = {
     "the page": await person.page.content(),
     "the address": person.page.url(),
@@ -362,7 +392,7 @@ test("標記員拿不到受保護的內容: the public mark is on the screen, th
     ),
     "a response": (await Promise.all(bodies)).join("\n"),
   };
-  expect(bodies.length).toBeGreaterThanOrEqual(3);
+  expect(bodies.length).toBeGreaterThanOrEqual(4);
   const kept = ["pii_note", "kept_answer", "answer_gold"];
   for (const mark of [DATASET_MARKS.protected, DATASET_MARKS.answer, ...kept]) {
     for (const [where, text] of Object.entries(places)) {

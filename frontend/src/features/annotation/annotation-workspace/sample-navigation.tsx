@@ -149,7 +149,7 @@ export function SampleNavigation({
       data-testid="ws-sample-nav"
       data-progress={long ? "long" : "short"}
       className={cn(
-        "flex items-center gap-(--space-md) bg-background @max-[639px]/workspace:gap-(--space-sm)",
+        "flex items-center gap-(--space-md) bg-background md:@max-[639px]/workspace:gap-(--space-sm)",
         long && "md:@max-[639px]/workspace:flex-wrap",
         className,
       )}
