@@ -9,8 +9,8 @@ transaction, in the global lock order ``task`` -> ``task_membership`` ->
 submission committed while the lock was awaited. SQLite emits no ``FOR UPDATE``; its
 database write lock serializes the writers. ``open_annotation_counts`` counts each
 membership's held slots that have no submitted record and were not excluded;
-``current_record`` reads an annotator's own live record of a slot. Nothing here commits:
-the caller owns the transaction.
+``current_record`` reads an annotator's own live record of a slot. ``touch_membership`` is the
+first statement of a write of an answer. Nothing here commits: the caller owns the transaction.
 """
 
 import typing
@@ -23,13 +23,16 @@ from typing import Any
 from sqlalchemy import ColumnElement, CursorResult, Select, and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.permissions import TaskRole
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
+    TaskMembership,
     TaskRun,
     TaskRunCycle,
 )
+from app.modules.task.repository.memberships import active_membership
 from app.modules.task.work_states import ANNOTATION_RECORD_STATUSES, AnnotationRecordStatus
 
 __all__ = ["AnnotationRecordRow", "AnnotationWorkRepository"]
@@ -117,6 +120,51 @@ class AnnotationWorkRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def touch_membership(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, task_role: TaskRole, at: datetime
+    ) -> uuid.UUID | None:
+        """Lock the user's effective membership of ``task_role`` by moving its last activity.
+
+        ``updated_at`` is written back as it was: it says when the role's status last changed,
+        and whether a submitted answer may still be changed is decided by it. The model would
+        move it with every update, so any other update of a membership has to do the same.
+
+        When the ``UPDATE`` had to wait, PostgreSQL re-reads the membership but judges whether
+        the task is archived by the snapshot from before the wait. So that is read once more, in
+        a statement that starts after the row is locked.
+
+        Args:
+            task_id: The task.
+            user_id: The account that works.
+            task_role: The role it works in.
+            at: The new ``last_activity_at``.
+
+        Returns:
+            The membership, or ``None`` when the role is not effective. Then the caller rolls
+            back: the row may have been written all the same.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        membership_id = await self._session.scalar(
+            update(TaskMembership)
+            .where(
+                TaskMembership.task_id == task_id,
+                TaskMembership.task_role == task_role,
+                active_membership(user_id),
+            )
+            .values(last_activity_at=at, updated_at=TaskMembership.updated_at)
+            .returning(TaskMembership.id)
+            .execution_options(synchronize_session=False)
+        )
+        if membership_id is None:
+            return None
+        return await self._session.scalar(
+            select(TaskMembership.id).where(
+                TaskMembership.id == membership_id, active_membership(user_id)
+            )
+        )
 
     async def lock_held_assignments(
         self, task_id: uuid.UUID, membership_id: uuid.UUID
