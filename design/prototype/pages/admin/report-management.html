@@ -73,7 +73,7 @@
       border-radius: var(--radius-lg); overflow: hidden; margin-bottom: var(--space-lg);
     }
     .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; text-align: left; border-collapse: collapse; font-size: 14px; min-width: 860px; }
+    table { width: 100%; text-align: left; border-collapse: collapse; font-size: 14px; min-width: 960px; }
     thead tr { background: var(--color-slate-50); }
     th { padding: 12px 16px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; color: var(--color-ink-muted); border-bottom: 1px solid var(--color-border); white-space: nowrap; }
     tbody tr { border-bottom: 1px solid var(--color-border-muted); transition: background var(--dur-fast); cursor: pointer; }
@@ -268,6 +268,8 @@
           <option value="功能建議">功能建議</option>
           <option value="使用問題">使用問題</option>
         </select>
+        <!-- 規格 06-03 Q18：選項由 renderModuleTexts() 依介面語言填入 -->
+        <select class="filter-select" id="moduleFilter"></select>
         <select class="filter-select" id="impactFilter" aria-label="影響程度篩選">
           <option value="">全部程度</option>
           <option value="無法繼續工作">無法繼續工作</option>
@@ -284,6 +286,7 @@
                 <th scope="col">編號</th>
                 <th scope="col">摘要</th>
                 <th scope="col">類別</th>
+                <th scope="col" id="moduleHeader">模組</th>
                 <th scope="col">影響程度</th>
                 <th scope="col">回報者</th>
                 <th scope="col">狀態</th>
@@ -368,7 +371,7 @@
     var ADMIN_NAME = '陳管理';
     var REPORTS = [
       {
-        id: 'R-0043', summary: '匯入的檔案一直轉圈', category: '系統錯誤', impact: '無法繼續工作',
+        id: 'R-0043', summary: '匯入的檔案一直轉圈', category: '系統錯誤', module: 'task-management', impact: '無法繼續工作',
         reporter: { name: '陳怡君', email: 'yijun@example.com' }, status: 'pending', attempts: 3, lastFail: '14:20',
         time: '今天 14:11', fullTime: '2026/12/14 14:11',
         description: '上傳 2 MB 的 CSV 後一直轉圈，等了五分鐘都沒有結果。', expected: '預期看到匯入結果；實際一直轉圈。',
@@ -376,7 +379,7 @@
         recording: { state: 'attached', seconds: 42 }, shots: { state: 'attached', samples: 3 }, log: []
       },
       {
-        id: 'R-0042', summary: '匯出按鈕按了沒有反應', category: '系統錯誤', impact: '可以繞過',
+        id: 'R-0042', summary: '匯出按鈕按了沒有反應', category: '系統錯誤', module: 'task-management', impact: '可以繞過',
         reporter: { name: '王小明', email: 'xiaoming@example.com' }, status: 'sent',
         time: '今天 14:05', fullTime: '2026/12/14 14:05',
         description: '任務已完成，在任務詳情按「匯出 JSON」後畫面沒有任何變化，也沒有下載檔案。', expected: '',
@@ -384,7 +387,7 @@
         recording: { state: 'attached', seconds: 65 }, shots: { state: 'attached', samples: 1 }, log: []
       },
       {
-        id: 'R-0037', summary: '深色模式下標籤看不清楚', category: '畫面顯示問題', impact: '小問題',
+        id: 'R-0037', summary: '深色模式下標籤看不清楚', category: '畫面顯示問題', module: 'other', impact: '小問題',
         reporter: { name: '林佳穎', email: 'jiaying@example.com' }, status: 'sent',
         time: '12/12 10:21', fullTime: '2026/12/12 10:21',
         description: '切到深色模式後，任務列表的標籤文字和底色太接近。', expected: '',
@@ -392,7 +395,7 @@
         recording: { state: 'none' }, shots: { state: 'none' }, log: []
       },
       {
-        id: 'R-0021', summary: '試標結果載入很久', category: '系統錯誤', impact: '可以繞過',
+        id: 'R-0021', summary: '試標結果載入很久', category: '系統錯誤', module: 'task-management', impact: '可以繞過',
         reporter: { name: '已刪除的使用者 #k3f9q2', email: '—' }, status: 'resolved',
         time: '12/03 16:40', fullTime: '2026/12/03 16:40',
         description: '打開試標結果要等超過 30 秒，重新整理後才出現。', expected: '',
@@ -401,7 +404,7 @@
         log: [{ time: '12/03 17:02', action: '手動重送 · 成功', actor: '已刪除的使用者 #p8x1m4' }]
       },
       {
-        id: 'R-0009', summary: '希望可以匯出成 Excel', category: '功能建議', impact: '小問題',
+        id: 'R-0009', summary: '希望可以匯出成 Excel', category: '功能建議', module: 'dataset', impact: '小問題',
         reporter: { name: '王小明', email: 'xiaoming@example.com' }, status: 'wontfix',
         time: '11/28 09:12', fullTime: '2026/11/28 09:12',
         description: '目前只能匯出 JSON 與 CSV，希望多一個 Excel。', expected: '',
@@ -428,7 +431,9 @@
     var searchInput = document.getElementById('searchInput');
     var statusFilter = document.getElementById('statusFilter');
     var categoryFilter = document.getElementById('categoryFilter');
+    var moduleFilter = document.getElementById('moduleFilter');
     var impactFilter = document.getElementById('impactFilter');
+    var moduleText = window.LabelSuiteIssueReport.moduleText;
     var pageSizeSelect = document.getElementById('pageSizeSelect');
     var drawer = document.getElementById('detailDrawer');
     var overlay = document.getElementById('detailOverlay');
@@ -469,6 +474,7 @@
       return REPORTS.filter(function (r) {
         if (statusFilter.value && r.status !== statusFilter.value) return false;
         if (categoryFilter.value && r.category !== categoryFilter.value) return false;
+        if (moduleFilter.value && r.module !== moduleFilter.value) return false;
         if (impactFilter.value && r.impact !== impactFilter.value) return false;
         if (!q) return true;
         /* 第 1 條：回報編號、摘要、回報者姓名或 Email、附上的追蹤碼，部分符合、不分大小寫。 */
@@ -477,11 +483,11 @@
       });
     }
     function hasFilter() {
-      return !!(searchInput.value.trim() || statusFilter.value || categoryFilter.value || impactFilter.value);
+      return !!(searchInput.value.trim() || statusFilter.value || categoryFilter.value || moduleFilter.value || impactFilter.value);
     }
 
     function emptyRow(children) {
-      return h('tr', { className: 'empty-state-row' }, [h('td', { colspan: '7', className: 'empty-state-td' }, children)]);
+      return h('tr', { className: 'empty-state-row' }, [h('td', { colspan: '8', className: 'empty-state-td' }, children)]);
     }
 
     function renderList() {
@@ -492,7 +498,7 @@
       if (proto === 'load-error') {
         /* 07-01 Q26 的追蹤碼那一行，加上 07-05 Q19 的「回報問題」（草稿元素 2）。 */
         var trace = window.LabelSuiteIssueReport.renderTraceLine('3e8b0f61');
-        tbody.appendChild(h('tr', { className: 'error-row' }, [h('td', { colspan: '7' }, [
+        tbody.appendChild(h('tr', { className: 'error-row' }, [h('td', { colspan: '8' }, [
           h('div', { className: 'load-error', role: 'alert' }, [
             h('p', { className: 'load-error-text', text: '平台暫時沒有回應，請稍後再試。' }),
             trace,
@@ -531,6 +537,7 @@
           h('td', { className: 'td-id', text: r.id }),
           h('td', { className: 'td-summary', text: r.summary }),
           h('td', { className: 'td-muted', text: r.category }),
+          h('td', { className: 'td-muted', text: moduleText(r.module) }),
           h('td', { className: 'td-muted', text: r.impact }),
           h('td', { text: r.reporter.name }),
           statusCell,
@@ -551,13 +558,30 @@
       searchInput.value = '';
       statusFilter.value = '';
       categoryFilter.value = '';
+      moduleFilter.value = '';
       impactFilter.value = '';
       page = 1;
       renderList();
       searchInput.focus();
     }
 
-    [searchInput, statusFilter, categoryFilter, impactFilter].forEach(function (el) {
+    /* 模組的字規格兩種語言都有（07-05 §填寫回報、06-03 §回報清單 第 4 條），跟著介面語言換；這一頁其他字只有中文。 */
+    function renderModuleTexts() {
+      var chosen = moduleFilter.value;
+      var english = document.documentElement.lang === 'en';
+      moduleFilter.setAttribute('aria-label', english ? moduleText() : '模組篩選');
+      moduleFilter.replaceChildren.apply(moduleFilter, [h('option', { value: '', text: english ? 'All Modules' : '全部模組' })].concat(
+        window.LabelSuiteIssueReport.MODULE_VALUES.map(function (value) { return h('option', { value: value, text: moduleText(value) }); })));
+      moduleFilter.value = chosen;
+      document.getElementById('moduleHeader').textContent = moduleText();
+    }
+    new MutationObserver(function () {
+      renderModuleTexts();
+      renderList();
+      if (openId) renderDetail();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
+    [searchInput, statusFilter, categoryFilter, moduleFilter, impactFilter].forEach(function (el) {
       el.addEventListener(el === searchInput ? 'input' : 'change', function () { page = 1; renderList(); });
     });
     pageSizeSelect.addEventListener('change', function () { page = 1; renderList(); });
@@ -625,6 +649,7 @@
 
       var dl = h('dl', { className: 'ir-dl rp-section' });
       dlRow(dl, '類別', r.category);
+      dlRow(dl, moduleText(), moduleText(r.module));
       dlRow(dl, '影響程度', r.impact);
       dlRow(dl, '問題描述', r.description);
       dlRow(dl, '預期與實際', r.expected || '—');
@@ -804,6 +829,16 @@
       btn.addEventListener('click', function () { setProto(btn.getAttribute('data-proto-state')); });
     });
 
+    /* 語言切換：先前這一頁的按鈕沒有作用，也不套用記住的語言，英文的模組名稱（06-03-S63）就叫不出來。
+       外殼與模組的字會換；其他字規格還沒有寫英文，照舊只有中文。 */
+    function applyLang(lang) {
+      window.LabelSuiteSharedSidebar.applyGlobalLanguage(lang, { langToggleAria: lang === 'en' ? 'Switch language' : '切換語言' });
+    }
+    ['langToggle', 'mobileLangToggle'].forEach(function (id) {
+      document.getElementById(id).addEventListener('click', function () { applyLang(document.documentElement.lang === 'en' ? 'zh' : 'en'); });
+    });
+    applyLang(window.LabelSuiteSharedSidebar.getStoredLang());
+    renderModuleTexts();
     renderList();
     /* 06-03 §新回報通知 第 2 條：從側欄通知點進來（report=R-0043）→ 打開那一筆的詳情。 */
     var linked = window.ReportManagementOneShot.report;

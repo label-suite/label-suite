@@ -242,6 +242,20 @@
 .ir-choice-desc { font-size: 12px; line-height: 1.5; color: var(--color-text-soft); }
 .ir-choices[aria-invalid="true"] .ir-choice { border-color: var(--color-error-border); }
 
+/* 模組的選單：按鈕長得和輸入框一樣，選項的字和選項卡一樣 */
+.ir-field-select { position: relative; }
+.ir-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer; }
+.ir-select svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-ink-muted); }
+.ir-select[aria-invalid="true"] { border-color: var(--color-error); }
+.ir-options {
+  position: absolute; left: 0; right: 0; z-index: 1; margin: 4px 0 0; padding: 4px; list-style: none;
+  background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+.ir-option { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.ir-option.is-active { background: var(--color-slate-50); }
+.ir-option[aria-selected="true"] { background: var(--color-primary-soft-bg); }
+.ir-option.is-active[aria-selected="true"], .ir-option.is-active { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
 /* 區塊（錄製、追蹤碼、會一起送出的資訊） */
 .ir-box {
   border: 1px solid var(--color-border);

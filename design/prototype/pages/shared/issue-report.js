@@ -11,7 +11,7 @@
  * 草稿依據：維護者 2026-12-14 核可的畫面草稿元素 1–15（#1073 本文）；規格沒有逐字定下的文案用草稿上提案的那一組。
  * 送出、議題追蹤與錄製都是模擬資料；回報視窗最下方的深色列是原型狀態切換，用來叫出正常操作走不到的情況。
  *
- * 對外：window.LabelSuiteIssueReport = { open, renderTraceLine, renderReplay, renderShots, sampleShots }
+ * 對外：window.LabelSuiteIssueReport = { open, renderTraceLine, renderReplay, renderShots, sampleShots, moduleText, MODULE_VALUES }
  */
 (function () {
   if (window.LabelSuiteIssueReport) return;
@@ -33,6 +33,36 @@
     { value: 'enhancement', label: '功能建議', desc: '希望新增或調整某個功能' },
     { value: 'question', label: '使用問題', desc: '不知道怎麼操作、找不到某個功能' }
   ];
+  /* 模組（07-05 §填寫回報 的表、Q28）：名稱與說明照規格的兩種語言；其他欄位規格還沒有寫英文，照舊只有中文。 */
+  var MODULES = [
+    { value: 'account', zh: ['帳號與登入', '登入、註冊、忘記密碼、設定密碼，以及個人設定'],
+      en: ['Account & Sign-in', 'Signing in, registering, resetting or setting a password, and your profile settings'] },
+    { value: 'dashboard', zh: ['儀表板', '登入後的首頁，以及上面的統計與任務'],
+      en: ['Dashboard', 'The home page after you sign in, with its figures and tasks'] },
+    { value: 'task-management', zh: ['任務管理', '任務列表、新增任務，以及任務詳情裡的設定、成員、試標與匯出'],
+      en: ['Task Management', 'The task list, creating a task, and task details such as settings, members, dry runs and export'] },
+    { value: 'annotation', zh: ['標記作業', '標記清單與標記工作區，包含審核與仲裁'],
+      en: ['Annotation', 'The annotation list and workspace, including review and arbitration'] },
+    { value: 'dataset', zh: ['資料集分析', '資料集分析的列表、統計總覽與品質監控'],
+      en: ['Dataset Analysis', 'The dataset analysis list, statistics overview and quality monitoring'] },
+    { value: 'admin', zh: ['系統管理', '使用者管理、角色設定與回報管理'],
+      en: ['System Administration', 'User management, role settings and report management'] },
+    { value: 'other', zh: ['其他', '你不確定是哪一個，或不屬於以上任何一個'],
+      en: ['Other', "You're not sure, or it's none of the above"] }
+  ];
+  function langKey() { return document.documentElement.lang === 'en' ? 'en' : 'zh'; }
+  /* 不帶 value 是欄位名稱；帶了是那個模組的名稱。看的人用哪一種介面語言，就顯示那一種。 */
+  function moduleText(value) {
+    if (!value) return langKey() === 'en' ? 'Module' : '模組';
+    var hit = MODULES.filter(function (item) { return item.value === value; })[0];
+    return hit ? hit[langKey()][0] : '';
+  }
+  /* 背後那一頁屬於哪個模組，看網址，不看畫面是不是無權限、找不到或載入失敗。原型的資料夾就是模組。 */
+  function moduleOfPage() {
+    var folder = (window.location.pathname.match(/\/pages\/([^/]+)\//) || [])[1];
+    return MODULES.some(function (item) { return item.value === folder; }) ? folder : 'other';
+  }
+
   var IMPACTS = [
     { value: 'blocked', label: '無法繼續工作', desc: '卡住了，沒有其他方法完成這件事' },
     { value: 'workaround', label: '可以繞過', desc: '換個方式還是做得到' },
@@ -67,25 +97,25 @@
   /* 我的回報（模擬；四種狀態各一筆，草稿元素 14、15）。 */
   var myReports = [
     {
-      id: 'R-0042', status: 'pending', summary: '匯出按鈕按了沒有反應', category: 'bug', impact: 'workaround',
+      id: 'R-0042', status: 'pending', summary: '匯出按鈕按了沒有反應', category: 'bug', module: 'task-management', impact: 'workaround',
       description: '任務已完成，在任務詳情按「匯出 JSON」後畫面沒有任何變化，也沒有下載檔案。',
       expected: '', traces: ['9c1d7e2a'], page: '任務詳情', time: '今天 14:05', fullTime: '2026/12/14 14:05',
       recording: { state: 'attached', seconds: 42 }, shots: { state: 'attached', samples: 2 }
     },
     {
-      id: 'R-0037', status: 'sent', summary: '深色模式下標籤看不清楚', category: 'ui', impact: 'minor',
+      id: 'R-0037', status: 'sent', summary: '深色模式下標籤看不清楚', category: 'ui', module: 'other', impact: 'minor',
       description: '切到深色模式後，任務列表的標籤文字和底色太接近。', expected: '',
       traces: [], page: '任務列表', time: '12/12 10:21', fullTime: '2026/12/12 10:21',
       recording: { state: 'deleted' }, shots: { state: 'deleted' }
     },
     {
-      id: 'R-0021', status: 'resolved', summary: '試標結果載入很久', category: 'bug', impact: 'workaround',
+      id: 'R-0021', status: 'resolved', summary: '試標結果載入很久', category: 'bug', module: 'task-management', impact: 'workaround',
       description: '打開試標結果要等超過 30 秒，重新整理後才出現。', expected: '',
       traces: ['a3f9c210'], page: '任務詳情', time: '12/03 16:40', fullTime: '2026/12/03 16:40',
       recording: { state: 'expired' }, shots: { state: 'expired' }
     },
     {
-      id: 'R-0009', status: 'wontfix', summary: '希望可以匯出成 Excel', category: 'enhancement', impact: 'minor',
+      id: 'R-0009', status: 'wontfix', summary: '希望可以匯出成 Excel', category: 'enhancement', module: 'dataset', impact: 'minor',
       description: '目前只能匯出 JSON 與 CSV，希望多一個 Excel。', expected: '',
       traces: [], page: '任務詳情', time: '11/28 09:12', fullTime: '2026/11/28 09:12',
       recording: { state: 'none' }, shots: { state: 'none' }
@@ -137,7 +167,8 @@
     record: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
     play: '<polygon points="6 3 20 12 6 21 6 3"/>',
     pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
-    back: '<path d="m15 18-6-6 6-6"/>'
+    back: '<path d="m15 18-6-6 6-6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>'
   };
   function icon(name) {
     var span = document.createElement('span');
@@ -163,13 +194,21 @@
 
   function emptyDraft() {
     return {
-      category: 'bug', impact: '', summary: '', description: '', expected: '', otherTraces: '',
+      category: 'bug', module: '', impact: '', summary: '', description: '', expected: '', otherTraces: '',
       checked: RECENT_ERRORS.map(function (e) { return e.trace; }), extraErrors: [], recordingSeconds: null
     };
   }
   /* 07-05 §開啟回報視窗 第 3 條：關閉後已填的內容保留到下一次打開。錄製中換頁、重新整理也要接得上，所以存在 sessionStorage。 */
   var draft = readJSON(DRAFT_KEY) || emptyDraft();
   function saveDraft() { writeJSON(DRAFT_KEY, draft); }
+
+  /* 什麼都沒填、沒選，也沒改過模組：每次打開都依當下那一頁重新預選模組。
+     從追蹤碼那一行打開時系統勾好的追蹤碼不算。 */
+  function isBlankDraft() {
+    return draft.category === 'bug' && !draft.moduleTouched && !draft.tracesTouched && !draft.impact &&
+      !(draft.summary + draft.description + draft.expected + draft.otherTraces).trim() &&
+      draft.recordingSeconds === null && !shots.length;
+  }
 
   // ── 截圖（07-05 §附上截圖、Q26、Q27） ─────────────────────────
   var SHOT_MAX_BYTES = 5 * 1024 * 1024;
@@ -547,6 +586,10 @@
       draft = emptyDraft();
       saveDraft();
     }
+    if (isBlankDraft() || !draft.module) {
+      draft.module = moduleOfPage();
+      saveDraft();
+    }
     if (opts.traceId) {
       /* 07-05 Q19、07-01 S88 與 S90：從追蹤碼那一行打開 → 類別「系統錯誤」，只勾選這一個追蹤碼。 */
       draft.category = 'bug';
@@ -654,6 +697,72 @@
     ]);
   }
 
+  /* 模組的選單：每個選項下方有一句說明，原生的 select 放不下，所以是按鈕加清單。
+     方向鍵、Home、End 移動，Enter 或空白鍵選，Esc 只收起選單。 */
+  function moduleField() {
+    var active = Math.max(0, MODULES.map(function (item) { return item.value; }).indexOf(draft.module));
+    var button = h('button', {
+      type: 'button', className: 'ir-input ir-select', id: 'ir-module', role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
+      'aria-controls': 'irModuleList', 'aria-labelledby': 'irLegend-module ir-module', 'aria-required': 'true', 'data-testid': 'issue-report-module',
+      'aria-invalid': state.errors.module ? 'true' : null, 'aria-describedby': state.errors.module ? 'irErr-module' : null
+    }, [h('span', { text: moduleText(draft.module) }), icon('down')]);
+    var list = h('ul', { className: 'ir-options', id: 'irModuleList', role: 'listbox', 'aria-labelledby': 'irLegend-module' }, MODULES.map(function (item, i) {
+      var option = h('li', { className: 'ir-option', id: 'irModule-' + item.value, role: 'option', 'aria-selected': item.value === draft.module ? 'true' : 'false' }, [
+        h('span', { className: 'ir-choice-title', text: item[langKey()][0] }),
+        h('span', { className: 'ir-choice-desc', text: item[langKey()][1] })
+      ]);
+      option.addEventListener('mousedown', function (event) { event.preventDefault(); }); /* 焦點留在按鈕 */
+      option.addEventListener('mousemove', function () { move(i); });
+      option.addEventListener('click', function () { choose(i); });
+      return option;
+    }));
+    list.hidden = true;
+
+    function move(index) {
+      active = Math.max(0, Math.min(MODULES.length - 1, index));
+      Array.prototype.forEach.call(list.children, function (option, i) { option.classList.toggle('is-active', i === active); });
+      button.setAttribute('aria-activedescendant', list.children[active].id);
+    }
+    function toggle(open) {
+      list.hidden = !open;
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) { button.removeAttribute('aria-activedescendant'); return; }
+      move(active);
+      list.children[active].scrollIntoView({ block: 'nearest' });
+    }
+    function choose(index) {
+      active = index;
+      if (draft.module !== MODULES[index].value) draft.moduleTouched = true;
+      draft.module = MODULES[index].value;
+      delete state.errors.module;
+      saveDraft();
+      button.firstChild.textContent = moduleText(draft.module);
+      Array.prototype.forEach.call(list.children, function (option, i) { option.setAttribute('aria-selected', i === index ? 'true' : 'false'); });
+      toggle(false);
+    }
+
+    button.addEventListener('click', function () { toggle(list.hidden); });
+    button.addEventListener('blur', function () { toggle(false); });
+    button.addEventListener('keydown', function (event) {
+      var next = { ArrowDown: active + 1, ArrowUp: active - 1, Home: 0, End: MODULES.length - 1 }[event.key];
+      if (list.hidden) {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        toggle(true);
+        return;
+      }
+      if (next !== undefined) { event.preventDefault(); move(next); list.children[active].scrollIntoView({ block: 'nearest' }); }
+      else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(active); }
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); toggle(false); }
+    });
+    return h('div', { className: 'ir-field ir-field-select', 'data-field': 'module' }, [
+      h('p', { className: 'ir-label', id: 'irLegend-module' }, [h('span', null, [moduleText(), h('span', { className: 'ir-req', 'aria-hidden': 'true', text: '*' })])]),
+      button,
+      list,
+      fieldError('module')
+    ]);
+  }
+
   function textField(key, label, opts) {
     var isArea = opts.area;
     var input = h(isArea ? 'textarea' : 'input', {
@@ -731,6 +840,7 @@
       input.addEventListener('change', function () {
         draft.checked = draft.checked.filter(function (t) { return t !== err.trace; });
         if (input.checked) draft.checked.push(err.trace);
+        draft.tracesTouched = true;
         saveDraft();
       });
       list.appendChild(h('li', { className: 'ir-trace-item' }, [h('label', null, [
@@ -761,6 +871,7 @@
     var banner = renderBanner();
     if (banner) bodyEl.appendChild(banner);
     bodyEl.appendChild(choiceGroup('category', '類別', CATEGORIES, draft.category));
+    bodyEl.appendChild(moduleField());
     bodyEl.appendChild(choiceGroup('impact', '影響程度', IMPACTS, draft.impact, 'ir-choices-3'));
     bodyEl.appendChild(textField('summary', '摘要', { max: SUMMARY_MAX, required: true, counter: true, placeholder: '一句話說明問題，例如：匯出按鈕按了沒有反應' }));
     bodyEl.appendChild(textField('description', '問題描述', { max: TEXT_MAX, required: true, area: true }));
@@ -780,6 +891,7 @@
   function validate() {
     var errors = {};
     if (!draft.category) errors.category = '請選擇一項';
+    if (!moduleText(draft.module)) errors.module = '請選擇一項';
     if (!draft.impact) errors.impact = '請選擇一項';
     if (!draft.summary.trim()) errors.summary = '請填寫這一欄';
     if (!draft.description.trim()) errors.description = '請填寫這一欄';
@@ -794,11 +906,11 @@
   }
 
   function focusFirstError() {
-    var order = ['category', 'impact', 'summary', 'description', 'consent', 'otherTraces'];
+    var order = ['category', 'module', 'impact', 'summary', 'description', 'consent', 'otherTraces'];
     for (var i = 0; i < order.length; i += 1) {
       if (!state.errors[order[i]]) continue;
       var wrap = bodyEl.querySelector('[data-field="' + order[i] + '"]');
-      var target = wrap && wrap.querySelector('input, textarea');
+      var target = wrap && wrap.querySelector('input, textarea, [role="combobox"]');
       if (target) { target.focus(); return; }
     }
   }
@@ -834,7 +946,7 @@
           id: id,
           /* 07-05 Q13：議題追蹤沒有回應時使用者照樣看到「已收到回報」，狀態是「等待送出」。 */
           status: state.proto === 'tracker-down' ? 'pending' : 'sent',
-          summary: draft.summary.trim(), category: draft.category, impact: draft.impact,
+          summary: draft.summary.trim(), category: draft.category, module: draft.module, impact: draft.impact,
           description: draft.description.trim(), expected: draft.expected.trim(), traces: traces,
           page: currentPageName(), time: '剛剛', fullTime: '剛剛',
           recording: draft.recordingSeconds === null ? { state: 'none' } : { state: 'attached', seconds: draft.recordingSeconds }
@@ -845,7 +957,9 @@
         myReports.unshift(report);
         shots = [];
         shotErrors = [];
-        draft.consent = false;
+        /* 送出成功就清掉草稿；只留在記憶體裡的話，換頁之後那張送過的表單會再出現。 */
+        draft = emptyDraft();
+        saveDraft();
         writeJSON(SUBMITTED_KEY, submitted);
         state.lastSubmittedId = id;
         state.view = 'success';
@@ -913,7 +1027,7 @@
         }
       }, [
         h('span', { className: 'ir-row-top' }, [h('span', { className: 'ir-mono', text: r.id }), chip(r.status), h('span', { className: 'ir-row-summary', text: r.summary })]),
-        h('span', { className: 'ir-row-meta', text: labelOf(CATEGORIES, r.category) + ' · ' + r.time })
+        h('span', { className: 'ir-row-meta', text: [labelOf(CATEGORIES, r.category), moduleText(r.module), r.time].join(' · ') })
       ])]));
     });
     bodyEl.appendChild(list);
@@ -933,6 +1047,7 @@
     bodyEl.appendChild(h('h3', { className: 'ir-detail-title', text: r.summary }));
     var rows = [
       ['類別', labelOf(CATEGORIES, r.category)],
+      [moduleText(), moduleText(r.module)],
       ['影響程度', labelOf(IMPACTS, r.impact)],
       ['問題描述', r.description]
     ];
@@ -1070,9 +1185,16 @@
   /* 07-05 §錄製操作：換頁、重新整理後錄製接續，錄製中標示照常出現。 */
   if (isRecording()) showPill();
 
+  /* 介面語言換了（包含頁面載入後才套用記住的語言）：開著的視窗跟著換模組的字。 */
+  new MutationObserver(function () {
+    if (overlay && overlay.classList.contains('show')) redrawForm();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
   /* 原型專用：`sim_report` 一進頁就打開回報視窗。`new` 新回報、`shots` 已附 4 張示範截圖、`mine` 我的回報。 */
   var simReport = new URLSearchParams(window.location.search).get('sim_report');
   if (simReport === 'new' || simReport === 'shots' || simReport === 'mine') {
+    if (simReport !== 'mine') draft = emptyDraft();
+    draft.module = draft.module || moduleOfPage();
     if (simReport === 'shots') shots = sampleShots(4);
     open({ trigger: document.getElementById('issueReportBtn') });
     if (simReport === 'mine') switchTab('mine');
@@ -1084,6 +1206,8 @@
     renderReplay: renderReplay,
     renderShots: renderShots,
     sampleShots: sampleShots,
+    moduleText: moduleText,
+    MODULE_VALUES: MODULES.map(function (item) { return item.value; }),
     bindEntries: bindEntries
   };
 })();
