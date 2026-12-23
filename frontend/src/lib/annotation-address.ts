@@ -118,22 +118,30 @@ export function readListAddress(search: URLSearchParams): ListAddress {
 }
 
 /**
+ * The address of a list address that names a task, or none when it names none.
+ *
+ * @param address What a list URL says.
+ */
+export function toTaskAddress(address: ListAddress): TaskAddress | null {
+  if (address.taskId === null) return null;
+  return {
+    taskId: address.taskId,
+    notice: address.notice,
+    role: address.role,
+    runType: address.runType,
+    annotatorId: address.annotatorId,
+    reviewerId: address.reviewerId,
+    view: address.view,
+  };
+}
+
+/**
  * The address of a URL that names a task, or none when it names none.
  *
  * @param search The URL's query; not changed.
  */
 export function readTaskAddress(search: URLSearchParams): TaskAddress | null {
-  const read = readListAddress(search);
-  if (read.taskId === null) return null;
-  return {
-    taskId: read.taskId,
-    notice: read.notice,
-    role: read.role,
-    runType: read.runType,
-    annotatorId: read.annotatorId,
-    reviewerId: read.reviewerId,
-    view: read.view,
-  };
+  return toTaskAddress(readListAddress(search));
 }
 
 /** Writes `value` under `key`, or takes the key off when there is none. */

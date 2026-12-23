@@ -55,7 +55,7 @@
   },
   "notFound": {
     "title": "Task not found",
-    "description": "Task {{id}} does not exist. Please check the URL or return to the dashboard to pick another task.",
+    "description": "Task <identifier/> does not exist. Please check the URL or return to the dashboard to pick another task.",
     "back": "Back to dashboard"
   },
   "denied": {

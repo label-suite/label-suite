@@ -13,6 +13,7 @@ import { clearListFocus } from "@/lib/list-focus";
 import { afterEach } from "vitest";
 
 import { AnnotationListView } from "./annotation-list-view";
+import { useAnnotationList } from "./use-annotation-list";
 
 /** The list's own path. */
 export const LIST_PATH = "/annotation/annotation-list";
@@ -61,6 +62,10 @@ export function renderAnnotationList(
     return null;
   }
 
+  function Host() {
+    return <AnnotationListView model={useAnnotationList()} />;
+  }
+
   const [pathname = LIST_PATH, query] = (options.url ?? LIST_PATH).split("?");
   const result = render(
     <QueryClientProvider client={client}>
@@ -69,7 +74,7 @@ export function renderAnnotationList(
         initialEntries={[{ pathname, search: query === undefined ? "" : `?${query}` }]}
       >
         <LocationProbe />
-        <AnnotationListView />
+        <Host />
       </MemoryRouter>
     </QueryClientProvider>,
   );

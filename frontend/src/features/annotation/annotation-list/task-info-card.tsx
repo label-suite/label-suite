@@ -1,4 +1,4 @@
-import { useId, useRef, useCallback } from "react";
+import { useCallback, useId, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
@@ -9,8 +9,9 @@ import { Badge, TASK_BADGE_SHAPE } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
-import { useRestoreListFocus } from "@/lib/list-focus";
+import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import { TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
@@ -23,6 +24,9 @@ export interface TaskInfoCardProps {
   /** What the address says; the link into the workspace carries its view. */
   address: TaskAddress;
 }
+
+/** The focus target of 「快速審核」, asked back after the address changed. */
+const QUICK_REVIEW_TARGET = "quick-review";
 
 /** Adds `notice` to the address by replacing, so it is not a history entry of its own. */
 function useQuickReview(): () => void {
@@ -40,14 +44,28 @@ function useQuickReview(): () => void {
 }
 
 /** The quick entry: a link with a target, a disabled button without, 「快速審核」 for a reviewer. */
-function QuickEntry({ task, address }: TaskInfoCardProps) {
+function QuickEntry({
+  task,
+  address,
+  quickRef,
+}: TaskInfoCardProps & { quickRef: RefObject<HTMLButtonElement | null> }) {
   const { t } = useTranslation("annotationList");
   const reason = useId();
   const quickReview = useQuickReview();
 
   if (task.actingRole === "reviewer") {
     return (
-      <Button type="button" variant="cta" size="md" onClick={quickReview}>
+      <Button
+        ref={quickRef}
+        type="button"
+        variant="cta"
+        size="md"
+        onClick={() => {
+          // Changing the address mounts the page again; focus is asked back to this button.
+          requestListFocus(LIST_FOCUS_KEY, QUICK_REVIEW_TARGET);
+          quickReview();
+        }}
+      >
         {t("quick.review")}
       </Button>
     );
@@ -95,7 +113,12 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
   const { t } = useTranslation("annotationList");
   const { t: tCommon } = useTranslation("common");
   const title = useRef<HTMLHeadingElement>(null);
-  const find = useCallback((target: string) => (target === "title" ? title.current : null), []);
+  const quick = useRef<HTMLButtonElement>(null);
+  const find = useCallback(
+    (target: string) =>
+      target === "title" ? title.current : target === QUICK_REVIEW_TARGET ? quick.current : null,
+    [],
+  );
   useRestoreListFocus(LIST_FOCUS_KEY, find);
   const isAnnotator = task.actingRole === "annotator";
   const stats = isAnnotator ? task.workStats : null;
@@ -138,7 +161,7 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
               </Badge>
             </div>
           }
-          action={<QuickEntry task={task} address={address} />}
+          action={<QuickEntry task={task} address={address} quickRef={quick} />}
           progress={
             isAnnotator ? (
               <Progress
@@ -154,6 +177,28 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
             )
           }
         />
+      </Card>
+    </section>
+  );
+}
+
+/**
+ * The card while the first read is under way (annotation-list-shell ui-design
+ * §畫面狀態 loading): the same card with bars where the name and the summary
+ * will be, so nothing jumps when the numbers arrive. It tells nothing of the
+ * task, and the list card below it says 「載入中」 once.
+ */
+export function TaskInfoCardSkeleton() {
+  const { t } = useTranslation("annotationList");
+
+  return (
+    <section aria-label={t("summary.label")} aria-busy="true" data-testid="list-task-info-card">
+      <Card className={TASK_SUMMARY_CARD}>
+        <div aria-hidden="true" className="flex flex-col gap-(--space-sm)">
+          <Skeleton animation="shimmer" className="h-5 w-48" />
+          <Skeleton animation="shimmer" className="h-4 w-80 max-w-full" />
+          <Skeleton animation="shimmer" className="mt-1 h-1.5 w-full rounded-full" />
+        </div>
       </Card>
     </section>
   );

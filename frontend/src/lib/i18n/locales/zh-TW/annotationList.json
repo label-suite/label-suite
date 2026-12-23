@@ -55,7 +55,7 @@
   },
   "notFound": {
     "title": "找不到這個任務",
-    "description": "任務代碼 {{id}} 不存在，請確認網址或回到儀表板重新選擇任務。",
+    "description": "任務代碼 <identifier/> 不存在，請確認網址或回到儀表板重新選擇任務。",
     "back": "回儀表板"
   },
   "denied": {

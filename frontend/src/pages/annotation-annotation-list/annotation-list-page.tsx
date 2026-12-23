@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AnnotationListView } from "@/features/annotation";
+import { AnnotationListView, useAnnotationList } from "@/features/annotation";
+import { useActiveTabBlocked, useActiveTabFresh } from "@/features/app-shell";
+
+import { useAnnotationListTabMarks } from "./use-annotation-list-tab-marks";
 
 const FRAME =
   "mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-(--space-lg) px-(--space-md) pt-(--space-md) pb-(--space-xl) md:p-(--space-lg)";
@@ -14,6 +17,10 @@ const FRAME =
  */
 export function AnnotationListPage() {
   const { t } = useTranslation("annotationList");
+  const model = useAnnotationList();
+  const fresh = useActiveTabFresh();
+  const blocked = useActiveTabBlocked();
+  useAnnotationListTabMarks(model, fresh, blocked);
   const documentTitle = t("documentTitle", { ns: "common", page: t("title") });
 
   useEffect(() => {
@@ -22,7 +29,7 @@ export function AnnotationListPage() {
 
   return (
     <div className={FRAME} data-testid="annotation-list-shell">
-      <AnnotationListView />
+      <AnnotationListView model={model} />
     </div>
   );
 }

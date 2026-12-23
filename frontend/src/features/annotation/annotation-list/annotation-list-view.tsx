@@ -1,35 +1,110 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 
-import { BlockedScreen } from "@/components/blocked-screen";
+import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
-import { AnnotationListHeader } from "./annotation-list-header";
+import { AnnotationListCard } from "./annotation-list-card";
+import { AnnotationListHeader, type TrailEnd } from "./annotation-list-header";
+import { AnnotationLoadError } from "./annotation-load-error";
+import { TaskInfoCard, TaskInfoCardSkeleton } from "./task-info-card";
 import { TaskPicker } from "./task-picker";
-import { useAnnotationListParams } from "./use-annotation-list-params";
+import type { AnnotationListModel, AnnotationListScreen } from "./use-annotation-list";
+
+/** Props of {@link AnnotationListView}. */
+export interface AnnotationListViewProps {
+  /** What the annotation list hook decided. */
+  model: AnnotationListModel;
+}
+
+/** The breadcrumb's second level for a screen. */
+function trailEnd(screen: AnnotationListScreen, stage: (runType: string) => string): TrailEnd {
+  if (screen.kind === "loading") return { kind: "loading" };
+  if (screen.kind === "task") {
+    return { kind: "task", name: screen.task.taskName, stage: stage(screen.task.runType) };
+  }
+  return { kind: "none" };
+}
+
+/** The words for a screen that is not the task, in the one block under the header. */
+function Refusal({
+  screen,
+}: {
+  screen: Extract<AnnotationListScreen, { kind: "notFound" | "denied" }>;
+}) {
+  const { t } = useTranslation("annotationList");
+  if (screen.kind === "denied") {
+    return (
+      <BlockedScreen
+        kind="denied"
+        headingLevel={2}
+        focusOnMount={false}
+        title={t("denied.title")}
+        description={t("denied.description")}
+        backTo={DASHBOARD_HREF}
+        backLabel={t("denied.back")}
+      />
+    );
+  }
+  return (
+    <BlockedScreen
+      kind="notFound"
+      headingLevel={2}
+      focusOnMount={false}
+      title={t("notFound.title")}
+      description={
+        <Trans
+          t={t}
+          i18nKey="notFound.description"
+          components={{ identifier: <BlockedIdentifier value={screen.taskId} /> }}
+        />
+      }
+      backTo={DASHBOARD_HREF}
+      backLabel={t("notFound.back")}
+    />
+  );
+}
+
+/**
+ * The words 「快速審核」 was pressed and nothing is left, for screen readers: one
+ * region that is always there, its text set when the notice shows. Each press
+ * writes the address again, so the text is set again and read again.
+ */
+function NoticeStatus({ shown }: { shown: boolean }) {
+  const { t } = useTranslation("common");
+  const location = useLocation();
+
+  return (
+    <div role="status" className="sr-only">
+      {shown ? (
+        <span key={location.key}>
+          {t("noActionableReview.title")}。{t("noActionableReview.description")}
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 /**
  * The annotation list under its header (annotation-list-shell ui-design
  * §各畫面): the picker for the entry mark, 「尚未選擇任務」 for an address that
- * names nothing, and the task's information card and list for one that names a
- * task. The address alone decides which, never anything remembered.
+ * names nothing, and for one that names a task: the information card and the
+ * list, or why there are none (loading, failure, not found, denied). The
+ * address alone decides which, never anything remembered.
  */
-export function AnnotationListView() {
+export function AnnotationListView({ model }: AnnotationListViewProps) {
   const { t } = useTranslation("annotationList");
-  const params = useAnnotationListParams();
+  const { t: tCommon } = useTranslation("common");
+  const { params, screen } = model;
   const { address } = params;
+  const guide = screen.kind === "picker" ? "picker" : address.role;
+  const end = trailEnd(screen, (runType) => tCommon(`runStage.${runType}`));
 
-  if (address.taskId === null && address.entry) {
-    return (
-      <>
-        <AnnotationListHeader guide="picker" role={address.role} end={{ kind: "none" }} />
-        <TaskPicker params={params} />
-      </>
-    );
-  }
-  if (address.taskId === null) {
-    return (
-      <>
-        <AnnotationListHeader guide={address.role} role={address.role} end={{ kind: "none" }} />
+  return (
+    <>
+      <AnnotationListHeader guide={guide} role={address.role} end={end} />
+      {screen.kind === "picker" ? <TaskPicker params={params} /> : null}
+      {screen.kind === "notSelected" ? (
         <BlockedScreen
           kind="notFound"
           headingLevel={2}
@@ -39,10 +114,40 @@ export function AnnotationListView() {
           backTo={DASHBOARD_HREF}
           backLabel={t("notSelected.back")}
         />
-      </>
-    );
-  }
-  return (
-    <AnnotationListHeader guide={address.role} role={address.role} end={{ kind: "loading" }} />
+      ) : null}
+      {screen.kind === "notFound" || screen.kind === "denied" ? <Refusal screen={screen} /> : null}
+      {screen.kind === "loading" ? (
+        <>
+          <TaskInfoCardSkeleton />
+          <AnnotationListCard
+            area={{ kind: "skeleton" }}
+            address={screen.address}
+            limit={params.page.params.limit}
+            noActionable={false}
+            onPageChange={params.page.setPage}
+            onLimitChange={params.page.setLimit}
+            onClearFilters={params.page.setPage.bind(null, 1)}
+          />
+        </>
+      ) : null}
+      {screen.kind === "failed" ? (
+        <AnnotationLoadError onRetry={screen.retry} retrying={screen.retrying} />
+      ) : null}
+      {screen.kind === "task" ? (
+        <>
+          <TaskInfoCard task={screen.task} address={screen.address} />
+          <NoticeStatus shown={screen.noActionable} />
+          <AnnotationListCard
+            area={screen.area}
+            address={screen.address}
+            limit={params.page.params.limit}
+            noActionable={screen.noActionable}
+            onPageChange={params.page.setPage}
+            onLimitChange={params.page.setLimit}
+            onClearFilters={screen.clearFilters}
+          />
+        </>
+      ) : null}
+    </>
   );
 }
