@@ -33,7 +33,7 @@ export function GuidelineDrawer({ open, onToggle, guide }: GuidelineDrawerProps)
       aria-labelledby={title}
       data-testid="ws-guideline-drawer"
       className={cn(
-        "fixed inset-x-0 z-(--z-raised) flex flex-col rounded-t-(--radius-lg) border-t border-border bg-card shadow-(--shadow-lg) transition-transform duration-(--dur-normal) ease-(--ease-standard) motion-reduce:transition-none md:hidden",
+        "fixed inset-x-0 z-(--z-raised) flex flex-col overflow-hidden rounded-t-(--radius-lg) border-t border-border bg-card shadow-(--shadow-lg) transition-transform duration-(--dur-normal) ease-(--ease-standard) motion-reduce:transition-none md:hidden",
         DRAWER_BOX,
         !open && DRAWER_CLOSED,
       )}
@@ -45,7 +45,7 @@ export function GuidelineDrawer({ open, onToggle, guide }: GuidelineDrawerProps)
         aria-controls={content}
         onClick={onToggle}
         className={cn(
-          "flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-t-(--radius-lg) text-(length:--text-meta) font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
+          "flex w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 text-(length:--text-meta) font-bold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
           DRAWER_HANDLE,
         )}
       >

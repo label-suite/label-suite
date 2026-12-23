@@ -90,7 +90,7 @@ export function SampleRow({ row, current, tabStop, href, onPick, ref }: SampleRo
         data-testid="ws-sample-position"
         className={cn(
           "inline-flex shrink-0 items-center justify-center rounded-full border text-(length:--text-label) font-bold",
-          POSITION_MARK,
+          POSITION_MARK[position.length > 2 ? "wide" : "round"],
           current && row.status === "pending" ? CURRENT_MARK : MARKS[row.status],
         )}
       >

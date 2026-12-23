@@ -10,10 +10,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=0"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -155,7 +155,7 @@
         {
           "name": "中欄",
           "prototype": ".content-scroll",
-          "frontend": "[data-testid=ws-content]"
+          "frontend": "[data-testid=ws-content-scroll]"
         },
         {
           "name": "下一筆按鈕",
@@ -242,22 +242,22 @@
         {
           "name": "任務說明框",
           "prototype": "#wsGuidelinePanel >> .guideline-summary",
-          "frontend": "[data-testid=ws-task-guide]"
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-task-guide]"
         },
         {
           "name": "任務說明標題",
           "prototype": "#wsGuidelinePanel >> .guideline-summary-title",
-          "frontend": "[data-testid=ws-task-guide-title]"
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-task-guide-title]"
         },
         {
           "name": "任務名稱",
           "prototype": "#guidelineSummaryText",
-          "frontend": "[data-testid=ws-task-name]"
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-task-name]"
         },
         {
           "name": "操作指引小標",
           "prototype": "#wsTaskBrief >> .guideline-brief-title >> nth=0",
-          "frontend": "[data-testid=ws-instructions-title]",
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-instructions-title]",
           "exceptions": [
             {
               "id": "E1",
@@ -273,7 +273,7 @@
         {
           "name": "操作指引內文",
           "prototype": "#wsTaskBrief >> .guideline-summary-text >> nth=0",
-          "frontend": "[data-testid=ws-instructions-text]"
+          "frontend": "[data-testid=ws-guideline-panel] >> [data-testid=ws-instructions-text]"
         }
       ]
     },
@@ -287,10 +287,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=0"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -326,10 +326,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=1"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -374,10 +374,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=0"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "click": "[data-testid=ws-guideline-mobile-drawer-handle]"

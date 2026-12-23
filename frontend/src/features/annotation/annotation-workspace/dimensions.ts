@@ -6,8 +6,8 @@
  * Tailwind classes so the build finds them.
  */
 
-/** The number of a row: a 22px circle that grows sideways with its digits. */
-export const POSITION_MARK = "h-5.5 min-w-5.5 px-1";
+/** The number of a row: a 22px circle, which only a number of three digits or more makes wider. */
+export const POSITION_MARK = { round: "size-5.5", wide: "h-5.5 min-w-5.5 px-1" } as const;
 
 /** 「上一筆」 and 「下一筆」: 36px high, 12px at the sides (approved exception E4). */
 export const NAVIGATION_BUTTON = "h-9 gap-1.5 px-3 has-[>svg]:px-3";

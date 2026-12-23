@@ -102,7 +102,7 @@
 
 ## 9. 原型對照與第二次審查
 
-- [ ] 9.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-open/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」與 §已知限制 裡「標記工作區」那一列。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
+- [x] 9.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-open/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」與 §已知限制 裡「標記工作區」那一列。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
 - [ ] 9.2 **第二次審查。** 本機檢查與 CI 同 6.1；主 session 以 `codex exec` 審查群組 7 到 9 的差異，特別看換筆時的先後、失去角色時殘留什麼、導回與頁籤、鍵盤焦點。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
 
 ## 10. 整體檢查
