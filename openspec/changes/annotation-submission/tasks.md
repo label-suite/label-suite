@@ -6,9 +6,9 @@
 
 | 線   | 群組       | 只改這些                                                                                                                                                                                                             | 什麼時候開始                               |
 | :--- | :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------- |
-|      | 1          | 核對；只留 1.2 的 `frontend-routes.mdx`                                                                                                                                                                              | #1279、#1280、#778、#774、#1321 都合併之後 |
+|      | 1          | 核對；只留 1.2 的 `frontend-routes.mdx`                                                                                                                                                                              | #1279、#778、#774 都合併之後               |
 | 後端 | 2、3、4、5 | `backend/`、`docs/`（`frontend-routes.mdx` 除外）、`scripts/`、`critical-coverage.json`、`frontend/nginx.conf`、`e2e/public-entry/`、`.github/workflows/ci.yml`（只有 `compose` job）、`frontend/src/api/generated/` | 群組 1 之後，依序                          |
-| 前端 | 6          | `frontend/src/`（`api/generated/` 除外）、`e2e/annotation/`（6.1 改 #1280 的那一支）                                                                                                                                 | 群組 1 之後，依序；6.4 另外等 3.1 的案例檔 |
+| 前端 | 6          | `frontend/src/`（`api/generated/` 除外）、`e2e/annotation/`                                                                                                                                                          | 群組 1 之後，依序；6.4 另外等 3.1 的案例檔 |
 |      | 7          | 關卡，不改功能                                                                                                                                                                                                       | 2 到 6 都完成之後                          |
 | 前端 | 8、9、10   | `frontend/src/`、`e2e/annotation/`、`e2e/shared/`、`frontend-routes.mdx`、`critical-coverage.json` 的前端清單、本 change 的 `style-map.json` 與 `ui-design.md` 的數值                                                | 關卡 7.1 通過之後，依序                    |
 |      | 11         | 不改功能，只檢查                                                                                                                                                                                                     | 全部完成後                                 |
@@ -18,7 +18,7 @@
 共同約定：
 
 - **路徑**：`TK/` 是 `backend/app/modules/task/`，`BT/` 是 `backend/tests/`，`IT/` 是 `backend/tests/integration/task/`，`AW/` 是 `frontend/src/features/annotation/annotation-workspace/`，`AC/` 是 `frontend/src/components/answer-controls/`，`PG/` 是 `frontend/src/pages/annotation-annotation-workspace/`，`UI/` 是 `frontend/src/components/ui/`。語言檔在 `frontend/src/lib/i18n/locales/{zh-TW,en}/`，字面照 ui §字面
-- **「#1279」「#1280」「#778」「#774」的檔案**現在還不在 `main`，名稱取自它們的規劃；群組 1 核對後，不同的先改這份文件
+- **「#1279」「#778」「#774」的檔案**現在還不在 `main`，名稱取自它們的規劃；群組 1 核對後，不同的先改這份文件
 - **三種測試各放哪裡**：純規則放 `BT/unit/task/` 與前端同名的 `.test.ts(x)`；平台的行為放 `IT/`，用真的路由與資料庫；畫面放前端的頁面測試；要真的瀏覽器、兩個分頁或重新整理的才放 `e2e/`。一件事只在一層主責
 - **TDD**：先寫失敗的測試，確認紅燈是因為行為還沒做，再實作。同一個 task 交付測試與實作
 - **編號**：寫在測試標題的開頭（`[04-02-S<n>]`），一個編號只由一個 task 的一則測試主責，見最後的對照表。前面的單標過、這次才驗到剩下一半的，在主責的 task 把標記移過來，原來的測試留著、只拿掉編號。補充的測試只寫 Scenario 名稱
@@ -33,8 +33,8 @@
 
 ## 1. 認領時核對
 
-- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #1317。**#1321**：規格 04-02 的 65 列、Q75 到 Q83、07-02 §未儲存保護，對 `specs/` 與 ui §字面 的每一句，兩種語言。**#774**：`TK/answer_values.py` 的 `check_answer_payload`、`dimension_names` 與四個參數，`TK/output_types.json` 的 `presentation` 與 `answer_rules`，`record_history` 與 `HistoryWrite`、`WorkTiming`（耗時未知怎麼傳），`BT/support/annotation_work.py`。**#1279**：`WORKSPACE_GRANT`、`TK/service/annotation_workspace.py`、`TK/repository/annotator_share.py`、`IT/test_annotation_workspace_isolation.py` 的工具、`BT/lint/` 擋讀作答的那一支、`BT/support/leak_calls.py`、`scripts/measure-annotation-reads.mjs`。**#778**：`workspace_outputs`、`ItemTextReader.answering`、`BT/lint/test_answering_no_type_names.py`。**現在的程式**：`TK/service/members.py` 的 `_lock`、`TK/repository/member_writes.py`、`TK/repository/annotation_work.py`、`backend/app/core/` 讀 body 的上限在哪裡。沒有合併或行為不同就停下回報；只有名稱不同時先改本文件。驗證：核對表在 #1317；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-submission --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
-- [ ] 1.2 核對前端，補進同一則：**#778** 的 `AW/answering/`（`item-answering.tsx`、`use-item-answer.ts`、`answer-check.ts`、`answer-values.ts`、`output-block.tsx`）與 `AC/` 的檔名；**#1279** 的 `AW/annotation-workspace-view.tsx`、`use-annotation-workspace.ts`、`annotation-workspace-cache.ts`、`use-sample-shortcuts.ts`、`PG/`；**#1280** 哪幾個檔案與測試用到通知（`AW/use-guideline-file.ts`、`AW/guideline-preview-dialog.tsx`、`e2e/annotation/annotation-guideline-files.spec.ts`、它封存的 `style-map.json` 與 `ui-design.md` W3）；**#1287** 的 `frontend/src/app/workspace-tabs/`。照 ui §常駐文件異動 先改 `docs/diagrams/architecture/frontend-routes.mdx`，標為規劃中。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --prototype-only`，量到不同時校正 `style-map.json` 與 `ui-design.md`。驗證：結束碼 0，輸出補進核對表；`pnpm check:specs` [@frontend-developer]
+- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #1317。**#1321**：規格 04-02 的 63 列與 05-03-S22、Q75 到 Q83、07-02 §未儲存保護，對 `specs/` 與 ui §字面 的每一句，兩種語言。**#774**：`TK/answer_values.py` 的 `check_answer_payload`、`dimension_names` 與四個參數，`TK/output_types.json` 的 `presentation` 與 `answer_rules`，`record_history` 與 `HistoryWrite`、`WorkTiming`（耗時未知怎麼傳），`BT/support/annotation_work.py`。**#1279**：`WORKSPACE_GRANT`、`TK/service/annotation_workspace.py`、`TK/repository/annotator_share.py`、`IT/test_annotation_workspace_isolation.py` 的工具、`BT/lint/` 擋讀作答的那一支、`BT/support/leak_calls.py`、`scripts/measure-annotation-reads.mjs`。**#778**：`workspace_outputs`、`ItemTextReader.answering`、`BT/lint/test_answering_no_type_names.py`。**現在的程式**：`TK/service/members.py` 的 `_lock`、`TK/repository/member_writes.py`、`TK/repository/annotation_work.py`、`backend/app/core/` 讀 body 的上限在哪裡。沒有合併或行為不同就停下回報；只有名稱不同時先改本文件。驗證：核對表在 #1317；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-submission --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
+- [ ] 1.2 核對前端，補進同一則：**#778** 的 `AW/answering/`（`item-answering.tsx`、`use-item-answer.ts`、`answer-check.ts`、`answer-values.ts`、`output-block.tsx`）與 `AC/` 的檔名；**#1279** 的 `AW/annotation-workspace-view.tsx`、`use-annotation-workspace.ts`、`annotation-workspace-cache.ts`、`use-sample-shortcuts.ts`、`PG/`；工作區現在哪些地方呼叫通知；**#1287** 的 `frontend/src/app/workspace-tabs/`。照 ui §常駐文件異動 先改 `docs/diagrams/architecture/frontend-routes.mdx`，標為規劃中。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --prototype-only`，量到不同時校正 `style-map.json` 與 `ui-design.md`。驗證：結束碼 0，輸出補進核對表；`pnpm check:specs` [@frontend-developer]
 
 ## 2. 後端：角色的時間先可靠
 
@@ -70,11 +70,11 @@
 
 ## 6. 前端：不碰頁面的部分（可和 2 到 5 同時）
 
-- [ ] 6.1 通知在上方，含 #1280 的：`UI/toast.tsx` 的 `ToastPlacement` 加 `top-center`，`frontend/src/components/app-shell/shell-main.tsx`、`dimensions.ts` 的位置；工作區呼叫通知的地方收成一處 `AW/workspace-notice.ts`，一律給上方；改 #1280 的 `AW/use-guideline-file.ts`、`AW/guideline-preview-dialog.tsx` 與它們的測試；`frontend/src/lib/date.ts` 加「月/日 時:分」。先寫失敗的測試：`frontend/src/components/app-shell/app-shell.test.tsx` 加上方一則，既有的不改；`date.test.ts` 含時區；#1280 的兩個測試檔改成斷言上方。驗證：`cd frontend && pnpm exec vitest run src/components/app-shell src/components/ui src/lib src/features/annotation src/features/app-shell`；#1280 的 `e2e/annotation/annotation-guideline-files.spec.ts` 以自己的埠通過，沒有改斷言以外的東西；「前端檢查」 [@frontend-developer]
+- [ ] 6.1 通知在上方：`UI/toast.tsx` 的 `ToastPlacement` 加 `top-center`，`frontend/src/components/app-shell/shell-main.tsx`、`dimensions.ts` 的位置；工作區呼叫通知的地方收成一處 `AW/workspace-notice.ts`，一律給上方；`frontend/src/lib/date.ts` 加「月/日 時:分」。先寫失敗的測試：`frontend/src/components/app-shell/app-shell.test.tsx` 加上方一則，既有的不改；`date.test.ts` 含時區。驗證：`cd frontend && pnpm exec vitest run src/components/app-shell src/components/ui src/lib src/features/annotation src/features/app-shell`；「前端檢查」 [@frontend-developer]
 - [ ] 6.2 控制項的連帶與存回：`AC/entity-relation-control.tsx`、`AC/bypass-tick.tsx` 的 `linkedNote`、`locked`。先寫失敗的同名測試：`[04-02-S116]`、`[04-02-S117]`、`[04-02-S143]`、`[04-02-S144]`、`[04-02-S325]`、`[04-02-S328]`（含先勾關係再勾實體）；不給時和現在相同。驗證：`cd frontend && pnpm exec vitest run src/components/answer-controls src/features/task-management`，既有的斷言一個都不改；「前端檢查」（等 6.1） [@frontend-developer]
 - [ ] 6.3 只能看的樣子（D8）：`AC/` 八種控制項與整合區塊的 `readOnly`。先寫失敗的同名測試：「八種控制項都只能看」（滑鼠、鍵盤、手指三種操作內容不變；哪些不出現照 ui §只能看的作答；讀螢幕讀得出選了哪一個；沒有用 `inert`）；不給時和現在相同。驗證：同 6.2（等 6.2） [@frontend-developer]
 - [ ] 6.4 理由與整筆答案：`AW/submission/bypass-reason.tsx`、`AW/answering/output-block.tsx`、`use-item-answer.ts`、`answer-check.ts`。先寫失敗的同名測試：`[04-02-S138]`、`[04-02-S139]`（兩種）、`[04-02-S140]`、`[04-02-S327]`、`[04-02-S406]`（打字、貼上、輸入法）；`answer-check.test.ts` 讀 `backend/tests/contracts/answer_check_cases.json` 跑全部案例；起始值依序用沒存的、存著的、預填；「有存下的作答就不帶入」。存著的作答先用自己的型別 `AW/submission/stored-answer.ts`，照 `api-contract.md` §一筆作答 寫，不等 4.3 的 client；8.1 接上。驗證：`cd frontend && pnpm exec vitest run src/features/annotation/annotation-workspace`；暫時改掉一條規則，案例會紅（不提交）；「前端檢查」（D7；等 6.3、3.1） [@frontend-developer]
-- [ ] 6.5 沒存的內容與計時：`AW/submission/unsaved-answers.ts`、`AW/submission/use-lead-time.ts`，都還沒接進頁面。先寫失敗的同名測試（假的時鐘）：`[04-02-S405]`（兩種）、改了又改回來不算、頁籤／任務／階段／那一筆分開、「認得出是上一輪的內容」兩種（D4）、設定變了、清掉一筆不動別筆、「送過什麼、結果不知道」換筆之後還在而且有確定的結果才拿掉、分頁在背景與失焦時暫停、說明彈窗按下之前不算、以平台的時間換算起算時間、數字沒有出現在主控台。驗證：同 6.4（D5；等 6.4） [@frontend-developer]
+- [ ] 6.5 沒存的內容與計時：`AW/submission/unsaved-answers.ts`、`AW/submission/use-lead-time.ts`，都還沒接進頁面。先寫失敗的同名測試（假的時鐘）：`[04-02-S405]`（兩種）、改了又改回來不算、頁籤／任務／階段／那一筆分開、「認得出是上一輪的內容」兩種（D4）、設定變了、清掉一筆不動別筆、「送過什麼、結果不知道」換筆之後還在而且有確定的結果才拿掉、分頁在背景與失焦時暫停、以平台的時間換算起算時間、數字沒有出現在主控台。驗證：同 6.4（D5；等 6.4） [@frontend-developer]
 
 ## 7. 關卡：第一次審查
 
@@ -87,7 +87,7 @@
 - [ ] 8.1 兩個寫入：`AW/submission/use-answer-writes.ts`，把每一種回應變成 ui §寫入的結果 的一列；語言檔 `annotationWorkspace` 全部的字；`AW/annotation-workspace-cache.ts` 在成功後換掉那一筆、左欄那一列與進度。先寫失敗的 `AW/submission/use-answer-writes.test.tsx`：照 `api-contract.md` 的錯誤表逐列驗；不確定之後先重讀再送；`stored-answer.ts` 換成由產生的 client 而來，型別檢查證明兩者相符；回應晚到時只改那一筆；spec frontend-i18n 的 Scenario。它和 6.4 的 `answer-check.ts` 加進 `critical-coverage.json` 的 `answer-isolation` 前端清單。驗證：上面的指令；`node --test scripts/tests/check-critical-coverage.test.mjs`（D1） [@frontend-developer]
 - [ ] 8.2 操作列、狀態與快捷鍵：`AW/submission/action-row.tsx`、`AW/use-sample-shortcuts.ts`、`AW/annotation-workspace-view.tsx`、快捷鍵總覽的兩列；拿掉 #778 還不能儲存的那一句。先寫失敗的測試，放 `annotation-workspace-page.submission.test.tsx`：`[04-02-S161]`、`[04-02-S162]`、`[04-02-S166]`、`[04-02-S167]`、`[04-02-S168]`、`[04-02-S29]`（從 #1279 的測試移過來）、`[04-02-S33]`、「寫入期間不送第二次」「已送出的那一行」「停用時快捷鍵沒有作用」「沒有還不能儲存的說明」「寫入之後那一列立刻更新」「只有第一次送出才加一」、`app-shell-sidebar` 的四列。驗證：上面的指令（等 8.1） [@frontend-developer]
 - [ ] 8.3 被擋的時候：`AW/answering/output-block.tsx` 的紅框與句子、焦點、通知。先寫失敗的 `frontend/src/app/annotation-workspace-page.blocked.test.tsx`：`[04-02-S160]`、`[04-02-S141]`、`[04-02-S142]`、`[04-02-S173]`、`[04-02-S102]`、`[04-02-S103]`、`[04-02-S293]`、`[04-02-S297]`、`[04-02-S75]`、`[04-02-S89]`、`[04-02-S92]`、`[04-02-S146]`、`[04-02-S321]`、`[04-02-S05]`（前面的單標過的，把編號移過來；都要真的按下按鈕，並確認有沒有送出請求）、「對話串的項目還不能送出」、改好一塊只消掉一塊。驗證：上面的指令（等 8.2） [@frontend-developer]
-- [ ] 8.4 每一種結果：先寫失敗的 `frontend/src/app/annotation-workspace-page.results.test.tsx`：`[04-02-S10]`、`[04-02-S401]`（八種、兩種語言）、`[04-02-S407]`（三種，含又改了內容）、`[04-02-S408]`、`[04-02-S415]`（兩種乘兩顆）、`[04-02-S315]`（從 #1280 的測試移過來，加上照樣能存能送、通知在上方）、「沒有重新打開就按下去」（兩顆）、「斷線之後去看別筆再回來」（兩種）、「結果回來時已經在別筆」「只有一行」；S404 的畫面（兩種、兩種語言：通知在上方、左下角的時間、左欄那一列）、S396 (3) 與 (5) 的畫面（兩種語言：通知「標記已送出」、開下一筆、回到那一筆時的時間）、`annotation-workspace` 改過的「目前那一筆改派給別人」。驗證：上面的指令（等 8.3） [@frontend-developer]
+- [ ] 8.4 每一種結果：先寫失敗的 `frontend/src/app/annotation-workspace-page.results.test.tsx`：`[04-02-S10]`、`[04-02-S401]`（八種、兩種語言）、`[04-02-S407]`（三種，含又改了內容）、`[04-02-S408]`、`[04-02-S415]`（兩種乘兩顆）、「沒有重新打開就按下去」（兩顆）、「斷線之後去看別筆再回來」（兩種）、「結果回來時已經在別筆」「只有一行」；S404 的畫面（兩種、兩種語言：通知在上方、左下角的時間、左欄那一列）、S396 (3) 與 (5) 的畫面（兩種語言：通知「標記已送出」、開下一筆、回到那一筆時的時間）、`annotation-workspace` 改過的「目前那一筆改派給別人」。驗證：上面的指令（等 8.3） [@frontend-developer]
 - [ ] 8.5 沒存的內容接進頁籤：`PG/use-workspace-unsaved.ts`、`AW/submission/unsaved-dialog.tsx`、`frontend/src/app/app-root.tsx`（清掉、請瀏覽器先問）、`AW/answering/item-answering.tsx` 的起始值。先寫失敗的 `frontend/src/app/annotation-workspace-page.unsaved.test.tsx`：`[04-02-S397]`、`[04-02-S398]`（四種、兩種語言）、`[04-02-S403]`、`[04-02-S410]`、「三種都有時」「兩件事分開」「關閉背景的頁籤」「下一個人看不到」、`annotation-answer-controls` 改過的「會清掉的」「不會清掉的」「設定改了就重新開始」「沒有任何寫入」。驗證：上面的指令；既有的 `frontend/src/app/app-root.tabs.test.tsx`、`task-detail-page.settings.test.tsx`、`task-new-page.tabs.test.tsx` 不改就通過（D5；等 8.4） [@frontend-developer]
 - [ ] 8.6 只能看與兼任的人：把 `readOnly` 與三句說明的先後接進頁面。先寫失敗的 `frontend/src/app/annotation-workspace-page.final.test.tsx`：「改到一半時加上角色」（按下去與切回來兩種）、兩種原因各一次、讀螢幕走到按鈕聽得到那一行、頁籤不算未儲存。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃中」。驗證：上面的指令；`pnpm check:specs`（D8；等 8.5） [@frontend-developer]
 
@@ -101,7 +101,7 @@
 
 ## 10. 原型對照與第二次審查
 
-- [ ] 10.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異；#1280 封存的對照重跑一次，只差通知的位置。量不到的照 ui §版面與控制項對照 與 §操作列 的表逐格看，1470 與 390、淺色與深色、中文與英文，含 N11、N12 折成幾行。手機鍵盤彈出時用裝置模擬看，沒有真的手機就記下「沒有驗」。驗證：兩次結束碼與輸出回報 [@frontend-developer]
+- [ ] 10.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異。量不到的照 ui §版面與控制項對照 與 §操作列 的表逐格看，1470 與 390、淺色與深色、中文與英文，含 N11、N12 折成幾行。手機鍵盤彈出時用裝置模擬看，沒有真的手機就記下「沒有驗」。驗證：結束碼與輸出回報 [@frontend-developer]
 - [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看：說「已儲存」時是不是真的寫了、沒存的內容會不會跑到別筆或下一個人、上一輪的內容、晚到的回應、只能看時有沒有漏掉能改的地方、焦點。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D9） [@frontend-developer]
 
 ## 11. 整體檢查
@@ -109,7 +109,7 @@
 - [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,05-03`、`pnpm exec openspec validate annotation-submission --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
 - [ ] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
 
-## 65 條的主責測試
+## 64 條的主責測試
 
 沒有寫規格編號的是 04-02；＊是只驗一部分的 3 條。
 
@@ -123,7 +123,7 @@
 | 前端 unit        | 6.5  | `AW/submission/use-lead-time.test.tsx`                                       | S405                                                                           |    1 |
 | 前端頁面         | 8.2  | `frontend/src/app/annotation-workspace-page.submission.test.tsx`             | S29、S33、S161、S162、S166、S167、S168＊                                       |    7 |
 | 前端頁面         | 8.3  | `frontend/src/app/annotation-workspace-page.blocked.test.tsx`                | S05、S75、S89、S92、S102、S103、S141、S142、S146、S160、S173、S293、S297、S321 |   14 |
-| 前端頁面         | 8.4  | `frontend/src/app/annotation-workspace-page.results.test.tsx`                | S10、S315、S401、S407、S408、S415                                              |    6 |
+| 前端頁面         | 8.4  | `frontend/src/app/annotation-workspace-page.results.test.tsx`                | S10、S401、S407、S408、S415                                                    |    5 |
 | 前端頁面         | 8.5  | `frontend/src/app/annotation-workspace-page.unsaved.test.tsx`                | S397、S398、S403、S410                                                         |    4 |
 | E2E              | 9.2  | `e2e/annotation/annotation-submission.spec.ts`                               | S163、S164、S165、S169、S170、S171、S172、S288、S324                           |    9 |
 | E2E              | 9.3  | `e2e/annotation/annotation-unsaved-work.spec.ts`                             | S399、S400                                                                     |    2 |
@@ -131,20 +131,26 @@
 
 S396、S404 的平台那一半由 4.2 主責並帶編號；畫面那一半只寫 Scenario 名稱：S396 (1)、(2)、(4) 在 8.2「已送出的那一行」，(3)、(5) 與 S404 兩種在 8.4。
 
-剩下的由誰驗：S168 審核員真的看工作區 → #1228；S326 在操作紀錄頁籤上看到 → #781；S396 操作紀錄的畫面 → #781、審核單位與審核員不變 → #1327。
+剩下的由誰驗：S168 審核員真的看工作區 → #1228；S326 在操作紀錄頁籤上看到 → #1351；S396 操作紀錄的畫面 → #1351、審核單位與審核員不變 → #1327。
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 覆蓋 65 條：62 條完整、3 條「部分驗證」。量到的數字與 `coverage` 的實測值貼進 `acceptance.md`；手機瀏覽器重新整理不一定會問、沒有用真的手機看過鍵盤，寫進「沒有查到的」。
-- `ops` 更新 `scenario-ledger.json`：62 條結清，含 #1279、#1280、#778 移交的那一半；部分的 3 條指向上面的接手單。
+- `acceptance-verifier` 覆蓋 64 條：61 條完整、3 條「部分驗證」。量到的數字與 `coverage` 的實測值貼進 `acceptance.md`；手機瀏覽器重新整理不一定會問、沒有用真的手機看過鍵盤，寫進「沒有查到的」。
+- `ops` 更新 `scenario-ledger.json`：61 條結清，含 #1279、#778 移交的那一半；部分的 3 條指向上面的接手單。
 - `ops` 在接手的 issue 加移交清單：
   - #1318：`answer_check.py` 的「還不能作答」那一步與它的句子要拿掉；位置多一種「第幾則」；`unsaved-answers.ts` 不必改
   - #1319：`AnswerLockReader` 加審核中與已定稿；打開題目時就說回合已經結束；鎖定的提示蓋過操作列上方那一行；`readOnly` 直接用；S402、S411
+  - #1280（重新規劃時要守的）：
+    - 說明彈窗開著時，作答控制項、「儲存草稿」「送出標記」與兩個快捷鍵都沒有作用
+    - 它的通知用 `AW/workspace-notice.ts`，在畫面上方置中，不蓋住操作列
+    - 讀說明的時間不算作答：按下彈窗之前，`use-lead-time.ts` 不開始計
+    - S61、S393 以真的作答控制項驗；S315 整條由它驗，含照樣能存能送
+    - 沒有確認過說明也不擋送出
   - #1228：S168；上線前已送出、還沒指派審核員的那些；審核草稿要記下看到的版本
   - #1327：第一次送出時的分派接在 `AnnotationWriteService` 寫完歷程之後、找下一筆之前，同一個交易
   - #1229：送出審核時比對作答的識別與版本；更新審核員的最後活動時不得動到 `updated_at`；S409
   - #1258：把 `service/annotation_writes.py` 登記進讀作答的名單
-  - #781：S326、S396 的畫面。#740：`after_all_submitted` 是送出成立之後的接點
+  - #1351：S326、S396 的畫面。#740：`after_all_submitted` 是送出成立之後的接點
 - `ops` 更新 `docs/specs/` 的 04、05 模組索引裡 04-02、05-03 的實作進度。
-- 歸檔前 #1279、#1280、#778、#774 要先歸檔；從主規格重新複製本單改過的條文，每份 delta 開頭寫著以哪一張為底。
+- 歸檔前 #1279、#778、#774 要先歸檔；從主規格重新複製本單改過的條文，每份 delta 開頭寫著以哪一張為底。
 - PR 本文列出 ui §待維護者確認、§原型沒有的新東西，與 `clarification.md` 的十一題。

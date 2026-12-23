@@ -2,7 +2,7 @@
 
 本文件是 change `annotation-submission`（issue #1317）的後端設計，脈絡基準是同目錄的 `system-analysis.md`；它的九題照建議決定，其中八題是規格 04-02 Q75 到 Q82（[#1321](https://github.com/label-suite/label-suite/issues/1321)），下文的「決定 n」依序對到它們。欄位與錯誤的全文在 `api-contract.md`，畫面在 `ui-design.md`。
 
-這是預先規劃，還沒有程式。本單接在 #774（歷程）、#1279／#1280（工作區）、#778（作答）之後；它們實作後改了名稱就跟著改。
+這是預先規劃，還沒有程式。本單接在 #774（歷程）、#1279（工作區）、#778（作答）之後，不等 #1280；它們實作後改了名稱就跟著改。
 
 用詞：**名額**是一筆指派（`task_annotation_assignment` 的一列）；**紀錄**是那個名額裡沒有放棄的那一份 `annotation_record`；**修訂記號**是瀏覽器讀到時拿到、寫入時原樣送回的字串。
 
@@ -65,7 +65,13 @@ classDiagram
   }
   class AnswerLockReader {
     <<service，新增>>
-    +reason(slot LockedSlot, running RunningRun | None, record AnnotationRecordRow | None, others Sequence~OtherRole~) AnswerLock | None
+    +reason(target AnswerTarget, running RunningRun | None, record AnnotationRecordRow | None, others Sequence~OtherRole~) AnswerLock | None
+  }
+  class AnswerTarget {
+    <<value object，新增>>
+    +assignment_id UUID
+    +run_id UUID
+    +run_type RunType
   }
   class final_by_role {
     <<純函式，新增>>
@@ -140,6 +146,7 @@ classDiagram
   AnnotationWriteService --> AnswerLockReader
   AnnotationWriteService --> TaskMembershipRepository
   AnswerLockReader ..> final_by_role
+  AnswerLockReader ..> AnswerTarget
   final_by_role ..> OtherRole
   TaskMembershipRepository ..> OtherRole
   AnnotationWriteService --> AnnotationWorkRepository
@@ -314,7 +321,7 @@ classDiagram
 - **登入紀錄**取自這次請求的 `Principal.session_id`，交給 `record_history`。
 - **完成時間由平台決定**：紀錄與歷程用第 5a 步之後讀的同一個 `now`；最後活動在第 5 步寫，早一點點。
 - **起算時間由瀏覽器給，每次必帶**，以平台的時鐘表示：每個回應的外層都有 `timestamp`，瀏覽器以它算出和自己時鐘的差，換算後再送。同一次開啟的每次寫入送**同一個值**，累計耗時才會取最大的那一個。
-- **同一次開啟**：從第一次看到那一筆（說明彈窗已按下）開始，內容還留在頁籤裡就是同一次，看別筆的時間不算；存過、離開、再回來才是新的一次（決定 7）。
+- **同一次開啟**：從第一次看到那一筆開始，內容還留在頁籤裡就是同一次，看別筆的時間不算；存過、離開、再回來才是新的一次（決定 7）。
 - 耗時是累計的毫秒，量不到送 `null`。
 
 | 送來的                                                             | 存成                                 |
@@ -348,7 +355,7 @@ classDiagram
 
 | 用到平台什麼                       | 條目（04-02-，另有標明）                                                                                                    |
 | :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| 送出                               | S118、S291、S326、S327、S170、S171、S324、S317、S110、S146、S321、S103、S315、S396、S404、S405、S407、S414                  |
+| 送出                               | S118、S291、S326、S327、S170、S171、S324、S317、S110、S146、S321、S103、S396、S404、S405、S407、S414                        |
 | 送出被擋（瀏覽器先擋，平台同樣擋） | S293、S297、S140、S141、S142、S160、S173、S05、S75、S89、S92、S102、S415                                                    |
 | 存草稿與讀回                       | S163、S164、S169、S10、S33、S117、S399、S401、S403、S408、S412、S413                                                        |
 | 每一種回應都沒有答案               | 05-03-S22                                                                                                                   |
@@ -627,7 +634,7 @@ sequenceDiagram
 
 ### #774（`annotation-history`）
 
-它把「已提交而內容不同」寫成拒絕，和決定 1 不同。要改的句子：
+它原本把「已提交而內容不同」寫成拒絕，和決定 1 不同。**下表都已改好**，2026-12-23 和它的最終規劃對過，兩邊相同：寫入的先後、已存草稿沒有快照、耗時不合理記成未知、檢查的四個參數。當時要改的句子：
 
 | 檔案                                                               | 現在的句子                                                                                      | 改成                                                                                                                               |
 | :----------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
@@ -644,7 +651,7 @@ sequenceDiagram
 | 單           | 要做什麼                                                                                                                                                                           |
 | :----------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | #778         | `ui-design.md` §畫面狀態的「只讀（已送出、已鎖住）」拿掉「已送出」；讀題目的 `answer` 有作答時不帶入預填                                                                           |
-| #1319        | `AnswerLockReader` 加審核中與已定稿，各一個錯誤碼；讀題目時告訴畫面                                                                                                                |
+| #1319        | `AnswerLockReader` 加審核中與已定稿兩個原因與先後，各一個錯誤碼；讀題目時問同一個方法、告訴畫面。寫入的步驟不必改（`design.md` D3）                                                |
 | #1318        | 第 12 步拿掉；位置多一種「第幾則」                                                                                                                                                 |
 | #1327        | 第一次送出時的分派接在第 12 步之後、第 13 步之前，同一個交易。它要的 `FOR NO KEY UPDATE` 本單一開始就這樣寫                                                                        |
 | #1229        | 更新審核員的 `last_activity_at` 時，`updated_at` 要明白寫回原值，見[§也負責審核或管理的人](#也負責審核或管理的人)                                                                  |
