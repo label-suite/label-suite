@@ -867,7 +867,7 @@ import PluginView from '@/components/PluginView.astro';
 | `task_id` | 任務作用域 | `uuid` | NOT NULL | **FK → `task.id`，RESTRICT**；**部分唯一索引** `ix_task_membership_task_user_role_not_removed (task_id, user_id, task_role) WHERE membership_status <> 'removed'`：同一任務同一人同一角色只有一列未移除的 | — |
 | `user_id` | 真實使用者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT**；索引 `ix_task_membership_user_status (user_id, membership_status)`（平台成員的可見範圍與讀生效角色用） | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) |
 | `task_role` | 任務角色 | `varchar(24)` | NOT NULL | CHECK 限 `project_leader`／`annotator`／`reviewer` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：**加入時決定、之後唯讀**；**同一個人可以各有一列** |
-| `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled`／`removed` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中。**「邀請中」只能移除**。`removed` 不是畫面上的狀態：移除不刪列，見下。以電子郵件邀請、還沒接受的人記在 [`task_member_invitation`](#task_member_invitation--成員邀請)，接受時才在這裡新增一列 `active`，所以 `invited` 不寫入 |
+| `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled`／`removed` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中、邀請已過期。**還沒接受邀請的只能重寄邀請或移除**。`removed` 不是畫面上的狀態：移除不刪列，見下。以電子郵件邀請、還沒接受的人記在 [`task_member_invitation`](#task_member_invitation--成員邀請)，接受時才在這裡新增一列 `active`，所以 `invited` 不寫入 |
 | `last_activity_at` | 最後活動 | `timestamptz` | **可空** | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的「最後活動」。**原始規劃沒有這一欄**；盤點總帳把它歸為持久，見下 |
 | `created_at` | 加入時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後狀態變更 | `timestamptz` | NOT NULL | — | — |
@@ -880,7 +880,7 @@ import PluginView from '@/components/PluginView.astro';
 這與[盤點總帳](./data-field-inventory.mdx)把它歸為**持久**一致，兩份文件不必再對齊。
 :::
 
-**移除不刪列，改標 `removed`。** [03-03](../../specs/03-task-management/03-task-detail.mdx#移除與停用的後果) 移除之後已提交的紀錄全部保留，而 §六、§七、§九 以成員資格記操作者的表都以 RESTRICT 指向這張表，有紀錄之後那一列就刪不掉；03-03 又允許以同一個角色重新加入（換角色要先移除再加入、沒接受的邀請要先移除再邀一次）。所以重新加入是新的一列，舊的那一列標 `removed` 留著，讓舊紀錄仍串得起來；唯一限制只算未移除的列。`removed` 與邀請中、停用一樣不算生效。
+**移除不刪列，改標 `removed`。** [03-03](../../specs/03-task-management/03-task-detail.mdx#移除與停用的後果) 移除之後已提交的紀錄全部保留，而 §六、§七、§九 以成員資格記操作者的表都以 RESTRICT 指向這張表，有紀錄之後那一列就刪不掉；03-03 又允許被移除的人以同一個角色重新加入（換角色也要先移除再加入）。所以重新加入是新的一列，舊的那一列標 `removed` 留著，讓舊紀錄仍串得起來；唯一限制只算未移除的列。`removed` 與邀請中、停用一樣不算生效。沒接受的邀請不在這張表，重寄只換連結、仍是 `task_member_invitation` 的同一列，不必移除。
 
 **「任務角色加入時決定、之後唯讀」在 DB 擋不住。** 部分唯一索引只保證未移除的列不重複，**不保證沒人 UPDATE 那一欄**——那要在應用層擋，或加一個拒絕更新該欄的觸發器。
 
@@ -931,7 +931,7 @@ import PluginView from '@/components/PluginView.astro';
 | `invited_by_user_id` | 寄出邀請的人 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |
 | `created_at` | 邀請時間 | `timestamptz` | NOT NULL | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#成員管理)：邀請中的人在成員清單的「加入時間」 |
 
-**沒有狀態欄、沒有有效期限。** 規格只有「邀請中」一種狀態（[03-03 §邊界情況](../../specs/03-task-management/03-task-detail.mdx#邊界情況edge-case)：對方一直沒接受就停在邀請中，要重寄就先移除再邀一次），所以接受與移除都直接刪列，唯一限制不必只算某一種狀態。連結本身不給任何權限：接受時還要登入者目前的 Email 等於這一列的 `email`，所以不設有效期限。
+**沒有狀態欄。** 接受與移除都直接刪列，唯一限制不必只算某一種狀態。連結本身不給任何權限：接受時還要登入者目前的 Email 等於這一列的 `email`。**已落地的這張表還沒有有效期限**：規格 2026-12-23 起要求邀請 7 天有效、可以重寄（[03-03 §邀請的期限與重寄](../../specs/03-task-management/03-task-detail.mdx#邀請的期限與重寄)），到期時間的欄位，以及重寄時換掉 `token_hash` 而「整列不可變」要放行哪幾欄，由實作單 [#1312](https://github.com/label-suite/label-suite/issues/1312) 決定並同步這一節；「邀請已過期」由到期時間推出，不另存狀態。
 
 | | |
 | :--- | :--- |
@@ -1157,7 +1157,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:701`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1090`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:701`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1134`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
@@ -1638,7 +1638,7 @@ import PluginView from '@/components/PluginView.astro';
 | `task_id` | 同任務作用域 | `uuid` | NOT NULL | 見上**兩組**複合 FK | **刻意的反正規化**：它讓「匯出與執行必須屬同一任務」用兩個複合 FK 就擋得住 |
 | `position` | 清單中的順序 | `integer` | NOT NULL | **唯一 `(export_id, position)`**；CHECK `>= 1` | 從 1 開始。順序寫進產物的有序清單 |
 
-**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1100`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1144`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **這張表是反推出來的六項之一**（[盤點總帳§二](./data-field-inventory.mdx#二九條流程的反推)）：[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。
 
