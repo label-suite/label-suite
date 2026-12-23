@@ -471,8 +471,8 @@ def dimension_names(
     ``dimension_list`` are read, whatever the output type is called.
 
     Args:
-        config: A task's whole configuration, ``{"outputs": [{"type", "config"}]}``, normally
-            the version frozen with the run the answer belongs to.
+        config: A stored configuration (``task_config_version.config_payload``), normally the
+            version frozen with the run the answer belongs to.
         settings: The declarations; the shipped ones by default.
 
     Returns:
@@ -483,15 +483,18 @@ def dimension_names(
         KeyError: The configuration has an output type without a declaration.
     """
     found: dict[str, tuple[str, ...]] = {}
-    for output in config["outputs"]:
-        names: list[str] = []
-        fields = settings.declaration(output["type"]).fields
-        kinds = {field.kind for field in fields}
-        for field in fields:
+    fragments: Mapping[str, Any] = config.get("output_configs") or {}
+    for key in config["outputs"]:
+        fragment = fragments.get(key) or {}
+        names: list[Any] = []
+        scored = False
+        for field in settings.declaration(key).fields:
             if field.kind == "dimension":
-                names.append(output["config"].get(field.constraints["dimensionKeys"]["name"]))
+                scored = True
+                names.append(fragment.get(field.constraints["dimensionKeys"]["name"]))
             elif field.kind == "dimension_list":
-                names.extend(item["name"] for item in output["config"].get(field.key, []))
-        if kinds & {"dimension", "dimension_list"}:
-            found[output["type"]] = tuple(name for name in names if name)
+                scored = True
+                names.extend(item.get("name") for item in fragment.get(field.key) or [])
+        if scored:
+            found[key] = tuple(name for name in names if name)
     return found

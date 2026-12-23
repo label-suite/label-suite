@@ -53,6 +53,7 @@ from app.modules.task.service.guideline_update import (
     build_task_guideline_update_service,
     get_task_guideline_update_service,
 )
+from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
@@ -182,4 +183,5 @@ __all__ = [
     "get_task_member_service",
     "get_task_settings_service",
     "get_task_settings_update_service",
+    "record_history",
 ]

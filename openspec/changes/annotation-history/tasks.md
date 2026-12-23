@@ -79,7 +79,7 @@
 
 ## 4. 寫入
 
-- [ ] 4.1 新增 `repository/history.py` 寫入要用的部分（`lock_units`、`last_event_nos` 與新增）（讀名額時一併讀操作者成員身分的角色；有快照時自己讀那次執行凍結的設定，以 `dimension_names` 取維度名稱交給 `expected_dimensions`，呼叫端不傳；沒有快照時不多這一次查詢）和 `service/history_writer.py` 的 `record_history`，由 `service/__init__.py` 匯出；`HistoryRepository` 不從 `repository/__init__.py` 匯出。先寫失敗的測試：
+- [x] 4.1 新增 `repository/history.py` 寫入要用的部分（`lock_units`、`last_event_nos` 與新增）（讀名額時一併讀操作者成員身分的角色；有快照時自己讀那次執行凍結的設定，以 `dimension_names` 取維度名稱交給 `expected_dimensions`，呼叫端不傳；沒有快照時不多這一次查詢）和 `service/history_writer.py` 的 `record_history`，由 `service/__init__.py` 匯出；`HistoryRepository` 不從 `repository/__init__.py` 匯出。先寫失敗的測試：
   - `backend/tests/unit/task/test_history_write_checks.py`：spec「動作只有八種而且要符合任務角色」「答案有變就一定留快照」（含改過答案的無法裁決，D6）「快照只能是作答」「理由一定寫入且輸出類型照動作填」「每一次動作都記起算時間且耗時只在第一筆」的每一種拒絕，含例外收尾與已排除沒有輸出類型；「採用沒填理由的無法判定時成立」「逐項採用後什麼都不剩時成立」「標記員送出無法判定卻沒有理由時拒絕」與「標記員送出空的清單時拒絕」；快照的正確作答讀案例檔
   - `backend/tests/integration/task/test_history_writer.py`：「一次送出的多筆事件一起成立或一起退回」「改過再送是第二筆已送出」的兩筆事件、順序與快照、「量不到時是未知而不是推估值」存成只有起算時間、「單位不屬於這個任務時拒絕」「成員身分和角色不符時拒絕」（原因是 `actor_role`）、R1 的兩例寫入後讀回相同、「評分的快照缺維度時拒絕」以真的凍結設定驗（同時是 spec `annotation-answer-format`「單一爭議項的定案值」裡快照被拒絕的那一半）、有快照才多一次讀設定的查詢、耗時只在第一筆、來源放進動作對應的欄位、登入紀錄不確定時是空的、錯誤與日誌不含標記字串
   - `backend/tests/integration/task/test_history_writer_race.py`：「同時寫同一個單位時順序不重複」，PostgreSQL 用兩條真的連線

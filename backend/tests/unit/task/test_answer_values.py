@@ -172,8 +172,9 @@ def test_none_of_the_four_conditions_has_a_default() -> None:
 
 def _config(*outputs: tuple[str, dict[str, Any]]) -> dict[str, Any]:
     return {
-        "input_type": "text",
-        "outputs": [{"type": key, "config": config} for key, config in outputs],
+        "input_type": "single",
+        "outputs": [key for key, _ in outputs],
+        "output_configs": dict(outputs),
     }
 
 
@@ -196,6 +197,14 @@ def test_the_dimension_names_come_from_the_settings_in_their_order() -> None:
 
 def test_settings_without_any_dimension_have_no_names() -> None:
     assert dimension_names(_config(("free_text", {"max_length": 10}))) == {}
+
+
+def test_a_scoring_output_that_is_not_filled_in_has_no_name_but_is_known() -> None:
+    """An answer to it is then refused because of its dimensions, not as a mistake."""
+    assert dimension_names({"outputs": ["single_dimension", "multi_dimension"]}) == {
+        "single_dimension": (),
+        "multi_dimension": (),
+    }
 
 
 def test_the_names_follow_the_declared_fields_and_not_the_output_type() -> None:
