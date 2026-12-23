@@ -16,7 +16,7 @@ from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_settings_rules import OutputSettingsEntry, is_number
 from app.modules.task.output_types import OutputTypeCatalog
 
-__all__ = ["AnswerRules", "AnsweredOutput", "OutputRules", "answer_rules"]
+__all__ = ["AnswerRules", "AnsweredOutput", "OutputRules", "answer_rules", "published_rules"]
 
 
 class AnsweredOutput(Protocol):
@@ -148,6 +148,32 @@ def _limit(output: AnsweredOutput, setting: str | None) -> float:
     return value if is_number(value) and value > 0 else 0
 
 
+def _selection_setting(entry: OutputSettingsEntry) -> str | None:
+    """Return the field with the most labels one answer may have."""
+    return None if entry.prefill is None else entry.prefill.selection_limit
+
+
+def published_rules(entry: OutputSettingsEntry, answer: AnswerFormat) -> dict[str, object]:
+    """Return what the browser needs to judge an answer as ``answer_rules`` does.
+
+    An output type may have two fields of the same kind, and only the registered one is right;
+    so the browser is told its key and never picks one by its kind. These are the
+    ``answer_rules`` of the catalog and the field ``answer_rules`` takes the most labels from.
+
+    Args:
+        entry: The declaration of an output type.
+        answer: Its registered format.
+    """
+    return {
+        "max_paths": answer.max_paths,
+        "positions_required": answer.positions_required,
+        "overlap_setting": answer.overlap_setting,
+        "label_setting": answer.label_setting,
+        "length_setting": answer.length_setting,
+        "selection_setting": _selection_setting(entry),
+    }
+
+
 def answer_rules(
     outputs: Sequence[AnsweredOutput], types: OutputTypeCatalog, settings: OutputSettingsCatalog
 ) -> AnswerRules:
@@ -167,9 +193,7 @@ def answer_rules(
             allows_bypass=output.allows_bypass,
             follows=None if entry.entity_source is None else entry.entity_source.output_type,
             options=_options(output, answer.label_setting),
-            most_entries=_limit(
-                output, None if entry.prefill is None else entry.prefill.selection_limit
-            ),
+            most_entries=_limit(output, _selection_setting(entry)),
             ranges=_ranges(output),
             longest=_limit(output, answer.length_setting),
             may_overlap=answer.overlap_setting is not None

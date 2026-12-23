@@ -3,7 +3,8 @@
 Every answer is one ``read_snapshot``, in which the task and the role are looked up again, so
 nobody gets half an answer after losing the role. All of it is about the caller's own share of
 the latest run; an item outside it is not found, or replaced by the first one in the frame, and
-neither says why. Which columns of an item can be told is decided by ``ItemTextReader`` alone.
+neither says why. Only a question has an answer with it, the caller's own (``own_answer``).
+Which columns of an item can be told is decided by ``ItemTextReader`` alone.
 Nothing here knows how many items a stage has, who else works on it or that a test set exists
 (Hard Rule 6), and nothing records that an item was opened: the page also asks for the next one.
 """
@@ -22,6 +23,7 @@ from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.core.schemas import PaginatedResponse
+from app.modules.task.answer_settings import published_rules
 from app.modules.task.item_fields import item_fields
 from app.modules.task.item_summary import ItemSummary
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
@@ -34,6 +36,7 @@ from app.modules.task.repository import (
     ShareItemRow,
 )
 from app.modules.task.schemas import (
+    AnnotationWorkspaceAnswerRulesData,
     AnnotationWorkspaceCurrentItemData,
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
@@ -56,6 +59,7 @@ from app.modules.task.service.item_texts import (
     StoredPrefillError,
     prefills_of,
 )
+from app.modules.task.service.own_answer import OwnAnswer, answer_data, own_answer
 from app.modules.task.work_states import RunType
 from app.modules.task.workspace_settings import (
     WorkspaceCatalog,
@@ -80,7 +84,9 @@ def _as_id(value: str) -> uuid.UUID | None:
         return None
 
 
-def _question(item_id: uuid.UUID, content: AnsweringContent) -> AnnotationWorkspaceItemContentData:
+def _question(
+    item_id: uuid.UUID, content: AnsweringContent, answer: OwnAnswer
+) -> AnnotationWorkspaceItemContentData:
     """Turn what was read of an item into the response; it takes a while for a large one."""
     return AnnotationWorkspaceItemContentData(
         dataset_item_id=item_id,
@@ -97,6 +103,7 @@ def _question(item_id: uuid.UUID, content: AnsweringContent) -> AnnotationWorksp
             )
             for each in prefills_of(content)
         ],
+        answer=answer_data(answer),
     )
 
 
@@ -214,7 +221,7 @@ class AnnotationWorkspaceService:
     async def item(
         self, grant: AccessGrant, run_type: RunType, item_id: str
     ) -> AnnotationWorkspaceItemContentData:
-        """Return one question of the caller's own share, whole.
+        """Return one question of the caller's own share, whole, with the caller's own answer.
 
         Args:
             grant: The grant of an annotator.
@@ -234,8 +241,13 @@ class AnnotationWorkspaceService:
             run_id = row.run_id(run_type)
             if wanted is None or run_id is None:
                 raise NotFoundError
-            if not await self._shares.holds(ShareKey(row.membership_id, run_id), wanted):
+            share = ShareKey(row.membership_id, run_id)
+            slot_id = await self._shares.slot_of(share, wanted)
+            if slot_id is None:
                 raise NotFoundError
+            answer = await own_answer(
+                self._db, row.task_id, grant.principal.user_id, share, slot_id
+            )
             config = frozen_settings(row)
             is_complete = workspace_outputs(config, self._catalog).problem is None
             content = await self._texts.answering(
@@ -245,7 +257,7 @@ class AnnotationWorkspaceService:
                 self._catalog.declarations() if is_complete else {},
             )
         try:
-            return await asyncio.to_thread(_question, wanted, content)
+            return await asyncio.to_thread(_question, wanted, content, answer)
         except StoredPrefillError:
             _log.error(
                 "stored content differs from its import: task=%s datasetVersion=%s",
@@ -298,6 +310,9 @@ class AnnotationWorkspaceService:
                 for field in entry.fields
             ],
             settings=dict(output.settings),
+            answer_rules=AnnotationWorkspaceAnswerRulesData.model_validate(
+                published_rules(entry, self._catalog.types.answer_format(entry.key))
+            ),
         )
 
     async def _current(

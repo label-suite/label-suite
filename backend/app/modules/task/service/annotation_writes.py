@@ -226,7 +226,7 @@ class AnnotationWriteService:
             run_id = row.run_id(run_type)
             if run_id is None:
                 raise NotFoundError
-            if not await self._shares.holds(ShareKey(row.membership_id, run_id), wanted):
+            if await self._shares.slot_of(ShareKey(row.membership_id, run_id), wanted) is None:
                 raise NotFoundError
             config = frozen_settings(row)
             return _Question(

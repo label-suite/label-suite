@@ -79,7 +79,7 @@ classDiagram
   }
   class TaskMembershipRepository {
     <<repository，既有，修改>>
-    +other_roles(task_id UUID, user_id UUID, *, lock bool) list~OtherRole~
+    +other_roles(task_id UUID, user_id UUID, *, for_update bool) list~OtherRole~
   }
   class OtherRole {
     <<value object，新增>>
@@ -306,7 +306,7 @@ classDiagram
 | 標籤的選項在哪一個欄位 | 第 6 步 | 單選、多選、兩種範圍；關係是選填的那一份 |
 | 字數上限在哪一個欄位   | 第 8 步 | 自由文本                                 |
 
-最多可選與分數範圍不必另外登錄：前者在清單已有的 `prefill.selectionLimit`，後者在宣告為 `dimension`、`dimension_list` 的欄位，讀法和 #774 的 `dimension_names` 相同。載入時檢查欄位真的存在，寫錯服務起不來。測試用一種虛構的輸出類型走完存草稿、被擋、送出；另有掃描禁止這幾個檔案出現任何輸出類型的鍵（沿用 #778 的 `test_answering_no_type_names.py`，把檔案加進去）。
+最多可選與分數範圍不必另外登錄：前者在清單已有的 `prefill.selectionLimit`，後者在宣告為 `dimension`、`dimension_list` 的欄位，讀法和 #774 的 `dimension_names` 相同。載入時檢查欄位真的存在，寫錯服務起不來。外框把同一份登錄給瀏覽器（`answerRules`，由 `published_rules` 從 `AnswerFormat` 取得），瀏覽器不得以「第一個這種欄位」去猜；案例檔有三種虛構的輸出類型，同一種欄位各有兩個。測試用一種虛構的輸出類型走完存草稿、被擋、送出；另有掃描禁止這幾個檔案出現任何輸出類型的鍵（沿用 #778 的 `test_answering_no_type_names.py`，把檔案加進去）。
 
 ### 大小
 
@@ -536,7 +536,7 @@ sequenceDiagram
   DB-->>Client: 200：changeableAfterSubmission 是 false
   Client->>S: 送出或存草稿
   S->>Repo: touch_membership
-  S->>M: other_roles(lock)
+  S->>M: other_roles(for_update)
   M->>DB: SELECT 狀態、updated_at … FOR NO KEY UPDATE
   S->>S: now = clock()
   S->>Repo: lock_slot、current_record：已送出

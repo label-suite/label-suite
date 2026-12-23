@@ -39,6 +39,7 @@ from app.modules.task.models import (
 )
 from tests.factories.accounts import add_user
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership, add_task
+from tests.support.annotation_work import made_up
 from tests.support.frozen_settings import default_fragments
 from tests.support.large_contents import (
     LINKS,
@@ -64,7 +65,7 @@ _DIGEST = "0" * 64
 _CHUNK = 10_000
 _EVERY = 100
 """How many items there are to each one of a share of its own."""
-_ANSWER = {"outputs": [{"value": "made up " * 70}]}
+_ANSWER = made_up("made up " * 70)
 """An answer of about 600 bytes, so that a read that touches it shows."""
 
 

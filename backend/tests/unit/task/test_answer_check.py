@@ -21,7 +21,7 @@ from app.modules.task.answer_check import (
     SentOutput,
     check_answer,
 )
-from app.modules.task.answer_settings import AnswerRules, answer_rules
+from app.modules.task.answer_settings import AnswerRules, answer_rules, published_rules
 from app.modules.task.answer_values import AnswerProblemCode
 from app.modules.task.output_settings import (
     OUTPUT_SETTINGS_CATALOG,
@@ -31,6 +31,7 @@ from app.modules.task.output_settings import (
 from app.modules.task.output_types import CATALOG_FILE, OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.workspace_settings import WorkspaceCatalog, workspace_outputs
+from tests.support.output_entries import ANSWER_FORMATS
 
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parents[2] / "contracts" / "answer_check_cases.json").read_text("utf-8")
@@ -98,6 +99,70 @@ def test_every_answer_of_the_shared_list(case: dict[str, Any], action: str) -> N
     assert case["outputs"] == before
     if not checked.errors:
         assert checked.payload == _stored(case.get("stored", case["outputs"]))
+
+
+def _snake(name: str) -> str:
+    return "".join(f"_{letter.lower()}" if letter.isupper() else letter for letter in name)
+
+
+def _made_up() -> WorkspaceCatalog:
+    """Return the shipped catalog with the made-up output types of the shared list."""
+    types = json.loads(CATALOG_FILE.read_text("utf-8"))
+    settings = json.loads(OUTPUT_SETTINGS_FILE.read_text("utf-8"))
+    by_kind = {
+        field["kind"]: field for each in settings["outputTypes"] for field in each["fields"]
+    } | {field["kind"]: field for field in settings["commonFields"]}
+    for number, (key, made) in enumerate(CASES["madeUpTypes"].items()):
+        rules = {_snake(name): value for name, value in made["answerRules"].items()}
+        selection = rules.pop("selection_setting")
+        [entry] = [copy.deepcopy(each) for each in types if each["key"] == made["like"]]
+        taken = ANSWER_FORMATS[entry["presentation"]].keys()
+        assert {name for name, value in rules.items() if value} <= taken
+        types.append(entry | {"key": key, "answer_rules": {name: rules[name] for name in taken}})
+        [declared] = [
+            copy.deepcopy(each) for each in settings["outputTypes"] if each["key"] == made["like"]
+        ]
+        declared["prefill"] |= {"seeds": None, "selectionLimit": selection}
+        fields = [
+            copy.deepcopy(by_kind[field["kind"]]) | {"key": field["key"]}
+            for field in made["fields"]
+        ]
+        more = {"key": key, "fields": fields, "template": None, "previewOrder": 900 + number}
+        settings["outputTypes"].append(declared | more)
+    known = OutputTypeCatalog.from_entries(types)
+    return WorkspaceCatalog(known, OutputSettingsCatalog.from_data(settings, known))
+
+
+@pytest.mark.parametrize("action", ["draft", "submission"])
+@pytest.mark.parametrize(
+    "case", [pytest.param(each, id=each["name"]) for each in CASES["madeUpCases"]]
+)
+def test_only_the_registered_one_of_two_fields_of_a_kind_counts(
+    case: dict[str, Any], action: str
+) -> None:
+    rules = _rules(CASES["tasks"][case["task"]], _made_up())
+
+    checked = check_answer(
+        _sent(case["outputs"]), rules, _item(CASES["items"][case["item"]]), draft=action == "draft"
+    )
+
+    assert _faults(checked) == sorted((e["field"], e["code"]) for e in case["errors"][action])
+    assert "CANARY-" not in repr(checked)
+
+
+def test_the_browser_is_given_what_the_check_uses() -> None:
+    """The made-up types are written as the workspace's frame gives them."""
+    catalog = _made_up()
+
+    told = {
+        key: published_rules(catalog.settings.declaration(key), catalog.types.answer_format(key))
+        for key in CASES["madeUpTypes"]
+    }
+
+    assert told == {
+        key: {_snake(name): value for name, value in made["answerRules"].items()}
+        for key, made in CASES["madeUpTypes"].items()
+    }
 
 
 def test_nothing_of_an_answer_is_in_an_error_or_its_text() -> None:

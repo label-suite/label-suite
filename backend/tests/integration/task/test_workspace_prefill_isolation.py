@@ -36,7 +36,12 @@ from tests.support.annotation_prefills import (
 from tests.support.annotation_workspace import FRAME, QUEUE, Workspace, part_path
 from tests.support.annotation_world import RECORDS, SPARE, World, annotation_world
 from tests.support.frozen_settings import default_fragments
-from tests.support.workspace_answers import Answers, plain, workspace_answers
+from tests.support.workspace_answers import (
+    Answers,
+    plain,
+    without_other_roles,
+    workspace_answers,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -124,7 +129,8 @@ async def test_datasets_that_differ_in_what_is_protected_read_alike(
         tests = await world.test_items()
 
     assert told == usual
-    assert told["leader who annotates"] == told["annotator"]
+    leader, annotator = (without_other_roles(told[person]) for person in ANNOTATORS[::-1])
+    assert leader == annotator
     assert 0 < len(tests & set(prefills)) < len(prefills) == RECORDS
     assert [{each["outputType"] for each in found} for found in prefills.values()] == [
         wanted
@@ -271,7 +277,8 @@ async def _read(app: FastAPI, db: AsyncSession, mine: Workspace, item: object) -
         response = await mine.ask(f"{QUEUE}/{item}")
     assert response.status_code == 200, response.text
     body, envelope = response.content, response.json()
-    for value in (str(item), envelope["timestamp"], envelope["traceId"]):
+    revision = envelope["data"]["answer"]["revision"]
+    for value in (str(item), envelope["timestamp"], envelope["traceId"], revision):
         body = body.replace(value.encode(), b"-" * len(value))
     connection = await db.connection()
     rows = []
@@ -367,4 +374,9 @@ async def test_a_column_without_a_role_and_protected_ones_are_nowhere(
     logged = log.getvalue() + "\n".join(f"{r.getMessage()} {r.args}" for r in caplog.records)
     for text in (told, logged, repr(sent)):
         assert "CANARY" not in text
-    assert set(responses[1].json()["data"]) == {"datasetItemId", "fields", "prefills"}
+    assert set(responses[1].json()["data"]) == {
+        "datasetItemId",
+        "fields",
+        "prefills",
+        "answer",
+    }

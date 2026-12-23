@@ -232,22 +232,25 @@ class AnnotatorShareRepository:
         )
         return found.scalar_one()
 
-    async def holds(self, share: ShareKey, item_id: uuid.UUID) -> bool:
-        """Return whether an item is in the share now, in one ``SELECT``.
+    async def slot_of(self, share: ShareKey, item_id: uuid.UUID) -> uuid.UUID | None:
+        """Return the slot of an item that is in the share now, in one ``SELECT``.
 
         It reads the slots of that item alone, however large the share is.
+
+        Returns:
+            The slot, or ``None`` when the item is not in the share; why is not told.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         slot = TaskAnnotationAssignment
-        found = await self._session.scalar(
+        return await self._session.scalar(
             select(slot.id)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
             .where(*_of([share]), slot.dataset_item_id == item_id)
+            .order_by(slot.slot_no)
             .limit(1)
         )
-        return found is not None
 
     async def next_unsubmitted(self, share: ShareKey, after_item: uuid.UUID) -> uuid.UUID | None:
         """Return the next item of a share that is not submitted, in list order.

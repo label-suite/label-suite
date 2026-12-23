@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.modules.dataset.models import DatasetVersion
+from app.modules.task.answer_revision import decode
 from app.modules.task.models import Task
 from tests.factories.datasets import source_file
 from tests.integration.dataset_rows import DIGEST, WHEN
@@ -100,7 +101,16 @@ async def test_a_question_has_its_inputs_and_references_in_full(
 
     response = await mine.ask(f"{QUEUE}/{item}")
 
-    assert response.json()["data"] == {
+    data = response.json()["data"]
+    answer = data.pop("answer")
+    assert decode(answer.pop("revision")).record_id is None
+    assert answer == {
+        "status": "pending",
+        "savedAt": None,
+        "outputs": None,
+        "changeableAfterSubmission": True,
+    }
+    assert data == {
         "datasetItemId": str(item),
         "fields": [
             {"name": "review", "role": "input", "format": "text", "text": text},

@@ -118,11 +118,13 @@ async def get_annotation_workspace_item(
     service: Workspace,
     run_type: RunTypeQuery,
 ) -> ApiResponse[AnnotationWorkspaceItemContentData]:
-    """Return one of the caller's own items in full, with what its answers start with.
+    """Return one of the caller's own items in full, with the caller's own answer to it.
 
     Every item of a run has the same inputs and references in the same order, as text; one
     without a value is empty. The prefills are the dataset's own values and are for the same
-    output types in every item of a run; nothing says why an output type has none. An
+    output types in every item of a run; nothing says why an output type has none. The answer is
+    what the caller wrote last, as it is stored, with the revision the next write has to send;
+    before the first one it has no content but a revision. An
     item that is not the caller's own in this stage and a task that cannot be seen are both
     reported as not found.
     """

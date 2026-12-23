@@ -228,7 +228,7 @@ class TaskMembershipRepository:
         )
 
     async def other_roles(
-        self, task_id: uuid.UUID, user_id: uuid.UUID, *, lock: bool
+        self, task_id: uuid.UUID, user_id: uuid.UUID, *, for_update: bool
     ) -> list[OtherRole]:
         """Return the reviewer and project-leader roles the account has or had in the task.
 
@@ -237,7 +237,7 @@ class TaskMembershipRepository:
         Args:
             task_id: The task.
             user_id: The account.
-            lock: Whether to lock the rows until the transaction ends, in the order of their
+            for_update: Whether to lock the rows until the transaction ends, in the order of their
                 ids. The lock is ``FOR NO KEY UPDATE``: it holds back whoever disables or
                 removes a role, but not new rows whose foreign key points at the member. What
                 is returned is then what they hold once locked. SQLite has no row locks; there
@@ -256,7 +256,7 @@ class TaskMembershipRepository:
             )
             .order_by(TaskMembership.id)
         )
-        if lock:
+        if for_update:
             statement = statement.with_for_update(key_share=True)
         rows = await self._session.execute(statement)
         return [OtherRole(status, changed_at) for status, changed_at in rows]

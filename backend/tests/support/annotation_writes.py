@@ -43,6 +43,7 @@ __all__ = [
     "Action",
     "Desk",
     "add_desk",
+    "add_second_slot",
     "label",
     "output",
     "put",
@@ -215,6 +216,22 @@ async def add_desk(
         await set_config(db, mine.task.id, **config)
     run = await add_trial_round(db, mine.task.id, holders=[mine.member] * len(texts))
     return Desk(mine, run, db)
+
+
+async def add_second_slot(db: AsyncSession, slot_id: uuid.UUID, holder: uuid.UUID) -> uuid.UUID:
+    """Give the item of a slot to somebody else as well, and commit."""
+    first = await db.get_one(TaskAnnotationAssignment, slot_id)
+    slot = TaskAnnotationAssignment(
+        id=uuid.uuid4(),
+        task_id=first.task_id,
+        task_run_id=first.task_run_id,
+        dataset_item_id=first.dataset_item_id,
+        slot_no=2,
+        assignee_membership_id=holder,
+    )
+    db.add(slot)
+    await db.commit()
+    return slot.id
 
 
 async def stored(db: AsyncSession) -> list[list[tuple[Any, ...]]]:

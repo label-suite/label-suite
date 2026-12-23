@@ -148,7 +148,7 @@ async def test_the_other_roles_are_those_of_this_account_in_this_task(
     await add_membership(account_db, task_id=task.id, user_id=ben.id, task_role="reviewer")
     await add_membership(account_db, task_id=other_task.id, user_id=ann.id, task_role="reviewer")
 
-    found = await TaskMembershipRepository(account_db).other_roles(task.id, ann.id, lock=lock)
+    found = await TaskMembershipRepository(account_db).other_roles(task.id, ann.id, for_update=lock)
 
     assert found == [
         OtherRole(each.membership_status, each.updated_at)
@@ -167,7 +167,10 @@ async def test_an_invitation_is_no_other_role(account_db: AsyncSession) -> None:
         membership_status="invited",
     )
 
-    assert await TaskMembershipRepository(account_db).other_roles(task.id, ann.id, lock=False) == []
+    assert (
+        await TaskMembershipRepository(account_db).other_roles(task.id, ann.id, for_update=False)
+        == []
+    )
 
 
 async def test_a_locked_role_is_read_as_it_is_after_the_wait(
@@ -189,7 +192,9 @@ async def test_a_locked_role_is_read_as_it_is_after_the_wait(
             await AnnotationWriteRepository(session).touch_membership(
                 task_id, user_id, "annotator", AT
             )
-            return await TaskMembershipRepository(session).other_roles(task_id, user_id, lock=True)
+            return await TaskMembershipRepository(session).other_roles(
+                task_id, user_id, for_update=True
+            )
 
     async with held_task(migrated_engine, disabling):
         reading = asyncio.create_task(read())

@@ -1,14 +1,15 @@
 # API Contract
 
-兩個新的寫入，一個既有的讀取多一個欄位，沒有 BREAKING。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。路徑、`runType`、授權順序與 #1279、#778 的讀取相同，這裡只寫不同的地方。
+兩個新的寫入，兩個既有的讀取各多一個欄位，沒有 BREAKING。設計與理由見 `system-design.md`，畫面見 `ui-design.md`。路徑、`runType`、授權順序與 #1279、#778 的讀取相同，這裡只寫不同的地方。
 
 ## 端點總覽
 
-| Method | Path                                                                                                                | operationId                  | 模組（tag） | 角色                   | 異動        |
-| :----- | :------------------------------------------------------------------------------------------------------------------ | :--------------------------- | :---------- | :--------------------- | :---------- |
-| PUT    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-draft`      | `updateAnnotationDraft`      | `task`      | 標記員，那一筆是自己的 | 新增        |
-| PUT    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-submission` | `updateAnnotationSubmission` | `task`      | 同上                   | 新增        |
-| GET    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}`                       | `getAnnotationWorkspaceItem` | `task`      | 同上                   | 多 `answer` |
+| Method | Path                                                                                                                | operationId                  | 模組（tag） | 角色                   | 異動                           |
+| :----- | :------------------------------------------------------------------------------------------------------------------ | :--------------------------- | :---------- | :--------------------- | :----------------------------- |
+| PUT    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-draft`      | `updateAnnotationDraft`      | `task`      | 標記員，那一筆是自己的 | 新增                           |
+| PUT    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-submission` | `updateAnnotationSubmission` | `task`      | 同上                   | 新增                           |
+| GET    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace`                                             | `getAnnotationWorkspace`     | `task`      | 同上                   | 多 `outputTypes[].answerRules` |
+| GET    | `/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}`                       | `getAnnotationWorkspaceItem` | `task`      | 同上                   | 多 `answer`                    |
 
 ## 常駐文件異動
 
@@ -151,6 +152,39 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 ### 錯誤
 
 [§錯誤](#錯誤-2)。
+
+## getAnnotationWorkspace
+
+- **Method / Path**：`GET …/annotation-workspace`
+- **模組（tag）**：`task`
+- **角色**：不變
+
+### Request
+
+不變。
+
+### Response
+
+`outputTypes[]` 的每一項多 `answerRules`，其他不變。平台檢查作答用的是登錄的欄位，不是「第一個這種欄位」；瀏覽器照同樣的登錄判斷，兩邊才會一致。六個都一定有：
+
+| 欄位                | 型別    | nullable | 說明                                                          |
+| :------------------ | :------ | :------- | :------------------------------------------------------------ |
+| `maxPaths`          | integer | 是       | 最多幾個標籤。`null`：由 `selectionSetting` 決定，或不限      |
+| `positionsRequired` | boolean | 否       | 圈選的每一筆是不是一定要有位置                                |
+| `overlapSetting`    | string  | 是       | 哪一個設定說範圍能不能相交。`null`：一律不能                  |
+| `labelSetting`      | string  | 是       | 標籤或關係類型的選項在哪一個設定。`null`：沒有選項，也就不收  |
+| `lengthSetting`     | string  | 是       | 字數上限在哪一個設定。`null`：不限                            |
+| `selectionSetting`  | string  | 是       | 最多可選幾個在哪一個設定；值是 0 就不限。`null`：沒有這個設定 |
+
+`*Setting` 的值都是同一項 `fields[].key` 的一個。評分的維度與範圍不必另外指明：宣告為 `dimension`、`dimension_list` 的欄位全部都算。
+
+### 欄位遮蔽
+
+不變；登錄的內容和任務、資料集與答案無關。測試集答案隔離：無。
+
+### 錯誤
+
+不變。
 
 ## getAnnotationWorkspaceItem
 

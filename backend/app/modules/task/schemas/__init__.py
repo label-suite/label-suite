@@ -30,6 +30,7 @@ from app.modules.task.schemas.annotation_prefills import (
     AnnotationWorkspacePrefillData,
 )
 from app.modules.task.schemas.annotation_workspace import (
+    AnnotationWorkspaceAnswerRulesData,
     AnnotationWorkspaceCurrentItemData,
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
@@ -244,6 +245,7 @@ __all__ = [
     "AnnotationTaskData",
     "AnnotationTaskOptionData",
     "AnnotationWorkStatsData",
+    "AnnotationWorkspaceAnswerRulesData",
     "AnnotationWorkspaceCurrentItemData",
     "AnnotationWorkspaceData",
     "AnnotationWorkspaceItemContentData",

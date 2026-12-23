@@ -6,7 +6,9 @@ Rule 6; spec backend-code-boundaries "標記清單的讀取碰不到作答與整
 pages and follows every import inside the task module, so a new helper is checked however it is
 called. None of these files may import what reads answers or counts a whole run, under its own
 module or through its package, nor name the column of the answers or take a whole record. The
-dataset module is reached through ``service/item_texts.py`` alone. The responses themselves are
+dataset module is reached through ``service/item_texts.py`` alone. One read may give out an answer:
+a question has the caller's own with it, which comes through ``service/own_answer.py`` alone, and
+the frame and the left column may not use that either. The responses themselves are
 held by the two schema tests of the pages and by the isolation tests.
 
 It follows import statements and does not claim to see an import made at run time or an object
@@ -33,6 +35,16 @@ ENTRIES = (
 
 DATASET_DOOR = "service/item_texts.py"
 """The one file that may import the dataset module."""
+
+ANSWER_DOOR = "service/own_answer.py"
+"""The one file that may read an answer, and only the caller's own."""
+
+BEHIND_THE_ANSWER_DOOR = frozenset({"service/annotation_work.py", "repository/annotation_work.py"})
+"""What reads the answer for it; whoever else imports these is found."""
+
+OWN_ANSWER = "own_answer"
+"""The reader behind that door, and the one method that may call it."""
+MAY_READ_ITS_OWN = ("service/annotation_workspace.py", "item")
 
 ANSWERS = frozenset(
     {
@@ -105,11 +117,26 @@ def _takes_a_whole_record(tree: ast.Module) -> bool:
     )
 
 
+def _uses_own_answer(path: str, tree: ast.Module) -> bool:
+    """Whether the caller's own answer is read elsewhere than with a question."""
+    file, method = MAY_READ_ITS_OWN
+    allowed: set[int] = set()
+    if path == file:
+        for node in ast.walk(tree):
+            is_method = isinstance(node, ast.AsyncFunctionDef) and node.name == method
+            if is_method or isinstance(node, ast.ImportFrom):
+                allowed |= {id(each) for each in ast.walk(node)}
+    return any(OWN_ANSWER in _said(node) for node in ast.walk(tree) if id(node) not in allowed)
+
+
 def problems(path: str, source: str) -> list[str]:
     """Return what the file ``path`` of the list reaches for although it must not."""
     tree = _parsed(source)
     said = {name for node in ast.walk(tree) for name in _said(node)}
-    found = [f"{path}: answers ({name})" for name in sorted(said & ANSWERS)]
+    allowed = {"answer_payload", "current_record"} if path == ANSWER_DOOR else set()
+    found = [f"{path}: answers ({name})" for name in sorted((said & ANSWERS) - allowed)]
+    if path != ANSWER_DOOR and _uses_own_answer(path, tree):
+        found.append(f"{path}: answers ({OWN_ANSWER})")
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
     if _takes_a_whole_record(tree):
         found.append(f"{path}: a whole {RECORD}")
@@ -186,6 +213,8 @@ def reachable(files: Mapping[str, str], entries: Collection[str] = ENTRIES) -> s
     while waiting:
         path = waiting.pop()
         fresh = _imported(path, files, None) - found
+        if path == ANSWER_DOOR:
+            fresh -= BEHIND_THE_ANSWER_DOOR
         found |= fresh
         waiting += fresh
     return found
@@ -222,6 +251,7 @@ def test_the_files_behind_the_pages_are_found() -> None:
         "router/common.py",
         "service/annotator_work.py",
         "service/item_texts.py",
+        "service/own_answer.py",
     }
 
 
@@ -315,6 +345,42 @@ def test_the_door_to_the_dataset_is_the_only_one() -> None:
     line = "import app.modules.dataset.service as dataset_service\n"
 
     assert problems(DATASET_DOOR, line) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [
+        (
+            "service/annotation_workspace.py",
+            "async def item(self): return select(AnnotationRecord.answer_payload)",
+        ),
+        ("service/annotation_workspace.py", "async def items(self): return await own_answer(db)"),
+        ("service/annotation_workspace.py", "async def open(self): return await own_answer(db)"),
+        (
+            "service/annotation_items.py",
+            "from app.modules.task.service.own_answer import own_answer",
+        ),
+        ("service/annotation_items.py", "from app.modules.task.service import own_answer as told"),
+        (ANSWER_DOOR, "rows = AnnotationWorkRepository(db)"),
+        (ANSWER_DOOR, "from app.modules.task.service.answer_access import open_answers"),
+    ],
+)
+def test_an_own_answer_is_read_in_one_place_only(path: str, line: str) -> None:
+    """Scenario: 讀自己的作答只有一處."""
+    source = (MODULE / path).read_text()
+
+    assert problems(path, source) == []
+    [told] = problems(path, f"{source}\n{line}\n")
+    assert told.startswith(f"{path}: answers")
+
+
+@pytest.mark.parametrize("behind", sorted(BEHIND_THE_ANSWER_DOOR))
+def test_what_is_behind_the_answer_door_is_found_by_any_other_way(behind: str) -> None:
+    files = _program()
+    module = behind.removesuffix(".py").replace("/", ".")
+    files["service/item_texts.py"] += f"\nfrom app.modules.task.{module} import anything\n"
+
+    assert any(each.startswith(f"{behind}: answers") for each in all_problems(files))
 
 
 def test_columns_and_the_join_are_allowed() -> None:

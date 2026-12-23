@@ -4,6 +4,7 @@
     "backend/tests/unit/task/test_answer_check.py runs every case; the browser's check reads the same file.",
     "tasks: the stored output types in order and the stored settings of each. items: the texts of the input fields; a place in a pair names one by its index.",
     "cases: outputs is the whole answer as the browser sends it. errors has everything that is wrong when it is saved as a draft and when it is submitted; their order means nothing. stored is there only when what is stored differs from what was sent.",
+    "madeUpTypes: output types nobody ships, each like a shipped one but for its fields and answerRules, which are written as getAnnotationWorkspace gives them. Several of their fields have the same kind, so only the registered one is right. madeUpCases: answers to them, in the form of cases.",
     "What only concerns the shape is in answer_value_cases.json and not repeated here.",
     "start and end count Unicode code points, and end is not included.",
     "All content is made up. A text that begins with CANARY- must not come back in any error."
@@ -378,6 +379,74 @@
         "relation_identification": {
           "relation_types": ["met", "lives_in"],
           "allow_bypass": false
+        }
+      }
+    },
+    "made-up labels": {
+      "outputs": ["made_up_labels"],
+      "settings": {
+        "made_up_labels": {
+          "hidden_options": [
+            {
+              "id": "CANARY-hidden",
+              "name": "Canary-Hidden",
+              "color": "#6366F1",
+              "children": []
+            }
+          ],
+          "options": [
+            {
+              "id": "day",
+              "name": "Day",
+              "color": "#6366F1",
+              "children": []
+            },
+            {
+              "id": "night",
+              "name": "Night",
+              "color": "#6366F1",
+              "children": []
+            }
+          ],
+          "hint_count": 5,
+          "most": 1,
+          "allow_bypass": true
+        }
+      }
+    },
+    "made-up marks": {
+      "outputs": ["made_up_marks"],
+      "settings": {
+        "made_up_marks": {
+          "old_entities": [
+            {
+              "name": "CANARY-old",
+              "color": "#6366F1"
+            }
+          ],
+          "entities": [
+            {
+              "name": "person",
+              "color": "#6366F1"
+            },
+            {
+              "name": "place",
+              "color": "#6366F1"
+            }
+          ],
+          "show_all": false,
+          "may_overlap": true,
+          "allow_bypass": true
+        }
+      }
+    },
+    "made-up text": {
+      "outputs": ["made_up_text"],
+      "settings": {
+        "made_up_text": {
+          "hint_length": 3,
+          "longest": 10,
+          "allow_bypass": true
         }
       }
     }
@@ -3383,6 +3452,316 @@
           {
             "field": "outputs.0.value.spans.1",
             "code": "unknown_option"
+          }
+        ]
+      }
+    }
+  ],
+  "madeUpTypes": {
+    "made_up_labels": {
+      "like": "multi_label",
+      "fields": [
+        {
+          "key": "hidden_options",
+          "kind": "label_tree"
+        },
+        {
+          "key": "options",
+          "kind": "label_tree"
+        },
+        {
+          "key": "hint_count",
+          "kind": "number"
+        },
+        {
+          "key": "most",
+          "kind": "number"
+        }
+      ],
+      "answerRules": {
+        "maxPaths": null,
+        "positionsRequired": false,
+        "overlapSetting": null,
+        "labelSetting": "options",
+        "lengthSetting": null,
+        "selectionSetting": "most"
+      }
+    },
+    "made_up_marks": {
+      "like": "entity_recognition",
+      "fields": [
+        {
+          "key": "old_entities",
+          "kind": "label_list"
+        },
+        {
+          "key": "entities",
+          "kind": "label_list"
+        },
+        {
+          "key": "show_all",
+          "kind": "boolean"
+        },
+        {
+          "key": "may_overlap",
+          "kind": "boolean"
+        }
+      ],
+      "answerRules": {
+        "maxPaths": null,
+        "positionsRequired": true,
+        "overlapSetting": "may_overlap",
+        "labelSetting": "entities",
+        "lengthSetting": null,
+        "selectionSetting": null
+      }
+    },
+    "made_up_text": {
+      "like": "free_text",
+      "fields": [
+        {
+          "key": "hint_length",
+          "kind": "number"
+        },
+        {
+          "key": "longest",
+          "kind": "number"
+        }
+      ],
+      "answerRules": {
+        "maxPaths": null,
+        "positionsRequired": false,
+        "overlapSetting": null,
+        "labelSetting": null,
+        "lengthSetting": "longest",
+        "selectionSetting": null
+      }
+    }
+  },
+  "madeUpCases": [
+    {
+      "name": "made-up labels: one of the registered field",
+      "task": "made-up labels",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "made-up labels: one of the other field",
+      "task": "made-up labels",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["CANARY-hidden"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up labels: more than the registered most",
+      "task": "made-up labels",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"], ["night"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "too_many"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "too_many"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up marks: they overlap where the registered switch is on",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "place",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "made-up marks: a label of the other field",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "CANARY-old",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up marks: a place is required",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up text: longer than the other number",
+      "task": "made-up text",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_text",
+          "value": {
+            "text": "1234567890"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "made-up text: longer than the registered number",
+      "task": "made-up text",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_text",
+          "value": {
+            "text": "12345678901"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "too_long"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "too_long"
           }
         ]
       }
