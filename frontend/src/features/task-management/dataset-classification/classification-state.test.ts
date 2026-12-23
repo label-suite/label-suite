@@ -35,7 +35,7 @@ describe("classifying columns", () => {
     expect(file.review).toEqual({ outcome: null, basis: "", evidence: null });
   });
 
-  it("[03-02-S237] 欄名像答案也照宣告處理: gold_label made public stays public", () => {
+  it("欄名像答案也照宣告處理: gold_label made public stays public", () => {
     const state = setColumnKind(BLANK_CLASSIFICATION, "a", "gold_label", "public");
 
     expect([...fileClassification(state, "a").kinds]).toEqual([["gold_label", "public"]]);
@@ -86,14 +86,16 @@ describe("several files", () => {
     expect(fileClassification(after, "b").review).toEqual(fileClassification(state, "b").review);
   });
 
-  it("[03-02-S248] 追加檔案不影響已完成的: the new file is blank, the first unchanged", () => {
+  it("追加檔案不影響已完成的: filling in the new file leaves the finished one as it was", () => {
     const state = reviewed(classified(BLANK_CLASSIFICATION, "a", ALL), "a");
 
-    expect(fileClassification(state, "b").kinds.size).toBe(0);
-    expect(fileClassification(state, "a").kinds.size).toBe(3);
+    const after = reviewed(classified(state, "b", { text: "public" }), "b");
+
+    expect(fileClassification(after, "a")).toEqual(fileClassification(state, "a"));
+    expect(fileClassification(after, "b").kinds.size).toBe(1);
   });
 
-  it("[03-02-S249] 重新上傳同一個檔案要重做: a removed file takes everything with it", () => {
+  it("重新上傳同一個檔案要重做: a removed file takes everything with it", () => {
     const evidence = { id: "e", file: new File(["x"], "a.pdf"), kind: "pdf" as const };
     const state = setReviewEvidence(
       reviewed(classified(BLANK_CLASSIFICATION, "a", ALL), "a"),
@@ -107,7 +109,7 @@ describe("several files", () => {
     expect(fileClassification(after, "b").kinds.size).toBe(3);
   });
 
-  it("[03-02-S250] 換資料列來源會清空分類: every file starts over and the note shows until a choice", () => {
+  it("換資料列來源會清空分類: every file starts over and the note shows until a choice", () => {
     const state = reviewed(classified(BLANK_CLASSIFICATION, "a", ALL), "a");
 
     const cleared = clearForNewSource(state);

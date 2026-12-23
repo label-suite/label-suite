@@ -78,10 +78,6 @@ describe("CreateTaskError", () => {
     ],
     ["permissionDenied", "無權限建立任務"],
     ["tooLarge", "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"],
-    [
-      "accountMismatch",
-      "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
-    ],
   ] as const)("%s reads its sentence as a focused alert", (kind, sentence) => {
     render(<CreateTaskError kind={kind} problem={null} refusal={null} chosen={[]} />);
 

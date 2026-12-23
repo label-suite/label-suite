@@ -74,19 +74,22 @@ export async function followAnswers(context: BrowserContext, canary: string): Pr
           .finally(() => out.delete(id));
         return;
       }
-      try {
-        // A connection the backend closed while idle is not an answer: ask again.
-        const response = await route.fetch({ maxRetries: 2 });
-        answered.push({ path: pathname, body: (await response.body()).toString("utf8") });
-        await route.fulfill({ response });
-      } catch {
+      // A connection the backend closed while idle is not an answer: ask again.
+      const response = await route.fetch({ maxRetries: 2 }).catch(() => null);
+      if (response === null) {
         // The page was left before the answer came: nothing reached it. An
         // endpoint the journey counts on is then missing below. The route still
         // has to end: when only its fetch failed, `unrouteAll` waits for it for ever.
         await route.abort().catch(() => undefined);
-      } finally {
-        out.delete(id);
+      } else {
+        await response.body().then(
+          (body) => answered.push({ path: pathname, body: body.toString("utf8") }),
+          () => unread.push(pathname),
+        );
+        // The page may have been left meanwhile; the answer is on record either way.
+        await route.fulfill({ response }).catch(() => route.abort().catch(() => undefined));
       }
+      out.delete(id);
     },
   );
 

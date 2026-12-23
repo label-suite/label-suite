@@ -19,6 +19,7 @@ import {
   type DraftPersistenceDeps,
   type TabIdStorage,
 } from "./draft-persistence";
+import { clearContentOfOthers } from "./draft-autosave";
 import { endRestoreOfOthers } from "./draft-restore-run";
 
 const OBJECT_STORE = "drafts";
@@ -181,14 +182,14 @@ export function setDraftPersistence(persistence: DraftPersistence | null): void 
 
 /**
  * Deletes the saves of every account but `currentAccountId`, or every save
- * when nobody is signed in (design D3; Hard Rule 6). The content in memory is
- * left alone: a creation sent from it is refused for the other account. Only
- * a save still being put back for another account is ended and emptied. The
+ * when nobody is signed in (design D3; Hard Rule 6). The content in memory
+ * goes with them, as does a save still being put back for another account. The
  * app calls it as it opens, so a save an earlier clear could not delete goes
  * now, before anything is read.
  */
 export function purgeTaskNewSavedDrafts(currentAccountId: string | null): void {
   endRestoreOfOthers(currentAccountId);
+  clearContentOfOthers(currentAccountId);
   const persistence = getDraftPersistence();
   void (currentAccountId === null
     ? persistence.deleteAll()

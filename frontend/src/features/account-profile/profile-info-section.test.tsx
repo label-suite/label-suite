@@ -16,6 +16,7 @@ import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { isRecord } from "@/lib/type-guards";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
 import { heldVariables } from "@/test/mutation-variables";
 import {
@@ -187,6 +188,51 @@ describe("avatar drafts", () => {
         expect(field === "name" ? nameField() : contactField()).toHaveAccessibleDescription(
           /欄位不合規則/,
         );
+    },
+  );
+
+  it.each([
+    ["saved", () => HttpResponse.json(profileBody())],
+    ["refused", () => profileErrorResponse("PERMISSION_DENIED", 403)],
+  ])(
+    "an answer to an earlier session of the same account changes nothing (%s)",
+    async (_, answer) => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reached = 0;
+      server.use(
+        http.put(endpoint, async () => {
+          reached += 1;
+          await held;
+          return answer();
+        }),
+      );
+      const client = renderSection();
+      select(pngFile);
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(reached).toBe(1);
+      });
+      const cancel = vi.spyOn(client, "cancelQueries");
+      const write = vi.spyOn(client, "setQueryData");
+
+      // The account signs in again: its id is the same, its session is not.
+      act(() => {
+        endSession(client);
+      });
+      release();
+      await waitFor(() => {
+        expect(heldVariables(client)).toEqual([]);
+        expect(saveButton()).toBeEnabled();
+      });
+
+      expect(cancel).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(notices).toEqual([]);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByTestId("avatar-preview").querySelector("img")).toBeInTheDocument();
     },
   );
 

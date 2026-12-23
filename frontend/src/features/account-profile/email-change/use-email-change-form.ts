@@ -20,6 +20,7 @@ import type {
   PendingEmailChangeData,
 } from "@/api/generated/label-suite.schemas";
 import { emailAccepted } from "@/lib/email-policy";
+import { useUnsentContent } from "@/lib/unsent-content";
 
 import type { CurrentCredentialError } from "../use-password-form";
 
@@ -140,6 +141,20 @@ function requestOf(values: EmailChangeValues, hasPassword: boolean): EmailChange
   return hasPassword ? { newEmail, currentPassword: values.currentPassword } : { newEmail };
 }
 
+/** The request; it is not kept once it is answered, since it holds the typed password. */
+function useRequest({ newEmail, currentPassword }: EmailChangeValues) {
+  const unsent = useUnsentContent(newEmail !== "" || currentPassword !== "");
+  const mutation = useCreateEmailChange({
+    mutation: { gcTime: 0 },
+    request: { onSent: unsent.onSent },
+  });
+  const forget = () => {
+    unsent.onSettled();
+    mutation.reset();
+  };
+  return { mutation, forget };
+}
+
 /**
  * Holds the input state's fields and sends them.
  *
@@ -151,9 +166,8 @@ export function useEmailChangeForm(
   handlers: EmailChangeFormHandlers,
 ): EmailChangeFormControl {
   const queryClient = useQueryClient();
-  // Not kept once it is answered: the request holds the typed password.
-  const mutation = useCreateEmailChange({ mutation: { gcTime: 0 } });
   const [values, setValues] = useState<EmailChangeValues>(EMPTY);
+  const { mutation, forget } = useRequest(values);
   const [failure, setFailure] = useState<SubmitFailure>({});
   const sending = useRef(false);
   const newEmailRef = useRef<HTMLInputElement>(null);
@@ -208,7 +222,7 @@ export function useEmailChangeForm(
         onError,
         onSettled: () => {
           sending.current = false;
-          mutation.reset();
+          forget();
         },
       },
     );

@@ -188,6 +188,7 @@
   - 證據：S92、S382、S383、S384 與沒收到結果的每一列在 `basic-info-save.test.tsx`、`save-outcome.test.ts`；`task-dataset-replacement` 的斷線兩條、S382 一條見同一次 CI
 - [x] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
   - 證據：`use-publish-task`、`use-task-settings`、`basic-info-save` 80 則通過（先看到 6 則因為 15 秒而失敗）；另照 2026-12-23 的決定，三種發布等 300 秒、等待時按鈕維持忙碌、再按不送。完整的前端檢查由 #1344 的 CI 跑
+- [ ] 8.7 換了帳號就當作上一個帳號已經登出（D17；規格 #1379）：新增 `frontend/src/api/session-watch.ts`、`frontend/src/lib/account-change.ts`、`frontend/src/app/account-change.ts`、`account-boundary.tsx`、`frontend/src/lib/unsent-content.ts`，改 `mutator.ts`、`session-query.ts`、`app-root.tsx`、`TN/draft-autosave.ts`、`TN/create/use-create-task.ts`；拿掉「換了帳號時留在標記說明並說明」與它的句子。先寫失敗的 `frontend/src/app/account-change.test.tsx`：`[07-02-S87]`、`[07-02-S88]`、`[03-02-S279]`、`[03-03-S448]`，與 `session-watch.test.ts`。驗證：以上與「前端檢查」通過；`e2e/app-shell/account-change.spec.ts` 以兩個真的帳號走一次 [@frontend-developer]
 
 ## 9. 標記預覽與發布
 

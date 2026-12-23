@@ -67,18 +67,18 @@ describe("startTaskNewAutosave", () => {
     expect(owners()).toContain("account-a");
   });
 
-  it("另一個分頁換了帳號: A's content in memory is never saved for B, and B's reload is blank", async () => {
+  it("另一個分頁換了帳號: A's content is cleared and never saved for B, whose reload is blank", async () => {
     startTaskNewAutosave("account-a");
     setTaskName("A 的任務");
     await settle();
 
-    // Another tab signed in as B: this tab reads B, deletes A's saves, keeps memory (Q6).
-    startTaskNewAutosave("account-b");
+    // Another tab signed in as B: this tab reads B and lets go of what A had.
     purgeTaskNewSavedDrafts("account-b");
-    setTaskName("A 的任務，B 改過");
+    startTaskNewAutosave("account-b");
+    expect(getTaskNewDraft().taskName).toBe("");
     await settle();
 
-    expect(owners()).not.toContain("account-b");
+    expect(owners()).toEqual([]);
     expect(JSON.stringify([...database.entries.values()])).not.toContain("A 的任務");
     resetTaskNewDraft();
     await act(async () => {

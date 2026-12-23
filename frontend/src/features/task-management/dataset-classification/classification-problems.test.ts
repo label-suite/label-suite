@@ -78,7 +78,7 @@ describe("a file's columns", () => {
     expect(only(state).counts.answer).toBe(2);
   });
 
-  it("[03-02-S235] 回第一步改用途造成衝突: the kind is kept and the column is a conflict", () => {
+  it("回第一步改用途造成衝突: the kind is kept and the column is a conflict", () => {
     const result = check(DONE, rolesOf({ note: "evidence" }));
 
     expect(result.complete).toBe(false);
@@ -92,7 +92,7 @@ describe("a file's columns", () => {
     expect(result.files[0]?.counts.other).toBe(1);
   });
 
-  it("[03-02-S238] 切分只能有一欄: every split column says so", () => {
+  it("切分只能有一欄: every split column says so", () => {
     const { columns, complete, conflict } = only(
       classified(DONE, "a", { note: "split", label: "split" }),
     );

@@ -56,7 +56,6 @@ const FAILED = "任務沒有建立成功。已填的內容都還在，請再按�
 const CONFLICT =
   "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。";
 const DENIED = "無權限建立任務";
-const SWITCHED = "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。";
 const FORMAT_REASON =
   "不是支援的格式，沒有加入。附件只接受 PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。";
 const CREATE_PATH = "/api/v1/tasks";
@@ -485,7 +484,7 @@ test.describe("建立任務的請求與結果", () => {
     expect(sent).toHaveLength(1);
   });
 
-  test("03-02-S207 建立失敗後留在標記說明; the same key again; 409 then a new key; 403 and the switched account stay on the guidelines", async ({
+  test("03-02-S207 建立失敗後留在標記說明; the same key again; 409 then a new key; 403 stays on the guidelines", async ({
     page,
   }) => {
     const who = member("建立失敗驗收");
@@ -494,7 +493,6 @@ test.describe("建立任務的請求與結果", () => {
       { status: 500, code: "INTERNAL_ERROR" },
       { status: 409, code: "TASK_CREATE_CONFLICT" },
       { status: 403, code: "PERMISSION_DENIED" },
-      { status: 403, code: "TASK_CREATE_ACCOUNT_MISMATCH" },
       {
         status: 400,
         code: "TASK_CREATE_INVALID",
@@ -523,7 +521,6 @@ test.describe("建立任務的請求與結果", () => {
       ["500", FAILED],
       ["409", CONFLICT],
       ["403 PERMISSION_DENIED", DENIED],
-      ["403 TASK_CREATE_ACCOUNT_MISMATCH", SWITCHED],
       ["400 out_of_range", `每回合抽樣筆數要小於資料集總筆數 10 筆，請改成 9 筆以下。${FAILED}`],
       ["413", "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"],
       ["422", FAILED],

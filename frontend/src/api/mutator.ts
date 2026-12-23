@@ -11,8 +11,12 @@ import { getCurrentLanguage } from "@/lib/i18n";
 
 import { ApiError } from "./api-error";
 import { readApiConfig } from "./config";
+import { readCsrfCookie } from "./csrf-cookie";
 import { isErrorEnvelope, isSuccessEnvelope } from "./envelope";
 import { sendWithSessionRefresh } from "./session-refresh";
+import { sessionReplaced, stillSameAccount } from "./session-watch";
+
+export { readCsrfCookie };
 
 /** Request metadata lifted out of the success envelope. */
 export interface ResponseMeta {
@@ -53,10 +57,19 @@ export interface ApiFetchOptions {
    * refresh never starts another refresh (design D7).
    */
   skipSessionRefresh?: boolean;
+  /**
+   * Send the request even when the browser has another session than the one
+   * asked about. Only the question who is signed in sets it (session-watch.ts).
+   */
+  skipSessionWatch?: boolean;
+  /**
+   * Called as the request goes out. A request held back for another account
+   * never calls it, so a caller can tell what was sent from what was not.
+   */
+  onSent?: () => void;
+  /** Hears every failure of a sent request, also one its caller is not told of (another account). */
+  onFailed?: (error: unknown) => void;
 }
-
-/** The cookie whose value the backend expects back in X-CSRF-Token (api-contract §CSRF). */
-const CSRF_COOKIE = "__Host-ls_csrf";
 
 /** Media types declared for successful image downloads. */
 const IMAGE_TYPES: ReadonlySet<string> = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -68,24 +81,6 @@ const WRITE_METHODS: ReadonlySet<RequestConfig["method"]> = new Set([
   "PATCH",
   "DELETE",
 ]);
-
-/**
- * Returns the value of the CSRF cookie in a `document.cookie` string, or null
- * when it is absent or empty. This is the one cookie the frontend reads; the
- * access and refresh cookies are httpOnly and never visible here (S2).
- *
- * @param cookies The `document.cookie` string.
- */
-export function readCsrfCookie(cookies: string): string | null {
-  for (const pair of cookies.split(";")) {
-    const separator = pair.indexOf("=");
-    if (separator !== -1 && pair.slice(0, separator).trim() === CSRF_COOKIE) {
-      const value = pair.slice(separator + 1).trim();
-      return value === "" ? null : value;
-    }
-  }
-  return null;
-}
 
 /** The request headers apiFetch adds to what the generated client passed. */
 function buildHeaders(config: RequestConfig, csrf: string | null): Headers {
@@ -193,12 +188,44 @@ function isImageDownload(config: RequestConfig, response: Response): boolean {
  * ApiError. Nothing is retried, except the refresh-and-resend on `401
  * AUTH_REQUIRED` (at most two refreshes and two resends, design D7).
  *
+ * When another tab of the browser signed in meanwhile, who it is is asked
+ * first: the request goes out for the same account only, and is cancelled for
+ * another one, so nothing is ever read or written in the wrong name. An answer
+ * that arrives after such a sign-in is handed over for the same account only.
+ *
  * @param config The request Orval generated.
  * @param options Per-call options such as a longer timeout.
  */
 export function apiFetch<T>(
   config: RequestConfig,
   options?: ApiFetchOptions,
+): Promise<ApiResponse<T>> {
+  if (options?.skipSessionWatch === true || options?.skipSessionRefresh === true) {
+    return startFetch<T>(config, options);
+  }
+  /** Goes on for the same account only; resolved at once while the session is the one known. */
+  const checked = async <R>(next: () => Promise<R> | R): Promise<R> => {
+    if (!sessionReplaced() || (await stillSameAccount())) return next();
+    throw failureFromRejection("caller", `${config.method} ${config.url}`);
+  };
+  const answer = sessionReplaced()
+    ? checked(() => startFetch<T>(config, options))
+    : startFetch<T>(config, options);
+  return answer.then(
+    (value) => checked(() => value),
+    (error: unknown) => {
+      options?.onFailed?.(error);
+      return checked(() => {
+        throw error;
+      });
+    },
+  );
+}
+
+/** Sends the request with the session of now, through the refresh flow. */
+function startFetch<T>(
+  config: RequestConfig,
+  options: ApiFetchOptions | undefined,
 ): Promise<ApiResponse<T>> {
   const write = WRITE_METHODS.has(config.method);
   const csrf = write ? readCsrfCookie(document.cookie) : null;
@@ -209,6 +236,7 @@ export function apiFetch<T>(
     ) {
       return Promise.reject(failureFromRejection("caller", `${config.method} ${config.url}`));
     }
+    options?.onSent?.();
     return sendOnce<T>(config, options, csrf);
   };
   if (options?.skipSessionRefresh === true) {
