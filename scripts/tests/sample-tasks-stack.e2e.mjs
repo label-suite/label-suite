@@ -14,9 +14,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 
@@ -24,8 +23,11 @@ import { Session, loadChromium, seedTasks, signIn } from "../sample-tasks/seed.m
 import { ROOT, buildSampleTasks } from "../sample-tasks/transform.mjs";
 
 const BACKEND = join(ROOT, "backend");
-// The upload storage refuses a path with a symlink in it, and macOS's temporary directory has one.
-const scratch = mkdtempSync(join(realpathSync(tmpdir()), "sample-tasks-stack-"));
+// The database helpers of the journeys write only below this directory, which Git ignores.
+const RESULTS = join(ROOT, "e2e/test-results");
+mkdirSync(RESULTS, { recursive: true });
+// The upload storage refuses a path with a symlink in it.
+const scratch = mkdtempSync(join(realpathSync(RESULTS), "sample-tasks-stack-"));
 const servers = [];
 let ports;
 let env;
@@ -245,7 +247,8 @@ test("nothing a project leader reads while editing holds an answer", async () =>
     const preview = page.getByRole("region", { name: "標記預覽" });
     await preview.waitFor();
     await page.waitForLoadState("networkidle");
-    assert.ok((await preview.innerText()).length > 0);
+    // The first record itself, so that a preview of sample text does not pass.
+    await preview.getByText(nli.records[0].Premise).first().waitFor();
     assert.deepEqual(answersIn(await page.locator("body").innerText(), nli), []);
     for (const body of await Promise.all(read)) {
       if (body.startsWith("{")) assert.deepEqual(answersIn(JSON.parse(body), nli), []);
@@ -287,6 +290,7 @@ test("every overview shows the dataset's total, and one task publishes its first
     await send("PUT", `/tasks/${id}/task-review-roster`, 200, { revision, reviewers });
     const published = await send("POST", `/tasks/${id}/task-publications`, 201, {
       kind: "dry_run",
+      cycleNo: null,
       latestRoundNo: null,
       revisionNotes: null,
     });

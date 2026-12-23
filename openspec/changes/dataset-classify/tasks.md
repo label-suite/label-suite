@@ -210,8 +210,8 @@
   - 證據：契約只有 `createTask` 四段說明文字改成「一定要帶資料集」，欄位與端點沒有差異；`test_exported_document.py` 與 `pnpm check:specs` 通過，「後端檢查」全過（`tests/lint` 134 則）。`endpoint-authorization.mdx` 的「規劃中」一節已清空移除
 - [x] 10.3 E2E 確認入口真的關了：`task-settings.spec.ts` 的「舊草稿準備得出來」加上 API 那一半，不帶資料集建立是 `400`；`git grep -n "datasetRecordCount" -- e2e` 裡沒有不帶資料集的建立。驗證：`pnpm --filter e2e exec playwright test public-entry task-management` 通過 [@frontend-developer]
   - 證據：`task-settings.spec.ts`「舊草稿準備得出來」含 `400` 與 `incomplete_dataset`；`e2e` 裡每個 `datasetRecordCount` 的建立都帶資料集；`task-management` 見同一次 CI，`public-entry` 8 條在它的 `compose`
-- [ ] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
-  - 證據：答案欄位表和 `sample-tasks.test.mjs` 的 `ANSWERS` 逐檔相同，沒有少標的；照 05-03-S77 逐筆核對，每一筆都有答案，沒有範例帶切分欄。假伺服器對四種不完整的資料集回 `400 incomplete_dataset`。`sample-tasks-stack.e2e.mjs` 在本機 Lite 層建好 16 個、總筆數都相同，`getTaskDataset` 與 `getTaskLabelPreview` 沒有任何範例的答案欄名與內容，`nli` 的標記預覽畫面也沒有。那一次畫面的預覽還是範例文本，9.1 接上真實資料後要再跑一次才勾
+- [x] 10.4 核對範例任務：`scripts/tests/sample-tasks.test.mjs` 逐檔比對 `system-analysis.md` §Issue 列的實作事項 的答案欄位表，少標的在 `scripts/sample-tasks/transform.mjs` 補上；假伺服器 `scripts/tests/fixtures/sample-tasks/fake-app.mjs` 改成沒有資料集就拒絕。`docs/product/example-data/` 不改。先寫會失敗的比對。驗證：`pnpm test:scripts`；對本機 Lite 層跑 `pnpm sample-tasks`，每個任務都有總筆數，並以畫面打開 `[範例] nli` 的標記預覽，找不到 `Label` 與 `Evidence` 的內容 [@backend-developer]
+  - 證據：答案欄位表和 `sample-tasks.test.mjs` 的 `ANSWERS` 逐檔相同，沒有少標的；照 05-03-S77 逐筆核對，每一筆都有答案，沒有範例帶切分欄。假伺服器對四種不完整的資料集回 `400 incomplete_dataset`。`sample-tasks-stack.e2e.mjs` 在本機 Lite 層建好 16 個、總筆數都相同，`getTaskDataset` 與 `getTaskLabelPreview` 沒有任何範例的答案欄名與內容，`nli` 的標記預覽畫面也沒有。9.1 接上真實資料後在 `f20940cb4` 再跑一次，三則全過：畫面的預覽是第一筆的 `Premise`，整頁與這一頁收到的回應都沒有 `Label`、`Evidence` 兩欄與依據的文字（標籤值如 `contradiction` 本來就是選項，不列入）；另有一個任務發布了第 1 輪
 
 ## 11. E2E
 
@@ -255,30 +255,31 @@
 
 主責測試在哪個 task；「加」是另一層的補充，不標編號。
 
-| 規格頁 | 編號                                                     | 主責          | 加                |
-| :----- | :------------------------------------------------------- | :------------ | :---------------- |
-| 03-02  | S01、S05、S230                                           | 11.1          | 6.2               |
-| 03-02  | S231、S235 到 S238、S243、S244、S247 到 S250、S256、S260 | 5.2           | 11.1              |
-| 03-02  | S234、S239、S240、S241、S246、S257、S258、S269           | 5.4           | 5.3、11.1         |
-| 03-02  | S242、S259、S261、S270                                   | 5.5           | —                 |
-| 03-02  | S232、S233、S245、S252                                   | 6.2           | —                 |
-| 03-02  | S251、S262；S255                                         | 11.2；11.3    | 6.1               |
-| 03-02  | S253；S254（部分）                                       | 10.1；12.1    | 11.5              |
-| 03-02  | S263；S266；S268                                         | 6.3；7.2；7.3 | S268 的平台：10.1 |
-| 03-03  | S92、S382、S383、S384                                    | 8.5           | 平台：4.4、4.5    |
-| 03-03  | S93                                                      | 8.1           | —                 |
-| 03-03  | S95、S367、S368                                          | 8.4           | 4.4、11.4         |
-| 03-03  | S96、S99、S340、S369、S380、S381                         | 8.3           | 11.4              |
-| 03-03  | S114、S115                                               | 9.1           | 3.3               |
-| 03-03  | S154；S365                                               | 4.4；4.3      | 11.4              |
-| 05-03  | S67；S69、S70、S71                                       | 4.4；4.5      | 11.4              |
-| 05-03  | S68；S23、S57、S58（瀏覽器那一半）                       | 11.5          | 3.4               |
-| 05-03  | S77                                                      | 4.9           | —                 |
+| 規格頁 | 編號                                               | 主責          | 加                |
+| :----- | :------------------------------------------------- | :------------ | :---------------- |
+| 03-02  | S01、S05、S230；S231                               | 11.1          | 6.2；5.2          |
+| 03-02  | S235 到 S238、S243、S244、S247 到 S250、S256、S260 | 5.2           | 11.1              |
+| 03-02  | S234、S239、S240、S241、S246、S257、S258、S269     | 5.4           | 5.3、11.1         |
+| 03-02  | S242、S259、S261、S270                             | 5.5           | —                 |
+| 03-02  | S232、S233、S245、S252                             | 6.2           | —                 |
+| 03-02  | S251、S262；S255                                   | 11.2；11.3    | 6.1               |
+| 03-02  | S253；S254（部分）                                 | 10.1；12.1    | 11.5              |
+| 03-02  | S263；S266；S268                                   | 6.3；7.2；7.3 | S268 的平台：10.1 |
+| 03-03  | S92、S382、S383、S384                              | 8.5           | 平台：4.4、4.5    |
+| 03-03  | S93                                                | 8.1           | —                 |
+| 03-03  | S368                                               | 11.4          | 4.4、8.4          |
+| 03-03  | S95、S367                                          | 8.4           | 4.4、11.4         |
+| 03-03  | S96、S99、S340、S369、S380、S381                   | 8.3           | 11.4              |
+| 03-03  | S114、S115                                         | 9.1           | 3.3               |
+| 03-03  | S154；S365                                         | 4.4；4.3      | 11.4              |
+| 05-03  | S67；S69、S70、S71                                 | 4.4；4.5      | 11.4              |
+| 05-03  | S68；S23、S57、S58（瀏覽器那一半）                 | 11.5          | 3.4               |
+| 05-03  | S77                                                | 4.9           | —                 |
 
 05-03-S23、S57、S58 的編號已標在 #1199 的測試；本單的測試標題寫「瀏覽器」並在 `scenario-ledger.json` 結清，不重複標編號。上表同一列兩半的，編號也只標在主責。
 
 ## Workflow follow-up
 
-- `acceptance-verifier` 寫 `acceptance.md`，03-02-S254 記「部分驗證」，交給 #775、#777、#770；#777 的移交另含「換檔後預標記和標記設定對不上時怎麼顯示」（clarification Q4）。
+- `acceptance-verifier` 寫 `acceptance.md`，03-02-S254 記「部分驗證」，交給 #1338、#1279、#778、#1228、#1258；#778 的移交另含「換檔後預標記和標記設定對不上時怎麼顯示」（clarification Q4）。
 - `ops` 歸檔時回寫 `docs/specs/03-task-management/index.mdx` 與 `docs/specs/05-dataset/index.mdx` 的實作進度、結清 `scenario-ledger.json`，並替「待維護者確認」的 W2 到 W4、W6、W9 到 W12、W14 開確認單。
 - `acceptance.md` 的未決事項要列：平台以自己數的總筆數拒絕抽樣筆數（`samplingValue` 的 `out_of_range`）時，回應沒有那個筆數，畫面仍寫這一頁算的總筆數；要改得先改契約（主 session 2026-12-23：本單照現況）。
