@@ -6,7 +6,7 @@ here, because the protected half is never read, and nothing says that it was one
 
 import json
 import uuid
-from collections.abc import AsyncIterator, Collection, Mapping
+from collections.abc import AsyncIterator, Callable, Collection, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +28,11 @@ class NumberText(str):
 
 
 async def iter_public_values(
-    db: AsyncSession, item_ids: Collection[uuid.UUID], columns: Collection[str]
+    db: AsyncSession,
+    item_ids: Collection[uuid.UUID],
+    columns: Collection[str],
+    *,
+    needs_spelling: Callable[[Mapping[str, object]], bool] | None = None,
 ) -> AsyncIterator[tuple[uuid.UUID, Mapping[str, object]]]:
     """Yield the named public columns of some items, decoding one at a time; it only reads.
 
@@ -39,10 +43,13 @@ async def iter_public_values(
         db: The caller's session.
         item_ids: The items, at most ``MAX_ITEMS``.
         columns: The columns to keep; everything else stays in here.
+        needs_spelling: Says of an item, its numbers as ``float``, whether their spelling
+            matters. Keeping it takes ten times as long, so the others are yielded as they are.
 
     Yields:
         Each item that exists, in no order, with its decoded values: every number, nested ones
-        too, as ``NumberText``. A column the item does not have is missing.
+        too, as ``NumberText``, or as ``float`` where ``needs_spelling`` said no. A column the
+        item does not have is missing.
 
     Raises:
         ValueError: Too many items or no column; a programming error.
@@ -54,6 +61,13 @@ async def iter_public_values(
     if not item_ids:
         return
     async for item_id, payload in PublicItemRepository(db).payloads(item_ids):
+        if needs_spelling is not None:
+            # ``float`` takes an integer of any length, which Python's ``int`` refuses.
+            record = json.loads(payload, parse_int=float)
+            values = {name: record[name] for name in columns if name in record}
+            if not needs_spelling(values):
+                yield item_id, values
+                continue
         record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
         yield item_id, {name: record[name] for name in columns if name in record}
 

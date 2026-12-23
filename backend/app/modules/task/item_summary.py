@@ -22,6 +22,7 @@ __all__ = [
     "Turn",
     "pick_text",
     "sample_label",
+    "shows_a_number",
     "summarise",
     "summary_columns",
 ]
@@ -203,6 +204,32 @@ def pick_text(
         if picked is not None:
             return picked
     return None
+
+
+def shows_a_number(config: StoredSettings, values: Mapping[str, object], *, allow_id: bool) -> bool:
+    """Return whether a summary would show a number itself, as its text or as who speaks.
+
+    Only then does it need the number's spelling; a list or an object of numbers is counted.
+
+    Args:
+        config: The frozen settings.
+        values: The item's public values with every number as a ``float``.
+        allow_id: As in ``summary_columns``.
+    """
+    thread = config.thread_field_map
+    for column in summary_columns(config, allow_id=allow_id):
+        value = values.get(column)
+        is_thread = thread is not None and column == thread["column"]
+        if isinstance(value, float):
+            return True
+        if thread is not None and is_thread and isinstance(value, list):
+            speaker = thread["speaker"]
+            turns = (turn for turn in value if isinstance(turn, dict))
+            if any(isinstance(turn.get(speaker), float) for turn in turns):
+                return True
+        if _picked(column, value, thread if is_thread else None) is not None:
+            return False
+    return False
 
 
 def _in_words(count: int, locale: str, chinese: str, english: str) -> str:

@@ -3891,7 +3891,7 @@ sequenceDiagram
 - **編號**：一律是自己那一份裡的位置，不給資料的 `id`，也不給整張清單的列號；清單標題指定 `id` 時摘要是空值。
 - **欄位順序**：`StoredSettings.field_roles` 照 `config_payload.field_order[]` 排，因為 PostgreSQL 的 `jsonb` 不保留物件的鍵順序；設定裡沒有這個鍵時照物件的順序。
 - **文字怎麼來**：`item_summary.pick_text` 選欄位、取文字，和語言無關、不截斷；`summarise` 再加上語言、1,000 個字元的上限、則數與人數。`item_fields.py` 自己以堆疊寫 JSON：數字照檔案的寫法，層數再多也不會失敗。對話串只顯示設定點名的子欄位，這條規則是 `thread_value` 一個函式，摘要與題目都用它。
-- **記憶體與時間**：左欄每 20 筆一句，一筆一筆解碼、取完摘要就放掉，所以一頁都是 1 MB 的內容也不會用完記憶體；題目的文字在快照結束之後才在另一個執行緒裡組。讀一筆題目只看那一筆的名額，和自己那一份多大無關。
+- **記憶體與時間**：左欄每 20 筆一句，一筆一筆解碼、取完摘要就放掉；數字先當浮點數讀，只有摘要要顯示數字的那一筆才照檔案的寫法再讀一次，所以一頁都是 1 MB 的內容也不會用完記憶體；題目的文字在快照結束之後才在另一個執行緒裡組。讀一筆題目只看那一筆的名額，和自己那一份多大無關。
 - **靜態檢查**：和標記清單同一份名單（`tests/lint/test_annotation_list_readers.py`）；`tests/lint/test_answer_isolation_paths.py` 另外要求讀內容的檔案列進 `critical-coverage.json` 的「答案隔離」。
 
 | 層 | 檔案 | 做什麼 |
@@ -3927,6 +3927,7 @@ classDiagram
     <<純函式>>
     +summary_columns(config StoredSettings, *, allow_id bool) tuple~str~
     +pick_text(config StoredSettings, values Mapping~str, object~, *, allow_id bool) PickedText | None
+    +shows_a_number(config StoredSettings, values Mapping~str, object~, *, allow_id bool) bool
     +summarise(config StoredSettings, values Mapping~str, object~, locale str, *, allow_id bool) ItemSummary
   }
   class AnnotatorShareRepository {

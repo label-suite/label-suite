@@ -18,7 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.modules.dataset.service import public_values
-from app.modules.task.models import TaskRunItem
+from app.modules.task.item_summary import summarise
+from app.modules.task.models import Task, TaskRunItem
 from app.modules.task.service.item_texts import ItemTextReader
 from tests.factories.datasets import source_file
 from tests.support.annotation_list import (
@@ -38,8 +39,10 @@ from tests.support.annotation_workspace import (
     add_workspace,
     hand_over,
 )
+from tests.support.bound_dataset import write_dataset
 from tests.support.frozen_settings import settings_of
 from tests.support.leak_scan import sent_statements
+from tests.support.public_items import store_public_text
 from tests.support.publications import add_ready_task, published
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import add_trial_round
@@ -47,7 +50,13 @@ from tests.support.trial_rounds import add_trial_round
 pytestmark = pytest.mark.integration
 
 ROW_KEYS = {"datasetItemId", "position", "status", "summary", "turnCount", "speakerCount"}
-THREAD = {"column": "talk", "text": "text", "speaker": "who", "turn_id": "no", "reply_to": None}
+THREAD: dict[str, str | None] = {
+    "column": "talk",
+    "text": "text",
+    "speaker": "who",
+    "turn_id": "no",
+    "reply_to": None,
+}
 
 
 async def _summaries(mine: Workspace, **params: Any) -> list[str | None]:
@@ -197,6 +206,42 @@ async def test_a_page_never_holds_its_items_decoded_at_once(
     assert {summary.text for summary in found.values()} == {"20000 items"}
     assert len(found) == 20
     assert peak < 5 * one
+
+
+LONG = "9" * 5000
+SHAPES = [
+    *("1", "1.10", "1e400", "-0", LONG, "true", "null", '"1.10"', '""'),
+    *("[1.10, 1e400, -0]", f"[{LONG}]", "[[1], [[2.0]]]", "[]", "{}"),
+    *('{"n": 1.10}', f'{{"n": {LONG}, "m": [1]}}', '[{"text": "a"}, 1]'),
+    *(f'[{{"text": "hi", "who": {who}}}]' for who in ("1.10", LONG, '"A"', '{"n": 1}')),
+    '[{"text": "a", "who": 1.10}, {"text": "b", "who": 1.1}, {"text": "c", "who": "1.1"}]',
+    *('[{"text": 1.10, "who": "A"}]', '[{"text": "", "who": 1}]'),
+]
+"""Values of every shape, with numbers where a summary shows them and where it does not."""
+
+
+@pytest.mark.parametrize("thread", [None, THREAD])
+async def test_a_summary_is_the_same_as_with_every_number_spelled(
+    client: httpx.AsyncClient, account_db: AsyncSession, thread: dict[str, str | None] | None
+) -> None:
+    """Most numbers are read without their spelling; no letter of a summary may tell."""
+    db = account_db
+    mine = await add_workspace(client, db)
+    creator = (await db.get_one(Task, mine.task.id)).created_by_user_id
+    items = (await write_dataset(db, creator, rows=len(SHAPES), sealed=False)).items
+    for item, shape in zip(items, SHAPES, strict=True):
+        await store_public_text(db, item, f'{{"talk": {shape}, "note": 2.50}}')
+    config = settings_of({"talk": "input", "note": "input"}, thread=thread)
+
+    found = await ItemTextReader(db).queue_summaries(config, items, "en")
+
+    spelled = await public_values(db, items, ["talk", "note"])
+    for item, shape in zip(items, SHAPES, strict=True):
+        usual = summarise(config, spelled[item], "en", allow_id=False)
+        assert found[item] == usual, shape[:80]
+        assert usual.text
+    assert found[items[4]].text == "9" * 1000 + "…"
+    assert found[items[6]].text == "2.50"
 
 
 async def test_what_is_marked_is_not_in_the_queue(

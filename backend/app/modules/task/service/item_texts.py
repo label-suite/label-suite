@@ -8,6 +8,7 @@ settings, so a column that must not be shown never gets here.
 
 import uuid
 from collections.abc import Mapping, Sequence
+from functools import partial
 from itertools import batched
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,7 @@ from app.modules.task.item_summary import (
     ItemSummary,
     RunItem,
     sample_label,
+    shows_a_number,
     summarise,
     summary_columns,
 )
@@ -92,7 +94,10 @@ class ItemTextReader:
         found: dict[uuid.UUID, ItemSummary] = {}
         for some in batched(item_ids, _ITEMS_AT_ONCE):
             async for item_id, values in dataset_service.iter_public_values(
-                self._db, some, columns
+                self._db,
+                some,
+                columns,
+                needs_spelling=partial(shows_a_number, config, allow_id=False),
             ):
                 found[item_id] = summarise(config, values, locale, allow_id=False)
         return found
