@@ -77,7 +77,7 @@
 | `task-management/task-list`（`#param-unauthorized`、`#sim-delete-error`） | 本頁的 `.toast*`（右下角）；#423 起 `TOAST_DURATIONS`（`task-list.html:796`）依類型，error 不自動消失、有關閉鈕，符合 UXC-07 → `../design-gaps.md` G-39 |
 | `dashboard/dashboard`（`#param-scenario-super-admin-data`、`#param-scenario-project-leader`；點看不了詳情的任務列） | 本頁的 `.toast*`（右下角，767px 以下在下方主導覽之上，`dashboard.components.css:411`–`:494`）；`TOAST_DURATIONS`（`dashboard.js:64`）：提示 5 秒、錯誤不自動消失、有關閉鈕，符合 UXC-07 → `../design-gaps.md` G-39 |
 | `task-management/task-new`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-new.html:882`）→ G-39 |
-| `task-management/task-detail`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-detail.html:14358`）→ G-39 |
+| `task-management/task-detail`（交付包未列） | 同上，`TOAST_DURATIONS`（`task-detail.html:14508`）→ G-39 |
 | `annotation/annotation-workspace`（`#state-submitted-next`；其他操作交付包未列） | 本頁的 `.toast*`（`annotation-workspace.html:1117`–`:1161`，`.toast-container` 帶 `aria-live="polite"`，`:1468`；`#toast` 在 `:1470`）；`TOAST_DURATIONS`（`annotation-workspace.config.js:530`–`:550`）依類型 3000／5000／8000／不自動關，符合 UXC-07 |
 | `dataset/dataset-analysis-list#param-invalid-task` | 本頁的 `.toast*`（`dataset-analysis-list.html:173`–`:217`，`aria-live="polite"`，`:353`）；`TOAST_DURATIONS`（`dataset-analysis-list.js:25`）照 UXC-07 |
 
