@@ -126,8 +126,14 @@ class StoredSettings:
 
     @property
     def field_roles(self) -> dict[str, FieldRole]:
-        """The stored columns and roles; ``unused`` columns are not stored."""
-        return dict(self.payload.get("field_role_map") or {})
+        """The stored columns and roles, as declared; ``unused`` columns are not stored.
+
+        ``field_order`` holds the declared order (#1200): neither a browser nor PostgreSQL keeps
+        the order of an object's keys. Settings without it keep the order of the object.
+        """
+        roles = dict(self.payload.get("field_role_map") or {})
+        order = self.payload.get("field_order") or []
+        return {name: roles[name] for name in order if name in roles} | roles
 
     @property
     def list_title(self) -> str | None:

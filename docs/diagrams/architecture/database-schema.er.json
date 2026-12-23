@@ -1,8 +1,8 @@
 {
  "$schema": "https://raw.githubusercontent.com/SteveLin100132/notecraft/main/plugins/er-diagram-renderer/schema.json",
  "meta": {
-  "title": "Label Suite 候選資料表 ER 圖（48 張）",
-  "description": "**十一張仍是規劃結構。** 已落地業務表：**37**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（第一至六批十八欄，第五批的 `current_run_cycle_id` 是 Alembic revision `e2c94b7d10a6`，第六批的 `dataset_version_id` 是 Alembic revision `a7c3e5190b42`）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`）與 `task_annotation_exclusion`（Alembic revision `a7d3e5f1b208`），以及 `dataset` 組的 `dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`（Alembic revision `a7c3e5190b42`），其餘 11 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **48 張候選表、424 欄、50 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**37 條落在 DB、27 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析統計沒有表**：05-02 的逐型 IAA 讀 `task_trial_iaa_result`，其餘統計即時計算、不建分析表（盤點總帳 D4），不是漏畫。",
+  "title": "Label Suite 候選資料表 ER 圖（49 張）",
+  "description": "**十二張仍是規劃結構。** 已落地業務表：**37**——`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`）與稽核紀錄 `audit_events`（Alembic revision `bf7c320e6b58`），以及 `task` 組的 `task`（第一至六批十八欄，第五批的 `current_run_cycle_id` 是 Alembic revision `e2c94b7d10a6`，第六批的 `dataset_version_id` 是 Alembic revision `a7c3e5190b42`）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`）與 `task_annotation_exclusion`（Alembic revision `a7d3e5f1b208`），以及 `dataset` 組的 `dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`（Alembic revision `a7c3e5190b42`），其餘 12 張沒有 revision 也沒有 ORM model。要查「實際落地了什麼」，唯一的辦法是讀 Alembic revision 與資料庫 metadata，不是讀這張圖。\\n\\n本圖顯示 **49 張候選表、428 欄、52 個單欄 FK**。每一欄的中文意義、可空性與**規格來源**都來自[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)；哪些資料要存則來自[資料欄位盤點總帳](/notes/diagrams/architecture/data-field-inventory)。\\n\\n**這張圖畫不出來的東西有兩類，都在字典裡**：**複合 FK**（例如「父版本不得跨資料集」要 `(dataset_id, parent_version_id)` 兩欄一起比），以及**只能在應用層擋的限制**（例如版本來源不得形成循環、名冊的子集合關係）。逐條內容在字典各組的「組的關聯與限制」小節，以及幾張表自己的限制表裡。**圖上沒有線不代表沒有限制。**應用層的限制字典數得出來（**37 條落在 DB、27 條只能在應用層擋**，數法寫在字典的附錄）；**複合 FK 刻意不寫條數**，理由同樣在字典的附錄。\\n\\n**分析統計沒有表**：05-02 的逐型 IAA 讀 `task_trial_iaa_result`，其餘統計即時計算、不建分析表（盤點總帳 D4），不是漏畫。",
   "source": "/notes/diagrams/architecture/data-table-dictionary",
   "backTo": "/notes/diagrams/architecture/data-field-inventory"
  },
@@ -71,7 +71,7 @@
   {
    "key": "task",
    "label": "任務管理",
-   "description": "對應模組 03 任務管理。資料責任：任務本體、設定版本、指引版本、成員、審核員名冊、還沒接受的成員邀請、建立任務的重送紀錄。七張都已落地。"
+   "description": "對應模組 03 任務管理。資料責任：任務本體、設定版本、指引版本與讀過的確認、成員、審核員名冊、還沒接受的成員邀請、建立任務的重送紀錄。七張已落地，`task_guideline_confirmation` 還是規劃。"
   },
   {
    "key": "run",
@@ -1717,6 +1717,41 @@
    "description": "**已落地**：Alembic revision `be8c6af4c475`\n\n一列是一次成功的建立任務：送出的人、瀏覽器為「同一次建立」產生的識別、請求內容的摘要，以及建出來的任務。24 小時內同一個人以同一個識別再送，內容相同就拿到原本那一個任務，內容不同就回報衝突。\n\n**只管新增任務的重送**，不是共用的冪等紀錄表；過期之後同一個人以同一個識別再送時，同一個交易先刪掉舊列再建新的任務。\n\n**規格來源**：規格 03-02 §建立任務 第 5、6 條的重送保證；它是保證的實作，不是頁面上的欄位，所以規格頁的資料規劃入口不列它。"
   },
   {
+   "name": "task_guideline_confirmation",
+   "label": "讀過說明的確認",
+   "group": "task",
+   "columns": [
+    {
+     "name": "id",
+     "type": "uuid",
+     "required": "required",
+     "note": "確認主鍵；PK",
+     "pk": true
+    },
+    {
+     "name": "user_id",
+     "type": "uuid",
+     "required": "required",
+     "note": "確認的帳號；FK → users.id，RESTRICT；唯一 (user_id, guideline_version_id)。來源：04-02：一個帳號、一個任務、一個指引版本一筆；只有本人的確認算數",
+     "fk": "users"
+    },
+    {
+     "name": "guideline_version_id",
+     "type": "uuid",
+     "required": "required",
+     "note": "確認的指引版本；FK → task_guideline_version.id，RESTRICT。來源：04-02：比對那一回合釘住的版本。屬於哪個任務由版本決定，不另存",
+     "fk": "task_guideline_version"
+    },
+    {
+     "name": "confirmed_at",
+     "type": "timestamptz",
+     "required": "required",
+     "note": "確認時間。來源：04-02：系統填；重按不改"
+    }
+   ],
+   "description": "一列是一個帳號確認讀過一個指引版本。任務要求先讀說明時，標記員在標記工作區確認才新增；重按不多一列，也不改時間。\n\n**只有本人的請求讀得到**，而且只變成一個布林。帳號刪除後這一列還在，沒有姓名與 Email。\n\n**規格來源**：[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)"
+  },
+  {
    "name": "task_run_cycle",
    "label": "一輪發布週期",
    "group": "run",
@@ -1791,7 +1826,7 @@
      "note": "退回原因；伺服器預設空字串。來源：03-03：選填，允許空白；隨那一輪的關閉一起寫入，不得省略欄位。空值以空字串表示，與 annotation_review_decision.reason 同一條原則。和 close_reason 是兩件事：那一欄是列舉，這一欄是負責人填的那段文字，completed 關閉時留空"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**這張表記的是「輪」**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「回合編號」規則欄寫「同一輪裡唯一，**退回草稿後新一輪從 1 重新算**」——「輪」就是週期。同一頁的「資料欄位」有「試標輪」與「退回原因」，[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 也有「試標輪」，所以序號與退回原因都有條文可指；畫面上試標回合表與 04-01 的回饋面板都標著「第 N 輪」。\n\n**規格來源**：[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1131` 的「試標輪」與 `:1132` 的「退回原因」）\n\n**`dataset_version_id` 的 FK 由 `dataset` 組的 revision `a7c3e5190b42` 補上**：這一組比 `dataset` 組先落地。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**這張表記的是「輪」**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的「回合編號」規則欄寫「同一輪裡唯一，**退回草稿後新一輪從 1 重新算**」——「輪」就是週期。同一頁的「資料欄位」有「試標輪」與「退回原因」，[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 也有「試標輪」，所以序號與退回原因都有條文可指；畫面上試標回合表與 04-01 的回饋面板都標著「第 N 輪」。\n\n**規格來源**：[04-02](/notes/specs/04-annotation/02-annotation-workspace#資料欄位)、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1145` 的「試標輪」與 `:1146` 的「退回原因」）\n\n**`dataset_version_id` 的 FK 由 `dataset` 組的 revision `a7c3e5190b42` 補上**：這一組比 `dataset` 組先落地。"
   },
   {
    "name": "task_trial_round",
@@ -2179,7 +2214,7 @@
      "note": "最後改動"
     }
    ],
-   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 的「審核單位」就是「任務的某個回合 × 某一筆指派」**，所以這張表是審核單位定址的一半。\n\n**規格來源**：[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)（`:731`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1136`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**沒有 `status` 欄，這是刻意的。** [03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。\n\n**寫入者**：發布時由系統建立；受派者的成員資格被停用或移除時，系統在同一個交易把他還沒有已提交紀錄的名額改回空值，已提交的名額保留受派者；重新指派由專案負責人。重新啟用不把名額還給原受派者。"
+   "description": "**已落地**：Alembic revision `4ae0a68be1b3`\n\n**[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位) 的「審核單位」就是「任務的某個回合 × 某一筆指派」**，所以這張表是審核單位定址的一半。\n\n**規格來源**：[04-01](/notes/specs/04-annotation/01-annotation-list#資料欄位)（`:731`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1150`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**沒有 `status` 欄，這是刻意的。** [03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。\n\n**寫入者**：發布時由系統建立；受派者的成員資格被停用或移除時，系統在同一個交易把他還沒有已提交紀錄的名額改回空值，已提交的名額保留受派者；重新指派由專案負責人。重新啟用不把名額還給原受派者。"
   },
   {
    "name": "task_annotation_exclusion",
@@ -3126,7 +3161,7 @@
      "note": "清單中的順序；唯一 (export_id, position)；CHECK >= 1。來源：從 1 開始。順序寫進產物的有序清單"
     }
    ],
-   "description": "**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1146`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**這張表是反推出來的六項之一**（[盤點總帳§二](/notes/diagrams/architecture/data-field-inventory#二九條流程的反推)）：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。"
+   "description": "**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)（`:1160`「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」——兩個時刻各自成立，而一次匯出可以納入多次執行，所以要有這張表記順序）。**這一條是表說明引用的規格**，它**算**來源（[盤點總帳 D8](/notes/diagrams/architecture/data-field-inventory#五裁定紀錄與待裁決)）。\n\n**這張表是反推出來的六項之一**（[盤點總帳§二](/notes/diagrams/architecture/data-field-inventory#二九條流程的反推)）：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 的畫面只顯示一個匯出時間，但「請求被接受」與「實際讀取結果」是兩個時刻，而一次匯出可以納入多次執行——所以要有這張表記順序。"
   },
   {
    "name": "task_work_interval",

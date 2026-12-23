@@ -60,7 +60,7 @@ function useInviteForm(
   const [role, setRole] = useState<TaskMemberInvitationCreateTaskRole>("annotator");
   const [error, setError] = useState<InviteError | null>(null);
   const [sending, setSending] = useState(false);
-  const roleName = t(`members.roles.${role}`);
+  const roleName = t(`taskRole.${role}`, { ns: "common" });
 
   const fail = (next: InviteError) => {
     setError(next);

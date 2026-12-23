@@ -105,6 +105,18 @@ describe("任務列表的語言檔啟動時就在 (task-list 5.4)", () => {
     expect(instance.t("stages.none", { ns: "taskList", lng: "en" })).toBe("No List Yet");
   });
 
+  it("has the annotation list's two empty states and the quick entry at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+    const read = (key: string, lng: string) => instance.t(key, { ns: "annotationList", lng });
+
+    expect(read("empty.none", "zh-TW")).toBe("目前尚無資料。");
+    expect(read("empty.none", "en")).toBe("No data yet.");
+    expect(read("empty.filtered", "zh-TW")).toBe("找不到符合條件的資料。");
+    expect(read("empty.filtered", "en")).toBe("No matching data.");
+    expect(read("quick.continue", "zh-TW")).toBe("快速繼續");
+    expect(read("quick.continue", "en")).toBe("Quick Resume");
+  });
+
   it("has the profile and admin namespaces loaded in both languages too", () => {
     const instance = mod.initI18n();
 
@@ -139,6 +151,27 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
     expect(instance.t("blocked.taskCreate", { ns: "appShell", lng: "en" })).toBe(
       "You don't have permission to create tasks.",
     );
+  });
+});
+
+describe("標記工作區的語言檔啟動時就在 (annotation-workspace-open 7.1)", () => {
+  it.each([
+    ["samples.title", "標記清單", "Samples"],
+    [
+      "question.readOnly",
+      "目前只能閱讀題目，還不能作答。",
+      "For now you can only read the sample. You can't annotate it yet.",
+    ],
+    [
+      "question.incomplete",
+      "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。",
+      "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.",
+    ],
+  ])("has %s at start-up, in both languages", (key, zhTW, en) => {
+    const instance = mod.initI18n();
+
+    expect(instance.t(key, { ns: "annotationWorkspace", lng: "zh-TW" })).toBe(zhTW);
+    expect(instance.t(key, { ns: "annotationWorkspace", lng: "en" })).toBe(en);
   });
 });
 

@@ -1,0 +1,195 @@
+/**
+ * Tasks, locators and steps the annotation list journeys share
+ * (annotation-list-shell tasks 9.1 to 9.5). A task is made the way the
+ * product makes it: a real draft with a real dataset, a team, and a trial round
+ * really published; only the work the annotators did (`submitWork`) is written
+ * into the database. The annotators' own session reads the list. The names are
+ * made up and hold no answer (Hard Rule 6). Waits are web-first assertions or
+ * expect.poll; there is no fixed sleep.
+ */
+import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+
+import type { TestAccount } from "./accounts.ts";
+import { expect } from "./fixtures/index.ts";
+import { signIn } from "./fixtures/roles.ts";
+import {
+  SINGLE_OUTPUT,
+  apiOrigin,
+  createConfiguredTask,
+  dataOf,
+  type TaskPayload,
+} from "./task-settings.ts";
+import { addDataset, runHelper, type TestTask } from "./tasks.ts";
+import { addTeam, publishRound, type Team, type TeamOptions } from "./trial-rounds.ts";
+
+export const LIST_PATH = "/annotation/annotation-list";
+export const ENTRY_QUERY = "?entry=nav";
+export const NOT_FOUND_TITLE = "找不到這個任務";
+export const NOT_SELECTED_TITLE = "尚未選擇任務";
+export const EMPTY_PICKER_TITLE = "目前沒有可處理的標記任務";
+export const NO_DATA = "目前尚無資料。";
+export const NO_MATCH = "找不到符合條件的資料。";
+export const DESKTOP = { width: 1440, height: 900 };
+export const TABLET = { width: 768, height: 1024 };
+export const PHONE = { width: 375, height: 812 };
+
+/** The role and stage an address names. */
+export interface Context {
+  /** The task. */
+  taskId: string;
+  /** The acting role; the annotator by default. */
+  role?: "annotator" | "reviewer";
+  /** The annotation stage; the dry run by default. */
+  runType?: "dry_run" | "official_run";
+  /** More query, such as `&page=2`. */
+  more?: string;
+}
+
+/** The list's address for a context, with `role` and `run_type` written in full. */
+export function listAddress({
+  taskId,
+  role = "annotator",
+  runType = "dry_run",
+  more = "",
+}: Context): string {
+  return `${LIST_PATH}?task_id=${taskId}&role=${role}&run_type=${runType}${more}`;
+}
+
+/** A published task and the people in it. */
+export interface PublishedTask {
+  /** The task. */
+  task: TestTask;
+  /** Its annotators, reviewer and arbiter. */
+  team: Team;
+}
+
+/**
+ * Creates a task with a dataset of `samples` items and a team, and publishes its
+ * first trial round, as the project leader signed in on `leaderPage`. The round
+ * lists every item; each annotator gets a slot for them.
+ */
+export async function publishedTask(
+  leaderPage: Page,
+  samples = 10,
+  payload: Partial<TaskPayload> = {},
+  team: TeamOptions = {},
+  alsoAnnotating: readonly TestAccount[] = [],
+  marked = false,
+): Promise<PublishedTask> {
+  const task = await createConfiguredTask(leaderPage, {
+    ...SINGLE_OUTPUT,
+    ...payload,
+    samplingValue: samples,
+  });
+  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount, { marked });
+  const people = await addTeam(leaderPage, task.id, team);
+  // A person who annotates two tasks: added as an annotator before the round is published.
+  if (alsoAnnotating.length > 0) {
+    runHelper([
+      "add-members",
+      "--task",
+      task.id,
+      ...alsoAnnotating.flatMap((each) => ["--member", `${each.email}:annotator`]),
+    ]);
+  }
+  await publishRound(leaderPage, task.id);
+  return { task, team: people };
+}
+
+/** The sidebar's link to the annotation module, once it is drawn as a link. */
+export function annotationLink(page: Page): Locator {
+  return page.locator(`nav[aria-label="主導覽"] a[href="${LIST_PATH}${ENTRY_QUERY}"]`);
+}
+
+/** A second browser context signed in as `account`: another person, with a session of her own. */
+export async function signedInPerson(
+  browser: Browser,
+  account: TestAccount,
+  viewport = DESKTOP,
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({ locale: "zh-TW", viewport });
+  const page = await context.newPage();
+  await signIn(page, account);
+  return { context, page };
+}
+
+/** Opens `address` and waits for the page's own heading. */
+export async function openAnnotationList(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await expect(heading(page)).toBeVisible();
+}
+
+/** The page's heading. */
+export function heading(page: Page): Locator {
+  return page.getByRole("heading", { level: 1, name: "標記清單", exact: true });
+}
+
+/** The breadcrumb. */
+export function trail(page: Page): Locator {
+  return page.getByRole("navigation", { name: "頁面路徑" });
+}
+
+/** The task information card. */
+export function infoCard(page: Page): Locator {
+  return page.getByRole("region", { name: "任務資訊" });
+}
+
+/** The list's table. */
+export function listTable(page: Page): Locator {
+  return page.getByRole("table", { name: "標記清單", exact: true });
+}
+
+/** The tasks to pick. */
+export function picker(page: Page): Locator {
+  return page.getByRole("region", { name: "可挑的任務" });
+}
+
+/** The page bar. */
+export function pageBar(page: Page): Locator {
+  return page.getByRole("navigation", { name: "分頁", exact: true });
+}
+
+/** The annotation task as `getAnnotationTask` answers `page`'s person. */
+export async function readTaskCard(
+  page: Page,
+  { taskId, role = "annotator", runType = "dry_run" }: Context,
+): Promise<{
+  itemCount: number | null;
+  resumeDatasetItemId: string | null;
+  workStats: { completionRate: number; submittedToday: number; allSubmitted: boolean } | null;
+  cycleNo: number | null;
+  roundNo: number | null;
+}> {
+  const response = await page
+    .context()
+    .request.get(
+      `${await apiOrigin(page)}/api/v1/tasks/${taskId}/acting-roles/${role}/annotation-task?runType=${runType}`,
+    );
+  return (await dataOf(response)) as Awaited<ReturnType<typeof readTaskCard>>;
+}
+
+/** One row of the list as `listAnnotationItems` answers `page`'s person. */
+export interface ListedItem {
+  /** The platform id of the item. */
+  datasetItemId: string;
+  /** The id as shown. */
+  sampleId: string;
+  /** The completion state. */
+  status: "submitted" | "saved" | "pending";
+  /** When it was submitted, or null. */
+  submittedAt: string | null;
+}
+
+/** The first `limit` rows of the list as `page`'s person is answered. */
+export async function readItems(
+  page: Page,
+  { taskId, role = "annotator", runType = "dry_run" }: Context,
+  limit = 100,
+): Promise<{ total: number; items: ListedItem[] }> {
+  const response = await page
+    .context()
+    .request.get(
+      `${await apiOrigin(page)}/api/v1/tasks/${taskId}/acting-roles/${role}/annotation-items?runType=${runType}&limit=${String(limit)}`,
+    );
+  return (await dataOf(response)) as { total: number; items: ListedItem[] };
+}

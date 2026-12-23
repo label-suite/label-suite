@@ -8,6 +8,24 @@ Every response lists its fields explicitly (security-agent-rules S4); nothing re
 ORM object, and no schema carries an answer of any kind (Hard Rule 6).
 """
 
+from app.modules.task.schemas.annotation_list import (
+    MAX_ANNOTATION_PAGE,
+    ActingRole,
+    AnnotationItemData,
+    AnnotationItemStatus,
+    AnnotationTaskData,
+    AnnotationTaskOptionData,
+    AnnotationWorkStatsData,
+)
+from app.modules.task.schemas.annotation_workspace import (
+    AnnotationWorkspaceCurrentItemData,
+    AnnotationWorkspaceData,
+    AnnotationWorkspaceItemContentData,
+    AnnotationWorkspaceItemData,
+    ItemFieldData,
+    ItemFieldFormat,
+    ItemFieldRole,
+)
 from app.modules.task.schemas.creation_options import (
     BooleanField,
     ChoiceField,
@@ -161,6 +179,20 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "MAX_ANNOTATION_PAGE",
+    "ActingRole",
+    "AnnotationItemData",
+    "AnnotationItemStatus",
+    "AnnotationTaskData",
+    "AnnotationTaskOptionData",
+    "AnnotationWorkStatsData",
+    "AnnotationWorkspaceCurrentItemData",
+    "AnnotationWorkspaceData",
+    "AnnotationWorkspaceItemContentData",
+    "AnnotationWorkspaceItemData",
+    "ItemFieldData",
+    "ItemFieldFormat",
+    "ItemFieldRole",
     "AgreementResult",
     "OutputAgreementStatus",
     "ProgressConditionKey",
