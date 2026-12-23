@@ -5007,7 +5007,7 @@
       "id": "04-01-S101",
       "status": "moved",
       "issue": 1338,
-      "note": "Handed over by the planning of #773; no test yet. #1338 builds the text summary and its layout."
+      "note": "Handed over by the planning of #773; no test yet. #773 verifies its half with the frame of the list; #1338 completes it with the shortened text summary and the layout of the row."
     }
   ]
 }
