@@ -2,17 +2,17 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RelationControl } from "@/components/answer-controls/relation-control";
-import type { TextSlot, Triple } from "@/components/answer-controls/relation-triples";
+import type { TextSlot } from "@/components/answer-controls/relation-triples";
 
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
-import { prefilledTriples } from "./prefill-values";
+import { asTriples, type PrefilledTriple, prefilledTriples } from "./prefill-values";
 import { relationTypesOf, sourceItems } from "./preview-source";
 import { RelationEntityNotice } from "./relation-entity-notice";
 import { OmittedSource } from "./span-parts";
 
 /** The existing entities: both ends of every triple, each range of a text once, in order (Q2). */
-function entitiesOf(triples: readonly Triple[]): TextSlot[] {
+function entitiesOf(triples: readonly PrefilledTriple[]): TextSlot[] {
   const seen = new Map<string, TextSlot>();
   for (const end of triples.flatMap((triple) => [triple.e1, triple.e2])) {
     const key = `${String(end.segment)}-${String(end.start)}-${String(end.end)}`;
@@ -32,7 +32,7 @@ export function RelationPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
   const items = sourceItems(props, t("labelConfig.preview.sample"), t);
   const [initial] = useState(() => prefilledTriples(props.prefill?.value));
-  const [triples, setTriples] = useState(initial);
+  const [triples, setTriples] = useState(() => asTriples(initial));
   const entities = entitiesOf(initial);
   const { name, entitySourceName: source } = props.type;
 

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
 
+import type { ControlHeadingLevel } from "./control-heading";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
 import { type SourceItem, textAt } from "./source-text";
@@ -28,6 +29,10 @@ export interface RelationControlProps {
   omitted?: ReactNode;
   /** What the page says under the text, such as the pre-annotations left out. */
   notes?: ReactNode;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
+  /** Draws the rule above the relation part; a page that allows no lines leaves it out. */
+  ruled?: boolean;
 }
 
 /**
@@ -45,6 +50,8 @@ export function RelationControl({
   notice,
   omitted,
   notes,
+  headingLevel,
+  ruled = true,
 }: RelationControlProps) {
   const { t } = useTranslation("answerControls");
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -61,7 +68,7 @@ export function RelationControl({
         omitted={omitted}
       />
       {notes}
-      <Separator />
+      {ruled ? <Separator /> : null}
       <RelationBuilder
         name={name}
         types={types}
@@ -71,6 +78,7 @@ export function RelationControl({
         selection={selection}
         resolve={(selected) => entityAt(entities, selected)}
         refusal={t("notEntity")}
+        headingLevel={headingLevel}
       />
     </div>
   );

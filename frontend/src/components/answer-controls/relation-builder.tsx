@@ -4,10 +4,10 @@
  * three slots, the step buttons, 「退回」 and 「新增」, and the triple list.
  * The selection comes from the text above, which the caller owns.
  */
-import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import {
   placed,
   type ResolveEntity,
@@ -15,9 +15,8 @@ import {
   type TextSlot,
   type Triple,
 } from "./relation-triples";
-import { TripleEnd } from "./triple-end";
+import { TripleRow } from "./triple-row";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 const SLOTS = ["e1", "rel", "e2"] as const;
@@ -66,7 +65,7 @@ function useRelationBuilder(
     add: () => {
       const { e1, rel, e2 } = draft;
       if (e1 === null || rel === null || e2 === null) return;
-      onTriples([...triples, { e1, rel: placed(rel), e2, type: null }]);
+      onTriples([...triples, { e1: placed(e1), rel: placed(rel), e2: placed(e2), type: null }]);
       setDraft(EMPTY);
     },
     setType: (index: number, type: string) => {
@@ -79,83 +78,6 @@ function useRelationBuilder(
 }
 
 type RelationBuilderState = ReturnType<typeof useRelationBuilder>;
-
-/** Props of {@link TripleRow}. */
-interface TripleRowProps {
-  /** The triple. */
-  triple: Triple;
-  /** The current semantic types; none hides the type badge and button (S101). */
-  types: readonly string[];
-  /** The input texts' names in segment order; null for a single item's. */
-  itemNames: readonly (string | null)[];
-  /** Chose a type. */
-  onType: (type: string) => void;
-  /** Delete the triple. */
-  onDelete: () => void;
-}
-
-/** The 「類型」 menu of a triple: exactly the current semantic types (S102). */
-function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete" | "itemNames">) {
-  const { t } = useTranslation("answerControls");
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="primary-outline" size="2xs">
-          {t("typeButton")}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="flex w-48 flex-col gap-1 p-(--space-xs)"
-        aria-label={t("typeButton")}
-      >
-        {types.map((type) => (
-          <button
-            key={type}
-            type="button"
-            aria-pressed={triple.type === type}
-            className="flex cursor-pointer items-center justify-between rounded-(--radius-sm) px-2 py-1 text-left text-(length:--text-caption) text-foreground outline-none hover:bg-accent focus-visible:bg-accent"
-            onClick={() => {
-              onType(type);
-            }}
-          >
-            {type}
-            {triple.type === type ? <Check aria-hidden="true" className="size-3.5" /> : null}
-          </button>
-        ))}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function TripleRow({ triple, types, itemNames, onType, onDelete }: TripleRowProps) {
-  const { t } = useTranslation("answerControls");
-  return (
-    <li
-      data-testid="relation-triple-row"
-      data-e1={`${String(triple.e1.start)},${String(triple.e1.end)}`}
-      data-e2={`${String(triple.e2.start)},${String(triple.e2.end)}`}
-      className="flex flex-wrap items-center gap-(--space-xs) rounded-(--radius-md) border border-border bg-card px-(--space-sm) py-1 text-(length:--text-label)"
-    >
-      <TripleEnd value={placed(triple.e1)} itemNames={itemNames} />
-      <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
-      <TripleEnd value={triple.rel} itemNames={itemNames} relation />
-      <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
-      <TripleEnd value={placed(triple.e2)} itemNames={itemNames} />
-      {types.length > 0 && triple.type !== null ? (
-        <span className="ml-(--space-xs) rounded-(--radius-sm) border border-success-border bg-success-bg px-1.75 py-px leading-(--leading-body-zh) font-bold text-success">
-          {t("typeBadge", { type: triple.type })}
-        </span>
-      ) : null}
-      <span className="ml-auto flex items-center gap-2.5">
-        {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
-        <Button type="button" variant="error-outline" size="2xs" onClick={onDelete}>
-          {t("delete")}
-        </Button>
-      </span>
-    </li>
-  );
-}
 
 /** Props of {@link RelationSteps}. */
 interface RelationStepsProps {
@@ -252,6 +174,8 @@ export interface RelationBuilderProps {
   resolve: ResolveEntity;
   /** The refusal shown when E1 or E2 names no entity. */
   refusal: string;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
 }
 
 /**
@@ -270,15 +194,14 @@ export function RelationBuilder({
   selection,
   resolve,
   refusal,
+  headingLevel = 5,
 }: RelationBuilderProps) {
   const { t } = useTranslation("answerControls");
   const builder = useRelationBuilder(triples, onTriples, selection, resolve, refusal);
   return (
     <div className="flex flex-col gap-(--space-sm)">
       <div className="flex flex-col gap-1.5">
-        <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-          {t("relationType")}
-        </h5>
+        <ControlHeading level={headingLevel}>{t("relationType")}</ControlHeading>
         <p className="text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
           {t("relationHelp")}
         </p>
@@ -289,9 +212,7 @@ export function RelationBuilder({
           {builder.error}
         </p>
       )}
-      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-        {t("triples", { name })}
-      </h5>
+      <ControlHeading level={headingLevel}>{t("triples", { name })}</ControlHeading>
       {builder.triples.length === 0 ? (
         <p className="p-(--space-sm) text-(length:--text-meta) leading-(--leading-body-zh) text-muted-foreground">
           {t("noTriples")}

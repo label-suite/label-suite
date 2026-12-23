@@ -67,7 +67,7 @@ export function AnswerChip({
       style={cssVar("--chip-color", color)}
       onClick={onClick}
       className={cn(
-        "inline-flex cursor-pointer items-center rounded-(--radius-md) border-2 border-(--chip-color) leading-(--leading-body-zh) transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
+        "inline-flex max-w-full cursor-pointer items-center wrap-anywhere rounded-(--radius-md) border-2 border-(--chip-color) leading-(--leading-body-zh) transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
         FORM_CLASSES[form],
         pressed
           ? "bg-(--chip-color) text-primary-foreground"

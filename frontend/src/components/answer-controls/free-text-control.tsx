@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { Textarea } from "@/components/ui/textarea";
 
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
+
 /** Props of {@link FreeTextControl}. */
 export interface FreeTextControlProps {
   /** The creator's two headings; an emptied one stays empty. */
@@ -19,6 +21,8 @@ export interface FreeTextControlProps {
   notice?: ReactNode;
   /** 「無法判定」 is ticked: only the answer box is disabled. */
   disabled?: boolean;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
 }
 
 /**
@@ -35,6 +39,7 @@ export function FreeTextControl({
   maxLength,
   notice,
   disabled = false,
+  headingLevel = 5,
 }: FreeTextControlProps) {
   const { t } = useTranslation("answerControls");
   const id = useId();
@@ -42,22 +47,24 @@ export function FreeTextControl({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <h5
-          data-testid="free-text-input-instruction"
-          className="min-h-5 text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
+        <ControlHeading
+          level={headingLevel}
+          testId="free-text-input-instruction"
+          className="min-h-5"
         >
           {instructions.input}
-        </h5>
+        </ControlHeading>
         {content}
       </div>
       <div className="flex flex-col gap-1.5">
-        <h5
+        <ControlHeading
+          level={headingLevel}
           id={`${id}-output`}
-          data-testid="free-text-output-instruction"
-          className="min-h-5 text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
+          testId="free-text-output-instruction"
+          className="min-h-5"
         >
           {instructions.output}
-        </h5>
+        </ControlHeading>
         {notice}
         <div data-testid="free-text-response-area" className="flex flex-col gap-3.25">
           <Textarea

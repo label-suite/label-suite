@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { colorFor } from "./answer-settings";
+import type { ControlHeadingLevel } from "./control-heading";
 import { EntityParts } from "./entity-parts";
 import type { SourceItem } from "./source-text";
 import type { LabelledSpan } from "./span-rules";
@@ -25,6 +26,8 @@ export interface EntityControlProps {
   omitted?: ReactNode;
   /** What the page says under the text, such as the pre-annotations left out. */
   notes?: ReactNode;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
 }
 
 /**
@@ -44,6 +47,7 @@ export function EntityControl({
   locale,
   omitted,
   notes,
+  headingLevel,
 }: EntityControlProps) {
   const marking = useEntityMarks({ items, snap, locale, entities, onChange });
   return (
@@ -57,7 +61,13 @@ export function EntityControl({
         testId="sequence-source-text"
       />
       {notes}
-      <EntityParts items={items} labels={labels} entities={entities} marking={marking} />
+      <EntityParts
+        items={items}
+        labels={labels}
+        entities={entities}
+        marking={marking}
+        headingLevel={headingLevel}
+      />
     </div>
   );
 }

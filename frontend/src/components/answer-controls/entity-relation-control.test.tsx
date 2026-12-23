@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { dragSelect } from "./answer-controls.test-helper";
-import { EntityRelationControl } from "./entity-relation-control";
+import { EntityRelationControl, type EntityRelationControlProps } from "./entity-relation-control";
 import type { Triple } from "./relation-triples";
 import type { LabelledSpan } from "./span-rules";
 
@@ -15,7 +15,7 @@ const entity = (start: number, end: number): LabelledSpan => ({
   label: "X",
 });
 
-function draw() {
+function draw(given: Partial<Pick<EntityRelationControlProps, "framed" | "headingLevel">> = {}) {
   const onEntities = vi.fn<(entities: LabelledSpan[]) => void>();
   const onTriples = vi.fn<(triples: Triple[]) => void>();
   const tick = (id: string) => ({
@@ -25,8 +25,9 @@ function draw() {
     onToggle: vi.fn<() => void>(),
   });
   const ticks = { entity: tick("entity"), relation: tick("relation") };
-  render(
+  const { container } = render(
     <EntityRelationControl
+      {...given}
       items={[{ segment: null, name: null, source: { kind: "text", text: "吸菸導致肺癌" } }]}
       labels={[{ name: "X", color: null }]}
       entities={[entity(0, 2), entity(4, 6)]}
@@ -40,7 +41,7 @@ function draw() {
       relation={{ name: "關係", tick: ticks.relation, allowsBypass: false }}
     />,
   );
-  return { onEntities, onTriples, ticks, user: userEvent.setup() };
+  return { container, onEntities, onTriples, ticks, user: userEvent.setup() };
 }
 
 describe("EntityRelationControl", () => {
@@ -73,5 +74,19 @@ describe("EntityRelationControl", () => {
 
     expect(ticks.entity.onToggle).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: "關係：無法判定 (Bypass)" })).toBeNull();
+  });
+
+  it.each([
+    [{}, 1, ["H4", "H5", "H5", "H5", "H5"]],
+    [{ framed: false, headingLevel: 3 } as const, 0, ["H2", "H3", "H3", "H3", "H3"]],
+  ])("with %j it draws %i rule and its headings are %j", (given, rules, levels) => {
+    const { container } = draw(given);
+
+    expect(container.querySelectorAll("[data-slot=separator]")).toHaveLength(rules);
+    expect(container.querySelectorAll(".border-dashed.border-t")).toHaveLength(rules);
+    expect(screen.getByRole("region", { name: "整合預覽" }).classList.contains("border")).toBe(
+      rules === 1,
+    );
+    expect(screen.getAllByRole("heading").map((title) => title.tagName)).toEqual(levels);
   });
 });

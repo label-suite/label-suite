@@ -8,7 +8,7 @@ import { uniqueEntities } from "@/components/answer-controls/use-entity-marks";
 import { BYPASS_KEY } from "./output-preview-registry";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
-import { prefilledSpans, prefilledTriples } from "./prefill-values";
+import { asTriples, prefilledSpans, prefilledTriples } from "./prefill-values";
 import { relationTypesOf, snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
 import { OmittedSource } from "./span-parts";
 import { useBypassTick } from "./use-bypass-tick";
@@ -56,7 +56,8 @@ export function EntityRelationPreview({ entity, relation }: EntityRelationPrevie
   );
   const [triples, setTriples] = useTrial(
     `${String(entityTick.version)}-${String(relationTick.version)}`,
-    () => (entityTick.on || relationTick.on ? [] : prefilledTriples(relation.prefill?.value)),
+    () =>
+      entityTick.on || relationTick.on ? [] : asTriples(prefilledTriples(relation.prefill?.value)),
   );
 
   return (

@@ -1,21 +1,12 @@
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { SelectorNode } from "./answer-settings";
-import { cssVar } from "./css-vars";
+import { SelectorPanel } from "./taxonomy-options";
 import { TaxonomySelectedTag } from "./taxonomy-selected-tag";
 import { FieldError } from "@/components/field-error";
-import { Button } from "@/components/ui/button";
-import { EmptyCompact } from "@/components/ui/empty";
-import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverClose,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 /** At or below this width the panel is a sheet on the window's bottom (task-new.html:192). */
@@ -56,118 +47,10 @@ export interface TaxonomySelectorProps {
   errors: readonly string[];
   /** The panel's accessible name prefix, the output type's name. */
   label: string;
-}
-
-const INDENT_MAX = 5;
-
-/** The nodes whose own or ancestors' names contain `query`. */
-function matching(nodes: readonly SelectorNode[], query: string): readonly SelectorNode[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return nodes;
-  return nodes.filter((node) => node.path.toLowerCase().includes(needle));
-}
-
-/** Props of {@link SelectorOptions}. */
-interface SelectorOptionsProps extends Pick<TaxonomySelectorProps, "selected" | "onToggle"> {
-  /** The nodes shown. */
-  nodes: readonly SelectorNode[];
-  /** Unticked options are not selectable. */
-  full: boolean;
-}
-
-/** The flat list: one checkbox per node, indented by level, named by its full path. */
-function SelectorOptions({ nodes, selected, onToggle, full }: SelectorOptionsProps) {
-  const { t } = useTranslation("answerControls");
-  if (nodes.length === 0) return <EmptyCompact>{t("selector.noMatch")}</EmptyCompact>;
-  return (
-    <div role="group" aria-label={t("selector.options")} className="flex flex-col">
-      {nodes.map((node) => {
-        const checked = selected.includes(node.id);
-        const disabled = full && !checked;
-        return (
-          <label
-            key={node.id}
-            data-testid="taxonomy-preview-option"
-            className={cn(
-              "flex min-h-8 items-center gap-(--space-sm) rounded-(--radius-sm) py-1 pr-2 pl-(--indent) text-(length:--text-meta) font-semibold text-foreground max-[480px]:min-h-11",
-              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-muted",
-            )}
-            style={cssVar("--indent", `${String(8 + 16 * Math.min(node.depth - 1, INDENT_MAX))}px`)}
-          >
-            <input
-              type="checkbox"
-              data-node-id={node.id}
-              checked={checked}
-              aria-disabled={disabled}
-              aria-label={node.path}
-              className="size-4 cursor-[inherit] accent-ring dark:scheme-dark"
-              onChange={() => {
-                if (!disabled) onToggle(node.id);
-              }}
-            />
-            <span aria-hidden="true">{node.name}</span>
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Props of {@link SelectorPanel}. */
-interface SelectorPanelProps extends SelectorOptionsProps {
-  /** The search text. */
-  query: string;
-  /** The search text was typed. */
-  onQuery: (query: string) => void;
-  /** Drawn as a sheet on the window's bottom (≤480px). */
-  sheet: boolean;
-}
-
-/** The panel: a fixed title, close button and search over the list; a handle on a phone. */
-function SelectorPanel({ query, onQuery, sheet, ...options }: SelectorPanelProps) {
-  const { t } = useTranslation("answerControls");
-  return (
-    <>
-      <div className="flex flex-col gap-(--space-sm) border-b border-border p-(--space-sm)">
-        {sheet ? (
-          <span
-            aria-hidden="true"
-            data-testid="taxonomy-selector-handle"
-            className="mx-auto h-1 w-11 rounded-full bg-border"
-          />
-        ) : null}
-        <div className="flex items-center justify-between">
-          <span className="text-(length:--text-caption) font-bold text-foreground">
-            {t("selector.title")}
-          </span>
-          <PopoverClose asChild>
-            <Button
-              type="button"
-              variant="neutral-outline"
-              size="xs"
-              className="size-7 p-0"
-              aria-label={t("selector.close")}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </PopoverClose>
-        </div>
-        <Input
-          type="search"
-          value={query}
-          aria-label={t("selector.search")}
-          placeholder={t("selector.search")}
-          className="h-8"
-          onChange={(event) => {
-            onQuery(event.target.value);
-          }}
-        />
-      </div>
-      <div className="overflow-y-auto p-(--space-xs)">
-        <SelectorOptions {...options} nodes={matching(options.nodes, query)} />
-      </div>
-    </>
-  );
+  /** Said at the limit, under the trigger and in the open panel; absent for nothing. */
+  limitMessage?: string;
+  /** The panel is a sheet on the window's bottom on a phone; else it opens beside the trigger. */
+  phoneSheet?: boolean;
 }
 
 /** Props of {@link SelectorNotes}. */
@@ -176,10 +59,12 @@ interface SelectorNotesProps {
   errors: readonly string[];
   /** The non-blocking over-limit hint; null when there is none. */
   hint: string | null;
+  /** The sentence about the limit; null when there is none. */
+  limitNote: string | null;
 }
 
 /** The error lines and the over-limit hint below the trigger. */
-function SelectorNotes({ errors, hint }: SelectorNotesProps) {
+function SelectorNotes({ errors, hint, limitNote }: SelectorNotesProps) {
   return (
     <>
       {errors.map((line) => (
@@ -187,6 +72,15 @@ function SelectorNotes({ errors, hint }: SelectorNotesProps) {
           {line}
         </FieldError>
       ))}
+      {limitNote === null ? null : (
+        <p
+          role="status"
+          data-testid="taxonomy-limit"
+          className="text-(length:--text-label) text-muted-foreground"
+        >
+          {limitNote}
+        </p>
+      )}
       {hint === null ? null : (
         <p
           data-testid="taxonomy-max-hint"
@@ -199,8 +93,11 @@ function SelectorNotes({ errors, hint }: SelectorNotesProps) {
   );
 }
 
-/** Where the panel opens: under the trigger, or as a sheet on the window's bottom. */
-function placement(phone: boolean) {
+/**
+ * Where the panel opens: under the trigger, or as a sheet on the window's
+ * bottom; `beside` for a caller that never wants the sheet.
+ */
+function placement(phone: boolean, beside: boolean) {
   return {
     "data-placement": phone ? "sheet" : "dropdown",
     align: "start" as const,
@@ -212,6 +109,8 @@ function placement(phone: boolean) {
       phone
         ? "z-(--z-modal) max-h-[78vh] rounded-t-(--radius-xl) rounded-b-none"
         : "max-h-[min(70vh,480px)]",
+      // Never over the trigger, which closes it: no higher than the room beside it.
+      beside && "max-h-[min(70vh,480px,var(--radix-popover-content-available-height))]",
     ),
   };
 }
@@ -229,6 +128,51 @@ function SheetAnchor() {
   );
 }
 
+/** Props of {@link SelectedTags}. */
+interface SelectedTagsProps {
+  /** The chosen nodes, in the order chosen. */
+  nodes: readonly SelectorNode[];
+  /** The remove button of the node `id` was pressed. */
+  onRemove: (id: string) => void;
+}
+
+/** The chosen labels above the trigger; nothing without any. */
+function SelectedTags({ nodes, onRemove }: SelectedTagsProps) {
+  if (nodes.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-(--space-xs)">
+      {nodes.map(({ id, name, path }) => (
+        <TaxonomySelectedTag
+          key={id}
+          name={name}
+          path={path}
+          onRemove={() => {
+            onRemove(id);
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The trigger shaped like an input, with how many labels are chosen. */
+function SelectorTrigger({ count }: { count: number }) {
+  const { t } = useTranslation("answerControls");
+  return (
+    <PopoverTrigger asChild>
+      <button
+        type="button"
+        data-testid="taxonomy-selector-trigger"
+        aria-haspopup="dialog"
+        className="flex h-9 w-full items-center justify-between rounded-(--radius-md) border border-input bg-card px-3 text-left text-(length:--text-meta) text-foreground outline-none hover:border-primary focus-visible:border-primary"
+      >
+        {count === 0 ? t("selector.trigger") : t("selector.triggerCount", { count })}
+        <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
+      </button>
+    </PopoverTrigger>
+  );
+}
+
 /**
  * The multi-label preview's selector (ui-design §階層選擇器; spec
  * task-label-config 「階層選擇器」): the selected pills, a trigger shaped like
@@ -236,18 +180,30 @@ function SheetAnchor() {
  * title, close button and search over a flat, indented list. Ticking keeps it
  * open and focus on the box; at the limit the unticked are not selectable. At
  * 480px and below the panel is a sheet on the window's bottom, full width,
- * with a handle (ui-design 版面與控制項對照「階層選擇器 手機 390」).
+ * with a handle (ui-design 版面與控制項對照「階層選擇器 手機 390」), unless the
+ * caller wants the trigger reachable there too (`phoneSheet`).
  */
 export function TaxonomySelector(props: TaxonomySelectorProps) {
-  const { nodes, selected, onToggle, limit, errors, label } = props;
+  const {
+    nodes,
+    selected,
+    onToggle,
+    limit,
+    errors,
+    label,
+    limitMessage,
+    phoneSheet = true,
+  } = props;
   const { t } = useTranslation("answerControls");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [said, setSaid] = useState("");
-  const phone = usePhone();
+  const phone = usePhone() && phoneSheet;
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const chosen = selected.filter((id) => byId.has(id));
   const unlimited = limit <= 0 || limit > nodes.length;
+  const full = !unlimited && chosen.length >= limit;
+  const limitNote = full ? (limitMessage ?? null) : null;
   const toggle = (id: string) => {
     const removing = chosen.includes(id);
     const count = chosen.length + (removing ? -1 : 1);
@@ -257,45 +213,27 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
   };
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      {chosen.length === 0 ? null : (
-        <div className="flex flex-wrap gap-(--space-xs)">
-          {chosen.map((id) => (
-            <TaxonomySelectedTag
-              key={id}
-              name={byId.get(id)?.name ?? id}
-              path={byId.get(id)?.path ?? id}
-              onRemove={() => {
-                toggle(id);
-              }}
-            />
-          ))}
-        </div>
-      )}
+      <SelectedTags
+        nodes={chosen.map((id) => byId.get(id)).filter((node) => node !== undefined)}
+        onRemove={toggle}
+      />
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            data-testid="taxonomy-selector-trigger"
-            aria-haspopup="dialog"
-            className="flex h-9 w-full items-center justify-between rounded-(--radius-md) border border-input bg-card px-3 text-left text-(length:--text-meta) text-foreground outline-none hover:border-primary focus-visible:border-primary"
-          >
-            {chosen.length === 0
-              ? t("selector.trigger")
-              : t("selector.triggerCount", { count: chosen.length })}
-            <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
-          </button>
-        </PopoverTrigger>
+        <SelectorTrigger count={chosen.length} />
         {phone ? <SheetAnchor /> : null}
         <PopoverContent
           role="dialog"
           aria-label={`${label} ${t("selector.title")}`}
-          {...placement(phone)}
+          {...placement(phone, !phoneSheet)}
         >
           <SelectorPanel
             nodes={nodes}
             selected={chosen}
             onToggle={toggle}
-            full={!unlimited && chosen.length >= limit}
+            onRefuse={() => {
+              if (limitNote !== null) setSaid(limitNote);
+            }}
+            full={full}
+            limitNote={limitNote}
             query={query}
             onQuery={setQuery}
             sheet={phone}
@@ -312,6 +250,7 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
             ? t("selector.overLimit", { max: limit, count: nodes.length })
             : null
         }
+        limitNote={limitNote}
       />
     </div>
   );

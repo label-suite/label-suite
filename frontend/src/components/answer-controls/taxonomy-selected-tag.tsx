@@ -19,14 +19,14 @@ export function TaxonomySelectedTag({ name, path, onRemove }: TaxonomySelectedTa
   return (
     <span
       data-testid="taxonomy-selected-path"
-      className="inline-flex items-center gap-1 rounded-full border border-ring/45 bg-accent py-0.5 pr-0.5 pl-2.5 text-(length:--text-label) font-semibold text-accent-foreground"
+      className="inline-flex max-w-full items-center gap-1 rounded-full border border-ring/45 bg-accent py-0.5 pr-0.5 pl-2.5 text-(length:--text-label) font-semibold wrap-anywhere text-accent-foreground"
     >
       {name}
       <Button
         type="button"
         variant="ghost"
         size="xs"
-        className="size-5 rounded-full p-0"
+        className="size-5 shrink-0 rounded-full p-0"
         aria-label={t("selector.remove", { path })}
         onClick={onRemove}
       >

@@ -15,14 +15,14 @@ export interface PlacedText {
   position: SpanRange | null;
 }
 
-/** One relation triple. */
+/** One relation triple; each part may have its text only, as a prefilled one may. */
 export interface Triple {
   /** The first argument. */
-  e1: TextSlot;
-  /** The relation trigger; a prefilled one may have its text only. */
+  e1: PlacedText;
+  /** The relation trigger. */
   rel: PlacedText;
   /** The second argument. */
-  e2: TextSlot;
+  e2: PlacedText;
   /** Its semantic type; null when none is chosen. */
   type: string | null;
 }

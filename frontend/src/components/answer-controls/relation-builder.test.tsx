@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { RelationBuilder, type RelationBuilderProps } from "./relation-builder";
-import type { TextSlot, Triple } from "./relation-triples";
+import { placed, type TextSlot, type Triple } from "./relation-triples";
 
 const slot = (text: string, start: number): TextSlot => ({
   segment: null,
@@ -13,9 +13,9 @@ const slot = (text: string, start: number): TextSlot => ({
   text,
 });
 const TRIPLE: Triple = {
-  e1: slot("吸菸", 0),
+  e1: placed(slot("吸菸", 0)),
   rel: { text: "導致", position: null },
-  e2: slot("肺癌", 4),
+  e2: placed(slot("肺癌", 4)),
   type: null,
 };
 
@@ -50,9 +50,9 @@ describe("RelationBuilder: its triples come from outside", () => {
     expect(onTriples).toHaveBeenCalledExactlyOnceWith([
       TRIPLE,
       {
-        e1: end,
+        e1: placed(end),
         rel: { text: "吸菸", position: { segment: null, start: 0, end: 2 } },
-        e2: end,
+        e2: placed(end),
         type: null,
       },
     ]);

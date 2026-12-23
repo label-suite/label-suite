@@ -1,6 +1,7 @@
 /** The single choice draws the label it is given and reports a press, keeping none itself. */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { expect, it, vi } from "vitest";
 
 import { SingleChoiceControl } from "./single-choice-control";
@@ -24,4 +25,21 @@ it("draws the chosen label, reports another one, and none for the chosen one", a
 
   expect(onChange.mock.calls).toEqual([["負向"], [null]]);
   expect(chip("負向")).toHaveAttribute("aria-pressed", "false");
+});
+
+it("[04-02-S81] 單選是互斥的: the second one replaces the first; pressing it again leaves none", async () => {
+  function Answer() {
+    const [value, setValue] = useState<string | null>(null);
+    return <SingleChoiceControl label="情緒" options={OPTIONS} value={value} onChange={setValue} />;
+  }
+  const user = userEvent.setup();
+  render(<Answer />);
+  const pressed = () =>
+    screen.queryAllByRole("button", { pressed: true }).map((chip) => chip.textContent);
+
+  await user.click(screen.getByRole("button", { name: "正向" }));
+  await user.click(screen.getByRole("button", { name: "負向" }));
+  expect(pressed()).toEqual(["負向"]);
+  await user.click(screen.getByRole("button", { name: "負向" }));
+  expect(pressed()).toEqual([]);
 });

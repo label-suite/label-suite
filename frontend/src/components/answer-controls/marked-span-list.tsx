@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { cssVar } from "./css-vars";
 import { ItemName } from "./item-name";
 
@@ -30,6 +31,8 @@ export interface MarkedSpanListProps {
   spans: readonly MarkedSpan[];
   /** Delete the mark at `index`. */
   onDelete: (index: number) => void;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
 }
 
 /** `(start, end)`, after the text's name when it is one of an item pair's. */
@@ -55,20 +58,19 @@ function Position({ span }: { span: MarkedSpan }) {
 /**
  * The marked list under a span preview (ui-design §八種預覽互動): each row is
  * the type badge in its colour, the text, `(start, end)` in the monospace font
- * and 「刪除」, on a subtle fill without a border; at most 160px high, scrolling
+ * and 「刪除」, on a subtle fill without a border, a long type name wrapping in
+ * two fifths of the row so that the text keeps its place; at most 160px high, scrolling
  * beyond. Drawn only when there is a mark. An item pair's row also names the
  * text before the position; where the list itself is narrower than 384px, the
  * name and position take a second line.
  */
-export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) {
+export function MarkedSpanList({ title, spans, onDelete, headingLevel = 5 }: MarkedSpanListProps) {
   const { t } = useTranslation("answerControls");
   if (spans.length === 0) return null;
   const named = spans.some((span) => (span.itemName ?? null) !== null);
   return (
     <div className="flex flex-col gap-1.5">
-      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-        {title}
-      </h5>
+      <ControlHeading level={headingLevel}>{title}</ControlHeading>
       <ul
         className={cn(
           "flex max-h-40 flex-col gap-(--space-xs) overflow-y-auto",
@@ -80,14 +82,17 @@ export function MarkedSpanList({ title, spans, onDelete }: MarkedSpanListProps) 
             key={`${String(index)}-${String(span.start)}-${String(span.end)}`}
             className={cn(
               named
-                ? "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-(--space-sm) @sm:flex"
+                ? "grid grid-cols-[fit-content(40%)_minmax(0,1fr)_auto] items-center gap-x-(--space-sm) @sm:flex"
                 : "flex items-center gap-(--space-sm)",
               "rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
             )}
           >
             <span
               style={cssVar("--badge-color", span.color)}
-              className="rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold text-primary-foreground"
+              className={cn(
+                "min-w-0 rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold wrap-anywhere text-primary-foreground",
+                named ? "@sm:max-w-2/5" : "max-w-2/5",
+              )}
             >
               {span.label}
             </span>

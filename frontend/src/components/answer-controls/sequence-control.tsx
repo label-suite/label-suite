@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { colorFor } from "./answer-settings";
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { MarkedSpanList } from "./marked-span-list";
 import { snapSelection } from "./snap-selection";
 import { nameOf, type SourceItem, textAt, textOf } from "./source-text";
@@ -65,6 +66,8 @@ export interface SequenceControlProps {
   omitted?: ReactNode;
   /** What the page says under the text, such as the pre-annotations left out. */
   notes?: ReactNode;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
 }
 
 /** The selection waiting for a type, over marks the caller owns. */
@@ -104,7 +107,7 @@ function useSequenceMarks({
  * way. A mark past the shown cut of a text is only listed.
  */
 export function SequenceControl(props: SequenceControlProps) {
-  const { items, labels, marks, omitted, notes } = props;
+  const { items, labels, marks, omitted, notes, headingLevel = 5 } = props;
   const { t } = useTranslation("answerControls");
   const { pending, onSelect, onType, onDelete } = useSequenceMarks(props);
   const inside = isInside(pending, marks);
@@ -121,12 +124,9 @@ export function SequenceControl(props: SequenceControlProps) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <h5
-          data-testid="sequence-source-text-label"
-          className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
-        >
+        <ControlHeading level={headingLevel} testId="sequence-source-text-label">
           {t("text")}
-        </h5>
+        </ControlHeading>
         <SpanSources
           omitted={omitted}
           items={items}
@@ -139,6 +139,7 @@ export function SequenceControl(props: SequenceControlProps) {
       <SpanRejection message={refusalOf(pending, marks, items, t)} />
       {notes}
       <TypeChips
+        headingLevel={headingLevel}
         title={t("labelTypes")}
         labels={labels}
         pressed={() => false}
@@ -146,6 +147,7 @@ export function SequenceControl(props: SequenceControlProps) {
         testId="sequence-label-option"
       />
       <MarkedSpanList
+        headingLevel={headingLevel}
         title={t("markedSpans")}
         spans={marks.map((mark) => ({
           ...mark,

@@ -1,4 +1,5 @@
 import { AnswerChip } from "./answer-chip";
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { paintColor } from "./entity-palette";
 
 /** Props of {@link TypeChips}. */
@@ -13,15 +14,22 @@ export interface TypeChipsProps {
   onPress: (name: string) => void;
   /** The chips' data-testid. */
   testId?: string;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
 }
 
 /** A span preview's heading and its row of type chips. */
-export function TypeChips({ title, labels, pressed, onPress, testId }: TypeChipsProps) {
+export function TypeChips({
+  title,
+  labels,
+  pressed,
+  onPress,
+  testId,
+  headingLevel = 5,
+}: TypeChipsProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-        {title}
-      </h5>
+      <ControlHeading level={headingLevel}>{title}</ControlHeading>
       <div className="flex flex-wrap gap-(--space-sm)">
         {labels.map((label) => (
           <AnswerChip

@@ -2,10 +2,12 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 
 import { colorFor } from "./answer-settings";
 import { BypassRegion, type BypassTickState } from "./bypass-region";
 import { BypassChip, BypassRow } from "./bypass-tick";
+import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { EntityParts } from "./entity-parts";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
@@ -52,6 +54,10 @@ export interface EntityRelationControlProps {
   entity: UnifiedPart;
   /** The type taking its entities. */
   relation: UnifiedPart;
+  /** The level of its small headings; 5 when absent. */
+  headingLevel?: ControlHeadingLevel;
+  /** Draws the frame and the rules between its parts; else its title is a block's own. */
+  framed?: boolean;
 }
 
 /**
@@ -62,7 +68,7 @@ export interface EntityRelationControlProps {
  * entities (S129).
  */
 function UnifiedBody(props: EntityRelationControlProps) {
-  const { items, labels, entities, onEntities, snap, locale, relation } = props;
+  const { items, labels, entities, onEntities, snap, locale, relation, headingLevel } = props;
   const { t } = useTranslation("answerControls");
   const marking = useEntityMarks({ items, snap, locale, entities, onChange: onEntities });
   const [selection, setSelection] = useState<TextSlot | null>(null);
@@ -80,8 +86,14 @@ function UnifiedBody(props: EntityRelationControlProps) {
         testId="sequence-source-text"
       />
       {props.notes}
-      <EntityParts items={items} labels={labels} entities={entities} marking={marking} />
-      <Separator />
+      <EntityParts
+        items={items}
+        labels={labels}
+        entities={entities}
+        marking={marking}
+        headingLevel={headingLevel}
+      />
+      {props.framed === false ? null : <Separator />}
       <BypassRegion tick={relation.tick}>
         <RelationBuilder
           name={relation.name}
@@ -97,6 +109,7 @@ function UnifiedBody(props: EntityRelationControlProps) {
             )
           }
           refusal={t("notMarked")}
+          headingLevel={headingLevel}
         />
       </BypassRegion>
     </div>
@@ -114,6 +127,7 @@ function UnifiedBody(props: EntityRelationControlProps) {
  * what is in the frame, never the frame.
  */
 export function EntityRelationControl(props: EntityRelationControlProps) {
+  const { headingLevel = 5, framed = true } = props;
   const { t } = useTranslation("answerControls");
   const title = t("unifiedTitle");
   const ticks = [props.entity, props.relation].filter((part) => part.allowsBypass);
@@ -121,17 +135,18 @@ export function EntityRelationControl(props: EntityRelationControlProps) {
     <section
       aria-label={title}
       data-preview="entity_relation"
-      className="flex flex-col gap-2.5 rounded-(--radius-md) border border-border bg-card p-(--space-md)"
+      className={cn(
+        "flex flex-col gap-2.5",
+        framed && "rounded-(--radius-md) border border-border bg-card p-(--space-md)",
+      )}
     >
-      <h4 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-        {title}
-      </h4>
+      <ControlHeading level={headingLevel === 5 ? 4 : 2}>{title}</ControlHeading>
       <div className="flex flex-col gap-3">
         <BypassRegion tick={props.entity.tick}>
           <UnifiedBody {...props} />
         </BypassRegion>
         {ticks.length > 0 ? (
-          <BypassRow>
+          <BypassRow ruled={framed}>
             {ticks.map(({ name, tick }) => (
               <BypassChip
                 key={tick.id}
