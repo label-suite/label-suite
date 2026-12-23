@@ -997,7 +997,7 @@ classDiagram
 - 絕對上限 90 天（從登入算起）、閒置上限 7 天（從最後一次延續算起），任一個到了就過期
 - access token 15 分鐘，但不超過 90 天上限；refresh token 到期是「現在加 7 天」與「90 天上限」取早的那個；access 與 CSRF cookie 活到這個時間，refresh cookie 再多留 30 天（`ENDED_SESSION_GRACE`），過期的 token 一樣不能用
 - 同一張 refresh token 第一次使用後 30 秒內再用，算同一個瀏覽器的另一個分頁，可以多發 1 次；寬限期內第三次用回 `409 ACCOUNT_REFRESH_CONFLICT`，什麼都不改；寬限期外重用視為疑似盜用，撤銷這個帳號全部的登入狀態並 commit 後才回 `401`
-- 延續的判定順序：token 查不到或帳號不能登入 → 登入狀態已撤銷（撤銷時已超過期限的回「過期」，其餘回「無效」，都不寫入；鎖住帳號後重讀時也這樣判定）→ 已過期（撤銷但不記登出）→ 重用；已撤銷的登入狀態不會有寬限
+- 延續的判定順序：token 查不到或帳號不能登入 → 登入狀態已撤銷（撤銷時已超過期限的回「過期」，其餘回「無效」，都不寫入；鎖住帳號後重讀時也這樣判定）→ 已過期（撤銷但不記登出）→ 沒用過的 token 過了自己的效期（回「過期」，什麼都不寫，登入狀態照舊）→ 重用；已撤銷的登入狀態不會有寬限
 - 登出只在 refresh token 對得到、登入狀態仍有效且未過期時才撤銷並記 `logged_out_at`；其他情況什麼都不寫，回應一律 `204`
 :::
 
@@ -5649,7 +5649,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
+| 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-23 | 發布以鎖住任務時持有的角色決定要不要讀缺答案的位置（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 以授權時讀到的角色決定 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 建立任務一定要帶資料集：`TaskCreateService` 先找重送紀錄再拒絕，`datasets` 是必填的參數，檢查不再看宣告的總筆數；類別圖與 Sequence 補上讀檔與存放（[§建立任務](#建立任務)） | 沒有資料集也能建立任務；那時檢查宣告的總筆數 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換檔、試算與基本資料的欄位檢查已落地並依實作校正：條件式寫入與試算的回應拆成 `settings_write.py`、`basic_info.py`，不必讀新檔案的檢查是 `dataset_import_plan.py` 的 `DatasetChangeChecker`；`dataset` 多一個給「檔案都留著」的 `check_version`；讀檔前與寫入時版本不符都重讀原因，所以上傳期間被發布或被移出任務各有自己的答案；`bind_dataset` 搬到 `repository/settings.py`（[§03-03 換資料集](#03-03-換資料集)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§dataset](#dataset)） | 同日規劃列的「待實作後依程式校正」；基本資料只能改存著的欄位 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |

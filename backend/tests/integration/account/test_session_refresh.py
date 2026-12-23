@@ -14,7 +14,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
-from app.core.tokens import AccessTokenCodec, TokenKeys
+from app.core.tokens import AccessTokenCodec, TokenKeys, hash_token
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.repository.account_lock import LockPoint
 from app.modules.account.service import (
@@ -334,6 +334,34 @@ async def test_a_session_ended_while_a_refresh_waits_for_the_lock_keeps_its_reas
     (row,) = await sessions_of(account_db, user.id)
     assert row.revoked_at is not None
     assert len(await tokens_of(account_db, row.id)) == 1
+
+
+async def test_an_unused_token_past_its_own_limit_leaves_the_session_to_the_other_tab(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    tab_a = await _signed_in(client)
+    tab_b = Browser(client)
+    tab_b.cookies = dict(tab_a.cookies)
+    assert (await tab_a.refresh()).status_code == 201
+    assert (await tab_b.refresh()).status_code == 201
+    await account_db.execute(
+        update(AccountRefreshToken)
+        .where(AccountRefreshToken.token_hash == hash_token(tab_b.cookies[REFRESH_COOKIE]))
+        .values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
+    )
+    await account_db.commit()
+    (before,) = await sessions_of(account_db, user.id)
+    last_seen_at = before.last_seen_at
+
+    response = await tab_b.refresh()
+
+    assert _code(response) == (401, "ACCOUNT_SESSION_EXPIRED")
+    assert cleared(response) == set(SESSION_COOKIES)
+    (row,) = await sessions_of(account_db, user.id)
+    assert (row.last_seen_at, row.revoked_at) == (last_seen_at, None)
+    assert len(await tokens_of(account_db, row.id)) == 3
+    assert (await tab_a.refresh()).status_code == 201
 
 
 async def test_a_session_signed_out_before_its_limit_stays_invalid_after_it(

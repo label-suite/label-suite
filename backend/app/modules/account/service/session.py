@@ -171,7 +171,8 @@ class SessionService:
                 account row is locked and re-read before anything is written), or reuse
                 outside the grace period.
             SessionExpiredError: The 90-day or 7-day limit has been reached, or had been
-                when the session was ended; the latter writes nothing.
+                when the session was ended, or this unused token is past its own expiry
+                while a newer one keeps the session going; the last two write nothing.
             RefreshConflictError: A third use within the grace period; nothing changes.
         """
         found = await self._tokens.get_with_session(hash_token(raw_refresh))
@@ -187,6 +188,10 @@ class SessionService:
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
             await self._sessions.revoke(account, session.id, now, logged_out=False)
             await self._db.commit()
+            raise SessionExpiredError
+        if now >= token.expires_at and await self._tokens.consumed_at(token.id) is None:
+            # The newest token ends with the session, so this one has a newer sibling.
+            await self._db.rollback()
             raise SessionExpiredError
         if not await self._tokens.consume_if_unused(account, token.id, now):
             await self._second_use(token, account, now)
