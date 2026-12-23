@@ -17,8 +17,10 @@ import {
 } from "./member-action-copy";
 import { MemberListTable } from "./member-list-table";
 import { memberDisplayName, memberRowIds } from "./member-row-access";
+import { useInvitationResend } from "./use-invitation-resend";
 import type { MemberActionResult, MemberActions } from "./use-member-actions";
 import type { MemberListParams } from "./use-member-list-params";
+import { useMemberReport, type MemberReport } from "./use-member-report";
 
 /** Props of {@link MemberListPanel}. */
 export interface MemberListPanelProps {
@@ -32,6 +34,8 @@ export interface MemberListPanelProps {
   pages: MemberListParams;
   /** `viewer.canManageMembers`. */
   canManageMembers: boolean;
+  /** Whether the platform can send mail (the overview read). */
+  invitationAvailable: boolean;
   /** The member actions. */
   actions: MemberActions;
   /** Raises the shell's notice. */
@@ -55,36 +59,8 @@ interface OpenDialog {
 /** The row and button waiting for an answer. */
 type Pending = { rowId: string; button: "remove" | "toggle" } | null;
 
-/** Props of the flow hooks: the panel's own. */
-type FlowProps = Pick<MemberListPanelProps, "taskId" | "actions" | "notify" | "onAccessLoss">;
-
-/** Reports an action's result for `row`: a notice, or the page's lost-permission handling. */
-type Report = (result: MemberActionResult, row: TaskMemberData) => void;
-
-/** The notice for an action's result, worded by code alone. */
-function useMemberReport({
-  notify,
-  onAccessLoss,
-}: Pick<FlowProps, "notify" | "onAccessLoss">): Report {
-  const { t } = useTranslation("taskDetail");
-  return (result, row) => {
-    if (!result.ok && result.outcome.place === "page") {
-      onAccessLoss();
-      return;
-    }
-    notify(
-      result.ok
-        ? { variant: "success", message: t("members.notices.updated"), placement: "bottom-end" }
-        : {
-            variant: result.outcome.variant,
-            message: t(result.outcome.key, {
-              role: t(`taskRole.${row.taskRole}`, { ns: "common" }),
-            }),
-            placement: "bottom-end",
-          },
-    );
-  };
-}
+/** What the flow hooks take of the panel's props. */
+type FlowProps = Pick<MemberListPanelProps, "taskId" | "actions">;
 
 const IMPACT_FAILED: MemberActionResult = {
   ok: false,
@@ -102,7 +78,7 @@ const IMPACT_FAILED: MemberActionResult = {
  * is checked first, with the stored minimum annotators when it warns about
  * them. A failed check is reported and asks nothing.
  */
-function useImpactQuestion({ taskId, actions }: FlowProps, report: Report) {
+function useImpactQuestion({ taskId, actions }: FlowProps, report: MemberReport) {
   const { t } = useTranslation("taskDetail");
   const queryClient = useQueryClient();
 
@@ -150,8 +126,12 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: Report) {
  * list changes its page is dropped: nobody would see whose dialog opens. A
  * refusal it answers with is told all the same, and an open dialog stays.
  */
-function useMemberRowFlow(props: FlowProps, { page, limit }: PageParams, headingId: string) {
-  const report = useMemberReport(props);
+function useMemberRowFlow(
+  props: FlowProps,
+  report: MemberReport,
+  { page, limit }: PageParams,
+  headingId: string,
+) {
   const question = useImpactQuestion(props, report);
   const [pending, setPending] = useState<Pending>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
@@ -240,16 +220,22 @@ const NO_IMPACT = {
 
 /**
  * 「目前成員清單」 (ui-design §元件樹 MemberListPanel; spec task-members 「成員
- * 管理分頁由上而下是加入成員、目前成員清單與審核指派」「停用與移除前先試算影響並
- * 二次確認」): the title and subtitle, the eight-column table, the pagination
- * writing `mm_page` and `mm_limit`, and the confirmation of 「停用」 and
- * 「移除」.
+ * 管理分頁由上而下是加入成員、成員清單與審核指派」「停用與移除前先試算影響並
+ * 二次確認」; spec task-invitations 「重寄邀請的畫面」): the title and subtitle, the
+ * eight-column table, the pagination writing `mm_page` and `mm_limit`, the
+ * confirmation of 「停用」 and 「移除」, and 「重寄邀請」, which asks nothing.
  */
 export function MemberListPanel(props: MemberListPanelProps) {
-  const { members, paging, pages, canManageMembers } = props;
+  const { members, paging, pages, canManageMembers, invitationAvailable } = props;
   const { t } = useTranslation("taskDetail");
   const titleId = useId();
-  const flow = useMemberRowFlow(props, pages.params, titleId);
+  const report = useMemberReport(props);
+  const flow = useMemberRowFlow(props, report, pages.params, titleId);
+  const { resending, onResend } = useInvitationResend({
+    resend: props.actions.resend,
+    report,
+    headingId: titleId,
+  });
 
   return (
     <Card
@@ -270,9 +256,12 @@ export function MemberListPanel(props: MemberListPanelProps) {
           rows={members.items}
           busy={paging}
           canManageMembers={canManageMembers}
+          invitationAvailable={invitationAvailable}
           pending={flow.pending}
+          resending={resending}
           onRemove={flow.onRemove}
           onToggle={flow.onToggle}
+          onResend={onResend}
         />
         <ListPagination
           total={members.total}

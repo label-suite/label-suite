@@ -39,6 +39,7 @@ function Panel({ rows, notify }: { rows: TaskMemberData[]; notify: () => void })
       paging={false}
       pages={pages}
       canManageMembers
+      invitationAvailable
       actions={actions}
       notify={notify}
       onAccessLoss={vi.fn()}
@@ -65,6 +66,7 @@ function ReadingPanel({ notify }: { notify: () => void }) {
       paging={false}
       pages={pages}
       canManageMembers
+      invitationAvailable={read.overview.invitationAvailable}
       actions={actions}
       notify={notify}
       onAccessLoss={vi.fn()}
@@ -284,6 +286,204 @@ describe("MemberListPanel", () => {
   });
 });
 
+const INVITED = memberRow({
+  kind: "invitation",
+  status: "invited",
+  name: null,
+  email: "new@example.com",
+});
+const RESEND_URL = memberUrl(`task-member-invitations/${INVITED.id}/task-member-invitation-mails`);
+
+/** Renders the panel over a counted overview read and waits until the rows are there. */
+async function reading(rows: () => TaskMemberData[], invitationAvailable = () => true) {
+  const reads = vi.fn();
+  server.use(
+    http.get(memberUrl("task-member-overview"), () => {
+      reads();
+      return HttpResponse.json(
+        envelope(overviewData(rows(), { invitationAvailable: invitationAvailable() })),
+      );
+    }),
+  );
+  const notify = vi.fn();
+  const view = renderMembers(<ReadingPanel notify={notify} />);
+  await screen.findByRole("table");
+  return { ...view, notify, reads };
+}
+
+describe("MemberListPanel 重寄邀請", () => {
+  const NAMES = { "zh-TW": /^重寄邀請給/, en: /^Resend invite to/ } as const;
+  const SAYS = {
+    sent: {
+      "zh-TW": "邀請已重寄，先前的連結已失效",
+      en: "Invitation resent. The previous link no longer works",
+    },
+    notSent: {
+      "zh-TW": "邀請沒有寄出，請稍後再試。",
+      en: "The invitation was not sent. Please try again later.",
+    },
+    changed: {
+      "zh-TW": "這位成員的狀態已經改變，清單已更新。",
+      en: "This member's status has changed. The list has been refreshed.",
+    },
+    failed: {
+      "zh-TW": "操作失敗，請稍後再試。",
+      en: "The action failed. Please try again later.",
+    },
+  } as const;
+  const OUTCOMES = [
+    [
+      "201",
+      "sent",
+      "success",
+      true,
+      () => HttpResponse.json(envelope({ ...INVITED }), { status: 201 }),
+    ],
+    ["503", "notSent", "error", false, () => memberError(503, "TASK_MEMBER_INVITATION_NOT_SENT")],
+    ["404", "changed", "warning", true, () => memberError(404, "NOT_FOUND")],
+    ["500", "failed", "error", true, () => memberError(500, "INTERNAL_ERROR")],
+  ] as const;
+
+  describe.each(["zh-TW", "en"] as const)("重寄的結果各有一句 (%s)", (language) => {
+    it.each(OUTCOMES)("%s", async (_status, said, variant, readAgain, answer) => {
+      await changeInterfaceLanguage(language);
+      server.use(http.post(RESEND_URL, answer));
+      const { user, notify, reads } = await reading(() => [leaderRow(), INVITED]);
+      const before = reads.mock.calls.length;
+      const resend = screen.getByRole("button", { name: NAMES[language] });
+
+      await user.click(resend);
+
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(notify).toHaveBeenCalledExactlyOnceWith({
+          variant,
+          message: SAYS[said][language],
+          placement: "bottom-end",
+        });
+      });
+      await waitFor(() => {
+        expect(reads.mock.calls.length).toBe(before + (readAgain ? 1 : 0));
+      });
+      if (said === "changed") {
+        expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
+      } else {
+        expect(resend).toHaveFocus();
+      }
+      expect(resend).not.toHaveAttribute("aria-busy");
+      expect(document.body.textContent).not.toMatch(/CANARY-/);
+    });
+  });
+
+  it("sends one request for a double press, and waits with 移除 blocked", async () => {
+    const sent = vi.fn();
+    let release: () => void = () => undefined;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post(RESEND_URL, async () => {
+        sent();
+        await wait;
+        return HttpResponse.json(envelope(INVITED), { status: 201 });
+      }),
+    );
+    const { user, notify } = await reading(() => [leaderRow(), INVITED]);
+    const resend = screen.getByRole("button", { name: NAMES["zh-TW"] });
+
+    await user.dblClick(resend);
+    await user.keyboard("{Enter}");
+
+    expect(resend).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "移除new@example.com（標記員）" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    release();
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledOnce();
+    });
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
+  it("沒有寄信服務時不能重寄: sends nothing, and says why once the list was read again", async () => {
+    let mail = true;
+    const sent = vi.fn();
+    server.use(
+      http.post(RESEND_URL, () => {
+        sent();
+        mail = false;
+        return memberError(409, "TASK_MEMBER_INVITATION_UNAVAILABLE");
+      }),
+    );
+    const { user, notify } = await reading(
+      () => [leaderRow(), INVITED],
+      () => mail,
+    );
+    const resend = screen.getByRole("button", { name: NAMES["zh-TW"] });
+
+    await user.click(resend);
+
+    const reason = await screen.findByTestId("member-resend-no-mail");
+    expect(reason).toHaveTextContent("這個平台沒有設定寄信服務，無法重寄邀請。");
+    expect(resend).toHaveAttribute("aria-describedby", reason.id);
+    expect(resend).toHaveFocus();
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      variant: "error",
+      message: "這個平台沒有設定寄信服務，無法重寄邀請。",
+      placement: "bottom-end",
+    });
+    await user.click(resend);
+    expect(sent).toHaveBeenCalledOnce();
+  });
+
+  it("同時重寄兩列互不影響: a change of page leaves the waiting row alone", async () => {
+    const other = memberRow({ ...INVITED, id: "0f6c2d1a-0000-4000-8000-0000000000bb" });
+    other.email = "other@example.com";
+    const release: Record<string, () => void> = {};
+    const sent: string[] = [];
+    server.use(
+      http.post(
+        memberUrl("task-member-invitations/:id/task-member-invitation-mails"),
+        async ({ params }) => {
+          const id = String(params.id);
+          sent.push(id);
+          await new Promise<void>((resolve) => {
+            release[id] = resolve;
+          });
+          return HttpResponse.json(envelope(INVITED), { status: 201 });
+        },
+      ),
+    );
+    const notify = vi.fn();
+    const { user } = renderMembers(<PagedPanel rows={[INVITED, other]} notify={notify} />);
+    const first = () => screen.getByRole("button", { name: "重寄邀請給new@example.com（標記員）" });
+    const second = () =>
+      screen.getByRole("button", { name: "重寄邀請給other@example.com（標記員）" });
+
+    await user.click(first());
+    await user.click(second());
+    await user.click(screen.getByRole("button", { name: "2" }));
+    await screen.findByText("共 25 筆 · 第 2 / 2 頁");
+    expect(screen.queryByRole("button", { name: /^重寄邀請給/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "1" }));
+    await screen.findByText("共 25 筆 · 第 1 / 2 頁");
+    release[other.id]?.();
+
+    await waitFor(() => {
+      expect(second()).not.toHaveAttribute("aria-busy");
+    });
+    expect(first()).toHaveAttribute("aria-busy", "true");
+    await user.click(first());
+    release[INVITED.id]?.();
+    await waitFor(() => {
+      expect(first()).not.toHaveAttribute("aria-busy");
+    });
+    expect(sent).toEqual([INVITED.id, other.id]);
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("MemberListPanel 500 and cancel", () => {
   const FAILURES = [
     [
@@ -407,18 +607,27 @@ describe("MemberListPanel 500 and cancel", () => {
   });
 });
 
-function PagedPanel() {
+/** Two pages of members: `rows`, then a project leader. */
+function PagedPanel({
+  rows = [leaderRow()],
+  notify = vi.fn(),
+}: {
+  rows?: TaskMemberData[];
+  notify?: () => void;
+}) {
   const actions = useMemberActions(TASK_ID);
   const pages = useMemberListParams();
+  const items = pages.params.page === 1 ? rows : [leaderRow()];
   return (
     <MemberListPanel
       taskId={TASK_ID}
-      members={{ items: [leaderRow()], total: 25, limit: 20, offset: 0, hasMore: true }}
+      members={{ items, total: 25, limit: 20, offset: 0, hasMore: true }}
       paging={false}
       pages={pages}
       canManageMembers
+      invitationAvailable
       actions={actions}
-      notify={vi.fn()}
+      notify={notify}
       onAccessLoss={vi.fn()}
     />
   );
