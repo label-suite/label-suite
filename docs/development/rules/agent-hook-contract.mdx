@@ -143,9 +143,9 @@ updatedAt: '2026-11-28'
 
 | job | 做什麼 | 上限 |
 | :--- | :--- | :--- |
-| `e2e-checks` | 只跑一次的靜態檢查、樣式比對與範例任務的瀏覽器測試，並列出全部測試的清單 | 10 分鐘 |
-| `e2e (1)`～`e2e (4)` | `chromium` 專案以 `--shard` 分成四份 | 各 25 分鐘 |
-| `e2e (matrix)` | 會改全域權限矩陣的三個專案，依原順序一個接一個跑 | 25 分鐘 |
+| `e2e-checks` | 只跑一次的靜態檢查、樣式比對與範例任務的瀏覽器測試，並列出全部測試的清單 | 25 分鐘 |
+| `e2e (1)`～`e2e (4)` | `chromium` 專案以 `--shard` 分成四份 | 各 40 分鐘 |
+| `e2e (matrix)` | 會改全域權限矩陣的三個專案，依原順序一個接一個跑 | 40 分鐘 |
 | `e2e` | 彙總：前兩類 job 的結果，加上 `scripts/check-e2e-parts.mjs` 的比對 | 5 分鐘 |
 
 每一份在自己的機器上起自己的後端與 SQLite 檔，所以各份都會先跑一次建立 Seeder 的 `setup`。某一份失敗不會取消其他份，失敗的那一份以 `playwright-report-<份>` 上傳自己的報告。
@@ -423,6 +423,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-23 | `hooks` 的 macOS 只在改到工具檔或 `changes` 失敗時加入，其餘改動跑 ubuntu 與 Windows（[§H7](#h7-ci重跑必要檢查)） | `hooks` 每次都在三個平台各跑一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
+| 2026-12-23 | `e2e-checks` 上限 10 分鐘改 25 分鐘、`e2e (1)`～`e2e (matrix)` 25 分鐘改 40 分鐘、`compose` 20 分鐘改 35 分鐘，因為安裝 Chromium 平常 20 到 30 秒、有一次花了 12.5 分鐘（[§H7](#h7-ci重跑必要檢查)） | 上限 10、25、20 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | 兩個資料庫輪各改為四份平行，每份上限 40 分鐘，彙總 job 名稱不變（[§H7](#h7-ci重跑必要檢查)） | 各三份、上限 30 分鐘：同樣的程式在不同機器上每份跑 14 到 30 分鐘，有三份被切斷而沒有測試失敗 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | `backend-sqlite` 與 `backend-postgres` 改為彙總 job，各判定三份平行的測試（[§H7](#h7-ci重跑必要檢查)） | 兩個資料庫輪各由單一 job 跑完 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | `e2e` 列入 `main` 的必要檢查（[§H7](#h7-ci重跑必要檢查)） | 必要檢查沒有 `e2e` | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
