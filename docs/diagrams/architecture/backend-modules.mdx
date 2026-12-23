@@ -3795,8 +3795,9 @@ sequenceDiagram
 - **作用角色**：任務與作用角色都在路徑上，經 `core` 的 `require_acting_permission` 只檢查那一個角色與它自己的格（標記員 `annotation.annotate`、審核員 `annotation.review`）。沒有那個角色、已封存、從沒發布過和任務不存在是同一個 `404`。讀資料的快照裡再確認一次。挑任務只看登入，格關掉的角色不列。
 - **看哪一次執行**：試標是目前這一輪最新的回合，正式標記是目前這一輪的那一次；沒有就是空的。設定讀最近一輪凍結的版本，退回草稿後也是。
 - **標記員的數字**：`AnnotatorWorkReader` 是清單筆數、完成率、今日完成、平均速度、全數送出與快速繼續目標的唯一來源，一句 `GROUP BY` 可以算很多個任務；清單的總筆數也取自它。只算呼叫者生效的標記員資格受派、沒有被排除的名額，所以別人的筆數不會離開資料庫。平均速度在工時來源落地之前是 `null`。
-- **顯示的 ID**：原樣用標記結果的同一個函式（`ItemTextReader.labels`），同一張清單只用一種。`id` 在這個版本每一個檔案都可公開、用途不是輸出、每一筆都有值時才顯示它，否則整張清單都是列號；最多 200 個字元，回應不說是哪一種。這是本頁唯一讀欄位分類的地方：只取公開名單，結果只有是或否，欄位名稱不進回應、`repr` 與 log。
+- **顯示的 ID**：由 `ItemTextReader.labels` 一處決定，同一張清單只用一種。`id` 在這個版本每一個檔案都可公開、用途不是輸出、每一筆都有值時才顯示它，否則整張清單都是列號；最多 200 個字元，回應不說是哪一種。這是本頁唯一讀欄位分類的地方：只取公開名單，結果只有是或否，欄位名稱不進回應、`repr` 與 log。
 - **答案**：三個端點不讀作答內容與受保護的表，不呼叫標記結果的端點與 `AnswerReader`。
+- **測試集**：沒有任何角色看得出哪幾筆屬於測試集，標記員、審核員與兼任專案負責人的人都一樣，也沒有遮蔽的記號。
 - **審核員**：審核的表落地之前，筆數與統計是 `null`，清單是空的一頁。
 
 | 層 | 檔案 | 做什麼 |
@@ -3806,7 +3807,8 @@ sequenceDiagram
 | Service | `service/annotator_work.py` | 標記員數字的唯一來源 |
 | Service | `service/conditions.py` 的 `TaskPublishedCondition` | 從沒發布過就是找不到 |
 | 純函式 | `annotator_work_rules.py` | 完成率、今日的起點、快速繼續的優先序 |
-| Repository | `repository/annotation_tasks.py`、`repository/annotator_share.py` | 看得到的任務與哪一次執行；自己那一份的合計與一頁 |
+| Repository | `repository/annotation_tasks.py`、`repository/annotator_share.py`、`repository/slot_states.py` | 看得到的任務與哪一次執行；自己那一份的合計與一頁；名額狀態的運算式 |
+| Service、純函式 | `service/item_texts.py`、`item_summary.py` | 樣本編號；唯一經 `dataset` 的 `public_values` 與 `is_public_in_every_record` 讀公開欄位的地方 |
 
 ```mermaid
 classDiagram
@@ -5303,7 +5305,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | 標記清單的讀取（規劃，待實作後依程式校正）：`task` 加一節，三個唯讀端點依路徑上的作用角色授權；標記員的數字只有 `AnnotatorWorkReader` 一個來源，儀表板之後也用它；`core` 加依作用角色授權的依賴；沒有新的跨模組呼叫，資料表不變（[§04-01 標記清單（規劃中）](#04-01-標記清單規劃中)） | 作用角色的授權沒有正式端點使用 | [#773](https://github.com/label-suite/label-suite/issues/773) |
+| 2026-12-23 | 標記清單的讀取（規劃，待實作後依程式校正）：`task` 加一節，三個唯讀端點依路徑上的作用角色授權；標記員的數字只有 `AnnotatorWorkReader` 一個來源，儀表板之後也用它；`core` 加依作用角色授權的依賴；`task` → `dataset` 多一條 `ignore_imports`（讀樣本編號）；資料表不變（[§04-01 標記清單（規劃中）](#04-01-標記清單規劃中)） | 作用角色的授權沒有正式端點使用 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

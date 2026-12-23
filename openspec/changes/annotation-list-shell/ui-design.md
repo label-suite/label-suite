@@ -7,7 +7,7 @@ change `annotation-list-shell`（issue #773）的畫面設計：從兩個入口�
 - 規格 04-01 §進入標記模組、§任務資訊卡、§清單檢視狀態往返工作區、§空的與找不到、§不同螢幕寬度的呈現；07-01、07-02、07-03
 - [Ready gate 紀錄](https://github.com/label-suite/label-suite/issues/773#issuecomment-7953718790)（下稱 gate）與[規劃時的決定](https://github.com/label-suite/label-suite/issues/773#issuecomment-7962461949)（下稱「決定 N」）。這兩份已定的事不再問
 - [畫面設計的決定](https://github.com/label-suite/label-suite/issues/773#issuecomment-7963338571)（主 session 2026-12-23，依維護者 2026-12-22 的授權），下稱「畫面決定」
-- `system-analysis.md`。規格條文以 #1267 的分支 `docs/spec-annotation-entry` 為準（還沒合併）；頁次照 #1257
+- `system-analysis.md`。規格條文以規格頁為準（#1267、#1294 已寫進去）；頁次照 #1257
 - 長相：`design/prototype/pages/annotation/annotation-list.html`，2026-12-23 以 375、390、768、1440 實際開過；樣式數值由 `compare-prototype-impl.mjs --prototype-only` 量到
 
 資料已和 `api-contract.md`、`system-design.md` 對齊（2026-12-23），另依[技術設計的決定](https://github.com/label-suite/label-suite/issues/773#issuecomment-7963896426)。
@@ -166,7 +166,7 @@ AnnotationListPage             新建，放 frontend/src/pages/annotation-annota
 | `RunStageBadge`    | `features/task-management/task-list/run-stage-badge.tsx`             | `C/run-stage-badge.tsx`；改收階段與文字                              | 任務列表、本頁兩種卡片；之後 #736                                |
 | `MemberRoleBadge`  | `features/task-management/task-detail/members/member-role-badge.tsx` | `C/task-role-badge.tsx`；改收角色與文字                              | 成員管理、挑任務；#1258 的成員進度表沿用舊路徑，後合併的那一張改 |
 | `TASK_BADGE_SHAPE` | `features/task-management/task-list/task-status-badge.tsx`           | `UI/badge.tsx` 匯出                                                  | 任務列表、上面前兩個、本頁的狀態徽章                             |
-| 換頁後把焦點還回去 | #1258 規劃的 `task-detail/list-focus.ts`                             | `frontend/src/lib/list-focus.ts`；#1258 先合併就搬，否則由本單新建   | #1258、本頁                                                      |
+| 換頁後把焦點還回去 | 沒有                                                                 | `frontend/src/lib/list-focus.ts`；由本單新建                         | 本頁；之後 #1258                                                 |
 
 「試標」「正式標記」與三個角色名稱移到 `common` 語言檔，任務列表、成員管理與本頁讀同一份。
 
@@ -226,7 +226,7 @@ AnnotationListPage             新建，放 frontend/src/pages/annotation-annota
 | 標記員，沒有資料    | 0           | `null`      | 「目前尚無資料。」；摘要只剩筆數那一段，寫 0 筆 |
 | 審核員（#776 之前） | `null`      | `null`      | 「目前尚無資料。」；**不寫筆數，也不寫 0**      |
 
-後端保證回應裡沒有答案、切分、別人的數字與「這裡被遮住」的記號；`sampleId` 整張清單同一種，也不說是資料的 `id` 還是清單裡的位置，畫面不要自己猜或另加說明。
+後端保證回應裡沒有答案、切分、別人的數字與「這裡被遮住」的記號；哪幾筆屬於測試集，標記員、審核員與兼任專案負責人的人都看不出來（規格 04-01-S195），畫面也不得另外標示；`sampleId` 整張清單同一種，也不說是資料的 `id` 還是清單裡的位置，畫面不要自己猜或另加說明。
 
 ### 狀態管理
 
@@ -236,7 +236,7 @@ AnnotationListPage             新建，放 frontend/src/pages/annotation-annota
 | 任務、角色、階段、身分、四個檢視狀態     | 網址                            |
 | 換頁後焦點要還給誰、是不是剛從挑任務進來 | `lib/list-focus.ts`，只在記憶體 |
 
-不需要新的全域 store。改網址會讓頁面重新掛載一次（`use-workspace-tabs.ts` 的 `showPage`），所以焦點與「上一次的總筆數」不能放在元件的 state。
+不需要新的全域 store。改網址與切換頁籤都會讓頁面重新掛載（`use-workspace-tabs.ts` 的 `showPage`；#1287 的頁籤 id），登記的地方見 `system-design.md` §頁籤，所以焦點與「上一次的總筆數」不能放在元件的 state。
 
 ## 各畫面
 
