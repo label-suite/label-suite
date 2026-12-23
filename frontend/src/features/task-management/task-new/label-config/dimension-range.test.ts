@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { nearestStop, neighbourStop, rangeText } from "./dimension-range";
+import { nearestStop, neighbourStop, rangeProblem, rangeText } from "./dimension-range";
 
 describe("rangeText", () => {
   it.each([
@@ -64,5 +64,31 @@ describe("the slider's stops", () => {
     expect([1.4, 2.2, 3.9, 5.4, 5.6, 6].map((at) => nearestStop(at, range))).toEqual([
       1, 3, 3, 5, 6, 6,
     ]);
+  });
+});
+
+describe("a number that is not finite", () => {
+  const NOT_FINITE = [Infinity, -Infinity, NaN];
+
+  it.each(NOT_FINITE)("is no range to write, and no throw: %d", (bad) => {
+    expect(() => rangeText(1, bad)).not.toThrow();
+    expect(() => rangeText(bad, 6)).not.toThrow();
+  });
+
+  it.each(NOT_FINITE)("is judged without a throw: %d", (bad) => {
+    expect(() => rangeProblem(1, bad, 2)).not.toThrow();
+    expect(() => rangeProblem(bad, 6, 2)).not.toThrow();
+    expect(() => rangeProblem(1, 6, bad)).not.toThrow();
+  });
+
+  it.each(NOT_FINITE)("leaves the slider where it was, without a throw: %d", (bad) => {
+    for (const range of [
+      { min: bad, max: 6, step: 2 },
+      { min: 1, max: bad, step: 2 },
+      { min: 1, max: 6, step: bad },
+    ]) {
+      expect(() => neighbourStop(2, 1, range)).not.toThrow();
+      expect(() => nearestStop(2, range)).not.toThrow();
+    }
   });
 });

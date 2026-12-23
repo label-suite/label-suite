@@ -29,6 +29,7 @@ export interface DimensionRange {
 
 /** A number's shortest decimal text, as digits and how many of them are decimals. */
 function decimalOf(value: number): { digits: bigint; places: number } {
+  if (!Number.isFinite(value)) return { digits: 0n, places: 0 };
   const [mantissa = "", exponent = "0"] = String(value).split("e");
   const [whole = "", fraction = ""] = mantissa.split(".");
   return { digits: BigInt(whole + fraction), places: fraction.length - Number(exponent) };
@@ -36,6 +37,7 @@ function decimalOf(value: number): { digits: bigint; places: number } {
 
 /** `values` as integers of one scale, and its decimal places; null past `EXACT_PLACES`. */
 function scaled(values: readonly number[]): { integers: bigint[]; places: number } | null {
+  if (!values.every(Number.isFinite)) return null;
   const decimals = values.map(decimalOf);
   const places = Math.max(0, ...decimals.map((decimal) => decimal.places));
   if (places > EXACT_PLACES) return null;
@@ -54,8 +56,9 @@ export function rangeProblem(min: number, max: number, step: number): RangeProbl
   return by > high - low ? "step_exceeds_range" : null;
 }
 
-/** `max` less `min` as the page writes it, for `min` not above `max`. */
+/** `max` less `min` as the page writes it, for `min` not above `max`; "" when one is not finite. */
 export function rangeText(min: number, max: number): string {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return "";
   const exact = scaled([min, max]);
   const [low, high] = exact?.integers ?? [];
   if (exact === null || low === undefined || high === undefined) {
