@@ -30,8 +30,6 @@
     "outputTypesSeparator": "、"
   },
   "stages": {
-    "dry_run": "試標",
-    "official_run": "正式標記",
     "none": "未建立清單"
   },
   "statuses": {

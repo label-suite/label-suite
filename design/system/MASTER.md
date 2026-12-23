@@ -61,7 +61,7 @@
 | [auth-card.md](components/auth-card.md) | `features/auth/auth-card.tsx` | 無 |
 | [auth-navbar.md](components/auth-navbar.md) | `features/auth/auth-layout.tsx` | 無 |
 | [avatar.md](components/avatar.md) | 未實作 | 無 |
-| [badge.md](components/badge.md) | `components/ui/badge.tsx` | `#badge` |
+| [badge.md](components/badge.md) | `components/ui/badge.tsx`、`components/output-type-tags.tsx`、`components/run-stage-badge.tsx`、`components/task-role-badge.tsx` | `#badge` |
 | [brand-mark.md](components/brand-mark.md) | `components/brand-mark.tsx` | 無 |
 | [breadcrumb.md](components/breadcrumb.md) | `components/ui/breadcrumb.tsx` | `#breadcrumb` |
 | [button.md](components/button.md) | `components/ui/button.tsx` | `#button` |

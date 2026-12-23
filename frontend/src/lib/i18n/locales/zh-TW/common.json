@@ -16,5 +16,14 @@
     "copy": "複製",
     "copied": "已複製",
     "copyLabel": "複製追蹤碼"
+  },
+  "runStage": {
+    "dry_run": "試標",
+    "official_run": "正式標記"
+  },
+  "taskRole": {
+    "project_leader": "專案負責人",
+    "reviewer": "審核員",
+    "annotator": "標記員"
   }
 }

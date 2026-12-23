@@ -16,5 +16,14 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyLabel": "Copy trace ID"
+  },
+  "runStage": {
+    "dry_run": "Dry Run",
+    "official_run": "Official Run"
+  },
+  "taskRole": {
+    "project_leader": "Project leader",
+    "reviewer": "Reviewer",
+    "annotator": "Annotator"
   }
 }
