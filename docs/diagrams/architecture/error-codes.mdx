@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 # 錯誤碼
@@ -209,6 +209,19 @@ updatedAt: '2026-12-23'
 
 沒有新的碼。`getAnnotationGuidelineFile` 與 `updateAnnotationGuidelineConfirmation` 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`；前者另有 `INTERNAL_ERROR`（儲存讀不到），後者另有 CSRF 的拒絕與 `VALIDATION_FAILED`（內文的形狀）。看不到任務、不是標記員、自己一筆都沒有、不是那一次執行釘住的版本、沒有那一個檔案、檔案不在儲存裡，都是同一個 `NOT_FOUND`。`getTaskGuidelineAttachment` 對不在儲存裡的檔案也改成 `NOT_FOUND`。已經確認過再確認一次不是錯誤。
 
+### task 的重寄邀請（規劃中）
+
+`createTaskMemberInvitationMail` 沒有新的錯誤碼，用下面這些既有的；信都沒有生效，邀請不變。
+
+| 錯誤碼 | HTTP | 什麼時候 |
+| :--- | :--- | :--- |
+| `NOT_FOUND` | `404` | 看不到這個任務，或邀請已被接受、移除，不屬於這個任務，識別碼不是 UUID；彼此分不出來。寄出之後才發現邀請已不在也是它 |
+| `PERMISSION_DENIED` | `403` | 在任務裡但不是專案負責人，或那一格被關掉 |
+| `TASK_MEMBER_INVITATION_UNAVAILABLE` | `409` | 部署沒有寄信服務 |
+| `TASK_MEMBER_INVITATION_NOT_SENT` | `503` | 寄信服務這一次失敗，只試一次 |
+
+`createTaskInvitationAcceptance` 的錯誤碼不變：連結失效不是錯誤，是 `200` 的 `linkInvalid`。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
@@ -221,6 +234,7 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 重寄邀請（規劃，待實作後依程式校正）：沒有新的碼，沿用四個既有的；連結失效以 `200` 回，不是錯誤（[§task 的重寄邀請（規劃中）](#task-的重寄邀請規劃中)） | 無 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
 | 2026-12-23 | 建立任務不帶資料集已改成拒絕並依實作校正：`400 TASK_CREATE_INVALID` 的 `incomplete_dataset`，重送先認；不再有 `payload.datasetRecordCount` 的 `too_few_records`（[§帶資料集的建立](#帶資料集的建立)） | §換資料集 的「規劃中」；沒有資料集也能建立任務 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換資料集與基本資料的欄位檢查已落地並依實作校正：代碼、位置與規劃相同；上傳期間被移出任務、降成別的角色或被發布，各回自己的碼，不回 `TASK_SETTINGS_CONFLICT`（[§換資料集](#換資料集)） | 同日規劃列的「待實作後依程式校正」；基本資料的欄位只能是存著的 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 編輯時的兩個讀取、四個端點的授權與清單標題的規則已落地：沒有新的錯誤碼，清單標題的問題在 `listTitle`，建立任務與基本資料的儲存相同（[§換資料集](#換資料集)） | 清單標題的問題在 `fieldRoles`；建立任務收沒有用途的任何欄位當清單標題 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |

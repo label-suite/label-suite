@@ -4,7 +4,7 @@ description: 'main 上每個 /api/v1 端點開給誰：系統角色、任務成�
 category: '架構'
 tags: [架構, 後端, API, 授權]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 # 端點授權
@@ -136,7 +136,7 @@ updatedAt: '2026-12-23'
 
 ### 規劃中的端點與異動
 
-說明檔案與確認見 [§說明檔案與確認的端點（規劃中）](#說明檔案與確認的端點規劃中)。
+說明檔案與確認見 [§說明檔案與確認的端點（規劃中）](#說明檔案與確認的端點規劃中)；重寄邀請見 [§重寄邀請與失效的連結（規劃中）](#重寄邀請與失效的連結規劃中)。
 
 ### 說明檔案與確認的端點（規劃中）
 
@@ -146,6 +146,16 @@ updatedAt: '2026-12-23'
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `getAnnotationGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收標記員，其他都是 `404`；自己要有受派的資料；組別與版本由作用角色與那一次執行決定，請求帶的版本識別碼只比對 | `annotation.annotate`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（產出標記），標記員 `R/C/E (o)`，用到 `R` | 只給標記員那一組；審核員那一組與其他版本和檔案不存在是同一個 `404`，不說有（**答案：無**）；PDF 內嵌，其他下載；`Cache-Control: private, no-store` | `task/router/annotation_guideline.py`、`AnnotationGuidelineService.file` |
 | `updateAnnotationGuidelineConfirmation` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation` | 同上 | 同上；只寫登入者自己帳號的一列，不收帳號與時間 | `annotation.annotate`；同一格，用到 `C` | 只回本人還要不要先讀說明；別人有沒有確認不在任何回應裡（**答案：無**） | `task/router/annotation_guideline.py`、`AnnotationGuidelineService.confirm` |
+
+### 重寄邀請與失效的連結（規劃中）
+
+本節是規劃，實作後併入上表並依程式校正。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `createTaskMemberInvitationMail`（新增） | `POST /api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只有專案負責人；沒有生效角色或任務已封存 `404`，審核員、標記員 `403`；寄出之後鎖任務時再確認一次 | `task.members.manage`；依任務角色：03 任務詳情的 `E`（PRD 專案負責人「指派成員」） | 回邀請那一列，和寄出邀請相同；不帶連結代碼與到期時間，不說那個 Email 有沒有帳號（**答案：無**） | `task/router/members.py`、`TaskMemberInvitationService.resend` |
+| `getTaskMemberOverview`（修改） | 不變 | 不變 | 不變 | 不變 | 邀請列的狀態多 `invitation_expired`（**答案：無**） | `TaskMembershipRepository.page_members` |
+| `createTaskInvitationAcceptance`（修改） | 不變 | 不變 | 不變；另要連結在 7 天內而且是最新的一封 | 不變 | 多一個布林 `linkInvalid`；不說是過期、重寄、移除或封存，也不帶任務、邀請人、角色。「已在任務裡」與「連結是別人的」回應相同（**答案：無**） | `TaskMemberInvitationService.accept` |
 
 ## 不在本表的路徑
 
@@ -172,6 +182,7 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 重寄邀請與失效的連結（規劃，待實作後依程式校正）：新增 `createTaskMemberInvitationMail`，只有專案負責人；接受邀請多一個布林，不說失效的原因（[§重寄邀請與失效的連結（規劃中）](#重寄邀請與失效的連結規劃中)） | 無 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
 | 2026-12-23 | `createTask` 一定要帶資料集已落地並依實作校正：放行的角色、對到的格與不回的欄位不變（[§端點](#端點)） | §規劃中的端點與異動 的最後一列，那一節移除 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | `updateTaskDataset`、`createTaskDatasetImpact` 與基本資料兩個端點的異動已落地並依實作校正：放行的角色、對到的格與不回的欄位和規劃相同；換檔在寫入的交易裡先確認仍是專案負責人，再重看三格（[§端點](#端點)） | §規劃中的端點與異動 的三列 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | `getTaskDataset`、`getTaskLabelPreview`、`getTask` 的兩個布林與 `getTaskSettingsDetail` 的 `fieldOrder` 已落地並依實作校正：放行的角色、對到的格與不回的欄位和規劃相同；端點總數 69 → 73，含換檔與試算的路由（[§端點](#端點)） | §規劃中的端點與異動 的四列 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
