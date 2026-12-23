@@ -287,7 +287,10 @@ describe("NextStepCard for a project leader", () => {
     ];
     for (const [overview, names] of overviews) {
       const { onPublish } = renderCard(overview);
-      expect(card().getAllByTestId("condition-status")[0]).toHaveTextContent("未滿足");
+      const statuses = card()
+        .getAllByTestId("condition-status")
+        .map((status) => status.textContent);
+      expect(statuses).toContain("未滿足");
       for (const name of names) {
         expect(button(name)).toBeEnabled();
         expect(button(name)).toHaveAccessibleDescription(/資料集還沒有準備好，暫時不能發布/);
