@@ -106,7 +106,8 @@
       "examples": "e.g. {{refs}}",
       "separator": ", ",
       "present": "All {{t, number}} rows present",
-      "coverage": "{{p, number}}/{{t, number}} rows pre-annotated"
+      "coverage": "{{p, number}}/{{t, number}} rows pre-annotated",
+      "notPrefilled": "Records without a value: {{n, number}}. This column will not be used to prefill answers."
     },
     "cell": {
       "array": "Array · {{n, number}} items",

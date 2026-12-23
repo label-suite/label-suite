@@ -106,7 +106,8 @@
       "examples": "如：{{refs}}",
       "separator": "、",
       "present": "全部 {{t, number}} 筆有值",
-      "coverage": "{{p, number}}/{{t, number}} 筆有預標記"
+      "coverage": "{{p, number}}/{{t, number}} 筆有預標記",
+      "notPrefilled": "有 {{n, number}} 筆沒有值，所以這一欄不會用來預填。"
     },
     "cell": {
       "array": "陣列 · {{n, number}} 筆",
