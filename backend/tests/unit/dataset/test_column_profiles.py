@@ -66,7 +66,7 @@ def test_every_file_the_platform_reads_has_a_profile() -> None:
 
 @pytest.mark.parametrize("case", PROFILED, ids=lambda case: str(case["name"]))
 def test_the_platform_and_the_browser_say_the_same(case: dict[str, Any]) -> None:
-    """Scenario: 和瀏覽器算的相同."""
+    """Scenarios: 和瀏覽器算的相同; 平台與瀏覽器算的相同."""
     columns: dict[str, None] = {}
     records = _records(_content(case), case["rowSource"], columns)
 
@@ -77,8 +77,35 @@ def test_the_platform_and_the_browser_say_the_same(case: dict[str, Any]) -> None
     )
     missing = {name: profile.missing_count for name, profile in profiles.items()}
     assert missing == case["expected"]["missing"]
+    empty = {name: p.empty_list_count for name, p in profiles.items() if p.empty_list_count}
+    assert empty == case["profile"].get("emptyLists", {})
     assert all(p.present_count + p.missing_count == len(records) for p in profiles.values())
     assert [_shape(record) for record in records[:20]] == case["profile"]["shapes"]
+
+
+def test_only_an_empty_list_is_counted_as_one() -> None:
+    """Scenario: 只有空清單才算."""
+    values = ["[]", "[ ]", "[[]]", "{}", '""', "0", "[null]"]
+    content = "[" + ",".join(f'{{"v":{value}}}' for value in values) + "]"
+
+    profile = _profiles(_records(content.encode(), [], {}), ["v"])["v"]
+
+    assert (profile.present_count, profile.missing_count, profile.empty_list_count) == (3, 4, 2)
+    assert profile.types == ("number", "array")
+    assert [(r.row_no, r.is_empty_list) for r in profile.missing_records] == [
+        (1, True),
+        (2, True),
+        (4, False),
+    ]
+
+
+def test_the_empty_lists_past_the_named_records_are_counted() -> None:
+    records = _records(b'[{"v":null},{},{"v":""},{"v":[]},{"v":[]}]', [], {})
+
+    profile = _profiles(records, ["v"])["v"]
+
+    assert (profile.missing_count, profile.empty_list_count) == (5, 2)
+    assert [r.is_empty_list for r in profile.missing_records] == [False, False, False]
 
 
 def test_the_first_missing_records_are_named() -> None:
@@ -96,9 +123,9 @@ def test_the_first_missing_records_are_named() -> None:
     assert profile.types == ("number",)
     assert (profile.present_count, profile.missing_count) == (1, 4)
     assert profile.missing_records == (
-        MissingRecord(1, 2, "x" * 200),
-        MissingRecord(1, 3, "7"),
-        MissingRecord(1, 4, None),
+        MissingRecord(1, 2, "x" * 200, is_empty_list=False),
+        MissingRecord(1, 3, "7", is_empty_list=False),
+        MissingRecord(1, 4, None, is_empty_list=False),
     )
     assert len(profile.missing_records) == MISSING_RECORDS_MAX
 
@@ -130,7 +157,7 @@ def test_an_id_that_is_not_public_is_never_told() -> None:
     profiles = _profiles(records, ["v"])
 
     assert list(profiles) == ["v"]
-    assert profiles["v"].missing_records == (MissingRecord(1, 1, None),)
+    assert profiles["v"].missing_records == (MissingRecord(1, 1, None, is_empty_list=False),)
 
 
 def test_a_shape_describes_so_many_fields_with_names_so_long() -> None:

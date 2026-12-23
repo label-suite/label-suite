@@ -62,11 +62,13 @@ def _content(
                 types=list(column.types),
                 present_count=column.present_count,
                 missing_count=column.missing_count,
+                empty_list_count=column.empty_list_count,
                 missing_records=[
                     TaskDatasetMissingRecordData(
                         source_ordinal=record.source_ordinal,
                         row_no=record.row_no,
                         record_id=record.record_id,
+                        is_empty_list=record.is_empty_list,
                     )
                     for record in column.missing_records
                 ],

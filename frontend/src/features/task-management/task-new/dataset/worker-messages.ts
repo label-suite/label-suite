@@ -113,10 +113,12 @@ function isValueType(value: unknown): value is ValueType {
 
 function isColumn(value: unknown): value is ColumnSummary {
   return (
-    exact(value, ["types", "present", "missing", "missingRefs"]) &&
+    exact(value, ["types", "present", "missing", "emptyLists", "missingRefs"]) &&
     list(value.types, VALUE_TYPES.length, isValueType) &&
     count(value.present) &&
     count(value.missing) &&
+    count(value.emptyLists) &&
+    value.emptyLists <= value.missing &&
     list(value.missingRefs, MISSING_REFS_CAP, isRef)
   );
 }

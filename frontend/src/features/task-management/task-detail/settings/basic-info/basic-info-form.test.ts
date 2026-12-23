@@ -119,7 +119,7 @@ describe("checkBasicInfo", () => {
             ...column,
             presentCount: 1697,
             missingCount: 1,
-            missingRecords: [{ sourceOrdinal: 1, rowNo: 900, recordId: null }],
+            missingRecords: [{ sourceOrdinal: 1, rowNo: 900, recordId: null, isEmptyList: false }],
           }
         : column,
     );

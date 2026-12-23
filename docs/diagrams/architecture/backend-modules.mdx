@@ -3600,7 +3600,7 @@ sequenceDiagram
 - **讀取的授權**：`router/dataset.py` 的 `require_dataset_reading` 依序取兩格，`require_dataset_replacement` 依序取三格，草稿的條件掛在最後一格，所以缺了任何一格的人不會知道任務的狀態。
 - **一次掃描做完**：`version_preview` 逐頁讀全部可公開的內容一次，同時得到型別、缺值、前 3 筆與前 20 筆的形狀；`first_public_record` 只讀一列，不掃，也不選來源檔的檔名與大小。
 - **只取可公開的那一份**：`json_member_as_text` 由資料庫從分類清單切出 `public`。PostgreSQL 直接用 `->` 時，清單裡任何一個名稱含 `U+0000` 或單獨的代理字元都會失敗，錯誤還帶著整份清單，所以先把 `\u` 換成普通文字再取，讀回來由 `read_member_text` 還原。這種名稱的欄位存不進任務，兩個讀取都不列。
-- **和瀏覽器同一套規則**：`column_profiles.py` 的型別、缺值與對話串形狀，和瀏覽器讀檔時算的相同，兩邊跑同一份案例檔的 `profile`。
+- **和瀏覽器同一套規則**：`column_profiles.py` 的型別、缺值、空清單的筆數與對話串形狀，和瀏覽器讀檔時算的相同，兩邊跑同一份案例檔的 `profile`。
 - **對話串的子欄位**：對應有改或移除了已匯入的檔案才掃保留的檔案；只追加時把存著的子欄位當成已找到，交給讀新檔案的那一步合起來判斷。
 - **`bulk_write` 只在沒有保留任何檔案時用**：它把復原日誌放在記憶體，只給一句寫一列的敘述用；複製保留的檔案是一句寫整份，所以那時整個交易都不用。
 - **欄位的順序**另存成 `config_payload.field_order[]`，取自第一個有紀錄的檔案的可公開清單，因為 PostgreSQL 的 `jsonb` 不保存鍵的順序。建立任務與基本資料的儲存都寫，標記設定的儲存原樣帶過去；不帶資料集建立時照請求的順序；`StoredSettings.field_roles` 依它排，`getTaskSettingsDetail` 以 `fieldOrder` 給畫面。沒有這個鍵的舊版本照物件的順序，不補寫。
@@ -4314,7 +4314,7 @@ sequenceDiagram
 | Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
 | Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
-| 純函式 | `column_profiles.py` | 每一欄的型別、缺值與前 3 筆缺值的位置；一筆紀錄的對話串形狀，沒有任何值 |
+| 純函式 | `column_profiles.py` | 每一欄的型別、缺值、其中有幾筆是空清單，與前 3 筆缺值的位置（各自說是不是空清單）；一筆紀錄的對話串形狀，沒有任何值 |
 | 純函式 | `reading_rules.py`、`classification.py`、`manifest.py`、`digests.py` | 上限、空白、缺值與切分寫法；分類與審查的檢查、把一筆拆成四份；分類清單的存法；摘要 |
 | 匯入 | `import_plan.py`、`prepared_import.py` | 呼叫端交來的宣告，`KeptFiles` 是新檔案要接上的已匯入檔案，上限、欄位比對與對話串子欄位都從它開始算（`check_totals`）；讀完全部檔案、收集問題、等著寫入的結果 |
 | 檔案 | `row_spool.py`、`stored_files.py` | 不具名暫存檔，讀檔與寫入之間的緩衝；來源檔與證明文件的兩個命名空間 |
@@ -5484,6 +5484,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 讀已匯入的資料集時，每一欄多說有幾筆是空清單、每一筆缺值多說是不是空清單；空清單仍算在缺值裡，因為平台不知道使用者會把用途改成什麼，由畫面依用途換算（[§03-03 換資料集](#03-03-換資料集)） | 只有缺值的筆數 | [#1159](https://github.com/label-suite/label-suite/issues/1159) |
 | 2026-12-23 | 三種輸出類型的「允許無法判定」固定開啟，已落地並依實作校正：`output_settings.json` 每一種多 `alwaysOnKeys`，回應的 `boolean` 欄位多 `alwaysOn`；`OutputSettingsCatalog.keep_always_on` 在寫入與讀取 `config_payload` 時把它們設成 `true`，送來 `false` 不報錯，以前存的不遷移；`default_settings` 搬到 `output_settings_parts.py`（[§03-02 新增任務](#03-02-新增任務)、[§03-03 調整任務設定](#03-03-調整任務設定)） | 每一種輸出類型都能關掉，存什麼就讀到什麼 | [#1159](https://github.com/label-suite/label-suite/issues/1159) |
 | 2026-12-23 | 發布以鎖住任務時持有的角色決定要不要讀缺答案的位置（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 以授權時讀到的角色決定 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 建立任務一定要帶資料集：`TaskCreateService` 先找重送紀錄再拒絕，`datasets` 是必填的參數，檢查不再看宣告的總筆數；類別圖與 Sequence 補上讀檔與存放（[§建立任務](#建立任務)） | 沒有資料集也能建立任務；那時檢查宣告的總筆數 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |

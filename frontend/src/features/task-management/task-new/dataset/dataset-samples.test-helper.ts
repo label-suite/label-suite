@@ -75,6 +75,8 @@ export interface ReadingCase {
   };
   /** The types and the first records' shapes, for a file the platform reads (#1200). */
   profile?: {
+    /** Column to records with an empty list; a column not named has none. */
+    emptyLists?: Partial<Record<string, number>>;
     /** Each column's kinds of value over every record. */
     types: Partial<Record<string, string[]>>;
     /** Per record, each column that is there: null, or its sub-fields' flags by name. */

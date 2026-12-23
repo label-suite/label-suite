@@ -89,6 +89,27 @@ describe("readWorkerMessage", () => {
     for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
   });
 
+  it.each([
+    ["at most as many as are missing", { missing: 2, emptyLists: 2 }, true],
+    ["more than are missing", { missing: 2, emptyLists: 3 }, false],
+    ["below 0", { missing: 2, emptyLists: -1 }, false],
+    ["left out", { missing: 2, emptyLists: undefined }, false],
+  ])("takes a column's empty lists when they are %s", (_name, counts, kept) => {
+    const { outcome, summary, source } = accepted();
+    const [field] = source.fields;
+    if (field === undefined) throw new Error("no field");
+    const column = Object.fromEntries(
+      Object.entries({ ...field[1], ...counts }).filter(([, value]) => value !== undefined),
+    );
+    const fields = [[field[0], column], ...source.fields.slice(1)];
+
+    const message = readWorkerMessage(
+      result({ ...outcome, summary: { ...summary, source: { ...source, fields } } }),
+    );
+
+    expect(message !== null).toBe(kept);
+  });
+
   it("refuses lists and strings over their caps", () => {
     const { outcome, summary, source } = accepted();
     const withSource = (patch: Record<string, unknown>) =>

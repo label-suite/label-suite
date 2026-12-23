@@ -132,7 +132,13 @@ function summariesUnder(
   return { summaries, filesWithoutRecords };
 }
 
-const NOT_COUNTED: ColumnSummary = { types: [], present: 0, missing: 0, missingRefs: [] };
+const NOT_COUNTED: ColumnSummary = {
+  types: [],
+  present: 0,
+  missing: 0,
+  emptyLists: 0,
+  missingRefs: [],
+};
 
 /** `summary` with only `columns`; one it lacks is not counted, since the platform compares them. */
 function onlyColumns(summary: SourceSummary, columns: readonly string[]): SourceSummary {
