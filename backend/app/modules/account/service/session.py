@@ -155,6 +155,8 @@ class SessionService:
 
         The order matters: an ended session never gets a grace period, and only an
         active one is checked for reuse (system-design §安全撤銷的登入狀態沒有寬限資格).
+        A session that had expired when it was ended answers "expired" every time, so
+        two tabs that find the expiry one after the other hear the same.
 
         Side effects:
             Commits. On success: consumes the token (or counts a grace reissue), adds
@@ -164,19 +166,22 @@ class SessionService:
             request session rolls back on an exception.
 
         Raises:
-            SessionInvalidError: Unknown token, ended session, inactive or anonymised
-                account (also when that became true after the lookup; the account row is
-                locked and re-read before anything is written), or reuse outside the
-                grace period.
-            SessionExpiredError: The 90-day or 7-day limit has been reached.
+            SessionInvalidError: Unknown token, session ended before its limit, inactive
+                or anonymised account (also when that became true after the lookup; the
+                account row is locked and re-read before anything is written), or reuse
+                outside the grace period.
+            SessionExpiredError: The 90-day or 7-day limit has been reached, or had been
+                when the session was ended; the latter writes nothing.
             RefreshConflictError: A third use within the grace period; nothing changes.
         """
         found = await self._tokens.get_with_session(hash_token(raw_refresh))
         if found is None:
             raise SessionInvalidError
         token, session, user = found
-        if session.revoked_at is not None or not may_sign_in(user):
+        if not may_sign_in(user):
             raise SessionInvalidError
+        if session.revoked_at is not None:
+            raise self._ended(session, session.revoked_at)
         account, session = await self._enter_for_refresh(user, session)
         user = account.user
         if self._policy.is_expired(session.started_at, session.last_seen_at, now):
@@ -196,7 +201,9 @@ class SessionService:
         """Enter the gate and re-read the session; roll back and refuse if either ended.
 
         Raises:
-            SessionInvalidError: The account may no longer sign in or the session ended.
+            SessionInvalidError: The account may no longer sign in, or the session is
+                gone or was ended before its limit.
+            SessionExpiredError: The session had expired when it was ended.
         """
         try:
             account = await self._gate.enter(user.id, AccountRequirement(state="may_sign_in"))
@@ -204,10 +211,23 @@ class SessionService:
             await self._db.rollback()
             raise SessionInvalidError from None
         current = await self._sessions.get(session.id, fresh=True)
-        if current is None or current.revoked_at:
+        if current is None:
             await self._db.rollback()
             raise SessionInvalidError
+        if current.revoked_at is not None:
+            # Decided before the rollback, which expires the row.
+            refusal = self._ended(current, current.revoked_at)
+            await self._db.rollback()
+            raise refusal
         return account, current
+
+    def _ended(
+        self, session: AccountSession, revoked_at: datetime
+    ) -> SessionExpiredError | SessionInvalidError:
+        """Return why a session ended at ``revoked_at`` refuses a refresh."""
+        if self._policy.is_expired(session.started_at, session.last_seen_at, revoked_at):
+            return SessionExpiredError()
+        return SessionInvalidError()
 
     async def _second_use(
         self, token: AccountRefreshToken, account: LockedAccount, now: datetime

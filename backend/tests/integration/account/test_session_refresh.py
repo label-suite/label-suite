@@ -11,11 +11,17 @@ import httpx
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
 from app.core.tokens import AccessTokenCodec, TokenKeys
 from app.modules.account.models import AccountRefreshToken, AccountSession, User
+from app.modules.account.repository.account_lock import LockPoint
+from app.modules.account.service import (
+    SessionExpiredError,
+    SessionInvalidError,
+    SessionService,
+)
 from tests.conftest import TEST_AUTH_SECRET
 from tests.factories.accounts import add_user, sessions_of, tokens_of
 from tests.support.browser import SESSION_COOKIES, Browser, cleared, set_cookies
@@ -268,6 +274,108 @@ async def test_another_account_signing_in_replaces_the_expired_token(
     response = await browser.refresh()
     assert response.status_code == 201
     assert response.json()["data"]["user"]["id"] == str(second.id)
+
+
+async def test_two_tabs_finding_the_expiry_one_after_the_other_both_hear_expired(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    tab_a = await _signed_in(client)
+    tab_b = Browser(client)
+    tab_b.cookies = dict(tab_a.cookies)
+    await _shift(account_db, user, started=timedelta(days=8), idle=timedelta(days=7, minutes=1))
+
+    first = await tab_a.refresh()
+    (after_first,) = await sessions_of(account_db, user.id)
+    ended_at = after_first.revoked_at
+    second = await tab_b.refresh()
+
+    for response in (first, second):
+        assert _code(response) == (401, "ACCOUNT_SESSION_EXPIRED")
+        assert cleared(response) == set(SESSION_COOKIES)
+    (row,) = await sessions_of(account_db, user.id)
+    assert ended_at is not None
+    assert (row.revoked_at, row.logged_out_at) == (ended_at, None)
+    (token,) = await tokens_of(account_db, row.id)
+    assert token.consumed_at is None
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"),
+    [(8, SessionExpiredError), (1, SessionInvalidError)],
+    ids=["expired", "signed-out"],
+)
+async def test_a_session_ended_while_a_refresh_waits_for_the_lock_keeps_its_reason(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    days: int,
+    expected: type[Exception],
+) -> None:
+    """The other tab ends the session between this refresh's lookup and its re-read."""
+    user = await add_user(account_db)
+    other_tab = await _signed_in(client)
+    raw = other_tab.cookies[REFRESH_COOKIE]
+    await _shift(account_db, user, started=timedelta(days=days), idle=timedelta(days=days))
+
+    async def end_it(point: LockPoint, _user_id: uuid.UUID) -> None:
+        if point == "before_target":
+            if expected is SessionExpiredError:
+                assert _code(await other_tab.refresh()) == (401, "ACCOUNT_SESSION_EXPIRED")
+            else:
+                assert (await other_tab.sign_out()).status_code == 204
+
+    async with async_sessionmaker(account_db.bind)() as db:
+        service = SessionService(
+            db, codec=AccessTokenCodec(KEYS.access), csrf_key=KEYS.csrf, pause=end_it
+        )
+        with pytest.raises(expected):
+            await service.refresh(raw, datetime.now(UTC))
+
+    (row,) = await sessions_of(account_db, user.id)
+    assert row.revoked_at is not None
+    assert len(await tokens_of(account_db, row.id)) == 1
+
+
+async def test_a_session_signed_out_before_its_limit_stays_invalid_after_it(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    browser = await _signed_in(client)
+    replay = Browser(client)
+    replay.cookies = dict(browser.cookies)
+    assert (await browser.sign_out()).status_code == 204
+    signed_out_at = datetime.now(UTC) - timedelta(days=8)
+    await account_db.execute(
+        update(AccountSession)
+        .where(AccountSession.user_id == user.id)
+        .values(
+            started_at=signed_out_at - timedelta(days=1),
+            last_seen_at=signed_out_at - timedelta(hours=1),
+            revoked_at=signed_out_at,
+            logged_out_at=signed_out_at,
+        )
+    )
+    await account_db.commit()
+
+    response = await replay.refresh()
+
+    assert _code(response) == (401, "ACCOUNT_SESSION_INVALID")
+    assert cleared(response) == set(SESSION_COOKIES)
+
+
+async def test_a_deactivated_account_never_hears_that_its_session_expired(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    tab_a = await _signed_in(client)
+    tab_b = Browser(client)
+    tab_b.cookies = dict(tab_a.cookies)
+    await _shift(account_db, user, started=timedelta(days=8), idle=timedelta(days=8))
+    assert _code(await tab_a.refresh()) == (401, "ACCOUNT_SESSION_EXPIRED")
+    await account_db.execute(update(User).where(User.id == user.id).values(is_active=False))
+    await account_db.commit()
+
+    assert _code(await tab_b.refresh()) == (401, "ACCOUNT_SESSION_INVALID")
 
 
 async def test_two_tabs_refreshing_together_share_one_session(
