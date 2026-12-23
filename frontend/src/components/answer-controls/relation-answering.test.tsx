@@ -162,7 +162,7 @@ describe("relations between entities that are there", () => {
     expect(slotOf("Rel")).toBe("Rel：導致 (2,4)");
   });
 
-  it("[04-02-S110] 關係類型是選填: a triple without a type stays one", async () => {
+  it("關係類型是選填: a triple without a type stays one", async () => {
     const onTriples = vi.fn();
     render(<Relations onTriples={onTriples} />);
     await fill("吸菸", "導致", "肺癌");
