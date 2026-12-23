@@ -14,6 +14,10 @@
  * - `retryAll` forgets the refusal and reads again every query under this
  *   task's address, so a tab's own read is covered too (clarification Q16);
  *   the task list and other tasks are left alone. The browser is not reloaded.
+ * - `recheckAccess` answers a tab's own refusal: the task is read once more and
+ *   its answer decides. Reads that failed are left as they are. Read again,
+ *   the refused one would be refused again before the task has answered, and
+ *   ask for the task anew each time, so its answer would never arrive.
  */
 import { useQueryClient, type Query } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -36,6 +40,12 @@ export type TaskDetailModel =
 export type TaskDetailState = TaskDetailModel & {
   /** Reads this task's queries again (the page's and every tab's), without a reload. */
   retryAll: () => void;
+};
+
+/** What {@link useTaskDetail} hands the page. */
+export type TaskDetailRead = TaskDetailState & {
+  /** Reads the task again after a tab was refused, with the tabs' reads that had not failed. */
+  recheckAccess: () => void;
 };
 
 /** Options of {@link useTaskDetail}. */
@@ -67,7 +77,7 @@ function isTaskQuery(query: Query, base: string): boolean {
 }
 
 /** Reads one task's detail and folds the read into a model. */
-export function useTaskDetail({ taskId, checkKey }: TaskDetailOptions): TaskDetailState {
+export function useTaskDetail({ taskId, checkKey }: TaskDetailOptions): TaskDetailRead {
   const queryClient = useQueryClient();
   const [denial, setDenial] = useState<Denial | null>(null);
   const pathId = taskId === null ? "" : pathIdOf(taskId);
@@ -108,7 +118,24 @@ export function useTaskDetail({ taskId, checkKey }: TaskDetailOptions): TaskDeta
     void queryClient.refetchQueries({ predicate: (query) => isTaskQuery(query, base) });
   }, [queryClient, taskId]);
 
-  return { ...toModel(taskId, refusal, read.isError, read.data?.data), retryAll };
+  const recheckAccess = useCallback(() => {
+    if (taskId === null) return;
+    const [base] = getGetTaskQueryKey(pathIdOf(taskId));
+    void refetch();
+    void queryClient.refetchQueries(
+      {
+        predicate: (query) =>
+          isTaskQuery(query, base) && query.queryKey[0] !== base && query.state.status !== "error",
+      },
+      { cancelRefetch: false },
+    );
+  }, [queryClient, taskId, refetch]);
+
+  return {
+    ...toModel(taskId, refusal, read.isError, read.data?.data),
+    retryAll,
+    recheckAccess,
+  };
 }
 
 /** The model for one render's read. */
