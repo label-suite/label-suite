@@ -37,9 +37,14 @@ jobs:
     # The hook checkers are shell, and shell is where a script passes on the
     # machine it was written on and fails on the other one. Both platforms run
     # the same suites against the same pinned constants, so a divergence is a
-    # red job rather than something a reader has to notice. macOS is in the
-    # matrix because this repository is public and its runner minutes are
-    # free; the cross-platform requirement is issue #111's, not a nicety.
+    # red job rather than something a reader has to notice. macOS joins the
+    # matrix only when `hooks_macos` is true, that is when a file below
+    # scripts/, .claude/, .codex/, .agents/ or .semgrep/, AGENTS.md or
+    # CLAUDE.md changed (or `changes` itself failed): the suites test the
+    # checkers, which change only with those files, so for any other change a
+    # macOS run repeats what ubuntu proved. GitHub often has no macOS machine
+    # to give, and the maintainer allows merging without it (2026-12-22). The
+    # cross-platform requirement is issue #111's, not a nicety.
     # Windows runs the same suites under Git Bash (#830). It is not a required
     # check (maintainer decision, 2026-11-28): it reports, it does not gate.
     name: hooks (${{ matrix.os }})
@@ -48,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((needs.changes.result != 'success' || needs.changes.outputs.hooks_macos == 'true') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # Windows steps default to PowerShell; every step here is bash.
     defaults:
@@ -1287,6 +1292,7 @@ jobs:
       docs_site: ${{ steps.paths.outputs.docs_site }}
       scripts: ${{ steps.paths.outputs.scripts }}
       hooks: ${{ steps.paths.outputs.hooks }}
+      hooks_macos: ${{ steps.paths.outputs.hooks_macos }}
       compose: ${{ steps.paths.outputs.compose }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
