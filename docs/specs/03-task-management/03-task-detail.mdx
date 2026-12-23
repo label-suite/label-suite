@@ -828,6 +828,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 9. 裁定必須**可以和仲裁者做的裁定分辨開來**：畫面與匯出都要標明這一筆的定案來源：任務沒有啟用中的仲裁者時是「負責人裁定（無指定仲裁者）」（英文 `Leader adjudication (no arbiter designated)`），啟用中的仲裁者全都審過那個單位時是「負責人裁定（仲裁者都審過這個單位）」（英文 `Leader adjudication (every arbiter reviewed this unit)`）（[§已確認決議](#已確認決議) Q97），不得呈現成一般的仲裁者裁定
 10. 這個通道**不得讓專案負責人看到任何還沒提交的審核判斷**——盲審隔離不因為這一條而放寬
 11. 專案負責人自己就是那個單位的審核員或標記員時，**照樣可以裁定**；操作紀錄寫出裁定的人與他當時的角色，看得出是同一個人（[§已確認決議](#已確認決議) Q96）
+12. <mark>專案負責人自己也被指派標記同一筆、而且還沒送出時（只存草稿也算），那一項照樣列出，但標記員答案、審核員答案與理由都寫 `送出後顯示`（英文 `Shown after you submit`），按鈕停用並在旁邊寫 `先送出自己的標記，才能審核這一筆`（英文 `Submit your own annotation before reviewing this item`）；頁面收到的資料裡也沒有隱藏的內容。他一送出就照常（[§已確認決議](#已確認決議) Q103）</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup>
 
 - 第 7 條讓理由選填：「缺一段文字」不該讓一個已經做好的決定送不出去
 - 第 9 條存在的理由是可追溯性：事後回頭看，要分得出這一筆是走了正常的仲裁，還是走了這個沒有仲裁者時的出口
@@ -847,6 +848,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 9. 試標與正式標記的例外項**各自獨立計數，不得相加**
 10. 試標的待處置例外計入[§試標完成條件](#試標完成條件)，正式標記的計入[§結案條件](#結案條件)
 11. 第 5 條的「定案來源」有三種：指定的仲裁者（顯示他的帳號），或**負責人裁定（無指定仲裁者）**、**負責人裁定（仲裁者都審過這個單位）**（都照原句顯示，見[§負責人裁定](#負責人裁定)第 9 條）。因此**這一欄的欄頭用中性字樣**，不得只寫「仲裁者」（維護者 2026-11-14 裁定）。
+12. <mark>專案負責人自己也被指派標記同一筆、而且還沒送出時（只存草稿也算），那一項照樣列出、照樣計數，但「兩者皆非」的理由寫 `送出後顯示`（英文 `Shown after you submit`），進入處置畫面的按鈕停用並在旁邊寫 `先送出自己的標記，才能審核這一筆`（英文 `Submit your own annotation before reviewing this item`）；頁面收到的資料裡也沒有隱藏的內容。他一送出就照常（[§已確認決議](#已確認決議) Q103）</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup><mark>。重新指派與排除標記作業看不到答案，照常可用</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup>
 
 - 第 9 條與[§標記進度](#標記進度)第 25 條是同一條線：不同階段、不同單位的數字不能相加
 - 第 11 條那個「中性欄頭」的理由：不然負責人裁定那一列會被歸到一個它不屬於的名目底下。**這是本頁補充的說明，不是裁定的字句**——裁定只到「欄名改中性、條文一起改」。
@@ -1218,6 +1220,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 負責人裁定「兩者皆非」而沒填理由 | **不得**讓「確認裁定」停用、**不得**阻擋送出；**兩層都要放行**——畫面的確認鈕與送出端的有效性條件 |
 | 負責人裁定被呈現成一般的仲裁者裁定 | 不允許——畫面與匯出都要標明「負責人裁定（無指定仲裁者）」或「負責人裁定（仲裁者都審過這個單位）」 |
 | 負責人裁定時看到還沒提交的審核判斷 | 不允許——盲審隔離不因這一條放寬 |
+| <mark>專案負責人自己也被指派標記同一筆、還沒送出，要裁定或處置例外</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>**不允許**；答案與理由都不提供，按鈕停用並說明先送出自己的標記。送出之後照常</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 | 標記結果分頁出現任何標記或審核的操作按鈕 | 不允許，整頁唯讀 |
 | <mark>專案負責人或審核員自己也是標記員，要看自己還沒送出的那幾筆的其他人答案</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>**不允許**；標記分布統計、標記值與審核歷程都不提供，畫面說明送出之後才看得到。標記進度的細項也一樣</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 | <mark>在設定分頁關掉序列標註、實體辨識或關係識別的「允許無法判定」</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>不能操作，開關下方說明原因；「套用」的內容關掉它時維持開啟，並寫出是哪一種</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
@@ -1695,19 +1698,20 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S388 | 多維度目標門檻的下限是建議階 | 專案負責人在「抽樣設定」編輯狀態，任務含多維度；分三種：(1) 中文介面，填 0.70；(2) 英文介面，填 0.70；(3) 填 0.75 | 按「儲存」 | (1) 沒有儲存，留在編輯狀態，欄位下方是 `多維度：目標門檻不能低於建議門檻 0.75。`；(2) 同樣沒有儲存，欄位下方是 `Multi-Dimension: target threshold must not be lower than the recommended threshold of 0.75.`；(3) 存進去，沒有任何錯誤訊息，重新載入後仍是 0.75 |
 | 03-03-S389 | 存著的過低門檻在編輯時指出來 | 草稿任務含多維度，它存著的目標門檻是 0.70（這條規則出現之前存的） | 專案負責人進入「抽樣設定」的編輯狀態 | 輸入框仍是 0.70，下方顯示 `多維度：目標門檻不能低於建議門檻 0.75。`；系統沒有自己改掉它 |
 | 03-03-S390 | 存著的過低門檻擋下發布 | 草稿任務含多維度，它存著的目標門檻是 0.70（這條規則出現之前存的），其他發布條件都滿足 | 專案負責人發布試標回合 | 擋下發布，說明 `多維度：目標門檻不能低於建議門檻 0.75。`；沒有建立回合，任務仍是草稿，存著的值仍是 0.70 |
-| 03-03-S391 | 設定分頁的無法判定不能關 | <mark>任務是草稿，輸出類型是實體辨識；專案負責人在「標記設定」的編輯狀態</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>操作實體辨識的「允許無法判定 (Bypass)」開關</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>開關看得到、是開啟的、關不掉，下方寫「這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。」</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
-| 03-03-S392 | 套用的設定檔關掉也維持開啟 | <mark>同上；設定檔文字區的內容把實體辨識的「允許無法判定」關掉</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>按「套用」</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>套用成功，實體辨識維持開啟，並顯示「「實體辨識」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。」</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
-| 03-03-S393 | 舊草稿存著的關閉當成開啟 | <mark>草稿任務的輸出類型是序列標註，以前存下來的設定是不允許無法判定</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>專案負責人進入「標記設定」的編輯狀態</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>開關是開啟的，標記預覽有「無法判定 (Bypass)」勾選項，沒有錯誤訊息</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
-| 03-03-S394 | 自己沒送出就看不到別人的答案 | <mark>使用者在某任務也是標記員，某一筆指派給他與另外兩位標記員，那兩位都已送出、其中一位審核過；他只存了草稿。分兩種：(1) 他也是專案負責人；(2) 他也是審核員</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記結果」展開那一筆</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>兩種都一樣：標記分布統計與另外兩位的標記值都寫「送出後顯示」，沒有審核歷程，展開區最上面寫「自己還沒送出的資料，要送出之後才看得到其他人的答案。」；頁面收到的資料裡也沒有那兩位的答案；標記員姓名、提交時間與審核狀態照常顯示</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
+| 03-03-S391 | 設定分頁的無法判定不能關 | <mark>任務是草稿，輸出類型是實體辨識；專案負責人在「標記設定」的編輯狀態；介面語言分中文與英文</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>操作實體辨識的「允許無法判定 (Bypass)」開關</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>開關看得到、是開啟的、關不掉；下方那一句中文是 `這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。`，英文是 `Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.`</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
+| 03-03-S392 | 套用的設定檔關掉也維持開啟 | <mark>同上；設定檔文字區的內容把實體辨識的「允許無法判定」關掉；介面語言分中文與英文</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>按「套用」</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>套用成功，實體辨識維持開啟；提示中文是 `「實體辨識」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。`，英文是 `"Unable to determine (Bypass)" is always allowed for Entity Recognition, so the setting that turns it off was not applied.`</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
+| 03-03-S393 | 舊草稿存著的關閉當成開啟 | <mark>草稿任務的輸出類型是序列標註，以前存下來的設定是不允許無法判定；介面語言分中文與英文</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>專案負責人進入「標記設定」的編輯狀態</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>開關是開啟的；標記預覽有勾選項，中文是 `無法判定 (Bypass)`，英文是 `Unable to determine (Bypass)`；沒有錯誤訊息</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
+| 03-03-S394 | 自己沒送出就看不到別人的答案 | <mark>使用者在某任務也是標記員，某一筆指派給他與另外兩位標記員，那兩位都已送出、其中一位審核過；他只存了草稿。分兩種：(1) 他也是專案負責人；(2) 他也是審核員。每一種的介面語言分中文與英文</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記結果」展開那一筆</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>兩種都一樣：標記分布統計與另外兩位的標記值中文是 `送出後顯示`，英文是 `Shown after you submit`；沒有審核歷程；展開區最上面那一句中文是 `自己還沒送出的資料，要送出之後才看得到其他人的答案。`，英文是 `For items you have not submitted yet, other people's answers appear after you submit.`；頁面收到的資料裡也沒有那兩位的答案、審核歷程與那一筆的標記分布統計；標記員姓名、提交時間與審核狀態照常顯示</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 | 03-03-S395 | 送出之後看得到別人的答案 | <mark>同上，他剛送出那一筆</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>重新開啟「標記結果」並展開那一筆</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>看得到標記分布統計、另外兩位的標記值與審核歷程，沒有那一句說明</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 | 03-03-S396 | 沒指派給自己的資料照看 | <mark>使用者同時是專案負責人與標記員；某一筆沒有指派給他，另外兩位標記員都已送出</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記結果」展開那一筆</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>看得到標記分布統計與兩位的標記值</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
-| 03-03-S397 | 標記細項也不顯示別人的答案 | <mark>使用者同時是專案負責人與標記員；某一筆指派給他與王小明，王小明已送出，他還沒送出</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記進度」展開王小明的標記細項</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>那一列的標記結果寫「送出後顯示」，表格上方寫「自己還沒送出的資料，要送出之後才看得到其他人的答案。」；他自己已經送出或沒有指派給他的那幾列照常顯示標記結果</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
+| 03-03-S397 | 標記細項也不顯示別人的答案 | <mark>使用者同時是專案負責人與標記員；某一筆指派給他與王小明，王小明已送出，他還沒送出；介面語言分中文與英文</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記進度」展開王小明的標記細項</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>那一列的標記結果中文是 `送出後顯示`，英文是 `Shown after you submit`；表格上方那一句中文是 `自己還沒送出的資料，要送出之後才看得到其他人的答案。`，英文是 `For items you have not submitted yet, other people's answers appear after you submit.`；頁面收到的資料裡也沒有王小明那一筆的答案與審核歷程；他自己已經送出或沒有指派給他的那幾列照常顯示標記結果</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 | 03-03-S398 | 自己的草稿看得到但不著色 | <mark>使用者同時是專案負責人與標記員，任務是多維度；某一筆他只存了草稿，其他標記員都已送出</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記結果」展開那一筆</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>看得到他自己的分數，沒有紅、藍、綠的顏色</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 | 03-03-S399 | 隱藏答案不影響統計數字 | <mark>同一個任務有兩位專案負責人：甲也是標記員、有 5 筆還沒送出，乙不是標記員</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>兩個人各自查看「標記進度」同一回合的進度與 IAA</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>兩個人看到的數字完全相同</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
+| 03-03-S400 | 自己沒送出就不能裁定或處置例外 | <mark>專案負責人在試標也是標記員，某一筆指派給他、他還沒送出；王小明標記的同一筆分兩種：(1) 有一項爭議由專案負責人裁定；(2) 有一項在最終例外池，理由是「兩邊都不對」。每一種的介面語言分中文與英文</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>在「標記進度」查看那一項</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> | <mark>兩種都一樣：那一項還在，待處置與爭議的數字不變；(1) 的兩邊答案與理由、(2) 的理由中文是 `送出後顯示`，英文是 `Shown after you submit`；按鈕停用，旁邊那一句中文是 `先送出自己的標記，才能審核這一筆`，英文是 `Submit your own annotation before reviewing this item`；頁面收到的資料裡沒有答案與理由。他送出自己的標記之後，兩種都照常</mark><sup>[#1294](https://github.com/label-suite/label-suite/issues/1294)</sup> |
 
 ## 待釐清
 
-**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q103 起算。
+**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q104 起算。
 
 ## 已確認決議
 
@@ -2619,11 +2623,22 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1294](https://github.com/label-suite/label-suite/issues/1294)
 
+### Q103. 專案負責人自己還沒送出那一筆的標記時，能不能裁定或處置例外？（已定案，維護者裁定 2026-12-23）
+
+- [x] 先送出自己的標記，才能裁定或處置；在那之前答案與理由都不顯示，項目照樣列出
+- [ ] 照樣可以
+
+> 理由：和[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q48 相同，審核、仲裁與專案負責人的裁定同一條。Q96 不變：他標記過的單位照樣可以裁定，只是要先送出。
+> 落地位置：[§負責人裁定](#負責人裁定)第 12 條、[§最終例外池](#最終例外池)第 12 條、[§卡控機制](#卡控機制)、03-03-S400。
+> 由主 session 依授權裁定、維護者可覆核：裁定的答案也一起隱藏；重新指派與排除標記作業看不到答案，不受影響。
+> 依據：維護者 2026-12-23 以問答裁定
+> 來源：[Issue #1294](https://github.com/label-suite/label-suite/issues/1294)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1294](https://github.com/label-suite/label-suite/issues/1294) | 2026-12-23 | 頁首、§使用角色、§規格 › 誰進得來、誰看得到哪些分頁（第 5 條）、標記設定（新增第 31 條）、標記進度（新增第 28 條）、標記結果（新增第 35～39 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S391`～`03-03-S399`）、§待釐清、§已確認決議（Q12 補註）；清掉上一輪（#1268）的變更標示 | 每一種輸出類型都可以關掉「允許無法判定」；同時是標記員的專案負責人與審核員，看得到所有人的答案 | 序列標註、實體辨識與關係識別固定開啟；自己還沒送出的那幾筆看不到其他人的答案，送出之後才看得到 | **新增 Q101、Q102**（維護者裁定 2026-12-23；Q102 取代 Q12 的一部分） |
+| [#1294](https://github.com/label-suite/label-suite/issues/1294) | 2026-12-23 | 頁首、§使用角色、§規格 › 誰進得來、誰看得到哪些分頁（第 5 條）、標記設定（新增第 31 條）、標記進度（新增第 28 條）、標記結果（新增第 35～39 條）、負責人裁定（新增第 12 條）、最終例外池（新增第 12 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S391`～`03-03-S400`）、§待釐清、§已確認決議（Q12 補註）；清掉上一輪（#1268）的變更標示 | 每一種輸出類型都可以關掉「允許無法判定」；同時是標記員的專案負責人與審核員，看得到所有人的答案 | 序列標註、實體辨識與關係識別固定開啟；自己還沒送出的那幾筆看不到其他人的答案，送出之後才看得到，也才能裁定或處置例外 | **新增 Q101～Q103**（維護者裁定 2026-12-23；Q102 取代 Q12 的一部分） |
 | [#1268](https://github.com/label-suite/label-suite/issues/1268) | 2026-12-23 | 頁首、§規格 › 概覽（第 7 條的英文；第 12 條的例子「正式 3180 筆」改成「正式 3,180 筆」，千分位用逗號，依 `design/system/brand.md` 的數字格式，維護者裁定 2026-11-18）、標記進度（第 5、16 條）、未指派的標記作業（第 2 條）、§資料欄位（樣本 ID）、§驗收標準（改寫 `03-03-S224`、`03-03-S233`、`03-03-S375`）；清掉上一輪（#1257）的變更標示 | 「等待 IAA 確認」的英文寫 `Waiting for IAA confirmation`，和規格 03-01 不同；提交進度照四捨五入；樣本 ID 沒有寫用 `id` 還是列號 | 英文統一成 `Awaiting IAA Confirmation`；還有沒提交的最多寫 `99.9%`；樣本 ID 照規格 04-01 的同一條規則 | 本頁無新決議，依[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q45、Q46（主 session 依授權裁定 2026-12-23）；英文依 [Issue #1268 的決定](https://github.com/label-suite/label-suite/issues/1268#issuecomment-7964910601) |
 | [#1257](https://github.com/label-suite/label-suite/issues/1257) | 2026-12-23 | 頁首、§業務流程 › 推進試標（第 1 步，流程圖同步）、§規格 › 抽樣設定（第 9 條，新增第 20、21 條）、移除與停用的後果（移除標記員）、§資料欄位（目標一致性門檻）、§卡控機制、§驗收標準（新增 S388–S390）、§待釐清、§已確認決議；清掉上一輪（#1236、#1249）的變更標示 | 目標門檻只要在 0 到 1 之間都能存；移除標記員只寫繼續計入歷史統計 | 多維度的目標門檻不得低於 0.75，草稿裡存著的舊值要改好才能儲存與發布；移除的標記員的既有標記也計入 IAA | **新增 Q100**（主 session 依授權裁定 2026-12-23）；另依[規格 05-02 §已確認決議](../05-dataset/02-analysis-detail.mdx#已確認決議) Q38、Q39 |
 | [#1236](https://github.com/label-suite/label-suite/issues/1236) | 2026-12-23 | 頁首、§規格 › 負責人裁定（開頭、第 1、2、9 條，新增第 11 條）、最終例外池（第 2、11 條）、匯出（第 44 條）、§資料欄位（定案來源）、§卡控機制、§邊界情況、§驗收標準（改寫 S293、S297 的 Given，新增 S385–S387）、§待釐清、§已確認決議；清掉上一輪（#1147）的變更標示 | 只有任務沒有啟用中的仲裁者時才開放負責人裁定；啟用中的仲裁者全都審過那個單位時，沒有人能裁；負責人自己審過或標過那個單位時能不能裁沒有寫；定案來源只有「無指定仲裁者」一句 | 那一個單位也開放；負責人自己審過或標過也能裁；仲裁者都審過時，定案來源另有一句 | **新增 Q95–Q97**（主 session 依授權裁定 2026-12-23） |
