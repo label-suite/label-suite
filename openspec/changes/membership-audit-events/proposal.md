@@ -68,12 +68,6 @@
 - `AGENTS.md` Hard Rule 5（登錄新增動作，不改核心）、Hard Rule 6（事件沒有作業、題目或答案欄位）、Hard Rule 9。
 - GitHub：#1310、#1299、#1312。
 
-### 待維護者回答
+### 裁定
 
-system-analysis 的 Q1 到 Q10 已由 system-design 與 api-contract 依建議定案；以下三題是個資或真實取捨，交 clarification 確認：
-
-- Q3：帳號識別碼不算個資（不隨 13 個月清除）。
-- Q4：不在事件裡記退回作業的筆數。
-- Q7：不補寫歷史事件。
-
-另有 ui-design 的兩題：搜尋加入失敗是否改用 S412 的句子；以及上面三個前端測試是否放在本單。
+沒有待維護者回答的問題。system-analysis 的 Q1 到 Q10、ui-design 的兩題與 `audit-log` 要不要列進修改的 capability，都已在 [clarification.md](./clarification.md) 的 Q1 到 Q11 裁定；P1 到 P3 是已修正的明確問題。要點：帳號識別碼不算個資、不記退回作業的筆數、不補寫歷史、`audit-log` 不列、用搜尋加入失敗的句子維持不變、三個前端測試放在本單。
