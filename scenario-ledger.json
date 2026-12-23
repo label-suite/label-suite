@@ -3849,6 +3849,18 @@
       "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
     },
     {
+      "id": "07-02-S87",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1379); no test yet. #1200 builds what a tab does when another account signs in."
+    },
+    {
+      "id": "07-02-S88",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1379); no test yet. #1200 builds what a tab does when another account signs in."
+    },
+    {
       "id": "04-02-S10",
       "status": "moved",
       "issue": 1317,
@@ -4021,6 +4033,12 @@
       "status": "moved",
       "issue": 1159,
       "note": "Added by a spec change (#1320); no test yet. #1159 builds the coverage line and the preview; the workspace side is 04-02-S106, 04-02-S146 and 04-02-S385 in #778."
+    },
+    {
+      "id": "03-02-S279",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1379); no test yet. #1200 builds what a tab does when another account signs in."
     },
     {
       "id": "04-02-S385",
@@ -5113,6 +5131,12 @@
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S448",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1379); no test yet. #1200 builds what a tab does when another account signs in."
     },
     {
       "id": "04-02-S148",
