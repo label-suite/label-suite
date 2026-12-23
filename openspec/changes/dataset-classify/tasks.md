@@ -210,8 +210,10 @@
 
 資料都經真的平台，內容編造。瀏覽器走不出來的回應只在網路邊界換掉（spec e2e-testing）。每個 task 驗證時連跑 3 次沒有偶發失敗，並跑 `pnpm --filter e2e test:static`。
 
-- [ ] 11.1 新增 `e2e/task-management/task-new-classification.spec.ts`：`[03-02-S01]`、`[03-02-S05]`、`[03-02-S230]`，兩個檔案從頭走到建立成功；讀回任務詳情的合計筆數。`task-new.spec.ts` 原本的 S01、S05 拿掉編號。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-classification` [@frontend-developer]
-- [ ] 11.2 新增 `e2e/task-management/task-new-classification-restore.spec.ts`：`[03-02-S251]`、`[03-02-S262]`、只有證明文件存不下、還原更新前畫面留下的內容、登出或換人。驗證：同上，跑這一檔 [@frontend-developer]
+- [x] 11.1 新增 `e2e/task-management/task-new-classification.spec.ts`：`[03-02-S01]`、`[03-02-S05]`、`[03-02-S230]`，兩個檔案從頭走到建立成功；讀回任務詳情的合計筆數。`task-new.spec.ts` 原本的 S01、S05 拿掉編號。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-classification` [@frontend-developer]
+  - 證據：4 則在 CI 通過，本機連跑 3 次通過；`test:static` 66 則通過
+- [x] 11.2 新增 `e2e/task-management/task-new-classification-restore.spec.ts`：`[03-02-S251]`、`[03-02-S262]`、只有證明文件存不下、還原更新前畫面留下的內容、登出或換人。驗證：同上，跑這一檔 [@frontend-developer]
+  - 證據：8 則在 CI 通過，本機連跑 3 次通過；存不下的兩則以瀏覽器的儲存額度造成，另加「複製出來的分頁讀不到保存」；`test:static` 66 則通過
 - [ ] 11.3 新增 `e2e/task-management/task-new-classification-mobile.spec.ts`：`[03-02-S255]` 在 390 走完、768 側欄展開、只用鍵盤、深色。驗證：同上 [@frontend-developer]
 - [ ] 11.4 新增 `e2e/task-management/task-dataset-replacement.spec.ts`：換檔、追加、移除、補上舊草稿、換資料列來源、項目對名稱、影響確認；兩個人同時換檔用兩個登入的瀏覽器；斷線以中斷那一個請求做，平台其實成立與沒有成立各一次；換檔失敗（S382）在網路邊界回一次平台外層的 `500`，看到「變更都沒有生效」，再按一次成功。驗證：同上 [@frontend-developer]
 - [ ] 11.5 新增 `e2e/task-management/task-dataset-access.spec.ts`：`[05-03-S68]` 的畫面那一半四種人，收集瀏覽器收到的全部回應；05-03-S23、S57、S58 的瀏覽器那一半（標題寫「瀏覽器」，不標編號）：建立與換檔成功後，查儲存空間、網址、標題、主控台與每個分頁的截圖文字；S58 查檔名、來源摘要碼、紀錄路徑、前處理版本與受限來源參照，檔名只准在編輯基本資料時出現。驗證：同上；先讓一個記號留在儲存空間，測試要失敗 [@frontend-developer]

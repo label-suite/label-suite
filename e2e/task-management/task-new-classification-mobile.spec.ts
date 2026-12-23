@@ -146,11 +146,12 @@ test("768，側欄展開: a block per column, the step names apart, the review s
 
   await expectBlocks(page, ["id", "text", "gold_label", LONG_COLUMN]);
   await expectNoHeader(page);
-  await expectNoOverlap(
-    ["基本資料", "欄位分類", "標記設定檔", "啟動設定", "標記說明"].map((name) =>
-      steps(page).getByText(name, { exact: true }),
-    ),
+  // Not an exact match: a finished step's name also says 已完成 to screen readers.
+  const names = ["基本資料", "欄位分類", "標記設定檔", "啟動設定", "標記說明"].map((name) =>
+    steps(page).getByText(name),
   );
+  for (const name of names) await expect(name).toBeVisible();
+  await expectNoOverlap(names);
   const form = reviewOf(page, "a.json");
   const outcome = await boxOf(form.getByRole("radio").last());
   const basis = await boxOf(form.getByRole("textbox", { name: "審查依據" }));
@@ -169,11 +170,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   await expect(target).toBeFocused();
 }
 
-/**
- * Chooses `value` in the focused select with the keyboard. An arrow key changes
- * a closed select at once on Linux and Windows and opens its list on macOS,
- * where Enter then takes the option the arrows reached.
- */
+/** Chooses `value` in the focused, still open select: an arrow key changes it at once. */
 async function arrowTo(page: Page, select: Locator, value: string): Promise<void> {
   const presses = await select.evaluate((element, wanted) => {
     const open = Array.from((element as HTMLSelectElement).options).filter(
@@ -181,18 +178,19 @@ async function arrowTo(page: Page, select: Locator, value: string): Promise<void
     );
     return open.findIndex((option) => option.value === wanted) + 1;
   }, value);
-  await page.keyboard.press("ArrowDown");
-  const listOpened = (await select.inputValue()) === "";
-  for (let press = listOpened ? 0 : 1; press < presses; press += 1) {
+  for (let press = 0; press < presses; press += 1) {
     await page.keyboard.press("ArrowDown");
   }
-  if (listOpened) await page.keyboard.press("Enter");
   await expect(select).toHaveValue(value);
 }
 
 test("只用鍵盤完成: Tab, the arrow keys, Enter and Space classify, review and go on", async ({
   page,
 }) => {
+  test.skip(
+    process.platform === "darwin",
+    "On macOS an arrow key opens the select's native menu, which Playwright's keys do not reach.",
+  );
   await arrive(page, WINDOW);
   await reachClassification(page, "鍵盤的任務", dataset("a.json"));
   await expect(kindOf(page, "id")).toHaveAccessibleDescription(
