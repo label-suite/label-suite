@@ -27,6 +27,8 @@ const COMPUTER = Date.parse(PLATFORM) + 60 * MINUTE;
 
 const CONSOLE = ["log", "info", "debug", "warn", "error"] as const;
 let printed: MockInstance[] = [];
+/** How far the steady clock ran on while nothing on the page did. */
+let jumped = 0;
 let focused = true;
 let shown: DocumentVisibilityState = "visible";
 
@@ -34,6 +36,9 @@ beforeEach(() => {
   vi.useFakeTimers({ now: COMPUTER });
   focused = true;
   shown = "visible";
+  jumped = 0;
+  const steady = performance.now.bind(performance);
+  vi.spyOn(performance, "now").mockImplementation(() => steady() + jumped);
   vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => shown);
   printed = CONSOLE.map((name) => vi.spyOn(console, name).mockImplementation(() => undefined));
@@ -70,7 +75,7 @@ function show(on: boolean): void {
 function readNow(): LeadClock {
   return leadClock({
     timestamp: new Date(Date.now() - 60 * MINUTE).toISOString(),
-    receivedAt: Date.now(),
+    receivedAt: performance.now(),
   });
 }
 
@@ -241,16 +246,77 @@ describe("when the clock runs", () => {
   });
 });
 
+describe("when the computer sleeps", () => {
+  it.each([
+    ["an hour of sleep", 60 * MINUTE, 0],
+    ["a gap just over 5 seconds", 4001, 0],
+    ["a gap of 5 seconds", 4000, 4000],
+    ["a heartbeat 3 seconds late, on a slow machine", 3000, 3000],
+  ])("counts %s as it should", (_, gap, counted) => {
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    pass(10_000);
+    jumped += gap;
+    pass(10_000);
+
+    // The second with the gap in it goes with it: the last heartbeat counts as the pause.
+    const second = counted === 0 ? -1000 : 0;
+    expect(clock.read().leadTimeMs).toBe(20_000 + counted + second);
+  });
+
+  it("does not count the sleep when the page is left right after it", () => {
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    pass(10_000);
+    jumped += 60 * MINUTE;
+    focus(false);
+
+    expect(clock.read().leadTimeMs).toBe(10_000);
+  });
+
+  it("does not count the sleep when he submits right after it", () => {
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    pass(10_000);
+    jumped += 60 * MINUTE;
+
+    expect(clock.read().leadTimeMs).toBe(10_000);
+  });
+
+  it("has a heartbeat only while it runs", () => {
+    const { unmount } = render(<Shown clock={readNow()} />);
+    expect(vi.getTimerCount()).toBe(1);
+    show(true);
+    expect(vi.getTimerCount()).toBe(1);
+    focus(false);
+    expect(vi.getTimerCount()).toBe(0);
+    focus(true);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("what is sent", () => {
   it("says the same start every time, in the platform's time", () => {
-    const clock = leadClock({ timestamp: PLATFORM, receivedAt: COMPUTER });
-    vi.setSystemTime(COMPUTER + 10 * MINUTE);
+    const clock = leadClock({ timestamp: PLATFORM, receivedAt: performance.now() });
+    pass(10 * MINUTE);
     render(<Shown clock={clock} />);
     const startedAt = "2026-12-23T03:10:00.000Z";
     expect(clock.read().startedAt).toBe(startedAt);
 
     pass(MINUTE);
     expect(clock.read()).toEqual({ startedAt, leadTimeMs: MINUTE });
+  });
+
+  it("says the right start when somebody sets the computer's clock before the item is seen", () => {
+    focused = false;
+    const clock = readNow();
+    render(<Shown clock={clock} />);
+    pass(MINUTE);
+    vi.setSystemTime(COMPUTER - 24 * 60 * MINUTE);
+    focus(true);
+
+    expect(clock.read().startedAt).toBe("2026-12-23T03:01:00.000Z");
   });
 
   it("does not follow the computer's clock when somebody sets it", () => {
@@ -291,11 +357,11 @@ describe("what is sent", () => {
     clock.run();
     now.mockReturnValue(3000);
 
-    expect(clock.read()).toEqual({ startedAt: PLATFORM, leadTimeMs: null });
+    expect(clock.read().leadTimeMs).toBeNull();
   });
 
   it("still says a start when the platform's time cannot be read: an answer is never held back", () => {
-    const clock = leadClock({ timestamp: "?", receivedAt: COMPUTER });
+    const clock = leadClock({ timestamp: "?", receivedAt: performance.now() });
 
     expect(clock.read().startedAt).toBe(new Date(COMPUTER).toISOString());
   });

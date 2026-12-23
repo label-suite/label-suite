@@ -77,7 +77,7 @@ function start(text: string, more: Partial<AnswerStart> = {}): AnswerStart {
     outputs: outputs(text),
     content: content(text),
     position: 1,
-    clock: leadClock({ timestamp: "2026-12-23T03:00:00.000Z", receivedAt: Date.now() }),
+    clock: leadClock({ timestamp: "2026-12-23T03:00:00.000Z", receivedAt: performance.now() }),
     ...more,
   };
 }
