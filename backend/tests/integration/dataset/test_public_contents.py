@@ -7,9 +7,10 @@ in a protected column too, so the names here are the ones that would break the p
 
 import uuid
 from pathlib import Path
+from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch
@@ -98,6 +99,41 @@ async def test_a_column_one_file_protects_is_nowhere(
     assert [(r.source_ordinal, r.row_no) for r in preview.records] == [(2, 1), (3, 1), (3, 2)]
     assert [(s.ordinal, s.item_count) for s in preview.sources] == [(1, 0), (2, 1), (3, 2)]
     assert "note" not in repr(preview.columns) + repr(preview.shapes)
+
+
+@pytest.mark.parametrize(
+    ("max_length", "pages"),
+    [(10_000, [4, 4, 4, 1]), (30, [2, 1, 3, 3, 3, 1]), (1, [1] * 13)],
+    ids=["by-rows", "by-length", "one-by-one"],
+)
+async def test_no_query_of_the_pages_answers_with_more_than_a_page(
+    db: AsyncSession, root: Path, user_id: uuid.UUID, max_length: int, pages: list[int]
+) -> None:
+    """Every statement is sent a second time here, to count the rows the database gives to it."""
+    texts = ["aaaa", "aaaa", "a" * 40, *["a"] * 10]
+    version = await _version(
+        db, root, user_id, [source_file([{"a": text} for text in texts], public=["a"])]
+    )
+    contents = PublicContentRepository(db)
+    [batch] = await contents.batches(version)
+    sent: list[tuple[str, Any]] = []
+
+    def note(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
+        sent.append((statement, parameters))
+
+    engine = db.get_bind()
+    event.listen(engine, "before_cursor_execute", note)
+    try:
+        read = [page async for page in contents.public_pages(batch.batch_id, 4, max_length)]
+    finally:
+        event.remove(engine, "before_cursor_execute", note)
+
+    assert [len(page) for page in read] == pages
+    assert [row.row_no for page in read for row in page] == list(range(1, 14))
+    connection = await db.connection()
+    given = [len((await connection.exec_driver_sql(text, values)).all()) for text, values in sent]
+    assert max(given) <= 4, given
+    assert sum(given) == 13 * 2, "each length and each record is read once"
 
 
 async def test_there_is_nothing_to_read_of_a_version_that_does_not_exist(
