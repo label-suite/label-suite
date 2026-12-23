@@ -1,0 +1,96 @@
+"""The public values another module may read of the items it shows (#773, spec 05-03).
+
+Only the public half is read and only the named columns leave the function. A number keeps the
+spelling of the file, also inside an array or an object.
+"""
+
+import uuid
+from pathlib import Path
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from app.modules.dataset.service import NumberText, public_values
+from app.modules.dataset.service.public_values import MAX_ITEMS
+from tests.factories.datasets import CANARIES, canary_file, import_draft, source_file, stored_items
+from tests.support.leak_scan import sent_statements
+from tests.support.public_items import store_public_text
+
+pytestmark = pytest.mark.integration
+
+
+async def _items(
+    db: AsyncSession, root: Path, user_id: uuid.UUID, content: bytes, public: list[str]
+) -> list[uuid.UUID]:
+    draft = await import_draft(db, root, user_id, [source_file(content, public=public)])
+    return [item.item_id for item in await stored_items(db, draft.version_id)]
+
+
+async def test_only_the_named_columns_come_back(
+    db: AsyncSession, root: Path, user_id: uuid.UUID, audited_engine: AsyncEngine
+) -> None:
+    draft = await import_draft(db, root, user_id, [canary_file()])
+    items = [item.item_id for item in await stored_items(db, draft.version_id)]
+
+    with sent_statements(audited_engine.sync_engine) as sent:
+        found = await public_values(db, items, ["text", CANARIES["answer_column"], "missing"])
+
+    assert found == {
+        item: {"text": f"public text {row}"} for row, item in enumerate(items, start=1)
+    }
+    assert "CANARY" not in repr(found)
+    [statement] = sent
+    assert "dataset_item_private" not in statement
+    assert "->" not in statement
+
+
+async def test_numbers_keep_the_spelling_of_the_file(
+    db: AsyncSession, root: Path, user_id: uuid.UUID
+) -> None:
+    content = (
+        b'[{"id": 1.10, "deep": [1.0, {"n": 2.50}], "flag": true, "none": null},'
+        b' {"id": 1E5, "deep": [], "flag": false, "none": "x"}]'
+    )
+
+    items = await _items(db, root, user_id, content, ["id", "deep", "flag", "none"])
+    found = await public_values(db, items, ["id", "deep", "flag", "none"])
+
+    first, second = (found[item] for item in items)
+    assert first == {"id": "1.10", "deep": ["1.0", {"n": "2.50"}], "flag": True, "none": None}
+    assert isinstance(first["id"], NumberText)
+    assert second["id"] == "1E5"
+
+
+async def test_a_number_no_program_would_decode_is_read_too(
+    db: AsyncSession, root: Path, user_id: uuid.UUID
+) -> None:
+    """The import refuses a number that does not fit a double; a stored one stays readable."""
+    items = await _items(db, root, user_id, b'[{"id": 1}, {"id": 2}]', ["id"])
+    await store_public_text(db, items[0], '{"id": ' + "9" * 5000 + "}")
+
+    found = await public_values(db, items, ["id"])
+
+    assert found[items[0]] == {"id": "9" * 5000}
+
+
+async def test_awkward_text_in_another_column_does_not_matter(
+    db: AsyncSession, root: Path, user_id: uuid.UUID
+) -> None:
+    content = rb'[{"id": "a", "note": "x\u0000y\ud800"}, {"id": "b", "note": "\\u0000"}]'
+    items = await _items(db, root, user_id, content, ["id", "note"])
+
+    found = await public_values(db, items, ["id"])
+
+    assert [found[item] for item in items] == [{"id": "a"}, {"id": "b"}]
+
+
+async def test_an_item_that_does_not_exist_is_left_out(db: AsyncSession) -> None:
+    assert await public_values(db, [uuid.uuid4()], ["id"]) == {}
+    assert await public_values(db, [], ["id"]) == {}
+
+
+async def test_too_many_items_or_no_column_is_a_fault(db: AsyncSession) -> None:
+    with pytest.raises(ValueError, match="at most"):
+        await public_values(db, [uuid.uuid4() for _ in range(MAX_ITEMS + 1)], ["id"])
+    with pytest.raises(ValueError, match="column"):
+        await public_values(db, [uuid.uuid4()], [])
