@@ -4164,6 +4164,210 @@
       "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
+      "id": "03-03-S401",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S402",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S403",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S404",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S405",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S406",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S407",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S408",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S409",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S418",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S167",
+      "status": "partial",
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S176",
+      "status": "partial",
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S348",
+      "status": "partial",
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S410",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-03-S411",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-03-S412",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-03-S413",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-03-S414",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-03-S259",
+      "status": "partial",
+      "issue": 1310,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-01-S79",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-01-S80",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-01-S81",
+      "status": "moved",
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
+    },
+    {
+      "id": "03-03-S415",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1299); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S416",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1299); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S417",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1299); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S279",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Rewritten by a spec change (#1299); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "07-01-S106",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S107",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S25",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S26",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S27",
+      "status": "moved",
+      "issue": 740,
+      "note": "Added by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S43",
+      "status": "moved",
+      "issue": 740,
+      "note": "Rewritten by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-04-S28",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1299); no test yet. #1071 builds the issue reports and their notice."
+    },
+    {
+      "id": "06-01-S88",
+      "status": "partial",
+      "issue": 740,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #740 clears the name from the notices; the rest of the row is verified."
+    },
+    {
       "id": "04-02-S95",
       "status": "moved",
       "issue": 778,
