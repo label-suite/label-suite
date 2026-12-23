@@ -4099,8 +4099,8 @@ sequenceDiagram
 - **先檢查、再上鎖**：作答對照凍結的設定與題目，全部錯誤一次回。通過之後才開寫入的交易：更新自己成員資格的最後活動（拿到列鎖）、鎖名額並確認仍是自己的、讀紀錄、寫紀錄、寫歷程。不鎖 `task`。任何一步不成立都 rollback，什麼都不留。
 - **重送比內容**：和存著的相同就回原本的結果，不寫。內容不同時，修訂記號要相符；記號包含名額、紀錄與版本。
 - **已送出的可以再送**：審核員送出審核之前，同一份紀錄更新、版本加一、多一筆歷程；第一次送出的時間不變。已送出的不能再存成草稿。
-- **能不能改只有一處回答**：`AnswerLockReader`，現在只看這一次執行還在不在進行。
-- **檢查不看輸出類型的名稱**：只看清單登錄的形狀、作答規則與實體來源。整合時實體的無法判定連帶關係，由平台自己補上。瀏覽器與平台跑同一份案例檔。
+- **能不能改只有一處回答**：`AnswerLockReader`，看這一次執行還在不在進行，以及那一筆送出之後他有沒有過啟用中的審核員或專案負責人角色。後者用他自己的成員資格的狀態與 `updated_at` 判斷，在鎖住那幾列之後；停用與移除成員也在鎖住那一列之後才讀時鐘，先後才比得出來。內容相同的重送不受影響。
+- **檢查不看輸出類型的名稱**：只看清單登錄的形狀、作答規則與實體來源。整合時實體的無法判定連帶關係，由平台自己補上。形狀與完不完整由 `check_answer_payload` 檢查，和歷程的快照同一個。瀏覽器與平台跑同一份案例檔。
 - **耗時不擋作答**：起算時間必帶；耗時不合理時記成未知。
 
 | 層 | 檔案 | 做什麼 |
@@ -4119,7 +4119,7 @@ classDiagram
   }
   class AnswerLockReader {
     <<service>>
-    +reason(slot LockedSlot, running RunningRun | None) AnswerLock | None
+    +reason(slot LockedSlot, running RunningRun | None, record AnnotationRecordRow | None, others Sequence~OtherRole~) AnswerLock | None
   }
   class answer_check {
     <<純函式>>

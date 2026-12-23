@@ -870,7 +870,7 @@ import PluginView from '@/components/PluginView.astro';
 | `membership_status` | 成員狀態 | `varchar(16)` | NOT NULL | CHECK 限 `invited`／`active`／`disabled`／`removed` | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)：啟用、停用、邀請中、邀請已過期。**還沒接受邀請的只能重寄邀請或移除**。`removed` 不是畫面上的狀態：移除不刪列，見下。以電子郵件邀請、還沒接受的人記在 [`task_member_invitation`](#task_member_invitation--成員邀請)，接受時才在這裡新增一列 `active`，所以 `invited` 不寫入 |
 | `last_activity_at` | 最後活動 | `timestamptz` | **可空** | — | [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的「最後活動」。**原始規劃沒有這一欄**；盤點總帳把它歸為持久，見下 |
 | `created_at` | 加入時間 | `timestamptz` | NOT NULL | — | — |
-| `updated_at` | 最後狀態變更 | `timestamptz` | NOT NULL | — | — |
+| `updated_at` | 最後狀態變更 | `timestamptz` | NOT NULL | 只有狀態改變時更新；更新 `last_activity_at` 時要寫回原值（規劃） | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#儲存草稿與提交)：送出之後有沒有過啟用中的另一個角色，由這一欄與 `submitted_at` 比 |
 
 :::note{title="`last_activity_at` 存成欄位"}
 [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 的「最後活動」**規則欄是 `—`**——規格只說成員清單要顯示它，沒說它怎麼來，所以存或算要另外決定。
@@ -1751,7 +1751,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | `annotation_record` 的三個時間與版本寫明誰更新（規劃，待實作後校正）：`saved_at` 是最近一次寫入，含送出；`submitted_at` 是第一次送出的時間，改過再送不變；`version` 每次真的寫入加一；ER 的說明同步；表、欄、索引與限制都不變 | `submitted_at` 是「正式提交時間」，沒有寫再送一次時怎麼變 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
+| 2026-12-23 | `annotation_record` 的三個時間與版本寫明誰更新（規劃，待實作後校正）：`saved_at` 是最近一次寫入，含送出；`submitted_at` 是第一次送出的時間，改過再送不變；`version` 每次真的寫入加一；`task_membership.updated_at` 只記狀態的變更，更新最後活動不動它；ER 的說明同步；表、欄、索引與限制都不變 | `submitted_at` 是「正式提交時間」，沒有寫再送一次時怎麼變 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的預填（規劃，待 Alembic 落地後校正）：`dataset_import_batch` 加可空的 `public_column_facts`，記每個可公開欄位的整欄形狀與是不是每一筆都有值，因為資料集可到幾百 MB，不能每開一筆就掃描；`task_config_version.config_payload` 加 `prefill_fields{}`，不需要 migration；表、單欄 FK 與索引都不變 | 沒有地方記整份資料集有沒有缺值；宣告的預填欄位沒有存放的位置；欄 423 → 424、本專案新增欄位 26 → 27 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組；「無法判定」的理由必填與清單至少一筆只在標記員提交時成立；維度齊不齊以凍結的設定為準，草稿缺維度就不放那一筆，單一爭議項的定案值只有那一個維度。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258)、[#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 排除紀錄表已落地並依實作校正：`task_annotation_exclusion` 以 Alembic revision `a7d3e5f1b208`（接在 `a7c3e5190b42` 之後）只建這一張空表，五欄、唯一鍵與兩個 RESTRICT 外鍵、非空字串 CHECK 照字典，不改既有表、不寫資料；降版只刪這一張，已寫入的排除證據會遺失、被排除的名額變回未指派，所以有排除紀錄時不要降版；兩種資料庫同一句 `CREATE TABLE`；表、欄與單欄 FK 的數目不變 | 排除紀錄表的規劃標記 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
