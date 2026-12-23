@@ -21,6 +21,10 @@ export interface AnswerChipProps {
   bypass?: boolean;
   /** The id of the area the chip disables. */
   controls?: string;
+  /** It cannot be pressed now, and says so, but keeps its look and the focus. */
+  locked?: boolean;
+  /** The id of what says why it cannot be pressed. */
+  describedBy?: string;
   /** Pressed. */
   onClick: () => void;
   /** The prototype's data-testid. */
@@ -54,6 +58,8 @@ export function AnswerChip({
   large = false,
   bypass = false,
   controls,
+  locked = false,
+  describedBy,
   onClick,
   testId,
 }: AnswerChipProps) {
@@ -63,15 +69,18 @@ export function AnswerChip({
       type="button"
       aria-pressed={pressed}
       aria-controls={controls}
+      aria-disabled={locked ? true : undefined}
+      aria-describedby={describedBy}
       data-testid={testId}
       style={cssVar("--chip-color", color)}
-      onClick={onClick}
+      onClick={locked ? undefined : onClick}
       className={cn(
         "inline-flex max-w-full cursor-pointer items-center wrap-anywhere rounded-(--radius-md) border-2 border-(--chip-color) leading-(--leading-body-zh) transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
         FORM_CLASSES[form],
         pressed
           ? "bg-(--chip-color) text-primary-foreground"
           : "bg-transparent text-(--chip-color)",
+        locked && "cursor-not-allowed",
       )}
     >
       {radio ? (

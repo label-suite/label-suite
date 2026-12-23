@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { AnswerChip } from "./answer-chip";
+import { AnswerChip, type AnswerChipProps } from "./answer-chip";
 
 /** Props of {@link BypassChip}. */
-export interface BypassChipProps {
+export interface BypassChipProps extends Pick<AnswerChipProps, "locked" | "describedBy"> {
   /** The tick's text: 「無法判定 (Bypass)」, prefixed with the type in the unified preview. */
   label: string;
   /** Ticked. */
@@ -17,9 +17,10 @@ export interface BypassChipProps {
 }
 
 /** One 「無法判定」 tick: the bypass form of the answer chip, its state in `aria-pressed`. */
-export function BypassChip({ label, pressed, controls, onToggle }: BypassChipProps) {
+export function BypassChip({ label, pressed, controls, onToggle, ...rest }: BypassChipProps) {
   return (
     <AnswerChip
+      {...rest}
       bypass
       color="var(--muted-foreground)"
       pressed={pressed}
