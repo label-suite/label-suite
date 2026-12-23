@@ -24,7 +24,7 @@
 
 ## 共用契約
 
-照 #1279：成功回應包一層 envelope；`Cache-Control: private, no-store`；讀取不留下紀錄。語言照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。
+照 #1279：成功回應包一層 envelope；`Cache-Control: private, no-store`；讀取不留下紀錄。語言照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。
 
 - 本單加的欄位**都不依語言變**：設定裡的說明文字是負責人存的那一份，不翻譯。所以題目仍然不帶 `Vary: Accept-Language`
 - 內容沒有清理過，畫面一律當純文字顯示
