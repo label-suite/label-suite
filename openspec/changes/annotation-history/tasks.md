@@ -90,7 +90,7 @@
 
 ## 5. 讀取
 
-- [ ] 5.1 有效資格沿用 `TaskMembershipRepository.active_id`，名額的狀態沿用 `repository/slot_states.py` 的 `join_slot_state`、`slot_state`；在 `repository/history.py` 加讀取的查詢（同一句帶出檢視者帳號在同一筆的標記名額），新增 `service/history_reader.py`（`HistoryReader`、`ReviewStandingSource`、`NoReviewStandings`、`REVIEW_STANDINGS`），由 `service/__init__.py` 匯出。這兩個讀取的檔案不得 import `AnnotationWorkRepository`、`run_progress`、`run_progress_reader` 與 `app.modules.dataset`，因為標記清單之後會經過它們。名額接事件只比 `(run_id, assignment_id)`，不加 `task_id`：PostgreSQL 對剛發布的執行還沒有統計時，多比任務會掃過整個任務（#773 遇過）。先寫準備資料 `backend/tests/support/history.py`（事件、記號字串、測試用的審核事實；已送出的單位同時寫標記紀錄，因為 `slot_state` 看的是紀錄、不是事件；結束時必清歷程）與失敗的測試：
+- [x] 5.1 有效資格沿用 `TaskMembershipRepository.active_id`，名額的狀態沿用 `repository/slot_states.py` 的 `join_slot_state`、`slot_state`；在 `repository/history.py` 加讀取的查詢（同一句帶出檢視者帳號在同一筆的標記名額），新增 `service/history_reader.py`（`HistoryReader`、`ReviewStandingSource`、`NoReviewStandings`、`REVIEW_STANDINGS`），由 `service/__init__.py` 匯出。這兩個讀取的檔案不得 import `AnnotationWorkRepository`、`run_progress`、`run_progress_reader` 與 `app.modules.dataset`，因為標記清單之後會經過它們。名額接事件只比 `(run_id, assignment_id)`，不加 `task_id`：PostgreSQL 對剛發布的執行還沒有統計時，多比任務會掃過整個任務（#773 遇過）。先寫準備資料 `backend/tests/support/history.py`（事件、記號字串、測試用的審核事實；已送出的單位同時寫標記紀錄，因為 `slot_state` 看的是紀錄、不是事件；結束時必清歷程）與失敗的測試：
   - `backend/tests/integration/task/test_history_reader_access.py`：有效資格、作用角色、別的回合、還沒送出的判斷、停用的操作者、刪除的帳號
   - `test_history_reader_annotator.py`、`test_history_reader_reviewer.py`、`test_history_reader_arbiter.py`、`test_history_reader_leader.py`（同一個目錄）：spec 逐格的「拿得到」與「不在輸出裡」；後者把結果序列化成 JSON，搜尋記號與欄位名稱
   - `test_history_reader_own_work.py`（同一個目錄）：「自己還沒送出標記時看不到同一筆的歷程」的四個 Scenario，標記員與審核員是同一個帳號的兩列成員資格
@@ -98,7 +98,7 @@
 
   審核事實一律由建構子傳入，不替換模組裡的物件。驗證：全部在兩種資料庫通過（D2、D3；clarification R6、R9、M2、M4、M9；sd §`timeline`、§權限檢查點） [@backend-developer]
 
-- [ ] 5.2 加 `HistoryReader.activity`。先寫失敗的 `backend/tests/integration/task/test_history_activity.py`（「看不到的事件不改變最後活動時間」、「改過再送是第二筆已送出」的最後動作與時間、「清單與歷程的結論相同」含不在這一頁的另一個單位、「標記員的清單只算自己的動作」的兩個 Scenario、「審核員的清單仍有動作與時間」含處置例外的專案負責人沒有結果、「送出自己的標記之後照常看得到」的累計耗時、「一筆都看不到的單位沒有結果」「其他人的結果沒有累計」「超過一百個時拒絕」）與 `test_history_activity_volume.py`（20 與 100 個單位的查詢次數相同，兩種資料庫的查詢計畫都沒有掃描整張歷程表；用批次寫入的大量名額與事件，PostgreSQL 在 `ANALYZE` 之前與之後各看一次）。驗證：兩檔在兩種資料庫通過（D3、D11、D12；clarification M6、M8、M9；sd §`activity`） [@backend-developer]
+- [x] 5.2 加 `HistoryReader.activity`。先寫失敗的 `backend/tests/integration/task/test_history_activity.py`（「看不到的事件不改變最後活動時間」、「改過再送是第二筆已送出」的最後動作與時間、「清單與歷程的結論相同」含不在這一頁的另一個單位、「標記員的清單只算自己的動作」的兩個 Scenario、「審核員的清單仍有動作與時間」含處置例外的專案負責人沒有結果、「送出自己的標記之後照常看得到」的累計耗時、「一筆都看不到的單位沒有結果」「其他人的結果沒有累計」「超過一百個時拒絕」）與 `test_history_activity_volume.py`（20 與 100 個單位的查詢次數相同，兩種資料庫的查詢計畫都沒有掃描整張歷程表；用批次寫入的大量名額與事件，PostgreSQL 在 `ANALYZE` 之前與之後各看一次）。驗證：兩檔在兩種資料庫通過（D3、D11、D12；clarification M6、M8、M9；sd §`activity`） [@backend-developer]
 - [ ] 5.3 新增 `backend/tests/support/history_access_check.py` 與 `backend/tests/lint/test_history_access.py`：四條規則各先寫一段會失敗的樣本，再讓整個 `app/` 通過。依實作校正 `backend-modules.mdx` §標記歷程 的讀取部分、類別圖與字典的讀取權限，拿掉已落地的「規劃」字樣；「標記結果」用途維持寫成還沒有。驗證：四段樣本各自失敗在對的規則與行，`app/` 沒有違規（D3、D4；spec「歷程只有一個寫入入口與一個讀取出口」） [@backend-developer]
 - [ ] 5.4 跑「全套」，回報摘要 [@backend-developer]
 
