@@ -17,13 +17,7 @@ import { createSliceStore } from "../slice-store";
 
 /** The ways a create attempt can fail on screen (ui-design §資料來源 錯誤對照; #1200 §錯誤碼對到畫面上的字). */
 export type CreateTaskErrorKind =
-  | "accountMismatch"
-  | "permissionDenied"
-  | "conflict"
-  | "configInvalid"
-  | "refused"
-  | "tooLarge"
-  | "failed";
+  "permissionDenied" | "conflict" | "configInvalid" | "refused" | "tooLarge" | "failed";
 
 /** What the platform refused, and what was sent, to say it in the page's own words. */
 export interface CreateRefusal {
@@ -46,6 +40,8 @@ export interface CreateAttempt {
   expectedAccountId: string | null;
   /** Idle, sending, or done. */
   phase: CreateAttemptPhase;
+  /** While sending: the request has left, and the platform has not refused it for its account. */
+  sent: boolean;
   /** The last failure's kind; null after a success or a new press. */
   lastError: CreateTaskErrorKind | null;
   /** For `configInvalid`, the first problem of the whole config; null otherwise. */
@@ -68,6 +64,7 @@ const INITIAL: CreateAttempt = {
   key: null,
   expectedAccountId: null,
   phase: "idle",
+  sent: false,
   lastError: null,
   lastProblem: null,
   lastRefusal: null,
@@ -106,6 +103,7 @@ export function beginCreateAttempt(
     ...current,
     key,
     phase: "submitting",
+    sent: false,
     lastError: null,
     lastProblem: null,
     lastRefusal: null,
@@ -127,6 +125,7 @@ export function failCreateAttempt(
     ...current,
     key: kind === "conflict" ? null : current.key,
     phase: "idle",
+    sent: false,
     lastError: kind,
     lastProblem: problem,
     lastRefusal: refusal,
@@ -139,6 +138,13 @@ export function dismissCreateError(): void {
     current.lastError === null
       ? current
       : { ...current, lastError: null, lastProblem: null, lastRefusal: null },
+  );
+}
+
+/** The request has left, or, with false, was refused as another account's and so sent nothing. */
+export function markCreateSent(sent: boolean): void {
+  store.set((current) =>
+    current.phase === "submitting" && current.sent !== sent ? { ...current, sent } : current,
   );
 }
 

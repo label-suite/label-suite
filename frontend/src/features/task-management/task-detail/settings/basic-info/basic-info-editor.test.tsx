@@ -184,6 +184,11 @@ describe("the field preview", () => {
     expect(within(table).getAllByRole("combobox")).toHaveLength(4);
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(table).toHaveTextContent("第 1 則訊息");
+    expect(screen.getByTestId("field-preview-hint")).toHaveTextContent("共 1,698 筆資料");
+    expect(within(sourceSelect()).getByRole("option")).toHaveTextContent("1,698 筆");
+    expect(table).toHaveTextContent("全部 1,698 筆有值");
+    // Its own frame, as in the prototype; the table scrolls inside it.
+    expect(table.parentElement).toHaveClass("rounded-md", "border", "border-border", "bg-card");
     expect(roleSelect("id")).toHaveValue("unused");
     expect(roleSelect("channel")).toHaveValue("evidence");
     expect(
@@ -302,6 +307,25 @@ describe("the dialogue", () => {
     expect(screen.getByRole("combobox", { name: "發言者欄位" })).toHaveValue("who");
   });
 
+  it("放棄變更 puts the stored mapping back", async () => {
+    const { user, edit } = renderBasics({
+      detail: settingsData({
+        threadFields: THREAD,
+        fieldRoles: { turns: "input" },
+        fieldOrder: ["turns"],
+      }),
+      dataset: [dialogueDataset()],
+    });
+    await edit();
+    await user.selectOptions(screen.getByRole("combobox", { name: "發言者欄位" }), "");
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.click(await screen.findByRole("button", { name: "放棄變更" }));
+    await edit();
+
+    expect(screen.getByRole("combobox", { name: "發言者欄位" })).toHaveValue("who");
+  });
+
   it("[03-03-S99] 非對話串任務不顯示確認區", async () => {
     const { edit } = renderBasics();
     await edit();
@@ -354,7 +378,7 @@ describe("removing and cancelling", () => {
     expect(screen.getByTestId("dataset-drop-zone")).toHaveFocus();
   });
 
-  it("放棄變更 puts the files, the roles, the title and the dialogue back", async () => {
+  it("放棄變更 puts the files and the roles back", async () => {
     const { user, edit, upload } = renderBasics();
     await edit();
     await user.click(removeButton("complaints.json"));
@@ -368,6 +392,30 @@ describe("removing and cancelling", () => {
     expect(screen.queryByTestId("dataset-file-row")).toBeNull();
     expect(roleSelect("message")).toHaveValue("input");
     expect(roleSelect("channel")).toHaveValue("evidence");
+  });
+
+  it("放棄變更 puts the record source and the automatic list title back", async () => {
+    const { user, edit, upload, settle } = renderBasics();
+    await edit();
+    const title = () => screen.getByTestId("list-title-field-select");
+    const stored = sourceSelect().textContent;
+    await user.click(removeButton("complaints.json"));
+    await user.click(removeButton("refunds.json"));
+    await upload(jsonFile("c.json", { a: [{ text: "一" }, { text: "二" }], b: [{ text: "三" }] }));
+    const [, other] = within(sourceSelect()).getAllByRole<HTMLOptionElement>("option");
+    await user.selectOptions(sourceSelect(), other?.value ?? "");
+    await settle();
+    await user.selectOptions(title(), "text");
+    expect(title()).toHaveValue("text");
+
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.click(await screen.findByRole("button", { name: "放棄變更" }));
+    await edit();
+
+    expect(sourceSelect()).toBeDisabled();
+    expect(sourceSelect()).toHaveTextContent(stored);
+    expect(title()).toHaveValue("");
+    expect(screen.getAllByTestId("list-title-preview-item")[0]).toHaveTextContent("第 1 則訊息");
   });
 
   it("離開編輯就丟掉已匯入的內容: neither the cache nor the storage holds a file name", async () => {

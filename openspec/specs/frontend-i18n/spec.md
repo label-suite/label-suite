@@ -78,7 +78,7 @@
 #### Scenario: 新增任務的語言檔啟動時就在
 
 - **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `taskNew` 的副標題、離開確認標題與「請先選擇大分類」的鍵
-- **THEN** 分別查到「依序完成四個步驟以建立標記任務」／`Complete four steps to create an annotation task`、「離開此頁面？」／`Leave this page?`、「請先選擇大分類」／`Please select a category first`
+- **THEN** 分別查到「依序完成五個步驟以建立標記任務」／`Complete five steps to create an annotation task`、「離開此頁面？」／`Leave this page?`、「請先選擇大分類」／`Please select a category first`
 - **AND** `appShell` 查得到擋下說明「無權限建立任務」／`You don't have permission to create tasks.`
 
 #### Scenario: 大分類與輸入類型的名稱不在前端語言檔

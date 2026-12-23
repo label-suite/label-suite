@@ -175,6 +175,7 @@ const SNAPSHOT: TaskNewSnapshot = {
     key: null,
     expectedAccountId: "account-a",
     phase: "idle",
+    sent: false,
     lastError: null,
     lastProblem: null,
     lastRefusal: null,

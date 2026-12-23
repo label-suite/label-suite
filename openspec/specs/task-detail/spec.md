@@ -454,7 +454,7 @@ Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、標頭的階�
 
 #### Scenario: 建立成功後前往任務詳情
 
-- **WHEN** 使用者完成新增任務的四步並建立成功，回應的任務是 T
+- **WHEN** 使用者完成新增任務的五個步驟並建立成功，回應的任務是 T
 - **THEN** 到達 T 的任務詳情，h1 是他填的任務名稱，作用中頁籤是 T 的任務詳情頁籤，沒有新增任務頁籤
 
 #### Scenario: 階段小標跟著網址的階段
@@ -489,20 +489,20 @@ Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、標頭的階�
 
 ### Requirement: 讀取任務詳情只回任務的識別、狀態、回合與呼叫者自己的權限
 
-`GET /api/v1/tasks/{taskId}` 成功時 SHALL 回 `200`，帶 `Cache-Control: private, no-store`，`data` 恰有 `id`、`name`、`status`、`annotationStage`、`currentRoundNo`、`totalItemCount`、`viewer`；`currentRoundNo` 是目前這一輪的最新回合編號，沒有時是 `null`；`totalItemCount` 是綁定的資料集版本的總筆數，沒有資料集時是 `null`；`viewer` 恰有呼叫者在這個任務的生效角色 `roles`（依專案負責人、審核員、標記員的順序、不重複）與 `canEditSettings`、`canManageMembers`、`canManageLifecycle` 三個布林；前兩個依那一格對生效角色取聯集、在 PRD 上限內，最後一個是生效角色是否含專案負責人。
+`GET /api/v1/tasks/{taskId}` 成功時 SHALL 回 `200`，帶 `Cache-Control: private, no-store`，`data` 恰有 `id`、`name`、`status`、`annotationStage`、`currentRoundNo`、`totalItemCount`、`viewer`；`currentRoundNo` 是目前這一輪的最新回合編號，沒有時是 `null`；`totalItemCount` 是綁定的資料集版本的總筆數，沒有資料集時是 `null`；`viewer` 恰有呼叫者在這個任務的生效角色 `roles`（依專案負責人、審核員、標記員的順序、不重複）與 `canEditSettings`、`canManageMembers`、`canManageLifecycle`、`canViewDataset`、`canReplaceDataset` 五個布林；`canManageLifecycle` 是生效角色是否含專案負責人，`canViewDataset` 要編輯任務設定與看資料集兩格都開，`canReplaceDataset` 另外要匯入資料集那一格，其餘依那一格對生效角色取聯集、在 PRD 上限內。
 
-來源：規格 03-03 §誰進得來 第 5、6 條、§資料欄位、§基本資料 第 2 條；規格 06-02 Scenario 06-02-S44；規格 06-02 §五個已登錄、待啟用的鍵 第 4 條；#1146 裁定。
+來源：規格 03-03 §誰進得來 第 5、6 條、§資料欄位、§基本資料 第 2 條；規格 06-02 Scenario 06-02-S44；規格 06-02 §五個已登錄、待啟用的鍵 第 4 條；#1146 裁定；#1200 決定第 14 題；api-contract §getTask。
 
 #### Scenario: 專案負責人看得到六個分頁
 
 - **WHEN** 專案負責人以 `GET /api/v1/tasks/{T}` 讀取草稿任務 T「客服對話意圖標記」，它綁定 1,198 筆的資料集，矩陣是初始值
-- **THEN** 回 `200`，`data` 是 `{"id": T, "name": "客服對話意圖標記", "status": "draft", "annotationStage": null, "currentRoundNo": null, "totalItemCount": 1198, "viewer": {"roles": ["project_leader"], "canEditSettings": true, "canManageMembers": true, "canManageLifecycle": true}}`，沒有其他欄位
+- **THEN** 回 `200`，`data` 是 `{"id": T, "name": "客服對話意圖標記", "status": "draft", "annotationStage": null, "currentRoundNo": null, "totalItemCount": 1198, "viewer": {"roles": ["project_leader"], "canEditSettings": true, "canManageMembers": true, "canManageLifecycle": true, "canViewDataset": true, "canReplaceDataset": true}}`，沒有其他欄位
 - **AND** 回應標頭有 `Cache-Control: private, no-store`
 
 #### Scenario: 審核員看不到成員管理
 
 - **WHEN** 在任務 T 只有審核員角色的人讀取 T，T 的狀態是 `waiting_iaa_confirmation`、最新回合是 R2
-- **THEN** 回 `200`，`data.annotationStage` 是 `"dry_run"`，`data.currentRoundNo` 是 2，`data.viewer` 是 `{"roles": ["reviewer"], "canEditSettings": false, "canManageMembers": false, "canManageLifecycle": false}`，欄位集合與專案負責人拿到的相同
+- **THEN** 回 `200`，`data.annotationStage` 是 `"dry_run"`，`data.currentRoundNo` 是 2，`data.viewer` 是 `{"roles": ["reviewer"], "canEditSettings": false, "canManageMembers": false, "canManageLifecycle": false, "canViewDataset": false, "canReplaceDataset": false}`，欄位集合與專案負責人拿到的相同
 
 #### Scenario: 同一人有多個角色取聯集
 
@@ -531,5 +531,10 @@ Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、標頭的階�
 
 #### Scenario: 沒有資料集時總筆數是空值
 
-- **WHEN** 專案負責人讀取由舊表單建立、當時宣告 100 筆的任務
+- **WHEN** 專案負責人讀取還沒有資料集的草稿
 - **THEN** `data.totalItemCount` 是 `null`
+
+#### Scenario: 資料集的兩個布林
+
+- **WHEN** 系統管理員分別只關掉專案負責人的「匯入資料並建立版本」、只關掉「看資料匯入與版本」、只關掉「編輯任務設定」那一格，專案負責人讀取草稿與試標中的任務；審核員也讀取
+- **THEN** `canViewDataset` 依序是 `true`、`false`、`false`，`canReplaceDataset` 都是 `false`；兩種任務狀態的值相同；審核員兩個都是 `false`

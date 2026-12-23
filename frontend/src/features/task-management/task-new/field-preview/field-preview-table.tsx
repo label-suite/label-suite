@@ -38,6 +38,13 @@ function isFieldRole(value: string): value is FieldRole {
   return fieldRoleValues.some((role) => role === value);
 }
 
+/** Writes a cell in one line: an array by its length, anything else as its text. */
+function useCellSummary(): (cell: PreviewCell) => string {
+  const { t } = useTranslation("taskNew");
+  return ({ summary }) =>
+    summary.kind === "array" ? t("fieldPreview.cell.array", { n: summary.length }) : summary.text;
+}
+
 /**
  * The table (ui-design §欄位預覽區 表格): one column per key, its header the
  * raw key, a type badge, the role select named 「角色：{欄名}」 and the role
@@ -49,14 +56,15 @@ function isFieldRole(value: string): value is FieldRole {
 export function FieldPreviewTable(props: FieldPreviewTableProps) {
   const { rows, profile, roles, showFeedback, onRoleChange, labelledBy } = props;
   const { t } = useTranslation("taskNew");
-
-  const summary = (cell: PreviewCell): string =>
-    cell.summary.kind === "array"
-      ? t("fieldPreview.cell.array", { n: cell.summary.length })
-      : cell.summary.text;
+  const summary = useCellSummary();
 
   return (
-    <DataTable labelledBy={labelledBy} data-testid="field-preview-table" className="min-w-0">
+    <DataTable
+      labelledBy={labelledBy}
+      data-testid="field-preview-table"
+      className="min-w-0"
+      containerClassName="rounded-md border border-border bg-card"
+    >
       <DataTableHeader>
         <DataTableRow>
           {profile.columns.map((column, index) => {

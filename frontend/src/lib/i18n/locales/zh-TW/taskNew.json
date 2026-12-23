@@ -78,11 +78,11 @@
   },
   "fieldPreview": {
     "title": "欄位預覽・指定欄位角色",
-    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n}} 筆資料",
+    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n, number}} 筆資料",
     "source": {
       "label": "資料列來源",
-      "option": "{{path}} · {{n}} 筆",
-      "candidates": "偵測到 {{n}} 個候選陣列",
+      "option": "{{path}} · {{n, number}} 筆",
+      "candidates": "偵測到 {{n, number}} 個候選陣列",
       "unavailable": "「{{name}}」在資料列來源「{{path}}」下取不出紀錄，這個檔案的資料不算進總筆數"
     },
     "types": {
@@ -102,14 +102,14 @@
     },
     "roleLabel": "角色：{{column}}",
     "feedback": {
-      "missing": "{{m}}/{{t}} 筆缺值",
+      "missing": "{{m, number}}/{{t, number}} 筆缺值",
       "examples": "如：{{refs}}",
       "separator": "、",
-      "present": "全部 {{t}} 筆有值",
-      "coverage": "{{p}}/{{t}} 筆有預標記"
+      "present": "全部 {{t, number}} 筆有值",
+      "coverage": "{{p, number}}/{{t, number}} 筆有預標記"
     },
     "cell": {
-      "array": "陣列 · {{n}} 筆",
+      "array": "陣列 · {{n, number}} 筆",
       "fullInPreview": "完整內容請開預覽"
     },
     "listTitle": {
@@ -165,7 +165,7 @@
       "notReviewed": "審查未完成"
     },
     "summary": {
-      "counts": "可公開 <num>{{public}}</num>・標準答案 <num>{{answer}}</num>・資料切分 <num>{{split}}</num>・個資或其他 <num>{{other}}</num>・<open>未分類 {{unclassified}}</open>",
+      "counts": "可公開 <num>{{public}}</num>・標準答案 <num>{{answer}}</num>・資料切分 <num>{{split}}</num>・個資或其他 <num>{{other}}</num>・<open>未分類 <openNum>{{unclassified}}</openNum></open>",
       "markRest": "其餘都標成「個資或其他」",
       "apply": "把這份分類套用到其他檔案"
     },
@@ -516,7 +516,6 @@
     "failed": "任務沒有建立成功。已填的內容都還在，請再按一次「建立任務」。",
     "conflict": "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。",
     "permissionDenied": "無權限建立任務",
-    "accountMismatch": "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
     "configInvalid": "第三步的設定沒有通過檢查：{{n}}. {{name}}：{{reason}}。請按「上一步」回去修正。",
     "configInvalidRoot": "第三步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。",
     "tooLarge": "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"

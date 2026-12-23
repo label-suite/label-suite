@@ -45,6 +45,17 @@ describe("MissingAnswerAlert", () => {
     expect(items[1]).toHaveTextContent(/^第 2 個檔案第 1、2、3、/);
   });
 
+  it("puts only the first sentence in the error colour, beside an icon", () => {
+    render(
+      <MissingAnswerAlert missing={{ total: 1, files: [{ ordinal: 1, rows: rows(1, 1) }] }} />,
+    );
+
+    expect(alert().querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(within(alert()).getByRole("alert")).not.toHaveClass("text-foreground");
+    expect(within(alert()).getByText(/^請在來源檔補上答案/)).toHaveClass("text-foreground");
+    expect(within(alert()).getByRole("list")).toHaveClass("text-foreground");
+  });
+
   it("全部列得完: says that these are all of them", () => {
     render(<MissingAnswerAlert missing={{ total: 3, files: [{ ordinal: 1, rows: [2, 5, 9] }] }} />);
 

@@ -286,7 +286,7 @@ test.describe("large files", () => {
       await expect(fileRows(page).nth(1)).toHaveAttribute("data-status", "ready", {
         timeout: 180_000,
       });
-      await expect(page.getByText(/共 155650 筆資料/)).toBeVisible();
+      await expect(page.getByText(/共 155,650 筆資料/)).toBeVisible();
 
       const longest = await page.evaluate(() =>
         "longTasks" in window && Array.isArray(window.longTasks)

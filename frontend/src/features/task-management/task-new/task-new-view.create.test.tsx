@@ -157,18 +157,6 @@ describe("建立沒有成功時留在標記說明", () => {
     expectStillOnGuidelines();
   });
 
-  it("換了帳號時留在標記說明並說明", async () => {
-    server.use(
-      createTaskHandler(() => createErrorResponse("TASK_CREATE_ACCOUNT_MISMATCH", 403)).handler,
-    );
-    const host = await atGuidelines();
-
-    expect(await pressAndSee(host)).toHaveTextContent(
-      "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
-    );
-    expectStillOnGuidelines();
-  });
-
   it("平台端的抽樣筆數沒過時說明原因", async () => {
     server.use(
       createTaskHandler(() =>

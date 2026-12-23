@@ -158,7 +158,7 @@ async function optionWith(select: Locator, path: string): Promise<string> {
 }
 
 test.describe("兩個檔案從頭走到建立成功", () => {
-  test("classifies a.json, applies it to b.json, reviews both and creates the task with 10 records", async ({
+  test("[03-02-S231] 新欄位都是未分類, then classifies a.json, applies it to b.json, reviews both and creates the task with 10 records", async ({
     page,
   }) => {
     await arrive(page);

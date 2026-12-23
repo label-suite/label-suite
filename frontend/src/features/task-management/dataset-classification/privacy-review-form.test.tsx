@@ -65,6 +65,25 @@ function choose(file: File): void {
 }
 
 describe("PrivacyReviewForm", () => {
+  it("marks the result and the basis as required, and has its title above the box", () => {
+    render(<Form />);
+
+    expect(outcomes().querySelector("legend")).toHaveTextContent(/^審查結果\*$/);
+    expect(screen.getByText("審查依據")).toHaveTextContent(/^審查依據\*$/);
+    expect(basis()).toBeRequired();
+    const title = screen.getByRole("heading", { level: 3, name: "個資審查：a.json" });
+    expect(title.nextElementSibling).toContainElement(outcomes());
+    expect(title.nextElementSibling).toHaveClass("bg-surface-subtle");
+  });
+
+  it("draws the radio buttons for the theme, so that the chosen one can be told in the dark", () => {
+    render(<Form />);
+
+    for (const radio of within(outcomes()).getAllByRole("radio")) {
+      expect(radio).toHaveClass("dark:scheme-dark");
+    }
+  });
+
   it("[03-02-S259] 審查結果是三個固定選項: exactly three, none chosen", () => {
     render(<Form />);
 

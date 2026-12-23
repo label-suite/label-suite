@@ -16,6 +16,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.db import Base
 from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
 from tests.factories.tasks import add_draft_without_dataset
 from tests.support.agreement import sampling_body, store_thresholds
@@ -58,6 +59,11 @@ def _named(name: str, rows: int = 2) -> SourceFile:
     return replace(plain_file(rows), name=name)
 
 
+def _row(stored: Base) -> dict[str, Any]:
+    """Return every column of a stored row, to compare it with what it is later."""
+    return {name: getattr(stored, name) for name in stored.__mapper__.columns.keys()}  # noqa: SIM118
+
+
 async def _sources(draft: Draft) -> list[tuple[int, str, int]]:
     found = (await draft.dataset())["sources"]
     return [(each["ordinal"], each["name"], each["itemCount"]) for each in found]
@@ -69,10 +75,16 @@ async def _sources(draft: Draft) -> list[tuple[int, str, int]]:
 async def test_other_files_are_the_next_version(
     leader: Browser, audit_db: AsyncSession, tmp_path: Path
 ) -> None:
-    """[05-03-S67] Scenario: 換檔案就是後繼版本."""
+    """[05-03-S67] Scenario: 換檔案就是後繼版本; the first version was used by a trial round."""
     files, roles = canary_request()
     draft = await create_draft(leader, files, fieldRoles=roles)
+    team, roster = await add_team(audit_db, draft.id, annotators=2, reviewers=1, arbiters=1)
+    await published(ReadyTask(draft.id, leader, team, roster))
+    await close_current_cycle(audit_db, draft.id)
     [first] = await versions_of(audit_db, draft.id)
+    [run] = await stored_runs(audit_db, draft.id)
+    batches = [_row(batch) for batch in await batches_of(audit_db, first.id)]
+    row = _row(first)
     items, stored = await stored_items(audit_db, first.id), dataset_files(tmp_path / "uploads")
     before = (await draft.detail())["revision"]
 
@@ -85,8 +97,10 @@ async def test_other_files_are_the_next_version(
         (2, "sealed", first.dataset_id),
     ]
     assert (versions[1].parent_version_id, task.dataset_version_id) == (first.id, versions[1].id)
-    assert versions[0].content_digest == first.content_digest
+    assert _row(versions[0]) == row
+    assert [_row(batch) for batch in await batches_of(audit_db, first.id)] == batches
     assert await stored_items(audit_db, first.id) == items
+    assert set(run.items) <= {item.item_id for item in items}
     assert dataset_files(tmp_path / "uploads") > stored
     assert (data["totalItemCount"], data["revision"] != before) == (5, True)
     assert data == await draft.detail()
@@ -285,7 +299,7 @@ async def test_kept_files_without_records_leave_the_order_to_the_new_ones(
 
 
 async def test_the_platforms_own_count_decides(leader: Browser) -> None:
-    """[03-03-S383] Scenario: 換檔案時筆數不同仍然照存 (the platform's half)."""
+    """Scenario: 換檔案時筆數不同仍然照存 (the platform's half of 03-03-S383)."""
     draft = await create_draft(leader, [plain_file(20)])
     promised = await draft.impact([], files=1, records=100)
 

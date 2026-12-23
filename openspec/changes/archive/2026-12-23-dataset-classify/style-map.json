@@ -15,7 +15,7 @@
         "url": "/task-management/task-list",
         "steps": [
           {
-            "click": "main >> role=link[name='[範例] 試標草稿']"
+            "click": "main >> role=link[name='[範例] single-label']"
           },
           {
             "click": "role=tab[name='設定']"

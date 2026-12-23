@@ -126,7 +126,7 @@ describe("TaskNewView", () => {
     expect(await screen.findByRole("textbox", { name: "任務名稱" })).toHaveValue("");
   });
 
-  it("[03-02-S01][03-02-S02] lands on a blank step one with Cancel and a disabled Next", async () => {
+  it("[03-02-S02] lands on a blank step one with Cancel and a disabled Next", async () => {
     server.use(optionsHandler());
     renderView();
 
@@ -136,7 +136,7 @@ describe("TaskNewView", () => {
     expect(screen.getByTestId("step-one-banner")).toHaveTextContent("");
   });
 
-  it("[03-02-S04][03-02-S05] 第一步之後是欄位分類: on to the label settings and back with everything kept", async () => {
+  it("[03-02-S04] 第一步之後是欄位分類: on to the label settings and back with everything kept", async () => {
     server.use(optionsHandler());
     const { user, upload } = renderView();
     await user.type(await screen.findByRole("textbox", { name: "任務名稱" }), "情感分類");

@@ -17,6 +17,7 @@ const INITIAL = {
   key: null,
   expectedAccountId: null,
   phase: "idle",
+  sent: false,
   lastError: null,
   lastProblem: null,
   lastRefusal: null,

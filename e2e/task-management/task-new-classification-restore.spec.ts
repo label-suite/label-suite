@@ -12,7 +12,7 @@ import type { TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { recordsUpload, type UploadPayload } from "../shared/fixtures/task-new-datasets.ts";
-import { member } from "../shared/task-list-page.ts";
+import { member, toast } from "../shared/task-list-page.ts";
 import {
   NEW_PATH,
   action,
@@ -27,6 +27,7 @@ import {
   reachClassification,
   reviewOf,
 } from "../shared/task-new-page.ts";
+import { SINGLE_OUTPUT } from "../shared/task-settings.ts";
 import {
   TAB_ID_KEY,
   answerUnload,
@@ -244,9 +245,10 @@ test.describe("還原更新前畫面留下的內容", () => {
     await expect(classificationFile(page, "a.json")).toContainText("4 欄未分類・審查未完成");
   });
 
-  test("from the last step: it comes back on 欄位分類, every column open, with the guideline kept", async ({
+  test("更新前就開著的畫面: the creation without a dataset is refused; after F5 every column is open, the rest is kept, and it is created", async ({
     page,
   }) => {
+    const refusals: unknown[] = [];
     await arrive(page);
     await reachClassification(page, "更新前的任務", dataset());
     await halfDone(page);
@@ -257,6 +259,42 @@ test.describe("還原更新前畫面留下的內容", () => {
     await action(page, "下一步").click();
     await page.getByRole("textbox", { name: "標記說明內容" }).fill("先讀完整句");
     await saveHolds(page, "先讀完整句");
+
+    // The page of before sends no dataset; the platform's own refusal of that is what it gets.
+    const creation = (url: URL) => url.pathname === "/api/v1/tasks";
+    await page.route(creation, async (route) => {
+      const headers = route.request().headers();
+      const refused = await page.context().request.post(route.request().url(), {
+        headers: {
+          "X-CSRF-Token": headers["x-csrf-token"] ?? "",
+          "Idempotency-Key": headers["idempotency-key"] ?? "",
+        },
+        multipart: { payload: JSON.stringify({ ...SINGLE_OUTPUT, name: "更新前的任務" }) },
+      });
+      const { code, errors } = (await refused.json()) as {
+        code: string;
+        errors: { field: string; code: string }[];
+      };
+      refusals.push({
+        status: refused.status(),
+        code,
+        errors: errors.map((error) => ({ field: error.field, code: error.code })),
+      });
+      await route.fulfill({ response: refused });
+    });
+    await action(page, "建立任務").click();
+    await expect
+      .poll(() => refusals)
+      .toEqual([
+        {
+          status: 400,
+          code: "TASK_CREATE_INVALID",
+          errors: [{ field: "payload.dataset", code: "incomplete_dataset" }],
+        },
+      ]);
+    await expect(action(page, "建立任務")).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(`${NEW_PATH}$`));
+    await page.unroute(creation);
     await saveAsFourSteps(page, 4);
     answerUnload(page);
 
@@ -279,6 +317,10 @@ test.describe("還原更新前畫面留下的內容", () => {
     await expect(page.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toHaveValue("2");
     await action(page, "下一步").click();
     await expect(page.getByRole("textbox", { name: "標記說明內容" })).toHaveValue("先讀完整句");
+    await action(page, "建立任務").click();
+    await expect(page).toHaveURL(/\/task-management\/task-detail\?task_id=[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("更新前的任務");
+    await expect(page.getByTestId("overview-split-summary")).toHaveText("總筆數 4 筆");
   });
 });
 
@@ -326,6 +368,9 @@ test.describe("登出或換人", () => {
     answerUnload(page);
     await page.reload();
 
+    await expect(toast(page)).toHaveText(
+      "已改用另一個帳號登入。上一個帳號還沒送出的內容已經清掉。",
+    );
     await expect(nameField(page)).toHaveValue("");
     await expect(fileRows(page)).toHaveCount(0);
     await expect(page.getByText("a.json")).toHaveCount(0);

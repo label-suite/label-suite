@@ -90,8 +90,8 @@ describe("ClassificationRows", () => {
     }
     expect(within(select("note")).getByRole("option", { name: "受保護：標準答案" })).toBeEnabled();
     expect(row("note")).not.toHaveTextContent("這一欄有用途");
-    expect(row("text")).toHaveTextContent("輸入");
-    expect(row("channel")).toHaveTextContent("背景");
+    expect(row("text")).toHaveTextContent("Input（輸入）");
+    expect(row("channel")).toHaveTextContent("Evidence（背景）");
     expect(row("draft_label")).toHaveTextContent("輸出");
     expect(row("note")).toHaveTextContent("不使用");
   });

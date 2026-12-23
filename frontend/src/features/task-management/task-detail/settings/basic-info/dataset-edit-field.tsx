@@ -89,7 +89,7 @@ function FileRows({
   const imported = data.content?.sources.filter(({ ordinal }) => data.kept.includes(ordinal)) ?? [];
   if (imported.length + data.files.length === 0) return null;
   return (
-    <div className="flex flex-col gap-(--space-xs)">
+    <div className="@container flex flex-col gap-(--space-xs)">
       {imported.map((file) => (
         <ImportedFileRow
           key={file.ordinal}
