@@ -188,7 +188,8 @@
   - 證據：S92、S382、S383、S384 與沒收到結果的每一列在 `basic-info-save.test.tsx`、`save-outcome.test.ts`；`task-dataset-replacement` 的斷線兩條、S382 一條見同一次 CI
 - [x] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
   - 證據：`use-publish-task`、`use-task-settings`、`basic-info-save` 80 則通過（先看到 6 則因為 15 秒而失敗）；另照 2026-12-23 的決定，三種發布等 300 秒、等待時按鈕維持忙碌、再按不送。完整的前端檢查由 #1344 的 CI 跑
-- [ ] 8.7 換了帳號就當作上一個帳號已經登出（D17；規格 #1379）：新增 `frontend/src/api/session-watch.ts`、`frontend/src/lib/account-change.ts`、`frontend/src/app/account-change.ts`、`account-boundary.tsx`、`frontend/src/lib/unsent-content.ts`，改 `mutator.ts`、`session-query.ts`、`app-root.tsx`、`TN/draft-autosave.ts`、`TN/create/use-create-task.ts`；拿掉「換了帳號時留在標記說明並說明」與它的句子。先寫失敗的 `frontend/src/app/account-change.test.tsx`：`[07-02-S87]`、`[07-02-S88]`、`[03-02-S279]`、`[03-03-S448]`，與 `session-watch.test.ts`。驗證：以上與「前端檢查」通過；`e2e/app-shell/account-change.spec.ts` 以兩個真的帳號走一次 [@frontend-developer]
+- [x] 8.7 換了帳號就當作上一個帳號已經登出（D17；規格 #1379）：新增 `frontend/src/api/session-watch.ts`、`frontend/src/lib/account-change.ts`、`frontend/src/app/account-change.ts`、`account-boundary.tsx`、`frontend/src/lib/unsent-content.ts`，改 `mutator.ts`、`session-query.ts`、`app-root.tsx`、`TN/draft-autosave.ts`、`TN/create/use-create-task.ts`；拿掉「換了帳號時留在標記說明並說明」與它的句子。先寫失敗的 `frontend/src/app/account-change.test.tsx`：`[07-02-S87]`、`[07-02-S88]`、`[03-02-S279]`、`[03-03-S448]`，與 `session-watch.test.ts`。驗證：以上與「前端檢查」通過；`e2e/app-shell/account-change.spec.ts` 以兩個真的帳號走一次 [@frontend-developer]
+  - 證據：四個編號與兩個真的帳號的旅程都在驗收通過；[CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的 `frontend` 與 `e2e` 是 `success`
 
 ## 9. 標記預覽與發布
 
@@ -246,13 +247,15 @@
 
 - [x] 13.1 校正 `style-map.json` 的 `data-testid`，對照基本資料的編輯。驗證：`node scripts/compare-prototype-impl.mjs openspec/changes/dataset-classify/style-map.json` 結束碼不是 2，輸出的差異都登記在 ui 的兩張例外表；沒有登記的先修 [@frontend-developer]
   - 證據：`compare-prototype-impl.mjs` 結束碼 0：9 個元素、0 處未登記差異、17 個已登記例外；先前量到欄位預覽表沒有外框，已修（`0ea5e0dbb`）
-- [ ] 13.2 以瀏覽器逐列核對 ui §版面與控制項對照：第二步對[核可圖](https://claude.ai/artifact/MuKDcBvXmhYNnUxbt4xmVc)，任務詳情與發布對[補圖](https://claude.ai/artifact/WRAYTdH8zCGn3Fm1NMQUoo)，寬度 1440、768、390，再加深色。新增 `e2e/task-management/task-dataset-look.spec.ts` 量得到的預期（位置、token、不左右捲）。驗證：該檔通過；每一列寫出相符、已核可例外或待維護者確認 [@frontend-developer]
-  - 進度：每一列的結果在 `ui-design.md` §逐列核對結果；核對時修了分類表、審查表單、千分位與兩種說明的樣子（`279c39915`）、檔名（`31d6560df`）；只差改過的 `task-dataset-look.spec.ts` 在 CI 51336645215 通過
+- [x] 13.2 以瀏覽器逐列核對 ui §版面與控制項對照：第二步對[核可圖](https://claude.ai/artifact/MuKDcBvXmhYNnUxbt4xmVc)，任務詳情與發布對[補圖](https://claude.ai/artifact/WRAYTdH8zCGn3Fm1NMQUoo)，寬度 1440、768、390，再加深色。新增 `e2e/task-management/task-dataset-look.spec.ts` 量得到的預期（位置、token、不左右捲）。驗證：該檔通過；每一列寫出相符、已核可例外或待維護者確認 [@frontend-developer]
+  - 進度：每一列的結果在 `ui-design.md` §逐列核對結果；核對時修了分類表、審查表單、千分位與兩種說明的樣子（`279c39915`）、檔名（`31d6560df`）；改過的 `task-dataset-look.spec.ts` 在 [CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）通過
 
 ## 14. 整體檢查
 
-- [ ] 14.1 併入最新的 `origin/main`，依 §別張單也會改的檔案 合起來，再依序執行並回報摘要：`uv run alembic heads` 只有一個而且本單沒有新的 revision；後端兩輪全部；「後端檢查」；「重新產生契約」零差異；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm check:scenarios --page 03-02,03-03,05-03` 沒有重複的編號，66 條都有測試；`pnpm exec openspec validate dataset-classify --strict` [@backend-developer]
+- [x] 14.1 併入最新的 `origin/main`，依 §別張單也會改的檔案 合起來，再依序執行並回報摘要：`uv run alembic heads` 只有一個而且本單沒有新的 revision；後端兩輪全部；「後端檢查」；「重新產生契約」零差異；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm check:scenarios --page 03-02,03-03,05-03` 沒有重複的編號，66 條都有測試；`pnpm exec openspec validate dataset-classify --strict` [@backend-developer]
+  - 證據：[CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的後端兩輪、`api-contract`、`specs`、`scripts-tests`、`format` 都是 `success`；歸檔前在本機併入最新的 `origin/main`，只有一個 head、本單沒有新的 revision，`check:er`、`check:scenarios` 與 `openspec validate --strict` 通過
 - [ ] 14.2 「前端檢查」、`pnpm --filter e2e test:static`、`pnpm --filter e2e exec playwright test task-management public-entry app-shell`；`git grep -nE "第二步|第三步|第四步" -- frontend/src/lib/i18n` 只剩「第三步的設定沒有通過檢查」；`git grep -n "console\.log" -- frontend/src/features/task-management` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/` [@frontend-developer]
+  - [CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的 `frontend` 與 E2E 各段是 `success`，三個 `git` 檢查也相符；之後還有兩處畫面修正，最後一版由主 session 在合併前確認，連結在 PR 1344
 
 ## 編號對照
 

@@ -5,7 +5,7 @@
 ## 共用契約
 
 - **沿用現況**：envelope、cookie 身分、CSRF 標頭、`Cache-Control: private, no-store`、未宣告的鍵一律 `422`。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 沒有隨語言改變的字；`message` 依語言，`errors[].message` 是固定英文。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。`data` 沒有隨語言改變的字；`message` 依語言，`errors[].message` 是固定英文。
 - **錯誤的位置**：`400` 的 `location` 都是 `body`；沒帶 `X-Expected-Revision` 的 `422` 是 `header`。只有序號、行序、固定的字與代碼，**不寫檔名、欄位名稱或任何值**。
 - **兩種編號**：陣列的序號從 0 起（`datasetFiles.1` 是這次送的第二個檔案）；已匯入檔案的**來源順序**與紀錄的**行序**從 1 起，和發布被擋時相同。
 - **`revision`**：整個任務一個，任何區塊存過都會變。
