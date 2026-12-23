@@ -254,8 +254,8 @@
 
 - [x] 14.1 併入最新的 `origin/main`，依 §別張單也會改的檔案 合起來，再依序執行並回報摘要：`uv run alembic heads` 只有一個而且本單沒有新的 revision；後端兩輪全部；「後端檢查」；「重新產生契約」零差異；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm check:scenarios --page 03-02,03-03,05-03` 沒有重複的編號，66 條都有測試；`pnpm exec openspec validate dataset-classify --strict` [@backend-developer]
   - 證據：[CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的後端兩輪、`api-contract`、`specs`、`scripts-tests`、`format` 都是 `success`；歸檔前在本機併入最新的 `origin/main`，只有一個 head、本單沒有新的 revision，`check:er`、`check:scenarios` 與 `openspec validate --strict` 通過
-- [ ] 14.2 「前端檢查」、`pnpm --filter e2e test:static`、`pnpm --filter e2e exec playwright test task-management public-entry app-shell`；`git grep -nE "第二步|第三步|第四步" -- frontend/src/lib/i18n` 只剩「第三步的設定沒有通過檢查」；`git grep -n "console\.log" -- frontend/src/features/task-management` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/` [@frontend-developer]
-  - [CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的 `frontend` 與 E2E 各段是 `success`，三個 `git` 檢查也相符；之後還有兩處畫面修正，最後一版由主 session 在合併前確認，連結在 PR 1344
+- [x] 14.2 「前端檢查」、`pnpm --filter e2e test:static`、`pnpm --filter e2e exec playwright test task-management public-entry app-shell`；`git grep -nE "第二步|第三步|第四步" -- frontend/src/lib/i18n` 只剩「第三步的設定沒有通過檢查」；`git grep -n "console\.log" -- frontend/src/features/task-management` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/` [@frontend-developer]
+  - [CI 51336645215](https://github.com/label-suite/label-suite/actions/runs/51336645215)（`764b0b0fe`）的 `frontend` 與 E2E 各段是 `success`，三個 `git` 檢查也相符；之後的兩處畫面修正已重驗，最後一版的 CI 由主 session 在合併前確認，連結在 PR 1344
 
 ## 編號對照
 
