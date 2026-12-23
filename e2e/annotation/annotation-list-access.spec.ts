@@ -1,0 +1,229 @@
+/**
+ * Who sees which task in the annotation list, and what the page says when a
+ * task cannot be seen (annotation-list-shell 9.3; spec 04-01 §頁首資訊, §路由上下
+ * 文與回退, §空的與找不到, §測試集). The people are the task's real members; a role
+ * removed meanwhile is written into the database with `setTaskMember`, since no
+ * member-management step exists for it here. Waits are web-first assertions or
+ * expect.poll; there is no fixed sleep.
+ */
+import { expect, test } from "../shared/fixtures/index.ts";
+import { signIn } from "../shared/fixtures/roles.ts";
+import {
+  DESKTOP,
+  EMPTY_PICKER_TITLE,
+  ENTRY_QUERY,
+  LIST_PATH,
+  NOT_FOUND_TITLE,
+  NOT_SELECTED_TITLE,
+  heading,
+  infoCard,
+  listAddress,
+  listTable,
+  openAnnotationList,
+  picker,
+  publishedTask,
+  readItems,
+  signedInPerson,
+  trail,
+} from "../shared/annotation-list-page.ts";
+import { member, mainNav } from "../shared/task-list-page.ts";
+import { createTask, setTaskMember } from "../shared/tasks.ts";
+import { urlIs } from "../shared/workspace-tabs.ts";
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("標記清單權限負責人"));
+});
+
+test("[04-01-S05] 按鈕文字跟著角色: a reviewer's quick entry reads 快速審核", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.reviewer);
+
+  await openAnnotationList(person.page, listAddress({ taskId: task.id, role: "reviewer" }));
+
+  await expect(infoCard(person.page).getByRole("button", { name: "快速審核" })).toBeEnabled();
+  await expect(infoCard(person.page).getByRole("link", { name: "快速繼續" })).toHaveCount(0);
+});
+
+test("[04-01-S13] 沒有可挑的任務時顯示空狀態: the roles are gone by the time the picker loads, and the page says so without leaving", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  setTaskMember(task.id, team.annotators[0]!, { role: "annotator", status: "removed" });
+
+  await person.page.goto(`${LIST_PATH}${ENTRY_QUERY}`);
+
+  await expect(person.page.getByText(EMPTY_PICKER_TITLE)).toBeVisible();
+  await expect(person.page.getByRole("link", { name: "回儀表板" })).toBeVisible();
+  await expect(person.page.getByText("未指定任務，請回到儀表板重新選擇任務。")).toHaveCount(0);
+  await expect(person.page).toHaveURL(urlIs(`${LIST_PATH}${ENTRY_QUERY}`));
+});
+
+test("[04-01-S14] 任務查不到顯示代碼: the task code is in the words, with one way back", async ({
+  browser,
+  page,
+}) => {
+  const { team } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const missing = "00000000-0000-4000-8000-000000000000";
+
+  await openAnnotationList(person.page, listAddress({ taskId: missing }));
+
+  await expect(person.page.getByRole("heading", { name: NOT_FOUND_TITLE })).toBeVisible();
+  await expect(person.page.getByText(missing)).toBeVisible();
+  await expect(person.page.getByRole("link", { name: "回儀表板" })).toBeVisible();
+  await expect(person.page.getByRole("button", { name: "重試" })).toHaveCount(0);
+});
+
+test("[04-01-S16] 麵包屑第一層依角色, and [04-01-S49] the guide follows the role: a reviewer reads 審核作業 and the review sentence", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.reviewer);
+
+  await openAnnotationList(person.page, listAddress({ taskId: task.id, role: "reviewer" }));
+
+  await expect(trail(person.page).getByRole("link", { name: "審核作業" })).toBeVisible();
+  await expect(person.page.getByText("請先選擇要審查的資料筆次，再進入審核作業頁。")).toBeVisible();
+});
+
+test("[04-01-S17] 麵包屑第一層連儀表板: the first level goes to the dashboard, not to a list without a task", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  await trail(person.page).getByRole("link", { name: "標記作業" }).click();
+
+  await expect(person.page).toHaveURL(urlIs("/dashboard/dashboard"));
+});
+
+test("[04-01-S59] 身分缺值當成登入者本人: another annotator's identity in the address still shows the signed-in person's own rows", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const [mine, other] = [team.annotators[0]!, team.annotators[1]!];
+  const person = await signedInPerson(browser, mine);
+  const own = await readItems(person.page, { taskId: task.id });
+
+  await openAnnotationList(
+    person.page,
+    listAddress({ taskId: task.id, more: `&annotator_id=${other.id}` }),
+  );
+
+  await expect(listTable(person.page).getByRole("row")).toHaveCount(own.items.length + 1);
+  for (const item of own.items) {
+    await expect(listTable(person.page).getByText(item.sampleId, { exact: true })).toBeVisible();
+  }
+});
+
+test("[04-01-S209] 從沒發布過的草稿顯示找不到: the same screen as a task that does not exist", async ({
+  browser,
+}) => {
+  const account = member("草稿標記員");
+  const draft = createTask({
+    creator: member("草稿建立者"),
+    name: "從沒發布過的草稿",
+    members: [{ account, role: "annotator" }],
+  });
+  const person = await signedInPerson(browser, account);
+
+  await openAnnotationList(person.page, listAddress({ taskId: draft.id }));
+
+  await expect(person.page.getByRole("heading", { name: NOT_FOUND_TITLE })).toBeVisible();
+  await expect(person.page.getByText(draft.name)).toHaveCount(0);
+});
+
+test("[04-01-S210] 挑任務時不列從沒發布過的草稿: only the published task is listed", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const account = team.annotators[0]!;
+  const draft = createTask({
+    creator: member("草稿建立者二"),
+    name: "不會被列出的草稿",
+    members: [{ account, role: "annotator" }],
+  });
+  const person = await signedInPerson(browser, account);
+
+  await person.page.goto(`${LIST_PATH}${ENTRY_QUERY}`);
+
+  await expect(picker(person.page).getByRole("heading", { name: task.name })).toBeVisible();
+  await expect(person.page.getByText(draft.name)).toHaveCount(0);
+});
+
+test("[04-01-S215] 沒有那個角色就顯示找不到: a reviewer without a role in the address, and an annotator who asks for the reviewer's view, both see not found", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const reviewer = await signedInPerson(browser, team.reviewer);
+  const annotator = await signedInPerson(browser, team.annotators[0]!);
+
+  await reviewer.page.goto(`${LIST_PATH}?task_id=${task.id}`);
+  await expect(reviewer.page.getByRole("heading", { name: NOT_FOUND_TITLE })).toBeVisible();
+  await annotator.page.goto(listAddress({ taskId: task.id, role: "reviewer" }));
+  await expect(annotator.page.getByRole("heading", { name: NOT_FOUND_TITLE })).toBeVisible();
+  await expect(reviewer.page.getByText(task.name)).toHaveCount(0);
+});
+
+test("找不到不自己換回去: after the role is lost the page says not found, stays so when it is given back, and shows the list again only after leaving and coming back", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const account = team.annotators[0]!;
+  const person = await signedInPerson(browser, account);
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+  await expect(infoCard(person.page)).toBeVisible();
+
+  setTaskMember(task.id, account, { role: "annotator", status: "removed" });
+  await mainNav(person.page).getByRole("link", { name: "儀表板" }).click();
+  await person.page.getByRole("tab", { name: "標記清單" }).click();
+  await expect(person.page.getByRole("heading", { name: NOT_FOUND_TITLE })).toBeVisible();
+
+  setTaskMember(task.id, account, { role: "annotator", status: "active" });
+  await person.page.bringToFront();
+  await expect(person.page.getByRole("heading", { name: NOT_FOUND_TITLE })).toBeVisible();
+  await mainNav(person.page).getByRole("link", { name: "儀表板" }).click();
+  await person.page.getByRole("tab", { name: "標記清單" }).click();
+  await expect(infoCard(person.page).getByRole("heading", { name: task.name })).toBeVisible();
+});
+
+test("別人的姓名不在畫面、網址與瀏覽器儲存: nothing of the other annotator, the reviewer or the leader is drawn, addressed or stored", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+  await expect(listTable(person.page)).toBeVisible();
+  const others = [
+    team.annotators[1]!,
+    team.reviewer,
+    ...(team.arbiter === null ? [] : [team.arbiter]),
+  ];
+
+  const shown = await person.page.locator("body").innerText();
+  const stored = await person.page.evaluate(() =>
+    JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }]),
+  );
+  for (const other of others) {
+    expect(shown).not.toContain(other.name);
+    expect(person.page.url()).not.toContain(other.id);
+    expect(stored).not.toContain(other.name);
+  }
+  expect(shown).not.toContain("made_up");
+  await expect(heading(person.page)).toBeVisible();
+  await expect(person.page.getByText(NOT_SELECTED_TITLE)).toHaveCount(0);
+});
