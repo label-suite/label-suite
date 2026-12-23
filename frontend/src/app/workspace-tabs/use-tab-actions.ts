@@ -58,6 +58,8 @@ export interface TabActions {
 interface PendingClose {
   /** The tab to close. */
   tabId: string;
+  /** Its address when the close was asked for: the content the close is about. */
+  url: string;
   /** The tab to go back to after confirming. */
   returnToId: string | null;
 }
@@ -177,8 +179,9 @@ function useCloseFlow(
   useEffect(() => {
     const waiting = pending.current;
     if (waiting === null || !inStep) return;
-    if (snapshot.state.activeId !== waiting.tabId) {
-      // The user went elsewhere before the page could ask: the close is dropped.
+    if (snapshot.state.activeId !== waiting.tabId || url !== waiting.url) {
+      // The user went elsewhere, or to other content of the same tab, before
+      // the page could ask: the close is dropped.
       pending.current = null;
       return;
     }
@@ -192,7 +195,7 @@ function useCloseFlow(
       pending.current = null;
       void confirmThenClose(waiting.tabId, waiting.returnToId, true);
     }
-  }, [snapshot, inStep, finish, confirmThenClose]);
+  }, [snapshot, inStep, url, finish, confirmThenClose]);
 
   return { finish, confirmThenClose, pending, confirming };
 }
@@ -230,7 +233,11 @@ export function useTabActions(options: TabActionsOptions): TabActions {
         void confirmThenClose(id, null, false);
         return;
       }
-      pending.current = { tabId: request.tabId, returnToId: request.returnToId };
+      pending.current = {
+        tabId: request.tabId,
+        url: request.navigateTo,
+        returnToId: request.returnToId,
+      };
       effects.commit(request.state);
       effects.go(request.navigateTo);
     },

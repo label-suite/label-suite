@@ -238,12 +238,18 @@ function ItemPage() {
   );
 }
 
+/** How often the slow page has been asked before a close. */
+const slowPage = { asked: 0 };
+
 /** An unsaved page that registers its confirmation only once it is ready (slow to load). */
 function SlowPage() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!ready) return undefined;
-    return registerUnsavedConfirm(() => Promise.resolve(true));
+    return registerUnsavedConfirm(() => {
+      slowPage.asked += 1;
+      return Promise.resolve(true);
+    });
   }, [ready]);
   return (
     <div>
@@ -302,6 +308,14 @@ function routes() {
               path: "/w",
               element: <ItemPage />,
               handle: { navKey: "annotation", workspaceTab: ITEM_TAB },
+            },
+            {
+              path: "/slow-items",
+              element: <SlowPage />,
+              handle: {
+                navKey: "annotation",
+                workspaceTab: { ...ITEM_TAB, kind: "testSlowItems" },
+              },
             },
           ],
         },
@@ -1182,6 +1196,50 @@ describe("a page told apart by named params keeps its page (workspace-tab-conten
     await waitFor(() => {
       expect(screen.queryByRole("tablist")).toBeNull();
     });
+  });
+
+  /** Leaves an unsaved item of the slow page, then asks to close its tab before it is ready. */
+  async function closeSlowItem(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    openAt("/slow-items?task=T-1&item=1");
+    await user.type(await screen.findByLabelText("slow draft"), "x");
+    await visit("/dashboard/dashboard");
+    await screen.findByRole("heading", { name: "page dashboard" });
+    await user.click(screen.getByRole("button", { name: "關閉 標記 T-1" }));
+    await screen.findByRole("heading", { name: "slow page" });
+  }
+
+  it("drops a close still waiting for the page to ask when the item changes first", async () => {
+    const user = userEvent.setup();
+    const asked = slowPage.asked;
+    await closeSlowItem(user);
+
+    await visit("/slow-items?task=T-1&item=2");
+    await user.click(screen.getByRole("button", { name: "ready" }));
+
+    expect(slowPage.asked).toBe(asked);
+    expect(await tabNames()).toEqual(["標記 T-1", "儀表板"]);
+    expect(unsavedByUrl()["/slow-items?task=T-1&item=2"]).toBe(true);
+
+    // The next close is a new one, and asks about the item on screen.
+    await user.click(screen.getByRole("button", { name: "關閉 標記 T-1" }));
+    await waitFor(async () => {
+      expect(await tabNames()).toEqual(["儀表板"]);
+    });
+    expect(slowPage.asked).toBe(asked + 1);
+  });
+
+  it("still asks a page that registers late when its item stayed, and goes back after the close", async () => {
+    const user = userEvent.setup();
+    const asked = slowPage.asked;
+    await closeSlowItem(user);
+
+    await user.click(screen.getByRole("button", { name: "ready" }));
+
+    await waitFor(async () => {
+      expect(await tabNames()).toEqual(["儀表板"]);
+    });
+    expect(slowPage.asked).toBe(asked + 1);
+    expect(url()).toBe("/dashboard/dashboard");
   });
 
   it("starts another item at the top, restores the same one, and leaves an in-page change alone", async () => {
