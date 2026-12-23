@@ -13,6 +13,12 @@ from app.modules.task.service.annotation_tasks import (
     AnnotationTaskService,
     get_annotation_task_service,
 )
+from app.modules.task.service.annotator_work import (
+    AnnotatorWork,
+    AnnotatorWorkReader,
+    ShareKey,
+    WorkStats,
+)
 from app.modules.task.service.archiving import TaskArchiveService, get_task_archive_service
 from app.modules.task.service.closing_actions import (
     ClosingActionRunner,
@@ -103,6 +109,10 @@ __all__ = [
     "TASK_PUBLISHED",
     "AnnotationItemService",
     "AnnotationTaskService",
+    "AnnotatorWork",
+    "AnnotatorWorkReader",
+    "ShareKey",
+    "WorkStats",
     "ClosingActionRunner",
     "GuidelineAttachmentFile",
     "IaaComputationService",

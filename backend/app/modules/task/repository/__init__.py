@@ -11,6 +11,11 @@ from app.modules.task.repository.annotation_work import (
     AnnotationRecordRow,
     AnnotationWorkRepository,
 )
+from app.modules.task.repository.annotator_share import (
+    AnnotatorShareRepository,
+    RunPosition,
+    ShareItemRow,
+)
 from app.modules.task.repository.creation import TaskCreationRepository
 from app.modules.task.repository.iaa_jobs import (
     AsyncIaaJobRepository,
@@ -77,6 +82,9 @@ __all__ = [
     "AnnotationRecordRow",
     "AnnotationTaskRepository",
     "AnnotationWorkRepository",
+    "AnnotatorShareRepository",
+    "RunPosition",
+    "ShareItemRow",
     "AsyncIaaJobRepository",
     "CurrentCycle",
     "CycleRow",
