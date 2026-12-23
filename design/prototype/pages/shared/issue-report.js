@@ -4,12 +4,14 @@
  * - 回報視窗：「新回報」「我的回報」兩個分頁（07-05 §開啟回報視窗、§填寫回報、§送出回報、§查看我的回報）
  * - 錄製：錄製說明、錄製中標示、附上錄製、回放（07-05 §錄製操作）。原型不真的錄製，只計時；
  *   回放是一段固定的示意畫面，資料內容一律畫成灰色區塊（Q8）
+ * - 截圖（07-05 §附上截圖）：貼上、選檔、拖放、放大、同意勾選。圖片只留在這一頁的記憶體，不寫進瀏覽器、也不送出去，
+ *   所以重新整理或換頁之後就沒有了（產品會保留，07-05-S69）
  * - 追蹤碼那一行：07-01 Q26 的「追蹤碼：xxx　複製」，加上 07-05 Q19 的「回報問題」
  *
  * 草稿依據：維護者 2026-12-14 核可的畫面草稿元素 1–15（#1073 本文）；規格沒有逐字定下的文案用草稿上提案的那一組。
  * 送出、議題追蹤與錄製都是模擬資料；回報視窗最下方的深色列是原型狀態切換，用來叫出正常操作走不到的情況。
  *
- * 對外：window.LabelSuiteIssueReport = { open, renderTraceLine, renderReplay }
+ * 對外：window.LabelSuiteIssueReport = { open, renderTraceLine, renderReplay, renderShots, sampleShots }
  */
 (function () {
   if (window.LabelSuiteIssueReport) return;
@@ -68,25 +70,25 @@
       id: 'R-0042', status: 'pending', summary: '匯出按鈕按了沒有反應', category: 'bug', impact: 'workaround',
       description: '任務已完成，在任務詳情按「匯出 JSON」後畫面沒有任何變化，也沒有下載檔案。',
       expected: '', traces: ['9c1d7e2a'], page: '任務詳情', time: '今天 14:05', fullTime: '2026/12/14 14:05',
-      recording: { state: 'attached', seconds: 42 }
+      recording: { state: 'attached', seconds: 42 }, shots: { state: 'attached', samples: 2 }
     },
     {
       id: 'R-0037', status: 'sent', summary: '深色模式下標籤看不清楚', category: 'ui', impact: 'minor',
       description: '切到深色模式後，任務列表的標籤文字和底色太接近。', expected: '',
       traces: [], page: '任務列表', time: '12/12 10:21', fullTime: '2026/12/12 10:21',
-      recording: { state: 'deleted' }
+      recording: { state: 'deleted' }, shots: { state: 'deleted' }
     },
     {
       id: 'R-0021', status: 'resolved', summary: '試標結果載入很久', category: 'bug', impact: 'workaround',
       description: '打開試標結果要等超過 30 秒，重新整理後才出現。', expected: '',
       traces: ['a3f9c210'], page: '任務詳情', time: '12/03 16:40', fullTime: '2026/12/03 16:40',
-      recording: { state: 'expired' }
+      recording: { state: 'expired' }, shots: { state: 'expired' }
     },
     {
       id: 'R-0009', status: 'wontfix', summary: '希望可以匯出成 Excel', category: 'enhancement', impact: 'minor',
       description: '目前只能匯出 JSON 與 CSV，希望多一個 Excel。', expected: '',
       traces: [], page: '任務詳情', time: '11/28 09:12', fullTime: '2026/11/28 09:12',
-      recording: { state: 'none' }
+      recording: { state: 'none' }, shots: { state: 'none' }
     }
   ];
   var FIRST_NEW_REPORT_NUMBER = 44;
@@ -168,6 +170,175 @@
   /* 07-05 §開啟回報視窗 第 3 條：關閉後已填的內容保留到下一次打開。錄製中換頁、重新整理也要接得上，所以存在 sessionStorage。 */
   var draft = readJSON(DRAFT_KEY) || emptyDraft();
   function saveDraft() { writeJSON(DRAFT_KEY, draft); }
+
+  // ── 截圖（07-05 §附上截圖、Q26、Q27） ─────────────────────────
+  var SHOT_MAX_BYTES = 5 * 1024 * 1024;
+  var SHOTS_MAX = 5;
+  var shots = []; // { name, url }，依加入的順序
+  draft.consent = false; // 圖片不跨頁，同意也就重新開始
+  var shotErrors = [];
+
+  /* 示範用的假畫面，畫在這一頁裡；顏色取目前主題的 token。 */
+  function sampleShots(count) {
+    var css = window.getComputedStyle(document.documentElement);
+    function color(name) { return css.getPropertyValue(name).trim(); }
+    return Array.from({ length: count }, function (_, i) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 400;
+      var ctx = canvas.getContext('2d');
+      function box(name, x, y, w, height) { ctx.fillStyle = color(name); ctx.fillRect(x, y, w, height); }
+      box('--color-surface', 0, 0, 640, 400);
+      box('--color-white', 0, 0, 140, 400);
+      box('--color-primary', 16, 20, 32, 32);
+      for (var row = 0; row < 5; row += 1) box('--color-border', 16, 80 + row * 36, 100, 12);
+      box('--color-white', 164, 24, 452, 352);
+      for (var line = 0; line < 6; line += 1) box(line === i ? '--color-error' : '--color-border', 188, 60 + line * 44, line % 2 ? 300 : 400, 14);
+      box('--color-cta', 500, 330, 92, 28);
+      return { name: '示範畫面 ' + (i + 1) + '.png', url: canvas.toDataURL('image/png') };
+    });
+  }
+
+  /* 截圖有變動時重畫表單：捲動位置不動，正在打字的欄位留著焦點與游標。 */
+  function redrawForm() {
+    var at = bodyEl.scrollTop;
+    var field = document.activeElement.id && bodyEl.contains(document.activeElement) ? document.activeElement : null;
+    var caret = field && /textarea|text/.test(field.type) ? field.selectionStart : null;
+    render();
+    var again = field && document.getElementById(field.id);
+    if (again) again.focus({ preventScroll: true });
+    if (again && caret !== null) again.setSelectionRange(caret, caret);
+    bodyEl.scrollTop = at;
+  }
+
+  /* 看檔案開頭的位元組，不看副檔名。 */
+  function isSupportedImage(bytes) {
+    function has(at, signature) { return signature.every(function (value, i) { return bytes[at + i] === value; }); }
+    return has(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) || has(0, [0xff, 0xd8, 0xff]) ||
+      (has(0, [0x52, 0x49, 0x46, 0x46]) && has(8, [0x57, 0x45, 0x42, 0x50]));
+  }
+
+  /* 不合格的只擋那一張；合格的依順序收到第 5 張。加入之後同意要重新勾選（Q27）。 */
+  function addShots(files, pastedName) {
+    return Promise.all(files.map(function (file) {
+      return file.slice(0, 12).arrayBuffer().then(function (buffer) { return new Uint8Array(buffer); });
+    })).then(function (heads) {
+      var added = false;
+      shotErrors = [];
+      files.forEach(function (file, i) {
+        var name = pastedName || file.name;
+        if (!isSupportedImage(heads[i])) shotErrors.push(name + '：只支援 PNG、JPEG、WebP');
+        else if (file.size > SHOT_MAX_BYTES) shotErrors.push(name + '：超過 5 MB 上限');
+        else if (shots.length >= SHOTS_MAX) {
+          if (shotErrors.indexOf('最多 5 張截圖') === -1) shotErrors.push('最多 5 張截圖');
+        } else {
+          shots.push({ name: name, url: URL.createObjectURL(file) });
+          added = true;
+        }
+      });
+      if (added) draft.consent = false;
+      saveDraft();
+      redrawForm();
+    });
+  }
+
+  function removeShot(index) {
+    URL.revokeObjectURL(shots[index].url);
+    shots.splice(index, 1);
+    shotErrors = [];
+    if (!shots.length) {
+      draft.consent = false;
+      delete state.errors.consent;
+    }
+    saveDraft();
+    redrawForm();
+    var buttons = bodyEl.querySelectorAll('[data-testid="screenshot-remove"]');
+    (buttons[Math.min(index, buttons.length - 1)] || bodyEl.querySelector('[data-testid="screenshot-choose"]')).focus();
+  }
+
+  /* 貼上時看剪貼簿裡有什麼：有文字、焦點又在文字欄位就照常貼上文字；其他情況有圖片就加入，沒有就說明。 */
+  function handlePaste(event) {
+    if (!overlay || !overlay.classList.contains('show') || state.tab !== 'new' || state.view !== 'form' || state.submitting) return;
+    if (dialog.querySelector('.ir-zoom') || document.getElementById('issueRecordExplain')) return;
+    var clipboard = event.clipboardData;
+    var files = Array.prototype.filter.call(clipboard.items, function (item) { return item.kind === 'file'; })
+      .map(function (item) { return item.getAsFile(); });
+    var inTextField = !!event.target.closest && !!event.target.closest('textarea, input[type="text"]');
+    if (inTextField && (clipboard.getData('text/plain') || !files.length)) return;
+    event.preventDefault();
+    if (files.length) { addShots(files, '貼上的圖片'); return; }
+    shotErrors = ['剪貼簿裡沒有圖片'];
+    redrawForm();
+  }
+
+  /* 縮圖清單：回報視窗與回報管理的詳情共用。點一張就在 host（視窗或面板）裡放大。 */
+  function renderShots(items, host, onRemove) {
+    var list = h('ul', { className: 'ir-shots', 'aria-label': '截圖' });
+    items.forEach(function (shot, index) {
+      var open = h('button', { type: 'button', className: 'ir-shot-open', 'aria-label': '放大 ' + shot.name, 'data-testid': 'screenshot-open', onclick: function () { zoomShot(shot, host, open); } }, [
+        h('img', { src: shot.url, alt: '' })
+      ]);
+      list.appendChild(h('li', { className: 'ir-shot' }, [
+        open,
+        h('span', { className: 'ir-shot-name', title: shot.name, text: shot.name }),
+        onRemove ? h('button', { type: 'button', className: 'ir-link-btn', 'aria-label': '移除 ' + shot.name, 'data-testid': 'screenshot-remove', text: '移除', onclick: function () { onRemove(index); } }) : null
+      ]));
+    });
+    return list;
+  }
+
+  function zoomShot(shot, host, trigger) {
+    var zoom = h('div', { className: 'ir-zoom', role: 'dialog', 'aria-modal': 'true', 'aria-label': shot.name, 'data-testid': 'screenshot-zoom' });
+    function dismiss() {
+      zoom.remove();
+      if (document.contains(trigger)) trigger.focus();
+    }
+    var closeBtn = h('button', { type: 'button', className: 'ir-btn ir-btn-ghost ir-btn-sm', text: '關閉', onclick: dismiss });
+    /* 裡面只有一顆按鈕，Tab 留在原地；Esc 只關這一層。 */
+    zoom.addEventListener('keydown', function (event) {
+      if (event.key === 'Tab') event.preventDefault();
+      if (event.key === 'Escape') { event.preventDefault(); dismiss(); }
+      event.stopPropagation();
+    });
+    zoom.appendChild(h('div', { className: 'ir-zoom-head' }, [h('span', { className: 'ir-shot-name', text: shot.name }), closeBtn]));
+    zoom.appendChild(h('div', { className: 'ir-zoom-image' }, [h('img', { src: shot.url, alt: shot.name })]));
+    host.appendChild(zoom);
+    closeBtn.focus();
+  }
+
+  function renderShotBox() {
+    var input = h('input', { type: 'file', className: 'ir-file-input', accept: 'image/png,image/jpeg,image/webp', multiple: true, tabindex: '-1', 'aria-hidden': 'true', 'data-testid': 'screenshot-file' });
+    input.addEventListener('change', function () { addShots(Array.prototype.slice.call(input.files)); });
+    var box = h('div', { className: 'ir-box ir-shot-box', 'data-testid': 'screenshot-box' }, [
+      h('div', { className: 'ir-box-head' }, [
+        h('p', { className: 'ir-box-desc', text: '附上畫面的截圖（選填）。可以貼上、拖放或選擇圖片；PNG、JPEG、WebP，每張不超過 5 MB，最多 5 張。' }),
+        h('button', { type: 'button', className: 'ir-btn ir-btn-ghost ir-btn-sm', 'data-fk': 'choose-shots', 'data-testid': 'screenshot-choose', text: '選擇圖片', onclick: function () { input.click(); } }),
+        input
+      ])
+    ]);
+    ['dragenter', 'dragover'].forEach(function (type) { box.addEventListener(type, function () { box.classList.add('is-dragover'); }); });
+    ['dragleave', 'drop'].forEach(function (type) { box.addEventListener(type, function () { box.classList.remove('is-dragover'); }); });
+    box.addEventListener('drop', function (event) { addShots(Array.prototype.slice.call(event.dataTransfer.files)); });
+    if (shots.length) box.appendChild(renderShots(shots, dialog, removeShot));
+    if (shotErrors.length) {
+      box.appendChild(h('div', { role: 'alert', 'data-testid': 'screenshot-errors' }, shotErrors.map(function (text) { return h('p', { className: 'ir-error-text', text: text }); })));
+    }
+    if (shots.length) {
+      var consent = h('input', { type: 'checkbox', id: 'ir-consent', 'data-fk': 'consent', 'aria-required': 'true', 'aria-invalid': state.errors.consent ? 'true' : null, 'aria-describedby': state.errors.consent ? 'irErr-consent' : null });
+      consent.checked = draft.consent;
+      consent.addEventListener('change', function () {
+        draft.consent = consent.checked;
+        delete state.errors.consent;
+        saveDraft();
+        redrawForm();
+      });
+      box.appendChild(h('div', { className: 'ir-consent', 'data-field': 'consent' }, [
+        h('label', { for: 'ir-consent' }, [consent, h('span', { text: '我同意提供這些截圖，供系統管理員處理這筆回報' })]),
+        fieldError('consent')
+      ]));
+    }
+    return box;
+  }
 
   function recentErrors() {
     if (state.proto === 'no-errors') return [];
@@ -320,6 +491,9 @@
     dialog.appendChild(buildProtoBar());
     overlay.appendChild(dialog);
     overlay.addEventListener('keydown', trapKeys);
+    document.addEventListener('paste', handlePaste);
+    /* 拖到截圖區塊以外放開時，不讓瀏覽器打開那個檔案。 */
+    ['dragover', 'drop'].forEach(function (type) { overlay.addEventListener(type, function (event) { event.preventDefault(); }); });
     document.body.appendChild(overlay);
   }
 
@@ -592,6 +766,7 @@
     bodyEl.appendChild(textField('description', '問題描述', { max: TEXT_MAX, required: true, area: true }));
     bodyEl.appendChild(textField('expected', '預期與實際', { max: TEXT_MAX, area: true, optionalText: '（選填）' }));
     bodyEl.appendChild(h('div', { className: 'ir-field' }, [renderRecordingBox()]));
+    bodyEl.appendChild(h('div', { className: 'ir-field' }, [renderShotBox()]));
     bodyEl.appendChild(h('div', { className: 'ir-field' }, [renderTraceBox()]));
     bodyEl.appendChild(textField('otherTraces', '其他追蹤碼', { max: 200, area: false, optionalText: '（選填，最多 5 個，以逗號或換行分開）' }));
     bodyEl.appendChild(renderInfoDetails());
@@ -614,11 +789,12 @@
       var bad = others.filter(function (t) { return !TRACE_PATTERN.test(t); })[0];
       if (bad) errors.otherTraces = '追蹤碼格式不正確：' + bad;
     }
+    if (shots.length && !draft.consent) errors.consent = '請先同意提供截圖，或移除截圖';
     return errors;
   }
 
   function focusFirstError() {
-    var order = ['category', 'impact', 'summary', 'description', 'otherTraces'];
+    var order = ['category', 'impact', 'summary', 'description', 'consent', 'otherTraces'];
     for (var i = 0; i < order.length; i += 1) {
       if (!state.errors[order[i]]) continue;
       var wrap = bodyEl.querySelector('[data-field="' + order[i] + '"]');
@@ -640,7 +816,7 @@
     render();
     window.setTimeout(function () {
       state.submitting = false;
-      /* 07-05 §卡控機制 Q16：一小時 10 筆；內容與錄製保留。 */
+      /* 07-05 §卡控機制 Q16：一小時 10 筆；內容與錄製、截圖保留。 */
       if (state.proto === 'rate-limit') {
         state.banner = { kind: 'error', text: '回報太頻繁，請稍後再試。' };
       } else if (state.proto === 'offline') {
@@ -663,8 +839,13 @@
           page: currentPageName(), time: '剛剛', fullTime: '剛剛',
           recording: draft.recordingSeconds === null ? { state: 'none' } : { state: 'attached', seconds: draft.recordingSeconds }
         };
+        /* 圖片只在記憶體裡，寫進瀏覽器的那一份不帶截圖。 */
+        submitted.unshift(Object.assign({}, report, { shots: { state: 'none' } }));
+        report.shots = shots.length ? { state: 'attached', items: shots } : { state: 'none' };
         myReports.unshift(report);
-        submitted.unshift(report);
+        shots = [];
+        shotErrors = [];
+        draft.consent = false;
         writeJSON(SUBMITTED_KEY, submitted);
         state.lastSubmittedId = id;
         state.view = 'success';
@@ -775,6 +956,15 @@
       }
       dl.appendChild(dd);
     }
+    /* 第 4 條：有截圖 → 縮圖；過期或被系統管理員刪除 → 換成文字。 */
+    var shotState = (r.shots || { state: 'none' }).state;
+    if (shotState !== 'none') {
+      dl.appendChild(h('dt', { text: '截圖' }));
+      dl.appendChild(h('dd', null, [
+        shotState === 'attached' ? renderShots(r.shots.items || sampleShots(r.shots.samples), dialog)
+          : shotState === 'expired' ? '截圖已超過保存期限' : '截圖已刪除'
+      ]));
+    }
     bodyEl.appendChild(dl);
   }
 
@@ -880,10 +1070,20 @@
   /* 07-05 §錄製操作：換頁、重新整理後錄製接續，錄製中標示照常出現。 */
   if (isRecording()) showPill();
 
+  /* 原型專用：`sim_report` 一進頁就打開回報視窗。`new` 新回報、`shots` 已附 4 張示範截圖、`mine` 我的回報。 */
+  var simReport = new URLSearchParams(window.location.search).get('sim_report');
+  if (simReport === 'new' || simReport === 'shots' || simReport === 'mine') {
+    if (simReport === 'shots') shots = sampleShots(4);
+    open({ trigger: document.getElementById('issueReportBtn') });
+    if (simReport === 'mine') switchTab('mine');
+  }
+
   window.LabelSuiteIssueReport = {
     open: open,
     renderTraceLine: renderTraceLine,
     renderReplay: renderReplay,
+    renderShots: renderShots,
+    sampleShots: sampleShots,
     bindEntries: bindEntries
   };
 })();
