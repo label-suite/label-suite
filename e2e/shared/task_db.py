@@ -23,7 +23,9 @@ design D11): no member-management page exists yet to do it through. ``set-status
 task out of draft (task-settings-edit design D16): no transition endpoint exists yet, so it
 writes only ``task.status`` and ``updated_at``, the way the backend's own tests store a
 status. ``turn-off-bypass`` stores a switch off that the API only stores on (#1159), which
-only a draft from before that rule can hold. ``add-invitation`` writes pending invitations
+only a draft from before that rule can hold. ``declare-prefill`` stores the column an output
+type of a draft is prefilled from (annotation-answering A7), which no page or API can set yet.
+``add-invitation`` writes pending invitations
 and prints their link codes (task-members-settings design D19): only for a journey where an
 already signed-in invitee opens the link, or one that needs many rows in the member list, so
 no mail has to be sent for them. Like the backend, it stores only each code's hash.
@@ -433,6 +435,18 @@ async def _turn_off_bypass(db: AsyncSession, args: argparse.Namespace) -> object
     return {"id": args.task, "off": args.output_type}
 
 
+async def _declare_prefill(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the column ``--output-type`` is prefilled from in a draft's current settings."""
+    task = await _task(db, args.task)
+    version = await db.get(TaskConfigVersion, task.current_config_version_id)
+    if version is None or task.status != "draft":
+        raise SystemExit("only a draft's settings can still be written")
+    declared = {**version.config_payload.get("prefill_fields", {}), args.output_type: args.column}
+    version.config_payload = {**version.config_payload, "prefill_fields": declared}
+    await db.commit()
+    return {"id": args.task, "declared": declared}
+
+
 async def _task(db: AsyncSession, task_id: str) -> Task:
     task = await db.get(Task, uuid.UUID(task_id))
     if task is None:
@@ -792,6 +806,13 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     bypass.add_argument("--task", required=True, help="the task's id")
     bypass.add_argument("--output-type", required=True, help="the output type's key")
     bypass.set_defaults(run=_turn_off_bypass)
+    declare = commands.add_parser(
+        "declare-prefill", help="store the column an output type of a draft is prefilled from"
+    )
+    declare.add_argument("--task", required=True, help="the task's id")
+    declare.add_argument("--output-type", required=True, help="the output type's key")
+    declare.add_argument("--column", required=True, help="the column's name")
+    declare.set_defaults(run=_declare_prefill)
 
 
 def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

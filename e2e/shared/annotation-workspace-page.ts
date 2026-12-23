@@ -192,3 +192,169 @@ export async function readOwnItems(page: Page, context: Context): Promise<OwnIte
   const answer = await read(page, context, "annotation-workspace-items?limit=100&");
   return (answer as { items: OwnItem[] }).items;
 }
+
+/** The card with the answers. */
+export function annotationCard(page: Page): Locator {
+  return page.getByTestId("ws-annotation-card");
+}
+
+/** The block of one output type, by the name it has; 「整合預覽」 for the two in one. */
+export function answerBlock(page: Page, name: string): Locator {
+  return annotationCard(page).getByRole("region", { name, exact: true });
+}
+
+/** The text of a block that ranges are marked in; of a pair the one at `segment`. */
+export function markedText(block: Locator, segment = 0): Locator {
+  return block.getByTestId("sequence-source-text").nth(segment);
+}
+
+/** The rows of a block's list of marks. */
+export function markRows(block: Locator): Locator {
+  return block.getByRole("listitem").filter({ has: block.page().getByText(/^\(\d+, \d+\)$/) });
+}
+
+/** The rows of a block's list of triples. */
+export function tripleRows(block: Locator): Locator {
+  return block.getByTestId("relation-triple-row");
+}
+
+/** 「無法判定」 of a block; the name of the output type when the two are in one. */
+export function bypassTick(block: Locator, outputType?: string): Locator {
+  const name = outputType === undefined ? "" : `${outputType}：`;
+  return block.getByRole("button", { name: `${name}無法判定 (Bypass)`, exact: true });
+}
+
+/**
+ * Where character `position` of a text begins on the screen, or where the text
+ * ends. Positions count characters, as the answers do; the browser's own
+ * ranges count UTF-16 units.
+ */
+async function pointOf(text: Locator, position: number): Promise<{ x: number; y: number }> {
+  return text.evaluate((element, at) => {
+    const whole = element.textContent ?? "";
+    let left = Array.from(whole).slice(0, at).join("").length;
+    const atEnd = left === whole.length;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const length = node.textContent?.length ?? 0;
+      if (left < length || (atEnd && left === length)) {
+        const range = document.createRange();
+        range.setStart(node, atEnd ? left - 1 : left);
+        range.setEnd(node, atEnd ? left : left + 1);
+        const boxes = range.getClientRects();
+        const box = boxes[atEnd ? boxes.length - 1 : 0];
+        if (box === undefined) throw new Error("the character is not drawn");
+        return { x: atEnd ? box.right : box.left, y: box.top + box.height / 2 };
+      }
+      left -= length;
+    }
+    throw new Error("the text is shorter than the position");
+  }, position);
+}
+
+/** Drags the mouse from character `start` of `from` to character `end` of `to`. */
+export async function dragBetween(
+  from: Locator,
+  start: number,
+  to: Locator,
+  end: number,
+): Promise<void> {
+  await from.scrollIntoViewIfNeeded();
+  const first = await pointOf(from, start);
+  const last = await pointOf(to, end);
+  const { mouse } = from.page();
+  await mouse.move(first.x, first.y);
+  await mouse.down();
+  await mouse.move(last.x, last.y, { steps: 8 });
+  await mouse.up();
+}
+
+/** Selects characters [start, end) of a text with the mouse. */
+export async function dragOver(text: Locator, start: number, end: number): Promise<void> {
+  await dragBetween(text, start, text, end);
+}
+
+/** Selects characters [start, end) of a text with the keyboard alone; `Enter` finishes it. */
+export async function keyOver(text: Locator, start: number, end: number): Promise<void> {
+  await text.focus();
+  await text.press("Home");
+  for (let at = 0; at < start; at += 1) await text.press("ArrowRight");
+  for (let at = start; at < end; at += 1) await text.press("Shift+ArrowRight");
+  await text.press("Enter");
+}
+
+/** What the browser itself has selected. */
+export function selectedText(page: Page): Promise<string> {
+  return page.evaluate(() => window.getSelection()?.toString() ?? "");
+}
+
+/**
+ * Puts a finger on a text, selects characters [start, end) as a long press and
+ * its handles do, and lifts the finger. A journey can move no handle of the
+ * system, so the selection is set by script between the real touch events. Use
+ * it in a context with a touch screen.
+ *
+ * @param text The text.
+ * @param start The first character.
+ * @param end One past the last character.
+ * @param adjust Keeps the selection there is, and moves only its end.
+ */
+export async function touchOver(
+  text: Locator,
+  start: number,
+  end: number,
+  adjust = false,
+): Promise<void> {
+  await text.scrollIntoViewIfNeeded();
+  const point = await pointOf(text, end - 1);
+  const session = await text.page().context().newCDPSession(text.page());
+  const finger = { x: point.x + 2, y: point.y };
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
+  await text.evaluate(
+    (element, { from, to, extend }) => {
+      const whole = Array.from(element.textContent ?? "");
+      const placeOf = (position: number): [Node, number] => {
+        let left = whole.slice(0, position).join("").length;
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          const length = node.textContent?.length ?? 0;
+          if (left <= length) return [node, left];
+          left -= length;
+        }
+        throw new Error("the text is shorter than the position");
+      };
+      const selection = window.getSelection();
+      if (selection === null) throw new Error("no selection");
+      if (extend) {
+        selection.extend(...placeOf(to));
+        return;
+      }
+      element.dispatchEvent(new Event("selectstart", { bubbles: true }));
+      selection.setBaseAndExtent(...placeOf(from), ...placeOf(to));
+    },
+    { from: start, to: end, extend: adjust },
+  );
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await session.detach();
+}
+
+/** The three buttons that fill a triple, and 「新增」. */
+export const TRIPLE_STEPS = ["E1/Arg1", "Relation", "E2/Arg2"] as const;
+
+/** Presses a button of a block by its whole name: a label, a type or a step. */
+export async function pressIn(block: Locator, name: string): Promise<void> {
+  await block.getByRole("button", { name, exact: true }).click();
+}
+
+/** Drags a slider to a share of its track, from 0 to 1. */
+export async function slideTo(slider: Locator, share: number): Promise<void> {
+  await slider.scrollIntoViewIfNeeded();
+  const track = await slider.boundingBox();
+  if (track === null) throw new Error("the slider is not drawn");
+  const y = track.y + track.height / 2;
+  const { mouse } = slider.page();
+  await mouse.move(track.x + track.width / 2, y);
+  await mouse.down();
+  await mouse.move(track.x + 8 + (track.width - 16) * share, y, { steps: 5 });
+  await mouse.up();
+}
