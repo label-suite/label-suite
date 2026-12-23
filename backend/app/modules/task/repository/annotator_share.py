@@ -10,7 +10,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, and_, case, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
@@ -73,6 +73,21 @@ def _listed() -> ColumnElement[bool]:
     return and_(
         TaskRunItem.task_run_id == TaskAnnotationAssignment.task_run_id,
         TaskRunItem.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
+    )
+
+
+def _places(share: ShareKey) -> Select[uuid.UUID, int]:
+    """Select every slot of a share with its place in the run's list, in no order.
+
+    The records are not joined: they are not needed for a place, and reading them all is slow.
+    """
+    slot = TaskAnnotationAssignment
+    return (
+        select(slot.id, TaskRunItem.list_position)
+        .select_from(slot)
+        .join(TaskRunItem, _listed())
+        .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+        .where(*_of([share]))
     )
 
 
@@ -151,24 +166,20 @@ class AnnotatorShareRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         slot = TaskAnnotationAssignment
-        places = (
-            select(slot.id, TaskRunItem.list_position)
-            .select_from(slot)
-            .join(TaskRunItem, _listed())
-        )
         if state is None:
-            # The records are not needed to find the page, and reading all of them is slow.
-            places = places.outerjoin(
-                TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id
-            )
+            places = _places(share)
         else:
-            places = join_slot_state(places).where(slot_state() == state)
+            places = (
+                join_slot_state(
+                    select(slot.id, TaskRunItem.list_position)
+                    .select_from(slot)
+                    .join(TaskRunItem, _listed())
+                )
+                .where(slot_state() == state)
+                .where(*_of([share]))
+            )
         page = (
-            places.where(*_of([share]))
-            .order_by(TaskRunItem.list_position)
-            .limit(limit)
-            .offset(offset)
-            .subquery("page")
+            places.order_by(TaskRunItem.list_position).limit(limit).offset(offset).subquery("page")
         )
         rows = await self._session.execute(
             join_slot_state(
@@ -183,6 +194,43 @@ class AnnotatorShareRepository:
             ).order_by(page.c.list_position)
         )
         return [ShareItemRow(*row) for row in rows]
+
+    async def position_of(self, share: ShareKey, item_id: uuid.UUID) -> int | None:
+        """Return an item's place in the share alone, from 1; one ``SELECT``.
+
+        Returns:
+            ``None`` when the item is not in the share; why it is not is not told.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        places = _places(share)
+        here = (
+            places.with_only_columns(TaskRunItem.list_position)
+            .where(slot.dataset_item_id == item_id)
+            .correlate(None)
+            .scalar_subquery()
+        )
+        before = await self._session.scalar(
+            places.with_only_columns(func.count()).where(TaskRunItem.list_position <= here)
+        )
+        return before or None
+
+    async def first_item(self, share: ShareKey) -> uuid.UUID:
+        """Return the item that comes first in a share that has any; one ``SELECT``.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: The share is empty; a programming error.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found = await self._session.execute(
+            _places(share)
+            .with_only_columns(TaskAnnotationAssignment.dataset_item_id)
+            .order_by(TaskRunItem.list_position)
+            .limit(1)
+        )
+        return found.scalar_one()
 
     async def items_at(self, positions: Collection[RunPosition]) -> Mapping[RunPosition, uuid.UUID]:
         """Return the item at each place, in one ``SELECT``; a place without one is missing.

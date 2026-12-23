@@ -6,7 +6,10 @@ of files are columns of the same row and are never selected here.
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.task.models import TaskGuidelineVersion, TaskRun
 
 __all__ = ["AnnotationWorkspaceRepository"]
 
@@ -22,5 +25,15 @@ class AnnotationWorkspaceRepository:
         self._session = session
 
     async def annotator_guideline(self, run_id: uuid.UUID) -> str:
-        """Return the instructions for annotators the run was published with."""
-        raise NotImplementedError
+        """Return the instructions for annotators the run was published with; empty without any.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: There is no such run; a programming error.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found = await self._session.execute(
+            select(TaskGuidelineVersion.annotator_guideline_text)
+            .join(TaskRun, TaskRun.guideline_version_id == TaskGuidelineVersion.id)
+            .where(TaskRun.id == run_id)
+        )
+        return found.scalar_one()
