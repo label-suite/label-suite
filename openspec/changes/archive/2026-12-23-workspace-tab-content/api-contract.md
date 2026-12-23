@@ -21,6 +21,6 @@
 | 角色與錯誤碼                  | 每個端點的放行與 `401`、`403`、`404` 照舊。「找不到」「無權限」「導回清單」是前端依既有回應決定的畫面                                                |
 | 欄位遮蔽                      | 無異動                                                                                                                                               |
 | 測試集答案隔離                | 無風險：瀏覽器儲存只放頁籤的網址、標題、時間、未儲存旗標與捲動位置，不放題目、作答或答案；換筆只改網址上的識別，剛開啟記號只在記憶體                 |
-| 回應語言與 `Content-Language` | 不涉及；依 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，頁籤層不產生 API 回應                       |
+| 回應語言與 `Content-Language` | 不涉及；依 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)，頁籤層不產生 API 回應                    |
 | 請求數量                      | 只換內容參數時頁面不再重新掛載，少掉重新掛載引起的重讀（只在開發夾具上看得到，真的標記工作區由 #1279 才有）；沒有新增請求。細節見 `system-design.md` |
 | BREAKING                      | 無                                                                                                                                                   |
