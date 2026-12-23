@@ -227,6 +227,13 @@
     workspaceUnsavedPredicate = predicateFn;
   }
 
+  /* 關閉目前的頁籤之前先問頁面（規格 07-02 §未儲存保護）：回傳 false 就先不關，頁面自己的確認視窗按了放棄之後
+     再呼叫傳進去的函式繼續關。沒有登記的頁面照舊。 */
+  var workspaceCloseGuard = null;
+  function registerWorkspaceCloseGuard(guardFn) {
+    workspaceCloseGuard = guardFn;
+  }
+
   /* issue singyichen/label-suite#1041: last-mounted taskRole, persisted at module scope so
    * applyGlobalLanguage() can re-resolve #navAnnotation's role-dependent
    * label on every language switch, not just at initial mount. */
@@ -1734,9 +1741,11 @@
       // to the tab now to its right, or to its left if it was rightmost.
       // Closing a non-active tab never navigates; it only re-renders this
       // page's own bar with the (possibly shifted) active index.
-      function closeWorkspaceTab(index) {
+      function closeWorkspaceTab(index, confirmed) {
         var state = readWorkspaceTabState();
         var wasActive = index === state.activeIndex;
+        if (wasActive && workspaceCloseGuard && confirmed !== true &&
+            !workspaceCloseGuard(function () { closeWorkspaceTab(index, true); })) return;
         // AC-4.3/FR-012: a background tab whose last-known state was
         // unsaved blocks the close instead of discarding it. FR-012
         // forbids a second confirmation mechanism here, so this is a
@@ -3116,6 +3125,7 @@
     applyGlobalLanguage: applyGlobalLanguage,
     updateUserChip: updateUserChip,
     registerWorkspaceUnsavedPredicate: registerWorkspaceUnsavedPredicate,
+    registerWorkspaceCloseGuard: registerWorkspaceCloseGuard,
     markLoggedIn: markLoggedIn,
     clearLoggedIn: clearLoggedIn,
     isLoggedIn: isLoggedIn,
