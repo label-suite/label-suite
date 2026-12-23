@@ -278,8 +278,8 @@ def _shape(value: Any) -> Any:
 async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
-    """[05-03-S22][05-03-S48] Scenarios: 標記員讀不到答案; 不得因部署方式降低保護 (the rounds on
-    SQLite and PostgreSQL expect the same codes and keys)."""
+    """[05-03-S48] Scenarios: 不得因部署方式降低保護 (the rounds on SQLite and PostgreSQL expect the
+    same codes and keys); 標記員讀不到答案, for the rest of the platform."""
     plain = await send_dataset(
         scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
     )
@@ -300,10 +300,21 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
         assert found_in(said(refused), secrets) == []
 
 
-async def test_an_assigned_annotator_reads_a_list_like_any_other(
+PAGES_OF_ANNOTATORS = {
+    "listAnnotationTasks",
+    "getAnnotationTask",
+    "listAnnotationItems",
+    "getAnnotationWorkspace",
+    "listAnnotationWorkspaceItems",
+    "getAnnotationWorkspaceItem",
+}
+
+
+async def test_an_assigned_annotator_reads_their_pages_like_any_other(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
-    """The annotation list of a task with a test set has the keys of one without (#773)."""
+    """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
+    test set answer an assigned annotator, with the keys of a task without one (#773, #1279)."""
     plain = await send_dataset(
         scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
     )
@@ -320,13 +331,19 @@ async def test_an_assigned_annotator_reads_a_list_like_any_other(
         scan = Scan(caller, db, watch.engine)
         told = {}
         for operation in operations(DOCUMENT):
-            if operation.id in ("listAnnotationTasks", "getAnnotationTask", "listAnnotationItems"):
+            if operation.id in PAGES_OF_ANNOTATORS:
                 body = await scan.call(operation, target, await CALLS[operation.id](target))
                 told[operation.id] = json.loads(body)["data"]
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
-        assert told["listAnnotationItems"]["total"] == len(told["listAnnotationItems"]["items"])
-        assert told["listAnnotationItems"]["total"] == told["getAnnotationTask"]["itemCount"] == 1
+        assert set(told) == PAGES_OF_ANNOTATORS
+        for listed in ("listAnnotationItems", "listAnnotationWorkspaceItems"):
+            assert told[listed]["total"] == len(told[listed]["items"]) == 1
+        for counted in ("getAnnotationTask", "getAnnotationWorkspace"):
+            assert told[counted]["itemCount"] == 1
+        [field] = told["getAnnotationWorkspaceItem"]["fields"]
+        assert field["text"]
+        assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == field["text"]
         shapes.append(_shape(told))
 
     assert shapes[0] == shapes[1]

@@ -1,11 +1,12 @@
-"""The annotation list never touches answers, the progress of a whole run or the dataset.
+"""The annotation list and workspace never touch answers, a whole run's progress or the dataset.
 
 What an annotator can reach must not be able to hold an answer or somebody else's work (Hard
-Rule 6; spec backend-code-boundaries "標記清單的讀取碰不到作答與整個任務的進度"). The check reads
-the files of the list with ``ast``: they may not import what reads answers or counts a whole run,
-under its own module or through its package, nor name the column of the answers or take a whole
-record. The dataset module is reached through ``service/item_texts.py`` alone. The responses
-themselves are held by ``test_annotation_list_schemas.py`` and the isolation tests.
+Rule 6; spec backend-code-boundaries "標記清單的讀取碰不到作答與整個任務的進度" and
+"標記工作區的讀取碰不到作答與整個任務的進度"). The check reads the files of both pages with ``ast``:
+they may not import what reads answers or counts a whole run, under its own module or through its
+package, nor name the column of the answers or take a whole record. The dataset module is reached
+through ``service/item_texts.py`` alone. The responses themselves are held by the two schema
+tests of the pages and by the isolation tests.
 """
 
 import ast
@@ -16,17 +17,21 @@ import pytest
 MODULE = Path(__file__).resolve().parents[2] / "app" / "modules" / "task"
 READERS = (
     "annotator_work_rules.py",
+    "item_fields.py",
     "item_summary.py",
     "repository/annotation_tasks.py",
+    "repository/annotation_workspace.py",
     "repository/annotator_share.py",
     "repository/slot_states.py",
     "router/annotation_list.py",
+    "router/annotation_workspace.py",
     "service/annotation_items.py",
     "service/annotation_tasks.py",
+    "service/annotation_workspace.py",
     "service/annotator_work.py",
     "service/item_texts.py",
 )
-"""Every file of the annotation list and of the annotator's numbers."""
+"""Every file of the annotation list, the workspace and the annotator's numbers."""
 
 DATASET_DOOR = "service/item_texts.py"
 """The one file that may import the dataset module."""
@@ -101,8 +106,8 @@ def problems(path: str, source: str) -> list[str]:
     return found
 
 
-def test_the_list_reaches_for_nothing_it_must_not() -> None:
-    """Scenario: 三種越界都被擋下 (the program as it is)."""
+def test_both_pages_reach_for_nothing_they_must_not() -> None:
+    """Scenarios: 三種越界都被擋下; 工作區的三種越界都被擋下 (the program as it is)."""
     assert [
         problem for path in READERS for problem in problems(path, (MODULE / path).read_text())
     ] == []
@@ -129,6 +134,25 @@ def test_every_way_out_is_found_and_named(line: str, found: str) -> None:
     path = "service/annotation_items.py"
 
     told = problems(path, f"{line}\n")
+
+    assert told
+    assert all(each.startswith(f"{path}: {found}") for each in told)
+
+
+@pytest.mark.parametrize(
+    ("line", "found"),
+    [
+        ("from app.modules.task.service.answer_access import open_answers", "answers"),
+        ("from app.modules.task.service import RunProgressReader", "the whole run"),
+        ("from app.modules.dataset.service import public_values", "the dataset module"),
+    ],
+)
+@pytest.mark.parametrize("path", [path for path in READERS if "workspace" in path])
+def test_the_workspace_is_held_to_the_same(path: str, line: str, found: str) -> None:
+    """Scenario: 工作區的三種越界都被擋下: added to each of its files as it is."""
+    source = (MODULE / path).read_text()
+
+    told = problems(path, f"{source}\n{line}\n")
 
     assert told
     assert all(each.startswith(f"{path}: {found}") for each in told)
