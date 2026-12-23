@@ -2919,7 +2919,7 @@
       "id": "04-02-S363",
       "status": "moved",
       "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
     },
     {
       "id": "04-02-S364",
@@ -3946,6 +3946,36 @@
       "status": "partial",
       "issue": 1295,
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
+    },
+    {
+      "id": "02-01-S46",
+      "status": "moved",
+      "issue": 736,
+      "note": "Rewritten by a spec change (#1294); no test yet. #736 builds the reviewer's block of the dashboard and its quick review."
+    },
+    {
+      "id": "04-01-S183",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-02-S182",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1229 builds submitting a review and where it leads."
+    },
+    {
+      "id": "04-02-S253",
+      "status": "moved",
+      "issue": 781,
+      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S286",
+      "status": "moved",
+      "issue": 781,
+      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
     }
   ]
 }
