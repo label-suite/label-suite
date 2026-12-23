@@ -99,7 +99,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 
 **規則：全部中文介面文案用「你」，不用「您」。**維護者裁定（2026-11-18）。
 
-- 動作與後果說明本來就用「你」（例：`profile.html:1270`「除非你回到『密碼設定』重新設一組」），區塊副標與成功通知也一律改「你」（例：`profile.html:1221`「修改你的姓名與聯絡方式」、`:1264`「你現在可使用電子郵件與密碼登入」、`register.html:572`「填寫以下資訊以建立你的帳號」）。
+- 動作與後果說明本來就用「你」（例：`profile.html:1271`「除非你回到『密碼設定』重新設一組」），區塊副標與成功通知也一律改「你」（例：`profile.html:1222`「修改你的姓名與聯絡方式」、`:1265`「你現在可使用電子郵件與密碼登入」、`register.html:572`「填寫以下資訊以建立你的帳號」）。
 - prototype 原本有 13 行用「您」，已在 #418 改成「你」，列在 [§與 prototype 的落差](#與-prototype-的落差)。規格書 `docs/specs/01-account/04-profile.mdx:133` 的副標題也已在 #461 改成「你」。
 
 ### 按鈕用語
@@ -110,21 +110,21 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 - **送出鈕旁說明後果。**審核送出旁會寫「送出後進入爭議池，待仲裁定案」或「送出後即定稿，成為最終答案」（`annotation-workspace.config.js:105`–`:106`，顯示在 `#wsReviewSubmitConsequence`，`annotation-workspace.html:1414`）。
 - **載入中的按鈕文字**：進行式加刪節號，「建立中…」（`components-showcase.html:1046`）；登入頁的送出鈕改以 spinner 取代文字並帶 `aria-label="載入中"`（UXC-06）。
 - **破壞性動作要先確認，確認句型**：「確定要停用 …」（`user-management.html:806`）、未儲存離開：「你有尚未儲存的變更，離開將會遺失所有已填寫的內容。」（`task-new.html:647`）。UXC-10、UXC-03 在 b2／b3 才寫完。
-- **返回類連結**：「返回登入」「返回個人設定」「前往登入」（`register.html:533`、`profile.html:1255`、`reset-password.html:563`）；**不帶箭頭字元**（見鐵律 12）；現況的 `← 返回登入` 列在落差表。
+- **返回類連結**：「返回登入」「返回個人設定」「前往登入」（`register.html:533`、`profile.html:1256`、`reset-password.html:563`）；**不帶箭頭字元**（見鐵律 12）；現況的 `← 返回登入` 列在落差表。
 
 ### 錯誤與驗證訊息
 
 - **欄位驗證：「請」開頭，說出要做什麼。**「請輸入電子郵件」「請輸入密碼」「請輸入有效的電子郵件格式」（`login.html:534`–`:535`、`register.html:588`）；英文對應「Email is required」「Password is required」。
 - **規則寫在訊息裡，不只說錯。**「密碼至少需 8 個字元，含大寫英文、小寫英文與數字」（`register.html:590`）；密碼規則另有常駐的 hint（`:579`）。
 - **登入失敗不指出是帳號還是密碼**：「帳號或密碼錯誤，請再試一次」（`login.html:531`）；英文 `Invalid email or password`（`:556`）。
-- **說出原因與下一步。**「瀏覽器的儲存空間放不下這張圖，請換一張小一點的；其他欄位已經存好了」（`profile.html:1260`）——先說發生什麼，再說怎麼辦，並交代沒壞的部分。
+- **說出原因與下一步。**「瀏覽器的儲存空間放不下這張圖，請換一張小一點的；其他欄位已經存好了」（`profile.html:1261`）——先說發生什麼，再說怎麼辦，並交代沒壞的部分。
 - **一次性連結失效**：「連結無法使用，請重新申請」；英文 `This link can no longer be used. Please request a new one.`（`sidebar.js:333`–`:334`）。
 - **標記員被擋下時說明條件**：句型是「請完成所有標記項目後再送出」（`annotation-workspace.config.js:68`）；審核員失去資格時說明還能做什麼：「…可檢視自己審核過的內容與歷程，但無法再送出審核決策。」（`:147`）。
 - **無障礙名稱（aria-label）和可見文字一樣要兩種語言**（`ssoAriaLabel`、`navAriaLabel` 等，`login.html:536`–`:541`、`:561`–`:566`）。
 
 ### 標點與格式
 
-- 中文句末多數不加句號（欄位標籤、toast 標題、按鈕），完整句子才加（例：`task-new.html:627` 的 `s3NoticeText`）；toast 副文字是子句，不加句號（`profile.html:1266`）。
+- 中文句末多數不加句號（欄位標籤、toast 標題、按鈕），完整句子才加（例：`task-new.html:627` 的 `s3NoticeText`）；toast 副文字是子句，不加句號（`profile.html:1267`）。
 - 「？」用全形（「忘記密碼？」「還沒有帳號？」，`login.html:524`、`:526`）。
 - 破折號用全形雙線「——」（`profile.html:1262`）。
 - **日期、時間、數字（維護者裁定 2026-11-18）：**

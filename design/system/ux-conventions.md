@@ -35,7 +35,7 @@
 - [Spinner](components/spinner.md)：取代送出鈕的文字，帶 `aria-label="載入中"`（`design/prototype/pages/account/login.html:715`）
 - [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:215`）
 
-引用處：`design/prototype/pages/account/profile.html:362`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1605`（「loading state + double-submission guard while the (simulated) request runs」）、`:1648`。
+引用處：`design/prototype/pages/account/profile.html:362`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1608`（「loading state + double-submission guard while the (simulated) request runs」）、`:1651`。
 
 **已知缺口**：`.btn-loading` 只關掉滑鼠（`pointer-events: none`），**沒有加 `disabled`**，所以鍵盤仍然按得動——防護只擋得住一半（[`design-gaps.md`](design-gaps.md) G-06）。
 
