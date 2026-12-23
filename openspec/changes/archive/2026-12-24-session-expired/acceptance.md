@@ -250,7 +250,7 @@
 
 ### 移交
 
-- **#778（仍開著）合併之後可以收掉**：`frontend/src/features/annotation/guarded-read.ts`（用在 `use-task-picker.ts`、`use-annotation-list.ts`、`workspace-reads.ts`）與 `read-failure.ts`（用在 `use-annotation-list.ts`、`workspace-screen.ts`）裡「收到 `401` 就再問一次」的部分，以及儀表板、發布與存設定等頁面自己多問的那一次；`apiFetch` 已經先問過。兩個檔案其他的判斷（權限、找不到）要留。`tasks.md` 的「Workflow follow-up」寫著要寫進 #778 的移交或另開一張單，由主 session 決定
+- **#778（仍開著）合併之後可以收掉**：`frontend/src/features/annotation/guarded-read.ts`（用在 `use-task-picker.ts`、`use-annotation-list.ts`、`workspace-reads.ts`）與 `read-failure.ts`（用在 `use-annotation-list.ts`、`workspace-screen.ts`）裡「收到 `401` 就再問一次」的部分，以及儀表板、發布與存設定等頁面自己多問的那一次；`apiFetch` 已經先問過。兩個檔案其他的判斷（權限、找不到）要留。`tasks.md` 的「Workflow follow-up」寫著要寫進 #778 的移交或另開一張單，由主 session 決定。歸檔時的決定：移交 #1317，它接上寫入、會改到同樣的檔案
 
 ### 沒有看的
 
