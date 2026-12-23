@@ -17,16 +17,19 @@ from app.modules.task.output_types import (
 from tests.support.output_entries import ANSWER_FORMATS, output_entry
 
 SHIPPED = {
-    "single_label": AnswerFormat("labels", max_paths=1),
-    "multi_label": AnswerFormat("labels", max_paths=None),
+    "single_label": AnswerFormat("labels", max_paths=1, label_setting="label_options"),
+    "multi_label": AnswerFormat("labels", max_paths=None, label_setting="label_options"),
     "single_dimension": AnswerFormat("scores"),
     "multi_dimension": AnswerFormat("scores"),
-    "sequence_tagging": AnswerFormat("spans", positions_required=True, overlap_setting=None),
+    "sequence_tagging": AnswerFormat("spans", positions_required=True, label_setting="entities"),
     "entity_recognition": AnswerFormat(
-        "spans", positions_required=False, overlap_setting="allow_overlapping"
+        "spans",
+        positions_required=False,
+        overlap_setting="allow_overlapping",
+        label_setting="entities",
     ),
-    "relation_identification": AnswerFormat("relations"),
-    "free_text": AnswerFormat("text"),
+    "relation_identification": AnswerFormat("relations", label_setting="relation_types"),
+    "free_text": AnswerFormat("text", length_setting="max_length"),
 }
 
 
@@ -63,6 +66,11 @@ def test_an_unknown_output_type_can_be_registered_in_every_shape(presentation: s
         ({"answer_rules": {"max_paths": True}}, "max_paths"),
         ({"answer_rules": {"max_paths": "1"}}, "max_paths"),
         ({"presentation": "text"}, "max_paths"),
+        ({"answer_rules": {"max_paths": 1}}, "label_setting"),
+        ({"answer_rules": {"max_paths": 1, "label_setting": "Labels 1"}}, "label_setting"),
+        ({"presentation": "relations", "answer_rules": {}}, "label_setting"),
+        ({"presentation": "text", "answer_rules": {}}, "length_setting"),
+        ({"presentation": "text", "answer_rules": {"length_setting": 512}}, "length_setting"),
         (
             {"presentation": "spans", "answer_rules": {"positions_required": True}},
             "overlap_setting",

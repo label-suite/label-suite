@@ -4,7 +4,7 @@
     "group": "single",
     "name": { "zh-TW": "單一標籤", "en": "Single Label" },
     "presentation": "labels",
-    "answer_rules": { "max_paths": 1 },
+    "answer_rules": { "max_paths": 1, "label_setting": "label_options" },
     "iaa_metric": {
       "name": {
         "zh-TW": "Krippendorff's Alpha（nominal）",
@@ -18,7 +18,7 @@
     "group": "single",
     "name": { "zh-TW": "多標籤", "en": "Multi-Label" },
     "presentation": "labels",
-    "answer_rules": { "max_paths": null },
+    "answer_rules": { "max_paths": null, "label_setting": "label_options" },
     "iaa_metric": {
       "name": {
         "zh-TW": "Krippendorff's Alpha（nominal）",
@@ -60,7 +60,11 @@
     "group": "sequence",
     "name": { "zh-TW": "序列標註", "en": "Sequence Tagging" },
     "presentation": "spans",
-    "answer_rules": { "positions_required": true, "overlap_setting": null },
+    "answer_rules": {
+      "positions_required": true,
+      "overlap_setting": null,
+      "label_setting": "entities"
+    },
     "iaa_metric": {
       "name": { "zh-TW": "Krippendorff 單位化 u-α", "en": "Krippendorff's Unitizing u-α" }
     }
@@ -70,7 +74,11 @@
     "group": "sequence",
     "name": { "zh-TW": "實體辨識", "en": "Entity Recognition" },
     "presentation": "spans",
-    "answer_rules": { "positions_required": false, "overlap_setting": "allow_overlapping" },
+    "answer_rules": {
+      "positions_required": false,
+      "overlap_setting": "allow_overlapping",
+      "label_setting": "entities"
+    },
     "iaa_metric": {
       "name": {
         "zh-TW": "Pairwise Entity-level F1（strict）",
@@ -84,7 +92,7 @@
     "group": "relation",
     "name": { "zh-TW": "關係識別", "en": "Relation Identification" },
     "presentation": "relations",
-    "answer_rules": {},
+    "answer_rules": { "label_setting": "relation_types" },
     "iaa_metric": {
       "name": { "zh-TW": "Pairwise Triple-level F1", "en": "Pairwise Triple-level F1" },
       "default_threshold": 0.75
@@ -95,7 +103,7 @@
     "group": "pairs",
     "name": { "zh-TW": "自由文字", "en": "Free Text" },
     "presentation": "text",
-    "answer_rules": {},
+    "answer_rules": { "length_setting": "max_length" },
     "iaa_metric": null
   }
 ]

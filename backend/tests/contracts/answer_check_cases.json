@@ -1,0 +1,3354 @@
+{
+  "about": [
+    "One list of answers checked by the platform and by the browser (annotation-submission D7).",
+    "backend/tests/unit/task/test_answer_check.py runs every case; the browser's check reads the same file.",
+    "tasks: the stored output types in order and the stored settings of each. items: the texts of the input fields; a place in a pair names one by its index.",
+    "cases: outputs is the whole answer as the browser sends it. errors has everything that is wrong when it is saved as a draft and when it is submitted; their order means nothing. stored is there only when what is stored differs from what was sent.",
+    "What only concerns the shape is in answer_value_cases.json and not repeated here.",
+    "start and end count Unicode code points, and end is not included.",
+    "All content is made up. A text that begins with CANARY- must not come back in any error."
+  ],
+  "tasks": {
+    "one label": {
+      "outputs": ["single_label"],
+      "settings": {
+        "single_label": {
+          "label_options": [
+            {
+              "name": "positive",
+              "color": "#6366F1"
+            },
+            {
+              "name": "neutral",
+              "color": "#6366F1"
+            },
+            {
+              "name": "negative",
+              "color": "#6366F1"
+            }
+          ],
+          "allow_bypass": true
+        }
+      }
+    },
+    "one label, bypass not allowed": {
+      "outputs": ["single_label"],
+      "settings": {
+        "single_label": {
+          "label_options": [
+            {
+              "name": "positive",
+              "color": "#6366F1"
+            },
+            {
+              "name": "neutral",
+              "color": "#6366F1"
+            },
+            {
+              "name": "negative",
+              "color": "#6366F1"
+            }
+          ],
+          "allow_bypass": false
+        }
+      }
+    },
+    "one label, without any label": {
+      "outputs": ["single_label"],
+      "settings": {
+        "single_label": {
+          "label_options": [],
+          "allow_bypass": true
+        }
+      }
+    },
+    "a tree, two at most": {
+      "outputs": ["multi_label"],
+      "settings": {
+        "multi_label": {
+          "label_options": [
+            {
+              "id": "emotion",
+              "name": "Emotion",
+              "color": null,
+              "children": [
+                {
+                  "id": "joy",
+                  "name": "Joy",
+                  "color": "#6366F1",
+                  "children": []
+                },
+                {
+                  "id": "fear",
+                  "name": "Fear",
+                  "color": "#6366F1",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "neutral",
+              "name": "Neutral",
+              "color": "#6366F1",
+              "children": []
+            }
+          ],
+          "max_selections": 2,
+          "allow_bypass": true
+        }
+      }
+    },
+    "a tree, any number": {
+      "outputs": ["multi_label"],
+      "settings": {
+        "multi_label": {
+          "label_options": [
+            {
+              "id": "emotion",
+              "name": "Emotion",
+              "color": null,
+              "children": [
+                {
+                  "id": "joy",
+                  "name": "Joy",
+                  "color": "#6366F1",
+                  "children": []
+                },
+                {
+                  "id": "fear",
+                  "name": "Fear",
+                  "color": "#6366F1",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "neutral",
+              "name": "Neutral",
+              "color": "#6366F1",
+              "children": []
+            }
+          ],
+          "max_selections": 0,
+          "allow_bypass": true
+        }
+      }
+    },
+    "one score": {
+      "outputs": ["single_dimension"],
+      "settings": {
+        "single_dimension": {
+          "dimension_name": "score",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "allow_bypass": true
+        }
+      }
+    },
+    "scores, one called split": {
+      "outputs": ["multi_dimension"],
+      "settings": {
+        "multi_dimension": {
+          "dimensions": [
+            {
+              "name": "split",
+              "min": 1,
+              "max": 9,
+              "step": 1
+            },
+            {
+              "name": "arousal",
+              "min": -1,
+              "max": 1,
+              "step": 0.5
+            }
+          ],
+          "allow_bypass": true
+        }
+      }
+    },
+    "tagging": {
+      "outputs": ["sequence_tagging"],
+      "settings": {
+        "sequence_tagging": {
+          "entities": [
+            {
+              "name": "PER",
+              "color": "#6366F1"
+            },
+            {
+              "name": "LOC",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_bypass": true
+        }
+      }
+    },
+    "entities": {
+      "outputs": ["entity_recognition"],
+      "settings": {
+        "entity_recognition": {
+          "entities": [
+            {
+              "name": "person",
+              "color": "#6366F1"
+            },
+            {
+              "name": "place",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_overlapping": false,
+          "allow_bypass": true
+        }
+      }
+    },
+    "entities that may overlap": {
+      "outputs": ["entity_recognition"],
+      "settings": {
+        "entity_recognition": {
+          "entities": [
+            {
+              "name": "person",
+              "color": "#6366F1"
+            },
+            {
+              "name": "place",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_overlapping": true,
+          "allow_bypass": true
+        }
+      }
+    },
+    "relations": {
+      "outputs": ["relation_identification"],
+      "settings": {
+        "relation_identification": {
+          "relation_types": ["met", "lives_in"],
+          "allow_bypass": true
+        }
+      }
+    },
+    "relations without types": {
+      "outputs": ["relation_identification"],
+      "settings": {
+        "relation_identification": {
+          "relation_types": [],
+          "allow_bypass": true
+        }
+      }
+    },
+    "entities and relations": {
+      "outputs": ["entity_recognition", "relation_identification"],
+      "settings": {
+        "entity_recognition": {
+          "entities": [
+            {
+              "name": "person",
+              "color": "#6366F1"
+            },
+            {
+              "name": "place",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_overlapping": false,
+          "allow_bypass": true
+        },
+        "relation_identification": {
+          "relation_types": ["met", "lives_in"],
+          "allow_bypass": true
+        }
+      }
+    },
+    "relations and entities": {
+      "outputs": ["relation_identification", "entity_recognition"],
+      "settings": {
+        "relation_identification": {
+          "relation_types": ["met", "lives_in"],
+          "allow_bypass": true
+        },
+        "entity_recognition": {
+          "entities": [
+            {
+              "name": "person",
+              "color": "#6366F1"
+            },
+            {
+              "name": "place",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_overlapping": false,
+          "allow_bypass": true
+        }
+      }
+    },
+    "text, ten characters": {
+      "outputs": ["free_text"],
+      "settings": {
+        "free_text": {
+          "input_instruction": "Read this",
+          "output_instruction": "Sum it up",
+          "max_length": 10,
+          "allow_bypass": true
+        }
+      }
+    },
+    "text, any length": {
+      "outputs": ["free_text"],
+      "settings": {
+        "free_text": {
+          "input_instruction": "Read this",
+          "output_instruction": "Sum it up",
+          "allow_bypass": true
+        }
+      }
+    },
+    "three output types": {
+      "outputs": ["single_label", "single_dimension", "sequence_tagging"],
+      "settings": {
+        "single_label": {
+          "label_options": [
+            {
+              "name": "positive",
+              "color": "#6366F1"
+            },
+            {
+              "name": "neutral",
+              "color": "#6366F1"
+            },
+            {
+              "name": "negative",
+              "color": "#6366F1"
+            }
+          ],
+          "allow_bypass": true
+        },
+        "single_dimension": {
+          "dimension_name": "score",
+          "min": 1,
+          "max": 5,
+          "step": 1,
+          "allow_bypass": true
+        },
+        "sequence_tagging": {
+          "entities": [
+            {
+              "name": "PER",
+              "color": "#6366F1"
+            },
+            {
+              "name": "LOC",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_bypass": true
+        }
+      }
+    },
+    "entities and relations, those not to be bypassed": {
+      "outputs": ["entity_recognition", "relation_identification"],
+      "settings": {
+        "entity_recognition": {
+          "entities": [
+            {
+              "name": "person",
+              "color": "#6366F1"
+            },
+            {
+              "name": "place",
+              "color": "#6366F1"
+            }
+          ],
+          "snap_unit": "character",
+          "allow_overlapping": false,
+          "allow_bypass": true
+        },
+        "relation_identification": {
+          "relation_types": ["met", "lives_in"],
+          "allow_bypass": false
+        }
+      }
+    }
+  },
+  "items": {
+    "a text": {
+      "texts": ["Ann met 👍🏽 Bob 😀 in Rome."],
+      "isPair": false,
+      "isConversation": false
+    },
+    "a pair": {
+      "texts": ["Ann met Bob.", "They met in Rome 😀 today."],
+      "isPair": true,
+      "isConversation": false
+    },
+    "a pair without its second text": {
+      "texts": ["Ann met Bob.", " \n"],
+      "isPair": true,
+      "isConversation": false
+    },
+    "a conversation": {
+      "texts": ["[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]"],
+      "isPair": false,
+      "isConversation": true
+    }
+  },
+  "cases": [
+    {
+      "name": "settings incomplete: nothing else is said",
+      "task": "one label, without any label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["CANARY-other"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs",
+            "code": "settings_incomplete"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs",
+            "code": "settings_incomplete"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an output type is left out",
+      "task": "three output types",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the output types are in another order",
+      "task": "three output types",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.1",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.1",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an output type is there twice",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["negative"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.1",
+            "code": "duplicate"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.1",
+            "code": "duplicate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an output type the task does not have",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.1.kind",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.1.kind",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an output type nobody knows",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "CANARY-type",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.1.kind",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.1.kind",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "complete: one label",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a leaf and a branch of the tree",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion", "joy"], ["emotion"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: spans on both sides of the emoji",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "PER",
+                "text": "👍🏽",
+                "start": 8,
+                "end": 10
+              },
+              {
+                "label": "PER",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              },
+              {
+                "label": "PER",
+                "text": "😀",
+                "start": 15,
+                "end": 16
+              },
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: touching spans do not overlap",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              },
+              {
+                "label": "LOC",
+                "text": " 😀",
+                "start": 14,
+                "end": 16
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: the span ends with the text",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "Rome.",
+                "start": 20,
+                "end": 25
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: an entity without a place",
+      "task": "entities",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "CANARY-Zoe"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a relation without a type",
+      "task": "relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a relation of texts without places",
+      "task": "relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "CANARY-Zoe"
+                },
+                "relation": {
+                  "text": "knows"
+                },
+                "object": {
+                  "text": "CANARY-Tim"
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a relation across the two texts of a pair",
+      "task": "relations",
+      "item": "a pair",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3,
+                  "segment": 0
+                },
+                "relation": {
+                  "text": "met in",
+                  "start": 5,
+                  "end": 11,
+                  "segment": 1
+                },
+                "object": {
+                  "text": "Rome",
+                  "start": 12,
+                  "end": 16,
+                  "segment": 1
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: the words after an emoji in the second text",
+      "task": "tagging",
+      "item": "a pair",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "😀",
+                "start": 17,
+                "end": 18,
+                "segment": 1
+              },
+              {
+                "label": "LOC",
+                "text": "today",
+                "start": 19,
+                "end": 24,
+                "segment": 1
+              },
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a text of ten characters with an emoji",
+      "task": "text, ten characters",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "123456789😀"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a long text without a limit",
+      "task": "text, any length",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long "
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: a score between two steps",
+      "task": "one score",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3.4
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "complete: scores at their bounds",
+      "task": "scores, one called split",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 9
+              },
+              {
+                "dimension": "arousal",
+                "value": -1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "nothing is answered yet",
+      "task": "three output types",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          },
+          {
+            "field": "outputs.1",
+            "code": "required"
+          },
+          {
+            "field": "outputs.2",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "one of two dimensions has no score",
+      "task": "scores, one called split",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the text is only blanks",
+      "task": "text, ten characters",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "  \n"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bypassed with a reason",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "The text is cut off"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "bypassed without a reason",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "bypass_reason_required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bypassed with blanks for a reason",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": " \t"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "bypass_reason_required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bypassed where it is not allowed",
+      "task": "one label, bypass not allowed",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-reason"
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "bypass_not_allowed"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "bypass_not_allowed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bypassed where it is not allowed, without a reason",
+      "task": "one label, bypass not allowed",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "bypass_not_allowed"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "bypass_not_allowed"
+          },
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "bypass_reason_required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a reason of 500 characters with an emoji",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr😀"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a reason of 501 characters",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "too_long"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "too_long"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bypassed with a value",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": true,
+          "bypassReason": "CANARY-reason"
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a label the settings do not have",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["CANARY-other"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a label in another spelling",
+      "task": "one label",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["Positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a path that skips its branch, and one that is there",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["joy"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a path past a leaf",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion", "joy", "CANARY-more"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "more labels than the most",
+      "task": "a tree, two at most",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion"], ["emotion", "joy"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "too_many"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "too_many"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no most when it is 0",
+      "task": "a tree, any number",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["emotion"], ["emotion", "joy"], ["emotion", "fear"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a label twice",
+      "task": "a tree, any number",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_label",
+          "value": {
+            "paths": [["neutral"], ["neutral"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.1",
+            "code": "duplicate"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.1",
+            "code": "duplicate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a span with a label the settings do not have",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "CANARY-X",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a relation of a type the settings do not have",
+      "task": "relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "CANARY-type"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a type where the settings have none",
+      "task": "relations without types",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann"
+                },
+                "relation": {
+                  "text": "met"
+                },
+                "object": {
+                  "text": "Bob"
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a score above its range",
+      "task": "one score",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 9
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.scores.0",
+            "code": "out_of_range"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.scores.0",
+            "code": "out_of_range"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a score below its range, the other one missing",
+      "task": "scores, one called split",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "arousal",
+                "value": -1.01
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.scores.0",
+            "code": "out_of_range"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          },
+          {
+            "field": "outputs.0.value.scores.0",
+            "code": "out_of_range"
+          }
+        ]
+      }
+    },
+    {
+      "name": "each dimension has its own range",
+      "task": "scores, one called split",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "multi_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "split",
+                "value": 0
+              },
+              {
+                "dimension": "arousal",
+                "value": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.scores.0",
+            "code": "out_of_range"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.scores.0",
+            "code": "out_of_range"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a dimension the settings do not have",
+      "task": "one score",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_dimension",
+          "value": {
+            "scores": [
+              {
+                "dimension": "score",
+                "value": 3
+              },
+              {
+                "dimension": "CANARY-d",
+                "value": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.scores.1",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.scores.1",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a text longer than the most",
+      "task": "text, ten characters",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "free_text",
+          "value": {
+            "text": "1234567890😀"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "too_long"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "too_long"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a span past the end of the text",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "Rome.!",
+                "start": 20,
+                "end": 26
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a place counted in UTF-16 units names other words",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Bob",
+                "start": 13,
+                "end": 16
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a UTF-16 place at the end is out of the text",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "Rome.",
+                "start": 23,
+                "end": 28
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the words differ from their place",
+      "task": "entities",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "CANARY-Zoe",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the words are right but shorter than the place",
+      "task": "entities",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 4
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a third text in a pair",
+      "task": "tagging",
+      "item": "a pair",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "segment": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a place in a pair that names no text",
+      "task": "tagging",
+      "item": "a pair",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a place that names a text where there is only one",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "past the end of its own text of a pair, not of the other",
+      "task": "tagging",
+      "item": "a pair",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Bob. ",
+                "start": 8,
+                "end": 13,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "one part of a relation is out of the text",
+      "task": "relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "start": 11,
+                  "end": 14
+                }
+              },
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Rome.!",
+                  "start": 20,
+                  "end": 26
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.1",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.1",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two parts of a relation with the same fault are one error",
+      "task": "relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "CANARY-a",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "CANARY-b",
+                  "start": 11,
+                  "end": 14
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a relation with two different faults",
+      "task": "relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "CANARY-a",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Rome.!",
+                  "start": 20,
+                  "end": 26
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "text_mismatch"
+          },
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "text_mismatch"
+          },
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "one entry with an unknown label and a wrong place",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "CANARY-X",
+                "text": "Rome.!",
+                "start": 20,
+                "end": 26
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "unknown_option"
+          },
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "unknown_option"
+          },
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two spans overlap: the one that begins later is named",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "nn met",
+                "start": 1,
+                "end": 7
+              },
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "overlap"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "overlap"
+          }
+        ]
+      }
+    },
+    {
+      "name": "two spans begin together: the later one in the list is named",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7
+              },
+              {
+                "label": "LOC",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a long span overlaps two that do not touch",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "PER",
+                "text": "met",
+                "start": 4,
+                "end": 7
+              },
+              {
+                "label": "LOC",
+                "text": "Ann met 👍🏽",
+                "start": 0,
+                "end": 10
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          },
+          {
+            "field": "outputs.0.value.spans.2",
+            "code": "overlap"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          },
+          {
+            "field": "outputs.0.value.spans.2",
+            "code": "overlap"
+          }
+        ]
+      }
+    },
+    {
+      "name": "entities overlap where they may not",
+      "task": "entities",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "place",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          }
+        ]
+      }
+    },
+    {
+      "name": "entities overlap where they may",
+      "task": "entities that may overlap",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "place",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7
+              },
+              {
+                "label": "place",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "the same place in the two texts of a pair does not overlap",
+      "task": "tagging",
+      "item": "a pair",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              },
+              {
+                "label": "PER",
+                "text": "The",
+                "start": 0,
+                "end": 3,
+                "segment": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a span twice is a duplicate and no overlap",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "duplicate"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "duplicate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a span that is not in the text overlaps nothing",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 20,
+                "end": 24
+              },
+              {
+                "label": "LOC",
+                "text": "ome.!",
+                "start": 21,
+                "end": 26
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pair without one text",
+      "task": "one label",
+      "item": "a pair without its second text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs",
+            "code": "input_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pair without one text, bypassed",
+      "task": "one label",
+      "item": "a pair without its second text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "One text is missing"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs",
+            "code": "input_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a label for a conversation",
+      "task": "one label",
+      "item": "a conversation",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "marks in a conversation",
+      "task": "tagging",
+      "item": "a conversation",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "not_answerable_yet"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_answerable_yet"
+          }
+        ]
+      }
+    },
+    {
+      "name": "marks in a conversation, not begun",
+      "task": "tagging",
+      "item": "a conversation",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_answerable_yet"
+          }
+        ]
+      }
+    },
+    {
+      "name": "marks in a conversation, bypassed",
+      "task": "tagging",
+      "item": "a conversation",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "Not possible yet"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_answerable_yet"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a relation in a conversation",
+      "task": "relations",
+      "item": "a conversation",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann"
+                },
+                "relation": {
+                  "text": "met"
+                },
+                "object": {
+                  "text": "Bob"
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "not_answerable_yet"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_answerable_yet"
+          }
+        ]
+      }
+    },
+    {
+      "name": "entities and relations are answered each on their own",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "label": "person",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 4,
+                  "end": 7
+                },
+                "object": {
+                  "text": "Bob",
+                  "label": "person",
+                  "start": 11,
+                  "end": 14
+                },
+                "type": "met"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "bypassed entities bypass the relations with the same reason",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        },
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "CANARY-a"
+                },
+                "relation": {
+                  "text": "met"
+                },
+                "object": {
+                  "text": "CANARY-b"
+                },
+                "type": "CANARY-type"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      },
+      "stored": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        }
+      ]
+    },
+    {
+      "name": "the reason of the entities replaces the one of the relations",
+      "task": "relations and entities",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "CANARY-another reason"
+        },
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      },
+      "stored": [
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        },
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        }
+      ]
+    },
+    {
+      "name": "without a reason only the entities are named",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "bypass_reason_required"
+          }
+        ]
+      },
+      "stored": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ]
+    },
+    {
+      "name": "a reason that is too long is named once",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "too_long"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "too_long"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bypassed relations leave the entities as they are",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "person",
+                "text": "Bob",
+                "start": 11,
+                "end": 14
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No relation"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "bypassed relations do not answer the entities",
+      "task": "entities and relations",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No relation"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "relations follow the entities whether they may be bypassed or not",
+      "task": "entities and relations, those not to be bypassed",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      },
+      "stored": [
+        {
+          "outputType": "entity_recognition",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        },
+        {
+          "outputType": "relation_identification",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "No names here"
+        }
+      ]
+    },
+    {
+      "name": "several faults are told at once",
+      "task": "three output types",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "single_dimension",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        },
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "PER",
+                "text": "CANARY-Zoe",
+                "start": 20,
+                "end": 30
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.2.value.spans.1",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "bypass_reason_required"
+          },
+          {
+            "field": "outputs.1",
+            "code": "required"
+          },
+          {
+            "field": "outputs.2.value.spans.1",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "an entry with a wrong shape is not looked at any further",
+      "task": "tagging",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "CANARY-X",
+                "text": "Ann",
+                "start": 3,
+                "end": 1
+              },
+              {
+                "label": "CANARY-X",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          },
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          },
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    }
+  ]
+}
