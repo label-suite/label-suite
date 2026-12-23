@@ -20,7 +20,18 @@ function field(name: string, overrides: Partial<ItemFieldData> = {}): ItemFieldD
 }
 
 function renderFields(...fields: ItemFieldData[]) {
-  return render(<QuestionArea question={{ kind: "ready", fields, confirmed: true }} />);
+  return render(
+    <QuestionArea
+      question={{
+        kind: "ready",
+        fields,
+        prefills: [],
+        outputTypes: [],
+        itemNames: [],
+        confirmed: true,
+      }}
+    />,
+  );
 }
 
 const card = () => screen.getByTestId("ws-question-card");

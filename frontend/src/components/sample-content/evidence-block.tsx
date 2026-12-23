@@ -13,12 +13,14 @@ export interface EvidenceBlockProps {
   /** The block's title. */
   title: string;
   /** The title's level in the page's outline. */
-  headingLevel: 2 | 4;
+  headingLevel: 2 | 3 | 4;
   /** One entry per background field; the caller draws nothing when there are none. */
   blocks: readonly EvidenceField[];
   /** The data-testid of the block. */
   testId?: string;
 }
+
+const HEADINGS = { 2: "h2", 3: "h3", 4: "h4" } as const;
 
 /**
  * 「背景參考 (Evidence)」 above an item's own text: each background field under
@@ -26,7 +28,7 @@ export interface EvidenceBlockProps {
  */
 export function EvidenceBlock({ title, headingLevel, blocks, testId }: EvidenceBlockProps) {
   const id = useId();
-  const Heading = headingLevel === 2 ? "h2" : "h4";
+  const Heading = HEADINGS[headingLevel];
   return (
     <section aria-labelledby={id} data-testid={testId} className="flex flex-col gap-(--space-sm)">
       <Heading

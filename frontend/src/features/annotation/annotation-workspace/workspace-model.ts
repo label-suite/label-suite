@@ -5,6 +5,8 @@
  */
 import type {
   AnnotationWorkspaceItemData,
+  AnnotationWorkspaceOutputTypeData,
+  AnnotationWorkspacePrefillData,
   ItemFieldData,
 } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
@@ -30,6 +32,12 @@ export type QuestionState =
       kind: "ready";
       /** The item's fields, whole, in the task's order. */
       fields: readonly ItemFieldData[];
+      /** What the output types start with; one that starts empty is not there, and why is not said. */
+      prefills: readonly AnnotationWorkspacePrefillData[];
+      /** The task's output types with their settings, in order. */
+      outputTypes: readonly AnnotationWorkspaceOutputTypeData[];
+      /** The names of a pair's texts; empty when the item is not a pair. */
+      itemNames: readonly string[];
       /** Its own read has answered; false for one read ahead or kept from before. */
       confirmed: boolean;
     };
