@@ -20,8 +20,8 @@
 ## 1. 後端：過期的憑證多留 30 天
 
 - [x] 1.1 `backend/app/core/cookies.py` 加 `ENDED_SESSION_GRACE`，`set_session` 讓 `__Host-ls_rt` 多留 30 天，`__Host-ls_at` 與 `__Host-ls_csrf` 不變（D5）。先改 `backend/tests/unit/test_cookies.py`；`backend/tests/support/browser.py` 記下每個 cookie 的 `Max-Age` 並加前進時間的方法；`backend/tests/integration/account/test_session_refresh.py` 加 login-session「逾時的人回來時平台說得出已過期」「多留的時間過了就只剩需要登入」「逾時之後別的帳號登入就蓋掉舊的憑證」，加滿 90 天與過期後登出不記成登出，並改「延長不會越過絕對上限」。驗證：以上檔案在 SQLite 與 PostgreSQL（`TEST_DATABASE_URL`）兩輪都通過 [@backend-developer]
-- [ ] 1.2 `backend/app/modules/account/service/retention.py` 的 `token_grace_after_natural_end` 取同一個常數；延續憑證的清除只有期限前失效的當天清，因期限而結束的不論有沒有失效時間都留到期限加 30 天（D7），查詢在 `backend/app/modules/account/repository/`。先改 `backend/tests/unit/account/test_retention_policy.py` 與 `backend/tests/integration/account/test_account_retention_temporary.py`：account-retention「自然到期滿三十天後才清除延續憑證」，含 29 天那一段延續回 `ACCOUNT_SESSION_EXPIRED`，以及「延續時發現逾時的登入狀態，清除之後仍說已過期」「期限前失效的登入狀態的延續憑證當天清除」。驗證：以上檔案兩輪都通過 [@backend-developer]
-- [ ] 1.3 `backend/app/modules/account/service/session.py` 的 `refresh` 與 `_enter_for_refresh`：因逾時而失效的登入狀態仍丟 `SessionExpiredError`；沒用過的憑證超過自己的期限時也是，而且什麼都不寫（D7）。先在 `backend/tests/integration/account/test_session_refresh.py` 寫 login-session「兩個分頁同時發現逾時，兩邊都說已過期」（用兩個 `Browser` 帶同一組 cookie）與「沒用過的憑證超過自己的期限」。登出、重用與停用帳號的現有測試不改也通過。驗證：該檔案與 `backend/tests/unit/account/test_session_service.py` 兩輪都通過 [@backend-developer]
+- [x] 1.2 `backend/app/modules/account/service/retention.py` 的 `token_grace_after_natural_end` 取同一個常數；延續憑證的清除只有期限前失效的當天清，因期限而結束的不論有沒有失效時間都留到期限加 30 天（D7），查詢在 `backend/app/modules/account/repository/`。先改 `backend/tests/unit/account/test_retention_policy.py` 與 `backend/tests/integration/account/test_account_retention_temporary.py`：account-retention「自然到期滿三十天後才清除延續憑證」，含 29 天那一段延續回 `ACCOUNT_SESSION_EXPIRED`，以及「延續時發現逾時的登入狀態，清除之後仍說已過期」「期限前失效的登入狀態的延續憑證當天清除」。驗證：以上檔案兩輪都通過 [@backend-developer]
+- [x] 1.3 `backend/app/modules/account/service/session.py` 的 `refresh` 與 `_enter_for_refresh`：因逾時而失效的登入狀態仍丟 `SessionExpiredError`；沒用過的憑證超過自己的期限時也是，而且什麼都不寫（D7）。先在 `backend/tests/integration/account/test_session_refresh.py` 寫 login-session「兩個分頁同時發現逾時，兩邊都說已過期」（用兩個 `Browser` 帶同一組 cookie）與「沒用過的憑證超過自己的期限」。登出、重用與停用帳號的現有測試不改也通過。驗證：該檔案與 `backend/tests/unit/account/test_session_service.py` 兩輪都通過 [@backend-developer]
 - [x] 1.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`docs/diagrams/architecture/data-table-dictionary.mdx`、`docs/diagrams/architecture/error-codes.mdx`、`docs/development/architecture.mdx`，拿掉這次的「規劃，待實作後校正」。驗證：`pnpm check:specs && pnpm check:er` 通過，四份都搜不到 `session-expired` 旁的「規劃」 [@backend-developer]
 - [x] 1.5 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：`pnpm api:sync` 之後 `git diff` 沒有差異。驗證：後端檢查與 `cd backend && uv run pytest tests/unit tests/integration/account` 通過 [@backend-developer]
 
@@ -54,7 +54,7 @@
 ## 4. 旅程：登入狀態在真正的後端結束
 
 - [x] 4.1 `e2e/shared/accounts.ts` 加 `revokeSessions(email)` 與 `outliveSignIn(context)`：後者讀出瀏覽器每個 cookie 真正的到期時間，全部往前移「access cookie 剩下的時間加 1 分鐘」，已到期的刪掉、其餘照 `context.cookies()` 讀到的樣子放回（`domain`、`path`、`secure` 等都不改），只換 `expires`，不寫死哪個 cookie 會留下。新增 `e2e/account/session-ended.spec.ts` 三則：`[01-05-S06][01-05-S27]` 英文、滿 90 天、任務列表搜尋；`[01-05-S07]` 中文、閒置超過 7 天、重新開啟平台，重新整理後沒有句子；`[01-05-S28]` 英文、撤銷、任務詳情點「設定」，過程中沒有「重試」，重新登入後照常使用。三則都不替換回應。`scenario-ledger.json` 加 01-05-S07，owner 是 `e2e`。驗證：`cd e2e && pnpm exec playwright test account/session-ended.spec.ts account/session-guard.spec.ts` 與 `pnpm check:scenarios` 通過；把後端的 30 天暫時改成 0，逾時的兩則會失敗 [@frontend-developer]
-- [ ] 4.2 整合檢查：前端檢查、`pnpm check:specs`、`pnpm exec openspec validate session-expired --strict` 通過；`git diff --name-only origin/main...HEAD` 沒有上面「不碰」的目錄 [@frontend-developer]
+- [ ] 4.2 整合檢查：前端檢查、`pnpm check:specs`、`pnpm exec openspec validate session-expired --strict` 通過；`git diff --name-only origin/main...HEAD` 沒有上面「不碰」的目錄。完整的測試由主 session 以 pull request 1394 的 CI 確認後勾選 [@frontend-developer]
 
 ## Workflow follow-up
 

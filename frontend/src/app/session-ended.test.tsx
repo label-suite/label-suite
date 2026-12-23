@@ -12,7 +12,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forgetSessionEnd } from "@/api/session-end";
+import { forgetSessionEnd, sessionEndCode } from "@/api/session-end";
 import { rememberSession } from "@/api/session-watch";
 import {
   getGetAnnotationTaskQueryKey,
@@ -20,6 +20,7 @@ import {
   getGetDashboardEntryAccessQueryKey,
   getGetRoleMatrixQueryKey,
   getGetTaskCreationOptionsQueryKey,
+  getGetTaskQueryKey,
   getGetTaskRoleSummaryQueryKey,
 } from "@/api/generated/label-suite";
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
@@ -337,36 +338,48 @@ describe("the task detail", () => {
 });
 
 describe("a failure of an earlier sign-in that arrives late", () => {
-  it("neither asks nor moves the person who has signed in again", async () => {
-    const user = await openTask(DETAIL_URL);
+  it("neither asks nor moves the person who has signed in again, and keeps no reason", async () => {
+    // A write: unlike a read, it is not cancelled when its page goes.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     let late = 0;
     server.use(
-      http.get(SETTINGS_READ, async () => {
+      http.get(memberUrl(`task-membership-impacts/${HUA.id}`), () =>
+        HttpResponse.json(envelope(impactData())),
+      ),
+      http.put(memberUrl(`task-membership-statuses/${HUA.id}`), async () => {
         late += 1;
         await held;
         return refused();
       }),
     );
-    await user.click(screen.getByRole("tab", { name: "設定" }));
+    const user = await openTask(MEMBERS_URL);
+    await user.click(await screen.findByRole("button", { name: "停用林小華（標記員）" }));
+    await user.click(await screen.findByRole("button", { name: "停用" }));
     await waitFor(() => {
       expect(late).toBe(1);
     });
     endSignIn([taskUrl()]);
-    await user.click(screen.getByRole("tab", { name: "成員管理" }));
+    await readAgain(getGetTaskQueryKey(TASK_ID));
     await expectSignInPage(INVALID);
 
     await signInAgain(user);
     asked = 0;
+    let renewals = 0;
     server.use(
-      http.post(SESSION_REFRESH_URL, () => accountErrorResponse("ACCOUNT_SESSION_EXPIRED", 401)),
+      http.post(SESSION_REFRESH_URL, () => {
+        renewals += 1;
+        return accountErrorResponse("ACCOUNT_SESSION_EXPIRED", 401);
+      }),
     );
     release();
     await settle();
 
+    // The late refusal did arrive.
+    expect(renewals).toBe(1);
     expect(asked).toBe(0);
     expect(currentPath()).not.toBe(LOGIN);
+    expect(sessionEndCode()).toBeNull();
   });
 });
 

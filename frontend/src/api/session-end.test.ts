@@ -1,5 +1,5 @@
 /** Why the sign-in ended, kept in memory (session-expired design D2). */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "./api-error";
 import { forgetSessionEnd, noteSessionEnd, sessionEndCode } from "./session-end";
@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   forgetSessionEnd();
   rememberSession(null);
+  vi.restoreAllMocks();
 });
 
 describe("why the sign-in ended", () => {
@@ -59,5 +60,16 @@ describe("why the sign-in ended", () => {
     noteSessionEnd("two", EXPIRED);
 
     expect(sessionEndCode()).toBeNull();
+  });
+
+  it("keeps nothing once the browser holds another session, though this page has not asked yet", () => {
+    const cookie = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=two");
+    noteSessionEnd("one", EXPIRED);
+    expect(sessionEndCode()).toBeNull();
+
+    // Still its own session, or already without a cookie: the reason is its own.
+    cookie.mockReturnValue("__Host-ls_csrf=one");
+    noteSessionEnd("one", EXPIRED);
+    expect(sessionEndCode()).toBe("ACCOUNT_SESSION_EXPIRED");
   });
 });

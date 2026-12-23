@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/api-error";
+import { apiFetch } from "@/api/mutator";
 import { forgetSessionEnd, noteSessionEnd, sessionEndCode } from "@/api/session-end";
 import {
   ASK_LIMIT_MS,
@@ -20,6 +21,7 @@ import {
 import { createQueryClient } from "@/app/query-client";
 import { clearListFocus, peekListFocus, requestListFocusAt } from "@/lib/list-focus";
 import { sessionSignal } from "@/lib/session-signal";
+import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import { heldVariables } from "@/test/mutation-variables";
 import {
@@ -203,6 +205,35 @@ describe("why the sign-in ended", () => {
     await reloadSessionState(client);
 
     expect(sessionEndCode()).toBeNull();
+  });
+
+  it("is not said to the person who signed in elsewhere before the refusal arrived", async () => {
+    const client = signedInPage();
+    let refuse: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (refuse = resolve));
+    const reached = vi.fn();
+    server.use(
+      http.get(`${TEST_API_BASE_URL}/api/v1/sample`, () =>
+        accountErrorResponse("AUTH_REQUIRED", 401),
+      ),
+      http.post(SESSION_REFRESH_URL, async () => {
+        reached();
+        await held;
+        return accountErrorResponse("ACCOUNT_SESSION_EXPIRED", 401);
+      }),
+      http.get(CURRENT_SESSION_URL, () => accountErrorResponse("ACCOUNT_GOOGLE_UNAVAILABLE", 503)),
+    );
+    const read = apiFetch({ url: "/api/v1/sample", method: "GET" }).catch(() => undefined);
+    await vi.waitFor(() => {
+      expect(reached).toHaveBeenCalledTimes(1);
+    });
+    // Only the cookie changes: this page has not heard of the other sign-in.
+    cookie = "__Host-ls_csrf=somebody-else";
+    refuse();
+    await read;
+
+    expect(sessionEndCode()).toBeNull();
+    expect(await reloadSessionState(client)).toMatchObject({ notice: "unavailable" });
   });
 
   it("outlives an answer that was on its way when it became known", async () => {

@@ -48,20 +48,17 @@ export function isRefreshConflict(error: unknown): boolean {
 
 /**
  * Starts the refresh, or joins the one already in flight. Resolves when the
- * backend has set new cookies; rejects with the refresh's ApiError, once the
- * reason it gives is kept for the sign-in page. The refresh request itself
- * never starts another refresh.
+ * backend has set new cookies; rejects with the refresh's ApiError. The
+ * refresh request itself never starts another refresh.
  */
 export function refreshSession(): Promise<void> {
   if (inFlight !== null) return inFlight;
-  const asked = knownSession();
   inFlight = createSessionRefresh({}, { skipSessionRefresh: true }).then(
     () => {
       inFlight = null;
     },
     (error: unknown) => {
       inFlight = null;
-      noteSessionEnd(asked, error);
       throw error;
     },
   );
@@ -87,10 +84,24 @@ async function sendUnlessRefused<T>(send: () => Promise<T>): Promise<{ value: T 
   }
 }
 
-/** Refreshes; resolves to `conflict` on 409, rethrows every other failure. */
-async function refreshUnlessConflict(): Promise<"refreshed" | "conflict"> {
+/**
+ * Refreshes for a request sent in the session `asked`, and keeps the reason a
+ * refusal gives before the request hears of it. The session is the request's:
+ * one of an earlier sign-in must not leave its reason to the next person.
+ */
+async function refreshFor(asked: string | null): Promise<void> {
   try {
     await refreshSession();
+  } catch (error: unknown) {
+    noteSessionEnd(asked, error);
+    throw error;
+  }
+}
+
+/** Refreshes; resolves to `conflict` on 409, rethrows every other failure. */
+async function refreshUnlessConflict(asked: string | null): Promise<"refreshed" | "conflict"> {
+  try {
+    await refreshFor(asked);
     return "refreshed";
   } catch (error: unknown) {
     if (isRefreshConflict(error)) {
@@ -106,11 +117,12 @@ async function refreshUnlessConflict(): Promise<"refreshed" | "conflict"> {
  * @param send Sends the request once. Each resend must check the caller's original session.
  */
 export async function sendWithSessionRefresh<T>(send: (resend: boolean) => Promise<T>): Promise<T> {
+  const asked = knownSession();
   const first = await sendUnlessRefused(() => send(false));
   if (first !== "refused") {
     return first.value;
   }
-  if ((await refreshUnlessConflict()) === "refreshed") {
+  if ((await refreshUnlessConflict(asked)) === "refreshed") {
     return send(true);
   }
   await wait(REFRESH_CONFLICT_WAIT_MS);
@@ -118,6 +130,6 @@ export async function sendWithSessionRefresh<T>(send: (resend: boolean) => Promi
   if (afterConflict !== "refused") {
     return afterConflict.value;
   }
-  await refreshSession();
+  await refreshFor(asked);
   return send(true);
 }

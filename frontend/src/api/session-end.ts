@@ -8,7 +8,7 @@
  * browser's storage or a log, and other browser tabs are not told.
  */
 import { isApiError } from "./api-error";
-import { sessionStands } from "./session-watch";
+import { currentSessionValue, sessionStands } from "./session-watch";
 
 /** The two answers that say why a sign-in ended. */
 const END_CODES = ["ACCOUNT_SESSION_EXPIRED", "ACCOUNT_SESSION_INVALID"] as const;
@@ -23,11 +23,14 @@ let known: SessionEndCode | null = null;
  * failure says nothing about the reason, and a session that is no longer the
  * one here, or that the person is signing out of, has none to show.
  *
- * @param asked The session known when the renewal was sent.
+ * @param asked The session known when the refused request was sent.
  * @param error What the renewal failed with.
  */
 export function noteSessionEnd(asked: string | null, error: unknown): void {
   if (known !== null || !isApiError(error) || !sessionStands(asked)) return;
+  // Somebody signed in in another tab and this page has not asked yet: the reason is not theirs.
+  const now = currentSessionValue();
+  if (now !== null && now !== asked) return;
   known = END_CODES.find((code) => code === error.code) ?? null;
 }
 
