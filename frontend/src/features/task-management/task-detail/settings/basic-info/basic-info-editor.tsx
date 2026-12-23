@@ -144,6 +144,7 @@ export function BasicInfoEditor({
       />
       <DatasetSummaryField />
       <FieldRoleList
+        order={detail.fieldOrder}
         roles={draft.fieldRoles}
         firstSelectId={BASIC_FIELD_IDS.roles}
         error={text(errors.roles)}

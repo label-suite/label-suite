@@ -16,7 +16,9 @@ import { fieldRoleValues, type FieldRole } from "../../../task-new/field-role";
 
 /** Props of {@link FieldRoleList}. */
 export interface FieldRoleListProps {
-  /** Each stored column and its role, in stored order. */
+  /** The stored columns in the source file's order (`fieldOrder`). */
+  order: readonly string[];
+  /** Each column's role; an object's own keys have no reliable order. */
   roles: Readonly<Record<string, FieldRole>>;
   /** The id of the first role select, where a check moves focus. */
   firstSelectId: string;
@@ -36,12 +38,17 @@ function isFieldRole(value: string): value is FieldRole {
  * record, value or type badge, since the dataset is not on the platform. The
  * table scrolls in its own frame on a narrow screen.
  */
-export function FieldRoleList({ roles, firstSelectId, error, onChange }: FieldRoleListProps) {
+export function FieldRoleList({
+  order,
+  roles,
+  firstSelectId,
+  error,
+  onChange,
+}: FieldRoleListProps) {
   const { t } = useTranslation("taskNew");
   const { t: td } = useTranslation("taskDetail");
   const titleId = useId();
   const errorId = useId();
-  const columns = Object.keys(roles);
 
   return (
     <div className="flex min-w-0 flex-col gap-(--space-sm)">
@@ -64,7 +71,7 @@ export function FieldRoleList({ roles, firstSelectId, error, onChange }: FieldRo
           </DataTableRow>
         </DataTableHeader>
         <DataTableBody>
-          {columns.map((column, index) => (
+          {order.map((column, index) => (
             <DataTableRow key={column}>
               <DataTableCell className="font-mono">{column}</DataTableCell>
               <DataTableCell>

@@ -39,6 +39,13 @@ describe("basic-info-form", () => {
     });
   });
 
+  it("sends the stored list title back unchanged", () => {
+    for (const listTitle of ["channel", null]) {
+      const detail = settingsData({ listTitle });
+      expect(basicDraftBody(basicValuesOf(detail), "r1", detail).listTitle).toBe(listTitle);
+    }
+  });
+
   it("passes the stored values", () => {
     const detail = settingsData();
 

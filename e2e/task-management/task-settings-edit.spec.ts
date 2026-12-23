@@ -450,6 +450,7 @@ test.describe("the basics editor", () => {
           inputType: stored.inputType,
           outputTypes: stored.outputTypes,
           fieldRoles: stored.fieldRoles,
+          listTitle: stored.listTitle,
           threadFields: stored.threadFields,
         },
       });

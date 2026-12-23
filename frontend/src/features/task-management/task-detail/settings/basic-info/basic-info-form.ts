@@ -61,7 +61,10 @@ export function basicValuesOf(detail: TaskSettingsDetailData): BasicInfoValues {
   };
 }
 
-/** The impact check's body: the draft with the revision read when the edit started. */
+/**
+ * The impact check's body: the draft with the revision read when the edit
+ * started. The list title cannot be edited here yet, so the stored one goes back.
+ */
 export function basicDraftBody(
   draft: BasicInfoValues,
   revision: string,
@@ -74,6 +77,7 @@ export function basicDraftBody(
     inputType: draft.inputTypeKey ?? "",
     outputTypes: [...draft.outputTypeKeys],
     fieldRoles: { ...draft.fieldRoles },
+    listTitle: detail.listTitle,
     threadFields: draft.threadEnabled ? detail.threadFields : null,
   };
 }

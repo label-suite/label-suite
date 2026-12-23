@@ -32,6 +32,7 @@ function SaveHarness() {
       inputType: "single_item",
       outputTypes: ["single_label"],
       fieldRoles: { message: "input" },
+      listTitle: null,
       threadFields: null,
       acknowledgeResets: false,
     });

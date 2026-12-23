@@ -65,6 +65,7 @@ export function settingsData(
     inputType: "single_item",
     outputTypes: ["single_label", "free_text"],
     fieldRoles: { message: "input", channel: "evidence", intent: "output" },
+    fieldOrder: ["message", "channel", "intent"],
     listTitle: null,
     threadFields: null,
     config: {

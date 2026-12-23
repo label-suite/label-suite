@@ -58,6 +58,7 @@ const BASIC_BODY = {
   inputType: "single_item",
   outputTypes: ["single_label"],
   fieldRoles: { message: "input" as const },
+  listTitle: null,
   threadFields: null,
   acknowledgeResets: false,
 };
@@ -177,6 +178,7 @@ describe("useSaveTaskSettings", () => {
       inputType: "single_item",
       outputTypes: ["single_label"],
       fieldRoles: { message: "input" as const },
+      listTitle: null,
       threadFields: null,
     };
     const check = await result.current.checkImpact(draft);
