@@ -31,6 +31,7 @@
   "unifiedTitle": "整合預覽",
   "notEntity": "該選取不是資料中的既有實體，請選取已高亮的實體",
   "notMarked": "該選取不是已標記的實體，請先在上方標記實體",
+  "chosen": "已選取",
   "selector": {
     "trigger": "選擇標籤",
     "triggerCount": "已選 {{count}} 個 — 選擇標籤",

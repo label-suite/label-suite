@@ -5,7 +5,10 @@ import { cn } from "@/lib/utils";
 import { AnswerChip, type AnswerChipProps } from "./answer-chip";
 
 /** Props of {@link BypassChip}. */
-export interface BypassChipProps extends Pick<AnswerChipProps, "locked" | "describedBy"> {
+export interface BypassChipProps extends Pick<
+  AnswerChipProps,
+  "locked" | "describedBy" | "readOnly"
+> {
   /** The tick's text: 「無法判定 (Bypass)」, prefixed with the type in the unified preview. */
   label: string;
   /** Ticked. */
@@ -16,8 +19,12 @@ export interface BypassChipProps extends Pick<AnswerChipProps, "locked" | "descr
   onToggle: () => void;
 }
 
-/** One 「無法判定」 tick: the bypass form of the answer chip, its state in `aria-pressed`. */
+/**
+ * One 「無法判定」 tick: the bypass form of the answer chip, its state in
+ * `aria-pressed`. Read-only, only a ticked one is there.
+ */
 export function BypassChip({ label, pressed, controls, onToggle, ...rest }: BypassChipProps) {
+  if (rest.readOnly === true && !pressed) return null;
   return (
     <AnswerChip
       {...rest}
@@ -63,6 +70,7 @@ export interface BypassTickProps extends BypassChipProps, Pick<BypassRowProps, "
  * tick, pointing at the area it disables.
  */
 export function BypassTick({ ruled, ...props }: BypassTickProps) {
+  if (props.readOnly === true && !props.pressed) return null;
   return (
     <BypassRow ruled={ruled}>
       <BypassChip {...props} />

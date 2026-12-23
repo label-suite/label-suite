@@ -33,8 +33,8 @@ export interface MarkedSpanListProps {
   title: string;
   /** The marks, in the order added; the list is not drawn without any. */
   spans: readonly MarkedSpan[];
-  /** Delete the mark at `index`. */
-  onDelete: (index: number) => void;
+  /** Delete the mark at `index`; absent, none can be deleted. */
+  onDelete?: (index: number) => void;
   /** Moves the focus to the next row once a mark is deleted. */
   keepsFocus?: boolean;
   /** The level of its small headings; 5 when absent. */
@@ -69,8 +69,8 @@ interface SpanRowProps {
   named: boolean;
   /** Its place in the whole list, where not every row is drawn. */
   place: RowPlace | undefined;
-  /** 「刪除」, handed over, was pressed. */
-  onDelete: (button: HTMLElement) => void;
+  /** 「刪除」, handed over, was pressed; absent, there is none. */
+  onDelete?: (button: HTMLElement) => void;
 }
 
 /** One mark: its type, its text, where it is, and 「刪除」. */
@@ -97,17 +97,19 @@ function SpanRow({ span, named, place, onDelete }: SpanRowProps) {
       </span>
       <span className="min-w-0 flex-1 truncate text-foreground">{span.text}</span>
       <Position span={span} />
-      <Button
-        type="button"
-        variant="error-outline"
-        size="2xs"
-        {...REMOVES}
-        onClick={(event) => {
-          onDelete(event.currentTarget);
-        }}
-      >
-        {t("delete")}
-      </Button>
+      {onDelete === undefined ? null : (
+        <Button
+          type="button"
+          variant="error-outline"
+          size="2xs"
+          {...REMOVES}
+          onClick={(event) => {
+            onDelete(event.currentTarget);
+          }}
+        >
+          {t("delete")}
+        </Button>
+      )}
     </li>
   );
 }
@@ -151,10 +153,14 @@ export function MarkedSpanList({
                 span={span}
                 named={named}
                 place={steps.placeOf(index)}
-                onDelete={(button) => {
-                  if (keepsFocus) leave(button);
-                  onDelete(index);
-                }}
+                onDelete={
+                  onDelete === undefined
+                    ? undefined
+                    : (button) => {
+                        if (keepsFocus) leave(button);
+                        onDelete(index);
+                      }
+                }
               />
               {steps.endAfter === index ? <RowsEnd ref={steps.end} /> : null}
             </Fragment>
