@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.clock import utc_now
 from app.core.permissions import TaskRole
+from app.modules.account.models import User
 from app.modules.dataset.models import DatasetImportBatch
 from app.modules.task.models import Task
 from app.modules.task.statuses import TaskStatus
@@ -46,11 +47,11 @@ PAST_DRAFT: tuple[TaskStatus, ...] = (
 
 @dataclass(frozen=True)
 class Endpoint:
-    """One of the four endpoints; ``done`` once it is more than its authorization."""
+    """One of the four endpoints; ``granted`` is what ``_call`` gets past its authorization."""
 
     method: str
     path: str
-    done: bool = False
+    granted: int
 
     @property
     def writes(self) -> bool:
@@ -58,13 +59,14 @@ class Endpoint:
 
 
 READS = [
-    Endpoint("GET", "task-dataset", done=True),
-    Endpoint("GET", "task-label-preview", done=True),
+    Endpoint("GET", "task-dataset", 200),
+    Endpoint("GET", "task-label-preview", 200),
 ]
 WRITES = [
-    Endpoint("PUT", "task-dataset", done=True),
-    Endpoint("POST", "task-dataset-impacts", done=True),
+    Endpoint("PUT", "task-dataset", 422),
+    Endpoint("POST", "task-dataset-impacts", 422),
 ]
+"""A writing request is let through to its body, which ``_Body`` makes one that says nothing."""
 ENDPOINTS = [*READS, *WRITES]
 
 
@@ -133,12 +135,12 @@ def _assert_refused(
     assert str(scene.byte_size) not in json.dumps(response.json()["errors"])
 
 
-async def _granted(scene: Scene, browser: Browser, endpoint: Endpoint) -> bool:
-    """Whether the request got past its authorization; what it answers is tested elsewhere."""
-    response, _ = await _call(scene, browser, endpoint)
+async def _assert_granted(scene: Scene, browser: Browser, endpoint: Endpoint) -> None:
+    """Assert that the request got past its authorization: a write is refused for its body."""
+    response, read = await _call(scene, browser, endpoint)
+    assert (response.status_code, read) == (endpoint.granted, int(endpoint.writes)), response.text
     if endpoint.writes:
-        return response.status_code not in (401, 403, 404, 409)
-    return response.status_code == (200 if endpoint.done else 500)
+        assert_error(response, 422, "VALIDATION_FAILED")
 
 
 async def _binding(scene: Scene) -> uuid.UUID | None:
@@ -162,7 +164,7 @@ async def test_every_role_on_a_draft(scene: Scene, matrix_db: AsyncEngine) -> No
         browser = await sign_in(scene.client, scene.db, f"{name}@example.com", *held)
         for endpoint in ENDPOINTS:
             if status == 200:
-                assert await _granted(scene, browser, endpoint), (name, endpoint)
+                await _assert_granted(scene, browser, endpoint)
             else:
                 code = "PERMISSION_DENIED" if status == 403 else "NOT_FOUND"
                 _assert_refused(scene, await _call(scene, browser, endpoint), status, code)
@@ -174,11 +176,26 @@ async def test_every_role_on_a_draft(scene: Scene, matrix_db: AsyncEngine) -> No
         for state in ("invited", "disabled")
     ]
     for endpoint in ENDPOINTS:
-        assert await _granted(scene, scene.leader, endpoint), endpoint
+        await _assert_granted(scene, scene.leader, endpoint)
         for browser in (admin, *lapsed):
             _assert_refused(scene, await _call(scene, browser, endpoint), 404, "NOT_FOUND")
         signed_out = await _call(scene, Browser(scene.client), endpoint)
         _assert_refused(scene, signed_out, 401, "AUTH_REQUIRED")
+    assert await _binding(scene) == bound
+
+
+async def test_nothing_once_the_account_is_switched_off(scene: Scene) -> None:
+    """Scenarios: 每一種角色讀已匯入的內容; 每一種角色換檔 (a session from before)."""
+    for endpoint in ENDPOINTS:
+        await _assert_granted(scene, scene.leader, endpoint)
+    bound = await _binding(scene)
+    leader = update(User).where(User.email == "leader@example.com")
+    await scene.db.execute(leader.values(is_active=False))
+    await scene.db.commit()
+
+    for endpoint in ENDPOINTS:
+        refused = await _call(scene, scene.leader, endpoint)
+        _assert_refused(scene, refused, 401, "AUTH_REQUIRED")
     assert await _binding(scene) == bound
 
 
@@ -230,7 +247,7 @@ async def test_a_leader_without_one_of_the_cells(
             refused = await _call(scene, scene.leader, endpoint)
             _assert_refused(scene, refused, 403, "PERMISSION_DENIED")
         elif status == "draft":
-            assert await _granted(scene, scene.leader, endpoint)
+            await _assert_granted(scene, scene.leader, endpoint)
         else:
             refused = await _call(scene, scene.leader, endpoint)
             _assert_refused(scene, refused, 409, "TASK_NOT_DRAFT")
