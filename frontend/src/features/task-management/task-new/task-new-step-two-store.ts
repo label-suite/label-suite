@@ -115,21 +115,26 @@ export function setConfigFormat(format: ConfigFormat): void {
 /**
  * Saves the settings editor: when it parses and passes, every value is
  * written at once and the editor is synced; otherwise nothing is written and
- * the first problem is kept. Returns whether it was applied.
+ * the first problem is kept.
+ *
+ * @returns the output types whose switch the text turned off and that stayed
+ *   on, in the chosen order; null when nothing was applied
  */
-export function saveConfigText(): boolean {
+export function saveConfigText(): string[] | null {
   const options = store.options();
-  if (options === null) return false;
+  if (options === null) return null;
   const draft = getTaskNewDraft();
-  const result = saveEditor(draft.configEditor, configDraftOf(draft), taskConfigCatalog(options));
+  const { editor, applied } = saveEditor(
+    draft.configEditor,
+    configDraftOf(draft),
+    taskConfigCatalog(options),
+  );
   store.update((current) => ({
     ...current,
-    ...(result.values === null
-      ? {}
-      : { outputSettings: result.values.outputSettings, itemNames: result.values.itemNames }),
-    configEditor: result.editor,
+    ...applied?.values,
+    configEditor: editor,
   }));
-  return result.values !== null;
+  return applied?.keptOn ?? null;
 }
 
 /**

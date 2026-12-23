@@ -277,6 +277,8 @@
     "enabled": "已啟用",
     "disabled": "已停用",
     "bypassFixed": "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+    "bypassNotApplied": "「{{types}}」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+    "bypassTypeSeparator": "、",
     "dimension": {
       "name": "維度名稱",
       "min": "最小值",

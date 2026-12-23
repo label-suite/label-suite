@@ -277,6 +277,8 @@
     "enabled": "Enabled",
     "disabled": "Disabled",
     "bypassFixed": "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
+    "bypassNotApplied": "\"Unable to determine (Bypass)\" is always allowed for {{types}}, so the setting that turns it off was not applied.",
+    "bypassTypeSeparator": ", ",
     "dimension": {
       "name": "Dimension name",
       "min": "Min value",
