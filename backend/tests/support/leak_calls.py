@@ -17,8 +17,10 @@ To register a new endpoint (#1200 and later):
 3. A new path parameter gets a value in ``Target.path``.
 4. An endpoint of a task goes into ``LEADER_DOES`` too, so that the scan notices when its call
    stops succeeding.
-5. Never add an exception to what the scan looks for. The only one is the refused publication
-   (spec 05-03 Q21), and it is decided there.
+5. Add no exception to what the scan looks for. The ones there are belong to single operations
+   and are decided in ``leak_scan``, each with a counter-example that is still caught: creating
+   a task writes the protected half, the refused publication asks which answers are missing
+   (spec 05-03 Q21), and ``listAnnotationItems`` has to know whether ``id`` is a public column.
 """
 
 import re
