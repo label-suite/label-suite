@@ -4558,6 +4558,30 @@
       "status": "moved",
       "issue": 1258,
       "note": "Added by a spec change (#1321); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "04-02-S412",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S413",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S414",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S415",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
     }
   ]
 }
