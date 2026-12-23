@@ -33,7 +33,7 @@
 ### 輸出欄位少一筆就整欄不預填
 
 - 整份資料集每一筆都有值才預填。設定（標籤選項、階層標籤、維度、語意類型）照樣從有值的那幾筆帶入。
-- 第一步的覆蓋率下面多一句：有幾筆沒有值，所以不會預填。
+- 覆蓋率下面多一句：有幾筆沒有值，所以不會預填。新增任務的第一步與任務詳情編輯基本資料都有（兩頁共用欄位預覽）。
 - 有缺值的欄位不再列資料錯誤，也不擋下一步。
 
 ### 預標記的位置以字元計
@@ -76,7 +76,7 @@
 
 - 後端：`backend/app/modules/task/output_settings_rules.py`、`backend/tests/unit/task/output_settings_cases.json` 與其讀取測試、`test_task_create_validation.py`、`test_task_label_config_update.py`。
 - 前端：`task-new/label-config/` 的檢查器、第二步提示句、設定內容區錯誤文字、維度與各欄位元件、`field-a11y.ts`；`task-detail/settings/label-settings/label-settings-editor.tsx`；共用 `components/field-error.tsx`（加斷行）、`preview/regression-slider.tsx`（停點）；兩語系 `taskNew.json`；兩處宿主改傳全部問題；各一個新增任務與任務詳情的 E2E（S226–S229）。
-- 接手的八條，後端：`output_settings.json`、`output_settings.py`、`output_settings_parts.py`、`output_settings_rules.py`、`schemas/creation_options.py`、`service/creation.py`、`service/task_create_payload.py`、`service/settings.py`、`service/settings_update.py`。
+- 接手的八條，後端：`output_settings.json`、`output_settings.py`、`output_settings_parts.py`、`output_settings_rules.py`、`schemas/creation_options.py`、`service/creation.py`、`service/task_create_payload.py`、`service/settings.py`、`service/settings_write.py`（#1200 新增）。
 - 接手的八條，前端：開關卡、兩張設定檔工具卡、設定的整理與草稿的同步、帶入的規劃、欄位用途的說明、位置的換算與用到它的預覽檔案。檔名見 `tasks.md`。
 - 契約：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json`、`frontend/src/api/generated/` 重新產生，差異只有 `BooleanField` 多 `alwaysOn`。
 - 文件：`error-codes.mdx` 與 `endpoint-authorization.mdx` 查證後不需要改；`backend-modules.mdx` 規劃時已寫成「規劃中」，實作後校正；`frontend-routes.mdx` 已在規劃時校正。`docs/specs/`、PRD、`design/prototype/`、`design/system/tokens/` 不動；新增任務是凍結頁，差異記在 ui-design 的已核可例外，任務詳情原型由另開的同步單處理。
@@ -84,5 +84,5 @@
 ## 前後的單
 
 - 要等 #1200（資料集分類）合併並封存：它改同一個新增任務的流程，把標記設定變成第三步，也改了本單要改的 Requirement。
-- 要等 #1294（規格回寫）合併：八條的文字以它為準。
+- #1294（規格回寫）已合併，八條的文字以它為準。
 - 擋住 #778（標記工作區）：它要用本單的位置換算、`alwaysOn` 與 `keep_always_on`。

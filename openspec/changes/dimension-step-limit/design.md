@@ -35,13 +35,13 @@
 
 以下是接手的八條。做法在 system-design §接手的八條，這裡只寫開發時還要知道的事。
 
-11. **先騰出行數再加程式。** 後端每個檔案最多 400 行（`test_size_limits.py`）。`output_settings.py` 已有 398 行，放不下 `keep_always_on`。先把 `default_settings` 搬到 `output_settings_parts.py`（216 行），原處照樣轉出這個名字，呼叫端不改。`output_settings_rules.py`（323 行）放得下 `_scaled` 與 `always_on_keys`。前端每個檔案最多 300 行：`task-new-draft-store.ts` 剛好 300 行，整理的程式寫在 `draft-settings.ts`，store 只改呼叫的那一行。替代方案：登記例外。不選，因為搬一個函式就夠。
+11. **先騰出行數再加程式。** 後端每個檔案最多 400 行（`test_size_limits.py`）。`output_settings.py` 已有 398 行，放不下 `keep_always_on`。先把 `default_settings` 搬到 `output_settings_parts.py`（216 行），原處照樣轉出這個名字，呼叫端不改。`output_settings_rules.py`（323 行）放得下 `_scaled` 與 `always_on_keys`。前端每個檔案最多 300 行：`task-new-draft-store.ts` 剛好 300 行，整理的程式寫在 `draft-settings.ts`，store 只改呼叫的那一行。後端有三個測試檔也快滿了，新的案例放新檔案（檔名見 tasks 第 4 組）。替代方案：登記例外。不選，因為搬一個函式就夠。
 12. **`syncEditor` 裡先整理，再判斷要不要重寫設定內容。** 現在設定內容有未儲存的改動時，`syncEditor` 一開始就回傳；整理要放在這個判斷之前，不然那種草稿的開關仍是關的。沒有變就回同一個物件，`unchanged` 的比較才成立。
 13. **`setTaskNewOptions` 第一次拿到選項時也要走一次 `update`。** 暫存可能比選項先還原，那時沒有宣告可以整理（system-design A「瀏覽器暫存」）。
 14. **`keptOn` 看整理之前的內容。** 整理之後就看不出誰被關過。順序是解析、記下哪幾種寫成 `false`、整理、檢查；檢查沒過就不回 `keptOn`。
-15. **寫入設定的函式以名稱找，不以檔案找。** #1200 可能把 `TaskSettingsUpdateService._write` 的條件式寫入搬到 `service/settings_write.py`。比較「有沒有改變」的那一行跟著它走。
+15. **找比較的那一行，不找函式名稱。** 「有沒有改變」在 #1200 之後是 `service/settings_write.py` 的 `new_values` 裡的 `payload == row.config_payload`。改的是這一行，所有用 `new_values` 的儲存都跟著對。若兩個模組會互相 import，就由呼叫端把整理過的內容傳進去。
 16. **開關卡的外層是 `<label>`。** 固定時點卡片任何地方都不得改值，所以 `onCheckedChange` 不呼叫 `onChange`，不只靠樣式。說明放在 `<label>` 外面。
-17. **缺值的欄位只影響 `firstValues`、`selectionCounts`、`errors`。** 只選關係識別時，既有實體也來自預填，所以那一欄有缺值就沒有既有實體，畫面顯示原本的提示。那句提示說「需要資料集裡已有實體」，和「有一筆沒有值」不完全相同；規格沒有另一句，本單沿用。第一步已經說明這一欄不會預填。
+17. **缺值的欄位只影響 `firstValues`、`selectionCounts`、`errors`。** 只選關係識別時，既有實體也來自預填，所以那一欄有缺值就沒有既有實體，畫面顯示原本的提示。那句提示說「需要資料集裡已有實體」，和「有一筆沒有值」不完全相同；規格沒有另一句，本單沿用。第一步已經說明這一欄不會預填。自由文字另外看 `sources`，所以 `typePrefill` 對沒有第一筆值的類型不給欄位，不然會誤顯示「無法預覽」。
 18. **位置的檔案不依賴任何東西。** `text-positions.ts` 只收文字與數字，不 import、不讀設定。#778 搬走時只改 import 的路徑。它自成一組（tasks 第 2 組），不等契約，先做完就能先給 #778 看。
 19. **S272 與 S275 的主要證明用真的檔案跑。** 位置與缺值都從 Worker 讀檔開始，元件測試會跳過那一段。S393 也用端對端：建立端點存不進 `false`，由 `e2e/shared/task_db.py` 把存著的值改成 `false`。
 
@@ -51,7 +51,7 @@
 - **前後端比較不一致**：兩份實作各用 `Decimal`／`BigInt`。緩解：共用案例清單含 0.1 步進、超過 20 位與順序的案例，兩端都要過；後端與前端測試先紅後綠。
 - **#1200 先合併，改同一批檔案**：本單等它合併並封存才開工，併入後先核對名稱與規格原文（tasks 第 1 組）。契約與 client 一律重新產生；`frontend-routes.mdx`、`backend-modules.mdx` 與語言檔若衝突，兩邊的內容都留。
 - **#1200 封存之前，本單的規格還不能封存**：delta 用了它改過的標題「標記設定檔的設定檢查」。`openspec validate --strict` 會通過，但多一行 `Archive would refuse`；併入後要消失。
-- **#1294 還沒合併時規格可能再變**：八條的文字以合併後的規格為準，開工前重新比對。
+- **任務詳情也有缺值那一句是解讀**：規格 03-03 沒有禁止，也沒有另外寫；依據是兩頁共用有覆蓋率的欄位預覽（clarification Q11）。寫進 PR 本文讓維護者看得到。
 - **欄位下方訊息改變版面**：卡片會多一行高度。緩解：版面預期寫在 ui-design（桌面 1470、手機 390），以比對腳本與 E2E 量測。
 - **舊資料庫裡的 `false` 會留著**：直接讀 `config_payload.output_configs` 的程式要先經過 `keep_always_on`。今天沒有別的程式讀這個鍵；#778 要照做。
 - **空陣列算沒有值**：序列標註的資料集只要有一筆沒有任何標記，整欄就不預填。這是規格 03-02 §邊界情況寫明的結果，使用者可能覺得意外，第一步的說明會寫出筆數。

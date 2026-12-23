@@ -112,7 +112,7 @@
 
 ## 測試
 
-`alwaysOn` 與存取的測試見 [system-design](system-design.md) §接手的八條「測試」；另在 `test_task_creation_options.py` 斷言三種是 `true`、五種是 `false`，兩種語言相同。以下是間距的測試。
+`alwaysOn` 與存取的測試見 [system-design](system-design.md) §接手的八條「測試」；另在新檔 `test_task_creation_options_always_on.py` 斷言三種是 `true`、五種是 `false`，兩種語言相同。以下是間距的測試。
 
 - 共用案例清單 `backend/tests/unit/task/output_settings_cases.json`（前後端各一個讀取者，答案要一致）：
   - 0.1 到 0.3：間距 0.2 通過、0.21 回 `step_exceeds_range`（浮點會誤擋 0.2）

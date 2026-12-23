@@ -8,18 +8,18 @@
 
 一個 worktree，至多一個後端、一個前端的實作者。各自只提交自己的檔案，用 `git add <路徑>`，不用 `git add -A`、不用 `git stash`。
 
-| 群組               | 角色 | 要等                            | 可以同時的 |
-| :----------------- | :--- | :------------------------------ | :--------- |
-| 1 併入與核對       | 後端 | #1200、#1294 合併，#1200 已封存 | 無         |
-| 2 位置以字元計     | 前端 | 1                               | 3、4       |
-| 3 間距的規則，後端 | 後端 | 1                               | 2          |
-| 4 固定開啟，後端   | 後端 | 3；4.4 要等 5.1 提交            | 2、5       |
-| 5 間距的規則，前端 | 前端 | 2；5.1 要等 3.1                 | 4          |
-| 6 固定開啟，前端   | 前端 | 5；6.1 要等 4.4                 | 無         |
-| 7 缺值整欄不預填   | 前端 | 6                               | 無         |
-| 8 E2E              | 前端 | 7                               | 無         |
-| 9 畫面比對         | 前端 | 8                               | 無         |
-| 10 整體檢查        | 兩者 | 9                               | 無         |
+| 群組               | 角色 | 要等                 | 可以同時的 |
+| :----------------- | :--- | :------------------- | :--------- |
+| 1 併入與核對       | 後端 | #1200 合併並封存     | 無         |
+| 2 位置以字元計     | 前端 | 1                    | 3、4       |
+| 3 間距的規則，後端 | 後端 | 1                    | 2          |
+| 4 固定開啟，後端   | 後端 | 3；4.4 要等 5.1 提交 | 2、5       |
+| 5 間距的規則，前端 | 前端 | 2；5.1 要等 3.1      | 4          |
+| 6 固定開啟，前端   | 前端 | 5；6.1 要等 4.4      | 無         |
+| 7 缺值整欄不預填   | 前端 | 6                    | 無         |
+| 8 E2E              | 前端 | 7                    | 無         |
+| 9 畫面比對         | 前端 | 8                    | 無         |
+| 10 整體檢查        | 兩者 | 9                    | 無         |
 
 有兩處要一起提交，因為中間的狀態另一端是紅的：
 
@@ -38,9 +38,9 @@
 
 ## 1. 併入與核對
 
-- [ ] 1.1 確認 #1200 與 #1294 都已合併、#1200 已封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；「後端檢查」「前端檢查」通過 [@backend-developer]
+- [ ] 1.1 確認 #1200 已合併並封存（#1294 已在本分支），把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；「後端檢查」「前端檢查」通過 [@backend-developer]
 - [ ] 1.2 核對規格。跑 `pnpm exec openspec validate dimension-step-limit --strict`，不得再有 `Archive would refuse`。逐一比對三份 delta 的每個 MODIFIED：主規格同名 Requirement 的 Scenario 都還在，原文沒有比本單改寫時多出內容（每個從哪一份改起，寫在各檔開頭的註解）。再比對 12 條在 `docs/specs/03-task-management/02-task-new.mdx`、`03-task-detail.mdx` 的文字與 delta 相同。有不同就停下回報，由 `planner` 改。驗證：貼出指令輸出與「不同的地方：0」 [@backend-developer]
-- [ ] 1.3 核對 #1200 之後的檔名與函式名。規劃時兩邊的檔名都相同，要再看的是：`TaskSettingsUpdateService._write` 在 `TK/service/settings_update.py` 還是 `settings_write.py`；`syncEditor` 仍在 `TN/draft-settings.ts`；`setTaskNewOptions` 仍在 `TN/task-new-draft-store.ts`；`saveConfigText` 仍在 `TN/task-new-step-two-store.ts`；`FieldRoleNote` 仍在 `TN/field-preview/field-role-note.tsx`；`e2e/shared/task-new-page.ts` 有 `reachLabelConfig` 與 `applyConfig`；檔案行數與 D11 相差多少。換了位置就用新的，並在這裡記下；換了簽章就停下回報。驗證：貼出 `git grep -n` 的結果 [@backend-developer]
+- [ ] 1.3 核對 #1200 之後的檔名與函式名。規劃時兩邊的檔名都相同，要再看的是：「有沒有改變」的比較（`payload == row.config_payload`）在 `TK/service/settings_write.py` 的 `new_values`，以 `git grep -n "row.config_payload"` 找出每一處；任務詳情編輯基本資料的欄位預覽用同一個 `FieldRoleNote`、看得到覆蓋率，`getTaskDataset` 給 `presentCount` 與 `missingCount`（沒有的話 7.2 與 spec 的結論要改，停下回報）；`syncEditor` 仍在 `TN/draft-settings.ts`；`setTaskNewOptions` 仍在 `TN/task-new-draft-store.ts`；`saveConfigText` 仍在 `TN/task-new-step-two-store.ts`；`FieldRoleNote` 仍在 `TN/field-preview/field-role-note.tsx`；`e2e/shared/task-new-page.ts` 有 `reachLabelConfig` 與 `applyConfig`；檔案行數與 D11 相差多少。換了位置就用新的，並在這裡記下；換了簽章就停下回報。驗證：貼出 `git grep -n` 的結果 [@backend-developer]
 
 ## 2. 位置以字元計（自成一組，做完可以先給 #778 用）
 
@@ -55,10 +55,10 @@
 
 ## 4. 固定開啟，後端
 
-- [ ] 4.1 宣告：先把 `default_settings` 從 `TK/output_settings.py` 搬到 `TK/output_settings_parts.py`，原處照樣轉出（D11）。`TK/output_settings.json` 每一種加 `alwaysOnKeys`；`output_settings_rules.py` 的 `OutputSettingsEntry` 加 `always_on_keys`；讀取與三項檢查放 `output_settings_parts.py`；`OutputSettingsCatalog.keep_always_on` 放 `output_settings.py`（sd A）。先寫 `BT/unit/task/test_output_settings.py` 的失敗測試：spec task-creation「固定的宣告不合規則時服務起不來」每一種、`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著。`output_settings_cases.json` 加固定類型的 `false` 沒有問題、`null` 與 `"no"` 是 `wrong_type`（前後端現在就是綠的，用來守住）。驗證：`uv run pytest tests/unit/task`；「後端檢查」 [@backend-developer]
-- [ ] 4.2 寫入：`TK/service/task_create_payload.py` 的 `build_config_payload` 經 `keep_always_on`。先寫失敗的測試：`BT/unit/task/test_task_create_payload.py`；`BT/integration/task/test_task_create_service.py`「直接送關閉也存成開啟」；`test_task_create_validation.py`「型別不對照樣拒絕」；`test_task_create_replay.py`「重送以送來的內容比對」；`test_task_label_config_update.py`「儲存時送關閉也存成開啟」「儲存時型別不對照樣拒絕」「已離開草稿的任務不能藉儲存改動」。驗證：以上兩輪通過 [@backend-developer]
-- [ ] 4.3 讀取：`TK/service/settings.py` 的 `stored_settings_of` 經 `keep_always_on`；儲存時「有沒有改變」改成和 `stored_settings_of(row).payload` 比（D15）。先寫失敗的測試，舊資料直接寫進資料庫：`BT/integration/task/test_task_settings_read.py`「已發布的任務也讀成開啟」（草稿也讀一次，讀完資料列沒有變）；`test_task_basic_info_update.py`「只差在這個值時不多設定版本」。權限由 `test_task_settings_read_authz.py`、`test_task_settings_write_authz.py` 證明，只核對。再跑一次 `BT/integration/test_dataset_leak_scan.py`，確認讀取沒有多出內容。驗證：以上兩輪通過 [@backend-developer]
-- [ ] 4.4 選項：`TK/schemas/creation_options.py` 的 `BooleanField` 加必填的 `alwaysOn`；`TK/service/creation.py` 組欄位時填。先寫失敗的 `BT/integration/task/test_task_creation_options.py`：三種 `true`、五種 `false`、兩種語言相同、任務設定選項相同；`BT/unit/task/test_creation_options.py`「改設定就能多固定一種」。依實作把 `docs/diagrams/architecture/backend-modules.mdx` 的「規劃中」改成現況，正文不寫 issue 編號。最後「重新產生契約」：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 的差異只有 `BooleanField.alwaysOn`；`error-codes.mdx`、`endpoint-authorization.mdx` 查過不必改，寫進 PR。驗證：`uv run pytest tests/integration/test_exported_document.py`；以上兩輪與「後端檢查」通過；`pnpm check:specs`；和 6.1 一起提交 [@backend-developer]
+- [ ] 4.1 宣告：先把 `default_settings` 從 `TK/output_settings.py` 搬到 `TK/output_settings_parts.py`，原處照樣轉出（D11）。`TK/output_settings.json` 每一種加 `alwaysOnKeys`；`output_settings_rules.py` 的 `OutputSettingsEntry` 加 `always_on_keys`；讀取與三項檢查放 `output_settings_parts.py`；`OutputSettingsCatalog.keep_always_on` 放 `output_settings.py`（sd A）。先寫新檔 `BT/unit/task/test_output_settings_always_on.py` 的失敗測試（`test_output_settings.py` 已 387 行，不加）：spec task-creation「固定的宣告不合規則時服務起不來」每一種、`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著。`output_settings_cases.json` 加固定類型的 `false` 沒有問題、`null` 與 `"no"` 是 `wrong_type`（前後端現在就是綠的，用來守住）。驗證：`uv run pytest tests/unit/task`；「後端檢查」 [@backend-developer]
+- [ ] 4.2 寫入：`TK/service/task_create_payload.py` 的 `build_config_payload` 經 `keep_always_on`。先寫失敗的測試：`BT/unit/task/test_task_create_payload.py`；新檔 `BT/integration/task/test_task_create_always_on.py`「直接送關閉也存成開啟」；`test_task_create_validation.py`「型別不對照樣拒絕」；`test_task_create_replay.py`「重送以送來的內容比對」；`test_task_label_config_update.py`「儲存時送關閉也存成開啟」「儲存時型別不對照樣拒絕」「已離開草稿的任務不能藉儲存改動」。驗證：以上兩輪通過 [@backend-developer]
+- [ ] 4.3 讀取：`TK/service/settings.py` 的 `stored_settings_of` 經 `keep_always_on`；儲存時「有沒有改變」（`TK/service/settings_write.py` 的 `new_values`）改成和 `stored_settings_of(row).payload` 比（D15）。先寫失敗的測試，舊資料直接寫進資料庫：`BT/integration/task/test_task_settings_read.py`「已發布的任務也讀成開啟」（草稿也讀一次，讀完資料列沒有變）；`test_task_basic_info_update.py`「只差在這個值時不多設定版本」。權限由 `test_task_settings_read_authz.py`、`test_task_settings_write_authz.py` 證明，只核對。再跑一次 `BT/integration/test_dataset_leak_scan.py`，確認讀取沒有多出內容。驗證：以上兩輪通過 [@backend-developer]
+- [ ] 4.4 選項：`TK/schemas/creation_options.py` 的 `BooleanField` 加必填的 `alwaysOn`；`TK/service/creation.py` 組欄位時填。先寫失敗的新檔 `BT/integration/task/test_task_creation_options_always_on.py`：三種 `true`、五種 `false`、兩種語言相同、任務設定選項相同；`BT/unit/task/test_creation_options.py`「改設定就能多固定一種」。依實作把 `docs/diagrams/architecture/backend-modules.mdx` 的「規劃中」改成現況，正文不寫 issue 編號。最後「重新產生契約」：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 的差異只有 `BooleanField.alwaysOn`；`error-codes.mdx`、`endpoint-authorization.mdx` 查過不必改，寫進 PR。驗證：`uv run pytest tests/integration/test_exported_document.py`；以上兩輪與「後端檢查」通過；`pnpm check:specs`；和 6.1 一起提交 [@backend-developer]
 
 ## 5. 間距的規則與兩處顯示，前端
 
@@ -84,13 +84,13 @@
 
 ## 7. 缺值整欄不預填，前端
 
-- [ ] 7.1 規則：`LC/prefill/plan-prefill.ts` 的 `planPrefill` 多收 `completeColumns`；`TN/draft-prefill.ts` 的 `finish` 從 `draft.dataset.profile` 傳進去；`LC/prefilled-step-two.test-helper.tsx` 補這個參數。先改 `plan-prefill.test.ts`、`draft-prefill.test.ts`：sd B 表的三列、兩個檔案只有一個缺欄位、空陣列、`0` 算有值、選太多不擋、有缺值的欄位仍占著它的輸出類型。`LC/preview/prefill-previews.test.tsx`：八種輸出類型有缺值時都沒有預填，關係識別顯示原本的提示、語意類型照樣帶入。驗證：三檔通過 [@frontend-developer]
-- [ ] 7.2 第一步的說明：`TN/field-preview/field-role-note.tsx` 在覆蓋率的分支加一行（ui §B）；語言檔加 `fieldPreview.feedback.notPrefilled`。先改 `TN/field-preview/field-preview.test.tsx`：S29（編號留在既有的那一則，加上兩種語言與「下一步」可以點）、全部有值時沒有、輸入與背景沒有；`frontend/src/features/task-management/task-detail/settings/basic-info/basic-info-editor.test.tsx`：任務詳情沒有覆蓋率也沒有這一句。驗證：兩檔與「前端檢查」通過 [@frontend-developer]
+- [ ] 7.1 規則：`LC/prefill/plan-prefill.ts` 的 `planPrefill` 多收 `completeColumns`；`TN/draft-prefill.ts` 的 `finish` 從 `draft.dataset.profile` 傳進去；`LC/prefilled-step-two.test-helper.tsx` 補這個參數。先改 `plan-prefill.test.ts`、`draft-prefill.test.ts`：sd B 表的三列、兩個檔案只有一個缺欄位、空陣列、`0` 算有值、選太多不擋、有缺值的欄位仍占著它的輸出類型。`LC/preview/label-preview-panel.tsx` 的 `typePrefill` 對沒有第一筆值的類型 `column` 給 `null`；先改 `LC/preview/free-text-preview.test.tsx`：輸出欄位有缺值、第一筆又大到放不下時，作答框是空的，沒有「無法預覽」；每一筆都有值時那句照舊。`LC/preview/prefill-previews.test.tsx`：八種輸出類型有缺值時都沒有預填，關係識別顯示原本的提示、語意類型照樣帶入。驗證：四檔通過 [@frontend-developer]
+- [ ] 7.2 缺值的說明（兩頁）：`TN/field-preview/field-role-note.tsx` 在覆蓋率的分支加一行（ui §B）；語言檔加 `fieldPreview.feedback.notPrefilled`。先改 `TN/field-preview/field-preview.test.tsx`：S29（編號留在既有的那一則，加上兩種語言與「下一步」可以點）、全部有值時沒有、輸入與背景沒有；`frontend/src/features/task-management/task-detail/settings/basic-info/basic-info-editor.test.tsx`：已匯入的輸出欄位有缺值時，任務詳情在覆蓋率下面也有這一句（兩種語言），全部有值時沒有。PR 本文寫明這是解讀：03-03 沒有禁止，也沒有另外寫。驗證：兩檔與「前端檢查」通過 [@frontend-developer]
 
 ## 8. E2E
 
 - [ ] 8.1 `e2e/task-management/task-new-step-two.spec.ts` 加一條旅程，標題開頭 `"[03-02-S226][03-02-S227][03-02-S228][03-02-S229] …"`：單維度 1 到 6 配 7 擋下、兩處顯示；改 0 兩處顯示；改 5 通過，拖曳與鍵盤只停在 1、6；改 2 通過，停在 1、3、5、6，End 到 6；390 px、45 個沒有空白的字母，`scrollWidth` 不大於 390。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-step-two.spec.ts`（要寫整個檔名，否則會多選到 `task-new-step-two-handover.spec.ts`） [@frontend-developer]
-- [ ] 8.2 新增 `e2e/task-management/task-new-prefill-rules.spec.ts`，用 `e2e/shared/task-new-page.ts` 的 `reachLabelConfig`，兩則：S272（真的檔案，每一筆都有值，標起來的是「天氣」，再用滑鼠圈一次）；S275（100 筆、第 5 筆沒有值，接著換成補齊的檔案就預選「正向」）。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-prefill-rules.spec.ts` [@frontend-developer]
+- [ ] 8.2 新增 `e2e/task-management/task-new-prefill-rules.spec.ts`，用 `e2e/shared/task-new-page.ts` 的 `reachLabelConfig`，兩則：S272（真的檔案，每一筆都有值，標起來的是「天氣」，再用滑鼠圈一次）；S275（100 筆、第 5 筆沒有值：預覽沒有預選，標籤選項照樣有那 99 筆出現過的每一個值；接著換成補齊的檔案就預選「正向」）。驗證：`pnpm --filter e2e exec playwright test task-management/task-new-prefill-rules.spec.ts` [@frontend-developer]
 - [ ] 8.3 同一個檔案加一則不標編號的旅程：上傳把實體辨識關掉的設定檔、儲存、看到提示、走完並建立任務，再從任務詳情讀到開啟。驗證：同上 [@frontend-developer]
 - [ ] 8.4 `e2e/shared/task_db.py` 加指令 `turn-off-bypass --task <id> --output-type <key>`：把目前設定版本裡那一種的 `allow_bypass` 改成 `false`，沿用檔案原有的資料庫限制；`e2e/shared/tasks.ts` 加對應的函式。`e2e/task-management/task-settings-edit.spec.ts` 加兩則：S393（序列標註的草稿，中文與英文，開關開啟、預覽有勾選、沒有錯誤）；不標編號的間距旅程（編輯中改成 7、0 都是兩處顯示、「儲存」不能點，改好可以儲存；已發布的任務唯讀、沒有訊息）。驗證：`pnpm --filter e2e test:static`；`pnpm --filter e2e exec playwright test task-management/task-settings-edit.spec.ts` [@frontend-developer]
 

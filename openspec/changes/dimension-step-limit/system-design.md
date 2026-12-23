@@ -110,7 +110,7 @@ sequenceDiagram
 | 待決問題 | 決定                                                                          | 寫在哪裡 |
 | :------- | :---------------------------------------------------------------------------- | :------- |
 | 9        | 固定開啟的類型送來 `false` 時存成 `true`，不報錯；以前存的讀成 `true`，不遷移 | A        |
-| 10       | 缺值那一句跟著覆蓋率走：有覆蓋率的地方才有它，任務詳情兩者都沒有              | B        |
+| 10       | 缺值那一句跟著覆蓋率走：#1200 之後任務詳情也有覆蓋率，兩頁都有它              | B        |
 | 11       | 有缺值的欄位照樣帶入設定，「最多可選數量」照用；不列它的預填資料錯誤          | B        |
 
 ### A. 無法判定固定開啟（03-02-S273、S274；03-03-S391 到 S393）
@@ -130,7 +130,7 @@ sequenceDiagram
 
 - **先檢查，後整理。** `validate_output_settings` 不改：`false` 是合法的布林，所以通過；`null`、文字、數字照舊是 `wrong_type`。不多規則代碼。
 - 重送的摘要仍以送來的內容計算，不受整理影響。
-- 「有沒有改變」要用整理過的比：`TaskSettingsUpdateService._write` 今天拿新的 `payload` 和 `row.config_payload` 比，改成和 `stored_settings_of(row).payload` 比。否則舊草稿只改名稱時，會因為 `false` 變 `true` 多寫一個設定版本。代價是資料庫裡那個 `false` 會留到設定真的改了那一次。
+- 「有沒有改變」要用整理過的比：儲存時拿新的 `payload` 和 `row.config_payload` 比（#1200 之後在 `service/settings_write.py` 的 `new_values`），改成和 `stored_settings_of(row).payload` 比。否則舊草稿只改名稱時，會因為 `false` 變 `true` 多寫一個設定版本。代價是資料庫裡那個 `false` 會留到設定真的改了那一次。
 - 所以**直接讀 `config_payload.output_configs` 的程式不能自己解釋 `allow_bypass`**。今天只有 IAA 計算直接讀片段，它不看這個鍵。#778 讀凍結的設定時用同一個 `keep_always_on`。
 
 ```mermaid
@@ -156,16 +156,20 @@ classDiagram
     <<function service/settings.py>>
     +stored_settings_of(row TaskSettingsRow) StoredSettings  «讀取時整理»
   }
+  class new_values {
+    <<function service/settings_write.py>>
+    +new_values(...) TaskCurrentValues  «改：和整理過的比»
+  }
   class TaskSettingsUpdateService {
     <<service settings_update.py>>
-    -_write(...) TaskSettingsDetailData  «改：和整理過的比»
   }
   OutputSettingsCatalog *-- OutputSettingsEntry
   TaskCreationService --> OutputSettingsCatalog
   build_config_payload ..> OutputSettingsCatalog : keep_always_on
   stored_settings_of ..> OutputSettingsCatalog : keep_always_on
   TaskSettingsUpdateService ..> build_config_payload
-  TaskSettingsUpdateService ..> stored_settings_of
+  TaskSettingsUpdateService ..> new_values
+  new_values ..> stored_settings_of
 ```
 
 搜過 `backend/app/`，沒有現成的「依宣告改寫設定片段」；`compose_config` 只加減實體來源的鍵，所以新增這一個方法。兩個呼叫處用模組載入時驗過的 `OUTPUT_SETTINGS_CATALOG`，函式的參數都不變。宣告的讀取與檢查放 `output_settings_parts.py`，和其他宣告一起；`output_settings_rules.py` 已近 400 行。
@@ -251,11 +255,11 @@ sequenceDiagram
 | 有缺值，也有資料錯誤 | 不做，留預設值 | 不做       | 不列、不擋       |
 
 - `planPrefill` 多收一個參數 `completeColumns: ReadonlySet<string>`。`draft-prefill.ts` 的 `finish` 從 `draft.dataset.profile` 取缺值是 0 的欄位傳進去。這份統計涵蓋全部檔案，和覆蓋率是同一份，不必再讀一次。
-- 不在集合裡的欄位，`firstValues`、`selectionCounts`、`errors` 都不加；`seeded` 與 `sources` 照舊。預覽只認 `firstValues`，被拒絕的位置也以它過濾，所以 `draft-preview.ts`、`checkPrefillPositions` 與預覽元件都不改。
+- 不在集合裡的欄位，`firstValues`、`selectionCounts`、`errors` 都不加；`seeded` 與 `sources` 照舊。預覽的值與被拒絕的位置都以 `firstValues` 為準，所以 `draft-preview.ts`、`checkPrefillPositions` 與各預覽元件不改。唯一的例外是自由文字：`free-text-preview.tsx` 另外看 `sources` 給的欄位，第一筆放不下時顯示「無法預覽」。所以 `label-preview-panel.tsx` 的 `typePrefill` 對不在 `firstValues` 裡的類型，`column` 給 `null`。
 - 配對先於缺值的判斷：有缺值的欄位仍占著它對到的類型，另一欄不會頂替。#778 的平台端規則相同。
 - 最後一列的理由：讀不懂的欄位建不出可靠的標籤樹，規格 03-02 §從資料集帶入預設值 第 4 條說「不猜也不截斷」。它不預填，所以也沒有要列的錯誤。
 - **「最多可選數量」不是從資料算出來的**（system-analysis 待決問題 11 的說法與程式不同）：程式只拿選取數量去查有沒有超過上限。所以沒有東西要另外帶入，上限照建立者填的值；有缺值的欄位不預填，不再查「選了超過上限」。
-- 缺值那一句放在 `field-preview/field-role-note.tsx` 顯示覆蓋率的同一個分支，用同一個 `profile.missing`。覆蓋率不出現的地方，它就不出現，不必分辨是哪一頁。
+- 缺值那一句放在 `field-preview/field-role-note.tsx` 顯示覆蓋率的同一個分支，用同一個 `profile.missing`。#1200 之後任務詳情共用這個元件，數字來自 `getTaskDataset` 的 `presentCount` 與 `missingCount`，所以兩頁都有這一句，不必分辨是哪一頁。
 
 ### C. 位置以字元計（03-02-S272）
 
@@ -304,14 +308,14 @@ sequenceDiagram
 
 ### 測試（接手的八條）
 
-| 件  | 測什麼                                                                                                                                         | 在哪裡                                                                                                                                                                 |
-| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | 載入檢查：鍵不存在、不是布林、重複、預設或範本是 `false` 都起不來；`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著               | `backend/tests/unit/task/test_output_settings.py`                                                                                                                      |
-| A   | `false` 沒有問題、`null` 與文字是 `wrong_type`，前後端相同                                                                                     | 共用的 `output_settings_cases.json`                                                                                                                                    |
-| A   | 建立與儲存送 `false` 存成 `true`，可關的類型照存 `false`；存著 `false` 的草稿與已發布任務都讀到 `true`，資料列不變；舊草稿只改名稱不多設定版本 | `backend/tests/integration/task/` 的 `test_task_create_service.py`、`test_task_label_config_update.py`、`test_task_settings_read.py`、`test_task_basic_info_update.py` |
-| A   | 套用後的值、改寫的文字與 `keptOn` 的順序；沒寫那個鍵不提示；暫存先還原、選項後到                                                               | `output-config.test.ts`、`config-document.test.ts`、`label-settings-form.ts` 的測試、`task-new-draft-store.test.ts`                                                    |
-| B   | 上表三列、兩個檔案只有一個缺欄位、選太多不擋                                                                                                   | `plan-prefill.test.ts`、`draft-prefill.test.ts`                                                                                                                        |
-| C   | 上表每一列來回轉換；畫、圈、吸附、`textAt`、長度與 Worker 訊息的檢查                                                                           | `text-positions.test.ts` 與各檔案同名的測試                                                                                                                            |
+| 件  | 測什麼                                                                                                                                         | 在哪裡                                                                                                                                                                          |
+| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A   | 載入檢查：鍵不存在、不是布林、重複、預設或範本是 `false` 都起不來；`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著               | 新檔 `backend/tests/unit/task/test_output_settings_always_on.py`                                                                                                                |
+| A   | `false` 沒有問題、`null` 與文字是 `wrong_type`，前後端相同                                                                                     | 共用的 `output_settings_cases.json`                                                                                                                                             |
+| A   | 建立與儲存送 `false` 存成 `true`，可關的類型照存 `false`；存著 `false` 的草稿與已發布任務都讀到 `true`，資料列不變；舊草稿只改名稱不多設定版本 | `backend/tests/integration/task/` 的新檔 `test_task_create_always_on.py`，與 `test_task_label_config_update.py`、`test_task_settings_read.py`、`test_task_basic_info_update.py` |
+| A   | 套用後的值、改寫的文字與 `keptOn` 的順序；沒寫那個鍵不提示；暫存先還原、選項後到                                                               | `output-config.test.ts`、`config-document.test.ts`、`label-settings-form.ts` 的測試、`task-new-draft-store.test.ts`                                                             |
+| B   | 上表三列、兩個檔案只有一個缺欄位、選太多不擋                                                                                                   | `plan-prefill.test.ts`、`draft-prefill.test.ts`                                                                                                                                 |
+| C   | 上表每一列來回轉換；畫、圈、吸附、`textAt`、長度與 Worker 訊息的檢查                                                                           | `text-positions.test.ts` 與各檔案同名的測試                                                                                                                                     |
 
 ## 資料模型異動
 
