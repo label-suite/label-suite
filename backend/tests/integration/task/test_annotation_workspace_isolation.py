@@ -280,7 +280,7 @@ async def test_an_annotator_reads_no_answer_wherever_they_ask(
     caplog: pytest.LogCaptureFixture,
     capture_logs: Callable[[Settings], io.StringIO],
 ) -> None:
-    """[05-03-S22] Scenario: 標記員讀不到答案: every answer, refusal and line of the log."""
+    """Scenario: 標記員讀不到答案 of the reads: every answer, refusal and line of the log."""
     db = account_db
     mine = await add_workspace(client, db, [marked_file(6)], annotators=0)
     task_id = mine.task.id

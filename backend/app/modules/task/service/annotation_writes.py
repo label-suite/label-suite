@@ -213,12 +213,15 @@ class AnnotationWriteService:
             AnnotationVersionConflictError: Another answer was stored since the revision.
             Exception: Whatever the database raises, after a rollback, unchanged.
         """
-        question = await self._question(grant, run_type, item_id)
+        revision = decode(body.revision)
+        question = await self._question(grant, run_type, item_id, revision)
         checked = await asyncio.to_thread(self._check, question, body, action)
         if checked.errors:
             raise AnnotationInvalidError(errors=answer_error_details(checked.errors))
         try:
-            outcome, all_done = await self._write(grant, question, checked.payload, body, action)
+            outcome, all_done = await self._write(
+                grant, question, checked.payload, revision, body, action
+            )
         except BaseException:
             await self._db.rollback()
             raise
@@ -226,7 +229,9 @@ class AnnotationWriteService:
             await self._tell(all_done)
         return outcome
 
-    async def _question(self, grant: AccessGrant, run_type: RunType, item_id: str) -> _Question:
+    async def _question(
+        self, grant: AccessGrant, run_type: RunType, item_id: str, revision: AnswerRevision
+    ) -> _Question:
         """Read the caller's own item and its settings from one state of the database."""
         try:
             wanted = uuid.UUID(item_id)
@@ -237,7 +242,10 @@ class AnnotationWriteService:
             run_id = row.run_id(run_type)
             if run_id is None:
                 raise NotFoundError
-            if await self._shares.slot_of(ShareKey(row.membership_id, run_id), wanted) is None:
+            slot_id = await self._shares.slot_of(ShareKey(row.membership_id, run_id), wanted)
+            # A revision of another slot is of an earlier cycle or somebody else's; asked again
+            # under the lock, but here too, because this comes before what is wrong inside.
+            if slot_id is None or slot_id != revision.assignment_id:
                 raise NotFoundError
             config = frozen_settings(row)
             return _Question(
@@ -280,6 +288,7 @@ class AnnotationWriteService:
         grant: AccessGrant,
         question: _Question,
         payload: dict[str, Any],
+        revision: AnswerRevision,
         body: AnnotationWriteRequest,
         action: WriteAction,
     ) -> tuple[WriteOutcome, LockedSlot | None]:
@@ -288,7 +297,6 @@ class AnnotationWriteService:
         Returns:
             What is stored, and the slot when its first submission was the last one missing.
         """
-        revision = decode(body.revision)
         member = await self._writes.touch_membership(
             question.task_id, grant.principal.user_id, "annotator", self._clock()
         )

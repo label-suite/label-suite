@@ -135,15 +135,17 @@ async def test_somebody_elses_item_and_revision_are_not_found(
     await hand_over(account_db, desk.round.slots[1], None)
     before = await stored(account_db)
 
+    theirs = await desk.revision(1)
     refused = [
         await desk.send(action, label(), number=1),
         await desk.send(action, label(), revision=NOBODYS),
-        await desk.send(action, label(), revision=await desk.revision(1)),
+        await desk.send(action, label(), revision=theirs),
     ]
 
+    refused += [await desk.send(action, WRONG, revision=each) for each in (NOBODYS, theirs)]
     for response in refused:
         assert_status(response, 404, "NOT_FOUND")
-    assert _said(refused[0]) == _said(refused[1]) == _said(refused[2])
+        assert _said(response) == _said(refused[0])
     assert await stored(account_db) == before
 
 
