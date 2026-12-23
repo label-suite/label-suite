@@ -25,11 +25,34 @@
 
 ### Requirement: 記整欄的紀錄不讓匯入超過上限
 
-記下整欄的紀錄之後，二十萬筆的匯入 SHALL 仍在既有的上限內：在 1 GB 記憶體、2 顆 CPU 的後端，讀檔 30 秒、整個請求 150 秒、寫入 SQLite 50 秒與 PostgreSQL 60 秒、記憶體高點 200 MB，三個同時匯入時 400 MB。記憶體 MUST NOT 隨筆數增加。
+記下整欄的紀錄之後，二十萬筆的匯入 SHALL 仍在上限內：在 1 GB 記憶體、2 顆 CPU 的後端，讀檔 30 秒、整個請求 150 秒、寫入 SQLite 50 秒與 PostgreSQL 60 秒、記憶體高點 256 MB，三個同時匯入時 400 MB。記憶體 MUST NOT 隨筆數增加。
 
-來源：dataset-import `design.md` D9；clarification §交給後續產出。
+來源：dataset-import `design.md` D9；annotation-answering `design.md` D8。
 
 #### Scenario: 二十萬筆的匯入仍在上限內
 
 - **WHEN** 兩種部署方式各匯入 200,000 筆、371 MB 的資料集；另匯入 1,000 欄、400 MB 的、每筆 1 MiB 都是三元組的，以及三個同時送的；每一種量三次，取最高的
 - **THEN** 都成功，每一項都在上限內；和加上紀錄之前在同一台機器量到的數字並列
+
+## MODIFIED Requirements
+
+### Requirement: 接近上限的匯入在請求裡做完
+
+在 2 顆 CPU、1 GB 記憶體的後端，一次 20 萬筆、合計約 370 MB 的匯入 SHALL 在 300 秒內回應，後端的記憶體用量 MUST NOT 隨檔案變大。Lite 層寫入期間，其他人 SHALL 能照常讀取，不得回錯誤；其他寫入 SHALL 等待後成功；同時送來的匯入至多兩個在讀檔，其餘排隊。
+
+來源：規格 03-02 §建立任務 第 1 條、Q44；規格 05-03 §兩種部署方式要有同樣的保護；system-design §上限（實測）；annotation-answering `design.md` D8。
+
+#### Scenario: 二十萬筆的匯入在時限內完成
+
+- **WHEN** 在兩種部署方式各送一次 20 萬筆、10 欄、兩個檔案合計約 370 MB 的建立請求
+- **THEN** 都在 300 秒內回 `201`，後端行程的記憶體高點不超過 256 MB
+
+#### Scenario: 匯入時別人照常用
+
+- **WHEN** Lite 層正在寫入上一個情境的資料集，另一位使用者讀取任務列表
+- **THEN** 他得到 `200`，沒有任何請求因為等不到資料庫而失敗
+
+#### Scenario: 第三個匯入排隊
+
+- **WHEN** 三個建立請求同時開始讀檔
+- **THEN** 同時在讀的至多兩個；三個最後都成立，期間健康檢查照常回 `200`
