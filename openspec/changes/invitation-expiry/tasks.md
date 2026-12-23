@@ -83,11 +83,11 @@
 
 ## 3. 後端：重寄
 
-- [ ] 3.1 `service/member_invitations.py` 的 `invite` 在寄出之後、鎖內再查一次重複，沒有生效的代碼留 `not_recorded`；鎖不到，或寄信服務回失敗、逾時時，另開交易留（D1）。先寫 `backend/tests/integration/task/test_task_member_invitations.py`：「兩人同時第一次邀請同一個人」（在寄信替身裡放進另一筆）、「已過期的邀請仍算重複」、寄信逾時時清單不多一列而痕跡有一筆。驗證：兩種資料庫通過；拿掉鎖內檢查時第一則會失敗 [@backend-developer]
-- [ ] 3.2 `resend`、`repository/invitations.py` 的 `replace_token`、`router/members.py` 的 `create_task_member_invitation_mail`。先寫 `backend/tests/integration/task/test_task_invitation_resend.py`：task-invitations「重寄邀請換掉先前的連結」的十個 Scenario（含 S406），確認寄信時沒有開著的交易；「寄信逾時而信其實送到」由這個檔擁有，寄信替身記下信之後才丟逾時，拿掉失敗時的痕跡就會失敗；`test_task_invitation_acceptance_audit.py` 加 S411 (2)；`test_task_members_authz.py`、`test_task_members_isolation.py`、`test_task_members_error_echo.py` 加新端點，`tests/support/leak_calls.py` 的 `CALLS` 與 `LEADER_DOES` 也登記它。驗證：以上兩種資料庫通過 [@backend-developer]
-- [ ] 3.3 新增 `backend/tests/integration/task/test_task_invitation_resend_races.py`，以兩條真的連線跑「舊連結在重寄的同時送出」兩種先後與「兩人同時重寄只有一封有效」。驗證：PostgreSQL 連跑 10 次都通過；`consume` 不比代碼時第一則會失敗 [@backend-developer]
-- [ ] 3.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`endpoint-authorization.mdx`、`error-codes.mdx`，拿掉這次的「規劃中」，並寫明 D7 的檔案。驗證：`pnpm check:specs` [@backend-developer]
-- [ ] 3.5 重新產生 openapi.json 與前端型別並確認與 api-contract 一致（`pnpm api:sync`）。驗證：後端檢查、`uv run pytest -n 2 tests/integration/task tests/integration/test_audit_events_schema.py tests/integration/test_dataset_leak_scan.py` 兩種資料庫、前端檢查通過 [@backend-developer]
+- [x] 3.1 `service/member_invitations.py` 的 `invite` 在寄出之後、鎖內再查一次重複，沒有生效的代碼留 `not_recorded`；鎖不到，或寄信服務回失敗、逾時時，另開交易留（D1）。先寫 `backend/tests/integration/task/test_task_member_invitations.py`：「兩人同時第一次邀請同一個人」（在寄信替身裡放進另一筆）、「已過期的邀請仍算重複」、寄信逾時時清單不多一列而痕跡有一筆。驗證：兩種資料庫通過；拿掉鎖內檢查時第一則會失敗 [@backend-developer]
+- [x] 3.2 `resend`、`repository/invitations.py` 的 `replace_token`、`router/members.py` 的 `create_task_member_invitation_mail`。先寫 `backend/tests/integration/task/test_task_invitation_resend.py`：task-invitations「重寄邀請換掉先前的連結」的十個 Scenario（含 S406），確認寄信時沒有開著的交易；「寄信逾時而信其實送到」由這個檔擁有，寄信替身記下信之後才丟逾時，拿掉失敗時的痕跡就會失敗；`test_task_invitation_acceptance_audit.py` 加 S411 (2)；`test_task_members_authz.py`、`test_task_members_isolation.py`、`test_task_members_error_echo.py` 加新端點，`tests/support/leak_calls.py` 的 `CALLS` 與 `LEADER_DOES` 也登記它。驗證：以上兩種資料庫通過 [@backend-developer]
+- [x] 3.3 新增 `backend/tests/integration/task/test_task_invitation_resend_races.py`，以兩條真的連線跑「舊連結在重寄的同時送出」兩種先後與「兩人同時重寄只有一封有效」。驗證：PostgreSQL 連跑 10 次都通過；`consume` 不比代碼時第一則會失敗 [@backend-developer]
+- [x] 3.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`endpoint-authorization.mdx`、`error-codes.mdx`，拿掉這次的「規劃中」，並寫明 D7 的檔案。驗證：`pnpm check:specs` [@backend-developer]
+- [x] 3.5 重新產生 openapi.json 與前端型別並確認與 api-contract 一致（`pnpm api:sync`）。驗證：後端檢查、`uv run pytest -n 2 tests/integration/task tests/integration/test_audit_events_schema.py tests/integration/test_dataset_leak_scan.py` 兩種資料庫、前端檢查通過 [@backend-developer]
 
 ## 4. 後端審查
 

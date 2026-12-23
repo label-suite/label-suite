@@ -16722,6 +16722,151 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails": {
+      "post": {
+        "description": "Send an invitation of a task again, to the same Email with a new link.\n\nOnly callers who may manage the task's members may send it, and only where the platform can\nsend mail. It takes no body. The new link is valid for 7 days and every earlier one stops\nworking at once; when the mail does not go out, nothing changes. An invitation already\naccepted or removed is reported as not found. The link is never in the response. May take\nup to about 10 seconds.",
+        "operationId": "createTaskMemberInvitationMail",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The invitation ID.",
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "description": "The invitation ID.",
+              "title": "Invitationid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Task Member Invitation Mail",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/task-member-overview": {
       "get": {
         "description": "Return a task's member management tab in one read.\n\nOnly callers who may manage the task's members get it. One page of the member list\n(memberships and pending invitations, project leaders first, then by when they\njoined), the review assignment counts, whether invitations can be sent, and the\nsearch limits.",
