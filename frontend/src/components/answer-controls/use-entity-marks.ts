@@ -1,17 +1,17 @@
 /** Marking entities, shared by entity recognition and the unified control. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { type Refusal, sameMark } from "./overlap-refusal";
 import { snapSelection } from "./snap-selection";
 import { type SourceItem, textOf } from "./source-text";
-import { type LabelledSpan, sameRange, type SpanRange } from "./span-rules";
+import { type LabelledSpan, rangesIntersect, sameRange, type SpanRange } from "./span-rules";
 
 /** The entities with `entity` last; unchanged when the same type already marks the same place. */
 function withEntity(
   entities: readonly LabelledSpan[],
   entity: LabelledSpan,
 ): readonly LabelledSpan[] {
-  const known = entities.some((each) => each.label === entity.label && sameRange(each, entity));
-  return known ? entities : [...entities, entity];
+  return entities.some((each) => sameMark(each, entity)) ? entities : [...entities, entity];
 }
 
 /** `entities` with the same type on the same place once, the first kept, as a prefill may hold it twice. */
@@ -31,6 +31,10 @@ export interface EntityMarksInput {
   entities: readonly LabelledSpan[];
   /** The entities changed. */
   onChange: (entities: LabelledSpan[]) => void;
+  /** Refuses a selection that crosses an entity; else entities may cross. */
+  refuseOverlap?: boolean;
+  /** A selection of exactly an entity only selects it, for a relation to use. */
+  selectsMarked?: boolean;
 }
 
 /**
@@ -40,36 +44,78 @@ export interface EntityMarksInput {
  * own text.
  * The same type on the same place is one entity (clarification Q2): marking
  * it again adds nothing and says nothing.
+ * With `refuseOverlap` a selection that crosses an entity is refused at once
+ * and the active type stays. `again` is the same finger selection adjusted:
+ * what it made before, the highlight or the entity, is replaced in its place,
+ * and stays when the new range is refused (design D9).
  * `onSelect` gives back the snapped range, for the unified control's
- * relation draft to use the same drag.
+ * relation draft to use the same drag; null when it was refused.
  */
-export function useEntityMarks({ items, snap, locale, entities, onChange }: EntityMarksInput) {
+export function useEntityMarks(input: EntityMarksInput) {
+  const { items, snap, locale, entities, onChange } = input;
   const [active, setActive] = useState<string | null>(null);
   const [pending, setPending] = useState<SpanRange | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  /** The entity the finger selection that is still there made. */
+  const made = useRef<LabelledSpan | null>(null);
 
-  const add = (entity: LabelledSpan) => {
-    const next = withEntity(entities, entity);
-    if (next !== entities) onChange([...next]);
+  const crossed = (among: readonly LabelledSpan[], range: SpanRange) =>
+    input.refuseOverlap === true ? among.filter((each) => rangesIntersect(each, range)) : [];
+  const put = (entity: LabelledSpan, own: LabelledSpan | null, others: readonly LabelledSpan[]) => {
+    if (others.some((each) => sameMark(each, entity))) return;
+    made.current = entity;
+    onChange(
+      own === null
+        ? [...others, entity]
+        : entities.map((each) => (sameMark(each, own) ? entity : each)),
+    );
   };
-  const onSelect = (range: SpanRange): SpanRange => {
+
+  const onSelect = (range: SpanRange, again = false): SpanRange | null => {
     const snapped = snapSelection(textOf(items, range.segment), range, snap, locale);
-    if (active === null) setPending(snapped);
-    else add({ ...snapped, label: active });
+    if (!again) made.current = null;
+    const own = entities.find((each) => made.current !== null && sameMark(each, made.current));
+    const others = own === undefined ? entities : entities.filter((each) => each !== own);
+    const selects = input.selectsMarked === true && others.some((each) => sameRange(each, snapped));
+    const blocking = selects ? [] : crossed(others, snapped);
+    if (blocking.length > 0) {
+      setRefusal({ range: snapped, blocking, stands: true });
+      if (!again) setPending(null);
+      return null;
+    }
+    setRefusal(null);
+    setPending(active === null || selects ? snapped : null);
+    if (active !== null && !selects) put({ ...snapped, label: active }, own ?? null, others);
     return snapped;
   };
+  const onSelectionEnd = () => {
+    made.current = null;
+    if (refusal !== null && pending !== null) setRefusal({ ...refusal, stands: false });
+  };
   const onType = (label: string) => {
-    if (active === label) {
-      setActive(null);
+    if (refusal?.stands === true) {
+      // Nothing to mark; only a type chosen before the selection can be changed.
+      if (active !== null) setActive(active === label ? null : label);
+      return;
+    }
+    if (pending === null) {
+      setActive(active === label ? null : label);
+      return;
+    }
+    const blocking = crossed(entities, pending);
+    if (blocking.length > 0) {
+      setRefusal({ range: pending, blocking, stands: true });
       return;
     }
     setActive(label);
-    if (pending !== null) {
-      add({ ...pending, label });
-      setPending(null);
-    }
+    setPending(null);
+    setRefusal(null);
+    put({ ...pending, label }, null, entities);
+    made.current = null;
   };
   const onDelete = (index: number) => {
     onChange(entities.filter((_, i) => i !== index));
+    setRefusal(null);
   };
-  return { active, pending, onSelect, onType, onDelete };
+  return { active, pending, refusal, onSelect, onSelectionEnd, onType, onDelete };
 }

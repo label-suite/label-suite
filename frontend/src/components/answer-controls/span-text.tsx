@@ -2,7 +2,7 @@ import { useRef } from "react";
 
 import { cssVar } from "./css-vars";
 import type { TextRange } from "./span-rules";
-import { positionToIndex, textLength } from "./text-positions";
+import { indexesOf, textLength } from "./text-positions";
 import { cn } from "@/lib/utils";
 
 /** One marked range, painted in its type's colour. */
@@ -45,19 +45,49 @@ function offsetIn(container: HTMLElement, node: Node, offset: number): number {
   return textLength(before.toString());
 }
 
-/** `range` as string indexes of `text`, to cut it at. */
-function toIndexes(text: string, { start, end }: TextRange): TextRange {
-  return { start: positionToIndex(text, start), end: positionToIndex(text, end) };
+/** A mark with where it is in the string. */
+interface PlacedMark {
+  /** The mark. */
+  mark: TextMark;
+  /** Its string indexes. */
+  at: TextRange;
 }
 
-/** Every string index where one of `ranges` starts or ends. */
-function cuts(length: number, ranges: readonly TextRange[]): number[] {
-  const points = new Set([0, length, ...ranges.flatMap(({ start, end }) => [start, end])]);
-  return [...points].sort((a, b) => a - b);
+/** A stretch of the text that is drawn alike. */
+interface Piece {
+  /** Its first string index. */
+  start: number;
+  /** One past its last. */
+  end: number;
+  /** The mark on top of it, the last given; null for none. */
+  mark: TextMark | null;
 }
 
-function within(range: TextRange | null, start: number): boolean {
-  return range !== null && range.start <= start && start < range.end;
+/** The text cut wherever a mark or one of `edges` starts or ends, in one pass over the marks. */
+function piecesOf(length: number, marks: readonly PlacedMark[], edges: readonly number[]): Piece[] {
+  const drawn = marks.map((placed, order) => ({ ...placed, order }));
+  const starting = drawn
+    .filter(({ at }) => at.start < at.end)
+    .sort((a, b) => a.at.start - b.at.start);
+  const points = [
+    ...new Set([0, length, ...edges, ...drawn.flatMap(({ at }) => [at.start, at.end])]),
+  ];
+  points.sort((a, b) => a - b);
+  let next = 0;
+  let open: typeof drawn = [];
+  return points.slice(0, -1).map((start, index) => {
+    open = open.filter(({ at }) => at.end > start);
+    for (let mark = starting[next]; mark !== undefined && mark.at.start <= start;) {
+      open.push(mark);
+      next += 1;
+      mark = starting[next];
+    }
+    const top = open.reduce<(typeof drawn)[number] | null>(
+      (last, each) => (last === null || each.order > last.order ? each : last),
+      null,
+    );
+    return { start, end: points[index + 1] ?? start, mark: top?.mark ?? null };
+  });
 }
 
 /**
@@ -71,12 +101,18 @@ function within(range: TextRange | null, start: number): boolean {
 export function SpanText({ text, marks, highlight, onSelect, segment, testId }: SpanTextProps) {
   const ref = useRef<HTMLParagraphElement>(null);
   // Cut by string index; the marks themselves, and what a drag reports, stay in characters.
-  const drawn = marks.map((mark) => ({ mark, at: toIndexes(text, mark) }));
-  const highlighted = highlight === null ? null : toIndexes(text, highlight);
-  const points = cuts(text.length, [
-    ...drawn.map(({ at }) => at),
-    ...(highlighted === null ? [] : [highlighted]),
-  ]);
+  const ranges = highlight === null ? marks : [...marks, highlight];
+  const indexOf = indexesOf(
+    text,
+    ranges.flatMap(({ start, end }) => [start, end]),
+  );
+  const toIndexes = ({ start, end }: TextRange) => ({ start: indexOf(start), end: indexOf(end) });
+  const lit = highlight === null ? null : toIndexes(highlight);
+  const pieces = piecesOf(
+    text.length,
+    marks.map((mark) => ({ mark, at: toIndexes(mark) })),
+    lit === null ? [] : [lit.start, lit.end],
+  );
 
   const onMouseUp = () => {
     const container = ref.current;
@@ -100,21 +136,20 @@ export function SpanText({ text, marks, highlight, onSelect, segment, testId }: 
       onMouseUp={onMouseUp}
       className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground"
     >
-      {points.slice(0, -1).map((start, index) => {
-        const end = points[index + 1] ?? start;
+      {pieces.map(({ start, end, mark }) => {
         const piece = text.slice(start, end);
-        const mark = [...drawn].reverse().find(({ at }) => within(at, start))?.mark;
-        const lit = within(highlighted, start) ? highlight : null;
-        if (lit !== null) {
+        if (highlight !== null && lit !== null && lit.start <= start && start < lit.end) {
           return (
             <span
               key={start}
               data-testid={
-                lit.tone === "error" ? "sequence-span-selection-error" : "sequence-span-pending"
+                highlight.tone === "error"
+                  ? "sequence-span-selection-error"
+                  : "sequence-span-pending"
               }
               className={cn(
                 "rounded-sm",
-                lit.tone === "error"
+                highlight.tone === "error"
                   ? "border-b-2 border-error bg-error-bg text-error"
                   : "bg-ring/30",
               )}
@@ -123,7 +158,7 @@ export function SpanText({ text, marks, highlight, onSelect, segment, testId }: 
             </span>
           );
         }
-        if (mark === undefined) return <span key={start}>{piece}</span>;
+        if (mark === null) return <span key={start}>{piece}</span>;
         return (
           <span
             key={start}

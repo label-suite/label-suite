@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
-import { colorFor } from "./answer-settings";
 import type { ControlHeadingLevel } from "./control-heading";
 import { EntityParts } from "./entity-parts";
+import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
+import { SnapNote } from "./snap-note";
 import type { SourceItem } from "./source-text";
+import { SpanRejection } from "./span-rejection";
 import type { LabelledSpan } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
@@ -28,6 +30,15 @@ export interface EntityControlProps {
   notes?: ReactNode;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
+  /**
+   * Whether a selection that crosses an entity is refused. False also draws a
+   * short entity over a long one; absent, entities cross and the last is on top.
+   */
+  refuseOverlap?: boolean;
+  /** The page's own sentence for a selection that crosses marks. */
+  overlapMessage?: OverlapMessage;
+  /** Said under the text where the browser cannot find words; absent for nothing. */
+  snapNotice?: string;
 }
 
 /**
@@ -38,29 +49,25 @@ export interface EntityControlProps {
  * active type again turns it off. An item pair has two texts over one row of
  * types and one list.
  */
-export function EntityControl({
-  items,
-  labels,
-  entities,
-  onChange,
-  snap,
-  locale,
-  omitted,
-  notes,
-  headingLevel,
-}: EntityControlProps) {
-  const marking = useEntityMarks({ items, snap, locale, entities, onChange });
+export function EntityControl(props: EntityControlProps) {
+  const { items, labels, entities, snap, locale, headingLevel, refuseOverlap } = props;
+  const marking = useEntityMarks(props);
+  const drawn = drawnEntities(entities, labels, marking, refuseOverlap);
   return (
     <div className="flex flex-col gap-3">
       <SpanSources
         items={items}
-        marks={entities.map((entity) => ({ ...entity, color: colorFor(labels, entity.label) }))}
-        highlight={marking.pending === null ? null : { ...marking.pending, tone: "pending" }}
+        marks={drawn.marks}
+        highlight={drawn.highlight}
         onSelect={marking.onSelect}
-        omitted={omitted}
+        omitted={props.omitted}
         testId="sequence-source-text"
       />
-      {notes}
+      <SnapNote snap={snap} locale={locale}>
+        {props.snapNotice}
+      </SnapNote>
+      <SpanRejection refusal={marking.refusal} items={items} message={props.overlapMessage} />
+      {props.notes}
       <EntityParts
         items={items}
         labels={labels}

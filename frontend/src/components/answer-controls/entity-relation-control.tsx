@@ -4,15 +4,17 @@ import { useTranslation } from "react-i18next";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
-import { colorFor } from "./answer-settings";
 import { BypassRegion, type BypassTickState } from "./bypass-region";
 import { BypassChip, BypassRow } from "./bypass-tick";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { EntityParts } from "./entity-parts";
+import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
+import { SnapNote } from "./snap-note";
 import { type SourceItem, textAt } from "./source-text";
-import type { LabelledSpan } from "./span-rules";
+import { SpanRejection } from "./span-rejection";
+import type { LabelledSpan, SpanRange } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
 
@@ -58,6 +60,15 @@ export interface EntityRelationControlProps {
   headingLevel?: ControlHeadingLevel;
   /** Draws the frame and the rules between its parts; else its title is a block's own. */
   framed?: boolean;
+  /**
+   * Whether a selection that crosses an entity is refused. False also draws a
+   * short entity over a long one; absent, entities cross and the last is on top.
+   */
+  refuseOverlap?: boolean;
+  /** The page's own sentence for a selection that crosses marks. */
+  overlapMessage?: OverlapMessage;
+  /** Said under the text where the browser cannot find words; absent for nothing. */
+  snapNotice?: string;
 }
 
 /**
@@ -70,21 +81,28 @@ export interface EntityRelationControlProps {
 function UnifiedBody(props: EntityRelationControlProps) {
   const { items, labels, entities, onEntities, snap, locale, relation, headingLevel } = props;
   const { t } = useTranslation("answerControls");
-  const marking = useEntityMarks({ items, snap, locale, entities, onChange: onEntities });
+  const marking = useEntityMarks({ ...props, onChange: onEntities, selectsMarked: true });
+  const drawn = drawnEntities(entities, labels, marking, props.refuseOverlap);
   const [selection, setSelection] = useState<TextSlot | null>(null);
+  const onSelect = (range: SpanRange, again?: boolean) => {
+    const snapped = marking.onSelect(range, again);
+    if (snapped !== null) setSelection({ ...snapped, text: textAt(items, snapped) });
+    else if (again !== true) setSelection(null);
+  };
   return (
     <div className="flex flex-col gap-3">
       <SpanSources
         items={items}
-        marks={entities.map((item) => ({ ...item, color: colorFor(labels, item.label) }))}
-        highlight={marking.pending === null ? null : { ...marking.pending, tone: "pending" }}
-        onSelect={(range) => {
-          const snapped = marking.onSelect(range);
-          setSelection({ ...snapped, text: textAt(items, snapped) });
-        }}
+        marks={drawn.marks}
+        highlight={drawn.highlight}
+        onSelect={onSelect}
         omitted={props.omitted}
         testId="sequence-source-text"
       />
+      <SnapNote snap={snap} locale={locale}>
+        {props.snapNotice}
+      </SnapNote>
+      <SpanRejection refusal={marking.refusal} items={items} message={props.overlapMessage} />
       {props.notes}
       <EntityParts
         items={items}

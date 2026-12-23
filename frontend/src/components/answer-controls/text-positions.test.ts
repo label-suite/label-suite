@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { indexToPosition, positionToIndex, textLength } from "./text-positions";
+import { indexesOf, indexToPosition, positionToIndex, textLength } from "./text-positions";
 
 /** One text: its length, a range in characters, the same range in string indexes, the marked part. */
 const TEXTS: [string, string, number, [number, number], [number, number], string][] = [
@@ -44,5 +44,27 @@ describe("text positions", () => {
 
   it("is 0 everywhere in an empty text", () => {
     expect([textLength(""), positionToIndex("", 3), indexToPosition("", 3)]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("indexesOf", () => {
+  it("gives what positionToIndex gives for any places, in one pass", () => {
+    // A fixed linear congruential sequence, so that a failure can be repeated.
+    let seed = 778;
+    const random = (limit: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % limit;
+    };
+    const parts = ["a", "字", "\u{1F600}", "\u{1F44D}\u{1F3FD}", "\uD83D", "\uDE00", "\n"];
+    for (let round = 0; round < 200; round += 1) {
+      const text = Array.from({ length: random(30) }, () => parts[random(parts.length)]).join("");
+      const places = Array.from({ length: random(20) }, () => random(50) - 8);
+
+      const at = indexesOf(text, places);
+
+      expect(places.map((place) => at(place))).toEqual(
+        places.map((place) => positionToIndex(text, place)),
+      );
+    }
   });
 });

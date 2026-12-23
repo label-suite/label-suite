@@ -33,3 +33,33 @@ export function indexToPosition(text: string, index: number): number {
   }
   return position;
 }
+
+/**
+ * {@link positionToIndex} for many places of one text: it walks the text once,
+ * where one walk for each place takes seconds for thousands of marks in a long
+ * text. The function given back answers for the `positions` handed in.
+ */
+export function indexesOf(
+  text: string,
+  positions: readonly number[],
+): (position: number) => number {
+  const sorted = [...new Set(positions)].sort((a, b) => a - b);
+  const indexes = new Map<number, number>();
+  let next = 0;
+  let passed = 0;
+  let index = 0;
+  const reach = () => {
+    for (let place = sorted[next]; place !== undefined && place <= passed; place = sorted[next]) {
+      indexes.set(place, index);
+      next += 1;
+    }
+  };
+  for (const character of text) {
+    if (next >= sorted.length) break;
+    reach();
+    index += character.length;
+    passed += 1;
+  }
+  reach();
+  return (position) => indexes.get(position) ?? text.length;
+}

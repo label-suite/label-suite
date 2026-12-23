@@ -13,6 +13,11 @@ import { indexToPosition, positionToIndex } from "./text-positions";
 /** The `snap_unit` values; anything else snaps like `character`. */
 export type SnapUnit = "character" | "word";
 
+/** True when the browser can find the words of `locale`; else a drag lands where it was released. */
+export function canFindWords(locale: string): boolean {
+  return wordSegments("", locale) !== null;
+}
+
 function wordSegments(text: string, locale: string): { index: number; length: number }[] | null {
   const Segmenter: unknown = typeof Intl === "undefined" ? undefined : Intl.Segmenter;
   if (typeof Segmenter !== "function") return null;

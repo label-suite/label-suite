@@ -1,52 +1,17 @@
-import type { TFunction } from "i18next";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { colorFor } from "./answer-settings";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { MarkedSpanList } from "./marked-span-list";
-import { snapSelection } from "./snap-selection";
-import { nameOf, type SourceItem, textAt, textOf } from "./source-text";
+import { drawnMarks, type OverlapMessage } from "./overlap-refusal";
+import { SnapNote } from "./snap-note";
+import { nameOf, type SourceItem, textsAt } from "./source-text";
 import { SpanRejection } from "./span-rejection";
-import { blockingSpans, type LabelledSpan, type SpanRange } from "./span-rules";
-import { SpanSources, type SourceHighlight, type SourceMark } from "./span-sources";
+import type { LabelledSpan } from "./span-rules";
+import { SpanSources } from "./span-sources";
 import { TypeChips } from "./type-chips";
-
-/** The selection waiting for a type, and the marks in its way. */
-interface Pending extends SpanRange {
-  /** Indexes of the marks it overlaps; refused when not empty. */
-  blocking: number[];
-}
-
-/** True when every mark in the way contains the selection: the mark is outlined instead. */
-function isInside(pending: Pending | null, marks: readonly LabelledSpan[]): boolean {
-  if (pending === null || pending.blocking.length === 0) return false;
-  return pending.blocking.every((index) => {
-    const mark = marks[index];
-    return mark !== undefined && mark.start <= pending.start && pending.end <= mark.end;
-  });
-}
-
-/** The refusal naming the marks in the way; null when nothing is refused. */
-function refusalOf(
-  pending: Pending | null,
-  marks: readonly LabelledSpan[],
-  items: readonly SourceItem[],
-  t: TFunction<"answerControls">,
-): string | null {
-  if (pending === null || pending.blocking.length === 0) return null;
-  const list = pending.blocking.flatMap((index) => {
-    const mark = marks[index];
-    if (mark === undefined) return [];
-    return [
-      t("overlapItem", {
-        label: mark.label,
-        text: textAt(items, mark),
-      }),
-    ];
-  });
-  return t("overlap", { list: list.join("、") });
-}
+import { useSequenceMarks } from "./use-sequence-marks";
 
 /** Props of {@link SequenceControl}. */
 export interface SequenceControlProps {
@@ -68,32 +33,10 @@ export interface SequenceControlProps {
   notes?: ReactNode;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
-}
-
-/** The selection waiting for a type, over marks the caller owns. */
-function useSequenceMarks({
-  items,
-  marks,
-  onChange,
-  snap,
-  locale,
-}: Pick<SequenceControlProps, "items" | "marks" | "onChange" | "snap" | "locale">) {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const onSelect = (range: SpanRange) => {
-    const snapped = snapSelection(textOf(items, range.segment), range, snap, locale);
-    setPending({ ...snapped, blocking: blockingSpans(marks, snapped) });
-  };
-  const onType = (label: string) => {
-    if (pending === null || pending.blocking.length > 0) return;
-    const { segment, start, end } = pending;
-    onChange([...marks, { segment, start, end, label }]);
-    setPending(null);
-  };
-  const onDelete = (index: number) => {
-    onChange(marks.filter((_, i) => i !== index));
-    setPending(null);
-  };
-  return { pending, onSelect, onType, onDelete };
+  /** The page's own sentence for a selection that crosses marks. */
+  overlapMessage?: OverlapMessage;
+  /** Said under the text where the browser cannot find words; absent for nothing. */
+  snapNotice?: string;
 }
 
 /**
@@ -109,17 +52,9 @@ function useSequenceMarks({
 export function SequenceControl(props: SequenceControlProps) {
   const { items, labels, marks, omitted, notes, headingLevel = 5 } = props;
   const { t } = useTranslation("answerControls");
-  const { pending, onSelect, onType, onDelete } = useSequenceMarks(props);
-  const inside = isInside(pending, marks);
-  const textMarks: SourceMark[] = marks.map((mark, index) => ({
-    ...mark,
-    color: colorFor(labels, mark.label),
-    outlined: inside && pending !== null && pending.blocking.includes(index),
-  }));
-  const highlight: SourceHighlight | null =
-    pending === null || inside
-      ? null
-      : { ...pending, tone: pending.blocking.length > 0 ? "error" : "pending" };
+  const texts = textsAt(items, marks);
+  const marking = useSequenceMarks(props);
+  const drawn = drawnMarks(marks, labels, marking.pending, marking.refusal);
 
   return (
     <div className="flex flex-col gap-3">
@@ -130,32 +65,35 @@ export function SequenceControl(props: SequenceControlProps) {
         <SpanSources
           omitted={omitted}
           items={items}
-          marks={textMarks}
-          highlight={highlight}
-          onSelect={onSelect}
+          marks={drawn.marks}
+          highlight={drawn.highlight}
+          onSelect={marking.onSelect}
           testId="sequence-source-text"
         />
       </div>
-      <SpanRejection message={refusalOf(pending, marks, items, t)} />
+      <SnapNote snap={props.snap} locale={props.locale}>
+        {props.snapNotice}
+      </SnapNote>
+      <SpanRejection refusal={marking.refusal} items={items} message={props.overlapMessage} />
       {notes}
       <TypeChips
         headingLevel={headingLevel}
         title={t("labelTypes")}
         labels={labels}
         pressed={() => false}
-        onPress={onType}
+        onPress={marking.onType}
         testId="sequence-label-option"
       />
       <MarkedSpanList
         headingLevel={headingLevel}
         title={t("markedSpans")}
-        spans={marks.map((mark) => ({
+        spans={marks.map((mark, index) => ({
           ...mark,
-          text: textAt(items, mark),
+          text: texts[index] ?? "",
           itemName: nameOf(items, mark.segment),
           color: colorFor(labels, mark.label),
         }))}
-        onDelete={onDelete}
+        onDelete={marking.onDelete}
       />
     </div>
   );
