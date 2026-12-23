@@ -28,7 +28,7 @@ change `annotator-list-view`（issue #1338）的畫面設計：標記員的清�
 
 網址沒有新的參數。`status`、`q` 本來就在，差別是 `q` 現在真的會篩選：
 
-- `q` 最多 200 個字（Unicode 碼位）。網址帶更長的，留前 200 個並整理網址，不新增瀏覽紀錄
+- `q` 最多 200 個字（Unicode 碼位）。網址帶更長的就**當作沒有搜尋**（S224）：搜尋框是空的、列出全部，也不送給平台；網址拿掉 `q`，不新增瀏覽紀錄，其他條件不變
 - 篩選與搜尋都用取代的方式改網址，所以「上一頁」不會一個字一個字退；兩者一改就回第 1 頁，每頁筆數不變
 - 進工作區的連結帶著四個條件，由 `annotation-address.ts` 組，不必改
 
@@ -70,7 +70,7 @@ StatusPill                        status-pill.md：新建，放 UI/status-pill.t
 | `frontend/src/lib/use-search-text.ts`                           | 新建。搜尋框的字：停 0.3 秒才套用、最多 200 個字、選字途中不套用、網址從外面變了就跟著變。任務列表與帳號列表各有一份幾乎相同的，這是第三個使用者，三頁改用同一份；那兩頁的行為只多了「選字途中不套用」 |
 | `AL/use-annotation-list-params.ts`                              | 改。加狀態、搜尋與清除；`clearFilters` 從 `use-annotation-list.ts` 移來，兩顆「清除篩選」用同一個                                                                                                      |
 | `AL/use-annotation-list.ts`                                     | 改。把 `q` 與時區送出去；見[§畫面狀態](#畫面狀態)                                                                                                                                                      |
-| `frontend/src/lib/annotation-address.ts`                        | 改。`q` 取前 200 個字；匯出三個狀態的清單，篩選的選項由它產生                                                                                                                                          |
+| `frontend/src/lib/annotation-address.ts`                        | 改。`q` 超過 200 個字就當作沒有；匯出三個狀態的清單，篩選的選項由它產生                                                                                                                                |
 | `frontend/src/features/annotation/history-actions.ts`           | 新建，純函式。動作的名稱與徽章色調，**只有一份**。工作區的「操作紀錄」（#781）與審核員的清單（#776）也讀它                                                                                             |
 | `features/task-management/task-new/field-preview/list-title.ts` | 改。對話串的標題預覽補「〈發言者〉：」（03-02-S271），版面不變                                                                                                                                         |
 
@@ -78,7 +78,7 @@ StatusPill                        status-pill.md：新建，放 UI/status-pill.t
 
 - 任務列表：`task-list/use-task-list-params.test.tsx`（停 300 毫秒才寫網址、只有空白不算、清除後保留每頁筆數、頁次修正時不帶還沒套用的字）、`task-list-toolbar.test.tsx`
 - 帳號列表：`user-management/use-user-list-params.test.tsx`（06-01-S11、S12、S13、S15：等待中的字隨篩選或每頁筆數一起套用、清除）、`user-list.test.tsx`
-- 新的 `lib/use-search-text.test.ts` 另外驗選字途中不套用、200 個字、網址從外面變了；選字這一項在三頁各驗一次
+- 新的 `lib/use-search-text.test.ts` 另外驗選字途中不套用、200 個字（框裡打不進第 201 個字；網址帶 201 個字時框是空的）、網址從外面變了；選字這一項在三頁各驗一次
 
 `StatusPill` 在這一單抽出來，是因為同一個外形有了第二個使用者。畫面依設定顯示，沒有任務、輸出類型或欄位的名稱。
 
