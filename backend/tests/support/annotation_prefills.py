@@ -94,7 +94,8 @@ async def prefilled(
     given = [each for each in files if isinstance(each, SourceFile)]
     whole = given or [records_file([each for each in files if isinstance(each, Mapping)])]
     mine = await add_workspace(client, db, whole, email=email, outputs=tuple(outputs))
-    await set_config(db, mine.task.id, field_role_map=dict(roles), **config)
+    settings = {"field_role_map": dict(roles), "field_order": list(roles), **config}
+    await set_config(db, mine.task.id, **settings)
     await add_trial_round(db, mine.task.id, holders=[mine.member] * len(mine.task.items))
     return mine
 
