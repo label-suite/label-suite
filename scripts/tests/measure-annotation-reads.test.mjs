@@ -13,6 +13,11 @@ import { fileURLToPath } from "node:url";
 
 import { CASES, LIMITS, STATES, judge, report } from "../measure-annotation-reads.mjs";
 
+/** The amounts of data the loader knows, as Python writes them. */
+const AMOUNTS = readFileSync(
+  new URL("../../backend/tests/support/volume_cases.py", import.meta.url),
+  "utf8",
+);
 const SCRIPT = fileURLToPath(new URL("../measure-annotation-reads.mjs", import.meta.url));
 
 /** Measurements that keep every limit; `change` may break one. */
@@ -184,12 +189,8 @@ describe("judge", () => {
 
 describe("the cases", () => {
   test("each amount of data is one the loader knows", () => {
-    const loader = readFileSync(
-      new URL("../../backend/tests/support/annotation_volume.py", import.meta.url),
-      "utf8",
-    );
     for (const name of Object.keys(CASES))
-      assert.match(loader, new RegExp(`^    "${name}": Case`, "m"));
+      assert.match(AMOUNTS, new RegExp(`^    "${name}": Case`, "m"));
   });
 
   test("both ends of the list are read, with and without a filter", () => {
@@ -208,15 +209,11 @@ describe("the cases", () => {
 
 describe("the cases of the workspace", () => {
   test("the annotator has 2,000 items in runs of 200,000 and 600,000 assignments", () => {
-    const loader = readFileSync(
-      new URL("../../backend/tests/support/annotation_volume.py", import.meta.url),
-      "utf8",
-    );
     assert.match(
-      loader,
+      AMOUNTS,
       /"own-official": Case\(tasks=1, items=200_000, per_item=1, official=True, mine=2_000\)/,
     );
-    assert.match(loader, /"own-trial": Case\(tasks=1, items=200_000, per_item=3, mine=2_000\)/);
+    assert.match(AMOUNTS, /"own-trial": Case\(tasks=1, items=200_000, per_item=3, mine=2_000\)/);
     for (const name of ["own-official", "own-trial"])
       for (const [state, submitted] of [
         ["new", 0],
@@ -228,6 +225,19 @@ describe("the cases of the workspace", () => {
         assert.equal(reads["first page"].total, 2_000);
         assert.equal(reads.question.total, undefined);
       }
+  });
+
+  test("the largest prefill is one item among 10 and one among 200,000", () => {
+    for (const [name, items] of [
+      ["prefill-small", "10"],
+      ["prefill", "200_000"],
+    ]) {
+      const amount = `"${name}": Case(tasks=1, items=${items}, per_item=1, prefilled=True)`;
+      assert.ok(AMOUNTS.includes(amount), amount);
+      const [large, empty] = CASES[name]("worked").map(({ url }) => url(["T", "A", "B", "C"]));
+      assert.ok(large.endsWith("/annotation-workspace-items/A?runType=dry_run"), large);
+      assert.ok(empty.endsWith("/annotation-workspace-items/B?runType=dry_run"), empty);
+    }
   });
 
   test("each of the three reads is asked for, at both ends of the left column", () => {
