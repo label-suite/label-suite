@@ -19,6 +19,12 @@ export interface ScoreControlProps {
   values: readonly (number | null)[];
   /** The score of the dimension at `index` was changed. */
   onChange: (index: number, value: number) => void;
+  /** Said beside a dimension without a score, 「尚未評分」; absent for nothing. */
+  unscored?: string;
+  /** The scores are not to be given: a dash for each and empty number boxes. */
+  cleared?: boolean;
+  /** What is wrong with the score each dimension came with; null for nothing. */
+  errors?: readonly (string | null)[];
 }
 
 /**
@@ -26,7 +32,14 @@ export interface ScoreControlProps {
  * name after a dot in its data colour, then the slider row. Colour only helps:
  * names, values and bounds are all text.
  */
-export function ScoreControl({ dimensions, values, onChange }: ScoreControlProps) {
+export function ScoreControl({
+  dimensions,
+  values,
+  onChange,
+  unscored,
+  cleared,
+  errors = [],
+}: ScoreControlProps) {
   return (
     <div data-testid="multi-dim-control" className="flex flex-col gap-(--space-md)">
       {dimensions.map((dimension, index) => {
@@ -47,6 +60,9 @@ export function ScoreControl({ dimensions, values, onChange }: ScoreControlProps
                 {...range}
                 color={regressionColor(index)}
                 value={values[index] ?? null}
+                unscored={unscored}
+                cleared={cleared}
+                error={errors[index]}
                 onChange={(value) => {
                   onChange(index, value);
                 }}
