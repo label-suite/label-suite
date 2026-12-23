@@ -23,6 +23,7 @@ import {
   signedInPerson,
 } from "../shared/annotation-list-page.ts";
 import { member } from "../shared/task-list-page.ts";
+import { submitWork } from "../shared/trial-rounds.ts";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, member("標記清單版面負責人"));
@@ -35,30 +36,34 @@ async function scrollsSideways(page: Page): Promise<boolean> {
   );
 }
 
-test("[04-01-S33] 窄螢幕不撐高: at 375 the first row is as tall as the others and no row sinks", async ({
+test("[04-01-S33] 窄螢幕不撐高: at 375 every row is as tall as the others, with a completion time or without, and no first row sinks", async ({
   browser,
   page,
 }) => {
   const { team, task } = await publishedTask(page, 8);
+  submitWork(task.id, 2, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
+  submitWork(task.id, 1, { member: team.annotators[0]!, status: "draft" });
   const person = await signedInPerson(browser, team.annotators[0]!, PHONE);
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 
   const rows = listTable(person.page).locator("tbody tr");
   await expect(rows).toHaveCount(8);
-  const boxes = await rows.evaluateAll((all) =>
-    all.map((row) => {
-      const cell = row.querySelector("td");
-      const top =
-        cell === null ? 0 : cell.getBoundingClientRect().top - row.getBoundingClientRect().top;
-      return { height: row.getBoundingClientRect().height, top };
+  const heights = await rows.evaluateAll((all) =>
+    all.map((row) => row.getBoundingClientRect().height),
+  );
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+  // What the first row's cells hold starts within a line of each other.
+  const tops = await rows.first().evaluate((row) =>
+    [...row.querySelectorAll("td")].map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getBoundingClientRect().top - row.getBoundingClientRect().top;
     }),
   );
-  const first = boxes[0];
-  const second = boxes[1];
-  if (first === undefined || second === undefined) throw new Error("the list has rows");
-  expect(Math.abs(first.height - second.height)).toBeLessThanOrEqual(2);
-  expect(first.top).toBeLessThanOrEqual(2);
+  expect(tops).toHaveLength(4);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(8);
+  expect(await scrollsSideways(person.page)).toBe(false);
 });
 
 for (const [name, size] of [

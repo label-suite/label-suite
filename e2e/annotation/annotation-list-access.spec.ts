@@ -110,20 +110,22 @@ test("[04-01-S59] 身分缺值當成登入者本人: another annotator's identit
   browser,
   page,
 }) => {
-  const { team, task } = await publishedTask(page);
+  // Three annotators and two slots an item: nobody holds every item, so two shares differ.
+  const { team, task } = await publishedTask(page, 10, {}, { annotators: 3 });
   const [mine, other] = [team.annotators[0]!, team.annotators[1]!];
   const person = await signedInPerson(browser, mine);
+  const second = await signedInPerson(browser, other);
   const own = await readItems(person.page, { taskId: task.id });
+  const theirs = await readItems(second.page, { taskId: task.id });
+  const shown = own.items.map((item) => item.sampleId);
+  expect(theirs.items.map((item) => item.sampleId)).not.toEqual(shown);
 
   await openAnnotationList(
     person.page,
     listAddress({ taskId: task.id, more: `&annotator_id=${other.id}` }),
   );
 
-  await expect(listTable(person.page).getByRole("row")).toHaveCount(own.items.length + 1);
-  for (const item of own.items) {
-    await expect(listTable(person.page).getByText(item.sampleId, { exact: true })).toBeVisible();
-  }
+  await expect(listTable(person.page).locator("tbody tr td:first-child")).toHaveText(shown);
 });
 
 test("[04-01-S209] 從沒發布過的草稿顯示找不到: the same screen as a task that does not exist", async ({
