@@ -76,6 +76,7 @@ def build_config_payload(
     thread_field_map: Mapping[str, str | None] | None,
     row_source: Sequence[str | int],
     dataset_record_count: int,
+    field_order: Sequence[str] | None,
     config_file_name: str | None = None,
 ) -> dict[str, Any]:
     """Return one configuration version in the shape of ``config_payload``.
@@ -91,34 +92,47 @@ def build_config_payload(
         thread_field_map: The thread columns with snake_case keys, or ``None``.
         row_source: The path to the records inside the dataset file.
         dataset_record_count: The declared record count.
+        field_order: The columns in the order to store; those without a role are left out, and
+            a column with one that it lacks comes last. ``None`` stores no order, for a
+            configuration that never had one.
         config_file_name: The uploaded configuration file's name; written only when given.
 
     Returns:
         ``categories``, ``input_type``, ``item_names`` (only when ``config`` has them),
         ``outputs`` (keys in order), ``output_configs`` (fragment by key),
         ``field_role_map``, ``list_title``, ``thread_field_map``, ``row_source``,
-        ``dataset_record_count`` and, when given, ``config_file_name``. A deep copy: no
+        ``dataset_record_count`` and, when given, ``config_file_name`` and ``field_order``:
+        exactly the keys of ``field_role_map``, as a list because an object loses its order in
+        PostgreSQL's ``jsonb``. A deep copy: no
         argument is changed or shared.
     """
     outputs: list[Mapping[str, Any]] = list(config["outputs"])
+    used = {name: role for name, role in field_roles.items() if role != "unused"}
     stored: dict[str, Any] = {"categories": list(categories), "input_type": input_type}
     if "item_names" in config:
         stored["item_names"] = list(config["item_names"])
     stored.update(
         outputs=[str(item["type"]) for item in outputs],
         output_configs={str(item["type"]): item["config"] for item in outputs},
-        field_role_map={name: role for name, role in field_roles.items() if role != "unused"},
+        field_role_map=used,
         list_title=list_title,
         thread_field_map=None if thread_field_map is None else dict(thread_field_map),
         row_source=list(row_source),
         dataset_record_count=dataset_record_count,
     )
+    if field_order is not None:
+        ordered = [name for name in field_order if name in used]
+        stored["field_order"] = [*ordered, *(name for name in used if name not in ordered)]
     if config_file_name is not None:
         stored["config_file_name"] = config_file_name
     return copy.deepcopy(stored)
 
 
-def config_payload_of(fields: TaskCreateFields, record_count: int | None = None) -> dict[str, Any]:
+def config_payload_of(
+    fields: TaskCreateFields,
+    record_count: int | None = None,
+    field_order: Sequence[str] | None = None,
+) -> dict[str, Any]:
     """Return the first configuration version of a request that passed the checks.
 
     Args:
@@ -126,6 +140,8 @@ def config_payload_of(fields: TaskCreateFields, record_count: int | None = None)
             an ``outputs`` list of ``{"type", "config"}`` objects.
         record_count: The platform's own count of the dataset's records, or ``None`` to
             store the declared one.
+        field_order: The public columns of the dataset in its files' order, or ``None`` without
+            a dataset: then the order in which the request names them is all there is.
 
     Returns:
         What ``build_config_payload`` returns for the request, without a configuration
@@ -142,6 +158,7 @@ def config_payload_of(fields: TaskCreateFields, record_count: int | None = None)
         dataset_record_count=(
             fields.dataset_record_count if record_count is None else record_count
         ),
+        field_order=list(fields.field_roles) if field_order is None else field_order,
     )
 
 

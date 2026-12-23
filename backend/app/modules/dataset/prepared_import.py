@@ -95,6 +95,11 @@ class PreparedImport:
         """How many records all files hold: the platform's own count."""
         return sum(file.item_count for file in self.files)
 
+    @property
+    def public_columns(self) -> tuple[str, ...]:
+        """The public columns in the order declared for the first file with records."""
+        return next((f.plan.classification.public for f in self.files if f.item_count), ())
+
     def __enter__(self) -> Self:
         """Return the import itself."""
         return self

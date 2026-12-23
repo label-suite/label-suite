@@ -51,6 +51,7 @@ class NewTask:
         digest: What recognises a replay.
         fields: The validated ``payload``.
         record_count: The platform's own count, or ``None`` to keep the declared one.
+        field_order: The dataset's public columns in order, or ``None`` without a dataset.
         now: The one time of the whole creation.
         ids: The new identifiers.
     """
@@ -60,6 +61,7 @@ class NewTask:
     digest: str = field(repr=False)
     fields: TaskCreateFields = field(repr=False)
     record_count: int | None
+    field_order: tuple[str, ...] | None = field(repr=False)
     now: datetime
     ids: TaskIds = field(default_factory=TaskIds)
 
@@ -76,7 +78,7 @@ def task_rows(
         stored: The stored attachments by group.
         replay_window: How long the replay record is good for.
     """
-    payload = config_payload_of(new.fields, new.record_count)
+    payload = config_payload_of(new.fields, new.record_count, new.field_order)
     guideline = {
         "annotator_guideline_text": new.fields.annotator_guideline_text,
         "annotator_guideline_assets": guideline_assets_of(stored["annotatorAttachments"]),

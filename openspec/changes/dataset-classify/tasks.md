@@ -68,6 +68,18 @@
 - **測試資料**：都是編造的，帶 `CANARY-` 記號；不從真實資料複製
 - 每個群組結束時分支要是綠的：該組列的測試與檢查都過才提交，中間的 task 可以不單獨提交；程式的註解與識別字是英文
 
+### 給第 6、7 組的說明
+
+第 5 組做完時留下的，接手前先讀：
+
+- **接線**：`ClassificationState` 放在草稿的 store；檔案用 `classificationFile()` 由摘要產生；`checkClassification()` 只算一次，同一份結果給 `DatasetClassification` 與「下一步」的判斷；頁首的字用 `useClassificationText("wizard").banner(check)`
+- **背景工作**：`uncheckedSplits()` 列出的每一欄各排一個 `splitCheck`，再依序呼叫 `startSplitCheck`、`finishSplitCheck`；「看內容」是帶 `column` 的 `preview`
+- **store 要呼叫的**：移除檔案 `dropFile`、換資料列來源 `clearForNewSource`、清單標題退回自動 `noteRevertedTitle`（先用 `isProtected` 判斷）
+- **行數**：`task-new-draft-store.ts` 已接近 300 行的上限，要加東西就先拆檔
+- **`UploadWaitNote`**：狀態元素一直存在，放進有間距的 flex 容器時，沒有字也會多出一格間距
+- **待確認**：第一步會留下「目前資料列來源下沒有紀錄」的檔案，契約對這種檔案列的是 `record_source_missing`；6.2 或 7.1 要先決定怎麼擋
+- **2.7**：`createConfiguredTask` 改成自己帶資料集之後，後面的 `addDataset` 要一起拿掉，工具會拒絕第二個資料集；`[03-03-S93]` 目前同時標在 8.1 的測試與 `task-settings.spec.ts`，由 2.7 拿掉後者
+
 ## 1. 併入與核對
 
 - [x] 1.1 確認 #1146、#1199 都已合併並封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `trial-rounds` 與 `dataset-import`；`cd backend && uv run alembic heads` 只有一個；「後端檢查」「前端檢查」通過 [@backend-developer]
@@ -83,13 +95,14 @@
   - 證據：`test_task_dataset_authz.py`（15 則）先紅後綠；它與 `test_dataset_leak_scan.py`、CORS、契約檔兩輪都是 222 則通過、0 skipped；契約只多四個端點，沒有改到既有的
 - [x] 2.2 `TK/schemas/detail.py`、`TK/service/detail.py`：`viewer` 多 `canViewDataset`、`canReplaceDataset`。先改 `BT/integration/task/test_task_detail.py`：spec task-detail「資料集的兩個布林」與既有情境的新形狀。驗證：該檔與 `test_task_detail_isolation.py` 兩輪通過 [@backend-developer]
   - 證據：`test_task_detail.py`、`test_task_detail_isolation.py`、`test_task_detail_service.py` 兩輪各 21 則通過
-- [ ] 2.3 清單標題與欄位的順序（D16，sd §沒有動到檔案的儲存、§欄位的順序）。 [@backend-developer]
+- [x] 2.3 清單標題與欄位的順序（D16，sd §沒有動到檔案的儲存、§欄位的順序）。 [@backend-developer]
   - `TK/service/settings_update.py`、`TK/schemas/settings.py`：`listTitle` 變成必填並一起存；清單標題三條路改用同一個函式（建立任務也是）
   - 寫 `field_order[]`：`build_config_payload` 多必填的 `field_order`；建立任務（`TK/service/task_create.py`、`task_create_payload.py`、`task_create_rows.py`）取 `DS/prepared_import.py` 新的 `PreparedImport.public_columns`；儲存基本資料先沿用存著的順序，4.2 才改成取自資料集；儲存標記設定原樣帶過去，原本沒有就不加。不帶資料集的建立在 10.1 關掉之前，照送來的鍵的順序
   - 讀：`StoredSettings.field_roles` 依它排，沒有這個鍵的舊設定照物件的順序；`TK/service/settings.py`、`TK/schemas/settings.py` 的回應多 `fieldOrder`
   - 先改 `BT/integration/task/test_task_basic_info_update.py`、`test_task_basic_info_impact.py`、`test_task_settings_read.py`、`test_task_label_config_update.py`、`BT/unit/task/test_task_settings_rules.py`、`test_task_create_rules.py`，新增失敗的 `BT/integration/task/test_task_field_order.py`：spec task-settings「清單標題和用途一起存」「沒有更新的舊畫面送出」「欄位的順序照來源檔」「沒有存過順序的舊設定」的讀取那一半、task-creation「沒有用途的欄位當清單標題」。欄位名稱用 `"2"`、`"1"`，以及依長度重排會對調的兩個名稱
   - `BT/support/task_settings.py` 與 `BT/support/leak_calls.py` 的基本資料兩個請求補 `listTitle`
   - 驗證：以上與 `test_dataset_leak_scan.py` 兩輪通過
+  - 證據：新增的 `test_task_field_order.py` 先紅後綠；列出的檔案與 `test_dataset_leak_scan.py` 兩輪通過（PostgreSQL 200 則、0 skipped）；三條路共用 `check_list_title`
 - [ ] 2.4 「重新產生契約」。驗證：`cd backend && uv run pytest tests/integration/test_exported_document.py tests/unit/test_openapi.py tests/unit/test_openapi_tags.py`；四個 operationId 與 `getTaskSettingsDetail` 的 `fieldOrder` 和 `api-contract.md` 相同；「後端檢查」通過 [@backend-developer]
 - [ ] 2.5 前端接上新的必填欄位：`TD/settings/basic-info/basic-info-form.ts` 先把讀到的 `listTitle` 原樣送回；`TD/settings/settings-fixtures.test-helper.ts`、`TD/task-detail-fixtures.test-helper.ts` 補兩個布林與 `fieldOrder`；`TD/settings/basic-info/field-role-list.tsx` 照 `fieldOrder` 列出，不照 `fieldRoles` 的鍵；`e2e/shared/task-settings.ts` 的儲存與試算補 `listTitle`。先改 `basic-info-form.test.ts`：送出的內容有 `listTitle`；`field-role-list.test.tsx`：欄位 `"2"`、`"1"` 依這個順序列出。驗證：「前端檢查」；`pnpm --filter e2e exec playwright test task-management/task-settings-edit public-entry/task-settings-request-size` 通過 [@frontend-developer]
 - [ ] 2.6 後端測試的任務一律帶小的資料集（D11）：`BT/support/` 的 `task_settings.py`、`task_create.py`、`task_list.py` 改用 #1199 已有的 `BT/support/task_create_dataset.py` 的 `send_dataset` 與 `BT/factories/datasets.py`，不另寫一份；沒有資料集的草稿由 `BT/factories/tasks.py` 另外準備，只給驗舊草稿的測試用。驗「舊表單照常建立」的既有測試留著，改成在測試裡自己寫不帶資料集的請求，10.1 才刪。先寫失敗的 `BT/unit/task/test_task_support_defaults.py`：預設準備出來的任務有綁定的版本，另一個沒有。驗證：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪通過 [@backend-developer]
@@ -120,13 +133,16 @@
 
 ## 5. 欄位分類的元件
 
-- [ ] 5.1 修 `TN/dataset/record-views.ts` 的 `turnShape`：子欄位叫 `constructor`、`toString` 之類，而某一則沒有它時，會讀到物件內建的東西。3.1 的案例還沒併進來時，先在 `record-views.test.ts` 寫同樣內容的失敗測試；之後讓 `reading-cases.test.ts` 也比對型別、缺值與形狀。驗證：`pnpm --filter frontend test record-views reading-cases field-profile` 通過 [@frontend-developer]
+- [x] 5.1 修 `TN/dataset/record-views.ts` 的 `turnShape`：子欄位叫 `constructor`、`toString` 之類，而某一則沒有它時，會讀到物件內建的東西。3.1 的案例還沒併進來時，先在 `record-views.test.ts` 寫同樣內容的失敗測試；之後讓 `reading-cases.test.ts` 也比對型別、缺值與形狀。驗證：`pnpm --filter frontend test record-views reading-cases field-profile` 通過 [@frontend-developer]
+  - 證據：`record-views.test.ts`、`reading-cases.test.ts`、`field-profile.test.ts` 共 123 則通過。**還剩**：3.1 的案例提交後，`reading-cases.test.ts` 再接上型別與形狀的比對
 - [x] 5.2 新增 `DC/classification-state.ts`（分類、審查與改變它們的動作）與 `DC/classification-problems.ts`（還缺什麼、第一個問題，D9），都是純函式。先寫失敗的同名 `.test.ts`：`[03-02-S231]`、`[03-02-S235]`、`[03-02-S236]`、`[03-02-S237]`、`[03-02-S238]`、`[03-02-S243]`、`[03-02-S244]`、`[03-02-S247]` 到 `[03-02-S250]`、`[03-02-S256]`、`[03-02-S260]` 與「用途重設不影響分類」。驗證：兩個測試檔通過 [@frontend-developer]
   - 證據：`classification-state.test.ts` 16 則、`classification-problems.test.ts` 18 則、`classification-files.test.ts` 1 則通過，13 個編號都在標題開頭
 - [x] 5.3 讀檔的背景程式加「檢查切分的值」與「有沒有測試」：`TN/dataset/dataset-worker.ts`、`worker-messages.ts`、`dataset-worker-client.ts`，新增 `TN/dataset/split-check.ts`。先寫失敗的 `split-check.test.ts`：六個寫法、缺值、`Train`、第 50 筆不合法、不是物件的紀錄略過；取消與過時的結果不採用。驗證：該檔與 `worker-messages.test.ts`、`dataset-worker-client.test.ts` 通過 [@frontend-developer]
   - 證據：`split-check.test.ts` 7 則、`worker-messages.test.ts`、`dataset-worker-client.test.ts` 通過；`task-new/dataset` 共 302 則。背景程式的單檔預覽另多「只看一欄」，給 5.4 的「看內容」用
-- [ ] 5.4 新增 `DC/` 的 `classification-file-buttons.tsx`、`classification-summary.tsx`、`classification-table.tsx`、`column-content-dialog.tsx`、`apply-classification-dialog.tsx`，字照 ui §文案，中英文都進 `taskNew.json`。先寫失敗的同名 `.test.tsx`：`[03-02-S234]`、`[03-02-S239]`、`[03-02-S240]`、`[03-02-S241]`、`[03-02-S246]`、`[03-02-S257]`、`[03-02-S258]`、`[03-02-S269]`、只有一個檔案時沒有套用、鍵盤與播報、1,000 欄。驗證：五個測試檔與 `colour-literals.test.ts` 通過 [@frontend-developer]
-- [ ] 5.5 新增 `DC/privacy-review-form.tsx`、`dataset-classification.tsx`、`upload-wait-note.tsx`；證明文件沿用 `TN/guidelines/guideline-file-row.tsx` 與既有的附件檢查。先寫失敗的同名 `.test.tsx`：`[03-02-S242]`、`[03-02-S259]`、`[03-02-S261]`、`[03-02-S270]`、虛構的輸出類型。驗證：三個測試檔、「前端檢查」通過 [@frontend-developer]
+- [x] 5.4 新增 `DC/` 的 `classification-file-buttons.tsx`、`classification-summary.tsx`、`classification-rows.tsx`、`column-content-dialog.tsx`、`apply-classification-dialog.tsx`，字照 ui §文案，中英文都進 `taskNew.json`。先寫失敗的同名 `.test.tsx`：`[03-02-S234]`、`[03-02-S239]`、`[03-02-S240]`、`[03-02-S241]`、`[03-02-S246]`、`[03-02-S257]`、`[03-02-S258]`、`[03-02-S269]`、只有一個檔案時沒有套用、鍵盤與播報、1,000 欄。驗證：五個測試檔與 `colour-literals.test.ts` 通過 [@frontend-developer]
+  - 證據：五個元件的測試檔通過（1,000 欄、鍵盤、中英文在內）；S240、S269 是整體的提示，測試放在 `dataset-classification.test.tsx`；用色由該檔逐檔掃描
+- [x] 5.5 新增 `DC/privacy-review-form.tsx`、`dataset-classification.tsx`、`upload-wait-note.tsx`；證明文件沿用 `TN/guidelines/guideline-file-row.tsx` 與既有的附件檢查。先寫失敗的同名 `.test.tsx`：`[03-02-S242]`、`[03-02-S259]`、`[03-02-S261]`、`[03-02-S270]`、虛構的輸出類型。驗證：三個測試檔、「前端檢查」通過 [@frontend-developer]
+  - 證據：三個測試檔與 `use-classification-text.test.tsx` 通過；「前端檢查」通過。瀏覽器看過 1440、430 寬的容器、390，中英文、深淺色，不左右捲
 
 ## 6. 新增任務的五步
 

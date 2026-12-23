@@ -61,6 +61,7 @@ __all__ = [
     "TaskCreateRules",
     "check_columns",
     "check_first_step",
+    "check_list_title",
     "check_task_create",
     "check_task_name",
 ]
@@ -142,6 +143,9 @@ empty, and where a test set lacks answers."""
 
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""
+
+LIST_TITLE_WITHOUT_ROLE = "id"
+"""The one column that may be the list title without a role (spec 03-02 §清單標題)."""
 
 Path = tuple[str | int, ...]
 
@@ -279,24 +283,34 @@ def _config(fields: TaskCreateFields, rules: TaskCreateRules) -> list[CreateProb
     ]
 
 
-def _list_title(
+def check_list_title(
     roles: Mapping[str, FieldRole],
     title: str | None,
     path: Path,
-    stored_columns: Collection[str] | None,
+    columns: Collection[str] | None,
 ) -> list[CreateProblem]:
-    if title is None:
+    """Check the list title the same way for a new task and for a save of its basic info.
+
+    Args:
+        roles: Each column and its role as sent; one that is not named has none.
+        title: The list-title column, or ``None`` for automatic.
+        path: The prefix of the problem path.
+        columns: The columns that exist, or ``None`` when that is not known here.
+
+    Returns:
+        Nothing for an input or evidence column, or for one called ``id`` without a role;
+        otherwise ``role_not_allowed`` for an output, ``not_a_column`` for one outside
+        ``columns`` and ``list_title_column`` for another without a role.
+    """
+    role = "unused" if title is None else roles.get(title, "unused")
+    if title is None or role in ("input", "evidence"):
         return []
-    if stored_columns is not None:
-        # The stored title stays; its column may not become an output or go unused.
-        if roles.get(title, "unused") in ("output", "unused"):
-            return [CreateProblem((*path, "fieldRoles"), "list_title_column")]
-        return []
-    if title not in roles:
-        return [CreateProblem((*path, "listTitle"), "not_a_column")]
-    if roles[title] == "output":
-        return [CreateProblem((*path, "listTitle"), "role_not_allowed")]
-    return []
+    place = (*path, "listTitle")
+    if role == "output":
+        return [CreateProblem(place, "role_not_allowed")]
+    if columns is not None and title not in columns:
+        return [CreateProblem(place, "not_a_column")]
+    return [] if title == LIST_TITLE_WITHOUT_ROLE else [CreateProblem(place, "list_title_column")]
 
 
 def check_columns(
@@ -311,14 +325,12 @@ def check_columns(
 ) -> list[CreateProblem]:
     """Check the column roles, the list title and the thread column.
 
-    Without ``stored_columns`` these are the create rules: the list title must be a
-    column that is not an output, and the thread column must be named in
-    ``field_roles``. With them (the task settings) every column must be a stored one,
-    the stored list title's column must stay in use and not become an output, and the
-    thread column must be one whose role is not ``unused``; those problems name
-    ``fieldRoles`` and never a column. The thread's other four fields (text, speaker,
-    turn ID, reply target) are sub-fields inside each turn, not columns, so they are not
-    checked here.
+    Without ``stored_columns`` these are the create rules: the list title and the thread
+    column must be named in ``field_roles``. With them (the task settings) every column must
+    be a stored one, and the thread column one whose role is not ``unused``. The list title
+    follows ``check_list_title`` in both; no problem names a column. The thread's other four
+    fields (text, speaker, turn ID, reply target) are sub-fields inside each turn, not
+    columns, so they are not checked here.
 
     Args:
         field_roles: Each column and its role.
@@ -346,7 +358,8 @@ def check_columns(
     inputs = sum(1 for role in roles.values() if role == "input")
     if expected is not None and inputs != expected:
         problems.append(CreateProblem((*path, "fieldRoles"), "input_count_mismatch"))
-    problems.extend(_list_title(roles, list_title, path, stored_columns))
+    known = roles.keys() if stored_columns is None else None
+    problems.extend(check_list_title(roles, list_title, path, known))
     if thread is not None:
         used = (
             roles if stored_columns is None else {k: v for k, v in roles.items() if v != "unused"}

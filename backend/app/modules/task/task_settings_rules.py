@@ -126,8 +126,20 @@ class StoredSettings:
 
     @property
     def field_roles(self) -> dict[str, FieldRole]:
-        """The stored columns and roles; ``unused`` columns are not stored."""
-        return dict(self.payload.get("field_role_map") or {})
+        """The stored columns and roles in the stored order; ``unused`` ones are not stored.
+
+        A configuration from before the order was stored has only the object's own, which
+        PostgreSQL does not keep.
+        """
+        roles: dict[str, FieldRole] = dict(self.payload.get("field_role_map") or {})
+        ordered = {name: roles[name] for name in self.field_order or () if name in roles}
+        return ordered | roles
+
+    @property
+    def field_order(self) -> list[str] | None:
+        """The stored order of the columns with a role, or ``None`` when none was stored."""
+        order = self.payload.get("field_order")
+        return list(order) if isinstance(order, list) else None
 
     @property
     def list_title(self) -> str | None:
@@ -199,6 +211,7 @@ def check_basic_info(
     name: str,
     selection: SettingsSelection,
     field_roles: Mapping[str, FieldRole],
+    list_title: str | None,
     thread: TaskThreadFields | None,
     stored: StoredSettings,
     rules: TaskCreateRules,
@@ -209,13 +222,14 @@ def check_basic_info(
         name: The task name sent.
         selection: The three choices sent.
         field_roles: Each column and its role as sent.
+        list_title: The list-title column as sent, or ``None`` for automatic.
         thread: The thread column and its sub-fields as sent, or ``None``.
-        stored: The task's stored settings; its columns and list title apply.
+        stored: The task's stored settings; its columns apply.
         rules: The creation options to check against.
 
     Returns:
         The name, the first step's choice, then the columns (``not_a_column``,
-        ``input_count_mismatch`` and ``list_title_column`` under ``fieldRoles``, the
+        ``input_count_mismatch`` under ``fieldRoles``, the list title under ``listTitle``, the
         thread column under ``threadFields``); empty when the request may be saved.
     """
     problems = check_task_name(name, ())
@@ -228,7 +242,7 @@ def check_basic_info(
         check_columns(
             field_roles,
             selection.input_type,
-            stored.list_title,
+            list_title,
             thread,
             rules,
             (),

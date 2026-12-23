@@ -212,6 +212,7 @@ async def test_a_basic_info_reset_of_the_sample_is_marked_until_the_sampling_is_
         "outputTypes": ["single_label", "free_text"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": True,
     }
 
@@ -237,6 +238,7 @@ async def test_a_name_only_save_leaves_no_reset_mark(
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": False,
     }
 
@@ -271,8 +273,8 @@ async def test_the_total_is_the_bound_version_and_never_the_declared_count(
         assert response.status_code == 200, response.text
         return int(response.json()["data"]["totalItemCount"])
 
-    kept = ("name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
-    basic = {**{key: detail[key] for key in kept}, "acknowledgeResets": False}
+    kept = ("name", "categories", "inputType", "outputTypes", "fieldRoles", "listTitle")
+    basic = {key: detail[key] for key in (*kept, "threadFields")} | {"acknowledgeResets": False}
     label = {"config": detail["config"], "configFileName": None}
     assert await saved(basic_info_path(task_id), {**basic, "name": "New name"}) == 1_198
     assert await saved(label_config_path(task_id), label) == 1_198

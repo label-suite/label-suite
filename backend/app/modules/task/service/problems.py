@@ -37,7 +37,7 @@ PROBLEM_MESSAGES: dict[str, str] = {
     "single_selection_exceeded": "Allows only one output type in a single-choice category",
     "input_count_mismatch": "The input columns do not match the input type",
     "not_a_column": "Is not a column of the dataset",
-    "list_title_column": "The list-title column must stay in use and not be an output",
+    "list_title_column": "Without a role, only a column named id can be the list title",
     "role_not_allowed": "An output column cannot be used here",
     "too_few_records": "The dataset has too few records",
     "out_of_range": "Must be at least 1 and less than datasetRecordCount",

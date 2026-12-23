@@ -133,7 +133,7 @@ def _query(**params: str | int) -> Build:
 
 
 _CHOICES = ("name", "categories", "inputType", "outputTypes")
-_KEPT = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
+_KEPT = ("revision", *_CHOICES, "fieldRoles", "listTitle", "threadFields")
 
 
 async def _basic_info(target: Target) -> Request:

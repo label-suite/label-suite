@@ -15,12 +15,18 @@ import pytest
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields, TaskThreadFields
+from app.modules.task.schemas import (
+    FieldRole,
+    TaskCreateAttachment,
+    TaskCreateFields,
+    TaskThreadFields,
+)
 from app.modules.task.task_create_rules import (
     CreateProblem,
     TaskCreateRules,
     check_columns,
     check_first_step,
+    check_list_title,
     check_task_create,
     check_task_name,
 )
@@ -141,6 +147,11 @@ def test_the_list_title_must_be_a_column_that_is_not_an_output() -> None:
     assert _check(listTitle="text") == []
     assert _check(listTitle="missing") == [(("payload", "listTitle"), "not_a_column")]
     assert _check(listTitle="label") == [(("payload", "listTitle"), "role_not_allowed")]
+    unused = {"text": "input", "id": "unused", "note": "unused"}
+    assert _check(fieldRoles=unused, listTitle="id") == []
+    assert _check(fieldRoles=unused, listTitle="note") == [
+        (("payload", "listTitle"), "list_title_column")
+    ]
 
 
 def test_only_the_thread_column_itself_must_be_a_column() -> None:
@@ -353,16 +364,36 @@ def test_not_a_column_appears_only_when_stored_columns_are_given() -> None:
     assert "new" not in repr(problems)
 
 
-@pytest.mark.parametrize("role", ["output", "unused"])
-def test_with_stored_columns_the_list_title_column_stays_a_used_non_output(role: str) -> None:
-    roles = {"text": "input", "title": role}
+@pytest.mark.parametrize(
+    ("title", "role", "code"),
+    [
+        ("title", "input", None),
+        ("title", "evidence", None),
+        ("title", "output", "role_not_allowed"),
+        ("title", "unused", "list_title_column"),
+        ("id", "unused", None),
+        ("id", "output", "role_not_allowed"),
+        ("ID", "unused", "list_title_column"),
+    ],
+)
+@pytest.mark.parametrize("columns", [None, {"title", "id", "ID"}], ids=["unknown", "known"])
+def test_the_list_title_has_a_role_or_is_called_id(
+    title: str, role: FieldRole, code: str | None, columns: set[str] | None
+) -> None:
+    problems = check_list_title({"text": "input", title: role}, title, ("payload",), columns)
 
-    problems = check_columns(
-        roles, "single_item", "title", None, RULES, (), stored_columns={"text", "title"}
+    assert [(p.path, p.code) for p in problems] == (
+        [] if code is None else [(("payload", "listTitle"), code)]
     )
 
-    assert problems == [CreateProblem(("fieldRoles",), "list_title_column")]
-    assert "title" not in repr([p.path for p in problems])
+
+def test_a_list_title_outside_the_known_columns_is_not_a_column() -> None:
+    for title in ("id", "missing"):
+        [problem] = check_list_title({"text": "input"}, title, (), {"text"})
+        assert (problem.path, problem.code) == (("listTitle",), "not_a_column")
+    assert check_list_title({"text": "input"}, "id", (), None) == []
+    [problem] = check_list_title({"text": "input"}, "note", (), None)
+    assert problem.code == "list_title_column"
 
 
 def test_with_stored_columns_the_input_count_and_the_thread_column_are_checked() -> None:

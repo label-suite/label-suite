@@ -205,6 +205,7 @@ async def test_a_save_clears_the_reset_mark_of_the_sample(
             "outputTypes": ["single_label", "free_text"],
             "fieldRoles": detail["fieldRoles"],
             "threadFields": detail["threadFields"],
+            "listTitle": detail["listTitle"],
             "acknowledgeResets": True,
         },
     )

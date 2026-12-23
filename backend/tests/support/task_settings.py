@@ -117,6 +117,7 @@ DETAIL_KEYS = {
     "inputType",
     "outputTypes",
     "fieldRoles",
+    "fieldOrder",
     "listTitle",
     "threadFields",
     "config",
@@ -131,7 +132,7 @@ DETAIL_KEYS = {
     "resetSettings",
     "totalItemCount",
 }
-"""The eighteen keys of ``getTaskSettingsDetail``'s ``data``."""
+"""The nineteen keys of ``getTaskSettingsDetail``'s ``data``."""
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:
@@ -188,7 +189,7 @@ async def create_task(
     files: Sequence[FilePart] = (),
     **fields: Any,
 ) -> tuple[Browser, uuid.UUID]:
-    """Sign in a new account and create a draft task from ``payload(**fields)``.
+    """Sign in a new account and create a draft task from ``payload(**fields)``, with a dataset.
 
     Returns:
         The signed-in creator, now the task's project leader, and the task ID.

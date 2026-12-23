@@ -109,6 +109,7 @@ def _payload(
         thread_field_map=stored.thread_field_map,
         row_source=stored.row_source,
         dataset_record_count=stored.dataset_record_count,
+        field_order=stored.field_order,
         config_file_name=file_name,
     )
 
@@ -198,7 +199,7 @@ class TaskSettingsUpdateService:
     async def update_basic_info(
         self, grant: AccessGrant, update: TaskBasicInfoUpdate, locale: str
     ) -> TaskSettingsDetailData:
-        """Save the basic info section: the name, three choices, column roles and thread.
+        """Save the basic info section: name, choices, column roles, list title and thread.
 
         The whole configuration is composed for the new choice (``compose_config``) and
         checked again. When the choice resets other values (``plan_resets``) the save
@@ -234,10 +235,11 @@ class TaskSettingsUpdateService:
                 input_type=update.input_type,
                 config=config,
                 field_roles=update.field_roles,
-                list_title=stored.list_title,
+                list_title=update.list_title,
                 thread_field_map=thread_field_map_of(update.thread_fields),
                 row_source=stored.row_source,
                 dataset_record_count=stored.dataset_record_count,
+                field_order=list(stored.field_roles),
                 config_file_name=stored.config_file_name,
             )
             if plan.resets and not update.acknowledge_resets:
@@ -258,7 +260,13 @@ class TaskSettingsUpdateService:
         """
         selection = _selection(draft)
         problems = check_basic_info(
-            draft.name, selection, draft.field_roles, draft.thread_fields, stored, self._rules
+            draft.name,
+            selection,
+            draft.field_roles,
+            draft.list_title,
+            draft.thread_fields,
+            stored,
+            self._rules,
         )
         if problems:
             raise _invalid(problems)

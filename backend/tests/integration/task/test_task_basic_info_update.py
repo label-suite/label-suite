@@ -47,6 +47,7 @@ def _body(detail: dict[str, Any], **changes: Any) -> dict[str, Any]:
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": False,
     }
     body.update(changes)
@@ -172,7 +173,9 @@ async def test_a_new_input_type_resets_the_item_names(
     ("changes", "field", "code"),
     [
         ({"fieldRoles": {**ROLES, "new": "evidence"}}, "fieldRoles", "not_a_column"),
-        ({"fieldRoles": {**ROLES, "title": "output"}}, "fieldRoles", "list_title_column"),
+        ({"fieldRoles": {**ROLES, "title": "output"}}, "listTitle", "role_not_allowed"),
+        ({"listTitle": "note"}, "listTitle", "list_title_column"),
+        ({"fieldRoles": {**ROLES, "title": "unused"}}, "listTitle", "list_title_column"),
         (
             {"inputType": "item_pair", "acknowledgeResets": True},
             "fieldRoles",
@@ -180,14 +183,14 @@ async def test_a_new_input_type_resets_the_item_names(
         ),
     ],
 )
-async def test_column_problems_are_refused_under_field_roles(
+async def test_column_problems_are_refused_without_the_name(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     changes: dict[str, Any],
     field: str,
     code: str,
 ) -> None:
-    """Scenarios: 欄位用途只能在已存的欄位之間改; 清單標題那一欄不能改成輸出;
+    """Scenarios: 欄位用途只能在已存的欄位之間改; 清單標題和用途一起存;
     輸入欄位數不合輸入類型."""
     leader, task_id = await create_task(client, account_db, fieldRoles=ROLES, listTitle="title")
     before = await read_detail(leader, task_id)
@@ -196,8 +199,37 @@ async def test_column_problems_are_refused_under_field_roles(
 
     body = assert_status(response, 400, "TASK_SETTINGS_INVALID")
     assert (field, code) in [(e["field"], e["code"]) for e in body["errors"]]
-    for column in ("new", "title"):
-        assert all(column not in e["field"] for e in body["errors"])
+    for column in ("new", "title", "note"):
+        assert all(column != e["field"] for e in body["errors"])
+    assert await read_detail(leader, task_id) == before
+
+
+async def test_the_list_title_is_saved_with_the_roles(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 清單標題和用途一起存."""
+    leader, task_id = await create_task(client, account_db, fieldRoles=ROLES, listTitle="title")
+
+    for title in ("text", None):
+        response = await _save(leader, task_id, listTitle=title)
+
+        assert response.status_code == 200, response.text
+        assert (await read_detail(leader, task_id))["listTitle"] == title
+
+
+async def test_a_page_that_does_not_know_the_list_title_yet_is_refused(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 沒有更新的舊畫面送出."""
+    leader, task_id = await create_task(client, account_db)
+    before = await read_detail(leader, task_id)
+    body = _body(before, name="A better name")
+    del body["listTitle"]
+
+    response = await send(leader, "PUT", basic_info_path(task_id), body)
+
+    error = assert_status(response, 422, "VALIDATION_FAILED")
+    assert [(e["field"], e["code"]) for e in error["errors"]] == [("listTitle", "missing")]
     assert await read_detail(leader, task_id) == before
 
 

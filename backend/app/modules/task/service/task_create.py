@@ -235,8 +235,8 @@ class TaskCreateService:
             return replay
         plan = self._check(fields, parts, has_dataset)
         prepared = await self._prepare(fields, parts, plan) if plan is not None else None
-        count = None if prepared is None else prepared.item_count
-        new = NewTask(principal, key, digest, fields, count, now)
+        count, order = (prepared.item_count, prepared.public_columns) if prepared else (None, None)
+        new = NewTask(principal, key, digest, fields, count, order, now)
         try:
             return await self._write(new, parts, prepared, replaced)
         except IntegrityError as exc:
