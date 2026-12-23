@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,9 @@ import { cn } from "@/lib/utils";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { cssVar } from "./css-vars";
 import { ItemName } from "./item-name";
+import { RowsEnd } from "./rows-end";
 import { REMOVES, ROWS, useDeleteFocus } from "./use-delete-focus";
+import { type RowPlace, useRowSteps } from "./use-row-steps";
 
 /** One listed mark. */
 export interface MarkedSpan {
@@ -58,6 +61,57 @@ function Position({ span }: { span: MarkedSpan }) {
   );
 }
 
+/** Props of {@link SpanRow}. */
+interface SpanRowProps {
+  /** The mark. */
+  span: MarkedSpan;
+  /** Some row names its text, so all are laid out for it. */
+  named: boolean;
+  /** Its place in the whole list, where not every row is drawn. */
+  place: RowPlace | undefined;
+  /** 「刪除」, handed over, was pressed. */
+  onDelete: (button: HTMLElement) => void;
+}
+
+/** One mark: its type, its text, where it is, and 「刪除」. */
+function SpanRow({ span, named, place, onDelete }: SpanRowProps) {
+  const { t } = useTranslation("answerControls");
+  return (
+    <li
+      {...place}
+      className={cn(
+        named
+          ? "grid grid-cols-[fit-content(40%)_minmax(0,1fr)_auto] items-center gap-x-(--space-sm) @sm:flex"
+          : "flex items-center gap-(--space-sm)",
+        "rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
+      )}
+    >
+      <span
+        style={cssVar("--badge-color", span.color)}
+        className={cn(
+          "min-w-0 rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold wrap-anywhere text-primary-foreground",
+          named ? "@sm:max-w-2/5" : "max-w-2/5",
+        )}
+      >
+        {span.label}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-foreground">{span.text}</span>
+      <Position span={span} />
+      <Button
+        type="button"
+        variant="error-outline"
+        size="2xs"
+        {...REMOVES}
+        onClick={(event) => {
+          onDelete(event.currentTarget);
+        }}
+      >
+        {t("delete")}
+      </Button>
+    </li>
+  );
+}
+
 /**
  * The marked list under a span preview (ui-design §八種預覽互動): each row is
  * the type badge in its colour, the text, `(start, end)` in the monospace font
@@ -74,7 +128,7 @@ export function MarkedSpanList({
   keepsFocus = false,
   headingLevel = 5,
 }: MarkedSpanListProps) {
-  const { t } = useTranslation("answerControls");
+  const steps = useRowSteps(spans.length);
   const leave = useDeleteFocus(spans.length);
   if (spans.length === 0) return null;
   const named = spans.some((span) => (span.itemName ?? null) !== null);
@@ -88,41 +142,24 @@ export function MarkedSpanList({
           named && "@container",
         )}
       >
-        {spans.map((span, index) => (
-          <li
-            key={`${String(index)}-${String(span.start)}-${String(span.end)}`}
-            className={cn(
-              named
-                ? "grid grid-cols-[fit-content(40%)_minmax(0,1fr)_auto] items-center gap-x-(--space-sm) @sm:flex"
-                : "flex items-center gap-(--space-sm)",
-              "rounded-(--radius-md) bg-surface-subtle px-2.5 py-1 text-(length:--text-caption) leading-(--leading-body-zh)",
-            )}
-          >
-            <span
-              style={cssVar("--badge-color", span.color)}
-              className={cn(
-                "min-w-0 rounded-(--radius-sm) bg-(--badge-color) px-1.5 py-px text-(length:--text-label) font-bold wrap-anywhere text-primary-foreground",
-                named ? "@sm:max-w-2/5" : "max-w-2/5",
-              )}
-            >
-              {span.label}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-foreground">{span.text}</span>
-            <Position span={span} />
-            <Button
-              type="button"
-              variant="error-outline"
-              size="2xs"
-              {...REMOVES}
-              onClick={(event) => {
-                if (keepsFocus) leave(event.currentTarget, index);
-                onDelete(index);
-              }}
-            >
-              {t("delete")}
-            </Button>
-          </li>
-        ))}
+        {steps.rows.map((index) => {
+          const span = spans[index];
+          if (span === undefined) return null;
+          return (
+            <Fragment key={`${String(index)}-${String(span.start)}-${String(span.end)}`}>
+              <SpanRow
+                span={span}
+                named={named}
+                place={steps.placeOf(index)}
+                onDelete={(button) => {
+                  if (keepsFocus) leave(button);
+                  onDelete(index);
+                }}
+              />
+              {steps.endAfter === index ? <RowsEnd ref={steps.end} /> : null}
+            </Fragment>
+          );
+        })}
       </ul>
     </div>
   );

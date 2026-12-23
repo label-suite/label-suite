@@ -9,7 +9,7 @@ export const REMOVES = { "data-removes": "" } as const;
 interface Leaving {
   /** The list, which is gone with its last row. */
   list: Element | null;
-  /** The row's place. */
+  /** The row's place among the ones drawn. */
   index: number;
   /** What takes the focus without any row left. */
   fallback: HTMLElement | null;
@@ -32,10 +32,11 @@ export function useDeleteFocus(count: number) {
     if (next instanceof HTMLElement) next.focus();
     else fallback?.focus();
   }, [count]);
-  return (button: HTMLElement, index: number, fallback?: HTMLElement | null) => {
+  return (button: HTMLElement, fallback?: HTMLElement | null) => {
+    const list = button.closest("[data-rows]");
     leaving.current = {
-      list: button.closest("[data-rows]"),
-      index,
+      list,
+      index: [...(list?.querySelectorAll("[data-removes]") ?? [])].indexOf(button),
       fallback:
         fallback ??
         button.closest("[data-span-control]")?.querySelector<HTMLElement>("[data-span-text]") ??

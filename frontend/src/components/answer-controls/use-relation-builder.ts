@@ -64,8 +64,10 @@ export function useRelationBuilder(input: RelationBuilderInput) {
   const next = SLOTS.find((slot) => draft[slot] === null) ?? null;
   const filled = [...SLOTS].reverse().find((slot) => draft[slot] !== null) ?? null;
 
-  const known = (triple: Triple, among: readonly Triple[]) =>
-    duplicateMessage !== undefined && among.some((each) => tripleKey(each) === tripleKey(triple));
+  const known = (triple: Triple, among: readonly Triple[]) => {
+    const key = tripleKey(triple);
+    return duplicateMessage !== undefined && among.some((each) => tripleKey(each) === key);
+  };
   const stepNotice = () => {
     if (notice === null || "row" in notice) return null;
     if ("at" in notice) return notice.at === selection ? notice.message : null;
