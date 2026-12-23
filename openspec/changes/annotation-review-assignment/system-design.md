@@ -104,7 +104,6 @@ classDiagram
     +run_id UUID
     +assignment_id UUID
     +reviewer_membership_id UUID
-    +answer_version int
     +decision_payload dict
     +version int
     +updated_at datetime
@@ -171,8 +170,8 @@ classDiagram
 
 ### 決策草稿與修訂
 
-- **草稿** `annotation_review_draft`：照字典，多 `answer_version`，他看的是哪一版答案（`annotation_record.version`）。`version` 是草稿自己的版本。哪幾項改過修正內容放在 `decision_payload`，形狀由 #1228 定。失效的留著，但沒有讀取的路。
-- **修訂** `annotation_review_submission_revision`：每次送出一份，多 `answer_version`。「通過但改過答案」記在 `decision_payload` 裡每一項的 `answer_changed`，送出那一刻比對一次；形狀由 #1229 定。**兩種資料庫都以觸發器擋修改與刪除**，寫法同 #774。
+- **草稿** `annotation_review_draft`：照字典，不加欄位。`version` 是草稿自己的版本。每一個決策記著它看的那一種答案的指紋，和哪幾項改過修正內容一起放在 `decision_payload`，形狀由 #1228 定；標記員改過再送時，只有指紋不同的那幾種不還原，所以不需要整份答案的版本（P5）。失效的留著，但沒有讀取的路。
+- **修訂** `annotation_review_submission_revision`：每次送出一份，多 `answer_version`：送出的是整份，那時答案已經鎖住，記整份的版本就夠。「通過但改過答案」記在 `decision_payload` 裡每一項的 `answer_changed`，送出那一刻比對一次；形狀由 #1229 定。**兩種資料庫都以觸發器擋修改與刪除**，寫法同 #774。
 - **逐輸出決策**：不建。#1229 之後真的需要在資料庫裡篩決策時再加。
 
 ## 指派
@@ -244,9 +243,11 @@ classDiagram
 | 第一次送出             | 自己的成員資格 → 自己的名額、紀錄、歷程 → 執行 → 單位     |
 | 停用、移除、啟用、加入 | 任務 → 那一列成員資格 → 執行 → 單位、草稿                 |
 | 送出審核（#1229）      | 任務 → 自己的成員資格 → 名額 → 單位。不必鎖執行：它不分派 |
-| 存決策草稿（#1228）    | 自己的成員資格 → 單位 → 草稿                              |
+| 存決策草稿（#1228）    | 單位 → 草稿。不鎖成員資格：鎖到單位之後才確認仍歸自己     |
 
 **為什麼要用弱的鎖（R4）**：把單位指給審核員乙時，外鍵會在乙的成員資格上拿 `FOR KEY SHARE`。#1317 第 5a 步現在規劃的是 `FOR UPDATE`，兩者互斥。乙自己也是標記員、剛好同時送出時：乙拿著自己的審核員那一列在等執行的鎖，另一個人拿著執行的鎖在等乙那一列，就死結了。`FOR NO KEY UPDATE`（SQLAlchemy 的 `with_for_update(key_share=True)`）和 `KEY SHARE` 不互斥，而對 #1317 要擋的「同時停用」仍然有效，因為停用是一般的 `UPDATE`。`lock_member` 同理。名額的鎖不必改：分派只改單位的審核員那一欄，不會檢查別人名額的外鍵。SQLite 沒有列鎖，整筆寫入本來就排隊。
+
+**`lock_unit` 用寫入來鎖**：`UPDATE annotation_review_unit SET review_version = review_version WHERE …`，不是 `SELECT … FOR NO KEY UPDATE`。SQLite 會忽略 `FOR` 子句，兩個視窗就會讀到同一個草稿版本、都以為自己沒有過期。`UPDATE` 在 PostgreSQL 拿的就是不擋外鍵檢查的列鎖，在 SQLite 則先拿到寫入鎖。它要排在讀草稿之前；沒有更新到列就是沒有這個單位。
 
 ### 每一對先後
 
@@ -257,6 +258,7 @@ classDiagram
 | 送出與加入審核員     | 送出先：沒有人接手，加入的人接著看到並接手。加入先：直接給他。**不會有人可分派卻還有單位沒有人接手** |
 | 兩位審核員同時被停用 | 任務的鎖讓它們一前一後；後面那一個看得到前面交過來的                                                 |
 | 停用與存決策草稿     | 草稿先鎖單位再確認仍歸自己；停用先改單位、再讓草稿失效。不會留下別人單位上的有效草稿                 |
+| 兩個視窗動同一個單位 | `lock_unit` 是寫入，兩種資料庫都一前一後；後面那一個讀得到前面已經存下的                             |
 | 停用與送出審核       | 都先鎖任務，一前一後                                                                                 |
 
 讀名冊、讀待審都是拿到鎖之後的**另一句** SQL，才看得到等鎖期間別人確認的變動。
@@ -407,13 +409,13 @@ sequenceDiagram
 - 字典：`docs/diagrams/architecture/data-table-dictionary.mdx`
 - ER：`docs/diagrams/architecture/database-schema.er.json`
 
-| 表                                      | 異動                                            | 欄位／索引                                                                                                   | 波及的表                                        | Alembic migration 可逆           | SQLite 與 PostgreSQL 的差異  |
-| :-------------------------------------- | :---------------------------------------------- | :----------------------------------------------------------------------------------------------------------- | :---------------------------------------------- | :------------------------------- | :--------------------------- |
-| `annotation_review_unit`                | 新增，取代字典的 `annotation_review_submission` | 七欄；索引 `(run_id, reviewer_membership_id, review_version)`；三個 CHECK                                    | `task_annotation_assignment`、`task_membership` | 可以，有條件，見下               | 無                           |
-| `annotation_review_draft`               | 新增                                            | 照字典，加 `answer_version`；部分唯一 `(assignment_id, reviewer_membership_id) WHERE invalidated_at IS NULL` | 同上                                            | 可以；草稿會遺失                 | `decision_payload` 是 `json` |
-| `annotation_review_submission_revision` | 新增                                            | 六欄；唯一 `(assignment_id, version)`；只能追加的觸發器                                                      | `annotation_review_unit`                        | 同第一列                         | 觸發器各自的寫法，同 #774    |
-| `annotation_review_decision`            | 只改字典                                        | `review_submission_id` 換成 `assignment_id`，外鍵改指單位；標明需要時才建                                    | —                                               | —                                | —                            |
-| `task_reviewer_roster_member`           | 資料                                            | 上線時補排後來加入的人                                                                                       | —                                               | 降版不還原：分不出來，留著也無害 | 無                           |
+| 表                                      | 異動                                            | 欄位／索引                                                                              | 波及的表                                        | Alembic migration 可逆           | SQLite 與 PostgreSQL 的差異  |
+| :-------------------------------------- | :---------------------------------------------- | :-------------------------------------------------------------------------------------- | :---------------------------------------------- | :------------------------------- | :--------------------------- |
+| `annotation_review_unit`                | 新增，取代字典的 `annotation_review_submission` | 七欄；索引 `(run_id, reviewer_membership_id, review_version)`；三個 CHECK               | `task_annotation_assignment`、`task_membership` | 可以，有條件，見下               | 無                           |
+| `annotation_review_draft`               | 新增                                            | 照字典；部分唯一 `(assignment_id, reviewer_membership_id) WHERE invalidated_at IS NULL` | 同上                                            | 可以；草稿會遺失                 | `decision_payload` 是 `json` |
+| `annotation_review_submission_revision` | 新增                                            | 六欄；唯一 `(assignment_id, version)`；只能追加的觸發器                                 | `annotation_review_unit`                        | 同第一列                         | 觸發器各自的寫法，同 #774    |
+| `annotation_review_decision`            | 只改字典                                        | `review_submission_id` 換成 `assignment_id`，外鍵改指單位；標明需要時才建               | —                                               | —                                | —                            |
+| `task_reviewer_roster_member`           | 資料                                            | 上線時補排後來加入的人                                                                  | —                                               | 降版不還原：分不出來，留著也無害 | 無                           |
 
 一個 revision，接在 #774 的後面；中間有別的就接當時的 head。
 
@@ -486,13 +488,13 @@ sequenceDiagram
 
 ## 要請別的單改的
 
-| 單        | 要改什麼                                                                                                                                               |
-| :-------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **#1317** | 已照改：第 5a 步與 `lock_member` 是 `FOR NO KEY UPDATE`，並在第 12、13 步之間留了位置。`unit_submitted` 就接在那裡                                     |
-| #1229     | 停用、移除的動作不再由它登錄；改判要比成員資格仍是歸他的那一份，重新加入的人不能改判（Q9）；它寫修訂、`review_version`、`reviewed_at`、`settled_at`    |
-| #1228     | 草稿表已經有了；規格要逐輸出類型判斷要不要重設時，由 `sd` 先改這張表再開工（P5）。讀寫加在 `repository/review_drafts.py`；存之前先鎖單位再確認仍歸自己 |
-| #1258     | `unit_state` 用本單的運算式；它的 `arbitration_items` 照舊由它加，本單的實作回 0                                                                       |
-| #781      | 仲裁票的 `review_revision_id` 仍指修訂那一張，表名不變                                                                                                 |
+| 單        | 要改什麼                                                                                                                                            |
+| :-------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **#1317** | 已照改：第 5a 步與 `lock_member` 是 `FOR NO KEY UPDATE`，並在第 12、13 步之間留了位置。`unit_submitted` 就接在那裡                                  |
+| #1229     | 停用、移除的動作不再由它登錄；改判要比成員資格仍是歸他的那一份，重新加入的人不能改判（Q9）；它寫修訂、`review_version`、`reviewed_at`、`settled_at` |
+| #1228     | 草稿表已經有了，答案的指紋記在每一個決策裡（P5）。讀寫加在 `repository/review_drafts.py`；存之前先鎖單位再確認仍歸自己                              |
+| #1258     | `unit_state` 用本單的運算式；它的 `arbitration_items` 照舊由它加，本單的實作回 0                                                                    |
+| #781      | 仲裁票的 `review_revision_id` 仍指修訂那一張，表名不變                                                                                              |
 
 ## 換版
 
