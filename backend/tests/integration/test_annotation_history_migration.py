@@ -113,6 +113,11 @@ async def _assert_append_only(engine: AsyncEngine) -> None:
                 await conn.execute(statement)
 
 
+def _head() -> str | None:
+    """Return the newest revision, where a refused step down leaves the database."""
+    return ScriptDirectory.from_config(alembic_config()).get_current_head()
+
+
 async def _version(engine: AsyncEngine) -> str:
     async with engine.connect() as conn:
         return (await conn.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
@@ -221,7 +226,7 @@ async def test_an_unpaired_event_refuses_the_step_down(
         await run_alembic(history_engine, "downgrade", EXCLUSION_REVISION)
 
     assert await _read(history_engine) == before
-    assert await _version(history_engine) == HISTORY_REVISION
+    assert await _version(history_engine) == _head()
     await _assert_append_only(history_engine)
 
 
@@ -236,5 +241,5 @@ async def test_a_refusal_further_down_leaves_the_protection_in_place(
         await run_alembic(history_engine, "downgrade", "e2c94b7d10a6")
 
     assert await _read(history_engine) == before
-    assert await _version(history_engine) == HISTORY_REVISION
+    assert await _version(history_engine) == _head()
     await _assert_append_only(history_engine)

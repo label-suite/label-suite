@@ -71,8 +71,8 @@
 
 ## 1. 後端：資料表
 
-- [ ] 1.1 `backend/app/modules/task/models/invitations.py` 加 `resent_at` 與 `TaskMemberInvitationTrace`，並新增一個 revision；開工先跑 `uv run alembic heads`，接在當時唯一的 head 之後（sd §資料模型異動）。先寫 `backend/tests/integration/test_task_invitation_expiry_migration.py`：有既有邀請時升級、降級、再升級，既有的列不變、`resent_at` 是空值；以 revision id 為起訖。改 `tests/support/db_comments.py`、`tests/unit/test_check_constraints_match_migrations.py`、`tests/integration/task/test_task_member_schema.py`；新表也要登記到 `tests/integration/conftest.py` 的 `TASK_MODELS`、`tests/integration/task/conftest.py` 的 `TASK_TABLES`、`tests/integration/test_audit_events_schema.py` 與 `tests/integration/task/test_task_schema.py` 列出表名的地方。驗證：以上、整個 `tests/integration/task` 與 `tests/integration/test_audit_events_schema.py` 在兩種資料庫通過，後端檢查通過 [@dba]
-- [ ] 1.2 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：新表與新欄標已落地與 revision，拿掉這次的「規劃中」。驗證：`pnpm check:er && pnpm check:specs` [@dba]
+- [x] 1.1 `backend/app/modules/task/models/invitations.py` 加 `resent_at` 與 `TaskMemberInvitationTrace`，並新增一個 revision；開工先跑 `uv run alembic heads`，接在當時唯一的 head 之後（sd §資料模型異動）。先寫 `backend/tests/integration/test_task_invitation_expiry_migration.py`：有既有邀請時升級、降級、再升級，既有的列不變、`resent_at` 是空值；以 revision id 為起訖。改 `tests/support/db_comments.py`、`tests/unit/test_check_constraints_match_migrations.py`、`tests/integration/task/test_task_member_schema.py`；新表也要登記到 `tests/integration/conftest.py` 的 `TASK_MODELS`、`tests/integration/task/conftest.py` 的 `TASK_TABLES`、`tests/integration/test_audit_events_schema.py` 與 `tests/integration/task/test_task_schema.py` 列出表名的地方。驗證：以上、整個 `tests/integration/task` 與 `tests/integration/test_audit_events_schema.py` 在兩種資料庫通過，後端檢查通過 [@dba]
+- [x] 1.2 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：新表與新欄標已落地與 revision，拿掉這次的「規劃中」。驗證：`pnpm check:er && pnpm check:specs` [@dba]
 
 ## 2. 後端：期限、痕跡與接受
 
