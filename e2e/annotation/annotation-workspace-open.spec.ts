@@ -75,12 +75,21 @@ test("[04-02-S01] 桌機三欄就位: a row of the list opens the list, the ques
   await expect(guide).toBeInViewport();
   await expect(guide).toContainText(task.name);
   await expect(guide.getByTestId("ws-instructions-text")).toHaveText(GUIDELINE_TEXT);
-  const lefts = await Promise.all(
+  const [list, question, right] = await Promise.all(
     [sampleColumn(person.page), questionCard(person.page), guide].map(
-      async (part) => (await part.boundingBox())!.x,
+      async (part) => (await part.boundingBox())!,
     ),
   );
-  expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+  // Side by side: each one ends before the next begins, and all three share a height.
+  for (const [one, following] of [
+    [list!, question!],
+    [question!, right!],
+  ] as const) {
+    expect(one.width).toBeGreaterThan(0);
+    expect(one.x + one.width).toBeLessThanOrEqual(following.x);
+    expect(one.y).toBeLessThan(following.y + following.height);
+    expect(following.y).toBeLessThan(one.y + one.height);
+  }
   // No page header: the one title is for screen readers.
   const title = await person.page.getByRole("heading", { level: 1 }).boundingBox();
   expect(title!.height).toBeLessThanOrEqual(1);
@@ -184,7 +193,8 @@ test("[04-02-S08] 筆數仍按回合顯示: in the second round four of ten are 
       text.remove();
     return copy.textContent;
   });
-  expect(around).not.toMatch(/(?<!\d)(10|200)(?!\d)/);
+  // The task's name ends with a random tag, which may hold any digits.
+  expect(around!.replaceAll(task.name, "")).not.toMatch(/(?<!\d)(10|200)(?!\d)/);
 });
 
 test("[04-02-S11] 進度摘要（標記員）: three of her ten, whatever the others have done", async ({
