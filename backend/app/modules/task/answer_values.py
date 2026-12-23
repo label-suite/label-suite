@@ -27,6 +27,7 @@ __all__ = [
     "AnswerProblemCode",
     "check_answer_payload",
     "dimension_names",
+    "is_encodable",
     "merge_key",
 ]
 
@@ -62,8 +63,21 @@ def _has_keys(value: object, required: frozenset[str], optional: frozenset[str])
     return isinstance(value, dict) and required <= value.keys() <= required | optional
 
 
+def is_encodable(text: str) -> bool:
+    """Return whether ``text`` can be stored and sent: it holds no half of a surrogate pair.
+
+    JSON can write such a half alone, and Python keeps it. SQLite would store it inside an
+    answer, PostgreSQL refuses it, and no response could carry it afterwards.
+    """
+    return not any("\ud800" <= character <= "\udfff" for character in text)
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and is_encodable(value)
+
+
 def _is_filled(value: object) -> bool:
-    return isinstance(value, str) and value != ""
+    return value != "" and _is_text(value)
 
 
 def _is_whole(value: object, minimum: int) -> bool:
@@ -250,7 +264,7 @@ def _check_list(
 def _check_text(where: str, value: Any, conditions: _Conditions) -> list[AnswerProblem]:
     if not _has_keys(value, frozenset({"text"}), frozenset()):
         return [AnswerProblem("invalid_shape", f"{where}.value")]
-    if not isinstance(value["text"], str):
+    if not _is_text(value["text"]):
         return [AnswerProblem("invalid_shape", f"{where}.value.text")]
     if conditions.draft or value["text"].strip():
         return []
@@ -277,9 +291,10 @@ def _check_output(
     kind = output["kind"]
     if not isinstance(kind, str) or not catalog.is_known(kind):
         return [AnswerProblem("invalid_shape", f"{where}.kind")]
-    for name, wanted in (("bypassed", bool), ("bypass_reason", str)):
-        if not isinstance(output[name], wanted):
-            return [AnswerProblem("invalid_shape", f"{where}.{name}")]
+    if not isinstance(output["bypassed"], bool):
+        return [AnswerProblem("invalid_shape", f"{where}.bypassed")]
+    if not _is_text(output["bypass_reason"]):
+        return [AnswerProblem("invalid_shape", f"{where}.bypass_reason")]
     if output["bypassed"]:
         return _check_bypass(where, output, conditions)
     if output["bypass_reason"]:

@@ -14,7 +14,11 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import TaskRole
-from app.modules.task.answer_values import check_answer_payload, dimension_names
+from app.modules.task.answer_values import (
+    check_answer_payload,
+    dimension_names,
+    is_encodable,
+)
 from app.modules.task.history_types import (
     HistoryEntryError,
     HistoryItem,
@@ -130,7 +134,7 @@ def _check_fields(item: HistoryItem) -> None:
             raise HistoryEntryError("reason_not_allowed", item.action)
     elif item.output_key is None or not OUTPUT_TYPE_CATALOG.is_known(item.output_key):
         raise HistoryEntryError("output_key", item.action)
-    if "\x00" in item.reason:
+    if not _is_storable(item.reason):
         raise HistoryEntryError("nul_text", item.action)
 
 
@@ -147,8 +151,13 @@ def _check_snapshot(item: HistoryItem) -> None:
         name = _PROTECTED_KEYS.get(key.replace("_", "").lower())
         if name is not None:
             raise HistoryEntryError("protected_key", item.action, name)
-        if "\x00" in key or (isinstance(value, str) and "\x00" in value):
+        if not _is_storable(key) or (isinstance(value, str) and not _is_storable(value)):
             raise HistoryEntryError("nul_text", item.action)
+
+
+def _is_storable(text: str) -> bool:
+    """Return whether both databases store ``text``: no null character, no half surrogate."""
+    return "\x00" not in text and is_encodable(text)
 
 
 def _walk(snapshot: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:

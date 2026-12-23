@@ -254,3 +254,17 @@ async def test_a_null_character_is_refused_anywhere() -> None:
         _item("submitted", snapshot=in_key),
     ):
         assert (await _refused(_write(item))).reason == "nul_text"
+
+
+async def test_half_a_surrogate_pair_is_refused_anywhere() -> None:
+    """兩種資料庫都拒絕不成對的代理字元: SQLite would store it in a snapshot, PostgreSQL not."""
+    in_key = answer("positive")
+    in_key["outputs"][0]["value"]["a\ud800b"] = 1
+
+    for item in (
+        _item("modified", reason="a\ud800b"),
+        _item("submitted", snapshot=answer("a\udfffb")),
+        _item("submitted", snapshot=in_key),
+    ):
+        assert (await _refused(_write(item))).reason == "nul_text"
+    await _passes_the_checks(_write(_item("submitted", snapshot=answer("a\U0001f600b"))))
