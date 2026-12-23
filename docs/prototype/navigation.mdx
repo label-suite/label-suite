@@ -545,7 +545,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
 | `task_roles` | `none`，或 `annotator`、`reviewer`、`lead` 其中幾個（用逗號疊加，例如 `annotator,reviewer`）；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:88`–`:114`）：`none` 時「標記作業」與「資料集分析」都停用；只有 `annotator`、`reviewer` 時只有「資料集分析」停用；有 `lead` 或不帶時兩項都可以點。通知清單也照它只列那個人收得到的（規格 07-04 §事件清單），不帶時三種角色的都列。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
 | `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:212`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:197`–`:198`） |
-| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1194`）：`new` 是空白的「新回報」，「模組」依這一頁預選（資料夾就是模組）；可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
+| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1444`）：`new` 是空白的「新回報」，「模組」依這一頁預選（資料夾就是模組）；可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
 | `sim_notifications` | `empty` \| `error` \| `many` \| `deleted` | `empty` 通知清單是空的、`error` 通知清單載入失敗、`many` 有 53 則而清單只列最近 50 則，較早的 3 則未讀，鈴鐺寫 3（07-01-S107）、`deleted` 操作者的帳號都已刪除，寫「已刪除的使用者 #短碼」（07-04-S27）（規格 07-01 §通知、07-01-S44，`sidebar.js:448`）。只在載入那一頁有效 |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
@@ -667,7 +667,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | 機制 | 哪裡 |
 |------|------|
-| 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法**。`/admin/role-settings` 也有一組，`showState()` 的值是 `normal`（正常）、`load-error`（讀不到矩陣）、`stored-invalid`（已儲存的設定有問題）、`save-error`（下一次儲存一般失敗）、`save-invalid`（下一次儲存內容不合法，把這次改過的格子當成被拒絕的格子）五種：`load-error` 與 `stored-invalid` 是載入時的狀態，按下去會重新載入；`save-error` 與 `save-invalid` 只決定下一次按「儲存」的結果。`/admin/report-management` 的 `data-proto-state` 值是 `normal`、`load-error`（讀不到清單，顯示追蹤碼那一行與「回報問題」）、`stale`（狀態暫時無法更新）、`empty`（沒有任何回報）、`resend-fail`（下一次重送失敗）、`already-sent`（下一次重送前已被送出）。回報視窗（每一頁都有）最下方另有一列原型狀態：正常、回報太頻繁、送出時斷線、送出時平台沒有回應、議題追蹤沒有回應、狀態暫時無法更新、沒有回報紀錄、這次登入後沒有錯誤 |
+| 頁內原型開關 | `/account/reset-password` 與 `/account/verify-email` 的 `proto-btn` 按鈕呼叫 `showState()`，值是 `valid`、`expired`、`used` 三種。那幾個連結狀態**沒有別的叫法**。`/admin/role-settings` 也有一組，`showState()` 的值是 `normal`（正常）、`load-error`（讀不到矩陣）、`stored-invalid`（已儲存的設定有問題）、`save-error`（下一次儲存一般失敗）、`save-invalid`（下一次儲存內容不合法，把這次改過的格子當成被拒絕的格子）五種：`load-error` 與 `stored-invalid` 是載入時的狀態，按下去會重新載入；`save-error` 與 `save-invalid` 只決定下一次按「儲存」的結果。`/admin/report-management` 的 `data-proto-state` 值是 `normal`、`load-error`（讀不到清單，顯示追蹤碼那一行與「回報問題」）、`stale`（狀態暫時無法更新）、`empty`（沒有任何回報）、`resend-fail`（下一次重送失敗）、`already-sent`（下一次重送前已被送出）。回報視窗（每一頁都有）最下方另有一列原型狀態：正常、回報太頻繁、送出時斷線、送出時平台沒有回應、議題追蹤沒有回應、狀態暫時無法更新、我的回報載入中、讀不到我的回報、錄製與截圖載入失敗（這三種切到「我的回報」看）、沒有回報紀錄、這次登入後沒有錯誤 |
 | 瀏覽器儲存 | `localStorage` **7 個**：登入旗標 `labelsuite.loggedIn`、主題 `label-suite-theme`、語言 `labelsuite.lang`、側欄收合 `labelsuite.sidebarCollapsed`、系統角色 `labelsuite.systemRole`、頭像 `label-suite-profile-avatar`、標記作業類型 `labelsuite.activeTaskType`；工作頁籤另有 **6 個 `sessionStorage` 鍵**；問題回報另有 **4 個 `sessionStorage` 鍵**：`labelsuite.issueTrackerOff`（`tracker=off`）、`labelsuite.issueReport.draft`（回報視窗已填的內容）、`labelsuite.issueReport.recording`（錄製中，換頁與重新整理後接續）、`labelsuite.issueReport.submitted`（這次登入送出的回報，編號接著往下編）；後三個在登出時清掉；側欄示範另有 **1 個 `sessionStorage` 鍵** `labelsuite.demoTaskRoles`（`task_roles`），登出時清掉 |
 
 ---
@@ -686,6 +686,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.7.22 | 2026-12-23 | 回報視窗與 `/admin/report-management` 照 #1333、#1334、#1356 的裁定更新（[Issue #1357](https://github.com/label-suite/label-suite/issues/1357)）：回報視窗的字有中英文，時間一律 `YYYY-MM-DD HH:mm`；回放遮掉標記選項，以及標題與錯誤訊息裡的名稱；沒有開啟的頁籤時模組預選「其他」；從追蹤碼那一行打開已填過的表單時保留原本的勾選；視窗的原型狀態多三種；`sim_report` 在會整理網址的頁面（任務列表）也有作用。 |
 | 1.7.20 | 2026-12-23 | `/dashboard/dashboard` 照 #1312 的裁定更新（[Issue #1347](https://github.com/label-suite/label-suite/issues/1347)）：點了失效的邀請連結再登入，有錯誤通知；新增 `sim_invite_invalid`。 |
 | 1.7.19 | 2026-12-23 | `/annotation/annotation-workspace` 的審核視角照 #1228 的裁定更新（[Issue #1345](https://github.com/label-suite/label-suite/issues/1345)）：`sim_state` 新增 `draft_not_saved`、`draft_newer`、`answer_changed`、`namesakes`、`long_answers`；標記員寫姓名；說明分兩區；關頁籤時列出還沒存下來的單位。 |
 | 1.7.18 | 2026-12-23 | `/annotation/annotation-list` 照 #1340 的裁定更新（[Issue #1343](https://github.com/label-suite/label-suite/issues/1343)）：拿掉 `sim_lock` 與「他人編輯中」；新增 `sim_feedback`、`sim_long_text`；試標歷史回饋改成先收合、逐輸出類型寫，指南引用在這一頁開視窗。`/task-management/task-detail` 移除邀請有自己的確認句子（用 `sim_invites=1` 看）。 |
