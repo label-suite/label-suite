@@ -654,7 +654,7 @@ sequenceDiagram
 **名額狀態**：
 
 - `SlotState` 是五個值，依判定的順序：`excluded`、`submitted`、`unassigned`、`draft`、`pending`
-- `join_slot_state(statement)` 替選了 `TaskAnnotationAssignment` 的查詢加兩個 `LEFT JOIN`：`task_annotation_exclusion`（`assignment_id` 等於名額）；`annotation_record`（`task_id`、`run_id`、`assignment_id` 都相同，而且 `status <> 'abandoned'`）。兩個都有唯一限制，一個名額只有一列；沒作廢的紀錄可以在同一句取 `submitted_at`
+- `join_slot_state(statement)` 替選了 `TaskAnnotationAssignment` 的查詢加兩個 `LEFT JOIN`：`task_annotation_exclusion`（`assignment_id` 等於名額）；`annotation_record`（`run_id`、`assignment_id` 相同，而且 `status <> 'abandoned'`；不比 `task_id`：外鍵已保證相同，多比這一欄，PostgreSQL 在新資料還沒有統計資訊時會為每個名額掃過整個任務）。兩個都有唯一限制，一個名額只有一列；沒作廢的紀錄可以在同一句取 `submitted_at`
 - `slot_state()` 是一個 `CASE`：有排除 → `excluded`；紀錄是 `submitted` → `submitted`；沒有受派者 → `unassigned`；紀錄是 `saved` → `draft`；其他 → `pending`
 - `GROUP BY` 用標籤名稱，不重複寫整個 `CASE`：帶綁定參數的兩個 `CASE`，PostgreSQL 當成不同的運算式（#1147 的 `slot_counts` 已經這樣寫）
 - 本頁把 `draft` 對成回應的 `saved`；`excluded` 與 `unassigned` 不會出現在自己那一份

@@ -46,6 +46,9 @@ def join_slot_state[*Row](statement: Select[*Row]) -> Select[*Row]:
     A slot has at most one exclusion and at most one record that is not abandoned, so it stays
     one row. The statement may then also select ``AnnotationRecord.submitted_at`` of that record.
 
+    The task is left out of the comparison: a foreign key makes it the slot's own, and before
+    PostgreSQL has statistics of a new run it would search the whole task for every slot.
+
     Args:
         statement: A ``SELECT`` whose ``FROM`` has ``TaskAnnotationAssignment``.
     """
@@ -55,7 +58,6 @@ def join_slot_state[*Row](statement: Select[*Row]) -> Select[*Row]:
     ).outerjoin(
         AnnotationRecord,
         and_(
-            AnnotationRecord.task_id == slot.task_id,
             AnnotationRecord.run_id == slot.task_run_id,
             AnnotationRecord.assignment_id == slot.id,
             AnnotationRecord.status != "abandoned",

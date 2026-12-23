@@ -112,6 +112,9 @@ async def test_the_states_add_up_to_what_the_progress_counts(
     )
     [statement] = sent
     assert "answer_payload" not in statement
+    # Without statistics PostgreSQL would search the whole task's records for every slot: a run
+    # of 200,000 took over a minute right after it was published.
+    assert "annotation_record.task_id" not in statement
 
 
 async def test_a_successors_slot_is_judged_by_its_own_record(
