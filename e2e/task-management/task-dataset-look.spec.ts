@@ -27,7 +27,6 @@ import {
   fileInput,
   kindOf,
   openNew,
-  roleOf,
   steps,
 } from "../shared/task-new-page.ts";
 import {
@@ -95,7 +94,7 @@ test("資料集與欄位預覽（編輯）: the area above the rows, the importe
     await expectBelow(page.getByTestId("list-title-preview"), table);
     await expectBelow(classification(page), page.getByTestId("list-title-preview"));
     await expectNoSideScroll(page);
-    const name = imported.getByTitle(LONG);
+    const name = imported.getByTitle(LONG, { exact: true });
     const [nameBox, sizeBox, removeBox, rowBox] = [
       await boxOf(name),
       await boxOf(imported.getByText(/已匯入/).first()),
@@ -240,12 +239,14 @@ test("第二步: five steps in a row, the files side by side on a desktop and st
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("欄位分類版面旅程"));
   await openNew(page);
-  await fillStepOne(page, datasetFile("one.json", messages(20, "一")));
-  await fileInput(page).setInputFiles([datasetFile("two.json", messages(20, "二"))]);
+  // 「text」 is a name the page takes for the input by itself.
+  const texts = (tag: string) =>
+    Array.from({ length: 20 }, (_, index) => ({ text: `${tag} ${String(index)}` }));
+  await fillStepOne(page, datasetFile("one.json", texts("一")));
+  await fileInput(page).setInputFiles([datasetFile("two.json", texts("二"))]);
   await expect(page.locator("[data-testid='dataset-file-row'][data-status='ready']")).toHaveCount(
     2,
   );
-  await roleOf(page, "message").selectOption("input");
   await action(page, "下一步").click();
   const [first, second] = [0, 1].map((n) => page.getByTestId("classification-file").nth(n));
   if (first === undefined || second === undefined) throw new Error("two files expected");
