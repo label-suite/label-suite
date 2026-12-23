@@ -329,6 +329,22 @@ async def test_a_step_larger_than_the_range_is_refused(
     await assert_nothing_written(account_db, uploads)
 
 
+@pytest.mark.parametrize("value", [None, "false"])
+async def test_an_always_on_switch_that_is_no_boolean_is_refused(
+    member: Browser, account_db: AsyncSession, uploads: Path, value: str | None
+) -> None:
+    """Scenario: 型別不對照樣拒絕."""
+    chosen = ["entity_recognition"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["allow_bypass"] = value
+    body = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+
+    problems = _invalid(await send_create(member, body))
+
+    assert problems == [("body", "payload.config.outputs.0.config.allow_bypass", "wrong_type")]
+    await assert_nothing_written(account_db, uploads)
+
+
 async def test_an_entity_source_record_without_its_source_is_refused(member: Browser) -> None:
     """Scenario: 實體來源記錄與選擇不一致時建立被擋下."""
     config = config_for("single_item", ["relation_identification"])
