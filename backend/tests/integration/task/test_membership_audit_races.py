@@ -22,9 +22,16 @@ from app.modules.task.models import TaskMembership
 from tests.support.browser import Browser
 from tests.support.member_audit import audit_events
 from tests.support.task_authz import assert_status
-from tests.support.task_list import Role, sign_in
+from tests.support.task_list import Role, sign_in, user_id_of
 from tests.support.task_lock import held_task, start_waiting, touch
-from tests.support.task_members import add_member, json_request, membership_path, status_path
+from tests.support.task_members import (
+    add_invitation,
+    add_member,
+    json_request,
+    membership_path,
+    memberships_path,
+    status_path,
+)
 from tests.support.task_settings import create_task
 
 pytestmark = pytest.mark.integration
@@ -123,3 +130,93 @@ async def test_each_order_of_disabling_and_removing_leaves_its_own_records(
 
     assert await _status(audit_db, scene.member) == "removed"
     assert await _actions(audit_db) == expected
+
+
+CODE = "CANARY-code-456"
+INVITED = "mei@example.com"
+
+
+@dataclass(frozen=True)
+class Invitation:
+    """A task with a pending invitation of someone who has an account."""
+
+    task_id: uuid.UUID
+    leader: Browser
+    invitee: Browser
+    invitee_id: uuid.UUID
+
+    def accept(self) -> Sending:
+        """Return the invited person's acceptance."""
+        path = "/api/v1/task-invitation-acceptances"
+        return self.invitee.request("POST", path, csrf=True, json={"token": CODE})
+
+    def add(self) -> Sending:
+        """Return the project leader's request that adds the same person in the same role."""
+        body = {"userId": str(self.invitee_id), "taskRole": "reviewer"}
+        return json_request(self.leader, "POST", memberships_path(self.task_id), body)
+
+
+async def _invitation(client: httpx.AsyncClient, db: AsyncSession) -> Invitation:
+    leader, task_id = await create_task(client, db)
+    inviter = await user_id_of(db, "leader@example.com")
+    await add_invitation(db, task_id, INVITED, "reviewer", inviter, token=CODE)
+    invitee = await sign_in(client, db, INVITED)
+    return Invitation(task_id, leader, invitee, await user_id_of(db, INVITED))
+
+
+async def _assert_joined_once(db: AsyncSession, scene: Invitation) -> None:
+    """One membership of the invited person, and the one record of it."""
+    (event,) = await audit_events(db)
+    members = await db.scalars(
+        select(TaskMembership.id).where(TaskMembership.user_id == scene.invitee_id)
+    )
+    assert (event.action, event.target_id) == ("member.added", str(members.one()))
+
+
+async def test_accepting_and_adding_at_once_add_one_member_with_one_record(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """[03-03-S410] Scenario: 同時接受與搜尋加入同一個人只有一筆事件."""
+    scene = await _invitation(audit_client, audit_db)
+
+    async with held_task(migrated_engine, touch(scene.task_id)):
+        accepting = await start_waiting(migrated_engine, scene.accept())
+        adding = await start_waiting(migrated_engine, scene.add())
+    accepted, added = await asyncio.gather(accepting, adding)
+
+    joined = accepted.json()["data"]["accepted"]
+    assert (accepted.status_code, added.status_code) == (200, 409 if joined else 201)
+    await _assert_joined_once(audit_db, scene)
+
+
+@pytest.mark.parametrize("first", ["add", "accept"])
+async def test_each_order_of_accepting_and_adding_has_its_own_answer(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, first: str
+) -> None:
+    """[03-03-S410] The same scenario, each order once with a known winner."""
+    scene = await _invitation(audit_client, audit_db)
+
+    if first == "add":
+        assert (await scene.add()).status_code == 201
+        assert (await scene.accept()).json()["data"] == {"accepted": False}
+    else:
+        assert (await scene.accept()).json()["data"] == {"accepted": True}
+        assert_status(await scene.add(), 409, "TASK_MEMBER_DUPLICATE")
+
+    await _assert_joined_once(audit_db, scene)
+
+
+async def test_accepting_twice_at_once_leaves_one_record(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """[03-03-S410] (2) A double click on the invitation adds one member."""
+    scene = await _invitation(audit_client, audit_db)
+
+    async with held_task(migrated_engine, touch(scene.task_id)):
+        one = await start_waiting(migrated_engine, scene.accept())
+        other = await start_waiting(migrated_engine, scene.accept())
+    responses = await asyncio.gather(one, other)
+
+    answers = sorted(response.json()["data"]["accepted"] for response in responses)
+    assert answers == [False, True]
+    await _assert_joined_once(audit_db, scene)

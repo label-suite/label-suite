@@ -31,8 +31,8 @@
 
 ## 4. 接受邀請（03-03-S410 (2)、S411 (1)(4)）
 
-- [ ] 4.1 把 `backend/tests/integration/task/test_task_invitation_acceptance.py`、`test_task_invitation_acceptance_races.py` 改用會清稽核表的 fixture（失敗才改）。先寫失敗的 `backend/tests/integration/task/test_task_invitation_acceptance_audit.py`：S410 (2) 受邀者接受，一筆 `member.added`、操作者是受邀者、寄出邀請的人不出現；別的 Email、邀請已被移除或已消耗、任務已封存、受邀者已有那個角色都沒有事件；S411 (1)(4) 寄出邀請、移除未接受的邀請沒有事件；接受時事件寫不成（兩種注入）回 `500`、邀請仍在、沒有新成員。再實作：`backend/app/modules/task/service/member_invitations.py` 的 `accept` 在 `add_active` 真的執行之後、`commit` 之前記 `member.added`，操作者是 `accept` 收到的 `principal`；在說明裡寫下事件掛在「成員成為啟用」那一刻（給 #1312）。驗證：`uv run pytest tests/integration/task/test_task_invitation_acceptance*.py tests/integration/task/test_task_member_invitations.py` [@backend-developer]
-- [ ] 4.2 並發：在 `test_membership_audit_races.py` 加：受邀者接受與專案負責人搜尋加入同一人同一角色，兩種先後各一次：搜尋先成立，接受回 `{ "accepted": false }`；接受先成立，搜尋加入回 `409`；兩種都只有一列成員資格、恰好一筆 `member.added`；同一邀請連點兩次只一筆。驗證：同檔通過 [@backend-developer]
+- [x] 4.1 把 `backend/tests/integration/task/test_task_invitation_acceptance.py`、`test_task_invitation_acceptance_races.py` 改用會清稽核表的 fixture（失敗才改）。先寫失敗的 `backend/tests/integration/task/test_task_invitation_acceptance_audit.py`：S410 (2) 受邀者接受，一筆 `member.added`、操作者是受邀者、寄出邀請的人不出現；別的 Email、邀請已被移除或已消耗、任務已封存、受邀者已有那個角色都沒有事件；S411 (1)(4) 寄出邀請、移除未接受的邀請沒有事件；接受時事件寫不成（兩種注入）回 `500`、邀請仍在、沒有新成員。再實作：`backend/app/modules/task/service/member_invitations.py` 的 `accept` 在 `add_active` 真的執行之後、`commit` 之前記 `member.added`，操作者是 `accept` 收到的 `principal`；在說明裡寫下事件掛在「成員成為啟用」那一刻（給 #1312）。驗證：`uv run pytest tests/integration/task/test_task_invitation_acceptance*.py tests/integration/task/test_task_member_invitations.py` [@backend-developer]
+- [x] 4.2 並發：在 `test_membership_audit_races.py` 加：受邀者接受與專案負責人搜尋加入同一人同一角色，兩種先後各一次：搜尋先成立，接受回 `{ "accepted": false }`；接受先成立，搜尋加入回 `409`；兩種都只有一列成員資格、恰好一筆 `member.added`；同一邀請連點兩次只一筆。驗證：同檔通過 [@backend-developer]
 
 ## 5. 讀取端、洩漏與既有行為
 

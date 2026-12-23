@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,9 +17,11 @@ from app.core.audit import AuditEvent
 from app.core.db import get_db
 from app.modules.task.service import (
     TaskArchiveService,
+    TaskMemberInvitationService,
     TaskMemberService,
     TaskRoleReader,
     get_task_archive_service,
+    get_task_member_invitation_service,
     get_task_member_service,
 )
 from tests.support.failing_writes import RefusingRecorder
@@ -49,8 +51,21 @@ def _members(db: Annotated[AsyncSession, Depends(get_db)]) -> TaskMemberService:
     return TaskMemberService(db, mail_configured=False, recorder=RefusingRecorder())
 
 
+def _invitations(
+    request: Request, db: Annotated[AsyncSession, Depends(get_db)]
+) -> TaskMemberInvitationService:
+    return TaskMemberInvitationService(
+        db,
+        mail=request.app.state.mail_service,
+        composer=None,
+        mail_configured=False,
+        recorder=RefusingRecorder(),
+    )
+
+
 _REFUSING: dict[Callable[..., Any], Callable[..., Any]] = {
     get_task_archive_service: _archive,
+    get_task_member_invitation_service: _invitations,
     get_task_member_service: _members,
 }
 
