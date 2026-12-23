@@ -4161,7 +4161,7 @@ sequenceDiagram
     S-->>Client: 404，和看不到任務相同
   end
   S->>T: answering(凍結的設定, 凍結的資料集版本, 那一筆, 清單)
-  opt 有用途是輸出或宣告的預填欄位，而且設定完整
+  opt 設定完整（沒有可以預填的欄位時也一樣讀）
     T->>DB: 每個檔案的整欄事實，最多十列
     T->>T: prefill_sources：哪一種由哪一欄預填，可能一個都沒有
   end
@@ -4181,7 +4181,7 @@ sequenceDiagram
 - **設定**：`workspace_outputs` 對每一種輸出類型給互動種類、清單登錄的欄位與它們的值，依凍結的設定的順序。清單沒有登錄的、不收的、已淘汰的鍵與實體來源的紀錄都不出去。允許無法判定一律經 `keep_always_on` 讀，因為凍結的舊設定可能存著關閉。
 - **設定不完整**：清單沒有這一種、少了必填的設定、標籤都沒有名稱，或維度用不了，整份就是空的，題目照給而沒有預填；回應不說缺什麼，log 一行警告只有設定版本的識別碼、輸出類型與原因代碼。不重跑 `validate_task_config`，因為它的規則會變嚴，已經發布的任務不能因此打不開。
 - **哪一欄預填哪一種**：`prefill_sources` 照清單登錄的形狀對。一欄對到兩種、兩欄對到同一種，都不預填；有缺值的欄位仍佔著它對到的那一種。設定宣告了預填欄位的那一種只看宣告的，用途要是輸入或背景參考。輸入是物件陣列時，實體與關係只看宣告的。規則和新增任務相同，兩邊跑同一份案例檔 `tests/contracts/prefill_source_cases.json`。
-- **整欄的事實**：形狀與「每一筆都有值」在匯入讀檔時算好（[§dataset](#dataset)）；開一筆時只多讀這一欄，不掃描資料。版本裡有任何一個檔案沒有算過，整個版本都不預填，不是錯誤；零筆的檔案不算。
+- **整欄的事實**：形狀與「每一筆都有值」在匯入讀檔時算好（[§dataset](#dataset)）；開一筆時只多讀這一欄，不掃描資料；設定完整就一定讀，沒有可以預填的欄位時也一樣，查詢的句數才看不出為什麼沒有預填。版本裡有任何一個檔案沒有算過，整個版本都不預填，不是錯誤；零筆的檔案不算。
 - **只看可公開的部分**：預填的值只經 `public_values`，只點名真的拿來預填的欄位。切分與標準答案不參與，沒有預填時不說原因，所以只差受保護內容的兩份資料集，回應逐字相同。
 - **值照資料給**：平台把值整理成固定的八種形狀，空清單一律是 `empty`；位置、標籤、上限對不對由畫面判斷。存著的值和匯入時算的不同是 `500`，log 只有任務與資料集版本的識別碼。
 - **宣告的預填欄位**存在 `config_payload.prefill_fields{}`，沒有畫面可以設；`StoredSettings.prefill_fields` 讀它，每一條寫新設定版本的路原樣帶過去。
@@ -4217,7 +4217,6 @@ classDiagram
   }
   class prefill_sources {
     <<純函式>>
-    +candidate_columns(config StoredSettings) tuple~str~
     +prefill_sources(config StoredSettings, facts Mapping~str, WholeColumn~, declarations) Mapping~str, str~
   }
   class column_facts {

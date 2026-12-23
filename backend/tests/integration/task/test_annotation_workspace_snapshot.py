@@ -235,6 +235,7 @@ async def test_a_long_share_costs_no_more_statements(
 
     assert counted[10] == counted[2_000]
     # After the grant: the task, the counts, the place and the guideline; or the task, whose the
-    # item is and its content. An item that is replaced costs one more.
+    # item is, what was counted of the columns, which every question reads, and its content. An
+    # item that is replaced costs one more.
     assert counted[10]["replaced"] == counted[10]["frame"] + 1
-    assert counted[10]["question"] == counted[10]["frame"] - 1
+    assert counted[10]["question"] == counted[10]["frame"]

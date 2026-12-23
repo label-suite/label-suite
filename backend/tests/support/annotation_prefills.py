@@ -5,11 +5,13 @@ named here because each of them takes another shape; the content is made up.
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
-from sqlalchemy import update
+from fastapi import FastAPI
+from sqlalchemy import event, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
@@ -37,6 +39,7 @@ __all__ = [
     "prefilled",
     "records_file",
     "rows",
+    "sent_queries",
     "told_by",
 ]
 
@@ -142,3 +145,19 @@ async def bind_uncounted(db: AsyncSession, mine: Workspace, files: Sequence[Sour
         .values(public_column_facts=None)
     )
     await bind_draft(db, mine, draft.version_id, draft.items)
+
+
+@contextmanager
+def sent_queries(app: FastAPI) -> Iterator[list[tuple[str, str]]]:
+    """Collect every statement the application sends, with its parameters as text."""
+    sent: list[tuple[str, str]] = []
+
+    def keep(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
+        sent.append((statement, repr(parameters)))
+
+    engine = app.state.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", keep)
+    try:
+        yield sent
+    finally:
+        event.remove(engine, "before_cursor_execute", keep)

@@ -28,7 +28,7 @@ from app.modules.task.item_summary import (
     summary_columns,
 )
 from app.modules.task.output_settings_rules import OutputSettingsEntry
-from app.modules.task.prefill_sources import candidate_columns, prefill_sources
+from app.modules.task.prefill_sources import prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
 
 __all__ = [
@@ -177,6 +177,8 @@ class ItemTextReader:
         They turn them into a question and are apart so that the work on a large item is done
         after the snapshot. Only a column that is shown or that does prefill is named in a
         query; whether one could is told by what was counted on import, never by the records.
+        That is read for every complete task, also when nothing can prefill, so that not even
+        the number of queries tells why there is no prefill.
 
         Args:
             config: The settings frozen for the run's cycle.
@@ -192,7 +194,7 @@ class ItemTextReader:
         columns = content_columns(config)
         sources: Mapping[str, str] = {}
         shapes: dict[str, str] = {}
-        if declarations and candidate_columns(config):
+        if declarations:
             facts = await dataset_service.version_column_facts(self._db, version_id)
             sources = prefill_sources(config, facts, declarations)
             shapes = {name: facts[name].shape for name in sources.values()}

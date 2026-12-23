@@ -15,7 +15,7 @@ from typing import Protocol
 from app.modules.task.output_settings_rules import OutputSettingsEntry
 from app.modules.task.task_settings_rules import StoredSettings
 
-__all__ = ["WholeColumn", "candidate_columns", "prefill_sources"]
+__all__ = ["WholeColumn", "prefill_sources"]
 
 _LISTS = frozenset({"label_list", "label_paths"})
 
@@ -38,12 +38,6 @@ class WholeColumn(Protocol):
     @property
     def objects(self) -> bool:
         """Whether some value is a list with an object in it."""
-
-
-def candidate_columns(config: StoredSettings) -> tuple[str, ...]:
-    """Return the columns that could prefill something; without any there is nothing to read."""
-    outputs = [name for name, role in config.field_roles.items() if role == "output"]
-    return tuple(dict.fromkeys([*outputs, *config.prefill_fields.values()]))
 
 
 def _takes(entry: OutputSettingsEntry, shape: str) -> bool:

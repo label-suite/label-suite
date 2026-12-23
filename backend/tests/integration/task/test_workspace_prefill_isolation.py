@@ -10,14 +10,12 @@ same for a task without a prefill.
 import io
 import json
 import logging
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.config import Settings
@@ -32,6 +30,7 @@ from tests.support.annotation_prefills import (
     bind_uncounted,
     prefilled,
     records_file,
+    sent_queries,
 )
 from tests.support.annotation_workspace import FRAME, QUEUE, Workspace, part_path
 from tests.support.annotation_world import RECORDS, SPARE, World, annotation_world
@@ -248,23 +247,26 @@ REASONS: dict[str, Variant] = {
 """Every way to have no prefill that a file can show, each with the same question."""
 
 
-async def _question(mine: Workspace, item: object) -> str:
-    """Return all that is said of a question, with what differs between any two made the same."""
-    response = await mine.ask(f"{QUEUE}/{item}")
+async def _question(app: FastAPI, mine: Workspace, item: object) -> tuple[str, list[str]]:
+    """Return all that is said of a question, with what differs between any two made the same,
+    and the statements that were sent for it, without their parameters."""
+    with sent_queries(app) as sent:
+        response = await mine.ask(f"{QUEUE}/{item}")
     assert response.status_code == 200, response.text
-    return plain(response, mine.task.id).replace(str(item), "-")
+    said = plain(response, mine.task.id).replace(str(item), "-")
+    return said, [query for query, _ in sent]
 
 
 async def test_without_a_prefill_nothing_says_why(
-    client: httpx.AsyncClient, account_db: AsyncSession
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
 ) -> None:
-    """Scenario: 沒有預填的回應都相同, for a text."""
-    told = {}
+    """Scenario: 沒有預填的回應都相同, for a text; the way to the answer is the same as well."""
+    told, sent = {}, {}
     for number, (reason, (files, outputs, roles, more)) in enumerate(REASONS.items()):
         mine = await prefilled(
             client, account_db, files, outputs, roles, email=f"a{number}@example.com", **more
         )
-        told[reason] = await _question(mine, mine.task.items[0])
+        told[reason], sent[reason] = await _question(app, mine, mine.task.items[0])
     for number in (0, 1):
         made = [records_file([GOOD] * 2)] * (1 + number)
         mine = await prefilled(
@@ -272,15 +274,18 @@ async def test_without_a_prefill_nothing_says_why(
         )
         await bind_uncounted(account_db, mine, made)
         [first, *_] = (await mine.queue())["items"]
-        told[f"{number} new files"] = await _question(mine, first["datasetItemId"])
+        reason = f"{number} new files"
+        told[reason], sent[reason] = await _question(app, mine, first["datasetItemId"])
 
-    assert '"prefills":[]' in told["null"]
-    different = {reason for reason, each in told.items() if each != told["no output column"]}
-    assert different == set()
+    usual = "no output column"
+    assert '"prefills":[]' in told[usual]
+    assert {reason for reason, each in told.items() if each != told[usual]} == set()
+    assert {reason for reason, each in sent.items() if each != sent[usual]} == set()
+    assert sum("public_column_facts" in query for query in sent[usual]) == 1
 
 
 async def test_an_input_of_objects_without_a_declaration_does_not_say_so(
-    client: httpx.AsyncClient, account_db: AsyncSession
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
 ) -> None:
     """Scenario: 沒有預填的回應都相同, for a list of objects."""
     record = {"talk": [{"text": "hi"}], "marks": [SPAN]}
@@ -289,28 +294,13 @@ async def test_an_input_of_objects_without_a_declaration_does_not_say_so(
         mine = await prefilled(
             client, account_db, [record] * 2, [ENTITIES], roles, email=f"a{number}@example.com"
         )
-        told.append(await _question(mine, mine.task.items[0]))
+        told.append(await _question(app, mine, mine.task.items[0]))
 
-    assert '"prefills":[]' in told[0]
+    assert '"prefills":[]' in told[0][0]
     assert told[0] == told[1]
 
 
 # --- 記號 -------------------------------------------------------------------------------
-
-
-@contextmanager
-def _parameters(app: FastAPI) -> Iterator[list[str]]:
-    sent: list[str] = []
-
-    def keep(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
-        sent.append(f"{statement} {parameters}")
-
-    engine = app.state.engine.sync_engine
-    event.listen(engine, "before_cursor_execute", keep)
-    try:
-        yield sent
-    finally:
-        event.remove(engine, "before_cursor_execute", keep)
 
 
 async def test_a_column_without_a_role_and_protected_ones_are_nowhere(
@@ -338,7 +328,7 @@ async def test_a_column_without_a_role_and_protected_ones_are_nowhere(
     log = capture_logs(app.state.settings)
     caplog.set_level(logging.DEBUG)
 
-    with _parameters(app) as sent:
+    with sent_queries(app) as sent:
         responses = [
             await mine.ask(part) for part in (FRAME, *(f"{QUEUE}/{i}" for i in mine.task.items))
         ]
@@ -346,6 +336,6 @@ async def test_a_column_without_a_role_and_protected_ones_are_nowhere(
     assert [each["outputType"] for each in responses[1].json()["data"]["prefills"]] == [LABEL]
     told = "".join(f"{each.headers.multi_items()} {each.text}" for each in responses)
     logged = log.getvalue() + "\n".join(f"{r.getMessage()} {r.args}" for r in caplog.records)
-    for text in (told, logged, "\n".join(sent)):
+    for text in (told, logged, repr(sent)):
         assert "CANARY" not in text
     assert set(responses[1].json()["data"]) == {"datasetItemId", "fields", "prefills"}

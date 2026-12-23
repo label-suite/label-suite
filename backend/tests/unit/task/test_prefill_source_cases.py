@@ -15,7 +15,7 @@ import pytest
 
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.prefill_sources import candidate_columns, prefill_sources
+from app.modules.task.prefill_sources import prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
 
 CASES: list[dict[str, Any]] = json.loads(
@@ -167,11 +167,3 @@ def test_an_output_type_nobody_declares_has_no_source() -> None:
     config = settings(["no_such_type"], {"text": "input", "y": "output"})
 
     assert sources(config, {"text": TEXT, "y": TEXT}) == []
-
-
-def test_the_candidates_are_the_outputs_and_the_declared_columns() -> None:
-    roles = {"text": "input", "ref": "evidence", "y": "output"}
-
-    assert candidate_columns(settings([LABEL], roles)) == ("y",)
-    assert candidate_columns(settings([ENTITIES], roles, {ENTITIES: "ref"})) == ("y", "ref")
-    assert candidate_columns(settings([LABEL], {"text": "input"})) == ()

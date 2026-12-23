@@ -5,14 +5,12 @@ Spec annotation-prefill 「預填照資料的內容給」 and 「帶預填的題
 
 import io
 import logging
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -28,6 +26,7 @@ from tests.support.annotation_prefills import (
     prefilled,
     records_file,
     rows,
+    sent_queries,
     told_by,
 )
 from tests.support.annotation_workspace import QUEUE, Workspace
@@ -37,22 +36,6 @@ from tests.support.public_items import store_public_text
 pytestmark = pytest.mark.integration
 
 ROLES = {"text": "input", "y": "output"}
-
-
-@contextmanager
-def _sent(app: FastAPI) -> Iterator[list[str]]:
-    """Collect every statement with its parameters."""
-    sent: list[str] = []
-
-    def keep(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
-        sent.append(f"{statement} {parameters}")
-
-    engine = app.state.engine.sync_engine
-    event.listen(engine, "before_cursor_execute", keep)
-    try:
-        yield sent
-    finally:
-        event.remove(engine, "before_cursor_execute", keep)
 
 
 # --- 照資料的內容給 -----------------------------------------------------------------------
@@ -182,9 +165,9 @@ async def test_incomplete_settings_leave_the_question_and_no_prefill(
 
 
 async def _statements(app: FastAPI, mine: Workspace) -> list[str]:
-    with _sent(app) as sent:
+    with sent_queries(app) as sent:
         await mine.question(mine.task.items[0])
-    return [each for each in sent if each.lstrip().startswith("SELECT")]
+    return [f"{query} {parameters}" for query, parameters in sent]
 
 
 async def test_only_what_is_shown_or_prefills_is_read(
@@ -208,13 +191,13 @@ async def test_only_what_is_shown_or_prefills_is_read(
     without, usual, large = [await _statements(app, each) for each in (plain, some, many)]
 
     assert [set(each) for each in await told_by(some)] == [{LABEL}] * 2
-    assert len(usual) <= len(without) + 1
+    assert len(usual) == len(without)
     assert len(large) == len(usual)
     everything = "\n".join([*without, *usual, *large])
     assert "CANARY" not in everything
     assert "dataset_item_private" not in everything
     assert "classification_manifest" not in everything
-    assert not any("public_column_facts" in each for each in without)
+    assert sum("public_column_facts" in each for each in without) == 1
 
 
 async def test_nothing_of_a_prefill_is_logged(
