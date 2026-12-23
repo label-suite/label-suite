@@ -8,6 +8,7 @@
 import type {
   TaskDetailDataStatus,
   TaskOverviewData,
+  TaskPublicationConditionData,
   TaskPublicationOptionData,
   TaskTrialRoundData,
 } from "@/api/generated/label-suite.schemas";
@@ -190,8 +191,26 @@ function reasonIdsOf(option: TaskPublicationOptionData, overview: TaskOverviewDa
   ];
 }
 
+/** Whether a condition is unmet only because there is no dataset, or it is not ready. */
+function isDatasetGap({ key, actual }: TaskPublicationConditionData): boolean {
+  if (key === "datasetReady") return true;
+  // Without a dataset the pool cannot be counted, which is no gap of its own.
+  return (key === "officialPool" || key === "officialPoolAfterSampling") && actual === null;
+}
+
 /**
- * A publishing button. A draft follows `canPublish`. While waiting for the
+ * True when the dataset is all that stops `option`: the button can then be
+ * pressed, since only the refusal may say why, and which records lack an
+ * answer (spec 03-03 §概覽 第 18 條, Q123).
+ */
+function onlyDatasetStops({ conditions }: TaskPublicationOptionData): boolean {
+  const unmet = conditions.filter((condition) => !condition.met);
+  return unmet.length > 0 && unmet.every(isDatasetGap);
+}
+
+/**
+ * A publishing button. A draft follows `canPublish`, but for a dataset that is
+ * the only thing in the way (see {@link onlyDatasetStops}). While waiting for the
  * IAA confirmation it looks at the dataset and the IAA only: missing people
  * have no row there before #1147, so the button stays usable and the backend
  * says who is missing, instead of a disabled button with no reason.
@@ -204,12 +223,13 @@ function publishAction(
   const option = publicationOption(overview, kind);
   const reasonIds = option === null ? [] : reasonIdsOf(option, overview);
   const blocked = overview.status === "draft" ? option?.canPublish !== true : reasonIds.length > 0;
+  const usable = option !== null && (!blocked || onlyDatasetStops(option));
   return {
     ...(kind === "official_run"
       ? { labelKey: "overview.actions.startOfficial" }
       : roundLabel(overview.nextRoundNo)),
     variant,
-    disabled: option === null || blocked,
+    disabled: !usable,
     reasonIds,
     option,
   };
