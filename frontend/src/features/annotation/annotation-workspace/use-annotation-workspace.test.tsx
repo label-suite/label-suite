@@ -648,7 +648,7 @@ describe("失去角色、權限關掉與失敗", () => {
     },
   );
 
-  it("a sign-in that has ended is neither a failure nor a task that is not found", async () => {
+  it("a 401 that does not end the sign-in is a failure with Retry, not a task that is not found", async () => {
     const backend = workspaceBackend(3);
     backend.access = "signedOut";
     server.use(...backend.handlers);
@@ -656,9 +656,8 @@ describe("失去角色、權限關掉與失敗", () => {
     await waitFor(() => {
       expect(backend.count("frame")).toBeGreaterThan(0);
     });
-    await quiet(view);
 
-    expect(screen.getByText("loading")).toBeVisible();
+    expect(await screen.findByText(/整頁失敗/)).toBeVisible();
     expect(inAddress(view)).toBe(idOf(1));
   });
 

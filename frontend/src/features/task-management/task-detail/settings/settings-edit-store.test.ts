@@ -4,6 +4,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { sourceKey } from "../../task-new/dataset/record-source";
+import type { FieldRole } from "../../task-new/field-role";
 import {
   discardSettingsEdit,
   getSettingsEdit,
@@ -16,18 +18,38 @@ import {
   type BasicInfoValues,
   type SettingsEdit,
 } from "./settings-edit-store";
+import { readDataset, type BasicDataset } from "./basic-info/basic-dataset";
+import { datasetData, settingsData } from "./settings-fixtures.test-helper";
 
 const VALUES: BasicInfoValues = {
   name: "任務",
   categoryKeys: ["classification"],
   inputTypeKey: "single_item",
   outputTypeKeys: ["single_label"],
-  fieldRoles: { text: "input" },
-  threadEnabled: false,
+  data: readDataset(settingsData(), datasetData()),
 };
 
 function basicEdit(): SettingsEdit {
   return { section: "basic", revision: "r1", base: VALUES, draft: VALUES, outcome: null };
+}
+
+/** The roles under the dataset's own record source. */
+function rolesOf(roles: Record<string, FieldRole>): BasicDataset["sourceRoles"] {
+  return new Map([[sourceKey([]), { roles: new Map(Object.entries(roles)), assigned: new Set() }]]);
+}
+
+function newFile(): BasicDataset["files"][number] {
+  const file = new File([], "b.json");
+  return {
+    id: "file-1",
+    file,
+    name: file.name,
+    size: 0,
+    status: "queued",
+    progress: 0,
+    candidates: null,
+    summaries: new Map(),
+  };
 }
 
 const A = settingsEditKey("tab-a", "task-1");
@@ -88,12 +110,64 @@ describe("settings-edit-store", () => {
         ? {
             ...edit,
             draft: {
-              threadEnabled: false,
-              fieldRoles: { text: "input" },
+              data: readDataset(settingsData(), datasetData()),
               outputTypeKeys: ["single_label"],
               inputTypeKey: "single_item",
               categoryKeys: ["classification"],
               name: "任務",
+            },
+          }
+        : edit,
+    );
+
+    expect(isSettingsDirty(A)).toBe(false);
+  });
+
+  it.each<[string, Partial<BasicDataset>]>([
+    ["an imported file removed", { kept: [1] }],
+    ["a file added", { files: [newFile()] }],
+    ["another list title", { listTitle: { field: "id", stale: false } }],
+    ["a column given a role", { sourceRoles: rolesOf({ message: "input", id: "evidence" }) }],
+    [
+      "a dialogue switched on",
+      {
+        dialogue: {
+          column: "message",
+          declined: false,
+          mapping: { text: "say", speaker: null, turnId: null, replyTo: null },
+        },
+      },
+    ],
+  ])("is dirty after %s", (_, change) => {
+    startSettingsEdit(A, basicEdit());
+    updateSettingsEdit(A, (edit) =>
+      edit.section === "basic"
+        ? { ...edit, draft: { ...edit.draft, data: { ...edit.draft.data, ...change } } }
+        : edit,
+    );
+
+    expect(isSettingsDirty(A)).toBe(true);
+  });
+
+  it("is not dirty for what is only shown: an open preview, a kept-out file, an unused role", () => {
+    startSettingsEdit(A, basicEdit());
+    updateSettingsEdit(A, (edit) =>
+      edit.section === "basic"
+        ? {
+            ...edit,
+            draft: {
+              ...edit.draft,
+              data: {
+                ...edit.draft.data,
+                preview: { fileId: "f", column: null, pages: [], count: null, jobId: null },
+                blockedNotes: [{ id: "n", fileName: "a.txt", reason: "format" }],
+                sourceRoles: rolesOf({
+                  message: "input",
+                  channel: "evidence",
+                  intent: "output",
+                  id: "unused",
+                }),
+              },
             },
           }
         : edit,

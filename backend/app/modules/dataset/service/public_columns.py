@@ -12,7 +12,7 @@ from collections import OrderedDict
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.dataset.repository import PublicColumnRepository
+from app.modules.dataset.repository import PublicColumnRepository, PublicContentRepository
 
 __all__ = ["ANSWERS", "MAX_ANSWERS", "RememberedAnswers", "is_public_in_every_record"]
 
@@ -87,10 +87,10 @@ async def is_public_in_every_record(db: AsyncSession, version_id: uuid.UUID, col
     sealed = await repository.is_sealed(version_id)
     if sealed is None:
         raise LookupError("there is no such dataset version")
-    lists = await repository.public_lists(version_id)
+    files = await PublicContentRepository(db).batches(version_id)
     answer = (
-        bool(lists)
-        and all(column in names for names in lists)
+        bool(files)
+        and all(column in file.public for file in files)
         and await repository.is_filled_everywhere(version_id, column)
     )
     if sealed:

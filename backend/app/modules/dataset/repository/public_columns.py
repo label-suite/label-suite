@@ -1,8 +1,7 @@
 r"""Asking whether a public column has a value in every record (repository layer; B1, B5).
 
-The classification names the protected columns as well, so it is never selected whole: the
-database cuts the ``public`` list out of it (``json_member_as_text``) and nothing else leaves it.
-Of the records only a yes or no does.
+Which columns are public, ``PublicContentRepository.batches`` tells; of the records only a yes or
+no leaves the database here.
 
 PostgreSQL decodes every string of a ``json`` value it takes a member from, and refuses
 ``\u0000`` and a lone surrogate wherever they are. They become an ordinary character first; that
@@ -10,7 +9,6 @@ is good enough to tell a blank value from another, and the changed text never le
 database. SQLite has no such limit.
 """
 
-import json
 import uuid
 
 from sqlalchemy import (
@@ -30,11 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
 from app.modules.dataset.reading_rules import JS_WHITESPACE
-from app.modules.dataset.repository.json_text import (
-    json_as_text,
-    json_member_as_text,
-    read_member_text,
-)
+from app.modules.dataset.repository.json_text import json_as_text
 
 __all__ = ["PublicColumnRepository"]
 
@@ -63,7 +57,7 @@ def _is_filled(kind: ColumnElement[str], text: ColumnElement[str]) -> ColumnElem
 
 
 class PublicColumnRepository:
-    """Reads which columns are public and whether one is filled; never a value.
+    """Reads whether a version is sealed and whether a column is filled; never a value.
 
     Args:
         db: The caller's session.
@@ -78,31 +72,6 @@ class PublicColumnRepository:
             select(DatasetVersion.state).where(DatasetVersion.id == version_id)
         )
         return None if state is None else state == "sealed"
-
-    async def public_lists(self, version_id: uuid.UUID) -> list[tuple[str, ...]]:
-        """Return the public columns of each source file that has records, in source order.
-
-        Raises:
-            RuntimeError: A stored classification has no such list; the message says no more.
-        """
-        dialect = self._db.get_bind().dialect.name
-        rows = await self._db.scalars(
-            select(
-                json_member_as_text(DatasetImportBatch.classification_manifest, "public", dialect)
-            )
-            .where(
-                DatasetImportBatch.dataset_version_id == version_id,
-                DatasetImportBatch.item_count > 0,
-            )
-            .order_by(DatasetImportBatch.source_ordinal)
-        )
-        lists = [None if text is None else json.loads(read_member_text(text)) for text in rows]
-        if not all(
-            isinstance(names, list) and all(isinstance(name, str) for name in names)
-            for names in lists
-        ):
-            raise RuntimeError("a stored classification cannot be read")
-        return [tuple(names) for names in lists]
 
     async def is_filled_everywhere(self, version_id: uuid.UUID, column: str) -> bool:
         """Return whether every record has a usable value; it stops at the first without one.

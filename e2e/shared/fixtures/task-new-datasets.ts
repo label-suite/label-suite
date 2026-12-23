@@ -258,13 +258,15 @@ async function temporaryPath(fileName: string): Promise<{ file: string; dir: str
 
 /**
  * Writes a valid JSON array of records of at least `PROGRESS_DATASET_BYTES`
- * bytes, in chunks, so reading it in the browser shows progress.
+ * bytes, in chunks, so reading it in the browser shows progress. Its records
+ * are 2 KB each, so that two such files stay under the 200,000 records a
+ * dataset may have.
  */
 export async function createProgressDataset(fileName = "progress.json"): Promise<TemporaryDataset> {
   const { file, dir } = await temporaryPath(fileName);
   const handle = await open(file, "w");
   try {
-    const record = JSON.stringify({ id: 0, text: "x".repeat(1000) });
+    const record = JSON.stringify({ id: 0, text: "x".repeat(2000) });
     const perChunk = 1024;
     const chunk = Buffer.from(`${Array(perChunk).fill(record).join(",")},`, "utf8");
     await handle.write("[");
@@ -284,22 +286,18 @@ export async function createProgressDataset(fileName = "progress.json"): Promise
 export const HUGE_FIELD_CHARACTERS = 50_000_000;
 
 /**
- * Writes two records whose first one has a `text` of `characters` CJK
- * characters (a multiple of a million, or under a million; by default
- * `HUGE_FIELD_CHARACTERS`; 100 MB once in a JavaScript string), so anything
- * that passes the first record to the page shows in the page's heap.
+ * Writes two records whose first one has a `text` of `HUGE_FIELD_CHARACTERS`
+ * CJK characters (100 MB once in a JavaScript string), so anything that passes
+ * the first record to the page shows in the page's heap.
  */
-export async function createHugeRecordDataset(
-  fileName = "huge.json",
-  characters = HUGE_FIELD_CHARACTERS,
-): Promise<TemporaryDataset> {
+export async function createHugeRecordDataset(fileName = "huge.json"): Promise<TemporaryDataset> {
   const { file, dir } = await temporaryPath(fileName);
   const handle = await open(file, "w");
   try {
     await handle.write('[{"id":"huge","text":"');
-    const step = Math.min(characters, 1_000_000);
+    const step = 1_000_000;
     const chunk = Buffer.from("字".repeat(step), "utf8");
-    for (let written = 0; written < characters; written += step) {
+    for (let written = 0; written < HUGE_FIELD_CHARACTERS; written += step) {
       await handle.write(chunk);
     }
     await handle.write('"},{"id":"small","text":"短"}]');

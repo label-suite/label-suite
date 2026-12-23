@@ -23,7 +23,7 @@ from app.modules.dataset.classification import (
 )
 from app.modules.dataset.digests import ContentDigester, columns_digest
 from app.modules.dataset.errors import DatasetImportRefusedError
-from app.modules.dataset.import_plan import FilePlan, ImportPlan, UploadedFile
+from app.modules.dataset.import_plan import FilePlan, ImportPlan, KeptFiles, UploadedFile
 from app.modules.dataset.reading_rules import MAX_RECORDS, MIN_RECORDS, record_path
 from app.modules.dataset.record_reader import (
     DatasetFileError,
@@ -52,7 +52,7 @@ MAX_PROBLEMS = 200
 MAX_MISSING_ANSWER_ROWS = 50
 """The most rows without an answer remembered for one file; their number is always exact."""
 
-_SHARED = ("total_too_large", "too_many_records", "too_few_records")
+_SHARED = ("too_many_files", "total_too_large", "too_many_records", "too_few_records")
 
 
 @dataclass(frozen=True)
@@ -94,6 +94,11 @@ class PreparedImport:
     def item_count(self) -> int:
         """How many records all files hold: the platform's own count."""
         return sum(file.item_count for file in self.files)
+
+    @property
+    def public_columns(self) -> tuple[str, ...]:
+        """The public columns in the order declared for the first file with records."""
+        return next((f.plan.classification.public for f in self.files if f.item_count), ())
 
     def __enter__(self) -> Self:
         """Return the import itself."""
@@ -226,8 +231,8 @@ class _FileReading:
         self._digester.add(parts)
         self.spool.add(parts)
 
-    def check(self, expected: set[str] | None) -> None:
-        """Compare the columns with the classification and with the first file's.
+    def check(self, expected: str | None) -> None:
+        """Compare the columns with the classification and with the digest of the first file's.
 
         A file without records has no columns to compare, and one with a record that could not
         be read may have more.
@@ -240,7 +245,7 @@ class _FileReading:
         self.problems.extend(
             check_columns(self._plan.classification, self.columns, self._whole.needs, self._file_no)
         )
-        if expected is not None and set(self.columns) != expected:
+        if expected is not None and columns_digest(self.columns) != expected:
             self.problems.append(DatasetProblem(("sources", self._file_no), "columns_differ"))
 
     def prepared(self) -> PreparedFile:
@@ -261,39 +266,45 @@ class _FileReading:
 
 
 def _absent(
-    readings: Sequence[_FileReading], needs: ColumnNeeds, columns: set[str] | None
+    readings: Sequence[_FileReading], needs: ColumnNeeds, kept: KeptFiles, columns: set[str] | None
 ) -> list[DatasetProblem]:
-    """Return ``not_a_column`` for each needed column, or field inside one, that is nowhere."""
+    """Return ``not_a_column`` for each needed column, or field inside one, that is nowhere.
+
+    Kept files with records were checked for the columns already, and a new file with others is
+    reported as such.
+    """
     if columns is None:
         return []
-    absent = [need.path for need in needs.existing if need.name not in columns]
+    known = kept.columns is not None
+    absent = [need.path for need in needs.existing if not known and need.name not in columns]
     if (
         needs.nested is not None
         and needs.nested.column in columns
         and not any(reading.incomplete for reading in readings)
     ):
-        found = set().union(*(reading.nested_found for reading in readings))
+        found = kept.nested_found.union(*(reading.nested_found for reading in readings))
         absent.extend(need.path for need in needs.nested.fields if need.name not in found)
     return [DatasetProblem(path, "not_a_column") for path in absent]
 
 
-def _read_all(readings: Sequence[_FileReading], needs: ColumnNeeds) -> list[DatasetProblem]:
-    limits = ReadLimits(RecordBudget(MAX_RECORDS))
-    expected: set[str] | None = None
+def _read_all(readings: Sequence[_FileReading], plan: ImportPlan) -> list[DatasetProblem]:
+    kept = plan.kept
+    limits = ReadLimits(RecordBudget(MAX_RECORDS - kept.record_count))
+    expected, first = kept.columns, None
     problems: list[DatasetProblem] = []
     for reading in readings:
         reading.read(limits)
         reading.check(expected)
-        if expected is None and reading.item_count and not reading.incomplete:
-            expected = set(reading.columns)
+        if first is None and reading.item_count and not reading.incomplete:
+            first = set(reading.columns)
+            expected = expected or columns_digest(first)
         problems.extend(reading.problems)
         if any(problem.code == "too_many_records" for problem in reading.problems):
             return problems
-    if sum(reading.item_count for reading in readings) < MIN_RECORDS and not any(
-        reading.incomplete for reading in readings
-    ):
+    count = kept.record_count + sum(reading.item_count for reading in readings)
+    if count < MIN_RECORDS and not any(reading.incomplete for reading in readings):
         problems.append(DatasetProblem(("sources",), "too_few_records"))
-    return problems + _absent(readings, needs, expected)
+    return problems + _absent(readings, plan.needs, kept, first)
 
 
 def prepare_import(
@@ -320,7 +331,7 @@ def prepare_import(
     try:
         for file_no, (upload, declared) in enumerate(zip(files, plan.files, strict=True)):
             readings.append(_FileReading(file_no, upload, declared, plan, key))
-        problems = _read_all(readings, plan.needs)
+        problems = _read_all(readings, plan)
         if problems:
             unread = any(reading.incomplete for reading in readings)
             count = None if unread else sum(reading.item_count for reading in readings)

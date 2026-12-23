@@ -222,7 +222,7 @@ describe("listHref", () => {
 });
 
 describe("workspaceHref", () => {
-  it("[04-01-S22] 檢視狀態帶進工作區: the four values, the task, role and stage, only the item differs", () => {
+  it("檢視狀態帶進工作區: the four values, the task, role and stage, only the item differs", () => {
     const view = { status: "pending", q: "客服", limit: 50 as const, page: 2 };
     const first = queryOf(workspaceHref(address({ view }), ITEM));
     const second = queryOf(
@@ -276,7 +276,7 @@ describe("workspaceHref", () => {
 });
 
 describe("listHrefFromWorkspace", () => {
-  it("[04-01-S18] 麵包屑第二層回帶上下文: the task, role and stage stay, the item goes", () => {
+  it("麵包屑第二層回帶上下文: the task, role and stage stay, the item goes", () => {
     const back = queryOf(
       listHrefFromWorkspace(
         queryOf(workspaceHref(address({ role: "reviewer", runType: "official_run" }), ITEM)),
@@ -296,7 +296,7 @@ describe("listHrefFromWorkspace", () => {
     ).toBe(true);
   });
 
-  it("[04-01-S24] 三條返回路徑都還原: one rule, so the three routes give one result", () => {
+  it("三條返回路徑都還原: one rule, so the three routes give one result", () => {
     const view = { status: "saved", q: "客服", limit: 100 as const, page: 3 };
     const workspace = queryOf(workspaceHref(address({ view }), ITEM));
     const sidebar = listHrefFromWorkspace(workspace);
@@ -314,7 +314,7 @@ describe("listHrefFromWorkspace", () => {
     ]);
   });
 
-  it("[04-01-S52] 返回路徑也轉發身分: both identities stay", () => {
+  it("返回路徑也轉發身分: both identities stay", () => {
     const back = queryOf(
       listHrefFromWorkspace(
         queryOf(workspaceHref(address({ annotatorId: "a-1", reviewerId: "r-1" }), ITEM)),

@@ -9,6 +9,7 @@
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import {
+  DATASET_MARKS,
   DESKTOP,
   EMPTY_PICKER_TITLE,
   ENTRY_QUERY,
@@ -27,7 +28,7 @@ import {
   trail,
 } from "../shared/annotation-list-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
-import { DATASET_MARKS, createTask, setTaskMember } from "../shared/tasks.ts";
+import { createTask, setTaskMember } from "../shared/tasks.ts";
 import { submitWork } from "../shared/trial-rounds.ts";
 
 /** A mark in the other annotator's answer. */
@@ -84,7 +85,16 @@ test("[04-01-S14] 任務查不到顯示代碼: the task code is in the words, wi
   await expect(person.page.getByRole("button", { name: "重試" })).toHaveCount(0);
 });
 
-test("[04-01-S16] 麵包屑第一層依角色, and [04-01-S49] the guide follows the role: a reviewer reads 審核作業 and the review sentence", async ({
+test("[04-01-S16] 麵包屑第一層依角色: a reviewer reads 審核作業", async ({ browser, page }) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.reviewer);
+
+  await openAnnotationList(person.page, listAddress({ taskId: task.id, role: "reviewer" }));
+
+  await expect(trail(person.page).getByRole("link", { name: "審核作業" })).toBeVisible();
+});
+
+test("[04-01-S49] 頁首導引跟著角色: a reviewer reads the sentence about reviewing", async ({
   browser,
   page,
 }) => {
@@ -93,7 +103,6 @@ test("[04-01-S16] 麵包屑第一層依角色, and [04-01-S49] the guide follows
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id, role: "reviewer" }));
 
-  await expect(trail(person.page).getByRole("link", { name: "審核作業" })).toBeVisible();
   await expect(person.page.getByText("請先選擇要審查的資料筆次，再進入審核作業頁。")).toBeVisible();
 });
 

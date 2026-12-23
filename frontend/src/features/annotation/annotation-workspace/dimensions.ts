@@ -6,8 +6,8 @@
  * Tailwind classes so the build finds them.
  */
 
-/** The number of a row: a 22px circle that grows sideways with its digits. */
-export const POSITION_MARK = "h-5.5 min-w-5.5 px-1";
+/** The number of a row: a 22px circle, which only a number of three digits or more makes wider. */
+export const POSITION_MARK = { round: "size-5.5", wide: "h-5.5 min-w-5.5 px-1" } as const;
 
 /** 「上一筆」 and 「下一筆」: 36px high, 12px at the sides (approved exception E4). */
 export const NAVIGATION_BUTTON = "h-9 gap-1.5 px-3 has-[>svg]:px-3";
@@ -56,10 +56,17 @@ export const GUIDE_PLACE =
  * column's padding, and all but 8px of that goes under the breadcrumb.
  */
 export const NAVIGATION_PLACE =
-  "sticky top-[calc(var(--ws-head)-var(--space-sm))] z-(--z-raised) -mx-(--space-md) -mt-(--space-md) -mb-(--space-sm) px-(--space-md) pt-(--space-md) pb-(--space-sm) md:@min-[640px]/workspace:top-[calc(var(--ws-head)-var(--space-md))] md:@min-[640px]/workspace:-mx-(--space-lg) md:@min-[640px]/workspace:-mt-(--space-lg) md:@min-[640px]/workspace:px-(--space-lg) md:@min-[640px]/workspace:pt-(--space-lg)";
+  "sticky top-[calc(var(--ws-head)-var(--space-md))] z-(--z-raised) -mx-(--space-lg) -mt-(--space-lg) -mb-(--space-sm) px-(--space-lg) pt-(--space-lg) pb-(--space-sm) md:@max-[639px]/workspace:top-[calc(var(--ws-head)-var(--space-sm))] md:@max-[639px]/workspace:-mx-(--space-md) md:@max-[639px]/workspace:-mt-(--space-md) md:@max-[639px]/workspace:px-(--space-md) md:@max-[639px]/workspace:pt-(--space-md)";
+
+/**
+ * The column with the question: 24px at every side, on a phone too; only the
+ * narrowest desktop layout has 16px.
+ */
+export const CONTENT_PLACE =
+  "row-start-1 flex min-w-0 flex-col gap-(--space-md) p-(--space-lg) md:col-start-2 md:@max-[639px]/workspace:p-(--space-md)";
 
 /** Room under the question for the phone's drawer: its handle, or half the screen while it is open. */
 export const DRAWER_ROOM = {
-  closed: "max-md:pb-[calc(52px+var(--space-md))]",
-  open: "max-md:pb-[calc(50dvh+var(--space-md))]",
+  closed: "max-md:pb-[calc(52px+var(--space-lg))]",
+  open: "max-md:pb-[calc(50dvh+var(--space-lg))]",
 } as const;

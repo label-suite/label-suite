@@ -137,16 +137,10 @@
       "note": "Both layers verify the Then on the plain line; e2e owns it because only a browser applies user-select, which the error toast root sets to none, so the selected text inside a toast can only be checked there (error-trace-id #941)."
     },
     {
-      "id": "07-02-S36",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. Taken over by #1279, the first part of #777."
-    },
-    {
       "id": "07-02-S64",
-      "status": "moved",
+      "status": "partial",
       "issue": 782,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #1351 and #782 lands last, recorded against #782."
+      "note": "The annotation-workspace-open change (#1279) verifies the label Annotate on the real workspace (annotation-workspace-tabs.spec.ts); the other labels are settled by whichever of #1351 and #782 lands last, recorded against #782."
     },
     {
       "id": "01-05-S33",
@@ -893,12 +887,6 @@
       "note": "Judging writes by the active role needs real workspace review writes; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
-      "id": "06-02-S46",
-      "status": "moved",
-      "issue": 1279,
-      "note": "URL parameters granting no identity needs the real annotation workspace; moved out of the role-settings change (#729), maintainer ruling 2026-12-08. Taken over by #1279, the first part of #777."
-    },
-    {
       "id": "06-02-S14",
       "owner": "e2e",
       "note": "Both layers carry this ID; e2e owns it because saving for real and then managing users on the real 使用者管理 page is a browser journey; router.test.tsx checks the tab switch against mocked responses."
@@ -1065,23 +1053,9 @@
       "note": "The task list change verifies the Task List name in English on a real tab; the Dataset Analysis List name, the only other page name the workspace-tabs change (#725) handed off for this scenario, is verified by #738, which builds that page."
     },
     {
-      "id": "03-02-S01",
-      "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because the four steps and the sidebar's place are what the signed-in user sees after the real options read. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them.",
-      "status": "partial",
-      "issue": 1200
-    },
-    {
       "id": "03-02-S04",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because going to step two and back with the real Worker-read file is a browser journey."
-    },
-    {
-      "id": "03-02-S05",
-      "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them. Rewritten by a spec change (#1314): a file without records in the current source blocks the step, also built by #1200.",
-      "status": "partial",
-      "issue": 1200
     },
     {
       "id": "03-02-S10",
@@ -1283,54 +1257,6 @@
       "note": "Moved out of the trial-rounds change (#1146), clarification Q8: the action is the export, which that change does not build; no test carries the ID."
     },
     {
-      "id": "03-03-S95",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: the platform holds no dataset files, so removing them down to none and the block that keeps at least one wait for dataset import (#1200); no test carries the ID."
-    },
-    {
-      "id": "03-03-S96",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Reworded by a spec change (#1144): an imported file has no preview. No test yet; #1200 builds dataset import and the file list of imported files."
-    },
-    {
-      "id": "03-03-S114",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: a dialogue preview of one row per turn needs to read the records; this change's preview only shows the sample text, so no test carries the ID."
-    },
-    {
-      "id": "03-03-S154",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Moved out of the task-settings-edit change (#764), clarification Q1: replacing the dataset and re-initialising the item-pair names wait for dataset import (#1200); no test carries the ID."
-    },
-    {
-      "id": "03-03-S92",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the impact question and the reset after a task type change; the half triggered by replacing the dataset stays for #1200."
-    },
-    {
-      "id": "03-03-S93",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings.spec.ts verifies the dataset row shows no file name; the total has no source yet and reads 「—」, so the count stays for #1200."
-    },
-    {
-      "id": "03-03-S99",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies no dialogue section appears when no mapping is stored; detecting no dialogue in the data needs the records and stays for #1200."
-    },
-    {
-      "id": "03-03-S115",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The task-settings-edit change (#764) only covers part: task-settings-edit.spec.ts verifies the sample-text preview carries no output column; comparing the preview with real input columns stays for #1200."
-    },
-    {
       "id": "03-03-S155",
       "status": "partial",
       "issue": 1258,
@@ -1448,12 +1374,6 @@
       "id": "03-03-S339",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because having no impact question after saving is what the user sees in the browser."
-    },
-    {
-      "id": "03-03-S340",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The settings-edit-tags change (#1114) only covers part: task-settings-edit.spec.ts verifies that after saving the dialogue mapping as none, editing again neither opens the switch nor prefills a mapping; detecting data that looks like a dialogue and showing the switch wait for #1200."
     },
     {
       "id": "03-03-S341",
@@ -1648,12 +1568,6 @@
       "note": "Rewritten by a spec change (#1321); no test yet. The work log tab does not exist and #771 builds it."
     },
     {
-      "id": "03-03-S365",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1169); no test yet. A dataset cannot be replaced until #1200 builds the import."
-    },
-    {
       "id": "03-02-S226",
       "status": "moved",
       "issue": 1159,
@@ -1678,178 +1592,10 @@
       "note": "Added by a spec change (#1158); no test yet. #1159 builds the upper limit of the dimension step, which a step equal to the range must pass."
     },
     {
-      "id": "03-02-S230",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S231",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S232",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S233",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S234",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S235",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S236",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S237",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S238",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S239",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S240",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S241",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S242",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S243",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S244",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S245",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S246",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S247",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S248",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S249",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S250",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S251",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S252",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S253",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
       "id": "03-02-S254",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S255",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-03-S367",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 connects classification to the dataset fields of the task settings."
-    },
-    {
-      "id": "03-03-S368",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 connects classification to the dataset fields of the task settings."
-    },
-    {
-      "id": "03-03-S369",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 connects classification to the dataset fields of the task settings."
+      "status": "partial",
+      "issue": 778,
+      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content. The prefilled labels go to #778, the title and summary in the list to #1338, the reviewer's item content to #1228 and the results to #1258."
     },
     {
       "id": "03-03-S370",
@@ -1888,99 +1634,9 @@
       "note": "Moved out of the dataset-import change (#1199), clarification Q15: there is no export yet. #1260 builds it; #770, named there, was split and closed."
     },
     {
-      "id": "03-02-S256",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S257",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S258",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S259",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S260",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S261",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "03-02-S262",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1144); no test yet. #1200 builds the column classification step."
-    },
-    {
-      "id": "05-03-S57",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200, which puts protected columns on a screen."
-    },
-    {
-      "id": "05-03-S58",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The dataset-import change (#1199) verifies the platform half: the source digest, the record path, the preprocessing version and the restricted reference. The source name can only be read while editing a draft (05-03-S68), which #1200 builds."
-    },
-    {
-      "id": "03-02-S263",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-02-S266",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-02-S268",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-02-S269",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-02-S270",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1205); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
       "id": "05-03-S63",
       "owner": "integration",
       "note": "The unit test verifies comparing with plain file digests; integration owns it because comparing through tasks made on the platform, and the plain digests again, runs only against the real import."
-    },
-    {
-      "id": "05-03-S67",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1200 builds the replacement of a dataset; the version a round has used stays."
     },
     {
       "id": "07-05-S57",
@@ -2866,9 +2522,9 @@
     },
     {
       "id": "04-02-S313",
-      "status": "moved",
+      "status": "partial",
       "issue": 1350,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator and #1228 the reviewer; #1350 completes it with the leader who settles an exception."
+      "note": "The annotation-workspace-open change (#1279) verifies (1) and (4) for the annotator, while (2) and (3) are not found on its endpoints (test_annotation_workspace_isolation.py); the reviewer goes to #1228 and the leader who settles an exception to #1350."
     },
     {
       "id": "04-02-S314",
@@ -2898,7 +2554,7 @@
       "id": "04-02-S318",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S319",
@@ -3027,12 +2683,6 @@
       "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
     },
     {
-      "id": "07-01-S50",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Handed over by the sidebar change (#720); the previous and next shortcuts exist only once #1279 (first part of #777) builds the workspace."
-    },
-    {
       "id": "07-01-S51",
       "status": "moved",
       "issue": 1228,
@@ -3085,60 +2735,6 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-03-S68",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "05-03-S69",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "05-03-S70",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "05-03-S71",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-03-S380",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-03-S381",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-03-S382",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-03-S383",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
-    },
-    {
-      "id": "03-03-S384",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1249); no test yet. #1200 builds the column classification step and the replacement of a dataset."
     },
     {
       "id": "04-01-S196",
@@ -3495,16 +3091,10 @@
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its threshold row."
     },
     {
-      "id": "04-01-S213",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that Quick Resume aims at the last item of round 2, not of round 1 (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
       "id": "07-01-S104",
       "status": "partial",
       "issue": 1228,
-      "note": "The annotation-list-shell change (#773) verifies (1), (3) and (5) from the annotation list (sidebar-task-roles.spec.ts); (2) in the workspace goes to #1279 and (4), the reviewer in the workspace, to #1228."
+      "note": "The annotation-list-shell change (#773) verifies (1), (3) and (5) from the list, and the annotation-workspace-open change (#1279) verifies (2) from the workspace (annotation-workspace-tabs.spec.ts); (4), the reviewer in the workspace, goes to #1228."
     },
     {
       "id": "02-01-S111",
@@ -3535,12 +3125,6 @@
       "status": "moved",
       "issue": 784,
       "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its auxiliary metrics."
-    },
-    {
-      "id": "05-03-S23",
-      "status": "partial",
-      "issue": 1200,
-      "note": "The dataset-import change (#1199) verifies the platform half: the logs, the trace records, the server's temporary files and the test data. What the browser keeps and screenshots wait for #1200."
     },
     {
       "id": "05-02-S215",
@@ -3729,30 +3313,6 @@
       "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "04-02-S08",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S11",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S16",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S27",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
       "id": "04-02-S39",
       "status": "moved",
       "issue": 1280,
@@ -3777,34 +3337,10 @@
       "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
     },
     {
-      "id": "04-02-S374",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S375",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S376",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
-      "id": "04-02-S377",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
-    },
-    {
       "id": "04-02-S378",
-      "status": "moved",
+      "status": "partial",
       "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1279 shows the text of the guidelines and #1280 their files; #1280 settles the row."
+      "note": "The annotation-workspace-open change (#1279) verifies the text of the guidelines (test_annotation_workspace_frame.py); #1280 adds their files and settles the row."
     },
     {
       "id": "04-02-S380",
@@ -3841,12 +3377,6 @@
       "status": "moved",
       "issue": 1228,
       "note": "Added by a spec change (#1281); no test yet. #1228 is the first change that opens a review unit."
-    },
-    {
-      "id": "07-02-S86",
-      "status": "moved",
-      "issue": 1279,
-      "note": "Added by a spec change (#1281); no test yet. #1279 builds opening the workspace and picking an item."
     },
     {
       "id": "04-02-S10",
@@ -3916,27 +3446,27 @@
     },
     {
       "id": "04-02-S05",
-      "status": "moved",
+      "status": "partial",
       "issue": 1317,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the message and that no default control appears; the blocked submission waits for #1317."
+      "note": "The annotation-workspace-open change (#1279) verifies the message and that no default control appears (question-card.test.tsx); the blocked submission goes to #1317."
     },
     {
       "id": "04-02-S29",
-      "status": "moved",
+      "status": "partial",
       "issue": 1317,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the previous and next shortcuts; saving and submitting wait for #1317."
+      "note": "The annotation-workspace-open change (#1279) verifies the previous and next shortcuts (use-sample-shortcuts.test.tsx, annotation-workspace-move.spec.ts); saving and submitting go to #1317."
     },
     {
       "id": "04-02-S45",
-      "status": "moved",
+      "status": "partial",
       "issue": 1228,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the annotator; the reviewer waits for #1228."
+      "note": "The annotation-workspace-open change (#1279) verifies the annotator (annotation-workspace-page.test.tsx); the reviewer goes to #1228."
     },
     {
       "id": "05-03-S22",
       "status": "partial",
-      "issue": 1279,
-      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #1279 (split off #777, #1281); the answer to a submission waits for #1317."
+      "issue": 1317,
+      "note": "The dataset-import change (#1199) verifies the platform half, and the annotation-workspace-open change (#1279) the assignments and items (test_annotation_workspace_isolation.py); the answer to a submission goes to #1317."
     },
     {
       "id": "07-03-S02",
@@ -3954,7 +3484,7 @@
       "id": "04-01-S22",
       "status": "partial",
       "issue": 1338,
-      "note": "The annotation-list-shell change (#773) verifies that both links to the workspace carry the four view values (annotation-address.test.ts); the filter and search controls go to #1338, and arriving in the one workspace tab goes to #1279."
+      "note": "The annotation-list-shell change (#773) verifies the links and the annotation-workspace-open change (#1279) the arrival with the four values in one tab (annotation-workspace-return.spec.ts); the filter and search controls go to #1338."
     },
     {
       "id": "04-02-S119",
@@ -4233,12 +3763,6 @@
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
     },
     {
-      "id": "05-03-S77",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1325); no test yet. #1200 changes the import checks, which decide which test records count as unanswered."
-    },
-    {
       "id": "02-01-S46",
       "status": "moved",
       "issue": 736,
@@ -4482,13 +4006,13 @@
       "id": "04-02-S95",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S104",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S109",
@@ -5043,12 +4567,6 @@
       "note": "Rewritten by a spec change (#1346); the tests still show the earlier wording. The card verifies that the row is the same whether or not the Email has an account. #1312 builds the seven-day limit and resending of invitations."
     },
     {
-      "id": "03-03-S436",
-      "status": "moved",
-      "issue": 1200,
-      "note": "Added by a spec change (#1358); no test yet. #1200 builds the explanation of a publication blocked by the dataset."
-    },
-    {
       "id": "03-03-S437",
       "status": "moved",
       "issue": 1312,
@@ -5187,60 +4705,6 @@
       "note": "The annotation-list-shell change (#773) verifies that a holder of both roles gets the same annotator numbers in all three places and none as a reviewer (test_annotation_tasks.py); comparing the two pages goes to #736."
     },
     {
-      "id": "04-01-S04",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the link aims at the item the server names (annotation-list.spec.ts); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S18",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the address back to the list carries the task, role and stage (annotation-address.test.ts); the click on the second breadcrumb in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S23",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the returned address restores the page, page size and filter (annotation-list-page.test.tsx); returning from the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S24",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the three ways back share one address builder (annotation-address.test.ts); taking them from the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S37",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the priority picks the fourth item, as the page says (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S38",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the target is the saved item when none is pending (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S39",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the target is the annotator's own last item when all are submitted (test_annotator_work.py); arriving in the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S51",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the scroll position survives a change of tabs (annotation-list.spec.ts); returning from the workspace goes to #1279."
-    },
-    {
-      "id": "04-01-S52",
-      "status": "partial",
-      "issue": 1279,
-      "note": "The annotation-list-shell change (#773) verifies that the address back keeps both identities (annotation-address.test.ts); returning from the workspace goes to #1279."
-    },
-    {
       "id": "04-01-S40",
       "status": "partial",
       "issue": 771,
@@ -5250,6 +4714,12 @@
       "id": "04-01-S14",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because a real server refuses the unknown task and the browser shows its code with the way back; the frontend test checks the same with MSW."
+    },
+    {
+      "id": "04-02-S01",
+      "status": "partial",
+      "issue": 778,
+      "note": "The annotation-workspace-open change (#1279) verifies the three columns side by side without a page header (annotation-workspace-open.spec.ts); the answer controls in the middle column go to #778."
     }
   ]
 }

@@ -8,6 +8,8 @@ export { useTaskList, type TaskListModel, type TaskListOptions } from "./task-li
 export { releaseTaskListCaches } from "./task-list/task-list-cache";
 export {
   clearTaskNewDraft,
+  hasUnsentTaskNew,
+  isTaskNewSent,
   isTaskNewDirty,
   subscribeTaskNewDraft,
 } from "./task-new/task-new-draft-store";

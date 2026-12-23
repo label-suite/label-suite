@@ -7,7 +7,7 @@
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { getGetAnnotationTaskQueryKey } from "@/api/generated/label-suite";
@@ -25,12 +25,19 @@ import {
   taskData,
   taskDataHandler,
   taskHandler,
+  tasksHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { listHrefFromWorkspace, readTaskAddress, workspaceHref } from "@/lib/annotation-address";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import {
+  CURRENT_SESSION_URL,
+  SESSION_REFRESH_URL,
+  SPEC_MEMBER,
+  sessionBody,
+} from "@/test/session-fixtures";
 
 import { createQueryClient } from "./query-client";
 import {
@@ -103,7 +110,7 @@ describe("麵包屑與任務資訊卡", () => {
     );
   });
 
-  it("[04-01-S23] 從工作區返回還原: the address made from a workspace address reads the same page of the same view", async () => {
+  it("從工作區返回還原: the address made from a workspace address reads the same page of the same view", async () => {
     const address = readTaskAddress(
       new URLSearchParams(
         `task_id=${TASK_ID}&role=annotator&run_type=dry_run&status=pending&q=客服&limit=50&page=2`,
@@ -414,4 +421,31 @@ describe("讀取跟著登入", () => {
     ).toEqual([]);
     expect(screen.queryByText("CANARY-任務甲")).toBeNull();
   });
+});
+
+describe("登入在平台上結束", () => {
+  it.each(["the card", "the list", "the tasks to pick"] as const)(
+    "a 401 of %s leads to the sign-in page, and never to a page that loads for ever",
+    async (part) => {
+      let ended = false;
+      const refused = () => {
+        ended = true;
+        return errorResponse("AUTH_REQUIRED", 401);
+      };
+      server.use(
+        http.get(CURRENT_SESSION_URL, () =>
+          ended ? errorResponse("AUTH_REQUIRED", 401) : HttpResponse.json(sessionBody(SPEC_MEMBER)),
+        ),
+        http.post(SESSION_REFRESH_URL, () => errorResponse("AUTH_REQUIRED", 401)),
+        part === "the card" ? taskHandler(refused) : taskDataHandler(taskData()),
+        part === "the list" ? itemsHandler(refused) : itemsPageHandler({ items: [itemData()] }),
+        tasksHandler(refused),
+      );
+      openAt(part === "the tasks to pick" ? `${LIST_PATH}?entry=nav` : TASK_URL);
+
+      expect(await screen.findByRole("region", { name: "登入" })).toBeVisible();
+      expect(currentRouter().state.location.pathname).toBe("/account/login");
+      expect(document.body.textContent).not.toContain("CANARY");
+    },
+  );
 });

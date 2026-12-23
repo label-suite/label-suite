@@ -42,6 +42,14 @@ from app.modules.task.service.dataset_lineage import (
     TaskDatasetLineageService,
     get_task_dataset_lineage_service,
 )
+from app.modules.task.service.dataset_reading import (
+    TaskDatasetReadingService,
+    get_task_dataset_reading_service,
+)
+from app.modules.task.service.dataset_update import (
+    TaskDatasetUpdateService,
+    get_task_dataset_update_service,
+)
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
 from app.modules.task.service.guideline_update import (
     GuidelineAttachmentFile,
@@ -105,6 +113,10 @@ from app.modules.task.service.task_create import (
 __all__ = [
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
+    "TaskDatasetReadingService",
+    "get_task_dataset_reading_service",
+    "TaskDatasetUpdateService",
+    "get_task_dataset_update_service",
     "MAX_TASK_IDS",
     "REVIEW_PROGRESS",
     "TASK_DRAFT_ONLY",

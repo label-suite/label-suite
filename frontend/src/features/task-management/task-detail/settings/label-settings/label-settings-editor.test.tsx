@@ -1,7 +1,7 @@
 /**
  * The label settings in edit (ui-design §元件樹 LabelSettingsEditor, §版面與控制項
  * 對照「標記設定（編輯）」; spec task-settings 「標記設定的編輯與新增任務第二步同構
- * 且只有一個送出入口」「標記預覽只用範例文本且不取輸出欄位」).
+ * 且只有一個送出入口」「標記預覽用第一筆真實資料且不取輸出欄位」).
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -72,6 +72,7 @@ function Harness({
       options={OPTIONS_ZH}
       edit={edit}
       saving={false}
+      preview={{ kind: "sample", reason: "none", retry: vi.fn() }}
       notify={vi.fn()}
       onChange={(next) => {
         onEdit(next);
@@ -124,14 +125,14 @@ describe("LabelSettingsEditor", () => {
     expect(screen.getByTestId("label-config-workspace")).toHaveAttribute("data-layout", "stacked");
   });
 
-  it("預覽不取 Output 欄位: sample text under its note, no output column's name", () => {
-    const { container } = render(<Harness detail={PAIR} onEdit={vi.fn()} />);
+  it("沒有資料集時用範例文本: under its note, no output column's name", () => {
+    renderEditor(PAIR);
 
-    expect(screen.getByText("資料集內容不在平台上，預覽使用範例文本。")).toBeInTheDocument();
+    expect(screen.getByText("這個任務還沒有資料集，先用範例文本預覽。")).toBeInTheDocument();
     expect(screen.getAllByText(/這是一段範例文本，請依目前設定完成標記。/).length).toBeGreaterThan(
       0,
     );
-    expect(container.textContent).not.toContain("answer_gold");
+    expect(document.body.textContent).not.toContain("answer_gold");
   });
 
   it("項目對任務有名稱設定卡 with the stored names", () => {

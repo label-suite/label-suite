@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { EvidenceBlock } from "@/components/sample-content/evidence-block";
@@ -62,7 +62,7 @@ export interface LabelPreviewPanelProps {
    * One line under the title, such as why the preview shows sample text
    * (task-settings-edit ui-design W5); New Task passes none.
    */
-  note?: string;
+  note?: ReactNode;
   /** Words the relation preview's entity-source notice; absent, New Task's. */
   entityNotice?: (name: string, source: string) => string;
 }
@@ -70,7 +70,7 @@ export interface LabelPreviewPanelProps {
 /** Props of {@link PreviewHeading}. */
 interface PreviewHeadingProps {
   /** One line under the title, or none. */
-  note: string | undefined;
+  note: ReactNode;
 }
 
 /** 「標記預覽」 and the caller's line under it. */
@@ -85,7 +85,7 @@ function PreviewHeading({ note }: PreviewHeadingProps) {
         {t("labelConfig.previewTitle")}
       </h3>
       {note === undefined ? null : (
-        <p className="text-(length:--text-meta) text-muted-foreground">{note}</p>
+        <div className="text-(length:--text-meta) text-muted-foreground">{note}</div>
       )}
     </>
   );

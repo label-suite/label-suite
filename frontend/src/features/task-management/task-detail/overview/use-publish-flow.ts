@@ -23,7 +23,12 @@ import { currentTranslate, type Translate } from "./condition-rows";
 import { publicationOption } from "./next-step-conditions";
 import { focusCard, type FocusTarget } from "./overview-focus";
 import { isAtRound, seenRound } from "./overview-model";
-import { keepsRevisionNotes, publicationNotice, type NoteError } from "./publication-errors";
+import {
+  keepsRevisionNotes,
+  publicationNotice,
+  type MissingAnswers,
+  type NoteError,
+} from "./publication-errors";
 import type { ConfirmedPublication } from "./publish-confirm-dialog";
 import {
   discardPublishWork,
@@ -66,6 +71,15 @@ function useSettledPublication(
   }, [over, key]);
 }
 
+/** Moves focus once a result is drawn, since without a dialog nothing closes. */
+function useSettledFocus(): (target: FocusTarget | null) => void {
+  const [settled, setSettled] = useState<FocusTarget | null>(null);
+  useEffect(() => {
+    if (settled !== null) focusCard(settled);
+  }, [settled]);
+  return setSettled;
+}
+
 /** What a send's result does to the screen. */
 interface Outcome {
   /** The notice to raise, or null. */
@@ -74,6 +88,15 @@ interface Outcome {
   closes: boolean;
   /** The errors to show at the notes' fields. */
   errors: readonly NoteError[];
+  /** What the card says about the test set's missing answers. */
+  missingAnswers: MissingAnswers | null;
+}
+
+/** The notes stay open over the card, so its first sentence is raised as well. */
+function hiddenCardNotice({ total }: MissingAnswers, t: Translate): ToastNotice {
+  const n = new Intl.NumberFormat("en").format(total);
+  const message = t("overview.publish.missingAnswers.title", { count: total, n });
+  return { variant: "error", message, placement: "bottom-end" };
 }
 
 function outcomeOf(
@@ -87,6 +110,7 @@ function outcomeOf(
       notice: { variant: "success", message, placement: "bottom-end" },
       closes: true,
       errors: [],
+      missingAnswers: null,
     };
   }
   const { failure, overview } = result;
@@ -94,10 +118,14 @@ function outcomeOf(
   const stays = notesRequired
     ? keepsRevisionNotes(failure, { cycleNo, latestRoundNo }, overview)
     : failure.kind === "unknown";
+  const missingAnswers = failure.kind === "refused" ? (failure.missingAnswers ?? null) : null;
   return {
-    notice: publicationNotice(failure, kind, overview, t),
+    notice:
+      publicationNotice(failure, kind, overview, t) ??
+      (missingAnswers !== null && stays ? hiddenCardNotice(missingAnswers, t) : null),
     closes: !stays,
     errors: failure.kind === "refused" ? failure.notes : [],
+    missingAnswers,
   };
 }
 
@@ -105,6 +133,8 @@ function outcomeOf(
 export interface PublishFlow {
   /** What is being sent, or null. */
   publishing: ConfirmedPublication["kind"] | null;
+  /** Why the last publication was refused, when the test set lacks answers; null otherwise. */
+  missingAnswers: MissingAnswers | null;
   /** What the confirmation asks about, or null while it is closed. */
   confirming: ConfirmedPublication | null;
   /** The round the revision notes are for, or null while they are closed. */
@@ -142,13 +172,10 @@ export function usePublishFlow(
   const { publishing, publish } = usePublishTask(key, taskId);
   const work = usePublishWork(key);
   const { steps } = work;
-  const [settled, setSettled] = useState<FocusTarget | null>(null);
+  // Here and nowhere else: leaving the overview forgets which records they are.
+  const [missingAnswers, setMissingAnswers] = useState<MissingAnswers | null>(null);
+  const setSettled = useSettledFocus();
   const target = useRef<FocusTarget | null>(null);
-
-  // Without a dialog nothing closes, so focus moves once the result is drawn.
-  useEffect(() => {
-    if (settled !== null) focusCard(settled);
-  }, [settled]);
 
   useSettledPublication(key, overview, work);
 
@@ -169,10 +196,12 @@ export function usePublishFlow(
     revisionNotes: TaskRevisionNotes | null,
   ): Promise<Pick<Outcome, "closes" | "errors">> => {
     const { kind, cycleNo, latestRoundNo } = of;
+    setMissingAnswers(null);
     const result = await publish({ kind, cycleNo, latestRoundNo, revisionNotes });
     if (result === null) return { closes: false, errors: [] };
     if (result.ok) target.current = { action: kind, done: true };
     const outcome = outcomeOf(result, of, currentTranslate(i18n));
+    setMissingAnswers(outcome.missingAnswers);
     if (outcome.notice !== null) notify(outcome.notice);
     return outcome;
   };
@@ -185,6 +214,7 @@ export function usePublishFlow(
 
   return {
     publishing,
+    missingAnswers,
     confirming: steps?.step === "confirm" ? steps : null,
     notesRoundNo: steps?.step === "notes" ? steps.roundNo : null,
     notes: work.notes,

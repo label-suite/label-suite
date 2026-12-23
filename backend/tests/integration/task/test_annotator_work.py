@@ -68,7 +68,7 @@ async def _resumes_at(db: AsyncSession, member: uuid.UUID, run: RoundRow) -> int
 async def test_going_on_follows_the_order_of_precedence(
     account_db: AsyncSession, task: ReadyTask, states: Sequence[str | None], position: int
 ) -> None:
-    """[04-01-S37][04-01-S38][04-01-S39] Scenarios: 最新未完成有優先序; 沒有待處理就取已儲存;
+    """Scenarios: 最新未完成有優先序; 沒有待處理就取已儲存;
     全部做完就回退最後一筆. Somebody else's unfinished item stands last."""
     me, other, _ = task.annotators
     run = await add_trial_round(account_db, task.id, holders=[*[me] * 5, other])
@@ -80,7 +80,7 @@ async def test_going_on_follows_the_order_of_precedence(
 async def test_going_on_stays_in_the_round_asked_for(
     account_db: AsyncSession, task: ReadyTask
 ) -> None:
-    """[04-01-S213] Scenario: 試標的快速繼續只看指定回合."""
+    """Scenario: 試標的快速繼續只看指定回合."""
     me, other, _ = task.annotators
     first = await add_trial_round(account_db, task.id, holders=[me] * 12, ended=True)
     second = await add_trial_round(account_db, task.id, holders=[*[me] * 10, other])

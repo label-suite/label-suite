@@ -13,7 +13,7 @@ import { datasetSample, toFile, type CaseName } from "../dataset/dataset-samples
 import { finishAll, workerStandIns } from "../dataset/worker-stand-in.test-helper";
 import { resetTaskNewDraft, setTaskNewOptions } from "../task-new-draft-store";
 import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
-import { FieldPreview } from "./field-preview";
+import { DraftFieldPreview } from "./draft-field-preview";
 
 /** What a test gets back. */
 export interface RenderedStepOne extends RenderResult {
@@ -44,7 +44,7 @@ export function renderStepOne(options: TaskCreationOptionsData = OPTIONS_ZH): Re
   const view = render(
     <>
       <DatasetField />
-      <FieldPreview options={options} />
+      <DraftFieldPreview options={options} />
     </>,
   );
   const settle = async () => {

@@ -17,6 +17,8 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { isApiError, traceIdOf } from "@/api/api-error";
 import { getCurrentSession, getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { SessionUserDataRole, type SessionUserData } from "@/api/generated/label-suite.schemas";
+import { currentSessionValue, rememberSession, watchSessionWith } from "@/api/session-watch";
+import { announceAccountChange } from "@/lib/account-change";
 import { endSession } from "@/lib/session-signal";
 
 import { noticeForSessionError, type LoginNotice } from "./notice";
@@ -56,19 +58,24 @@ function isSystemRole(role: unknown): role is SessionUserDataRole {
  * with an unknown system role, to "signed out".
  */
 async function fetchSessionState(signal: AbortSignal): Promise<SessionState> {
+  // Taken before asking: a sign-in while the answer is on its way is noticed later.
+  const session = currentSessionValue();
   try {
-    const response = await getCurrentSession(undefined, signal);
+    const response = await getCurrentSession({ skipSessionWatch: true }, signal);
     const { user } = response.data;
     // The body is not validated at runtime, so the generated type cannot vouch for the role.
     const role: unknown = user.role;
     if (!isSystemRole(role)) {
+      rememberSession(null);
       return { kind: "signedOut", notice: null, traceId: null };
     }
+    rememberSession(session);
     return { kind: "signedIn", user };
   } catch (error: unknown) {
     if (isApiError(error) && error.kind === "aborted") {
       throw error;
     }
+    rememberSession(null);
     const notice = noticeForSessionError(error);
     return {
       kind: "signedOut",
@@ -90,12 +97,13 @@ export function sessionQueryOptions() {
     queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
       const next = await fetchSessionState(signal);
       const previous = client.getQueryData<SessionState>(sessionQueryKey);
-      if (
-        previous?.kind === "signedIn" &&
-        (next.kind === "signedOut" || next.user.id !== previous.user.id)
-      ) {
-        removeQueriesOtherThanSession(client);
-      }
+      if (previous?.kind !== "signedIn") return next;
+      // The account decides, not the session: a person who signed in again in another
+      // tab goes on here, and an answer to what was sent before is still theirs (07-02-S88).
+      const changed = next.kind === "signedIn" && next.user.id !== previous.user.id;
+      // Told first, so the pages let go of what they hold before its reads are dropped.
+      if (changed) announceAccountChange();
+      if (changed || next.kind === "signedOut") removeQueriesOtherThanSession(client);
       return next;
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -149,20 +157,35 @@ export function clearSessionNotice(queryClient: QueryClient): void {
  * request (ui-design §畫面狀態 › 暫時落點：登出).
  */
 export function markSignedOut(queryClient: QueryClient): void {
+  rememberSession(null);
   removeQueriesOtherThanSession(queryClient);
   const signedOut: SessionState = { kind: "signedOut", notice: null, traceId: null };
   queryClient.setQueryData(sessionQueryKey, signedOut);
 }
 
 /**
- * Drops every cached query except the session itself, so nothing of the
- * account that was signed in stays behind (sign-out; a verification link
- * that signs a new account in, self-register design D13). Its session ends
- * first, so an answer still on its way is not written afterwards.
+ * Drops every cached query except the session itself, and every mutation with
+ * what it sent, so nothing of the account that was signed in stays behind
+ * (sign-out; a verification link that signs a new account in, self-register
+ * design D13). Its session ends first, so an answer still on its way is not
+ * written afterwards. A request under way is not cancelled by this.
  */
 export function removeQueriesOtherThanSession(queryClient: QueryClient): void {
   endSession(queryClient);
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] !== sessionQueryKey[0],
+  });
+  queryClient.getMutationCache().clear();
+}
+
+/**
+ * Asks who is signed in whenever a request finds another session in the
+ * browser than the one asked about (`api/session-watch.ts`); the root registers it once.
+ */
+export function watchSession(queryClient: QueryClient): () => void {
+  return watchSessionWith(async () => {
+    const before = queryClient.getQueryData<SessionState>(sessionQueryKey);
+    const now = await reloadSessionState(queryClient);
+    return before?.kind === "signedIn" && now.kind === "signedIn" && now.user.id === before.user.id;
   });
 }

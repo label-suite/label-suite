@@ -18,6 +18,8 @@ export function useConditionText(): (condition: DataCondition) => string {
         return t("conditions.noRecords");
       case "tooFewRecords":
         return t("conditions.tooFewRecords", condition.params);
+      case "fileWithoutRecords":
+        return t("conditions.fileWithoutRecords", condition.params);
       case "inputCount":
         return t("conditions.inputCount", condition.params);
       case "missing":

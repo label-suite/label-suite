@@ -2,7 +2,7 @@
 
 The response is an explicit allowlist (security-agent-rules S4): the task's ID, name,
 status, annotation stage, current round number and item total, and the caller's own roles and
-three booleans. Project leaders and reviewers get the same fields. No creator, member,
+five booleans. Project leaders and reviewers get the same fields. No creator, member,
 archive, configuration, guideline, sampling or isolation field is part of it, nothing else of
 the dataset, and no answer of any kind (Hard Rule 6).
 """
@@ -26,12 +26,17 @@ class TaskViewerData(ResponseModel):
         can_manage_members: Whether the caller may manage the task's members and roles.
         can_manage_lifecycle: Whether the caller leads the task, so may move it to its next
             stage; whether that is possible now is part of the task's overview.
+        can_view_dataset: Whether the caller may read the imported dataset while editing the
+            task, whatever its status; each read decides again.
+        can_replace_dataset: Whether the caller may change the source files, likewise.
     """
 
     roles: list[TaskRole]
     can_edit_settings: bool
     can_manage_members: bool
     can_manage_lifecycle: bool
+    can_view_dataset: bool
+    can_replace_dataset: bool
 
 
 class TaskDetailData(ResponseModel):

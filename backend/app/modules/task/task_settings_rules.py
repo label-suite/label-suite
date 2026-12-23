@@ -9,8 +9,9 @@ reads a database or changes its input.
 - ``revision_of`` and ``updated_at_of`` turn the task's ``updated_at`` into the opaque
   ``revision`` and back; anything else is ``None``, which the service treats as stale.
 - ``check_basic_info`` runs task creation's name, first-step and column checks with the
-  columns limited to the stored ones; ``check_label_config`` checks a whole configuration
-  against the stored choice, and ``check_config_file_name`` the configuration file name.
+  columns limited to the public ones of the task's files; ``check_label_config`` checks a
+  whole configuration against the stored choice, and ``check_config_file_name`` the
+  configuration file name.
 - ``compose_config`` builds the whole configuration a basic-info save stores; it reads the
   declarations only, never an output type's or a category's key (Hard Rule 5).
 
@@ -21,7 +22,7 @@ column or a file name.
 import copy
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -35,6 +36,7 @@ from app.modules.task.task_config_rules import (
 )
 from app.modules.task.task_create_rules import (
     CreateProblem,
+    Path,
     TaskCreateRules,
     check_columns,
     check_first_step,
@@ -51,6 +53,7 @@ __all__ = [
     "check_label_config",
     "compose_config",
     "config_file_name_of",
+    "input_columns_changed",
     "order_outputs",
     "revision_of",
     "updated_at_of",
@@ -126,14 +129,20 @@ class StoredSettings:
 
     @property
     def field_roles(self) -> dict[str, FieldRole]:
-        """The stored columns and roles, as declared; ``unused`` columns are not stored.
+        """The stored columns and roles in the stored order; ``unused`` ones are not stored.
 
-        ``field_order`` holds the declared order (#1200): neither a browser nor PostgreSQL keeps
-        the order of an object's keys. Settings without it keep the order of the object.
+        A configuration from before the order was stored has only the object's own, which
+        PostgreSQL does not keep.
         """
-        roles = dict(self.payload.get("field_role_map") or {})
-        order = self.payload.get("field_order") or []
-        return {name: roles[name] for name in order if name in roles} | roles
+        roles: dict[str, FieldRole] = dict(self.payload.get("field_role_map") or {})
+        ordered = {name: roles[name] for name in self.field_order or () if name in roles}
+        return ordered | roles
+
+    @property
+    def field_order(self) -> list[str] | None:
+        """The stored order of the columns with a role, or ``None`` when none was stored."""
+        order = self.payload.get("field_order")
+        return list(order) if isinstance(order, list) else None
 
     @property
     def list_title(self) -> str | None:
@@ -205,40 +214,48 @@ def check_basic_info(
     name: str,
     selection: SettingsSelection,
     field_roles: Mapping[str, FieldRole],
+    list_title: str | None,
     thread: TaskThreadFields | None,
-    stored: StoredSettings,
     rules: TaskCreateRules,
+    *,
+    columns: Collection[str] | None,
+    path: Path = (),
 ) -> list[CreateProblem]:
-    """Check a basic-info request with task creation's rules on the stored columns.
+    """Check a basic-info request with task creation's rules on the task's own columns.
 
     Args:
         name: The task name sent.
         selection: The three choices sent.
         field_roles: Each column and its role as sent.
+        list_title: The list-title column as sent, or ``None`` for automatic.
         thread: The thread column and its sub-fields as sent, or ``None``.
-        stored: The task's stored settings; its columns and list title apply.
         rules: The creation options to check against.
+        columns: The columns that are public in every file, or ``None`` when that is not known
+            here, because the files are only on their way.
+        path: Where the section is in the request.
 
     Returns:
-        The name, the first step's choice, then the columns (``not_a_column``,
-        ``input_count_mismatch`` and ``list_title_column`` under ``fieldRoles``, the
-        thread column under ``threadFields``); empty when the request may be saved.
+        The name, the first step's choice, then the columns (``not_a_column`` at the position in
+        ``fieldRoles``, ``input_count_mismatch`` under ``fieldRoles``, the list title under
+        ``listTitle``, the thread column under ``threadFields``); empty when the request may be
+        saved.
     """
-    problems = check_task_name(name, ())
+    problems = check_task_name(name, path)
     problems.extend(
         check_first_step(
-            selection.categories, selection.input_type, selection.output_types, rules, ()
+            selection.categories, selection.input_type, selection.output_types, rules, path
         )
     )
     problems.extend(
         check_columns(
             field_roles,
             selection.input_type,
-            stored.list_title,
+            list_title,
             thread,
             rules,
-            (),
-            stored_columns=stored.field_roles.keys(),
+            path,
+            is_new=False,
+            columns=columns,
         )
     )
     return problems
@@ -310,6 +327,13 @@ def order_outputs(document: Mapping[str, Any], output_types: Sequence[str]) -> d
     return copy.deepcopy(ordered)
 
 
+def input_columns_changed(before: Mapping[str, FieldRole], after: Mapping[str, FieldRole]) -> bool:
+    """Return whether other columns are the inputs; their order comes from the files."""
+    return {name for name, role in before.items() if role == "input"} != {
+        name for name, role in after.items() if role == "input"
+    }
+
+
 def _with_source(
     key: str, fragment: dict[str, Any], chosen: Sequence[str], catalog: TaskConfigCatalog
 ) -> dict[str, Any]:
@@ -328,6 +352,8 @@ def compose_config(
     selection: SettingsSelection,
     catalog: TaskConfigCatalog,
     locale: str,
+    *,
+    reset_item_names: bool = False,
 ) -> dict[str, Any]:
     """Return the whole configuration a basic-info save stores for a new choice.
 
@@ -335,13 +361,15 @@ def compose_config(
     dropped and a new one gets its declared default in ``locale``; ``outputs`` follow
     ``selection``. A declared entity-source key is set to its source output type when that
     is chosen and removed otherwise. A new input type resets ``item_names`` to one empty
-    name per item, or drops them when it has none; an unchanged one keeps them.
+    name per item, or drops them when it has none; an unchanged one keeps them unless
+    ``reset_item_names``.
 
     Args:
         stored: The task's stored settings; not changed.
         selection: The new three choices; already checked.
         catalog: The declarations and item-name counts.
         locale: The request's language, for the defaults of ``text`` fields.
+        reset_item_names: The items come from other columns or files, so their names go too.
 
     Returns:
         A fresh ``{"input_type", "item_names"?, "outputs"}`` document.
@@ -362,7 +390,7 @@ def compose_config(
         )
     document: dict[str, Any] = {"input_type": selection.input_type}
     stored_document = stored.config()
-    if selection.input_type == stored.selection.input_type:
+    if selection.input_type == stored.selection.input_type and not reset_item_names:
         if "item_names" in stored_document:
             document["item_names"] = stored_document["item_names"]
     elif selection.input_type in catalog.item_name_counts:

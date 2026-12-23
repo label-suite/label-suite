@@ -1,10 +1,10 @@
 """The backend with a stopwatch, for scripts/measure-dataset-import.mjs only.
 
 Mounted into the measured container and never part of an image. It serves the real
-application and changes nothing it does: it only notes when the steps of ``createTask``
-start and end, because the import logs nothing by design (Hard Rule 6). One JSON line per
-request goes to ``RESULTS``; it holds the request's ``Idempotency-Key``, the status and
-seconds, never content.
+application and changes nothing it does: it only notes when the steps of ``createTask`` and
+``updateTaskDataset`` start and end, because the import logs nothing by design (Hard Rule 6).
+One JSON line per request goes to ``RESULTS``; it holds the request's ``Idempotency-Key`` or
+``X-Measure-Key``, the status and seconds, never content.
 """
 
 import functools
@@ -17,8 +17,8 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.main import create_app as create_real_app
-from app.modules.dataset.service import importing
-from app.modules.task.repository import TaskCreationRepository
+from app.modules.dataset.service import DatasetReplacementService, importing
+from app.modules.task.repository import TaskCreationRepository, TaskSettingsRepository
 
 RESULTS = "/tmp/measure-dataset-import.jsonl"  # noqa: S108 - a throwaway container
 
@@ -61,7 +61,12 @@ def _install() -> None:
     # The task's rows are the first ones written: once they are in, SQLite's write lock is
     # held until the commit. The wait for the lock comes before and is not counted.
     repository: Any = TaskCreationRepository
-    repository.add_task = _timed_async("add_task", repository.add_task)
+    repository.add_task = _timed_async("first_write", repository.add_task)
+    # A change of the files starts with the write of the task instead.
+    settings: Any = TaskSettingsRepository
+    settings.update_current = _timed_async("first_write", settings.update_current)
+    replacements: Any = DatasetReplacementService
+    replacements.replace = _timed_async("write", replacements.replace)
     session: Any = AsyncSession
     session.commit = _timed_async("commit", session.commit)
 
@@ -79,10 +84,17 @@ def _line(key: str, marks: dict[str, Any]) -> str:
             "readSpan": [marks.get("read_start"), marks.get("read_end")],
             "store": between("store_start", "store_end"),
             "write": between("write_start", "write_end"),
-            "hold": between("add_task_end", "commit_end") if wrote else None,
+            "hold": between("first_write_end", "commit_end") if wrote else None,
             "backend": between("received", "responded"),
+            "backendSpan": [marks.get("received"), marks.get("responded")],
         }
     )
+
+
+def _is_timed(method: str | None, path: str) -> bool:
+    if method == "PUT":
+        return path.startswith("/api/v1/tasks/") and path.endswith("/task-dataset")
+    return method == "POST" and path == "/api/v1/tasks"
 
 
 def create_app() -> Callable[..., Awaitable[None]]:
@@ -91,8 +103,7 @@ def create_app() -> Callable[..., Awaitable[None]]:
     app = create_real_app()
 
     async def timed(scope: Any, receive: Any, send: Any) -> None:
-        path, method = scope.get("path"), scope.get("method")
-        if scope["type"] != "http" or path != "/api/v1/tasks" or method != "POST":
+        if scope["type"] != "http" or not _is_timed(scope.get("method"), scope["path"]):
             await app(scope, receive, send)
             return
         marks: dict[str, Any] = {}
@@ -113,7 +124,9 @@ def create_app() -> Callable[..., Awaitable[None]]:
         try:
             await app(scope, noting_receive, noting_send)
         finally:
-            key = dict(scope["headers"]).get(b"idempotency-key", b"").decode("ascii", "replace")
+            headers = dict(scope["headers"])
+            sent = headers.get(b"idempotency-key") or headers.get(b"x-measure-key", b"")
+            key = sent.decode("ascii", "replace")
             with open(RESULTS, "a", encoding="utf-8") as results:  # noqa: ASYNC230
                 results.write(_line(key, marks) + "\n")
 

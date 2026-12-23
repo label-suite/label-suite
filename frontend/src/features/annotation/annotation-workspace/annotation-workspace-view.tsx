@@ -13,6 +13,7 @@ import { DASHBOARD_HREF } from "@/lib/route-paths";
 import { cn } from "@/lib/utils";
 
 import {
+  CONTENT_PLACE,
   DRAWER_ROOM,
   GUIDE_PLACE,
   LIST_HALF,
@@ -208,10 +209,7 @@ function WorkspaceColumns({ open, buttons, questionTitle, onRetry }: WorkspaceCo
           />
           <div
             data-testid="ws-content-scroll"
-            className={cn(
-              "row-start-1 flex min-w-0 flex-col gap-(--space-md) p-(--space-md) md:col-start-2 md:@min-[640px]/workspace:p-(--space-lg)",
-              DRAWER_ROOM[drawerOpen ? "open" : "closed"],
-            )}
+            className={cn(CONTENT_PLACE, DRAWER_ROOM[drawerOpen ? "open" : "closed"])}
           >
             <SampleNavigation
               className={NAVIGATION_PLACE}

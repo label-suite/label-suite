@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { i18n } from "@/lib/i18n";
 
+import { storedDataset } from "./basic-info/basic-dataset";
+import { settingsData } from "./settings-fixtures.test-helper";
 import { impactDialog, impactRows, needsImpactCheck } from "./impact-plan";
 import type { BasicInfoValues } from "./settings-edit-store";
 
@@ -25,17 +27,14 @@ const BASE: BasicInfoValues = {
   categoryKeys: ["classification", "generation"],
   inputTypeKey: "single_item",
   outputTypeKeys: ["single_label", "free_text"],
-  fieldRoles: { message: "input", channel: "evidence" },
-  threadEnabled: false,
+  data: storedDataset(settingsData()),
 };
 
 describe("needsImpactCheck", () => {
   it("is false for the name, the field roles and the thread alone", () => {
     expect(needsImpactCheck(BASE, { ...BASE, name: "新名稱" })).toBe(false);
-    expect(
-      needsImpactCheck(BASE, { ...BASE, fieldRoles: { message: "input", channel: "unused" } }),
-    ).toBe(false);
-    expect(needsImpactCheck(BASE, { ...BASE, threadEnabled: true })).toBe(false);
+    const other = settingsData({ fieldRoles: { message: "input" }, listTitle: "message" });
+    expect(needsImpactCheck(BASE, { ...BASE, data: storedDataset(other) })).toBe(false);
   });
 
   it("is true once any of the three choices changes", () => {

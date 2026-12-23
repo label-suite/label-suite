@@ -12,7 +12,7 @@ from sqlalchemy.types import TypeDecorator
 
 __all__ = ["JsonText", "json_as_text", "json_member_as_text", "read_member_text"]
 
-type MemberKey = Literal["public"]
+type MemberKey = Literal["public", "columns"]
 """The members that may be cut out of a restricted column; the leak scan knows them by name."""
 
 

@@ -7,7 +7,7 @@
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -28,6 +28,12 @@ import {
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import {
+  CURRENT_SESSION_URL,
+  SPEC_MEMBER,
+  accountErrorBody,
+  sessionBody,
+} from "@/test/session-fixtures";
 
 import {
   DASHBOARD_PATH,
@@ -116,8 +122,12 @@ describe("打開", () => {
     expect(tabNames()).toEqual(["標記 CANARY-任務甲"]);
   });
 
-  it("[04-02-S06] 標記階段缺值回退成試標: a missing and an unknown stage are the dry run", async () => {
-    openAt(`${PLACE}?task_id=${TASK_ID}&sample_id=${idOf(1)}&run_type=x`);
+  it.each([
+    ["no stage", ""],
+    ["an empty stage", "&run_type="],
+    ["an unknown stage", "&run_type=x"],
+  ])("[04-02-S06] 標記階段缺值回退成試標: %s is the dry run", async (_what, stage) => {
+    openAt(`${PLACE}?task_id=${TASK_ID}&sample_id=${idOf(1)}${stage}`);
 
     expect(
       await within(await screen.findByTestId("entry-breadcrumb")).findByText(/（試標）/),
@@ -507,6 +517,61 @@ describe("開著時失去角色", () => {
     expect(await screen.findByText("找不到這個任務")).toBeVisible();
     expect(currentUrl()).toBe(workspaceUrl(2));
     expect(screen.getByTestId("ws-root")).not.toHaveTextContent("CANARY");
+  });
+});
+
+describe("登入在平台上結束", () => {
+  /** Answers the session as good until the workspace has asked for `part`, and as ended after. */
+  function endsAfter(part: "frame" | "queue" | "item"): void {
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        backend.asked.some((asked) => asked.part === part)
+          ? HttpResponse.json(accountErrorBody("AUTH_REQUIRED"), { status: 401 })
+          : HttpResponse.json(sessionBody(SPEC_MEMBER)),
+      ),
+    );
+  }
+
+  it.each(["frame", "queue", "item"] as const)(
+    "a 401 of the %s leads to the sign-in page, and never to a page that loads for ever",
+    async (part) => {
+      endsAfter(part);
+      backend.trouble.set(part, "signedOut");
+      openAt(workspaceUrl(1));
+
+      expect(await screen.findByRole("region", { name: "登入" })).toBeVisible();
+      expect(currentRouter().state.location.pathname).toBe("/account/login");
+      expect(document.body.textContent).not.toContain("CANARY");
+    },
+  );
+
+  it("pressing 「下一筆」 after it was ended leads there, too", async () => {
+    let ended = false;
+    server.use(
+      http.get(CURRENT_SESSION_URL, () =>
+        ended
+          ? HttpResponse.json(accountErrorBody("AUTH_REQUIRED"), { status: 401 })
+          : HttpResponse.json(sessionBody(SPEC_MEMBER)),
+      ),
+    );
+    await open();
+    ended = true;
+    backend.access = "signedOut";
+
+    await next();
+
+    expect(await screen.findByRole("region", { name: "登入" })).toBeVisible();
+    expect(currentRouter().state.location.pathname).toBe("/account/login");
+  });
+
+  it("a 401 while the sign-in is still good is a failure with 「重試」, not an endless wait", async () => {
+    backend.trouble.set(idOf(1), "signedOut");
+    openAt(workspaceUrl(1));
+
+    expect(await screen.findByText("這一筆載入失敗")).toBeVisible();
+    backend.trouble.clear();
+    await userEvent.click(button("重試"));
+    expect(await screen.findByText("CANARY-題目 1")).toBeVisible();
   });
 });
 

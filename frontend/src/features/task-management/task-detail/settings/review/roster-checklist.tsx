@@ -63,7 +63,7 @@ export function RosterChecklist({
                 <input
                   type="checkbox"
                   id={`${id}-${choice.id}`}
-                  className="size-4 accent-primary"
+                  className="size-4 accent-primary dark:scheme-dark"
                   checked={checked.includes(choice.id)}
                   disabled={disabled}
                   onChange={(event) => {

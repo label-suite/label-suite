@@ -28,7 +28,7 @@ export interface SeenCreate {
 }
 
 /** A created task's 201 answer. */
-export function createdResponse(taskId: string): Response {
+export function createdResponse(taskId: string, datasetRecordCount: number | null = 100): Response {
   return HttpResponse.json(
     {
       success: true,
@@ -36,7 +36,7 @@ export function createdResponse(taskId: string): Response {
       message: "Success",
       timestamp: "2026-12-16T08:00:00.000Z",
       traceId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
-      data: { taskId },
+      data: { taskId, datasetRecordCount },
     },
     { status: 201, headers: { Location: `/api/v1/tasks/${taskId}` } },
   );

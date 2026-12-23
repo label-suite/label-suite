@@ -39,7 +39,7 @@ export function startPrefill(
   };
 }
 
-/** Back to no prefill, as after a cancel; the next entry into step two reads again. */
+/** Back to no prefill, as after a cancel; the next entry into the label settings reads again. */
 export function resetPrefill(draft: TaskNewDraft): TaskNewDraft {
   if (draft.prefill.status === "idle" && draft.prefill.basis === null) return draft;
   return { ...draft, prefill: { ...IDLE_PREFILL, version: draft.prefill.version } };

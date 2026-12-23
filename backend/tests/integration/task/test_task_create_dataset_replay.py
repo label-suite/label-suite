@@ -10,15 +10,16 @@ import asyncio
 import dataclasses
 import secrets
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.db import create_engine
 from app.main import create_app
@@ -26,13 +27,28 @@ from app.modules.dataset.classification import FileClassification
 from app.modules.task.models import TaskCreationRequest
 from tests.conftest import make_test_settings, run_alembic
 from tests.factories.datasets import SourceFile, source_file
+from tests.factories.tasks import add_draft_without_dataset
 from tests.support.browser import Browser
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.profile import assert_error
 from tests.support.registration import serve
-from tests.support.task_create import MARKDOWN, PDF, FilePart, payload, row_counts, send_create
-from tests.support.task_create_dataset import dataset_counts, plain_file, send_dataset
-from tests.support.task_list import sign_in
+from tests.support.task_create import (
+    MARKDOWN,
+    PDF,
+    FilePart,
+    form_parts,
+    payload,
+    row_counts,
+    send_create,
+    stored_files,
+)
+from tests.support.task_create_dataset import (
+    dataset_counts,
+    plain_file,
+    problems_of,
+    send_dataset,
+)
+from tests.support.task_list import sign_in, user_id_of
 
 pytestmark = pytest.mark.integration
 
@@ -114,23 +130,39 @@ async def test_leaving_the_dataset_out_is_other_content(member: Browser) -> None
 
 
 async def test_a_creation_from_before_the_upgrade_is_recognised(
-    member: Browser, audit_db: AsyncSession
+    member: Browser, audit_db: AsyncSession, tmp_path: Path
 ) -> None:
-    """Scenario: 升級前後的重送認得出來.
+    """Scenario: 更新前建好的任務重送仍認得; 升級前後的重送認得出來.
 
-    The stored digest is the one the build before datasets wrote, so either build knows the
-    other's creations.
+    The stored digest is the one the build before datasets wrote. The same content is a new
+    creation under another key, and then it is refused.
     """
-    key = str(uuid.uuid4())
-    first = await send_create(member, payload(), OLD_FILES, key=key)
+    key = uuid.uuid4()
+    creator = await user_id_of(audit_db, "a@example.com")
+    task = await add_draft_without_dataset(audit_db, creator)
+    now = utc_now()
+    record = TaskCreationRequest(
+        id=uuid.uuid4(),
+        user_id=creator,
+        idempotency_key=key,
+        request_digest=OLD_DIGEST,
+        task_id=task.id,
+        created_at=now,
+        expires_at=now + timedelta(hours=24),
+    )
+    audit_db.add(record)
+    await audit_db.commit()
+    parts = form_parts(payload(), OLD_FILES)
 
-    stored = (await audit_db.scalars(select(TaskCreationRequest.request_digest))).one()
-    again = await send_create(member, payload(), OLD_FILES, key=key)
+    again = await send_create(member, parts=parts, key=str(key))
+    new = await send_create(member, parts=parts)
 
-    assert stored == OLD_DIGEST
-    assert again.status_code == 200
-    assert again.json()["data"] == first.json()["data"]
-    assert (await row_counts(audit_db))["task"] == 1
+    assert again.status_code == 200, again.text
+    assert again.json()["data"] == {"taskId": str(task.id), "datasetRecordCount": None}
+    assert problems_of(new) == [("payload.dataset", "incomplete_dataset")]
+    counts = await row_counts(audit_db)
+    assert (counts["task"], counts["task_creation_request"]) == (1, 1)
+    assert stored_files(tmp_path / "uploads") == []
 
 
 async def test_two_sends_at_once_make_one_dataset(member: Browser, audit_db: AsyncSession) -> None:
