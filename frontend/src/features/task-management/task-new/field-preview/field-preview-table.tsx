@@ -56,7 +56,7 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
       : cell.summary.text;
 
   return (
-    <DataTable labelledBy={labelledBy} className="min-w-0">
+    <DataTable labelledBy={labelledBy} data-testid="field-preview-table" className="min-w-0">
       <DataTableHeader>
         <DataTableRow>
           {profile.columns.map((column, index) => {
