@@ -236,7 +236,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 
 - 時間依瀏覽者裝置的時區顯示成 `YYYY-MM-DD HH:mm`
 - 這個區塊只能看，不能在這裡同意，也不列出更早的紀錄
-- <mark>本期沒有自助撤回；撤回同意的方式是請系統管理員刪除帳號（[規格 06-01 §刪除帳號](../06-admin/01-user-management.mdx#刪除帳號)），區塊最下方有一句說明（[§已確認決議](#已確認決議) Q24）</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>
+- <mark>本期沒有自助撤回；撤回同意的方式是請系統管理員刪除帳號（[規格 06-01 §刪除帳號](../06-admin/01-user-management.mdx#刪除帳號)），區塊最下方有一句說明，Seeder 管理員除外（他的帳號由部署平台的人建立，撤回是部署者在平台之外的事，不顯示這一句）（[§已確認決議](#已確認決議) Q24）</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>
 - 功能關閉時沒有這個區塊
 - [規格 01-04 §權限設定收窄這一頁時](../01-account/04-profile.mdx#權限設定收窄這一頁時)的「編輯個人資料與密碼」被關掉時，這個區塊照常顯示
 
@@ -411,7 +411,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | 07-06-S60 | 稽核紀錄沒寫成就不算同意 | 使用者停在同意畫面，已勾選；這一次稽核紀錄寫不進去 | 按「同意並繼續」 | 停在同意畫面，顯示可以重試的說明；沒有同意紀錄，也沒有稽核紀錄 |
 | 07-06-S61 | 異動紀錄不顯示同意 | 某個帳號同意過 `v2` | 系統管理員在使用者管理打開這個帳號的異動紀錄 | 沒有同意的紀錄 |
 | 07-06-S62 | 同意紀錄只增不減，帳號刪除後仍保留 | <mark>某個已停用的帳號有一筆 `v2` 的同意紀錄</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 系統管理員：<mark>(1) 繞過畫面要求刪除那一筆 (2) 刪除這個帳號 (3) 繞過畫面要求修改那一筆的帳號編號、版本或時間</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(1) 被拒絕，紀錄不變 (2) 帳號刪除；那一筆紀錄仍在，內容只有帳號編號、版本與時間，沒有姓名與 Email (3) 被拒絕，三項內容都不變</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
-| 07-06-S63 | 個人設定顯示同意的版本與時間 | 使用者 2026-12-22 14:30 同意了 `v2`；<mark>介面是 (1) 繁體中文 (2) 英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 開啟個人設定 | <mark>最後一個區塊：(1) 標題「隱私政策與使用條款」、副標「查看你同意過的版本與時間」、兩個連結與「你在 2026-12-22 14:30 同意了版本 v2。」(2) 標題 `Privacy Policy and Terms of Use`、副標 `See which version you agreed to and when`、兩個連結與 `You agreed to version v2 on 2026-12-22 14:30.`；兩種語言的區塊最下方都另有撤回說明：(1)「要撤回同意，請聯絡系統管理員刪除你的帳號。」(2) `To withdraw your consent, ask a system administrator to delete your account.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
+| 07-06-S63 | 個人設定顯示同意的版本與時間 | 使用者 2026-12-22 14:30 同意了 `v2`；<mark>介面是 (1) 繁體中文 (2) 英文 (3) 繁體中文，使用者是 Seeder 管理員</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 開啟個人設定 | <mark>最後一個區塊：(1) 標題「隱私政策與使用條款」、副標「查看你同意過的版本與時間」、兩個連結與「你在 2026-12-22 14:30 同意了版本 v2。」(2) 標題 `Privacy Policy and Terms of Use`、副標 `See which version you agreed to and when`、兩個連結與 `You agreed to version v2 on 2026-12-22 14:30.`；(1)(2) 的區塊最下方都另有撤回說明：(1)「要撤回同意，請聯絡系統管理員刪除你的帳號。」(2) `To withdraw your consent, ask a system administrator to delete your account.` (3) 區塊照常顯示標題、副標、連結與同意的版本與時間，但沒有撤回說明</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S64 | 個人設定提醒還沒同意新版本 | 使用者同意過 `v1`，登入期間版本換成 `v2` | 開啟個人設定 | 顯示同意 `v1` 的時間，以及「目前的版本是 v2，下次登入時會請你同意。」 |
 | 07-06-S65 | 個人設定還沒有同意紀錄 | 使用者在功能開啟之前就登入著，沒有同意紀錄 | 開啟個人設定 | 顯示「你還沒有同意紀錄，下次登入時會請你同意。」與兩個連結 |
 | 07-06-S66 | 功能關閉時個人設定沒有這個區塊 | 兩個網址都沒有設定 | 開啟個人設定 | 沒有「隱私政策與使用條款」區塊 |
@@ -608,6 +608,8 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 
 - [x] 向系統管理員申請刪除帳號；本期沒有自助撤回
 - [ ] 在個人設定自助撤回
+
+> 補充（主 session 依維護者授權裁定 2026-12-23，維護者可覆核）：Seeder 管理員不能停用也不能刪除，所以對他不顯示撤回說明；他的帳號由部署平台的人建立，撤回是部署者在平台之外的事。
 
 > 理由：同意紀錄只增不減（Q9），撤回只能用刪除帳號表達；刪除帳號的規則見[規格 06-01 §刪除帳號](../06-admin/01-user-management.mdx#刪除帳號)，紀錄依 Q23 保留。
 > 來源：[Issue #1244](https://github.com/label-suite/label-suite/issues/1244)
