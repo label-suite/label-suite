@@ -70,7 +70,11 @@
         "backend/app/modules/task/service/annotation_items.py",
         "backend/app/modules/task/repository/annotator_share.py",
         "backend/app/modules/task/service/annotation_work.py",
-        "backend/app/modules/task/repository/annotation_work.py"
+        "backend/app/modules/task/repository/annotation_work.py",
+        "backend/app/modules/task/history_visibility.py",
+        "backend/app/modules/task/repository/history.py",
+        "backend/app/modules/task/service/history_reader.py",
+        "backend/app/modules/task/service/history_writer.py"
       ],
       "frontend": [
         "frontend/src/features/annotation/annotation-workspace/annotation-workspace-cache.ts",

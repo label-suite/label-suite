@@ -31,6 +31,7 @@ from app.modules.account.service.avatar_reclaim import (
     AvatarReclaimService,
 )
 from app.modules.account.service.retention import AccountRetentionService, RetentionOutcome
+from app.modules.account.service.session_references import load_session_references
 
 __all__ = [
     "PURGE_EMAIL_CHANGE_REQUESTS",
@@ -144,8 +145,13 @@ def _run(task: Task[Any, Any], kind: str, purge: _Purge) -> None:
 
 @shared_task(bind=True, name=PURGE_LOGIN_SESSIONS, ignore_result=True, max_retries=0)
 def purge_login_sessions(self: Task[Any, Any]) -> None:
-    """Purge login sessions ended more than 13 calendar months ago."""
-    _run(self, "login_sessions", AccountRetentionService.purge_login_sessions)
+    """Purge login sessions ended more than 13 calendar months ago.
+
+    Raises:
+        RuntimeError: What still refers to the sessions cannot be asked; nothing is purged.
+    """
+    references = load_session_references(self.app)
+    _run(self, "login_sessions", lambda service: service.purge_login_sessions(references))
 
 
 @shared_task(bind=True, name=PURGE_REFRESH_TOKENS, ignore_result=True, max_retries=0)

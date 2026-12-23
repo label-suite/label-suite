@@ -16,6 +16,7 @@ from app.modules.task.agreement_targets import (
 from app.modules.task.output_types import IaaMetric, OutputTypeCatalog
 from app.modules.task.schemas import TaskAgreementThresholdEntry
 from app.modules.task.task_create_rules import CreateProblem
+from tests.support.output_entries import LABELS_ANSWER
 
 NAMES = {"zh-TW": "測試指標", "en": "Test metric"}
 WITH_DEFAULT = IaaMetric(names=NAMES, default_threshold=0.8)
@@ -24,7 +25,7 @@ NOT_CALIBRATED = IaaMetric(names=NAMES, default_threshold=None)
 
 def _entry(key: str, metric: dict[str, Any] | None) -> dict[str, Any]:
     names = {"zh-TW": "名稱", "en": "Name"}
-    return {"key": key, "group": "single", "name": names, "iaa_metric": metric}
+    return {"key": key, "group": "single", "name": names, "iaa_metric": metric, **LABELS_ANSWER}
 
 
 def _catalog(ready_default: float = 0.8) -> OutputTypeCatalog:

@@ -40,7 +40,11 @@ _SOURCE_COLUMNS = (
 class AnnotationHistoryEvent(Base):
     """One action taken on a slot, by whom, in which role and with what result.
 
-    Rows are only appended, never changed or deleted. ``event_no`` orders the events of a
+    Rows are only appended: triggers on both tiers refuse to change or delete one, and only
+    ``record_history`` adds one. A start without a lead time is a time that could not be
+    measured; an event without both follows another event of the same action that has them.
+    A migration that rebuilds this table on SQLite must create the triggers again.
+    ``event_no`` orders the events of a
     slot when timestamps tie. The three actions that change the answer must keep
     ``result_snapshot``; Python ``None`` is stored as SQL ``NULL``, so that CHECK rejects
     it. At most one of the four source columns is set; they carry no foreign key, because
@@ -57,6 +61,7 @@ class AnnotationHistoryEvent(Base):
             name="uq_annotation_history_event_run_assignment_event_no",
         ),
         Index("ix_annotation_history_event_occurred_at", "occurred_at"),
+        Index("ix_annotation_history_event_account_session_id", "account_session_id"),
         ForeignKeyConstraint(
             ["task_id", "run_id", "assignment_id"],
             [
@@ -87,11 +92,6 @@ class AnnotationHistoryEvent(Base):
             )
             + " <= 1",
             name="one_source_at_most",
-        ),
-        CheckConstraint(
-            "(started_at IS NULL AND lead_time_ms IS NULL)"
-            " OR (started_at IS NOT NULL AND lead_time_ms IS NOT NULL)",
-            name="lead_time_pair",
         ),
         CheckConstraint("lead_time_ms IS NULL OR lead_time_ms >= 0", name="lead_time_nonnegative"),
         {"comment": "Append-only history of annotation and review actions per slot."},
@@ -145,7 +145,10 @@ class AnnotationHistoryEvent(Base):
     )
     started_at: Mapped[datetime | None] = mapped_column(
         UtcDateTime,
-        comment="When timing of the work started (UTC); set with lead_time_ms or not at all.",
+        comment=(
+            "When timing of the work started (UTC); NULL when an earlier event of the same "
+            "action has it."
+        ),
     )
     lead_time_ms: Mapped[int | None] = mapped_column(
         Integer,
