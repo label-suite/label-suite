@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 
-import { Button } from "@/components/ui/button";
+import { FixtureRows } from "./fixture-rows";
+import { FixtureSection } from "./fixture-section";
 
 /** The URL with `changes` applied to its query (an empty value removes the parameter). */
 function withQuery(pathname: string, search: string, changes: Record<string, string>): string {
@@ -24,13 +24,12 @@ function pageOf(search: string): number {
 /**
  * The view-state controls of the plain and task-detail fixtures (workspace-
  * tabs design D9): links that write the sub-tab `view`, the filter `q` and
- * the page `page` into the URL; an expandable section whose state lives only
- * in this component, never in the URL; and a long list so the page scrolls.
+ * the page `page` into the URL; an expandable section whose state is never in
+ * the URL; and a long list so the page scrolls.
  */
 export function FixtureViewControls() {
   const { t } = useTranslation("devTabFixtures");
   const { pathname, search } = useLocation();
-  const [expanded, setExpanded] = useState(false);
   const query = new URLSearchParams(search);
   const page = pageOf(search);
   const none = t("view.none");
@@ -52,24 +51,8 @@ export function FixtureViewControls() {
         <Link to={to({ page: String(Math.max(1, page - 1)) })}>{t("view.previous")}</Link>
         <Link to={to({ page: String(page + 1) })}>{t("view.next")}</Link>
       </nav>
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          aria-expanded={expanded}
-          onClick={() => {
-            setExpanded((value) => !value);
-          }}
-        >
-          {t("view.section")}
-        </Button>
-        {expanded ? <p className="mt-(--space-sm)">{t("view.sectionBody")}</p> : null}
-      </div>
-      <ol className="flex flex-col gap-(--space-sm)">
-        {Array.from({ length: 60 }, (_, index) => (
-          <li key={index}>{t("view.row", { n: String(index + 1) })}</li>
-        ))}
-      </ol>
+      <FixtureSection />
+      <FixtureRows />
     </div>
   );
 }
