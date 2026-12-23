@@ -24,7 +24,16 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn, taskRolesAnswered } from "../shared/fixtures/roles.ts";
 import { openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, LIST_PATH, listUrl } from "../shared/task-list-page.ts";
+import {
+  ENTRY_QUERY,
+  LIST_PATH as ANNOTATION_LIST_PATH,
+  infoCard,
+  listAddress,
+  publishedTask,
+  signedInPerson,
+} from "../shared/annotation-list-page.ts";
 import { createTask, type TaskRole, type TestTask } from "../shared/tasks.ts";
+import { urlIs } from "../shared/workspace-tabs.ts";
 
 const SUMMARY = "/api/v1/task-role-summary";
 const BLOCKED_ANNOTATION = "你目前在任何任務都沒有標記或審核角色，所以還不能進入標記作業。";
@@ -123,50 +132,6 @@ test("[07-01-S03] 審核員看到審核作業 (this change's half: the third ite
   await expect(roleLabel(page)).toHaveText("審核員");
 });
 
-/**
- * Opens task detail of `task`, which `account` reviews, with the detail read
- * answering `annotator` as the account's role in it: the current task is then
- * an annotator's, as on the pages #773 builds.
- */
-async function openAsAnnotatorsTask(page: Page, task: TestTask): Promise<void> {
-  await page.route(`**/api/v1/tasks/${task.id}`, async (route) => {
-    if (route.request().method() !== "GET") {
-      await route.fallback();
-      return;
-    }
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: { viewer: { roles: string[] } } | null };
-    if (body.data !== null) body.data.viewer.roles = ["annotator"];
-    await route.fulfill({ response, json: body });
-  });
-  await openDetail(page, task.id, task.name);
-}
-
-test("[07-01-S05] 標記員看到標記作業（側欄半段）: the current task is an annotator's, so the third item reads 標記作業 and links to the annotation list; the page is #773's", async ({
-  page,
-}) => {
-  const account = createAccount({ name: "標記員側欄" });
-  const task = taskWith(account, "reviewer");
-  await signedIn(page, account);
-
-  await openAsAnnotatorsTask(page, task);
-
-  await expect(thirdItem(page)).toHaveText("標記作業");
-  await expect(thirdItem(page)).toHaveAttribute("href", "/annotation/annotation-list?entry=nav");
-});
-
-test("[07-01-S06] 標記員的角色標示讀作標記員（側欄半段）: the current task is an annotator's; the page is #773's", async ({
-  page,
-}) => {
-  const account = createAccount({ name: "標記員角色標示" });
-  const task = taskWith(account, "reviewer");
-  await signedIn(page, account);
-
-  await openAsAnnotatorsTask(page, task);
-
-  await expect(roleLabel(page)).toHaveText("標記員");
-});
-
 /** Records every main-frame address `page` visits from now on. */
 function visitedUrls(page: Page): string[] {
   const visited: string[] = [];
@@ -182,14 +147,13 @@ async function clickThroughToAnnotation(page: Page): Promise<void> {
 
   await thirdItem(page).click();
 
-  // The click goes through to the annotation list's address; that page is #773's.
   await expect
     .poll(() => visited.some((url) => /\/annotation\/annotation-list\?entry=nav$/.test(url)))
     .toBe(true);
   await expect(page.getByText(BLOCKED_ANNOTATION)).toHaveCount(0);
 }
 
-test("[07-01-S14] 在別的任務有角色時點擊標記作業（側欄半段）: not blocked, the first stop is the annotation list's address; the page half is handed over to #773", async ({
+test("[07-01-S14] 在別的任務有角色時點擊標記作業: not blocked, the annotation list opens with the tasks to pick", async ({
   page,
 }) => {
   const account = createAccount({ name: "別的任務的標記員" });
@@ -201,9 +165,10 @@ test("[07-01-S14] 在別的任務有角色時點擊標記作業（側欄半段�
   await expect(thirdItem(page)).toHaveText("標記作業");
 
   await clickThroughToAnnotation(page);
+  await expect(page.getByText("選一個任務，查看它的資料清單。")).toBeVisible();
 });
 
-test("[07-01-S14] 角色來源還在讀取時點擊標記作業不被擋（側欄半段）: not blocked while the summary has not answered; the page half is handed over to #773", async ({
+test("角色來源還在讀取時點擊標記作業不被擋: not blocked while the summary has not answered", async ({
   page,
 }) => {
   const account = createAccount({ name: "讀取中的標記員" });
@@ -253,4 +218,100 @@ test("任務角色彙總 500 時側欄照常", async ({ page }) => {
   await expect(roleLabel(page)).toHaveText("一般使用者");
   await navItems(page).nth(1).click();
   await expect(page).toHaveURL(listUrl());
+});
+
+/** The role label of `page`'s own sidebar. */
+function labelOf(page: Page): Locator {
+  return page.getByRole("link", { name: "前往個人設定" }).getByTestId("role-indicator");
+}
+
+test("[07-01-S05] 標記員看到標記作業: in the list of her task the third item reads 標記作業 and is a link to her own address", async ({
+  browser,
+  page,
+}) => {
+  await signedIn(page, createAccount({ name: "標記員側欄負責人" }));
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const address = listAddress({ taskId: task.id });
+
+  await person.page.goto(address);
+  await expect(infoCard(person.page)).toBeVisible();
+
+  await expect(thirdItem(person.page)).toHaveText("標記作業");
+  await expect(thirdItem(person.page)).toHaveAttribute("href", address);
+});
+
+test("[07-01-S06] 標記員的角色標示讀作標記員: in the list of her task the label reads 標記員, and 一般使用者 once she leaves", async ({
+  browser,
+  page,
+}) => {
+  await signedIn(page, createAccount({ name: "標記員標示負責人" }));
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+
+  await person.page.goto(listAddress({ taskId: task.id }));
+  await expect(infoCard(person.page)).toBeVisible();
+  await expect(labelOf(person.page)).toHaveText("標記員");
+
+  await mainNav(person.page).getByRole("link", { name: "儀表板" }).click();
+  await expect(labelOf(person.page)).toHaveText("一般使用者");
+});
+
+test("[07-01-S17] 點標記作業進到的是清單頁: from the dashboard it opens the list with the entry mark and no task chosen", async ({
+  browser,
+  page,
+}) => {
+  await signedIn(page, createAccount({ name: "標記作業入口負責人" }));
+  const { team } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await expect(
+    person.page.locator(`nav[aria-label="主導覽"] a[href="${ANNOTATION_LIST_PATH}${ENTRY_QUERY}"]`),
+  ).toBeVisible();
+
+  await thirdItem(person.page).click();
+
+  await expect(person.page).toHaveURL(urlIs(`${ANNOTATION_LIST_PATH}${ENTRY_QUERY}`));
+  await expect(person.page.getByText("未指定任務，請回到儀表板重新選擇任務。")).toHaveCount(0);
+  await expect(person.page.getByText("選一個任務，查看它的資料清單。")).toBeVisible();
+});
+
+/** Address with the task, the role, the stage, both identities and the four view states. */
+function fullView(taskId: string, role: "annotator" | "reviewer"): string {
+  return listAddress({
+    taskId,
+    role,
+    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&limit=50&page=1",
+  });
+}
+
+test("[07-01-S104] 在標記模組裡點標記作業保留目前的任務 ((1) 標記員、(3) 審核員、(5) 任務代碼不存在)", async ({
+  browser,
+  page,
+}) => {
+  await signedIn(page, createAccount({ name: "沿用任務負責人" }));
+  const { team, task } = await publishedTask(page);
+  const annotator = await signedInPerson(browser, team.annotators[0]!);
+  const reviewer = await signedInPerson(browser, team.reviewer);
+
+  const mine = fullView(task.id, "annotator");
+  await annotator.page.goto(mine);
+  await expect(infoCard(annotator.page)).toBeVisible();
+  await expect(thirdItem(annotator.page)).toHaveAttribute("href", mine);
+  const tabs = await annotator.page.getByRole("tab").count();
+  await thirdItem(annotator.page).click();
+  await expect(annotator.page).toHaveURL(urlIs(mine));
+  await expect(annotator.page.getByRole("tab")).toHaveCount(tabs);
+
+  const theirs = fullView(task.id, "reviewer");
+  await reviewer.page.goto(theirs);
+  await expect(infoCard(reviewer.page)).toBeVisible();
+  await expect(thirdItem(reviewer.page)).toHaveText("審核作業");
+  await thirdItem(reviewer.page).click();
+  await expect(reviewer.page).toHaveURL(urlIs(theirs));
+
+  await annotator.page.goto(fullView("00000000-0000-4000-8000-000000000000", "annotator"));
+  await expect(annotator.page.getByRole("heading", { name: "找不到這個任務" })).toBeVisible();
+  await thirdItem(annotator.page).click();
+  await expect(annotator.page).toHaveURL(urlIs(`${ANNOTATION_LIST_PATH}${ENTRY_QUERY}`));
+  await expect(annotator.page.getByText("選一個任務，查看它的資料清單。")).toBeVisible();
 });

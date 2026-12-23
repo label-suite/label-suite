@@ -174,7 +174,7 @@ describe("標記作業 drawn clickable, checked at the click", () => {
     });
   });
 
-  it("[07-01-S14] 在別的任務有角色時點擊標記作業（側欄半段）: the first stop is the annotation list, with no explanation", async () => {
+  it("在別的任務有角色時點擊標記作業（側欄半段）: the first stop is the annotation list, with no explanation", async () => {
     const user = userEvent.setup();
     await openDashboard(["annotator"]);
     const before = summaryReads();
@@ -188,7 +188,7 @@ describe("標記作業 drawn clickable, checked at the click", () => {
     expect(screen.queryByText(ANNOTATION_NOTICE)).toBeNull();
   });
 
-  it("[04-01-S13] 沒有可挑的任務時顯示空狀態（側欄半段）: a role still held at the click is not blocked, even if it is removed right after", async () => {
+  it("沒有可挑的任務時顯示空狀態（側欄半段）: a role still held at the click is not blocked, even if it is removed right after", async () => {
     const user = userEvent.setup();
     await openDashboard(["reviewer"]);
     const read = heldBack();

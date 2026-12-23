@@ -271,7 +271,7 @@ describe("the sidebar while the task-role source is not ready (dashboard-shell d
     },
   );
 
-  it("[07-01-S14] 在別的任務有角色時點擊標記作業: a click while the source is loading goes on, not back to the landing page", async () => {
+  it("在別的任務有角色時點擊標記作業: a click while the source is loading goes on, not back to the landing page", async () => {
     const user = userEvent.setup();
     // The click reads the newest summary, which finds a role in another task.
     server.use(taskRoleSummaryHandler(["annotator"]));

@@ -355,7 +355,7 @@ describe("blocking at the click, from the roles read then (07-01 §進入模組�
     });
   });
 
-  it("[07-01-S14] 側欄半段: does not block 標記作業 when the click-time read holds a role in another task", () => {
+  it("側欄半段: does not block 標記作業 when the click-time read holds a role in another task", () => {
     const model = build({
       taskRoles: answer(["annotator"]),
       clickTimeHeldRoles: new Set(["annotator"]),
@@ -482,7 +482,7 @@ describe("the task-role source's answer for the current task (07-01, task-member
     expect(model.roleLabelKey).toBe("role.projectLeader");
   });
 
-  it("[07-01-S05] 標記員看到標記作業（側欄半段）: the current task's annotator reads 標記作業, a clickable link to the annotation list; the page half goes to #773", () => {
+  it("標記員看到標記作業（側欄半段）: the current task's annotator reads 標記作業, a clickable link to the annotation list; the page half goes to #773", () => {
     const model = build({ taskRoles: answer(["annotator"], "annotator") });
 
     expect(item(model, "annotation")).toMatchObject({
@@ -493,7 +493,7 @@ describe("the task-role source's answer for the current task (07-01, task-member
     });
   });
 
-  it("[07-01-S06] 標記員的角色標示讀作標記員（側欄半段）: the current task's annotator is labelled 標記員; the page half goes to #773", () => {
+  it("標記員的角色標示讀作標記員（側欄半段）: the current task's annotator is labelled 標記員; the page half goes to #773", () => {
     const model = build({ taskRoles: answer(["annotator"], "annotator") });
 
     expect(model.roleLabelKey).toBe("role.annotator");
