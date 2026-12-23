@@ -34,7 +34,7 @@ tags: [adr, backend, api, database, celery, i18n]
 
 前後端放在同一個 repo，分在 `frontend/` 與 `backend/` 兩個頂層目錄，不引入 Nx 或 Turborepo；目錄結構見 [architecture.mdx 的 §技術選型](../architecture.mdx#技術選型)。
 
-CI 的 E2E 分成五份平行跑：一般旅程（`chromium` 專案）四份，會改權限矩陣的專案另成一份，因為它們要依順序、在自己的資料庫上跑。
+CI 的 E2E 分成七份平行跑：一般旅程（`chromium` 專案）六份，會改權限矩陣的專案另成一份，因為它們要依順序、在自己的資料庫上跑。
 
 :::note{title="分份的依據" collapsible}
 
@@ -746,6 +746,7 @@ Bruno 降成可選的手動工具，pre-PR 硬關卡取消；唯一的契約真�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | CI 的 E2E 一般旅程由四份改為六份，矩陣專案仍一份；上表是四份時的推算 | 四份 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | 後端測試改為兩種資料庫各四份平行跑；下方分法比較取自三份時的實測，權重分配的做法不變 | 各分三份 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | CI 的後端測試在兩種資料庫各分三份平行跑，依簽入的耗時權重分配測試檔（[D1](#d1-前後端放在同一個-repo)） | 每種資料庫由單一 job 跑完 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | CI 的 E2E 分份平行跑：`chromium` 分四份，會改權限矩陣的專案另成一份（[D1](#d1-前後端放在同一個-repo)） | 維護者 2026-12-12 在 #1039 裁定 e2e 不分片 | [#1165](https://github.com/label-suite/label-suite/issues/1165)、[#1039](https://github.com/label-suite/label-suite/issues/1039) |
