@@ -31,6 +31,12 @@ ROWS = frozenset({"DatasetItem", "DatasetItemPrivate", "AnnotationRecord"})
 """The models whose whole row brings content along."""
 
 
+FACTS = frozenset({"public_column_facts", "version_column_facts", "ColumnFactsRepository"})
+"""The facts of whole columns, and what reads them. They hold no value, but whether a column is
+filled everywhere is told to nobody (#778). Only a file's own use counts: ``add_files`` and
+``seal`` touch them on the way, and following every caller of such names would list the program."""
+
+
 def _said(node: ast.AST) -> set[str]:
     """Return the names a node imports, defines, uses, passes by keyword or spells out."""
     if isinstance(node, ast.Import | ast.ImportFrom):
@@ -43,7 +49,7 @@ def _said(node: ast.AST) -> set[str]:
         return {node.name}
     if isinstance(node, ast.keyword):
         return {node.arg or ""}
-    if isinstance(node, ast.Constant) and node.value in COLUMNS:
+    if isinstance(node, ast.Constant) and node.value in COLUMNS | FACTS:
         return {str(node.value)}
     return set()
 
@@ -177,7 +183,8 @@ def reads(source: str, readers: Readers, *, package: bool = False) -> list[str]:
         return []
     # The protected half counts whatever is done with it; only one repository may import it.
     protected = _names(tree) & {"DatasetItemPrivate"}
-    return sorted(_touches(tree) | protected | readers.used_by(tree))
+    facts = _names(tree) & FACTS
+    return sorted(_touches(tree) | protected | facts | readers.used_by(tree))
 
 
 def missing(files: Mapping[str, str], listed: list[str]) -> list[str]:
@@ -248,6 +255,27 @@ def test_a_file_that_is_not_listed_is_named(line: str, name: str) -> None:
     line = f"async def read(db):\n    {line}"
 
     [told] = missing({**_program(), path: f"{line}\n"}, _listed())
+
+    assert told.startswith(f"{path}: reads ")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "query = select(DatasetImportBatch.public_column_facts)",
+        "facts = batch.public_column_facts",
+        'row = {"public_column_facts": facts}',
+        "facts = await dataset_service.version_column_facts(db, version_id)",
+        "from app.modules.dataset.service import version_column_facts as facts",
+        "facts = await ColumnFactsRepository(db).files(version_id)",
+    ],
+)
+def test_a_file_that_uses_the_facts_of_columns_is_named_alone(line: str) -> None:
+    """Scenario: 漏列讀內容的檔案時失敗, the facts of whole columns; its callers are not named."""
+    path = "backend/app/modules/dataset/service/new_facts.py"
+    source = f"class Odd:\n    async def write(self, db):\n        {line}\n"
+
+    [told] = missing({**_program(), path: source}, _listed())
 
     assert told.startswith(f"{path}: reads ")
 

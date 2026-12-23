@@ -42,6 +42,12 @@
       "name": "答案隔離",
       "backend": [
         "backend/app/modules/dataset/classification.py",
+        "backend/app/modules/dataset/column_facts.py",
+        "backend/app/modules/dataset/repository/column_facts.py",
+        "backend/app/modules/dataset/service/column_facts.py",
+        "backend/app/modules/dataset/repository/versions.py",
+        "backend/app/modules/dataset/service/importing.py",
+        "backend/app/modules/dataset/service/sealing.py",
         "backend/app/modules/dataset/repository/private_items.py",
         "backend/app/modules/dataset/repository/drafts.py",
         "backend/app/modules/dataset/service/drafts.py",
