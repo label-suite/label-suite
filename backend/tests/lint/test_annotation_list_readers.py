@@ -12,6 +12,7 @@ held by the two schema tests of the pages and by the isolation tests.
 
 import ast
 from collections.abc import Collection, Mapping
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,12 @@ WHOLE_RUN = frozenset(
     }
 )
 RECORD = "AnnotationRecord"
+
+
+@cache
+def _parsed(source: str) -> ast.Module:
+    """Return the tree of a source; each test looks at the whole module."""
+    return ast.parse(source)
 
 
 def _said(node: ast.AST) -> set[str]:
@@ -97,7 +104,7 @@ def _takes_a_whole_record(tree: ast.Module) -> bool:
 
 def problems(path: str, source: str) -> list[str]:
     """Return what the file ``path`` of the list reaches for although it must not."""
-    tree = ast.parse(source)
+    tree = _parsed(source)
     said = {name for node in ast.walk(tree) for name in _said(node)}
     found = [f"{path}: answers ({name})" for name in sorted(said & ANSWERS)]
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
@@ -122,31 +129,49 @@ def _file_of(module: str, files: Mapping[str, str]) -> str | None:
     return next((each for each in found if each in files), None)
 
 
+def _source_of(node: ast.ImportFrom, path: str) -> str:
+    """Return the module an import names, a relative one seen from the file ``path``."""
+    if node.level == 0:
+        return node.module or ""
+    package = [*TASK.split("."), *path.split("/")[:-1]]
+    parents = package[: len(package) - (node.level - 1)]
+    return ".".join([*parents, *([node.module] if node.module else [])])
+
+
 def _imported(path: str, files: Mapping[str, str], names: Collection[str] | None) -> set[str]:
     """Return the files ``path`` imports; of a package file only those that give ``names``.
 
     A package passes on names of all its files, and importing one of them reaches one of those.
     """
     reached: set[str] = set()
-    for node in ast.walk(ast.parse(files[path])):
+    passed_on: set[str] = set()
+    for node in ast.walk(_parsed(files[path])):
         if isinstance(node, ast.Import):
             reached |= {found for each in node.names if (found := _file_of(each.name, files))}
-        if not isinstance(node, ast.ImportFrom) or node.module is None:
+        if not isinstance(node, ast.ImportFrom):
             continue
-        asked = {
-            each.name for each in node.names if names is None or (each.asname or each.name) in names
-        }
-        source = _file_of(node.module, files)
-        if source is None or not asked:
+        module = _source_of(node, path)
+        source = _file_of(module, files)
+        taken = [
+            each
+            for each in node.names
+            if names is None or each.name == "*" or (each.asname or each.name) in names
+        ]
+        if source is None or not taken:
             continue
-        modules = {name for name in asked if _file_of(f"{node.module}.{name}", files)}
-        reached |= {str(_file_of(f"{node.module}.{name}", files)) for name in modules}
-        if not source.endswith("__init__.py"):
+        passed_on |= {each.asname or each.name for each in taken}
+        modules = {each.name for each in taken if _file_of(f"{module}.{each.name}", files)}
+        reached |= {str(_file_of(f"{module}.{name}", files)) for name in modules}
+        asked = {each.name for each in taken} - modules
+        if not asked:
+            continue
+        if source.endswith("__init__.py"):
+            reached |= _imported(source, files, None if "*" in asked else asked)
+        else:
             reached.add(source)
-        elif asked - modules:
-            passed_on = _imported(source, files, asked - modules)
-            # A name the package does not pass on is made in the package file itself.
-            reached |= passed_on or {source}
+    # A name the package does not pass on is made in the package file itself.
+    if names is not None and "*" not in passed_on and set(names) - passed_on:
+        reached.add(path)
     return reached
 
 
@@ -202,6 +227,10 @@ def test_the_files_behind_the_pages_are_found() -> None:
         "from app.modules.task.service import fetch",
         "from app.modules.task.service import handy",
         "import app.modules.task.service.handy",
+        "from app.modules.task.service import *",
+        "from ..service.handy import fetch",
+        "from ..service import handy",
+        "from .. import service\nfrom ..service import fetch as neutral",
     ],
 )
 @pytest.mark.parametrize("entry", ENTRIES)

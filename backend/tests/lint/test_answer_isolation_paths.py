@@ -2,13 +2,17 @@
 
 ``critical-coverage.json`` lists the files of the item "answer-isolation" by hand, and a list by
 hand is forgotten (spec ci-quality-gates "漏列讀內容的檔案時失敗", #1279). This check finds the
-files in the program with ``ast``: those that name a column that holds content, a repository or a
-function that returns it, or that take a whole row of a model with such a column. A new one fails
-here until it is listed, and the coverage job then measures it.
+files in the program with ``ast``. It starts from what holds content: the columns, and whole rows
+of a model with such a column. Every function of the dataset module or of a repository that
+touches one is a reader, and so is every one there that calls a reader; whoever uses a reader has
+to be listed too. A new one fails here until it is, and the coverage job then measures it.
 """
 
 import ast
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -20,18 +24,7 @@ LIST = ROOT / "critical-coverage.json"
 COLUMNS = frozenset({"public_payload", "hidden_answer", "protected_payload", "answer_payload"})
 """The columns that hold an item's content or an answer; their names count as strings too."""
 
-READS = COLUMNS | {
-    "DatasetItemPrivate",
-    "ProtectedItemReader",
-    "PublicItemRepository",
-    "current_record",
-    "is_public_in_every_record",
-    "iter_public_values",
-    "public_values",
-}
-"""What a file has to name to read an item's content or an answer."""
-
-ROWS = frozenset({"DatasetItem", "AnnotationRecord"})
+ROWS = frozenset({"DatasetItem", "DatasetItemPrivate", "AnnotationRecord"})
 """The models whose whole row brings content along."""
 
 
@@ -52,7 +45,7 @@ def _said(node: ast.AST) -> set[str]:
     return set()
 
 
-def _written(tree: ast.Module) -> set[int]:
+def _written(tree: ast.AST) -> set[int]:
     """Return the keywords of ``.values(column=...)``, which write a column and read none."""
     return {
         id(keyword)
@@ -64,7 +57,7 @@ def _written(tree: ast.Module) -> set[int]:
     }
 
 
-def _whole_rows(tree: ast.Module) -> set[str]:
+def _whole_rows(tree: ast.AST) -> set[str]:
     """Return the models of ``ROWS`` that are selected or loaded whole."""
     taken = {
         argument.id
@@ -91,39 +84,109 @@ def _is_only_exports(tree: ast.Module) -> bool:
     )
 
 
-def reads(source: str, *, package: bool = False) -> list[str]:
+@cache
+def _parsed(source: str) -> ast.Module:
+    """Return the tree of a source; each test looks at the whole program."""
+    return ast.parse(source)
+
+
+@cache
+def _names(tree: ast.AST) -> set[str]:
+    written = _written(tree)
+    return {name for node in ast.walk(tree) if id(node) not in written for name in _said(node)}
+
+
+@dataclass(frozen=True)
+class Readers:
+    """The functions that return content: ``(None, name)``, or a class and its method."""
+
+    known: frozenset[tuple[str | None, str]] = frozenset()
+
+    def used_by(self, tree: ast.AST, own_class: str | None = None) -> set[str]:
+        """Return the readers the code uses; a method only together with its class."""
+        names = _names(tree) | ({own_class} if own_class else set())
+        return {
+            name if owner is None else f"{owner}.{name}"
+            for owner, name in self.known
+            if name in names and (owner is None or owner in names)
+        }
+
+
+@cache
+def _touches(tree: ast.AST) -> set[str]:
+    """Return the columns and whole rows with content that the code takes."""
+    return (_names(tree) & COLUMNS) | {f"a whole {name}" for name in _whole_rows(tree)}
+
+
+def _functions(tree: ast.Module) -> list[tuple[str | None, str, ast.AST]]:
+    """Return the functions of a module and the methods of its classes, with their class."""
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef)
+    found: list[tuple[str | None, str, ast.AST]] = [
+        (None, node.name, node) for node in tree.body if isinstance(node, kinds)
+    ]
+    for owner in tree.body:
+        if isinstance(owner, ast.ClassDef):
+            found += [
+                (owner.name, each.name, each) for each in owner.body if isinstance(each, kinds)
+            ]
+    return found
+
+
+def readers_in(files: Mapping[str, str]) -> Readers:
+    """Find every reader of the dataset module and of the repositories, however indirect."""
+    functions = [
+        each
+        for path, source in files.items()
+        if "/modules/dataset/" in path or "/repository/" in path
+        for each in _functions(_parsed(source))
+    ]
+    known = {(owner, name) for owner, name, body in functions if _touches(body)}
+    while True:
+        readers = Readers(frozenset(known))
+        more = {
+            (owner, name) for owner, name, body in functions if readers.used_by(body, owner)
+        } - known
+        if not more:
+            return readers
+        known |= more
+
+
+def reads(source: str, readers: Readers, *, package: bool = False) -> list[str]:
     """Return what the source reads content by; a docstring does not count.
 
     Args:
         source: The source.
+        readers: The functions that return content.
         package: Whether it is an ``__init__.py``; one that only passes names on reads nothing.
     """
-    tree = ast.parse(source)
+    tree = _parsed(source)
     if package and _is_only_exports(tree):
         return []
-    written = _written(tree)
-    said = {name for node in ast.walk(tree) if id(node) not in written for name in _said(node)}
-    return sorted((said & READS) | {f"a whole {name}" for name in _whole_rows(tree)})
+    # The protected half counts whatever is done with it; only one repository may import it.
+    protected = _names(tree) & {"DatasetItemPrivate"}
+    return sorted(_touches(tree) | protected | readers.used_by(tree))
 
 
-def missing(files: dict[str, str], listed: list[str]) -> list[str]:
+def missing(files: Mapping[str, str], listed: list[str]) -> list[str]:
     """Return a message for each file that reads content and is not listed.
 
     Args:
         files: The sources by path from the repository root.
         listed: The entries of the item; one that ends in ``/`` is a directory.
     """
+    readers = readers_in(files)
     return [
         f"{path}: reads {', '.join(found)} but is not under answer-isolation in {LIST.name}"
         for path, source in sorted(files.items())
-        if (found := reads(source, package=path.endswith("/__init__.py")))
+        if (found := reads(source, readers, package=path.endswith("/__init__.py")))
         and not any(
             path == each or (each.endswith("/") and path.startswith(each)) for each in listed
         )
     ]
 
 
-def _program() -> dict[str, str]:
+@cache
+def _program() -> Mapping[str, str]:
     """Return every source but the models, which declare the columns."""
     return {
         path.relative_to(ROOT).as_posix(): path.read_text()
@@ -171,17 +234,51 @@ def test_a_file_that_is_not_listed_is_named(line: str, name: str) -> None:
     path = f"backend/app/modules/task/service/{name}"
     line = f"async def read(db):\n    {line}"
 
-    [told] = missing({path: f"{line}\n"}, _listed())
+    [told] = missing({**_program(), path: f"{line}\n"}, _listed())
 
     assert told.startswith(f"{path}: reads ")
 
 
+def test_a_new_reader_is_found_by_what_it_touches() -> None:
+    """Nobody has to name it here: neither the repository nor whoever uses it."""
+    repository = "backend/app/modules/dataset/repository/odd.py"
+    service = "backend/app/modules/dataset/service/odder.py"
+    outside = "backend/app/modules/task/service/oddest.py"
+    files = {**_program()} | {
+        repository: """\
+class OddRepository:
+    async def fetch(self):
+        return await self._rows()
+
+    async def _rows(self):
+        return await self._db.execute(select(DatasetItem.public_payload))
+
+    async def count(self):
+        return 1
+""",
+        service: """\
+from app.modules.dataset.repository.odd import OddRepository
+
+
+async def handy(db):
+    return await OddRepository(db).fetch()
+""",
+        outside: "from app.modules.dataset.service import handy\n",
+    }
+
+    told = missing(files, _listed())
+
+    assert [each.split(":")[0] for each in told] == [repository, service, outside]
+    counting = {**files, service: "async def handy(db):\n    return OddRepository(db).count()\n"}
+    assert [each.split(":")[0] for each in missing(counting, _listed())] == [repository]
+
+
 def test_a_listed_file_a_listed_directory_and_a_docstring_pass() -> None:
-    source = "from app.modules.dataset.service import public_values\n"
+    source = "query = select(DatasetItem.public_payload)\n"
 
     assert missing({"backend/app/a.py": source}, ["backend/app/a.py"]) == []
     assert missing({"backend/app/x/a.py": source}, ["backend/app/x/"]) == []
-    assert missing({"backend/app/b.py": '"""Uses ``public_values``."""\n'}, []) == []
+    assert missing({"backend/app/b.py": '"""Uses ``public_payload``."""\n'}, []) == []
 
 
 def test_passing_a_name_on_and_writing_a_column_read_nothing() -> None:
@@ -191,6 +288,9 @@ from app.modules.dataset.service.public_values import public_values
 __all__ = ["public_values"]
 """
 
-    assert reads(exports, package=True) == []
-    assert reads(exports) == ["public_values"]
-    assert reads("insert(DatasetItem).values(public_payload=bindparam('payload'))") == []
+    readers = readers_in(_program())
+
+    assert reads(exports, readers, package=True) == []
+    assert reads(exports, readers) == ["public_values"]
+    writing = "insert(DatasetItem).values(public_payload=bindparam('payload'))"
+    assert reads(writing, readers) == []
