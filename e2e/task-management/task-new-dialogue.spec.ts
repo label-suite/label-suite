@@ -17,6 +17,7 @@ import {
   nameField as newNameField,
   openNew,
   roleOf,
+  toLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
 import {
@@ -57,8 +58,7 @@ test("對話串任務建立得起來: the mapping chosen on the screen is stored
   await expect(dialogue.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" })).toBeChecked();
   await expect(dialogue.getByRole("combobox", { name: "文字欄位" })).toHaveValue("text");
   await expect(dialogue.getByRole("combobox", { name: "發言者欄位" })).toHaveValue("speaker");
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+  await toLabelConfig(page);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
   await page.getByRole("spinbutton", { name: "每回合抽樣筆數" }).fill("1");

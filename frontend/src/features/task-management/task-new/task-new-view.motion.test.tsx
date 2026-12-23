@@ -43,7 +43,7 @@ describe("changing steps", () => {
     prefersReducedMotion(reduce);
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     const host = await renderTaskNewHost();
-    await reachStep(host, 3);
+    await reachStep(host, "startup");
     scroll.mockClear();
 
     await host.user.click(screen.getByRole("button", { name: "下一步" }));

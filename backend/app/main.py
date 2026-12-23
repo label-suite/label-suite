@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any, Protocol
 
+from anyio import CapacityLimiter
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import SecretStr
@@ -49,14 +50,22 @@ from app.modules.account.service import AccountPrincipalLoader, create_login_fai
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
-from app.modules.dataset.service import DatasetImportService
+from app.modules.dataset.service import (
+    MAX_CONCURRENT_SCANS,
+    DatasetImportService,
+    DatasetReplacementService,
+)
 from app.modules.health.router import router as health_router
 
 # Registers the IAA task with this process's Celery app: ``IaaScheduleService`` publishes
 # through the task object, because a publish by name ignores in-process execution.
 from app.modules.task import tasks as _task_tasks  # noqa: F401
 from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
-from app.modules.task.router import IDEMPOTENCY_KEY_HEADER, OPENAPI_COMPONENT_MODELS
+from app.modules.task.router import (
+    EXPECTED_REVISION_HEADER,
+    IDEMPOTENCY_KEY_HEADER,
+    OPENAPI_COMPONENT_MODELS,
+)
 from app.modules.task.router import router as task_router
 from app.modules.task.service import TaskRoleReader
 
@@ -108,6 +117,7 @@ CORS_ALLOWED_HEADERS = [
     CORRELATION_ID_HEADER,
     CSRF_HEADER,
     EXPECTED_ACCOUNT_HEADER,
+    EXPECTED_REVISION_HEADER,
     IDEMPOTENCY_KEY_HEADER,
 ]
 CORS_EXPOSED_HEADERS = [CORRELATION_ID_HEADER]
@@ -195,10 +205,18 @@ def _with_secrets(settings: Settings) -> tuple[Settings, SecretStr, SecretStr]:
 
 
 def _attach_datasets(app: FastAPI, settings: Settings, digest_key: SecretStr) -> None:
-    """Put the one ``DatasetImportService`` in ``app.state``; it limits concurrent reads."""
-    app.state.dataset_import_service = DatasetImportService(
+    """Put the dataset module's services and the limiter of the scans in ``app.state``.
+
+    There is one ``DatasetImportService``, which creating a task and replacing its files share:
+    it limits the imports that read files at once, the second the requests that walk
+    imported content, so that editing a task does not wait for somebody else's import.
+    """
+    imports = DatasetImportService(
         UploadStorage(settings.upload_storage_root), digest_key, GUIDELINE_ATTACHMENT_POLICY
     )
+    app.state.dataset_import_service = imports
+    app.state.dataset_replacement_service = DatasetReplacementService(imports, digest_key)
+    app.state.dataset_scan_limiter = CapacityLimiter(MAX_CONCURRENT_SCANS)
 
 
 def _flag_missing_scheduler(settings: Settings) -> None:
@@ -255,7 +273,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ``app.state.celery_app``, and puts the mail entry's ``MailService`` in
         ``app.state.mail_service``; neither opens a connection. Puts the dataset module's
         ``DatasetImportService`` in ``app.state.dataset_import_service``, one per process so
-        that it can limit how many imports read files at once. Puts the task module's
+        that it can limit how many imports read files at once, and the limiter of the scans
+        of imported content in ``app.state.dataset_scan_limiter``. Puts the task module's
         ``TaskRoleReader`` in ``app.state.task_membership_reader`` for step 2 of
         task-scoped authorization.
 

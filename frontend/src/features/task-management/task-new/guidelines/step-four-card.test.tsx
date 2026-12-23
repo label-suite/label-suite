@@ -1,6 +1,6 @@
 /**
- * Step four 「標記說明」 inside the New Task body (ui-design §第四步「標記說明」;
- * spec task-creation 「第四步的兩組說明與附件」「附件逐檔檢查」「說明字數上限」).
+ * The guidelines step 「標記說明」 inside the New Task body (ui-design §第四步「標記說明」;
+ * spec task-creation 「標記說明的兩組說明與附件」「附件逐檔檢查」「說明字數上限」).
  * The real store and view with MSW's creation options; the first steps are
  * filled through the store, since they have their own tests.
  */
@@ -71,10 +71,10 @@ async function reachStepFour(): Promise<UserEvent> {
     setCategoryKeys(["classification"]);
     setOutputTypeKeys(["single_label"]);
     setInputTypeKey("single_item");
-    setStep(2);
+    setStep("labelConfig");
     await finishAll(standIns);
-    setStep(3);
-    setStep(4);
+    setStep("startup");
+    setStep("guidelines");
   });
   return userEvent.setup({ applyAccept: false });
 }
@@ -108,7 +108,7 @@ afterEach(async () => {
   await changeInterfaceLanguage("zh-TW");
 });
 
-describe("第四步的兩組說明與附件", () => {
+describe("標記說明的兩組說明與附件", () => {
   it("lays out the notice, the two groups top to bottom and force display last", async () => {
     await reachStepFour();
 
@@ -179,7 +179,7 @@ describe("第四步的兩組說明與附件", () => {
     ).toEqual(["PDF", "Image", "Markdown"]);
   });
 
-  it("進第四步時附件清單是空的", async () => {
+  it("進標記說明時附件清單是空的", async () => {
     await reachStepFour();
 
     expect(within(group("提供給標記員")).queryByRole("list")).toBeNull();

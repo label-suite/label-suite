@@ -1,5 +1,5 @@
 /**
- * The six conditions for leaving step one, and which messages show where
+ * The conditions for leaving step one, and which messages show where
  * (task-new-basics design D7; ui-design §頁首說明與欄位下方的說明; spec 03-02
  * §什麼時候才能離開第一步; clarification Q18, Q22).
  *
@@ -9,6 +9,9 @@
  *   missing values) are reported only once at least one file has been read
  *   and none is still reading (Q18), each under its own field and, for the
  *   first one in that order, in the banner.
+ * - A file with no records under the chosen source holds the step as well:
+ *   the platform would refuse it (`record_source_missing`). The record source
+ *   row already names it, so only the banner says what to do.
  * - Blocked files never reach this function: they are not part of the dataset.
  *
  * Message keys are `taskNew` keys; the view translates them. The input type's
@@ -33,6 +36,8 @@ export interface StepOneInput {
   hasSource: boolean;
   /** The merged records' profile under the current source; null without one. */
   profile: DatasetProfile | null;
+  /** The read files that give no records under the current source. */
+  filesWithoutRecords: readonly string[];
   /** The current source's column roles. */
   roles: FieldRoles;
   /** The creation options' `limits.datasetMinRecords`. */
@@ -44,6 +49,7 @@ export type DataCondition =
   | { kind: "inputType"; key: "conditions.inputType"; params: Record<string, never> }
   | { kind: "noRecords"; key: "conditions.noRecords"; params: Record<string, never> }
   | { kind: "tooFewRecords"; key: "conditions.tooFewRecords"; params: { count: number } }
+  | { kind: "fileWithoutRecords"; key: "conditions.fileWithoutRecords"; params: { name: string } }
   | {
       kind: "inputCount";
       key: "conditions.inputCount";
@@ -72,7 +78,7 @@ export interface StepOneFieldMessages {
 
 /** The result for the page. */
 export interface StepOneConditions {
-  /** True when all six conditions hold. */
+  /** True when every condition holds. */
   canProceed: boolean;
   /** At least one file is read and none is still reading: data messages may show (Q18). */
   settled: boolean;
@@ -126,6 +132,16 @@ function countCondition(input: StepOneInput, profile: DatasetProfile): DataCondi
       };
 }
 
+/** The first file without records, unless there are no records at all. */
+function fileCondition(
+  { filesWithoutRecords }: StepOneInput,
+  source: DataCondition | null,
+): DataCondition | null {
+  const [name] = filesWithoutRecords;
+  if (name === undefined || source?.kind === "noRecords") return null;
+  return { kind: "fileWithoutRecords", key: "conditions.fileWithoutRecords", params: { name } };
+}
+
 /** The messages for the data conditions, all of them, ignoring the Q18 gate. */
 function dataMessages(input: StepOneInput): StepOneFieldMessages {
   const inputType: DataCondition | null =
@@ -142,13 +158,14 @@ function dataMessages(input: StepOneInput): StepOneFieldMessages {
   };
 }
 
-/** Evaluates the six conditions and the messages to show. */
+/** Evaluates the conditions and the messages to show. */
 export function evaluateStepOne(input: StepOneInput): StepOneConditions {
   const settled = input.files.ready > 0 && input.files.reading === 0;
   const messages = dataMessages(input);
   const ordered = [
     messages.inputType,
     messages.recordSource,
+    fileCondition(input, messages.recordSource),
     messages.inputCount,
     ...messages.missing,
   ];

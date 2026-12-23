@@ -91,6 +91,8 @@ import type {
   TaskCreationOptionsDataResponse,
   TaskCycleClosureCreate,
   TaskCycleClosureDataResponse,
+  TaskDatasetDataResponse,
+  TaskDatasetImpactDraft,
   TaskDatasetLineageDataResponse,
   TaskDetailDataResponse,
   TaskIaaRetryCreate,
@@ -98,6 +100,7 @@ import type {
   TaskInvitationAcceptanceCreate,
   TaskInvitationAcceptanceDataResponse,
   TaskLabelConfigUpdate,
+  TaskLabelPreviewDataResponse,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
   TaskMemberDataResponse,
@@ -119,6 +122,8 @@ import type {
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
+  UpdateTaskDatasetBody,
+  UpdateTaskDatasetHeaders,
   UpdateTaskGuidelineBody,
   UpdatedUserDataResponse,
   UserCreateRequest,
@@ -3605,12 +3610,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
 
 
 /**
- * Create a draft task from the four New Task steps, with its guideline attachments.
+ * Create a draft task from the New Task steps, with its dataset and guideline attachments.
  *
- * When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
- * platform reads and classifies the files, seals the version and binds it, all or nothing
- * with the task. The response then holds the platform's own record count and nothing else
- * about the dataset.
+ * ``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new
+ * creation without them is refused. The platform reads and classifies the files, seals the
+ * version and binds it, all or nothing with the task. The response holds the platform's own
+ * record count and nothing else about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
@@ -3685,12 +3690,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateTaskMutationVariables = {data: BodyType<CreateTaskBody>;headers: CreateTaskHeaders}
 
     /**
- * Create a draft task from the four New Task steps, with its guideline attachments.
+ * Create a draft task from the New Task steps, with its dataset and guideline attachments.
  *
- * When ``payload.dataset`` and ``datasetFiles`` are sent, the task gets that dataset: the
- * platform reads and classifies the files, seals the version and binds it, all or nothing
- * with the task. The response then holds the platform's own record count and nothing else
- * about the dataset.
+ * ``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new
+ * creation without them is refused. The platform reads and classifies the files, seals the
+ * version and binds it, all or nothing with the task. The response holds the platform's own
+ * record count and nothing else about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
@@ -4439,6 +4444,322 @@ export const useCreateTaskCycleClosure = <TError = ErrorType<ErrorResponse>,
     }
 
 /**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export const getTaskDataset = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskDatasetDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskDatasetQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-dataset`
+    ] as const;
+    }
+
+
+export const getGetTaskDatasetQueryOptions = <TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskDatasetQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskDataset>>> = ({ signal }) => getTaskDataset(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskDatasetQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskDataset>>>
+export type GetTaskDatasetQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDataset>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDataset>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDataset>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDataset>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskDatasetQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Change a draft task's source files and save its whole basic info with them.
+ *
+ * Adding, removing or replacing files and giving a task its first ones all work the same:
+ * the kept files and the new ones become the next version of the dataset, and the task is
+ * bound to it. All of it is saved, or none. Only project leaders who may edit the task, view
+ * its dataset and import one may save, and only while the task is a draft. The revision last
+ * read must be sent back; one that is out of date is refused before the files are received.
+ * The platform's own record count decides the sample of each round.
+ * @summary Update Task Dataset
+ */
+export const updateTaskDataset = (
+    taskId: string,
+    updateTaskDatasetBody: BodyType<UpdateTaskDatasetBody>,
+    headers: UpdateTaskDatasetHeaders,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+      const formData = new FormData();
+if(updateTaskDatasetBody.datasetFiles !== undefined) {
+ updateTaskDatasetBody.datasetFiles.forEach(value => formData.append(`datasetFiles`, value));
+ }
+formData.append(`payload`, updateTaskDatasetBody.payload instanceof Blob ? updateTaskDatasetBody.payload : new Blob([updateTaskDatasetBody.payload], { type: 'application/json' }));
+if(updateTaskDatasetBody.reviewEvidence !== undefined) {
+ updateTaskDatasetBody.reviewEvidence.forEach(value => formData.append(`reviewEvidence`, value));
+ }
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset`, method: 'PUT',
+      headers: {'Content-Type': 'multipart/form-data', ...headers},
+       data: formData, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskDatasetMutationKey = () => ['updateTaskDataset'] as const;
+
+export const getUpdateTaskDatasetMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskDataset>>, TError,UpdateTaskDatasetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskDataset>>, TError,UpdateTaskDatasetMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskDatasetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskDataset>>, UpdateTaskDatasetMutationVariables> = (props) => {
+          const {taskId,data,headers} = props ?? {};
+
+          return  updateTaskDataset(taskId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskDatasetMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskDataset>>>
+    export type UpdateTaskDatasetMutationBody = BodyType<UpdateTaskDatasetBody>
+    export type UpdateTaskDatasetMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskDatasetMutationVariables = {taskId: string;data: BodyType<UpdateTaskDatasetBody>;headers: UpdateTaskDatasetHeaders}
+
+    /**
+ * Change a draft task's source files and save its whole basic info with them.
+ *
+ * Adding, removing or replacing files and giving a task its first ones all work the same:
+ * the kept files and the new ones become the next version of the dataset, and the task is
+ * bound to it. All of it is saved, or none. Only project leaders who may edit the task, view
+ * its dataset and import one may save, and only while the task is a draft. The revision last
+ * read must be sent back; one that is out of date is refused before the files are received.
+ * The platform's own record count decides the sample of each round.
+ * @summary Update Task Dataset
+ */
+export const useUpdateTaskDataset = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskDataset>>, TError,UpdateTaskDatasetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskDataset>>,
+        TError,
+        UpdateTaskDatasetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskDatasetMutationOptions(options), queryClient);
+    }
+
+/**
+ * Report what changing a draft task's source files would reset, without saving it.
+ *
+ * Call it before sending the files: everything that can be told without them is checked.
+ * The same callers, task status and revision as the save apply. Each setting that would
+ * change is listed with its current value and the value after the save; the save still needs
+ * a confirmation when nothing is listed.
+ * @summary Create Task Dataset Impact
+ */
+export const createTaskDatasetImpact = (
+    taskId: string,
+    taskDatasetImpactDraft: BodyType<TaskDatasetImpactDraft>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskBasicInfoImpactDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset-impacts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskDatasetImpactDraft, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskDatasetImpactMutationKey = () => ['createTaskDatasetImpact'] as const;
+
+export const getCreateTaskDatasetImpactMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskDatasetImpact>>, TError,CreateTaskDatasetImpactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskDatasetImpact>>, TError,CreateTaskDatasetImpactMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskDatasetImpactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskDatasetImpact>>, CreateTaskDatasetImpactMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskDatasetImpact(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskDatasetImpactMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskDatasetImpact>>>
+    export type CreateTaskDatasetImpactMutationBody = BodyType<TaskDatasetImpactDraft>
+    export type CreateTaskDatasetImpactMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskDatasetImpactMutationVariables = {taskId: string;data: BodyType<TaskDatasetImpactDraft>}
+
+    /**
+ * Report what changing a draft task's source files would reset, without saving it.
+ *
+ * Call it before sending the files: everything that can be told without them is checked.
+ * The same callers, task status and revision as the save apply. Each setting that would
+ * change is listed with its current value and the value after the save; the save still needs
+ * a confirmation when nothing is listed.
+ * @summary Create Task Dataset Impact
+ */
+export const useCreateTaskDatasetImpact = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskDatasetImpact>>, TError,CreateTaskDatasetImpactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskDatasetImpact>>,
+        TError,
+        CreateTaskDatasetImpactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskDatasetImpactMutationOptions(options), queryClient);
+    }
+
+/**
  * Return which dataset version a task uses and the source files it came from.
  *
  * Only the task's project leaders get it, in any task status, and only for the version the
@@ -4971,6 +5292,132 @@ export const useUpdateTaskLabelConfig = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getUpdateTaskLabelConfigMutationOptions(options), queryClient);
     }
+
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export const getTaskLabelPreview = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskLabelPreviewDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-label-preview`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskLabelPreviewQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-label-preview`
+    ] as const;
+    }
+
+
+export const getGetTaskLabelPreviewQueryOptions = <TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskLabelPreviewQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskLabelPreview>>> = ({ signal }) => getTaskLabelPreview(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskLabelPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskLabelPreview>>>
+export type GetTaskLabelPreviewQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskLabelPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskLabelPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskLabelPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskLabelPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskLabelPreviewQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Invite an Email to a task as a reviewer or annotator by mail.

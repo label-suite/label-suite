@@ -1669,12 +1669,14 @@ export interface TaskThreadFields {
  *     input_type: The chosen input type key.
  *     output_types: The chosen output type keys, in the task's order.
  *     field_roles: Each stored column and its role; ``unused`` columns stop being stored.
+ *     list_title: The list-title column, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None`` when there is no thread.
  */
 export interface TaskBasicInfoDraft {
   categories: string[];
   fieldRoles: TaskBasicInfoDraftFieldRoles;
   inputType: string;
+  listTitle: string | null;
   name: string;
   outputTypes: string[];
   /**
@@ -1733,6 +1735,7 @@ export interface TaskBasicInfoUpdate {
   categories: string[];
   fieldRoles: TaskBasicInfoUpdateFieldRoles;
   inputType: string;
+  listTitle: string | null;
   name: string;
   outputTypes: string[];
   /**
@@ -1957,28 +1960,29 @@ export type TaskCreateFieldsConfig = { [key: string]: unknown };
 export type TaskCreateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
 
 /**
- * The four New Task steps as one request; every field but ``dataset`` is required.
+ * The New Task steps as one request.
  *
  * Attributes:
  *     name: The task name as typed.
  *     categories: The chosen category keys.
  *     input_type: The chosen input type key.
  *     output_types: The chosen output type keys, in the task's order.
- *     config: The whole step-two configuration (``input_type``, ``item_names``,
+ *     config: The whole label configuration (``input_type``, ``item_names``,
  *         ``outputs``), keys in snake_case.
  *     field_roles: Each dataset column and what it is used for.
  *     list_title: The column shown as each record's title, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None`` when there is no thread.
  *     row_source: The path to the records inside the dataset file.
  *     dataset_record_count: How many records the browser counted; neither checked nor
- *         used when source files are sent, because the platform counts them.
+ *         used, because the platform counts them.
  *     sampling_value: Records sampled per round.
  *     isolation_enabled: Whether data isolation is on.
  *     annotator_guideline_text: The annotators' guideline text; may be empty.
  *     reviewer_guideline_text: The reviewers' guideline text; may be empty.
  *     force_guideline: Whether the guideline is shown before annotating starts.
- *     dataset: The declarations of the source files; ``None`` or left out for a task
- *         without a dataset.
+ *     dataset: The declarations of the source files. A new creation without them is
+ *         refused; they may be left out only so that a creation made before they were
+ *         needed is recognised when it is sent again.
  */
 export interface TaskCreateFields {
   annotatorGuidelineText: string;
@@ -2005,8 +2009,8 @@ export interface TaskCreateFields {
  *
  * Attributes:
  *     task_id: The task ID.
- *     dataset_record_count: How many records the platform counted, or ``None`` for a task
- *         without a dataset.
+ *     dataset_record_count: How many records the platform counted; ``None`` only on a
+ *         replay of a task that has no dataset.
  */
 export interface TaskCreatedData {
   datasetRecordCount: number | null;
@@ -2189,6 +2193,225 @@ export interface TaskCycleClosureDataResponse {
 }
 
 /**
+ * Which source files stay and what is declared for the new ones.
+ *
+ * Attributes:
+ *     kept_sources: The source orders that stay, ascending; empty replaces them all.
+ *     files: One declaration per new source file, in the order of the ``datasetFiles`` parts.
+ */
+export interface TaskDatasetChange {
+  /** @maxItems 10 */
+  files: TaskCreateDatasetFileFields[];
+  /** @maxItems 10 */
+  keptSources: number[];
+}
+
+export type TaskDatasetColumnDataTypesItem = typeof TaskDatasetColumnDataTypesItem[keyof typeof TaskDatasetColumnDataTypesItem];
+
+
+export const TaskDatasetColumnDataTypesItem = {
+  string: 'string',
+  number: 'number',
+  boolean: 'boolean',
+  array: 'array',
+  object: 'object',
+} as const;
+
+/**
+ * One record without a value in a column.
+ *
+ * Attributes:
+ *     source_ordinal: The source order of its file, from 1.
+ *     row_no: Its position in that file, from 1.
+ *     record_id: Its ``id``, when that column is public and holds a text or a number; at
+ *         most 200 characters.
+ */
+export interface TaskDatasetMissingRecordData {
+  recordId: string | null;
+  rowNo: number;
+  sourceOrdinal: number;
+}
+
+/**
+ * One column that every source file with records has as a public one.
+ *
+ * Attributes:
+ *     name: Its name.
+ *     types: The kinds of value found in all records; several mean mixed, none means that
+ *         every value is missing.
+ *     present_count: How many records have a value in it.
+ *     missing_count: How many do not.
+ *     missing_records: The first of those, at most 3.
+ */
+export interface TaskDatasetColumnData {
+  missingCount: number;
+  missingRecords: TaskDatasetMissingRecordData[];
+  name: string;
+  presentCount: number;
+  types: TaskDatasetColumnDataTypesItem[];
+}
+
+/**
+ * The public columns of one record.
+ *
+ * Attributes:
+ *     source_ordinal: The source order of its file, from 1.
+ *     row_no: Its position in that file, from 1.
+ *     content: A JSON object as text, in the file's own writing, so that a number is not
+ *         rewritten; the reader parses it.
+ */
+export interface TaskDatasetRecordData {
+  content: string;
+  rowNo: number;
+  sourceOrdinal: number;
+}
+
+/**
+ * One imported source file; the only place that tells its name and size.
+ *
+ * Attributes:
+ *     ordinal: Its source order, from 1.
+ *     name: The file name as uploaded.
+ *     byte_size: Its size in bytes.
+ *     item_count: How many records were taken from it; may be 0.
+ */
+export interface TaskDatasetFileData {
+  byteSize: number;
+  itemCount: number;
+  name: string;
+  ordinal: number;
+}
+
+/**
+ * What one field inside a list of objects looks like; never a value of it.
+ *
+ * Attributes:
+ *     name: Its name.
+ *     is_text: Every object has a text in it.
+ *     is_turn_id: Every object has a text or a number in it.
+ *     is_scalar: Every object has a text, a number, ``null`` or nothing in it.
+ *     is_filled: At least one object has a value in it.
+ */
+export interface TaskDatasetThreadFieldData {
+  isFilled: boolean;
+  isScalar: boolean;
+  isText: boolean;
+  isTurnId: boolean;
+  name: string;
+}
+
+/**
+ * One column of a record as the detection of a conversation sees it.
+ *
+ * Attributes:
+ *     name: The column.
+ *     fields: The fields of its objects, or ``None`` when it is not a list of objects.
+ */
+export interface TaskDatasetThreadColumnData {
+  fields: TaskDatasetThreadFieldData[] | null;
+  name: string;
+}
+
+/**
+ * The public columns with a value in one record, without the values.
+ *
+ * Attributes:
+ *     columns: Those columns.
+ */
+export interface TaskDatasetThreadShapeData {
+  columns: TaskDatasetThreadColumnData[];
+}
+
+/**
+ * What a project leader needs of the imported files to edit a draft's basic info.
+ *
+ * Attributes:
+ *     version_no: The number of the version the task is bound to, from 1.
+ *     item_count: How many records it has.
+ *     row_source: The stored path to the records inside every source file.
+ *     sources: Its source files in source order.
+ *     columns: The columns every file with records has as public ones, in the first such
+ *         file's order.
+ *     records: The first records of the whole dataset, at most 3.
+ *     thread_shapes: The shape of the first records, at most 20.
+ */
+export interface TaskDatasetContentData {
+  columns: TaskDatasetColumnData[];
+  itemCount: number;
+  records: TaskDatasetRecordData[];
+  rowSource: (string | number)[];
+  sources: TaskDatasetFileData[];
+  threadShapes: TaskDatasetThreadShapeData[];
+  versionNo: number;
+}
+
+/**
+ * The imported files of a draft task.
+ *
+ * Attributes:
+ *     dataset: Their public part, or ``None`` for a task without a dataset.
+ */
+export interface TaskDatasetData {
+  dataset: TaskDatasetContentData | null;
+}
+
+export interface TaskDatasetDataResponse {
+  code: string;
+  data: TaskDatasetData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * Which source files would stay and how much the browser counted in the new ones.
+ *
+ * Attributes:
+ *     kept_sources: The source orders that stay, ascending.
+ *     new_file_count: How many new source files there are.
+ *     new_record_count: How many records they hold.
+ *     new_byte_size: How many bytes they have together.
+ */
+export interface TaskDatasetImpactChange {
+  /** @maxItems 10 */
+  keptSources: number[];
+  /** @minimum 0 */
+  newByteSize: number;
+  /** @minimum 0 */
+  newFileCount: number;
+  /** @minimum 0 */
+  newRecordCount: number;
+}
+
+export type TaskDatasetImpactDraftFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
+
+/**
+ * The save that is about to be sent, without its files.
+ *
+ * Attributes:
+ *     revision: The ``revision`` last read.
+ *     dataset: The change of the source files.
+ */
+export interface TaskDatasetImpactDraft {
+  categories: string[];
+  dataset: TaskDatasetImpactChange;
+  fieldRoles: TaskDatasetImpactDraftFieldRoles;
+  inputType: string;
+  listTitle: string | null;
+  name: string;
+  outputTypes: string[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  revision: string;
+  /** @maxItems 3 */
+  rowSource: (string | number)[];
+  threadFields: TaskThreadFields | null;
+}
+
+/**
  * One source file.
  *
  * Attributes:
@@ -2255,6 +2478,29 @@ export interface TaskDatasetLineageDataResponse {
   traceId: string;
 }
 
+export type TaskDatasetUpdateFieldsFieldRoles = {[key: string]: 'unused' | 'evidence' | 'input' | 'output'};
+
+/**
+ * The ``payload`` of a save that changes the source files.
+ *
+ * Attributes:
+ *     dataset: The change of the source files.
+ *     acknowledge_resets: Whether the caller confirmed the save; always needed.
+ */
+export interface TaskDatasetUpdateFields {
+  acknowledgeResets: boolean;
+  categories: string[];
+  dataset: TaskDatasetChange;
+  fieldRoles: TaskDatasetUpdateFieldsFieldRoles;
+  inputType: string;
+  listTitle: string | null;
+  name: string;
+  outputTypes: string[];
+  /** @maxItems 3 */
+  rowSource: (string | number)[];
+  threadFields: TaskThreadFields | null;
+}
+
 export type TaskDetailDataAnnotationStage = typeof TaskDetailDataAnnotationStage[keyof typeof TaskDetailDataAnnotationStage] | null;
 
 
@@ -2293,11 +2539,16 @@ export const TaskViewerDataRolesItem = {
  *     can_manage_members: Whether the caller may manage the task's members and roles.
  *     can_manage_lifecycle: Whether the caller leads the task, so may move it to its next
  *         stage; whether that is possible now is part of the task's overview.
+ *     can_view_dataset: Whether the caller may read the imported dataset while editing the
+ *         task, whatever its status; each read decides again.
+ *     can_replace_dataset: Whether the caller may change the source files, likewise.
  */
 export interface TaskViewerData {
   canEditSettings: boolean;
   canManageLifecycle: boolean;
   canManageMembers: boolean;
+  canReplaceDataset: boolean;
+  canViewDataset: boolean;
   roles: TaskViewerDataRolesItem[];
 }
 
@@ -2508,6 +2759,39 @@ export interface TaskLabelConfigUpdate {
      * @maxLength 64
      */
   revision: string;
+}
+
+/**
+ * The first record of a dataset, with the columns the preview shows only.
+ *
+ * Attributes:
+ *     input_columns: The input columns in the source file's order.
+ *     evidence_columns: The evidence columns, likewise.
+ *     content: A JSON object of those columns as text, in the file's own writing.
+ */
+export interface TaskLabelPreviewRecordData {
+  content: string;
+  evidenceColumns: string[];
+  inputColumns: string[];
+}
+
+/**
+ * What the preview of a draft task's label settings shows.
+ *
+ * Attributes:
+ *     record: The first record, or ``None`` for a task without a dataset.
+ */
+export interface TaskLabelPreviewData {
+  record: TaskLabelPreviewRecordData | null;
+}
+
+export interface TaskLabelPreviewDataResponse {
+  code: string;
+  data: TaskLabelPreviewData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
 }
 
 /**
@@ -3442,6 +3726,8 @@ export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'inp
  *     input_type: The chosen input type key.
  *     output_types: The chosen output type keys, in the task's order.
  *     field_roles: Each used column and its role; only names, never data.
+ *     field_order: The names of ``field_roles`` in the source file's order, because an object
+ *         does not keep one; settings stored before there was an order have any.
  *     list_title: The list-title column, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None``.
  *     config: The whole configuration (snake_case keys, as ``createTask`` sends it).
@@ -3463,6 +3749,7 @@ export interface TaskSettingsDetailData {
   configFileName: string | null;
   createdAt: string;
   createdBy: TaskCreatorData;
+  fieldOrder: string[];
   fieldRoles: TaskSettingsDetailDataFieldRoles;
   guideline: TaskGuidelineData;
   inputType: string;
@@ -3705,7 +3992,7 @@ export type CreateTaskBody = {
      */
   annotatorAttachments?: (Blob | File)[];
   /**
-     * JSON source files in source order; sent together with payload.dataset or not at all.
+     * JSON source files in source order, one for each entry of payload.dataset.files.
      * @maxItems 10
      */
   datasetFiles?: (Blob | File)[];
@@ -3769,6 +4056,29 @@ export const GetAnnotationTaskRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;
+
+export type UpdateTaskDatasetHeaders = {
+  /**
+   * The revision of the task settings last read.
+   * @minLength 1
+   * @maxLength 64
+   */
+  'X-Expected-Revision': string;
+};
+
+export type UpdateTaskDatasetBody = {
+  /**
+     * New JSON source files, after the kept ones in source order; one for each entry of payload.dataset.files.
+     * @maxItems 10
+     */
+  datasetFiles?: (Blob | File)[];
+  payload: Blob | File | string;
+  /**
+     * Supporting documents; each is named by exactly one review's evidenceIndex.
+     * @maxItems 10
+     */
+  reviewEvidence?: (Blob | File)[];
+};
 
 export type UpdateTaskGuidelineBody = {
   /** @maxItems 10 */

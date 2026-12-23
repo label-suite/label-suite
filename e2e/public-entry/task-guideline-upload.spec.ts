@@ -4,6 +4,7 @@ import { request as httpRequest } from "node:http";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
+import { madeUpDataset, type TaskPayload } from "../shared/task-settings.ts";
 
 /**
  * The public entry point lets the guideline save carry the same uploads as
@@ -22,7 +23,7 @@ const MIB = 1024 * 1024;
 test.use({ trace: "off" });
 
 /** A valid create payload for the shipped creation options (api-contract §createTask). */
-const PAYLOAD = {
+const PAYLOAD: TaskPayload = {
   name: "Public entry guideline",
   categories: ["classification"],
   inputType: "single_item",
@@ -106,9 +107,10 @@ async function draftTask(
   request: APIRequestContext,
   csrf: string,
 ): Promise<{ taskId: string; revision: string }> {
+  const { dataset, datasetFiles } = madeUpDataset(PAYLOAD);
   const created = await request.post(TASKS_PATH, {
     headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
-    multipart: { payload: JSON.stringify(PAYLOAD) },
+    multipart: { payload: JSON.stringify({ ...PAYLOAD, dataset }), datasetFiles },
   });
   expect(created.status(), await created.text()).toBe(201);
   const { data } = (await created.json()) as { data: { taskId: string } };

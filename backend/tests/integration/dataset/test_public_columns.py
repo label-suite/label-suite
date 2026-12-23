@@ -16,17 +16,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import event, select, update
+from sqlalchemy import event, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.dataset.models import DatasetImportBatch
-from app.modules.dataset.repository.json_text import json_member_as_text
-from app.modules.dataset.repository.public_columns import PublicColumnRepository
+from app.modules.dataset.repository import PublicContentRepository
 from app.modules.dataset.service import is_public_in_every_record
 from app.modules.dataset.service.public_columns import ANSWERS, MAX_ANSWERS, RememberedAnswers
 from tests.factories.datasets import SourceFile, import_dataset, import_draft, source_file
-from tests.support.leak_scan import forbidden_statement, sent_statements
+from tests.support.leak_scan import sent_statements
 
 pytestmark = pytest.mark.integration
 
@@ -142,33 +141,13 @@ async def test_any_protected_name_can_stand_beside_it(
     file = source_file(rows, public=[*AWKWARD, "id"], answer=protected[:4], other=protected[4:])
     version = await _version(db, root, user_id, [file])
 
-    [public] = await PublicColumnRepository(db).public_lists(version)
+    [file_read] = await PublicContentRepository(db).batches(version)
 
-    assert public == (*AWKWARD, "id")
+    assert file_read.public == (*AWKWARD, "id")
     assert await is_public_in_every_record(db, version, "id")
     for name in AWKWARD[2:]:
         assert await is_public_in_every_record(db, version, name)
         assert not await is_public_in_every_record(db, version, f"p{name}")
-
-
-async def test_the_statement_takes_the_public_member_only(
-    db: AsyncSession, root: Path, user_id: uuid.UUID
-) -> None:
-    version = await _version(
-        db, root, user_id, [source_file([{"a": 1, "b": 2}] * 2, public=["a"], answer=["b"])]
-    )
-    engine = db.get_bind()
-
-    with sent_statements(engine) as sent:  # type: ignore[arg-type]
-        await PublicColumnRepository(db).public_lists(version)
-
-    [statement] = sent
-    assert "-> 'public'" in statement
-    dialect = engine.dialect.name
-    member = json_member_as_text(DatasetImportBatch.classification_manifest, "public", dialect)
-    [text] = await db.scalars(select(member))
-    assert text == '["a"]'
-    assert forbidden_statement(statement), "only the endpoints that need it may send it"
 
 
 # --- 欄位名稱不外流 -------------------------------------------------------------------

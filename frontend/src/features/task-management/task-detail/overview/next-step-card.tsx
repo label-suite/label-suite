@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { ConditionList, type ConditionGroup, type ConditionGroupKey } from "./condition-list";
+import { MissingAnswerAlert } from "./missing-answer-alert";
 import {
   NEXT_STEP_DESCRIPTION_ID,
   NEXT_STEP_HINT_ID,
@@ -12,6 +13,7 @@ import {
   actionButtonId,
 } from "./next-step-ids";
 import type { OverviewAction, OverviewNextStep, OverviewPress } from "./overview-model";
+import type { MissingAnswers } from "./publication-errors";
 import type { LifecycleAction, OverviewSend } from "./publish-store";
 
 /** Props of {@link NextStepCard}. */
@@ -20,6 +22,8 @@ export interface NextStepCardProps {
   nextStep: OverviewNextStep;
   /** The conditions, in order; none for a reviewer. */
   conditions: readonly ConditionGroup[];
+  /** Why the last publication was refused, when the test set lacks answers; null otherwise. */
+  missingAnswers?: MissingAnswers | null;
   /** What is being sent, or null; nothing else can be sent meanwhile. */
   sending: OverviewSend | null;
   /** A publishing button was pressed. */
@@ -106,7 +110,7 @@ function ActionButton({
 }
 
 /** Props of {@link ActionColumn}. */
-interface ActionColumnProps extends Omit<NextStepCardProps, "nextStep"> {
+interface ActionColumnProps extends Omit<NextStepCardProps, "nextStep" | "missingAnswers"> {
   /** The card's state, with its buttons. */
   nextStep: Extract<OverviewNextStep, { kind: "actions" }>;
 }
@@ -176,10 +180,11 @@ function retryState(sending: OverviewSend | null): "ready" | "busy" | "disabled"
  * the state's buttons on the right in their place. A project leader also gets
  * the conditions, whose unmet rows say why a button is disabled; a reviewer
  * gets read-only names, a sentence why, and no conditions. A completed task
- * shows its one sentence alone. The title can take focus, which goes there
- * after an action.
+ * shows its one sentence alone. A publication refused for missing answers is
+ * explained between the buttons and the conditions. The title can take focus,
+ * which goes there after an action.
  */
-export function NextStepCard({ nextStep, ...props }: NextStepCardProps) {
+export function NextStepCard({ nextStep, missingAnswers = null, ...props }: NextStepCardProps) {
   const { conditions, sending, onLifecycle } = props;
   const { t } = useTranslation("taskDetail");
 
@@ -225,6 +230,7 @@ export function NextStepCard({ nextStep, ...props }: NextStepCardProps) {
         </div>
         <ActionColumn nextStep={nextStep} {...props} />
       </div>
+      {missingAnswers === null ? null : <MissingAnswerAlert missing={missingAnswers} />}
       {conditions.length === 0 ? null : (
         <ConditionList
           groups={conditions}

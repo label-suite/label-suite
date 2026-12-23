@@ -11,7 +11,7 @@ export interface StepOneBlockerBannerProps {
 /**
  * The banner under the header (ui-design §頁首說明與欄位下方的說明; Q22, Q18):
  * only the first condition not met, in the error style; step one's data
- * conditions, and in step three the sample count's sentence (#762
+ * conditions, and in the startup settings the sample count's sentence (#762
  * clarification Q3). The region is always there and `aria-live="polite"`, so
  * a new sentence is read out once; the sentence itself is a note, not an
  * assertive alert.

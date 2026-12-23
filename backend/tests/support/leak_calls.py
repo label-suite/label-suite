@@ -19,8 +19,10 @@ To register a new endpoint (#1200 and later):
    stops succeeding.
 5. Add no exception to what the scan looks for. The ones there are belong to single operations
    and are decided in ``leak_scan``, each with a counter-example that is still caught: creating
-   a task writes the protected half, the refused publication asks which answers are missing
-   (spec 05-03 Q21), and ``listAnnotationItems`` has to know whether ``id`` is a public column.
+   a task and changing its files write the protected half, the refused publication asks which
+   answers are missing (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the
+   source files (spec 05-03-S68). Reading and saving the basic info of a draft also have to know
+   which columns are public, and ``listAnnotationItems`` whether ``id`` is one.
 """
 
 import re
@@ -138,7 +140,8 @@ def _query(**params: str | int) -> Build:
     return build
 
 
-_KEPT = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
+_CHOICES = ("name", "categories", "inputType", "outputTypes")
+_KEPT = ("revision", *_CHOICES, "fieldRoles", "listTitle", "threadFields")
 
 
 async def _basic_info(target: Target) -> Request:
@@ -150,6 +153,34 @@ async def _basic_info(target: Target) -> Request:
 async def _basic_info_impact(target: Target) -> Request:
     stored = await target.settings()
     return {"json": {key: stored[key] for key in _KEPT}}
+
+
+async def _dataset(target: Target) -> Request:
+    """Replace the dataset by a marked file, with the basic info as stored."""
+    stored = await target.settings()
+    files, roles = canary_request()
+    kept = {key: stored[key] for key in _CHOICES}
+    fields = {
+        **kept,
+        "fieldRoles": roles,
+        "listTitle": None,
+        "threadFields": None,
+        "rowSource": [],
+        "dataset": {"keptSources": [], **dataset_fields(files)},
+        "acknowledgeResets": True,
+    }
+    return {
+        "files": form_parts(fields, dataset_parts(files)),
+        "headers": {"X-Expected-Revision": stored["revision"]},
+    }
+
+
+async def _dataset_impact(target: Target) -> Request:
+    stored = await target.settings()
+    kept = {key: stored[key] for key in (*_CHOICES, "revision", "fieldRoles")}
+    change = {"keptSources": [], "newFileCount": 1, "newRecordCount": 3, "newByteSize": 4096}
+    rest: Request = {"listTitle": None, "threadFields": None, "rowSource": [], "dataset": change}
+    return {"json": {**kept, **rest}}
 
 
 async def _label_config(target: Target) -> Request:
@@ -231,6 +262,8 @@ CALLS: Mapping[str, Build] = {
     "getTask": nothing,
     "getTaskOverview": nothing,
     "getTaskDatasetLineage": nothing,
+    "getTaskDataset": nothing,
+    "getTaskLabelPreview": nothing,
     "getTaskSettingsDetail": nothing,
     "getTaskSettingsOptions": nothing,
     "getTaskGuidelineAttachment": nothing,
@@ -251,6 +284,8 @@ CALLS: Mapping[str, Build] = {
     "createTaskBasicInfoImpact": _basic_info_impact,
     "updateTaskBasicInfo": _basic_info,
     "updateTaskLabelConfig": _label_config,
+    "createTaskDatasetImpact": _dataset_impact,
+    "updateTaskDataset": _dataset,
     "updateTaskSampling": _sampling,
     "updateTaskGuideline": _guideline,
     "updateTaskReviewRoster": _roster,
@@ -302,6 +337,8 @@ LEADER_DOES = frozenset(
         "getTask",
         "getTaskOverview",
         "getTaskDatasetLineage",
+        "getTaskDataset",
+        "getTaskLabelPreview",
         "getTaskSettingsDetail",
         "getTaskSettingsOptions",
         "getTaskGuidelineAttachment",
@@ -312,7 +349,9 @@ LEADER_DOES = frozenset(
         "listAnnotationTasks",
         "createTask",
         "createTaskBasicInfoImpact",
+        "createTaskDatasetImpact",
         "updateTaskBasicInfo",
+        "updateTaskDataset",
         "updateTaskLabelConfig",
         "updateTaskSampling",
         "updateTaskGuideline",

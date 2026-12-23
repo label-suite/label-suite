@@ -194,6 +194,7 @@ test("一次儲存是全有或全無 (the basics: a valid name with a bad output
         inputType: before.inputType,
         outputTypes: ["no_such_type"],
         fieldRoles: before.fieldRoles,
+        listTitle: before.listTitle,
         threadFields: before.threadFields,
         acknowledgeResets: true,
       },
@@ -305,6 +306,7 @@ test("標記員在五個端點都被擋在格那一步: five 403s with the CSRF 
     inputType: stored.inputType,
     outputTypes: stored.outputTypes,
     fieldRoles: stored.fieldRoles,
+    listTitle: stored.listTitle,
     threadFields: stored.threadFields,
   };
 

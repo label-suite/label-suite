@@ -10,7 +10,7 @@ only the storage can read (a file header) is checked when the attachment is stag
 The name, the first step's choice and the column checks are also public on their own
 (``check_task_name``, ``check_first_step``, ``check_columns``): the task settings run the
 same rules on a stored task, with their problems under another path prefix and the
-columns limited to the stored ones.
+columns limited to those of its dataset.
 
 Every problem is a path from the form part and a rule code, never a submitted value or a
 file name. Problems come in the contract's field order (api-contract §TaskCreateFields),
@@ -22,10 +22,8 @@ from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath
-from typing import Literal
 
 from app.modules.task.creation_options import (
-    DATASET_MIN_RECORDS,
     GUIDELINE_ATTACHMENT_MAX_BYTES,
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
     GUIDELINE_TEXT_MAX_LENGTH,
@@ -37,6 +35,13 @@ from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_EXTENSIO
 from app.modules.task.output_settings import OutputSettingsCatalog
 from app.modules.task.output_settings_rules import ProblemCode
 from app.modules.task.output_types import OutputTypeCatalog
+from app.modules.task.problem_codes import (
+    ClosureProblemCode,
+    CreateProblemCode,
+    DatasetCreateProblemCode,
+    PublicationProblemCode,
+    SectionProblemCode,
+)
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     FieldRole,
@@ -62,98 +67,16 @@ __all__ = [
     "TaskCreateRules",
     "check_columns",
     "check_first_step",
+    "check_list_title",
     "check_task_create",
     "check_task_name",
 ]
 
-CreateProblemCode = Literal[
-    "blank",
-    "too_long",
-    "unknown_option",
-    "duplicate",
-    "output_outside_category",
-    "single_selection_exceeded",
-    "input_count_mismatch",
-    "not_a_column",
-    "list_title_column",
-    "role_not_allowed",
-    "too_few_records",
-    "out_of_range",
-    "too_many_attachments",
-    "unsupported_format",
-    "too_large",
-    "invalid_characters",
-]
-"""The rule codes of a create request and of the task settings; ``config`` problems keep
-their own codes."""
-
-SectionProblemCode = Literal[
-    "unknown_attachment",
-    "below_minimum",
-    "required",
-    "not_assignable",
-    "no_plain_reviewer",
-    "invalid_email",
-    "threshold_not_allowed",
-    "threshold_out_of_range",
-]
-"""The rule codes only the settings sections and the member requests report."""
-
-DatasetCreateProblemCode = Literal[
-    "incomplete_dataset",
-    "evidence_mismatch",
-    "review_contradicts_classification",
-    "several_split_columns",
-    "unclassified_column",
-    "role_not_public",
-    "list_title_not_public",
-    "thread_field_not_public",
-    "total_too_large",
-    "too_many_records",
-    "not_utf8",
-    "invalid_json",
-    "record_source_missing",
-    "columns_differ",
-    "too_many_columns",
-    "column_name_too_long",
-    "duplicate_field",
-    "record_too_large",
-    "too_deep",
-    "unsupported_number",
-    "unknown_split",
-    "missing_value",
-]
-"""The rule codes only a dataset sent with a create request reports."""
-
-PublicationProblemCode = Literal[
-    "note_required",
-    "note_not_allowed",
-    "annotators_short",
-    "reviewers_short",
-    "non_arbiter_reviewers_short",
-    "official_pool_short",
-    "dataset_missing",
-    "dataset_not_ready",
-    "missing_answer_total",
-    "missing_answer",
-    "iaa_not_computed",
-]
-"""The rule codes only publishing reports: the revision notes, the conditions, whose path is
-empty, and where a test set lacks answers."""
-
-ClosureProblemCode = Literal[
-    "reason_not_allowed",
-    "work_not_submitted",
-    "reviews_not_final",
-    "disputes_open",
-    "exceptions_open",
-    "quality_not_ready",
-]
-"""The rule codes only closing a task's cycle reports: the reason, then the conditions, whose
-path is empty."""
-
 COLUMN_NAME_MAX_LENGTH = 1_000
 """The most code points of a column name in ``fieldRoles``."""
+
+LIST_TITLE_WITHOUT_ROLE = "id"
+"""The one column that may be the list title without a role (spec 03-02 §清單標題)."""
 
 Path = tuple[str | int, ...]
 
@@ -293,24 +216,34 @@ def _config(fields: TaskCreateFields, rules: TaskCreateRules) -> list[CreateProb
     ]
 
 
-def _list_title(
+def check_list_title(
     roles: Mapping[str, FieldRole],
     title: str | None,
     path: Path,
-    stored_columns: Collection[str] | None,
+    columns: Collection[str] | None,
 ) -> list[CreateProblem]:
-    if title is None:
+    """Check the list title the same way for a new task and for a save of its basic info.
+
+    Args:
+        roles: Each column and its role as sent; one that is not named has none.
+        title: The list-title column, or ``None`` for automatic.
+        path: The prefix of the problem path.
+        columns: The columns that exist, or ``None`` when that is not known here.
+
+    Returns:
+        ``not_a_column`` for one outside ``columns``. Then nothing for an input or evidence
+        column, or for one called ``id`` without a role; ``role_not_allowed`` for an output
+        and ``list_title_column`` for another without a role.
+    """
+    place = (*path, "listTitle")
+    if title is not None and columns is not None and title not in columns:
+        return [CreateProblem(place, "not_a_column")]
+    role = "unused" if title is None else roles.get(title, "unused")
+    if title is None or role in ("input", "evidence"):
         return []
-    if stored_columns is not None:
-        # The stored title stays; its column may not become an output or go unused.
-        if roles.get(title, "unused") in ("output", "unused"):
-            return [CreateProblem((*path, "fieldRoles"), "list_title_column")]
-        return []
-    if title not in roles:
-        return [CreateProblem((*path, "listTitle"), "not_a_column")]
-    if roles[title] == "output":
-        return [CreateProblem((*path, "listTitle"), "role_not_allowed")]
-    return []
+    if role == "output":
+        return [CreateProblem(place, "role_not_allowed")]
+    return [] if title == LIST_TITLE_WITHOUT_ROLE else [CreateProblem(place, "list_title_column")]
 
 
 def check_columns(
@@ -321,18 +254,15 @@ def check_columns(
     rules: TaskCreateRules,
     path: Path,
     *,
-    stored_columns: Collection[str] | None = None,
+    is_new: bool = True,
+    columns: Collection[str] | None = None,
 ) -> list[CreateProblem]:
     """Check the column roles, the list title and the thread column.
 
-    Without ``stored_columns`` these are the create rules: the list title must be a
-    column that is not an output, and the thread column must be named in
-    ``field_roles``. With them (the task settings) every column must be a stored one,
-    the stored list title's column must stay in use and not become an output, and the
-    thread column must be one whose role is not ``unused``; those problems name
-    ``fieldRoles`` and never a column. The thread's other four fields (text, speaker,
-    turn ID, reply target) are sub-fields inside each turn, not columns, so they are not
-    checked here.
+    For a new task the list title and the thread column must be named in ``field_roles``. For
+    a stored one the thread column needs a role other than ``unused``, and every column that is
+    used must be in ``columns`` when they are given. No problem names a column. The thread's
+    other four fields are inside each turn, not columns, so they are not checked here.
 
     Args:
         field_roles: Each column and its role.
@@ -341,11 +271,13 @@ def check_columns(
         thread: The thread column and its sub-fields, or ``None``.
         rules: The creation options to check against.
         path: The prefix of every problem path.
-        stored_columns: The columns the task already stores, or ``None`` when creating.
+        is_new: Whether the task is being created.
+        columns: The columns a stored task may use, or ``None`` when that is not known here. A
+            protected one is not among them, so it is refused like one that does not exist.
 
     Returns:
-        Blank or too long column names, columns outside ``stored_columns``, the input
-        count, the list title, then the thread column; empty when all hold.
+        Blank or too long column names, the position of each column outside ``columns``, the
+        input count, the list title, then the thread column; empty when all hold.
     """
     roles = field_roles
     problems: list[CreateProblem] = []
@@ -353,29 +285,27 @@ def check_columns(
         problems.append(CreateProblem((*path, "fieldRoles"), "blank"))
     if any(len(name) > COLUMN_NAME_MAX_LENGTH for name in roles):
         problems.append(CreateProblem((*path, "fieldRoles"), "too_long"))
-    if stored_columns is not None and any(name not in stored_columns for name in roles):
-        problems.append(CreateProblem((*path, "fieldRoles"), "not_a_column"))
+    problems.extend(
+        CreateProblem((*path, "fieldRoles", index), "not_a_column")
+        for index, (name, role) in enumerate(roles.items())
+        if columns is not None and role != "unused" and name not in columns
+    )
     counts = {i.key: i.input_field_count for i in rules.options.input_types()}
     expected = counts.get(input_type)
     inputs = sum(1 for role in roles.values() if role == "input")
     if expected is not None and inputs != expected:
         problems.append(CreateProblem((*path, "fieldRoles"), "input_count_mismatch"))
-    problems.extend(_list_title(roles, list_title, path, stored_columns))
+    problems.extend(check_list_title(roles, list_title, path, roles.keys() if is_new else columns))
     if thread is not None:
-        used = (
-            roles if stored_columns is None else {k: v for k, v in roles.items() if v != "unused"}
-        )
-        if thread.column not in used:
+        used = {name for name, role in roles.items() if is_new or role != "unused"}
+        if thread.column not in (used if columns is None else used.intersection(columns)):
             problems.append(CreateProblem((*path, "threadFields", "column"), "not_a_column"))
     return problems
 
 
-def _settings(fields: TaskCreateFields, has_dataset: bool) -> list[CreateProblem]:
+def _settings(fields: TaskCreateFields) -> list[CreateProblem]:
     problems: list[CreateProblem] = []
-    count = fields.dataset_record_count
-    if count < DATASET_MIN_RECORDS and not has_dataset:
-        problems.append(CreateProblem(_payload("datasetRecordCount"), "too_few_records"))
-    if fields.sampling_value < 1 or (fields.sampling_value >= count and not has_dataset):
+    if fields.sampling_value < 1:
         problems.append(CreateProblem(_payload("samplingValue"), "out_of_range"))
     for alias, text in (
         ("annotatorGuidelineText", fields.annotator_guideline_text),
@@ -405,24 +335,21 @@ def check_task_create(
     fields: TaskCreateFields,
     attachments: Sequence[TaskCreateAttachment],
     rules: TaskCreateRules,
-    *,
-    has_dataset: bool = False,
 ) -> list[CreateProblem]:
     """Check a create request against the configuration; a pure function.
 
     It reads neither the attachments' bytes nor any database, changes nothing and raises
-    nothing.
+    nothing. The declared record count is not looked at: the sample is compared with the
+    platform's own count once the files are read.
 
     Args:
         fields: The validated ``payload``.
         attachments: The attachments of both groups.
         rules: The creation options and declarations to check against.
-        has_dataset: Source files were sent, so the declared record count says nothing: the
-            sample is compared with the platform's own count once the files are read.
 
     Returns:
         Every problem: the name, the first step's choice, the whole configuration, the
-        column roles, the list title and thread columns, the record count, the sample,
+        column roles, the list title and thread columns, a sample below 1,
         the two guideline texts, then each attachment group's count and each attachment
         by index. Empty when the request may be written.
     """
@@ -442,6 +369,6 @@ def check_task_create(
             prefix,
         )
     )
-    problems.extend(_settings(fields, has_dataset))
+    problems.extend(_settings(fields))
     problems.extend(_attachments(attachments))
     return problems

@@ -12,6 +12,7 @@ from app.modules.dataset import reading_rules as rules
 from app.modules.dataset.value_sets import REVIEW_OUTCOMES
 from app.modules.task import creation_options as options
 from app.modules.task.schemas import ReviewOutcome
+from app.modules.task.schemas import dataset as schemas
 from app.modules.task.service.problems import DATASET_PROBLEM_MESSAGES, PROBLEM_MESSAGES
 from app.modules.task.task_create_rules import DatasetCreateProblemCode
 
@@ -19,6 +20,7 @@ from app.modules.task.task_create_rules import DatasetCreateProblemCode
 def test_the_limits_are_the_same_numbers() -> None:
     assert {
         "files": options.DATASET_FILES_MAX_COUNT,
+        "files of a replacement": schemas.SOURCE_FILES_MAX_COUNT,
         "file": options.DATASET_FILE_MAX_BYTES,
         "total": options.DATASET_TOTAL_MAX_BYTES,
         "most": options.DATASET_MAX_RECORDS,
@@ -28,6 +30,7 @@ def test_the_limits_are_the_same_numbers() -> None:
         "reasons": options.REVIEW_BASIS_MAX_LENGTH,
     } == {
         "files": rules.MAX_FILES,
+        "files of a replacement": rules.MAX_FILES,
         "file": rules.MAX_FILE_BYTES,
         "total": rules.MAX_TOTAL_BYTES,
         "most": rules.MAX_RECORDS,

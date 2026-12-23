@@ -1652,7 +1652,7 @@ describe("the deployment settings of datasets", () => {
     }
   });
 
-  test("only the route that creates a task accepts 1010m; no other limit is raised", () => {
+  test("only the routes that take source files accept them; no other limit is raised", () => {
     // Spec container-runtime "其他路徑的上限沒有放寬". A location without a line keeps nginx's 1m.
     const limits = {};
     let location = "server";
@@ -1666,7 +1666,8 @@ describe("the deployment settings of datasets", () => {
       "= /api/v1/current-profile-avatar": "6m",
       "= /api/v1/tasks": "1010m",
       "~ ^/api/v1/tasks/[^/]+/task-guideline$": "410m",
-      "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
+      "~ ^/api/v1/tasks/[^/]+/task-dataset$": "610m",
+      "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-dataset-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
         "3m",
       "= /api/v1/task-invitation-acceptances": "3m",
     });

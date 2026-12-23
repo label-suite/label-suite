@@ -230,7 +230,7 @@ class TaskPublicationService:
         facts = await self._facts.read(task, cycle)
         problems = note_problems(round_no, request.revision_notes)
         problems += condition_problems(conditions(request.kind, facts))
-        problems += await self._answer_gaps(grant, facts.dataset)
+        problems += await self._answer_gaps(task_id, grant.principal.user_id, facts.dataset)
         if problems:
             raise TaskPublicationInvalidError(errors=problem_details(problems))
         if facts.dataset is None:
@@ -295,13 +295,19 @@ class TaskPublicationService:
         return PublicationOutcome(data=data, replayed=False), event
 
     async def _answer_gaps(
-        self, grant: AccessGrant, dataset: DatasetBinding | None
+        self, task_id: uuid.UUID, user_id: uuid.UUID, dataset: DatasetBinding | None
     ) -> list[CreateProblem]:
-        """Return the missing answers when they block the dataset; nothing is read otherwise."""
+        """Return the missing answers when they block the dataset; nothing is read otherwise.
+
+        Whether the caller annotates is decided with the roles held at the lock, which every
+        member change takes, and not with those of the grant. Only somebody who then leads the
+        task and does not annotate it is told which records they are.
+        """
         if dataset is None or dataset.block_reason != "incomplete_records":
             return []
-        annotates = "annotator" in grant.task_roles
-        return await answer_gap_problems(self._db, dataset.version_id, with_positions=not annotates)
+        roles = await TaskRoleReader().active_roles(self._db, task_id, user_id)
+        told = "project_leader" in roles and "annotator" not in roles
+        return await answer_gap_problems(self._db, dataset.version_id, with_positions=told)
 
     async def _lock(self, grant: AccessGrant) -> tuple[uuid.UUID, datetime]:
         """Lock the granted task for its project leader; return it with the time used."""
