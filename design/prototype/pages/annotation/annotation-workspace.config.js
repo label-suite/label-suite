@@ -2508,25 +2508,39 @@
   /* 審核卡的決策會存成草稿，只有修正內容與沒存下來的決策會不見（規格 04-02 §決策草稿 第 10 條）；
      仲裁與「修改我的審核」照舊。 */
   function losesUnsavedWork() {
+    if (reviewWorkDiscarded) return false;
     if (currentRole !== 'reviewer') return hasUnsavedChanges;
     return unsavedReviewUnits().length > 0 || (hasUnsavedChanges && reviewUnitBlockReason(currentReviewUnitStatus()) !== null);
   }
-  window.LabelSuiteSharedSidebar.registerWorkspaceCloseGuard(function (proceed) {
+  var reviewWorkDiscarded = false;
+  window.LabelSuiteSharedSidebar.registerWorkspaceCloseGuard(function (proceed, beforeAsk) {
     var units = currentRole === 'reviewer' ? unsavedReviewUnits() : [];
     if (!units.length) return true;
+    beforeAsk();
     openReviewCloseDialog(units, function () {
+      reviewWorkDiscarded = true; /* 已經問過了，離開時瀏覽器不再問一次 */
       discardReviewEdits();
       clearUnsaved();
       proceed();
     });
     return false;
-  });
+  }, losesUnsavedWork);
   /* FR-012 (issue singyichen/label-suite#1075 G2c-1): report this flag into the workspace tab
      bar so a background tab's last-known unsaved state survives after this
      page itself is gone (see sidebar.js's registerWorkspaceUnsavedPredicate). */
   window.LabelSuiteSharedSidebar.registerWorkspaceUnsavedPredicate(function () {
-    return hasUnsavedChanges;
+    return currentRole === 'reviewer' ? losesUnsavedWork() || hasUnsentDecisions() : hasUnsavedChanges;
   });
+  /* 存好的決策草稿關了不會不見，但還沒送出，所以頁籤仍然不會被自動淘汰（規格 04-02 §決策草稿 第 10 條）。
+     看存著的草稿，不看有沒有點過畫面。 */
+  function hasUnsentDecisions() {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    return buildUnits().some(function (unit) {
+      var identity = unitIdentity(unit);
+      return !data.getSubmission(currentProfile.id, 'reviewer', currentRunType, unit.recordId, identity) &&
+        Object.keys(data.getReviewRowDecisionDraft(currentProfile.id, currentRunType, unit.recordId, identity) || {}).length > 0;
+    });
+  }
 
   /* Right-column 歷程 tab (FR-016 / AC-3.8): renders the merged
      annotator+reviewer event chain for the current sample. */

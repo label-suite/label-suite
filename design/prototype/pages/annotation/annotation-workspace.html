@@ -1176,7 +1176,9 @@
       visibility: hidden;
       transition: opacity var(--dur-fast), visibility 0s var(--dur-fast);
     }
-    .toast.visible { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    /* `show` 是外殼的通知（例如「全部關閉」跳過了幾個頁籤，sidebar.js）用的 class */
+    .toast.visible, .toast.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    .toast.show { color: var(--color-info); background: var(--color-info-bg); border-color: var(--color-info-border); }
     .toast-success { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
     .toast-info    { color: var(--color-info);    background: var(--color-info-bg);    border-color: var(--color-info-border); }
     .toast-warning { color: var(--color-warning); background: var(--color-warning-bg); border-color: var(--color-warning-border); }

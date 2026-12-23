@@ -227,11 +227,15 @@
     workspaceUnsavedPredicate = predicateFn;
   }
 
-  /* 關閉目前的頁籤之前先問頁面（規格 07-02 §未儲存保護）：回傳 false 就先不關，頁面自己的確認視窗按了放棄之後
-     再呼叫傳進去的函式繼續關。沒有登記的頁面照舊。 */
+  /* 關閉目前的頁籤之前先問頁面（規格 07-02 §未儲存保護 第 6 條）：guardFn(proceed, beforeAsk) 回傳 false 就先不關，
+     頁面打開自己的確認視窗之前呼叫 beforeAsk()，按了放棄之後再呼叫 proceed() 繼續關。losesWorkFn() 說關掉會不會有東西不見：
+     有未儲存變更、但關了不會不見的（例如已經存好的決策草稿），不會被自動淘汰，可是在背景也能直接關。
+     沒有登記的頁面照舊。 */
   var workspaceCloseGuard = null;
-  function registerWorkspaceCloseGuard(guardFn) {
+  var workspaceCloseLosesWork = null;
+  function registerWorkspaceCloseGuard(guardFn, losesWorkFn) {
     workspaceCloseGuard = guardFn;
+    workspaceCloseLosesWork = losesWorkFn;
   }
 
   /* issue singyichen/label-suite#1041: last-mounted taskRole, persisted at module scope so
@@ -1086,6 +1090,7 @@
     for (var i = 0; i < state.tabs.length; i++) {
       if (state.tabs[i].dedupeKey === dedupeKey) {
         state.tabs[i].hasUnsavedChanges = !!workspaceUnsavedPredicate();
+        if (workspaceCloseLosesWork) state.tabs[i].closesFreely = !workspaceCloseLosesWork();
         writeWorkspaceTabState(state);
         return;
       }
@@ -1745,12 +1750,12 @@
         var state = readWorkspaceTabState();
         var wasActive = index === state.activeIndex;
         if (wasActive && workspaceCloseGuard && confirmed !== true &&
-            !workspaceCloseGuard(function () { closeWorkspaceTab(index, true); })) return;
+            !workspaceCloseGuard(function () { closeWorkspaceTab(index, true); }, leaveOverviewMenu)) return;
         // AC-4.3/FR-012: a background tab whose last-known state was
         // unsaved blocks the close instead of discarding it. FR-012
         // forbids a second confirmation mechanism here, so this is a
         // silent no-op -- the tab bar and storage stay exactly as they were.
-        if (!wasActive && state.tabs[index] && state.tabs[index].hasUnsavedChanges) {
+        if (!wasActive && state.tabs[index] && state.tabs[index].hasUnsavedChanges && !state.tabs[index].closesFreely) {
           return;
         }
         if (state.tabs[index]) pushWorkspaceTabToReopenStack(state.tabs[index]); // FR-024/AC-024.1
@@ -1787,6 +1792,9 @@
         var state = readWorkspaceTabState();
         var activeTab = state.tabs[state.activeIndex];
         var activeDedupeKey = activeTab ? activeTab.dedupeKey : null;
+        /* 作用中的頁籤問現在的狀態，存著的那一份是上次離開時記的。有未儲存變更就跟其他的一樣跳過並說明，
+           全部關閉本身不彈確認視窗（規格 07-02 §全部關閉）。 */
+        if (activeTab && workspaceCloseGuard && workspaceUnsavedPredicate) activeTab.hasUnsavedChanges = !!workspaceUnsavedPredicate();
         var kept = [];
         var skippedCount = 0;
         state.tabs.forEach(function (tab) {
@@ -1848,6 +1856,13 @@
       function closeOverviewMenu() {
         overviewMenuEl.classList.add('hidden');
         overviewTriggerEl.setAttribute('aria-expanded', 'false');
+      }
+
+      // 頁面的確認視窗要打開時先收起總覽選單，不然它蓋在視窗上面、還按得到；焦點放在總覽按鈕，視窗關掉後回到那裡。
+      function leaveOverviewMenu() {
+        if (overviewMenuEl.classList.contains('hidden')) return;
+        closeOverviewMenu();
+        overviewTriggerEl.focus();
       }
 
       // AC-023.3: non-matching rows (title/page-kind, never the URL) get a
