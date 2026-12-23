@@ -79,7 +79,11 @@ function ProgressSummary({ progress, text, long }: ProgressSummaryProps) {
         <>
           <span
             data-testid="ws-progress-text"
-            className="block text-center text-(length:--text-label) font-semibold text-muted-foreground"
+            className={cn(
+              "block text-center text-(length:--text-label) font-semibold text-muted-foreground",
+              // It may be a hair wider than its place there; the gap beside it takes that.
+              !long && "whitespace-nowrap",
+            )}
           >
             {text}
           </span>
