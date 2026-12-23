@@ -63,6 +63,7 @@ import {
   setTaskName,
   setTaskNewOptions,
   subscribeTaskNewDraft,
+  taskNewStoreInternals,
 } from "./task-new-draft-store";
 
 /** A stand-in declaration; the first step reads only the key and name. */
@@ -694,6 +695,93 @@ describe("the label settings (標記設定檔的設定在換步、切換頁籤�
 
     expect(getTaskNewDraft().outputSettings).toEqual({});
     expect(getTaskNewDraft().step).toBe("basicInfo");
+  });
+});
+
+describe("還原存著關閉的舊草稿", () => {
+  /** Puts back a draft that turned both switches off, as a reload does. */
+  function putBack(editorStatus: "synced" | "unsaved" = "synced"): void {
+    taskNewStoreInternals.update((current) => ({
+      ...current,
+      step: "labelConfig",
+      categoryKeys: ["classification", "sequence"],
+      inputTypeKey: "single_item",
+      outputTypeKeys: ["single_label", "entity_recognition"],
+      outputSettings: {
+        single_label: {
+          label_options: [{ name: "好", color: "#10B981" }],
+          allow_bypass: false,
+        },
+        entity_recognition: {
+          entities: [{ name: "PER", color: "#6366F1" }],
+          snap_unit: "character",
+          allow_overlapping: false,
+          allow_bypass: false,
+        },
+      },
+      configEditor: { format: "json", text: "typed", status: editorStatus, problem: null },
+    }));
+  }
+  const switches = () => {
+    const { single_label: single, entity_recognition: entity } = getTaskNewDraft().outputSettings;
+    return [single?.allow_bypass, entity?.allow_bypass];
+  };
+
+  it.each([
+    [
+      "the options come first",
+      [
+        () => {
+          setTaskNewOptions(OPTIONS_ZH);
+        },
+        () => {
+          putBack();
+        },
+      ],
+    ],
+    [
+      "the draft comes first",
+      [
+        () => {
+          putBack();
+        },
+        () => {
+          setTaskNewOptions(OPTIONS_ZH);
+        },
+      ],
+    ],
+  ])("keeps on what the platform keeps on, and off what may be off: %s", (_name, steps) => {
+    resetTaskNewDraft();
+    for (const step of steps) step();
+
+    expect(switches()).toEqual([false, true]);
+    const model = stepTwoModel(getTaskNewDraft(), OPTIONS_ZH);
+    expect(model.conditions.canProceed).toBe(true);
+    const text = getTaskNewDraft().configEditor.text;
+    expect([...text.matchAll(/"allow_bypass": (\w+)/g)].map((match) => match[1])).toEqual([
+      "false",
+      "true",
+    ]);
+  });
+
+  it("does so under an unsaved settings text, which stays as typed", () => {
+    resetTaskNewDraft();
+    setTaskNewOptions(OPTIONS_ZH);
+    putBack("unsaved");
+
+    expect(switches()).toEqual([false, true]);
+    expect(getTaskNewDraft().configEditor).toMatchObject({ status: "unsaved", text: "typed" });
+  });
+
+  it("returns the same settings when nothing is off", () => {
+    resetTaskNewDraft();
+    setTaskNewOptions(OPTIONS_ZH);
+    putBack();
+    const before = getTaskNewDraft().outputSettings;
+
+    setTaskName("別的名稱");
+
+    expect(getTaskNewDraft().outputSettings).toBe(before);
   });
 });
 

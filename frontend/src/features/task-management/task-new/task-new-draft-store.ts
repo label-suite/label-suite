@@ -110,12 +110,14 @@ export function useTaskNewDraft(): TaskNewDraft {
 
 /**
  * Hands the store the creation options its guesses and limits come from. A
- * new language's options switch every still-default setting (Q13).
+ * new language's options switch every still-default setting (Q13). A draft put
+ * back before the first options came is looked at again now (`syncEditor`).
  */
 export function setTaskNewOptions(next: TaskCreationOptionsData): void {
   const previous = options;
   options = next;
-  if (previous !== null && previous !== next) stepTwo.switchSettingsLanguage(previous, next);
+  if (previous === null) update((current) => current);
+  else if (previous !== next) stepTwo.switchSettingsLanguage(previous, next);
 }
 
 /**
