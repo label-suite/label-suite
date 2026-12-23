@@ -1332,6 +1332,16 @@ import PluginView from '@/components/PluginView.astro';
 | `updated_at` | 最近寫入 | `timestamptz` | NOT NULL | — | — |
 | `invalidated_at` | 失效時間 | `timestamptz` | **可空** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**送出成功後必須清除**；因稽核留存時以此失效並排除還原 |
 
+**`decision_payload` 的結構**（規劃中，還沒有功能寫入）：頂層只有 `decisions[]`，選了決策的輸出類型一項；取消就是那一項不在裡面。修正內容不存。
+
+| 鍵 | 內容 |
+| :--- | :--- |
+| `output_key` | 哪一種輸出類型 |
+| `decision` | `accept`、`modify`、`bypass` |
+| `reason` | 理由，最多 500 字；沒有是空字串，不得缺鍵 |
+| `edited` | 修正內容和受審的答案不同；重新整理之後這一項不還原 |
+| `answer_mark` | 做決策時那一種答案的指紋；和現在的不同就不還原 |
+
 :::warning{title="這張表要獨立，而且連「存不存在」都不能洩漏"}
 [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#盲審隔離還沒送出的判斷只有本人看得到) 明寫：還沒送出的判斷只有本人看得到，**連「已有動作」這個事實都不得外洩**。
 
@@ -1689,6 +1699,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | `annotation_review_draft.decision_payload` 定出結構（規劃，待寫入的功能落地後校正）：每一種輸出類型記決策、理由、有沒有改過修正內容與答案的指紋；表、欄、索引與限制都不變 | 只寫「逐輸出決策與理由」 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-23 | 排除紀錄表已落地並依實作校正：`task_annotation_exclusion` 以 Alembic revision `a7d3e5f1b208`（接在 `a7c3e5190b42` 之後）只建這一張空表，五欄、唯一鍵與兩個 RESTRICT 外鍵、非空字串 CHECK 照字典，不改既有表、不寫資料；降版只刪這一張，已寫入的排除證據會遺失、被排除的名額變回未指派，所以有排除紀錄時不要降版；兩種資料庫同一句 `CREATE TABLE`；表、欄與單欄 FK 的數目不變 | 排除紀錄表的規劃標記 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | `run` 組兩個指向 `dataset` 組的 FK 已落地：寫在同一個 revision `a7c3e5190b42`，都是 RESTRICT；補上之前先清掉 Lite 層替身發布的回合，認不出來就停；表、欄與單欄 FK 的數目都不變 | 兩個 FK 的規劃標記；項目存在只由應用層確認 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 資料集版本刪除內容（規劃，待 #1295 以 Alembic 落地後校正）：`dataset_version` 多一個狀態 `content_deleted`，加 `imported_by_user_id`（FK → `users.id`）與 `content_deleted_at`；刪掉內容時批次、項目與受保護紀錄的列刪除，版本那一列留著，`content_digest` 與 `digest_salt` 改成空的；ER 同步 | 定版後的版本整列不可變、永久保留；欄 421 → 423、本專案新增欄位 24 → 26、單欄 FK 49 → 50；限制條數不變 | [#1294](https://github.com/label-suite/label-suite/issues/1294) |

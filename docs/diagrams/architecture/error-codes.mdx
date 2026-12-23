@@ -154,6 +154,18 @@ updatedAt: '2026-12-23'
 
 `TASK_LIFECYCLE_STATE_CHANGED` 與 `TASK_CLOSURE_INVALID` 都什麼都沒寫入，不帶任務識別碼、退回原因或例外內容；前端依碼顯示自己語言檔的文字。`TASK_CLOSURE_INVALID` 是使用者可修正的拒絕，剩餘數由概覽重讀後顯示；`TASK_LIFECYCLE_STATE_CHANGED` 要重讀概覽，看要的結果是不是已經成立。兩個端點也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`（含不是專案負責人）、`NOT_FOUND`、`VALIDATION_FAILED`（body 的形狀）、`TASK_SETTINGS_REQUEST_TOO_LARGE`（body 超過 2 MiB）。重試時佇列連不上不是錯誤，回應的 `queued` 是 `false`。
 
+### task 的審核工作區（規劃中）
+
+本節是規劃，實作後併入 [§task](#task) 並依程式校正。
+
+| 錯誤碼 | HTTP | 訊息鍵 | 在哪裡產生 | 哪些端點 |
+| :--- | :--- | :--- | :--- | :--- |
+| `REVIEW_OWN_ITEM_PENDING` | 409 | `task.review_own_item_pending` | `service/review_workspace.py`、`service/review_drafts.py`：自己也被指派標記同一筆，還沒送出；先於單位的狀態，不附題目、答案或姓名 | `getReviewWorkspace`、`getReviewWorkspaceUnit`、`updateReviewDraft` |
+| `REVIEW_UNIT_NOT_REVIEWABLE` | 409 | `task.review_unit_not_reviewable` | `service/review_drafts.py`：單位不歸他、他不在名冊上，或不是待審；不說是哪一種 | `updateReviewDraft` |
+| `REVIEW_DRAFT_CONFLICT` | 409 | `task.review_draft_conflict` | `service/review_drafts.py`：另一個視窗存過較新的決策；不附那一份 | `updateReviewDraft` |
+
+五個端點另外回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；`updateReviewDraft` 另有 CSRF 的拒絕。看不到任務、不是審核員、單位不在現在的回合，都是同一個 `NOT_FOUND`。不歸他的單位開得了，不是錯誤。
+
 ### 帶資料集的建立
 
 沒有新的錯誤碼。帶資料集的 `createTask` 沿用 `TASK_CREATE_INVALID`、`TASK_CREATE_CONFLICT`、`TASK_CREATE_REQUEST_TOO_LARGE` 與 `VALIDATION_FAILED`，發布沿用 `TASK_PUBLICATION_INVALID`，只多規則代碼。`errors` 只有位置與代碼，**不寫檔名、欄位名稱或任何值**；訊息是 `service/problems.py` 的固定英文，和 `Accept-Language` 無關。
@@ -188,6 +200,7 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 審核工作區（規劃，待實作後依程式校正）：三個新的 `409`（[§task 的審核工作區（規劃中）](#task-的審核工作區規劃中)） | 無 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：兩個碼、HTTP 狀態、訊息鍵、兩種語言的訊息、規則代碼與會回它們的端點都和規劃相同，併入 task 表；`TASK_PUBLICATION_STATE_CHANGED` 多比對 `cycleNo`（[§task](#task)） | 2026-12-22 規劃列的「待實作後依程式校正」與另立的一節；已知限制「其餘狀態轉換的 `409`」 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 紀錄以外的鍵名不限個數與合計大小，單一個超過 1 MB 才回 `column_name_too_long`；`U+0000` 也查整份設定裡的鍵（[§帶資料集的建立](#帶資料集的建立)） | 合計超過 1 MB 回 `too_many_columns`；設定只查值，鍵在 PostgreSQL 寫入時是 `500` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 任務要存的文字含 `U+0000` 時回 `422 VALIDATION_FAILED` 的 `invalid_characters`，建立與設定分頁相同；單一檔案或來源檔合計超過上限時，收檔當下就停（[§帶資料集的建立](#帶資料集的建立)） | PostgreSQL 寫入時的 `500`；`payload.rowSource` 的 `400`；整份收完才檢查大小 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

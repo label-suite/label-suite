@@ -3877,6 +3877,74 @@ classDiagram
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
 
+### 04-02 開啟與審核一個單位（規劃中）
+
+審核員在標記工作區開啟一個審核單位、看受審的答案，並把逐輸出類型的決策存成草稿。送出審核不在這一節。
+
+- **兩種回應**：審核員有自己的五個端點與 schema，標記員的回應不因此多欄位。
+- **先送出自己的**：自己也被指派標記同一筆、還沒送出時，外框、讀單位與存草稿都回同一個 `409`，先於其他判斷；以帳號判斷。
+- **六個分支**：純函式 `review_branch`，依序是仲裁、當事審核員重入、已定稿、已離冊、空單位、未指派；都不成立才可以審。畫面與存草稿用同一個結果。
+- **左欄**：歸他的單位，加上他有仲裁資格的爭議單位；條件、順序與筆數只在 `ReviewerShareRepository`。
+- **決策草稿**：每一個決策記它看的那一種答案的指紋，標記員改過的那一種不還原。存的時候先鎖單位，不鎖名額，所以不擋標記員送出。不更新最後活動、不寫歷程，別人看不出他有動作。
+- **差異比對**：純函式 `answer_diff.py`，是「是不是同一筆」的唯一實作；只看登錄的形狀，和前端跑同一份案例檔。
+- **純關係任務的實體**：純函式 `review_entities.py`，合起標記員看得到的、他送出的與設定宣告的；宣告的欄位用途要是輸入或背景參考。任務有實體辨識時不讀任何宣告欄位。
+- **標記員的姓名**：同一筆有同名時加短碼，由帳號識別碼算出、不存；已刪除的帳號用刪除短碼。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/review_workspace.py` | 五個端點 |
+| Service | `service/review_workspace.py`、`service/review_drafts.py`、`service/review_viewer.py` | 讀取；存決策草稿；檢視者的事實與分支 |
+| 純函式 | `review_branch.py`、`answer_diff.py`、`review_entities.py`、`decision_payload.py` | 見上 |
+| Repository | `repository/reviewer_share.py`、`repository/review_drafts.py` | 他那一份單位；本人的草稿 |
+
+```mermaid
+classDiagram
+  direction LR
+  class review_workspace_router {
+    <<router>>
+  }
+  class ReviewWorkspaceService {
+    <<service>>
+  }
+  class ReviewDraftService {
+    <<service>>
+  }
+  class ReviewViewerReader {
+    <<service>>
+  }
+  class ReviewerShareRepository {
+    <<repository>>
+  }
+  class ReviewDraftRepository {
+    <<repository>>
+  }
+  review_workspace_router --> ReviewWorkspaceService
+  review_workspace_router --> ReviewDraftService
+  ReviewWorkspaceService --> ReviewViewerReader
+  ReviewWorkspaceService --> ReviewerShareRepository
+  ReviewWorkspaceService --> ReviewDraftRepository
+  ReviewDraftService --> ReviewViewerReader
+  ReviewDraftService --> ReviewDraftRepository
+```
+
+存決策草稿：
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as ReviewDraftService
+  participant DB
+  C->>S: 全部的決策與修訂記號
+  S->>DB: 鎖住單位
+  alt 自己還沒送出、不歸他，或另一個視窗存過較新的
+    S->>DB: ROLLBACK
+    S-->>C: 409
+  else 可以
+    S->>DB: 寫本人的草稿，COMMIT
+    S-->>C: 新的修訂記號
+  end
+```
+
 ### 試標 IAA 計算
 
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
@@ -5215,6 +5283,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 開啟與審核一個單位（規劃，待實作後依程式校正）：審核員有自己的端點；六個分支由平台判斷；決策逐種記答案的指紋；差異比對只有一份（[§04-02 開啟與審核一個單位（規劃中）](#04-02-開啟與審核一個單位規劃中)） | 工作區沒有審核員那一側 | [#1228](https://github.com/label-suite/label-suite/issues/1228) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
