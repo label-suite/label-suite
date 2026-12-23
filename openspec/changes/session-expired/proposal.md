@@ -43,7 +43,7 @@
 - `frontend-api-client`：新增延續後仍不通就重新問登入狀態的規則；兩條現有的 Requirement 補上它的例外。
 - `task-creation`：已開著的新增任務頁籤只在 `403` 時顯示無權限，`401` 不算。
 - `user-management`：帳號列表與異動紀錄的讀取失敗，`401` 也顯示「重試」。
-- `account-retention`：自然到期的延續憑證從多留 1 天改成 30 天。
+- `account-retention`：自然到期的延續憑證從多留 1 天改成 30 天，延續時已發現逾時的也一樣；期限前就失效的照舊當天清除。
 
 ## Impact
 

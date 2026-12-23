@@ -4,10 +4,10 @@
 
 ## 怎麼分工
 
-| 線   | 群組   | 只改這些                                                                                                                                                                                                                                         | 什麼時候開始          |
-| :--- | :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------- |
-| 後端 | 1      | `backend/app/core/cookies.py`、`backend/app/modules/account/service/` 的 `retention.py` 與 `session.py`、`backend/tests/` 的五個檔案、`backend-modules.mdx`、`data-table-dictionary.mdx`、`error-codes.mdx`、`docs/development/architecture.mdx` | 馬上                  |
-| 前端 | 2 到 4 | `frontend/src/api/`（`generated/` 除外）、`frontend/src/features/auth/`、3.2 列出的頁面讀取與測試、`frontend/src/app/` 的測試檔、`e2e/account/`、`e2e/shared/accounts.ts`、`scenario-ledger.json`、`frontend-routes.mdx`                         | 馬上；4 等 1 完成之後 |
+| 線   | 群組   | 只改這些                                                                                                                                                                                                                                                                                                   | 什麼時候開始          |
+| :--- | :----- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------- |
+| 後端 | 1      | `backend/app/core/cookies.py`、`backend/app/modules/account/service/` 的 `retention.py` 與 `session.py`、`backend/app/modules/account/repository/` 的延續憑證查詢、`backend/tests/` 的五個檔案、`backend-modules.mdx`、`data-table-dictionary.mdx`、`error-codes.mdx`、`docs/development/architecture.mdx` | 馬上                  |
+| 前端 | 2 到 4 | `frontend/src/api/`（`generated/` 除外）、`frontend/src/features/auth/`、3.2 列出的頁面讀取與測試、`frontend/src/app/` 的測試檔、`e2e/account/`、`e2e/shared/accounts.ts`、`scenario-ledger.json`、`frontend-routes.mdx`                                                                                   | 馬上；4 等 1 完成之後 |
 
 兩條線在同一個 worktree：各自以路徑 `git add`，不同時提交。
 
@@ -20,8 +20,8 @@
 ## 1. 後端：過期的憑證多留 30 天
 
 - [x] 1.1 `backend/app/core/cookies.py` 加 `ENDED_SESSION_GRACE`，`set_session` 讓 `__Host-ls_rt` 多留 30 天，`__Host-ls_at` 與 `__Host-ls_csrf` 不變（D5）。先改 `backend/tests/unit/test_cookies.py`；`backend/tests/support/browser.py` 記下每個 cookie 的 `Max-Age` 並加前進時間的方法；`backend/tests/integration/account/test_session_refresh.py` 加 login-session「逾時的人回來時平台說得出已過期」「多留的時間過了就只剩需要登入」「逾時之後別的帳號登入就蓋掉舊的憑證」，加滿 90 天與過期後登出不記成登出，並改「延長不會越過絕對上限」。驗證：以上檔案在 SQLite 與 PostgreSQL（`TEST_DATABASE_URL`）兩輪都通過 [@backend-developer]
-- [x] 1.2 `backend/app/modules/account/service/retention.py` 的 `token_grace_after_natural_end` 取同一個常數。先改 `backend/tests/unit/account/test_retention_policy.py` 與 `backend/tests/integration/account/test_account_retention_temporary.py`：account-retention「自然到期滿三十天後才清除延續憑證」，含 29 天那一段延續回 `ACCOUNT_SESSION_EXPIRED`。驗證：以上檔案兩輪都通過 [@backend-developer]
-- [x] 1.3 `backend/app/modules/account/service/session.py` 的 `refresh` 與 `_enter_for_refresh`：因逾時而失效的登入狀態仍丟 `SessionExpiredError`（D7）。先在 `backend/tests/integration/account/test_session_refresh.py` 寫 login-session「兩個分頁同時發現逾時，兩邊都說已過期」，用兩個 `Browser` 帶同一組 cookie。登出、重用與停用帳號的現有測試不改也通過。驗證：該檔案與 `backend/tests/unit/account/test_session_service.py` 兩輪都通過 [@backend-developer]
+- [ ] 1.2 `backend/app/modules/account/service/retention.py` 的 `token_grace_after_natural_end` 取同一個常數；延續憑證的清除只有期限前失效的當天清，因期限而結束的不論有沒有失效時間都留到期限加 30 天（D7），查詢在 `backend/app/modules/account/repository/`。先改 `backend/tests/unit/account/test_retention_policy.py` 與 `backend/tests/integration/account/test_account_retention_temporary.py`：account-retention「自然到期滿三十天後才清除延續憑證」，含 29 天那一段延續回 `ACCOUNT_SESSION_EXPIRED`，以及「延續時發現逾時的登入狀態，清除之後仍說已過期」「期限前失效的登入狀態的延續憑證當天清除」。驗證：以上檔案兩輪都通過 [@backend-developer]
+- [ ] 1.3 `backend/app/modules/account/service/session.py` 的 `refresh` 與 `_enter_for_refresh`：因逾時而失效的登入狀態仍丟 `SessionExpiredError`；沒用過的憑證超過自己的期限時也是，而且什麼都不寫（D7）。先在 `backend/tests/integration/account/test_session_refresh.py` 寫 login-session「兩個分頁同時發現逾時，兩邊都說已過期」（用兩個 `Browser` 帶同一組 cookie）與「沒用過的憑證超過自己的期限」。登出、重用與停用帳號的現有測試不改也通過。驗證：該檔案與 `backend/tests/unit/account/test_session_service.py` 兩輪都通過 [@backend-developer]
 - [x] 1.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`docs/diagrams/architecture/data-table-dictionary.mdx`、`docs/diagrams/architecture/error-codes.mdx`、`docs/development/architecture.mdx`，拿掉這次的「規劃，待實作後校正」。驗證：`pnpm check:specs && pnpm check:er` 通過，四份都搜不到 `session-expired` 旁的「規劃」 [@backend-developer]
 - [x] 1.5 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：`pnpm api:sync` 之後 `git diff` 沒有差異。驗證：後端檢查與 `cd backend && uv run pytest tests/unit tests/integration/account` 通過 [@backend-developer]
 
