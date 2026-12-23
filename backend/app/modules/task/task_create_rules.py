@@ -25,7 +25,6 @@ from pathlib import PurePath
 from typing import Literal
 
 from app.modules.task.creation_options import (
-    DATASET_MIN_RECORDS,
     GUIDELINE_ATTACHMENT_MAX_BYTES,
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
     GUIDELINE_TEXT_MAX_LENGTH,
@@ -376,12 +375,9 @@ def check_columns(
     return problems
 
 
-def _settings(fields: TaskCreateFields, has_dataset: bool) -> list[CreateProblem]:
+def _settings(fields: TaskCreateFields) -> list[CreateProblem]:
     problems: list[CreateProblem] = []
-    count = fields.dataset_record_count
-    if count < DATASET_MIN_RECORDS and not has_dataset:
-        problems.append(CreateProblem(_payload("datasetRecordCount"), "too_few_records"))
-    if fields.sampling_value < 1 or (fields.sampling_value >= count and not has_dataset):
+    if fields.sampling_value < 1:
         problems.append(CreateProblem(_payload("samplingValue"), "out_of_range"))
     for alias, text in (
         ("annotatorGuidelineText", fields.annotator_guideline_text),
@@ -411,24 +407,21 @@ def check_task_create(
     fields: TaskCreateFields,
     attachments: Sequence[TaskCreateAttachment],
     rules: TaskCreateRules,
-    *,
-    has_dataset: bool = False,
 ) -> list[CreateProblem]:
     """Check a create request against the configuration; a pure function.
 
     It reads neither the attachments' bytes nor any database, changes nothing and raises
-    nothing.
+    nothing. The declared record count is not looked at: the sample is compared with the
+    platform's own count once the files are read.
 
     Args:
         fields: The validated ``payload``.
         attachments: The attachments of both groups.
         rules: The creation options and declarations to check against.
-        has_dataset: Source files were sent, so the declared record count says nothing: the
-            sample is compared with the platform's own count once the files are read.
 
     Returns:
         Every problem: the name, the first step's choice, the whole configuration, the
-        column roles, the list title and thread columns, the record count, the sample,
+        column roles, the list title and thread columns, a sample below 1,
         the two guideline texts, then each attachment group's count and each attachment
         by index. Empty when the request may be written.
     """
@@ -448,6 +441,6 @@ def check_task_create(
             prefix,
         )
     )
-    problems.extend(_settings(fields, has_dataset))
+    problems.extend(_settings(fields))
     problems.extend(_attachments(attachments))
     return problems

@@ -77,7 +77,7 @@ def stored_settings(
     return StoredSettings.from_payload(
         name=body.name,
         sampling_value=sampling_value,
-        payload=config_payload_of(body),
+        payload=config_payload_of(body, body.dataset_record_count, list(body.field_roles)),
         agreement_overrides=agreement_overrides or {},
         reset_setting_keys=reset_setting_keys,
     )
