@@ -1,0 +1,232 @@
+{
+  "views": [
+    {
+      "name": "審核中 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T014&sample_id=dry-01-all-agree"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 審核中') >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]"
+        },
+        {
+          "name": "提示的標題，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+        },
+        {
+          "name": "提示的說明，審核中",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+        },
+        {
+          "name": "左下角，審核中",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-save-state-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，審核中",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-save-state-lock]"
+        }
+      ]
+    },
+    {
+      "name": "審核中 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T014&sample_id=dry-01-all-agree"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 審核中') >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]"
+        },
+        {
+          "name": "提示的標題，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+        },
+        {
+          "name": "提示的說明，審核中（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+        },
+        {
+          "name": "左下角，審核中（手機）",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-save-state-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，審核中（手機）",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-save-state-lock]"
+        }
+      ]
+    },
+    {
+      "name": "已定稿 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=official_run&task_id=T016&sample_id=ofm-01-reviewer-corrects-b&annotator_id=kioleemg12"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 已定稿') >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]"
+        },
+        {
+          "name": "提示的標題，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+        },
+        {
+          "name": "提示的說明，已定稿",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+        },
+        {
+          "name": "左下角，已定稿",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-save-state-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，已定稿",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-save-state-lock]"
+        }
+      ]
+    },
+    {
+      "name": "已定稿 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=official_run&task_id=T016&sample_id=ofm-01-reviewer-corrects-b&annotator_id=kioleemg12"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card]:has-text('鎖定示範 已定稿') >> role=link"
+          },
+          {
+            "click": "[data-testid=annotation-row-edit] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "鎖定提示，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice]",
+          "frontend": "[data-testid=ws-lock-notice]"
+        },
+        {
+          "name": "提示的標題，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-title",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-title]"
+        },
+        {
+          "name": "提示的說明，已定稿（手機）",
+          "prototype": "[data-testid=ws-annotator-finalized-notice] >> .ws-finalized-notice-desc",
+          "frontend": "[data-testid=ws-lock-notice] >> [data-slot=alert-description]"
+        },
+        {
+          "name": "左下角，已定稿（手機）",
+          "prototype": "#wsAutosaveLabel",
+          "frontend": "[data-testid=ws-save-state-label]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "左下角的鎖頭，已定稿（手機）",
+          "prototype": ".autosave-lock",
+          "frontend": "[data-testid=ws-save-state-lock]"
+        }
+      ]
+    }
+  ]
+}

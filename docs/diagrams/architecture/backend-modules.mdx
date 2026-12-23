@@ -3877,6 +3877,34 @@ classDiagram
 
 其餘七個 model 的欄位見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七，表與表的 FK 見[候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)。
 
+### 審核開始後的作答鎖定（規劃中）
+
+標記員的一份作答現在能不能改，只有 `service/answer_lock.py` 的 `AnswerLockReader` 一處回答；儲存草稿、送出與打開一筆都問它。沒有自己的端點與資料表。
+
+- **先後**：純函式 `answer_lock` 只回第一個成立的：正式標記已定稿、這一回合已經結束、審核員送出過審核、同一個人也負責審核或管理。
+- **審核的事實**只來自 `review_lock` 的兩個是非，不讀決策、理由、修訂或決策草稿。合成一個原因才給出去，試標已定稿也只說審核中。
+- **什麼時候問**：寫入時在鎖住名額之後，以另一句 SQL 問。送出審核也先鎖同一個名額，所以兩邊同時動時只有先完成的成立；不多拿別的鎖。
+- **重送**：內容和已送出的那一份相同時照成功處理，不問有沒有鎖住。
+
+```mermaid
+sequenceDiagram
+  participant S as 儲存草稿或送出
+  participant L as AnswerLockReader
+  participant DB
+  S->>DB: 鎖住名額，讀紀錄
+  alt 內容相同而且已經送出
+    S-->>S: 照成功處理，不寫
+  else
+    S->>L: reason
+    L->>DB: 有沒有人送出過審核、定稿沒有
+    alt 有原因
+      S->>DB: ROLLBACK，回 409
+    else 沒有
+      S->>DB: 寫入
+    end
+  end
+```
+
 ### 試標 IAA 計算
 
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
@@ -5215,6 +5243,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 審核開始後的作答鎖定（規劃，待實作後依程式校正）：能不能改只有一處回答，多已定稿與審核中兩種原因（[§審核開始後的作答鎖定（規劃中）](#審核開始後的作答鎖定規劃中)） | 審核員送出審核之後，標記員仍改得了作答 | [#1319](https://github.com/label-suite/label-suite/issues/1319) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
