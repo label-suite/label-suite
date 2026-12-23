@@ -18,6 +18,7 @@ from tests.unit.import_tree import (
     DATASET_LINEAGE_EXEMPTION,
     DATASET_SOURCES_EXEMPTION,
     INDEPENDENCE,
+    ITEM_TEXTS_EXEMPTION,
     MEMBER_DIRECTORY_EXEMPTION,
     OPERATION_LOG_EXEMPTION,
     PYPROJECT,
@@ -185,6 +186,7 @@ def test_real_configuration_has_only_the_listed_exemptions() -> None:
             TASK_CREATE_EXEMPTION,
             DATASET_LINEAGE_EXEMPTION,
             DATASET_SOURCES_EXEMPTION,
+            ITEM_TEXTS_EXEMPTION,
         ],
         ACCOUNT_GATE: [ACCOUNT_GATE_EXEMPTION],
     }
@@ -206,6 +208,9 @@ def test_real_configuration_has_only_the_listed_exemptions() -> None:
         entry = next(i for i, line in enumerate(lines) if exemption in line)
         assert "#1199" in lines[entry - 1]
         assert "D12" in lines[entry - 1]
+    texts_entry = next(i for i, line in enumerate(lines) if ITEM_TEXTS_EXEMPTION in line)
+    assert "#773" in lines[texts_entry - 1]
+    assert "D12" in lines[texts_entry - 1]
     gate_entry = next(i for i, line in enumerate(lines) if ACCOUNT_GATE_EXEMPTION in line)
     assert "#1017" in lines[gate_entry - 1]
     assert find_bad_exemptions(PYPROJECT) == []

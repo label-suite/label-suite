@@ -76,7 +76,9 @@ function useMemberReport({
         ? { variant: "success", message: t("members.notices.updated"), placement: "bottom-end" }
         : {
             variant: result.outcome.variant,
-            message: t(result.outcome.key, { role: t(`members.roles.${row.taskRole}`) }),
+            message: t(result.outcome.key, {
+              role: t(`taskRole.${row.taskRole}`, { ns: "common" }),
+            }),
             placement: "bottom-end",
           },
     );
@@ -121,7 +123,7 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: Report) {
       action,
       role: row.taskRole,
       name: memberDisplayName(row, (code) => t("members.list.deletedUser", { code })),
-      roleName: t(`members.roles.${row.taskRole}`),
+      roleName: t(`taskRole.${row.taskRole}`, { ns: "common" }),
     };
     if (row.kind === "invitation") {
       const copy = memberActionCopy({ ...names, impact: NO_IMPACT, minAnnotators: 0 });

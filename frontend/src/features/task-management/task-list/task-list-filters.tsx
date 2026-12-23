@@ -61,7 +61,7 @@ export function TaskListFilters(props: TaskListFiltersProps) {
         <option value="">{t("toolbar.allStages")}</option>
         {RUN_STAGES.map((stage) => (
           <option key={stage} value={stage}>
-            {t(`stages.${stage}`)}
+            {t(`runStage.${stage}`, { ns: "common" })}
           </option>
         ))}
       </NativeSelect>

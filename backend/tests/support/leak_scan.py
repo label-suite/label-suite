@@ -31,6 +31,7 @@ from tests.support.leak_calls import Operation, Target
 
 __all__ = [
     "FILE_NAME",
+    "MAY_SELECT",
     "Scan",
     "Watch",
     "audit_text",
@@ -59,6 +60,20 @@ _FORBIDDEN = re.compile(
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
 )
+
+
+_PUBLIC_LIST = re.compile(
+    r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.classification_manifest"
+    r" AS TEXT\), '\\\\', '\\u005c'\), '\\u', '\\\\u'\)(?: AS JSON\))? -> 'public' AS TEXT\)"
+)
+"""The classification with nothing taken out of it but the ``public`` list, exactly as
+``json_member_as_text`` writes it; another key, or the whole column, does not match."""
+
+MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
+    "listAnnotationItems": (_PUBLIC_LIST,),
+}
+"""What single operations may select on top of the others: the annotation list has to know whether
+the items' ``id`` is public in every file (#773)."""
 
 
 def marked_file(rows: int = 5, missing: Sequence[int] = ()) -> SourceFile:
@@ -128,8 +143,15 @@ def sent_statements(engine: Engine) -> Iterator[list[str]]:
         event.remove(engine, "before_cursor_execute", record)
 
 
-def forbidden_statement(statement: str) -> bool:
-    """Whether a request's statement reads protected content, or how many answers are missing."""
+def forbidden_statement(statement: str, operation: str = "") -> bool:
+    """Whether a request's statement reads protected content, or how many answers are missing.
+
+    Args:
+        statement: The statement, in one line.
+        operation: The operation that sent it; its ``MAY_SELECT`` is overlooked.
+    """
+    for allowed in MAY_SELECT.get(operation, ()):
+        statement = allowed.sub("", statement)
     if _FORBIDDEN.search(statement):
         return True
     return "missing_answer_count" in re.sub(r"missing_answer_count > ", "", statement)
@@ -199,7 +221,9 @@ class Scan:
         # Creating a task writes the protected half itself, and the refused publication is the
         # one request that may ask which answers are missing (spec 05-03 Q21).
         if name != "createTask" and not refused:
-            self.leaks += [f"{name}: {each[:80]}" for each in sent if forbidden_statement(each)]
+            self.leaks += [
+                f"{name}: {each[:80]}" for each in sent if forbidden_statement(each, name)
+            ]
 
 
 @dataclass

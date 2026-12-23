@@ -17,7 +17,7 @@ import os
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -32,44 +32,33 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.core.celery_app import create_celery_app
 from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.permissions import TaskRole
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset import tasks as dataset_tasks
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task
-from tests.factories.accounts import add_user
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
+from tests.support.annotation_list import set_task
 from tests.support.browser import Browser
-from tests.support.leak_calls import (
-    CALLS,
-    LEADER_DOES,
-    Target,
-    operations,
-    unregistered,
-)
+from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
 from tests.support.leak_scan import (
     Scan,
     Watch,
-    forbidden_statement,
     found_in,
     marked_file,
     said,
     secrets_of,
     worker_messages,
 )
+from tests.support.leak_scene import DOCUMENT, PEOPLE, Scene, call_everything, target_of
 from tests.support.publications import ReadyTask, add_team, published, send_publication
 from tests.support.task_create import PDF, FilePart
 from tests.support.task_create_dataset import send_dataset
-from tests.support.task_list import Role, sign_in, user_id_of
-from tests.support.task_members import add_invitation
+from tests.support.task_list import Role, sign_in
 
 pytestmark = pytest.mark.integration
 
-DOCUMENT: dict[str, Any] = json.loads(
-    (Path(__file__).parents[2] / "openapi.json").read_text(encoding="utf-8")
-)
 ATTACHMENT: FilePart = ("annotatorAttachments", "guide.pdf", PDF)
 UNUSED = [CANARIES[f"{kind}_column"] for kind in ("answer", "split", "other")]
 ROLES = {"text": "input", **dict.fromkeys(UNUSED, "unused")}
@@ -120,15 +109,6 @@ def watch(
         yield Watch(app.state.engine.sync_engine, db, spool, log, caplog, messages)
 
 
-@dataclass(frozen=True)
-class Scene:
-    """Two tasks with marked datasets, made by ``owner`` through the real endpoint."""
-
-    owner: Browser
-    ready: ReadyTask
-    short: ReadyTask
-
-
 async def _task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
     """Create a task with its dataset, two annotators and a spare one, and a review roster."""
     created = await send_dataset(
@@ -144,78 +124,6 @@ async def _task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -
 async def scene(http: httpx.AsyncClient, db: AsyncSession) -> Scene:
     owner = await sign_in(http, db, "owner@example.com")
     return Scene(owner, await _task(owner, db), await _task(owner, db, missing=[2, 4]))
-
-
-@dataclass(frozen=True)
-class Person:
-    """A kind of caller: the roles in both tasks and the system role."""
-
-    roles: tuple[TaskRole, ...] = ()
-    system: str = "user"
-
-    @property
-    def leads(self) -> bool:
-        return "project_leader" in self.roles
-
-
-PEOPLE = {
-    "leader": Person(("project_leader",)),
-    "leader who annotates": Person(("project_leader", "annotator")),
-    "reviewer": Person(("reviewer",)),
-    "annotator": Person(("annotator",)),
-    "nobody": Person(),
-    "super admin": Person(system="super_admin"),
-}
-
-
-async def _target(db: AsyncSession, task: ReadyTask, caller_email: str) -> Target:
-    owner_id = await user_id_of(db, "owner@example.com")
-    pending = await add_invitation(
-        db, task.id, f"{uuid.uuid4().hex}@example.com", "annotator", owner_id
-    )
-    spare = await add_user(db, email=f"{uuid.uuid4().hex}@example.com")
-    return Target(
-        db=db,
-        owner=task.leader,
-        task_id=task.id,
-        caller_email=caller_email,
-        roster=task.reviewers[0],
-        member=task.annotators[2],
-        invitation=pending.id,
-        spare=spare.id,
-    )
-
-
-async def _call_everything(scan: Scan, ready: Target, short: Target) -> str:
-    """Call every operation, the writes also with a body they refuse.
-
-    Returns:
-        The body answered to the publication of ``short``, whose test data lacks answers.
-    """
-    known = {operation.id: operation for operation in operations(DOCUMENT)}
-    ordered = [known[name] for name in CALLS]
-    reads = [operation for operation in ordered if operation.method == "GET"]
-    writes = [operation for operation in ordered if operation.method != "GET"]
-    last = next(i for i, each in enumerate(writes) if each.id == "deleteTask")
-
-    for target in (ready, short):
-        for operation in reads:
-            await scan.call(operation, target, await CALLS[operation.id](target))
-    for operation in writes[:last]:
-        request = await CALLS[operation.id](ready)
-        await scan.call(operation, ready, request)
-        if request:
-            await scan.call(operation, ready, {"json": {"unexpected": "field"}})
-    refused = await scan.call(
-        known["createTaskPublication"], short, await CALLS["createTaskPublication"](short)
-    )
-    for operation in reads:
-        await scan.call(operation, ready, await CALLS[operation.id](ready))
-    # Only a draft can be deleted, and ``ready`` has published a round by now.
-    await scan.call(known["deleteTask"], short, {})
-    for operation in writes[last:]:
-        await scan.call(operation, ready, await CALLS[operation.id](ready))
-    return refused
 
 
 # --- 每一個操作都要有呼叫方式 -----------------------------------------------------------
@@ -245,7 +153,7 @@ async def test_an_endpoint_that_gives_a_canary_away_is_named(
     await db.execute(leaked)
     await db.commit()
     scan = Scan(scene.owner, db, watch.engine)
-    target = await _target(db, scene.ready, "owner@example.com")
+    target = await target_of(db, scene.ready, "owner@example.com")
 
     for operation in operations(DOCUMENT):
         if operation.id in {"getTask", "getTaskOverview", "listTasks"}:
@@ -259,7 +167,7 @@ async def test_a_secret_made_during_the_scan_is_named(
 ) -> None:
     """The scan knows what the request itself made: here a header holds the new task's salt."""
     scan = Scan(scene.owner, db, watch.engine)
-    target = await _target(db, scene.ready, "owner@example.com")
+    target = await target_of(db, scene.ready, "owner@example.com")
     [operation] = [each for each in operations(DOCUMENT) if each.id == "createTask"]
     known = set((await secrets_of(db)).values())
 
@@ -293,7 +201,7 @@ async def test_a_secret_deleted_by_the_request_itself_is_named(
     db.add(draft)
     await db.commit()
     scan = Scan(scene.owner, db, watch.engine)
-    target = await _target(db, scene.ready, "owner@example.com")
+    target = await target_of(db, scene.ready, "owner@example.com")
     [operation] = [each for each in operations(DOCUMENT) if each.id == "getTask"]
 
     async def delete_and_give_away(response: httpx.Response) -> None:
@@ -316,24 +224,6 @@ async def test_a_canary_outside_the_responses_is_named_with_its_place(watch: Wat
     assert await watch.leaks() == ["log: basis", "worker: other", "left behind: kept.tmp"]
 
 
-def test_a_query_of_the_protected_half_is_found() -> None:
-    allowed = (
-        "SELECT dataset_import_batch.missing_answer_count > ? FROM dataset_import_batch",
-        "SELECT dataset_import_batch.source_digest FROM dataset_import_batch",
-    )
-    refused = (
-        "SELECT dataset_item_private.hidden_answer FROM dataset_item_private",
-        "SELECT sum(dataset_import_batch.missing_answer_count) FROM dataset_import_batch",
-        "SELECT dataset_import_batch.missing_answer_rows FROM dataset_import_batch",
-        "SELECT dataset_import_batch.source_ref FROM dataset_import_batch",
-        "SELECT dataset_import_batch.review_basis FROM dataset_import_batch",
-        "SELECT dataset_version.digest_salt FROM dataset_version",
-    )
-
-    assert not any(forbidden_statement(each) for each in allowed)
-    assert all(forbidden_statement(each) for each in refused)
-
-
 # --- 六種人對每一個操作各呼叫一次 -------------------------------------------------------
 
 
@@ -351,10 +241,10 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
     email = "caller@example.com"
     roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
     caller = await sign_in(http, db, email, *roles, system_role=person.system)
-    ready, short = [await _target(db, task, email) for task in (scene.ready, scene.short)]
+    ready, short = [await target_of(db, task, email) for task in (scene.ready, scene.short)]
     scan = Scan(caller, db, watch.engine)
 
-    refused = await _call_everything(scan, ready, short)
+    refused = await call_everything(scan, ready, short)
 
     assert scan.leaks == []
     assert await watch.leaks() == []
@@ -408,6 +298,39 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
         refused = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}{name}")
         assert refused.status_code == 403
         assert found_in(said(refused), secrets) == []
+
+
+async def test_an_assigned_annotator_reads_a_list_like_any_other(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+) -> None:
+    """The annotation list of a task with a test set has the keys of one without (#773)."""
+    plain = await send_dataset(
+        scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
+    )
+    plain_id = uuid.UUID(plain.json()["data"]["taskId"])
+    team, roster = await add_team(db, plain_id, annotators=3, reviewers=1, arbiters=1)
+    shapes = []
+    for task in (scene.ready, ReadyTask(plain_id, scene.owner, team, roster)):
+        email = f"{task.id.hex}@example.com"
+        caller = await sign_in(http, db, email, Role(task.id, "annotator"))
+        # Every item goes to all four annotators, so the caller has one.
+        await set_task(db, task.id, min_annotators=4)
+        await published(task)
+        target = await target_of(db, task, email)
+        scan = Scan(caller, db, watch.engine)
+        told = {}
+        for operation in operations(DOCUMENT):
+            if operation.id in ("listAnnotationTasks", "getAnnotationTask", "listAnnotationItems"):
+                body = await scan.call(operation, target, await CALLS[operation.id](target))
+                told[operation.id] = json.loads(body)["data"]
+        assert set(scan.statuses.values()) == {200}
+        assert scan.leaks == []
+        assert told["listAnnotationItems"]["total"] == len(told["listAnnotationItems"]["items"])
+        assert told["listAnnotationItems"]["total"] == told["getAnnotationTask"]["itemCount"] == 1
+        shapes.append(_shape(told))
+
+    assert shapes[0] == shapes[1]
+    assert await watch.leaks() == []
 
 
 async def test_the_public_half_holds_public_columns_only(db: AsyncSession, scene: Scene) -> None:

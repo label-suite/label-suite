@@ -246,6 +246,19 @@ class OutputTypeCatalog:
         output_type = self._by_key.get(key)
         return None if output_type is None else output_type.iaa_metric
 
+    def option(self, key: str, locale: str) -> OutputTypeOption:
+        """Return one output type named in ``locale``, for a task that uses it.
+
+        A key the platform no longer lists is named by itself and belongs to no colour group.
+
+        Raises:
+            KeyError: ``locale`` is not supported.
+        """
+        known = self._by_key.get(key)
+        if known is None:
+            return OutputTypeOption(key=key, name=key, group="other")
+        return OutputTypeOption(key=key, name=known.names[locale], group=known.group)
+
     def options(self, locale: str) -> tuple[OutputTypeOption, ...]:
         """Return every output type named in ``locale``, in catalog order.
 

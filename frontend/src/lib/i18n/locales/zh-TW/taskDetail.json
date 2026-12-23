@@ -538,11 +538,6 @@
       "notSent": "邀請沒有寄出，請稍後再試。",
       "unavailable": "這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。"
     },
-    "roles": {
-      "project_leader": "專案負責人",
-      "reviewer": "審核員",
-      "annotator": "標記員"
-    },
     "statuses": {
       "active": "啟用",
       "disabled": "停用",
