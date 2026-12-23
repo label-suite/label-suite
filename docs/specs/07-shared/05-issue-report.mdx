@@ -133,7 +133,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 3. 使用者選影響程度 → 三選一，沒有預設值，必選（Q10）
 4. 使用者填摘要與問題描述 → 兩者必填
 5. 使用者填「預期與實際」 → 選填
-6. 使用者看「追蹤碼」區塊 → 列出這次登入後最近 10 筆帶有追蹤碼的錯誤，每筆顯示時間、頁面與追蹤碼，預設全部勾選，可以逐筆取消（Q9）
+6. 使用者看「追蹤碼」區塊 → 列出這次登入後最近 10 筆帶有追蹤碼的錯誤，每筆顯示時間、頁面與追蹤碼，預設全部勾選，可以逐筆取消（Q9）<mark>；從追蹤碼那一行打開，而那一筆比這 10 筆更早時，另外多列那一筆（Q34）</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>
 7. 使用者在「其他追蹤碼」輸入框貼上追蹤碼 → 送出時一併附上；格式不符時欄位下方提示（Q9）
 8. 使用者展開「會一起送出的資訊」 → 看到角色、頁面、介面語言、瀏覽器與畫面大小、回報時間
 
@@ -164,7 +164,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 - 「角色」是系統角色；回報當下停在某個任務的頁面時，另外附上在這個任務的任務角色
 - 「頁面」是回報視窗打開前停留的頁面名稱，<mark>用工作頁籤上的名稱；側欄同一頁的名稱不同時（例如側欄是「任務管理」、頁籤是「任務列表」），以工作頁籤為準（[§已確認決議](#已確認決議) Q33）</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>
-- 預選的是回報視窗背後那一頁所屬的模組，看網址屬於哪一頁，從側欄或追蹤碼那一行打開都一樣，桌機與手機也一樣；那一頁顯示無權限、找不到或載入失敗時，仍算那一頁<mark>。沒有開啟的頁籤時是例外：不看網址，預選「其他」（Q33）</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>
+- 預選的是回報視窗背後那一頁所屬的模組，看網址屬於哪一頁，從側欄或追蹤碼那一行打開都一樣，桌機與手機也一樣；那一頁顯示無權限、找不到或載入失敗時，仍算那一頁<mark>。沒有開啟的頁籤時是例外：不看網址，預選「其他」（Q33），「頁面」是「沒有開啟的頁籤」（英文 `No open tabs`，和頁籤列同一句；Q34）</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>
 - 登入、註冊、用一次性連結設定密碼這三頁，以及[規格 07-06](./06-policy-consent.mdx) 的同意畫面，都沒有「回報問題」，不會用來預選；登入之後要回報那幾頁的問題，自己選「帳號與登入」
 - 資料匯入與版本（05-03）沒有自己的畫面：上傳與分類在新增任務或任務詳情，屬於「任務管理」
 - 表單還是空白的（什麼都沒填、沒選，也沒改過模組）→ 每次打開都依當下那一頁重新預選；填過、選過任何一項或附上錄製、截圖之後 → 模組不再自己改變，換頁、錄製或從另一頁打開都保留，直到送出或這份表單被捨棄
@@ -221,7 +221,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 使用者按「送出」，系統存下回報並轉到議題追蹤。
 
-1. 使用者按「送出」 → 按鈕變成「送出中」且不能再按
+1. 使用者按「送出」 → 按鈕變成<mark>「送出中…」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>且不能再按
 2. 送出成功 → 「新回報」換成成功畫面：「已收到回報」、回報編號、「之後可以在『我的回報』查看處理狀態」，下方有「查看我的回報」與「關閉」
 3. 使用者按「查看我的回報」 → 切到「我的回報」，這一筆在最上面
 4. 使用者再按「回報問題」 → 「新回報」是一張空白表單
@@ -272,7 +272,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 | 位置 | 中文 | 英文 |
 | :--- | :--- | :--- |
-| <mark>頁籤、按鈕與入口</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 新回報、我的回報、查看我的回報、送出、送出中、取消、關閉、返回清單 | `New Report`、`My Reports`、`View My Reports`、`Submit`、`Submitting`、`Cancel`、`Close`、`Back to List` |
+| <mark>頁籤、按鈕與入口</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 新回報、我的回報、查看我的回報、送出、送出中…、取消、關閉、返回清單 | `New Report`、`My Reports`、`View My Reports`、`Submit`、`Submitting…`、`Cancel`、`Close`、`Back to List` |
 | <mark>側欄與追蹤碼那一行的入口</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 回報問題 | `Report a Problem` |
 | <mark>欄位名稱</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 類別、影響程度、摘要、問題描述、預期與實際、追蹤碼、其他追蹤碼 | `Category`、`Impact`、`Summary`、`Description`、`Expected and Actual`、`Trace IDs`、`Other Trace IDs` |
 | <mark>類別</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 系統錯誤、畫面顯示問題、功能建議、使用問題 | `System Error`、`Display Issue`、`Feature Suggestion`、`Usage Question` |
@@ -280,7 +280,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | <mark>影響程度</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 無法繼續工作、可以繞過、小問題 | `Can't Continue`、`Workaround Available`、`Minor Issue` |
 | <mark>影響程度的說明，依上一列的順序</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 見[§填寫回報](#填寫回報) | `You're stuck, with no other way to get this done`、`You can still do it another way`、`It doesn't affect your work` |
 | <mark>自動帶入的資訊</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 會一起送出的資訊；角色、頁面、介面語言、瀏覽器與畫面大小、回報時間 | `Information Sent with the Report`；`Role`、`Page`、`Language`、`Browser and Screen Size`、`Reported At` |
-| <mark>沒有錯誤紀錄</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 這次登入後沒有錯誤紀錄 | `No errors since you signed in` |
+| <mark>沒有錯誤紀錄</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 這次登入後沒有錯誤紀錄 | `No errors with trace IDs since you signed in` |
 | <mark>必填提示</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 請選擇一項；請填寫這一欄 | `Please select an option`；`Please fill in this field` |
 | <mark>追蹤碼提示</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 追蹤碼格式不正確：\{那一個\}；最多 5 個追蹤碼 | `Invalid trace ID: {id}`；`Up to 5 trace IDs` |
 | <mark>送出成功</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 已收到回報；之後可以在『我的回報』查看處理狀態 | `Report received`；`You can check its status in "My Reports" later` |
@@ -370,6 +370,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
   - 在儀表板填了摘要再關閉，到任務列表按錯誤那一行的「回報問題」 → <mark>摘要與類別都不變</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>，這個追蹤碼已勾選，模組仍是「儀表板」
   - 這次登入後沒有任何帶追蹤碼的錯誤 → 「追蹤碼」區塊顯示「這次登入後沒有錯誤紀錄」
   - 這次登入後帶追蹤碼的錯誤超過 10 筆 → 只列最近的 10 筆
+  - <mark>畫面上還留著更早的一則錯誤，從它那一行打開 → 列出 11 筆，最早的那一筆已勾選；其他筆怎麼勾照[§開啟回報視窗](#開啟回報視窗)第 2 條</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup>
   - 使用者取消勾選所有追蹤碼 → 照常可以送出
   - 「其他追蹤碼」與勾選的追蹤碼重複 → 送出時只附一次
 - **錄製操作**
@@ -430,7 +431,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S23 | 登出時捨棄錄製 | 錄製中 | 登出後再登入並打開「新回報」 | 表單沒有附錄製 |
 | 07-05-S24 | 另一個分頁不錄製 | 分頁 A 錄製中 | 在分頁 B 打開平台 | 分頁 B 沒有錄製中標示 |
 | 07-05-S25 | 錄製中不能送出 | 錄製中 | 按「回報問題」 | 回報視窗打開，上方顯示「錄製中，按停止後才能送出」，「送出」不能按 |
-| 07-05-S26 | 錄製不含資料內容 | <mark>標記員在標記工作區錄製，畫面上有題目，他在自由文本的作答框輸入了答案</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | 停止後在表單按「回放」 | <mark>題目與輸入的位置是灰色區塊，看得到「送出標記」按鈕</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S26 | 錄製不含資料內容 | <mark>標記員在標記工作區錄了一段操作並已停止，表單附上這段錄製；錄製時畫面上有題目，他在自由文本的作答框輸入了答案</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>在表單按「回放」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>題目與輸入的位置是灰色區塊，看得到「送出標記」按鈕</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 | 07-05-S27 | 錄製不含標準答案 | 專案負責人在新增任務上傳了含標準答案欄位的檔案，開著那個檔案的預覽視窗錄製 | 停止後在表單按「回放」 | 預覽視窗裡的原始內容是灰色區塊 |
 | 07-05-S28 | 錄製中標示不進錄製 | 錄製了一段操作 | 在表單按「回放」 | 回放畫面上沒有錄製中標示 |
 | 07-05-S29 | 重新錄製 | 表單已附一段 0:42 的錄製 | 按「重新錄製」並按「開始錄製」 | 原本的錄製被捨棄，開始新的錄製 |
@@ -481,7 +482,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S74 | 錄製裡的截圖是灰色區塊 | 表單附了一張截圖，錄製中又打開過回報視窗，之後按了「停止」 | 在表單按「回放」 | 截圖的位置是灰色區塊 |
 | 07-05-S75 | 同意後再加截圖要重新勾選 | 必填都已填，附了一張截圖並勾選同意，之後又加入一張截圖 | 按「送出」 | 不送出，同意的勾選框沒有勾選，下方顯示「請先同意提供截圖，或移除截圖」，兩張截圖都還在；再勾選之後才能送出 |
 | 07-05-S76 | 依所在頁面預選模組 | 使用者看得到下面每一頁，表單是空白的；分別停在：(1) 個人設定；(2) 儀表板；(3) 任務列表；(4) 新增任務；(5) 任務詳情；(6) 標記清單；(7) 標記工作區；(8) 分析列表；(9) 分析詳情；(10) 使用者管理；(11) 角色設定；(12) 回報管理 | 按側欄的「回報問題」 | 模組依序是 (1) 帳號與登入；(2) 儀表板；(3)、(4)、(5) 任務管理；(6)、(7) 標記作業；(8)、(9) 資料集分析；(10)、(11)、(12) 系統管理 |
-| 07-05-S77 | 不屬於任何一頁時預選其他 | 表單是空白的，分五種：(1) 網址不對應平台的任何一頁；(2) 沒有開啟的頁籤；(3) 任務詳情的網址，但那個任務不存在，畫面是找不到；(4) 任務詳情開著時角色被改掉，畫面是無權限面板；(5) 分析詳情載入失敗，畫面是錯誤與重試 | 按側欄的「回報問題」 | (1) 與 (2) 的模組是「其他」；(3) 與 (4) 是「任務管理」；(5) 是「資料集分析」 |
+| 07-05-S77 | 不屬於任何一頁時預選其他 | 表單是空白的，分五種：(1) 網址不對應平台的任何一頁；(2) 沒有開啟的頁籤；(3) 任務詳情的網址，但那個任務不存在，畫面是找不到；(4) 任務詳情開著時角色被改掉，畫面是無權限面板；(5) 分析詳情載入失敗，畫面是錯誤與重試 | 按側欄的「回報問題」 | <mark>(1) 與 (2) 的模組是「其他」，(2) 的「頁面」是「沒有開啟的頁籤」；(3) 與 (4) 是「任務管理」；(5) 是「資料集分析」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 | 07-05-S78 | 模組的選項與說明 | 「新回報」已打開；分三種：(1) 平台成員，中文介面；(2) 平台成員，英文介面；(3) 系統管理員，中文介面 | 打開模組的選單 | 三種都有同樣的七個選項，依序帶著說明：(1) 與 (3) 欄位名稱是「模組」，「帳號與登入」：「登入、註冊、忘記密碼、設定密碼，以及個人設定」、「儀表板」：「登入後的首頁，以及上面的統計與任務」、「任務管理」：「任務列表、新增任務，以及任務詳情裡的設定、成員、試標與匯出」、「標記作業」：「標記清單與標記工作區，包含審核與仲裁」、「資料集分析」：「資料集分析的列表、統計總覽與品質監控」、「系統管理」：「使用者管理、角色設定與回報管理」、「其他」：「你不確定是哪一個，或不屬於以上任何一個」；(2) 欄位名稱是 `Module`，`Account & Sign-in`: `Signing in, registering, resetting or setting a password, and your profile settings`; `Dashboard`: `The home page after you sign in, with its figures and tasks`; `Task Management`: `The task list, creating a task, and task details such as settings, members, dry runs and export`; `Annotation`: `The annotation list and workspace, including review and arbitration`; `Dataset Analysis`: `The dataset analysis list, statistics overview and quality monitoring`; `System Administration`: `User management, role settings and report management`; `Other`: `You're not sure, or it's none of the above` |
 | 07-05-S79 | 改過的模組照選的送出 | 停在任務列表，必填都已填，模組已從「任務管理」改成「其他」 | 按「送出」 | 「我的回報」最上面那一筆的模組是「其他」；打開它，「頁面」仍是任務列表 |
 | 07-05-S80 | 表單空白時才重新預選 | 在儀表板打開過「新回報」再關閉，之後到任務列表；分三種：(1) 什麼都沒填；(2) 填了摘要；(3) 只把模組改成「標記作業」 | 按「回報問題」 | (1) 模組是「任務管理」；(2) 模組仍是「儀表板」，摘要還在；(3) 模組仍是「標記作業」 |
@@ -492,12 +493,14 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 | 07-05-S85 | 英文介面的回報表單 | <mark>介面是英文，表單是空白的</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>按側欄的 `Report a Problem`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>停在 `New Report`；欄位名稱、四個類別、三個影響程度與它們的說明，和[§畫面文字](#畫面文字)第一張表的英文逐字相同，畫面上沒有中文</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 | 07-05-S86 | 英文介面的送出提示 | <mark>介面是英文；分四種：(1) 影響程度沒選、摘要沒填；(2)「其他追蹤碼」填了 `abc!`，其他都已填；(3)「其他追蹤碼」填了 6 個格式正確的追蹤碼，其他都已填；(4) 都已填，過去一小時已送出 10 筆</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>按 `Submit`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>都沒有送出；(1) 顯示 `Please select an option` 與 `Please fill in this field`；(2) `Invalid trace ID: abc!`；(3) `Up to 5 trace IDs`；(4) `Too many reports. Please try again later.`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 | 07-05-S87 | 英文介面的送出結果與狀態 | <mark>介面是英文；分兩種：(1) 必填都已填；(2) 使用者有四筆回報，狀態是四種各一</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 按 `Submit`；(2) 切到 `My Reports`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示 `Report received`、回報編號，與 `View My Reports`、`Close` 兩個按鈕；(2) 狀態是 `Pending`、`Sent`、`Resolved`、`Won't Fix`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
-| 07-05-S88 | 錄製看不出標了什麼 | <mark>標記員錄製時在標記工作區作答，任務分三種：(1) 單選標籤，點了「正向」；(2) 多維度評分，把流暢度拉到 4；(3) 實體辨識，選了「藥物」並圈選一段文字</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>停止後在表單按「回放」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>三種的選項文字、選取狀態與分數都是灰色區塊，也沒有顯示點在哪一個選項上；平台收到的錄製裡沒有「正向」、4 與「藥物」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
-| 07-05-S89 | 標題與錯誤訊息裡的名稱不錄 | <mark>錄製時畫面分兩種：(1) 任務詳情的標題有任務名稱「情緒分類」；(2) 一則錯誤訊息裡有任務名稱「情緒分類」、姓名「王小明」與 `ming@example.com`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>停止後在表單按「回放」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>這三樣的位置都是灰色區塊，標題與錯誤訊息的其他文字看得到；平台收到的錄製裡也沒有這三樣</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S88 | 錄製看不出標了什麼 | <mark>標記員在標記工作區錄了一段作答並已停止，表單附上這段錄製；任務分三種：(1) 單選標籤，點了「正向」；(2) 多維度評分，把流暢度拉到 4；(3) 實體辨識，選了「藥物」並圈選一段文字</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>在表單按「回放」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>三種的選項文字、選取狀態與分數都是灰色區塊，也沒有顯示點在哪一個選項上；平台收到的錄製裡沒有「正向」、4 與「藥物」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S89 | 標題與錯誤訊息裡的名稱不錄 | <mark>表單附上一段錄好的錄製；錄製時畫面分兩種：(1) 任務詳情的標題有任務名稱「情緒分類」；(2) 一則錯誤訊息裡有任務名稱「情緒分類」、姓名「王小明」與 `ming@example.com`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>在表單按「回放」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>這三樣的位置都是灰色區塊，標題與錯誤訊息的其他文字看得到；平台收到的錄製裡也沒有這三樣</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 | 07-05-S90 | 保存期限從送出的時間起算 | <mark>一筆回報附了錄製與截圖，兩樣都在送出前 2 天就錄好、加入；分兩種：(1) 距離送出 89 天；(2) 距離送出已超過 90 天</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>回報者在「我的回報」點這一筆</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 可以回放，截圖的縮圖還在；(2) 顯示「錄製已超過保存期限」與「截圖已超過保存期限」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
-| 07-05-S91 | 錄製或截圖讀不到時可以重試 | <mark>一筆回報附了錄製與一張截圖；分三種：(1) 錄製讀取失敗；(2) 截圖讀取失敗；(3) 正顯示「截圖載入失敗」，平台已經恢復。(1) 與 (2) 的介面語言分中文與英文</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 點這一筆並按「回放」；(2) 點這一筆；(3) 按「重試」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示「錄製載入失敗」（英文 `Couldn't load the recording`）與「重試」；(2) 顯示「截圖載入失敗」（英文 `Couldn't load the screenshots`）與「重試」；兩種的其他內容照常顯示；(3) 出現縮圖</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
-| 07-05-S92 | 英文介面的錄製文字 | <mark>介面是英文；分三種：(1)「新回報」已打開；(2) 錄製中，已錄的時間到 5:00；(3)「我的回報」有兩筆，錄製一筆超過 90 天、一筆被系統管理員刪除</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 按 `Record Steps`；(2) 等它自動停止；(3) 先後點這兩筆</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示 `Your next steps will be recorded for up to 5 minutes. Task data and anything you type won't be recorded.`，按鈕是 `Start Recording` 與 `Cancel`；(2) 顯示 `Recording stopped automatically at the 5-minute limit`；(3) 依序是 `This recording is past its retention period` 與 `This recording was deleted`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
-| 07-05-S93 | 英文介面的截圖文字 | <mark>介面是英文；分三種：(1) 表單沒有截圖，選的檔案是 `b.gif`；(2) 表單沒有截圖，選的檔案是 `a.png`；(3)「我的回報」有兩筆，截圖一筆超過 90 天、一筆被系統管理員刪除</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1)、(2) 按 `Choose Images` 選那個檔案；(3) 先後點這兩筆</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示 `b.gif: only PNG, JPEG and WebP are supported`，說明是 `Attach screenshots (optional). Paste, drop or choose images. PNG, JPEG or WebP, up to 5 MB each, 5 at most.`；(2) 勾選框是 `I agree to provide these screenshots so system administrators can handle this report`；(3) 依序是 `These screenshots are past their retention period` 與 `These screenshots were deleted`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S91 | 錄製或截圖讀不到時可以重試 | <mark>一筆回報附了錄製與一張截圖，分四種：(1) 已打開這一筆，錄製讀取會失敗；(2) 停在「我的回報」的清單，截圖讀取會失敗；(3) 正顯示「錄製載入失敗」，平台已經恢復；(4) 正顯示「截圖載入失敗」，平台已經恢復。(1) 與 (2) 的介面語言分中文與英文</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 按「回放」；(2) 點這一筆；(3)、(4) 按「重試」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示「錄製載入失敗」（英文 `Couldn't load the recording`）與「重試」；(2) 顯示「截圖載入失敗」（英文 `Couldn't load the screenshots`）與「重試」；兩種的其他內容照常顯示；(3) 播放錄製；(4) 出現縮圖</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S92 | 英文介面的錄製文字 | <mark>介面是英文；分四種：(1)「新回報」已打開；(2) 錄製中，已錄 4:59；(3)「我的回報」有一筆的錄製已超過 90 天；(4)「我的回報」有一筆的錄製已被系統管理員刪除</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 按 `Record Steps`；(2) 已錄的時間到 5:00；(3)、(4) 點這一筆</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示 `Your next steps will be recorded for up to 5 minutes. Task data and anything you type won't be recorded.`，按鈕是 `Start Recording` 與 `Cancel`；(2) 顯示 `Recording stopped automatically at the 5-minute limit`；(3) 顯示 `This recording is past its retention period`；(4) 顯示 `This recording was deleted`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S93 | 英文介面的截圖文字 | <mark>介面是英文；分四種：(1) 表單沒有截圖，要選的檔案是 `b.gif`；(2) 表單沒有截圖，要選的檔案是 `a.png`；(3)「我的回報」有一筆的截圖已超過 90 天；(4)「我的回報」有一筆的截圖已被系統管理員刪除</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1)、(2) 按 `Choose Images` 選那個檔案；(3)、(4) 點這一筆</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>(1) 顯示 `b.gif: only PNG, JPEG and WebP are supported`；(2) 勾選框是 `I agree to provide these screenshots so system administrators can handle this report`；(3) 顯示 `These screenshots are past their retention period`；(4) 顯示 `These screenshots were deleted`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S94 | 更早的錯誤另外列出 | <mark>這次登入後有 12 筆帶追蹤碼的錯誤，畫面還留著最早那一筆「追蹤碼：9c1d7e2a」；表單分兩種：(1) 空白；(2) 已填摘要，原本列出的 10 筆只勾選 `4b2f0c91`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>按這一行的「回報問題」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>兩種的追蹤碼區塊都列出 11 筆，含 `9c1d7e2a`；(1) 只勾選 `9c1d7e2a`；(2) 只勾選 `4b2f0c91` 與 `9c1d7e2a`</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
+| 07-05-S95 | 送出中的按鈕 | <mark>必填都已填，平台還沒回應；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>按「送出」</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> | <mark>按鈕變成 (1)「送出中…」；(2) `Submitting…`，不能再按</mark><sup>[#1356](https://github.com/label-suite/label-suite/issues/1356)</sup> |
 
 ## 待釐清
 
@@ -794,7 +797,8 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 - [x] 照 Issue 的定字表，錄製、截圖與我的回報讀不到時的文字一起定下；中英文都寫在[§畫面文字](#畫面文字)
 
 > Issue 的表沒有列到的英文，由主 session 依維護者的授權補上，維護者可覆核：`Report a Problem`、欄位名稱、類別與影響程度的說明、自動帶入的資訊、沒有錯誤紀錄、送出成功的第二句、我的回報的欄名與空的清單、狀態讀不到、錄製中不能送出、截圖按鈕、沒有勾選同意、檔案太大、張數與剪貼簿。
-> 落地位置：[§畫面文字](#畫面文字)、[§查看我的回報](#查看我的回報)第 6、7 條、07-05-S84～S87、S91～S93。
+> 另外三點由主 session 2026-12-23 裁定，維護者可覆核：送出中的按鈕是「送出中…」（英文 `Submitting…`），照 `design/system/brand.md` 加刪節號，Issue 的表漏了；沒有開啟的頁籤時，「頁面」是「沒有開啟的頁籤」（英文 `No open tabs`）；從追蹤碼那一行打開而那一筆比列出的 10 筆更早時，另外多列那一筆。
+> 落地位置：[§填寫回報](#填寫回報)、[§送出回報](#送出回報)第 1 條、[§畫面文字](#畫面文字)、[§查看我的回報](#查看我的回報)第 6、7 條、07-05-S77、S84～S87、S91～S95。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1356](https://github.com/label-suite/label-suite/issues/1356)
 
@@ -802,7 +806,7 @@ import Spec0705IssueReportFlow from '@notes/components/spec-07-05-issue-report-f
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1356](https://github.com/label-suite/label-suite/issues/1356) | 2026-12-23 | 頁首、§規格（開啟回報視窗 第 2 條，填寫回報，錄製操作，附上截圖，查看我的回報 新增第 6、7 條，**新增「畫面文字」**）、§資料欄位（錄製）、§邊界情況、§驗收標準（改寫 `07-05-S02`、`07-05-S26`、`07-05-S70`，新增 `07-05-S83`～`07-05-S93`）、§待釐清、§已確認決議（Q8、Q17 補註）；清掉上一輪（#1300）的變更標示 | 錄製留下標記選項與名稱；90 天沒有寫從何時起算；關閉分頁時截圖留不留、填過的表單怎麼勾追蹤碼、「頁面」用哪個名稱都沒有寫；幾乎沒有英文 | 標記選項與名稱都是灰色區塊；從送出起算；關閉分頁就捨棄；填過就保留再加勾；用工作頁籤的名稱，沒有開啟的頁籤時預選「其他」；中英文定字 | **新增 Q29～Q34**（維護者裁定 2026-12-23） |
+| [#1356](https://github.com/label-suite/label-suite/issues/1356) | 2026-12-23 | 頁首、§規格（開啟回報視窗 第 2 條，填寫回報，錄製操作，附上截圖，查看我的回報 新增第 6、7 條，**新增「畫面文字」**）、§資料欄位（錄製）、§邊界情況、§驗收標準（改寫 `07-05-S02`、`07-05-S26`、`07-05-S70`、`07-05-S77`，新增 `07-05-S83`～`07-05-S95`）、§待釐清、§已確認決議（Q8、Q17 補註）；清掉上一輪（#1300）的變更標示 | 錄製留下標記選項與名稱；90 天沒有寫從何時起算；關閉分頁時截圖留不留、填過的表單怎麼勾追蹤碼、「頁面」用哪個名稱都沒有寫；幾乎沒有英文 | 標記選項與名稱都是灰色區塊；從送出起算；關閉分頁就捨棄；填過就保留再加勾；用工作頁籤的名稱，沒有開啟的頁籤時預選「其他」；中英文定字 | **新增 Q29～Q34**（維護者裁定 2026-12-23） |
 | [#1300](https://github.com/label-suite/label-suite/issues/1300) | 2026-12-23 | 頁首、§規格（填寫回報 新增第 2 條與模組的表、原本的第 2～7 條改為第 3～8 條、送出回報、查看我的回報 第 1 條）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準（改寫 `07-05-S36`、`07-05-S39`，新增 `07-05-S76`～`07-05-S82`）、§已確認決議；清掉上一輪（#1160）的變更標示 | 回報只有類別與影響程度，發生在哪裡只看系統帶入、不能改的頁面 | 多一個必填的模組，七選一，依所在頁面預選、可以改；不送到議題追蹤 | **新增 Q28**（維護者裁定 2026-12-23） |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-23 | §附上截圖 | 未寫系統管理員同時是標記員時的截圖 | 一樣看得到，例外已被接受 | [規格 06-03 Q17](../06-admin/03-report-management.mdx#已確認決議) |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「附上截圖」，改寫「送出回報」「查看我的回報」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（改寫 S36、S51，新增 S57–S75）、§待釐清、§已確認決議 | 回報只能附一段操作錄製 | 也可以附截圖：三種加入方式、格式與大小、最多 5 張、要勾選同意、不送到議題追蹤，保存與刪除同錄製 | Q26、Q27 |

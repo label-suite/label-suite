@@ -2133,7 +2133,7 @@
       "id": "07-05-S77",
       "status": "moved",
       "issue": 1333,
-      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports. Extended by a spec change (#1356): what the page field says without an open tab."
     },
     {
       "id": "07-05-S78",
@@ -2254,6 +2254,18 @@
       "status": "moved",
       "issue": 1334,
       "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S94",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S95",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
     },
     {
       "id": "06-03-S52",
