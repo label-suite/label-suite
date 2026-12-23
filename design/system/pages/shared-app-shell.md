@@ -28,7 +28,7 @@
 | `#state-logout` | 點 `#logoutBtn`（`:2311`）或 `#mobileLogoutBtn`（`:2266`）：一次清掉 7 個 storage 鍵 |
 | `#param-ap-stage` | 任務詳情的網址加 `?ap_stage=r1`／`official`（`:870`，只在 `pageKind === 'task-detail'` 生效） |
 | `#modal-notification` | 點通知鈴 `notificationBellBtn` 開 `notificationDropdown`（`:2597`、`:2622`）。每一則是連結，三行：事件名稱、哪一筆、是誰做的與多久以前（`renderNotif`，`:2805`），規格 07-04；只列這個人收得到的（`visibleNotifs`，`:2757`，角色看 `task_roles`）；點了就算讀過（`markNotifsRead`）。未讀數量寫進入口的 `aria-label`（「通知，3 則未讀」），每一則的「未讀」是視覺隱藏的字，清單是 `ul`／`li`。`?sim_notifications=empty`／`error` 叫出空的與載入失敗（`:434`） |
-| 回報視窗 | 點「回報問題」（`issueReportBtn`），或任何頁面帶 `?sim_report=new`／`shots`／`mine`（`pages/shared/issue-report.js`，規格 07-05；交付包還沒有收）。#1306 起可以附截圖：縮圖 `.ir-shots`、放大 `.ir-zoom`（`issue-report.css:190`、`issue-report.css:200`），回報管理的詳情用同一份（`renderShots`，`issue-report.js:446`） |
+| 回報視窗 | 點「回報問題」（`issueReportBtn`），或任何頁面帶 `?sim_report=new`／`shots`／`mine`（`pages/shared/issue-report.js`，規格 07-05；交付包還沒有收）。#1306 起可以附截圖：縮圖 `.ir-shots`、放大 `.ir-zoom`（`issue-report.css:168`、`issue-report.css:178`），回報管理的詳情用同一份（`renderShots`，`issue-report.js:275`） |
 | `#modal-shortcut` | 開快捷鍵說明 `shortcutHelpModal`（`:2316`、`:2542`） |
 
 ## 這一頁專屬的

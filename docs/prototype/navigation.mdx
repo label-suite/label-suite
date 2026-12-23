@@ -541,7 +541,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
 | `task_roles` | `none`，或 `annotator`、`reviewer`、`lead` 其中幾個（用逗號疊加，例如 `annotator,reviewer`）；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:88`–`:114`）：`none` 時「標記作業」與「資料集分析」都停用；只有 `annotator`、`reviewer` 時只有「資料集分析」停用；有 `lead` 或不帶時兩項都可以點。通知清單也照它只列那個人收得到的（規格 07-04 §事件清單），不帶時三種角色的都列。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
 | `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:212`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:197`–`:198`） |
-| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1274`）：`new` 是空白的「新回報」，可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
+| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1074`）：`new` 是空白的「新回報」，可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
 | `sim_notifications` | `empty` \| `error` | `empty` 通知清單是空的、`error` 通知清單載入失敗（規格 07-01 §通知、07-01-S44，`sidebar.js:434`）。只在載入那一頁有效 |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
