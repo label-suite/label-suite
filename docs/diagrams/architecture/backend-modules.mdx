@@ -3730,7 +3730,7 @@ sequenceDiagram
 - **條件清單**：`publication_checks.py` 的純函式；發布與概覽用同一份，兩種發布都在後端檢查全部條件。
 - **抽樣**：依 `SHA-256(種子 ‖ 項目識別碼)` 排序，取前 n 筆這一輪還沒用過的；湊不到、來源給的識別碼有重複或個數不符，都是 `SelectionShortageError`，以 `500` 整筆 rollback。清單位置就是這個排列的位置，與來源檔的順序無關。種子每一輪一顆，不進回應與 log。
 - **指派**：試標每筆恰好「最少標記者數」位，依序挑目前筆數最少、和這一筆已選的人最少一起做過、成員清單順序在前的標記員，讓一致性不只量到固定的幾組；正式標記每筆一位，依成員清單順序輪流。同一次發布裡，清單停在任何位置，每個人都最多差 1。項目與名額每 5,000 列一句 `INSERT`，句數不隨標記員數增加。
-- **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。正式的實作是 `BoundDatasetSource`：讀任務綁定的版本，目前這一輪已經固定版本時讀那一個；經 `dataset` service 的 `version_facts` 取筆數、有沒有定版與有沒有缺答案（只有是或否），經 `version_item_ids` 取識別碼。沒有綁定就是沒有資料集，不能發布，也不拿建立時宣告的筆數代替。**缺答案的位置**：發布因測試集有紀錄缺答案被擋時，`TaskPublicationService` 才呼叫 `answer_gap_problems`，經 `dataset` service 的 `version_answer_gaps` 取總筆數與前 50 筆的來源順序、行序；`grant.task_roles` 含標記員時不讀位置，只回總筆數。其他原因、成功的發布與概覽都不讀（[§dataset](#dataset)）。
+- **資料集項目來源**：`dataset_items.py` 的 `DatasetItemSource` 只給版本、筆數、能不能發布與識別碼，型別上沒有答案、切分、受保護的值或公開內容。正式的實作是 `BoundDatasetSource`：讀任務綁定的版本，目前這一輪已經固定版本時讀那一個；經 `dataset` service 的 `version_facts` 取筆數、有沒有定版與有沒有缺答案（只有是或否），經 `version_item_ids` 取識別碼。沒有綁定就是沒有資料集，不能發布，也不拿建立時宣告的筆數代替。**缺答案的位置**：發布因測試集有紀錄缺答案被擋時，`TaskPublicationService` 才呼叫 `answer_gap_problems`，經 `dataset` service 的 `version_answer_gaps` 取總筆數與前 50 筆的來源順序、行序；鎖住任務之後在同一個交易重讀呼叫者的生效角色，那時是專案負責人而且不是標記員才讀位置，其餘只回總筆數。其他原因、成功的發布與概覽都不讀（[§dataset](#dataset)）。
 - **留存**：回合釘住指引版本與實際筆數；抽樣快照存每筆幾位、每個輸出類型的指標與生效門檻（`effective_targets`），沒有的存空值；不看輸出類型的名稱。
 - **發布後**：commit 之後呼叫 `publication_events.py` 的 `after_run_published`，目前只寫一行 INFO log（任務、執行、種類、筆數），通知在這裡接上；重送不呼叫。
 - **誰能做**：兩個端點都掛 `task.detail.view`；發布另掛第 4 步的 `TASK_LEADER_ONLY`。條件清單只回給專案負責人。
@@ -5388,6 +5388,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 發布以鎖住任務時持有的角色決定要不要讀缺答案的位置（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 以授權時讀到的角色決定 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 建立任務一定要帶資料集：`TaskCreateService` 先找重送紀錄再拒絕，`datasets` 是必填的參數，檢查不再看宣告的總筆數；類別圖與 Sequence 補上讀檔與存放（[§建立任務](#建立任務)） | 沒有資料集也能建立任務；那時檢查宣告的總筆數 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換檔、試算與基本資料的欄位檢查已落地並依實作校正：條件式寫入與試算的回應拆成 `settings_write.py`、`basic_info.py`，不必讀新檔案的檢查是 `dataset_import_plan.py` 的 `DatasetChangeChecker`；`dataset` 多一個給「檔案都留著」的 `check_version`；讀檔前與寫入時版本不符都重讀原因，所以上傳期間被發布或被移出任務各有自己的答案；`bind_dataset` 搬到 `repository/settings.py`（[§03-03 換資料集](#03-03-換資料集)、[§03-03 調整任務設定](#03-03-調整任務設定)、[§dataset](#dataset)） | 同日規劃列的「待實作後依程式校正」；基本資料只能改存著的欄位 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 編輯時的兩個讀取、四個端點的授權與欄位的順序已落地並依實作校正：分層、類別與兩個函式和規劃相同；分類清單的 `public` 經 `json_member_as_text` 取，不直接用 `->`；前 3 筆與前 20 筆由同一次掃描得到，沒有另外的查詢；清單標題三條路共用 `check_list_title`（[§03-03 換資料集](#03-03-換資料集)、[§dataset](#dataset)） | 規劃的讀取部分；`public_pages` 在 `repository/drafts.py`；清單標題的問題在 `fieldRoles` | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
