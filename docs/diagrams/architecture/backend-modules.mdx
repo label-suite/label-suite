@@ -2082,7 +2082,7 @@ sequenceDiagram
 | 設定 | `creation_options.py`、`creation_options.json` | 新增任務的大分類（含試標比例）、輸入類型（含項目對名稱的退回值）、自動猜測輸入欄位的線索詞、九個上限與重送期限，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings.py`、`output_settings_rules.py`、`output_settings.json` | 每一種輸出類型的設定欄位宣告、預設值與檢查規則，見 [§03-02 新增任務](#03-02-新增任務) |
 | 設定 | `output_settings_parts.py`、`label_tree_rules.py`、`task_config_rules.py` | 宣告裡的範本、帶入形狀與實體來源的讀取，階層標籤樹的規則，以及整份設定的檢查，見 [§03-02 新增任務](#03-02-新增任務) |
-| 設定 | `task_create_rules.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務)；任務名稱、第一步選擇與欄位用途三段檢查拆成公開函式，設定分頁共用 |
+| 設定 | `task_create_rules.py`、`problem_codes.py`、`guideline_attachments.py` | 建立任務的請求在寫入前的整套檢查、各種請求的規則代碼，以及說明附件的上傳政策，見 [§03-02 新增任務](#03-02-新增任務)；任務名稱、第一步選擇與欄位用途三段檢查拆成公開函式，設定分頁共用 |
 | 設定 | `task_settings_rules.py` | 設定分頁儲存前的檢查、依新的三組選擇調整整份設定與 revision 的轉換，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
 | 設定 | `task_settings_resets.py` | 改三組選擇時要被重設的值，見 [§03-03 調整任務設定](#03-03-調整任務設定) |
 | 錯誤 | `errors.py` | 刪除草稿任務的兩種拒絕，見 [§03-01 任務列表](#03-01-任務列表)；建立任務的四種拒絕，見 [§03-02 新增任務](#03-02-新增任務)；設定分頁的四種拒絕，以及沿用的 `TaskNotDraftError`，見 [§03-03 調整任務設定](#03-03-調整任務設定)；標記說明、抽樣設定與成員管理的拒絕，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)、[§03-03 成員管理](#03-03-成員管理) |
@@ -2633,7 +2633,7 @@ sequenceDiagram
 | Repository | `repository/creation.py` | `TaskCreationRepository`：`find_request(user_id, key)`、`delete_request(request_id)`、`add_task(task, config_version, guideline_version, membership, request)`（先 flush 任務再加其餘四列）；不 commit |
 | Models | `models/guideline_versions.py`、`models/creation_requests.py`、`models/tasks.py` | `TaskGuidelineVersion`、`TaskCreationRequest`；`Task` 多四欄與指向指引版本的延後複合 FK |
 | Schemas | `schemas/task_create.py` | `TaskCreateFields`（請求的 JSON 段）與它的子型別 `TaskThreadFields`；`TaskCreateForm`（router 輔助交回的欄位與附件）；`TaskCreateAttachment`（router 交給 service 的附件：組別、檔名、暫存串流、位元組數、SHA-256，frozen dataclass）；`TaskCreatedData`（回應） |
-| 設定 | `task_create_rules.py` | `check_task_create(fields, attachments, rules)`、`TaskCreateRules`（`from_configuration(options, settings, catalog)`）、`CreateProblem`（路徑與代碼）、`CreateProblemCode`、`COLUMN_NAME_MAX_LENGTH` |
+| 設定 | `task_create_rules.py` | `check_task_create(fields, attachments, rules)`、`TaskCreateRules`（`from_configuration(options, settings, catalog)`）、`CreateProblem`（路徑與代碼）、`CreateProblemCode`（定義在 `problem_codes.py`）、`COLUMN_NAME_MAX_LENGTH` |
 | 設定 | `guideline_attachments.py` | `GUIDELINE_ATTACHMENT_POLICY`（副檔名對類型、位元組上限、檔頭檢查）、`GUIDELINE_ATTACHMENT_EXTENSIONS`、`guideline_scope(task_id)`、`upload_problem_code(error)` |
 | 設定 | `creation_options.py` | 多三個上限常數 `GUIDELINE_TEXT_MAX_LENGTH`、`GUIDELINE_ATTACHMENTS_MAX_COUNT`、`GUIDELINE_ATTACHMENT_MAX_BYTES` 與重送期限 `CREATE_REPLAY_WINDOW`（24 小時）；前三個經 `limits` 回傳給前端 |
 | 錯誤 | `errors.py` | `TaskCreateInvalidError`（`400 TASK_CREATE_INVALID`，帶 `errors`）、`TaskCreateConflictError`（`409 TASK_CREATE_CONFLICT`）、`TaskCreateRequestTooLargeError`（`413 TASK_CREATE_REQUEST_TOO_LARGE`）、`TaskCreateAccountMismatchError`（`403 TASK_CREATE_ACCOUNT_MISMATCH`） |
