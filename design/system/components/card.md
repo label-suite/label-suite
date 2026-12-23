@@ -38,7 +38,7 @@
 | `task-detail` 的 `.panel` | `margin-bottom: --space-md` | `task-detail.html:125` |
 | `task-new` 的 `.form-card` | `margin-bottom: --space-md` 與帶分隔線的標題 | `task-new.html:56`–`:57` |
 | `account/profile` 的 `.section-card` | `margin-bottom: --space-lg`，手機版內距縮成 16px | `profile.html:69` |
-| `annotation-workspace` 的 `.content-card` | 只有容器四條 | `annotation-workspace.html:273`（只剩指向共用檔的註解） |
+| `annotation-workspace` 的 `.content-card` | 只有容器四條 | `annotation-workspace.html:278`（只剩指向共用檔的註解） |
 | `dataset-analysis-detail` 的 `.panel` | `margin-bottom: --space-md` | `dataset-analysis-detail.html:50` |
 
 ## 適用狀態

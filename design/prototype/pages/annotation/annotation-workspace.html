@@ -142,6 +142,11 @@
     }
     .sample-item:hover { background: var(--color-surface); }
     .sample-item.active { background: var(--color-primary-soft-bg); border-color: color-mix(in srgb, var(--color-primary) 20%, transparent); }
+    /* 自己還沒送出標記的那幾筆（規格 04-02 §審核員的導覽單位 第 14 條）：列著但不能開，原因寫在列裡。 */
+    .sample-item[aria-disabled="true"] { cursor: not-allowed; }
+    .sample-item[aria-disabled="true"]:hover { background: transparent; }
+    .sample-item[aria-disabled="true"] .sample-index { opacity: 0.45; }
+    .sample-own-pending { display: block; margin-top: 3px; font-size: 12px; line-height: 1.5; color: var(--color-ink-muted); }
     .sample-index {
       width: 22px;
       height: 22px;
@@ -1213,6 +1218,9 @@
       overflow-wrap: anywhere;
     }
     .regression-slider-control > .ws-alert { margin-top: var(--space-sm); }
+    /* 「預填和設定不符」接在題目文字下面 */
+    .annotation-preview-sample + .ws-alert,
+    .annotation-preview-pair + .ws-alert { margin-top: var(--space-sm); }
     /* 還沒評分：掛在數值標籤右邊，不影響標籤對準滑塊 */
     .ws-unscored { position: absolute; top: 50%; left: calc(100% + 6px); transform: translateY(-50%); font-size: 12px; font-weight: 500; color: var(--color-text-soft); white-space: nowrap; text-transform: none; }
 
@@ -1472,6 +1480,7 @@
 <script src="../task-management/task-config.dataset.js"></script>
 <script src="../task-management/task-config.engine.js"></script>
 <script src="annotation-workspace.data.js"></script>
+<script src="own-annotation.js"></script>
 <script src="annotation-workspace.demo.js"></script>
 <script src="annotation-workspace.spans.js"></script>
 <script src="annotation-workspace.config.js"></script>

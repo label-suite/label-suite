@@ -172,6 +172,13 @@
        長相與 button.css 的 :disabled 相同。 */
     .btn-primary[aria-disabled="true"],
     .btn-primary[aria-disabled="true"]:hover { opacity: 0.4; cursor: not-allowed; transform: none; }
+    /* 自己還沒送出標記的那幾列（規格 04-01 §自己還沒送出標記的那幾筆 第 90 條）：按鈕停用但停得到，原因寫在下方；
+       「送出後顯示」不著色。 */
+    .mini-btn[aria-disabled="true"],
+    .mini-btn[aria-disabled="true"]:hover { opacity: 0.45; cursor: not-allowed; }
+    #sampleRows tr[data-own-pending="true"] { cursor: default; }
+    .own-pending-text { display: block; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); white-space: normal; }
+    .mini-btn + .own-pending-text { width: 140px; margin-top: 4px; }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -661,6 +668,7 @@
 <script src="../shared/annotation-history.js"></script>
 <script src="../shared/modal-focus.js"></script>
 <script src="annotation-workspace.data.js"></script>
+<script src="own-annotation.js"></script>
 <script src="../dashboard/dashboard.assignments.js"></script>
 <script>
   /* ── i18n ─────────────────────────────────────────────────────── */
@@ -1048,7 +1056,8 @@
       '&role=' + encodeURIComponent(context.role) +
       '&run_type=' + encodeURIComponent(context.runType) +
       identityQuery(context, annotatorId) +
-      listStateQuery();
+      listStateQuery() +
+      window.LabelSuiteOwnAnnotation.demoQuery();
   }
 
   /* Issue singyichen/label-suite#620 / FR-096 point 4: annotation-list is a standalone prototype
@@ -1583,6 +1592,31 @@
     return link;
   }
 
+  /* 自己還沒送出標記的那一列（規格 04-01 第 90 條）：按鈕停用，用鍵盤仍然停得到，讀得到下方的原因。 */
+  function buildOwnPendingAction(label, displayId, reasonId) {
+    var wrap = document.createElement('div');
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mini-btn mini-btn-primary';
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-label', label + ' ' + displayId);
+    button.setAttribute('aria-describedby', reasonId);
+    button.textContent = label;
+    var reason = buildOwnPendingText('submitFirst');
+    reason.id = reasonId;
+    reason.setAttribute('data-testid', 'list-own-pending-reason');
+    wrap.appendChild(button);
+    wrap.appendChild(reason);
+    return wrap;
+  }
+
+  function buildOwnPendingText(key) {
+    var text = document.createElement('span');
+    text.className = 'own-pending-text';
+    text.textContent = window.LabelSuiteOwnAnnotation.labels(CURRENT_LANG)[key];
+    return text;
+  }
+
   /* 點整列等於點那一列的連結，只給滑鼠：列不進 Tab 順序，表格的列與欄才讀得出來（#1273）。
      點到列裡的連結或「展開全文」、或正在選取文字時不換頁。 */
   function bindRowOpen(tr, url, block) {
@@ -1735,7 +1769,16 @@
       tr.setAttribute('data-group-start', isGroupStart ? 'true' : 'false');
 
       var url = buildWorkspaceUrl(profile.id, item.recordId, context, item.annotator);
-      bindRowOpen(tr, url);
+      if (item.ownPending) {
+        tr.setAttribute('data-own-pending', 'true');
+        /* 點整列不進工作區：焦點移到停用的按鈕，那一句就在它下方，也會被讀出來。 */
+        tr.addEventListener('click', function (event) {
+          if (event.target.closest('a, button') || String(window.getSelection())) return;
+          tr.querySelector('[aria-disabled="true"]').focus();
+        });
+      } else {
+        bindRowOpen(tr, url);
+      }
 
       var annotatorSpan = document.createElement('span');
       annotatorSpan.className = 'annotator-username';
@@ -1751,8 +1794,10 @@
 
       /* A disputed unit this reviewer may claim (FR-060) swaps the entry
          label to 仲裁 -- same navigation, the workspace decides the layout. */
-      var editLink = buildRowLink(
-        t(item.arbiterEntry ? 'arbitrateBtnLabel' : 'editBtnLabel'), item.displayId, url);
+      var actionLabel = t(item.arbiterEntry ? 'arbitrateBtnLabel' : 'editBtnLabel');
+      var editLink = item.ownPending
+        ? buildOwnPendingAction(actionLabel, item.displayId, 'ownPending' + index)
+        : buildRowLink(actionLabel, item.displayId, url);
       if (item.arbiterEntry) editLink.setAttribute('data-testid', 'list-arbitrate-entry');
       actionsDiv.appendChild(editLink);
 
@@ -1762,7 +1807,8 @@
       var statsEl = document.createElement('span');
       statsEl.className = 'reviewer-stats';
       statsEl.setAttribute('data-testid', 'list-review-stats');
-      statsEl.textContent = buildReviewStatsText(profile, item.mockRows);
+      if (item.ownPending) statsEl = buildOwnPendingText('hidden');
+      else statsEl.textContent = buildReviewStatsText(profile, item.mockRows);
 
       var textTd = buildTextCell(item.text);
 
@@ -1777,7 +1823,7 @@
       tr.appendChild(makeTd(statusSpan));
       tr.appendChild(makeTd(item.completedAt));
       tr.appendChild(textTd);
-      tr.appendChild(makeTd(buildAnswerCell(profile, item)));
+      tr.appendChild(makeTd(item.ownPending ? buildOwnPendingText('hidden') : buildAnswerCell(profile, item)));
       tr.appendChild(makeTd(statsEl, 'reviewer-stats-cell'));
       tr.appendChild(makeTd(buildSummaryCell(
         context, item.recordId,
@@ -1831,14 +1877,15 @@
           profile.id, context.runType, recordId, identity, profile.outputTypes) || REVIEW_UNIT_STATUS.PENDING;
         var submittedAt = data.getSampleSubmittedAt(
           profile.id, 'annotator', context.runType, recordId, identity);
-        units.push(Object.assign({
+        var ownPending = window.LabelSuiteOwnAnnotation.isPending(
+          profile.id, context.runType, recordId, identity.reviewerId);
+        /* 自己還沒送出標記的那幾列不帶答案（規格 04-01 第 91 條）：搜尋、篩選與列的標記都拿不到。 */
+        units.push(Object.assign(ownPending ? {} : { mockRow: mockRow, mockRows: mockRows, rowIdx: rowIdx }, {
           recordId: recordId,
           annotator: mockRow.annotator,
           arbiterEntry: status === REVIEW_UNIT_STATUS.DISPUTED &&
             data.isArbiterCandidate(profile.id, context.runType, recordId, identity),
-          mockRow: mockRow,
-          mockRows: mockRows,
-          rowIdx: rowIdx,
+          ownPending: ownPending,
           status: status,
           statusLabel: reviewUnitStatusText(status),
           completedAt: submittedAt ? formatActivityAt(submittedAt) : ''
@@ -1912,6 +1959,13 @@
     var events = window.LabelSuiteAnnotationWorkspaceData.getSampleHistory(
       context.profile.id, context.runType, recordId, identity,
       { role: context.role, actorId: viewerActorId(context, identity) });
+    /* 標記員只看得到自己的事件：試標（揭露前後都一樣）與正式標記都是（規格 04-01 §處理狀況 第 49 條，Q47）。
+       getSampleHistory() 在揭露之後與正式標記還會回傳別的角色的事件，那是工作區操作紀錄的規則。 */
+    if (context.role !== 'reviewer') {
+      events = events.filter(function (event) {
+        return event.role === 'annotator' && event.actorId === identity.annotatorId;
+      });
+    }
     if (!events.length) return null;
     var latest = events[events.length - 1];
     /* PROTOTYPE-ONLY（sim_lead_time=unknown）：最後一筆事件的耗時算不出來。 */
@@ -2416,7 +2470,7 @@
     params.set('notice', context.notice);
     window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
     renderRows(context);
-    announceNoActionable();
+    announceNoActionable(context);
   }
 
   /* 換頁與改每頁筆數之後說明就消失，網址也拿掉 notice；重新整理不算，說明還在。
@@ -2431,12 +2485,12 @@
   }
 
   /* 焦點留在「快速審核」，由讀螢幕說出標題與說明；再按一次再說一次，所以先清空、下一拍才填字。 */
-  function announceNoActionable() {
+  function announceNoActionable(context) {
     var el = document.getElementById('noActionableStatus');
     el.textContent = '';
     window.setTimeout(function () {
-      var labels = noActionableLabels();
-      el.textContent = labels.title + (CURRENT_LANG === 'en' ? '. ' : '。') + labels.message;
+      var labels = noActionableLabels(context);
+      el.textContent = (labels.title ? labels.title + (CURRENT_LANG === 'en' ? '. ' : '。') : '') + labels.message;
     }, 100);
   }
 
@@ -2903,7 +2957,7 @@
      above. Returns whether it took the empty state's place. */
   function renderNoActionableNotice(context) {
     var el = document.getElementById('noActionableNotice');
-    if (context.notice !== 'no_actionable_review' || context.role !== 'reviewer') {
+    if (!context.notice || context.role !== 'reviewer') {
       el.classList.add('hidden');
       return false;
     }
@@ -2912,7 +2966,7 @@
     el.className = 'empty-state ' + (inCard ? 'empty-state-page' : 'empty-state-panel');
     if (inCard) document.getElementById('emptyState').before(el);
     else document.getElementById('listToolbar').before(el);
-    var labels = noActionableLabels();
+    var labels = noActionableLabels(context);
     el.innerHTML = '';
     var title = document.createElement('strong');
     title.style.display = 'block';
@@ -2920,16 +2974,19 @@
     title.textContent = labels.title;
     var message = document.createElement('span');
     message.textContent = labels.message;
-    el.appendChild(title);
+    if (labels.title) el.appendChild(title);
     el.appendChild(message);
     return inCard;
   }
 
   /* FR-100 §3 (issue singyichen/label-suite#766): the wording is defined once in the data layer
-     and shared with the workspace's finalized-card zero state. */
-  function noActionableLabels() {
-    var allLabels = window.LabelSuiteAnnotationWorkspaceData.NO_ACTIONABLE_REVIEW_LABELS;
-    return allLabels[CURRENT_LANG] || allLabels.zh;
+     and shared with the workspace's finalized-card zero state.
+     規格 04-01 第 93 條：只剩自己還沒送出標記的單位時換成那一句；用網址開啟那種單位而被導回來
+     （own_annotation_first）時也是那一句。 */
+  function noActionableLabels(context) {
+    var own = window.LabelSuiteOwnAnnotation;
+    if (context.notice === 'own_annotation_first') return { title: '', message: own.labels(CURRENT_LANG).submitFirst };
+    return own.noActionableLabels(context.profile.id, context.runType, context.identity.reviewerId, CURRENT_LANG);
   }
 
   /*
@@ -3016,8 +3073,8 @@
     applyDemoSeeds(context);
     context.profile = resolveTaskProfile(context.taskId);
     applyListStateFromUrl();
-    /* notice 只認這一個值，而且只對審核員有作用；其他情況從網址拿掉。 */
-    if (context.notice !== 'no_actionable_review' || context.role !== 'reviewer') clearNotice(context);
+    /* notice 只認這兩個值，而且只對審核員有作用；其他情況從網址拿掉。 */
+    if (['no_actionable_review', 'own_annotation_first'].indexOf(context.notice) < 0 || context.role !== 'reviewer') clearNotice(context);
     if (context.profile && context.demo.lock === '1') LOCKED_SAMPLES[demoLockedSampleId(context)] = true;
 
     renderPage(context);
@@ -3031,8 +3088,8 @@
       bindFilters(context);
       updateClearFilterState();
       updatePageSizeLabels();
-      if (context.role === 'reviewer' && context.notice === 'no_actionable_review' && !context.demoFailure) {
-        announceNoActionable();
+      if (context.role === 'reviewer' && context.notice && !context.demoFailure) {
+        announceNoActionable(context);
       }
     }
 
