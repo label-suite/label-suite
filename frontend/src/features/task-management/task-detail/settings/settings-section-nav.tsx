@@ -64,8 +64,9 @@ const ITEM =
  * spec 03-03 §設定分頁 第 1–5、9 條): a vertical tab list beside the card, one
  * row above it below 768px, with roving tabindex. Arrows (up and down, or
  * left and right in the row), Home and End move and switch at once, and focus
- * stays on the navigation. A switch queued before the page remounted is
- * announced here once, in a visually hidden status.
+ * stays on the navigation. A queued switch is announced here once its section
+ * is shown, in a visually hidden status; a section that changed another way
+ * is not.
  */
 export function SettingsSectionNav({ current, onSelect }: SettingsSectionNavProps) {
   const { t } = useTranslation("taskDetail");
@@ -76,7 +77,7 @@ export function SettingsSectionNav({ current, onSelect }: SettingsSectionNavProp
     const section = takeSectionAnnouncement();
     if (section !== null) setAnnounced(section);
     flushSettingsFocus();
-  }, []);
+  }, [current]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = target(event.key, current, narrow);
@@ -119,9 +120,9 @@ export function SettingsSectionNav({ current, onSelect }: SettingsSectionNavProp
         })}
       </div>
       <p role="status" className="sr-only">
-        {announced === null
-          ? ""
-          : t("settings.switched", { section: t(`settings.sections.${announced}`) })}
+        {announced === current
+          ? t("settings.switched", { section: t(`settings.sections.${announced}`) })
+          : ""}
       </p>
     </>
   );

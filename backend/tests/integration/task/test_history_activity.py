@@ -35,6 +35,7 @@ from tests.support.history_reading import (
     tell,
     timeline,
 )
+from tests.support.random_text import without_random
 
 pytestmark = pytest.mark.integration
 
@@ -234,7 +235,7 @@ async def test_nobody_else_gets_a_total(account_db: AsyncSession) -> None:
     for person in (case.author, other, scene.arbiter, settled, scene.leader):
         page = await activity(account_db, person, [slot], case.standings, task_id=scene.task_id)
         assert not fields_of(page[slot]) & TIME_FIELDS
-        text = shown(page)
+        text = without_random(shown(page))
         assert [word for word in ("145", "total", "lead_time") if word in text] == []
 
 

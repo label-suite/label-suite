@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { LabelTreeField } from "@/api/generated/label-suite.schemas";
+import { readTree, type TreeNode } from "@/components/answer-controls/answer-settings";
+import { paletteColor } from "@/components/answer-controls/entity-palette";
 
-import { paletteColor } from "../entity-palette";
 import {
   countNodes,
   newLeaf,
   nextNodeId,
-  readTree,
   treeMessage,
   type TreeMessage,
-  type TreeNode,
 } from "./taxonomy-tree-model";
 import { ADD_ROOT, keyOf, visiblePaths } from "./taxonomy-tree-nav";
 

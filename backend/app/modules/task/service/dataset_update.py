@@ -325,6 +325,7 @@ class TaskDatasetUpdateService:
             dataset_record_count=count,
             field_order=order,
             config_file_name=change.stored.config_file_name,
+            prefill_fields=change.stored.prefill_fields,
         )
         resets = plan_resets(
             change.stored, selection_of(fields), self._options, self._catalog, count

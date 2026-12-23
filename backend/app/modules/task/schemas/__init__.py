@@ -17,11 +17,16 @@ from app.modules.task.schemas.annotation_list import (
     AnnotationTaskOptionData,
     AnnotationWorkStatsData,
 )
+from app.modules.task.schemas.annotation_prefills import (
+    AnnotationWorkspacePrefillData,
+)
 from app.modules.task.schemas.annotation_workspace import (
     AnnotationWorkspaceCurrentItemData,
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
     AnnotationWorkspaceItemData,
+    AnnotationWorkspaceOutputTypeData,
+    AnnotationWorkspaceSettingData,
     ItemFieldData,
     ItemFieldFormat,
     ItemFieldRole,
@@ -228,6 +233,9 @@ __all__ = [
     "AnnotationWorkspaceData",
     "AnnotationWorkspaceItemContentData",
     "AnnotationWorkspaceItemData",
+    "AnnotationWorkspaceOutputTypeData",
+    "AnnotationWorkspacePrefillData",
+    "AnnotationWorkspaceSettingData",
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",

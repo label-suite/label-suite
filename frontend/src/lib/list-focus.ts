@@ -1,13 +1,14 @@
 /**
  * Where focus goes after an action on a list (annotation-list-shell ui-design
- * §狀態管理, §響應式與 a11y). Changing the address takes the page down for a
- * moment and puts it up again, so the answer to "who gets focus" cannot live in
- * a component; it lives here, in memory only, and is handed over once.
+ * §狀態管理, §響應式與 a11y). The part that takes the focus is often not the one
+ * that was acted on, and picking another task puts up a new page, so the answer
+ * to "who gets focus" cannot live in a component; it lives here, in memory only,
+ * and is handed over once.
  *
  * A request belongs to the ADDRESS its action leads to, and the action names it
  * when it is taken (`to`, the exact path and query; an action that leaves the
- * address as it is says `stay`). The request survives the short unmount, is
- * served by the first mount under that address only, and is dropped as soon as
+ * address as it is says `stay`). The request waits for the rows of that
+ * address, on the page that stays or on a new one, and is dropped as soon as
  * the list is shown under any other address than the one it was made at or the
  * one it waits for. It is also dropped when the window has lost the focus.
  */
@@ -173,7 +174,7 @@ export interface RestoreListFocusOptions {
  * targets calls this with the targets it accepts: a request is taken, and
  * deleted, only by a part that accepts it, so another part never throws a
  * request away. A list that is on screen reacts to a new request at once; one
- * that mounts later (the page goes down and up when the address changes) takes
+ * that mounts later (the page of another task) takes
  * the request then, if it is shown under the address the action led to. While
  * `ready` is false the request waits, so the rows of the page being left are
  * never what it finds; once ready, a target that is not on screen is dropped.

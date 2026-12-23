@@ -4,8 +4,8 @@
  * messages and the settings editor's error line both use it.
  */
 import type { TaskDimensionKeys, TaskOutputSettings } from "@/api/generated/label-suite.schemas";
+import { rangeText } from "@/components/answer-controls/dimension-range";
 
-import { rangeText } from "./dimension-range";
 import type { SettingsPath } from "./validate-label-config";
 
 /** What a dimension's sentences name. */

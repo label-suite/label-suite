@@ -9,6 +9,7 @@ import { arriveAt, findSameTab, openOrSwitch, type Arrival, type OpenOutcome } f
 import {
   displayFor,
   findTab,
+  taskIdFor,
   withActive,
   withFresh,
   type ModelContext,
@@ -171,4 +172,59 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
     return { action: "redirect", state, navigateTo: active.url, notice: null };
   }
   return fromOpen(openOrSwitch(state, arrival, context, options), true);
+}
+
+/** What {@link pageStays} reads. */
+export interface PageStaysInput {
+  /** The tabs, which may not have taken the new location yet. */
+  state: WorkspaceTabsState;
+  /** The location now, with its declaration and params. */
+  arrival: Arrival;
+  /**
+   * The tab the page on screen belongs to since the last judgement; null
+   * while the tab layer still has to navigate itself.
+   */
+  pageTabId: string | null;
+  /** The location was reached by a plain click on a sidebar link. */
+  sidebarLink: boolean;
+  /** How the location was reached. */
+  navigationType: NavigationKind;
+}
+
+/**
+ * Whether the page may be drawn at this location, judged or not
+ * (list-page-stays-mounted system-design §一條規則). At the active tab's own
+ * address it always may. At another one it stays only when reconcileLocation
+ * is sure to do no more than rewrite the tab the page belongs to: the same
+ * tab, path and task, no other tab open at that view state, no sidebar link,
+ * and no blocked screen, which has to be checked anew. The task is read from
+ * both addresses; a route parameter is the same on the same path. A page told
+ * apart by named params stays by its own identity instead of path and task
+ * (workspace-tab-content design D1), and keeps its blocked screen while it
+ * replaces its own address: refused at the next item, it goes back to the one
+ * it came from, which is not a person asking again.
+ */
+export function pageStays({
+  state,
+  arrival,
+  pageTabId,
+  sidebarLink,
+  navigationType,
+}: PageStaysInput): boolean {
+  const { url, declaration, params } = arrival;
+  const active = findTab(state, state.activeId);
+  if (active === undefined) return false;
+  if (active.url === url) return true;
+  if (pageTabId !== active.id || sidebarLink) return false;
+  const blocked = state.blockedIds.includes(active.id);
+  if (typeof declaration.identity !== "string") {
+    const asked = blocked && navigationType !== "REPLACE";
+    return !asked && isSameParamsTab(active, declaration, url);
+  }
+  return (
+    !blocked &&
+    pathOf(url) === pathOf(active.url) &&
+    taskIdFor(declaration, params, url) === taskIdFor(declaration, params, active.url) &&
+    findSameTab(state, displayFor(declaration, url), url, active.id) === undefined
+  );
 }

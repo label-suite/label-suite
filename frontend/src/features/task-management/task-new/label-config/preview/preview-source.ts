@@ -8,38 +8,29 @@
  */
 import type { TFunction } from "i18next";
 
-import { paintColor } from "../entity-palette";
+import {
+  labelSettings,
+  relationTypeSettings,
+  snapSetting,
+} from "@/components/answer-controls/answer-settings";
+import type {
+  SourceItem,
+  SourceItemName,
+  SourceText,
+} from "@/components/answer-controls/source-text";
+
 import {
   inputBlocks,
   type PreviewBlock,
   type PreviewContent,
   type PreviewRecord,
 } from "../preview-text";
-import type { SpanRange } from "../span-rules";
-import { positionToIndex } from "../text-positions";
 import type { OutputPreviewProps } from "./output-preview-props";
 
-/** One input text's place and name. */
-export interface PreviewItemName {
-  /** Which input column's text it is, from 0; null for a single item's one text. */
-  segment: number | null;
-  /** Its name, shown above it and beside its positions; null for a single item. */
-  name: string | null;
-}
-
 /** One input text as a preview block. */
-export interface PreviewItem extends PreviewItemName {
+export interface PreviewItem extends SourceItemName {
   /** What the block shows. */
   content: PreviewContent;
-}
-
-/** What a span preview marks up. */
-export type SourceText = { kind: "text"; text: string } | { kind: "omitted" };
-
-/** One input text to mark up. */
-export interface SourceItem extends PreviewItemName {
-  /** Its text, or that it could not be brought back. */
-  source: SourceText;
 }
 
 /** What the input texts are read from. */
@@ -108,37 +99,6 @@ export function sourceItems(
   }));
 }
 
-/** The characters of `range` in its own text; empty when that text was omitted. */
-export function textAt(items: readonly SourceItem[], range: SpanRange): string {
-  const text = textOf(items, range.segment);
-  return text.slice(positionToIndex(text, range.start), positionToIndex(text, range.end));
-}
-
-/** The name of `segment`'s text; null for a single item. */
-export function nameOf(items: readonly PreviewItemName[], segment: number | null): string | null {
-  return items.find((item) => item.segment === segment)?.name ?? null;
-}
-
-/** The whole text of `segment`; empty when it was omitted. */
-export function textOf(items: readonly SourceItem[], segment: number | null): string {
-  const source = items.find((item) => item.segment === segment)?.source;
-  return source?.kind === "text" ? source.text : "";
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** A label list setting's names and stored colours, in order; malformed rows are skipped. */
-export function labelsOf(value: unknown): { name: string; color: string | null }[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item: unknown) =>
-    isRecord(item) && typeof item.name === "string" && item.name.trim() !== ""
-      ? [{ name: item.name, color: typeof item.color === "string" ? item.color : null }]
-      : [],
-  );
-}
-
 /** The label-list and choice keys a span preview reads, from the declaration. */
 export function spanFieldKeys(props: OutputPreviewProps): { labels: string; snap: string | null } {
   const fields = props.type.declaration.fields;
@@ -148,26 +108,17 @@ export function spanFieldKeys(props: OutputPreviewProps): { labels: string; snap
   };
 }
 
-/** The colour to paint for a label of `labels`; the border colour for an unknown one. */
-export function colorFor(
-  labels: readonly { name: string; color: string | null }[],
-  name: string,
-): string {
-  const found = labels.find((entry) => entry.name === name);
-  return paintColor(found === undefined ? null : found.color);
-}
-
 /** The preview's snapping setting; `character` when it has none. */
-export function snapUnitOf(props: OutputPreviewProps): string {
-  const { snap } = spanFieldKeys(props);
-  const value = snap === null ? undefined : props.type.settings[snap];
-  return typeof value === "string" ? value : "character";
+export function snapUnitOf({ type }: OutputPreviewProps): string {
+  return snapSetting(type.declaration.fields, type.settings);
 }
 
 /** The value of the declaration's first label field (list or tree roots). */
-export function labelOptions(props: OutputPreviewProps) {
-  const key = props.type.declaration.fields.find(
-    (field) => field.kind === "label_list" || field.kind === "label_tree",
-  )?.key;
-  return labelsOf(key === undefined ? undefined : props.type.settings[key]);
+export function labelOptions({ type }: OutputPreviewProps) {
+  return labelSettings(type.declaration.fields, type.settings);
+}
+
+/** The semantic types: the declaration's tag list field. */
+export function relationTypesOf({ type }: OutputPreviewProps): string[] {
+  return relationTypeSettings(type.declaration.fields, type.settings);
 }

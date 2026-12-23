@@ -94,7 +94,8 @@ async def test_a_question_has_its_inputs_and_references_in_full(
         "label": "CANARY-label",
         "source": "CANARY-source",
     }
-    mine = await _with_items(client, account_db, [record] * 2, QUESTION, public=list(record))
+    records = [{**record, "label": None}, record]
+    mine = await _with_items(client, account_db, records, QUESTION, public=list(record))
     item = mine.task.items[1]
 
     response = await mine.ask(f"{QUEUE}/{item}")
@@ -110,6 +111,7 @@ async def test_a_question_has_its_inputs_and_references_in_full(
                 "text": '{\n  "city": "臺北",\n  "tags": [\n    "a"\n  ]\n}',
             },
         ],
+        "prefills": [],
     }
     assert response.headers["Cache-Control"] == "private, no-store"
     assert "Accept-Language" not in response.headers.get("Vary", "")
@@ -139,7 +141,7 @@ async def test_what_is_marked_is_not_read_told_or_logged(
     mine = await _with_items(
         client,
         account_db,
-        [{"talk": talk, **marked} for talk in talks],
+        [{"talk": talk, **marked, "CANARY-label": talk and "CANARY-1"} for talk in talks],
         {
             "field_role_map": {"talk": "input", "CANARY-label": "output"},
             "thread_field_map": THREAD,

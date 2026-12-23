@@ -5,13 +5,14 @@
  * the page of the member list, review assignment and whether invitations can
  * be sent. A page change keeps the last page until the new one answers. A
  * lost permission (`403 PERMISSION_DENIED`, `404 NOT_FOUND`) is the page's;
- * any other failure is this tab's own. Once the total is known, a page past
+ * any other failure is this tab's own, a `401` with a good sign-in too: the
+ * page would read everything again, over and over. Once the total is known, a page past
  * the last one is replaced away (S71).
  */
 import { keepPreviousData } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { classifyRejection, isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import { useGetTaskMemberOverview } from "@/api/generated/label-suite";
 import type { TaskMemberOverviewData } from "@/api/generated/label-suite.schemas";
 
@@ -32,7 +33,7 @@ export interface MemberListRead {
 
 /** True when `error` means the caller can no longer see the task or this tab. */
 export function lostAccess(error: unknown): boolean {
-  return isAccessLoss(error) || classifyRejection(error) === "notFound";
+  return classifyRejection(error) !== "other";
 }
 
 /** Reads the member overview of `taskId` for the page in `pages`. */

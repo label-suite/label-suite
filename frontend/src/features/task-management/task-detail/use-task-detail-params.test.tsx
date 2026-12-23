@@ -163,6 +163,20 @@ describe("useTaskDetailParams", () => {
     expect(view.onReviewerRedirect).toHaveBeenCalledOnce();
   });
 
+  it("再次到達成員管理時再通知: one notice for each arrival, on the same page", () => {
+    const url = `${DETAIL}?task_id=T&tab=member-management`;
+    const view = renderAt(url, REVIEWER);
+    expect(view.onReviewerRedirect).toHaveBeenCalledOnce();
+
+    act(() => {
+      view.result.current.selectTab("member-management");
+    });
+
+    expect(view.location()).toBe(`${DETAIL}?task_id=T`);
+    expect(view.result.current.tab).toBe("overview");
+    expect(view.onReviewerRedirect).toHaveBeenCalledTimes(2);
+  });
+
   it("審核員的網址給專案負責人看得到", () => {
     const url = `${DETAIL}?task_id=T&tab=member-management&mm_page=2`;
     const view = renderAt(url, LEADER);

@@ -34,6 +34,7 @@ from tests.support.history_reading import (
     tell,
     timeline,
 )
+from tests.support.random_text import without_random
 
 pytestmark = pytest.mark.integration
 
@@ -142,7 +143,8 @@ async def test_nothing_tells_him_about_time(account_db: AsyncSession, stage: str
     assert len(rows) == 3
     text = shown(rows)
     assert not TIME_FIELDS & fields_of(rows[0])
-    assert [w for w in ("4321", started.isoformat(), "lead_time", "timing") if w in text] == []
+    assert [w for w in (started.isoformat(), "lead_time", "timing") if w in text] == []
+    assert "4321" not in without_random(text)
 
 
 @by_stage

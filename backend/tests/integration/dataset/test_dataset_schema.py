@@ -111,6 +111,7 @@ COLUMNS: dict[str, dict[str, bool]] = {
         "reviewed_at": False,
         "missing_answer_count": False,
         "missing_answer_rows": False,
+        "public_column_facts": True,
         "created_at": False,
     },
     "dataset_item": {
