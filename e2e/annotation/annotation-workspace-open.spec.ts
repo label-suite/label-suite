@@ -33,6 +33,7 @@ import {
   readWorkspace,
   readableTask,
   sampleColumn,
+  sampleInAddress,
   sampleRows,
   workspaceAddress,
 } from "../shared/annotation-workspace-page.ts";
@@ -159,6 +160,29 @@ test("[04-02-S04] 沒帶那一筆就不給進: the task's list, and no question 
   expect(seen.filter(({ path }) => path.includes("annotation-workspace"))).toEqual([]);
 });
 
+test("標記階段缺值回退成試標: without a stage, or with an empty one, the trial round is shown and the address says so", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await readableTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const own = await readOwnItems(person.page, { taskId: task.id });
+  const asked = own[1]!;
+  const address = workspaceAddress({ taskId: task.id }, asked.datasetItemId);
+
+  for (const stage of ["", "&run_type="]) {
+    const before = await person.page.evaluate(() => window.history.length);
+    await person.page.goto(address.replace("&run_type=dry_run", stage));
+
+    await expectPlace(person.page, 2, 10);
+    await expect(crumb(person.page, 1)).toHaveText(`${task.name}（試標）`);
+    await expect(questionText(person.page)).toHaveText(asked.summary!);
+    expect(new URL(person.page.url()).searchParams.get("run_type")).toBe("dry_run");
+    expect(sampleInAddress(person.page)).toBe(asked.datasetItemId);
+    expect(await person.page.evaluate(() => window.history.length)).toBe(before + 1);
+  }
+});
+
 test("[04-02-S08] 筆數仍按回合顯示: in the second round four of ten are hers, and nothing says ten or two hundred", async ({
   browser,
   page,
@@ -181,7 +205,11 @@ test("[04-02-S08] 筆數仍按回合顯示: in the second round four of ten are 
 
   await openWorkspace(person.page, workspaceAddress({ taskId: task.id }, all[6]!.datasetItemId));
 
-  await expect(sampleColumn(person.page).getByTestId("ws-sample-count")).toHaveText("4 筆");
+  const column = sampleColumn(person.page);
+  await expect(column.getByTestId("ws-sample-count")).toHaveText("4 筆");
+  // 左欄標題不帶回合: the second round is named in the breadcrumb's task alone.
+  await expect(column.getByRole("heading")).toHaveText("標記清單");
+  await expect(column).not.toContainText(/試標|回合|R2/);
   await expect(sampleRows(person.page)).toHaveCount(4);
   await expectPlace(person.page, 1, 4);
   // Her sentences have numbers of their own, so only the words around them are read.
