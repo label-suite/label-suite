@@ -3,7 +3,7 @@
  * published and sent back to draft, through the API with the project leader's
  * session, from a dataset the application's own import made (`addDataset`). Only
  * what nothing can do yet is written into the database by shared/task_db.py:
- * submitting and excluding work, ending a round with its IAA status (until #781),
+ * submitting, reassigning and excluding work, ending a round with its IAA status (until #781),
  * and a pool the settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
@@ -227,6 +227,31 @@ export function submitWork(taskId: string, count: number, options: WorkOptions =
 /** Excludes every slot nobody submitted of the run the task is on now. */
 export function excludeWork(taskId: string): void {
   runHelper(["exclude-work", "--task", taskId]);
+}
+
+/**
+ * Takes named items `from` holds and has not submitted away from her: they go to `to`, or
+ * back to the pool without one. No page reassigns a single item yet.
+ */
+export function moveItems(
+  taskId: string,
+  from: TestAccount,
+  itemIds: readonly string[],
+  to?: TestAccount,
+): void {
+  runHelper([
+    ...["move-items", "--task", taskId, "--member", from.email],
+    ...itemIds.flatMap((id) => ["--item", id]),
+    ...(to === undefined ? [] : ["--to", to.email]),
+  ]);
+}
+
+/** Excludes named items `from` holds and has not submitted; the others keep theirs. */
+export function excludeItems(taskId: string, from: TestAccount, itemIds: readonly string[]): void {
+  runHelper([
+    ...["exclude-items", "--task", taskId, "--member", from.email],
+    ...itemIds.flatMap((id) => ["--item", id]),
+  ]);
 }
 
 /**
