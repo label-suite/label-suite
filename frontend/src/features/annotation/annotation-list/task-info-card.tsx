@@ -68,7 +68,7 @@ function QuickEntry({
         size="md"
         className={TASK_ACTION_WIDTH}
         onClick={() => {
-          // Changing the address mounts the page again; focus is asked back to this button.
+          // Once the page shows the address this leads to, the focus comes back to this button.
           request(QUICK_REVIEW_TARGET, { to: where.withNotice() });
           quickReview();
         }}

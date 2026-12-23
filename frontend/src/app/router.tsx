@@ -178,6 +178,8 @@ const TASK_DETAIL_PATH = "/task-management/task-detail";
 /**
  * The annotation list (annotation-list-shell ui-design §頁面與路由): no chip, no
  * task name in the tab, one tab per full view state, and no unsaved work.
+ * Its task is declared so that picking another one starts the page anew
+ * (list-page-stays-mounted system-design §一條規則).
  */
 function annotationListRoute(): RouteObject {
   return {
@@ -188,6 +190,7 @@ function annotationListRoute(): RouteObject {
       workspaceTab: {
         kind: "annotationList",
         title: "workspaceTabs.pageName.annotationList",
+        taskIdParam: { query: "task_id" },
         iconNavKey: "annotation",
         identity: "viewState",
         reportsUnsaved: false,

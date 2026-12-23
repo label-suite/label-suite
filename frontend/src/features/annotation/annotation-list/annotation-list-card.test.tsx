@@ -5,7 +5,6 @@
  * reading. The area is given; folding the reads into it is 8.4's business.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -285,7 +284,7 @@ describe("審核員的清單", () => {
   });
 });
 
-describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () => {
+describe("換頁後的焦點，頁面在網址變動時留著", () => {
   /** The card with its page in the address, as the page has it. */
   function PagedCard() {
     const [search] = useSearchParams();
@@ -307,25 +306,10 @@ describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () =
     );
   }
 
-  /** Takes the page down for a moment and puts it up again whenever the address changes, as the tabs do. */
-  function Tabs() {
-    const { search } = useLocation();
-    return <Remounted key={search} />;
-  }
-  function Remounted() {
-    const [up, setUp] = useState(false);
-    useEffect(() => {
-      queueMicrotask(() => {
-        setUp(true);
-      });
-    }, []);
-    return up ? <PagedCard /> : null;
-  }
-
-  it("keeps focus on the current page's button up to the disabled edge, and back again, through each unmount", async () => {
+  it("keeps focus on the current page's button up to the disabled edge, and back again", async () => {
     render(
       <MemoryRouter>
-        <Tabs />
+        <PagedCard />
       </MemoryRouter>,
     );
     const user = userEvent.setup();

@@ -13,7 +13,7 @@
  * - Every read follows the session it started under (guarded-read).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -35,6 +35,7 @@ import {
   type AnnotationRole,
   type TaskAddress,
 } from "@/lib/annotation-address";
+import { useKeepsOldRows } from "@/lib/use-keeps-old-rows";
 import { toApiRange } from "@/lib/use-page-params";
 
 import { guardedRead } from "../guarded-read";
@@ -107,6 +108,7 @@ interface Read<Data> {
 /** The list's area: the rows, or why there are none. */
 function areaOf(
   items: Read<{ data: AnnotationItemDataPage }>,
+  keepsOldRows: boolean,
   task: AnnotationTaskData,
   address: TaskAddress,
   retry: () => void,
@@ -116,7 +118,8 @@ function areaOf(
     if (failureOf(items.error) === "pending") return { kind: "skeleton" };
     return { kind: "error", retry, retrying: items.isFetching };
   }
-  if (page === undefined) return { kind: "skeleton" };
+  // An empty answer of earlier conditions says nothing about these ones.
+  if (page === undefined || !keepsOldRows) return { kind: "skeleton" };
   const overflow = page.items.length === 0 && page.total > 0;
   if (overflow) return { kind: "skeleton" };
   if (page.total === 0) {
@@ -145,6 +148,27 @@ function runTypeOf(key: readonly unknown[]): unknown {
 /** Two list reads are of the same list when the task and role (the url) and the stage are the same. */
 function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a[0] === b[0] && runTypeOf(a) === runTypeOf(b);
+}
+
+/** {@link useKeepsOldRows} for the list's read. */
+function useKeepsOldItems(items: Read<{ data: AnnotationItemDataPage }>): boolean {
+  const { isPlaceholderData, isError, data } = items;
+  return useKeepsOldRows({ isPlaceholderData, isError, rowCount: data?.data.items.length ?? 0 });
+}
+
+/** Takes the status and the search off the address, in one write. */
+function useClearFilters(update: AnnotationListParams["page"]["update"]): () => void {
+  return useCallback(() => {
+    update(
+      (search) => {
+        const next = new URLSearchParams(search);
+        next.delete("status");
+        next.delete("q");
+        return next;
+      },
+      { page: 1 },
+    );
+  }, [update]);
 }
 
 /** Reads the annotation list for the address and folds the reads into one screen. */
@@ -215,23 +239,9 @@ export function useAnnotationList(): AnnotationListModel {
     if (overflow) setPage(1);
   }, [overflow, setPage]);
 
-  const { update } = params.page;
-  const clearFilters = useMemo(
-    () => () => {
-      update(
-        (search) => {
-          const next = new URLSearchParams(search);
-          next.delete("status");
-          next.delete("q");
-          return next;
-        },
-        { page: 1 },
-      );
-    },
-    [update],
-  );
-
-  return foldAnnotationList({ params, task, taskQuery, itemsQuery, clearFilters });
+  const clearFilters = useClearFilters(params.page.update);
+  const keepsOldRows = useKeepsOldItems(itemsQuery);
+  return foldAnnotationList({ params, task, taskQuery, itemsQuery, keepsOldRows, clearFilters });
 }
 
 /** What {@link foldAnnotationList} folds. */
@@ -240,6 +250,8 @@ interface Folded {
   task: TaskAddress | null;
   taskQuery: Read<{ data: AnnotationTaskData }>;
   itemsQuery: Read<{ data: AnnotationItemDataPage }>;
+  /** The rows of earlier conditions may stay while the new ones are read. */
+  keepsOldRows: boolean;
   clearFilters: () => void;
 }
 
@@ -249,6 +261,7 @@ function foldAnnotationList({
   task,
   taskQuery,
   itemsQuery,
+  keepsOldRows,
   clearFilters,
 }: Folded): AnnotationListModel {
   const { address } = params;
@@ -280,7 +293,7 @@ function foldAnnotationList({
   if (taskQuery.data === undefined) {
     return { ...base, screen: { kind: "loading", address: task }, settled: false };
   }
-  const area = areaOf(itemsQuery, taskQuery.data.data, task, () => {
+  const area = areaOf(itemsQuery, keepsOldRows, taskQuery.data.data, task, () => {
     void itemsQuery.refetch();
   });
   return {

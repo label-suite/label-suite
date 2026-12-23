@@ -427,6 +427,67 @@ describe("useTaskListParams while typed text waits for the pause", () => {
     expect(view.location()).toBe(`${LIST}?keyword=${"a".repeat(200)}&page=2`);
   });
 
+  it("停頓之後接著打不掉字: a letter typed while the applied keyword reaches the URL stays", () => {
+    const view = typedAt("?status=draft&page=2", "ab");
+    const { setText } = view.result.current;
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+      setText("abc");
+    });
+    expect(view.location()).toBe(`${LIST}?status=draft&keyword=ab`);
+    expect(view.result.current.text).toBe("abc");
+
+    act(() => {
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+    });
+    expect(view.location()).toBe(`${LIST}?status=draft&keyword=abc`);
+    expect(view.result.current.text).toBe("abc");
+  });
+
+  it.each<[string, (view: ReturnType<typeof typedAt>) => void]>([
+    [
+      "a filter",
+      (view) => {
+        view.result.current.setStatus("draft");
+      },
+    ],
+    [
+      "a page",
+      (view) => {
+        view.result.current.setPage(2);
+      },
+    ],
+    [
+      "a page size",
+      (view) => {
+        view.result.current.setLimit(50);
+      },
+    ],
+  ])("keeps a letter typed right after %s took the waiting text along", (_name, change) => {
+    const view = typedAt("", "ab");
+    const { setText } = view.result.current;
+
+    act(() => {
+      change(view);
+      setText("abc");
+    });
+    expect(view.location()).toContain("keyword=ab");
+    expect(view.result.current.text).toBe("abc");
+  });
+
+  it("keeps a letter typed right after the filters were cleared", () => {
+    const view = typedAt("?keyword=old&status=draft", "old");
+    const { setText } = view.result.current;
+
+    act(() => {
+      view.result.current.clearFilters();
+      setText("n");
+    });
+    expect(view.location()).toBe(LIST);
+    expect(view.result.current.text).toBe("n");
+  });
+
   it("corrects an overflow with the applied keyword, in its place, not the waiting text", () => {
     const view = typedAt("?keyword=old&status=draft&page=9", "new");
 

@@ -35,6 +35,7 @@ const store = vi.hoisted(() => {
       };
     },
     prune: vi.fn<(ids: readonly string[]) => void>(),
+    discard: vi.fn<(key: string) => void>(),
   };
 });
 
@@ -43,6 +44,13 @@ vi.mock("@/features/task-management", async (importOriginal) => ({
   hasUnsavedWork: () => store.isDirty(),
   subscribeUnsavedWork: store.subscribe,
   pruneUnsavedWork: store.prune,
+}));
+
+// The leave question itself is the real one, over the same stand-in.
+vi.mock("@/features/task-management/task-detail/unsaved-work", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasUnsavedWork: () => store.isDirty(),
+  discardUnsavedWork: store.discard,
 }));
 
 function tab(id: string): WorkspaceTab {
@@ -83,6 +91,7 @@ beforeEach(() => {
   });
   store.setDirty(false);
   store.prune.mockClear();
+  store.discard.mockClear();
 });
 
 afterEach(() => {
@@ -125,5 +134,47 @@ describe("useTaskDetailUnsaved", () => {
     });
     expect(store.prune).toHaveBeenLastCalledWith(["tab-a"]);
     expect(store.prune).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("任務詳情的離開確認開著時按上一頁", () => {
+  /** Moves the active tab to `url`, as the shell does once the address has changed. */
+  function arrive(url: string): void {
+    const { state } = getWorkspaceTabsSnapshot();
+    commitWorkspaceTabs({
+      ...state,
+      tabs: state.tabs.map((each) => (each.id === "tab-a" ? { ...each, url } : each)),
+    });
+  }
+
+  it("takes the question away as 「取消」 would: the edit stays, that close is off", async () => {
+    const view = renderHook(() => useTaskDetailUnsaved("tab-a\u0000T"));
+    act(() => {
+      store.setDirty(true);
+    });
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = unsavedConfirmFor("tab-a")?.();
+    });
+    expect(view.result.current.dialog.open).toBe(true);
+
+    act(() => {
+      arrive("/task-management/task-detail?task_id=tab-a&tab=overview");
+    });
+
+    expect(view.result.current.dialog.open).toBe(false);
+    await expect(answer).resolves.toBe(false);
+    expect(store.discard).not.toHaveBeenCalled();
+    expect(unsavedOf("tab-a")).toBe(true);
+
+    // Closing again asks again.
+    act(() => {
+      answer = unsavedConfirmFor("tab-a")?.();
+    });
+    expect(view.result.current.dialog.open).toBe(true);
+    act(() => {
+      view.result.current.dialog.onKeepEditing();
+    });
+    await expect(answer).resolves.toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getGetTaskSettingsDetailQueryOptions } from "@/api/generated/label-suite";
@@ -7,6 +7,7 @@ import type { TaskMemberData, TaskMemberPageData } from "@/api/generated/label-s
 import { ListPagination } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 import type { ToastNotice } from "@/components/ui/toast";
+import type { PageParams } from "@/lib/use-page-params";
 
 import { MemberActionDialog } from "./member-action-dialog";
 import {
@@ -145,15 +146,30 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: Report) {
  * 「停用」 and 「移除」 first check the impact (the button loading, no dialog
  * until it answers), then ask. After a confirmed action focus goes to the
  * row's other button, or to the list's title when the row went away; after
- * 「取消」 it goes back to the button that asked.
+ * 「取消」 it goes back to the button that asked. A check still out when the
+ * list changes its page is dropped: nobody would see whose dialog opens. A
+ * refusal it answers with is told all the same, and an open dialog stays.
  */
-function useMemberRowFlow(props: FlowProps, headingId: string) {
+function useMemberRowFlow(props: FlowProps, { page, limit }: PageParams, headingId: string) {
   const report = useMemberReport(props);
   const question = useImpactQuestion(props, report);
   const [pending, setPending] = useState<Pending>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [confirming, setConfirming] = useState(false);
   const focusAfter = useRef<string | null>(null);
+  const checking = useRef<Pending>(null);
+
+  /** Ends `mine` alone: another row may have begun to wait since. */
+  const endPending = (mine: Pending) => {
+    setPending((current) => (current === mine ? null : current));
+  };
+
+  useEffect(() => {
+    const dropped = checking.current;
+    if (dropped === null) return;
+    checking.current = null;
+    setPending((current) => (current === dropped ? null : current));
+  }, [page, limit]);
 
   const ask = async (
     row: TaskMemberData,
@@ -161,16 +177,21 @@ function useMemberRowFlow(props: FlowProps, headingId: string) {
     button: "remove" | "toggle",
   ) => {
     const ids = memberRowIds(row.id);
-    setPending({ rowId: row.id, button });
+    const mine = { rowId: row.id, button };
+    checking.current = mine;
+    setPending(mine);
     const next = await question(row, action, button === "remove" ? ids.remove : ids.toggle);
-    setPending(null);
+    if (checking.current !== mine) return;
+    checking.current = null;
+    endPending(mine);
     setDialog(next);
   };
 
   const enable = async (row: TaskMemberData) => {
-    setPending({ rowId: row.id, button: "toggle" });
+    const mine = { rowId: row.id, button: "toggle" } as const;
+    setPending(mine);
     const result = await props.actions.setStatus(row.id, "active");
-    setPending(null);
+    endPending(mine);
     report(result, row);
   };
 
@@ -228,7 +249,7 @@ export function MemberListPanel(props: MemberListPanelProps) {
   const { members, paging, pages, canManageMembers } = props;
   const { t } = useTranslation("taskDetail");
   const titleId = useId();
-  const flow = useMemberRowFlow(props, titleId);
+  const flow = useMemberRowFlow(props, pages.params, titleId);
 
   return (
     <Card
