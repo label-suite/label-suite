@@ -12672,7 +12672,7 @@ function interpolate(template, payload) {
     return Object.assign({}, sample, { annotations: others.concat(own), ownPending: pending });
   }
 
-  /* 畫面拿到的樣本：還沒送出的那幾筆拿掉其他人的答案、審核歷程與裁定。篩選、數字與匯出照用完整的那一份（第 39 條）。 */
+  /* 畫面拿到的樣本：還沒送出的那幾筆拿掉其他人的答案、審核歷程與裁定，篩選也用這一份；數字與匯出照用完整的那一份（第 39 條）。 */
   function hideOthersAnswers(sample) {
     if (!sample.ownPending) return sample;
     return Object.assign({}, sample, {
@@ -13189,7 +13189,7 @@ function interpolate(template, payload) {
      instead (`rounds`), so the stage select does not narrow it a second time. */
   function getArFilteredSamples(conditions) {
     var c = conditions || buildArConditionsFromState();
-    return getAnnotationResultsData().filter(function(sample) {
+    return (conditions ? getAnnotationResultsData() : getAnnotationResultsData().map(hideOthersAnswers)).filter(function(sample) {
       if (c.rounds ? c.rounds.indexOf(getSampleRoundId(sample)) === -1
         : c.runStage !== 'all' && sample.stage !== c.runStage) return false;
       if (c.submissionStatus !== 'all' && sample.status !== c.submissionStatus) return false;
@@ -13215,7 +13215,7 @@ function interpolate(template, payload) {
   function getArReviewers() {
     var seen = {};
     var list = [];
-    getAnnotationResultsData().forEach(function(sample) {
+    getAnnotationResultsData().map(hideOthersAnswers).forEach(function(sample) {
       sample.annotations.forEach(function(a) {
         (a.reviews || []).forEach(function(review) {
           if (!seen[review.reviewer]) { seen[review.reviewer] = true; list.push(review.reviewer); }
