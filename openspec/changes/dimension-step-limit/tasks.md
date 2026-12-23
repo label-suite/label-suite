@@ -6,26 +6,33 @@
 
 ## 順序與誰能同時做
 
-一個 worktree，至多一個後端、一個前端的實作者。各自只提交自己的檔案，用 `git add <路徑>`，不用 `git add -A`、不用 `git stash`。
+一個資料夾，一個後端、一個前端的實作者同時做。各自只提交自己的檔案，用 `git add <路徑>`，不用 `git add -A`、不用 `git stash`。同一時間只有一個人提交。
 
-| 群組               | 角色 | 要等                                    | 可以同時的 |
-| :----------------- | :--- | :-------------------------------------- | :--------- |
-| 1 併入與核對       | 後端 | #1200 合併並封存，#1320 合併            | 無         |
-| 2 位置以字元計     | 前端 | 1                                       | 3、4       |
-| 3 間距的規則，後端 | 後端 | 1                                       | 2          |
-| 4 固定開啟，後端   | 後端 | 3；4.4 要等 5.1 提交；4.5 要等 6.1 提交 | 2、5       |
-| 5 間距的規則，前端 | 前端 | 2；5.1 要等 3.1                         | 4          |
-| 6 固定開啟，前端   | 前端 | 5；6.1 要等 4.4                         | 無         |
-| 7 缺值整欄不預填   | 前端 | 6；7.1 要等 4.5                         | 無         |
-| 8 E2E              | 前端 | 7                                       | 無         |
-| 9 畫面比對         | 前端 | 8                                       | 無         |
-| 10 整體檢查        | 兩者 | 9                                       | 無         |
+#1200 的程式與 #1320 的規格都已在本分支，所以 #1200 一合併進 `main`，兩個人就能同時開始。照這張表一輪一輪做；同一列的兩格可以同時做。
 
-有三處要一起提交，因為中間的狀態另一端是紅的：
+| 輪  | 後端                                     | 前端                                     | 這一輪結束時               |
+| :-- | :--------------------------------------- | :--------------------------------------- | :------------------------- |
+| 1   | 1.1、1.2                                 | 2.1（新檔案，不必等 1.1）                | 各自提交；1.1 的合併先提交 |
+| 2   | 3.1                                      | 5.1（等 3.1 的案例寫好）                 | **3.1 與 5.1 一起提交**    |
+| 3   | 3.2、4.1、4.2、4.3                       | 2.2、2.3；做完第 2 組就能給 #778         | 各自提交                   |
+| 4   | 4.4                                      | 6.1（等 4.4 的 client）                  | **4.4 與 6.1 一起提交**    |
+| 5   | 4.5                                      | 7.1（等 4.5 的 client 與案例）           | **4.5 與 7.1 一起提交**    |
+| 6   | 10.1 的後端兩輪先跑一次，修發現的問題    | 5.2 到 5.5、6.2 到 6.4、7.2、7.3，照順序 | 各組提交                   |
+| 7   | 沒有；停在通過檢查的狀態，E2E 會跑到後端 | 8、9                                     | 各組提交                   |
+| 8   | 10.1                                     | 10.2                                     | 全部檢查通過               |
 
-- 3.1 改了共用案例，前端檢查器會失敗，直到 5.1 做完。前端做完第 2 組就接 5.1；兩個一起提交。
-- 4.4 產生的 client 會讓前端型別檢查失敗，直到 6.1 做完。兩個一起提交。
-- 4.5 改了共用案例與 client，前端的 `reading-cases.test.ts` 與型別檢查會失敗，直到 7.1 做完。兩個一起提交。
+- 一起提交的三處，是因為只交一半時另一端是紅的。先寫完的人不提交，等另一個人做完再一起交；等的時候後端可以先寫下一項，但不混進同一個提交。
+- 每一輪做比較久的那一邊沒做完時，另一邊不能先進下一個「一起提交」。
+- `backend/openapi.json`、文件站副本與 `frontend/src/api/generated/` 只由後端重新產生；語言檔只由前端改；`backend-modules.mdx` 只由後端改，`frontend-routes.mdx` 只由前端改。
+
+### 別張單同時在改的檔案
+
+| 檔案                                                                        | 誰也會改                                                                                                                                   | 本單的工作             | 怎麼辦                                 |
+| :-------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------------------- | :------------------------------------- |
+| `LC/preview/segment-block.tsx`、`evidence-block.tsx`、`preview-content.tsx` | #777（PR 1378）與 #1279：搬到 `frontend/src/components/sample-content/` 的 `segment-block.tsx`、`evidence-block.tsx`、`sample-content.tsx` | 不改                   | 合併後找不到舊檔案是正常的，到新位置看 |
+| `LC/preview/label-preview-panel.tsx`、`span-sources.tsx`                    | 同上，改 import 與背景的畫法                                                                                                               | 7.2 只改 `typePrefill` | 兩邊都留                               |
+| `backend/openapi.json`、文件站副本、`frontend/src/api/generated/`           | #777                                                                                                                                       | 4.4、4.5、10.1         | 重新產生，不手動合併                   |
+| `backend-modules.mdx`、`frontend-routes.mdx` 的決策紀錄                     | #777 等                                                                                                                                    | 4.4、4.5、5.5          | 兩邊的列都留                           |
 
 ## 共同約定
 
@@ -39,9 +46,16 @@
 
 ## 1. 併入與核對
 
-- [ ] 1.1 確認 #1200 已合併並封存、#1320（PR 1322）已合併（#1294 已在本分支），把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；「後端檢查」「前端檢查」通過 [@backend-developer]
-- [ ] 1.2 核對規格。跑 `pnpm exec openspec validate dimension-step-limit --strict`，不得再有 `Archive would refuse`。逐一比對四份 delta 的每個 MODIFIED：主規格同名 Requirement 的 Scenario 都還在，原文沒有比本單改寫時多出內容（每個從哪一份改起，寫在各檔開頭的註解）。再比對 15 條在 `docs/specs/03-task-management/02-task-new.mdx`、`03-task-detail.mdx` 的文字與 delta 相同。有不同就停下回報，由 `planner` 改。驗證：貼出指令輸出與「不同的地方：0」 [@backend-developer]
-- [ ] 1.3 核對 #1200 之後的檔名與函式名。規劃時兩邊的檔名都相同，要再看的是：「有沒有改變」的比較（`payload == row.config_payload`）在 `TK/service/settings_write.py` 的 `new_values`，以 `git grep -n "row.config_payload"` 找出每一處；任務詳情編輯基本資料的欄位預覽用同一個 `FieldRoleNote`、看得到覆蓋率，`getTaskDataset` 給 `presentCount` 與 `missingCount`，由 `backend/app/modules/dataset/column_profiles.py` 的 `ColumnProfiler` 算，並記下任務詳情把它換成 `FieldProfile` 的檔名給 7.1（沒有的話 7.1、7.3 與 spec 的結論要改，停下回報）；`syncEditor` 仍在 `TN/draft-settings.ts`；`setTaskNewOptions` 仍在 `TN/task-new-draft-store.ts`；`saveConfigText` 仍在 `TN/task-new-step-two-store.ts`；`FieldRoleNote` 仍在 `TN/field-preview/field-role-note.tsx`；`e2e/shared/task-new-page.ts` 有 `reachLabelConfig` 與 `applyConfig`；檔案行數與 D11 相差多少。換了位置就用新的，並在這裡記下；換了簽章就停下回報。驗證：貼出 `git grep -n` 的結果 [@backend-developer]
+- [ ] 1.1 確認 #1200 已合併進 `main` 並封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；`openspec/changes/` 只剩本單；「後端檢查」「前端檢查」通過 [@backend-developer]
+- [ ] 1.2 封存之後再核對一次規格。`pnpm exec openspec validate dimension-step-limit --strict` 不得再有 `Archive would refuse`。併入 1.1 前後各看 `git diff b3c9d8b08 HEAD -- docs/specs/03-task-management`：15 條與相關條文沒有變。再看 `git diff b3c9d8b08 HEAD -- openspec/specs`：本單 MODIFIED 的十個 Requirement 和 #1200 的 delta 相同。有不同就停下回報，由 `planner` 改 [@backend-developer]
+  - 規劃時已核對（2026-12-23，對著 `b3c9d8b08`）：十個 MODIFIED 的原文都和改寫時相同；15 條裡只有 S278 多了三種，delta 已照著改
+- [x] 1.3 核對 #1200 之後的檔名與函式名（2026-12-23，對著 `b3c9d8b08`，由 `planner` 完成）。清單裡的檔案都在，結果：
+  - 「有沒有改變」的比較只有一處：`TK/service/settings_write.py` 的 `new_values`。`settings_update.py` 與 `dataset_update.py` 都呼叫它，所以換資料集也跟著對
+  - `build_config_payload` 有四個呼叫端：建立、基本資料、標記設定、換資料集；都經過 4.2 改的那一處
+  - 任務詳情與新增任務共用 `FieldPreview` 與 `FieldRoleNote`，兩頁都有覆蓋率。任務詳情把 `getTaskDataset` 換成欄位統計的地方是 `frontend/src/features/task-management/task-detail/settings/basic-info/imported-dataset.ts` 的 `columnSummary`；和新檔案合起來在 `TN/draft-dataset.ts` 的 `mergeImported`
+  - `FieldProfile` 多了 `partial`：算不出每一筆時為真，`FieldRoleNote` 什麼都不顯示
+  - `setTaskNewOptions` 仍在 `TN/task-new-draft-store.ts`；`update` 改由 `TN/dataset-editing.ts` 的 `DatasetEditing` 執行，`syncEditor`（`TN/draft-settings.ts`）是它的 `sync`。草稿沒有變也會跑 `sync`，所以 D13 的做法成立
+  - `BT` 的行數沒有變：`test_output_settings.py` 387、`test_task_create_service.py` 395、`test_task_creation_options.py` 382；新案例照原計畫放新檔案
 
 ## 2. 位置以字元計（自成一組，做完可以先給 #778 用）
 
@@ -58,9 +72,9 @@
 
 - [ ] 4.1 宣告：先把 `default_settings` 從 `TK/output_settings.py` 搬到 `TK/output_settings_parts.py`，原處照樣轉出（D11）。`TK/output_settings.json` 每一種加 `alwaysOnKeys`；`output_settings_rules.py` 的 `OutputSettingsEntry` 加 `always_on_keys`；讀取與三項檢查放 `output_settings_parts.py`；`OutputSettingsCatalog.keep_always_on` 放 `output_settings.py`（sd A）。先寫新檔 `BT/unit/task/test_output_settings_always_on.py` 的失敗測試（`test_output_settings.py` 已 387 行，不加）：spec task-creation「固定的宣告不合規則時服務起不來」每一種、`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著。`output_settings_cases.json` 加固定類型的 `false` 沒有問題、`null` 與 `"no"` 是 `wrong_type`（前後端現在就是綠的，用來守住）。驗證：`uv run pytest tests/unit/task`；「後端檢查」 [@backend-developer]
 - [ ] 4.2 寫入：`TK/service/task_create_payload.py` 的 `build_config_payload` 經 `keep_always_on`。先寫失敗的測試：`BT/unit/task/test_task_create_payload.py`；新檔 `BT/integration/task/test_task_create_always_on.py`「直接送關閉也存成開啟」；`test_task_create_validation.py`「型別不對照樣拒絕」；`test_task_create_replay.py`「重送以送來的內容比對」；`test_task_label_config_update.py`「儲存時送關閉也存成開啟」「儲存時型別不對照樣拒絕」「已離開草稿的任務不能藉儲存改動」。驗證：以上兩輪通過 [@backend-developer]
-- [ ] 4.3 讀取：`TK/service/settings.py` 的 `stored_settings_of` 經 `keep_always_on`；儲存時「有沒有改變」（`TK/service/settings_write.py` 的 `new_values`）改成和 `stored_settings_of(row).payload` 比（D15）。先寫失敗的測試，舊資料直接寫進資料庫：`BT/integration/task/test_task_settings_read.py`「已發布的任務也讀成開啟」（草稿也讀一次，讀完資料列沒有變）；`test_task_basic_info_update.py`「只差在這個值時不多設定版本」。權限由 `test_task_settings_read_authz.py`、`test_task_settings_write_authz.py` 證明，只核對。再跑一次 `BT/integration/test_dataset_leak_scan.py`，確認讀取沒有多出內容。驗證：以上兩輪通過 [@backend-developer]
-- [ ] 4.4 選項：`TK/schemas/creation_options.py` 的 `BooleanField` 加必填的 `alwaysOn`；`TK/service/creation.py` 組欄位時填。先寫失敗的新檔 `BT/integration/task/test_task_creation_options_always_on.py`：三種 `true`、五種 `false`、兩種語言相同、任務設定選項相同；`BT/unit/task/test_creation_options.py`「改設定就能多固定一種」。依實作把 `docs/diagrams/architecture/backend-modules.mdx` 的「規劃中」改成現況，正文不寫 issue 編號。最後「重新產生契約」：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 的差異只有 `BooleanField.alwaysOn`；`error-codes.mdx`、`endpoint-authorization.mdx` 查過不必改，寫進 PR。驗證：`uv run pytest tests/integration/test_exported_document.py`；以上兩輪與「後端檢查」通過；`pnpm check:specs`；和 6.1 一起提交 [@backend-developer]
-- [ ] 4.5 空清單的筆數（sd B「先數清楚空清單」）：`backend/app/modules/dataset/column_profiles.py` 的 `ColumnProfiler` 與 `ColumnProfile` 多 `empty_list_count`，`missing_count`、型別與 `is_missing` 不改；`TK/schemas/dataset.py` 的 `TaskDatasetColumnData` 加必填的 `empty_list_count`，`TK/service/dataset_reading.py` 填。先寫失敗的測試：`BT/contracts/dataset_reading_cases.json` 的 `profile` 可寫 `emptyLists`（沒寫的欄位是 0，`about` 說明一句），加一個案例含 `[]`、`[ ]`、`[[]]`、`{}`、`null`、空字串與每一筆都是 `[]` 的欄位；`BT/unit/dataset/test_reading_cases.py` 比對它；`BT/unit/dataset/test_column_profiles.py`「只有空清單才算」；`BT/integration/task/test_task_dataset_reading.py`「空清單另外算一次」（這個檔案規劃時 360 行，超過 400 就放新檔 `test_task_dataset_empty_lists.py`）。`backend-modules.mdx` 講 `column_profiles.py` 的兩處補上空清單的筆數。「重新產生契約」，差異只多 `emptyListCount`。驗證：`BT/unit/dataset`、上面的整合測試、`test_exported_document.py` 與 `test_dataset_leak_scan.py` 兩輪；「後端檢查」；`pnpm check:specs`；和 7.1 一起提交 [@backend-developer]
+- [ ] 4.3 讀取：`TK/service/settings.py` 的 `stored_settings_of` 經 `keep_always_on`；儲存時「有沒有改變」（`TK/service/settings_write.py` 的 `new_values`）改成和 `stored_settings_of(row).payload` 比（D15）。先寫失敗的測試，舊資料直接寫進資料庫：`BT/integration/task/test_task_settings_read.py`「已發布的任務也讀成開啟」（草稿也讀一次，讀完資料列沒有變）；`test_task_basic_info_update.py`「只差在這個值時不多設定版本」。`settings_update.py` 已 396 行，不在那裡加程式。權限由 `test_task_settings_read_authz.py`、`test_task_settings_write_authz.py` 證明，只核對。再跑一次 `BT/integration/test_dataset_leak_scan.py`，確認讀取沒有多出內容。驗證：以上兩輪通過 [@backend-developer]
+- [ ] 4.4 選項：`TK/schemas/creation_options.py` 的 `BooleanField` 加必填的 `alwaysOn`；`TK/service/creation.py` 組欄位時填。先寫失敗的新檔 `BT/integration/task/test_task_creation_options_always_on.py`：三種 `true`、五種 `false`、兩種語言相同、任務設定選項相同；`BT/unit/task/test_creation_options.py`「改設定就能多固定一種」。依實作把 `docs/diagrams/architecture/backend-modules.mdx` 裡本單的「規劃中」（`always_on_keys`、`keep_always_on` 那幾處）改成現況，正文不寫 issue 編號。最後「重新產生契約」：`backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/` 的差異只有 `BooleanField.alwaysOn`；`error-codes.mdx`、`endpoint-authorization.mdx` 查過不必改，寫進 PR。驗證：`uv run pytest tests/integration/test_exported_document.py`；以上兩輪與「後端檢查」通過；`pnpm check:specs`；和 6.1 一起提交 [@backend-developer]
+- [ ] 4.5 空清單的筆數（sd B「先數清楚空清單」）：`backend/app/modules/dataset/column_profiles.py` 的 `ColumnProfiler` 與 `ColumnProfile` 多 `empty_list_count`，`MissingRecord` 多 `is_empty_list`；判斷用 `reading_rules.py` 現有的 `is_answer`，`missing_count`、型別與 `is_missing` 不改；`TK/schemas/dataset.py` 的 `TaskDatasetColumnData` 加必填的 `empty_list_count`，`TaskDatasetMissingRecordData` 加必填的 `is_empty_list`，`TK/service/dataset_reading.py` 填。先寫失敗的測試：`BT/contracts/dataset_reading_cases.json` 的 `profile` 可寫 `emptyLists`（沒寫的欄位是 0，`about` 說明一句），加一個案例含 `[]`、`[ ]`、`[[]]`、`{}`、`null`、空字串與每一筆都是 `[]` 的欄位；`BT/unit/dataset/test_reading_cases.py` 比對它；`BT/unit/dataset/test_column_profiles.py`「只有空清單才算」；`BT/integration/task/test_task_dataset_reading.py`「空清單另外算一次」（這個檔案規劃時 360 行，超過 400 就放新檔 `test_task_dataset_empty_lists.py`）。`backend-modules.mdx` 講 `column_profiles.py` 的兩處補上空清單的筆數。「重新產生契約」，差異只多 `emptyListCount` 與 `isEmptyList`。驗證：`BT/unit/dataset`、上面的整合測試、`test_exported_document.py` 與 `test_dataset_leak_scan.py` 兩輪；「後端檢查」；`pnpm check:specs`；和 7.1 一起提交 [@backend-developer]
 
 ## 5. 間距的規則與兩處顯示，前端
 
@@ -75,7 +89,7 @@
 
   先改 `step-two-conditions.test.ts`、`settings/editors.test.tsx`、`settings/label-settings-panel.test.tsx`、`step-two-card.test.tsx`、`LS/label-settings-editor.test.tsx`、`LS/label-settings-view.test.tsx`：兩處顯示、兩個 id、改好後消失、預設沒有紅字、唯讀不顯示、已存草稿一打開就顯示、已發布凍結不顯示（後兩項用替代的回應）。驗證：以上通過 [@frontend-developer]
 
-- [ ] 5.5 長名稱：維度卡的容器與格子加 `min-w-0`、名稱輸入框寬 100%，訊息裡的名稱換行不截斷。核對 `docs/diagrams/architecture/frontend-routes.mdx` 規劃時改的那一句仍符合實作，正文不寫 issue 編號。390 px 的寬度在 8.1 量。驗證：「前端檢查」；`pnpm check:specs` [@frontend-developer]
+- [ ] 5.5 長名稱：維度卡的容器與格子加 `min-w-0`、名稱輸入框寬 100%，訊息裡的名稱換行不截斷。把 `docs/diagrams/architecture/frontend-routes.mdx` 新增任務一列與決策紀錄裡本單的「規劃中」改成現況，正文不寫 issue 編號。390 px 的寬度在 8.1 量。驗證：「前端檢查」；`pnpm check:specs` [@frontend-developer]
 
 ## 6. 固定開啟，前端
 
@@ -86,9 +100,9 @@
 
 ## 7. 缺值整欄不預填，前端
 
-- [ ] 7.1 數空清單（sd B「先數清楚空清單」、D20）：`TN/dataset/field-profile.ts` 的 `ColumnSummary` 與 `FieldProfile` 多 `emptyLists`，`summarizeRecords` 在同一趟數、`mergeSummaries` 相加，新增 `outputCounts`；`isMissingValue` 不改。`TN/dataset/worker-messages.ts` 認得它而且不大於 `missing`。任務詳情把 `getTaskDataset` 換成 `FieldProfile` 的地方（1.3 記下的檔名）放進 `emptyListCount`；相關的測試資料補欄位。先改 `field-profile.test.ts`（一個檔案、兩個檔案、其中一個檔案沒有這一欄、每一筆都是空清單）、`worker-messages.test.ts`、`reading-cases.test.ts`（比對 `emptyLists`）。驗證：三檔與「前端檢查」通過；和 4.5 一起提交 [@frontend-developer]
-- [ ] 7.2 規則：`LC/prefill/plan-prefill.ts` 的 `planPrefill` 多收 `completeColumns`；`TN/draft-prefill.ts` 的 `finish` 以 `outputCounts` 的 `missing` 是 0 從 `draft.dataset.profile` 選出來傳進去；`LC/prefilled-step-two.test-helper.tsx` 補這個參數。先改 `plan-prefill.test.ts`、`draft-prefill.test.ts`：sd B 表的三列、兩個檔案只有一個缺欄位、空清單與 `0` 算有值、`null` 與 `{}` 不算、空清單不影響形狀與設定、每一筆都是空清單時維持預設、選太多不擋、有缺值的欄位仍占著它的輸出類型。`LC/preview/label-preview-panel.tsx` 的 `typePrefill` 對沒有第一筆值的類型 `column` 給 `null`；先改 `LC/preview/free-text-preview.test.tsx`：輸出欄位有缺值、第一筆又大到放不下時，作答框是空的，沒有「無法預覽」；每一筆都有值時那句照舊。`LC/preview/prefill-previews.test.tsx`：S278 的五種（跑完整的讀取、合併、規劃，標編號）；八種輸出類型有缺值時都沒有預填，關係識別顯示原本的提示、語意類型照樣帶入。驗證：四檔通過 [@frontend-developer]
-- [ ] 7.3 覆蓋率與缺值的說明（兩頁）：`TN/field-preview/field-role-note.tsx` 在輸出的分支改用 `outputCounts`，並加一行（ui §B）；語言檔加 `fieldPreview.feedback.notPrefilled`。先改 `TN/field-preview/field-preview.test.tsx`：S29（編號留在既有的那一則，加上兩種語言與「下一步」可以點）；S276（三種、兩種語言）；S277（兩個方向，「下一步」跟著變）；全部有值時沒有、輸入與背景沒有；`frontend/src/features/task-management/task-detail/settings/basic-info/basic-info-editor.test.tsx`：已匯入的輸出欄位有空清單時覆蓋率把它算進去，改成背景就是缺值；有缺值時，任務詳情在覆蓋率下面也有這一句（兩種語言），全部有值時沒有。PR 本文寫明這是解讀：03-03 沒有禁止，也沒有另外寫。驗證：兩檔與「前端檢查」通過 [@frontend-developer]
+- [ ] 7.1 數空清單（sd B「先數清楚空清單」、D20）：`TN/dataset/field-profile.ts` 的 `ColumnSummary` 與 `FieldProfile` 多 `emptyLists`，`summarizeRecords` 在同一趟數、`mergeSummaries` 相加，新增 `outputCounts`；`isMissingValue` 不改。`TN/dataset/worker-messages.ts` 認得它而且不大於 `missing`。`imported-dataset.ts` 的 `columnSummary` 填 `emptyLists`：檔案都留著時用 `emptyListCount`，移除過檔案時數留下的缺值紀錄裡 `isEmptyList` 的筆數。測試資料補欄位：`frontend/src/features/task-management/task-detail/settings/settings-fixtures.test-helper.ts`、`basic-info-form.test.ts`、`basic-info-editor.test.tsx`、`imported-dataset.test.ts`。`worker-messages.ts` 已 285 行（上限 300）。先改 `field-profile.test.ts`（一個檔案、兩個檔案、其中一個檔案沒有這一欄、每一筆都是空清單）、`worker-messages.test.ts`、`reading-cases.test.ts`（比對 `emptyLists`）、`imported-dataset.test.ts`（spec「移除一個檔案後重新算」）。驗證：四檔與「前端檢查」通過；和 4.5 一起提交 [@frontend-developer]
+- [ ] 7.2 規則：`LC/prefill/plan-prefill.ts` 的 `planPrefill` 多收 `completeColumns`；`TN/draft-prefill.ts` 的 `finish` 以 `outputCounts` 的 `missing` 是 0 從 `draft.dataset.profile` 選出來傳進去；`LC/prefilled-step-two.test-helper.tsx` 補這個參數。先改 `plan-prefill.test.ts`、`draft-prefill.test.ts`：sd B 表的三列、兩個檔案只有一個缺欄位、空清單與 `0` 算有值、`null` 與 `{}` 不算、空清單不影響形狀與設定、每一筆都是空清單時維持預設、選太多不擋、有缺值的欄位仍占著它的輸出類型。`LC/preview/label-preview-panel.tsx` 的 `typePrefill` 對沒有第一筆值的類型 `column` 給 `null`；先改 `LC/preview/free-text-preview.test.tsx`：輸出欄位有缺值、第一筆又大到放不下時，作答框是空的，沒有「無法預覽」；每一筆都有值時那句照舊。`LC/preview/prefill-previews.test.tsx`：S278 的八種（跑完整的讀取、合併、規劃，標編號）；八種輸出類型有缺值時都沒有預填，關係識別顯示原本的提示、語意類型照樣帶入。驗證：四檔通過 [@frontend-developer]
+- [ ] 7.3 覆蓋率與缺值的說明（兩頁）：`TN/field-preview/field-role-note.tsx` 在輸出的分支改用 `outputCounts`，並加一行（ui §B）；語言檔加 `fieldPreview.feedback.notPrefilled`。先改 `TN/field-preview/field-preview.test.tsx`：S29（編號留在既有的那一則，加上兩種語言與「下一步」可以點）；S276（三種、兩種語言）；S277（兩個方向，「下一步」跟著變）；全部有值時沒有、輸入與背景沒有；`frontend/src/features/task-management/task-detail/settings/basic-info/basic-info-editor.test.tsx`：已匯入的輸出欄位有空清單時覆蓋率把它算進去，改成背景就是缺值；有缺值時，任務詳情在覆蓋率下面也有這一句（兩種語言），全部有值時沒有，`partial` 時兩者都沒有。PR 本文寫明這是解讀：03-03 沒有禁止，也沒有另外寫。驗證：兩檔與「前端檢查」通過 [@frontend-developer]
 
 ## 8. E2E
 
@@ -104,7 +118,7 @@
 
 ## 10. 整體檢查
 
-- [ ] 10.1 把最新的 `origin/main` 併入，重新產生契約，確認差異仍只有 `alwaysOn` 與 `emptyListCount`。後端全部：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪（PostgreSQL 0 skipped）；「後端檢查」；`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json` [@backend-developer]
+- [ ] 10.1 把最新的 `origin/main` 併入，重新產生契約，確認差異仍只有 `alwaysOn`、`emptyListCount` 與 `isEmptyList`。後端全部：`cd backend && uv run pytest -m 'not redis and not lint'` 兩輪（PostgreSQL 0 skipped）；「後端檢查」；`cd backend && uv run python -m app.scripts.export_openapi && git diff --exit-code -- openapi.json ../docs/diagrams/architecture/api.openapi.json` [@backend-developer]
 - [ ] 10.2 前端與文件全部：「前端檢查」；`pnpm --filter frontend api:generate && git diff --exit-code -- frontend/src/api/generated`；`pnpm --filter e2e exec playwright test task-management`；`pnpm check:specs`；`pnpm check:er`；`pnpm exec openspec validate dimension-step-limit --strict`；`pnpm exec prettier --check openspec/changes/dimension-step-limit docs/diagrams/architecture`；`pnpm exec notecraftapp build docs --rebuild`。`pnpm check:scenarios --page 03-02,03-03` 的結束碼永遠是 0，要讀輸出：15 個編號都不在 `UNMATCHED`。`scenario-ledger.json` 由歸檔時的 `ops` 結清，這之前出現 `EXEMPT_WITH_TESTS` 是預期的 [@frontend-developer]
 
 ## 編號對照

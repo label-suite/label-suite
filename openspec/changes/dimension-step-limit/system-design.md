@@ -125,12 +125,12 @@ sequenceDiagram
 
 | 時機 | 在哪裡呼叫                                            | 效果                                                                        |
 | :--- | :---------------------------------------------------- | :-------------------------------------------------------------------------- |
-| 寫入 | `build_config_payload`，`config_payload` 唯一的組出處 | 建立任務、儲存標記設定、儲存基本資料三條路都經過它                          |
+| 寫入 | `build_config_payload`，`config_payload` 唯一的組出處 | 建立任務、儲存標記設定、儲存基本資料、換資料集四條路都經過它                |
 | 讀取 | `stored_settings_of`                                  | 任務詳情、編輯、重新組設定都讀到 `true`，草稿與已發布相同；資料庫裡的列不改 |
 
 - **先檢查，後整理。** `validate_output_settings` 不改：`false` 是合法的布林，所以通過；`null`、文字、數字照舊是 `wrong_type`。不多規則代碼。
 - 重送的摘要仍以送來的內容計算，不受整理影響。
-- 「有沒有改變」要用整理過的比：儲存時拿新的 `payload` 和 `row.config_payload` 比（#1200 之後在 `service/settings_write.py` 的 `new_values`），改成和 `stored_settings_of(row).payload` 比。否則舊草稿只改名稱時，會因為 `false` 變 `true` 多寫一個設定版本。代價是資料庫裡那個 `false` 會留到設定真的改了那一次。
+- 「有沒有改變」要用整理過的比：儲存時拿新的 `payload` 和 `row.config_payload` 比（`service/settings_write.py` 的 `new_values`；儲存基本資料、標記設定與換資料集都用它），改成和 `stored_settings_of(row).payload` 比。否則舊草稿只改名稱時，會因為 `false` 變 `true` 多寫一個設定版本。代價是資料庫裡那個 `false` 會留到設定真的改了那一次。
 - 所以**直接讀 `config_payload.output_configs` 的程式不能自己解釋 `allow_bypass`**。今天只有 IAA 計算直接讀片段，它不看這個鍵。#778 讀凍結的設定時用同一個 `keep_always_on`。
 
 ```mermaid
@@ -248,18 +248,19 @@ sequenceDiagram
 
 **先數清楚空清單。** 輸出欄位的空清單 `[]` 算有值，輸入與背景算缺值（規格 03-02 Q54）。讀檔時還不知道用途，所以不改「缺值」的定義，只多數一個數字，用的時候再依用途換算：
 
-| 在哪裡                                                     | 改什麼                                                                                                                  |
-| :--------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
-| 背景讀檔：`dataset/field-profile.ts` 的 `summarizeRecords` | 同一趟走訪裡，值是長度 0 的陣列時，`ColumnSummary.emptyLists` 加一；`missing` 照舊也加一。型別與缺值紀錄的清單不變      |
-| Worker 訊息的檢查：`dataset/worker-messages.ts`            | 認得 `emptyLists`：是筆數，而且不大於 `missing`                                                                         |
-| 合併：`mergeSummaries`                                     | 各檔案的 `emptyLists` 相加，放進 `FieldProfile.emptyLists`；某個檔案沒有這一欄時加 0                                    |
-| 換算：`field-profile.ts` 新增 `outputCounts(profile)`      | 回 `{ present: present + emptyLists, missing: missing − emptyLists }`。覆蓋率、缺值那一句、整欄要不要預填**都只呼叫它** |
-| 平台：`app/modules/dataset/column_profiles.py`（#1200）    | `ColumnProfiler` 同一趟多數一次，`ColumnProfile.empty_list_count`；`is_missing` 不改                                    |
-| 平台的回應                                                 | `getTaskDataset` 的 `columns[]` 多 `emptyListCount`；任務詳情把它放進同一個 `FieldProfile`                              |
+| 在哪裡                                                     | 改什麼                                                                                                                                                                                                                                                    |
+| :--------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 背景讀檔：`dataset/field-profile.ts` 的 `summarizeRecords` | 同一趟走訪裡，值是長度 0 的陣列時，`ColumnSummary.emptyLists` 加一；`missing` 照舊也加一。型別與缺值紀錄的清單不變                                                                                                                                        |
+| Worker 訊息的檢查：`dataset/worker-messages.ts`            | 認得 `emptyLists`：是筆數，而且不大於 `missing`                                                                                                                                                                                                           |
+| 合併：`mergeSummaries`                                     | 各檔案的 `emptyLists` 相加，放進 `FieldProfile.emptyLists`；某個檔案沒有這一欄時加 0                                                                                                                                                                      |
+| 換算：`field-profile.ts` 新增 `outputCounts(profile)`      | 回 `{ present: present + emptyLists, missing: missing − emptyLists }`。覆蓋率、缺值那一句、整欄要不要預填**都只呼叫它**                                                                                                                                   |
+| 平台：`app/modules/dataset/column_profiles.py`（#1200）    | `ColumnProfiler` 同一趟多數一次，`ColumnProfile.empty_list_count` 與 `MissingRecord.is_empty_list`；判斷用現有的 `is_answer`（缺值而 `is_answer` 是真，就是空清單），`is_missing` 不改                                                                    |
+| 平台的回應                                                 | `getTaskDataset` 的 `columns[]` 多 `emptyListCount`，`missingRecords[]` 多 `isEmptyList`；`imported-dataset.ts` 的 `columnSummary` 放進 `ColumnSummary.emptyLists`：檔案都留著時用筆數，移除過檔案時數留下的那幾筆。之後和新檔案走同一個 `mergeSummaries` |
 
 - 輸入與背景繼續讀 `missing`，所以第一步的擋下與平台儲存時的檢查都不改。用途一改，畫面重畫時就用新的算法，不必重讀檔案。
 - 兩邊要相同：共用的 `backend/tests/contracts/dataset_reading_cases.json` 在 `profile` 多一個 `emptyLists`（欄位 → 筆數；沒寫的欄位是 0，既有案例不必改），加一個案例含 `[]`、`[ ]`、`[[]]`、`{}`、`null`、空字串與每一筆都是 `[]` 的欄位。平台的 `test_reading_cases.py` 與瀏覽器的 `reading-cases.test.ts` 都比對。
 - 不選「平台依存著的用途直接算好」：使用者在任務詳情會改用途，那時數字要立刻變。
+- 任務詳情有時算不出每一筆（`FieldProfile.partial`：移除了檔案而缺值紀錄沒有全列，或新檔案少了那一欄）。那時沒有覆蓋率，也就沒有缺值那一句；沿用 #1200 的做法，不改。
 - 認形狀與建設定不改：`classifyValue` 本來就略過空清單，也不會因此變成混用兩種形狀。第一筆是空清單時 `firstValues` 的值是 `null`，預覽是空的，沒有錯誤。每一筆都是空清單時形狀是 `empty`，不對應任何類型，設定維持預設。
 - #778 的平台端判斷「整欄有沒有值」時用同樣的換算：`missing_count - empty_list_count == 0`。
 
@@ -325,15 +326,15 @@ sequenceDiagram
 
 ### 測試（接手的八條）
 
-| 件  | 測什麼                                                                                                                                         | 在哪裡                                                                                                                                                                                           |
-| :-- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | 載入檢查：鍵不存在、不是布林、重複、預設或範本是 `false` 都起不來；`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著               | 新檔 `backend/tests/unit/task/test_output_settings_always_on.py`                                                                                                                                 |
-| A   | `false` 沒有問題、`null` 與文字是 `wrong_type`，前後端相同                                                                                     | 共用的 `output_settings_cases.json`                                                                                                                                                              |
-| A   | 建立與儲存送 `false` 存成 `true`，可關的類型照存 `false`；存著 `false` 的草稿與已發布任務都讀到 `true`，資料列不變；舊草稿只改名稱不多設定版本 | `backend/tests/integration/task/` 的新檔 `test_task_create_always_on.py`，與 `test_task_label_config_update.py`、`test_task_settings_read.py`、`test_task_basic_info_update.py`                  |
-| A   | 套用後的值、改寫的文字與 `keptOn` 的順序；沒寫那個鍵不提示；暫存先還原、選項後到                                                               | `output-config.test.ts`、`config-document.test.ts`、`label-settings-form.ts` 的測試、`task-new-draft-store.test.ts`                                                                              |
-| B   | 空清單的筆數：單一檔案、兩個檔案合併、訊息的檢查、`outputCounts`；平台與瀏覽器對共用案例答案相同；`getTaskDataset` 的 `emptyListCount`         | `field-profile.test.ts`、`worker-messages.test.ts`、`reading-cases.test.ts`；`backend/tests/unit/dataset/` 的 `test_column_profiles.py`、`test_reading_cases.py`；`test_task_dataset_reading.py` |
-| B   | 上表三列、兩個檔案只有一個缺欄位、選太多不擋                                                                                                   | `plan-prefill.test.ts`、`draft-prefill.test.ts`                                                                                                                                                  |
-| C   | 上表每一列來回轉換；畫、圈、吸附、`textAt`、長度與 Worker 訊息的檢查                                                                           | `text-positions.test.ts` 與各檔案同名的測試                                                                                                                                                      |
+| 件  | 測什麼                                                                                                                                                                                     | 在哪裡                                                                                                                                                                                           |
+| :-- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A   | 載入檢查：鍵不存在、不是布林、重複、預設或範本是 `false` 都起不來；`keep_always_on` 不改輸入、不動其他類型、不認得的類型原樣留著                                                           | 新檔 `backend/tests/unit/task/test_output_settings_always_on.py`                                                                                                                                 |
+| A   | `false` 沒有問題、`null` 與文字是 `wrong_type`，前後端相同                                                                                                                                 | 共用的 `output_settings_cases.json`                                                                                                                                                              |
+| A   | 建立與儲存送 `false` 存成 `true`，可關的類型照存 `false`；存著 `false` 的草稿與已發布任務都讀到 `true`，資料列不變；舊草稿只改名稱不多設定版本                                             | `backend/tests/integration/task/` 的新檔 `test_task_create_always_on.py`，與 `test_task_label_config_update.py`、`test_task_settings_read.py`、`test_task_basic_info_update.py`                  |
+| A   | 套用後的值、改寫的文字與 `keptOn` 的順序；沒寫那個鍵不提示；暫存先還原、選項後到                                                                                                           | `output-config.test.ts`、`config-document.test.ts`、`label-settings-form.ts` 的測試、`task-new-draft-store.test.ts`                                                                              |
+| B   | 空清單的筆數：單一檔案、兩個檔案合併、任務詳情移除一個檔案（`imported-dataset.test.ts`）、訊息的檢查、`outputCounts`；平台與瀏覽器對共用案例答案相同；`getTaskDataset` 的 `emptyListCount` | `field-profile.test.ts`、`worker-messages.test.ts`、`reading-cases.test.ts`；`backend/tests/unit/dataset/` 的 `test_column_profiles.py`、`test_reading_cases.py`；`test_task_dataset_reading.py` |
+| B   | 上表三列、兩個檔案只有一個缺欄位、選太多不擋                                                                                                                                               | `plan-prefill.test.ts`、`draft-prefill.test.ts`                                                                                                                                                  |
+| C   | 上表每一列來回轉換；畫、圈、吸附、`textAt`、長度與 Worker 訊息的檢查                                                                                                                       | `text-positions.test.ts` 與各檔案同名的測試                                                                                                                                                      |
 
 ## 資料模型異動
 

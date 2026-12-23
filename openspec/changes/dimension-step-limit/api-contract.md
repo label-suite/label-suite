@@ -39,7 +39,7 @@
 | `docs/diagrams/architecture/api.openapi.json` | 同上，後端契約的副本                                     |
 | `frontend/src/api/generated/`                 | 型別 `BooleanField` 多 `alwaysOn: boolean`               |
 
-三個檔案另有同一處差異：`getTaskDataset` 的欄位 schema（`TaskDatasetColumnData`）多 `emptyListCount`：`integer`，列進 `required`。
+三個檔案另有同一處差異：`getTaskDataset` 的欄位 schema（`TaskDatasetColumnData`）多 `emptyListCount`：`integer`；`TaskDatasetMissingRecordData` 多 `isEmptyList`：`boolean`。兩個都列進 `required`。
 
 其他 schema 不變。#1147、#1200 也改這三處：併入 `origin/main` 後重新產生。
 
@@ -63,7 +63,15 @@
 { "name": "spans", "types": ["array"], "presentCount": 95, "missingCount": 5, "emptyListCount": 3 }
 ```
 
-（範例省略 `missingRecords`。）
+`missingRecords[]` 的每一筆也多一個值，其他不變：
+
+| 欄位          | 型別    | nullable | 說明                        |
+| :------------ | :------ | :------- | :-------------------------- |
+| `isEmptyList` | boolean | 否       | 這一筆的值是不是空清單 `[]` |
+
+為什麼需要它：任務詳情可以先移除其中幾個檔案再存。那時畫面只能從列出的缺值紀錄重算留下的檔案，要知道哪幾筆是空清單。缺值超過 3 筆而且移除了檔案時，照 #1200 的做法不寫筆數。
+
+（上面的範例省略 `missingRecords`。）
 
 ## 規則代碼 `step_exceeds_range`
 
