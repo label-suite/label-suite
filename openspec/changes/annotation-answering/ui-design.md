@@ -57,25 +57,25 @@ change `annotation-answering`（issue #778）的畫面設計：標記員在中�
 AnnotationWorkspaceView（#1279）
 └─ QuestionArea（#1279，AW/question-card.tsx） 載入中、失敗、設定不完整照它；讀到之後的卡片與那一句改由下面這個畫
    └─ ItemAnswering                設計系統無；新建，放 AW/answering/item-answering.tsx（key 是那一筆的編號加設定的內容；整筆答案放這裡）
-   ├─ 題目卡              card.md：沿用 AW/question-card.tsx（#1279 建立），裡面的 QuestionFields 加「哪些要顯示」與配對的排法
-   │  └─ EvidenceBlock、SegmentBlock、SampleContent
-   │                            設計系統無：沿用 C/sample-content/（#1279 搬好）
-   ├─ 「還不能儲存」那一句      alert-banner.md：沿用 UI/alert.tsx（info，role 是 note），位置不變，只換字
-   ├─ AnnotationCard            card.md：沿用 UI/card.tsx；新建，放 AW/answering/annotation-card.tsx（最上面是「和設定不符」那一句，沿用 AC/prefill-error-list.tsx）
-   │  └─ OutputBlock × n        設計系統無；新建，放 AW/answering/output-block.tsx（標題、沒帶入的清單、控制項、無法判定）
-   │     ├─ PrefillErrorList    alert-banner.md：沿用 UI/alert.tsx；搬到 AC/prefill-error-list.tsx
-   │     ├─ 作答控制項          依互動種類查表：新建，放 AW/answering/output-controls.tsx
-   │     │  ├─ SingleChoiceControl    設計系統無（G-50）；搬到 AC/single-choice-control.tsx
-   │     │  ├─ TaxonomySelector       設計系統無；搬到 AC/taxonomy-selector.tsx（內含 UI/popover、input、button、empty）
-   │     │  ├─ ScoreControl           color-dot.md：沿用 UI/color-dot.tsx；搬到 AC/score-control.tsx
-   │     │  │  └─ RegressionSlider    input.md：沿用 UI/input.tsx；搬到 AC/regression-slider.tsx
-   │     │  ├─ SequenceControl        設計系統無；搬到 AC/sequence-control.tsx
-   │     │  ├─ EntityControl          設計系統無；搬到 AC/entity-control.tsx
-   │     │  ├─ RelationControl        設計系統無；搬到 AC/relation-control.tsx
-   │     │  ├─ EntityRelationControl  設計系統無；搬到 AC/entity-relation-control.tsx（整合區塊）
-   │     │  └─ FreeTextControl        input.md：沿用 UI/textarea.tsx；搬到 AC/free-text-control.tsx
-   │     └─ BypassChip、BypassRow    設計系統無（G-50）；搬到 AC/bypass-tick.tsx
-   └─ 朗讀區                    新建，寫在 ItemAnswering 裡（role="status"，只給讀螢幕）
+      ├─ 題目卡              card.md：沿用 AW/question-card.tsx（#1279 建立），裡面的 QuestionFields 加「哪些要顯示」與配對的排法
+      │  └─ EvidenceBlock、SegmentBlock、SampleContent
+      │                            設計系統無：沿用 C/sample-content/（#1279 搬好）
+      ├─ 「還不能儲存」那一句      alert-banner.md：沿用 UI/alert.tsx（info，role 是 note），位置不變，只換字
+      ├─ AnnotationCard            card.md：沿用 UI/card.tsx；新建，放 AW/answering/annotation-card.tsx（最上面是「和設定不符」那一句，沿用 AC/prefill-error-list.tsx）
+      │  └─ OutputBlock × n        設計系統無；新建，放 AW/answering/output-block.tsx（標題、沒帶入的清單、控制項、無法判定）
+      │     ├─ PrefillErrorList    alert-banner.md：沿用 UI/alert.tsx；搬到 AC/prefill-error-list.tsx
+      │     ├─ 作答控制項          依互動種類查表：新建，放 AW/answering/output-controls.tsx
+      │     │  ├─ SingleChoiceControl    設計系統無（G-50）；搬到 AC/single-choice-control.tsx
+      │     │  ├─ TaxonomySelector       設計系統無；搬到 AC/taxonomy-selector.tsx（內含 UI/popover、input、button、empty）
+      │     │  ├─ ScoreControl           color-dot.md：沿用 UI/color-dot.tsx；搬到 AC/score-control.tsx
+      │     │  │  └─ RegressionSlider    input.md：沿用 UI/input.tsx；搬到 AC/regression-slider.tsx
+      │     │  ├─ SequenceControl        設計系統無；搬到 AC/sequence-control.tsx
+      │     │  ├─ EntityControl          設計系統無；搬到 AC/entity-control.tsx
+      │     │  ├─ RelationControl        設計系統無；搬到 AC/relation-control.tsx
+      │     │  ├─ EntityRelationControl  設計系統無；搬到 AC/entity-relation-control.tsx（整合區塊）
+      │     │  └─ FreeTextControl        input.md：沿用 UI/textarea.tsx；搬到 AC/free-text-control.tsx
+      │     └─ BypassChip、BypassRow    設計系統無（G-50）；搬到 AC/bypass-tick.tsx
+      └─ 朗讀區                    新建，寫在 ItemAnswering 裡（role="status"，只給讀螢幕）
 ```
 
 圈選類控制項裡面共用的小零件：

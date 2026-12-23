@@ -57,7 +57,7 @@
   今晚就做得了，不等合併，在本 worktree 做：
   1. 在 `PV/span-text.tsx` 暫時對 `document` 掛 `touchstart`、`touchmove`、`touchend`、`touchcancel`、`pointerup`、`contextmenu`、`selectionchange`，各記名稱、`performance.now()` 與選到的起訖；開發伺服器用自己的埠，走新增任務到標記設定那一步，選實體辨識，帶一份有英文與 😀 的資料
   2. 寫一支不提交的 `e2e/touch-trial.spec.ts`，以 `devices['iPhone 14']`（WebKit，先 `pnpm --filter e2e exec playwright install webkit`）與 `devices['Pixel 7']` 各跑：長按、以 `Selection.extend` 每 200 毫秒改一次尾端再停住、選字後點標籤、先點標籤再選字；另用桌面 Chrome 的裝置模式手動做一次，含拖把手
-  3. 記下每一種的事件順序、最後一次 `selectionchange` 到停住的毫秒數、0.8 秒會不會在拖曳途中就到；刪掉兩個檔案，`git status --short` 是乾淨的。模擬拖不動系統的把手時照實寫「沒有查到」
+  3. 記下每一種的事件順序、最後一次 `selectionchange` 到停住的毫秒數、0.8 秒會不會在拖曳途中就到；把 `PV/span-text.tsx` 還原、刪掉那支測試，`git status --short` 是乾淨的。模擬拖不動系統的把手時照實寫「沒有查到」
 
 - [ ] 1.4 **先試匯入的記憶體**（D8）。用不提交的程式，在 `DS/prepared_import.py` 讀每一筆時只判斷形狀並累計，不寫進資料庫。照 2.5 的指令，在加上前後各量 `records370`、`columns1000` 與 `concurrent`（`--concurrent-mb 60`），另以不提交的案例量一個每筆都是 1 MiB 三元組、合計 200 MB 的檔案；兩種部署、每一種三次，取最高的。Lite 的記憶體超過上限時**不放寬、不必先問**，接著試 D8 的第二種做法（寫入之後、定版之前，分批讀回可公開的內容再算），再量一次。驗證：兩種做法（有試的）的最高值與選了哪一種，寫進核對表，2.3 照選定的做；`git status --short` 沒有留下程式。**第二種也超過時間或記憶體，或改動之前就超過，才停下回報**，附數字與 D8 的兩個選擇 [@backend-developer]
 
