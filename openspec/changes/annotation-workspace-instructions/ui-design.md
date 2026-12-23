@@ -32,12 +32,12 @@ change `annotation-workspace-instructions`（issue #1280）的畫面設計：在
 
 - 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`。已先改好，標為規劃，實作後依程式校正
 
-| 節              | 異動     | 摘要                                                                                     |
-| :-------------- | :------- | :--------------------------------------------------------------------------------------- |
-| §路由           | 修改     | 標記工作區那一列加說明檔案的預覽與進場先讀說明                                           |
-| §頁面與功能元件 | 修改     | 同一個元件列加說明檔案、進場彈窗與 `features/annotation/markdown/`，兩個新的 operationId |
-| §單一 HTTP 邊界 | 修改     | 讀檔除了圖片，也收 `text/markdown`；`headersOnly` 看到 PDF 的標頭就中止                  |
-| §決策紀錄       | 新增一列 | 標為規劃                                                                                 |
+| 節              | 異動     | 摘要                                                                                                  |
+| :-------------- | :------- | :---------------------------------------------------------------------------------------------------- |
+| §路由           | 修改     | 標記工作區那一列加說明檔案的預覽與進場先讀說明                                                        |
+| §頁面與功能元件 | 修改     | 同一個元件列加說明檔案、進場彈窗與 `features/annotation/markdown/`，兩個新的 operationId              |
+| §單一 HTTP 邊界 | 修改     | 讀檔收哪些類型由呼叫端宣告，讀說明檔案的操作加收 `text/markdown`；`headersOnly` 看到 PDF 的標頭就中止 |
+| §決策紀錄       | 新增一列 | 標為規劃                                                                                              |
 
 ## 元件樹
 
@@ -63,16 +63,16 @@ AnnotationWorkspaceView（#1279）
 
 不是元件的檔案：
 
-| 檔案                                        | 異動                                                                                                                                                   |
-| :------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MD/heading-anchors.ts`                     | 新建，純函式。由標題文字推導錨點，見[§標題的錨點](#標題的錨點)                                                                                         |
-| `MD/markdown-address.ts`                    | 新建，純函式。一個位址是「可用」「其他網站」或「不接受」                                                                                               |
-| `AW/use-guideline-file.ts`                  | 新建。讀一個檔案，折成載入中、內容、打不開；預覽與彈窗用同一個                                                                                         |
-| `AW/use-guideline-gate.ts`                  | 新建。要不要顯示彈窗、內容齊了沒有、記下確認                                                                                                           |
-| `AW/annotation-workspace-cache.ts`（#1279） | 修改。說明檔案一起清掉                                                                                                                                 |
-| `frontend/src/api/mutator.ts`               | 修改。`blob` 除了圖片，也收 `text/markdown`；加選項 `headersOnly`，收到 `200` 與 `application/pdf` 就中止，不讀本文（`api-contract.md` §打開一份 PDF） |
-| `frontend/src/styles/theme.css`             | 修改。對照層加 `--file-markdown`，指到既有的 `--color-file-markdown`；不改 token                                                                       |
-| 套件                                        | 以 `pnpm add` 新增 `react-markdown` 與 `remark-gfm`，第一次用到才載入（Q1）                                                                            |
+| 檔案                                        | 異動                                                                                                                                                                                     |
+| :------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MD/heading-anchors.ts`                     | 新建，純函式。由標題文字推導錨點，見[§標題的錨點](#標題的錨點)                                                                                                                           |
+| `MD/markdown-address.ts`                    | 新建，純函式。一個位址是「可用」「其他網站」或「不接受」                                                                                                                                 |
+| `AW/use-guideline-file.ts`                  | 新建。讀一個檔案，折成載入中、內容、打不開；預覽與彈窗用同一個                                                                                                                           |
+| `AW/use-guideline-gate.ts`                  | 新建。要不要顯示彈窗、內容齊了沒有、記下確認                                                                                                                                             |
+| `AW/annotation-workspace-cache.ts`（#1279） | 修改。說明檔案一起清掉                                                                                                                                                                   |
+| `frontend/src/api/mutator.ts`               | 修改。`blob` 收哪些類型由呼叫端宣告，只有讀說明檔案的操作加收 `text/markdown`；加選項 `headersOnly`，收到 `200` 與 `application/pdf` 就中止，不讀本文（`api-contract.md` §打開一份 PDF） |
+| `frontend/src/styles/theme.css`             | 修改。對照層加 `--file-markdown`，指到既有的 `--color-file-markdown`；不改 token                                                                                                         |
+| 套件                                        | 以 `pnpm add` 新增 `react-markdown` 與 `remark-gfm`，第一次用到才載入（Q1）                                                                                                              |
 
 覆蓋率清單 `answer-isolation` 的前端檔案加 `AW/use-guideline-file.ts`：失去角色之後，讀好的說明檔案不再顯示。
 
@@ -94,7 +94,7 @@ AnnotationWorkspaceView（#1279）
 | 檔案清單、要不要先讀  | `getAnnotationWorkspace`（#1279 的外框，多三個欄位）                             | 不變                                                                                                                  |
 | 圖片、Markdown 的內容 | `getAnnotationGuidelineFile`（路徑 `index`；`runType`、`guidelineId`）           | 任務、作用角色、`runType`、`guidelineId`、`index`。同一版不會變，開過就不重讀；`guidelineId` 換了或失去角色時整組丟掉 |
 | PDF                   | 同一個 operationId：先以 `headersOnly` 問一次；是 `200` 才把同一個網址交給內嵌框 | 不留快取，每次打開都重新問                                                                                            |
-| 記下確認              | `updateAnnotationGuidelineConfirmation`                                          | 成功後把外框快取的 `guidelineConfirmationRequired` 改成 `false`，不必重讀                                             |
+| 記下確認              | `updateAnnotationGuidelineConfirmation`                                          | 成功後取消還沒回來的外框讀取，並把同一個 `guidelineId` 的每一份外框快取（每一種語言）改成已確認，不必重讀             |
 
 | 畫面         | 欄位                                                                                     |
 | :----------- | :--------------------------------------------------------------------------------------- |
@@ -112,7 +112,7 @@ AnnotationWorkspaceView（#1279）
 
 - 接在任務說明的框下方，右欄與抽屜相同。一列依序是類型圖示、檔名、靠右的「預覽」，順序就是收到的順序
 - 整列是一顆按鈕，給讀螢幕的名稱是「{檔名} 預覽」。檔名一行放不下就加省略號，`title` 是完整的檔名
-- 圖示依 `mediaType`：圖片 `Image`、PDF `File`、Markdown `FileText`（Lucide）。圖示是裝飾，類型由檔名看得出來
+- 圖示依 `mediaType`：圖片 `Image`、PDF `File`、Markdown `FileText`（Lucide），其他類型也用 `File`、中性色。圖示是裝飾，類型由檔名看得出來
 - 沒有檔案就沒有清單，也不寫「沒有檔案」；連說明內容都沒有時，只剩任務名稱
 
 ### 預覽視窗
@@ -135,6 +135,7 @@ AnnotationWorkspaceView（#1279）
 
 - 通知的字是規格的那一句：`無法開啟「{檔名}」（追蹤碼 {traceId}）。標記可以照常進行。` 錯誤色，不自動消失，由他自己關
 - 追蹤碼已經在句子裡，所以不再多一行追蹤碼（Q4）。斷線、沒有回應時沒有追蹤碼，改用 N3，不留空的括號
+- **不認得的類型**（`application/octet-stream`）：那一列照常列出，點了不送請求、不開視窗，直接顯示 N3，不另外加字
 - 換筆、讀題目與其他檔案都照常。再點一次就再試一次
 
 ### Markdown 的排版
@@ -165,6 +166,7 @@ AnnotationWorkspaceView（#1279）
 - 開新分頁的連結都帶 `rel="noopener noreferrer"`，並讓讀螢幕讀到「（在新分頁開啟）」，沿用任務詳情已有的字
 - 連結裡包著一張外部圖片時：只留外層的連結，文字照圖片的規則，不把連結放進連結裡
 - **一份超過 1 MB**：不排版，直接顯示全文，保留換行（`system-design.md` O3）
+- **排版套件載不進來，或那一份內容讓排版出錯**：同樣改成純文字全文，不說明原因，也不影響另一份
 - 說明不翻譯，切換語言時內容不變
 
 ### 標題的錨點
@@ -212,6 +214,7 @@ AnnotationWorkspaceView（#1279）
 | 記下確認       | 按鈕的送出中                                                             | N4，留著彈窗                                                                                                                           | —                             | 同上                                  |
 
 - 「不見了也可以確認」已決定（Q5）：不然一個遺失的檔案會讓整個任務的標記員都進不來。暫時讀不到的才擋
+- 排版失敗不算讀不到：檔案已經讀到，改用純文字全文，**可以確認**
 - **開著的時候失去角色**：預覽與彈窗都關掉，讀過的檔案一起清掉，不留在畫面上
 - **欄位被遮蔽**：沒有遮蔽值。不提另一組說明、其他版本或「還有檔案你看不到」（S378）
 
@@ -230,14 +233,14 @@ AnnotationWorkspaceView（#1279）
 
 自己補的：
 
-| 編號 | 位置                           | 中文                                               | 英文                                                                         |
-| :--- | :----------------------------- | :------------------------------------------------- | :--------------------------------------------------------------------------- |
-| N1   | 瀏覽器不能內嵌 PDF             | 這個瀏覽器不能在頁面裡顯示 PDF。你可以下載後再看。 | This browser can't show PDFs on the page. You can download the file instead. |
-| N2   | N1 的按鈕                      | 下載檔案                                           | Download file                                                                |
-| N3   | 檔案打不開，沒有追蹤碼         | 無法開啟「{檔名}」。標記可以照常進行。             | Cannot open “{name}”. You can keep annotating.                               |
-| N4   | 確認沒有記下                   | 沒有記下你的確認，請再按一次。                     | Your confirmation wasn't saved. Please try again.                            |
-| N5   | 按確認時，說明已經換成新的一版 | 任務說明已經更新，請重新閱讀。                     | The task guideline has been updated. Please read it again.                   |
-| N6   | 彈窗裡，一份說明暫時讀不到     | 「{檔名}」載入失敗，讀完才能開始標記。             | Couldn't load “{name}”. You need to read it before you start annotating.     |
+| 編號 | 位置                                           | 中文                                               | 英文                                                                         |
+| :--- | :--------------------------------------------- | :------------------------------------------------- | :--------------------------------------------------------------------------- |
+| N1   | 瀏覽器不能內嵌 PDF                             | 這個瀏覽器不能在頁面裡顯示 PDF。你可以下載後再看。 | This browser can't show PDFs on the page. You can download the file instead. |
+| N2   | N1 的按鈕                                      | 下載檔案                                           | Download file                                                                |
+| N3   | 檔案打不開，沒有追蹤碼；不認得的類型也用這一句 | 無法開啟「{檔名}」。標記可以照常進行。             | Cannot open “{name}”. You can keep annotating.                               |
+| N4   | 確認沒有記下                                   | 沒有記下你的確認，請再按一次。                     | Your confirmation wasn't saved. Please try again.                            |
+| N5   | 按確認時，說明已經換成新的一版                 | 任務說明已經更新，請重新閱讀。                     | The task guideline has been updated. Please read it again.                   |
+| N6   | 彈窗裡，一份說明暫時讀不到                     | 「{檔名}」載入失敗，讀完才能開始標記。             | Couldn't load “{name}”. You need to read it before you start annotating.     |
 
 ## 版面與控制項對照
 

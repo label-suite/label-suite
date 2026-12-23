@@ -139,9 +139,9 @@
 
 ### Requirement: 只有 PDF 可以在頁面裡直接載入
 
-檔案 SHALL 原封不動地給，帶存著的類型、原檔名、長度、`nosniff` 與 `private, no-store`。只有 PDF 可以內嵌，其他類型一律當成下載；存著的類型不在支援的五種裡時，SHALL 當成一般的二進位檔下載。能執行程式的檔案 MUST NOT 被內嵌。
+檔案 SHALL 原封不動地給，帶存著的類型、原檔名、長度、`nosniff` 與 `private, no-store`。只有 PDF 可以內嵌，其他類型一律當成下載；存著的類型不在支援的五種裡時，SHALL 當成一般的二進位檔下載，檔案清單照常列出它，但點了只說打不開。能執行程式的檔案 MUST NOT 被內嵌。
 
-來源：規格 03-02 §標記說明 第 4–6 條；security-agent-rules S6；`system-design.md` §檔案怎麼給。
+來源：規格 03-02 §標記說明 第 4–6 條；security-agent-rules S6；`system-design.md` §檔案怎麼給；clarification R3。
 
 #### Scenario: 每一種類型的標頭
 
@@ -152,6 +152,7 @@
 
 - **WHEN** 一個檔案存著的類型是 `text/html`
 - **THEN** 給的是 `application/octet-stream` 與 `attachment`，不會被當成網頁
+- **AND** 工作區照常打開，清單列出那個檔案；點它顯示「無法開啟「{檔名}」。標記可以照常進行。」，沒有送出讀檔案的請求
 
 #### Scenario: PDF 不下載兩次
 

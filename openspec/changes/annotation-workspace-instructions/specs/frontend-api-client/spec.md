@@ -4,7 +4,7 @@
 
 ### Requirement: 成功時交出資料與追蹤資訊
 
-收到 `2xx` 且 body 符合成功外層（`success` 為 `true`，`code`、`message`、`timestamp`、`traceId` 為字串，並有 `data` 鍵）時，唯一出口 SHALL 回傳 `{ data, meta: { traceId, timestamp } }`。`data` 為外層的 `data`，`meta` 取自外層同名欄位。外層的 `success`、`code`、`message` 不交給呼叫端。對明確宣告讀取本人圖片的操作，200 且媒體型別為允許的 JPEG、PNG 或 WebP 時，唯一出口 SHALL 將原始位元組及媒體型別交給呼叫端；宣告讀取說明檔案的操作另外收 Markdown。呼叫端可以要求只看標頭：200 且媒體型別是 PDF 時 SHALL 立刻停止接收、不交出內容，也 MUST NOT 當成使用者取消或逾時。`204` SHALL 回傳無值且不丟錯誤。
+收到 `2xx` 且 body 符合成功外層（`success` 為 `true`，`code`、`message`、`timestamp`、`traceId` 為字串，並有 `data` 鍵）時，唯一出口 SHALL 回傳 `{ data, meta: { traceId, timestamp } }`。`data` 為外層的 `data`，`meta` 取自外層同名欄位。外層的 `success`、`code`、`message` 不交給呼叫端。讀取檔案的操作 SHALL 自己宣告要收哪些媒體型別：讀取本人圖片的操作只收 JPEG、PNG 與 WebP，只有讀取說明檔案的操作另外收 Markdown。200 且媒體型別在它宣告的範圍內時，唯一出口 SHALL 將原始位元組及媒體型別交給呼叫端。呼叫端可以要求只看標頭：200 且媒體型別是 PDF 時 SHALL 立刻停止接收、不交出內容，也 MUST NOT 當成使用者取消或逾時。`204` SHALL 回傳無值且不丟錯誤。
 
 來源：api-agent-rules A6、A7、ADR-003 D5、既有 client 契約與 [#910](https://github.com/label-suite/label-suite/issues/910)；規格 04-02 §說明檔案的三種預覽；[#1280](https://github.com/label-suite/label-suite/issues/1280)。
 
@@ -28,8 +28,8 @@
 
 #### Scenario: 讀 Markdown 說明檔案
 
-- **WHEN** 讀說明檔案的操作收到 200 `text/markdown; charset=utf-8`；另一次收到 200 `text/html`
-- **THEN** 前者交出逐 byte 相等的內容；後者是 `invalidResponse`，沒有交出內容
+- **WHEN** 讀說明檔案的操作收到 200 `text/markdown; charset=utf-8`；另一次收到 200 `text/html`；讀本人圖片的操作收到 200 `text/markdown`
+- **THEN** 前者交出逐 byte 相等的內容；後兩者都是 `invalidResponse`，沒有交出內容
 
 #### Scenario: 只看 PDF 的標頭
 
