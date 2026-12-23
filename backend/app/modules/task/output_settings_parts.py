@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, get_args
 
 from app.core.i18n import SUPPORTED_LOCALES
+from app.modules.task.answer_formats import SETTINGS_RULES
 from app.modules.task.output_settings_rules import (
     DIMENSION_PARTS,
     FieldEntry,
@@ -22,12 +23,14 @@ from app.modules.task.output_settings_rules import (
     is_key,
     validate_output_settings,
 )
+from app.modules.task.output_types import OutputTypeCatalog
 from app.modules.task.schemas import PrefillShape
 
 __all__ = [
     "EntitySourceEntry",
     "PrefillEntry",
     "TemplateEntry",
+    "check_answer_rules",
     "check_entity_sources",
     "check_template",
     "default_settings",
@@ -267,6 +270,28 @@ def read_entity_source(where: str, raw: object, problems: list[str]) -> EntitySo
     if not isinstance(output_type, str):
         problems.append(f"{where} entitySource outputType is not a string")
     return EntitySourceEntry(key=str(key), output_type=str(output_type))
+
+
+def check_answer_rules(
+    entries: Mapping[str, OutputSettingsEntry], catalog: OutputTypeCatalog, problems: list[str]
+) -> None:
+    """Check every answer rule whose value is a settings field against the declared fields.
+
+    The field must be one of the output type's own, not a shared one, and of the kind
+    ``SETTINGS_RULES`` asks for. An output type the catalog does not list is reported elsewhere.
+    """
+    for key, entry in entries.items():
+        if not catalog.is_known(key):
+            continue
+        kinds: dict[str, str] = {field.key: field.kind for field in entry.fields}
+        answer = catalog.answer_format(key)
+        for rule, kind in SETTINGS_RULES.items():
+            named = getattr(answer, rule)
+            if named is not None and kinds.get(named) != kind:
+                problems.append(
+                    f"output type {key!r} answer rule {rule} {named!r} is not one of its own "
+                    f"{kind} field keys"
+                )
 
 
 def check_entity_sources(

@@ -28,6 +28,7 @@ from tests.conftest import alembic_config, run_alembic
 from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, write_chain
 from tests.integration.conftest import clear_accounts
 from tests.integration.dataset_rows import DATASET_TABLES
+from tests.support.protected_tables import empty_history
 
 pytestmark = pytest.mark.integration
 
@@ -59,6 +60,7 @@ def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_
 @pytest.fixture
 async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
+    await empty_history(db_engine)
     await run_alembic(db_engine, "downgrade", "base")
     await run_alembic(db_engine, "upgrade", "head")
     try:

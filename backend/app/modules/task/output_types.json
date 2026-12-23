@@ -3,6 +3,8 @@
     "key": "single_label",
     "group": "single",
     "name": { "zh-TW": "單一標籤", "en": "Single Label" },
+    "presentation": "labels",
+    "answer_rules": { "max_paths": 1 },
     "iaa_metric": {
       "name": {
         "zh-TW": "Krippendorff's Alpha（nominal）",
@@ -15,6 +17,8 @@
     "key": "multi_label",
     "group": "single",
     "name": { "zh-TW": "多標籤", "en": "Multi-Label" },
+    "presentation": "labels",
+    "answer_rules": { "max_paths": null },
     "iaa_metric": {
       "name": {
         "zh-TW": "Krippendorff's Alpha（nominal）",
@@ -27,6 +31,8 @@
     "key": "single_dimension",
     "group": "scoring",
     "name": { "zh-TW": "單維度", "en": "Single Dimension" },
+    "presentation": "scores",
+    "answer_rules": {},
     "iaa_metric": {
       "name": {
         "zh-TW": "ICC（2,1）（Intraclass Correlation Coefficient）",
@@ -39,6 +45,8 @@
     "key": "multi_dimension",
     "group": "scoring",
     "name": { "zh-TW": "多維度", "en": "Multi-Dimension" },
+    "presentation": "scores",
+    "answer_rules": {},
     "iaa_metric": {
       "name": {
         "zh-TW": "ICC（Intraclass Correlation Coefficient）",
@@ -51,6 +59,8 @@
     "key": "sequence_tagging",
     "group": "sequence",
     "name": { "zh-TW": "序列標註", "en": "Sequence Tagging" },
+    "presentation": "spans",
+    "answer_rules": { "positions_required": true, "overlap_setting": null },
     "iaa_metric": {
       "name": { "zh-TW": "Krippendorff 單位化 u-α", "en": "Krippendorff's Unitizing u-α" }
     }
@@ -59,6 +69,8 @@
     "key": "entity_recognition",
     "group": "sequence",
     "name": { "zh-TW": "實體辨識", "en": "Entity Recognition" },
+    "presentation": "spans",
+    "answer_rules": { "positions_required": false, "overlap_setting": "allow_overlapping" },
     "iaa_metric": {
       "name": {
         "zh-TW": "Pairwise Entity-level F1（strict）",
@@ -71,6 +83,8 @@
     "key": "relation_identification",
     "group": "relation",
     "name": { "zh-TW": "關係識別", "en": "Relation Identification" },
+    "presentation": "relations",
+    "answer_rules": {},
     "iaa_metric": {
       "name": { "zh-TW": "Pairwise Triple-level F1", "en": "Pairwise Triple-level F1" },
       "default_threshold": 0.75
@@ -80,6 +94,8 @@
     "key": "free_text",
     "group": "pairs",
     "name": { "zh-TW": "自由文字", "en": "Free Text" },
+    "presentation": "text",
+    "answer_rules": {},
     "iaa_metric": null
   }
 ]

@@ -23,6 +23,7 @@ from app.modules.task.output_settings import OUTPUT_SETTINGS_FILE, OutputSetting
 from app.modules.task.output_types import OutputTypeCatalog
 from app.modules.task.service import TaskCreationService, get_task_creation_service
 from tests.factories.tasks import DEFAULT_CONFIG, add_task
+from tests.support.output_entries import LABELS_ANSWER
 from tests.support.task_authz import assert_no_answer
 from tests.support.task_list import Role, add_creator, sign_in
 
@@ -97,6 +98,7 @@ def stand_in(app: FastAPI) -> Iterator[None]:
                 "group": "single",
                 "name": {"zh-TW": "單標", "en": "One"},
                 "iaa_metric": None,
+                **LABELS_ANSWER,
             }
         ]
     )
@@ -199,6 +201,7 @@ def _service_with(added_key: str, metric: dict[str, Any] | None) -> TaskCreation
             "group": "scoring",
             "name": {"zh-TW": key, "en": key},
             "iaa_metric": metric if key == added_key else None,
+            **LABELS_ANSWER,
         }
         for key in keys
     )
