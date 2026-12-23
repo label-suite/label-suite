@@ -18,6 +18,7 @@
 .ir-overlay.show { display: flex; }
 
 .ir-dialog {
+  position: relative;
   width: min(640px, 100%);
   max-height: calc(100vh - 32px);
   display: flex;
@@ -158,6 +159,27 @@
   cursor: pointer;
 }
 .ir-link-btn:hover { text-decoration: underline; }
+.ir-link-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* ── 截圖（07-05 §附上截圖；縮圖與放大也給回報管理的詳情用） ─────────── */
+.ir-shot-box.is-dragover { border-color: var(--color-primary); background: var(--color-primary-soft-bg); }
+.ir-shot-box .ir-box-desc { flex: 1 1 240px; }
+.ir-file-input { display: none; }
+.ir-shots { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.ir-shot { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12px; }
+.ir-shot-open { width: 100%; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; cursor: zoom-in; }
+.ir-shot-open:hover { border-color: var(--color-primary); }
+.ir-shot-open:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.ir-shot-open img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.ir-shot-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-soft); }
+.ir-consent { margin-top: 12px; }
+.ir-consent label { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
+.ir-consent input { margin-top: 4px; flex-shrink: 0; accent-color: var(--color-primary); }
+.ir-zoom { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--color-white); border-radius: inherit; }
+.ir-zoom-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--color-border); font-size: 13px; }
+.ir-zoom-head .ir-btn { flex-shrink: 0; }
+.ir-zoom-image { flex: 1; min-height: 0; padding: 16px; display: flex; align-items: center; justify-content: center; }
+.ir-zoom-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
 
 /* ── 表單 ─────────────────────────────────────────────────── */
 .ir-field { margin-bottom: var(--space-lg); border: none; padding: 0; min-width: 0; }
@@ -219,6 +241,20 @@
 .ir-choice-title { font-size: 13px; font-weight: 600; color: var(--color-ink); }
 .ir-choice-desc { font-size: 12px; line-height: 1.5; color: var(--color-text-soft); }
 .ir-choices[aria-invalid="true"] .ir-choice { border-color: var(--color-error-border); }
+
+/* 模組的選單：按鈕長得和輸入框一樣，選項的字和選項卡一樣 */
+.ir-field-select { position: relative; }
+.ir-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; cursor: pointer; }
+.ir-select svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-ink-muted); }
+.ir-select[aria-invalid="true"] { border-color: var(--color-error); }
+.ir-options {
+  position: absolute; left: 0; right: 0; z-index: 1; margin: 4px 0 0; padding: 4px; list-style: none;
+  background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+}
+.ir-option { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.ir-option.is-active { background: var(--color-slate-50); }
+.ir-option[aria-selected="true"] { background: var(--color-primary-soft-bg); }
+.ir-option.is-active[aria-selected="true"], .ir-option.is-active { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 
 /* 區塊（錄製、追蹤碼、會一起送出的資訊） */
 .ir-box {

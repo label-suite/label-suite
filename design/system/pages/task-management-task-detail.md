@@ -6,33 +6,33 @@
 
 `task-management/task-list` 點任務名稱。
 
-載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`date-range-picker.css`、`empty-state.css`、`content-tabs.css`、`metric.css`、`task-config.css`；腳本 `sidebar.js`、`date-range-picker.js`、`modal-focus.js`、`span-tagging-export.js`、`task-config.engine.js`、`task-detail.config.js` 等。六個分頁的內容由 `fetchPanelPartial` 從 `task-detail.panels/*.html` 載入（`:5162`–`:5225`）。
+載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`date-range-picker.css`、`empty-state.css`、`content-tabs.css`、`metric.css`、`task-config.css`；腳本 `sidebar.js`、`date-range-picker.js`、`modal-focus.js`、`span-tagging-export.js`、`task-config.engine.js`、`own-annotation.js`、`task-detail.config.js`、`task-detail.labeling.js`（#1304） 等。六個分頁的內容由 `fetchPanelPartial` 從 `task-detail.panels/*.html` 載入（`:5198`–`:5261`）。
 
 ## 視圖與元件
 
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| `#tab-overview` | `?tab=overview`（預設） | [App Shell](../components/app-shell.md)、[Breadcrumb](../components/breadcrumb.md)（`:2050`–`:2055`）、[Content Tabs](../components/content-tabs.md)（`.admin-tabs`，`:2061`–`:2073`）、[Card](../components/card.md)（本頁的 `.panel`，`:125`）、[Metric](../components/metric.md)（`overview.html`，4 處）、[Badge](../components/badge.md)（`task-detail.html:145`–`:166`） |
-| `#tab-member-management` | `?tab=member-management` | [Data Table](../components/data-table.md)（`.member-table`，`member-management.html:19`、`:61`、`:114`）、[Pagination](../components/pagination.md)、[Modal](../components/modal.md)（`memberAction`，`task-detail.html:2274`） |
-| `#tab-annotation-progress` | `?tab=annotation-progress` | [Metric](../components/metric.md)（6 處）、[Data Table](../components/data-table.md)（`annotation-progress.html:34`、`:81`、`:120`、`:148`）、[Pagination](../components/pagination.md)（`:48`、`:161`）、[Empty State](../components/empty-state.md)（`empty-state-panel`，`:103`）、[Modal](../components/modal.md)（`excludeAssignment`，`task-detail.html:2255`） |
+| `#tab-overview` | `?tab=overview`（預設） | [App Shell](../components/app-shell.md)、[Breadcrumb](../components/breadcrumb.md)（`:2062`–`:2067`）、[Content Tabs](../components/content-tabs.md)（`.admin-tabs`，`:2073`–`:2085`）、[Card](../components/card.md)（本頁的 `.panel`，`:125`）、[Metric](../components/metric.md)（`overview.html`，4 處）、[Badge](../components/badge.md)（`task-detail.html:145`–`:166`） |
+| `#tab-member-management` | `?tab=member-management` | [Data Table](../components/data-table.md)（`.member-table`，`member-management.html:19`、`:61`、`:114`）、[Pagination](../components/pagination.md)、[Modal](../components/modal.md)（`memberAction`，`task-detail.html:2286`） |
+| `#tab-annotation-progress` | `?tab=annotation-progress` | [Metric](../components/metric.md)（6 處）、[Data Table](../components/data-table.md)（`annotation-progress.html:34`、`:81`、`:120`、`:149`）、[Pagination](../components/pagination.md)（`:48`、`:162`）、[Empty State](../components/empty-state.md)（`empty-state-panel`，`:103`）、[Modal](../components/modal.md)（`excludeAssignment`，`task-detail.html:2267`） |
 | `#tab-annotation-results` | `?tab=annotation-results` | [Data Table](../components/data-table.md)（`annotation-results.html:51`、`:98`）、[Pagination](../components/pagination.md)（`:66`、`:115`）、[Empty State](../components/empty-state.md)（`:170`）、[Modal](../components/modal.md)（`arExportModal`，`:138`） |
 | `#tab-work-log` | `?tab=work-log` | [Date Range Picker](../components/date-range-picker.md)（`work-log.html:7`）、[Data Table](../components/data-table.md)（`:38`）、[Metric](../components/metric.md)（4 處）、[Empty State](../components/empty-state.md)（`:88`） |
-| `#tab-settings` | `?tab=settings` | [Toggle Switch](../components/toggle-switch.md)（`settings.html:297`、`:376`）、[Tooltip](../components/tooltip.md)（`:350`–`:352`）、[Chip](../components/chip.md)（`:91`、`:95`）、[Accordion](../components/accordion.md)、[Color Dot](../components/color-dot.md)、[Modal](../components/modal.md)（`settingsLeave`，`task-detail.html:2157`） |
-| `#param-section-basic` | `?tab=settings&section=basic`（預設；`SETTINGS_SECTIONS`，`:5515`） | 同 `#tab-settings` |
-| `#param-section-labeling` | `?tab=settings&section=labeling` | 同上，加 [Modal](../components/modal.md)（`taxonomyDelete`，`:2133`；`datasetPreview`，`:2116`） |
+| `#tab-settings` | `?tab=settings` | [Toggle Switch](../components/toggle-switch.md)（`settings.html:297`、`:376`）、[Tooltip](../components/tooltip.md)（`:350`–`:352`）、[Chip](../components/chip.md)（`:91`、`:95`）、[Accordion](../components/accordion.md)、[Color Dot](../components/color-dot.md)、[Modal](../components/modal.md)（`settingsLeave`，`task-detail.html:2169`） |
+| `#param-section-basic` | `?tab=settings&section=basic`（預設；`SETTINGS_SECTIONS`，`:5553`） | 同 `#tab-settings` |
+| `#param-section-labeling` | `?tab=settings&section=labeling` | 同上，加 [Modal](../components/modal.md)（`taxonomyDelete`，`:2145`；`datasetPreview`，`:2128`） |
 | `#param-section-sampling` | `?tab=settings&section=sampling` | 同 `#tab-settings` |
 | `#param-section-review` | `?tab=settings&section=review` | 同 `#tab-settings` |
 | `#param-section-guideline` | `?tab=settings&section=guideline` | 同 `#tab-settings` |
-| `#param-status` | `?status=<任務狀態>`：狀態轉換與回合表跟著變。好幾種輸出類型看 `?task_id=T019`；規格 03-03 §每一種輸出類型的 IAA 怎麼寫 那張表的每一種情況用 `?task_id=T019&sim_iaa=<鍵>` 重現，鍵在 `task-detail.data.js` 的 `IAA_CASES` | [Badge](../components/badge.md)、[Modal](../components/modal.md)（`risk`，`:2144`；`backToDraft`，`:2206`；`trialRoundRevision`，`:2225`） |
+| `#param-status` | `?status=<任務狀態>`：狀態轉換與回合表跟著變。好幾種輸出類型看 `?task_id=T019`；規格 03-03 §每一種輸出類型的 IAA 怎麼寫 那張表的每一種情況用 `?task_id=T019&sim_iaa=<鍵>` 重現，鍵在 `task-detail.data.js` 的 `IAA_CASES` | [Badge](../components/badge.md)、[Modal](../components/modal.md)（`risk`，`:2156`；`backToDraft`，`:2218`；`trialRoundRevision`，`:2237`） |
 | `#role-project-leader` | `?task_role=project_leader` | 同 `#tab-overview`，操作最多 |
 | `#role-reviewer` | `?task_role=reviewer` | 同 `#tab-overview`，操作減少 |
-| `#role-annotator` | `?task_role=annotator`，或不給、給錯值（fail closed，`:5711`） | **不算繪**，直接導到 `task-list.html?unauthorized=annotator`（`:5744`），看到的是 `task-management/task-list#param-unauthorized` |
-| `#sim-403` | `?sim_403=1`（`:5727`） | `taskForbidden` 面板（`:2107`–`:2111`） |
-| `#state-loading` | 開任何一個找得到的任務：`showOverviewWithSkeleton()` 先顯示 `#loadingSkeleton` 約 560ms | [Skeleton](../components/skeleton.md)（`.skeleton-stack`／`.skeleton-card`／`.skeleton-line`，`:2075`–`:2088`） |
-| `#state-task-not-found` | `?task_id=` 給一個不存在的代碼（例：`NOPE`） | [Card](../components/card.md)（`taskNotFound` 是 `.panel`，`:2092`，`role="alert"`）、[Button](../components/button.md)（`.mini-btn.mini-btn-primary` 回任務清單，`:2095`） |
-| `#state-panel-load-failed` | 讓某一個 partial 請求失敗：只有那個分頁留佔位與重試，其他照常（`:5107`–`:5169`） | `.panel` ＋ [Button](../components/button.md)（`.mini-btn`） |
+| `#role-annotator` | `?task_role=annotator`，或不給、給錯值（fail closed，`:5769`） | **不算繪**，直接導到 `task-list.html?unauthorized=annotator`（`:5802`），看到的是 `task-management/task-list#param-unauthorized` |
+| `#sim-403` | `?sim_403=1`（`:5785`） | `taskForbidden` 面板（`:2119`–`:2123`） |
+| `#state-loading` | 開任何一個找得到的任務：`showOverviewWithSkeleton()` 先顯示 `#loadingSkeleton` 約 560ms | [Skeleton](../components/skeleton.md)（`.skeleton-stack`／`.skeleton-card`／`.skeleton-line`，`:2087`–`:2100`） |
+| `#state-task-not-found` | `?task_id=` 給一個不存在的代碼（例：`NOPE`） | [Card](../components/card.md)（`taskNotFound` 是 `.panel`，`:2104`，`role="alert"`）、[Button](../components/button.md)（`.mini-btn.mini-btn-primary` 回任務清單，`:2107`） |
+| `#state-panel-load-failed` | 讓某一個 partial 請求失敗：只有那個分頁留佔位與重試，其他照常（`:5143`–`:5205`） | `.panel` ＋ [Button](../components/button.md)（`.mini-btn`） |
 
-`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:14364`）也沒有對應視圖 → [Toast](../components/toast.md)。
+`#state-loading` 與 `#state-task-not-found` 原本交付包沒有列（交付包之後的重跑已收為視圖，第十四次重跑核對時補上 ID，#854）。操作結果的通知（`showToast`，`:14610`）也沒有對應視圖 → [Toast](../components/toast.md)。
 
 ## 這一頁專屬的
 
@@ -42,10 +42,20 @@
 | `.panel`（`:124`） | 容器在 `pages/shared/card.css`，和 `dashboard` 共用；本頁只加 `margin-bottom`（#423）→ [Card](../components/card.md)、G-41 |
 | `.toggle-switch` | 用 `task-config.css` 的正典版（40×22、開啟色 `--color-primary`）；本頁的重新定義（42×24、`--color-cta`）已於 #423 刪除 → G-42 |
 | `.skeleton-*`（`:90`–`:112`） | [Skeleton](../components/skeleton.md)：與 showcase 的 pulse 變體逐字相同（`components-showcase.html:438` 起）；其後的 `.admin-tabs-skeleton`（`task-detail.html:113`–`:122`）是本頁專用的分頁列骨架（#763 W5），不屬逐字複製 |
-| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:14358`）分級，error 只能手動關 → G-39 |
+| `.toast*` | [Toast](../components/toast.md)：#423 起 `showToast` 依 `TOAST_DURATIONS`（`:14604`）分級，error 只能手動關 → G-39 |
 | `.breadcrumb`（`:50`–`:52`） | 本頁一行式的版本 |
 
-十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6854`）、`settingsLeave`（`:9683`）、`publishConfirm`（`:7339`）、`saveImpact`（`:7926`）、`memberAction`（`:10319`）、`excludeAssignment`（`:11466`）、`arExport`（`:14026`）、`risk`（`:14406`）、`trialRoundRevision`（`:14459`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
+**#1304 與 #1311 加的示範狀態**（交付包還沒有收）：都用 `sim_*` 參數叫出，不帶參數時畫面不變；作用寫在 [`navigation.mdx` §模擬旗標](../../../docs/prototype/navigation.mdx)。
+
+| 狀態 | 怎麼走到 | 用到的元件 |
+| :--- | :--- | :--- |
+| 還沒接受的邀請 | `?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1`：最後兩列是「邀請中」與「邀請已過期」，操作是「移除」與「重寄邀請」（`buildResendButton`，`:9618`；過期由寄出時間算，`isInviteExpired`，`:9613`）。加 `sim_resend=error`、`accepted`、`removed` 看重寄的三種例外，加 `sim_no_mail=1` 看停用與原因。按「移除」先確認，兩種狀態同一句（`memberActionRemoveInviteTpl`，`task-detail.html:2972`、`:3721`；`buildMemberAction` 在 `member.status === 'invited'` 時換上，`:10428`，#1343）：「要移除寄給 {email} 的{角色}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。」，英文 `Remove the {role} invitation sent to {email}? The link in the email will no longer let them join this task.` | [Button](../components/button.md)（`.mini-btn`，停用時 `aria-disabled`）、[Badge](../components/badge.md)、[Modal](../components/modal.md)（`#memberActionModal`）、[Toast](../components/toast.md) |
+| 固定開啟的「允許無法判定」 | `?task_id=T010&task_role=project_leader&tab=settings&sim_bypass_off=1`，「標記設定」按「編輯」：序列標註、實體辨識、關係識別的開關是開的、不能操作，下方寫原因（`isAlwaysBypass`，`task-detail.labeling.js:13`）；「套用」的內容關掉它時照樣套用，警告提示寫出是哪幾種（`describeKeptBypass`，`task-detail.labeling.js:41`） | [Toggle Switch](../components/toggle-switch.md)、[Toast](../components/toast.md) |
+| 輸出欄位少一筆 | `?task_id=T007&task_role=project_leader&tab=settings&sim_prefill=missing`：「基本資料」的欄位下方寫覆蓋率與「不會用來預填」，「標記設定」的預覽不預填；`sim_prefill=empty` 是空的清單，算有值（`countWithoutValue`，`task-detail.labeling.js:52`） | 欄位預覽的說明（`task-config.css` 的 `.inline-preview-field-note`） |
+| 自己還沒送出的那一筆 | `?task_id=T014&task_role=project_leader&tab=annotation-results&sim_own_pending=dry-02-one-divergent` 展開那一筆：分布統計與其他人的標記值寫「送出後顯示」，沒有審核歷程，上方一句說明；自己的草稿看得到、不著色（`hideOthersAnswers`，`:12682`；分數看 `task_id=T005&status=dry_run_in_progress&sim_own_pending=VA-004`）。「標記進度」的成員細項相同 | `.own-pending-text`（`:1030`）、`.own-pending-note`（`:1036`） |
+| 自己還沒送出，不能裁定或處置例外 | 負責人裁定：`?task_id=T014&task_role=project_leader&tab=annotation-progress&sim_no_arbiter=1&sim_own_pending=dry-02-one-divergent`；最終例外池：`?task_id=T016&task_role=project_leader&tab=annotation-progress&sim_own_pending=ofm-05-final-exception`。答案與理由寫「送出後顯示」，按鈕停用、原因在旁邊，數字不變（`buildOwnPendingAction`，`:12650`） | [Button](../components/button.md)（`.mini-btn`，`aria-disabled`） |
+
+十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6912`）、`settingsLeave`（`:9806`）、`publishConfirm`（`:7397`）、`saveImpact`（`:7984`）、`memberAction`（`:10460`）、`excludeAssignment`（`:11607`）、`arExport`（`:14272`）、`risk`（`:14652`）、`trialRoundRevision`（`:14705`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
 
 ## 業務行為
 
@@ -53,4 +63,4 @@
 
 標記進度與標記結果的數字都從 `loadTaskRuns()` 算。原型只能操作一位標記員，所以他在標記工作區交了一筆，這兩個分頁就當作每一位標記員都交了那一筆（`buildRun()`），流程才走得到回合結束與 IAA：**這是示範的簡化，不是規則**，實作要逐人計算。
 
-#698 讓設定各區段的儲存與成員異動寫進 `localStorage`，重新整理後還在：共用紀錄 `labelsuite.trialRunState`（`persistTaskState()`，`:5813`）、審核員說明另存 `labelsuite.taskReviewerGuidelineEdits`（`REVIEWER_ONLY_EDITS_KEY`，`:5934`）。**沒有新增或改動任何畫面元素**，19 個視圖與它們用到的元件都不變；但看過某個視圖之後若儲存過設定，再開同一個任務會看到儲存後的值，要重現交付包的預設內容得先清掉那兩個鍵。
+#698 讓設定各區段的儲存與成員異動寫進 `localStorage`，重新整理後還在：共用紀錄 `labelsuite.trialRunState`（`persistTaskState()`，`:5871`）、審核員說明另存 `labelsuite.taskReviewerGuidelineEdits`（`REVIEWER_ONLY_EDITS_KEY`，`:5992`）。**沒有新增或改動任何畫面元素**，19 個視圖與它們用到的元件都不變；但看過某個視圖之後若儲存過設定，再開同一個任務會看到儲存後的值，要重現交付包的預設內容得先清掉那兩個鍵。

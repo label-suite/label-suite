@@ -1025,6 +1025,18 @@
     .leader-adjudication-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-sm); margin: 6px 0 8px; font-size: 13px; }
     .leader-adjudication-answers dt { color: var(--color-text-soft); }
     .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+    /* 自己還沒送出標記的那幾筆（規格 03-03 §標記結果 第 35～37 條、§負責人裁定 第 12 條、§最終例外池 第 12 條）：
+       藏起來的格子不著色，停用的按鈕旁邊寫原因。 */
+    .own-pending-text { font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); white-space: normal; }
+    .annotator-row > .own-pending-text { flex-shrink: 0; white-space: nowrap; }
+    .leader-adjudication-answers dd.own-pending-text { font-weight: 400; color: var(--color-ink-muted); }
+    .own-pending-action { display: flex; align-items: center; gap: var(--space-sm); }
+    .own-pending-action .mini-btn { flex-shrink: 0; }
+    td .own-pending-action .own-pending-text { min-width: 150px; }
+    .own-pending-note { margin: 0 0 var(--space-sm); font-size: 13px; line-height: 1.6; color: var(--color-info); }
+    .schema-toggle-card.is-fixed,
+    .schema-toggle-card.is-fixed .toggle-slider { cursor: not-allowed; }
+    .schema-toggle-card.is-fixed .toggle-switch { opacity: 0.45; }
     .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .member-table .md-text-cell { font-size: 13px; min-width: 200px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2299,11 +2311,13 @@
      task-detail.data.js above (annotation-workspace.data.js's own header
      comment documents that load order). -->
 <script src="../annotation/annotation-workspace.data.js"></script>
+<script src="../annotation/own-annotation.js"></script>
 <script src="task-config.data.js"></script>
 <script src="task-config.yaml.js"></script>
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
+<script src="task-detail.labeling.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -2428,6 +2442,10 @@
       settingsCodeLabel: 'CODE',
       settingsSaveCodeBtnLabel: '套用',
       settingsCodeAppliedToast: '已套用至 Visual，請按儲存送出',
+      bypassAlwaysAllowed: '這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。',
+      bypassKeptOnTpl: '「{types}」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。',
+      bypassTypeSeparator: '、',
+      fieldNoteNoPrefillTpl: '有 {n} 筆沒有值，所以這一欄不會用來預填。',
       settingsSaveSuccess: '標記設定已更新',
       settingsSaving: '儲存中…',
       settingsSaveFailed: '儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。',
@@ -2714,6 +2732,9 @@
       memberStatusActive: '啟用',
       memberStatusDisabled: '停用',
       memberStatusInvited: '邀請中',
+      memberStatusInviteExpired: '邀請已過期',
+      actionResendInvite: '重寄邀請',
+      memberResendNoMail: '這個平台沒有設定寄信服務，無法重寄邀請。',
       taskRoleReviewer: '審核員',
       taskRoleAnnotator: '標記員',
       taskRoleProjectLeader: '專案負責人',
@@ -2933,6 +2954,8 @@
       toastMemberUpdated: '成員設定已更新',
       toastClose: '關閉通知',
       toastMemberInvited: '邀請已寄出，等待對方接受後加入任務',
+      toastInviteResent: '邀請已重寄，先前的連結已失效',
+      toastMemberChanged: '這位成員的狀態已經改變，清單已更新。',
       memberActionModalTitle: '確認成員操作',
       memberActionCancelBtn: '取消',
       memberActionConfirmBtn: '確認',
@@ -2946,6 +2969,7 @@
       memberActionDisableReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派。',
       memberActionDisableReviewerAfter: '停用期間會移出審核設定的名單，重新啟用時恢復。',
       memberActionDisableReviewerNoneLeft: '停用後沒有人能收新的審核工作，之後發布會被擋下。',
+      memberActionRemoveInviteTpl: '要移除寄給 {email} 的{role}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。',
       memberActionRemoveAnnotatorKept: '已送出的標記會保留並計入統計。',
       memberActionRemoveAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
       memberActionRemoveAnnotatorAfter: '其他任務角色不受影響。',
@@ -3057,6 +3081,7 @@
       arFilteredEmptyHint: '請調整上方的篩選條件。',
       arUndetermined: '無法判定',
       arNobodyAssigned: '這筆樣本的作業還沒有指派給任何人。',
+      ownPendingNote: '自己還沒送出的資料，要送出之後才看得到其他人的答案。',
       arBandAbove: '高於範圍',
       arBandBelow: '低於範圍',
       arBandWithin: '在範圍內',
@@ -3183,6 +3208,10 @@
       settingsCodeLabel: 'CODE',
       settingsSaveCodeBtnLabel: 'Apply',
       settingsCodeAppliedToast: 'Applied to Visual. Click Save to submit.',
+      bypassAlwaysAllowed: 'Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.',
+      bypassKeptOnTpl: '"Unable to determine (Bypass)" is always allowed for {types}, so the setting that turns it off was not applied.',
+      bypassTypeSeparator: ', ',
+      fieldNoteNoPrefillTpl: 'Records without a value: {n}. This column will not be used to prefill answers.',
       settingsSaveSuccess: 'Label settings updated',
       settingsSaving: 'Saving…',
       settingsSaveFailed: 'Save failed and no changes took effect. Your edits are still here; press Save again.',
@@ -3461,9 +3490,12 @@
       thSearchEmail: 'Email',
       thSearchTaskCount: 'Current task count',
       thSearchActions: 'Actions',
-      memberStatusActive: 'active',
-      memberStatusDisabled: 'disabled',
-      memberStatusInvited: 'invited',
+      memberStatusActive: 'Active',
+      memberStatusDisabled: 'Disabled',
+      memberStatusInvited: 'Invited',
+      memberStatusInviteExpired: 'Invitation expired',
+      actionResendInvite: 'Resend invite',
+      memberResendNoMail: 'This platform has no mail service set up, so invitations cannot be resent.',
       taskRoleReviewer: 'Reviewer',
       taskRoleAnnotator: 'Annotator',
       taskRoleProjectLeader: 'Project leader',
@@ -3671,6 +3703,8 @@
       toastMemberUpdated: 'Member setting updated',
       toastClose: 'Dismiss notification',
       toastMemberInvited: 'Invitation sent. The member will join after accepting it',
+      toastInviteResent: 'Invitation resent. The previous link no longer works',
+      toastMemberChanged: "This member's status has changed. The list has been refreshed.",
       memberActionModalTitle: 'Confirm member action',
       memberActionCancelBtn: 'Cancel',
       memberActionConfirmBtn: 'Confirm',
@@ -3684,6 +3718,7 @@
       memberActionDisableReviewerPendingTpl: '{n} pending reviews go back and are reassigned by the system. ',
       memberActionDisableReviewerAfter: 'While disabled they are taken off the review settings lists, and restored on re-enabling. ',
       memberActionDisableReviewerNoneLeft: 'After this, no one can receive new review work, and publishing will be blocked.',
+      memberActionRemoveInviteTpl: 'Remove the {role} invitation sent to {email}? The link in the email will no longer let them join this task.',
       memberActionRemoveAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
       memberActionRemoveAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
       memberActionRemoveAnnotatorAfter: 'Their other task roles are not affected.',
@@ -3795,6 +3830,7 @@
       arFilteredEmptyHint: 'Adjust the filters above.',
       arUndetermined: 'Unable to determine',
       arNobodyAssigned: 'No one is assigned to this sample yet.',
+      ownPendingNote: "For items you have not submitted yet, other people's answers appear after you submit.",
       arBandAbove: 'Above the range',
       arBandBelow: 'Below the range',
       arBandWithin: 'Within the range',
@@ -5304,6 +5340,7 @@ function interpolate(template, payload) {
     TASK_RUNS = [];
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
+    addDemoInvites();
     if (listEntry) {
       TASK_DATA.taskNameZh = listEntry.nameZh;
       TASK_DATA.taskNameEn = listEntry.nameEn;
@@ -5322,6 +5359,7 @@ function interpolate(template, payload) {
       TASK_DATA.list_title_field = profile.list_title_field ?? null;
       TASK_DATA.dialogue_fields = profile.dialogue_fields ?? null;
       TASK_DATA.prefill_fields = profile.prefill_fields ?? null;
+      applyDemoSettings(profile);
       /* issue singyichen/label-suite#1120 (FR-010f-3, maintainer ruling 2026-10-05): a profile's
          datasetTotal covers the whole dataset including trial-history
          samples that are not in datasetRecords (the official records stay
@@ -5698,6 +5736,26 @@ function interpolate(template, payload) {
     }];
   }
 
+  /* 原型專用（#1304），不帶參數時什麼都不做：
+     `sim_bypass_off=1` 以前存下來的設定把每一種的「允許無法判定」關掉；`sim_prefill` 改第二筆的預填欄位，
+     `missing` 是沒有值、`empty` 是空的清單；`sim_no_arbiter=1` 沒有指定仲裁者，爭議由負責人裁定。 */
+  function applyDemoSettings(profile) {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('sim_bypass_off') === '1') {
+      TASK_DATA.outputs.forEach(function(output) { output.config = Object.assign({}, output.config, { allow_bypass: false }); });
+    }
+    if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = [];
+    var second = TASK_DATA.datasetRecords[1];
+    var prefill = params.get('sim_prefill');
+    if (!second || (prefill !== 'missing' && prefill !== 'empty')) return;
+    Object.keys(TASK_DATA.fieldRoleMap).filter(function(col) {
+      return TASK_DATA.fieldRoleMap[col] === 'output' || Object.values(TASK_DATA.prefill_fields || {}).indexOf(col) !== -1;
+    }).forEach(function(col) {
+      if (prefill === 'missing') delete second[col];
+      else if (Array.isArray(second[col])) second[col] = [];
+    });
+  }
+
   function parseRole() {
     var params = new URLSearchParams(window.location.search);
     var role = params.get('task_role') || params.get('role') || 'annotator';
@@ -5878,7 +5936,7 @@ function interpolate(template, payload) {
   function persistTaskMembers() {
     persistTaskState({
       members: {
-        roster: cloneData(TASK_MEMBERS),
+        roster: cloneData(TASK_MEMBERS.filter(function(member) { return !member.isDemo; })),
         runs: { cycle: getCurrentTrialCycle(), stages: cloneData(TASK_RUNS) }
       }
     });
@@ -9546,9 +9604,74 @@ function interpolate(template, payload) {
     return role === 'reviewer' ? t('taskRoleReviewer') : t('taskRoleAnnotator');
   }
 
+  /* ── 邀請的期限與重寄（規格 03-03 §邀請的期限與重寄、Q104，#1311）──────────────────
+     從最近一封信寄出的那一刻起 7 天有效；過期是時間到了就成立，所以每次都用寄出時間算，不另存狀態。
+     原型的現在是固定的時間，和這一頁寫進清單的時間一致。 */
+  var INVITE_NOW = '2026-04-21 10:30';
+  var INVITE_VALID_DAYS = 7;
+
+  function isInviteExpired(member) {
+    var sentAt = member.inviteSentAt || member.joinedAt;
+    return new Date(INVITE_NOW.replace(' ', 'T')) - new Date(sentAt.replace(' ', 'T')) >= INVITE_VALID_DAYS * 24 * 60 * 60 * 1000;
+  }
+
+  function buildResendButton(member, index) {
+    var button = document.createElement('button');
+    button.className = 'mini-btn';
+    button.type = 'button';
+    button.textContent = t('actionResendInvite');
+    button.setAttribute('data-resend-index', String(index));
+    button.disabled = state.taskRole !== 'project_leader';
+    if (isMailServiceOff()) {
+      /* 停用但用鍵盤停得到，讀得到下方的原因。 */
+      button.setAttribute('aria-disabled', 'true');
+      button.setAttribute('aria-describedby', 'resendNoMail' + index);
+      return button;
+    }
+    button.addEventListener('click', function() { resendInvite(member); });
+    return button;
+  }
+
+  /* 不另外確認。寄出就重新算 7 天、「加入時間」不變；沒有寄出什麼都不變；對方已經接受或邀請已被移除就不寄信、
+     重新載入清單。後兩種原型以 `sim_resend=error|accepted|removed` 重現。 */
+  function resendInvite(member) {
+    var sim = new URLSearchParams(window.location.search).get('sim_resend');
+    var index = TASK_MEMBERS.indexOf(member);
+    if (sim === 'error') {
+      showToast(t('memberInviteFailed'), true);
+      return;
+    }
+    if (sim === 'accepted' || sim === 'removed') {
+      if (sim === 'accepted') Object.assign(member, { status: 'active', lastActive: INVITE_NOW });
+      else TASK_MEMBERS.splice(index, 1);
+      showToast(t('toastMemberChanged'), 'warning');
+    } else {
+      member.inviteSentAt = INVITE_NOW;
+      showToast(t('toastInviteResent'));
+    }
+    persistTaskMembers();
+    renderMemberManagement();
+    renderReviewEditState();
+    /* 清單重畫過，焦點放回同一列；那一列已經沒有這顆按鈕時放在清單標題。 */
+    var again = document.querySelector('[data-resend-index="' + index + '"]');
+    if (sim === 'accepted' || sim === 'removed' || !again) again = document.getElementById('memberListTitle');
+    if (again.id === 'memberListTitle') again.setAttribute('tabindex', '-1');
+    again.focus({ preventScroll: true });
+  }
+
+  /* 原型專用：`sim_invites=1` 多兩筆還沒接受的邀請，一筆寄出 3 天、一筆寄出 8 天。只在這一頁，不寫進瀏覽器。
+     過期的那一位有平台帳號，用「搜尋平台成員」以審核員把他加入，那一筆邀請就消失。 */
+  function addDemoInvites() {
+    if (new URLSearchParams(window.location.search).get('sim_invites') !== '1') return;
+    TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return !member.isDemo; }).concat([
+      { id: 'user_wang_xiaowen', name: 'xiaowen.wang@example.com', email: 'xiaowen.wang@example.com', taskRole: 'annotator', status: 'invited', joinedAt: '2026-04-18 09:20', lastActive: '', isDemo: true },
+      { id: 'user_alex', name: 'Alex Wang', email: 'alex.wang@labelsuite.io', taskRole: 'reviewer', status: 'invited', joinedAt: '2026-04-13 09:05', lastActive: '', isDemo: true }
+    ]);
+  }
+
   function getMemberStatusBadgeClass(status) {
     if (status === 'active') return 'badge-member-active';
-    /* 邀請中、停用、已移除共用灰色標籤，與前端相同。 */
+    /* 邀請中、邀請已過期、停用、已移除共用灰色標籤，與前端相同。 */
     return 'badge-member-disabled';
   }
 
@@ -9849,7 +9972,7 @@ function interpolate(template, payload) {
       statusBadge.textContent = member.status === 'active'
         ? t('memberStatusActive')
         : member.status === 'invited'
-          ? t('memberStatusInvited')
+          ? t(isInviteExpired(member) ? 'memberStatusInviteExpired' : 'memberStatusInvited')
           : t('memberStatusDisabled');
       tdStatus.appendChild(statusBadge);
       tr.appendChild(tdStatus);
@@ -9874,6 +9997,7 @@ function interpolate(template, payload) {
       });
 
       wrap.appendChild(removeBtn);
+      if (member.status === 'invited') wrap.appendChild(buildResendButton(member, item.index));
       if (member.status !== 'invited') {
         var toggleBtn = document.createElement('button');
         toggleBtn.className = member.status === 'active' ? 'mini-btn mini-btn-warning' : 'mini-btn mini-btn-success';
@@ -9888,6 +10012,13 @@ function interpolate(template, payload) {
         wrap.appendChild(toggleBtn);
       }
       tdActions.appendChild(wrap);
+      if (member.status === 'invited' && isMailServiceOff()) {
+        var noMailNote = document.createElement('p');
+        noMailNote.className = 'member-action-note';
+        noMailNote.id = 'resendNoMail' + item.index;
+        noMailNote.textContent = t('memberResendNoMail');
+        tdActions.appendChild(noMailNote);
+      }
       if (isLastLeader) {
         var leaderNote = document.createElement('p');
         leaderNote.className = 'member-action-note';
@@ -9982,8 +10113,10 @@ function interpolate(template, payload) {
   var MEMBER_SEARCH_MIN_CHARS = 2;
   var MEMBER_SEARCH_LIMIT = 10;
 
-  function memberHoldsRole(email, role) {
+  /* 還沒接受邀請的人還沒有持有角色：搜尋時照樣找得到（`joinedOnly`），但不能再邀一次，要用「重寄邀請」。 */
+  function memberHoldsRole(email, role, joinedOnly) {
     return TASK_MEMBERS.some(function(member) {
+      if (joinedOnly && member.status === 'invited') return false;
       return String(member.email || '').toLowerCase() === String(email || '').toLowerCase() && member.taskRole === role;
     });
   }
@@ -9992,7 +10125,7 @@ function interpolate(template, payload) {
     var needle = String(query || '').trim().toLowerCase();
     if (needle.length < MEMBER_SEARCH_MIN_CHARS) return [];
     return PLATFORM_USERS.filter(function(user) {
-      if (memberHoldsRole(user.email, role)) return false;
+      if (memberHoldsRole(user.email, role, true)) return false;
       return [user.account, user.name, user.email].some(function(value) {
         return String(value || '').toLowerCase().indexOf(needle) >= 0;
       });
@@ -10016,8 +10149,12 @@ function interpolate(template, payload) {
   }
 
   function addPlatformUserToTask(user, role) {
-    if (!user || memberHoldsRole(user.email, role)) return;
+    if (!user || memberHoldsRole(user.email, role, true)) return;
     var wasActive = hasActiveRoleInTask(user.email);
+    /* §邀請的期限與重寄 第 10 條：以同一個角色加入之後，還沒接受的那一筆邀請（含已過期的）消失。 */
+    TASK_MEMBERS = TASK_MEMBERS.filter(function(member) {
+      return !(member.status === 'invited' && member.taskRole === role && member.email.toLowerCase() === user.email.toLowerCase());
+    });
     TASK_MEMBERS.push({
       id: user.id || deriveUserIdFromEmail(user.email),
       name: user.name,
@@ -10287,6 +10424,10 @@ function interpolate(template, payload) {
         return id !== member.id && arbiters.indexOf(id) < 0;
       });
       if (!remaining.length) parts.push(t('memberAction' + verb + 'ReviewerNoneLeft'));
+    }
+    /* §移除與停用的後果 第 9 條（Q111）：還沒接受邀請的人沒有作業，用自己的句子。 */
+    if (member.status === 'invited') {
+      parts = [interpolate(t('memberActionRemoveInviteTpl'), { email: member.email, role: state.lang === 'en' ? member.taskRole : roleLabel })];
     }
     return {
       type: type,
@@ -11485,7 +11626,7 @@ function interpolate(template, payload) {
     var annotatorId = (getVisibleProgressMembers().filter(function(member) { return member.name === memberName && member.role === 'annotator'; })[0] || {}).annotatorId;
     var rows = [];
     if (!annotatorId) return rows;
-    getAnnotationResultsData().forEach(function(sample) {
+    getAnnotationResultsData().map(hideOthersAnswers).forEach(function(sample) {
       (sample.annotations || []).forEach(function(ann) {
         /* 只列已送出的，由新到舊；還沒送出的沒有審核狀態可寫（D7）。 */
         if (ann.annotator === annotatorId && ann.submittedAt) rows.push({ sample: sample, ann: ann });
@@ -11540,6 +11681,11 @@ function interpolate(template, payload) {
 
     emptyEl.classList.toggle('hidden', total > 0);
     document.getElementById('memberDetailTable').classList.toggle('hidden', total === 0);
+
+    /* §標記進度 第 28 條：說明寫在表格上方，這一頁有藏起來的列才出現。 */
+    var ownNote = document.getElementById('memberDetailOwnPending');
+    ownNote.textContent = t('ownPendingNote');
+    ownNote.classList.toggle('hidden', !pageRows.some(function(row) { return row.ann.isHidden; }));
 
     pageRows.forEach(function(row) {
       var sample = row.sample;
@@ -11756,7 +11902,8 @@ function interpolate(template, payload) {
       '&sample_id=' + encodeURIComponent(item.sampleId) +
       '&role=project_leader' +
       '&run_type=' + encodeURIComponent(item.runType) +
-      '&annotator_id=' + encodeURIComponent(item.annotatorId);
+      '&annotator_id=' + encodeURIComponent(item.annotatorId) +
+      window.LabelSuiteOwnAnnotation.demoQuery();
   }
 
   /* FR-018: 014's only new render surface for the final exception pool --
@@ -11814,7 +11961,8 @@ function interpolate(template, payload) {
       return;
     }
 
-    items.forEach(function(item) {
+    items.forEach(function(item, index) {
+      var ownPending = isOwnPending(item.sampleId, item.runType);
       var tr = document.createElement('tr');
       tr.setAttribute('data-testid', 'final-exception-pool-row');
 
@@ -11830,18 +11978,22 @@ function interpolate(template, payload) {
       tr.appendChild(td(item.reviewerIds.join(', ') || '-', 'fep-reviewer'));
       tr.appendChild(td(item.outputType, 'fep-output-type'));
       tr.appendChild(td(
-        (item.source === 'leader' ? t('leaderAdjudicationSourceLabel') : (item.arbiterId || '-')) + ' · ' + (item.reason || t('fepReasonFallback')),
+        (item.source === 'leader' ? t('leaderAdjudicationSourceLabel') : (item.arbiterId || '-')) + ' · ' + (ownPending ? ownLabel('hidden') : item.reason || t('fepReasonFallback')),
         'fep-arbiter'
       ));
       tr.appendChild(td(item.fellAt || '-', 'fep-fell-at'));
 
       var actionsTd = document.createElement('td');
-      var link = document.createElement('a');
-      link.className = 'mini-btn';
-      link.href = buildFinalExceptionPoolResolveUrl(item);
-      link.textContent = t('fepResolveLinkLabel');
-      link.setAttribute('data-testid', 'fep-resolve-link');
-      actionsTd.appendChild(link);
+      if (ownPending) {
+        actionsTd.appendChild(buildOwnPendingAction(t('fepResolveLinkLabel'), 'fepOwnPending' + index));
+      } else {
+        var link = document.createElement('a');
+        link.className = 'mini-btn';
+        link.href = buildFinalExceptionPoolResolveUrl(item);
+        link.textContent = t('fepResolveLinkLabel');
+        link.setAttribute('data-testid', 'fep-resolve-link');
+        actionsTd.appendChild(link);
+      }
       tr.appendChild(actionsTd);
 
       tbody.appendChild(tr);
@@ -11851,7 +12003,7 @@ function interpolate(template, payload) {
   /* §負責人裁定（#770 G6，維護者 2026-12-22）：每列列出兩邊答案，唯讀。
      getDisputeItems() 只讀已送出的審核（readReviewerSubmissions 濾掉草稿），
      負責審核的那一位和 submitLeaderAdjudication() 取的是同一個人。 */
-  function buildLeaderAdjudicationAnswers(wsData, item) {
+  function buildLeaderAdjudicationAnswers(wsData, item, ownPending) {
     var identity = { annotatorId: item.annotatorId };
     var dispute = wsData.getDisputeItems(item.taskId, item.runType, item.sampleId, identity, [item.outKey])
       .filter(function(candidate) { return candidate.key === item.key; })[0] || { reviewerValues: {} };
@@ -11873,8 +12025,8 @@ function interpolate(template, payload) {
     var list = document.createElement('dl');
     list.className = 'leader-adjudication-answers';
     [
-      ['leaderAdjudicationAnnotatorAnswer', toText(dispute.annotatorValue), 'annotator'],
-      ['leaderAdjudicationReviewerAnswer', bypassed
+      ['leaderAdjudicationAnnotatorAnswer', ownPending ? ownLabel('hidden') : toText(dispute.annotatorValue), 'annotator'],
+      ['leaderAdjudicationReviewerAnswer', ownPending ? ownLabel('hidden') : bypassed
         ? window.LabelSuiteSharedSidebar.BYPASS_WORDING[state.lang].answer
         : toText(reviewerValue), 'reviewer']
     ].forEach(function(entry) {
@@ -11883,6 +12035,7 @@ function interpolate(template, payload) {
       var value = document.createElement('dd');
       value.setAttribute('data-leader-adjudication-answer', entry[2]);
       value.textContent = entry[1];
+      if (ownPending) value.className = 'own-pending-text';
       list.appendChild(term);
       list.appendChild(value);
     });
@@ -11913,13 +12066,14 @@ function interpolate(template, payload) {
     /* Full-page re-renders (e.g. the post-skeleton one) must not wipe a
        half-filled row: rebuild only when the listed items or language change. */
     var signature = state.lang + '|' + items.map(function(item) {
-      return item.runType + '::' + item.sampleId + '::' + item.annotatorId + '::' + item.outKey + '::' + item.key;
+      return item.runType + '::' + item.sampleId + '::' + item.annotatorId + '::' + item.outKey + '::' + item.key + '::' + isOwnPending(item.sampleId, item.runType);
     }).join(',');
     if (list.getAttribute('data-signature') === signature) return;
     list.setAttribute('data-signature', signature);
     while (list.firstChild) list.removeChild(list.firstChild);
 
-    items.forEach(function(item) {
+    items.forEach(function(item, index) {
+      var ownPending = isOwnPending(item.sampleId, item.runType);
       var row = document.createElement('div');
       row.className = 'leader-adjudication-item';
       row.setAttribute('data-leader-adjudication-item', '');
@@ -11928,7 +12082,7 @@ function interpolate(template, payload) {
       var heading = document.createElement('div');
       heading.textContent = item.sampleId + ' · ' + item.annotatorId + ' · ' + item.outputType;
       row.appendChild(heading);
-      row.appendChild(buildLeaderAdjudicationAnswers(wsData, item));
+      row.appendChild(buildLeaderAdjudicationAnswers(wsData, item, ownPending));
 
       var choice = '';
       var buttons = [];
@@ -11950,6 +12104,7 @@ function interpolate(template, payload) {
           btn.setAttribute('data-choice', pair[0]);
           btn.setAttribute('aria-pressed', 'false');
           btn.textContent = t(pair[1]);
+          btn.disabled = ownPending;
           btn.addEventListener('click', function() {
             choice = pair[0];
             buttons.forEach(function(b) {
@@ -11971,7 +12126,13 @@ function interpolate(template, payload) {
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
       /* No input listener: syncConfirm() no longer reads the reason, so
          listening here would be a no-op. 第 8 條 keeps the field itself. */
+      reason.disabled = ownPending;
       row.appendChild(reason);
+      if (ownPending) {
+        row.appendChild(buildOwnPendingAction(t('leaderAdjudicationConfirm'), 'adjudicationOwnPending' + index));
+        list.appendChild(row);
+        return;
+      }
 
       confirm.type = 'button';
       confirm.className = 'mini-btn';
@@ -12454,13 +12615,90 @@ function interpolate(template, payload) {
     syncUrlToViewState();
   }
 
+  /* ── 自己還沒送出標記的那幾筆（規格 03-03 §標記結果 第 35～39 條、Q102）──────────
+     指派由示範參數 `sim_own_pending` 給（annotation/own-annotation.js），不帶參數時畫面不變。
+     示範資料裡，看的人在結果表用這個標記員帳號出現；他送出的紀錄存在他自己的帳號底下。 */
+  var OWN_ANNOTATOR_ID = 'iris_tsai';
+
+  function getViewerAccount() {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    return state.taskRole === 'reviewer' ? data.DEFAULT_REVIEWER_ID : data.DEFAULT_PROJECT_LEADER_ID;
+  }
+
+  function isOwnPending(sampleId, runType) {
+    return window.LabelSuiteOwnAnnotation.isPending(TASK_DATA.taskId, runType, sampleId, getViewerAccount());
+  }
+
+  function ownLabel(key) { return window.LabelSuiteOwnAnnotation.labels(state.lang)[key]; }
+
+  function buildOwnPendingText(key) {
+    var text = document.createElement('span');
+    text.className = 'own-pending-text';
+    text.textContent = ownLabel(key);
+    return text;
+  }
+
+  function buildOwnPendingNote() {
+    var note = document.createElement('p');
+    note.className = 'own-pending-note';
+    note.setAttribute('data-testid', 'own-pending-note');
+    note.textContent = t('ownPendingNote');
+    return note;
+  }
+
+  /* 停用的按鈕用鍵盤仍然停得到，讀得到旁邊的原因。 */
+  function buildOwnPendingAction(label, reasonId) {
+    var wrap = document.createElement('div');
+    wrap.className = 'own-pending-action';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mini-btn';
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-describedby', reasonId);
+    button.textContent = label;
+    var reason = buildOwnPendingText('submitFirst');
+    reason.id = reasonId;
+    wrap.appendChild(button);
+    wrap.appendChild(reason);
+    return wrap;
+  }
+
+  /* 把他自己那一份放進樣本：還沒送出是草稿，送出之後和其他人的一樣。 */
+  function withOwnAssignment(sample) {
+    if (!window.LabelSuiteOwnAnnotation.isAssigned(sample.sampleId)) return sample;
+    var pending = isOwnPending(sample.sampleId, sample.stage === 'official' ? 'official_run' : 'dry_run');
+    /* T014～T016 的結果來自標記工作區，他送出的那一份已經在裡面。 */
+    if (sample.annotations.some(function(annotation) { return annotation.annotator === getViewerAccount(); })) return sample;
+    var others = sample.annotations.filter(function(annotation) { return annotation.annotator !== OWN_ANNOTATOR_ID; });
+    var answered = others.filter(function(annotation) { return annotation.value; })[0] || {};
+    var own = {
+      annotator: OWN_ANNOTATOR_ID, value: cloneData(answered.value || null), submittedAt: pending ? '' : '2026-05-02 17:40',
+      reviewStatus: pending ? null : 'pending', reviews: [], draft: pending, isOwnDraft: pending
+    };
+    return Object.assign({}, sample, { annotations: others.concat(own), ownPending: pending });
+  }
+
+  /* 畫面拿到的樣本：還沒送出的那幾筆拿掉其他人的答案、審核歷程與裁定，篩選也用這一份；數字與匯出照用完整的那一份（第 39 條）。 */
+  function hideOthersAnswers(sample) {
+    if (!sample.ownPending) return sample;
+    return Object.assign({}, sample, {
+      annotations: sample.annotations.map(function(annotation) {
+        if (annotation.isOwnDraft) return annotation;
+        return {
+          annotator: annotation.annotator, submittedAt: annotation.submittedAt, reviewStatus: annotation.reviewStatus,
+          draft: annotation.draft, value: null, reviews: [], isHidden: Boolean(annotation.submittedAt)
+        };
+      })
+    });
+  }
+
   /* 結果表的樣本：TASK_RUNS 裡的同一批，正式標記在前、回合在後。未指派與已排除的
      作業不列；作業全部被排除的樣本整筆不列。 */
   function getAnnotationResultsData() {
     return TASK_RUNS.slice().sort(function(a, b) {
       return (a.stage === 'dry') - (b.stage === 'dry');
     }).reduce(function(all, run) {
-      return all.concat(run.samples.filter(function(sample) {
+      return all.concat(run.samples.map(withOwnAssignment).filter(function(sample) {
         return !sample.annotations.length || sample.annotations.some(function(annotation) { return !annotation.excluded; });
       }).map(function(sample) {
         var annotations = sample.annotations.filter(function(annotation) { return !annotation.excluded && !annotation.unassigned; });
@@ -12773,7 +13011,7 @@ function interpolate(template, payload) {
 
   /* An annotation that is not submitted has no result: it is not shown, counted
      or exported (§邊界情況「某樣本所有標記員都還沒提交」). */
-  function getSubmittedValue(annotation) { return annotation.submittedAt ? annotation.value : null; }
+  function getSubmittedValue(annotation) { return annotation.submittedAt || annotation.isOwnDraft ? annotation.value : null; }
 
   /* D15（#1258）：標記畫面允許交「無法判定」；它不是答案，也不是沒交。 */
   function isOutputUndetermined(output, value) {
@@ -12793,7 +13031,7 @@ function interpolate(template, payload) {
   }
 
   function getSampleAnswers(sample, output) {
-    return sample.annotations.map(function(annotation) {
+    return sample.annotations.filter(function(annotation) { return annotation.submittedAt; }).map(function(annotation) {
       return getOutputAnswer(output, getSubmittedValue(annotation), sample);
     }).filter(function(answer) { return answer !== undefined; });
   }
@@ -12834,6 +13072,10 @@ function interpolate(template, payload) {
      results table's child row and the member detail (#770 G5); `compact` is the
      latter, where labels are chips and scores are plain text (§標記進度 第 17 條). */
   function appendOutputResults(container, sample, annotation, compact) {
+    if (annotation.isHidden) {
+      container.appendChild(buildOwnPendingText('hidden'));
+      return;
+    }
     var outputs = TASK_DATA.outputs || [];
     var list = document.createElement('div');
     list.className = 'ar-output-results';
@@ -12875,7 +13117,8 @@ function interpolate(template, payload) {
         node = document.createElement('span');
         node.className = 'annotator-result-tag';
         node.textContent = text || '—';
-        if (handler.isScore && text) {
+        /* 自己的草稿不著色：顏色是拿全體的答案算的（第 37 條）。 */
+        if (handler.isScore && text && !annotation.isOwnDraft) {
           var colorClass = getScoreColorClass(output, answer, getSampleAnswers(sample, output));
           node.classList.add(colorClass);
           appendScoreBand(node, colorClass);
@@ -12909,7 +13152,8 @@ function interpolate(template, payload) {
   function renderArDistCell(td, sample) {
     var statsEl = document.createElement('span');
     statsEl.className = 'reviewer-stats';
-    statsEl.textContent = getArStatsText(sample);
+    if (sample.ownPending) statsEl = buildOwnPendingText('hidden');
+    else statsEl.textContent = getArStatsText(sample);
     td.className = 'reviewer-stats-cell';
     td.appendChild(statsEl);
   }
@@ -12951,7 +13195,7 @@ function interpolate(template, payload) {
      instead (`rounds`), so the stage select does not narrow it a second time. */
   function getArFilteredSamples(conditions) {
     var c = conditions || buildArConditionsFromState();
-    return getAnnotationResultsData().filter(function(sample) {
+    return (conditions ? getAnnotationResultsData() : getAnnotationResultsData().map(hideOthersAnswers)).filter(function(sample) {
       if (c.rounds ? c.rounds.indexOf(getSampleRoundId(sample)) === -1
         : c.runStage !== 'all' && sample.stage !== c.runStage) return false;
       if (c.submissionStatus !== 'all' && sample.status !== c.submissionStatus) return false;
@@ -12977,7 +13221,7 @@ function interpolate(template, payload) {
   function getArReviewers() {
     var seen = {};
     var list = [];
-    getAnnotationResultsData().forEach(function(sample) {
+    getAnnotationResultsData().map(hideOthersAnswers).forEach(function(sample) {
       sample.annotations.forEach(function(a) {
         (a.reviews || []).forEach(function(review) {
           if (!seen[review.reviewer]) { seen[review.reviewer] = true; list.push(review.reviewer); }
@@ -13178,7 +13422,8 @@ function interpolate(template, payload) {
     if (!tbody) return;
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
 
-    samples.forEach(function(sample) {
+    samples.forEach(function(fullSample) {
+      var sample = hideOthersAnswers(fullSample);
       var expanded = !!state.arExpandedRows[sample.sampleId];
       var text = getSampleText(sample);
       var statusBadge = getArStatusBadge(sample.status);
@@ -13209,7 +13454,7 @@ function interpolate(template, payload) {
         state.arExpandedRows[sample.sampleId] = !state.arExpandedRows[sample.sampleId];
         renderArResultTable(samples);
         /* The table is rebuilt: give the focus back to the same button. */
-        document.querySelectorAll('#arResultTableBody .ar-expand-btn')[samples.indexOf(sample)].focus();
+        document.querySelectorAll('#arResultTableBody .ar-expand-btn')[samples.indexOf(fullSample)].focus();
       });
       tdExpand.appendChild(expandBtn);
       tr.appendChild(tdExpand);
@@ -13271,6 +13516,7 @@ function interpolate(template, payload) {
         var detailInner = document.createElement('div');
         detailInner.className = 'annotator-detail-inner';
 
+        if (sample.ownPending) detailInner.appendChild(buildOwnPendingNote());
         if (!sample.annotations.length) {
           var nobody = document.createElement('p');
           nobody.className = 'annotator-row annotator-submitted-at';
