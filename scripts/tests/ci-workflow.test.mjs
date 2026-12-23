@@ -211,6 +211,48 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
   });
 });
 
+// Issue #1353: macOS joins the hooks matrix only for tool files, or when `changes` failed.
+describe("hooks matrix keeps macOS for tool files (issue #1353)", () => {
+  /** Evaluate the matrix expression the way Actions does; `&&` and `||` behave the same in JS. */
+  function matrixFor(result, hooksMacos) {
+    const raw = String(job("hooks").strategy.matrix.os);
+    const match = /^\$\{\{ (.*) \}\}$/.exec(raw);
+    assert.ok(match, `hooks matrix os is not one expression: ${raw}`);
+    const js = match[1]
+      .replaceAll("needs.changes.outputs.hooks_macos", "hooksMacos")
+      .replaceAll("needs.changes.result", "result")
+      .replace("fromJSON(", "JSON.parse(");
+    return new Function("result", "hooksMacos", `return ${js};`)(result, hooksMacos);
+  }
+
+  const ALL = ["ubuntu-latest", "macos-latest", "windows-latest"];
+
+  test("changes exposes hooks_macos from the paths step", () => {
+    assert.match(
+      String(job("changes").outputs.hooks_macos),
+      /steps\.paths\.outputs\.hooks_macos\b/,
+    );
+  });
+
+  test("a tool-file change (hooks_macos true) runs all three systems", () => {
+    assert.deepEqual(matrixFor("success", "true"), ALL);
+  });
+
+  test("a change without tool files runs ubuntu and Windows only", () => {
+    assert.deepEqual(matrixFor("success", "false"), ["ubuntu-latest", "windows-latest"]);
+  });
+
+  test("a changes job that did not succeed runs all three systems, whatever the output", () => {
+    for (const result of ["failure", "cancelled", "skipped"]) {
+      assert.deepEqual(matrixFor(result, ""), ALL, result);
+    }
+  });
+
+  test("the job keeps its condition", () => {
+    assert.equal(job("hooks").if, changesCondition("hooks"));
+  });
+});
+
 describe("C4: the backend-sqlite parts", () => {
   const pytest =
     /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml @test-results\/part-files\.txt$/;
@@ -2248,12 +2290,11 @@ describe("C9: scripts-tests-windows", () => {
 });
 
 describe("hooks: three platforms, Windows under bash (#830)", () => {
-  test("the matrix is ubuntu, macOS and Windows", () => {
-    assert.deepEqual(job("hooks").strategy?.matrix?.os, [
-      "ubuntu-latest",
-      "macos-latest",
-      "windows-latest",
-    ]);
+  // The expression itself is evaluated in "hooks matrix keeps macOS for tool files" (issue #1353).
+  test("the matrix lists ubuntu, macOS and Windows, macOS only behind hooks_macos", () => {
+    const os = String(job("hooks").strategy?.matrix?.os);
+    assert.match(os, /\["ubuntu-latest","macos-latest","windows-latest"\]/);
+    assert.match(os, /\["ubuntu-latest","windows-latest"\]/);
     assert.equal(job("hooks").strategy?.["fail-fast"], false);
   });
 

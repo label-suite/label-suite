@@ -146,7 +146,7 @@
       "id": "07-02-S64",
       "status": "moved",
       "issue": 782,
-      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #781 and #782 lands last, recorded against #782."
+      "note": "Only verified on the /dev/tabs fixture page; moved out of the app-shell-review-findings change (#852) because it needs a real page that does not exist yet. #1279 verifies the annotate label; the rest is settled by whichever of #1351 and #782 lands last, recorded against #782."
     },
     {
       "id": "01-05-S33",
@@ -161,8 +161,8 @@
     {
       "id": "01-05-S42",
       "status": "partial",
-      "issue": 781,
-      "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #781."
+      "issue": 1351,
+      "note": "This change verifies the data side in test_account_retention.py: a scrubbed session keeps its start and logout times and gains no purged state. Showing the duration computed from them belongs to the 04-02 duration display, verified by #1351."
     },
     {
       "id": "01-04-S01",
@@ -883,7 +883,7 @@
     {
       "id": "06-02-S39",
       "status": "moved",
-      "issue": 781,
+      "issue": 1350,
       "note": "Pending keys guard real operations only once 04-02 arbitration and final-exception actions exist; moved out of the role-settings change (#729), maintainer ruling 2026-12-08."
     },
     {
@@ -1214,25 +1214,25 @@
       "id": "03-03-S197",
       "status": "partial",
       "issue": 740,
-      "note": "#1147 verifies that the round ends by itself once the five conditions are met; the reminder to the project leaders comes with #740. The reviews, arbitrations and exceptions were set by the tests: #1229 and #781 send their real actions through the same closing runner."
+      "note": "#1147 verifies that the round ends by itself once the five conditions are met; the reminder to the project leaders comes with #740. The reviews, arbitrations and exceptions were set by the tests: #1229 and #1350 send their real actions through the same closing runner."
     },
     {
       "id": "03-03-S199",
       "status": "partial",
-      "issue": 781,
-      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #781."
+      "issue": 1350,
+      "note": "#1147 verifies the two rows and their counts with prepared numbers; a real dispute comes with #1350."
     },
     {
       "id": "03-03-S202",
       "status": "partial",
-      "issue": 781,
-      "note": "#1147 verifies the completion with real slots and with review numbers set by the tests; real reviews come with #1229, real disputes and exceptions with #781, the last of the two."
+      "issue": 1350,
+      "note": "#1147 verifies the completion with real slots and with review numbers set by the tests; real reviews come with #1229, real disputes and exceptions with #1350, the last of the two."
     },
     {
       "id": "03-03-S205",
       "status": "partial",
-      "issue": 781,
-      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes and exceptions come with #781."
+      "issue": 1350,
+      "note": "#1147 verifies that every open condition is named at once with prepared numbers; real disputes and exceptions come with #1350."
     },
     {
       "id": "03-03-S50",
@@ -1419,8 +1419,8 @@
     {
       "id": "03-03-S188",
       "status": "partial",
-      "issue": 781,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real pool figures wait for #781."
+      "issue": 1350,
+      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the two rows' position and wording with no button, figures 0; the real pool figures wait for #1350."
     },
     {
       "id": "03-03-S326",
@@ -2800,8 +2800,8 @@
     {
       "id": "04-02-S313",
       "status": "moved",
-      "issue": 1279,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator; the reviewer waits for #1228 and settling exceptions for #781."
+      "issue": 1350,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1279 verifies the annotator and #1228 the reviewer; #1350 completes it with the leader who settles an exception."
     },
     {
       "id": "04-02-S314",
@@ -2812,8 +2812,8 @@
     {
       "id": "04-02-S315",
       "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #1317."
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
     },
     {
       "id": "04-02-S316",
@@ -2878,8 +2878,8 @@
     {
       "id": "04-02-S326",
       "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
+      "issue": 1351,
+      "note": "Added by a spec change (#1231); no test yet. #1317 verifies the submitted answer; #1351 completes it with the reasons in the history tab."
     },
     {
       "id": "04-02-S327",
@@ -2897,7 +2897,7 @@
       "id": "04-02-S329",
       "status": "moved",
       "issue": 1319,
-      "note": "Added by a spec change (#1231); no test yet. #1319 locks an answer once its review has started."
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started, with prepared reviews."
     },
     {
       "id": "04-02-S330",
@@ -2950,8 +2950,8 @@
     {
       "id": "04-02-S338",
       "status": "moved",
-      "issue": 1229,
-      "note": "Added by a spec change (#1231); no test yet. #1229 builds submitting a review and the finalized card."
+      "issue": 1350,
+      "note": "Added by a spec change (#1231), moved from #1229 by a spec change (#1352); no test yet. It needs a real arbitration, which #1350 builds."
     },
     {
       "id": "04-02-S339",
@@ -3148,44 +3148,44 @@
     {
       "id": "04-02-S359",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S360",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S361",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S362",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S363",
       "status": "moved",
-      "issue": 781,
-      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1351,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
     },
     {
       "id": "04-02-S364",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1351,
+      "note": "Added by a spec change (#1236); no test yet. #1351 builds the history tab."
     },
     {
       "id": "04-02-S365",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S366",
@@ -3214,14 +3214,14 @@
     {
       "id": "04-02-S368",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1259,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1259 builds the leader's ruling and its finalization basis."
     },
     {
       "id": "04-02-S369",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S385",
@@ -3232,8 +3232,8 @@
     {
       "id": "04-02-S354",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1259,
+      "note": "Added by a spec change (#1236); no test yet. #1259 builds the leader's ruling."
     },
     {
       "id": "04-02-S355",
@@ -3244,20 +3244,20 @@
     {
       "id": "04-02-S356",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S357",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S358",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S386",
@@ -3286,20 +3286,20 @@
     {
       "id": "04-02-S370",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S371",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S372",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1236); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "03-03-S261",
@@ -3892,14 +3892,14 @@
     {
       "id": "04-02-S17",
       "status": "moved",
-      "issue": 781,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #781 builds the screen that settles exceptions."
+      "issue": 1350,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1350 builds the screen that settles exceptions."
     },
     {
       "id": "04-02-S18",
       "status": "moved",
-      "issue": 781,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #781 builds the screen that settles exceptions."
+      "issue": 1350,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1350 builds the screen that settles exceptions."
     },
     {
       "id": "04-02-S05",
@@ -4211,7 +4211,7 @@
       "id": "03-03-S400",
       "status": "moved",
       "issue": 1259,
-      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #781."
+      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #1350."
     },
     {
       "id": "05-03-S41",
@@ -4246,14 +4246,14 @@
     {
       "id": "04-02-S253",
       "status": "moved",
-      "issue": 781,
-      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1350,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
       "id": "04-02-S286",
       "status": "moved",
-      "issue": 781,
-      "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+      "issue": 1351,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
     },
     {
       "id": "03-03-S401",
@@ -4541,13 +4541,13 @@
       "id": "04-02-S150",
       "status": "moved",
       "issue": 1319,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     },
     {
       "id": "04-02-S396",
       "status": "moved",
-      "issue": 1317,
-      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+      "issue": 1351,
+      "note": "Added by a spec change (#1321); no test yet. #1317 verifies the answer, the time and the progress; #1351 completes it with the history tab."
     },
     {
       "id": "04-02-S397",
@@ -4774,8 +4774,8 @@
     {
       "id": "04-02-S216",
       "status": "moved",
-      "issue": 1229,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+      "issue": 1351,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1229 verifies that the three answers are kept; #1351 completes it with the history tab."
     },
     {
       "id": "04-02-S221",
@@ -4954,8 +4954,8 @@
     {
       "id": "04-02-S428",
       "status": "moved",
-      "issue": 781,
-      "note": "Added by a spec change (#1340); no test yet. #781 builds arbitration."
+      "issue": 1350,
+      "note": "Added by a spec change (#1340); no test yet. #1350 builds arbitration."
     },
     {
       "id": "04-02-S429",
@@ -5003,7 +5003,61 @@
       "id": "04-01-S101",
       "status": "moved",
       "issue": 1338,
-      "note": "Handed over by the planning of #773; no test yet. #773 verifies its half with the frame of the list; #1338 completes it with the shortened text summary and the layout of the row."
+      "note": "Handed over by the planning of #773, which proves no part of it; no test yet. #1338 builds the shortened text summary and the layout of the row and verifies the whole row."
+    },
+    {
+      "id": "04-02-S236",
+      "status": "moved",
+      "issue": 1350,
+      "note": "Listed by the split of #781 (#1352); no test yet. #1228 verifies the branch; #1350 completes it with the arbitration view."
+    },
+    {
+      "id": "03-03-S253",
+      "status": "moved",
+      "issue": 1350,
+      "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 completes it with the number of dispute items."
+    },
+    {
+      "id": "04-02-S148",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
+    },
+    {
+      "id": "04-02-S175",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S430",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S431",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S243",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
+    },
+    {
+      "id": "04-02-S244",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #781 by its split (#1352); no test yet. #1229 builds changing one's own review."
+    },
+    {
+      "id": "04-02-S154",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started."
     }
   ]
 }
