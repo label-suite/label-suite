@@ -559,7 +559,9 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 2. 有沒有過期，看的是受邀者**要加入任務的那一刻**，不是他點連結的那一刻：他在期限內點了連結、停在登入頁或政策的同意畫面，到登入或同意完成時已經滿 7 天 → 不算接受
 3. 按「重寄邀請」→ 不另外確認，寄一封新的信到**同一個 Email**，任務角色不變；從新的信寄出那一刻起重新算 7 天，狀態是「邀請中」；顯示「邀請已重寄，先前的連結已失效」（英文 `Invitation resent. The previous link no longer works`）
 4. 重寄之後，**先前寄出的連結當下全部失效**，不論它有沒有過期；對方的瀏覽器已經開著先前那個連結也一樣，他接著登入也不會加入任務，要點新的那一封
-5. 連結已經失效（過期、已經重寄或邀請被移除）而受邀者點了它 → 和有效的連結一樣落在登入頁，登入之後照常進入儀表板，但沒有加入任務，也不另外顯示說明
+5. 連結已經失效（過期、已經重寄或邀請被移除）而受邀者點了它 → 和有效的連結一樣落在登入頁，登入之後照常進入儀表板，但沒有加入任務；到了儀表板之後以平台的通知顯示「邀請已失效，請聯絡專案負責人重寄。」（英文 `This invitation is no longer valid. Please ask the project leader to resend it.`），這是錯誤類的通知，不會自動消失，可以手動關掉
+   - 三種失效都是同一句，不說是哪一種，也不寫出任務、邀請人或受邀的 Email；用別的 Email 登入的人點了失效的連結，看到的也是同一句
+   - 點連結的人已經以那個角色在任務裡（先前接受過，或專案負責人改用搜尋把他加入）→ 不顯示這則通知
 6. 重寄時信沒有寄出 → 什麼都不變：先前的連結與它的期限照舊；顯示「邀請沒有寄出，請稍後再試。」（英文 `The invitation was not sent. Please try again later.`）
 7. 按下「重寄邀請」時，對方已經接受，或邀請已經被移除 → 不寄信，清單重新載入，顯示「這位成員的狀態已經改變，清單已更新。」（英文 `This member's status has changed. The list has been refreshed.`）
 8. 邀請信的中文與英文段落各寫一句期限：「這個連結 7 天內有效。」與 `This link is valid for 7 days.`
@@ -1200,7 +1202,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 同一任務、同一角色重複邀請：同一個 Email 已經受邀<mark>（含已過期的）</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup>，或那個 Email 的帳號已經持有這個角色 | 擋下；他已有別的角色不算重複 |
 | 想改既有成員的任務角色 | 做不到——角色唯讀，只能移除後重新加入 |
 | <mark>想停用或啟用還沒接受邀請的人</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>不提供，只能重寄邀請或移除</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
-| <mark>用過期、已經重寄或已經移除的邀請連結登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 不算接受邀請，沒有得到任何角色；照常進入儀表板 |
+| <mark>用過期、已經重寄或已經移除的邀請連結登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 不算接受邀請，沒有得到任何角色；照常進入儀表板，並顯示「邀請已失效，請聯絡專案負責人重寄。」 |
 | <mark>重寄邀請而信沒有寄出</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 先前的連結與期限不變，顯示「邀請沒有寄出，請稍後再試。」 |
 | <mark>成員異動的稽核事件寫不成</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 成員不變，照操作失敗處理 |
 | 停用或移除任何成員 | **先二次確認**，視窗寫出被影響的人的姓名與角色 |
@@ -1317,7 +1319,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 同一個人在這個任務既是審核員又是標記員 | 成員清單**兩列**，各自有自己的狀態與操作 |
 | 停用他的標記員那一列 | 只有那一列變停用；他的審核員那一列不受影響 |
 | 邀請寄出但對方一直沒接受 | <mark>滿 7 天之前是「邀請中」，之後是「邀請已過期」；兩種都可以重寄邀請或移除</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
-| <mark>受邀者的瀏覽器開著第一封信的連結時，專案負責人重寄了</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 他在那個畫面登入不會加入任務，照常進入儀表板；要點新的那一封 |
+| <mark>受邀者的瀏覽器開著第一封信的連結時，專案負責人重寄了</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 他在那個畫面登入不會加入任務；進入儀表板後看到「邀請已失效，請聯絡專案負責人重寄。」，要點新的那一封 |
 | <mark>受邀者在期限內點了連結，停在登入頁超過 7 天那一刻才登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 不算接受，那一列是「邀請已過期」 |
 | <mark>匯出人被移出任務，任務還有另一位專案負責人</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | 匯出人匯出的那幾筆都不能下載；另一位專案負責人自己匯出的不受影響 |
 | 任務只有一位標記員、把他停用 | 停用成立，但他未提交的作業全部退回未指派，而且二次確認視窗要警告之後發布會被擋 |
@@ -1758,9 +1760,9 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S399 | 隱藏答案不影響統計數字 | 同一個任務有兩位專案負責人：甲也是標記員、有 5 筆還沒送出，乙不是標記員 | 兩個人各自查看「標記進度」同一回合的進度與 IAA | 兩個人看到的數字完全相同 |
 | 03-03-S400 | 自己沒送出就不能裁定或處置例外 | 專案負責人在試標也是標記員，某一筆指派給他、他還沒送出；王小明標記的同一筆分兩種：(1) 有一項爭議由專案負責人裁定；(2) 有一項在最終例外池，理由是「兩邊都不對」。每一種的介面語言分中文與英文 | 在「標記進度」查看那一項 | 兩種都一樣：那一項還在，待處置與爭議的數字不變；(1) 的兩邊答案與理由、(2) 的理由中文是 `送出後顯示`，英文是 `Shown after you submit`；按鈕停用，旁邊那一句中文是 `先送出自己的標記，才能審核這一筆`，英文是 `Submit your own annotation before reviewing this item`；頁面收到的資料裡沒有答案與理由。他送出自己的標記之後，兩種都照常 |
 | 03-03-S401 | 重寄邀請寄出新的信 | <mark>王小明 3 天前以標記員身分受邀，還是「邀請中」；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>專案負責人按他那一列的「重寄邀請」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>沒有確認視窗；同一個 Email 收到一封新的信，中英文段落各寫「這個連結 7 天內有效。」與 `This link is valid for 7 days.`；依序顯示 (1)「邀請已重寄，先前的連結已失效」；(2) `Invitation resent. The previous link no longer works`；清單上他仍是一列、「邀請中」，加入時間沒有變</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
-| 03-03-S402 | 重寄後先前的連結失效 | <mark>王小明是「邀請中」，專案負責人已重寄邀請；王小明沒有動第二封信，第一封信的連結分兩種：(1) 重寄之後才點開；(2) 重寄之前就點開，停在登入頁</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>他在那個登入頁用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>兩種都進入儀表板，沒有任何關於邀請的說明；他在這個任務沒有得到任何角色，成員清單上仍是「邀請中」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
+| 03-03-S402 | 重寄後先前的連結失效 | <mark>王小明是「邀請中」，專案負責人已重寄邀請；王小明沒有動第二封信，第一封信的連結分兩種：(1) 重寄之後才點開；(2) 重寄之前就點開，停在登入頁</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>他在那個登入頁用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>兩種都進入儀表板，顯示「邀請已失效，請聯絡專案負責人重寄。」；他在這個任務沒有得到任何角色，成員清單上仍是「邀請中」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 | 03-03-S403 | 邀請過期後的狀態與操作 | <mark>成員清單有 5 列，其中一位的邀請 8 天前寄出、沒有接受也沒有重寄；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>專案負責人開啟成員管理</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>他那一列的狀態依序是 (1)「邀請已過期」；(2) `Invitation expired`；操作欄左邊是「移除」、右邊是「重寄邀請」，都可以按，沒有停用或啟用；清單底部的總筆數仍是 5</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
-| 03-03-S404 | 過期的連結不算接受邀請 | <mark>某個 Email 有平台帳號，以標記員身分受邀，只收到一封信；分兩種：(1) 信寄出滿 7 天之後才點連結；(2) 期限內點了連結、停在登入頁，現在已滿 7 天</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>兩種都進入儀表板，沒有任何關於邀請的說明；他的任務列表沒有那個任務，專案負責人的成員清單上他是「邀請已過期」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
+| 03-03-S404 | 過期的連結不算接受邀請 | <mark>某個 Email 有平台帳號，以標記員身分受邀，只收到一封信；分兩種：(1) 信寄出滿 7 天之後才點連結；(2) 期限內點了連結、停在登入頁，現在已滿 7 天</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>兩種都進入儀表板，顯示「邀請已失效，請聯絡專案負責人重寄。」；他的任務列表沒有那個任務，專案負責人的成員清單上他是「邀請已過期」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 | 03-03-S405 | 滿 7 天之前仍可接受 | <mark>某個 Email 以標記員身分受邀，已點開信裡的連結，離寄出滿 7 天還有 1 分鐘</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>他以標記員身分加入任務，成員清單上是「啟用」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 | 03-03-S406 | 過期後重寄可以加入 | <mark>某人的邀請已過期，專案負責人已重寄，清單上他回到「邀請中」；現在是重寄後第 6 天</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>他點新的信裡的連結，用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>他以受邀的角色加入任務，成員清單上是「啟用」，只有一列</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 | 03-03-S407 | 重寄沒有寄出時邀請不變 | <mark>某人的邀請寄出 3 天、是「邀請中」，這一次信寄不出去；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>專案負責人按「重寄邀請」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>依序顯示 (1)「邀請沒有寄出，請稍後再試。」；(2) `The invitation was not sent. Please try again later.`；他仍是「邀請中」，用先前那封信的連結登入照樣可以加入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
@@ -1774,6 +1776,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S415 | 被撤銷的匯出不能下載 | <mark>任務已完成，甲與乙都曾是專案負責人，甲匯出過一次、檔案沒有到期；分兩種：(1) 甲已被移出這個任務；(2) 甲仍是專案負責人，任務已被封存。每一種的介面語言分中文與英文</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>(1) 乙在匯出記錄表按那一筆的「下載」；(2) 甲不經過頁面要求下載那一筆</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>兩種都拒絕，沒有給出檔案；中文是「這筆匯出已被撤銷，無法下載」，英文是 `This export has been revoked and cannot be downloaded`</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 | 03-03-S416 | 匯出到一半失去角色 | <mark>任務有甲、乙兩位專案負責人；甲的匯出改成背景處理，還沒做完時甲被移出任務</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>背景處理做完</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>乙的匯出記錄表有那一筆，按「下載」會被拒絕；甲沒有收到「匯出完成」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 | 03-03-S417 | 沒有手動撤銷匯出的入口 | <mark>任務已完成，匯出記錄表有一筆可以下載的記錄，使用者是專案負責人</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>查看那一列的操作欄</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>只有「下載」，沒有撤銷或刪除</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
+| 03-03-S418 | 點失效的邀請連結會說明 | <mark>某個 Email 有平台帳號，以標記員身分受邀，手上連結的邀請分四種：(1) 已過期；(2) 已經重寄，他點的是舊的；(3) 已被專案負責人移除；(4) 他已經接受過，現在是這個任務的標記員。每一種的介面語言分中文與英文</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>點那個連結，用受邀的 Email 登入</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> | <mark>四種都進入儀表板。(1) 到 (3) 都顯示同一則通知「邀請已失效，請聯絡專案負責人重寄。」，英文是 `This invitation is no longer valid. Please ask the project leader to resend it.`，過了 10 秒還在，可以手動關掉；畫面與頁面收到的資料都沒有任務名稱、邀請人，也沒有說是哪一種；(4) 沒有這則通知，他仍是「啟用」</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup> |
 
 ## 待釐清
 
@@ -2706,8 +2709,8 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [ ] 沒有期限，要重寄就先移除再邀一次（本頁原本的寫法）
 
 > 理由：沒有期限的連結會一直有效；對方沒收到信時，先移除再邀一次是多餘的步驟，也會丟掉第一次邀請的時間。
-> 裁定沒有寫到、本頁先照現有行為或同類規則寫的：連結失效時受邀者看不到說明；重寄沒有寄出時先前的連結照舊（同[規格 06-01 §卡控機制](../06-admin/01-user-management.mdx#卡控機制)的重發）；重寄不改「加入時間」；信裡寫出期限。
-> 落地位置：[§成員管理](#成員管理)第 10、15、19、30 條、[§邀請的期限與重寄](#邀請的期限與重寄)、03-03-S167、S176、S348、S401～S409。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：連結失效時受邀者在儀表板看到同一句通知，不分原因、不寫任務與人，已經在任務裡的人不顯示；有沒有過期看加入的那一刻；已過期的邀請仍算已經受邀，改用搜尋加入時那一筆消失；過期的列計入總筆數；重寄沒有寄出時先前的連結照舊（同[規格 06-01 §卡控機制](../06-admin/01-user-management.mdx#卡控機制)的重發）；重寄不改「加入時間」；信裡寫出期限。
+> 落地位置：[§成員管理](#成員管理)第 10、15、19、30 條、[§邀請的期限與重寄](#邀請的期限與重寄)、03-03-S167、S176、S348、S401～S409、S418。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
 
@@ -2717,7 +2720,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [ ] 不寫
 
 > 理由：成員決定誰讀得到、改得了任務的資料，事後要查得出是誰在什麼時候改的。
-> 裁定沒有寫到、本頁先照最小範圍寫的：接受邀請時操作者是受邀者自己；邀請本身的寄出、重寄、過期與移除不寫；本期不提供畫面。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：接受邀請時操作者是受邀者自己；邀請本身的寄出、重寄、過期與移除不寫，建立任務時帶進來的專案負責人與系統隨之做的事也不寫；事件寫不成，成員就不變；本期不提供畫面。
 > 落地位置：[§成員異動的稽核](#成員異動的稽核)、[§卡控機制](#卡控機制)、03-03-S410～S413。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
@@ -2729,7 +2732,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 > 理由：本頁原本寫了被撤銷就不能下載，卻沒有寫什麼情況算，也沒有人能做這件事。
 > 補充：這一版只有草稿能移到封存（[規格 03-01 §刪除任務](./01-task-list.mdx#刪除任務)），而匯出要任務已完成；任務也只有一位專案負責人時，他不能被停用或移除（Q75）。所以這兩種情況在目前的操作裡很少發生，規則先定下來，之後開放那些操作時不必再補。
-> 裁定沒有寫到、本頁先照最小範圍寫的：是否被撤銷在下載當下判斷，不另存記號，所以條件不再成立時就能再下載；匯出人的平台帳號被停用不算撤銷；匯出到一半符合條件時照樣做完，但不能下載。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：被撤銷的匯出任何人都不能下載，不只匯出人；是否被撤銷在下載當下判斷，不另存記號，所以條件不再成立時就能再下載；匯出人的平台帳號被停用不算撤銷；匯出到一半符合條件時照樣做完，但不能下載，也不送「匯出完成」。
 > 落地位置：[§匯出](#匯出)第 48～50 條、[§卡控機制](#卡控機制)、03-03-S279、S415～S417。拒絕的兩句文字取自 [#770 的 Ready gate 紀錄](https://github.com/label-suite/label-suite/issues/770#issuecomment-7932691663) G10。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
@@ -2739,7 +2742,8 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [x] 本期只供資料庫查核，不提供畫面
 - [ ] 提供畫面
 
-> 理由：紀錄一直寫著，但沒有任何一頁讀得到，本頁也沒有說明；寫明之後，不會被當成漏做。「抽樣設定」原本就顯示的目前狀態與最後一次變動不受影響。
+> 理由：紀錄一直寫著，但沒有任何一頁讀得到，本頁也沒有說明；寫明之後，不會被當成漏做。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：「抽樣設定」原本就顯示的目前狀態與最後一次變動不受影響。
 > 落地位置：[§資料隔離](#資料隔離)第 13 條、03-03-S259。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
@@ -2750,7 +2754,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 - [ ] 每次儲存都留一筆
 
 > 理由：草稿期的設定還沒有人照著標記；真正影響結果的是發布那一刻的設定，而那一份已經跟著回合釘住。
-> 資料隔離的開關是例外：[§資料隔離](#資料隔離)第 9 條本來就要求每次變動都寫紀錄，Q107 也以它為前提，所以照舊。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：資料隔離的開關是例外：[§資料隔離](#資料隔離)第 9 條本來就要求每次變動都寫紀錄，Q107 也以它為前提，所以照舊。
 > 落地位置：[§設定分頁的區塊導覽與編輯](#設定分頁的區塊導覽與編輯)第 25 條、03-03-S414。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
@@ -2759,7 +2763,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1299](https://github.com/label-suite/label-suite/issues/1299) | 2026-12-23 | 頁首、§使用角色、§業務流程 › 管理成員（A2，新增 A4，流程圖同步）、§規格 › 誰進得來、誰看得到哪些分頁（第 1 條）、設定分頁的區塊導覽與編輯（新增第 25 條）、抽樣設定（第 16 條）、成員管理（第 10、15、19、29、30 條）、**新增「邀請的期限與重寄」與「成員異動的稽核」**、資料隔離（新增第 13 條）、匯出（新增第 48～50 條）、§資料欄位（成員狀態）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S167`、`03-03-S176`、`03-03-S259`、`03-03-S279`、`03-03-S348`，新增 `03-03-S401`～`03-03-S417`）、§待釐清、§已確認決議；清掉上一輪（#1294）的變更標示。改名：`03-03-S176` 由「邀請中的人只能移除」改為「邀請中的人只能重寄或移除」 | 邀請沒有期限，要重寄就先移除再邀一次；成員異動沒有稽核；匯出「被撤銷」沒有定義；隔離變更紀錄沒有寫在哪裡看；草稿期改設定沒有寫留不留紀錄 | 邀請 7 天有效、可以重寄，過期顯示「邀請已過期」；成員加入、停用、啟用、移除各寫一筆稽核事件；被撤銷是任務封存或匯出人不再是專案負責人，沒有手動撤銷；隔離變更紀錄只供資料庫查核；草稿期改設定不留紀錄，資料隔離例外 | **新增 Q104～Q108**（維護者裁定 2026-12-23） |
+| [#1299](https://github.com/label-suite/label-suite/issues/1299) | 2026-12-23 | 頁首、§使用角色、§業務流程 › 管理成員（A2，新增 A4，流程圖同步）、§規格 › 誰進得來、誰看得到哪些分頁（第 1 條）、設定分頁的區塊導覽與編輯（新增第 25 條）、抽樣設定（第 16 條）、成員管理（第 10、15、19、29、30 條）、**新增「邀請的期限與重寄」與「成員異動的稽核」**、資料隔離（新增第 13 條）、匯出（新增第 48～50 條）、§資料欄位（成員狀態）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S167`、`03-03-S176`、`03-03-S259`、`03-03-S279`、`03-03-S348`，新增 `03-03-S401`～`03-03-S418`）、§待釐清、§已確認決議；清掉上一輪（#1294）的變更標示。改名：`03-03-S176` 由「邀請中的人只能移除」改為「邀請中的人只能重寄或移除」 | 邀請沒有期限，要重寄就先移除再邀一次；成員異動沒有稽核；匯出「被撤銷」沒有定義；隔離變更紀錄沒有寫在哪裡看；草稿期改設定沒有寫留不留紀錄 | 邀請 7 天有效、可以重寄，過期顯示「邀請已過期」；成員加入、停用、啟用、移除各寫一筆稽核事件；被撤銷是任務封存或匯出人不再是專案負責人，沒有手動撤銷；隔離變更紀錄只供資料庫查核；草稿期改設定不留紀錄，資料隔離例外 | **新增 Q104～Q108**（維護者裁定 2026-12-23；各題註明由主 session 依授權裁定的部分） |
 | [#1294](https://github.com/label-suite/label-suite/issues/1294) | 2026-12-23 | 頁首、§使用角色、§規格 › 誰進得來、誰看得到哪些分頁（第 5 條）、標記設定（新增第 31 條）、標記進度（新增第 28 條）、標記結果（新增第 35～39 條）、負責人裁定（新增第 12 條）、最終例外池（新增第 12 條）、§資料欄位、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S391`～`03-03-S400`）、§待釐清、§已確認決議（Q12 補註）；清掉上一輪（#1268）的變更標示 | 每一種輸出類型都可以關掉「允許無法判定」；同時是標記員的專案負責人與審核員，看得到所有人的答案 | 序列標註、實體辨識與關係識別固定開啟；自己還沒送出的那幾筆看不到其他人的答案，送出之後才看得到，也才能裁定或處置例外 | **新增 Q101～Q103**（維護者裁定 2026-12-23；Q102 取代 Q12 的一部分） |
 | [#1268](https://github.com/label-suite/label-suite/issues/1268) | 2026-12-23 | 頁首、§規格 › 概覽（第 7 條的英文；第 12 條的例子「正式 3180 筆」改成「正式 3,180 筆」，千分位用逗號，依 `design/system/brand.md` 的數字格式，維護者裁定 2026-11-18）、標記進度（第 5、16 條）、未指派的標記作業（第 2 條）、§資料欄位（樣本 ID）、§驗收標準（改寫 `03-03-S224`、`03-03-S233`、`03-03-S375`）；清掉上一輪（#1257）的變更標示 | 「等待 IAA 確認」的英文寫 `Waiting for IAA confirmation`，和規格 03-01 不同；提交進度照四捨五入；樣本 ID 沒有寫用 `id` 還是列號 | 英文統一成 `Awaiting IAA Confirmation`；還有沒提交的最多寫 `99.9%`；樣本 ID 照規格 04-01 的同一條規則 | 本頁無新決議，依[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q45、Q46（主 session 依授權裁定 2026-12-23）；英文依 [Issue #1268 的決定](https://github.com/label-suite/label-suite/issues/1268#issuecomment-7964910601) |
 | [#1257](https://github.com/label-suite/label-suite/issues/1257) | 2026-12-23 | 頁首、§業務流程 › 推進試標（第 1 步，流程圖同步）、§規格 › 抽樣設定（第 9 條，新增第 20、21 條）、移除與停用的後果（移除標記員）、§資料欄位（目標一致性門檻）、§卡控機制、§驗收標準（新增 S388–S390）、§待釐清、§已確認決議；清掉上一輪（#1236、#1249）的變更標示 | 目標門檻只要在 0 到 1 之間都能存；移除標記員只寫繼續計入歷史統計 | 多維度的目標門檻不得低於 0.75，草稿裡存著的舊值要改好才能儲存與發布；移除的標記員的既有標記也計入 IAA | **新增 Q100**（主 session 依授權裁定 2026-12-23）；另依[規格 05-02 §已確認決議](../05-dataset/02-analysis-detail.mdx#已確認決議) Q38、Q39 |

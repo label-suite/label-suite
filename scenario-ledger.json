@@ -4148,128 +4148,134 @@
     {
       "id": "03-03-S401",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S402",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S403",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S404",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S405",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S406",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S407",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S408",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S409",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S418",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S167",
       "status": "partial",
-      "issue": 1299,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S176",
       "status": "partial",
-      "issue": 1299,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S348",
       "status": "partial",
-      "issue": 1299,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. The card that builds the seven-day limit and resending of invitations takes it over."
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S410",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-03-S411",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-03-S412",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-03-S413",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-03-S414",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-03-S259",
       "status": "partial",
-      "issue": 1299,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-01-S79",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-01-S80",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-01-S81",
       "status": "moved",
-      "issue": 1299,
-      "note": "Added by a spec change (#1299); no test yet. The card that writes the audit events of archiving and member changes takes it over."
+      "issue": 1310,
+      "note": "Added by a spec change (#1299); no test yet. #1310 writes the audit events of archiving and member changes."
     },
     {
       "id": "03-03-S415",
