@@ -84,9 +84,14 @@ async def update_annotation_draft(
     item that is not the caller's own in this stage and a task that cannot be seen are both
     reported as not found.
     """
-    data = await service.save_draft(grant, run_type, item_id, await _read(request))
+    written = await service.write(grant, run_type, item_id, await _read(request), "draft")
     no_store(response, by_language=False)
-    return ok(data, request)
+    return ok(
+        AnnotationWriteData(
+            status=written.status, saved_at=written.saved_at, revision=written.revision
+        ),
+        request,
+    )
 
 
 @router.put(
@@ -113,6 +118,14 @@ async def update_annotation_submission(
     that is not the caller's own in this stage and a task that cannot be seen are both reported
     as not found.
     """
-    data = await service.submit(grant, run_type, item_id, await _read(request))
+    written = await service.write(grant, run_type, item_id, await _read(request), "submission")
     no_store(response, by_language=False)
-    return ok(data, request)
+    return ok(
+        AnnotationSubmissionData(
+            status=written.status,
+            saved_at=written.saved_at,
+            revision=written.revision,
+            next_item_id=written.next_item_id,
+        ),
+        request,
+    )

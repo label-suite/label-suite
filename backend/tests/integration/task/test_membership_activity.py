@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.core.permissions import TaskRole
 from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.models import MembershipStatus, Task, TaskMembership
-from app.modules.task.repository import AnnotationWorkRepository, TaskMembershipRepository
+from app.modules.task.repository import AnnotationWriteRepository, TaskMembershipRepository
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.task_lock import WAIT_SECONDS, held_task, until_one_waits
@@ -39,7 +39,7 @@ async def _rows(db: AsyncSession) -> dict[uuid.UUID, dict[str, Any]]:
 async def _touch(engine: AsyncEngine, task_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID | None:
     """Do what a write of an answer does first, and commit when it may go on."""
     async with AsyncSession(engine) as session:
-        touched = await AnnotationWorkRepository(session).touch_membership(
+        touched = await AnnotationWriteRepository(session).touch_membership(
             task_id, user_id, "annotator", AT
         )
         await (session.rollback() if touched is None else session.commit())
@@ -186,7 +186,7 @@ async def test_a_locked_role_is_read_as_it_is_after_the_wait(
 
     async def read() -> list[OtherRole]:
         async with AsyncSession(migrated_engine) as session:
-            await AnnotationWorkRepository(session).touch_membership(
+            await AnnotationWriteRepository(session).touch_membership(
                 task_id, user_id, "annotator", AT
             )
             return await TaskMembershipRepository(session).other_roles(task_id, user_id, lock=True)

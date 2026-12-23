@@ -4,11 +4,14 @@ Spec 04-02 §儲存草稿與提交 第 14 條, Q83: who has been an active revie
 task at any time since the first submission cannot change the answer any more.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.modules.task.answer_lock_rules import OtherRole, final_by_role
+from app.modules.task.service.answer_lock import AnswerLockReader, AnswerTarget
+from app.modules.task.service.run_progress_reader import RunningRun
 
 SUBMITTED = datetime(2027, 1, 4, 9, 0, tzinfo=UTC)
 BEFORE = SUBMITTED - timedelta(microseconds=1)
@@ -61,3 +64,18 @@ def test_one_of_several_roles_is_enough() -> None:
     assert final_by_role([ended, active], SUBMITTED)
     assert final_by_role([active, ended], SUBMITTED)
     assert not final_by_role([ended, ended], SUBMITTED)
+
+
+RUN = uuid.UUID(int=1)
+TARGET = AnswerTarget(assignment_id=uuid.UUID(int=2), run_id=RUN)
+
+
+def test_an_answer_can_be_written_while_its_run_is_in_progress() -> None:
+    assert AnswerLockReader().reason(TARGET, RunningRun(RUN, "dry_run")) is None
+
+
+@pytest.mark.parametrize(
+    "running", [None, RunningRun(uuid.UUID(int=3), "official_run")], ids=["none", "another"]
+)
+def test_no_answer_is_written_when_its_run_is_not_in_progress(running: RunningRun | None) -> None:
+    assert AnswerLockReader().reason(TARGET, running) == "round_closed"

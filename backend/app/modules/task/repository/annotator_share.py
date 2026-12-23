@@ -249,6 +249,41 @@ class AnnotatorShareRepository:
         )
         return found is not None
 
+    async def next_unsubmitted(self, share: ShareKey, after_item: uuid.UUID) -> uuid.UUID | None:
+        """Return the next item of a share that is not submitted, in list order.
+
+        It goes on after ``after_item`` and then from the start; each is one ``SELECT`` that
+        stops at the first match. A saved draft is not submitted.
+
+        Args:
+            share: The share.
+            after_item: The item to go on after; it is in the share.
+
+        Returns:
+            The item, or ``None`` when all others are submitted.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        here = await self._session.scalar(
+            select(TaskRunItem.list_position).where(
+                TaskRunItem.task_run_id == share.run_id, TaskRunItem.dataset_item_id == after_item
+            )
+        )
+        left = (
+            join_slot_state(
+                select(slot.dataset_item_id).select_from(slot).join(TaskRunItem, _listed())
+            )
+            .where(*_of([share]), slot_state().in_(("draft", "pending")))
+            .order_by(TaskRunItem.list_position)
+            .limit(1)
+        )
+        following = await self._session.scalar(left.where(TaskRunItem.list_position > here))
+        if following is not None:
+            return following
+        return await self._session.scalar(left.where(TaskRunItem.list_position < here))
+
     async def items_at(self, positions: Collection[RunPosition]) -> Mapping[RunPosition, uuid.UUID]:
         """Return the item at each place, in one ``SELECT``; a place without one is missing.
 
