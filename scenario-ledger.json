@@ -2898,7 +2898,7 @@
       "id": "04-02-S318",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S319",
@@ -4500,13 +4500,13 @@
       "id": "04-02-S95",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S104",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S109",
