@@ -1,9 +1,11 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ChangeEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Textarea } from "@/components/ui/textarea";
 
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
+import { textLength } from "./text-positions";
+import { useLimitedText } from "./use-limited-text";
 
 /** Props of {@link FreeTextControl}. */
 export interface FreeTextControlProps {
@@ -23,6 +25,72 @@ export interface FreeTextControlProps {
   disabled?: boolean;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
+  /**
+   * Said beside the count at the limit. With it, what goes over is what was
+   * just put in, never the end of the answer, and an input method is not cut
+   * while it composes; absent, whatever is past the limit is cut at once.
+   */
+  limitMessage?: string;
+  /** How the count is written, given the limit or null; the previews' way when absent. */
+  counter?: (count: number, max: number | null) => string;
+}
+
+/** Props of {@link AnswerBox}. */
+interface AnswerBoxProps extends FreeTextControlProps {
+  /** The id of its heading. */
+  labelledBy: string;
+}
+
+/** The answer box, its count and, at the limit, the page's sentence. */
+function AnswerBox(props: AnswerBoxProps) {
+  const { value, onChange, maxLength, disabled = false, limitMessage, labelledBy } = props;
+  const { t } = useTranslation("answerControls");
+  const limited = useLimitedText(value, onChange, maxLength);
+  const characters = textLength(value);
+  const counter =
+    props.counter ??
+    ((count: number, max: number | null) =>
+      max === null ? String(count) : t("count", { count, max }));
+  const count = (
+    <span className="self-end text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
+      {counter(characters, maxLength)}
+    </span>
+  );
+  const handlers =
+    limitMessage === undefined
+      ? {
+          onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
+            // The limit counts characters (code points), as the checker does, not UTF-16 units.
+            const typed = event.target.value;
+            onChange(maxLength === null ? typed : Array.from(typed).slice(0, maxLength).join(""));
+          },
+        }
+      : limited.handlers;
+  return (
+    <div data-testid="free-text-response-area" className="flex flex-col gap-3.25">
+      <Textarea
+        className="border-[1.5px] px-3 py-2.5"
+        data-testid="generation-answer-input"
+        aria-labelledby={labelledBy}
+        placeholder={t("answerPlaceholder")}
+        value={limited.shown}
+        disabled={disabled}
+        {...handlers}
+      />
+      {limitMessage === undefined ? (
+        count
+      ) : (
+        <div className="flex items-baseline justify-end gap-(--space-sm)">
+          {maxLength !== null && characters >= maxLength ? (
+            <p role="status" className="min-w-0 text-(length:--text-label) text-muted-foreground">
+              {limitMessage}
+            </p>
+          ) : null}
+          {count}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -31,19 +99,9 @@ export interface FreeTextControlProps {
  * answer box and its count. The headings are the creator's words, never column
  * names (S122), and a cleared one stays empty (S155).
  */
-export function FreeTextControl({
-  instructions,
-  content,
-  value,
-  onChange,
-  maxLength,
-  notice,
-  disabled = false,
-  headingLevel = 5,
-}: FreeTextControlProps) {
-  const { t } = useTranslation("answerControls");
+export function FreeTextControl(props: FreeTextControlProps) {
+  const { instructions, content, notice, headingLevel = 5 } = props;
   const id = useId();
-  const characters = Array.from(value).length;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
@@ -66,28 +124,7 @@ export function FreeTextControl({
           {instructions.output}
         </ControlHeading>
         {notice}
-        <div data-testid="free-text-response-area" className="flex flex-col gap-3.25">
-          <Textarea
-            className="border-[1.5px] px-3 py-2.5"
-            data-testid="generation-answer-input"
-            aria-labelledby={`${id}-output`}
-            placeholder={t("answerPlaceholder")}
-            value={value}
-            disabled={disabled}
-            onChange={(event) => {
-              // The limit counts characters (code points), as the checker does, not UTF-16 units.
-              const typed = Array.from(event.target.value);
-              onChange(
-                maxLength === null ? event.target.value : typed.slice(0, maxLength).join(""),
-              );
-            }}
-          />
-          <span className="self-end text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
-            {maxLength === null
-              ? String(characters)
-              : t("count", { count: characters, max: maxLength })}
-          </span>
-        </div>
+        <AnswerBox {...props} labelledBy={`${id}-output`} />
       </div>
     </div>
   );

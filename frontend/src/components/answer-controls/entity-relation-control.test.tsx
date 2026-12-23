@@ -15,17 +15,20 @@ const entity = (start: number, end: number): LabelledSpan => ({
   label: "X",
 });
 
-function draw(given: Partial<Pick<EntityRelationControlProps, "framed" | "headingLevel">> = {}) {
+function draw(
+  given: Partial<Pick<EntityRelationControlProps, "framed" | "headingLevel">> = {},
+  ticked: "entity" | "relation" | null = null,
+) {
   const onEntities = vi.fn<(entities: LabelledSpan[]) => void>();
   const onTriples = vi.fn<(triples: Triple[]) => void>();
   const tick = (id: string) => ({
-    on: false,
+    on: id === ticked,
     version: 0,
     id,
     onToggle: vi.fn<() => void>(),
   });
   const ticks = { entity: tick("entity"), relation: tick("relation") };
-  const { container } = render(
+  const { container, unmount } = render(
     <EntityRelationControl
       {...given}
       items={[{ segment: null, name: null, source: { kind: "text", text: "吸菸導致肺癌" } }]}
@@ -41,7 +44,7 @@ function draw(given: Partial<Pick<EntityRelationControlProps, "framed" | "headin
       relation={{ name: "關係", tick: ticks.relation, allowsBypass: false }}
     />,
   );
-  return { container, onEntities, onTriples, ticks, user: userEvent.setup() };
+  return { container, unmount, onEntities, onTriples, ticks, user: userEvent.setup() };
 }
 
 describe("EntityRelationControl", () => {
@@ -88,5 +91,18 @@ describe("EntityRelationControl", () => {
       rules === 1,
     );
     expect(screen.getAllByRole("heading").map((title) => title.tagName)).toEqual(levels);
+  });
+
+  it("整合時兩個勾選: the entity's turns the whole block off, the relation's only its part", () => {
+    const off = (node: HTMLElement) => node.closest("[inert]") !== null;
+    const { unmount } = draw({}, "relation");
+    expect(off(screen.getByTestId("sequence-source-text"))).toBe(false);
+    expect(off(screen.getByText("E1/Arg1"))).toBe(true);
+    unmount();
+
+    draw({}, "entity");
+    expect(off(screen.getByText("E1/Arg1"))).toBe(true);
+    expect(off(screen.getByTestId("sequence-source-text"))).toBe(true);
+    expect(off(screen.getByRole("button", { name: "實體：無法判定 (Bypass)" }))).toBe(false);
   });
 });
