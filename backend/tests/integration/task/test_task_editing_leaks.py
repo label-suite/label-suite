@@ -102,6 +102,14 @@ async def test_a_refused_save_tells_the_places_and_nothing_else(
         ("updateTaskBasicInfo", "dataset.files.1", "missing_value", True),
         ("createTaskBasicInfoImpact", RECORD, "missing_value", True),
         ("getTask", RECORD, "missing_value", True),
+        ("updateTaskDataset", RECORD, "missing_value", False),
+        ("updateTaskDataset", RECORD, "missing_answer", True),
+        ("updateTaskDataset", RECORD, "not_a_column", True),
+        ("updateTaskDataset", "payload.dataset.files.0", "duplicate", False),
+        ("updateTaskDataset", "payload.dataset.files.0.review.basis", "blank", False),
+        ("updateTaskDataset", "dataset.files.0.review.basis", "blank", True),
+        ("updateTaskDataset", "payload.dataset.files.0.source_name", "blank", True),
+        ("updateTaskBasicInfo", "payload.dataset.files.0", "blank", True),
     ],
 )
 def test_only_a_public_value_that_is_missing_has_its_place_told(
@@ -111,6 +119,28 @@ def test_only_a_public_value_that_is_missing_has_its_place_told(
     response = httpx.Response(400, json={"errors": [item]})
 
     assert bool(found_in(said_by(operation, response), {})) is caught
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT dataset_item_private.hidden_answer FROM dataset_item_private",
+        "SELECT count(dataset_item_private.dataset_item_id), dataset_item_private.declared_split"
+        " FROM dataset_item_private",
+        "SELECT dataset_import_batch.content_digests FROM dataset_import_batch",
+        "SELECT dataset_import_batch.source_name FROM dataset_import_batch",
+        "SELECT dataset_import_batch.review_basis FROM dataset_import_batch",
+        "SELECT dataset_import_batch.missing_answer_rows FROM dataset_import_batch",
+        "SELECT dataset_version.digest_salt FROM dataset_version",
+        "UPDATE dataset_item_private SET hidden_answer = ?",
+    ],
+)
+def test_a_change_of_the_files_reads_no_protected_value(statement: str) -> None:
+    """It may write, copy, count and seal; what it does is scanned with every other operation."""
+    assert forbidden_statement(statement, "updateTaskDataset")
+    copy = "INSERT INTO dataset_item_private (hidden_answer) SELECT hidden_answer FROM x"
+    assert not forbidden_statement(copy, "updateTaskDataset")
+    assert forbidden_statement(copy, "updateTaskBasicInfo")
 
 
 def test_the_impact_reads_the_sizes_and_the_digest_of_the_names_only() -> None:

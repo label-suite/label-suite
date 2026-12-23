@@ -9,7 +9,7 @@ later of two people stops before a dataset is copied (#1200).
 import uuid
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any
+from typing import Any, NoReturn
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -93,14 +93,23 @@ class TaskSettingsWriter:
             now=now,
         )
         if not written:
-            await explain_refusal(
-                self._db,
-                self._roles,
-                grant.principal,
-                row.id,
-                allowed=_DRAFT,
-                refusal=TaskNotDraftError,
-            )
+            await self.explain(grant, row.id)
+
+    async def explain(self, grant: AccessGrant, task_id: uuid.UUID) -> NoReturn:
+        """Raise the error that says why the task is not as the caller read it.
+
+        Raises:
+            NotFoundError, PermissionDeniedError, TaskNotDraftError, TaskSettingsConflictError:
+                As ``update_task``; the last one when none of the others holds.
+        """
+        await explain_refusal(
+            self._db,
+            self._roles,
+            grant.principal,
+            task_id,
+            allowed=_DRAFT,
+            refusal=TaskNotDraftError,
+        )
 
     async def add_version(
         self,

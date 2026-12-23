@@ -93,23 +93,23 @@ def is_dataset_sent(
 
 
 def check_dataset_parts(
-    fields: TaskCreateFields,
+    declared_count: int,
     files: Sequence[TaskCreateDatasetFile],
     evidence: Sequence[TaskCreateDatasetFile],
 ) -> list[CreateProblem]:
     """Check a request that has some part of a dataset, without reading a file.
 
     Args:
-        fields: The validated ``payload``.
+        declared_count: How many source files the ``payload`` declares.
         files: The source files.
         evidence: The supporting documents.
 
     Returns:
         ``incomplete_dataset`` alone when the parts do not belong together, so half a
-        dataset is never taken for a task without one. Otherwise each supporting document of
+        dataset is never taken for none. Otherwise each supporting document of
         another format or over its size.
     """
-    if fields.dataset is None or not files or len(fields.dataset.files) != len(files):
+    if declared_count != len(files) or not files:
         return [CreateProblem(("payload", "dataset"), "incomplete_dataset")]
     problems: list[CreateProblem] = []
     for document in evidence:

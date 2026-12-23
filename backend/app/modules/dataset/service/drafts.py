@@ -1,6 +1,6 @@
 """Changing a draft: a successor version, more files, a stricter classification, discarding.
 
-Creating a task never leaves a draft; replacing the files of a draft task will. Every change
+Neither creating a task nor replacing its files leaves a draft behind (``replacing``). Every change
 of an existing draft first locks the version the way sealing does, so two of them never
 overlap: the later one finds the version sealed or gone and is refused.
 

@@ -56,7 +56,7 @@ from app.modules.task.guideline_attachments import (
 from app.modules.task.models import TaskCreationRequest
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.repository import TaskCreationRepository
+from app.modules.task.repository import TaskCreationRepository, TaskSettingsRepository
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
@@ -258,7 +258,8 @@ class TaskCreateService:
             if problems:
                 raise _invalid(problems)
             return None
-        dataset = check_dataset_parts(fields, parts.sources, parts.evidence)
+        declared = 0 if fields.dataset is None else len(fields.dataset.files)
+        dataset = check_dataset_parts(declared, parts.sources, parts.evidence)
         plan = None
         if not any(problem.code == "incomplete_dataset" for problem in dataset):
             plan = _plan(fields)
@@ -384,7 +385,8 @@ class TaskCreateService:
         context = ImportContext(new.principal.user_id, actor, new.ids.task, new.now)
         version = await self._imports().write(self._db, prepared, stored, dataset_id, context)
         condition = sealed_version(version.version_id)
-        if not await self._requests.bind_dataset(new.ids.task, version.version_id, condition):
+        tasks = TaskSettingsRepository(self._db)
+        if not await tasks.bind_dataset(new.ids.task, version.version_id, condition):
             raise RuntimeError("dataset_version_not_sealed")
 
     async def _undo(self, files: CreationFiles[StoredFiles]) -> None:

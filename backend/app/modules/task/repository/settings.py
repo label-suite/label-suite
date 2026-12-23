@@ -5,8 +5,9 @@ and guideline versions in one ``SELECT``; the composite keys from the task to it
 versions keep the versions the task's own. ``update_current`` writes the task in one
 conditional ``UPDATE`` that decides and writes together: an open draft, still at the
 ``updated_at`` the caller compared, with the caller as an effective project leader
-(``active_membership``). ``add_config_version`` adds the next version. Nothing here
-commits: the caller owns the transaction.
+(``active_membership``). ``add_config_version`` adds the next version and ``bind_dataset``
+binds a dataset version, for a new task too. Nothing here commits: the caller owns the
+transaction.
 """
 
 import typing
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CursorResult, and_, exists, func, select, update
+from sqlalchemy import ColumnElement, CursorResult, and_, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership
@@ -281,3 +282,42 @@ class TaskSettingsRepository:
         )
         await self._session.flush()
         return number
+
+    async def bind_dataset(
+        self,
+        task_id: uuid.UUID,
+        version_id: uuid.UUID,
+        condition: ColumnElement[bool],
+        *,
+        expected: uuid.UUID | None = None,
+    ) -> bool:
+        """Bind a dataset version to a task; return whether it was bound.
+
+        The task keeps the ``updated_at`` the same transaction gave it.
+
+        Args:
+            task_id: The task.
+            version_id: The version.
+            condition: What must hold for it; the dataset module says when it is sealed.
+            expected: The version the task must still be bound to, or ``None`` when it must
+                have none.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: Another task has the version already.
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        bound = await self._session.scalar(
+            update(Task)
+            .where(
+                Task.id == task_id,
+                Task.dataset_version_id.is_(None)
+                if expected is None
+                else Task.dataset_version_id == expected,
+                condition,
+            )
+            # Not a change of its own: without this the column's ``onupdate`` reads the clock.
+            .values(dataset_version_id=version_id, updated_at=Task.updated_at)
+            .returning(Task.id)
+            .execution_options(synchronize_session=False)
+        )
+        return bound is not None

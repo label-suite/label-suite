@@ -10,6 +10,7 @@ The requests are the whole basic info section with what happens to the source fi
 values fit together is a rule and not a shape, so a value the rules refuse is a ``400``.
 """
 
+from dataclasses import dataclass, field
 from typing import Annotated, Literal
 
 from pydantic import Field, StrictBool, StrictInt, StrictStr
@@ -21,6 +22,7 @@ from app.modules.task.schemas.task_create import (
     ROW_SOURCE_MAX_DEPTH,
     FieldRole,
     RowSourceStep,
+    TaskCreateDatasetFile,
     TaskCreateDatasetFileFields,
     TaskThreadFields,
 )
@@ -33,6 +35,7 @@ __all__ = [
     "TaskDatasetContentData",
     "TaskDatasetData",
     "TaskDatasetFileData",
+    "TaskDatasetForm",
     "TaskDatasetImpactChange",
     "TaskDatasetImpactDraft",
     "TaskDatasetMissingRecordData",
@@ -104,6 +107,21 @@ class TaskDatasetUpdateFields(TaskDatasetSettings):
 
     dataset: TaskDatasetChange
     acknowledge_resets: StrictBool
+
+
+@dataclass(frozen=True)
+class TaskDatasetForm:
+    """The read multipart request of a change.
+
+    Attributes:
+        fields: The validated ``payload``.
+        dataset_files: The new source files, in the order they follow the kept ones.
+        review_evidence: The supporting documents in the order sent.
+    """
+
+    fields: TaskDatasetUpdateFields = field(repr=False)
+    dataset_files: tuple[TaskCreateDatasetFile, ...] = ()
+    review_evidence: tuple[TaskCreateDatasetFile, ...] = ()
 
 
 class TaskDatasetImpactChange(RequestModel):

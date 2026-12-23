@@ -18,7 +18,12 @@ from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, RequestModel
-from app.modules.task.dataset_form import task_dataset_multipart_schema
+from app.modules.task.dataset_form import (
+    get_task_dataset_form_limits,
+    task_dataset_form,
+    task_dataset_multipart_schema,
+)
+from app.modules.task.multipart_form import FormLimits
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -90,6 +95,7 @@ ReadingGrant = Annotated[AccessGrant, Depends(require_dataset_reading)]
 ReplacementGrant = Annotated[AccessGrant, Depends(require_dataset_replacement)]
 Reading = Annotated[TaskDatasetReadingService, Depends(get_task_dataset_reading_service)]
 Updating = Annotated[TaskDatasetUpdateService, Depends(get_task_dataset_update_service)]
+RequestLimits = Annotated[FormLimits, Depends(get_task_dataset_form_limits)]
 
 EXPECTED_REVISION_HEADER = "X-Expected-Revision"
 ExpectedRevision = Annotated[
@@ -176,10 +182,13 @@ async def create_task_dataset_impact(
     responses=_WRITE_RESPONSES,
 )
 async def update_task_dataset(
+    request: Request,
+    response: Response,
     _task_id: TaskId,
     grant: ReplacementGrant,
     expected_revision: ExpectedRevision,
     service: Updating,
+    limits: RequestLimits,
 ) -> ApiResponse[TaskSettingsDetailData]:
     """Change a draft task's source files and save its whole basic info with them.
 
@@ -191,4 +200,7 @@ async def update_task_dataset(
     The platform's own record count decides the sample of each round.
     """
     await service.precheck(grant, expected_revision)
-    raise NotImplementedError("updateTaskDataset")
+    async with task_dataset_form(request, limits=limits) as form:
+        data = await service.replace(grant, expected_revision, form, locale_of(request))
+    no_store(response, by_language=False)
+    return ok(data, request)

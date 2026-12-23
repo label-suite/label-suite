@@ -39,6 +39,7 @@ from app.modules.dataset.service.bound_files import (
 from app.modules.dataset.service.drafts import DatasetDraftService, DiscardedFiles
 from app.modules.dataset.service.importing import DatasetImportService, ImportContext
 from app.modules.dataset.service.lineage import VersionLineage, version_lineage
+from app.modules.dataset.service.replacing import DatasetReplacementService
 from app.modules.dataset.service.sealing import (
     DatasetSealingService,
     SealContext,
@@ -89,6 +90,7 @@ __all__ = [
     "DatasetNotSealableError",
     "DatasetProblem",
     "DatasetProblemCode",
+    "DatasetReplacementService",
     "DatasetSealingService",
     "DiscardedFiles",
     "FileClassification",

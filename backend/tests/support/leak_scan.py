@@ -77,18 +77,42 @@ tells whether a new file has the same columns."""
 _SIZE = re.compile(r"dataset_import_batch\.source_byte_size\b")
 _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
 
+_REPLACING = tuple(
+    re.compile(rf"^{statement}$")
+    for statement in (
+        # New files, and kept ones copied inside the database: no value reaches the program.
+        r"INSERT INTO dataset(?:_version|_import_batch|_item|_item_private)? .*",
+        # Sealing counts the protected rows and reads what its digest covers, as for a new task.
+        r"SELECT dataset_item\.dataset_import_batch_id,"
+        r" count\(dataset_item_private\.dataset_item_id\) AS \w+ FROM .*",
+        r"SELECT dataset_version\.id, dataset_version\.dataset_id, dataset_version\.version_no,"
+        r" dataset_version\.state, dataset_version\.content_digest, dataset_version\.digest_salt,"
+        r" dataset_version\.sealed_at FROM dataset_version WHERE dataset_version\.id = \S+",
+        r"SELECT dataset_import_batch\.id, dataset_import_batch\.source_ordinal,"
+        r" dataset_import_batch\.source_digest, dataset_import_batch\.record_path,"
+        r" dataset_import_batch\.preprocessing_version, dataset_import_batch\.item_count,"
+        r" dataset_import_batch\.classification_manifest, dataset_import_batch\.content_digests,"
+        r" dataset_import_batch\.review_outcome, dataset_import_batch\.review_basis"
+        r" FROM dataset_import_batch WHERE dataset_import_batch\.dataset_version_id = \S+"
+        r" ORDER BY dataset_import_batch\.source_ordinal",
+    )
+)
+"""The whole statements that write and seal the next version of a dataset."""
+
 MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "getTaskDataset": (_PUBLIC_LIST, _NAME_AND_SIZE),
     "getTaskLabelPreview": (_PUBLIC_LIST,),
     "createTaskBasicInfoImpact": (_PUBLIC_LIST,),
     "updateTaskBasicInfo": (_PUBLIC_LIST,),
     "createTaskDatasetImpact": (_COLUMNS_DIGEST, _SIZE),
+    "updateTaskDataset": (_PUBLIC_LIST, _COLUMNS_DIGEST, _SIZE, *_REPLACING),
 }
 """What single operations may select on top of the others: the columns a project leader may see
 or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files
 (spec 05-03-S68, #1200). A change of the files needs the sizes for the limit of them all."""
 
-_NAMES_RECORDS = frozenset({"updateTaskBasicInfo"})
+_NAMES_RECORDS = frozenset({"updateTaskBasicInfo", "updateTaskDataset"})
+_DECLARED = re.compile(r"payload\.dataset\.files\.\d+(?=\.|$)")
 _RECORD = re.compile(r"dataset\.files\.[1-9]\d*\.records\.[1-9]\d*")
 
 
@@ -143,7 +167,9 @@ def said_by(operation: str, response: httpx.Response) -> str:
     ``getTaskDataset`` tells the name of the source files (spec 05-03-S68). A refused save tells
     which imported records have no value in a **public** column, at the place where a refused
     publication tells which have no answer; so the place is left out only next to the code
-    ``missing_value`` (#1200). All the rest of the response is still looked at.
+    ``missing_value`` (#1200). A refused change of the files also names places in the
+    declarations it was sent, which start with ``payload``. All the rest of the response is
+    still looked at.
     """
     if operation == "getTaskDataset" and response.status_code == 200:
         return said(response).replace(FILE_NAME, "")
@@ -152,6 +178,8 @@ def said_by(operation: str, response: httpx.Response) -> str:
         for item in body["errors"]:
             if item["code"] == "missing_value" and _RECORD.fullmatch(item["field"]):
                 item["field"] = ""
+            if operation == "updateTaskDataset":
+                item["field"] = _DECLARED.sub("", item["field"])
         told = json.dumps(body, ensure_ascii=False)
         return f"{response.status_code} {response.headers.multi_items()} {told}"
     return said(response)

@@ -50,7 +50,11 @@ from app.modules.account.service import AccountPrincipalLoader, create_login_fai
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
-from app.modules.dataset.service import MAX_CONCURRENT_SCANS, DatasetImportService
+from app.modules.dataset.service import (
+    MAX_CONCURRENT_SCANS,
+    DatasetImportService,
+    DatasetReplacementService,
+)
 from app.modules.health.router import router as health_router
 
 # Registers the IAA task with this process's Celery app: ``IaaScheduleService`` publishes
@@ -201,14 +205,17 @@ def _with_secrets(settings: Settings) -> tuple[Settings, SecretStr, SecretStr]:
 
 
 def _attach_datasets(app: FastAPI, settings: Settings, digest_key: SecretStr) -> None:
-    """Put the one ``DatasetImportService`` and the limiter of the scans in ``app.state``.
+    """Put the dataset module's services and the limiter of the scans in ``app.state``.
 
-    The first limits the imports that read files at once, the second the requests that walk
+    There is one ``DatasetImportService``, which creating a task and replacing its files share:
+    it limits the imports that read files at once, the second the requests that walk
     imported content, so that editing a task does not wait for somebody else's import.
     """
-    app.state.dataset_import_service = DatasetImportService(
+    imports = DatasetImportService(
         UploadStorage(settings.upload_storage_root), digest_key, GUIDELINE_ATTACHMENT_POLICY
     )
+    app.state.dataset_import_service = imports
+    app.state.dataset_replacement_service = DatasetReplacementService(imports, digest_key)
     app.state.dataset_scan_limiter = CapacityLimiter(MAX_CONCURRENT_SCANS)
 
 

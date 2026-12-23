@@ -19,9 +19,10 @@ To register a new endpoint (#1200 and later):
    stops succeeding.
 5. Add no exception to what the scan looks for. The ones there are belong to single operations
    and are decided in ``leak_scan``, each with a counter-example that is still caught: creating
-   a task writes the protected half, the refused publication asks which answers are missing
-   (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the source files (spec
-   05-03-S68). The two reads of a draft's dataset also have to know which columns are public.
+   a task and changing its files write the protected half, the refused publication asks which
+   answers are missing (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the
+   source files (spec 05-03-S68). Reading and saving the basic info of a draft also have to know
+   which columns are public.
 """
 
 import re
@@ -330,6 +331,7 @@ LEADER_DOES = frozenset(
         "createTaskBasicInfoImpact",
         "createTaskDatasetImpact",
         "updateTaskBasicInfo",
+        "updateTaskDataset",
         "updateTaskLabelConfig",
         "updateTaskSampling",
         "updateTaskGuideline",

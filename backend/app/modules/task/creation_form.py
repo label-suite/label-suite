@@ -40,7 +40,9 @@ from app.modules.task.schemas import (
 
 __all__ = [
     "TASK_CREATE_PAYLOAD_MAX_BYTES",
+    "dataset_file_groups",
     "file_part_schema",
+    "received_dataset_files",
     "get_task_create_request_limits",
     "multipart_body_schema",
     "review_evidence_schema",
@@ -52,6 +54,26 @@ __all__ = [
 
 TASK_CREATE_PAYLOAD_MAX_BYTES = PAYLOAD_MAX_BYTES
 """The largest ``payload`` part of a create request, in bytes."""
+
+
+def dataset_file_groups(
+    *,
+    dataset_max_bytes: int = DATASET_TOTAL_MAX_BYTES,
+    dataset_file_max_bytes: int = DATASET_FILE_MAX_BYTES,
+    evidence_max_bytes: int = GUIDELINE_ATTACHMENT_MAX_BYTES,
+) -> tuple[FileGroups, FileGroups]:
+    """Return the source files' and the supporting documents' parts with their limits.
+
+    Args:
+        dataset_max_bytes: The most bytes of all source files together.
+        dataset_file_max_bytes: The largest source file.
+        evidence_max_bytes: The largest supporting document.
+    """
+    count = DATASET_FILES_MAX_COUNT
+    return (
+        FileGroups((DATASET_FILES,), count, dataset_max_bytes, dataset_file_max_bytes),
+        FileGroups((REVIEW_EVIDENCE,), count, count * evidence_max_bytes, evidence_max_bytes),
+    )
 
 
 def task_create_limits(
@@ -72,17 +94,10 @@ def task_create_limits(
     return FormLimits(
         (
             attachment_groups(attachment_max_bytes),
-            FileGroups(
-                (DATASET_FILES,),
-                DATASET_FILES_MAX_COUNT,
-                dataset_max_bytes,
-                dataset_file_max_bytes,
-            ),
-            FileGroups(
-                (REVIEW_EVIDENCE,),
-                DATASET_FILES_MAX_COUNT,
-                DATASET_FILES_MAX_COUNT * attachment_max_bytes,
-                attachment_max_bytes,
+            *dataset_file_groups(
+                dataset_max_bytes=dataset_max_bytes,
+                dataset_file_max_bytes=dataset_file_max_bytes,
+                evidence_max_bytes=attachment_max_bytes,
             ),
         ),
         payload_max_bytes,
@@ -170,7 +185,10 @@ def task_create_multipart_schema() -> dict[str, object]:
     }
 
 
-def _dataset_files(files: tuple[ReceivedFile, ...]) -> tuple[TaskCreateDatasetFile, ...]:
+def received_dataset_files(
+    files: tuple[ReceivedFile, ...],
+) -> tuple[TaskCreateDatasetFile, ...]:
+    """Return the files of one part as the services take them."""
     return tuple(
         TaskCreateDatasetFile(
             index=file.index,
@@ -205,6 +223,6 @@ async def task_create_form(
         yield TaskCreateForm(
             fields=fields,
             attachments=guideline_attachments(files),
-            dataset_files=_dataset_files(files[DATASET_FILES]),
-            review_evidence=_dataset_files(files[REVIEW_EVIDENCE]),
+            dataset_files=received_dataset_files(files[DATASET_FILES]),
+            review_evidence=received_dataset_files(files[REVIEW_EVIDENCE]),
         )
