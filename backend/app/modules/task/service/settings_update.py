@@ -71,7 +71,7 @@ from app.modules.task.task_settings_rules import (
     SettingsSelection,
     StoredSettings,
     check_basic_info,
-    check_config,
+    check_composed_config,
     check_label_config,
     compose_config,
     config_file_name_of,
@@ -280,7 +280,7 @@ class TaskSettingsUpdateService:
             locale,
             reset_item_names=input_columns_changed(stored.field_roles, draft.field_roles),
         )
-        problems = check_config(config, selection, self._rules)
+        problems = check_composed_config(config, selection, stored, self._rules)
         if problems:
             raise invalid_settings(problems)
         resets = plan_resets(stored, selection, self._options, self._catalog)

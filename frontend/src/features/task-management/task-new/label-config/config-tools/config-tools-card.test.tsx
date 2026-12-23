@@ -245,6 +245,29 @@ describe("ConfigToolsCard", () => {
     expect(tools.next()).toBeDisabled();
   });
 
+  it("間距的錯誤還在時把最大值打成無限大，頁面照常顯示", async () => {
+    const tools = renderConfigTools(["single_dimension"]);
+    const text = (max: string) =>
+      [
+        "{",
+        '  "input_type": "single_item",',
+        '  "outputs": [{ "type": "single_dimension", "config": {',
+        `    "dimension_name": "流暢度", "min": 1, "max": ${max}, "step": 7, "allow_bypass": true`,
+        "  } }]",
+        "}",
+      ].join("\n");
+    await tools.user.click(format("JSON"));
+    await replaceText(tools, text("6"));
+    await tools.user.click(tools.save());
+    expect(errorLine()).toHaveTextContent("「流暢度」的間距不能大於最大值與最小值的差（5）");
+
+    await replaceText(tools, text("1e999"));
+
+    expect(tools.editor()).toHaveValue(text("1e999"));
+    expect(errorLine()).not.toBeNull();
+    expect(tools.next()).toBeDisabled();
+  });
+
   it("設定內容不能改第一步的選擇", async () => {
     const tools = renderConfigTools(["single_label"]);
     const original = tools.editor().value;
