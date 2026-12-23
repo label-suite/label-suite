@@ -5,7 +5,7 @@
  * real answers on their way to the page, because no made-up record is that
  * long. Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { DESKTOP, PHONE, TABLET, signedInPerson } from "../shared/annotation-list-page.ts";
 import {
@@ -80,6 +80,22 @@ async function openLong(
   await person.page.goto(workspaceAddress({ taskId: task.id }, own[1]!.datasetItemId));
   await expect(questionText(person.page)).toContainText(own[1]!.summary!);
   return { page: person.page, own };
+}
+
+/** The box of a part once it stands still: the same twice in a row. */
+async function settledBox(
+  part: Locator,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  let last = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await part.boundingBox());
+      const still = now === last;
+      last = now;
+      return still;
+    })
+    .toBe(true);
+  return (await part.boundingBox())!;
 }
 
 /** True when the page itself, or the question's card, scrolls sideways. */
@@ -214,9 +230,19 @@ test("手機抽屜打開時按得到下一筆: at most half the screen, above th
 
   await drawerHandle(shown).click();
   await expect(guidelineDrawer(shown).getByTestId("ws-instructions-text")).toBeInViewport();
-  await expect
-    .poll(async () => (await guidelineDrawer(shown).boundingBox())!.y)
-    .toBeGreaterThanOrEqual(navigation.y - small.height / 2 - 1);
+  const drawer = await settledBox(guidelineDrawer(shown));
+  expect(drawer.height).toBeGreaterThan(handle.height);
+  expect(drawer.height).toBeLessThanOrEqual(small.height / 2 + 1);
+  expect(Math.abs(drawer.y + drawer.height - navigation.y)).toBeLessThanOrEqual(1);
+  const next = (await nextButton(shown).boundingBox())!;
+  expect(next.y + next.height).toBeLessThanOrEqual(drawer.y);
+  // What is really on top at the button's middle is the button.
+  expect(
+    await nextButton(shown).evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }),
+  ).toBe(true);
   await nextButton(shown).click();
 
   await expect(questionText(shown)).toContainText(own[2]!.summary!);

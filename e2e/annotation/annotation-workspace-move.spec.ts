@@ -191,11 +191,17 @@ test("真的按 Alt 加方向鍵: the keys move one item, and at the first one t
     .first()
     .click();
   await expectPlace(person.page, 1, 10);
-  // The tab bar undoes a step back by itself, so the browser's own event is counted.
+  // A headless browser has no history key of its own, so what is read is whether each press
+  // was kept from the browser; the popstate event would tell a step back that did happen.
   await person.page.evaluate(() => {
-    document.body.dataset.steps = "0";
+    const note = (what: string) => {
+      document.body.dataset.keys = `${document.body.dataset.keys ?? ""}${what} `;
+    };
     window.addEventListener("popstate", () => {
-      document.body.dataset.steps = String(Number(document.body.dataset.steps) + 1);
+      note("back");
+    });
+    window.addEventListener("keydown", (event) => {
+      if (event.key.startsWith("Arrow")) note(event.defaultPrevented ? "kept" : "passed");
     });
   });
 
@@ -212,5 +218,5 @@ test("真的按 Alt 加方向鍵: the keys move one item, and at the first one t
   await person.page.keyboard.press("Alt+ArrowRight");
   await expect(person.page).toHaveURL(at(2));
   await expectPlace(person.page, 2, 10);
-  await expect(person.page.locator("body")).toHaveAttribute("data-steps", "0");
+  await expect(person.page.locator("body")).toHaveAttribute("data-keys", "kept kept kept kept ");
 });
