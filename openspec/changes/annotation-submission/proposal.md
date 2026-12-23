@@ -44,7 +44,7 @@
 
 ### Modified Capabilities
 
-除了 `container-runtime`，要改的 Requirement 都來自前面的單，要等它們歸檔成主規格才能套用；括號是來源。
+除了 `container-runtime` 與 `error-trace-display`，要改的 Requirement 都來自前面的單，要等它們歸檔成主規格才能套用；括號是來源。
 
 - `annotation-answer-controls`（#778）：「無法判定的勾選」加理由與整合時的連帶；「實體與關係合成一塊」加上存了再打開；「正在填的內容什麼時候清掉」改成換筆與切頁籤都留著；「每一塊說得出有沒有作答與哪裡不對」加缺理由
 - `annotation-prefill`（#778）：「預填只在開啟時帶入一次」加上有存下的作答就不帶入
@@ -53,6 +53,7 @@
 - `backend-code-boundaries`（#1279）：「標記工作區的讀取碰不到作答與整個任務的進度」改成只准經讀自己那一份的那一處
 - `app-shell-sidebar`（#1279）：快捷鍵總覽的「工作區」由兩列變四列
 - `frontend-i18n`（#778）：標記工作區語言檔的例子換掉已經拿走的那一句
+- `error-trace-display`：「不確定有沒有存入」那一句不是通用說明，成為第二個附上追蹤碼那一行的例外（規格 07-01 Q26）
 - `container-runtime`：新增一條，兩個寫入路徑的請求上限 6 MB，其他路徑不變
 
 ### 前面的單已經有的，本單只用
@@ -63,7 +64,7 @@
 - `workspace-tabs`：不淘汰、「全部關閉」跳過、關閉時用該頁的確認。本單只是第一個在工作區回報未儲存的
 - `task-lifecycle`、`task-publication`：什麼叫目前的回合。`permission-authorization`：作用角色與權限鍵
 
-評估後不列：`ci-quality-gates`（門檻與漏列檢查不變，只在清單加檔案）、`database-migration`（沒有資料表異動）、`audit-log`（作答不是管理動作，記在歷程）、`component-gallery`（沒有新的變體）、`task-members`（「最後活動」開始有值，畫面規則不變；停用與移除的時間改在鎖住之後才讀，寫在 `annotation-submission`）、`error-trace-display`（照現況顯示追蹤碼）。
+評估後不列：`ci-quality-gates`（門檻與漏列檢查不變，只在清單加檔案）、`database-migration`（沒有資料表異動）、`audit-log`（作答不是管理動作，記在歷程）、`component-gallery`（沒有新的變體）、`task-members`（「最後活動」開始有值，畫面規則不變；停用與移除的時間改在鎖住之後才讀，寫在 `annotation-submission`）。
 
 ## Impact
 
