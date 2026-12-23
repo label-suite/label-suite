@@ -4,7 +4,7 @@ description: '49 張候選資料表、427 欄的逐欄字典：英文識別碼�
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 import PluginView from '@/components/PluginView.astro';
@@ -206,7 +206,7 @@ import PluginView from '@/components/PluginView.astro';
 | **寫入者** | 全部**系統寫入**：登入時發第一張，延續時寫 `consumed_at` 或 `reissue_count` 並發下一張 |
 | **讀取權限** | **沒有任何使用者讀得到**；只有延續與登出流程比對雜湊 |
 | **不可變** | `session_id`、`token_hash`、`issued_at`、`expires_at`；`consumed_at` 只從空值寫一次；`reissue_count` 只增 |
-| **保留** | 所屬的登入狀態已撤銷（有 `revoked_at`）即清除；自然到期而未撤銷的，過了結束時刻（`started_at` 加 90 天與 `last_seen_at` 加 7 天較早者）1 天再清除；仍可通行的登入狀態的列（含已用過的舊 token，盜用偵測要用）不清。由每日工作 `purge_refresh_tokens` 每天清一次；所屬登入狀態被 13 個月的清除整筆刪掉時一起刪 |
+| **保留** | 所屬的登入狀態已撤銷（有 `revoked_at`）即清除；自然到期而未撤銷的，過了結束時刻（`started_at` 加 90 天與 `last_seen_at` 加 7 天較早者）30 天再清除（規劃，待實作後依程式校正）；仍可通行的登入狀態的列（含已用過的舊 token，盜用偵測要用）不清。由每日工作 `purge_refresh_tokens` 每天清一次；所屬登入狀態被 13 個月的清除整筆刪掉時一起刪 |
 
 ### `account_password_token` — 密碼重設與邀請連結
 
@@ -1708,6 +1708,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 自然到期的 `account_refresh_token` 過 30 天再清除（規劃，待實作後校正），表、欄與 ER 都不變；理由是查得到憑證，延續才回得出登入已過期 | 過 1 天再清除 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 新增 `task_guideline_confirmation`（規劃，待 Alembic 落地後校正）：4 欄，唯一 `(user_id, guideline_version_id)`，兩個 RESTRICT 外鍵；以帳號為鍵、不存任務，只有本人的請求讀得到 | 表 48 → 49、欄 423 → 427、單欄 FK 50 → 52；`task` 組 7 → 8 張；讀過說明的確認沒有地方存 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-23 | `config_payload.field_order[]` 的讀取已落地並依實作校正：由 `StoredSettings.field_roles` 一處讀，標記工作區使用；寫入仍待 [#1200](https://github.com/label-suite/label-suite/issues/1200) | 同日規劃列的讀取那一半 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
