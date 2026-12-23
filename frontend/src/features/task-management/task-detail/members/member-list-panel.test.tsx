@@ -201,32 +201,6 @@ describe("MemberListPanel", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it("removes an invitation after asking by its title alone, focus on the list's title", async () => {
-    const invited = memberRow({
-      kind: "invitation",
-      status: "invited",
-      name: null,
-      email: "new@example.com",
-    });
-    server.use(
-      http.delete(
-        memberUrl(`task-member-invitations/${invited.id}`),
-        () => new HttpResponse(null, { status: 204 }),
-      ),
-    );
-    const { user } = setup([leaderRow(), invited]);
-
-    await user.click(screen.getByRole("button", { name: "移除new@example.com（標記員）" }));
-    const dialog = await screen.findByRole("alertdialog", {
-      name: "移除new@example.com（標記員）？",
-    });
-    await user.click(within(dialog).getByRole("button", { name: "移除" }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "目前成員清單" })).toHaveFocus();
-    });
-  });
-
   it("words a refused action by code alone", async () => {
     impactHandler(() => HttpResponse.json(envelope(impactData())));
     server.use(
@@ -241,7 +215,10 @@ describe("MemberListPanel", () => {
 
     await waitFor(() => {
       expect(notify).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "這位成員的狀態已經改變，清單已更新。" }),
+        expect.objectContaining({
+          variant: "warning",
+          message: "這位成員的狀態已經改變，清單已更新。",
+        }),
       );
     });
     expect(document.body.textContent).not.toMatch(/CANARY-/);
@@ -481,6 +458,132 @@ describe("MemberListPanel 重寄邀請", () => {
     });
     expect(sent).toEqual([INVITED.id, other.id]);
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("MemberListPanel 移除邀請", () => {
+  const WORDS = {
+    "zh-TW": {
+      button: "移除new@example.com（標記員）",
+      title: "移除new@example.com（標記員）？",
+      body: "要移除寄給 new@example.com 的標記員邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。",
+      cancel: "取消",
+      remove: "移除",
+      done: "成員設定已更新",
+      heading: "目前成員清單",
+    },
+    en: {
+      button: "Remove new@example.com (Annotator)",
+      title: "Remove new@example.com (Annotator)?",
+      body: "Remove the annotator invitation sent to new@example.com? The link in the email will no longer let them join this task.",
+      cancel: "Cancel",
+      remove: "Remove",
+      done: "Member setting updated",
+      heading: "Current members",
+    },
+  } as const;
+
+  it.each([
+    ["zh-TW", "invited"],
+    ["zh-TW", "invitation_expired"],
+    ["en", "invited"],
+    ["en", "invitation_expired"],
+  ] as const)(
+    "[03-03-S422] 移除邀請有自己的確認句子 (%s, %s): no word about work, then the row is gone",
+    async (language, status) => {
+      await changeInterfaceLanguage(language);
+      const words = WORDS[language];
+      const invitation = { ...INVITED, status };
+      let there = true;
+      server.use(
+        http.delete(memberUrl(`task-member-invitations/${invitation.id}`), () => {
+          there = false;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const { user, notify } = await reading(() =>
+        there ? [leaderRow(), invitation] : [leaderRow()],
+      );
+      const trigger = screen.getByRole("button", { name: words.button });
+
+      await user.click(trigger);
+      const dialog = await screen.findByRole("alertdialog", { name: words.title });
+      expect(dialog).toHaveAccessibleDescription(words.body);
+      expect(within(dialog).queryByRole("note")).not.toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: words.cancel })).toHaveFocus();
+      await user.click(within(dialog).getByRole("button", { name: words.cancel }));
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(there).toBe(true);
+
+      await user.click(trigger);
+      await user.click(
+        within(await screen.findByRole("alertdialog")).getByRole("button", { name: words.remove }),
+      );
+
+      await waitFor(() => {
+        expect(screen.queryByRole("button", { name: words.button })).not.toBeInTheDocument();
+      });
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        variant: "success",
+        message: words.done,
+        placement: "bottom-end",
+      });
+      expect(screen.getByRole("heading", { name: words.heading })).toHaveFocus();
+    },
+  );
+
+  it("移除一筆剛被接受的邀請: a warning, the list again, and focus on its title", async () => {
+    let accepted = false;
+    server.use(
+      http.delete(memberUrl(`task-member-invitations/${INVITED.id}`), () => {
+        accepted = true;
+        return memberError(404, "NOT_FOUND");
+      }),
+    );
+    const { user, notify } = await reading(() =>
+      accepted ? [leaderRow(), memberRow({ name: "林小華" })] : [leaderRow(), INVITED],
+    );
+
+    await user.click(screen.getByRole("button", { name: "移除new@example.com（標記員）" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "移除" }),
+    );
+
+    expect(await screen.findByRole("button", { name: "停用林小華（標記員）" })).toBeVisible();
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      variant: "warning",
+      message: "這位成員的狀態已經改變，清單已更新。",
+      placement: "bottom-end",
+    });
+    expect(screen.getByRole("heading", { name: "目前成員清單" })).toHaveFocus();
+  });
+
+  it("goes back to 移除 after any other failure", async () => {
+    server.use(
+      http.delete(memberUrl(`task-member-invitations/${INVITED.id}`), () =>
+        memberError(500, "INTERNAL_ERROR"),
+      ),
+    );
+    const { user, notify } = await reading(() => [leaderRow(), INVITED]);
+    const trigger = screen.getByRole("button", { name: "移除new@example.com（標記員）" });
+
+    await user.click(trigger);
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "移除" }),
+    );
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        variant: "error",
+        message: "操作失敗，請稍後再試。",
+        placement: "bottom-end",
+      });
+    });
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
   });
 });
 

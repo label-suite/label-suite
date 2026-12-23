@@ -49,9 +49,9 @@ describe("memberErrorOutcome", () => {
     ],
     ["invite", 500, "INTERNAL_ERROR", "toast", "members.notices.failed", "error", false],
     ["status", 409, "TASK_LAST_LEADER", "toast", "members.list.lastLeader", "error", true],
-    ["status", 404, "NOT_FOUND", "toast", "members.notices.changed", "error", true],
+    ["status", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
     ["remove", 409, "TASK_LAST_LEADER", "toast", "members.list.lastLeader", "error", true],
-    ["remove", 404, "NOT_FOUND", "toast", "members.notices.changed", "error", true],
+    ["remove", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
     ["remove", 403, "CSRF_FAILED", "toast", "members.notices.failed", "error", false],
     [
       "resend",
@@ -74,7 +74,7 @@ describe("memberErrorOutcome", () => {
     ],
     ["resend", 500, "INTERNAL_ERROR", "toast", "members.notices.failed", "error", true],
     ["impact", 500, "INTERNAL_ERROR", "toast", "members.notices.impactFailed", "error", false],
-    ["impact", 404, "NOT_FOUND", "toast", "members.notices.changed", "error", true],
+    ["impact", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
   ] as const)("%s refused with %d %s", (action, status, code, place, key, variant, refresh) => {
     const outcome = memberErrorOutcome(action, refused(status, code));
     expect(outcome).toEqual({ place, key, variant, refresh });

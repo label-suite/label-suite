@@ -11,10 +11,12 @@ import type { PageParams } from "@/lib/use-page-params";
 
 import { MemberActionDialog } from "./member-action-dialog";
 import {
+  invitationRemovalCopy,
   memberActionCopy,
   type MemberActionCopy,
   type MemberDialogAction,
 } from "./member-action-copy";
+import { MEMBER_CHANGED_KEY } from "./member-errors";
 import { MemberListTable } from "./member-list-table";
 import { memberDisplayName, memberRowIds } from "./member-row-access";
 import { useInvitationResend } from "./use-invitation-resend";
@@ -74,7 +76,7 @@ const IMPACT_FAILED: MemberActionResult = {
 
 /**
  * Builds the confirmation for disabling or removing `row`: an invitation
- * holds no work and is asked about by its title alone; a membership's impact
+ * holds no work and has a sentence of its own; a membership's impact
  * is checked first, with the stored minimum annotators when it warns about
  * them. A failed check is reported and asks nothing.
  */
@@ -103,8 +105,12 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: MemberReport)
       roleName: t(`taskRole.${row.taskRole}`, { ns: "common" }),
     };
     if (row.kind === "invitation") {
-      const copy = memberActionCopy({ ...names, impact: NO_IMPACT, minAnnotators: 0 });
-      return { row, action, copy: { ...copy, body: [] }, trigger };
+      const copy = invitationRemovalCopy({
+        email: names.name,
+        roleName: names.roleName,
+        roleInSentence: t(`members.dialog.invitationRole.${row.taskRole}`),
+      });
+      return { row, action, copy, trigger };
     }
     const checked = await actions.checkImpact(row.id);
     const min = checked.ok && checked.impact.annotatorShortfall ? await minAnnotators() : 0;
@@ -121,7 +127,8 @@ function useImpactQuestion({ taskId, actions }: FlowProps, report: MemberReport)
  * The row actions' flow (ui-design §成員操作的狀態): 「啟用」 goes straight out;
  * 「停用」 and 「移除」 first check the impact (the button loading, no dialog
  * until it answers), then ask. After a confirmed action focus goes to the
- * row's other button, or to the list's title when the row went away; after
+ * row's other button, or to the list's title when the row went away or was
+ * found changed on removal; after
  * 「取消」 it goes back to the button that asked. A check still out when the
  * list changes its page is dropped: nobody would see whose dialog opens. A
  * refusal it answers with is told all the same, and an open dialog stays.
@@ -183,7 +190,10 @@ function useMemberRowFlow(
         : await props.actions.remove(open.row);
     setConfirming(false);
     const after = open.action === "remove" ? headingId : memberRowIds(open.row.id).remove;
-    focusAfter.current = result.ok ? after : open.trigger;
+    // Somebody else changed the row meanwhile, so its button may be gone by the next read.
+    const changed = !result.ok && result.outcome.key === MEMBER_CHANGED_KEY;
+    const done = result.ok || (changed && open.action === "remove");
+    focusAfter.current = done ? after : open.trigger;
     setDialog(null);
     report(result, open.row);
   };
@@ -209,14 +219,6 @@ function useMemberRowFlow(
     },
   };
 }
-
-/** An impact with nothing affected, for an invitation, which holds no work. */
-const NO_IMPACT = {
-  openAnnotations: 0,
-  pendingReviews: 0,
-  annotatorShortfall: false,
-  reviewerShortfall: false,
-};
 
 /**
  * 「目前成員清單」 (ui-design §元件樹 MemberListPanel; spec task-members 「成員

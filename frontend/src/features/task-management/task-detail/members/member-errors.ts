@@ -5,7 +5,8 @@
  * (and its status for a lost permission) picks a language-file key; the
  * backend's `message` is never read. A task-level `403`/`404` goes to the
  * page's lost-permission handling; a `404` on one row means someone else
- * changed it, and the list is read again.
+ * changed it: the list is read again and the notice is a warning, since the
+ * person did nothing wrong (invitation-expiry clarification Q17).
  */
 import { classifyRejection, isAccessLoss, isApiError } from "@/api/api-error";
 
@@ -60,11 +61,11 @@ const RESEND: Readonly<Record<string, MemberErrorOutcome>> = {
 
 const ROW: Readonly<Record<string, MemberErrorOutcome>> = {
   TASK_LAST_LEADER: toast("members.list.lastLeader", true),
-  NOT_FOUND: toast("members.notices.changed", true),
+  NOT_FOUND: toast(MEMBER_CHANGED_KEY, true, "warning"),
 };
 
 const IMPACT: Readonly<Record<string, MemberErrorOutcome>> = {
-  NOT_FOUND: toast("members.notices.changed", true),
+  NOT_FOUND: toast(MEMBER_CHANGED_KEY, true, "warning"),
 };
 
 const FALLBACK: Readonly<Record<MemberAction, MemberErrorOutcome>> = {

@@ -97,7 +97,7 @@
 
 - [x] 5.1 併入含 #1385 與 #1395 的 `main`，自成一個 commit：4.1 的修正都已提交、`git status` 乾淨、沒有別人在這個資料夾改檔才開始。生成檔有衝突時重新產生；兩個 head 時照 sd §revision 的先後。驗證：前端檢查與後端檢查通過，`uv run alembic heads` 只有一個 [@frontend-developer]
 - [x] 5.2 `members/member-row-access.ts` 與 `member-row-actions.tsx` 給兩種邀請「移除」「重寄邀請」與停用的原因（`data-testid="member-resend-no-mail"`）；`members-tab.tsx` 把 `invitationAvailable` 交給清單，經 `member-list-table.tsx`。先寫 `member-row-access.test.ts`、`member-row-actions.test.tsx`、`member-list-table.test.tsx`：「邀請中的人只能重寄或移除」「沒有寄信服務時不能重寄」。S176 的舊名稱，以及引用舊 Requirement 名稱的 `members-tab.tsx`、`members-tab.test.tsx`、`member-list-table.tsx` 的註解一起改。驗證：以上通過；`frontend/src` 搜不到「邀請中的人只能移除」 [@frontend-developer]
-- [ ] 5.3 `members/member-action-copy.ts` 加移除邀請的句子，`member-action-dialog.tsx` 的標題與說明可在任何字之間換行，移除時已變動的焦點到清單標題；`member-errors.ts` 的「狀態已經改變」改成警告（task-members「成員的狀態已經改變時以警告通知」）。先寫 `member-action-copy.test.ts`、`member-errors.test.ts` 與 `member-list-panel.test.tsx`（S422、「移除一筆剛被接受的邀請」）。驗證：以上通過 [@frontend-developer]
+- [x] 5.3 `members/member-action-copy.ts` 加移除邀請的句子，`member-action-dialog.tsx` 的標題與說明可在任何字之間換行，移除時已變動的焦點到清單標題；`member-errors.ts` 的「狀態已經改變」改成警告（task-members「成員的狀態已經改變時以警告通知」）。先寫 `member-action-copy.test.ts`、`member-errors.test.ts` 與 `member-list-panel.test.tsx`（S422、「移除一筆剛被接受的邀請」）。驗證：以上通過 [@frontend-developer]
 - [x] 5.4 `members/use-member-actions.ts` 加 `resend`；新增 `members/use-invitation-resend.ts`（D6），由 `member-list-panel.tsx` 使用；`member-errors.ts` 加重寄的對照，逾時、斷線與 `5xx` 要重讀清單；兩個語言檔加 ui §文字 的鍵。先寫 `use-invitation-resend.test.tsx` 與 `member-list-panel.test.tsx`：「重寄的結果各有一句」「同時重寄兩列互不影響」，加焦點。驗證：以上與前端檢查通過；改回共用 `pending` 時「同時重寄兩列互不影響」會失敗 [@frontend-developer]
 
 ## 6. 前端：連結與儀表板的通知
