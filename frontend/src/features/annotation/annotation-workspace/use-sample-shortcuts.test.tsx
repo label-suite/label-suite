@@ -1,0 +1,147 @@
+/**
+ * The four keys of the workspace (spec 04-02 §鍵盤快捷鍵; annotation-workspace-open
+ * ui-design §換一筆): each is kept from the browser first, then it is a press of
+ * the button, or nothing.
+ */
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { useRef } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import { Button } from "@/components/ui/button";
+
+import { useSampleShortcuts } from "./use-sample-shortcuts";
+
+interface PageProps {
+  onStep: (by: -1 | 1) => void;
+  first?: boolean;
+  /** Something is open on top of the page. */
+  overlay?: "dialog" | "alertdialog" | "menu" | "listbox";
+}
+
+function Page({ onStep, first = false, overlay }: PageProps) {
+  const previous = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  useSampleShortcuts(previous, next);
+  return (
+    <>
+      <Button
+        ref={previous}
+        aria-disabled={first}
+        onClick={() => {
+          onStep(-1);
+        }}
+      >
+        上一筆
+      </Button>
+      <Button
+        ref={next}
+        onClick={() => {
+          onStep(1);
+        }}
+      >
+        下一筆
+      </Button>
+      <input aria-label="輸入框" />
+      {overlay === undefined ? null : <div role={overlay}>開著</div>}
+    </>
+  );
+}
+
+/** Presses a key and says whether the browser was kept from its own action. */
+function press(init: KeyboardEventInit, on: Element = document.body): boolean {
+  const event = createEvent.keyDown(on, { bubbles: true, cancelable: true, ...init });
+  fireEvent(on, event);
+  return event.defaultPrevented;
+}
+
+const ON = { key: "ArrowRight", code: "ArrowRight", altKey: true };
+const BACK = { key: "ArrowLeft", code: "ArrowLeft", altKey: true };
+
+describe("[04-02-S29] 四個快捷鍵真的有效", () => {
+  it("Alt with an arrow is a press of 「下一筆」 or 「上一筆」, and never the browser's history", () => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} />);
+
+    expect(press(ON)).toBe(true);
+    expect(press(BACK)).toBe(true);
+    expect(onStep.mock.calls).toEqual([[1], [-1]]);
+  });
+
+  it.each([
+    ["Ctrl+S", { key: "s", code: "KeyS", ctrlKey: true }],
+    ["Cmd+S", { key: "s", code: "KeyS", metaKey: true }],
+    ["Ctrl+Enter", { key: "Enter", code: "Enter", ctrlKey: true }],
+    ["Cmd+Enter", { key: "Enter", code: "Enter", metaKey: true }],
+  ])("%s is kept from the browser and does nothing yet", (_name, keys) => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} />);
+
+    expect(press(keys)).toBe(true);
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it("works while the focus is in a field, and does not take the focus away", () => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} />);
+    const field = screen.getByRole("textbox");
+    field.focus();
+
+    expect(press(ON, field)).toBe(true);
+    expect(onStep).toHaveBeenCalledExactlyOnceWith(1);
+    expect(field).toHaveFocus();
+  });
+});
+
+describe("[04-02-S30] 首筆的方向鍵無作用", () => {
+  it("does nothing where the button is off, but still keeps the browser from going back", () => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} first />);
+
+    expect(press(BACK)).toBe(true);
+    expect(onStep).not.toHaveBeenCalled();
+  });
+});
+
+describe("其他情況", () => {
+  it("按住只算一次: a key held down moves one item, and stays kept from the browser", () => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} />);
+
+    press(ON);
+    for (let time = 0; time < 5; time += 1) expect(press({ ...ON, repeat: true })).toBe(true);
+    expect(onStep).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["dialog", "alertdialog", "menu", "listbox"] as const)(
+    "對話框開著時只攔下: with a %s open nothing moves",
+    (overlay) => {
+      const onStep = vi.fn();
+      render(<Page onStep={onStep} overlay={overlay} />);
+
+      expect(press(ON)).toBe(true);
+      expect(onStep).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["an arrow alone", { key: "ArrowRight", code: "ArrowRight" }],
+    ["Alt+Shift+arrow", { ...ON, shiftKey: true }],
+    ["Ctrl+Alt+arrow", { ...ON, ctrlKey: true }],
+    ["Enter alone", { key: "Enter", code: "Enter" }],
+    ["S alone", { key: "s", code: "KeyS" }],
+    ["Ctrl+Shift+S", { key: "S", code: "KeyS", ctrlKey: true, shiftKey: true }],
+  ])("%s is none of its business", (_name, keys) => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} />);
+
+    expect(press(keys)).toBe(false);
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it("lets go of the keys once the page is gone", () => {
+    const { unmount } = render(<Page onStep={vi.fn()} />);
+    unmount();
+
+    expect(press(ON)).toBe(false);
+  });
+});

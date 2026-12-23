@@ -160,7 +160,7 @@
         {
           "name": "下一筆按鈕",
           "prototype": "#wsNextBtn",
-          "frontend": "[data-testid=ws-next]",
+          "frontend": "[data-testid=ws-next-btn]",
           "exceptions": [
             {
               "id": "E4",
@@ -194,7 +194,7 @@
         {
           "name": "說明區收合按鈕",
           "prototype": "#wsGuidelineCollapseBtn",
-          "frontend": "[data-testid=ws-guideline-toggle]",
+          "frontend": "[data-testid=ws-guideline-collapse-btn]",
           "exceptions": [
             {
               "id": "E1",
@@ -232,7 +232,7 @@
         {
           "name": "右欄外框",
           "prototype": ".col-guideline",
-          "frontend": "[data-testid=ws-guideline-column]"
+          "frontend": "[data-testid=ws-guideline-panel]"
         },
         {
           "name": "右欄標題",
@@ -380,7 +380,7 @@
             "click": "[data-testid=annotation-row-edit] >> nth=0"
           },
           {
-            "click": "[data-testid=ws-guideline-drawer-handle]"
+            "click": "[data-testid=ws-guideline-mobile-drawer-handle]"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -394,7 +394,7 @@
         {
           "name": "手機抽屜把手",
           "prototype": "#wsMobileDrawerHandle",
-          "frontend": "[data-testid=ws-guideline-drawer-handle]"
+          "frontend": "[data-testid=ws-guideline-mobile-drawer-handle]"
         },
         {
           "name": "手機任務名稱",
