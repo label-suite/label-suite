@@ -39,7 +39,7 @@ export function ToggleCard({
         htmlFor={id}
         data-state={on ? "on" : "off"}
         className={cn(
-          "flex items-center justify-between gap-(--space-md) rounded-(--radius-md) border border-border px-(--space-md) py-3 transition-colors duration-(--dur-fast) motion-reduce:transition-none",
+          "flex min-h-14.5 items-center justify-between gap-3 rounded-(--radius-md) border border-border px-3 py-2.75 transition-colors duration-(--dur-fast) motion-reduce:transition-none",
           fixed ? "cursor-not-allowed" : "cursor-pointer",
           on ? "border-ring/38 bg-accent dark:border-primary-border" : "bg-card",
         )}

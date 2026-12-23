@@ -114,8 +114,8 @@
 
 ## 9. 畫面比對
 
-- [ ] 9.1 校正 `openspec/changes/dimension-step-limit/style-map.json` 的網址、步驟與選擇器，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/dimension-step-limit/style-map.json`。結束碼 2 是沒有量成，不算通過。腳本做不到的狀態（間距過大、固定開啟、缺值一句、通知）以 `getComputedStyle` 量同一組屬性。輸出交給驗收寫進 `acceptance.md`。驗證：沒有兩張例外表以外的差異 [@frontend-developer]
-- [ ] 9.2 以瀏覽器逐列核對 ui 的兩張「版面與控制項對照」與 §C 的十項：1470 與 390，淺色與深色；固定的開關再用鍵盤走一次。驗證：每一列寫出相符或例外的編號 [@frontend-developer]
+- [x] 9.1 校正 `openspec/changes/dimension-step-limit/style-map.json` 的網址、步驟與選擇器，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/dimension-step-limit/style-map.json`。結束碼 2 是沒有量成，不算通過。腳本做不到的狀態（間距過大、固定開啟、缺值一句、通知）以 `getComputedStyle` 量同一組屬性。輸出交給驗收寫進 `acceptance.md`。驗證：沒有兩張例外表以外的差異 [@frontend-developer]
+- [x] 9.2 以瀏覽器逐列核對 ui 的兩張「版面與控制項對照」與 §C 的十項：1470 與 390，淺色與深色；固定的開關再用鍵盤走一次。驗證：每一列寫出相符或例外的編號 [@frontend-developer]
 
 ## 10. 整體檢查
 
