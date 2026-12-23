@@ -14,6 +14,7 @@ from itertools import batched
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.dataset.service as dataset_service
+from app.modules.task.item_fields import ContentColumn
 from app.modules.task.item_summary import (
     ID_COLUMN,
     ItemSummary,
@@ -103,3 +104,23 @@ class ItemTextReader:
             values = await dataset_service.public_values(self._db, some, columns)
             found |= await asyncio.to_thread(sum_up, values)
         return found
+
+    async def content(
+        self, columns: Sequence[ContentColumn], item_id: uuid.UUID
+    ) -> Mapping[str, object]:
+        """Return an item's values for ``item_fields``, which turns them into text.
+
+        The two are apart so that the text of a large item is made after the snapshot.
+
+        Args:
+            columns: The columns of ``content_columns``; no other one is read.
+            item_id: An existing item; the caller has checked whose it is.
+
+        Raises:
+            KeyError: The item does not exist; a programming error.
+            Exception: Whatever the read raises, unchanged.
+        """
+        if not columns:
+            return {}
+        names = [column.name for column in columns]
+        return (await dataset_service.public_values(self._db, [item_id], names))[item_id]

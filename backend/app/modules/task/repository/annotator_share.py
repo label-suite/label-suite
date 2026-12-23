@@ -232,6 +232,23 @@ class AnnotatorShareRepository:
         )
         return found.scalar_one()
 
+    async def holds(self, share: ShareKey, item_id: uuid.UUID) -> bool:
+        """Return whether an item is in the share now, in one ``SELECT``.
+
+        It reads the slots of that item alone, however large the share is.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot = TaskAnnotationAssignment
+        found = await self._session.scalar(
+            select(slot.id)
+            .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+            .where(*_of([share]), slot.dataset_item_id == item_id)
+            .limit(1)
+        )
+        return found is not None
+
     async def items_at(self, positions: Collection[RunPosition]) -> Mapping[RunPosition, uuid.UUID]:
         """Return the item at each place, in one ``SELECT``; a place without one is missing.
 

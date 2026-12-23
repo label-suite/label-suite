@@ -8,6 +8,7 @@ Nothing here knows how many items a stage has, who else works on it or that a te
 (Hard Rule 6), and nothing records that an item was opened: the page also asks for the next one.
 """
 
+import asyncio
 import uuid
 from collections.abc import Mapping
 from typing import Annotated
@@ -18,7 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
+from app.core.errors import NotFoundError
 from app.core.schemas import PaginatedResponse
+from app.modules.task.item_fields import content_columns, item_fields
 from app.modules.task.item_summary import ItemSummary
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
@@ -32,6 +35,7 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
     AnnotationWorkspaceItemData,
+    ItemFieldData,
 )
 from app.modules.task.service.annotation_tasks import (
     STATUS_OF,
@@ -167,8 +171,37 @@ class AnnotationWorkspaceService:
     async def item(
         self, grant: AccessGrant, run_type: RunType, item_id: str
     ) -> AnnotationWorkspaceItemContentData:
-        """Return one question."""
-        raise NotImplementedError
+        """Return one question of the caller's own share, whole.
+
+        Args:
+            grant: The grant of an annotator.
+            run_type: The stage the item belongs to.
+            item_id: The item asked for, as it came.
+
+        Raises:
+            NotFoundError: The task or the role cannot be seen any more, or the item is not in
+                the caller's share now; the two are never told apart.
+            ValueError: The grant names no task or no acting role.
+            Exception: Whatever a read raises, unchanged.
+        """
+        wanted = _as_id(item_id)
+        async with read_snapshot(self._db):
+            row = await find_granted_task(self._tasks, grant)
+            run_id = row.run_id(run_type)
+            if wanted is None or run_id is None:
+                raise NotFoundError
+            if not await self._shares.holds(ShareKey(row.membership_id, run_id), wanted):
+                raise NotFoundError
+            columns = content_columns(frozen_settings(row))
+            values = await self._texts.content(columns, wanted)
+        fields = await asyncio.to_thread(item_fields, columns, values)
+        return AnnotationWorkspaceItemContentData(
+            dataset_item_id=wanted,
+            fields=[
+                ItemFieldData(name=each.name, role=each.role, format=each.format, text=each.text)
+                for each in fields
+            ],
+        )
 
     async def _current(
         self, share: ShareKey, wanted: str | None
