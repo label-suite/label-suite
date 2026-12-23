@@ -30,6 +30,7 @@ from app.core.db import get_db
 from app.core.errors import NotFoundError
 from app.modules.task.agreement_targets import effective_targets, reset_key
 from app.modules.task.dataset_items import DatasetItemSource
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import (
     OUTPUT_TYPE_CATALOG,
     OutputTypeCatalog,
@@ -86,11 +87,20 @@ def _stored_roles(stored: StoredSettings) -> dict[str, StoredFieldRole]:
 
 
 def stored_settings_of(row: TaskSettingsRow) -> StoredSettings:
-    """Return the rules' view of a settings row."""
+    """Return the rules' view of a settings row.
+
+    A switch that cannot be turned off reads as on, whatever an old version holds; the row
+    is not changed.
+    """
+    payload = dict(row.config_payload)
+    if "output_configs" in payload:
+        payload["output_configs"] = OUTPUT_SETTINGS_CATALOG.keep_always_on(
+            payload["output_configs"]
+        )
     return StoredSettings.from_payload(
         name=row.name,
         sampling_value=row.sampling_value,
-        payload=row.config_payload,
+        payload=payload,
         agreement_overrides=row.agreement_overrides,
         reset_setting_keys=row.reset_setting_keys,
     )

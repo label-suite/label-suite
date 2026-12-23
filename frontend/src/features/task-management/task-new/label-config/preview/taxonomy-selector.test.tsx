@@ -71,6 +71,12 @@ describe("TaxonomySelector", () => {
     expect(joy?.getAttribute("style")).toContain("--indent: 24px");
   });
 
+  it("draws its boxes for the theme: an unchosen one is not a bright square in the dark", async () => {
+    await open();
+
+    expect(box("surprise")).toHaveClass("dark:scheme-dark");
+  });
+
   it("[03-02-S105] ticking a branch does not tick its children", async () => {
     const { user } = await open();
 

@@ -8,6 +8,7 @@ the options come from data, not from code (Hard Rule 5).
 """
 
 import copy
+import json
 from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
@@ -30,7 +31,9 @@ from app.modules.task.creation_options import (
     TaskCreationOptions,
     TaskCreationOptionsError,
 )
+from app.modules.task.output_settings import OUTPUT_SETTINGS_FILE, OutputSettingsCatalog
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
+from app.modules.task.service import TaskCreationService
 
 CATEGORIES = (
     ("classification", "分類", "Classification", "single", ("single_label", "multi_label")),
@@ -318,3 +321,30 @@ def test_a_dry_run_sample_ratio_that_breaks_the_rule_refuses_to_build(ratio: obj
         TaskCreationOptions.from_data(data, STAND_IN)
 
     assert "categories[0] 'first' dryRunSampleRatio" in str(raised.value)
+
+
+def test_another_output_type_can_keep_bypass_on_by_configuration_only() -> None:
+    """Scenario: 改設定就能多固定一種."""
+    declarations = json.loads(OUTPUT_SETTINGS_FILE.read_text(encoding="utf-8"))
+    single = next(d for d in declarations["outputTypes"] if d["key"] == "single_label")
+    single["alwaysOnKeys"] = ["allow_bypass"]
+    service = TaskCreationService(
+        options=TASK_CREATION_OPTIONS,
+        catalog=OUTPUT_TYPE_CATALOG,
+        settings=OutputSettingsCatalog.from_data(declarations, OUTPUT_TYPE_CATALOG),
+    )
+
+    outputs = [o for c in service.options("en").categories for o in c.output_types]
+
+    fixed = {
+        output.key
+        for output in outputs
+        for field in output.settings.fields
+        if field.kind == "boolean" and field.always_on
+    }
+    assert fixed == {
+        "single_label",
+        "sequence_tagging",
+        "entity_recognition",
+        "relation_identification",
+    }

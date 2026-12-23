@@ -9,8 +9,12 @@ import { currentRoles, type TaskNewDraft, type TaskNewStep } from "./draft-trans
 import { columnsWithRole } from "./field-role";
 import type { ConfigDraft } from "./label-config/config-document";
 import { regenerateEditor } from "./label-config/config-editor";
-import { defaultSettings, type OutputSettingsValue } from "./label-config/output-config";
-import { taskConfigCatalog } from "./label-config/validate-task-config";
+import {
+  defaultSettings,
+  keepAlwaysOn,
+  type OutputSettingsValue,
+} from "./label-config/output-config";
+import { taskConfigCatalog, type TaskConfigCatalog } from "./label-config/validate-task-config";
 
 /** Keeps only the settings of output types still chosen; the rest are dropped. */
 export function keepChosenSettings(draft: TaskNewDraft): TaskNewDraft {
@@ -110,17 +114,36 @@ export function configDraftOf(draft: TaskNewDraft): ConfigDraft {
   };
 }
 
+/** The draft with every switch the platform keeps on on; the same draft when they all are. */
+function withSwitchesOn(draft: TaskNewDraft, catalog: TaskConfigCatalog): TaskNewDraft {
+  const before = Object.entries(draft.outputSettings);
+  const after = before.map(([key, settings]): [string, OutputSettingsValue] => {
+    const declaration = Object.hasOwn(catalog.declarations, key)
+      ? catalog.declarations[key]
+      : undefined;
+    return [key, declaration === undefined ? settings : keepAlwaysOn(declaration, settings)];
+  });
+  return after.every(([, settings], i) => settings === before[i]?.[1])
+    ? draft
+    : { ...draft, outputSettings: Object.fromEntries(after) };
+}
+
 /**
- * The settings editor after a change: a synced editor's text follows the
- * settings (S73); an unsaved or failed one is never overwritten. Only a
- * change to what the config mirrors regenerates it.
+ * The label settings after a change. A draft a reload brings back may hold a
+ * switch turned off that the platform now keeps on: it is on, whatever state
+ * the settings editor is in (spec 03-02 §無法判定 第 12 條). Then a synced
+ * editor's text follows the settings (S73); an unsaved or failed one is never
+ * overwritten. Only a change to what the config mirrors regenerates it.
  */
 export function syncEditor(
   previous: TaskNewDraft,
-  next: TaskNewDraft,
+  changed: TaskNewDraft,
   options: TaskCreationOptionsData | null,
 ): TaskNewDraft {
-  if (options === null || next.configEditor.status !== "synced") return next;
+  if (options === null) return changed;
+  const catalog = taskConfigCatalog(options);
+  const next = withSwitchesOn(changed, catalog);
+  if (next.configEditor.status !== "synced") return next;
   const unchanged =
     previous.outputSettings === next.outputSettings &&
     previous.itemNames === next.itemNames &&
@@ -128,11 +151,7 @@ export function syncEditor(
     previous.outputTypeKeys === next.outputTypeKeys &&
     next.configEditor.text !== "";
   if (unchanged) return next;
-  const configEditor = regenerateEditor(
-    next.configEditor,
-    configDraftOf(next),
-    taskConfigCatalog(options),
-  );
+  const configEditor = regenerateEditor(next.configEditor, configDraftOf(next), catalog);
   return configEditor === next.configEditor ? next : { ...next, configEditor };
 }
 

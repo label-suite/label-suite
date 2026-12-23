@@ -112,7 +112,7 @@ function SelectorOptions({ nodes, selected, onToggle, full }: SelectorOptionsPro
               checked={checked}
               aria-disabled={disabled}
               aria-label={node.path}
-              className="size-4 cursor-[inherit] accent-ring"
+              className="size-4 cursor-[inherit] accent-ring dark:scheme-dark"
               onChange={() => {
                 if (!disabled) onToggle(node.id);
               }}

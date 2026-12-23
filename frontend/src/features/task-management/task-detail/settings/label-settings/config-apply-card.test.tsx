@@ -135,6 +135,21 @@ describe("ConfigApplyCard", () => {
     expect(screen.getByRole("button", { name: "套用" })).toBeDisabled();
   });
 
+  it("設定分頁的其他類型照樣可以關掉, without a word about it", async () => {
+    const { onApply, notify, user } = renderCard();
+    const off = SYNCED.replaceAll("allow_bypass: true", "allow_bypass: false");
+
+    await replaceText(user, `${off}# off`);
+    await user.click(screen.getByRole("button", { name: "套用" }));
+
+    expect(JSON.stringify(onApply.mock.calls[0])).not.toContain('"allow_bypass":true');
+    expect(notify).toHaveBeenCalledWith({
+      variant: "success",
+      message: "已套用至 Visual，請按儲存送出",
+      placement: "bottom-end",
+    });
+  });
+
   it("設定檔少了某個輸出類型就不通過", async () => {
     const { user } = renderCard();
     const document = labelConfigText(

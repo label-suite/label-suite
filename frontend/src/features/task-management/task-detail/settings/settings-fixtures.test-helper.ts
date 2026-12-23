@@ -274,6 +274,7 @@ export function datasetData(
     types: ["string" as const],
     presentCount: 1698,
     missingCount: 0,
+    emptyListCount: 0,
     missingRecords: [],
   });
   const names = ["id", "message", "channel", "intent"];

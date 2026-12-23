@@ -9,15 +9,19 @@ and no problem has a column name in its path.
 ``check_config_file_name`` keeps only the last path segment of a file name.
 """
 
+import copy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
 from app.modules.task.schemas import FieldRole, TaskThreadFields
+from app.modules.task.task_create_rules import CreateProblem
 from app.modules.task.task_settings_rules import (
     SettingsSelection,
     check_basic_info,
+    check_composed_config,
+    check_config,
     check_config_file_name,
     check_label_config,
     config_file_name_of,
@@ -199,6 +203,31 @@ def test_a_label_config_is_checked_against_the_stored_choice() -> None:
 
     assert _label(missing) == [(("config", "outputs"), "selection_mismatch")]
     assert (("config",), "wrong_type") in _label("not an object")
+
+
+def test_only_problems_of_settings_carried_over_unchanged_are_left_out() -> None:
+    chosen = ["single_dimension"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["step"] = 7
+    old = stored_settings(categories=["regression"], outputTypes=chosen, config=config)
+    step = CreateProblem(("config", "outputs", 0, "config", "step"), "step_exceeds_range")
+    high = CreateProblem(("config", "outputs", 0, "config", "max"), "wrong_type")
+    names = CreateProblem(("config", "item_names"), "item_names_invalid")
+
+    assert check_config(config, old.selection, RULES) == [step]
+    assert check_composed_config(config, old.selection, old, RULES) == []
+
+    changed = copy.deepcopy(config)
+    changed["outputs"][0]["config"]["max"] = "6"
+    assert check_composed_config(changed, old.selection, old, RULES) == [high]
+    renamed = {**config, "item_names": ["A", "B"]}
+    assert check_composed_config(renamed, old.selection, old, RULES) == [names]
+
+    more = [*chosen, "free_text"]
+    wider = config_for("single_item", more)
+    wider["outputs"][0]["config"]["step"] = 7
+    selection = replace(old.selection, output_types=tuple(more))
+    assert check_composed_config(wider, selection, old, RULES) == [step]
 
 
 def test_a_label_config_reports_the_file_name_after_the_config() -> None:

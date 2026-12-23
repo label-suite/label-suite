@@ -7,6 +7,7 @@ read. Every field is built the same way whatever its kind: the declaration alrea
 the response's parameter names (task-new-output-settings design D1).
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -57,7 +58,7 @@ __all__ = ["TaskCreationService", "get_task_creation_service"]
 _FIELD: TypeAdapter[TaskSettingField] = TypeAdapter(TaskSettingField)
 
 
-def _field(field: FieldEntry, locale: str) -> TaskSettingField:
+def _field(field: FieldEntry, locale: str, always_on_keys: Collection[str]) -> TaskSettingField:
     """Return one declared field in ``locale``, shaped by its kind."""
     payload: dict[str, Any] = {
         "key": field.key,
@@ -72,6 +73,8 @@ def _field(field: FieldEntry, locale: str) -> TaskSettingField:
         },
         "default": field.default_for(locale),
     }
+    if field.kind == "boolean":
+        payload["alwaysOn"] = field.key in always_on_keys
     if field.kind == "label_tree":
         payload.update(
             maxDepth=field.max_depth,
@@ -123,7 +126,7 @@ class TaskCreationService:
             renders_evidence=entry.renders_evidence,
             shows_preview_title=entry.shows_preview_title,
             preview_order=entry.preview_order,
-            fields=[_field(field, locale) for field in fields],
+            fields=[_field(field, locale, entry.always_on_keys) for field in fields],
             rejected_keys=[
                 TaskRejectedKey(key=item.key, message=item.messages[locale])
                 for item in entry.rejected_keys

@@ -8,7 +8,12 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
+import type {
+  TaskCreationOptionsData,
+  TaskSettingsDetailData,
+} from "@/api/generated/label-suite.schemas";
+import type { ToastNotice } from "@/components/ui/toast";
+import { i18n } from "@/lib/i18n";
 
 import {
   dragSelect,
@@ -16,7 +21,7 @@ import {
   pairText,
 } from "../../../task-new/label-config/preview/span-previews.test-helper";
 import { taskConfigCatalog } from "../../../task-new/label-config/validate-task-config";
-import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
+import { OPTIONS_EN, OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import { settingsData } from "../settings-fixtures.test-helper";
 import { LabelSettingsEditor, type LabelEdit } from "./label-settings-editor";
 import { labelConfigText, labelValuesOf } from "./label-settings-form";
@@ -61,19 +66,23 @@ function editOf(detail: TaskSettingsDetailData): LabelEdit {
 function Harness({
   detail,
   onEdit,
+  options = OPTIONS_ZH,
+  notify = vi.fn(),
 }: {
   detail: TaskSettingsDetailData;
   onEdit: (edit: LabelEdit) => void;
+  options?: TaskCreationOptionsData;
+  notify?: (notice: ToastNotice) => void;
 }) {
   const [edit, setEdit] = useState(() => editOf(detail));
   return (
     <LabelSettingsEditor
       detail={detail}
-      options={OPTIONS_ZH}
+      options={options}
       edit={edit}
       saving={false}
       preview={{ kind: "sample", reason: "none", retry: vi.fn() }}
-      notify={vi.fn()}
+      notify={notify}
       onChange={(next) => {
         onEdit(next);
         setEdit(next);
@@ -189,6 +198,176 @@ describe("LabelSettingsEditor", () => {
     expect(row).toHaveClass("flex-wrap");
     expect(name?.parentElement).toHaveClass("min-w-28");
     expect(id?.parentElement).not.toBe(row);
+  });
+});
+
+describe("LabelSettingsEditor: the switch for 無法判定", () => {
+  const STORED = settingsData({
+    categories: ["sequence"],
+    outputTypes: ["entity_recognition"],
+    fieldRoles: { text: "input" },
+    config: {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "entity_recognition",
+          config: {
+            entities: [{ name: "PER", color: "#6366F1" }],
+            snap_unit: "character",
+            allow_bypass: true,
+          },
+        },
+      ],
+    },
+  });
+  const bypassSwitch = () => screen.getByRole("switch", { name: /Bypass/ });
+  const LANGUAGES = [
+    [
+      "zh-TW" as const,
+      OPTIONS_ZH,
+      "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+      "「實體辨識」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+      { editor: "YAML / JSON 設定", apply: "套用", applied: "已套用至 Visual，請按儲存送出" },
+    ],
+    [
+      "en" as const,
+      OPTIONS_EN,
+      "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
+      '"Unable to determine (Bypass)" is always allowed for Entity Recognition, so the setting that turns it off was not applied.',
+      {
+        editor: "YAML / JSON config",
+        apply: "Apply",
+        applied: "Applied to Visual. Click Save to submit.",
+      },
+    ],
+  ] as const;
+
+  async function renderIn(language: "zh-TW" | "en", options: TaskCreationOptionsData) {
+    await i18n.changeLanguage(language);
+    const onEdit = vi.fn<(edit: LabelEdit) => void>();
+    const notify = vi.fn<(notice: ToastNotice) => void>();
+    render(<Harness detail={STORED} onEdit={onEdit} options={options} notify={notify} />);
+    return { onEdit, notify, user: userEvent.setup() };
+  }
+
+  afterEach(async () => {
+    await i18n.changeLanguage("zh-TW");
+  });
+
+  it.each(LANGUAGES)(
+    "[03-03-S391] cannot be turned off, and says why, in %s",
+    async (language, options, why) => {
+      const { onEdit, user } = await renderIn(language, options);
+      const toggle = bypassSwitch();
+
+      await user.click(toggle);
+      toggle.focus();
+      await user.keyboard(" {Enter}");
+
+      expect(toggle).toBeChecked();
+      expect(toggle).toHaveAttribute("aria-disabled", "true");
+      expect(toggle).toHaveAccessibleDescription(expect.stringContaining(why) as string);
+      expect(screen.getByRole("button", { name: /^(無法判定|Unable to determine)/ })).toBeVisible();
+      expect(onEdit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(LANGUAGES)(
+    "[03-03-S392] stays on after 套用 of a text that turns it off, in %s",
+    async (language, options, _why, said, words) => {
+      const { onEdit, notify, user } = await renderIn(language, options);
+      const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: words.editor });
+      const off = box()
+        .value.replace("allow_bypass: true", "allow_bypass: false")
+        .replace("name: PER", "name: PERSON");
+      await user.clear(box());
+      await user.click(box());
+      await user.paste(off);
+
+      await user.click(screen.getByRole("button", { name: words.apply }));
+
+      expect(bypassSwitch()).toBeChecked();
+      expect(screen.getAllByDisplayValue("PERSON").length).toBeGreaterThan(0);
+      expect(box().value).toContain("allow_bypass: true");
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        variant: "warning",
+        message: words.applied,
+        description: said,
+        placement: "bottom-end",
+      });
+      expect(onEdit.mock.lastCall?.[0].editor.status).toBe("synced");
+      expect(screen.queryByTestId("step-two-blocker")).toBeNull();
+    },
+  );
+});
+
+describe("LabelSettingsEditor: a step larger than its range", () => {
+  // The save refuses such a draft, so a stand-in answer holds the stored settings.
+  const STORED = settingsData({
+    categories: ["scoring"],
+    outputTypes: ["single_dimension"],
+    config: {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_dimension",
+          config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+        },
+      ],
+    },
+  });
+  const sentence = "「流暢度」的間距不能大於最大值與最小值的差（5）";
+  const step = () => screen.getByRole("spinbutton", { name: "間距" });
+
+  it("已存的草稿間距過大，一打開就顯示錯誤, in both places, until it is repaired", async () => {
+    const { user } = renderEditor(STORED);
+
+    expect(screen.getByTestId("settings-field-error")).toHaveTextContent(sentence);
+    expect(screen.getByTestId("step-two-blocker")).toHaveTextContent(`1. 單維度：${sentence}`);
+    expect(step()).toHaveAccessibleDescription(sentence);
+
+    await user.clear(step());
+    await user.type(step(), "5");
+
+    expect(screen.queryByTestId("settings-field-error")).toBeNull();
+    expect(screen.queryByTestId("step-two-blocker")).toBeNull();
+  });
+});
+
+describe("LabelSettingsEditor: a step still wrong when the maximum is typed as infinity", () => {
+  const STORED = settingsData({
+    categories: ["scoring"],
+    outputTypes: ["single_dimension"],
+    config: {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_dimension",
+          config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+        },
+      ],
+    },
+  });
+
+  it("keeps the page and its error line instead of throwing", async () => {
+    const { user } = renderEditor(STORED);
+    const box = () =>
+      screen.getByRole<HTMLTextAreaElement>("textbox", { name: "YAML / JSON 設定" });
+    const typed = box().value;
+    await user.clear(box());
+    await user.click(box());
+    await user.paste(typed);
+    await user.click(screen.getByRole("button", { name: "套用" }));
+    expect(await screen.findByTestId("config-error")).toHaveTextContent(
+      "間距不能大於最大值與最小值的差（5）",
+    );
+
+    await user.clear(box());
+    await user.click(box());
+    await user.paste(typed.replace("max: 6", "max: .inf"));
+
+    expect(box().value).toContain("max: .inf");
+    expect(screen.getByTestId("config-error")).toBeVisible();
   });
 });
 

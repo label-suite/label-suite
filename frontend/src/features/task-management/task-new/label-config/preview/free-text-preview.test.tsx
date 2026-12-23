@@ -134,6 +134,34 @@ describe("FreeTextPreview", () => {
     expect(screen.getByText("這一欄內容太大，無法預覽")).toBeInTheDocument();
   });
 
+  it("says nothing when the matched column is not prefilled: some record has no value", () => {
+    const record = previewRecord(
+      { text: "輸入", answer: "x" },
+      { text: "input", answer: "output" },
+    );
+    const omittedAnswer = {
+      ...record,
+      firstRecord: {
+        columns: ["text", "answer"],
+        view: {
+          cells: [
+            { kind: "text" as const, text: "輸入", length: 2, truncated: false },
+            { kind: "omitted" as const },
+          ],
+        },
+      },
+    };
+    panel(
+      ["free_text"],
+      omittedAnswer,
+      undefined,
+      previewPrefillOf({ free_text: { column: "answer" } }),
+    );
+
+    expect(answer()).toHaveValue("");
+    expect(screen.queryByText("這一欄內容太大，無法預覽")).toBeNull();
+  });
+
   it("reads only the matched Output column: an omitted first Output does not clear the answer", () => {
     const record = previewRecord(
       { text: "輸入", big: "x", answer: "標準回答" },

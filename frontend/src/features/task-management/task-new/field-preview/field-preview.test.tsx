@@ -6,13 +6,24 @@
  */
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { i18n } from "@/lib/i18n";
+import { server } from "@/test/msw-server";
 
 import { summarizeRecords } from "../dataset/field-profile";
+import { finishAll } from "../dataset/worker-stand-in.test-helper";
 import { completeSource, type DatasetDraft } from "../dataset-draft";
 import { BLANK_DRAFT } from "../draft-transitions";
-import { OPTIONS_ZH } from "../task-new-fixtures.test-helper";
-import { setInputTypeKey } from "../task-new-draft-store";
+import { OPTIONS_ZH, optionsHandler } from "../task-new-fixtures.test-helper";
+import { renderTaskNewHost } from "../task-new-host.test-helper";
+import {
+  addDatasetFiles,
+  setCategoryKeys,
+  setInputTypeKey,
+  setOutputTypeKeys,
+  setTaskName,
+} from "../task-new-draft-store";
 import { FieldPreview, type FieldPreviewProps } from "./field-preview";
 import { jsonFile, renderStepOne, sample } from "./render-step-one.test-helper";
 
@@ -261,14 +272,140 @@ describe("role feedback", () => {
     expect(feedback("context")).toBe("2/10 筆缺值如：#1、#2");
   });
 
-  it("[03-02-S29] shows an Output's pre-annotation coverage", async () => {
-    const { user, upload } = renderStepOne();
-    const rows = textRows(20, []).map((row, index) => (index < 10 ? { ...row, label: "x" } : row));
-    await upload(jsonFile("o.json", rows));
+  describe("an Output column", () => {
+    const SAID = {
+      "zh-TW": {
+        coverage: (p: number, t: number) => `${String(p)}/${String(t)} 筆有預標記`,
+        gap: (n: number) => `有 ${String(n)} 筆沒有值，所以這一欄不會用來預填。`,
+        missing: "3/100 筆缺值如：#1、#2、#3",
+        role: "角色：answer",
+        next: "下一步",
+      },
+      en: {
+        coverage: (p: number, t: number) => `${String(p)}/${String(t)} rows pre-annotated`,
+        gap: (n: number) =>
+          `Records without a value: ${String(n)}. This column will not be used to prefill answers.`,
+        missing: "3/100 rows emptye.g. #1, #2, #3",
+        role: "Role for: answer",
+        next: "Next",
+      },
+    };
+    type Language = keyof typeof SAID;
+    const LANGUAGES: Language[] = ["zh-TW", "en"];
 
-    await user.selectOptions(roleSelect("label"), "output");
+    afterEach(async () => {
+      await i18n.changeLanguage("zh-TW");
+    });
 
-    expect(feedback("label")).toBe("10/20 筆有預標記");
+    /** Step one of the page with everything else filled in, and `answer` in each record. */
+    async function renderReady(language: Language, answers: readonly unknown[]) {
+      await i18n.changeLanguage(language);
+      server.use(optionsHandler());
+      const host = await renderTaskNewHost();
+      const records = answers.map((answer, index) => ({
+        text: `t${String(index)}`,
+        ...(answer === undefined ? {} : { answer }),
+      }));
+      await act(async () => {
+        setTaskName("任務");
+        addDatasetFiles([jsonFile("a.json", records)]);
+        await finishAll(host.standIns);
+        setCategoryKeys(["classification"]);
+        setOutputTypeKeys(["multi_label"]);
+        setInputTypeKey("single_item");
+      });
+      const words = SAID[language];
+      const select = screen.getByRole("combobox", { name: words.role });
+      return {
+        words,
+        choose: (role: string) => host.user.selectOptions(select, role),
+        lines: () =>
+          [
+            ...(select
+              .closest("th")
+              ?.querySelectorAll('[data-testid="field-role-feedback"] span') ?? []),
+          ]
+            .filter((line) => line.children.length === 0)
+            .map((line) => line.textContent),
+        note: () =>
+          select.closest("th")?.querySelector('[data-testid="field-role-feedback"]')?.textContent ??
+          null,
+        next: () => screen.getByRole("button", { name: words.next }),
+      };
+    }
+    const filled = (count: number) => Array.from({ length: count }, () => ["x"]);
+    const empty = (count: number) => Array.from({ length: count }, () => []);
+
+    it.each(LANGUAGES)(
+      "[03-02-S29] shows its coverage, and that it will not prefill when a record has no value, in %s",
+      async (language) => {
+        const { words, choose, lines, next } = await renderReady(language, [
+          ...filled(10),
+          ...Array.from({ length: 10 }, () => undefined),
+        ]);
+
+        await choose("output");
+
+        expect(lines()).toEqual([words.coverage(10, 20), words.gap(10)]);
+        expect(next()).toBeEnabled();
+      },
+    );
+
+    it.each(
+      LANGUAGES.flatMap((language) => [
+        [language, "3 of 100 are empty lists", [...empty(3), ...filled(97)], 100, 0] as const,
+        [language, "all 100 are empty lists", empty(100), 100, 0] as const,
+        [
+          language,
+          "3 are empty lists and 2 have no value",
+          [...empty(3), null, " ", ...filled(95)],
+          98,
+          2,
+        ] as const,
+      ]),
+    )(
+      "[03-02-S276] counts an empty list as a value, in %s: %s",
+      async (language, _name, answers, covered, gap) => {
+        const { words, choose, lines } = await renderReady(language, answers);
+
+        await choose("output");
+
+        expect(lines()).toEqual([
+          words.coverage(covered, 100),
+          ...(gap === 0 ? [] : [words.gap(gap)]),
+        ]);
+      },
+    );
+
+    it("[03-02-S277] counts the empty lists again when the role changes, both ways", async () => {
+      const { words, choose, note, next } = await renderReady("zh-TW", [
+        ...empty(3),
+        ...filled(97),
+      ]);
+
+      await choose("evidence");
+      expect(note()).toBe(words.missing);
+      expect(next()).toBeDisabled();
+
+      await choose("output");
+      expect(note()).toBe(words.coverage(100, 100));
+      expect(next()).toBeEnabled();
+
+      await choose("evidence");
+      expect(note()).toBe(words.missing);
+      expect(next()).toBeDisabled();
+    });
+
+    it("其他用途沒有那一句: neither an Input, an Evidence nor a column not used", async () => {
+      const { choose, note } = await renderReady("zh-TW", [null, ...filled(3)]);
+
+      for (const role of ["input", "evidence"]) {
+        await choose(role);
+        expect(note()).toBe("1/4 筆缺值如：#1");
+      }
+      await choose("unused");
+      expect(note()).toBeNull();
+    });
   });
 
   it.each([0, false])("[03-02-S30] confirms an Input whose values are all %s", async (value) => {

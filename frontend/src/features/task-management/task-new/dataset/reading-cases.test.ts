@@ -2,8 +2,8 @@
  * The browser reads every shared case the way the platform does (spec
  * dataset-ingestion 「平台和瀏覽器讀出同樣的結果」; dataset-import design D10).
  * The backend's twin is tests/unit/dataset/test_reading_cases.py. A new case in
- * the list needs no change here. Its `profile` compares the types and the shape
- * of a conversation too (spec dataset-editing-preview 「和瀏覽器算的相同」).
+ * the list needs no change here. Its `profile` compares the types, the
+ * empty lists and the shape of a conversation too (spec dataset-editing-preview 「和瀏覽器算的相同」).
  */
 import { describe, expect, it } from "vitest";
 
@@ -60,7 +60,7 @@ const SHAPE_FLAGS = [
   ["filled", "isFilled"],
 ] as const;
 
-/** The types and shapes the page makes of the file, in the list's own words. */
+/** The types, empty lists and shapes the page makes of the file, in the list's own words. */
 async function browserProfile(item: ReadingCase) {
   const read = await readDatasetText(chunked(caseBytes(item), 3), () => {});
   const parsed = read.ok ? parseDatasetText(read.text) : null;
@@ -73,6 +73,12 @@ async function browserProfile(item: ReadingCase) {
         name,
         VALUE_TYPES.filter((type) => types.includes(type)),
       ]),
+    ),
+    // Only the columns that have one, as the list names them.
+    emptyLists: Object.fromEntries(
+      summary.fields.flatMap(([name, { emptyLists }]) =>
+        emptyLists > 0 ? [[name, emptyLists]] : [],
+      ),
     ),
     shapes: summary.shapeRows.map((row) =>
       Object.fromEntries(
@@ -123,7 +129,10 @@ describe("the shared reading cases", () => {
     expect(PROFILED.map(([name]) => name)).toContain("subfieldNamedLikeABuiltIn");
   });
 
-  it.each(PROFILED)("和瀏覽器算的相同: the types and shapes of %s", async (_name, item) => {
-    expect(await browserProfile(item)).toEqual(item.profile);
-  });
+  it.each(PROFILED)(
+    "和瀏覽器算的相同: the types, the empty lists and the shapes of %s",
+    async (_name, item) => {
+      expect(await browserProfile(item)).toEqual({ emptyLists: {}, ...item.profile });
+    },
+  );
 });

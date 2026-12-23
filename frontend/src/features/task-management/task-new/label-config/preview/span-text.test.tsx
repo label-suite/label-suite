@@ -3,12 +3,14 @@
  * task-label-config 「四種預覽的原文塊都是淺灰底」).
  */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { plainClasses } from "@/test/plain-classes";
 
 import { chosenOf, previewRecord } from "../label-config.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
+import { dragSelect } from "./span-previews.test-helper";
+import { SpanText } from "./span-text";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
@@ -39,5 +41,37 @@ describe("SpanText", () => {
       "text-foreground",
     ]);
     expect(plainClasses(block, /^leading-/)).toEqual(["leading-loose"]);
+  });
+
+  it("在預覽圈選得到的位置也以字元計: a drag over 天氣 after an emoji is 4 to 6", () => {
+    const onSelect = vi.fn();
+    render(
+      <SpanText
+        text={"\u{1F44D}\u{1F3FD}今天天氣很好"}
+        marks={[]}
+        highlight={null}
+        onSelect={onSelect}
+        testId="text"
+      />,
+    );
+
+    // The browser counts string indexes: each emoji part takes two.
+    dragSelect(screen.getByTestId("text"), 6, 8);
+
+    expect(onSelect).toHaveBeenCalledWith({ start: 4, end: 6 });
+  });
+
+  it("draws marks and the highlight where their characters are", () => {
+    render(
+      <SpanText
+        text={"\u{1F44D}\u{1F3FD}今天天氣很好"}
+        marks={[{ start: 4, end: 6, color: "red", label: "X" }]}
+        highlight={{ start: 6, end: 7, tone: "pending" }}
+      />,
+    );
+
+    expect(screen.getByTestId("sequence-span")).toHaveTextContent("天氣");
+    expect(screen.getByTestId("sequence-span")).toHaveAttribute("data-start", "4");
+    expect(screen.getByTestId("sequence-span-pending")).toHaveTextContent("很");
   });
 });
