@@ -44,10 +44,10 @@
 
 ## 6. 前端缺的三個測試（可與 2 到 5 平行）
 
-- [ ] 6.1 在 `frontend/src/features/task-management/task-list/task-delete.test.tsx` 加一個英文介面的案例（只有這個是新的，中文的 500 已有 S43）：`DELETE` 回 `500 INTERNAL_ERROR`，顯示 `The task wasn't deleted and is still in the list. Try again.`，不重讀、任務仍在列表上。測試標題帶 `03-01-S81`。這是補驗證，不改元件；若紅燈代表現有行為與規格不符，停下回報。驗證：`cd frontend && pnpm exec vitest run src/features/task-management/task-list/task-delete.test.tsx` [@frontend-developer]
-- [ ] 6.2 在 `frontend/src/features/task-management/task-detail/members/member-list-panel.test.tsx` 加兩個案例：停用、移除打到 `500` 時，中文顯示「操作失敗，請稍後再試。」、英文顯示 `The action failed. Please try again later.`，成員仍在清單上，焦點回到按下的按鈕，不重讀清單。標題帶 `03-03-S412`。同樣不改元件。驗證：`cd frontend && pnpm exec vitest run src/features/task-management/task-detail/members/member-list-panel.test.tsx`；再跑 `pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test` [@frontend-developer]
+- [x] 6.1 在 `frontend/src/features/task-management/task-list/task-delete.test.tsx` 加一個英文介面的案例（只有這個是新的，中文的 500 已有 S43）：`DELETE` 回 `500 INTERNAL_ERROR`，顯示 `The task wasn't deleted and is still in the list. Try again.`，不重讀、任務仍在列表上。測試標題帶 `03-01-S81`。這是補驗證，不改元件；若紅燈代表現有行為與規格不符，停下回報。驗證：`cd frontend && pnpm exec vitest run src/features/task-management/task-list/task-delete.test.tsx` [@frontend-developer]
+- [x] 6.2 在 `frontend/src/features/task-management/task-detail/members/member-list-panel.test.tsx` 加兩個案例：停用、移除打到 `500` 時，中文顯示「操作失敗，請稍後再試。」、英文顯示 `The action failed. Please try again later.`，成員仍在清單上，焦點回到按下的按鈕，不重讀清單。標題帶 `03-03-S412`。同樣不改元件。驗證：`cd frontend && pnpm exec vitest run src/features/task-management/task-detail/members/member-list-panel.test.tsx`；再跑 `pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test` [@frontend-developer]
 
-- [ ] 6.3 取消不送請求：在 `task-delete.test.tsx` 加一個標題帶 `[03-01-S80]` 的案例，確認視窗開著點「取消」，沒有送出 `DELETE`、任務仍在列表；在 `member-list-panel.test.tsx` 加一個標題帶 `[03-03-S411]` 的案例，按「停用」後在確認視窗取消，沒有送出狀態或移除請求。驗證：兩個檔的 vitest 通過 [@frontend-developer]
+- [x] 6.3 取消不送請求：在 `task-delete.test.tsx` 加一個標題帶 `[03-01-S80]` 的案例，確認視窗開著點「取消」，沒有送出 `DELETE`、任務仍在列表；在 `member-list-panel.test.tsx` 加一個標題帶 `[03-03-S411]` 的案例，按「停用」後在確認視窗取消，沒有送出狀態或移除請求。驗證：兩個檔的 vitest 通過 [@frontend-developer]
 
 ## 7. 整體檢查
 
