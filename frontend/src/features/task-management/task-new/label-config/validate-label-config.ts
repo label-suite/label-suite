@@ -23,6 +23,7 @@ import type {
   TextField,
 } from "@/api/generated/label-suite.schemas";
 
+import { rangeProblem } from "./dimension-range";
 import { LABEL_COLOR, validateLabelTree } from "./label-tree-rules";
 
 /** The problem codes, in the order the problems of one field are listed. */
@@ -42,6 +43,7 @@ export const settingsProblemCodes = [
   "too_long",
   "min_not_below_max",
   "step_not_positive",
+  "step_exceeds_range",
   "too_few_items",
   "rejected_key",
   "retired_key",
@@ -157,8 +159,11 @@ function dimension(
   const low = values[keys.min];
   const high = values[keys.max];
   const step = values[keys.step];
-  if (isNumber(low) && isNumber(high) && low >= high) {
-    found.push([[...path, keys.min], "min_not_below_max"]);
+  if (isNumber(low) && isNumber(high)) {
+    const code = rangeProblem(low, high, isNumber(step) ? step : 0);
+    if (code !== null) {
+      found.push([[...path, code === "min_not_below_max" ? keys.min : keys.step], code]);
+    }
   }
   if (isNumber(step) && step <= 0) found.push([[...path, keys.step], "step_not_positive"]);
   return found;

@@ -13,6 +13,7 @@ import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal, TypeGuard, get_args
 
 from app.modules.task.label_tree_rules import COLOR, validate_label_tree
@@ -54,6 +55,7 @@ ProblemCode = Literal[
     "too_long",
     "min_not_below_max",
     "step_not_positive",
+    "step_exceeds_range",
     "too_few_items",
     "rejected_key",
     "retired_key",
@@ -69,6 +71,8 @@ _Found = list[tuple[SettingsPath, ProblemCode]]
 
 _RANK = {code: rank for rank, code in enumerate(get_args(ProblemCode))}
 _KEY = re.compile(r"[a-z_]+")
+_EXACT_PLACES = 20
+"""The most decimal places compared exactly; the frontend checker has the same limit."""
 
 
 def is_key(value: object) -> bool:
@@ -77,8 +81,13 @@ def is_key(value: object) -> bool:
 
 
 def is_number(value: object) -> TypeGuard[int | float]:
-    """Return whether ``value`` is a finite JSON number; a boolean is not one."""
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    """Return whether ``value`` is a number a finite double can hold; a boolean is not one."""
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def is_positive(value: object) -> bool:
@@ -285,6 +294,28 @@ def _part(part: str, value: object) -> ProblemCode | None:
     return None if is_number(value) else "wrong_type"
 
 
+def _scaled(low: float, high: float, step: float) -> tuple[int, int, int] | None:
+    """Return the three numbers as integers of one scale, so 0.3 minus 0.1 is exactly 0.2.
+
+    Each is read from its shortest decimal text, which JavaScript writes with the same
+    digits. ``None`` when one has more than ``_EXACT_PLACES`` decimal places.
+    """
+    numbers = [Decimal(repr(float(value))).normalize() for value in (low, high, step)]
+    places = max(0, *(-int(number.as_tuple().exponent) for number in numbers))
+    if places > _EXACT_PLACES:
+        return None
+    scaled = [int(number.scaleb(places)) for number in numbers]
+    return scaled[0], scaled[1], scaled[2]
+
+
+def _range_problem(low: float, high: float, step: float) -> tuple[str, ProblemCode] | None:
+    """Return the part and the code of what is wrong with a range, at most one problem."""
+    low, high, step = _scaled(low, high, step) or (float(low), float(high), float(step))
+    if low >= high:
+        return "min", "min_not_below_max"
+    return ("step", "step_exceeds_range") if step > high - low else None
+
+
 def _dimension(path: SettingsPath, values: Mapping[str, Any], keys: Mapping[str, str]) -> _Found:
     found: _Found = []
     for part in DIMENSION_PARTS:
@@ -292,8 +323,10 @@ def _dimension(path: SettingsPath, values: Mapping[str, Any], keys: Mapping[str,
         if code is not None:
             found.append(((*path, keys[part]), code))
     low, high, step = (values.get(keys[part]) for part in ("min", "max", "step"))
-    if is_number(low) and is_number(high) and low >= high:
-        found.append(((*path, keys["min"]), "min_not_below_max"))
+    if is_number(low) and is_number(high):
+        problem = _range_problem(low, high, step if is_number(step) else 0)
+        if problem is not None:
+            found.append(((*path, keys[problem[0]]), problem[1]))
     if is_number(step) and step <= 0:
         found.append(((*path, keys["step"]), "step_not_positive"))
     return found

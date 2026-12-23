@@ -66,7 +66,7 @@
 
 ## 3. 間距的規則，後端
 
-- [ ] 3.1 在 `BT/unit/task/output_settings_cases.json` 加間距的案例：0.1 到 0.3 配 0.2 通過、配 0.21 回 `step_exceeds_range`；0.2 到 0.7 配 0.5 通過；1 到 6 配 5 通過、配 7 回、配 2 通過；0.1 到 0.4 配 0.31；最小值不小於最大值時只有 `min_not_below_max`；同欄位多問題的順序；一個超過 20 位小數。跑 `cd backend && uv run pytest tests/unit/task/test_output_settings_cases.py` 確認紅燈，再改 `TK/output_settings_rules.py`：私有的 `_scaled`；`ProblemCode` 在 `step_not_positive` 之後加 `step_exceeds_range`；`_dimension` 改用整數比較（sd §規則定義）。驗證：`test_output_settings_cases.py`、`test_output_settings.py` 通過；和 5.1 一起提交 [@backend-developer]
+- [x] 3.1 在 `BT/unit/task/output_settings_cases.json` 加間距的案例：0.1 到 0.3 配 0.2 通過、配 0.21 回 `step_exceeds_range`；0.2 到 0.7 配 0.5 通過；1 到 6 配 5 通過、配 7 回、配 2 通過；0.1 到 0.4 配 0.31；最小值不小於最大值時只有 `min_not_below_max`；同欄位多問題的順序；一個超過 20 位小數。跑 `cd backend && uv run pytest tests/unit/task/test_output_settings_cases.py` 確認紅燈，再改 `TK/output_settings_rules.py`：私有的 `_scaled`；`ProblemCode` 在 `step_not_positive` 之後加 `step_exceeds_range`；`_dimension` 改用整數比較（sd §規則定義）。驗證：`test_output_settings_cases.py`、`test_output_settings.py` 通過；和 5.1 一起提交 [@backend-developer]
 - [ ] 3.2 整合測試：`BT/integration/task/test_task_create_validation.py`（`createTask`）與 `test_task_label_config_update.py`（`updateTaskLabelConfig`）各加間距過大一例，斷言 400、錯誤碼、`field`、`code`、沒有寫入；後者再加已發布的任務回 `409 TASK_NOT_DRAFT` 且沒有 `step_exceeds_range`。401、403、404 由 `test_task_create_authz.py` 與 `test_task_settings_write_authz.py` 證明，只核對它們仍涵蓋這兩個端點。驗證：四個檔兩輪通過 [@backend-developer]
 
 ## 4. 固定開啟，後端
@@ -79,7 +79,7 @@
 
 ## 5. 間距的規則與兩處顯示，前端
 
-- [ ] 5.1 `LC/validate-label-config.ts`：先跑 `pnpm --filter frontend test validate-label-config`，確認 3.1 的案例是紅的。`settingsProblemCodes` 在 `step_not_positive` 之後加 `step_exceeds_range`；整數比較用 `BigInt`，超過 20 位退回浮點；差的格式化（退回時取 15 位有效數字）。`validate-label-config.test.ts` 加格式化的案例：0.2、0.3、超過 20 位不帶長串尾數。驗證：該檔通過；和 3.1 一起提交 [@frontend-developer]
+- [x] 5.1 `LC/validate-label-config.ts`：先跑 `pnpm --filter frontend test validate-label-config`，確認 3.1 的案例是紅的。`settingsProblemCodes` 在 `step_not_positive` 之後加 `step_exceeds_range`；整數比較用 `BigInt`，超過 20 位退回浮點；差的格式化（退回時取 15 位有效數字）。`validate-label-config.test.ts` 加格式化的案例：0.2、0.3、超過 20 位不帶長串尾數。驗證：該檔通過；和 3.1 一起提交 [@frontend-developer]
 - [ ] 5.2 文字：`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json` 加 `labelConfig.blocker.stepTooLarge`；`LC/use-step-two-reason-message.ts` 與 `LC/config-tools/config-error-text.ts` 認得新代碼。先改 `config-tools/config-error-text.test.ts`、`config-tools/config-tools-card.test.tsx`：貼上的設定內容顯示同一句、沒有套用。驗證：兩檔通過 [@frontend-developer]
 - [ ] 5.3 預覽滑桿的停點：`LC/preview/regression-slider.tsx`（ui §預覽滑桿的停點）。先寫失敗的 `LC/preview/regression-slider.test.tsx`：1 到 6 間距 2 是 1、3、5、6；間距 5 是 1、6；1 到 7 間距 2 是 1、3、5、7；2.5 的左右箭頭；Home、End；小數間距沒有雜訊。`dimension-preview.test.tsx` 隨之核對。驗證：兩檔通過 [@frontend-developer]
 - [ ] 5.4 欄位下方的訊息：
