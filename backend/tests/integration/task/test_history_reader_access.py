@@ -22,6 +22,7 @@ from tests.support.history import (
     Person,
     add_person,
     add_scene,
+    add_two_rounds,
     membership_status,
     shown,
     submit_slot,
@@ -144,8 +145,7 @@ async def test_a_slot_tells_nothing_of_the_same_item_in_another_round(
     account_db: AsyncSession,
 ) -> None:
     """只讀到這一回合的事件; 別的回合完全不在輸出裡."""
-    first = await add_scene(account_db, revealed=True)
-    second = await add_scene(account_db, people=first)
+    first, second = await add_two_rounds(account_db)
     earlier = [
         await _submitted(account_db, first, 1),
         await tell(account_db, first.slots[0], first.reviewer, "modified", 2),

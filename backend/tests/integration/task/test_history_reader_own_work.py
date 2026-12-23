@@ -17,6 +17,7 @@ from tests.support.history import (
     add_person,
     add_scene,
     add_slot_on,
+    add_two_rounds,
     submit_slot,
 )
 from tests.support.history_reading import (
@@ -125,11 +126,10 @@ async def test_once_he_has_submitted_everything_is_as_usual(account_db: AsyncSes
 
 async def test_work_he_owes_in_another_run_does_not_count(account_db: AsyncSession) -> None:
     """別的回合還沒送出不影響這一回合."""
-    scene = await add_scene(account_db, revealed=True)
+    scene, later = await add_two_rounds(account_db)
     slot, reviewer = scene.slots[0], scene.reviewer
     submitted = await tell(account_db, slot, scene.annotators[0], "submitted", 1)
     await submit_slot(account_db, slot)
-    later = await add_scene(account_db, people=scene)
     as_annotator = await add_person(
         account_db, scene.task_id, "annotator", reviewer.name, user_id=reviewer.user_id
     )
