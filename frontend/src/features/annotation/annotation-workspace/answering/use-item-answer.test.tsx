@@ -6,6 +6,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AnswerSpan } from "./answer-values";
+import { prefilledAnswer } from "./output-starts";
 import type { PrefillStart } from "./read-prefill";
 import { useItemAnswer, type OutputStart } from "./use-item-answer";
 
@@ -30,7 +31,7 @@ const STARTS: readonly OutputStart[] = [
 
 function open(starts: readonly OutputStart[] = STARTS) {
   const begin = vi.fn((given: readonly OutputStart[]) => given);
-  const view = renderHook(({ given }) => useItemAnswer(() => begin(given)), {
+  const view = renderHook(({ given }) => useItemAnswer(() => prefilledAnswer(begin(given))), {
     initialProps: { given: starts },
   });
   return { ...view, begin };
@@ -153,5 +154,56 @@ describe("整筆答案", () => {
     });
 
     expect(result.current.outputs[0]?.value).toEqual({ kind: "choice", label: null });
+  });
+
+  it("keeps the reason with its tick, and drops it with it", () => {
+    const { result } = open();
+    act(() => {
+      result.current.explain("a", "還沒勾");
+    });
+    expect(result.current.outputs[0]?.bypassReason).toBe("");
+    act(() => {
+      result.current.bypass("a", true);
+      result.current.explain("a", "看不出來");
+    });
+    expect(result.current.outputs.map(({ bypassReason }) => bypassReason)).toEqual([
+      "看不出來",
+      "",
+      "",
+    ]);
+    act(() => {
+      result.current.bypass("a", false);
+    });
+    act(() => {
+      result.current.bypass("a", true);
+    });
+
+    expect(result.current.outputs[0]?.bypassReason).toBe("");
+  });
+
+  it("連帶: the follower's own tick and reason go, and come back with neither", () => {
+    const { result } = open();
+    act(() => {
+      result.current.bypass("a", true);
+      result.current.explain("a", "自己的理由");
+      result.current.bypass("b", true, "a");
+    });
+    const gone = { bypassed: false, bypassReason: "", withheld: true, value: { label: null } };
+    expect(result.current.outputs[0]).toMatchObject(gone);
+    act(() => {
+      result.current.bypass("a", true);
+      result.current.explain("a", "不能寫");
+    });
+    expect(result.current.outputs[0]).toMatchObject(gone);
+    act(() => {
+      result.current.bypass("b", false, "a");
+    });
+
+    expect(result.current.outputs[0]).toMatchObject({
+      bypassed: false,
+      bypassReason: "",
+      withheld: false,
+      value: { label: "positive" },
+    });
   });
 });

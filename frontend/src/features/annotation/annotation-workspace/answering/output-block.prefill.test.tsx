@@ -253,7 +253,7 @@ describe("和設定不符的整頁說一次", () => {
 });
 
 describe("評分的預填", () => {
-  it("[04-02-S317] 預填的非級距小數照樣接受", () => {
+  it("預填的非級距小數照樣接受", () => {
     const { answer } = renderCard([SCORE], {
       prefills: [given(SCORE, { shape: "number", value: 3.4 })],
     });

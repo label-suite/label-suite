@@ -6,7 +6,7 @@
  * count characters. #1317 stores it and #1228 reads it.
  */
 import type { PlacedText } from "@/components/answer-controls/relation-triples";
-import { sameRange, type SpanRange } from "@/components/answer-controls/span-rules";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
 
 /** What a stored piece of text may say besides its words and its place. */
 interface Spoken {
@@ -221,15 +221,28 @@ function wordsAt(
   return words === "" ? (stored ?? "") : words;
 }
 
+function rangeKey({ segment, start, end }: SpanRange): string {
+  return `${String(segment)}:${String(start)}:${String(end)}`;
+}
+
+/** The type of the entity at each place, the first one's where there are several. */
+function typesByPlace(entities: readonly PlacedSpan[]): Map<string, string> {
+  const types = new Map<string, string>();
+  for (const entity of entities) {
+    const key = rangeKey(entity);
+    if (!types.has(key)) types.set(key, entity.label);
+  }
+  return types;
+}
+
 /** A part as it is stored, with the type of the entity at its place, when there is one. */
 function storedPart(
   part: AnswerPart,
   cut: (range: SpanRange) => string,
-  entities: readonly PlacedSpan[],
+  types: ReadonlyMap<string, string>,
 ): StoredPart {
   const { text, position } = part;
-  const at = position === null ? undefined : entities.find((each) => sameRange(each, position));
-  const label = at?.label ?? part.label;
+  const label = (position === null ? undefined : types.get(rangeKey(position))) ?? part.label;
   return {
     text: position === null ? text : wordsAt(position, text, part, cut),
     ...(label === undefined ? {} : { label }),
@@ -271,11 +284,12 @@ function storedValue(value: AnswerValue, context: AnswerContext): StoredValue {
     }
     case "triples": {
       const cut = cutter(context);
+      const types = typesByPlace(context.entities);
       return {
         triples: value.triples.map(({ e1, rel, e2, type }) => ({
-          subject: storedPart(e1, cut, context.entities),
-          relation: storedPart(rel, cut, []),
-          object: storedPart(e2, cut, context.entities),
+          subject: storedPart(e1, cut, types),
+          relation: storedPart(rel, cut, new Map()),
+          object: storedPart(e2, cut, types),
           ...(type === null ? {} : { type }),
         })),
       };

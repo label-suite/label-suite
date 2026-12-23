@@ -14,6 +14,7 @@ import {
 import { usableRange } from "@/components/answer-controls/dimension-range";
 
 import type { AnswerItem, OutputType } from "./answer-blocks";
+import type { AnswerContext, PlacedSpan } from "./answer-values";
 import type { OutputRules } from "./read-prefill";
 
 /** Reads what a prefill and an answer of `output` have to fit. */
@@ -32,4 +33,20 @@ export function rulesOf({ fields, settings }: OutputType, item: AnswerItem): Out
     relationTypes: relationTypeSettings(fields, settings),
     allowsOverlap: allowsOverlap(fields, settings),
   };
+}
+
+/**
+ * What an output type's value is written to its stored form and read from it with.
+ *
+ * @param output The output type.
+ * @param item The item.
+ * @param entities The entities the ends of its relations may be, with their types.
+ */
+export function contextOf(
+  output: OutputType,
+  item: AnswerItem,
+  entities: readonly PlacedSpan[],
+): AnswerContext {
+  const { texts, isPair, nodes, dimensions } = rulesOf(output, item);
+  return { texts, isPair, nodes, dimensions: dimensions.map(({ name }) => name), entities };
 }

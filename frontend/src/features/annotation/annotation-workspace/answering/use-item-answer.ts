@@ -3,11 +3,11 @@ import { useCallback, useState } from "react";
 import { emptyValue, type AnswerValue } from "./answer-values";
 import type { PrefillStart } from "./read-prefill";
 
-/** One output type and what its control starts with. */
+/** One output type and its prefill. */
 export interface OutputStart {
   /** The output type's key; it only tells one from another. */
   key: string;
-  /** What it starts with. */
+  /** What the prefill gives it, or nothing. */
   start: PrefillStart;
 }
 
@@ -19,11 +19,20 @@ export interface OutputAnswer {
   value: AnswerValue;
   /** 「無法判定」 is ticked, so nothing else is answered. */
   bypassed: boolean;
-  /** The output type its entities come from is bypassed, so it is empty as well. */
+  /** Why it is; empty when it is not, and until a reason is written. */
+  bypassReason: string;
+  /**
+   * The output type its entities come from is bypassed, so it is empty and
+   * bypassed as well, for the same reason; its own tick and reason are gone.
+   */
   withheld: boolean;
+  /** How many of its relations were cleared when that happened; 0 when it is not known. */
+  cleared: number;
   /** The prefilled scores out of range, by dimension; they count until that one is scored. */
   refusedScores: readonly (number | null)[];
-  /** What it started with; it never changes. */
+  /** Its prefill was brought in, so what was left out of it is to be told. */
+  prefilled: boolean;
+  /** Its prefill, which it starts over with when 「無法判定」 is taken back; it never changes. */
   start: PrefillStart;
 }
 
@@ -35,46 +44,42 @@ export interface ItemAnswer {
   change: (key: string, value: AnswerValue) => void;
   /**
    * Ticks 「無法判定」, which clears that one, or takes it back, which starts it
-   * over. `follower` takes the entities of `key`: it is emptied and starts over
-   * with it, and its own tick stays what it is.
+   * over from its prefill. `follower` takes the entities of `key`: it is
+   * emptied and starts over with it, and its own tick and reason go in both
+   * cases (spec 04-02 §「無法判定」 第 13 條). Until then it cannot be ticked itself.
    */
   bypass: (key: string, on: boolean, follower?: string) => void;
+  /** Writes the reason of an output type that is bypassed; does nothing to another one. */
+  explain: (key: string, reason: string) => void;
 }
 
-/** The output type as it starts: with its prefill, or empty while either of the two is on. */
+/** The output type started over: with its prefill, or empty while either of the two is on. */
 function startedOver(
-  { key, start }: OutputStart,
+  { key, value, start, prefilled }: OutputAnswer,
   { bypassed, withheld }: Pick<OutputAnswer, "bypassed" | "withheld">,
 ): OutputAnswer {
-  const { value, refusedScores } = start;
-  if (!bypassed && !withheld) return { key, value, refusedScores, bypassed, withheld, start };
+  const { value: held, refusedScores } = start;
+  const cleared = withheld && value.kind === "triples" ? value.triples.length : 0;
+  const rest = { key, bypassed, withheld, cleared, bypassReason: "", start };
+  if (!bypassed && !withheld) return { ...rest, value: held, refusedScores, prefilled: true };
   const empty =
-    value.kind === "scores"
-      ? { ...value, values: value.values.map(() => null) }
-      : emptyValue(value.kind, { dimensions: [] });
-  return {
-    key,
-    value: empty,
-    refusedScores: refusedScores.map(() => null),
-    bypassed,
-    withheld,
-    start,
-  };
+    held.kind === "scores"
+      ? { ...held, values: held.values.map(() => null) }
+      : emptyValue(held.kind, { dimensions: [] });
+  return { ...rest, value: empty, refusedScores: refusedScores.map(() => null), prefilled };
 }
 
 /**
  * The whole answer of one item (annotation-answering design D5, ui-design
  * §答案放在哪裡). It is only here: not in the address, the browser's storage or
- * the query cache. The prefill is read once, when the component that calls
- * this is mounted, so nothing that is read later changes what was answered; a
+ * the query cache. What it begins with is read once, when the component that
+ * calls this is mounted, so nothing that is read later changes what was answered; a
  * new item, or a task whose settings changed, mounts a new one.
  *
- * @param begin Gives every output type and what it starts with; called once.
+ * @param begin Gives the answer to begin with; called once.
  */
-export function useItemAnswer(begin: () => readonly OutputStart[]): ItemAnswer {
-  const [outputs, setOutputs] = useState<readonly OutputAnswer[]>(() =>
-    begin().map((start) => startedOver(start, { bypassed: false, withheld: false })),
-  );
+export function useItemAnswer(begin: () => readonly OutputAnswer[]): ItemAnswer {
+  const [outputs, setOutputs] = useState(begin);
 
   const change = useCallback((key: string, value: AnswerValue) => {
     setOutputs((now) =>
@@ -86,13 +91,20 @@ export function useItemAnswer(begin: () => readonly OutputStart[]): ItemAnswer {
   const bypass = useCallback((key: string, on: boolean, follower?: string) => {
     setOutputs((now) =>
       now.map((output) => {
-        if (output.key === key && output.bypassed !== on)
-          return startedOver(output, { ...output, bypassed: on });
+        if (output.key === key && output.bypassed !== on && !output.withheld)
+          return startedOver(output, { bypassed: on, withheld: false });
         if (output.key === follower && output.withheld !== on)
-          return startedOver(output, { ...output, withheld: on });
+          return startedOver(output, { bypassed: false, withheld: on });
         return output;
       }),
     );
   }, []);
-  return { outputs, change, bypass };
+  const explain = useCallback((key: string, reason: string) => {
+    setOutputs((now) =>
+      now.map((output) =>
+        output.key === key && output.bypassed ? { ...output, bypassReason: reason } : output,
+      ),
+    );
+  }, []);
+  return { outputs, change, bypass, explain };
 }

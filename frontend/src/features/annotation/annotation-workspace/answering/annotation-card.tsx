@@ -40,7 +40,10 @@ export function AnnotationCard({ outputs, item, answer, announce, ref }: Annotat
   const questionShown = isQuestionShown(outputs, item);
   // The question card says it first when it shows the texts; else the first block that does.
   const first = questionParts(outputs, item).showsInput ? undefined : blocks.find(showsInput);
-  const mismatched = answer.outputs.reduce((sum, { start }) => sum + start.mismatched, 0);
+  const mismatched = answer.outputs.reduce(
+    (sum, { prefilled, start }) => (prefilled ? sum + start.mismatched : sum),
+    0,
+  );
   return (
     <Card ref={ref} data-testid="ws-annotation-card" className="min-w-0 p-(--space-lg)">
       <PrefillErrorList

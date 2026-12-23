@@ -48,6 +48,12 @@
     "cascade": "已一併刪除用到它的 {{n}} 筆三元組",
     "textLimit": "已達字數上限 {{max}} 字"
   },
+  "bypassReason": {
+    "label": "無法判定的理由",
+    "help": "理由會隨標記送出寫入歷程，審核員可見",
+    "linked": "{{relation}}一併記為無法判定，共用{{entity}}的理由。",
+    "linkedCleared": "{{relation}}一併記為無法判定，共用{{entity}}的理由；已建立的 {{n}} 筆三元組已清除。"
+  },
   "prefill": {
     "mismatched": "有 {{n}} 個預標記和任務設定不符，未帶入",
     "pastEnd": "預標記（{{start}}–{{end}}）超出原始文本範圍，未帶入",

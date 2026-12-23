@@ -13,6 +13,8 @@ import { EntityRelationControl } from "@/components/answer-controls/entity-relat
 import { PrefillErrorList } from "@/components/answer-controls/prefill-error-list";
 
 import { MissingContent } from "../missing-content";
+import { countText } from "../numbers";
+import { BypassReason } from "../submission/bypass-reason";
 import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
 import { placedSpans, withPlaced } from "./answer-values";
 import { controlOf, isOpen } from "./output-controls";
@@ -50,7 +52,7 @@ interface SkippedNotesProps {
 /** The pre-annotations left out for their places, said once under the text. */
 function SkippedNotes({ answers, item }: SkippedNotesProps) {
   const { t } = useTranslation("annotationWorkspace");
-  const skipped = answers.flatMap(({ start }) => start.skipped);
+  const skipped = answers.flatMap(({ prefilled, start }) => (prefilled ? start.skipped : []));
   return <PrefillErrorList sentences={skipped.map((each) => skippedText(each, item.names, t))} />;
 }
 
@@ -72,6 +74,27 @@ function tickOf(
       answer.bypass(key, !bypassed, follower);
     },
   };
+}
+
+/** Props of {@link ReasonOf}. */
+interface ReasonOfProps {
+  /** The output type's own answer. */
+  own: OutputAnswer;
+  /** The whole answer. */
+  answer: ItemAnswer;
+}
+
+/** The reason an output type asks for while its own 「無法判定」 is ticked. */
+function ReasonOf({ own, answer }: ReasonOfProps) {
+  if (!own.bypassed) return null;
+  return (
+    <BypassReason
+      value={own.bypassReason}
+      onChange={(reason) => {
+        answer.explain(own.key, reason);
+      }}
+    />
+  );
 }
 
 /** Props of {@link OutputBlock}. */
@@ -134,6 +157,7 @@ export function OutputBlock(props: OutputBlockProps) {
           onToggle={tick.onToggle}
         />
       ) : null}
+      <ReasonOf own={own} answer={answer} />
     </section>
   );
 }
@@ -150,41 +174,52 @@ export interface UnifiedBlockProps extends BlockProps {
 export function UnifiedBlock(props: UnifiedBlockProps) {
   const { entity, relation, item, answer, announced, announce } = props;
   const words = useControlWords(announce);
-  const { i18n } = useTranslation("annotationWorkspace");
+  const { t, i18n } = useTranslation("annotationWorkspace");
   const id = useId();
   const entities = answerOf(answer, entity);
   const triples = answerOf(answer, relation);
   const marked = entities.value;
   if (marked.kind !== "spans" || triples.value.kind !== "triples") return null;
+  const { withheld, cleared } = triples;
+  const names = { entity: entity.name, relation: relation.name };
+  const linked =
+    cleared === 0
+      ? t("bypassReason.linked", names)
+      : t("bypassReason.linkedCleared", { ...names, n: countText(cleared) });
   const part = (output: OutputType, own: OutputAnswer, name: string, follower?: string) => ({
     name: output.name,
     tick: tickOf(`${id}-${name}`, own, answer, follower),
     allowsBypass: output.allowsBypass,
   });
   return (
-    <EntityRelationControl
-      {...words}
-      touchSettle
-      refuseOverlap={!allowsOverlap(entity.fields, entity.settings)}
-      framed={false}
-      headingLevel={3}
-      items={sourcesOf(item)}
-      labels={labelSettings(entity.fields, entity.settings)}
-      entities={placedSpans(marked)}
-      onEntities={(spans) => {
-        answer.change(entity.key, withPlaced(marked, spans));
-      }}
-      types={relationTypeSettings(relation.fields, relation.settings)}
-      triples={triples.value.triples}
-      onTriples={(next) => {
-        answer.change(relation.key, { kind: "triples", triples: next });
-      }}
-      snap={snapSetting(entity.fields, entity.settings)}
-      locale={i18n.language}
-      omitted={<MissingContent fields={item.missing} announced={announced} />}
-      notes={<SkippedNotes answers={[entities, triples]} item={item} />}
-      entity={part(entity, entities, "entities", relation.key)}
-      relation={part(relation, triples, "relations")}
-    />
+    <div className="flex min-w-0 flex-col gap-3">
+      <EntityRelationControl
+        {...words}
+        touchSettle
+        refuseOverlap={!allowsOverlap(entity.fields, entity.settings)}
+        framed={false}
+        headingLevel={3}
+        items={sourcesOf(item)}
+        labels={labelSettings(entity.fields, entity.settings)}
+        entities={placedSpans(marked)}
+        onEntities={(spans) => {
+          answer.change(entity.key, withPlaced(marked, spans));
+        }}
+        types={relationTypeSettings(relation.fields, relation.settings)}
+        triples={triples.value.triples}
+        onTriples={(next) => {
+          answer.change(relation.key, { kind: "triples", triples: next });
+        }}
+        snap={snapSetting(entity.fields, entity.settings)}
+        locale={i18n.language}
+        omitted={<MissingContent fields={item.missing} announced={announced} />}
+        notes={<SkippedNotes answers={[entities, triples]} item={item} />}
+        entity={part(entity, entities, "entities", relation.key)}
+        linkedNote={withheld ? linked : undefined}
+        relation={part(relation, triples, "relations")}
+      />
+      <ReasonOf own={entities} answer={answer} />
+      <ReasonOf own={triples} answer={answer} />
+    </div>
   );
 }

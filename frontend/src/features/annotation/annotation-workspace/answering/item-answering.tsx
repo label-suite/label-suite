@@ -12,7 +12,7 @@ import { QuestionCard } from "../question-card";
 import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
 import { canAnswer, questionParts } from "./output-controls";
-import { startsOf } from "./output-starts";
+import { prefilledAnswer, startsOf } from "./output-starts";
 import { useItemAnswer } from "./use-item-answer";
 
 /** Props of {@link ItemAnswering}. */
@@ -64,7 +64,7 @@ export function ItemAnswering({
 }: ItemAnsweringProps) {
   const { t } = useTranslation("annotationWorkspace");
   const item = useMemo(() => answerItem(fields, itemNames), [fields, itemNames]);
-  const answer = useItemAnswer(() => startsOf(outputs, item, prefills));
+  const answer = useItemAnswer(() => prefilledAnswer(startsOf(outputs, item, prefills)));
   const card = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState("");
   const announce = useCallback((sentence: string) => {

@@ -48,6 +48,12 @@
     "cascade": "Triples deleted because they used it: {{n}}",
     "textLimit": "You have reached the {{max}}-character limit"
   },
+  "bypassReason": {
+    "label": "Reason for marking this undecidable",
+    "help": "This reason is written into the history on submit, visible to the reviewer.",
+    "linked": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}.",
+    "linkedCleared": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}. The {{n}} triples you built were cleared."
+  },
   "prefill": {
     "mismatched": "Pre-annotations that do not match the task settings and were not loaded: {{n}}",
     "pastEnd": "Pre-annotation ({{start}}–{{end}}) falls outside the text and was not loaded.",

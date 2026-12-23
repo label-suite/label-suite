@@ -6,10 +6,11 @@ import type {
   ItemFieldData,
 } from "@/api/generated/label-suite.schemas";
 
+import type { StoredOutput } from "../submission/stored-answer";
 import { AnnotationCard } from "./annotation-card";
 import { answerItem, type OutputType } from "./answer-blocks";
 import { input } from "./answering-fixtures.test-helper";
-import { startsOf } from "./output-starts";
+import { prefilledAnswer, startsOf, storedAnswer } from "./output-starts";
 import { useItemAnswer, type ItemAnswer } from "./use-item-answer";
 
 export const SENTENCE = "台積電董事長魏哲家今天出席論壇";
@@ -22,18 +23,24 @@ export interface CardOptions {
   itemNames?: readonly string[];
   /** What the item starts with. */
   prefills?: readonly AnnotationWorkspacePrefillData[];
+  /** The answer that is stored; nothing by default. */
+  stored?: readonly StoredOutput[];
 }
 
 /** Draws the card; `answer()` gives the whole answer as it is by now. */
 export function renderCard(
   outputs: readonly OutputType[],
-  { fields = [input("text", SENTENCE)], itemNames = [], prefills = [] }: CardOptions = {},
+  { fields = [input("text", SENTENCE)], itemNames = [], prefills = [], stored }: CardOptions = {},
 ) {
   const held: { answer: ItemAnswer | null } = { answer: null };
   const said: string[] = [];
   function Harness() {
     const item = answerItem(fields, itemNames);
-    const answer = useItemAnswer(() => startsOf(outputs, item, prefills));
+    const answer = useItemAnswer(() =>
+      stored === undefined
+        ? prefilledAnswer(startsOf(outputs, item, prefills))
+        : storedAnswer(outputs, item, prefills, stored),
+    );
     held.answer = answer;
     return (
       <AnnotationCard
