@@ -39,9 +39,19 @@ const REVIEWER_NOTICE = "審核員無權限檢視成員管理，已導回概覽�
 
 /** What the person may do now, and how often each read was asked for. */
 interface Platform {
-  /** Their role in the task; null once they are out of it. */
-  role: "project_leader" | "reviewer" | null;
+  /** Their role in the task; null once they are out of it, and then the task is not there for them. */
+  role: "project_leader" | "reviewer" | "annotator" | null;
   reads: Record<"task" | "members" | "settings" | "overview", number>;
+}
+
+/** The refusal of a tab's read: an annotator may not see it, a person taken out is told of no task. */
+function refusal(role: Platform["role"]): Response {
+  return role === null ? memberError(404, "NOT_FOUND") : memberError(403, "PERMISSION_DENIED");
+}
+
+/** Whether `role` may see the task detail at all (spec 03-03 §誰進得來). */
+function seesDetail(role: Platform["role"]): role is "project_leader" | "reviewer" {
+  return role === "project_leader" || role === "reviewer";
 }
 
 /** The four reads, answered by the person's role now; the task answers last. */
@@ -55,31 +65,28 @@ function platform(): Platform {
       now.reads.task += 1;
       const { role } = now;
       await delay(150);
-      return role === null
-        ? taskError("PERMISSION_DENIED")
-        : HttpResponse.json(taskBody(taskData({ roles: [role] })));
+      if (seesDetail(role)) return HttpResponse.json(taskBody(taskData({ roles: [role] })));
+      return taskError(role === null ? "NOT_FOUND" : "PERMISSION_DENIED");
     }),
     http.get(memberUrl("task-member-overview"), async () => {
       now.reads.members += 1;
       await delay(15);
       return now.role === "project_leader"
         ? HttpResponse.json(envelope(overviewData()))
-        : memberError(403, "PERMISSION_DENIED");
+        : refusal(now.role);
     }),
     http.get(`${taskUrl()}/task-overview`, async () => {
       now.reads.overview += 1;
       await delay(15);
-      return now.role === null
-        ? memberError(403, "PERMISSION_DENIED")
-        : HttpResponse.json(envelope(draftOverview()));
+      return seesDetail(now.role)
+        ? HttpResponse.json(envelope(draftOverview()))
+        : refusal(now.role);
     }),
     settingsOptionsHandler().handler,
     http.get(settingsUrl("task-settings-detail"), async () => {
       now.reads.settings += 1;
       await delay(15);
-      return now.role === null
-        ? memberError(403, "PERMISSION_DENIED")
-        : HttpResponse.json(settingsBody());
+      return seesDetail(now.role) ? HttpResponse.json(settingsBody()) : refusal(now.role);
     }),
   );
   return now;
@@ -114,20 +121,26 @@ describe("開著任務詳情時角色被改掉", () => {
     expect(screen.getAllByText(REVIEWER_NOTICE)).toHaveLength(1);
   });
 
-  it("整個被移出之後點設定: the no-permission screen, and nothing goes on reading", async () => {
-    const user = userEvent.setup();
-    const now = platform();
-    openAt(DETAIL_URL);
-    await screen.findByRole("heading", { level: 1, name: TASK_NAME });
+  it.each([
+    ["整個被移出", null, "找不到任務"],
+    ["只剩標記員", "annotator", "無權限檢視此任務"],
+  ] as const)(
+    "%s之後點設定: the page says so, and nothing goes on reading",
+    async (_name, role, heading) => {
+      const user = userEvent.setup();
+      const now = platform();
+      openAt(DETAIL_URL);
+      await screen.findByRole("heading", { level: 1, name: TASK_NAME });
 
-    now.role = null;
-    await user.click(screen.getByRole("tab", { name: "設定" }));
+      now.role = role;
+      await user.click(screen.getByRole("tab", { name: "設定" }));
 
-    expect(await screen.findByRole("heading", { name: "無權限檢視此任務" })).toBeVisible();
-    await settle();
-    expect(now.reads.task).toBeLessThanOrEqual(3);
-    expect(now.reads.settings).toBe(1);
-  });
+      expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+      await settle();
+      expect(now.reads.task).toBeLessThanOrEqual(3);
+      expect(now.reads.settings).toBe(1);
+    },
+  );
 
   it("整個被移出之後點概覽: the same from the settings, where the overview is what is refused", async () => {
     const user = userEvent.setup();
@@ -138,7 +151,7 @@ describe("開著任務詳情時角色被改掉", () => {
     now.role = null;
     await user.click(screen.getByRole("tab", { name: "概覽" }));
 
-    expect(await screen.findByRole("heading", { name: "無權限檢視此任務" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "找不到任務" })).toBeVisible();
     await settle();
     expect(now.reads.task).toBeLessThanOrEqual(3);
     expect(now.reads.overview).toBe(1);
