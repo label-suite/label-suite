@@ -1,23 +1,33 @@
 /**
  * The create request built from the New Task draft (design D5; api-contract
- * §TaskCreateFields). Only names, roles, the declared record count, the
- * choices and the settings go out: no value of any record is read here
- * (clarification Q1; Hard Rule 6), so the dataset's answers never leave the
- * browser.
+ * §TaskCreateFields). The payload holds only names, roles, classifications,
+ * the declared record count, the choices and the settings: no value of any
+ * record is read here (Hard Rule 6). The records go out in the source files
+ * themselves, as chosen, and only when 「建立任務」 is pressed.
  */
 import type {
   CreateTaskBody,
+  TaskCreateDataset,
+  TaskCreateDatasetFileFields,
   TaskCreateFields,
   TaskThreadFields,
 } from "@/api/generated/label-suite.schemas";
 
+import {
+  COLUMN_KINDS,
+  fileClassification,
+  type ColumnKind,
+  type FileClassification,
+} from "../../dataset-classification/classification-state";
+import { sourceKey } from "../dataset/record-source";
 import { configDraftOf } from "../draft-settings";
-import { currentRoles, type TaskNewDraft } from "../draft-transitions";
+import { currentRoles, type DatasetDraft } from "../dataset-draft";
+import type { TaskNewDraft } from "../draft-transitions";
 import { roleOf } from "../field-role";
 import { toConfigDocument } from "../label-config/config-document";
 import type { TaskConfigCatalog } from "../label-config/validate-task-config";
 
-/** Step three's part of the request. */
+/** The startup settings' part of the request. */
 export interface CreateStartupPart {
   /** The sample count as typed; it has passed `checkSampling` before sending. */
   samplingRaw: string;
@@ -25,7 +35,7 @@ export interface CreateStartupPart {
   isolationEnabled: boolean;
 }
 
-/** Step four's text part of the request. */
+/** The guidelines' text part of the request. */
 export interface CreateGuidelinesPart {
   /** The annotators' guideline text. */
   annotatorText: string;
@@ -37,11 +47,13 @@ export interface CreateGuidelinesPart {
 
 /** What the request is built from. */
 export interface TaskCreateSource {
-  /** Steps one and two. */
+  /** The first three steps. */
   draft: TaskNewDraft;
-  /** Step three. */
+  /** What is declared of the dataset's files, from {@link datasetParts}. */
+  dataset: TaskCreateDataset;
+  /** The startup settings. */
   startup: CreateStartupPart;
-  /** Step four, without its files. */
+  /** The guidelines, without its files. */
   guidelines: CreateGuidelinesPart;
 }
 
@@ -53,7 +65,63 @@ export interface CreateAttachments {
   reviewer: readonly File[];
 }
 
-function threadFieldsOf(draft: TaskNewDraft): TaskThreadFields | null {
+/** The dataset's parts of the request. */
+export interface DatasetParts {
+  /** One declaration per file. */
+  dataset: TaskCreateDataset;
+  /** The source files, in the same order. */
+  files: File[];
+  /** The supporting documents, numbered by `evidenceIndex`. */
+  evidence: File[];
+}
+
+/** A file's four lists; null while a column has no kind. */
+function classificationOf(
+  columns: readonly string[],
+  { kinds }: FileClassification,
+): TaskCreateDatasetFileFields["classification"] | null {
+  if (columns.some((column) => !kinds.has(column))) return null;
+  const of = (kind: ColumnKind) => columns.filter((column) => kinds.get(column) === kind);
+  const [open, answer, split, other] = COLUMN_KINDS.map(of);
+  if (!open || !answer || !split || !other) return null;
+  return { public: open, answer, split, other };
+}
+
+/**
+ * The files with their classification and review; null while something is
+ * missing, which 「下一步」 of the classification does not let through. The
+ * columns are listed in the field preview table's order: the platform keeps the
+ * order of the first file's public ones (design D16).
+ */
+export function datasetParts(draft: DatasetDraft): DatasetParts | null {
+  if (draft.sourcePath === null || draft.files.length === 0) return null;
+  const key = sourceKey(draft.sourcePath);
+  const order = draft.dataset.profile?.columns ?? [];
+  const parts: DatasetParts = { dataset: { files: [] }, files: [], evidence: [] };
+  for (const { id, file, summaries } of draft.files) {
+    const filled = fileClassification(draft.classification, id);
+    const own = summaries.get(key)?.columns ?? [];
+    // Beside imported files the table leaves out columns the new file has.
+    const listed = order.filter((column) => own.includes(column));
+    const classification = classificationOf(
+      [...listed, ...own.filter((column) => !order.includes(column))],
+      filled,
+    );
+    const { outcome, basis, evidence } = filled.review;
+    if (classification === null || outcome === null) return null;
+    const evidenceIndex = evidence === null ? null : parts.evidence.length;
+    if (evidence !== null) parts.evidence.push(evidence.file);
+    parts.files.push(file);
+    parts.dataset.files.push({
+      classification,
+      review: { outcome, basis: basis.trim(), evidenceIndex },
+    });
+  }
+  return parts;
+}
+
+/** The confirmed dialogue mapping; null for none. */
+export function threadFieldsOf(draft: DatasetDraft): TaskThreadFields | null {
   const { column, declined, mapping } = draft.dialogue;
   if (column === null || declined || mapping.text === null) return null;
   return {
@@ -65,18 +133,19 @@ function threadFieldsOf(draft: TaskNewDraft): TaskThreadFields | null {
   };
 }
 
-function fieldRolesOf(draft: TaskNewDraft): TaskCreateFields["fieldRoles"] {
+/** Every listed column with its role, `unused` included. */
+export function fieldRolesOf(draft: DatasetDraft): TaskCreateFields["fieldRoles"] {
   const { roles } = currentRoles(draft);
   const columns = draft.dataset.profile?.columns ?? [];
   return Object.fromEntries(columns.map((column) => [column, roleOf(roles, column)]));
 }
 
-/** The `payload` part: the four steps as `TaskCreateFields`. */
+/** The `payload` part: the steps as `TaskCreateFields`. */
 export function buildTaskCreateFields(
   source: TaskCreateSource,
   catalog: TaskConfigCatalog,
 ): TaskCreateFields {
-  const { draft, startup, guidelines } = source;
+  const { draft, dataset, startup, guidelines } = source;
   return {
     name: draft.taskName,
     categories: [...draft.categoryKeys],
@@ -87,6 +156,7 @@ export function buildTaskCreateFields(
     listTitle: draft.listTitle.field,
     threadFields: threadFieldsOf(draft),
     rowSource: [...(draft.sourcePath ?? [])],
+    dataset,
     datasetRecordCount: draft.dataset.profile?.total ?? 0,
     samplingValue: Number(startup.samplingRaw),
     isolationEnabled: startup.isolationEnabled,
@@ -96,13 +166,16 @@ export function buildTaskCreateFields(
   };
 }
 
-/** The multipart body: the payload as JSON and each group's attachments in order. */
+/** The multipart body: the payload as JSON, the dataset's files and every attachment in order. */
 export function buildTaskCreateForm(
   fields: TaskCreateFields,
   attachments: CreateAttachments,
+  { files, evidence }: Pick<DatasetParts, "files" | "evidence">,
 ): CreateTaskBody {
   return {
     payload: JSON.stringify(fields),
+    datasetFiles: files,
+    reviewEvidence: evidence,
     annotatorAttachments: [...attachments.annotator],
     reviewerAttachments: [...attachments.reviewer],
   };

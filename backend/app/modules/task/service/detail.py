@@ -4,7 +4,7 @@
 the request, so the caller holds an effective role in the task and one of those roles has
 the cell on. It reads the task once more, because the task may have been archived since the
 grant, with the latest round of its current cycle and the total of its dataset, and decides
-two task-layer keys for the caller's effective roles with ``Authorizer.task_cells`` and
+four task-layer keys for the caller's effective roles with ``Authorizer.task_cells`` and
 ``TaskCells.allows``: the same cell rule as step 3, inside the PRD ceiling and as a union.
 Advancing the task is not a cell yet (``task.lifecycle.manage`` is not enabled): it follows
 from leading the task, the way ``TASK_LEADER_ONLY`` decides it for the publication itself.
@@ -39,7 +39,7 @@ class TaskDetailService:
 
     Args:
         db: The request's session; only read.
-        authorizer: Reads the matrix cells of the first two booleans.
+        authorizer: Reads the matrix cells of every boolean but one.
         tasks: Reads the task; built over ``db`` when omitted.
         source: Where the task's dataset is read; the bound version when omitted.
     """
@@ -67,7 +67,7 @@ class TaskDetailService:
 
         Returns:
             The task's ID, name, status, annotation stage, current round and item total, and the
-            caller's roles in matrix column order with the three booleans.
+            caller's roles in matrix column order with the five booleans.
 
         Raises:
             NotFoundError: The task does not exist or was archived after the grant.
@@ -86,6 +86,10 @@ class TaskDetailService:
         if row is None:
             raise NotFoundError
         status = as_task_status(row.status)
+        # Each needs the ones before it, as the routes of the dataset ask for them in turn.
+        can_edit = await self._allows(PermissionKey.TASK_DETAIL_EDIT, grant)
+        can_view = can_edit and await self._allows(PermissionKey.DATASET_INGESTION_VIEW, grant)
+        can_replace = can_view and await self._allows(PermissionKey.DATASET_INGESTION_CREATE, grant)
         latest = None if cycle is None else cycle.latest_round
         return TaskDetailData(
             id=row.id,
@@ -96,9 +100,11 @@ class TaskDetailService:
             total_item_count=total,
             viewer=TaskViewerData(
                 roles=[role for role in TASK_ROLES if role in grant.task_roles],
-                can_edit_settings=await self._allows(PermissionKey.TASK_DETAIL_EDIT, grant),
+                can_edit_settings=can_edit,
                 can_manage_members=await self._allows(PermissionKey.TASK_MEMBERS_MANAGE, grant),
                 can_manage_lifecycle="project_leader" in grant.task_roles,
+                can_view_dataset=can_view,
+                can_replace_dataset=can_replace,
             ),
         )
 

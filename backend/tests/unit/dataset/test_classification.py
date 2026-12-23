@@ -300,6 +300,11 @@ TWO_ANSWERS = FileClassification(answer=("a", "b"), split=("s",))
         (TWO_ANSWERS, {"a": ""}, None, False),
         (FileClassification(split=("s",)), {"s": "test"}, None, True),
         (FileClassification(answer=("a",)), {"a": ""}, None, False),
+        (TWO_ANSWERS, {"a": [], "b": None, "s": "test"}, '{"a": [],"b": null}', False),
+        (TWO_ANSWERS, {"a": {}, "s": "test"}, None, True),
+        (TWO_ANSWERS, {"a": " \u3000", "s": "test"}, None, True),
+        (TWO_ANSWERS, {"b": [], "s": "train"}, '{"b": []}', False),
+        (TWO_ANSWERS, {"a": 1, "s": []}, '{"a": 1}', False),
     ],
     ids=[
         "every-answer-missing",
@@ -309,12 +314,18 @@ TWO_ANSWERS = FileClassification(answer=("a", "b"), split=("s",))
         "no-split-declared",
         "a-split-column-but-no-answer-column",
         "no-split-column",
+        "one-empty-list-is-an-answer",
+        "an-empty-object-is-none",
+        "blanks-are-none",
+        "an-empty-list-outside-the-test-set-is-stored-too",
+        "an-empty-list-as-the-split-is-still-missing",
     ],
 )
 def test_when_a_test_record_has_no_answer(
     declared: FileClassification, record: dict[str, object], answer: str | None, missing: bool
 ) -> None:
-    """Clarification Q6: several answer columns must all be missing."""
+    """Clarification Q6: several answer columns must all be missing; an empty list is an answer
+    (spec 05-03 Q30)."""
     parts = _one(declared, record)
 
     assert (parts.answer, parts.missing_answer) == (answer, missing)

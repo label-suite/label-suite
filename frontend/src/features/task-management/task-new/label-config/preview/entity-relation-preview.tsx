@@ -3,27 +3,28 @@ import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
 
-import { BypassRegion } from "./bypass-area";
-import { BypassChip, BypassRow } from "./bypass-tick";
-import { MarkedSpanList } from "./marked-span-list";
+import { BypassChip, BypassRow } from "@/components/answer-controls/bypass-tick";
+import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
 import { BYPASS_KEY } from "./output-preview-registry";
 import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
-import { prefilledSpans } from "./prefill-values";
+import { prefilledSpans, prefilledTriples } from "./prefill-values";
 import {
   colorFor,
   labelsOf,
   nameOf,
+  relationTypesOf,
   snapUnitOf,
   sourceItems,
   spanFieldKeys,
   textAt,
 } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
-import { entityAt, prefilledTriples, relationTypesOf, type TextSlot } from "./relation-triples";
-import { TypeChips } from "./span-parts";
+import { entityAt, type TextSlot } from "@/components/answer-controls/relation-triples";
+import { BypassRegion, type BypassTickState } from "@/components/answer-controls/bypass-region";
+import { TypeChips } from "@/components/answer-controls/type-chips";
 import { SpanSources } from "./span-sources";
-import { type BypassTickState, useBypassTick } from "./use-bypass-tick";
+import { useBypassTick } from "./use-bypass-tick";
 import { useEntityMarks } from "./use-entity-marks";
 
 /** Props of {@link EntityRelationPreview}. */
@@ -52,6 +53,7 @@ interface UnifiedBodyProps extends EntityRelationPreviewProps {
  */
 function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
   const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const labels = labelsOf(entity.type.settings[spanFieldKeys(entity).labels]);
   const items = sourceItems(entity, t("labelConfig.preview.sequenceSample"), t);
   const itemNames = items.map((item) => item.name);
@@ -81,13 +83,13 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
         itemNames={itemNames}
       />
       <TypeChips
-        title={t("labelConfig.preview.entityTypes")}
+        title={tc("entityTypes")}
         labels={labels}
         pressed={(name) => marks.active === name}
         onPress={marks.onType}
       />
       <MarkedSpanList
-        title={t("labelConfig.preview.entityList")}
+        title={tc("entityList")}
         spans={marks.entities.map((item) => ({
           ...item,
           text: textAt(items, item),
@@ -110,7 +112,7 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
               selected,
             )
           }
-          refusal={t("labelConfig.preview.notMarked")}
+          refusal={tc("notMarked")}
         />
       </BypassRegion>
     </div>
@@ -130,8 +132,8 @@ function UnifiedBody({ entity, relation, relationTick }: UnifiedBodyProps) {
  * frame, never the frame.
  */
 export function EntityRelationPreview({ entity, relation }: EntityRelationPreviewProps) {
-  const { t } = useTranslation("taskNew");
-  const title = t("labelConfig.preview.unifiedTitle");
+  const { t } = useTranslation("answerControls");
+  const title = t("unifiedTitle");
   const entityTick = useBypassTick(entity.type.settings[BYPASS_KEY] === true);
   const relationTick = useBypassTick(relation.type.settings[BYPASS_KEY] === true);
   const ticks = [
@@ -165,7 +167,7 @@ export function EntityRelationPreview({ entity, relation }: EntityRelationPrevie
             {ticks.map(({ name, tick }) => (
               <BypassChip
                 key={tick.id}
-                label={t("labelConfig.bypass.prefixed", { name })}
+                label={t("bypass.prefixed", { name })}
                 pressed={tick.on}
                 controls={tick.id}
                 onToggle={tick.onToggle}

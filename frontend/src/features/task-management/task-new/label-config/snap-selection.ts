@@ -4,9 +4,11 @@
  * mouse is released, to the `Intl.Segmenter` word boundaries that contain its
  * two ends, as the prototype's `snapSelectionToWordBoundaries` does. Without
  * the segmenter, or when it cannot be built, the drag lands as it was; the
- * setting itself is never rewritten. Offsets stay half-open (ADR-006 D3).
+ * setting itself is never rewritten. Offsets stay half-open (ADR-006 D3) and
+ * in characters; the segmenter's string indexes never leave this file.
  */
-import type { SpanRange } from "./span-rules";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
+import { indexToPosition, positionToIndex } from "./text-positions";
 
 /** The `snap_unit` values; anything else snaps like `character`. */
 export type SnapUnit = "character" | "word";
@@ -35,11 +37,14 @@ export function snapSelection(
   if (unit !== "word") return { ...selection };
   const segments = wordSegments(text, locale);
   if (segments === null) return { ...selection };
-  let { start, end } = selection;
+  const from = positionToIndex(text, selection.start);
+  const to = positionToIndex(text, selection.end);
+  let start = from;
+  let end = to;
   for (const segment of segments) {
     const segmentEnd = segment.index + segment.length;
-    if (segment.index < selection.start && segmentEnd > selection.start) start = segment.index;
-    if (segment.index < selection.end && segmentEnd > selection.end) end = segmentEnd;
+    if (segment.index < from && segmentEnd > from) start = segment.index;
+    if (segment.index < to && segmentEnd > to) end = segmentEnd;
   }
-  return { ...selection, start, end };
+  return { ...selection, start: indexToPosition(text, start), end: indexToPosition(text, end) };
 }

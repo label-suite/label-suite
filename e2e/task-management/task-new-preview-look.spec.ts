@@ -39,8 +39,9 @@ import {
   fillStepOne,
   nameField,
   openNew,
-  reachStepTwo,
+  reachLabelConfig,
   roleOf,
+  toLabelConfig,
   upload,
   type Chips,
 } from "../shared/task-new-page.ts";
@@ -64,7 +65,7 @@ const TEXT = "句子 1";
 const LIGHT_REMOVE = { width: 32, height: 32 };
 const FILE_REMOVE = { width: 38, height: 36 };
 
-/** Step one's chips and step two's configuration of each preview. */
+/** Step one's chips and the label settings' configuration of each preview. */
 const PREVIEWS: Record<Exclude<PreviewKind, "relation">, { chips: Chips; payload: TaskPayload }> = {
   sequence: { chips: [["序列", "checkbox", "序列標註"]], payload: SEQUENCE_PREVIEW },
   entity: { chips: [["序列", "checkbox", "實體辨識"]], payload: ENTITY_PREVIEW },
@@ -83,11 +84,11 @@ async function arrive(page: Page): Promise<void> {
   await openNew(page);
 }
 
-/** Arrives on step two of the preview `kind`. */
+/** Arrives on the label settings of the preview `kind`. */
 async function openPreview(page: Page, kind: keyof typeof PREVIEWS): Promise<void> {
   const { chips, payload } = PREVIEWS[kind];
   await arrive(page);
-  await reachStepTwo(page, chips, datasetUpload("array"));
+  await reachLabelConfig(page, chips, datasetUpload("array"));
   await applyConfig(page, payload.config);
 }
 
@@ -119,7 +120,7 @@ test("實體辨識：標題與間距", async ({ page }) => {
 
 test("單一標籤加多標籤：面板、兩個標題與分隔線", async ({ page }) => {
   await arrive(page);
-  await reachStepTwo(
+  await reachLabelConfig(
     page,
     [
       ["分類", "radio", "單一標籤"],
@@ -145,7 +146,7 @@ test("單一標籤的項目對：項目名稱沒有變，原始文本到內容 8
   await page.getByRole("radio", { name: "單一標籤", exact: true }).click();
   await page.getByRole("radio", { name: "項目對" }).click();
   for (const column of Object.keys(PAIR_TEXTS)) await roleOf(page, column).selectOption("input");
-  await action(page, "下一步").click();
+  await toLabelConfig(page);
   await expect(page.getByTestId("preview-item-name")).toHaveText(Object.keys(PAIR_TEXTS));
   await checkPreviewTitles(page, "singleLabel", { pair: true });
 });
@@ -187,7 +188,7 @@ test("關係識別：標題、步驟鈕、欄位與帶入的三元組列", async
   await page.getByRole("checkbox", { name: "序列", exact: true }).click();
   await page.getByRole("checkbox", { name: "關係識別", exact: true }).click();
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
+  await toLabelConfig(page);
   await expect(page.getByText(/^類型：causes$/)).toBeVisible();
 
   await checkPreviewTitles(page, "relation");
@@ -223,7 +224,7 @@ test("自由文字：標題、作答框與字數；背景參考下面沒有分�
   await page.getByRole("checkbox", { name: "生成", exact: true }).click();
   await page.getByRole("checkbox", { name: "自由文字", exact: true }).click();
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
+  await toLabelConfig(page);
   await expect(page.getByTestId("generation-evidence-preview")).toBeVisible();
 
   await checkEvidence(page);
@@ -241,7 +242,7 @@ test("對話串的內容框與原文相同", async ({ page }) => {
   await expect(page.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" })).toBeChecked();
   await page.getByRole("checkbox", { name: "分類", exact: true }).click();
   await page.getByRole("radio", { name: "單一標籤", exact: true }).click();
-  await action(page, "下一步").click();
+  await toLabelConfig(page);
 
   await checkContent(page, page.getByTestId("dialogue-thread-preview"), { plain: false });
 });
@@ -259,7 +260,7 @@ for (const [name, kind] of [
   });
 }
 
-test("第一步的資料集檔案與第四步的附件：移除鈕滑過變紅，「預覽資料集」維持靛色", async ({
+test("第一步的資料集檔案與標記說明的附件：移除鈕滑過變紅，「預覽資料集」維持靛色", async ({
   page,
 }) => {
   await arrive(page);
@@ -268,8 +269,7 @@ test("第一步的資料集檔案與第四步的附件：移除鈕滑過變紅�
   await checkRemoveButton(row.getByRole("button", { name: "移除檔案" }), FILE_REMOVE, row);
   await checkPreviewDatasetButton(row.getByRole("button", { name: "預覽資料集" }));
 
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+  await toLabelConfig(page);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
   await page.getByRole("spinbutton", { name: "每回合抽樣筆數" }).fill("1");

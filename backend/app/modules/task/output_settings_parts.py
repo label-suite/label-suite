@@ -1,6 +1,7 @@
 """The step-two declarations of an output type (task-new-preview-advanced system-design).
 
-Besides its fields, an output type in ``output_settings.json`` may declare a ``template``
+Besides its fields, an output type in ``output_settings.json`` declares ``alwaysOnKeys``
+(the switches that cannot be turned off) and may declare a ``template``
 (one settings fragment whose ``text`` values hold every language), a ``prefill`` (the
 dataset shapes it takes and the field those shapes seed) and an ``entitySource`` (the
 output type its entities can come from, and the fragment key recording it). The readers
@@ -14,20 +15,26 @@ from dataclasses import dataclass
 from typing import Any, get_args
 
 from app.core.i18n import SUPPORTED_LOCALES
+from app.modules.task.answer_formats import SETTINGS_RULES
 from app.modules.task.output_settings_rules import (
+    DIMENSION_PARTS,
     FieldEntry,
     OutputSettingsEntry,
     is_key,
     validate_output_settings,
 )
+from app.modules.task.output_types import OutputTypeCatalog
 from app.modules.task.schemas import PrefillShape
 
 __all__ = [
     "EntitySourceEntry",
     "PrefillEntry",
     "TemplateEntry",
+    "check_answer_rules",
     "check_entity_sources",
     "check_template",
+    "default_settings",
+    "read_always_on",
     "read_entity_source",
     "read_prefill",
     "read_template",
@@ -101,6 +108,33 @@ class EntitySourceEntry:
     output_type: str
 
 
+def default_settings(
+    entry: OutputSettingsEntry, common: tuple[FieldEntry, ...], locale: str
+) -> dict[str, Any]:
+    """Return the default settings fragment of one output type in ``locale``.
+
+    Args:
+        entry: The output type's declaration.
+        common: The shared fields, added after its own.
+        locale: A supported language; it picks the default of ``text`` fields.
+
+    Returns:
+        A fresh fragment; a ``dimension`` field spreads into its four keys.
+
+    Raises:
+        KeyError: ``locale`` is not supported.
+    """
+    settings: dict[str, Any] = {}
+    for field in (*entry.fields, *common):
+        value = field.default_for(locale)
+        if field.kind == "dimension":
+            keys = field.constraints["dimensionKeys"]
+            settings.update({keys[part]: value[part] for part in DIMENSION_PARTS})
+        else:
+            settings[field.key] = value
+    return settings
+
+
 def _keys(where: str, raw: Mapping[str, Any], allowed: set[str], problems: list[str]) -> None:
     problems.extend(f"{where} {name} is not allowed" for name in sorted(set(raw) - allowed))
 
@@ -123,6 +157,39 @@ def read_template(
         ):
             problems.append(f"{where} template {key} is not text in every language")
     return TemplateEntry(settings=copy.deepcopy(dict(raw)), text_keys=texts)
+
+
+def read_always_on(
+    where: str,
+    raw: object,
+    fields: Iterable[FieldEntry],
+    template: TemplateEntry | None,
+    problems: list[str],
+) -> tuple[str, ...]:
+    """Read ``alwaysOnKeys``, which every output type declares, if only as an empty list.
+
+    Each key must be one of ``fields`` (its own and the shared ones) of kind ``boolean``,
+    may appear once, and must be on by default and in the template.
+    """
+    if not isinstance(raw, list):
+        problems.append(f"{where} alwaysOnKeys is not a list")
+        return ()
+    defaults = {field.key: field.default for field in fields if field.kind == "boolean"}
+    keys: list[str] = []
+    for key in raw:
+        name = f"{where} alwaysOnKeys {key!r}"
+        if not isinstance(key, str) or key not in defaults:
+            problems.append(f"{name} is not one of its boolean field keys")
+            continue
+        if key in keys:
+            problems.append(f"{name} repeats")
+            continue
+        keys.append(key)
+        if defaults[key] is not True:
+            problems.append(f"{name} is not on by default")
+        if template is not None and template.settings.get(key) is not True:
+            problems.append(f"{name} is not on in its template")
+    return tuple(keys)
 
 
 def _shapes(where: str, raw: object, problems: list[str]) -> tuple[PrefillShape, ...]:
@@ -203,6 +270,28 @@ def read_entity_source(where: str, raw: object, problems: list[str]) -> EntitySo
     if not isinstance(output_type, str):
         problems.append(f"{where} entitySource outputType is not a string")
     return EntitySourceEntry(key=str(key), output_type=str(output_type))
+
+
+def check_answer_rules(
+    entries: Mapping[str, OutputSettingsEntry], catalog: OutputTypeCatalog, problems: list[str]
+) -> None:
+    """Check every answer rule whose value is a settings field against the declared fields.
+
+    The field must be one of the output type's own, not a shared one, and of the kind
+    ``SETTINGS_RULES`` asks for. An output type the catalog does not list is reported elsewhere.
+    """
+    for key, entry in entries.items():
+        if not catalog.is_known(key):
+            continue
+        kinds: dict[str, str] = {field.key: field.kind for field in entry.fields}
+        answer = catalog.answer_format(key)
+        for rule, kind in SETTINGS_RULES.items():
+            named = getattr(answer, rule)
+            if named is not None and kinds.get(named) != kind:
+                problems.append(
+                    f"output type {key!r} answer rule {rule} {named!r} is not one of its own "
+                    f"{kind} field keys"
+                )
 
 
 def check_entity_sources(

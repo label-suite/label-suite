@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { TaskCreationLimits } from "@/api/generated/label-suite.schemas";
 import { plainClasses } from "@/test/plain-classes";
 
 import { getTaskNewDraft, resetTaskNewDraft, setTaskNewOptions } from "../task-new-draft-store";
@@ -21,12 +22,12 @@ const SMALL_LIMIT = 1000;
 
 let standIns: WorkerStandIns;
 
-function setup(pageSize?: number) {
+function setup(pageSize?: number, limits: Partial<TaskCreationLimits> = {}) {
   standIns = workerStandIns(pageSize);
   resetTaskNewDraft({ createWorker: standIns.createWorker });
   setTaskNewOptions({
     ...OPTIONS_ZH,
-    limits: { ...OPTIONS_ZH.limits, datasetFileMaxBytes: SMALL_LIMIT },
+    limits: { ...OPTIONS_ZH.limits, datasetFileMaxBytes: SMALL_LIMIT, ...limits },
   });
   const user = userEvent.setup({ applyAccept: false });
   const view = render(<DatasetField />);
@@ -144,6 +145,112 @@ describe("DatasetField", () => {
     expect(rejections()).toEqual(["欄位不一致：「b.json」的欄位與已上傳的檔案不同"]);
     expect(rows()).toHaveLength(1);
   });
+
+  describe("[03-02-S263] 超過資料集上限時擋下那一個檔案", () => {
+    const rowsOf = (count: number, first = 0) =>
+      Array.from({ length: count }, (_, index) => ({ a: first + index }));
+    const json = (name: string, value: unknown) => new File([JSON.stringify(value)], name);
+    /** A small file that says it has `size` bytes. */
+    const sized = (name: string, size: number) => {
+      const file = json(name, rowsOf(2));
+      Object.defineProperty(file, "size", { value: size });
+      return file;
+    };
+    const large = (name: string, at: number) =>
+      json(
+        name,
+        rowsOf(at + 1).map((row, index) => (index === at - 1 ? { a: "x".repeat(1_048_576) } : row)),
+      );
+    const wide = (name: string, count: number) =>
+      json(name, [
+        Object.fromEntries(Array.from({ length: count }, (_, i) => [`c${String(i)}`, 1])),
+      ]);
+    const MB = 1_048_576;
+
+    it.each<[string, File[], File, string]>([
+      [
+        "the 11th file",
+        Array.from({ length: 10 }, (_, index) => json(`${String(index)}.json`, rowsOf(2))),
+        json("x.json", rowsOf(2)),
+        "「x.json」：資料集超過 10 個檔案上限",
+      ],
+      [
+        "400 MB together",
+        [sized("a.json", 200 * MB), sized("b.json", 200 * MB)],
+        json("x.json", rowsOf(2)),
+        "「x.json」：所有檔案合計超過 400 MB 上限",
+      ],
+      [
+        "200,001 records together",
+        [json("a.json", rowsOf(100_000))],
+        json("x.json", rowsOf(100_001)),
+        "「x.json」：資料列合計 200,001 筆，超過 200,000 筆上限",
+      ],
+      [
+        "the 7th record over 1 MB",
+        [json("a.json", rowsOf(2))],
+        large("x.json", 7),
+        "「x.json」：第 7 筆超過 1 MB 上限",
+      ],
+      [
+        "1,001 columns",
+        [json("a.json", rowsOf(2))],
+        wide("x.json", 1_001),
+        "「x.json」：欄位超過 1,000 個上限",
+      ],
+    ])("%s", async (_limit, before, file, sentence) => {
+      const { user, input } = setup(undefined, { datasetFileMaxBytes: 200 * MB });
+      await user.upload(input, before);
+      await settle();
+      expect(rejections()).toEqual([]);
+
+      await user.upload(input, file);
+      await settle();
+
+      expect(rejections()).toEqual([sentence]);
+      expect(rows()).toHaveLength(before.length);
+      expect(getTaskNewDraft().files.every((entry) => entry.status === "ready")).toBe(true);
+    });
+
+    it("剛好在上限: 10 files of 200,000 records, one more item that is no object, and 1,000 columns", async () => {
+      const { user, input } = setup(undefined, { datasetFileMaxBytes: 200 * MB });
+      const files = Array.from({ length: 10 }, (_, index) => {
+        const records = rowsOf(20_000, index * 20_000);
+        return json(`${String(index)}.json`, index === 0 ? [5, ...records] : records);
+      });
+
+      await user.upload(input, files);
+      await settle();
+
+      expect(rejections()).toEqual([]);
+      expect(rows()).toHaveLength(10);
+      expect(getTaskNewDraft().dataset.profile?.total).toBe(200_000);
+
+      act(() => {
+        resetTaskNewDraft({ createWorker: standIns.createWorker });
+        setTaskNewOptions(OPTIONS_ZH);
+      });
+      await user.upload(input, wide("wide.json", 1_000));
+      await settle();
+      expect(rejections()).toEqual([]);
+      expect(getTaskNewDraft().dataset.profile?.columns).toHaveLength(1_000);
+    });
+  });
+
+  it.each(["a:b.json", "a?.json", "資料\u3000集.json"])(
+    "檔名有不收的符號: %s is kept out as it is chosen",
+    async (name) => {
+      const { user, input } = setup();
+
+      await user.upload(input, sample("array", name));
+
+      expect(rejections()).toEqual([
+        `「${name}」的檔名有不能用的符號，請改名後重新上傳。不能用：\\ / : < > " | ? *`,
+      ]);
+      expect(rows()).toHaveLength(0);
+      expect(standIns.workers).toHaveLength(0);
+    },
+  );
 
   it("擋下的說明在下一次選取檔案時換掉", async () => {
     const { user, input } = setup();

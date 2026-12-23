@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
-import { MarkedSpanList } from "./marked-span-list";
+import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
+import { TypeChips } from "@/components/answer-controls/type-chips";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
@@ -13,7 +14,6 @@ import {
   spanFieldKeys,
   textAt,
 } from "./preview-source";
-import { TypeChips } from "./span-parts";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
 
@@ -27,6 +27,7 @@ import { useEntityMarks } from "./use-entity-marks";
  */
 export function EntityRecognitionPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
   const items = sourceItems(props, t("labelConfig.preview.sequenceSample"), t);
   const marks = useEntityMarks(
@@ -53,13 +54,13 @@ export function EntityRecognitionPreview(props: OutputPreviewProps) {
         itemNames={items.map((item) => item.name)}
       />
       <TypeChips
-        title={t("labelConfig.preview.entityTypes")}
+        title={tc("entityTypes")}
         labels={labels}
         pressed={(name) => marks.active === name}
         onPress={marks.onType}
       />
       <MarkedSpanList
-        title={t("labelConfig.preview.entityList")}
+        title={tc("entityList")}
         spans={marks.entities.map((entity) => ({
           ...entity,
           text: textAt(items, entity),

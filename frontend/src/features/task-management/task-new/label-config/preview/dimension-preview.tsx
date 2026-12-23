@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ColorDot } from "@/components/ui/color-dot";
 import { EmptyCompact } from "@/components/ui/empty";
 
-import { regressionColor } from "../entity-palette";
+import { regressionColor } from "@/components/answer-controls/entity-palette";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { prefilledNumbers } from "./prefill-values";
 import { RegressionSlider } from "./regression-slider";
@@ -79,7 +79,7 @@ export function DimensionPreview(props: OutputPreviewProps) {
         const usable = isNumber(min) && isNumber(max) && isNumber(step) && min < max && step > 0;
         return (
           <div key={index} className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1.75 text-(length:--text-meta) leading-(--leading-body-zh) font-semibold text-foreground">
+            <span className="flex items-center gap-1.75 text-(length:--text-meta) leading-(--leading-body-zh) font-semibold wrap-anywhere text-foreground">
               <ColorDot
                 color={regressionColor(index)}
                 className="size-2.25 rounded-full border-0"

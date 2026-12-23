@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember
 from tests.factories.accounts import add_user
-from tests.factories.datasets import CANARIES
+from tests.factories.datasets import CANARIES, source_file
 from tests.factories.tasks import add_membership
 from tests.support.agreement import sampling_body
 from tests.support.bound_dataset import bind_dataset
@@ -212,6 +212,7 @@ async def test_a_basic_info_reset_of_the_sample_is_marked_until_the_sampling_is_
         "outputTypes": ["single_label", "free_text"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": True,
     }
 
@@ -237,6 +238,7 @@ async def test_a_name_only_save_leaves_no_reset_mark(
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": False,
     }
 
@@ -251,9 +253,8 @@ async def test_the_total_is_the_bound_version_and_never_the_declared_count(
 ) -> None:
     """Scenario: 設定帶真實的總筆數."""
     leader, task_id = await create_task(client, account_db, datasetRecordCount=1_200)
-    assert (await read_detail(leader, task_id))["totalItemCount"] is None
-
-    await bind_dataset(account_db, task_id, rows=1_198)
+    rows = [{"text": f"text {row}", "label": "a"} for row in range(1_198)]
+    await bind_dataset(account_db, task_id, files=[source_file(rows, public=["text", "label"])])
     reviewer = await sign_in(client, account_db, "r@example.com")
     member = await add_membership(
         account_db,
@@ -271,8 +272,8 @@ async def test_the_total_is_the_bound_version_and_never_the_declared_count(
         assert response.status_code == 200, response.text
         return int(response.json()["data"]["totalItemCount"])
 
-    kept = ("name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
-    basic = {**{key: detail[key] for key in kept}, "acknowledgeResets": False}
+    kept = ("name", "categories", "inputType", "outputTypes", "fieldRoles", "listTitle")
+    basic = {key: detail[key] for key in (*kept, "threadFields")} | {"acknowledgeResets": False}
     label = {"config": detail["config"], "configFileName": None}
     assert await saved(basic_info_path(task_id), {**basic, "name": "New name"}) == 1_198
     assert await saved(label_config_path(task_id), label) == 1_198

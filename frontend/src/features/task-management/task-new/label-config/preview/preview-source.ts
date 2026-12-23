@@ -8,14 +8,15 @@
  */
 import type { TFunction } from "i18next";
 
-import { paintColor } from "../entity-palette";
+import { paintColor } from "@/components/answer-controls/entity-palette";
 import {
   inputBlocks,
   type PreviewBlock,
   type PreviewContent,
   type PreviewRecord,
 } from "../preview-text";
-import type { SpanRange } from "../span-rules";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
+import { positionToIndex } from "../text-positions";
 import type { OutputPreviewProps } from "./output-preview-props";
 
 /** One input text's place and name. */
@@ -109,7 +110,8 @@ export function sourceItems(
 
 /** The characters of `range` in its own text; empty when that text was omitted. */
 export function textAt(items: readonly SourceItem[], range: SpanRange): string {
-  return textOf(items, range.segment).slice(range.start, range.end);
+  const text = textOf(items, range.segment);
+  return text.slice(positionToIndex(text, range.start), positionToIndex(text, range.end));
 }
 
 /** The name of `segment`'s text; null for a single item. */
@@ -168,4 +170,11 @@ export function labelOptions(props: OutputPreviewProps) {
     (field) => field.kind === "label_list" || field.kind === "label_tree",
   )?.key;
   return labelsOf(key === undefined ? undefined : props.type.settings[key]);
+}
+
+/** The semantic types: the declaration's tag list field. */
+export function relationTypesOf(props: OutputPreviewProps): string[] {
+  const key = props.type.declaration.fields.find((field) => field.kind === "tag_list")?.key;
+  const value = key === undefined ? undefined : props.type.settings[key];
+  return Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === "string") : [];
 }

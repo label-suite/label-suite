@@ -15,11 +15,14 @@ export interface SectionSaveErrorProps {
  * backend's message (spec frontend-i18n).
  */
 export function SectionSaveError({ outcome }: SectionSaveErrorProps) {
-  const { t } = useTranslation("taskDetail");
-  if (outcome === null) return null;
+  const { t } = useTranslation(["taskDetail", "taskNew"]);
+  // Not known yet is no failure: the basics say it beside the buttons (N18, N36).
+  if (outcome === null || outcome === "unknown" || outcome === "unreadable") return null;
   return (
     <p role="alert" className="text-(length:--text-label) text-error">
-      {t(`settings.saveResult.${outcome}`)}
+      {outcome === "filesChanged"
+        ? t("dataset.platform.filesChanged", { ns: "taskNew" })
+        : t(`settings.saveResult.${outcome}`)}
     </p>
   );
 }

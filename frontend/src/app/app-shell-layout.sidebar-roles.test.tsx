@@ -10,10 +10,11 @@
  * seconds, follows the link. While it reads, the item is aria-busy and a
  * second click is ignored. The 例外處置 reading is not checked.
  *
- * The annotation list and the dataset analysis list are not built yet, so a
- * click that follows the link comes back to the dashboard through `*` and `/`;
- * the tests therefore record every location the router visits and assert the
- * first stop, never the final address.
+ * The dataset analysis list is not built yet, so a click that follows its link
+ * comes back to the dashboard through `*` and `/`; the tests therefore record
+ * every location the router visits and assert the first stop, never the final
+ * address. The annotation list is built: inside it, the link is the list's own
+ * address (annotation-list-shell 8.5).
  */
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -28,8 +29,26 @@ import {
   catalogHandler,
   pageHandler,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
+import {
+  TASK_ID,
+  itemData,
+  itemsHandler,
+  itemsPageHandler,
+  errorResponse,
+  notFound,
+  taskData,
+  taskDataHandler,
+  taskHandler,
+  taskOption,
+  tasksPageHandler,
+} from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import {
+  workspaceBackend,
+  workspaceUrl,
+} from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { errorBody } from "@/test/envelope-fixtures";
+import { itemsBody } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import { server } from "@/test/msw-server";
 import { SPEC_MEMBER, authOptionsHandler, signedInHandler } from "@/test/session-fixtures";
 import { TASK_ROLE_SUMMARY_URL, taskRoleSummaryBody } from "@/test/task-role-fixtures";
@@ -69,6 +88,7 @@ beforeEach(() => {
     catalogHandler(),
     accessHandler(true),
     pageHandler({ items: [] }),
+    tasksPageHandler({ items: [taskOption()] }),
     http.get(TASK_ROLE_SUMMARY_URL, () =>
       answerSummary === null ? HttpResponse.json(taskRoleSummaryBody(held)) : answerSummary(),
     ),
@@ -158,7 +178,7 @@ describe("標記作業 drawn clickable, checked at the click", () => {
     });
   });
 
-  it("[07-01-S14] 在別的任務有角色時點擊標記作業（側欄半段）: the first stop is the annotation list, with no explanation", async () => {
+  it("在別的任務有角色時點擊標記作業（側欄半段）: the first stop is the annotation list, with no explanation", async () => {
     const user = userEvent.setup();
     await openDashboard(["annotator"]);
     const before = summaryReads();
@@ -172,7 +192,7 @@ describe("標記作業 drawn clickable, checked at the click", () => {
     expect(screen.queryByText(ANNOTATION_NOTICE)).toBeNull();
   });
 
-  it("[04-01-S13] 沒有可挑的任務時顯示空狀態（側欄半段）: a role still held at the click is not blocked, even if it is removed right after", async () => {
+  it("沒有可挑的任務時顯示空狀態（側欄半段）: a role still held at the click is not blocked, even if it is removed right after", async () => {
     const user = userEvent.setup();
     await openDashboard(["reviewer"]);
     const read = heldBack();
@@ -477,5 +497,294 @@ describe("when the drawn disabled state changes (07-01 rule 12; design D4)", () 
     expect(isDisabled("標記作業")).toBe(false);
     expect(isDisabled("資料集分析")).toBe(false);
     expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();
+  });
+});
+
+/** Opens `path` with the summary answering `roles`, and waits until the sidebar is up. */
+async function openPage(
+  path: string,
+  roles: TaskRoleSummaryDataHeldRolesItem[],
+): Promise<AppRouter> {
+  held = roles;
+  window.history.replaceState(null, "", path);
+  const current = createAppRouter();
+  router = current;
+  render(
+    <StrictMode>
+      <App router={current} queryClient={createQueryClient()} />
+    </StrictMode>,
+  );
+  await screen.findByRole("navigation", { name: "主導覽" });
+  await waitFor(() => {
+    expect(requests).toContain(SUMMARY_READ);
+  });
+  current.subscribe((state) => {
+    visited.push(`${state.location.pathname}${state.location.search}`);
+  });
+  return current;
+}
+
+/** The workspace tab bar's titles. */
+function openTabs(): string[] {
+  return within(screen.getByRole("tablist", { name: "工作頁籤" }))
+    .getAllByRole("tab")
+    .map((tab) => tab.textContent);
+}
+
+const LIST = "/annotation/annotation-list";
+const FULL_VIEW = `${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&limit=50&page=2`;
+
+describe("在標記模組裡點標記作業沿用目前的任務 (annotation-list-shell 8.5)", () => {
+  it("在標記模組裡點標記作業保留目前的任務 (1): the link is the list's own address, and the click changes nothing", async () => {
+    server.use(
+      taskDataHandler(taskData()),
+      itemsHandler(() =>
+        HttpResponse.json({
+          ...itemsBody({ items: [itemData()] }),
+          data: { ...itemsBody({ items: [itemData()] }).data, total: 120, limit: 50, offset: 50 },
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    const current = await openPage(FULL_VIEW, ["annotator"]);
+    await screen.findByRole("heading", { level: 2, name: "CANARY-任務甲" });
+    const link = await within(mainNav()).findByRole("link", { name: "標記作業" });
+    await waitFor(() => {
+      expect(link).toHaveAttribute("href", FULL_VIEW);
+    });
+    const tabs = openTabs();
+
+    await user.click(link);
+
+    expect(`${current.state.location.pathname}${current.state.location.search}`).toBe(FULL_VIEW);
+    expect(openTabs()).toEqual(tabs);
+  });
+
+  it("(3) 審核員: the third item reads 審核作業 and its link is the reviewer's own address", async () => {
+    const view = `${LIST}?task_id=${TASK_ID}&role=reviewer&run_type=dry_run&annotator_id=a-1&reviewer_id=r-1`;
+    server.use(
+      taskDataHandler(
+        taskData({
+          actingRole: "reviewer",
+          itemCount: null,
+          workStats: null,
+          resumeDatasetItemId: null,
+        }),
+      ),
+      itemsPageHandler({ items: [] }),
+    );
+    await openPage(view, ["reviewer"]);
+
+    const link = await within(mainNav()).findByRole("link", { name: "審核作業" });
+    await waitFor(() => {
+      expect(link).toHaveAttribute("href", view);
+    });
+  });
+
+  it("按過快速審核再點側欄，沒有多開頁籤: the address keeps its notice, the explanation stays, the tab count is the same", async () => {
+    const view = `${LIST}?task_id=${TASK_ID}&role=reviewer&run_type=dry_run`;
+    server.use(
+      taskDataHandler(
+        taskData({
+          actingRole: "reviewer",
+          itemCount: null,
+          workStats: null,
+          resumeDatasetItemId: null,
+        }),
+      ),
+      itemsPageHandler({ items: [] }),
+    );
+    const user = userEvent.setup();
+    const current = await openPage(view, ["reviewer"]);
+    await user.click(await screen.findByRole("button", { name: "快速審核" }));
+    await screen.findByText("這個任務沒有待你處理的審核");
+    const link = within(mainNav()).getByRole("link", { name: "審核作業" });
+    const address = `${view}&notice=no_actionable_review`;
+    await waitFor(() => {
+      expect(link).toHaveAttribute("href", address);
+    });
+    const tabs = openTabs();
+
+    await user.click(link);
+
+    expect(`${current.state.location.pathname}${current.state.location.search}`).toBe(address);
+    expect(screen.getByText("這個任務沒有待你處理的審核")).toBeVisible();
+    expect(openTabs()).toEqual(tabs);
+  });
+
+  it("任務載入失敗時去挑任務: the link carries the entry mark only and leads to the picker, not to the same failure", async () => {
+    server.use(
+      taskHandler(() => errorResponse("INTERNAL_ERROR", 500)),
+      itemsHandler(() => errorResponse("INTERNAL_ERROR", 500)),
+    );
+    const user = userEvent.setup();
+    const current = await openPage(`${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`, [
+      "annotator",
+    ]);
+    expect(await screen.findByText("標記清單載入失敗")).toBeVisible();
+
+    const link = within(mainNav()).getByRole("link", { name: "標記作業" });
+    expect(link).toHaveAttribute("href", ANNOTATION_LINK);
+    await user.click(link);
+
+    expect(await screen.findByRole("region", { name: "可挑的任務" })).toBeVisible();
+    expect(current.state.location.search).toBe("?entry=nav");
+  });
+
+  it("(5) 任務代碼不存在: the click goes to the picker with the entry mark only", async () => {
+    server.use(
+      taskHandler(() => notFound()),
+      itemsHandler(() => notFound()),
+    );
+    const user = userEvent.setup();
+    const current = await openPage(`${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`, [
+      "annotator",
+    ]);
+    await screen.findByRole("heading", { name: "找不到這個任務" });
+
+    const link = within(mainNav()).getByRole("link", { name: "標記作業" });
+    expect(link).toHaveAttribute("href", ANNOTATION_LINK);
+    await user.click(link);
+
+    expect(await screen.findByRole("region", { name: "可挑的任務" })).toBeVisible();
+    expect(current.state.location.search).toBe("?entry=nav");
+  });
+
+  it("while the task is read, the link carries the entry mark only", async () => {
+    server.use(
+      taskHandler(() => new Promise<Response>(() => undefined)),
+      itemsHandler(() => new Promise<Response>(() => undefined)),
+    );
+    await openPage(`${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`, ["annotator"]);
+
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toHaveAttribute(
+      "href",
+      ANNOTATION_LINK,
+    );
+  });
+});
+
+describe("標記清單取網址上的作用角色 (task-role-summary)", () => {
+  it("標記清單取網址上的作用角色: a project leader who is also an annotator reads 標記員 and 標記作業; a reviewer reads 審核員 and 審核作業", async () => {
+    server.use(taskDataHandler(taskData()), itemsPageHandler({ items: [itemData()] }));
+    await openPage(`${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`, [
+      "project_leader",
+      "annotator",
+    ]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("role-indicator")).toHaveTextContent("標記員");
+    });
+    expect(screen.getByTestId("role-indicator")).not.toHaveTextContent("專案負責人");
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toBeVisible();
+  });
+
+  it("標記清單看不到任務時沒有目前任務: the picker, no task and not found all read 一般使用者", async () => {
+    server.use(
+      taskHandler(() => notFound()),
+      itemsHandler(() => notFound()),
+    );
+    const current = await openPage(`${LIST}?entry=nav`, ["annotator"]);
+    await screen.findByRole("region", { name: "可挑的任務" });
+    expect(screen.getByTestId("role-indicator")).toHaveTextContent("一般使用者");
+
+    await act(() => current.navigate(LIST));
+    await screen.findByRole("heading", { name: "尚未選擇任務" });
+    expect(screen.getByTestId("role-indicator")).toHaveTextContent("一般使用者");
+
+    await act(() => current.navigate(`${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`));
+    await screen.findByRole("heading", { name: "找不到這個任務" });
+    expect(screen.getByTestId("role-indicator")).toHaveTextContent("一般使用者");
+  });
+
+  it("leaving the annotation list clears the role", async () => {
+    server.use(taskDataHandler(taskData()), itemsPageHandler({ items: [itemData()] }));
+    const user = userEvent.setup();
+    await openPage(`${LIST}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`, ["annotator"]);
+    await waitFor(() => {
+      expect(screen.getByTestId("role-indicator")).toHaveTextContent("標記員");
+    });
+
+    await user.click(within(mainNav()).getByRole("link", { name: "儀表板" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("role-indicator")).toHaveTextContent("一般使用者");
+    });
+  });
+});
+
+describe("標記工作區的側欄 (annotation-workspace-open 7.6)", () => {
+  /** The person's role as the user area shows it. */
+  const roleLabel = () => screen.getByTestId("role-indicator");
+
+  it("標記工作區取網址上的作用角色: the annotator, though he leads the task, too; nobody once it is lost", async () => {
+    const backend = workspaceBackend(3);
+    server.use(...backend.handlers);
+    await openPage(workspaceUrl(1), ["project_leader", "annotator"]);
+    await screen.findByText("CANARY-題目 1");
+
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("標記員");
+    });
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.queryByText("專案負責人")).toBeNull();
+
+    backend.access = "notFound";
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await screen.findByText("找不到這個任務");
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("一般使用者");
+    });
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toHaveAttribute(
+      "href",
+      ANNOTATION_LINK,
+    );
+  });
+
+  it("從工作區點標記作業回到清單: the link is the task's list, without the item, and follows it", async () => {
+    const backend = workspaceBackend(3);
+    server.use(
+      ...backend.handlers,
+      taskDataHandler(taskData()),
+      itemsPageHandler({ items: [itemData()] }),
+    );
+    const current = await openPage(workspaceUrl(2, "&annotator_id=u1&status=pending&page=2"), [
+      "annotator",
+    ]);
+    await screen.findByText("CANARY-題目 2");
+    const back = `/annotation/annotation-list?task_id=${TASK_ID}&role=annotator&run_type=dry_run&annotator_id=u1&status=pending&page=2`;
+    const link = within(mainNav()).getByRole("link", { name: "標記作業" });
+    await waitFor(() => {
+      expect(link).toHaveAttribute("href", back);
+    });
+
+    await userEvent.click(link);
+
+    await waitFor(() => {
+      expect(current.state.location.pathname).toBe("/annotation/annotation-list");
+    });
+    expect(visited).toContain(back);
+  });
+
+  it("has no task role any more after leaving for the dashboard, nor on the denied screen", async () => {
+    const backend = workspaceBackend(3);
+    server.use(...backend.handlers);
+    const current = await openPage(workspaceUrl(1), ["annotator"]);
+    await screen.findByText("CANARY-題目 1");
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("標記員");
+    });
+    await act(() => current.navigate(DASHBOARD));
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("一般使用者");
+    });
+
+    backend.access = "denied";
+    await act(() => current.navigate(workspaceUrl(1)));
+    await screen.findByText("無法開啟標記工作區");
+    expect(roleLabel()).toHaveTextContent("一般使用者");
   });
 });

@@ -18,8 +18,8 @@ import {
   slotLabel,
   type TextSlot,
   type Triple,
-} from "./relation-triples";
-import { TripleEnd } from "./triple-end";
+} from "@/components/answer-controls/relation-triples";
+import { TripleEnd } from "@/components/answer-controls/triple-end";
 
 const SLOTS = ["e1", "rel", "e2"] as const;
 type SlotName = (typeof SLOTS)[number];
@@ -34,7 +34,7 @@ function useRelationBuilder(
   resolve: ResolveEntity,
   refusal: string,
 ) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [triples, setTriples] = useState<Triple[]>([...initial]);
   const [error, setError] = useState<{ message: string; at: TextSlot | null } | null>(null);
@@ -50,7 +50,7 @@ function useRelationBuilder(
     filled,
     fill: (slot: SlotName) => {
       if (selection === null) {
-        setError({ message: t("labelConfig.preview.selectFirst"), at: selection });
+        setError({ message: t("selectFirst"), at: selection });
         return;
       }
       const value = slot === "rel" ? selection : resolve(selection);
@@ -97,18 +97,18 @@ interface TripleRowProps {
 
 /** The 「類型」 menu of a triple: exactly the current semantic types (S102). */
 function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete" | "itemNames">) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button type="button" variant="primary-outline" size="2xs">
-          {t("labelConfig.preview.typeButton")}
+          {t("typeButton")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         className="flex w-48 flex-col gap-1 p-(--space-xs)"
-        aria-label={t("labelConfig.preview.typeButton")}
+        aria-label={t("typeButton")}
       >
         {types.map((type) => (
           <button
@@ -130,7 +130,7 @@ function TypeMenu({ triple, types, onType }: Omit<TripleRowProps, "onDelete" | "
 }
 
 function TripleRow({ triple, types, itemNames, onType, onDelete }: TripleRowProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   return (
     <li
       data-testid="relation-triple-row"
@@ -145,13 +145,13 @@ function TripleRow({ triple, types, itemNames, onType, onDelete }: TripleRowProp
       <TripleEnd value={placed(triple.e2)} itemNames={itemNames} />
       {types.length > 0 && triple.type !== null ? (
         <span className="ml-(--space-xs) rounded-(--radius-sm) border border-success-border bg-success-bg px-1.75 py-px leading-(--leading-body-zh) font-bold text-success">
-          {t("labelConfig.preview.typeBadge", { type: triple.type })}
+          {t("typeBadge", { type: triple.type })}
         </span>
       ) : null}
       <span className="ml-auto flex items-center gap-2.5">
         {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
         <Button type="button" variant="error-outline" size="2xs" onClick={onDelete}>
-          {t("labelConfig.preview.delete")}
+          {t("delete")}
         </Button>
       </span>
     </li>
@@ -168,7 +168,7 @@ interface RelationStepsProps {
 
 /** The three slots, the current selection and the step buttons. */
 function RelationSteps({ builder, itemNames }: RelationStepsProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   const label = (slot: TextSlot | null, none: string) =>
     slot === null ? none : slotLabel(slot, itemNames);
   return (
@@ -186,14 +186,14 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
               builder.next === slot ? "border-ring" : "border-border",
             )}
           >
-            {t(`labelConfig.preview.slot${SLOT_KEY[slot]}`, {
-              value: label(builder.draft[slot], t("labelConfig.preview.empty")),
+            {t(`slot${SLOT_KEY[slot]}`, {
+              value: label(builder.draft[slot], t("empty")),
             })}
           </span>
         ))}
         <span className="ml-auto min-w-0 [overflow-wrap:anywhere] text-muted-foreground">
-          {t("labelConfig.preview.selection", {
-            value: label(builder.selection, t("labelConfig.preview.none")),
+          {t("selection", {
+            value: label(builder.selection, t("none")),
           })}
         </span>
       </div>
@@ -209,7 +209,7 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
               builder.fill(slot);
             }}
           >
-            {t(`labelConfig.preview.step${SLOT_KEY[slot]}`)}
+            {t(`step${SLOT_KEY[slot]}`)}
           </Button>
         ))}
         <Button
@@ -219,7 +219,7 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
           disabled={builder.filled === null}
           onClick={builder.undo}
         >
-          {t("labelConfig.preview.undo")}
+          {t("undo")}
         </Button>
         <Button
           type="button"
@@ -228,7 +228,7 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
           disabled={builder.next !== null}
           onClick={builder.add}
         >
-          {t("labelConfig.preview.add")}
+          {t("add")}
         </Button>
       </div>
     </>
@@ -269,16 +269,16 @@ export function RelationBuilder({
   resolve,
   refusal,
 }: RelationBuilderProps) {
-  const { t } = useTranslation("taskNew");
+  const { t } = useTranslation("answerControls");
   const builder = useRelationBuilder(initialTriples, selection, resolve, refusal);
   return (
     <div className="flex flex-col gap-(--space-sm)">
       <div className="flex flex-col gap-1.5">
         <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-          {t("labelConfig.preview.relationType")}
+          {t("relationType")}
         </h5>
         <p className="text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
-          {t("labelConfig.preview.relationHelp")}
+          {t("relationHelp")}
         </p>
       </div>
       <RelationSteps builder={builder} itemNames={itemNames} />
@@ -288,11 +288,11 @@ export function RelationBuilder({
         </p>
       )}
       <h5 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
-        {t("labelConfig.preview.triples", { name })}
+        {t("triples", { name })}
       </h5>
       {builder.triples.length === 0 ? (
         <p className="p-(--space-sm) text-(length:--text-meta) leading-(--leading-body-zh) text-muted-foreground">
-          {t("labelConfig.preview.noTriples")}
+          {t("noTriples")}
         </p>
       ) : (
         <ul className="flex flex-col gap-1.5">

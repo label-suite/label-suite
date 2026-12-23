@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Accordion } from "@/components/ui/accordion";
 
 import type { ChosenOutputType } from "../step-two-state";
-import type { FieldProblem } from "./field-a11y";
+import type { PanelProblems } from "./field-a11y";
 import { ItemPairNamesCard, type ItemPairNamesCardProps } from "./item-pair-names-card";
 import { TaxonomyRowWrapContext } from "./taxonomy-row-layout";
 import { OutputTypePanel } from "./output-type-panel";
@@ -15,8 +15,8 @@ export interface LabelSettingsPanelProps {
   chosen: readonly ChosenOutputType[];
   /** Sets one key of one output type's settings. */
   onChange: (outputType: string, key: string, value: unknown) => void;
-  /** Where the blocker points. */
-  blocker: FieldProblem;
+  /** The settings' problems: each is told under its field, the first also in the footer. */
+  problems: PanelProblems;
   /** The blocker line, below the panels. */
   footer: ReactNode;
   /**
@@ -49,7 +49,7 @@ function dependencyOf(type: ChosenOutputType, chosen: readonly ChosenOutputType[
 export function LabelSettingsPanel({
   chosen,
   onChange,
-  blocker,
+  problems,
   footer,
   itemNames = null,
   wrapTreeRows = false,
@@ -80,7 +80,7 @@ export function LabelSettingsPanel({
                 onChange={(key, value) => {
                   onChange(type.key, key, value);
                 }}
-                blocker={blocker}
+                problems={problems}
               />
             ))}
           </Accordion>

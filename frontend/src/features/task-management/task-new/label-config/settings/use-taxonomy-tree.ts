@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { LabelTreeField } from "@/api/generated/label-suite.schemas";
 
-import { paletteColor } from "../entity-palette";
+import { paletteColor } from "@/components/answer-controls/entity-palette";
 import {
   countNodes,
   newLeaf,

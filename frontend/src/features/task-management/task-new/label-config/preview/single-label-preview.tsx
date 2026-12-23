@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { paintColor } from "../entity-palette";
-import { AnswerChip } from "./answer-chip";
+import { paintColor } from "@/components/answer-controls/entity-palette";
+import { AnswerChip } from "@/components/answer-controls/answer-chip";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { prefilledText } from "./prefill-values";
 import { labelOptions } from "./preview-source";

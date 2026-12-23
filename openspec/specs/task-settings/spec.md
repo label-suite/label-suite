@@ -8,14 +8,14 @@
 
 ### Requirement: 讀取任務設定只回存著的設定值與版本
 
-`GET /api/v1/tasks/{taskId}/task-settings-detail` 成功時 SHALL 回 `200`，`data` 恰有 `name`、`categories`、`inputType`、`outputTypes`、`fieldRoles`、`listTitle`、`threadFields`、`config`、`configFileName`、`createdBy`、`createdAt`、`updatedAt`、`revision`、`guideline`、`sampling`、`review`、`resetSettings`、`totalItemCount`；專案負責人與審核員拿到相同的欄位集合。`totalItemCount` 是綁定的資料集版本的總筆數，沒有資料集時是 `null`。`guideline` 恰有 `versionNo`、`forceGuideline`、`annotator`、`reviewer`，兩組各有 `text` 與 `attachments`（每項恰有 `index`、`fileName`、`mediaType`、`byteSize`）；`sampling` 恰有 `samplingValue`、`latestRoundItemCount`（最新回合實際抽出的筆數；任務是草稿或沒有回合時是 `null`）、`minAnnotators`、`isolationEnabled`、`isolationLastChange`（從沒變動過是 `null`，否則恰有 `changedAt`、`changedBy`（`name`、`deletedCode`）、`before`、`after`）、`agreementThresholds`（任務的每個輸出類型恰一項，順序同 `outputTypes`，每項恰有 `outputType`、`targetThreshold`、`effectiveThreshold`、`wasReset`）；`review` 恰有 `reviewerCount` 與 `arbiterCount`（只算啟用中）；`resetSettings` 是被基本資料的影響確認重設、還沒再存過那一區的設定鍵，只表示每回合抽樣筆數；目標門檻各自以 `wasReset` 表示。回應帶 `Cache-Control: private, no-store`，MUST NOT 帶建立時宣告的筆數、測試集或受保護欄位的筆數、資料列來源、成員名單、名冊人選的姓名、Email、設定版本號或任何識別碼。
+`GET /api/v1/tasks/{taskId}/task-settings-detail` 成功時 SHALL 回 `200`，`data` 恰有 `name`、`categories`、`inputType`、`outputTypes`、`fieldRoles`、`fieldOrder`、`listTitle`、`threadFields`、`config`、`configFileName`、`createdBy`、`createdAt`、`updatedAt`、`revision`、`guideline`、`sampling`、`review`、`resetSettings`、`totalItemCount`；專案負責人與審核員拿到相同的欄位集合。`totalItemCount` 是綁定的資料集版本的總筆數，沒有資料集時是 `null`。`fieldOrder` 是有用途的欄位名稱，和 `fieldRoles` 的鍵恰好相同，順序 SHALL 照綁定版本第一個有紀錄的檔案的欄位表；沒有存過順序的舊設定不保證順序。五個儲存端點的回應相同。`guideline` 恰有 `versionNo`、`forceGuideline`、`annotator`、`reviewer`，兩組各有 `text` 與 `attachments`（每項恰有 `index`、`fileName`、`mediaType`、`byteSize`）；`sampling` 恰有 `samplingValue`、`latestRoundItemCount`（最新回合實際抽出的筆數；任務是草稿或沒有回合時是 `null`）、`minAnnotators`、`isolationEnabled`、`isolationLastChange`（從沒變動過是 `null`，否則恰有 `changedAt`、`changedBy`（`name`、`deletedCode`）、`before`、`after`）、`agreementThresholds`（任務的每個輸出類型恰一項，順序同 `outputTypes`，每項恰有 `outputType`、`targetThreshold`、`effectiveThreshold`、`wasReset`）；`review` 恰有 `reviewerCount` 與 `arbiterCount`（只算啟用中）；`resetSettings` 是被基本資料的影響確認重設、還沒再存過那一區的設定鍵，只表示每回合抽樣筆數；目標門檻各自以 `wasReset` 表示。回應帶 `Cache-Control: private, no-store`，MUST NOT 帶建立時宣告的筆數、測試集或受保護欄位的筆數、資料列來源、成員名單、名冊人選的姓名、Email、設定版本號或任何識別碼。
 
-來源：規格 03-03 §基本資料 第 1、2 條、§標記設定 第 1 條、§標記說明 第 1–3 條、§抽樣設定 第 1–5 條、§審核設定 第 1–3 條、§資料隔離 第 9–12 條、§資料欄位、§誰進得來 第 5 條、Q9；Scenario 03-03-S53、S85、S93、S104、S116、S121、S136；api-contract §getTaskSettingsDetail；clarification Q2、Q5（task-settings-edit）、task-members-settings clarification Q2、Q3、Q8；規格 03-03 §抽樣設定 第 2、4、10、11 條、§資料欄位「目標一致性門檻」；Scenario 03-03-S123；#1146 裁定。
+來源：規格 03-03 §基本資料 第 1、2 條、§標記設定 第 1 條、§標記說明 第 1–3 條、§抽樣設定 第 1–5 條、§審核設定 第 1–3 條、§資料隔離 第 9–12 條、§資料欄位、§誰進得來 第 5 條、Q9；Scenario 03-03-S53、S85、S93、S104、S116、S121、S136；api-contract §getTaskSettingsDetail；clarification Q2、Q5（task-settings-edit）、task-members-settings clarification Q2、Q3、Q8；規格 03-03 §抽樣設定 第 2、4、10、11 條、§資料欄位「目標一致性門檻」；Scenario 03-03-S123；#1146 裁定；api-contract §getTaskSettingsDetail、clarification Q8（#1200）。
 
 #### Scenario: 專案負責人與審核員讀到相同的欄位集合
 
 - **WHEN** 同一個草稿任務的專案負責人與審核員各讀一次任務設定
-- **THEN** 兩者都是 `200`，`data` 的鍵恰為 `name`、`categories`、`inputType`、`outputTypes`、`fieldRoles`、`listTitle`、`threadFields`、`config`、`configFileName`、`createdBy`、`createdAt`、`updatedAt`、`revision`、`guideline`、`sampling`、`review`、`resetSettings`、`totalItemCount`，回應標頭帶 `Cache-Control: private, no-store`
+- **THEN** 兩者都是 `200`，`data` 的鍵恰為 `name`、`categories`、`inputType`、`outputTypes`、`fieldRoles`、`fieldOrder`、`listTitle`、`threadFields`、`config`、`configFileName`、`createdBy`、`createdAt`、`updatedAt`、`revision`、`guideline`、`sampling`、`review`、`resetSettings`、`totalItemCount`，回應標頭帶 `Cache-Control: private, no-store`
 - **AND** 兩份 `data` 在任何一層都沒有 `datasetRecordCount`、`rowSource`、`members`、`email` 或以 `Id` 結尾的鍵
 
 #### Scenario: 沒上傳過設定檔時檔名是空值
@@ -62,6 +62,21 @@
 
 - **WHEN** 任務的資料集三種受保護各一欄，欄位名稱都帶記號，審核員讀取設定
 - **THEN** `fieldRoles`、`listTitle`、`threadFields` 與回應的其他地方都找不到記號
+
+#### Scenario: 欄位的順序照來源檔
+
+- **WHEN** 項目對任務的來源檔欄位依序是 `"2"`、`"1"`、`note`，前兩欄是輸入、`note` 沒有用途，專案負責人與審核員各讀一次；另一個任務的輸入依序是 `hypothesis`、`text`
+- **THEN** 前兩次的 `fieldOrder` 都是 `["2", "1"]`，沒有 `note`；另一個任務是 `["hypothesis", "text"]`；兩種資料庫的結果相同
+
+#### Scenario: 儲存後順序仍照資料集
+
+- **WHEN** 承上第一個任務，專案負責人依序：以相反的鍵順序送出用途並儲存基本資料；儲存標記設定；追加一個欄位順序相反的檔案；把全部檔案換成欄位依序是 `"1"`、`"2"`、`note` 的檔案
+- **THEN** 前三次之後 `fieldOrder` 都是 `["2", "1"]`，最後是 `["1", "2"]`
+
+#### Scenario: 沒有存過順序的舊設定
+
+- **WHEN** 有資料集的任務，設定是本單之前存的、沒有記下順序，專案負責人讀取設定，再儲存一次基本資料
+- **THEN** 儲存前 `fieldOrder` 的名稱和 `fieldRoles` 的鍵相同、不保證順序；儲存後照來源檔的順序
 
 ### Requirement: 讀取設定選項看檢視任務詳情那一格
 
@@ -175,56 +190,15 @@
 - **THEN** 四次都回 `403 PERMISSION_DENIED`、`data` 為 `null`，本文找不到 `0.4321`、`agreementThresholds`、`targetThreshold` 或 `effectiveThreshold`
 - **AND** 任務的目標門檻沒有改變
 
-### Requirement: 儲存基本資料整個區塊一次寫入並依新選擇調整標記設定
-
-`PUT /api/v1/tasks/{taskId}/task-basic-info` SHALL 一次寫入名稱、三組選擇、欄位用途與對話串對應，回 `200` 與儲存後的設定及新的 `revision`。三組選擇改變時，仍選著的輸出類型保留原設定、取消的移除、新加的用預設設定，輸入類型改變時項目對名稱重設；欄位用途只能在已存的欄位之間改。MUST NOT 推導或儲存單一的任務類型。
-
-來源：規格 03-03 §調整任務設定 第 19、21、24 條、§基本資料 第 8、9、11 條、§標記設定 第 29 條、Q67、Q69；Scenario 03-03-S100、S155；api-contract §updateTaskBasicInfo；clarification Q1、Q3、Q11、Q13。
-
-#### Scenario: 取消提議後存成「沒有」
-
-- **WHEN** 專案負責人對存著對話串對應的草稿任務儲存基本資料，`threadFields` 為 `null`、其餘不變
-- **THEN** 回 `200`，`data.threadFields` 是 `null`，再讀一次任務設定也是 `null`
-
-#### Scenario: 改輸出類型後結果與匯出讀目前的選擇
-
-- **WHEN** 專案負責人把輸出類型從 `[A]` 改成 `[A, B]` 並確認重設後儲存
-- **THEN** 回應與再讀一次的 `data.outputTypes` 都是 `[A, B]`，`config.outputs` 依序是 A 原本存著的設定與 B 的預設設定，回應裡沒有 `taskType` 或其他單一任務類型的欄位
-
-#### Scenario: 取消的輸出類型設定被移除
-
-- **WHEN** 專案負責人把輸出類型從 `[A, B]` 改成 `[B]` 並確認重設後儲存
-- **THEN** `data.config.outputs` 只有 B 的設定，而且和儲存前存著的 B 設定相同
-
-#### Scenario: 欄位用途只能在已存的欄位之間改
-
-- **WHEN** 專案負責人儲存基本資料，`fieldRoles` 多了一個已存的欄位用途裡沒有的欄位名稱
-- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有一項 `field` 為 `fieldRoles`、`code` 為 `not_a_column`，什麼都沒寫入
-
-#### Scenario: 清單標題那一欄不能改成輸出
-
-- **WHEN** 任務的清單標題使用欄位 `title`，專案負責人儲存基本資料時把 `title` 的用途改成 `output`
-- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有一項 `field` 為 `fieldRoles`、`code` 為 `list_title_column`
-
-#### Scenario: 輸入欄位數不合輸入類型
-
-- **WHEN** 專案負責人把輸入類型改成需要兩個輸入欄位的類型，但 `fieldRoles` 只有一個 `input`
-- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有一項 `code` 為 `input_count_mismatch`
-
-#### Scenario: 完全沒有改變的儲存不更新最近更新時間
-
-- **WHEN** 專案負責人把讀到的基本資料原樣送回儲存
-- **THEN** 回 `200`，`data.updatedAt` 與 `data.revision` 都和儲存前相同
-
 ### Requirement: 改了三組選擇的儲存要先試算並確認重設
 
-`POST /api/v1/tasks/{taskId}/task-basic-info-impacts` SHALL 只試算不寫入，回 `resets`：三組選擇任一改變時列出每回合抽樣筆數的目前值與儲存後的值（宣告總筆數乘新大分類中最高的試標比例，四捨五入，夾在 1 與總筆數減 1 之間），和目前相同時不列，後面接著會變的目標門檻；只改名稱、欄位用途或對話串時為空。儲存時有重設項而沒有確認，MUST 回 `409 TASK_SETTINGS_RESET_UNCONFIRMED` 且不寫入。
+`POST /api/v1/tasks/{taskId}/task-basic-info-impacts` SHALL 只試算不寫入，回 `resets`：三組選擇任一改變時列出每回合抽樣筆數的目前值與儲存後的值（資料集的總筆數乘新大分類中最高的試標比例，四捨五入，夾在 1 與總筆數減 1 之間），和目前相同時不列，後面接著會變的目標門檻；只改名稱、欄位用途或對話串時為空。儲存時有重設項而沒有確認，MUST 回 `409 TASK_SETTINGS_RESET_UNCONFIRMED` 且不寫入。
 
 來源：規格 03-03 §調整任務設定 第 20 條與註、Q20、Q65；Scenario 03-03-S92；api-contract §createTaskBasicInfoImpact、§updateTaskBasicInfo；clarification Q4。
 
 #### Scenario: 改任務類型後試算列出要重設的抽樣筆數
 
-- **WHEN** 任務宣告的總筆數是 100、抽樣筆數是 30，專案負責人以新的大分類（最高試標比例 0.18）試算
+- **WHEN** 資料集的總筆數是 100、抽樣筆數是 30，專案負責人以新的大分類（最高試標比例 0.18）試算
 - **THEN** 回 `200`，`data.resets` 是 `[{ "setting": "samplingValue", "current": 30, "after": 18 }]`，任務的 `revision` 沒有改變
 
 #### Scenario: 只改名稱時沒有重設項
@@ -234,10 +208,10 @@
 
 #### Scenario: 換算結果夾在可存的範圍內
 
-- **WHEN** 任務宣告的總筆數是 3、抽樣筆數是 2，專案負責人以最高試標比例 0.18 的大分類試算（3 × 0.18 = 0.54，四捨五入為 1，落在可存的 1 到 2 之間）
+- **WHEN** 資料集的總筆數是 3、抽樣筆數是 2，專案負責人以最高試標比例 0.18 的大分類試算（3 × 0.18 = 0.54，四捨五入為 1，落在可存的 1 到 2 之間）
 - **THEN** `data.resets` 是 `[{ "setting": "samplingValue", "current": 2, "after": 1 }]`
 
-- **WHEN** 任務宣告的總筆數是 2、抽樣筆數是 1，專案負責人以最高試標比例 0.18 的大分類試算（2 × 0.18 = 0.36，四捨五入為 0，夾回可存的下限 1，與現值相同）
+- **WHEN** 資料集的總筆數是 2、抽樣筆數是 1，專案負責人以最高試標比例 0.18 的大分類試算（2 × 0.18 = 0.36，四捨五入為 0，夾回可存的下限 1，與現值相同）
 - **THEN** `data.resets` 是空陣列
 
 #### Scenario: 沒有確認重設就儲存被拒
@@ -368,7 +342,9 @@
 
 按「編輯」只讓那個區塊進編輯，標題列換成「取消」「儲存」。有未儲存變更而切區塊、切分頁、按「取消」、點麵包屑或關這個工作頁籤時，SHALL 先以頁內對話框「放棄未儲存的變更？」詢問；繼續編輯或 `Esc` 留在原處、網址不變、焦點回到「取消」；放棄變更才照原動作走。重新整理由瀏覽器問；點側欄或切到別的工作頁籤不問，切回時內容還在。
 
-來源：規格 03-03 §設定分頁的區塊導覽與編輯 第 11–18 條、Q63、Q64、§卡控機制「有未儲存的變更而要切區塊……」三列、§邊界情況「在編輯狀態停留很久之後才按取消」；Scenario 03-03-S87、S88、S89、S90。
+同一個瀏覽器的另一個分頁改用別的帳號登入時，SHALL 不先問就丟掉還沒儲存的編輯與選好的檔案，MUST NOT 以新帳號送出儲存；有東西被丟掉時通知一次，見規格 07-02 §切換頁籤與狀態還原 第 6 條。
+
+來源：規格 03-03 §設定分頁的區塊導覽與編輯 第 11–18、26 條、Q63、Q64、§卡控機制「有未儲存的變更而要切區塊……」三列、§邊界情況「在編輯狀態停留很久之後才按取消」；Scenario 03-03-S87、S88、S89、S90、S448；design D17。
 
 #### Scenario: 有未儲存變更時切區塊會先問
 
@@ -425,6 +401,16 @@
 
 - **WHEN** 專案負責人在「基本資料」編輯狀態沒改任何東西，切到「標記設定」
 - **THEN** 「基本資料」已回到檢視狀態，「標記設定」是檢視狀態、「編輯」可用
+
+#### Scenario: 換了帳號就丟掉還沒儲存的設定
+
+- **WHEN** A 與 B 都是同一個草稿任務的專案負責人，A 在「基本資料」把任務名稱改成「新名稱」並換上一個檔案，另一個分頁改以 B 登入，A 原本的分頁按「儲存」
+- **THEN** 沒有送出儲存；回到檢視狀態，任務名稱與資料集是平台存著的，通知一次「已改用另一個帳號登入。上一個帳號還沒送出的內容已經清掉。」；再進編輯時沒有那個檔案
+
+#### Scenario: 換了帳號而沒有改過時不通知
+
+- **WHEN** 承上，但 A 停在檢視狀態、沒有改過，切到「抽樣設定」區塊
+- **THEN** 照常切換，沒有通知
 
 ### Requirement: 儲存的結果在區塊內呈現並以錯誤代碼選文字
 
@@ -506,14 +492,15 @@
 
 ### Requirement: 基本資料的檢視依序六列且必填有紅星
 
-基本資料的檢視 SHALL 依序顯示任務名稱、任務類型、資料集、建立者、建立時間、最近更新時間；任務類型寫「大分類：…；輸入類型：…；輸出類型：…」，名稱取自設定選項；資料集一列沒有檔名、值是 `—`；任務名稱、任務類型、資料集三列標籤旁有紅色 `*` 與讀螢幕文字「必填」。建立者帳號已刪除時寫「已刪除的使用者 #短碼」。
+基本資料的檢視 SHALL 依序顯示任務名稱、任務類型、資料集、建立者、建立時間、最近更新時間；任務類型寫「大分類：…；輸入類型：…；輸出類型：…」，名稱取自設定選項；資料集一列只寫合計筆數、沒有檔名，沒有資料集時是 `—`；任務名稱、任務類型、資料集三列標籤旁有紅色 `*` 與讀螢幕文字「必填」。建立者帳號已刪除時寫「已刪除的使用者 #短碼」。
 
-來源：規格 03-03 §基本資料 第 1–3 條、Q21、§資料欄位「資料集」；Scenario 03-03-S93、S94；clarification Q2、Q15。
+來源：規格 03-03 §基本資料 第 1–3 條、Q21、§資料欄位「資料集」；Scenario 03-03-S93、S94；clarification Q2、Q15；03-03-S93（#1200）。
 
 #### Scenario: 基本資料的檢視只顯示筆數
 
-- **WHEN** 專案負責人查看「基本資料」的檢視狀態
-- **THEN** 六列依序是任務名稱、任務類型、資料集、建立者、建立時間、最近更新時間；資料集那一列的值是 `—`，畫面上沒有任何檔名
+- **WHEN** 任務的資料集是三個檔案、共 1,698 筆，專案負責人與審核員各查看「基本資料」的檢視狀態
+- **THEN** 六列依序是任務名稱、任務類型、資料集、建立者、建立時間、最近更新時間；資料集那一列是合計筆數 1,698，畫面與收到的資料都沒有檔名
+- **AND** 沒有資料集的任務，那一列是 `—`
 
 #### Scenario: 必填星號在檢視狀態也要有
 
@@ -524,57 +511,6 @@
 
 - **WHEN** 任務選了一個大分類、一個輸入類型與兩個輸出類型，專案負責人查看「任務類型」那一列
 - **THEN** 值依序寫出大分類、輸入類型與兩個輸出類型的名稱，名稱和設定選項回的名稱相同
-
-### Requirement: 基本資料的編輯只改得到存著的欄位
-
-基本資料的編輯 SHALL 依序顯示任務名稱、資料集（值 `—` 與一句說明，沒有上傳區與檔案列）、欄位角色表（一列一個已存的欄位，只有欄名與角色選單）、任務類型三組；三組與欄位角色反映存著的值。存著對話串對應時出現對話串確認區，開關開著、對應以文字顯示；沒存過時不出現。按「儲存」才檢查，錯誤在欄位下方、焦點移到第一個錯誤。
-
-來源：規格 03-03 §基本資料 第 4、8–12 條、第 21 條、Q69；Scenario 03-03-S97、S98、S99、S100、S101；clarification Q1、Q5、Q16；ui-design W2–W4。
-
-#### Scenario: 進編輯時反映存著的任務類型
-
-- **WHEN** 任務已選了大分類、輸入類型與兩個輸出類型，專案負責人進入「基本資料」編輯狀態
-- **THEN** 三組選項都只選中存著的那一組，輸出類型兩個都選中
-
-#### Scenario: 資料集在編輯狀態不顯示檔案
-
-- **WHEN** 專案負責人進入「基本資料」編輯狀態
-- **THEN** 資料集的值是 `—`，下方寫「資料集的檔案清單、追加與移除要等資料集匯入開放後才能使用。」，沒有上傳區、檔案列或「移除」
-
-#### Scenario: 欄位角色表只列存著的欄位
-
-- **WHEN** 任務存著三個欄位的用途，專案負責人進入「基本資料」編輯狀態
-- **THEN** 欄位角色表恰有三列，每列只有欄名與角色選單，沒有任何資料值或型別徽章
-
-#### Scenario: 對話串任務帶出確認區
-
-- **WHEN** 任務已存著對話串欄位對應，專案負責人進入「基本資料」編輯狀態
-- **THEN** 出現對話串確認區，開關是開的，文字、發言者、發言編號的對應以文字顯示且和存著的一致
-
-#### Scenario: 非對話串任務不顯示確認區
-
-- **WHEN** 任務沒存過對話串欄位對應，專案負責人進入「基本資料」編輯狀態
-- **THEN** 不出現對話串確認區
-
-#### Scenario: 取消提議後再進編輯開關維持關閉
-
-- **WHEN** 專案負責人在對話串確認區關掉開關並儲存成功，再進入「基本資料」編輯狀態
-- **THEN** 不出現對話串確認區，畫面上沒有被預填的對話串對應
-
-#### Scenario: 取消編輯會還原對話串設定
-
-- **WHEN** 專案負責人關掉對話串開關後按「取消」並選「放棄變更」，再進編輯
-- **THEN** 回到檢視狀態；再進編輯時開關是開的、對應是存著的那一份
-
-#### Scenario: 名稱空白按儲存被擋
-
-- **WHEN** 專案負責人清空任務名稱後按「儲存」
-- **THEN** 沒有送出，名稱欄下方寫「請輸入任務名稱」，焦點在名稱欄；開始輸入後那一行消失
-
-#### Scenario: 清單標題那一欄的角色不能改成輸出
-
-- **WHEN** 任務的清單標題使用欄位 `title`，專案負責人把 `title` 的角色改成輸出後按「儲存」
-- **THEN** 沒有送出，欄位角色表下方有一行錯誤說明
 
 ### Requirement: 標記設定的檢視固定兩列加每個輸出類型一列
 
@@ -622,9 +558,9 @@
 - **WHEN** 某個輸出類型的設定開著「允許無法判定」，專案負責人查看它的摘要
 - **THEN** 摘要裡沒有「允許無法判定」或任何抽樣相關的欄位
 
-### Requirement: 標記設定的編輯與新增任務第二步同構且只有一個送出入口
+### Requirement: 標記設定的編輯與新增任務標記設定檔同構且只有一個送出入口
 
-標記設定的編輯 SHALL 與新增任務第二步同構：設定與預覽並排（寬度不超過 1100 時上下排），下方工具卡有每個已選輸出類型一顆範本鈕與一直都在的上傳入口、寫法切換、文字區與「套用」。文字區邊打邊檢查；「套用」只回填左邊設定、不送出；唯一的送出是標題列的「儲存」；文字區改過沒套用時「儲存」被擋、寫法切換被鎖住並有說明。項目對任務帶回存著的名稱。
+標記設定的編輯 SHALL 與新增任務「標記設定檔」同構：設定與預覽並排（寬度不超過 1100 時上下排），下方工具卡有每個已選輸出類型一顆範本鈕與一直都在的上傳入口、寫法切換、文字區與「套用」。文字區邊打邊檢查；「套用」只回填左邊設定、不送出；唯一的送出是標題列的「儲存」；文字區改過沒套用時「儲存」被擋、寫法切換被鎖住並有說明。項目對任務帶回存著的名稱。
 
 來源：規格 03-03 §標記設定 第 14、15、17–29 條、Q26、Q70、Q71；§卡控機制「設定檔文字區有改過但還沒按套用就按儲存」「設定檔文字區的內容有錯」「設定檔文字區的內容少了這個任務選的某個輸出類型」；Scenario 03-03-S108–S113、S147、S152、S153；clarification Q15。
 
@@ -683,25 +619,35 @@
 - **WHEN** 在寬度 768 進入「標記設定」編輯狀態
 - **THEN** 設定在上、預覽在下，工具卡在最下，頁面沒有橫向溢出
 
-### Requirement: 標記預覽只用範例文本且不取輸出欄位
+### Requirement: 標記預覽用第一筆真實資料且不取輸出欄位
 
-標記設定編輯的標記預覽 SHALL 使用平台預設的範例文本：序列標註、實體辨識與整合預覽是「台積電董事長魏哲家今天出席台北產業論壇」，通用輸入區塊與單獨的關係識別是「這是一段範例文本，請依目前設定完成標記。」，自由文字是「這是一段範例文字，用於預覽自由文字作答介面。」。輸入類型是項目對時，自由文字以外的這幾種 SHALL 畫兩塊，各放同一句，小標是兩個項目名稱。上方說明「資料集內容不在平台上，預覽使用範例文本。」；預覽 MUST NOT 出現任何用途是輸出的欄位名稱或資料值。
+標記設定編輯的標記預覽 SHALL 用資料集第一筆、用途是輸入的內容；背景只在輸出類型需要時另外呈現，MUST NOT 出現任何用途是輸出或受保護的欄位名稱或值。沒有資料集、沒有檢視權限或讀不到時 SHALL 用範例文本並說明原因：序列標註、實體辨識與整合預覽是「台積電董事長魏哲家今天出席台北產業論壇」，通用輸入區塊與單獨的關係識別是「這是一段範例文本，請依目前設定完成標記。」，自由文字是「這是一段範例文字，用於預覽自由文字作答介面。」。項目對的這幾種（自由文字以外）SHALL 畫兩塊，小標是兩個項目名稱。
 
-來源：規格 03-03 §標記設定 第 15、17 條、§卡控機制「標記預覽或清單標題摘要要取用用途是輸出的欄位」；Scenario 03-03-S115；`AGENTS.md` Hard Rule 6；clarification Q1、§移出本次的驗收標準 S115；規格 03-02 §項目對的位置怎麼記 第 7 條；clarification（pair-segment-positions）Q1、Q9。
+來源：規格 03-03 §標記設定 第 15、17 條、§卡控機制「標記預覽或清單標題摘要要取用用途是輸出的欄位」；Scenario 03-03-S115；`AGENTS.md` Hard Rule 6；clarification Q1、§移出本次的驗收標準 S115；規格 03-02 §項目對的位置怎麼記 第 7 條；clarification（pair-segment-positions）Q1、Q9；規格 03-03 §標記設定 第 16 條；規格 05-03 §誰讀得到什麼；03-03-S114、S115（#1200）。
 
 #### Scenario: 預覽不取 Output 欄位
 
-- **WHEN** 任務只選了單一標籤，欄位 `answer_gold` 用途是輸出，專案負責人進入「標記設定」編輯狀態查看標記預覽
-- **THEN** 預覽的原始文字是「這是一段範例文本，請依目前設定完成標記。」，預覽區找不到 `answer_gold`
+- **WHEN** `text` 是輸入、`channel` 是背景、`answer_gold` 是輸出，第一筆的三欄各有不同的字，專案負責人進入「標記設定」編輯狀態，任務分別選單一標籤與會顯示背景的自由文字
+- **THEN** 預覽的原始文字是第一筆的 `text`；背景只在自由文字時出現；畫面與收到的預覽資料都找不到 `answer_gold` 的值
+
+#### Scenario: 對話串的標記預覽一則一列
+
+- **WHEN** 對話串任務已存著文字、發言者與發言編號的對應，第一筆有三則發言，專案負責人進入「標記設定」編輯狀態
+- **THEN** 預覽有三列，每列有發言編號、發言者與文字，沒有 `[object Object]` 或原始 JSON
+
+#### Scenario: 沒有資料集時用範例文本
+
+- **WHEN** 分別是沒有資料集的草稿、專案負責人不能檢視資料集、讀取失敗
+- **THEN** 都用範例文本，依序寫「這個任務還沒有資料集，先用範例文本預覽。」「你沒有查看資料集的權限。」「讀不到資料集的第一筆，先用範例文本預覽。」加「重試」；標記設定都照常能改、能存
 
 #### Scenario: 序列標註的範例文本
 
-- **WHEN** 單一項目任務選了序列標註，專案負責人進入「標記設定」編輯狀態
+- **WHEN** 沒有資料集的單一項目任務選了序列標註，專案負責人進入「標記設定」編輯狀態
 - **THEN** 預覽的原文是「台積電董事長魏哲家今天出席台北產業論壇」，只有一塊，沒有小標
 
 #### Scenario: 項目對任務的預覽畫兩塊
 
-- **WHEN** 項目對任務存著的兩個名稱是「問句」與「答句」，選了實體辨識與關係識別，專案負責人進入「標記設定」編輯狀態
+- **WHEN** 沒有資料集的項目對任務存著的兩個名稱是「問句」與「答句」，選了實體辨識與關係識別，專案負責人進入「標記設定」編輯狀態
 - **THEN** 整合預覽有兩塊文字，都是「台積電董事長魏哲家今天出席台北產業論壇」，小標依序是「問句」與「答句」，沒有錯誤清單
 - **AND** 在第二塊圈「台積電」並點一個實體類型後，清單多一列，寫出「答句」與 `(0, 3)`
 
@@ -802,7 +748,7 @@
 
 #### Scenario: 標記說明存進任務
 
-- **WHEN** 建立者在新增任務第四步的標記員那一組填了「先讀完整句」並上傳 `guide.pdf`，審核員那一組空著，建立成功後到任務詳情的標記說明查看
+- **WHEN** 建立者在新增任務「標記說明」的標記員那一組填了「先讀完整句」並上傳 `guide.pdf`，審核員那一組空著，建立成功後到任務詳情的標記說明查看
 - **THEN** 「提供給標記員」的說明內容狀態是「說明與附件都有」、附件清單是 `guide.pdf`、摘要是「先讀完整句」；「提供給審核員」是「尚無說明」「無附件」「尚無說明內容」
 - **AND** 點 `guide.pdf` 下載到的檔案位元組與上傳的相同
 
@@ -896,7 +842,7 @@
 
 ### Requirement: 標記說明的編輯
 
-標記說明的編輯 SHALL 有兩組說明文字與附件（與新增任務第四步同樣的欄位、上限與被拒說明；「再建立任務」改成「再儲存」），附件列可以是已存的附件或這次加的檔案，都可移除；以及「開始標記前強制顯示」開關。任務在等待 IAA 確認時，開關 SHALL 停用，下方寫「只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。」並以 `aria-describedby` 綁到開關；四個內容欄位照常可改。儲存成功後通知「標記說明已更新」、回到檢視、焦點到「編輯」。
+標記說明的編輯 SHALL 有兩組說明文字與附件（與新增任務「標記說明」同樣的欄位、上限與被拒說明；「再建立任務」改成「再儲存」），附件列可以是已存的附件或這次加的檔案，都可移除；以及「開始標記前強制顯示」開關。任務在等待 IAA 確認時，開關 SHALL 停用，下方寫「只能在草稿狀態修改：標記開始之後再改，會改變已經在作答的人看到說明的前提。」並以 `aria-describedby` 綁到開關；四個內容欄位照常可改。儲存成功後通知「標記說明已更新」、回到檢視、焦點到「編輯」。
 
 來源：規格 03-03 §標記說明 第 5–12 條、§設定分頁的區塊導覽與編輯 第 21 條、§誰能編輯 第 11 條、Q28；Scenario 03-03-S117、S156、S157、S242；ui-design §元件樹 `GuidelineEditor`、§文案「標記說明」、E2；clarification Q11。
 
@@ -928,7 +874,7 @@
 #### Scenario: 被拒的附件不加入
 
 - **WHEN** 專案負責人選了一個 `.exe` 檔
-- **THEN** 那個檔不在附件列，上傳區下方一行說明與新增任務第四步同一句
+- **THEN** 那個檔不在附件列，上傳區下方一行說明與新增任務「標記說明」同一句
 
 ### Requirement: 抽樣設定的檢視
 
@@ -963,7 +909,7 @@
 
 #### Scenario: 抽樣設定在任務詳情看到同一份
 
-- **WHEN** 建立者在新增任務第三步把每回合抽樣筆數設成 7、關掉資料隔離，建立成功後到任務詳情的抽樣設定查看
+- **WHEN** 建立者在新增任務「啟動設定」把每回合抽樣筆數設成 7、關掉資料隔離，建立成功後到任務詳情的抽樣設定查看
 - **THEN** 每回合抽樣筆數是「每回合 7 筆」，資料隔離狀態是「未隔離」
 
 #### Scenario: 隔離異動顯示最後一筆
@@ -1469,3 +1415,131 @@
 
 - **WHEN** 同一個任務，專案負責人把 `turns` 改成不使用、另一欄改成輸入，仍送出原本的對話串對應
 - **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有 `threadFields.column` 的 `not_a_column`，沒有子欄位的錯誤，什麼都沒寫入
+
+### Requirement: 儲存基本資料一次寫入整個區塊並依新選擇調整標記設定
+
+`PUT /api/v1/tasks/{taskId}/task-basic-info` SHALL 在檔案沒有變動時，一次寫入名稱、三組選擇、欄位用途、清單標題與對話串對應，回 `200` 與儲存後的設定及新的 `revision`。三組選擇改變時，仍選著的輸出類型保留原設定、取消的移除、新加的用預設設定，輸入類型或輸入欄位改變時項目對名稱重設；用途可以給綁定版本裡每個檔案都可公開的任何欄位。沒有資料集時 SHALL 拒絕。MUST NOT 推導或儲存單一的任務類型。
+
+來源：規格 03-03 §調整任務設定 第 19、21、24 條、§基本資料 第 8、9、11 條、§標記設定 第 29 條、Q67、Q69；Scenario 03-03-S100、S155；api-contract §updateTaskBasicInfo；clarification Q1、Q3、Q11、Q13；規格 03-03 §基本資料 第 5、13 條；api-contract §updateTaskBasicInfo（#1200）。
+
+#### Scenario: 取消提議後存成「沒有」
+
+- **WHEN** 專案負責人對存著對話串對應的草稿任務儲存基本資料，`threadFields` 為 `null`、其餘不變
+- **THEN** 回 `200`，`data.threadFields` 是 `null`，再讀一次任務設定也是 `null`
+
+#### Scenario: 改輸出類型後結果與匯出讀目前的選擇
+
+- **WHEN** 專案負責人把輸出類型從 `[A]` 改成 `[A, B]` 並確認重設後儲存
+- **THEN** 回應與再讀一次的 `data.outputTypes` 都是 `[A, B]`，`config.outputs` 依序是 A 原本存著的設定與 B 的預設設定，回應裡沒有 `taskType` 或其他單一任務類型的欄位
+
+#### Scenario: 取消的輸出類型設定被移除
+
+- **WHEN** 專案負責人把輸出類型從 `[A, B]` 改成 `[B]` 並確認重設後儲存
+- **THEN** `data.config.outputs` 只有 B 的設定，而且和儲存前存著的 B 設定相同
+
+#### Scenario: 沒有用途的可公開欄位可以改回輸入
+
+- **WHEN** 已匯入的 `note` 可公開、沒有用途、全部有值，專案負責人把輸入由 `text` 改成 `note` 後儲存
+- **THEN** 回 `200`，`data.fieldRoles` 的 `note` 是 `input`、沒有 `text`；項目對任務改了輸入欄位時，`config.item_names` 是空字串
+
+#### Scenario: 新的輸入欄位有缺值
+
+- **WHEN** `note` 只在第 900 筆缺值，專案負責人把它改成輸入後儲存
+- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有 `fieldRoles.<i>` 與 `dataset.files.1.records.900` 的 `missing_value`；畫面寫出欄位、檔名與第 900 筆，什麼都沒寫入
+
+#### Scenario: 欄位不在可公開的範圍
+
+- **WHEN** 專案負責人儲存基本資料，`fieldRoles` 的 `input` 是檔案裡沒有的欄位
+- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有 `fieldRoles.<i>` 的 `not_a_column`，什麼都沒寫入
+
+#### Scenario: 清單標題和用途一起存
+
+- **WHEN** 清單標題是 `title`，專案負責人分別送出：把清單標題改成 `text`；`title` 改成輸出而清單標題仍是 `title`；清單標題是沒有用途的 `note`
+- **THEN** 第一次回 `200`，再讀一次是 `text`；第二、三次回 `400`，`errors` 的 `field` 都是 `listTitle`，`code` 依序是 `role_not_allowed`、`list_title_column`
+
+#### Scenario: 沒有更新的舊畫面送出
+
+- **WHEN** 請求沒有 `listTitle`
+- **THEN** 回 `422 VALIDATION_FAILED`，什麼都沒寫入
+
+#### Scenario: 輸入欄位數不合輸入類型
+
+- **WHEN** 專案負責人把輸入類型改成需要兩個輸入欄位的類型，但 `fieldRoles` 只有一個 `input`
+- **THEN** 回 `400 TASK_SETTINGS_INVALID`，`errors` 有一項 `code` 為 `input_count_mismatch`
+
+#### Scenario: 完全沒有改變的儲存不更新最近更新時間
+
+- **WHEN** 專案負責人把讀到的基本資料原樣送回儲存
+- **THEN** 回 `200`，`data.updatedAt` 與 `data.revision` 都和儲存前相同
+
+### Requirement: 儲存對話串對應時核對子欄位
+
+`PUT /api/v1/tasks/{taskId}/task-basic-info` 的對話串對應有改時，文字、發言者、發言編號與回覆對象 SHALL 和建立任務時一樣，至少在一則發言出現過；沒有的 MUST 拒絕整個儲存。
+
+來源：規格 03-02 §對話串欄位；規格 03-03 §基本資料；api-contract §updateTaskBasicInfo；#1200 工作項目「儲存對話串時，子欄位的名稱也要核對」。
+
+#### Scenario: 對話串的子欄位要真的有
+
+- **WHEN** 已匯入的 `turns` 每一則發言只有 `text` 與 `turn_id`，專案負責人把發言者改成沒有一則有的 `speaker` 後儲存；再改成沒有發言者後儲存
+- **THEN** 第一次回 `400 TASK_SETTINGS_INVALID`，`errors` 恰好一項 `threadFields.speaker` 的 `not_a_column`，什麼都沒寫入；第二次回 `200`
+
+### Requirement: 基本資料的編輯可以改檔案、欄位用途與清單標題
+
+基本資料的編輯 SHALL 依序顯示任務名稱、資料集（上傳區、每個檔案一列）、欄位預覽（資料列來源、清單標題、前 2 筆、用途、清單預覽、對話串）、新檔案的欄位分類、任務類型三組；一開始反映存著的值。資料看起來像對話或存著對應時出現對話串確認區，存成「沒有」時開關是關的。按「儲存」才檢查，錯誤在欄位下方、焦點移到第一個錯誤。
+
+來源：規格 03-03 §基本資料 第 4、8–12 條、第 21 條、Q69；Scenario 03-03-S97、S98、S99、S100、S101；clarification Q1、Q5、Q16；ui-design W2–W4；規格 03-03 §基本資料 第 6、7、13 條；03-03-S96、S99、S340（#1200）。
+
+#### Scenario: 進編輯時反映存著的任務類型
+
+- **WHEN** 任務已選了大分類、輸入類型與兩個輸出類型，專案負責人進入「基本資料」編輯狀態
+- **THEN** 三組選項都只選中存著的那一組，輸出類型兩個都選中
+
+#### Scenario: 已上傳的檔案一檔一列
+
+- **WHEN** 任務有兩個已匯入的檔案，專案負責人進入「基本資料」編輯狀態
+- **THEN** 上傳區在上，下面每個檔案各一列，有檔名、檔案大小、「已匯入」與移除，沒有預覽；讀取中是固定三列的骨架，讀取失敗時寫「讀不到已匯入的檔案。」與「重試」，其他欄位照常能改
+
+#### Scenario: 欄位預覽用真實資料
+
+- **WHEN** 已匯入的檔案有可公開的 `id`、`text`、`note` 與受保護的 `label`，專案負責人進入編輯狀態
+- **THEN** 欄位表有三欄、前 2 筆的內容、型別與用途，`note` 可以選用途；清單標題的「自動」預覽列出前 3 筆，和標記清單用同一套規則；畫面沒有 `label`，也沒有說少列了欄位
+
+#### Scenario: 自動清單標題不用受保護的 id
+
+- **WHEN** `id` 受保護，第 2 筆的輸入欄位沒有文字
+- **THEN** 清單預覽的第 2 筆寫列號，沒有說明原因
+
+#### Scenario: 對話串任務帶出確認區
+
+- **WHEN** 任務已存著對話串欄位對應，專案負責人進入「基本資料」編輯狀態
+- **THEN** 出現對話串確認區，開關是開的，文字、發言者、發言編號的選單選著存著的對應，可以改；沒有檢視資料集的權限時只以文字顯示
+
+#### Scenario: 非對話串任務不顯示確認區
+
+- **WHEN** 任務沒存過對話串欄位對應，已匯入的資料裡也偵測不到對話串，專案負責人進入「基本資料」編輯狀態
+- **THEN** 不出現對話串確認區
+
+#### Scenario: 存成沒有的對話串不會自動打開
+
+- **WHEN** 任務的對話串欄位對應存成「沒有」，而輸入欄位的前幾筆是發言清單，專案負責人進入「基本資料」編輯狀態
+- **THEN** 出現對話串確認區，開關是關的，沒有預填任何對應；自己打開後才偵測並預填
+
+#### Scenario: 取消提議後再進編輯開關維持關閉
+
+- **WHEN** 專案負責人在對話串確認區關掉開關並儲存成功，再進入「基本資料」編輯狀態
+- **THEN** 對話串開關是關的，畫面上沒有被預填的對話串對應
+
+#### Scenario: 取消編輯會還原對話串設定
+
+- **WHEN** 專案負責人關掉對話串開關後按「取消」並選「放棄變更」，再進編輯
+- **THEN** 回到檢視狀態；再進編輯時開關是開的、對應是存著的那一份
+
+#### Scenario: 名稱空白按儲存被擋
+
+- **WHEN** 專案負責人清空任務名稱後按「儲存」
+- **THEN** 沒有送出，名稱欄下方寫「請輸入任務名稱」，焦點在名稱欄；開始輸入後那一行消失
+
+#### Scenario: 清單標題那一欄改成輸出時退回自動
+
+- **WHEN** 任務的清單標題使用欄位 `title`，專案負責人把 `title` 的用途改成輸出
+- **THEN** 清單標題變成「自動（依資料形狀）」，寫「原本選定的欄位已不可用，清單標題已改回自動。」；按「取消」並放棄變更後，用途與清單標題都回到存著的

@@ -32,7 +32,8 @@ class DatasetImportBatch(Base):
     out, together with ``source_ref``, ``source_digest_salt``, the classification, the
     content digests and the review (Hard Rule 6). The JSON columns are ``json`` on
     PostgreSQL, not ``jsonb``: column names come from the source file, and ``jsonb`` refuses
-    ``U+0000`` and lone surrogates. A NOT NULL one refuses Python ``None``. Triggers refuse
+    ``U+0000`` and lone surrogates. A NOT NULL one refuses Python ``None``.
+    ``public_column_facts`` names public columns only and holds no value of them. Triggers refuse
     every change once the version is sealed, and a batch never moves to another version.
     """
 
@@ -126,6 +127,10 @@ class DatasetImportBatch(Base):
     missing_answer_rows: Mapped[list[int]] = mapped_column(
         JSON(none_as_null=True),
         comment="Row numbers of the first of those records; restricted, never listed.",
+    )
+    public_column_facts: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON(none_as_null=True),
+        comment="Shape and completeness of each public column; NULL when never counted.",
     )
     created_at: Mapped[datetime] = mapped_column(
         UtcDateTime, default=utc_now, comment="When the file was imported (UTC)."

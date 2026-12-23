@@ -17,7 +17,6 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.util import await_only
 
 from tests.conftest import make_test_database_settings
 from tests.support.browser import Browser
@@ -25,6 +24,7 @@ from tests.support.closing import Closer, add_running_task
 from tests.support.iaa import worker_app
 from tests.support.lifecycle import closure, send_closure
 from tests.support.mail import PublishSpy
+from tests.support.pause import Pause
 from tests.support.publications import (
     FIRST_ROUND,
     ReadyTask,
@@ -54,30 +54,6 @@ BEFORE = {
     "rounds": "task_trial_iaa_result",
 }
 """What only the statement of each read holds: the current cycle, the work left, every round."""
-
-
-class Pause:
-    """Stops the first statement that holds ``text``, before the driver gets it.
-
-    The statement event runs where the driver's own calls are awaited, so it can wait
-    without stopping the event loop: everything else goes on, on other connections.
-    """
-
-    def __init__(self, engine: Engine, text: str) -> None:
-        self.reached, self.go_on = asyncio.Event(), asyncio.Event()
-        self._engine, self._text = engine, text
-
-    def _before(self, _conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
-        if self._text in " ".join(statement.split()) and not self.reached.is_set():
-            self.reached.set()
-            await_only(self.go_on.wait())
-
-    def __enter__(self) -> "Pause":
-        event.listen(self._engine, "before_cursor_execute", self._before)
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        event.remove(self._engine, "before_cursor_execute", self._before)
 
 
 @contextmanager

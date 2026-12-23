@@ -10,10 +10,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單選標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -120,10 +120,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單選標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -235,10 +235,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單選標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單選標籤（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "click": "[data-testid=bypass-toggle]"
@@ -291,10 +291,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('多選階層標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多選階層標籤（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -363,10 +363,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('多選階層標籤') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多選階層標籤（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "click": "[data-testid=taxonomy-selector-trigger]"
@@ -403,10 +403,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('單一維度評分') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 單一維度評分（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -445,10 +445,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('多維度評分') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 多維度評分（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -503,10 +503,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('序列標註') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 序列標註（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -625,10 +625,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('序列標註') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 序列標註（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           },
           {
             "dblclick": "[data-testid=sequence-span] >> nth=0"
@@ -663,10 +663,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('實體辨識') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 實體辨識（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -694,10 +694,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('關係識別') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 關係識別（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -840,10 +840,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('實體辨識與關係識別') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 實體辨識與關係識別（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -871,10 +871,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('自由文本') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 自由文本（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -937,10 +937,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator]:has-text('配對') >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 配對（標記員）/]"
           },
           {
-            "click": "[data-testid=annotation-row-edit] >> nth=0"
+            "click": "role=link[name=/^編輯 /] >> nth=0"
           }
         ],
         "path": "/annotation/annotation-workspace"
@@ -949,7 +949,7 @@
         {
           "name": "配對小標",
           "prototype": ".item-pair-label >> nth=0",
-          "frontend": "[data-testid=item-name] >> nth=0",
+          "frontend": "[data-testid=ws-question-card] >> [data-testid=preview-item-name] >> nth=0",
           "exceptions": [
             {
               "id": "W11",
@@ -967,7 +967,7 @@
         {
           "name": "配對文字",
           "prototype": ".item-pair-content >> nth=0",
-          "frontend": "[data-testid=ws-question-card] >> [data-testid=sample-content] >> nth=0",
+          "frontend": "[data-testid=ws-question-card] >> [data-testid=ws-field-text] >> nth=0",
           "exceptions": [
             {
               "id": "W11",

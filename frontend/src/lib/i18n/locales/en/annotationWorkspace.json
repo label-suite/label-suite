@@ -1,0 +1,52 @@
+{
+  "pageName": "Annotate",
+  "heading": "Annotate - {{task}} ({{stage}}) - {{place}}",
+  "place": "Sample {{position}} of {{total}}",
+  "samples": {
+    "title": "Samples",
+    "count": "{{total}} items",
+    "countOne": "{{total}} item",
+    "turns": "{{total}} turns",
+    "turnsOne": "{{total}} turn",
+    "speakers": "{{total}} speakers",
+    "speakersOne": "{{total}} speaker",
+    "pending": "Pending",
+    "loadError": "Couldn't load the samples"
+  },
+  "navigation": {
+    "previous": "Previous",
+    "next": "Next",
+    "progress": "{{done}} / {{total}} submitted",
+    "progressName": "Submission progress",
+    "collapseGuide": "Collapse guidelines",
+    "expandGuide": "Expand guidelines"
+  },
+  "question": {
+    "input": "Text",
+    "evidence": "Background reference (Evidence)",
+    "empty": "No content",
+    "missingContent": "This item has no content in “{{field}}”, so it cannot be submitted. Tell the project leader.",
+    "loadError": "Couldn't load this sample",
+    "readOnly": "For now you can only read the sample. You can't annotate it yet.",
+    "incomplete": "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader."
+  },
+  "guide": {
+    "title": "Guidelines & Files",
+    "task": "Task Guideline",
+    "instructions": "Instructions"
+  },
+  "loadError": {
+    "title": "Couldn't load the annotation workspace",
+    "description": "Retry, or come back to this page later."
+  },
+  "denied": {
+    "title": "Can't open the annotation workspace",
+    "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+    "back": "Back to dashboard"
+  },
+  "shortcuts": {
+    "group": "Annotation workspace",
+    "previous": "Previous sample",
+    "next": "Next sample"
+  }
+}

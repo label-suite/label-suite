@@ -1,6 +1,6 @@
 """Changing a draft: a successor version, more files, a stricter classification, discarding.
 
-Creating a task never leaves a draft; replacing the files of a draft task will. Every change
+Neither creating a task nor replacing its files leaves a draft behind (``replacing``). Every change
 of an existing draft first locks the version the way sealing does, so two of them never
 overlap: the later one finds the version sealed or gone and is refused.
 
@@ -27,6 +27,7 @@ from app.modules.dataset.repository import (
     DatasetDraftRepository,
     DatasetImportRepository,
     DatasetVersionRepository,
+    PublicContentRepository,
     PublicRow,
     PublicUpdate,
     SealingBatchRow,
@@ -241,7 +242,8 @@ class DatasetDraftService:
         """Move the values of ``column``; return the new public digest and the column's own."""
         drafts, private = DatasetDraftRepository(db), PrivateItemRepository(db)
         public, moved = PartDigester(self._key, "public"), PartDigester(self._key, "moved")
-        async for page in drafts.public_pages(batch.batch_id, self._page_rows, WRITE_BATCH_BYTES):
+        contents = PublicContentRepository(db)
+        async for page in contents.public_pages(batch.batch_id, self._page_rows, WRITE_BATCH_BYTES):
             updates: list[PublicUpdate] = []
             values: list[MovedValue] = []
             for row, text, member in _split_public(page, column):

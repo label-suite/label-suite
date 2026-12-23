@@ -33,8 +33,10 @@ from tests.support.task_create import (
     payload,
     row_counts,
     send_create,
+    with_dataset,
 )
 from tests.support.task_list import sign_in
+from tests.support.task_settings import category_of
 
 pytestmark = pytest.mark.integration
 
@@ -115,7 +117,9 @@ async def test_a_payload_sent_as_a_json_file_part_is_accepted(
     member: Browser, account_db: AsyncSession
 ) -> None:
     """Scenario: the generated client sends payload as a Blob part named blob."""
-    response = await send_create(member, parts=_json_part(json.dumps(payload()).encode()))
+    body, files = with_dataset(payload())
+    parts = _json_part(json.dumps(body).encode()) + form_parts(None, files)[1:]
+    response = await send_create(member, parts=parts)
 
     assert response.status_code == 201, response.text
     assert (await row_counts(account_db))[Task.__tablename__] == 1
@@ -204,17 +208,16 @@ async def test_errors_never_echo_what_was_sent(
     member: Browser, account_db: AsyncSession, uploads: Path
 ) -> None:
     """Scenario: 錯誤不回送來的值."""
-    body = payload(name="CANARY-NAME-4417" + "x" * 85, datasetRecordCount=5000, samplingValue=73519)
+    body = payload(name="CANARY-NAME-4417" + "x" * 85)
     files: list[FilePart] = [("annotatorAttachments", "gold-answers-8830.gif", b"GIF89a")]
 
     response = await send_create(member, body, files)
 
     assert _invalid(response) == [
         ("body", "payload.name", "too_long"),
-        ("body", "payload.samplingValue", "out_of_range"),
         ("body", "annotatorAttachments.0", "unsupported_format"),
     ]
-    for word in ("CANARY-NAME-4417", "gold-answers-8830", "73519"):
+    for word in ("CANARY-NAME-4417", "gold-answers-8830"):
         assert word not in response.text
     await assert_nothing_written(account_db, uploads)
 
@@ -308,6 +311,37 @@ async def test_the_whole_configuration_is_checked_again(
     assert ("body", "payload.config.outputs.0.config.label_options.0.color", "branch_color") in (
         problems
     )
+    await assert_nothing_written(account_db, uploads)
+
+
+async def test_a_step_larger_than_the_range_is_refused(
+    member: Browser, account_db: AsyncSession, uploads: Path
+) -> None:
+    """Scenario: 建立任務時間距過大回 400."""
+    chosen = ["single_dimension"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["step"] = 7
+    body = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+
+    problems = _invalid(await send_create(member, body))
+
+    assert problems == [("body", "payload.config.outputs.0.config.step", "step_exceeds_range")]
+    await assert_nothing_written(account_db, uploads)
+
+
+@pytest.mark.parametrize("value", [None, "false"])
+async def test_an_always_on_switch_that_is_no_boolean_is_refused(
+    member: Browser, account_db: AsyncSession, uploads: Path, value: str | None
+) -> None:
+    """Scenario: 型別不對照樣拒絕."""
+    chosen = ["entity_recognition"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["allow_bypass"] = value
+    body = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+
+    problems = _invalid(await send_create(member, body))
+
+    assert problems == [("body", "payload.config.outputs.0.config.allow_bypass", "wrong_type")]
     await assert_nothing_written(account_db, uploads)
 
 

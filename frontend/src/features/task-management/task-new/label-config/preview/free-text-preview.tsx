@@ -36,6 +36,7 @@ function freeTextSettings(props: OutputPreviewProps) {
  */
 export function FreeTextPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const id = useId();
   const { input, output, maxLength } = freeTextSettings(props);
   const withEntities = props.chosen.some((type) => type.declaration.preview === "entity_spans");
@@ -85,7 +86,7 @@ export function FreeTextPreview(props: OutputPreviewProps) {
             className="border-[1.5px] px-3 py-2.5"
             data-testid="generation-answer-input"
             aria-labelledby={`${id}-output`}
-            placeholder={t("labelConfig.preview.answerPlaceholder")}
+            placeholder={tc("answerPlaceholder")}
             value={props.bypassed === true ? "" : answer}
             disabled={props.bypassed === true}
             onChange={(event) => {
@@ -99,7 +100,7 @@ export function FreeTextPreview(props: OutputPreviewProps) {
           <span className="self-end text-(length:--text-label) leading-(--leading-body-zh) text-muted-foreground">
             {maxLength === null
               ? String(characters)
-              : t("labelConfig.preview.count", { count: characters, max: maxLength })}
+              : tc("count", { count: characters, max: maxLength })}
           </span>
         </div>
       </div>

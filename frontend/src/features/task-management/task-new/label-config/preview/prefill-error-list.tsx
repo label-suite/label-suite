@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PrefillErrorList as Sentences } from "@/components/answer-controls/prefill-error-list";
 
 import type { RejectedAnnotation } from "../prefill/check-prefill-positions";
 
@@ -34,25 +34,11 @@ function sentence(
 /**
  * The pre-annotations the position check refused (ui-design §從資料集帶入
  * 「預標記位置超出原文」; S162; clarification Q12; pair-segment-positions
- * clarification Q4): under the preview's text, one line each in an error Alert
- * (alert-banner.md, as SpanRejection), worded by its reason; an item pair's
+ * clarification Q4): under the preview's text, worded by its reason; an item pair's
  * out-of-range one names its text. Only the preview record is checked, so no
  * row is named. It never blocks 「下一步」; the rest loads as usual.
  */
 export function PrefillErrorList({ rejected, itemNames = [] }: PrefillErrorListProps) {
   const { t } = useTranslation("taskNew");
-  if (rejected.length === 0) return null;
-  return (
-    <Alert variant="error" role="status" data-testid="prefill-error-list">
-      <AlertDescription>
-        <ul className="flex flex-col gap-(--space-xs)">
-          {rejected.map((item, index) => (
-            <li key={index} data-testid="sequence-span-prefill-error">
-              {sentence(item, itemNames, t)}
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
-  );
+  return <Sentences sentences={rejected.map((item) => sentence(item, itemNames, t))} />;
 }

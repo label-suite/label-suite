@@ -1,0 +1,118 @@
+{
+  "views": [
+    {
+      "name": "task detail labeling settings, step field message",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=labeling&task_id=T005",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          },
+          {
+            "click": "#schemaFields [data-testid=regression-dimension-add-btn]"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] multi-dim']"
+          },
+          {
+            "click": "role=tab[name='設定']"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "role=button[name='編輯標記設定']"
+          },
+          {
+            "click": "[data-testid=regression-dimension-add-btn]"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "step field error message",
+          "prototype": "[data-testid=labeling-field-error] >> nth=0",
+          "frontend": "[data-testid=settings-field-error] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "task detail labeling settings, bypass toggle card",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=labeling&task_id=T006",
+        "steps": [
+          {
+            "click": "button:visible:text-is('編輯')"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] sequence-tagging']"
+          },
+          {
+            "click": "role=tab[name='設定']"
+          },
+          {
+            "click": "button:text-is('標記設定')"
+          },
+          {
+            "click": "role=button[name='編輯標記設定']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "toggle card (layout only; fixed-on state has no prototype)",
+          "prototype": ".schema-toggle-card >> nth=0",
+          "frontend": "label:has([role=switch]) >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "task new step one, output field coverage note",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T007&task_role=project_leader&tab=settings&sim_prefill=missing",
+        "steps": [
+          {
+            "click": "#overviewEditBtn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[比對] 少一筆']"
+          },
+          {
+            "click": "role=tab[name='設定']"
+          },
+          {
+            "click": "role=button[name='編輯基本資料']"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "output field feedback",
+          "prototype": "[data-testid=field-role-feedback][data-field-role=output] >> nth=0",
+          "frontend": "[data-testid=field-role-feedback]:has-text('預標記') >> nth=0"
+        }
+      ]
+    }
+  ]
+}

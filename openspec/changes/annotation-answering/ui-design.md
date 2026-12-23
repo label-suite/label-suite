@@ -40,7 +40,7 @@ change `annotation-answering`（issue #778）的畫面設計：標記員在中�
 
 ## 常駐文件異動
 
-- 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`。**還沒改**：工作區那一列在 #1279 的分支上，本分支還沒有。列為 `tasks.md` 第一項，等 #1279 併入後、寫程式之前先改
+- 常駐文件：`docs/diagrams/architecture/frontend-routes.mdx`。已照下表改好，標為規劃；實作後依程式校正（`tasks.md` 9.4）
 
 | 節                                         | 異動 | 摘要                                                                              |
 | :----------------------------------------- | :--- | :-------------------------------------------------------------------------------- |
@@ -55,26 +55,27 @@ change `annotation-answering`（issue #778）的畫面設計：標記員在中�
 
 ```text
 AnnotationWorkspaceView（#1279）
-└─ ItemAnswering                設計系統無；新建，放 AW/answering/item-answering.tsx（key 是那一筆的編號加設定的內容；整筆答案放這裡）
-   ├─ QuestionCard              card.md：沿用 AW/question-card.tsx（#1279 建立），加「哪些要顯示」與配對的排法
-   │  └─ EvidenceBlock、SegmentBlock、SampleContent
-   │                            設計系統無：沿用 C/sample-content/（#1279 搬好）
-   ├─ 「還不能儲存」那一句      alert-banner.md：沿用 UI/alert.tsx（info，role 是 note），位置不變，只換字
-   ├─ AnnotationCard            card.md：沿用 UI/card.tsx；新建，放 AW/answering/annotation-card.tsx（最上面是「和設定不符」那一句，沿用 AC/prefill-error-list.tsx）
-   │  └─ OutputBlock × n        設計系統無；新建，放 AW/answering/output-block.tsx（標題、沒帶入的清單、控制項、無法判定）
-   │     ├─ PrefillErrorList    alert-banner.md：沿用 UI/alert.tsx；搬到 AC/prefill-error-list.tsx
-   │     ├─ 作答控制項          依互動種類查表：新建，放 AW/answering/output-controls.tsx
-   │     │  ├─ SingleChoiceControl    設計系統無（G-50）；搬到 AC/single-choice-control.tsx
-   │     │  ├─ TaxonomySelector       設計系統無；搬到 AC/taxonomy-selector.tsx（內含 UI/popover、input、button、empty）
-   │     │  ├─ ScoreControl           color-dot.md：沿用 UI/color-dot.tsx；搬到 AC/score-control.tsx
-   │     │  │  └─ RegressionSlider    input.md：沿用 UI/input.tsx；搬到 AC/regression-slider.tsx
-   │     │  ├─ SequenceControl        設計系統無；搬到 AC/sequence-control.tsx
-   │     │  ├─ EntityControl          設計系統無；搬到 AC/entity-control.tsx
-   │     │  ├─ RelationControl        設計系統無；搬到 AC/relation-control.tsx
-   │     │  ├─ EntityRelationControl  設計系統無；搬到 AC/entity-relation-control.tsx（整合區塊）
-   │     │  └─ FreeTextControl        input.md：沿用 UI/textarea.tsx；搬到 AC/free-text-control.tsx
-   │     └─ BypassChip、BypassRow    設計系統無（G-50）；搬到 AC/bypass-tick.tsx
-   └─ 朗讀區                    新建，寫在 ItemAnswering 裡（role="status"，只給讀螢幕）
+└─ QuestionArea（#1279，AW/question-card.tsx） 載入中、失敗、設定不完整照它；讀到之後的卡片與那一句改由下面這個畫
+   └─ ItemAnswering                設計系統無；新建，放 AW/answering/item-answering.tsx（key 是那一筆的編號加設定的內容；整筆答案放這裡）
+      ├─ 題目卡              card.md：沿用 AW/question-card.tsx（#1279 建立），裡面的 QuestionFields 加「哪些要顯示」與配對的排法
+      │  └─ EvidenceBlock、SegmentBlock、SampleContent
+      │                            設計系統無：沿用 C/sample-content/（#1279 搬好）
+      ├─ 「還不能儲存」那一句      alert-banner.md：沿用 UI/alert.tsx（info，role 是 note），位置不變，只換字
+      ├─ AnnotationCard            card.md：沿用 UI/card.tsx；新建，放 AW/answering/annotation-card.tsx（最上面是「和設定不符」那一句，沿用 AC/prefill-error-list.tsx）
+      │  └─ OutputBlock × n        設計系統無；新建，放 AW/answering/output-block.tsx（標題、沒帶入的清單、控制項、無法判定）
+      │     ├─ PrefillErrorList    alert-banner.md：沿用 UI/alert.tsx；搬到 AC/prefill-error-list.tsx
+      │     ├─ 作答控制項          依互動種類查表：新建，放 AW/answering/output-controls.tsx
+      │     │  ├─ SingleChoiceControl    設計系統無（G-50）；搬到 AC/single-choice-control.tsx
+      │     │  ├─ TaxonomySelector       設計系統無；搬到 AC/taxonomy-selector.tsx（內含 UI/popover、input、button、empty）
+      │     │  ├─ ScoreControl           color-dot.md：沿用 UI/color-dot.tsx；搬到 AC/score-control.tsx
+      │     │  │  └─ RegressionSlider    input.md：沿用 UI/input.tsx；搬到 AC/regression-slider.tsx
+      │     │  ├─ SequenceControl        設計系統無；搬到 AC/sequence-control.tsx
+      │     │  ├─ EntityControl          設計系統無；搬到 AC/entity-control.tsx
+      │     │  ├─ RelationControl        設計系統無；搬到 AC/relation-control.tsx
+      │     │  ├─ EntityRelationControl  設計系統無；搬到 AC/entity-relation-control.tsx（整合區塊）
+      │     │  └─ FreeTextControl        input.md：沿用 UI/textarea.tsx；搬到 AC/free-text-control.tsx
+      │     └─ BypassChip、BypassRow    設計系統無（G-50）；搬到 AC/bypass-tick.tsx
+      └─ 朗讀區                    新建，寫在 ItemAnswering 裡（role="status"，只給讀螢幕）
 ```
 
 圈選類控制項裡面共用的小零件：
@@ -109,22 +110,25 @@ AnnotationWorkspaceView（#1279）
 
 第二個功能要用，依 frontend-agent-rules F5 搬家，不複製。搬完後新增任務、任務詳情「標記設定」與標記工作區都用它，之後 #1317、#1228、#1350 也用。
 
-| 從 `PV`                                                                                                                                                                    | 到 `AC`                        | 怎麼搬                                                                                        |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------- | :-------------------------------------------------------------------------------------------- |
-| `answer-chip`、`item-name`、`marked-span-list`、`span-text`、`span-rejection`、`triple-end`、`taxonomy-selector`、`taxonomy-selected-tag`、`regression-slider`、`css-vars` | 同名                           | 搬位置、換語言檔；加下一節的 props                                                            |
-| `bypass-tick`；`bypass-area` 的 `BypassRegion`                                                                                                                             | `bypass-tick`、`bypass-region` | `BypassArea` 與 `use-bypass-tick` 留在 `PV`                                                   |
-| `span-parts` 的 `TypeChips`；`span-sources`                                                                                                                                | `type-chips`、`span-sources`   | 「無法預覽」留在 `PV`，由預覽當內容傳進來                                                     |
-| `relation-builder`、`relation-triples`                                                                                                                                     | 同名                           | 主體與客體改成可以沒有位置；讀預填的函式留在 `PV`                                             |
-| `prefill-error-list`                                                                                                                                                       | 同名                           | 改收寫好的句子；挑句子的函式留在各頁                                                          |
-| `use-entity-marks`                                                                                                                                                         | 同名                           | 值由外面給                                                                                    |
-| 八個 `*-preview.tsx` 與 `entity-relation-preview.tsx` 的畫面部分                                                                                                           | 上面的七個 `*-control`         | 只搬「給值就畫、改了就回報」的部分                                                            |
-| 上一層的 `span-rules`、`snap-selection`、`entity-palette`，與 #1159 寫的字元換算                                                                                           | 同名                           | 只搬位置；設定面板改從新位置 import                                                           |
-| 讀設定的函式：標籤、吸附單位、維度、兩段說明、關係類型、樹的節點（散在 `preview-source`、`dimension-preview`、`free-text-preview`、`relation-triples`、`selector-nodes`）  | `answer-settings`（新檔）      | 收在一個檔案，改成只收欄位與設定兩個參數；`settings/taxonomy-tree-model` 讀樹的兩個函式一起搬 |
-| `prefill/check-prefill-positions` 裡判斷一個位置的那一段                                                                                                                   | `prefill-position`（新檔）     | 只搬規則；怎麼走過整筆資料留在原檔。工作區用同一條規則                                        |
+| 從 `PV`                                                                                                                                                                    | 到 `AC`                                  | 怎麼搬                                                                                                                                                                                            |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `answer-chip`、`item-name`、`marked-span-list`、`span-text`、`span-rejection`、`triple-end`、`taxonomy-selector`、`taxonomy-selected-tag`、`regression-slider`、`css-vars` | 同名                                     | 搬位置、換語言檔；加下一節的 props                                                                                                                                                                |
+| `bypass-tick`；`bypass-area` 的 `BypassRegion`                                                                                                                             | `bypass-tick`、`bypass-region`           | `BypassArea` 與 `use-bypass-tick` 留在 `PV`                                                                                                                                                       |
+| `span-parts` 的 `TypeChips`；`span-sources`                                                                                                                                | `type-chips`、`span-sources`             | 「無法預覽」留在 `PV`，由預覽當內容傳進來                                                                                                                                                         |
+| `relation-builder`、`relation-triples`                                                                                                                                     | 同名                                     | 主體與客體改成可以沒有位置；讀預填的函式留在 `PV`                                                                                                                                                 |
+| `prefill-error-list`                                                                                                                                                       | 同名                                     | 改收寫好的句子；挑句子的函式留在各頁                                                                                                                                                              |
+| `preview-source` 裡不讀預覽型別的那幾個：`labelsOf`、`colorFor`、`nameOf`、`textOf`、`textAt` 與 `SourceItem`                                                              | `answer-settings`、`source-text`（新檔） | 讀設定的進前者，讀原文的進後者；`previewItems`、`sourceItems` 留在 `PV`                                                                                                                           |
+| `use-entity-marks`                                                                                                                                                         | 同名                                     | 值由外面給                                                                                                                                                                                        |
+| 八個 `*-preview.tsx` 與 `entity-relation-preview.tsx` 的畫面部分                                                                                                           | 上面的七個 `*-control`                   | 只搬「給值就畫、改了就回報」的部分                                                                                                                                                                |
+| 上一層的 `span-rules`、`snap-selection`、`entity-palette`，與 #1159 寫的 `text-positions`（字元換算）、`dimension-range`（滑桿的停點）                                     | 同名                                     | 連同測試只搬位置；設定的檢查與面板、`dimension-at` 改從新位置 import                                                                                                                              |
+| 讀設定的函式：標籤、吸附單位、維度、兩段說明、關係類型、樹的節點（散在 `preview-source`、`dimension-preview`、`free-text-preview`、`relation-triples`、`selector-nodes`）  | `answer-settings`（新檔）                | 收在一個檔案，改成只收欄位與設定兩個參數；`settings/taxonomy-tree-model` 讀樹的兩個函式一起搬                                                                                                     |
+| `prefill/check-prefill-positions` 裡判斷一個位置的那一段                                                                                                                   | `prefill-position`（新檔）               | 只搬規則，收位置與每一段的字數，不讀 `features/` 的型別；怎麼走過整筆資料留在原檔。它把「起訖不合法」與「超出原文」分成兩種原因，因為工作區是兩句；新增任務把兩種都對到現在的 `outOfRange` 那一句 |
 
 - `PV` 留下的 `*-preview.tsx` 變成薄薄一層：讀設定、用 `useState` 記試標的內容、把字交給共用控制項
 - **`TaxonomySelector` 直接是多選階層標籤的控制項**，不再包一層
 - 連帶要改：`scripts/check-component-reuse.mjs` 的 `NOT_SAME` 刪掉 `answer-chip.tsx` 那一列（檔案搬走了，留著會失敗）；`design/system/design-gaps.md` G-50 的「前端現況」換成新路徑
+- `relation-entity-notice`（請他也選實體辨識）只對專案負責人有意義，留在 `PV`，由新增任務當內容傳入；工作區用自己的那一句
+- `entity-palette` 以相對路徑讀 `design/system/tokens/data-palette.css?raw`，搬家時路徑跟著改
 - 對話串的 `DialogueThread` 這次不搬，#1318 才用得到
 
 ### 同一個控制項，兩邊哪裡不同
@@ -146,7 +150,7 @@ AnnotationWorkspaceView（#1279）
 | `framed`（整合區塊）、`ruled`（無法判定那一列） | 有外框、有上緣虛線                 | 都沒有（§中欄主體 第 4 條）                                                                    |
 | `headingLevel`                                  | 5                                  | 3                                                                                              |
 | `onAnnounce`                                    | 不朗讀；按鈕用 `disabled`          | 朗讀新增與刪除、刪除後移動焦點、步驟鈕用 `aria-disabled`（焦點才不會不見）                     |
-| `touchSettle`（`SpanText`）                     | 只聽放開滑鼠                       | 手指選字停住 0.8 秒就算選好，見[§用手指圈選](#用手指圈選)                                      |
+| `touchSettle`（`SpanText`）                     | 只聽放開滑鼠                       | 手指選字停住 0.8 秒就算選好；選取留著，再調整就換掉那一筆，見[§用手指圈選](#用手指圈選)        |
 | `cascadeMessage`（整合區塊）                    | 刪除實體時三元組留著               | 用到它的三元組一起刪，並說明（Q1）                                                             |
 | `keyboardSelect`（`SpanText`）                  | 只能用滑鼠                         | 可以用鍵盤圈選，見[§不用滑鼠圈選](#不用滑鼠圈選)                                               |
 
@@ -204,7 +208,9 @@ AnnotationWorkspaceView（#1279）
 | 設定的內容變了（退回草稿、改標籤、再發布，還是同一筆）           | 清掉，照新的設定與預填重新開始：舊的答案對不上新的設定 |
 | 失去角色、那一筆不是自己的了                                     | 照 #1279 換掉整塊，跟著清掉                            |
 
-視窗變寬變窄時三欄會換排法，`ItemAnswering` 必須留在樹的同一個位置，不能因此重新掛載。
+視窗變寬變窄時三欄會換排法，`ItemAnswering` 必須留在樹的同一個位置，不能因此重新掛載。#1279 的三欄只用 CSS 換排法，照它就做得到。
+
+**背景重讀失敗**：#1279 現在會換成失敗的樣子，作答會跟著不見，換語言時、以及先讀好的下一筆，現在失敗後手上連那一份都不剩。都由本單改掉（`design.md` D12）。
 
 ## 各區塊
 
@@ -271,11 +277,15 @@ AnnotationWorkspaceView（#1279）
 
 ### 用手指圈選
 
-- 選取停住 0.8 秒沒有改變，就算選好（Q3）。之後和放開滑鼠一樣：吸附、檢查相交、換成待選的樣子，系統的選取與把手收掉
-- 還在拖兩端的把手時重新計時。0.8 秒內就按標籤類型或步驟鈕，立刻用當下的選取，不必等
+理由與代價見 `design.md` D9。
+
+- 手指離開畫面之後，選取停住 0.8 秒沒有改變，就算選好（Q3）；手指還按著時不計時。之後和放開滑鼠一樣吸附、檢查相交，但**系統的選取與把手留著**
+- 之後再調整同一次選取的一端、又停住 0.8 秒：**換掉剛才那一筆**，不多一筆。還沒點類型時換的是待選的範圍；先選了類型時換的是剛建立的標記。調整到和別的標記相交時顯示拒絕的訊息，留著上一個合法的範圍
+- 0.8 秒內就按標籤類型或步驟鈕，立刻用按下那一刻的選取，不必等
+- 這次選取在這些時候結束：點別的地方、點標籤類型或步驟鈕、`Esc`、重新長按、兩端同時變了、換筆、勾「無法判定」。捲動不算。已經建好的那一筆留著，之後再選是新的一筆
+- **選取還在時原文不重畫**：看到的是瀏覽器自己的選取，下面的清單與訊息立刻更新；選取結束之後，原文才出現底線、待選的淡色與虛線外框
 - 選到另一段時不建立，選取取消，同滑鼠。換筆、勾「無法判定」時計時跟著取消
-- 只用在手指；滑鼠仍是一放開就算
-- **開工第一件事先試**：用瀏覽器的裝置模擬確認事件的順序。有真的手機才在 iOS 與 Android 上試；沒有的話，寫進驗收報告的「沒有查到的」
+- 只用在手指；滑鼠仍是一放開就算，鍵盤不變
 
 ### 整合區塊的兩條
 
@@ -291,7 +301,7 @@ AnnotationWorkspaceView（#1279）
 | 狀態          | 呈現                                                                                                                                                   |
 | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | loading       | 題目卡是骨架；標記卡與那一句**不出現**，不先畫空的控制項，免得他在上一筆的設定上作答                                                                   |
-| error         | 題目讀不到：同 #1279 的「這一筆載入失敗」與「重試」，沒有標記卡。已經畫出來之後背景重讀失敗：畫面不變                                                  |
+| error         | 題目讀不到：同 #1279 的「這一筆載入失敗」與「重試」，沒有標記卡。已經畫出來之後重讀失敗（含換語言後的那一次、先讀好的那一筆自己的那一次）：畫面不變    |
 | empty         | 沒有預填，或這一筆是空清單：控制項空白、未選取；評分停在中點並標「尚未評分」。沒有任何標記時不畫清單，只有三元組留一句「（尚無三元組，請從上方新增）」 |
 | 無權限（403） | 同 #1279，整塊換掉                                                                                                                                     |
 | 設定不完整    | 同 #1279 那一則錯誤，沒有題目卡、標記卡與那一句                                                                                                        |
@@ -312,7 +322,7 @@ AnnotationWorkspaceView（#1279）
 | 自由文本     | 空的作答框，`0 / 512`                      | 實際的文字         | 打不進去，加那一句   | 超過字數的預填：不帶入，卡片最上面一句   | 作答框可以往下拉大                                                           |
 | 無法判定     | 沒勾                                       | —                  | —                    | —                                        | 整合區塊的兩顆放不下時換行                                                   |
 
-**只讀**（已鎖住）：本單沒有這個狀態，由 #1319 加上，#1228 沿用。樣子先定：
+**只讀**：本單沒有這個狀態，由 #1317 加上，#1319、#1228 沿用。樣子先定：
 
 - 內容和可作答時相同，顏色不變淡；和「無法判定」的變淡要分得出來
 - 不能按的不出現：移除、刪除、步驟鈕、「類型」、選擇器的觸發鈕、數字框的上下鍵。標籤鈕留著，看得出選了哪個，用 `aria-disabled`
@@ -412,7 +422,7 @@ N1 的中文由主 session 決定，N6、N10 會由 #1307 寫進規格；其他�
 ### selector 對照
 
 - 對照檔：`style-map.json`。前端的網址步驟與 `data-testid` 是預定的，實作後由 `frontend-developer` 校正；任務要準備和原型同樣的內容
-- 用新的原型更新量過才算數：#1286 已合併，開工時把 `main` 併進來，重跑一次 `--prototype-only`
+- 原型已用含 #1286 的版本重跑一次 `--prototype-only`（2026-12-24，結束碼 0），數值和本文與對照檔相同
 - 共用控制項和原型的外觀差異（Q5）登記在「待維護者確認」W5–W12，量得到的數值已寫進對照檔。前端的值是讀現在的程式得到的，實作後要實際量過；「已選標籤」的半透明框色尤其要核對
 
 ### 已核可例外
@@ -442,7 +452,7 @@ F6 是 [frontend-agent-rules F6](../../../docs/development/rules/frontend-agent-
 | W11  | 配對小標、配對文字                 | 小標 12px、600、`--color-ink-muted`，內容 14px；原型都是 16px、400                                                                         | 原型漏了樣式；和上下兩塊時的小標、單筆的內容一致                      | 主 session，2026-12-23（Q5）               |
 | W12  | 塊與塊之間（不在對照檔）           | 24px；原型沒有空隙                                                                                                                         | 規格不准有分隔線，要靠空隙分得開                                      | 主 session，2026-12-23（Q5）               |
 | W13  | 刪除實體（不在對照檔）             | 一起刪三元組並寫出幾筆（N10）；原型不說明                                                                                                  | 悄悄刪掉會讓他以為三元組不見了                                        | 主 session，2026-12-23（Q1）               |
-| W14  | 原文的鍵盤與手指圈選（不在對照檔） | 多了游標、鍵盤說明（N6），手指停住 0.8 秒算選好；原型只有滑鼠                                                                              | 不用滑鼠的人與手機使用者才答得了                                      | 主 session，2026-12-23（Q2、Q3）           |
+| W14  | 原文的鍵盤與手指圈選（不在對照檔） | 多了游標、鍵盤說明（N6），手指停住 0.8 秒算選好、再調整會換掉那一筆；原型只有滑鼠                                                          | 不用滑鼠的人與手機使用者才答得了                                      | 主 session，2026-12-23（Q2、Q3）           |
 | W15  | 再圈一次已標的實體（不在對照檔）   | 完全相同時只當成選取；原型在選定類型時會拒絕                                                                                               | 不然每填一格就跳一次紅字                                              | 主 session，2026-12-23（Q6）               |
 
 ## 和原型的差異
@@ -492,27 +502,28 @@ F6 是 [frontend-agent-rules F6](../../../docs/development/rules/frontend-agent-
 
 焦點：
 
-| 做了什麼                   | 焦點到哪裡                                           |
-| :------------------------- | :--------------------------------------------------- |
-| 進來、換筆                 | 照 #1279，不搶焦點                                   |
-| 按標籤類型建立一筆         | 留在那一顆                                           |
-| 刪除一筆標記或三元組       | 下一列的「刪除」；沒有下一列就上一列；都沒有就到原文 |
-| 移除一個已選標籤           | 下一個的移除鈕；沒有就到觸發鈕                       |
-| 填一格、「退回」、「新增」 | 留在那一顆                                           |
-| 關掉選擇器                 | 觸發鈕                                               |
-| 勾選、取消「無法判定」     | 留在那一顆                                           |
+| 做了什麼                   | 焦點到哪裡                                                          |
+| :------------------------- | :------------------------------------------------------------------ |
+| 進來、換筆                 | 照 #1279，不搶焦點                                                  |
+| 題目「重試」成功           | 題目的小標（#1279 的 `titleRef`）；沒有題目卡時是標記卡的第一個標題 |
+| 按標籤類型建立一筆         | 留在那一顆                                                          |
+| 刪除一筆標記或三元組       | 下一列的「刪除」；沒有下一列就上一列；都沒有就到原文                |
+| 移除一個已選標籤           | 下一個的移除鈕；沒有就到觸發鈕                                      |
+| 填一格、「退回」、「新增」 | 留在那一顆                                                          |
+| 關掉選擇器                 | 觸發鈕                                                              |
+| 勾選、取消「無法判定」     | 留在那一顆                                                          |
 
 Tab 的順序就是畫面的順序。單獨的關係識別也能只用鍵盤做完：在原文圈選，再用 Tab 走到步驟鈕。
 
 ## 給後面的單
 
-| 誰    | 要知道的事                                                                                                                                     |
-| :---- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1317 | 拿掉 N1；`use-item-answer.ts` 有整筆答案，`answer-check.ts` 有每一塊的狀態與句子；理由欄接在「無法判定」下面；整合的連帶；草稿讀回來時代替預填 |
-| #1318 | 拿掉 N5；對話串的版面與圈選                                                                                                                    |
-| #1319 | `readOnly` 的樣子見[§畫面狀態](#畫面狀態)                                                                                                      |
-| #1228 | 同一組控制項，初始值經 `answer-values.ts` 從受審的答案來；只讀的樣子見[§畫面狀態](#畫面狀態)                                                   |
-| #1159 | 字元換算請寫成不讀設定、不讀預覽型別的純函式，本單才能直接搬                                                                                   |
+| 誰           | 要知道的事                                                                                                                                     |
+| :----------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1317        | 拿掉 N1；`use-item-answer.ts` 有整筆答案，`answer-check.ts` 有每一塊的狀態與句子；理由欄接在「無法判定」下面；整合的連帶；草稿讀回來時代替預填 |
+| #1318        | 拿掉 N5；對話串的版面與圈選                                                                                                                    |
+| #1317、#1319 | `readOnly` 的樣子見[§畫面狀態](#畫面狀態)，由 #1317 做                                                                                         |
+| #1228        | 同一組控制項，初始值經 `answer-values.ts` 從受審的答案來；只讀的樣子見[§畫面狀態](#畫面狀態)                                                   |
+| #1159        | 字元換算請寫成不讀設定、不讀預覽型別的純函式，本單才能直接搬                                                                                   |
 
 作答區的這些元件，設計系統沒有規格（只有 G-50 提到標籤鈕）。搬到共用處之後缺口更明顯，要不要補規格請維護者決定；本單不自己補。
 
@@ -541,6 +552,7 @@ Tab 的順序就是畫面的順序。單獨的關係識別也能只用鍵盤做�
 - 0.8 秒內按下標籤類型、實體類型或建構器的按鈕 → 立刻用當下的選取
 - 沒有新的字面；圈錯了刪除那一筆就好
 - 變體：放 04-02-S95、S104
+- 之後由 #1382 改：手指放開才計時；同一次選取再調整時換掉那一筆
 
 **4. 再圈一次已標的實體**（加在 §整合模式，並註明是 §實體辨識 第 6 條的例外）
 
@@ -553,12 +565,12 @@ Tab 的順序就是畫面的順序。單獨的關係識別也能只用鍵盤做�
 
 沒有未決的題目。都由主 session 於 2026-12-23 依維護者的授權決定，維護者可覆核。
 
-| #   | 題目                                   | 決定                                                      | 寫在哪裡                    |
-| :-- | :------------------------------------- | :-------------------------------------------------------- | :-------------------------- |
-| Q1  | 整合區塊刪掉實體，用到它的三元組怎麼辦 | 一起刪，並說明刪了幾筆；新增任務維持現狀                  | §整合區塊的兩條；W13；#1307 |
-| Q2  | 要不要做鍵盤圈選                       | 本單做，只給工作區                                        | §不用滑鼠圈選；W14；#1307   |
-| Q3  | 手機用手指選字什麼時候算選好           | 停住 0.8 秒；早點用裝置模擬試，沒有真的手機就列為沒有查到 | §用手指圈選；W14；#1307     |
-| Q4  | 過渡的那一句漏了切頁籤                 | 補上                                                      | N1                          |
-| Q5  | 共用控制項和原型的外觀差異照哪一邊     | 九處都照新增任務現在的樣子                                | W5–W12；`style-map.json`    |
-| Q6  | 整合區塊再圈一次已標的實體算不算相交   | 完全相同時不算，只當成選取                                | §整合區塊的兩條；W15；#1307 |
-| Q7  | 長標籤折行會連新增任務一起改           | 可以                                                      | §同一個控制項，兩邊哪裡不同 |
+| #   | 題目                                   | 決定                                                                     | 寫在哪裡                    |
+| :-- | :------------------------------------- | :----------------------------------------------------------------------- | :-------------------------- |
+| Q1  | 整合區塊刪掉實體，用到它的三元組怎麼辦 | 一起刪，並說明刪了幾筆；新增任務維持現狀                                 | §整合區塊的兩條；W13；#1307 |
+| Q2  | 要不要做鍵盤圈選                       | 本單做，只給工作區                                                       | §不用滑鼠圈選；W14；#1307   |
+| Q3  | 手機用手指選字什麼時候算選好           | 放開後停住 0.8 秒；選取留著，再調整就換掉那一筆（`design.md` D9，#1382） | §用手指圈選；W14；#1307     |
+| Q4  | 過渡的那一句漏了切頁籤                 | 補上                                                                     | N1                          |
+| Q5  | 共用控制項和原型的外觀差異照哪一邊     | 九處都照新增任務現在的樣子                                               | W5–W12；`style-map.json`    |
+| Q6  | 整合區塊再圈一次已標的實體算不算相交   | 完全相同時不算，只當成選取                                               | §整合區塊的兩條；W15；#1307 |
+| Q7  | 長標籤折行會連新增任務一起改           | 可以                                                                     | §同一個控制項，兩邊哪裡不同 |

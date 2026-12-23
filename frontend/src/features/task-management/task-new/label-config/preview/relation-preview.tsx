@@ -5,16 +5,15 @@ import { Separator } from "@/components/ui/separator";
 
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
-import { sourceItems, textAt } from "./preview-source";
+import { prefilledTriples } from "./prefill-values";
+import { relationTypesOf, sourceItems, textAt } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
 import { RelationEntityNotice } from "./relation-entity-notice";
 import {
   entityAt,
-  prefilledTriples,
-  relationTypesOf,
   type TextSlot,
   type Triple,
-} from "./relation-triples";
+} from "@/components/answer-controls/relation-triples";
 import { SpanSources } from "./span-sources";
 
 /** The existing entities: both ends of every triple, each range of a text once, in order (Q2). */
@@ -38,6 +37,7 @@ function entitiesOf(triples: readonly Triple[]): TextSlot[] {
  */
 export function RelationPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const items = sourceItems(props, t("labelConfig.preview.sample"), t);
   const itemNames = items.map((item) => item.name);
   const [initial] = useState(() => prefilledTriples(props.prefill?.value));
@@ -70,7 +70,7 @@ export function RelationPreview(props: OutputPreviewProps) {
         itemNames={itemNames}
         selection={selection}
         resolve={(selected) => entityAt(entities, selected)}
-        refusal={t("labelConfig.preview.notEntity")}
+        refusal={tc("notEntity")}
       />
     </div>
   );

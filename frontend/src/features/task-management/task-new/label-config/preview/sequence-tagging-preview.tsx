@@ -3,8 +3,8 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { snapSelection } from "../snap-selection";
-import { blockingSpans, type SpanRange } from "../span-rules";
-import { MarkedSpanList } from "./marked-span-list";
+import { blockingSpans, type SpanRange } from "@/components/answer-controls/span-rules";
+import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
@@ -19,8 +19,8 @@ import {
   textAt,
   textOf,
 } from "./preview-source";
-import { TypeChips } from "./span-parts";
-import { SpanRejection } from "./span-rejection";
+import { SpanRejection } from "@/components/answer-controls/span-rejection";
+import { TypeChips } from "@/components/answer-controls/type-chips";
 import { SpanSources, type SourceHighlight, type SourceMark } from "./span-sources";
 
 /** One trial mark: a range and its type. */
@@ -49,20 +49,20 @@ function refusalOf(
   pending: Pending | null,
   marks: readonly Mark[],
   items: readonly SourceItem[],
-  t: TFunction<"taskNew">,
+  t: TFunction<"answerControls">,
 ): string | null {
   if (pending === null || pending.blocking.length === 0) return null;
   const list = pending.blocking.flatMap((index) => {
     const mark = marks[index];
     if (mark === undefined) return [];
     return [
-      t("labelConfig.preview.overlapItem", {
+      t("overlapItem", {
         label: mark.label,
         text: textAt(items, mark),
       }),
     ];
   });
-  return t("labelConfig.preview.overlap", { list: list.join("、") });
+  return t("overlap", { list: list.join("、") });
 }
 
 /** The sequence preview's trial state: marks that never overlap. */
@@ -107,6 +107,7 @@ function useSequenceMarks(
  */
 export function SequenceTaggingPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const labels = labelsOf(props.type.settings[spanFieldKeys(props).labels]);
   const items = sourceItems(props, t("labelConfig.preview.sequenceSample"), t);
   const { marks, pending, onSelect, onType, onDelete } = useSequenceMarks(
@@ -133,7 +134,7 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
           data-testid="sequence-source-text-label"
           className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
         >
-          {t("labelConfig.preview.text")}
+          {tc("text")}
         </h5>
         <SpanSources
           items={items}
@@ -143,20 +144,20 @@ export function SequenceTaggingPreview(props: OutputPreviewProps) {
           testId="sequence-source-text"
         />
       </div>
-      <SpanRejection message={refusalOf(pending, marks, items, t)} />
+      <SpanRejection message={refusalOf(pending, marks, items, tc)} />
       <PrefillErrorList
         rejected={props.prefill?.rejected ?? []}
         itemNames={items.map((item) => item.name)}
       />
       <TypeChips
-        title={t("labelConfig.preview.labelTypes")}
+        title={tc("labelTypes")}
         labels={labels}
         pressed={() => false}
         onPress={onType}
         testId="sequence-label-option"
       />
       <MarkedSpanList
-        title={t("labelConfig.preview.markedSpans")}
+        title={tc("markedSpans")}
         spans={marks.map((mark) => ({
           ...mark,
           text: textAt(items, mark),
