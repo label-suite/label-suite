@@ -76,6 +76,14 @@ describe("PrivacyReviewForm", () => {
     expect(title.nextElementSibling).toHaveClass("bg-surface-subtle");
   });
 
+  it("draws the radio buttons for the theme, so that the chosen one can be told in the dark", () => {
+    render(<Form />);
+
+    for (const radio of within(outcomes()).getAllByRole("radio")) {
+      expect(radio).toHaveClass("dark:scheme-dark");
+    }
+  });
+
   it("[03-02-S259] 審查結果是三個固定選項: exactly three, none chosen", () => {
     render(<Form />);
 

@@ -87,7 +87,7 @@ function OutcomeField({
             onChange={() => {
               onOutcomeChange(outcome);
             }}
-            className="mt-1 shrink-0 accent-primary"
+            className="mt-1 shrink-0 accent-primary dark:scheme-dark"
           />
           <span>{t(`classification.review.outcomes.${outcome}`)}</span>
         </label>
