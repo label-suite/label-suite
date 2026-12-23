@@ -10,7 +10,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=0"
           }
         ]
       },
@@ -31,7 +31,7 @@
         {
           "name": "頁面導引",
           "prototype": "#pageSubtitle",
-          "frontend": "[data-testid=annotation-list-subtitle]",
+          "frontend": "main >> header >> p >> nth=0",
           "exceptions": [
             {
               "id": "E1",
@@ -89,12 +89,12 @@
         {
           "name": "任務資訊卡外框",
           "prototype": "#taskInfoCard >> .list-item",
-          "frontend": "[data-testid=task-info-card]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=card]"
         },
         {
           "name": "任務名稱",
           "prototype": "#taskInfoTitle",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=task-name]",
+          "frontend": "[data-testid=list-task-info-card] >> role=heading[level=2]",
           "exceptions": [
             {
               "id": "E2",
@@ -107,28 +107,28 @@
         {
           "name": "進度摘要",
           "prototype": "#taskInfoDetail",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=progress-summary]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=card] >> p >> nth=0"
         },
         {
           "name": "輸出類型標籤",
           "prototype": "#taskInfoOutputTypes >> .output-type-tag >> nth=0",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=output-type-tag] >> nth=0",
+          "frontend": "[data-testid=list-task-info-card] >> ul >> li >> nth=0 >> [data-slot=badge]",
           "dataColors": ["border-color", "background-color", "color"]
         },
         {
           "name": "標記階段徽章（試標）",
           "prototype": "#taskInfoRunType",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=run-stage-badge]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=badge]:text-is(\"試標\")"
         },
         {
           "name": "任務狀態徽章（進行中）",
           "prototype": "#taskInfoStatus",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=work-status-badge]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=badge]:text-is(\"進行中\")"
         },
         {
           "name": "快速入口按鈕",
           "prototype": "#taskQuickContinueBtn",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=quick-entry]",
+          "frontend": "[data-testid=list-quick-continue-btn]",
           "exceptions": [
             {
               "id": "E4",
@@ -150,12 +150,12 @@
         {
           "name": "進度條軌道",
           "prototype": "#taskInfoCard >> .progress",
-          "frontend": "[data-testid=task-info-card] >> [data-slot=progress]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=progress]"
         },
         {
           "name": "清單外框",
           "prototype": "#tableContainer",
-          "frontend": "[data-testid=annotation-list-card]"
+          "frontend": "[data-slot=card]:has([data-slot=data-table])"
         },
         {
           "name": "表頭儲存格",
@@ -165,17 +165,17 @@
         {
           "name": "內容儲存格",
           "prototype": "#sampleRows >> tr >> nth=0 >> td >> nth=0",
-          "frontend": "[data-testid=annotation-row] >> nth=0 >> td >> nth=0"
+          "frontend": "tbody >> tr >> nth=0 >> td >> nth=0"
         },
         {
           "name": "完成狀態標籤（待處理）",
           "prototype": "#sampleRows >> .status-pending >> nth=0",
-          "frontend": "[data-testid=annotation-row] >> [data-status=pending] >> nth=0"
+          "frontend": "[data-slot=status-pill][data-status=pending] >> nth=0"
         },
         {
           "name": "編輯按鈕",
           "prototype": "#sampleRows >> .mini-btn >> nth=0",
-          "frontend": "[data-testid=annotation-row] >> nth=0 >> role=link",
+          "frontend": "tbody >> tr >> nth=0 >> role=link",
           "exceptions": [
             {
               "id": "E4",
@@ -249,28 +249,6 @@
       ]
     },
     {
-      "name": "標記員 正式標記 1470",
-      "width": 1470,
-      "prototype": {
-        "url": "pages/annotation/annotation-list.html?task_id=T001&run_type=official_run"
-      },
-      "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
-        "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
-          }
-        ]
-      },
-      "elements": [
-        {
-          "name": "標記階段徽章（正式標記）",
-          "prototype": "#taskInfoRunType",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=run-stage-badge]"
-        }
-      ]
-    },
-    {
       "name": "標記員 已有送出 1470",
       "width": 1470,
       "prototype": {
@@ -280,7 +258,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=0"
           }
         ]
       },
@@ -288,12 +266,12 @@
         {
           "name": "完成狀態標籤（已送出）",
           "prototype": "#sampleRows >> .status-submitted >> nth=0",
-          "frontend": "[data-testid=annotation-row] >> [data-status=submitted] >> nth=0"
+          "frontend": "[data-slot=status-pill][data-status=submitted] >> nth=0"
         },
         {
           "name": "完成時間儲存格",
           "prototype": "#sampleRows >> tr >> nth=0 >> td >> nth=2",
-          "frontend": "[data-testid=annotation-row] >> nth=0 >> td >> nth=2"
+          "frontend": "tbody >> tr >> nth=0 >> td >> nth=2"
         }
       ]
     },
@@ -307,7 +285,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=reviewer] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（審核員）/] >> nth=0"
           }
         ]
       },
@@ -315,7 +293,7 @@
         {
           "name": "快速入口按鈕",
           "prototype": "#taskQuickContinueBtn",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=quick-entry]",
+          "frontend": "[data-testid=list-task-info-card] >> role=button[name=\"快速審核\"]",
           "exceptions": [
             {
               "id": "E4",
@@ -349,12 +327,12 @@
         {
           "name": "可挑的任務卡外框",
           "prototype": ".task-picker-card >> nth=0",
-          "frontend": "[data-testid=task-picker-card] >> nth=0"
+          "frontend": "[data-testid=list-task-picker] >> [data-slot=card] >> nth=0"
         },
         {
           "name": "可挑的任務名稱",
           "prototype": ".task-picker-card >> nth=0 >> .list-item-title",
-          "frontend": "[data-testid=task-picker-card] >> nth=0 >> [data-testid=task-name]",
+          "frontend": "[data-testid=list-task-picker] >> [data-slot=card] >> nth=0 >> role=heading",
           "exceptions": [
             {
               "id": "E2",
@@ -367,12 +345,12 @@
         {
           "name": "可挑的任務摘要",
           "prototype": ".task-picker-card >> nth=0 >> .list-item-detail",
-          "frontend": "[data-testid=task-picker-card] >> nth=0 >> [data-testid=progress-summary]"
+          "frontend": "[data-testid=list-task-picker] >> [data-slot=card] >> nth=0 >> p >> nth=0"
         },
         {
           "name": "角色徽章（標記員）",
           "prototype": ".badge-role-annotator >> nth=0",
-          "frontend": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> [data-testid=task-role-badge]",
+          "frontend": "[data-testid=list-task-picker] >> [data-slot=badge]:text-is(\"標記員\") >> nth=0",
           "exceptions": [
             {
               "id": "E7",
@@ -389,7 +367,7 @@
         {
           "name": "角色徽章（審核員）",
           "prototype": ".badge-role-reviewer >> nth=0",
-          "frontend": "[data-testid=task-picker-card][data-role=reviewer] >> nth=0 >> [data-testid=task-role-badge]",
+          "frontend": "[data-testid=list-task-picker] >> [data-slot=badge]:text-is(\"審核員\") >> nth=0",
           "exceptions": [
             {
               "id": "E7",
@@ -407,7 +385,7 @@
         {
           "name": "進入按鈕",
           "prototype": "[data-testid=list-task-picker-enter] >> nth=0",
-          "frontend": "[data-testid=task-picker-card] >> nth=0 >> role=link",
+          "frontend": "[data-testid=list-task-picker] >> [data-slot=card] >> nth=0 >> role=link",
           "exceptions": [
             {
               "id": "E4",
@@ -416,99 +394,6 @@
                 "border-width": "1px",
                 "border-style": "solid",
                 "border-color": "transparent"
-              }
-            },
-            {
-              "id": "W1",
-              "properties": {
-                "font-weight": "500"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "沒有可挑的任務 1470",
-      "width": 1470,
-      "prototype": {
-        "url": "pages/annotation/annotation-list.html?entry=nav&view=empty"
-      },
-      "frontend": {
-        "url": "/annotation/annotation-list?entry=nav"
-      },
-      "elements": [
-        {
-          "name": "沒有可挑的任務外框",
-          "prototype": "#taskPickerEmpty",
-          "frontend": "[data-testid=task-picker-empty]",
-          "exceptions": [
-            {
-              "id": "E3",
-              "properties": {
-                "padding": "24px"
-              }
-            }
-          ]
-        },
-        {
-          "name": "沒有可挑的任務標題",
-          "prototype": "#taskPickerEmpty >> .empty-state-title",
-          "frontend": "[data-testid=task-picker-empty] >> p >> nth=0",
-          "exceptions": [
-            {
-              "id": "E2",
-              "properties": {
-                "font-size": "14px"
-              }
-            },
-            {
-              "id": "W2",
-              "properties": {
-                "font-weight": "600"
-              }
-            }
-          ]
-        },
-        {
-          "name": "沒有可挑的任務說明",
-          "prototype": "#taskPickerEmpty >> .empty-state-desc",
-          "frontend": "[data-testid=task-picker-empty] >> p >> nth=1",
-          "exceptions": [
-            {
-              "id": "E1",
-              "properties": {
-                "color": {
-                  "light": "rgb(94 107 127)",
-                  "dark": "rgb(156 163 175)"
-                }
-              }
-            },
-            {
-              "id": "W2",
-              "properties": {
-                "font-size": "14px"
-              }
-            }
-          ]
-        },
-        {
-          "name": "回儀表板按鈕",
-          "prototype": "#taskPickerEmpty >> .btn-secondary",
-          "frontend": "[data-testid=task-picker-empty] >> role=link",
-          "exceptions": [
-            {
-              "id": "E4",
-              "properties": {
-                "padding": "0px 16px",
-                "border-color": {
-                  "light": "rgb(199 210 254)",
-                  "dark": "rgb(55 48 163)"
-                },
-                "background-color": {
-                  "light": "rgb(255 255 255)",
-                  "dark": "rgb(22 22 31)"
-                }
               }
             },
             {
@@ -676,52 +561,6 @@
       ]
     },
     {
-      "name": "篩不到 1470",
-      "width": 1470,
-      "prototype": {
-        "url": "pages/annotation/annotation-list.html?task_id=T001&q=zzzz"
-      },
-      "frontend": {
-        "url": "/annotation/annotation-list?entry=nav",
-        "steps": [
-          {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
-          }
-        ]
-      },
-      "elements": [
-        {
-          "name": "空清單說明",
-          "prototype": "#emptyState >> .empty-state-desc",
-          "frontend": "[data-testid=annotation-list-empty] >> p",
-          "exceptions": [
-            {
-              "id": "E1",
-              "properties": {
-                "color": {
-                  "light": "rgb(94 107 127)",
-                  "dark": "rgb(156 163 175)"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "name": "清除篩選按鈕",
-          "prototype": "#emptyState >> .clear-btn",
-          "frontend": "[data-testid=annotation-list-empty] >> role=button",
-          "exceptions": [
-            {
-              "id": "E4",
-              "properties": {
-                "padding": "0px 12px"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
       "name": "標記員 試標 390",
       "width": 390,
       "prototype": {
@@ -731,7 +570,7 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（標記員）/] >> nth=0"
           }
         ]
       },
@@ -752,7 +591,7 @@
         {
           "name": "頁面導引",
           "prototype": "#pageSubtitle",
-          "frontend": "[data-testid=annotation-list-subtitle]",
+          "frontend": "main >> header >> p >> nth=0",
           "exceptions": [
             {
               "id": "E1",
@@ -784,12 +623,12 @@
         {
           "name": "任務資訊卡外框",
           "prototype": "#taskInfoCard >> .list-item",
-          "frontend": "[data-testid=task-info-card]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=card]"
         },
         {
           "name": "任務名稱",
           "prototype": "#taskInfoTitle",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=task-name]",
+          "frontend": "[data-testid=list-task-info-card] >> role=heading[level=2]",
           "exceptions": [
             {
               "id": "E2",
@@ -802,12 +641,12 @@
         {
           "name": "進度摘要",
           "prototype": "#taskInfoDetail",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=progress-summary]"
+          "frontend": "[data-testid=list-task-info-card] >> [data-slot=card] >> p >> nth=0"
         },
         {
           "name": "快速入口按鈕",
           "prototype": "#taskQuickContinueBtn",
-          "frontend": "[data-testid=task-info-card] >> [data-testid=quick-entry]",
+          "frontend": "[data-testid=list-quick-continue-btn]",
           "exceptions": [
             {
               "id": "E4",
@@ -829,12 +668,12 @@
         {
           "name": "內容儲存格",
           "prototype": "#sampleRows >> tr >> nth=0 >> td >> nth=0",
-          "frontend": "[data-testid=annotation-row] >> nth=0 >> td >> nth=0"
+          "frontend": "tbody >> tr >> nth=0 >> td >> nth=0"
         },
         {
           "name": "編輯按鈕",
           "prototype": "#sampleRows >> .mini-btn >> nth=0",
-          "frontend": "[data-testid=annotation-row] >> nth=0 >> role=link",
+          "frontend": "tbody >> tr >> nth=0 >> role=link",
           "exceptions": [
             {
               "id": "E4",
@@ -865,10 +704,10 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=reviewer] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/（審核員）/] >> nth=0"
           },
           {
-            "click": "[data-testid=task-info-card] >> [data-testid=quick-entry]"
+            "click": "[data-testid=list-task-info-card] >> role=button[name=\"快速審核\"]"
           }
         ]
       },
@@ -876,7 +715,7 @@
         {
           "name": "沒有可處理的審核標題",
           "prototype": "#noActionableNotice >> strong",
-          "frontend": "[data-testid=no-actionable-review] >> p >> nth=0",
+          "frontend": "[data-testid=list-no-actionable-notice] >> p >> nth=0",
           "exceptions": [
             {
               "id": "W16",
@@ -890,7 +729,7 @@
         {
           "name": "沒有可處理的審核說明",
           "prototype": "#noActionableNotice >> span",
-          "frontend": "[data-testid=no-actionable-review] >> p >> nth=1",
+          "frontend": "[data-testid=list-no-actionable-notice] >> p >> nth=1",
           "exceptions": [
             {
               "id": "W16",

@@ -79,13 +79,13 @@ export function AnnotationRow({ item, address }: AnnotationRowProps) {
         void navigate(href);
       }}
     >
-      <DataTableCell className="max-w-60 font-semibold break-all whitespace-normal">
+      <DataTableCell className="max-w-60 break-all whitespace-normal">
         {item.sampleId}
       </DataTableCell>
       <DataTableCell>
         <CompletionStatusPill status={item.status} />
       </DataTableCell>
-      <DataTableCell muted>
+      <DataTableCell>
         {item.submittedAt === null ? null : formatLocalDateTime(item.submittedAt)}
       </DataTableCell>
       <DataTableCell>

@@ -85,7 +85,7 @@
 
 ## 10. 畫面對照與第二次審查
 
-- [ ] 10.1 校正 `style-map.json` 的 selector 與任務名稱，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-list-shell/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」，並改 §已知限制 與側欄連結那兩段。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
+- [x] 10.1 校正 `style-map.json` 的 selector 與任務名稱，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-list-shell/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」，並改 §已知限制 與側欄連結那兩段。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
 - [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看角色回退、切換任務時的殘留、停用的入口與側欄。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer]
 
 ## 11. 整體檢查
