@@ -103,8 +103,8 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：`TL/use-task-list.ts`、`TL/task-list-area.ts`、`UM/use-user-list.ts`、`TL/task-list-conditions.test.tsx`、`UM/user-list-conditions.test.tsx`、`frontend/src/lib/list-focus.ts`（只改檔頭註解）、`docs/diagrams/architecture/frontend-routes.mdx`。
 
-- [ ] 9.1 併入 `origin/main`。確認 `git merge-base --is-ancestor <#1385 的合併 commit> HEAD`；衝突兩邊都留，「前端檢查」全綠再往下 [@frontend-developer]
-- [ ] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限。`task-list-area.ts` 用 `useKeepsOldRows`（3.2）：不能留時畫骨架，只有真的回來的答案才能說空的；測試同檔「清除篩選時不先說尚無任務」（回應延遲，用觀察器確認從頭到尾沒出現）「沒有結果之後換關鍵字」「載入失敗之後換條件」 [@frontend-developer]
+- [x] 9.1 併入 #1385 的分支（它還沒合併，審查已完成；內含當時的 `main`）。確認 `git merge-base --is-ancestor 11ae5b142 HEAD`；衝突兩邊都留，「前端檢查」全綠再往下 [@frontend-developer]
+- [x] 9.2 `use-task-list.ts`：重查結果只對那一組條件有效並 `reset()`；`startedBlocked` 在條件改變時改看頁籤當下的標示，換語言不算。測試 `task-list-conditions.test.tsx`：「重查失敗後換條件」「重查仍可看之後換回原來的條件」「切回之後讀取失敗再改篩選」，以及仍被拒絕時照樣顯示無權限。`task-list-area.ts` 用 `useKeepsOldRows`（3.2）：不能留時畫骨架，只有真的回來的答案才能說空的；測試同檔「清除篩選時不先說尚無任務」（回應延遲，用觀察器確認從頭到尾沒出現）「沒有結果之後換關鍵字」「載入失敗之後換條件」 [@frontend-developer]
 - [ ] 9.3 `use-user-list.ts`：只有真的回來的答案才導回第一頁或說「找不到」；用 `useKeepsOldRows`（3.2），不能留時畫骨架。測試 `user-list-conditions.test.tsx`「頁次超過時打字仍等停頓」「沒有結果之後換條件」「載入失敗之後換條件」；5.2 的「清除篩選後的焦點」在骨架期間按鈕不見之後仍要過 [@frontend-developer]
 - [ ] 9.4 `lib/list-focus.ts` 檔頭說頁面會拿下再放回的兩句改成現況，程式不改 [@frontend-developer]
 - [ ] 9.5 `frontend-routes.mdx`：§頁面與功能元件、§目錄 照 sd §常駐文件異動 改，§路由 對照程式，§決策紀錄 那一列由「規劃」改成已落地；#1385 與 #778 加的列都留。驗證：`pnpm check:specs`、`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
