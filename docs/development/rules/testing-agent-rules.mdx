@@ -380,6 +380,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | E2E 每份上限由 25 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)） | 每份上限 25 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | CI 的兩個資料庫輪各改為四份平行跑，覆蓋率合併九個後端檔（[T4](#t4-integration-的真實邊界)、[T10](#t10-覆蓋率)） | 各三份、合併七個後端檔 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | CI 的兩個資料庫輪各拆成三份平行跑，覆蓋率合併七個後端檔（[T4](#t4-integration-的真實邊界)、[T10](#t10-覆蓋率)）；理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo) | 每輪單一 job，合併三個後端檔 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | CI 的 E2E 旅程分成五份平行跑，每份上限 25 分鐘（[T8](#t8-e2e-的選擇器設定與等待)）；理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo) | 單一 `e2e` job、上限 60 分鐘 | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
