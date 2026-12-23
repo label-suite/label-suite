@@ -135,6 +135,24 @@ describe("judge", () => {
     ]);
   });
 
+  test("a prefill of 1 MiB has a size of its own and all of its triples", () => {
+    for (const name of ["prefill-small", "prefill"]) {
+      const at = CASES[name]("worked").findIndex(
+        (read) => read.name === "question, 1 MiB of triples",
+      );
+      const with_ = (change) =>
+        problems("lite", (measured) => Object.assign(measured[name][at], change));
+      const what = `${name} (worked), question, 1 MiB of triples`;
+
+      assert.equal(CASES[name]("worked")[at].total, 38_834);
+      assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 }), []);
+      assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 + 1 }), [
+        `${what}: 10485761 bytes, expected 5000000 to 10485760`,
+      ]);
+      assert.deepEqual(with_({ total: 38_833 }), [`${what}: 38833 rows, expected 38834`]);
+    }
+  });
+
   test("the frame has to count what the annotator submitted", () => {
     const frame = CASES["own-trial"]("worked").findIndex(({ name }) => name === "frame");
 

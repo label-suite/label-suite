@@ -22,6 +22,7 @@ import {
   mostAtOnce,
   recordsDataset,
   slowestStep,
+  triplesDataset,
 } from "../measure-dataset-import.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../measure-dataset-import.mjs", import.meta.url));
@@ -49,6 +50,7 @@ function good() {
       ],
     },
     columns1000: { sends: [send({ read: 33 })], memoryMb: 150 },
+    triples: { sends: [send({ read: 32, hold: 2 })], memoryMb: 150 },
     nonObjects: {
       sends: [
         send({
@@ -110,14 +112,15 @@ function problems(tier, change) {
 }
 
 describe("judge", () => {
-  test("the limits are the ones of design D9", () => {
+  test("the limits are the ones of design D9, the memory that of annotation-answering D8", () => {
     assert.deepEqual(LIMITS, {
-      read: { records370: 30, columns1000: 90, nonObjects: 250 },
+      read: { records370: 30, columns1000: 90, triples: 90, nonObjects: 250 },
       hold: { lite: 50, production: 60 },
       triggers: { lite: 3, production: 10 },
       request: 150,
       response: 300,
-      memoryMb: 200,
+      memoryMb: 256,
+      memoryMbAtOnce: 400,
       readsAtOnce: 2,
       editing: { editingRead: 15, editingSave: 15, readDuringImports: 30 },
     });
@@ -131,7 +134,7 @@ describe("judge", () => {
   test("a number equal to its limit is no problem", () => {
     const atLimit = (m) => {
       Object.assign(m.records370.sends[0], { read: 30, hold: 50, total: 150 });
-      m.records370.memoryMb = 200;
+      m.records370.memoryMb = 256;
       m.records50.triggers = { on: 8, off: 5 };
     };
     assert.deepEqual(problems("lite", atLimit), []);
@@ -140,6 +143,7 @@ describe("judge", () => {
   for (const [what, tier, change, wanted] of [
     ["reading 370 MB", "lite", (m) => (m.records370.sends[0].read = 30.1), /records370: reading/],
     ["1,000 columns", "lite", (m) => (m.columns1000.sends[0].read = 90.1), /columns1000: reading/],
+    ["triples", "lite", (m) => (m.triples.sends[0].read = 90.1), /triples: reading/],
     ["no objects", "lite", (m) => (m.nonObjects.sends[0].read = 250.1), /nonObjects: reading/],
     ["the Lite write", "lite", (m) => (m.records370.sends[0].hold = 50.1), /records370: writing/],
     [
@@ -161,7 +165,8 @@ describe("judge", () => {
       /triggers: 10\.1 s/,
     ],
     ["a request", "lite", (m) => (m.records370.sends[0].total = 150.1), /records370: the request/],
-    ["memory", "lite", (m) => (m.records370.memoryMb = 200.1), /records370: memory/],
+    ["memory", "lite", (m) => (m.records370.memoryMb = 256.1), /records370: memory/],
+    ["memory for triples", "lite", (m) => (m.triples.memoryMb = 256.1), /triples: memory/],
     [
       "a queued request",
       "lite",
@@ -210,9 +215,8 @@ describe("judge", () => {
     );
   });
 
-  test("three imports at once may take the memory of the two that are read at the same time", () => {
-    const limit = LIMITS.memoryMb * LIMITS.readsAtOnce;
-    assert.equal(limit, 400);
+  test("three imports at once have a memory limit of their own", () => {
+    const limit = LIMITS.memoryMbAtOnce;
     assert.deepEqual(
       problems("lite", (m) => (m.concurrent.memoryMb = limit)),
       [],
@@ -400,7 +404,7 @@ describe("judge", () => {
         m[name].memoryMb = 500;
     };
     assert.deepEqual(problems("lite", more), []);
-    assert.equal(problems("lite", (m) => (m.records370.memoryMb = 200.1)).length, 1);
+    assert.equal(problems("lite", (m) => (m.records370.memoryMb = 256.1)).length, 1);
   });
 
   test("a missing number, case or poll is a problem, never a pass", () => {
@@ -487,6 +491,25 @@ test("the simultaneous files are full size unless told otherwise; smaller ones h
   assert.equal(new Set(records.map(({ id }) => id)).size, small.records);
   const bytes = files.reduce((sum, file) => sum + Buffer.byteLength(file), 0);
   assert.ok(Math.abs(bytes / (2 * 1024 * 1024) - 1) < 0.05, `${bytes} bytes`);
+});
+
+test("the triples are 200 MB of records that are each as large as one may be", () => {
+  const { files, classification, input } = triplesDataset(200);
+  assert.deepEqual(classification.public, ["text", "triples"]);
+  assert.equal(input, "text");
+  let [bytes, records] = [0, 0];
+  for (const chunks of files) {
+    const text = [...chunks()].join("");
+    bytes += Buffer.byteLength(text);
+    const rows = JSON.parse(text);
+    records += rows.length;
+    const size = Buffer.byteLength(JSON.stringify(rows[0]));
+    assert.ok(size <= 1024 * 1024 && size > 1024 * 1024 * 0.99, `${size} bytes`);
+    assert.ok(rows[0].triples.length > 30_000);
+    assert.deepEqual(Object.keys(rows[0].triples[0]), ["e1", "rel", "e2"]);
+  }
+  assert.ok(Math.abs(bytes / (200 * 1024 * 1024) - 1) < 0.02, `${bytes} bytes`);
+  assert.ok(records >= 198);
 });
 
 test("the edited dataset has room for exactly the records that are added", () => {

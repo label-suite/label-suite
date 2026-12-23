@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // measure-annotation-reads.mjs — measures the reads of the annotation list and of the annotation
 // workspace against design D6 of annotation-list-shell, which D9 of annotation-workspace-open takes
-// over: 5 s on PostgreSQL and 10 s on SQLite for any single answer.
+// over: 5 s on PostgreSQL and 10 s on SQLite for any single answer. A question whose answers start
+// with 1 MiB of the dataset follows design D8 of annotation-answering.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -128,7 +129,22 @@ function readsOfLargeContents() {
   ];
 }
 
-/** Every case with its reads in a state; the amounts of data are in `CASES` of annotation_volume.py. */
+/**
+ * A question that starts with almost 1 MiB of empty triples (`triples_content` in
+ * large_contents.py), which grow most on their way out; spec annotation-prefill allows 10 MiB.
+ */
+const PREFILL = { least: 5_000_000, most: 10 * 1024 * 1024, total: 38_834 };
+
+function readsOfAPrefill() {
+  const question = (name, index, expected = {}) => ({
+    name: `question, ${name}`,
+    ...expected,
+    url: ([task, ...items]) => `${workspace(task, `-items/${items[index]}`)}?runType=dry_run`,
+  });
+  return [question("1 MiB of triples", 0, PREFILL), question("an empty list", 1, { total: 0 })];
+}
+
+/** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
   trial: (state) => readsOfOneTask("dry_run", state),
@@ -141,6 +157,8 @@ export const CASES = {
   "own-official": (state) => readsOfAWorkspace("official_run", state),
   "own-trial": (state) => readsOfAWorkspace("dry_run", state),
   content: () => readsOfLargeContents(),
+  "prefill-small": () => readsOfAPrefill(),
+  prefill: () => readsOfAPrefill(),
 };
 
 /**
@@ -231,7 +249,7 @@ async function readOnce(stack, headers, url) {
   return {
     status: 200,
     seconds,
-    total: data.total ?? data.itemCount,
+    total: data.total ?? data.itemCount ?? data.prefills?.[0]?.value.value.length,
     submitted: data.submittedCount,
     bytes: Buffer.byteLength(body),
   };
@@ -256,10 +274,12 @@ async function readAll(stack, name, headers, tasks, reads, state) {
   for (const { name: read, fresh, url } of CASES[name](state)) {
     if (fresh) restart(stack);
     const load1 = loadavg()[0];
+    stack.resetMemory();
     reads.push({ state, name: read, ...(await readOnce(stack, headers, url(tasks))) });
+    const memory = stack.memoryMb().toFixed(0);
     const { status, seconds, total, bytes } = reads.at(-1);
     const cells = [name, state, read, status, total ?? "-", bytes ?? "-", seconds.toFixed(2)];
-    console.log(`| ${[...cells, load1.toFixed(1)].join(" | ")} |`);
+    console.log(`| ${[...cells, memory, load1.toFixed(1)].join(" | ")} |`);
   }
 }
 
@@ -306,8 +326,10 @@ async function main(argv) {
   process.on("SIGINT", interrupted);
   process.on("SIGTERM", interrupted);
   console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
-  console.log("| case | state | read | status | rows | bytes | seconds | load average |");
-  console.log("| :-- | :-- | :-- | --: | --: | --: | --: | --: |");
+  console.log(
+    "| case | state | read | status | rows | bytes | seconds | memory MB | load average |",
+  );
+  console.log("| :-- | :-- | :-- | --: | --: | --: | --: | --: | --: |");
   try {
     for (const name of chosen) {
       stack.up();
