@@ -138,8 +138,8 @@
 ## 10. E2E
 
 - [x] 10.1 準備資料：新增 `e2e/shared/annotation-answering.ts`，以產品的操作建立並發布八種輸出類型、配對、有預填、少一筆與有空清單的任務；`e2e/shared/annotation-workspace-page.ts` 加圈選（滑鼠、鍵盤、手指）與各控制項的操作；`e2e/shared/task_db.py` 只加「宣告預填欄位」，只對草稿、防護不變。驗證：每一種各建一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
-- [ ] 10.2 新增 `e2e/annotation/annotation-answering-controls.spec.ts`：`[04-02-S83]`、`[04-02-S84]`（1440 與 375）、`[04-02-S86]`（量到 100 毫秒內）。驗證：以自己的埠、`--repeat-each=3` 通過（等 10.1） [@frontend-developer]
-- [ ] 10.3 新增 `e2e/annotation/annotation-answering-spans.spec.ts`，都用真的拖曳：`[04-02-S95]`、`[04-02-S104]`、`[04-02-S290]`、`[04-02-S298]`、`[04-02-S307]`、`[04-02-S373]`；S95 的三種與 S104 的四種方式（含手指停住 0.8 秒、停住後再調整一端只有一筆，與提早點類型）都在主責的那一則裡，手指用 Chromium 的裝置模擬；CI 只有 Chromium，WebKit 在本機以 `devices['iPhone 14']` 跑同一組手指的步驟，結果寫進 PR。另加「折成好幾行的文字」：上、下、`Home`、`End` 依畫面上的行移動。驗證：同 10.2（等 10.2） [@frontend-developer]
+- [x] 10.2 新增 `e2e/annotation/annotation-answering-controls.spec.ts`：`[04-02-S83]`、`[04-02-S84]`（1440 與 375）、`[04-02-S86]`（量到 100 毫秒內）。驗證：以自己的埠、`--repeat-each=3` 通過（等 10.1） [@frontend-developer]
+- [x] 10.3 新增 `e2e/annotation/annotation-answering-spans.spec.ts`，都用真的拖曳：`[04-02-S95]`、`[04-02-S104]`、`[04-02-S290]`、`[04-02-S298]`、`[04-02-S307]`、`[04-02-S373]`；S95 的三種與 S104 的四種方式（含手指停住 0.8 秒、停住後再調整一端只有一筆，與提早點類型）都在主責的那一則裡，手指用 Chromium 的裝置模擬；CI 只有 Chromium，WebKit 在本機以 `devices['iPhone 14']` 跑同一組手指的步驟，結果寫進 PR。另加「折成好幾行的文字」：上、下、`Home`、`End` 依畫面上的行移動。驗證：同 10.2（等 10.2） [@frontend-developer]
 - [ ] 10.4 新增 `e2e/annotation/annotation-answering-relations.spec.ts`：`[04-02-S107]`（四種，含全程只用鍵盤；兩種語言）、整合區塊刪除實體。驗證：同 10.2（等 10.3） [@frontend-developer]
 - [x] 10.5 新增 `e2e/annotation/annotation-answering-prefill.spec.ts`：`[04-02-S106]`（四種，兩種語言）、`[04-02-S146]`（四種，空清單的不算已作答）、`[04-02-S385]`（三種，不同的那一筆指派給別人）、「宣告欄位用途是背景參考就載入」的畫面、「受保護的資料不在預填裡」（畫面、網址與瀏覽器儲存都沒有記號）。驗證：同 10.2（等 10.4） [@frontend-developer]
 - [x] 10.6 新增 `e2e/annotation/annotation-answering-layout.spec.ts`：`[04-02-S01]`（從 `e2e/annotation/annotation-workspace-open.spec.ts` 移過來，加上作答那一半）；「很長的名稱在手機」；375、768、1024、1440 整頁不左右滑，八種都按得到。驗證：同 10.2；`e2e/annotation/` 全部以自己的埠通過（等 10.5） [@frontend-developer]
@@ -192,6 +192,7 @@
 ## Workflow follow-up
 
 - `acceptance-verifier` 覆蓋 75 條：62 條完整、13 條「部分驗證」，另記上面三項。兩個量測的數字與 `coverage` 的實測值貼進 `acceptance.md`；`design.md` D9 的三個步驟請維護者在發布前用真的手機試一次；還沒有試就寫進「沒有查到的」，有兩筆時第 2 條要重想。
+- `acceptance.md` 的 S385 寫明：產品不收「背景參考欄位有一筆沒有值或是空清單」的任務，也沒有頁面能宣告預填欄位，所以宣告欄位的兩種是由 E2E 的輔助程式直接寫進草稿，不是從畫面做得出來的；E2E 只用一個檔案，兩個檔案由 `BT/integration/task/test_workspace_prefill.py` 證明
 - `ops` 更新 `scenario-ledger.json`：62 條與 S01 結清；部分的 13 條指向上面的接手單。
 - `ops` 在接手的 issue 加移交清單：
   - #1317：拿掉「還不能儲存」那一句；`use-item-answer.ts` 有整筆答案、`answer-check.ts` 有每一塊的狀態與句子；理由欄與整合時的連帶；草稿讀回來時代替預填；換筆與關頁籤時的保留與提醒；送出時在自己的寫入裡用 `workspace_outputs` 擋設定不完整
