@@ -18,7 +18,7 @@
 
 - 不改 `docs/specs/`、PRD、`design/prototype/`、`design/system/tokens/`；不遷移既有資料；不替「最大字數」「最多可選數量」新增專用句子；不替發布加重驗關卡（clarification Q5、Q9）。
 - 不做標記工作區那一側的預填與位置（#778）。
-- 不新增端點、錯誤碼、資料表（api-contract、system-design §資料模型異動）。回應只多一個欄位 `BooleanField.alwaysOn`。
+- 不新增端點、錯誤碼、資料表（api-contract、system-design §資料模型異動）。回應只多兩個欄位：`BooleanField.alwaysOn` 與 `getTaskDataset` 每一欄的 `emptyListCount`。
 
 ## Decisions
 
@@ -31,7 +31,7 @@
 7. **已存草稿一打開就檢查；已發布任務凍結不檢查。** 新增任務還原草稿後本來就立刻檢查，任務詳情照同一套（clarification Q4）。發布不呼叫設定檢查，本單不加（clarification Q5）。
 8. **預覽滑桿的停點由前端自己算，拖曳與鍵盤共用。** 停點是最小值、每次加一個間距、最後一格是最大值（ui-design §預覽滑桿的停點）；原生滑桿的間距只會停在最小值加整數倍，到不了最大值，所以拖曳改成連續移動、放開落到最近的停點。替代方案：保留原生間距、只在數字框允許最大值。不選，因為規格 S228 要求滑桿最後一格停在最大值。
 9. **端對端與元件測試分工。** 建立端點存不下間距過大的草稿，所以「已存草稿一打開就顯示」與「已發布凍結」由元件測試以替代回應證明；端對端只測編輯中改成過大再改好（clarification R1）。
-10. **契約要改，重新產生，不手改。** `BooleanField` 多 `alwaysOn`，所以兩份 `openapi.json` 與前端的 client 都有差異；間距的規則代碼不在契約裡，不造成差異。`error-codes.mdx` 與 `endpoint-authorization.mdx` 不改（api-contract §常駐文件異動）。`backend-modules.mdx` 的「規劃中」由後端依程式改成現況。
+10. **契約要改，重新產生，不手改。** `BooleanField` 多 `alwaysOn`，`getTaskDataset` 的每一欄多 `emptyListCount`，所以兩份 `openapi.json` 與前端的 client 都有差異；間距的規則代碼不在契約裡，不造成差異。`error-codes.mdx` 與 `endpoint-authorization.mdx` 不改（api-contract §常駐文件異動）。`backend-modules.mdx` 的「規劃中」由後端依程式改成現況。
 
 以下是接手的八條。做法在 system-design §接手的八條，這裡只寫開發時還要知道的事。
 
@@ -45,6 +45,9 @@
 18. **位置的檔案不依賴任何東西。** `text-positions.ts` 只收文字與數字，不 import、不讀設定。#778 搬走時只改 import 的路徑。它自成一組（tasks 第 2 組），不等契約，先做完就能先給 #778 看。
 19. **S272 與 S275 的主要證明用真的檔案跑。** 位置與缺值都從 Worker 讀檔開始，元件測試會跳過那一段。S393 也用端對端：建立端點存不進 `false`，由 `e2e/shared/task_db.py` 把存著的值改成 `false`。
 
+20. **空清單只多數一次，依用途換算只有一處。** 讀檔時不知道用途，所以「缺值」的定義不改，另外數空清單；換算寫在 `outputCounts`（system-design B「先數清楚空清單」）。覆蓋率、缺值那一句與整欄要不要預填都呼叫它，三處不會不同。替代方案：把 `isMissingValue` 改成吃用途。不選，因為認形狀、清單標題與輸入欄位的檢查也用它，改了會動到不相干的地方。
+21. **平台與瀏覽器各數一次，靠共用案例保持相同。** 任務詳情沒有檔案可以重讀，數字只能由平台給。`emptyListCount` 是必填的回應欄位，所以契約、client 與任務詳情的對應要一起提交。
+
 ## Risks / Trade-offs
 
 - **行為上的破壞性變更**：過去能存的間距過大設定，現在建立與儲存都回 400。已發布任務不重新檢查，所以不受影響；間距過大的草稿只會出現在開發環境（clarification Q5）。回滾：還原前後端兩份程式與案例清單即可，沒有資料遷移。
@@ -54,6 +57,7 @@
 - **任務詳情也有缺值那一句是解讀**：規格 03-03 沒有禁止，也沒有另外寫；依據是兩頁共用有覆蓋率的欄位預覽（clarification Q11）。寫進 PR 本文讓維護者看得到。
 - **欄位下方訊息改變版面**：卡片會多一行高度。緩解：版面預期寫在 ui-design（桌面 1470、手機 390），以比對腳本與 E2E 量測。
 - **舊資料庫裡的 `false` 會留著**：直接讀 `config_payload.output_configs` 的程式要先經過 `keep_always_on`。今天沒有別的程式讀這個鍵；#778 要照做。
-- **空陣列算沒有值**：序列標註的資料集只要有一筆沒有任何標記，整欄就不預填。這是規格 03-02 §邊界情況寫明的結果，使用者可能覺得意外，第一步的說明會寫出筆數。
+- **#1320 的規格（PR 1322）還沒合併**：空清單的字面以合併後的為準，開工前比對（tasks 1.2）。
+- **`null` 與空清單結果不同**：有些工具把「沒有」匯出成 `null`，那一欄就整欄不預填。這是規格寫明的，第一步的說明會寫出筆數。
 - **回滾**：接手的八條同樣只還原程式。已經存成 `true` 的設定不會變回 `false`，那是合法的值。
 - **資料遷移與 schema**：無。沒有 Alembic migration，SQLite 與 PostgreSQL 都不受影響。

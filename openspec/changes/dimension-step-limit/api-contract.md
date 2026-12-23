@@ -1,12 +1,14 @@
 # API Contract
 
-本次沒有新端點或錯誤碼。變動有三：
+本次沒有新端點或錯誤碼。變動有四：
 
 - 間距的規則：兩個既有端點的 400 明細多一個規則代碼。
 - 固定開啟的宣告：兩個讀選項的端點，`boolean` 欄位多一個 `alwaysOn`。
 - 固定開啟的值：寫入時存成 `true`，讀取時一律是 `true`，形狀不變。
 
-缺值不預填（B）與位置的單位（C）全在瀏覽器，不經過 API。
+- 空清單的筆數：讀已匯入資料集的端點，每一欄多一個 `emptyListCount`。
+
+位置的單位（C）全在瀏覽器，不經過 API。缺值整欄不預填（B）的規則也在瀏覽器，API 只多給上面那個筆數。
 
 ## 端點總覽
 
@@ -18,6 +20,7 @@
 | GET    | `/api/v1/tasks/{taskId}/task-settings-options` | `getTaskSettingsOptions` | `task`      | 既有，不變 | 同上，同一個 schema                                          |
 | GET    | `/api/v1/tasks/{taskId}/task-settings-detail`  | `getTaskSettingsDetail`  | `task`      | 既有，不變 | 固定開啟的類型一律讀到 `true`                                |
 | PUT    | `/api/v1/tasks/{taskId}/task-basic-info`       | `updateTaskBasicInfo`    | `task`      | 既有，不變 | 回應的設定同上                                               |
+| GET    | `/api/v1/tasks/{taskId}/task-dataset`          | `getTaskDataset`         | `task`      | 既有，不變 | 每一欄多 `emptyListCount`                                    |
 
 間距的檢查沒有其他端點執行：`createTaskBasicInfoImpact` 與 `updateTaskBasicInfo` 只走 `check_basic_info`，不呼叫 `check_config`；沒有標記設定的試算端點。
 
@@ -36,7 +39,31 @@
 | `docs/diagrams/architecture/api.openapi.json` | 同上，後端契約的副本                                     |
 | `frontend/src/api/generated/`                 | 型別 `BooleanField` 多 `alwaysOn: boolean`               |
 
+三個檔案另有同一處差異：`getTaskDataset` 的欄位 schema（`TaskDatasetColumnData`）多 `emptyListCount`：`integer`，列進 `required`。
+
 其他 schema 不變。#1147、#1200 也改這三處：併入 `origin/main` 後重新產生。
+
+## 空清單的筆數
+
+### getTaskDataset
+
+- **Method / Path**：`GET /api/v1/tasks/{taskId}/task-dataset`；**模組（tag）**：`task`；**角色**：既有，不變（#1200 新增的端點：專案負責人、草稿）。
+- Request：不變。
+- Response：`dataset.columns[]` 多一個值，其他欄位的意思不變。
+
+| 欄位             | 型別    | nullable | 說明                                                                       |
+| :--------------- | :------ | :------- | :------------------------------------------------------------------------- |
+| `emptyListCount` | integer | 否       | 值恰好是空清單 `[]` 的筆數。這幾筆也算在 `missingCount` 裡，所以不會大於它 |
+
+- 用途是輸出時，畫面算「有值」為 `presentCount + emptyListCount`、「沒有值」為 `missingCount - emptyListCount`；輸入與背景照舊用 `missingCount`。平台不替使用者選，因為用途在畫面上可以改。
+- 錯誤：不變。
+- 欄位遮蔽：無新增。只有每個檔案都可公開的欄位才列出，和 `presentCount` 相同。測試集答案隔離：只有筆數，沒有值；標記員讀這個端點是 `403`。
+
+```json
+{ "name": "spans", "types": ["array"], "presentCount": 95, "missingCount": 5, "emptyListCount": 3 }
+```
+
+（範例省略 `missingRecords`。）
 
 ## 規則代碼 `step_exceeds_range`
 
@@ -108,7 +135,7 @@
 
 ## BREAKING
 
-沒有破壞性的形狀變更：`alwaysOn` 是回應多一個欄位，請求不變。行為上，過去能存的「間距大於範圍」設定現在會被 400 擋下。前端要認得新代碼：檢查器、第二步的提示句、設定內容區的錯誤文字。已發布任務不受影響。
+沒有破壞性的形狀變更：`alwaysOn` 與 `emptyListCount` 都是回應多一個欄位，請求不變。行為上，過去能存的「間距大於範圍」設定現在會被 400 擋下。前端要認得新代碼：檢查器、第二步的提示句、設定內容區的錯誤文字。已發布任務不受影響。
 
 ## 測試
 
