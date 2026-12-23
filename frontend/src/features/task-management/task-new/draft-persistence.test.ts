@@ -396,6 +396,125 @@ describe("clearing", () => {
     expect(database.entries.size).toBe(0);
   });
 
+  describe("while a save is under way", () => {
+    /** Holds one database step until the returned function is called. */
+    function hold(step: "open" | "put"): { reached: Promise<void>; release: () => void } {
+      let release: () => void = () => undefined;
+      let reach: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const reached = new Promise<void>((resolve) => {
+        reach = resolve;
+      });
+      const wait = async () => {
+        reach();
+        await gate;
+      };
+      const open = database.open;
+      database.open = async () => {
+        if (step === "open") await wait();
+        const store = await open();
+        if (store === null || step === "open") return store;
+        return {
+          ...store,
+          put: async (key, value) => {
+            await wait();
+            await store.put(key, value);
+          },
+        };
+      };
+      return { reached, release };
+    }
+
+    it.each(["open", "put"] as const)(
+      "clearing leaves neither a save nor a tab id when it was held at %s",
+      async (step) => {
+        const { persistence, deps } = tab("tab-a");
+        const { reached, release } = hold(step);
+        persistence.scheduleSave(SNAPSHOT, OWNER);
+        const saving = persistence.flush();
+        await reached;
+
+        const clearing = persistence.clear();
+        release();
+
+        expect(await clearing).toBe(true);
+        expect(database.entries.size).toBe(0);
+        expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
+        await saving;
+        expect(database.entries.size).toBe(0);
+        expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
+      },
+    );
+
+    it("signing out leaves neither a save nor a tab id", async () => {
+      const { persistence, deps } = tab("tab-a");
+      const { reached, release } = hold("open");
+      persistence.scheduleSave(SNAPSHOT, OWNER);
+      const saving = persistence.flush();
+      await reached;
+
+      const deleting = persistence.deleteAll();
+      release();
+      await Promise.all([deleting, saving]);
+
+      expect(database.entries.size).toBe(0);
+      expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
+    });
+
+    it("what is filled in after the clearing is saved whole, its files included", async () => {
+      const { persistence } = tab("tab-a");
+      const { reached, release } = hold("put");
+      persistence.scheduleSave(SNAPSHOT, OWNER);
+      void persistence.flush();
+      await reached;
+      void persistence.clear();
+      release();
+
+      await saveNow(persistence);
+
+      expect((await persistence.load(OWNER))?.files).toEqual({
+        dataset: [dataset],
+        annotator: [guide],
+        reviewer: [rubric],
+        evidence: [proof],
+      });
+    });
+
+    it("a read that ends after the clearing answers with nothing", async () => {
+      const { persistence } = tab("tab-a");
+      await saveNow(persistence);
+      const { reached, release } = hold("open");
+
+      const loading = persistence.load(OWNER);
+      await reached;
+      void persistence.clear();
+      release();
+
+      expect(await loading).toBeNull();
+    });
+  });
+
+  it("orphan cleanup keeps this tab's first save, made while it waited for the answers", async () => {
+    const { persistence, deps } = tab("tab-a");
+    let answer: () => void = () => undefined;
+    deps.wait = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+
+    const cleaning = persistence.cleanOrphans(OWNER);
+    await Promise.resolve();
+    await Promise.resolve();
+    persistence.scheduleSave(SNAPSHOT, OWNER);
+    const saving = persistence.flush();
+    answer();
+    await Promise.all([cleaning, saving]);
+
+    expect(await persistence.load(OWNER)).not.toBeNull();
+  });
+
   it("deletes another tab's save that no tab answers for within 300 ms, keeping the one that answers", async () => {
     const a = tab("tab-a");
     const b = tab("tab-b");
@@ -447,6 +566,16 @@ describe("clearing", () => {
     expect(await b.persistence.load(OTHER)).not.toBeNull();
   });
 
+  it("a save still waiting for the earlier account is not written once another one is signed in", async () => {
+    const { persistence } = tab("tab-a");
+    persistence.scheduleSave(SNAPSHOT, OWNER);
+
+    await persistence.purgeOthers(OTHER);
+    await persistence.flush();
+
+    expect(database.entries.size).toBe(0);
+  });
+
   it("does nothing when the browser has no database", async () => {
     const { persistence, deps } = tab("tab-a");
     database.open = () => Promise.resolve(null);
@@ -455,6 +584,88 @@ describe("clearing", () => {
 
     expect(await persistence.load(OWNER)).toBeNull();
     expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
+  });
+});
+
+describe("另開的瀏覽器分頁讀不到保存: a browser tab opened as a copy of another", () => {
+  /** A page starting in a browser tab whose sessionStorage already holds `id`. */
+  function opened(id: string, makes: string) {
+    const deps = tabDeps(database, channel, makes);
+    deps.tabIds.setItem(TAB_ID_KEY, id);
+    return { persistence: createDraftPersistence(deps), deps };
+  }
+
+  it("starts empty under an id of its own, and neither overwrites the other", async () => {
+    const original = tab("tab-a");
+    await saveNow(original.persistence);
+
+    const copy = opened("tab-a", "tab-copy");
+    expect(await copy.persistence.load(OWNER)).toBeNull();
+    copy.persistence.scheduleSave(
+      { ...SNAPSHOT, draft: { ...SNAPSHOT.draft, taskName: "另一個" } },
+      OWNER,
+    );
+    await copy.persistence.flush();
+
+    expect(copy.deps.tabIds.getItem(TAB_ID_KEY)).toBe("tab-copy");
+    expect(original.deps.tabIds.getItem(TAB_ID_KEY)).toBe("tab-a");
+    expect((await original.persistence.load(OWNER))?.draft).toEqual(toSavedDraft(SNAPSHOT));
+    expect((await copy.persistence.load(OWNER))?.draft).toMatchObject({
+      draft: { taskName: "另一個" },
+    });
+  });
+
+  it("clearing the copy leaves the original's save alone, even at once", async () => {
+    const original = tab("tab-a");
+    await saveNow(original.persistence);
+
+    expect(await opened("tab-a", "tab-copy").persistence.clear()).toBe(true);
+
+    expect(await original.persistence.load(OWNER)).not.toBeNull();
+  });
+
+  it("the original still restores after a reload while the copy is open", async () => {
+    const original = tab("tab-a");
+    await saveNow(original.persistence);
+    const copy = opened("tab-a", "tab-copy");
+    await saveNow(copy.persistence);
+    // The reload ends the old page: it answers nobody any more.
+    original.deps.tabIds.values.clear();
+
+    expect(await opened("tab-a", "unused").persistence.load(OWNER)).not.toBeNull();
+  });
+
+  it("two copies starting at the same moment: exactly one keeps the save", async () => {
+    const original = tab("tab-a");
+    await saveNow(original.persistence);
+    original.deps.tabIds.values.clear();
+
+    const loaded = await Promise.all(
+      [opened("tab-a", "one"), opened("tab-a", "two")].map(({ persistence }) =>
+        persistence.load(OWNER),
+      ),
+    );
+
+    expect(loaded.filter((entry) => entry !== null)).toHaveLength(1);
+  });
+
+  it("a reload nobody answers restores after 300 ms, and at once without a channel", async () => {
+    const waits: number[] = [];
+    await saveNow(tab("tab-a").persistence);
+    const reloaded = (port: typeof channel | (() => null)) => {
+      const deps = { ...tabDeps(database, channelHub(), "unused"), channel: port };
+      deps.tabIds.setItem(TAB_ID_KEY, "tab-a");
+      deps.wait = (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      };
+      return createDraftPersistence(deps);
+    };
+
+    expect(await reloaded(channelHub()).load(OWNER)).not.toBeNull();
+    expect(waits).toEqual([SAVE_DELAY_MS]);
+    expect(await reloaded(() => null).load(OWNER)).not.toBeNull();
+    expect(waits).toHaveLength(1);
   });
 });
 

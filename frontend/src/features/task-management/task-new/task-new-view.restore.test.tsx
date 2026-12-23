@@ -74,6 +74,8 @@ async function fillAndSave(fill: (host: TaskNewHost) => Promise<void>): Promise<
 /** Unmounts and mounts again on a blank store, as F5 does; the save is left alone. */
 async function reload(account = ACCOUNT): Promise<TaskNewHost> {
   cleanup();
+  // The old page is gone with F5: it answers no other tab any more.
+  hub = channelHub();
   setDraftPersistence(createDraftPersistence(tabDeps(memoryDatabase(), hub, "elsewhere")));
   const host = await renderTaskNewHost(account, {
     beforeRender: () => {

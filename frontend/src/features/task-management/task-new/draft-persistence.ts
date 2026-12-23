@@ -11,8 +11,11 @@
  * database, tab-id storage and channel; `draft-persistence-browser.ts` gives
  * the real ones. A closed tab runs no code, so each New Task opening asks the
  * other tabs over a BroadcastChannel which saves are theirs and deletes the
- * rest. Every step runs after the one before it, so a clear always lands
- * after a save already under way. A save the browser refuses to delete is
+ * rest; a page that starts with a tab id first asks whether an open tab holds
+ * it, and starts empty when one does (draft-tabs.ts). Every step runs after
+ * the one before it, and a clear ends whatever was asked for before it: a save
+ * already under way writes nothing more, a read answers with nothing, and what
+ * was written by then is deleted. A save the browser refuses to delete is
  * remembered by its tab id (draft-uncleared.ts) and deleted before anything is
  * read the next time; while that fails too, it is never read back.
  */
@@ -29,6 +32,7 @@ import {
   type SavedEntry,
   type TaskNewSnapshot,
 } from "./draft-saved";
+import { DraftTabs } from "./draft-tabs";
 import { rememberUncleared, unclearedTabs } from "./draft-uncleared";
 
 export { toSavedDraft };
@@ -147,12 +151,6 @@ function flag(value: unknown, group: FileGroup): boolean {
   return isRecord(value) && value[group] === true;
 }
 
-function answeringTab(message: unknown): string | null {
-  return isRecord(message) && message.type === "here" && typeof message.tabId === "string"
-    ? message.tabId
-    : null;
-}
-
 /** One browser tab's saving; see the file comment. */
 class TabDraftPersistence implements DraftPersistence {
   private queue: Promise<unknown> = Promise.resolve();
@@ -160,13 +158,22 @@ class TabDraftPersistence implements DraftPersistence {
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** The files last written per group, so unchanged files are not written again. */
   private written: Partial<FileRecord<readonly File[]>> = {};
-  private readonly alive = new Set<string>();
-  /** Opened once this tab has a save or asks the others; undefined before. */
-  private channel: ChannelPort | null | undefined;
+  /** Counts the clears; a step asked for before the last one changes nothing more. */
+  private generation = 0;
+  private readonly tabs: DraftTabs;
+  /** The tab id this page started with, when another open tab turned out to hold it. */
+  private notMine: string | null = null;
 
   constructor(private readonly deps: DraftPersistenceDeps) {
-    // A tab with a save from before a reload answers for it at once.
-    if (this.tabId() !== null) this.openChannel();
+    this.tabs = new DraftTabs({
+      openPort: () => deps.channel(DRAFT_DATABASE_NAME),
+      tabId: () => this.tabId(),
+      waitForAnswers: () => (deps.wait ?? wait)(SAVE_DELAY_MS),
+    });
+    // A tab with a save from before a reload answers for it at once, and
+    // touches it only once it is known to be its own.
+    const id = this.tabId();
+    if (id !== null) this.queue = this.claim(id);
     deps.onPageHide?.(() => {
       void this.flush();
     });
@@ -184,17 +191,24 @@ class TabDraftPersistence implements DraftPersistence {
     const waiting = this.pending;
     this.cancelPending();
     if (waiting === null) return this.settled();
-    return this.enqueue(() => this.save(waiting.snapshot, waiting.owner)).catch(() => undefined);
+    const { generation } = this;
+    return this.enqueue(() => this.save(waiting.snapshot, waiting.owner, generation)).catch(
+      () => undefined,
+    );
   }
 
   load(currentAccountId: string): Promise<LoadedDraft | null> {
-    return this.enqueue(() => this.read(currentAccountId)).catch(() => null);
+    const { generation } = this;
+    return this.enqueue(() => this.read(currentAccountId))
+      .then((loaded) => (generation === this.generation ? loaded : null))
+      .catch(() => null);
   }
 
   clear(): Promise<boolean> {
     const id = this.forget();
     if (id === null) return this.settled().then(() => true);
     return this.enqueue(async () => {
+      if (id === this.notMine) return true;
       const cleared = await this.deleteWhere((tab) => tab !== id).catch(() => false);
       if (!cleared) rememberUncleared(this.deps.marks, [...unclearedTabs(this.deps.marks), id]);
       return cleared;
@@ -204,17 +218,15 @@ class TabDraftPersistence implements DraftPersistence {
   async cleanOrphans(currentAccountId: string): Promise<void> {
     // Without a database there is nothing to clean, and no channel is opened for it.
     if ((await this.deps.database.open().catch(() => null)) === null) return;
-    this.alive.clear();
-    this.openChannel()?.postMessage({ type: "ping" });
-    await (this.deps.wait ?? wait)(SAVE_DELAY_MS);
-    const mine = this.tabId();
-    const answered = new Set(this.alive);
+    const others = await this.tabs.others();
+    // This tab's id is read as each entry is looked at: its first save may just have made it.
     const keep = (tab: string, owner: string) =>
-      owner === currentAccountId && (tab === mine || answered.has(tab));
+      owner === currentAccountId && (tab === this.tabId() || others.has(tab));
     await this.enqueue(() => this.deleteWhere(keep)).catch(() => false);
   }
 
   purgeOthers(currentAccountId: string): Promise<void> {
+    if (this.pending !== null && this.pending.owner !== currentAccountId) this.cancelPending();
     const keep = (_tab: string, owner: string) => owner === currentAccountId;
     return this.enqueue(async () => {
       await this.finishClears();
@@ -235,31 +247,20 @@ class TabDraftPersistence implements DraftPersistence {
     if (cleared) rememberUncleared(this.deps.marks, []);
   }
 
-  private openChannel(): ChannelPort | null {
-    if (this.channel !== undefined) return this.channel;
-    this.channel = this.deps.channel(DRAFT_DATABASE_NAME);
-    this.channel?.listen((message) => {
-      this.answer(message);
-    });
-    return this.channel;
+  /** Keeps `id` unless another open tab holds it; then this tab has none yet. */
+  private async claim(id: string): Promise<void> {
+    if (await this.tabs.claim(id)) return;
+    this.notMine = id;
+    if (this.tabId() === id) this.deps.tabIds?.removeItem(TAB_ID_KEY);
   }
 
   private tabId(): string | null {
     return this.deps.tabIds?.getItem(TAB_ID_KEY) ?? null;
   }
 
-  /** Another tab asked who is still open: this one answers while it has a tab id. */
-  private answer(message: unknown): void {
-    const id = this.tabId();
-    if (isRecord(message) && message.type === "ping" && id !== null) {
-      this.channel?.postMessage({ type: "here", tabId: id });
-    }
-    const answered = answeringTab(message);
-    if (answered !== null) this.alive.add(answered);
-  }
-
-  /** Drops a waiting save and the tab id; returns the id it had. */
+  /** Ends what is waiting or under way and drops the tab id; returns the id it had. */
   private forget(): string | null {
+    this.generation += 1;
     this.cancelPending();
     const id = this.tabId();
     this.written = {};
@@ -284,12 +285,12 @@ class TabDraftPersistence implements DraftPersistence {
     return run;
   }
 
-  private async save(snapshot: TaskNewSnapshot, owner: string): Promise<void> {
+  private async save(snapshot: TaskNewSnapshot, owner: string, generation: number): Promise<void> {
     const store = await this.deps.database.open();
-    if (store === null || this.deps.tabIds === null) return;
+    if (store === null || this.deps.tabIds === null || generation !== this.generation) return;
     const id = this.tabId() ?? (this.deps.makeId ?? (() => crypto.randomUUID()))();
     this.deps.tabIds.setItem(TAB_ID_KEY, id);
-    this.openChannel();
+    this.tabs.open();
     const files = filesOf(snapshot);
     const previous = await store.get(id);
     const unsaved = { ...NONE_UNSAVED };
@@ -299,8 +300,10 @@ class TabDraftPersistence implements DraftPersistence {
         continue;
       }
       unsaved[group] = !(await writeGroup(store, { id, owner, group, files: files[group] }));
+      if (generation !== this.generation) return;
       this.written = { ...this.written, [group]: files[group] };
     }
+    if (generation !== this.generation) return;
     await store.put(id, {
       type: "draft",
       tabId: id,
