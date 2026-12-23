@@ -215,7 +215,7 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 
 ### `ANNOTATION_INVALID` 的 `errors`
 
-`location` 一律是 `body`。`field` 是位置：`outputs.{第幾項}`，再接 `value.{paths,scores,spans,triples}.{第幾筆}` 或 `bypassReason`，從 0 起算，順序是**請求裡的順序**；整筆的問題是 `outputs`。`code`：
+`location` 一律是 `body`。`field` 是位置：`outputs.{第幾項}`，再接 `value.{paths,scores,spans,triples}.{第幾筆}`、`bypassReason` 或 `outputType`，從 0 起算，順序是**請求裡的順序**；整筆的問題是 `outputs`。`code`：
 
 | `code`                                            | 意思                                                                   |
 | :------------------------------------------------ | :--------------------------------------------------------------------- |
@@ -231,7 +231,7 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 | `input_missing`                                   | 題目缺了一段內容，`field` 是 `outputs`（只有送出）                     |
 | `not_answerable_yet`                              | 要在對話串上標記，還不能作答                                           |
 
-`message` 是固定的英文。前五類中的 `invalid_shape`、`duplicate`、`required`、`bypass_reason_required`，以及輸出類型與維度的 `unknown_option`，來自 #774 的 `check_answer_payload`，位置只把 `bypass_reason` 換成 `bypassReason`。**`errors` 不含**送來的值、標籤與維度的名稱、設定的範圍、題目的文字或欄位名稱；畫面自己有這些。實體的無法判定缺理由時，只列實體那一項。
+`message` 是固定的英文。前五類中的 `invalid_shape`、`duplicate`、`required`、`bypass_reason_required`，以及輸出類型與維度的 `unknown_option`，來自 #774 的 `check_answer_payload`，位置用請求的鍵名：`kind` 換成 `outputType`、`bypass_reason` 換成 `bypassReason`。**`errors` 不含**送來的值、標籤與維度的名稱、設定的範圍、題目的文字或欄位名稱；畫面自己有這些。實體的無法判定缺理由時，只列實體那一項。
 
 ```json
 {

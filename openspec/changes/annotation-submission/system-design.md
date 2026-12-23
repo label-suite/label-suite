@@ -287,7 +287,7 @@ classDiagram
 - 第 4 步的 `expected_dimensions` 是 `dimension_names(config)`，`expected_outputs` 是設定的 `outputs`（#774 的歷程以同樣的條件再查一次快照）。請求的順序就是設定的順序，所以存的時候不必重排，位置也對得上。
 - 存進去的文字不能有 NUL，`jsonb` 收不下：`request_body.py` 的 `_FIELDS` 要加 `outputs`，`validated_body` 才會查到作答裡面。單獨的代理字元在解析 JSON 時就被拒絕，兩種都是 `422`。
 - 第 5 步以後只有對照任務設定與題目的部分。第 4 步指出形狀不對的那一筆，後面不再查。
-- 位置由 `check_answer_payload` 以存下的鍵名給（`outputs.1.bypass_reason`），端點只換一種寫法：`bypass_reason` 變成 `bypassReason`，其他鍵同名。第 5 步以後的位置用同一個格式。
+- 位置由 `check_answer_payload` 以存下的鍵名給（`outputs.1.bypass_reason`），端點換成請求的鍵名：`kind` 變成 `outputType`、`bypass_reason` 變成 `bypassReason`，其他鍵同名。第 5 步以後的位置用同一個格式。
 - 預填的分數超出範圍、還沒重新評分時，存草稿的請求裡**沒有那個維度**（畫面當作還沒作答），不是把 9 送來。
 - **文字和位置不一致時拒絕**，不自動改：瀏覽器若忘了把位置換成碼位，題目裡有表情符號就會存成別的字；自動改會讓這種錯不被發現。比對用的是 `getAnnotationWorkspaceItem` 給的同一份文字。
 - **不查三元組的兩端是不是既有的實體**：預填的三元組可以只有文字、沒有對應的實體。畫面只讓人選既有的實體，這一點由畫面保證。

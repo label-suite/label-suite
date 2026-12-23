@@ -242,6 +242,6 @@ def test_more_outputs_than_there_are_types_are_refused_at_once() -> None:
     checked = check_answer(sent, rules, _item(CASES["items"]["a text"]), draft=True)
     took = time.perf_counter() - started
 
-    assert AnswerError("outputs.0.kind", "invalid_shape") in checked.errors
+    assert AnswerError("outputs.0.outputType", "invalid_shape") in checked.errors
     assert len(checked.errors) <= len(OUTPUT_TYPE_CATALOG.keys()) + 2
     assert took < 5

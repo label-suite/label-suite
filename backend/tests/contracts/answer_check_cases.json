@@ -600,13 +600,13 @@
       "errors": {
         "draft": [
           {
-            "field": "outputs.1.kind",
+            "field": "outputs.1.outputType",
             "code": "unknown_option"
           }
         ],
         "submission": [
           {
-            "field": "outputs.1.kind",
+            "field": "outputs.1.outputType",
             "code": "unknown_option"
           }
         ]
@@ -637,13 +637,13 @@
       "errors": {
         "draft": [
           {
-            "field": "outputs.1.kind",
+            "field": "outputs.1.outputType",
             "code": "invalid_shape"
           }
         ],
         "submission": [
           {
-            "field": "outputs.1.kind",
+            "field": "outputs.1.outputType",
             "code": "invalid_shape"
           }
         ]

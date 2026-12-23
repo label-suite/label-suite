@@ -249,6 +249,15 @@ def _value_errors(
         yield AnswerError(f"{at}.{index}", code)
 
 
+_SENT_AS = {"kind": "outputType", "bypass_reason": "bypassReason"}
+"""The keys of an output that the request calls otherwise than what is stored."""
+
+
+def _as_sent(position: str) -> str:
+    above, _, key = position.rpartition(".")
+    return f"{above}.{_SENT_AS.get(key, key)}"
+
+
 def _is_begun(value: Any) -> bool:
     return any(value.values()) if isinstance(value, dict) else value is not None
 
@@ -266,10 +275,7 @@ def _output_errors(
     marks = rules is not None and rules.answer.presentation in _MARKS
     if marks and item.is_conversation and (not draft or _is_begun(output.value)):
         return [AnswerError(where, "not_answerable_yet")]
-    errors = [
-        AnswerError(each.position.replace(".bypass_reason", ".bypassReason"), each.code)
-        for each in problems
-    ]
+    errors = [AnswerError(_as_sent(each.position), each.code) for each in problems]
     unsound = {each.position for each in problems if each.code in _UNSOUND}
     flawed = frozenset(
         at for at in unsound if at.startswith(f"{where}.value.") and at[-1].isdecimal()
