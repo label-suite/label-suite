@@ -139,11 +139,8 @@ def test_only_a_public_value_that_is_missing_has_its_place_told(
     ],
 )
 def test_a_change_of_the_files_reads_no_protected_value(statement: str) -> None:
-    """It may write, copy, count and seal; what it does is scanned with every other operation."""
+    """It may write, copy, count and seal; which statements do is in ``test_leak_scan_rules.py``."""
     assert forbidden_statement(statement, "updateTaskDataset")
-    copy = "INSERT INTO dataset_item_private (hidden_answer) SELECT hidden_answer FROM x"
-    assert not forbidden_statement(copy, "updateTaskDataset")
-    assert forbidden_statement(copy, "updateTaskBasicInfo")
 
 
 def test_the_impact_reads_the_sizes_and_the_digest_of_the_names_only() -> None:

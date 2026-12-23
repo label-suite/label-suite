@@ -263,6 +263,18 @@ async def test_a_refusal_that_says_more_is_caught(
     assert f"updateTaskDataset: {leak}" in scan.leaks
 
 
+async def test_a_change_that_keeps_a_file_reads_nothing_back(
+    draft: Draft, target: Target, watch: Watch
+) -> None:
+    """The copies of the kept records and the new ones are the statements the scan lets pass."""
+    scan = Scan(draft.leader, watch.db, watch.engine)
+
+    await _call(scan, target, "updateTaskDataset", await _change(draft, Refused("")))
+
+    assert scan.statuses == {"updateTaskDataset": 200}
+    assert scan.leaks == []
+
+
 async def test_both_leaders_read_the_same_of_the_dataset(
     target: Target, leaders: tuple[Browser, Browser], watch: Watch
 ) -> None:

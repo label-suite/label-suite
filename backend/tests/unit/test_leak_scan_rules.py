@@ -5,6 +5,9 @@ applies them to every request. Each exception here has its counter-example (#120
 §接上洩漏掃描).
 """
 
+import re
+from itertools import count
+
 import pytest
 
 from tests.support.leak_scan import forbidden_statement
@@ -75,3 +78,63 @@ def test_the_dataset_read_may_select_nothing_else_of_a_file() -> None:
         assert forbidden_statement(_select(f"{BATCH}.{column}"), "getTaskDataset")
     joined = f"{BATCH}.source_name, dataset_item_private.hidden_answer"
     assert forbidden_statement(_select(joined), "getTaskDataset")
+
+
+PRIVATE = "dataset_item_private"
+WRITTEN = {
+    "new batch": "INSERT INTO dataset_import_batch (id, classification_manifest, review_basis,"
+    " missing_answer_count) VALUES (?, ?, ?, ?)",
+    "new records": "INSERT INTO dataset_item_private (dataset_item_id, declared_split,"
+    " hidden_answer, protected_payload, created_at) VALUES (?, ?, ?, ?, ?)",
+    "kept batch": "INSERT INTO dataset_import_batch (id, dataset_version_id, source_ordinal,"
+    " created_at, classification_manifest, content_digests, missing_answer_count)"
+    " SELECT ? AS anon_1, ? AS anon_2, ? AS anon_3, ? AS anon_4,"
+    " dataset_import_batch.classification_manifest, dataset_import_batch.content_digests,"
+    " dataset_import_batch.missing_answer_count"
+    " FROM dataset_import_batch WHERE dataset_import_batch.id = ?",
+    "kept records": "INSERT INTO dataset_item_private (dataset_item_id, created_at,"
+    " declared_split, hidden_answer, protected_payload)"
+    " SELECT dataset_item_1.id, ? AS anon_1, dataset_item_private.declared_split,"
+    " dataset_item_private.hidden_answer, dataset_item_private.protected_payload"
+    " FROM dataset_item_private"
+    " JOIN dataset_item AS dataset_item_2"
+    " ON dataset_item_2.id = dataset_item_private.dataset_item_id"
+    " JOIN dataset_item AS dataset_item_1"
+    " ON dataset_item_1.source_row_no = dataset_item_2.source_row_no"
+    " WHERE dataset_item_2.dataset_import_batch_id = ?"
+    " AND dataset_item_1.dataset_import_batch_id = ?",
+}
+"""What a change of the files sends to write protected content; the batch has more columns."""
+
+
+def _as_postgresql(statement: str) -> str:
+    """Return the statement with its values as asyncpg gets them, a type in two words included."""
+    numbers = count(1)
+    return re.sub(r"\?", lambda _: f"${next(numbers)}::TIMESTAMP WITH TIME ZONE", statement)
+
+
+@pytest.mark.parametrize("postgresql", [True, False], ids=["postgresql", "sqlite"])
+@pytest.mark.parametrize("what", sorted(WRITTEN))
+def test_a_change_of_the_files_may_write_and_copy_but_get_nothing_back(
+    what: str, postgresql: bool
+) -> None:
+    statement = _as_postgresql(WRITTEN[what]) if postgresql else WRITTEN[what]
+    protected = [f"{PRIVATE}.{name}" for name in ("hidden_answer", "protected_payload")]
+    protected += [MANIFEST, f"{BATCH}.review_basis", f"{BATCH}.missing_answer_count"]
+
+    assert not forbidden_statement(statement, "updateTaskDataset")
+    assert forbidden_statement(statement, "updateTaskBasicInfo")
+    for each in (*protected, "hidden_answer", "missing_answer_count", "*"):
+        assert forbidden_statement(f"{statement} RETURNING {each}", "updateTaskDataset"), each
+
+
+def test_protected_content_may_not_be_copied_to_another_place() -> None:
+    kept = WRITTEN
+    into_public = kept["kept records"].replace(f"INTO {PRIVATE} ", "INTO dataset_item ")
+    moved = kept["kept batch"].replace(f"{BATCH}.content_digests", f"{PRIVATE}.hidden_answer")
+    joined = kept["kept batch"].replace(" WHERE", f" JOIN {PRIVATE} ON true WHERE")
+    nested = " ".join(("WITH x AS (", kept["new records"], ") SELECT * FROM x"))
+    two = f"{kept['new records']}; {_select(f'{PRIVATE}.hidden_answer', PRIVATE)}"
+
+    for statement in (into_public, moved, joined, nested, two):
+        assert forbidden_statement(statement, "updateTaskDataset"), statement
