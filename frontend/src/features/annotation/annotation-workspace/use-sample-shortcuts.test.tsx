@@ -102,6 +102,30 @@ describe("[04-02-S30] 首筆的方向鍵無作用", () => {
   });
 });
 
+describe("輸入法組字中", () => {
+  const KEYS = [
+    ["Alt+→", ON],
+    ["Alt+←", BACK],
+    ["Ctrl+S", { key: "s", code: "KeyS", ctrlKey: true }],
+    ["Cmd+Enter", { key: "Enter", code: "Enter", metaKey: true }],
+  ] as const;
+
+  it.each(KEYS)("leaves %s to the input method while it composes", (_name, keys) => {
+    const onStep = vi.fn();
+    render(<Page onStep={onStep} />);
+    const field = screen.getByRole("textbox");
+    field.focus();
+
+    expect(press({ ...keys, isComposing: true }, field)).toBe(false);
+    // Safari's last one says so only by its key code.
+    const last = createEvent.keyDown(field, { bubbles: true, cancelable: true, ...keys });
+    Object.defineProperty(last, "keyCode", { value: 229 });
+    fireEvent(field, last);
+    expect(last.defaultPrevented).toBe(false);
+    expect(onStep).not.toHaveBeenCalled();
+  });
+});
+
 describe("其他情況", () => {
   it("按住只算一次: a key held down moves one item, and stays kept from the browser", () => {
     const onStep = vi.fn();

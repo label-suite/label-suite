@@ -18,6 +18,19 @@ const OVERLAY = ["dialog", "alertdialog", "menu", "listbox"]
   .map((role) => `[role="${role}"]:not([data-state="closed"])`)
   .join();
 
+/** The key code of a press an input method takes. */
+const COMPOSING_KEY_CODE = 229;
+
+/**
+ * Whether an input method is composing: the press is its own, so neither the
+ * browser nor the page may take it. Safari ends the composition before it
+ * sends the last press, which only the old key code still tells.
+ */
+function isComposing(event: KeyboardEvent): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Safari gives no other sign of it
+  return event.isComposing || event.keyCode === COMPOSING_KEY_CODE;
+}
+
 /** The workspace's key a press is, or null. */
 function readShortcut(event: KeyboardEvent): SampleShortcut | null {
   const command = event.ctrlKey || event.metaKey;
@@ -42,6 +55,7 @@ export function useSampleShortcuts(
 ): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isComposing(event)) return;
       const shortcut = readShortcut(event);
       if (shortcut === null) return;
       event.preventDefault();

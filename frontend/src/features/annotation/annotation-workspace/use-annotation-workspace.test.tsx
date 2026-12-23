@@ -192,27 +192,57 @@ describe("換一筆", () => {
     expect(backend.count("queue")).toBe(1);
   });
 
-  it("連續換筆只顯示最後一筆: five quick moves end at the sixth, though the answers come in reverse", async () => {
+  it("連續換筆只顯示最後一筆: five reads are out, the answers come in reverse, the last item stays", async () => {
     const backend = workspaceBackend(10);
     const view = await opened(backend, 1);
     await quiet(view);
-    const releases = [2, 3, 4, 5].map((n) =>
-      backend.hold(({ part, id }) => part === "item" && id === idOf(n)),
-    );
+    const before = backend.count("item");
+    const releases: (() => void)[] = [];
+    for (const n of [2, 3, 4, 5, 6]) {
+      const id = idOf(n);
+      const sent = backend.count("item", id);
+      releases.push(backend.hold((asked) => asked.part === "item" && asked.id === id));
+      await press("下一筆");
+      await waitFor(() => {
+        expect(backend.count("item", id)).toBe(sent + 1);
+      });
+    }
+    expect(backend.count("item")).toBe(before + 5);
+    expect(inAddress(view)).toBe(idOf(6));
+    expect(question()).toHaveTextContent(/^loading$/);
+
+    const [last, ...late] = releases.reverse();
+    act(() => {
+      last?.();
+    });
+    expect(await screen.findByText("CANARY-題目 6")).toBeVisible();
+    for (const release of late) {
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(question()).toHaveTextContent(/^CANARY-題目 6$/);
+    }
+    await quiet(view);
+    expect(question()).toHaveTextContent(/^CANARY-題目 6$/);
+    expect(inAddress(view)).toBe(idOf(6));
+    // The five he asked for and the one read ahead of the last.
+    expect(backend.count("item")).toBe(before + 6);
+  });
+
+  it("五下連在一起、中間沒有重畫: he is at the sixth, and the ones he passed are not asked for", async () => {
+    const backend = workspaceBackend(10);
+    const view = await opened(backend, 1);
+    await quiet(view);
     const next = screen.getByRole("button", { name: "下一筆" });
 
-    // All five in one go: no render in between.
     act(() => {
       for (let press = 0; press < 5; press += 1) next.click();
     });
 
     expect(inAddress(view)).toBe(idOf(6));
     expect(await screen.findByText("CANARY-題目 6")).toBeVisible();
-    for (const release of releases.reverse()) act(release);
-    await quiet(view);
-
-    expect(question()).toHaveTextContent(/^CANARY-題目 6$/);
-    expect(inAddress(view)).toBe(idOf(6));
+    for (const n of [3, 4, 5]) expect(backend.count("item", idOf(n))).toBe(0);
   });
 
   it("stops at both ends and does not go round", async () => {
@@ -700,25 +730,34 @@ describe("失去角色、權限關掉與失敗", () => {
     });
   });
 
-  it("an answer that arrives after the session has ended is neither shown nor kept", async () => {
-    const backend = workspaceBackend(3);
-    const view = await opened(backend, 1);
-    await quiet(view);
-    const release = backend.hold(({ part, id }) => part === "item" && id === idOf(3));
-    await press("下一筆");
-    await screen.findByText("CANARY-題目 2");
-    await press("下一筆");
+  it.each([
+    ["frame", /CANARY/],
+    ["queue", /CANARY-摘要/],
+    ["item", /CANARY-題目/],
+  ] as const)(
+    "an answer of the %s that arrives after the session has ended is neither shown nor kept",
+    async (part, content) => {
+      const backend = workspaceBackend(3);
+      server.use(...backend.handlers);
+      const release = backend.hold((asked) => asked.part === part);
+      const view = renderWorkspaceHook(workspaceUrl(1));
+      await waitFor(() => {
+        expect(backend.count(part)).toBe(1);
+      });
 
-    act(() => {
-      endSession(view.client);
-      view.client.clear();
-    });
-    act(release);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+      act(() => {
+        endSession(view.client);
+      });
+      await act(async () => {
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
 
-    expect(cached(view)).not.toContain("CANARY-題目 3");
-    expect(document.body.textContent).not.toContain("CANARY-題目 3");
-  });
+      expect(cached(view)).not.toMatch(content);
+      expect(document.body.textContent).not.toMatch(content);
+      expect(document.body.textContent).not.toMatch(/失敗|failed/);
+    },
+  );
 });
 
 describe("另一個任務、另一個標記階段", () => {
