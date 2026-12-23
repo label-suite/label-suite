@@ -43,6 +43,36 @@ export const WORKSPACE: WorkspaceTabDeclaration = {
   reportsUnsaved: true,
 };
 
+/**
+ * A workspace whose task and mode are both in the query, as the annotation
+ * workspace has them; `sample_id` is its content, not its identity.
+ */
+export const ITEM_WORKSPACE: WorkspaceTabDeclaration = {
+  kind: "itemWorkspace",
+  title: {
+    chip: {
+      param: "role",
+      values: {
+        annotator: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+        reviewer: { key: "workspaceTabs.chip.review", tone: "info" },
+      },
+      fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+    },
+    kindNameKey: "workspaceTabs.kindName.annotationWorkspace",
+  },
+  taskIdParam: { query: "task_id" },
+  iconNavKey: "annotation",
+  identity: {
+    params: ["task_id", { name: "role", values: ["annotator", "reviewer"], default: "annotator" }],
+  },
+  reportsUnsaved: true,
+};
+
+/** The URL of item `sample` of `task` in ITEM_WORKSPACE. */
+export function itemUrl(sample: string, task = "T-1", role = "annotator"): string {
+  return `/item?task_id=${task}&role=${role}&sample_id=${sample}`;
+}
+
 /** A task detail: the stage picks the chip, the dry run's round is interpolated. */
 export const TASK_DETAIL: WorkspaceTabDeclaration = {
   kind: "taskDetail",

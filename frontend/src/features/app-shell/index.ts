@@ -20,6 +20,7 @@ export {
   type ChipTitle,
   type ChipTone,
   type ChipValue,
+  type IdentityParam,
   type IdentityRule,
   type WorkspaceTabDeclaration,
 } from "./workspace-tabs/declaration";
@@ -32,7 +33,7 @@ export {
   type CloseRequest,
   type CloseResult,
 } from "./workspace-tabs/close-tab";
-export { identityKey } from "./workspace-tabs/identity";
+export { identityKey, isSameParamsTab } from "./workspace-tabs/identity";
 export {
   openOrSwitch,
   type Arrival,
@@ -75,6 +76,7 @@ export {
 } from "./workspace-tabs/store";
 export {
   activateTab,
+  clearFresh,
   rememberScroll,
   setBlocked,
   setTaskName,
