@@ -49,6 +49,7 @@ import { applyConfig, openNew, reachLabelConfig } from "../shared/task-new-page.
 import {
   APPLIED_NOTICE,
   DIALOGUE,
+  DIMENSION_PREVIEW,
   ENTITY_PREVIEW,
   FORMAT_LOCKED,
   ITEM_PAIR,
@@ -92,7 +93,7 @@ import {
   storeConfigFileName,
   type TaskPayload,
 } from "../shared/task-settings.ts";
-import type { TestTask } from "../shared/tasks.ts";
+import { setTaskStatus, turnOffBypass, type TestTask } from "../shared/tasks.ts";
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
@@ -912,6 +913,72 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
       page.locator("[data-preview]").getByRole("button", { name: "刪除", exact: true }),
     ).toHaveCount(0);
   });
+});
+
+test("[03-03-S393] 舊草稿存著的關閉當成開啟: on, with its tick in the preview and no error, in both languages", async ({
+  page,
+}) => {
+  const task = await leaderWith(page, SEQUENCE_PREVIEW);
+  turnOffBypass(task.id, "sequence_tagging");
+  await openSettings(page, task, "標記設定");
+  await startEdit(page, "標記設定");
+
+  for (const { name, tick, why } of [
+    {
+      name: "允許無法判定 (Bypass)",
+      tick: "無法判定 (Bypass)",
+      why: "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+    },
+    {
+      name: 'Allow "Unable to determine (Bypass)"',
+      tick: "Unable to determine (Bypass)",
+      why: "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
+    },
+  ]) {
+    const toggle = page.getByRole("switch", { name, exact: true });
+    await expect(toggle).toBeChecked();
+    await expect(toggle).toHaveAccessibleDescription(new RegExp(why.replace(/[()]/g, "\\$&")));
+    await expect(page.getByRole("button", { name: tick, exact: true })).toBeVisible();
+    await expect(page.getByTestId("settings-field-error")).toHaveCount(0);
+    await expect(page.getByTestId("step-two-blocker")).toHaveCount(0);
+    await page.getByRole("banner").getByTestId("lang-toggle").click();
+  }
+  // Nobody changed anything, so leaving the edit asks nothing.
+  await cardButton(page, "取消").click();
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await expect(editButton(page, "標記設定")).toBeVisible();
+});
+
+test("a step of 7 and of 0 is told in both places and keeps 儲存 disabled; repaired it saves, and a published task says nothing", async ({
+  page,
+}) => {
+  const task = await leaderWith(page, DIMENSION_PREVIEW);
+  await openSettings(page, task, "標記設定");
+  await startEdit(page, "標記設定");
+  const step = page.getByRole("spinbutton", { name: "間距", exact: true });
+  await page.getByRole("spinbutton", { name: "最大值", exact: true }).fill("6");
+
+  for (const [value, sentence] of [
+    ["7", "「score」的間距不能大於最大值與最小值的差（5）"],
+    ["0", "「score」的間距要大於 0"],
+  ] as const) {
+    await step.fill(value);
+    await expect(page.getByTestId("settings-field-error")).toHaveText([sentence]);
+    await expect(page.getByTestId("step-two-blocker")).toHaveText(`1. 單維度：${sentence}`);
+    await expect(cardButton(page, "儲存")).toBeDisabled();
+  }
+
+  await step.fill("2");
+  await expect(page.getByTestId("settings-field-error")).toHaveCount(0);
+  await cardButton(page, "儲存").click();
+  await expect(toast(page).filter({ hasText: SAVED_LABELING })).toHaveCount(1);
+
+  setTaskStatus(task.id, "dry_run_in_progress");
+  await openSettings(page, task, "標記設定");
+  await expect(editButton(page, "標記設定")).toBeDisabled();
+  await expect(sectionCard(page).getByRole("spinbutton")).toHaveCount(0);
+  await expect(page.getByTestId("settings-field-error")).toHaveCount(0);
+  await expect(page.getByTestId("step-two-blocker")).toHaveCount(0);
 });
 
 test("切分頁放棄後焦點落在目的分頁: the work log, no section, focus on its tab", async ({
