@@ -2595,7 +2595,7 @@
       "id": "04-02-S321",
       "status": "moved",
       "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S322",
@@ -3729,13 +3729,13 @@
       "id": "03-02-S29",
       "status": "partial",
       "issue": 1159,
-      "note": "Rewritten by a spec change (#1294). The existing test verifies that the step is not blocked and shows the coverage; #1159 adds the line saying the column will not prefill. #1159 instead of #778: the line belongs to the field preview, not to the workspace."
+      "note": "Rewritten by a spec change (#1294). The existing test verifies that the step is not blocked and shows the coverage; #1159 adds the line saying the column will not prefill. #1159 instead of #778: the line belongs to the field preview, not to the workspace. This row covers the preview in the wizard and in the settings; the workspace side is 04-02-S146 and 04-02-S385 in #778."
     },
     {
       "id": "03-02-S275",
       "status": "moved",
       "issue": 1159,
-      "note": "Added by a spec change (#1294); no test yet. #1159 instead of #778: the row is about the preview of the settings step, not about the workspace."
+      "note": "Added by a spec change (#1294); no test yet. #1159 instead of #778: the row is about the preview of the settings step, not about the workspace. This row covers the preview in the wizard and in the settings; the workspace side is 04-02-S146 and 04-02-S385 in #778."
     },
     {
       "id": "04-02-S385",
@@ -3874,6 +3874,78 @@
       "status": "moved",
       "issue": 1295,
       "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
+    },
+    {
+      "id": "04-01-S217",
+      "status": "moved",
+      "issue": 776,
+      "note": "Added by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S132",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S158",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-01-S160",
+      "status": "moved",
+      "issue": 776,
+      "note": "Rewritten by a spec change (#1294); no test yet. #776 builds the reviewer view of the annotation list."
+    },
+    {
+      "id": "04-02-S386",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1294); no test yet. #1228 builds opening a review unit and moving between units."
+    },
+    {
+      "id": "04-02-S387",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1294); no test yet. #1228 builds opening a review unit and moving between units."
+    },
+    {
+      "id": "04-02-S388",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1294); no test yet. #1229 builds submitting a review, which has to refuse and write nothing here."
+    },
+    {
+      "id": "04-02-S187",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1229 builds submitting a review and the finalized card."
+    },
+    {
+      "id": "04-02-S106",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S107",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "03-03-S400",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #781."
+    },
+    {
+      "id": "05-03-S41",
+      "status": "partial",
+      "issue": 1295,
+      "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
     }
   ]
 }
