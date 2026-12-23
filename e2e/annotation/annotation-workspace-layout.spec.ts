@@ -172,6 +172,48 @@ for (const [name, size, sampleWidth] of [
   });
 }
 
+for (const [name, size, expected] of [
+  ["1440", DESKTOP, { side: 24, gap: 16, progress: null }],
+  ["768", TABLET, { side: 16, gap: 8, progress: 76 }],
+  ["390", { width: 390, height: 844 }, { side: 24, gap: 16, progress: 146 }],
+] as const) {
+  test(`和原型相同的距離 at ${name}: the column's sides, between the buttons and the progress, and from the title to the text`, async ({
+    browser,
+    page,
+  }) => {
+    const { team, task } = await readableTask(page);
+    person = await signedInPerson(browser, team.annotators[0]!, size);
+    const shown = person.page;
+    const [first] = await readOwnItems(shown, { taskId: task.id });
+    await shown.goto(workspaceAddress({ taskId: task.id }, first!.datasetItemId));
+    await expect(questionText(shown)).toHaveText(first!.summary!);
+    await expect(progressText(shown)).toBeVisible();
+
+    const box = async (part: Locator) => (await part.boundingBox())!;
+    const column = await box(shown.getByTestId("ws-content-scroll"));
+    const card = await box(questionCard(shown));
+    expect(card.x - column.x).toBeCloseTo(expected.side, 0);
+    expect(column.x + column.width - (card.x + card.width)).toBeCloseTo(expected.side, 0);
+
+    const back = await box(previousButton(shown));
+    const progress = await box(shown.getByTestId("ws-progress"));
+    const next = await box(nextButton(shown));
+    if (expected.progress === null) {
+      // Wider than it may grow: it stands in the middle with more than the gap at both sides.
+      expect(progress.width).toBeCloseTo(260, 0);
+      expect(progress.x - (back.x + back.width)).toBeGreaterThanOrEqual(expected.gap);
+    } else {
+      expect(progress.width).toBeCloseTo(expected.progress, 0);
+      expect(progress.x - (back.x + back.width)).toBeCloseTo(expected.gap, 0);
+      expect(next.x - (progress.x + progress.width)).toBeCloseTo(expected.gap, 0);
+    }
+
+    const title = await box(shown.getByRole("heading", { level: 2, name: "原始文本" }));
+    const text = await box(questionText(shown));
+    expect(text.y - (title.y + title.height)).toBeCloseTo(6, 0);
+  });
+}
+
 test("桌面很窄時的長進度: 1,024 / 1,248 has a line of its own under the buttons, 3 / 10 stands between them", async ({
   browser,
   page,

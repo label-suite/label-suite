@@ -36,7 +36,7 @@ function InputFields({ fields, titleRef }: InputFieldsProps) {
   const { t } = useTranslation("annotationWorkspace");
   const title = useId();
   return (
-    <section aria-labelledby={title} className="flex min-w-0 flex-col gap-(--space-md)">
+    <section aria-labelledby={title} className="flex min-w-0 flex-col gap-1.5">
       <h2
         ref={titleRef}
         id={title}
@@ -45,11 +45,13 @@ function InputFields({ fields, titleRef }: InputFieldsProps) {
       >
         {t("question.input")}
       </h2>
-      {fields.map((field) => (
-        <SegmentBlock key={field.name} name={fields.length > 1 ? field.name : null}>
-          <FieldText field={field} />
-        </SegmentBlock>
-      ))}
+      <div className="flex min-w-0 flex-col gap-(--space-md)">
+        {fields.map((field) => (
+          <SegmentBlock key={field.name} name={fields.length > 1 ? field.name : null}>
+            <FieldText field={field} />
+          </SegmentBlock>
+        ))}
+      </div>
     </section>
   );
 }
