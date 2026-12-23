@@ -187,7 +187,7 @@ def test_fields_a_shape_does_not_have_are_left_out() -> None:
             "first": {"text": "a", "position": PLACE},
             "relation": {"text": "r", "position": None},
             "second": {"text": "b", "position": None},
-            "relationType": None,
+            "relation_type": None,
         }
     ]
     assert spans.value == [{**PLACE, "label": "ORG"}]
@@ -199,7 +199,7 @@ def test_a_relation_type_is_a_text_with_something_in_it(written: object, kind: o
     triples = classify_value([{"subj": "a", "rel": "r", "obj": "b", "relation_type": written}])
 
     assert triples is not None
-    assert triples.value[0]["relationType"] == kind
+    assert triples.value[0]["relation_type"] == kind
 
 
 def test_every_text_goes_through_the_given_function() -> None:

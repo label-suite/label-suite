@@ -43,6 +43,7 @@ class AnnotationTaskRow:
         role: The task role of that membership.
         settings: The configuration frozen by the latest cycle; only its output types when the
             row is one of a page.
+        config_version_id: The configuration version frozen by the latest cycle.
         dataset_version_id: The dataset version frozen by the latest cycle.
         cycle_no: The number of the latest cycle.
         is_current: Whether that cycle is the task's current one; not after going back to draft.
@@ -57,6 +58,7 @@ class AnnotationTaskRow:
     membership_id: uuid.UUID
     role: str
     settings: Mapping[str, Any]
+    config_version_id: uuid.UUID
     dataset_version_id: uuid.UUID
     cycle_no: int
     is_current: bool
@@ -123,6 +125,7 @@ def _rows(user_id: uuid.UUID, roles: Collection[TaskRole], *, whole_settings: bo
                 TaskMembership.id,
                 TaskMembership.task_role,
                 (settings if whole_settings else settings["outputs"]).label("settings"),
+                TaskRunCycle.config_version_id,
                 TaskRunCycle.dataset_version_id,
                 TaskRunCycle.cycle_no,
                 Task.current_run_cycle_id,
@@ -147,9 +150,21 @@ def _rows(user_id: uuid.UUID, roles: Collection[TaskRole], *, whole_settings: bo
 
 
 def _row(values: Any, *, whole_settings: bool) -> AnnotationTaskRow:
-    task_id, name, status, member, role, settings, version, cycle, current, no, dry, official = (
-        values
-    )
+    (
+        task_id,
+        name,
+        status,
+        member,
+        role,
+        settings,
+        config,
+        version,
+        cycle,
+        current,
+        no,
+        dry,
+        official,
+    ) = values
     return AnnotationTaskRow(
         task_id=task_id,
         name=name,
@@ -157,6 +172,7 @@ def _row(values: Any, *, whole_settings: bool) -> AnnotationTaskRow:
         membership_id=member,
         role=role,
         settings=settings if whole_settings else {"outputs": settings},
+        config_version_id=config,
         dataset_version_id=version,
         cycle_no=cycle,
         is_current=current is not None,

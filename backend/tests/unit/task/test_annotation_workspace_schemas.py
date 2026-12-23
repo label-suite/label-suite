@@ -15,20 +15,46 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
     AnnotationWorkspaceItemData,
+    AnnotationWorkspaceOutputTypeData,
+    AnnotationWorkspacePrefillData,
+    AnnotationWorkspaceSettingData,
     ItemFieldData,
-    OutputTypeOption,
+    TaskDimensionKeys,
+)
+from app.modules.task.schemas.annotation_prefills import (
+    PrefillPartData,
+    PrefillPositionData,
+    PrefillScoreData,
+    PrefillSpanData,
+    PrefillTripleData,
+    PrefillValue,
 )
 
 FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
     AnnotationWorkspaceData: {
         "taskName": False,
         "outputTypes": False,
+        "itemNames": False,
         "itemCount": False,
         "submittedCount": False,
         "guidelineText": False,
         "currentItem": True,
     },
-    OutputTypeOption: {"key": False, "name": False, "group": False},
+    AnnotationWorkspaceOutputTypeData: {
+        "key": False,
+        "name": False,
+        "group": False,
+        "preview": False,
+        "showsPreviewTitle": False,
+        "rendersInput": False,
+        "rendersEvidence": False,
+        "entitySource": True,
+        "allowsBypass": False,
+        "fields": False,
+        "settings": False,
+    },
+    AnnotationWorkspaceSettingData: {"key": False, "kind": False, "dimensionKeys": True},
+    TaskDimensionKeys: {"name": False, "min": False, "max": False, "step": False},
     AnnotationWorkspaceCurrentItemData: {"datasetItemId": False, "position": False},
     AnnotationWorkspaceItemData: {
         "datasetItemId": False,
@@ -38,10 +64,33 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         "turnCount": True,
         "speakerCount": True,
     },
-    AnnotationWorkspaceItemContentData: {"datasetItemId": False, "fields": False},
+    AnnotationWorkspaceItemContentData: {
+        "datasetItemId": False,
+        "fields": False,
+        "prefills": False,
+    },
+    AnnotationWorkspacePrefillData: {"outputType": False, "value": False},
+    PrefillPositionData: {"segment": True, "start": False, "end": False},
+    PrefillSpanData: {"segment": True, "start": False, "end": False, "label": False},
+    PrefillPartData: {"text": False, "position": True},
+    PrefillTripleData: {
+        "first": False,
+        "relation": False,
+        "second": False,
+        "relationType": True,
+    },
+    PrefillScoreData: {"name": False, "value": False},
+    **{
+        each: {"shape": False, "value": False}
+        for each in typing.get_args(typing.get_args(PrefillValue)[0])
+    },
     ItemFieldData: {"name": False, "role": False, "format": False, "text": False},
 }
 """Every field and whether it can be null (api-contract.md)."""
+
+
+def test_a_prefill_has_one_of_eight_shapes() -> None:
+    assert len(typing.get_args(typing.get_args(PrefillValue)[0])) == 8
 
 
 @pytest.mark.parametrize("model", FIELDS, ids=lambda model: model.__name__)

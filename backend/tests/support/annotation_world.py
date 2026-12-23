@@ -37,6 +37,7 @@ from tests.support.annotation_list import (
 from tests.support.annotation_work import WHEN, WorkRun, add_record
 from tests.support.browser import Browser
 from tests.support.fixed_items import bind_fixed_dataset, publish_with_seed
+from tests.support.frozen_settings import default_fragments
 from tests.support.publications import add_ready_task
 from tests.support.registration import masked, serve
 from tests.support.task_list import Role, sign_in, user_id_of
@@ -185,8 +186,8 @@ async def annotation_world(
                 for name, roles in PEOPLE.items()
             }
             leader = await user_id_of(db, "leader-who-annotates@example.com")
-            if config is not None:
-                await set_config(db, task.id, **config)
+            settings = {"output_configs": default_fragments("single_label"), **(config or {})}
+            await set_config(db, task.id, **settings)
             await publish_with_seed(db, task.id, leader, "a-fixed-seed")
             if worked:
                 await _annotate(db, task.id)

@@ -103,7 +103,7 @@ class PrefillTriple(TypedDict):
     first: PrefillPart
     relation: PrefillPart
     second: PrefillPart
-    relationType: str | None
+    relation_type: str | None
 
 
 class PrefillScore(TypedDict):
@@ -230,7 +230,7 @@ def _triple(item: Mapping[str, Any], text: Callable[[str], str]) -> PrefillTripl
         "first": _part(first, text),
         "relation": _part(item["rel"], text),
         "second": _part(second, text),
-        "relationType": text(kind) if isinstance(kind, str) and is_answer(kind) else None,
+        "relation_type": text(kind) if isinstance(kind, str) and is_answer(kind) else None,
     }
 
 
