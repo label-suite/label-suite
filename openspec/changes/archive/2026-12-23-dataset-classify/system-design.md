@@ -200,7 +200,7 @@
 
 | 層         | 檔案                                              | 狀態 | 做什麼                                                                                                                                                                                                           |
 | :--------- | :------------------------------------------------ | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Service    | `service/replacing.py`                            | 新增 | `DatasetReplacementService.replace`：沒有舊版本就 `write`，有就 `open_successor` 加 `seal`，回同一個 `SealedVersion`                                                                                             |
+| Service    | `service/replacing.py`                            | 新增 | `DatasetReplacementService.replace_files`：沒有舊版本就 `write`，有就 `open_successor` 加 `seal`，回同一個 `SealedVersion`                                                                                       |
 | Service    | `service/bound_files.py`                          | 新增 | `kept_files`、`check_kept`、`usable_columns`                                                                                                                                                                     |
 | Service    | `service/version_preview.py`                      | 新增 | `version_preview`；`first_public_record`：第 1 筆裡指定的欄位                                                                                                                                                    |
 | 純函式     | `column_profiles.py`                              | 新增 | 型別、缺值、對話串形狀；和瀏覽器的 `field-profile.ts`、`record-views.ts` 同一套規則                                                                                                                              |
@@ -273,7 +273,7 @@ classDiagram
   }
   class DatasetReplacementService {
     <<dataset service, 新增>>
-    +replace(db AsyncSession, kept KeptFiles, prepared PreparedImport | None, stored StoredFiles | None, context ImportContext) SealedVersion
+    +replace_files(db AsyncSession, kept KeptFiles, prepared PreparedImport | None, stored StoredFiles | None, context ImportContext) SealedVersion
   }
   class BoundFiles {
     <<dataset service 函式, 新增>>

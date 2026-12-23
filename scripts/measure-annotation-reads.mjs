@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// measure-annotation-reads.mjs — measures the reads of the annotation list against design D6 of
-// annotation-list-shell: 5 s on PostgreSQL and 10 s on SQLite for any single answer.
+// measure-annotation-reads.mjs — measures the reads of the annotation list and of the annotation
+// workspace against design D6 of annotation-list-shell, which D9 of annotation-workspace-open takes
+// over: 5 s on PostgreSQL and 10 s on SQLite for any single answer.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -66,6 +67,67 @@ function readsOfOneTask(runType, state) {
   ];
 }
 
+const OWN = 2_000;
+const QUEUE_PAGE = 50;
+const OWN_SUBMITTED = { new: 0, worked: OWN * 0.4 };
+const workspace = (task, part = "") =>
+  `/api/v1/tasks/${task}/acting-roles/annotator/annotation-workspace${part}`;
+
+/** The three reads of the workspace; the loader gives the task and the annotator's last item. */
+function readsOfAWorkspace(runType, state) {
+  const run = `runType=${runType}`;
+  const counts = { total: OWN, submitted: OWN_SUBMITTED[state] };
+  const frame = (name, query = "", fresh = false) => ({
+    name,
+    fresh,
+    ...counts,
+    url: ([task, ...items]) => `${workspace(task)}?${run}${query.replace("LAST", items.at(-1))}`,
+  });
+  const page = (name, offset, fresh = false) => ({
+    name,
+    fresh,
+    total: OWN,
+    url: ([task]) => `${workspace(task, "-items")}?${run}&limit=${QUEUE_PAGE}&offset=${offset}`,
+  });
+  return [
+    frame("first frame of a new process", "&datasetItemId=LAST", true),
+    frame("frame", "&datasetItemId=LAST"),
+    frame("frame, an item that is not one's own", "&datasetItemId=none"),
+    page("first page of a new process", 0, true),
+    page("first page", 0),
+    page("last page", OWN - QUEUE_PAGE),
+    {
+      name: "question",
+      url: ([task, ...items]) => `${workspace(task, `-items/${items.at(-1)}`)}?${run}`,
+    },
+  ];
+}
+
+/** What a question of 1 MB may weigh; the most is spec annotation-workspace-access 5 MiB. */
+const LARGE = { least: 1_000_000, most: 5 * 1024 * 1024 };
+
+/** The largest contents: three questions, then a page of fifty texts and one of fifty lists. */
+function readsOfLargeContents() {
+  const question = (name, index) => ({
+    name: `question, ${name}`,
+    ...LARGE,
+    url: ([task, ...items]) => `${workspace(task, `-items/${items[index]}`)}?runType=dry_run`,
+  });
+  const page = (name, offset) => ({
+    name: `page of 50, ${name}`,
+    total: 3 + 2 * QUEUE_PAGE,
+    url: ([task]) =>
+      `${workspace(task, "-items")}?runType=dry_run&limit=${QUEUE_PAGE}&offset=${offset}`,
+  });
+  return [
+    question("1 MB of text", 0),
+    question("1 MB in 100 levels", 1),
+    question("2,097,152 indented bytes", 2),
+    page("1 MB of text each", 3),
+    page("1 MB of numbers each", 3 + QUEUE_PAGE),
+  ];
+}
+
 /** Every case with its reads in a state; the amounts of data are in `CASES` of annotation_volume.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -76,13 +138,16 @@ export const CASES = {
       total: 100,
       url: () => `/api/v1/annotation-tasks?limit=${limit}`,
     })),
+  "own-official": (state) => readsOfAWorkspace("official_run", state),
+  "own-trial": (state) => readsOfAWorkspace("dry_run", state),
+  content: () => readsOfLargeContents(),
 };
 
 /**
  * Every limit the measurements break; a read that is missing counts as broken.
  *
  * @param {"lite" | "production"} tier
- * @param {Record<string, {state: string, name: string, status: number, seconds: number, total: number}[]>} measured
+ * @param {Record<string, {state: string, name: string, status: number, seconds: number, total?: number, submitted?: number, bytes: number}[]>} measured
  *   what was read, by case
  * @param {string[]} [cases] the cases that had to be measured
  * @returns {string[]} one line per problem, naming the case and the read; empty when all is well
@@ -100,6 +165,11 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
         if (read.status !== 200) return [`${what}: answered ${read.status}`];
         if (read.total !== expected.total)
           return [`${what}: ${read.total} rows, expected ${expected.total}`];
+        if (read.submitted !== expected.submitted)
+          return [`${what}: ${read.submitted} submitted, expected ${expected.submitted}`];
+        const { least, most } = expected;
+        if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
+          return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
         if (read.seconds > limit)
           return [`${what}: ${read.seconds.toFixed(2)} s, limit ${limit} s`];
         return [];
@@ -115,7 +185,7 @@ export function report(problems, cases) {
   return problems.length === 0 ? 0 : 1;
 }
 
-/** Loads a case for the account, or with "records" the work on it; returns the tasks. */
+/** Loads a case for the account, or with "records" the work on it; returns what `url` takes. */
 function load(stack, name, email) {
   const output = stack.compose([
     "run",
@@ -158,7 +228,13 @@ async function readOnce(stack, headers, url) {
   const seconds = (performance.now() - started) / 1_000;
   if (response.status !== 200) return { status: response.status, seconds };
   const { data } = JSON.parse(body);
-  return { status: 200, seconds, total: data.total ?? data.itemCount };
+  return {
+    status: 200,
+    seconds,
+    total: data.total ?? data.itemCount,
+    submitted: data.submittedCount,
+    bytes: Buffer.byteLength(body),
+  };
 }
 
 async function measureCase(stack, name) {
@@ -181,8 +257,8 @@ async function readAll(stack, name, headers, tasks, reads, state) {
     if (fresh) restart(stack);
     const load1 = loadavg()[0];
     reads.push({ state, name: read, ...(await readOnce(stack, headers, url(tasks))) });
-    const { status, seconds, total } = reads.at(-1);
-    const cells = [name, state, read, status, total ?? "-", seconds.toFixed(2)];
+    const { status, seconds, total, bytes } = reads.at(-1);
+    const cells = [name, state, read, status, total ?? "-", bytes ?? "-", seconds.toFixed(2)];
     console.log(`| ${[...cells, load1.toFixed(1)].join(" | ")} |`);
   }
 }
@@ -230,8 +306,8 @@ async function main(argv) {
   process.on("SIGINT", interrupted);
   process.on("SIGTERM", interrupted);
   console.log(`${tier}: ${values.compose}, backend with 2 CPUs and 1 GB, on ${cpus().length} CPUs`);
-  console.log("| case | state | read | status | rows | seconds | load average |");
-  console.log("| :-- | :-- | :-- | --: | --: | --: | --: |");
+  console.log("| case | state | read | status | rows | bytes | seconds | load average |");
+  console.log("| :-- | :-- | :-- | --: | --: | --: | --: | --: |");
   try {
     for (const name of chosen) {
       stack.up();

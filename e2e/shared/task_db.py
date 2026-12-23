@@ -39,7 +39,9 @@ can no longer be changed. The IAA values ``finish-round`` stores, one per output
 cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
 slots of the run the task is on now (task-lifecycle system-design, test data): the first few
 as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
-member's and at a given time, and every one not submitted as excluded.
+member's and at a given time, and every one not submitted as excluded. ``move-items`` and
+``exclude-items`` do that to named items of one member (annotation-workspace-open task 8.1): no
+page reassigns or excludes a single item yet.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -547,14 +549,17 @@ async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
 async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
     """Write the first ``--count`` open slots of the current run as the assignee's records.
 
-    ``--member`` keeps the slots of one account, ``--status draft`` stores them as saved and
-    not submitted, and ``--at`` is the time they were saved or submitted (now by default).
+    ``--member`` keeps the slots of one account and ``--item`` those of the named items,
+    ``--status draft`` stores them as saved and not submitted, and ``--at`` is the time they
+    were saved or submitted (now by default).
     """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
     if args.member is not None:
         mine = await _membership_of(db, task, args.member)
         held = [each for each in held if each.assignee_membership_id == mine]
+    if args.item:
+        held = [each for each in held if str(each.dataset_item_id) in args.item]
     if not 1 <= args.count <= len(held):
         raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
     now = datetime.fromisoformat(args.at) if args.at is not None else datetime.now(UTC)
@@ -582,18 +587,76 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
     }
 
 
+def _exclusion(task: Task, slot: TaskAnnotationAssignment) -> TaskAnnotationExclusion:
+    """Return the made-up exclusion of one slot, by the task's creator."""
+    return TaskAnnotationExclusion(
+        assignment_id=slot.id,
+        excluded_by_user_id=task.created_by_user_id,
+        reason="Made up for an e2e journey.",
+    )
+
+
 async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
     """Exclude every slot of the current run that nobody submitted."""
     task = await _task(db, args.task)
     slots = await _open_slots(db, task)
     for slot in slots:
-        db.add(
-            TaskAnnotationExclusion(
-                assignment_id=slot.id,
-                excluded_by_user_id=task.created_by_user_id,
-                reason="Made up for an e2e journey.",
+        db.add(_exclusion(task, slot))
+    await db.commit()
+    return {"id": args.task, "excluded": len(slots)}
+
+
+async def _open_slots_of(
+    db: AsyncSession, task: Task, args: argparse.Namespace
+) -> list[TaskAnnotationAssignment]:
+    """Return the slots ``--member`` holds of every ``--item`` and has not submitted."""
+    mine = await _membership_of(db, task, args.member)
+    held = {
+        str(each.dataset_item_id): each
+        for each in await _open_slots(db, task)
+        if each.assignee_membership_id == mine
+    }
+    missing = [item for item in args.item if item not in held]
+    if missing:
+        raise SystemExit(f"{args.member} has no open slot of: {', '.join(missing)}")
+    return [held[item] for item in args.item]
+
+
+async def _move_items(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Take ``--member``'s slots of every ``--item`` away: to ``--to``, or back to the pool.
+
+    A slot keeps its id, as when the application reassigns it. A person never holds two
+    slots of one item, so one who already has a slot of it is refused.
+    """
+    task = await _task(db, args.task)
+    slots = await _open_slots_of(db, task, args)
+    target = None if args.to is None else await _membership_of(db, task, args.to)
+    if target is not None:
+        slot = TaskAnnotationAssignment
+        taken = await db.scalar(
+            select(func.count())
+            .select_from(slot)
+            .where(
+                slot.task_run_id == slots[0].task_run_id,
+                slot.dataset_item_id.in_([each.dataset_item_id for each in slots]),
+                slot.assignee_membership_id == target,
             )
         )
+        if taken:
+            raise SystemExit(f"{args.to} already has a slot of one of these items")
+    for each in slots:
+        each.assignee_membership_id = target
+        each.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"id": args.task, "moved": len(slots)}
+
+
+async def _exclude_items(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Exclude the slots ``--member`` holds of every ``--item``."""
+    task = await _task(db, args.task)
+    slots = await _open_slots_of(db, task, args)
+    for each in slots:
+        db.add(_exclusion(task, each))
     await db.commit()
     return {"id": args.task, "excluded": len(slots)}
 
@@ -731,11 +794,14 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")
     submit.add_argument("--member", help="only the slots of this account's email")
+    submit.add_argument("--item", action="append", help="only the slots of this dataset item")
     submit.add_argument(
         "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
     )
     submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
-    submit.add_argument("--at", help="ISO 8601 time with an offset, when they were saved or submitted")
+    submit.add_argument(
+        "--at", help="ISO 8601 time with an offset, when they were saved or submitted"
+    )
     submit.set_defaults(run=_submit_work)
     exclude = commands.add_parser(
         "exclude-work", help="exclude the slots of the current run nobody submitted"
@@ -749,6 +815,20 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
         "--use-up", action="store_true", help="put every item left into the latest round's list"
     )
     pool.set_defaults(run=_set_pool)
+
+
+def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    for name, run, text in (
+        ("move-items", _move_items, "take named items of one member away"),
+        ("exclude-items", _exclude_items, "exclude named items of one member"),
+    ):
+        named = commands.add_parser(name, help=text)
+        named.add_argument("--task", required=True, help="the task's id")
+        named.add_argument("--member", required=True, help="who holds them now, by email")
+        named.add_argument("--item", action="append", required=True, help="a dataset item's id")
+        if name == "move-items":
+            named.add_argument("--to", help="who gets them; back to the pool when left out")
+        named.set_defaults(run=run)
 
 
 def _add_add_old_draft(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -802,6 +882,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_set_status(commands)
     _add_add_invitation(commands)
     _add_trial_rounds(commands)
+    _add_named_items(commands)
     return parser
 
 

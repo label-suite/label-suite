@@ -1,7 +1,9 @@
-"""Very many items and assignments, for counting statements and measuring reads (#773 design D6).
+"""Very many items and assignments, and very large ones, for counting statements and measuring
+reads (#773 design D6, #1279 design D9).
 
 Inside a container of the measured stack it is also a command, which loads one of ``CASES`` for an
-existing account as it is right after publishing and prints the tasks:
+existing account as it is right after publishing and prints the tasks, for a case with a share of
+its own or large contents followed by the items to open:
 ``python -m tests.support.annotation_volume <case> <email>``. The same with ``records`` in place
 of the case lets everybody work on every run there is.
 
@@ -16,7 +18,7 @@ import hashlib
 import json
 import sys
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -28,6 +30,8 @@ from app.core.config import DatabaseSettings
 from app.core.db import create_engine
 from app.modules.account.models import User
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
+from app.modules.dataset.reading_rules import MAX_NESTING, MAX_RECORD_BYTES
+from app.modules.task.item_fields import INDENTED_JSON_MAX_BYTES
 from app.modules.task.models import (
     AnnotationRecord,
     Task,
@@ -36,14 +40,26 @@ from app.modules.task.models import (
     TaskRunItem,
 )
 from tests.factories.accounts import add_user
-from tests.factories.tasks import add_membership, add_task
+from tests.factories.tasks import DEFAULT_CONFIG, add_membership, add_task
+from tests.support.public_items import store_public_text
 from tests.support.trial_rounds import add_official_run, add_trial_round
 
-__all__ = ["CASES", "Case", "LargeTask", "add_large_records", "add_large_run", "add_large_task"]
+__all__ = [
+    "CASES",
+    "Case",
+    "LargeTask",
+    "add_large_records",
+    "add_large_run",
+    "add_large_task",
+    "is_own",
+    "large_contents",
+]
 
 WHEN = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 _DIGEST = "0" * 64
 _CHUNK = 10_000
+_EVERY = 100
+"""How many items there are to each one of a share of its own."""
 _ANSWER = {"outputs": [{"value": "made up " * 70}]}
 """An answer of about 600 bytes, so that a read that touches it shows."""
 
@@ -74,6 +90,14 @@ def _chunks(rows: Iterator[dict[str, Any]]) -> Iterator[list[dict[str, Any]]]:
         yield chunk
 
 
+def is_own(place: int) -> bool:
+    """Whether a share of one in a hundred has the item at ``place``, from 0.
+
+    Which one of each hundred moves on, so that the share is worked on like the whole run.
+    """
+    return place % _EVERY == place // _EVERY % 10
+
+
 @dataclass(frozen=True)
 class _Slots:
     """Every slot of a run, made anew on each pass: 600,000 of them do not fit in 1 GB twice.
@@ -84,10 +108,15 @@ class _Slots:
     run_id: uuid.UUID
     items: Sequence[uuid.UUID]
     holders: Sequence[uuid.UUID]
+    stand_in: uuid.UUID | None = None
+    """Who holds the first slot of the items that ``is_own`` leaves out; ``None`` for nobody."""
 
     def __iter__(self) -> Iterator[tuple[uuid.UUID, uuid.UUID, int, uuid.UUID]]:
-        for item in self.items:
-            for number, holder in enumerate(self.holders, start=1):
+        for place, item in enumerate(self.items):
+            first = self.holders[0]
+            if self.stand_in is not None and not is_own(place):
+                first = self.stand_in
+            for number, holder in enumerate((first, *self.holders[1:]), start=1):
                 digest = hashlib.sha256(self.run_id.bytes + item.bytes + bytes([number])).digest()
                 yield uuid.UUID(bytes=digest[:16], version=4), item, number, holder
 
@@ -98,7 +127,9 @@ async def _write(db: AsyncSession, model: Any, rows: Iterator[dict[str, Any]]) -
         await connection.execute(insert(model.__table__), chunk)
 
 
-async def _dataset(db: AsyncSession, user_id: uuid.UUID, items: Sequence[uuid.UUID]) -> uuid.UUID:
+async def _dataset(
+    db: AsyncSession, user_id: uuid.UUID, items: Sequence[uuid.UUID], contents: Iterable[str]
+) -> uuid.UUID:
     """Write one sealed version of one file with these items."""
     dataset_id, version_id, batch_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     await db.execute(
@@ -159,6 +190,8 @@ async def _dataset(db: AsyncSession, user_id: uuid.UUID, items: Sequence[uuid.UU
             for row, item in enumerate(items, start=1)
         ),
     )
+    for item, text in zip(items, contents, strict=False):
+        await store_public_text(db, item, text)
     await db.execute(
         update(DatasetVersion)
         .where(DatasetVersion.id == version_id)
@@ -167,12 +200,53 @@ async def _dataset(db: AsyncSession, user_id: uuid.UUID, items: Sequence[uuid.UU
     return version_id
 
 
-async def add_large_task(db: AsyncSession, user_id: uuid.UUID, *, items: int) -> LargeTask:
-    """Write and commit a task of ``items`` items that ``user_id`` annotates."""
-    task = await add_task(db, created_by=user_id, name="Large task", status="dry_run_in_progress")
+def large_contents() -> Iterator[str]:
+    """Yield the public halves of the case ``content``, each one a record the import still takes.
+
+    A text and a list of 100 levels of 1 MiB; a list whose indented text is exactly as long as
+    an item's may be; fifty texts and fifty lists of numbers of 1 MiB.
+    """
+
+    def text() -> str:
+        room = MAX_RECORD_BYTES - len('{"text":""}')
+        return '{"text":"' + "字" * (room // 3) + '"}'
+
+    def numbers(levels: int) -> str:
+        room = MAX_RECORD_BYTES - len('{"text":}') - 2 * levels
+        inside = ",".join(["1"] * ((room + 1) // 2))
+        return '{"text":' + "[" * levels + inside + "]" * levels + "}"
+
+    yield text()
+    yield numbers(MAX_NESTING - 1)
+    # Every element takes five bytes: a line break, two spaces, the digit and a comma.
+    yield '{"text":[' + ",".join(["1"] * ((INDENTED_JSON_MAX_BYTES - 2) // 5)) + "]}"
+    for _ in range(50):
+        yield text()
+    for _ in range(50):
+        yield numbers(1)
+
+
+async def add_large_task(
+    db: AsyncSession, user_id: uuid.UUID, *, items: int, contents: Iterable[str] = ()
+) -> LargeTask:
+    """Write and commit a task of ``items`` items that ``user_id`` annotates.
+
+    Args:
+        db: The session; committed.
+        user_id: The annotator.
+        items: How many items it has.
+        contents: The public halves of the first ones, as JSON; a short text for the others.
+    """
+    task = await add_task(
+        db,
+        created_by=user_id,
+        name="Large task",
+        status="dry_run_in_progress",
+        config={**DEFAULT_CONFIG, "field_role_map": {"text": "input"}},
+    )
     member = await add_membership(db, task_id=task.id, user_id=user_id)
     ids = [uuid.uuid4() for _ in range(items)]
-    version_id = await _dataset(db, user_id, ids)
+    version_id = await _dataset(db, user_id, ids, contents)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
     return LargeTask(task.id, member.id, ids)
@@ -185,6 +259,7 @@ async def add_large_run(
     per_item: int,
     official: bool = False,
     others: Sequence[uuid.UUID] = (),
+    mine: int | None = None,
     records: bool = True,
 ) -> uuid.UUID:
     """Publish every item of a large task; the measured annotator holds one slot of each.
@@ -194,7 +269,10 @@ async def add_large_run(
         task: The task.
         per_item: How many slots each item has.
         official: Whether it is the official run, after a dry run of its own; the task moves on.
-        others: The accounts who hold the other slots; ``per_item - 1`` of them.
+        others: The accounts who hold the other slots; ``per_item - 1`` of them, and one more
+            with ``mine``.
+        mine: How many items the measured annotator holds instead, one of every hundred; the
+            last of ``others`` holds those slots.
         records: Whether they have worked on it, see ``add_large_records``.
 
     Returns:
@@ -210,6 +288,10 @@ async def add_large_run(
     for user_id in others[: per_item - 1]:
         holders.append((await add_membership(db, task_id=task.task_id, user_id=user_id)).id)
     assert len(holders) == per_item
+    stand_in = None
+    if mine is not None:
+        assert mine * _EVERY == len(task.items)
+        stand_in = (await add_membership(db, task_id=task.task_id, user_id=others[-1])).id
     await _write(
         db,
         TaskRunItem,
@@ -226,7 +308,7 @@ async def add_large_run(
     await db.execute(
         update(TaskRun).where(TaskRun.id == row.run_id).values(item_count=len(task.items))
     )
-    slots = _Slots(row.run_id, task.items, holders)
+    slots = _Slots(row.run_id, task.items, holders, stand_in)
     await _write(
         db,
         TaskAnnotationAssignment,
@@ -303,18 +385,25 @@ class Case:
         items: How many items each has.
         per_item: How many annotators share each item; the measured one is always among them.
         official: Whether the stage is the official run.
+        mine: How many of the items the measured annotator holds; ``None`` for all of them.
+        large: Whether the items have the largest contents, see ``large_contents``.
     """
 
     tasks: int
     items: int
     per_item: int
     official: bool = False
+    mine: int | None = None
+    large: bool = False
 
 
 CASES = {
     "official": Case(tasks=1, items=200_000, per_item=1, official=True),
     "trial": Case(tasks=1, items=200_000, per_item=3),
     "tasks": Case(tasks=100, items=2_000, per_item=3),
+    "own-official": Case(tasks=1, items=200_000, per_item=1, official=True, mine=2_000),
+    "own-trial": Case(tasks=1, items=200_000, per_item=3, mine=2_000),
+    "content": Case(tasks=1, items=103, per_item=1, large=True),
 }
 """The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""
 
@@ -332,20 +421,27 @@ async def _load(case: Case | None, email: str) -> list[str]:
             assert user_id is not None
             others = [
                 (await add_user(db, email=f"other-{number}@example.com", plain=None)).id
-                for number in range(1, case.per_item)
+                for number in range(1, case.per_item + (case.mine is not None))
             ]
             made: list[str] = []
             for _ in range(case.tasks):
-                task = await add_large_task(db, user_id, items=case.items)
+                contents = large_contents() if case.large else ()
+                task = await add_large_task(db, user_id, items=case.items, contents=contents)
                 await add_large_run(
                     db,
                     task,
                     per_item=case.per_item,
                     official=case.official,
                     others=others,
+                    mine=case.mine,
                     records=False,
                 )
                 made.append(str(task.task_id))
+                if case.mine is not None:
+                    own = [item for place, item in enumerate(task.items) if is_own(place)]
+                    made.append(str(own[-1]))
+                if case.large:
+                    made += [str(item) for item in task.items[:3]]
             return made
     finally:
         await engine.dispose()

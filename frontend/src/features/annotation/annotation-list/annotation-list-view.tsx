@@ -51,6 +51,7 @@ function Refusal({
   focus: boolean;
 }) {
   const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
   if (screen.kind === "denied") {
     return (
       <BlockedScreen
@@ -69,16 +70,16 @@ function Refusal({
       kind="notFound"
       headingLevel={2}
       focusOnMount={focus}
-      title={t("notFound.title")}
+      title={tCommon("annotation.notFound.title")}
       description={
         <Trans
-          t={t}
-          i18nKey="notFound.description"
+          t={tCommon}
+          i18nKey="annotation.notFound.description"
           components={{ identifier: <BlockedIdentifier value={screen.taskId} /> }}
         />
       }
       backTo={DASHBOARD_HREF}
-      backLabel={t("notFound.back")}
+      backLabel={tCommon("annotation.notFound.back")}
     />
   );
 }

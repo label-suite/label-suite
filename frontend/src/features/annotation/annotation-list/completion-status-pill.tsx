@@ -23,6 +23,7 @@ export interface CompletionStatusPillProps {
  */
 export function CompletionStatusPill({ status }: CompletionStatusPillProps) {
   const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
 
   return (
     <span
@@ -33,7 +34,7 @@ export function CompletionStatusPill({ status }: CompletionStatusPillProps) {
         TONES[status],
       )}
     >
-      {t(`table.statuses.${status}`)}
+      {status === "pending" ? t("table.statuses.pending") : tCommon(`annotation.status.${status}`)}
     </span>
   );
 }

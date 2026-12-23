@@ -9,6 +9,7 @@ works on it or that a test set exists (Hard Rule 6).
 """
 
 import uuid
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, cast
 
@@ -24,8 +25,10 @@ from app.core.permissions import PermissionKey, TaskRole
 from app.core.schemas import PaginatedResponse
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import AnnotationTaskRepository, AnnotationTaskRow
+from app.modules.task.repository.slot_states import SlotState
 from app.modules.task.schemas import (
     ActingRole,
+    AnnotationItemStatus,
     AnnotationTaskData,
     AnnotationTaskOptionData,
     AnnotationWorkStatsData,
@@ -33,9 +36,30 @@ from app.modules.task.schemas import (
 )
 from app.modules.task.service.annotator_work import AnnotatorWorkReader, ShareKey, WorkStats
 from app.modules.task.statuses import as_task_status, stage_of
+from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.work_states import RunType
 
-__all__ = ["AnnotationTaskService", "find_granted_task", "get_annotation_task_service"]
+__all__ = [
+    "STATE_OF",
+    "STATUS_OF",
+    "AnnotationTaskService",
+    "find_granted_task",
+    "frozen_settings",
+    "get_annotation_task_service",
+    "output_types_of",
+]
+
+STATE_OF: Mapping[AnnotationItemStatus, SlotState] = {
+    "submitted": "submitted",
+    "saved": "draft",
+    "pending": "pending",
+}
+"""The slot state behind each status an annotator sees."""
+
+STATUS_OF: Mapping[str, AnnotationItemStatus] = {
+    state: status for status, state in STATE_OF.items()
+}
+"""The status an annotator sees for each slot state of their own share."""
 
 _KEYS: tuple[tuple[TaskRole, PermissionKey], ...] = (
     ("annotator", PermissionKey.ANNOTATION_ANNOTATE),
@@ -58,6 +82,17 @@ async def find_granted_task(
     if row is None:
         raise NotFoundError
     return row
+
+
+def frozen_settings(row: AnnotationTaskRow) -> StoredSettings:
+    """Return the configuration the cycle froze; only its payload is frozen, the rest is empty."""
+    return StoredSettings.from_payload(
+        name=row.name,
+        sampling_value=0,
+        payload=row.settings,
+        agreement_overrides={},
+        reset_setting_keys=(),
+    )
 
 
 def _stats(stats: WorkStats | None) -> AnnotationWorkStatsData | None:
@@ -84,7 +119,7 @@ def _stage_now(row: AnnotationTaskRow) -> RunType:
     return stage_of(as_task_status(row.status)) or "dry_run"
 
 
-def _output_types(
+def output_types_of(
     row: AnnotationTaskRow, catalog: OutputTypeCatalog, locale: str
 ) -> list[OutputTypeOption]:
     """Return the task's output types as published last, in its order."""
@@ -150,7 +185,7 @@ class AnnotationTaskService:
                     task_name=row.name,
                     acting_role=cast(ActingRole, row.role),
                     run_type=_stage_now(row),
-                    output_types=_output_types(row, self._catalog, locale),
+                    output_types=output_types_of(row, self._catalog, locale),
                     work_stats=None if share is None else _stats(work[share].stats),
                 )
                 for row, share in zip(page.rows, shares, strict=True)
@@ -183,7 +218,7 @@ class AnnotationTaskService:
             task_name=row.name,
             acting_role=cast(ActingRole, row.role),
             run_type=run_type,
-            output_types=_output_types(row, self._catalog, locale),
+            output_types=output_types_of(row, self._catalog, locale),
             cycle_no=(row.cycle_no if row.is_current else row.cycle_no + 1) if dry else None,
             round_no=(row.round_no or 1) if dry else None,
             item_count=count,

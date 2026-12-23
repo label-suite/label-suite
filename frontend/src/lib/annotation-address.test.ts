@@ -13,7 +13,9 @@ import {
   listHrefFromWorkspace,
   readListAddress,
   readTaskAddress,
+  replaceSample,
   tidyListSearch,
+  tidyWorkspaceSearch,
   workspaceHref,
   writeListSearch,
   type ListAddress,
@@ -220,7 +222,7 @@ describe("listHref", () => {
 });
 
 describe("workspaceHref", () => {
-  it("[04-01-S22] 檢視狀態帶進工作區: the four values, the task, role and stage, only the item differs", () => {
+  it("檢視狀態帶進工作區: the four values, the task, role and stage, only the item differs", () => {
     const view = { status: "pending", q: "客服", limit: 50 as const, page: 2 };
     const first = queryOf(workspaceHref(address({ view }), ITEM));
     const second = queryOf(
@@ -274,7 +276,7 @@ describe("workspaceHref", () => {
 });
 
 describe("listHrefFromWorkspace", () => {
-  it("[04-01-S18] 麵包屑第二層回帶上下文: the task, role and stage stay, the item goes", () => {
+  it("麵包屑第二層回帶上下文: the task, role and stage stay, the item goes", () => {
     const back = queryOf(
       listHrefFromWorkspace(
         queryOf(workspaceHref(address({ role: "reviewer", runType: "official_run" }), ITEM)),
@@ -294,7 +296,7 @@ describe("listHrefFromWorkspace", () => {
     ).toBe(true);
   });
 
-  it("[04-01-S24] 三條返回路徑都還原: one rule, so the three routes give one result", () => {
+  it("三條返回路徑都還原: one rule, so the three routes give one result", () => {
     const view = { status: "saved", q: "客服", limit: 100 as const, page: 3 };
     const workspace = queryOf(workspaceHref(address({ view }), ITEM));
     const sidebar = listHrefFromWorkspace(workspace);
@@ -312,7 +314,7 @@ describe("listHrefFromWorkspace", () => {
     ]);
   });
 
-  it("[04-01-S52] 返回路徑也轉發身分: both identities stay", () => {
+  it("返回路徑也轉發身分: both identities stay", () => {
     const back = queryOf(
       listHrefFromWorkspace(
         queryOf(workspaceHref(address({ annotatorId: "a-1", reviewerId: "r-1" }), ITEM)),
@@ -332,6 +334,117 @@ describe("listHrefFromWorkspace", () => {
     );
     expect(back.has("sample_id")).toBe(false);
     expect(back.has("notice")).toBe(false);
+  });
+});
+
+describe("tidyWorkspaceSearch", () => {
+  it("writes the role and the stage in full and leaves everything else, in its place", () => {
+    const tidy = (query: string) => tidyWorkspaceSearch(new URLSearchParams(query)).toString();
+
+    expect(tidy(`tag=b&task_id=${TASK}&sample_id=${ITEM}&run_type=x&tag=a&status=odd`)).toBe(
+      `tag=b&task_id=${TASK}&sample_id=${ITEM}&run_type=dry_run&tag=a&status=odd&role=annotator`,
+    );
+    const full = `task_id=${TASK}&sample_id=${ITEM}&role=reviewer&run_type=official_run&from=mail`;
+    expect(tidy(full)).toBe(full);
+  });
+});
+
+describe("replaceSample", () => {
+  const NEXT = "33333333-3333-4333-8333-333333333333";
+
+  /** The query after moving on to {@link NEXT}. */
+  function moved(query: string): string {
+    return replaceSample(new URLSearchParams(query), NEXT).toString();
+  }
+
+  it("[04-02-S28] 其餘參數不被丟掉: from and two tags of the same name keep their values and order", () => {
+    expect(
+      moved(
+        `from=mail&task_id=${TASK}&tag=b&sample_id=${ITEM}&role=annotator&tag=a&run_type=dry_run`,
+      ),
+    ).toBe(
+      `from=mail&task_id=${TASK}&tag=b&sample_id=${NEXT}&role=annotator&tag=a&run_type=dry_run`,
+    );
+  });
+
+  it("翻筆不新增身分參數: an identity that is not there is not added, one that is there stays", () => {
+    const bare = `task_id=${TASK}&sample_id=${ITEM}&role=annotator&run_type=dry_run`;
+
+    expect(moved(bare)).not.toMatch(/annotator_id|reviewer_id/);
+    expect(moved(`${bare}&annotator_id=u1`)).toBe(`${bare.replace(ITEM, NEXT)}&annotator_id=u1`);
+  });
+
+  it("changes the item alone: four view states and values this page does not know are untouched", () => {
+    const query = `task_id=${TASK}&sample_id=${ITEM}&status=saved&q=a+b&limit=50&page=2&role=x`;
+
+    expect(moved(query)).toBe(query.replace(ITEM, NEXT));
+  });
+
+  it("leaves one item when the address named two, adds it when it named none, and changes no input", () => {
+    const search = new URLSearchParams(`task_id=${TASK}&sample_id=${ITEM}&sample_id=x&tag=a`);
+
+    expect(replaceSample(search, NEXT).toString()).toBe(`task_id=${TASK}&sample_id=${NEXT}&tag=a`);
+    expect(search.getAll("sample_id")).toEqual([ITEM, "x"]);
+    expect(moved(`task_id=${TASK}`)).toBe(`task_id=${TASK}&sample_id=${NEXT}`);
+  });
+});
+
+describe("listHrefFromWorkspace after moving through the items", () => {
+  const NEXT = "33333333-3333-4333-8333-333333333333";
+
+  /** The way back after moving on from `query`. */
+  function back(query: string): URLSearchParams {
+    return queryOf(listHrefFromWorkspace(replaceSample(new URLSearchParams(query), NEXT)));
+  }
+
+  it("[04-02-S20] 返回網址帶回身分: the annotator identity he came with", () => {
+    expect(back(`task_id=${TASK}&sample_id=${ITEM}&annotator_id=u1`).get("annotator_id")).toBe(
+      "u1",
+    );
+  });
+
+  it("[04-02-S21] 沒帶身分就不補: no identity in, none out", () => {
+    const search = back(`task_id=${TASK}&sample_id=${ITEM}`);
+
+    expect(search.has("annotator_id")).toBe(false);
+    expect(search.has("reviewer_id")).toBe(false);
+  });
+
+  it("[04-02-S22] 身分與檢視狀態併存: both identities and the four view states", () => {
+    expect(
+      Object.fromEntries(
+        back(
+          `task_id=${TASK}&sample_id=${ITEM}&annotator_id=u1&reviewer_id=u2&status=saved&q=abc&limit=50&page=2`,
+        ),
+      ),
+    ).toEqual({
+      task_id: TASK,
+      role: "annotator",
+      run_type: "dry_run",
+      annotator_id: "u1",
+      reviewer_id: "u2",
+      status: "saved",
+      q: "abc",
+      limit: "50",
+      page: "2",
+    });
+  });
+
+  it("[04-02-S24] 翻筆不新增身分參數: several moves later there is still none", () => {
+    let search = new URLSearchParams(`task_id=${TASK}&sample_id=${ITEM}`);
+    for (const id of ["a", "b", "c"]) search = replaceSample(search, id);
+
+    expect(search.toString()).toBe(`task_id=${TASK}&sample_id=c`);
+    expect(listHrefFromWorkspace(search)).not.toContain("annotator_id");
+  });
+
+  it("takes neither the item nor a notice back", () => {
+    const search = back(
+      `task_id=${TASK}&sample_id=${ITEM}&role=reviewer&notice=no_actionable_review`,
+    );
+
+    expect(search.has("sample_id")).toBe(false);
+    expect(search.has("notice")).toBe(false);
   });
 });
 

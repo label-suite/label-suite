@@ -4,7 +4,7 @@
  * become on screen. MSW drives the answers only; which rows a person may see
  * is the backend's, and its integration tests prove it.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -19,7 +19,7 @@ import {
 import { server } from "@/test/msw-server";
 import { HttpResponse } from "msw";
 
-import { LIST_PATH, openAt } from "./annotation-list-page.test-helper";
+import { LIST_PATH, currentRouter, openAt } from "./annotation-list-page.test-helper";
 
 const TASK_URL = `${LIST_PATH}?task_id=${TASK_ID}&role=annotator&run_type=dry_run`;
 
@@ -67,7 +67,7 @@ describe("清單的文案與狀態", () => {
     expect(document.querySelectorAll("tbody tr[aria-hidden='true']")).toHaveLength(5);
   });
 
-  it("[04-01-S30] 載入中與空狀態分得出來, and [04-01-S31] the two empties differ: loading turns into the empty words", async () => {
+  it("[04-01-S30] 載入中與空狀態分得出來: loading turns into the empty words", async () => {
     let release: () => void = () => undefined;
     const waiting = new Promise<void>((resolve) => {
       release = resolve;
@@ -88,6 +88,25 @@ describe("清單的文案與狀態", () => {
       expect(screen.queryByText("載入中")).toBeNull();
     });
     expect(screen.getAllByText("目前尚無資料。").length).toBeGreaterThan(0);
+  });
+
+  it("[04-01-S31] 兩種空不混用: a filter that finds none and a list without data say different things", async () => {
+    const wordsAt = async (url: string) => {
+      openAt(url);
+      const shown = await screen.findAllByText(/^(找不到符合條件的資料|目前尚無資料)。$/);
+      return [...new Set(shown.map((each) => each.textContent))];
+    };
+    server.use(taskDataHandler(taskData({ itemCount: 10 })), itemsPageHandler({ items: [] }));
+    const filtered = await wordsAt(`${TASK_URL}&status=pending`);
+    currentRouter().dispose();
+    cleanup();
+    server.use(
+      taskDataHandler(taskData({ itemCount: 0, workStats: null, resumeDatasetItemId: null })),
+      itemsPageHandler({ items: [] }),
+    );
+    const without = await wordsAt(TASK_URL);
+
+    expect([filtered, without]).toEqual([["找不到符合條件的資料。"], ["目前尚無資料。"]]);
   });
 
   it("[04-01-S32] 分頁資訊的格式: 「共 6 筆 · 第 1 / 1 頁」", async () => {

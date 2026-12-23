@@ -42,6 +42,10 @@ import {
   taskOption,
   tasksPageHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import {
+  workspaceBackend,
+  workspaceUrl,
+} from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { errorBody } from "@/test/envelope-fixtures";
 import { itemsBody } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
@@ -706,5 +710,81 @@ describe("標記清單取網址上的作用角色 (task-role-summary)", () => {
     await waitFor(() => {
       expect(screen.getByTestId("role-indicator")).toHaveTextContent("一般使用者");
     });
+  });
+});
+
+describe("標記工作區的側欄 (annotation-workspace-open 7.6)", () => {
+  /** The person's role as the user area shows it. */
+  const roleLabel = () => screen.getByTestId("role-indicator");
+
+  it("標記工作區取網址上的作用角色: the annotator, though he leads the task, too; nobody once it is lost", async () => {
+    const backend = workspaceBackend(3);
+    server.use(...backend.handlers);
+    await openPage(workspaceUrl(1), ["project_leader", "annotator"]);
+    await screen.findByText("CANARY-題目 1");
+
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("標記員");
+    });
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.queryByText("專案負責人")).toBeNull();
+
+    backend.access = "notFound";
+    await userEvent.click(screen.getByRole("button", { name: "下一筆" }));
+    await screen.findByText("找不到這個任務");
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("一般使用者");
+    });
+    expect(within(mainNav()).getByRole("link", { name: "標記作業" })).toHaveAttribute(
+      "href",
+      ANNOTATION_LINK,
+    );
+  });
+
+  it("從工作區點標記作業回到清單: the link is the task's list, without the item, and follows it", async () => {
+    const backend = workspaceBackend(3);
+    server.use(
+      ...backend.handlers,
+      taskDataHandler(taskData()),
+      itemsPageHandler({ items: [itemData()] }),
+    );
+    const current = await openPage(workspaceUrl(2, "&annotator_id=u1&status=pending&page=2"), [
+      "annotator",
+    ]);
+    await screen.findByText("CANARY-題目 2");
+    const back = `/annotation/annotation-list?task_id=${TASK_ID}&role=annotator&run_type=dry_run&annotator_id=u1&status=pending&page=2`;
+    const link = within(mainNav()).getByRole("link", { name: "標記作業" });
+    await waitFor(() => {
+      expect(link).toHaveAttribute("href", back);
+    });
+
+    await userEvent.click(link);
+
+    await waitFor(() => {
+      expect(current.state.location.pathname).toBe("/annotation/annotation-list");
+    });
+    expect(visited).toContain(back);
+  });
+
+  it("has no task role any more after leaving for the dashboard, nor on the denied screen", async () => {
+    const backend = workspaceBackend(3);
+    server.use(...backend.handlers);
+    const current = await openPage(workspaceUrl(1), ["annotator"]);
+    await screen.findByText("CANARY-題目 1");
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("標記員");
+    });
+    await act(() => current.navigate(DASHBOARD));
+    await waitFor(() => {
+      expect(roleLabel()).toHaveTextContent("一般使用者");
+    });
+
+    backend.access = "denied";
+    await act(() => current.navigate(workspaceUrl(1)));
+    await screen.findByText("無法開啟標記工作區");
+    expect(roleLabel()).toHaveTextContent("一般使用者");
   });
 });
