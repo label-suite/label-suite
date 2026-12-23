@@ -91,6 +91,9 @@ for (const [name, size] of [
     if (box === null) throw new Error("the card is not drawn");
     if (buttonBox === null) throw new Error("the quick entry is not drawn");
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    // The button is at least as wide as the prototype's, and stands at the left when it has a row of its own.
+    expect(buttonBox.width).toBeGreaterThanOrEqual(138);
+    if (box.width < 896) expect(buttonBox.x - box.x).toBeLessThanOrEqual(24);
     const cardWidth = box.width;
     const sideBySide = cardWidth >= 896;
     const name2 = await infoCard(person.page).getByRole("heading", { level: 2 }).boundingBox();
@@ -98,5 +101,47 @@ for (const [name, size] of [
     // Side by side: the button is level with the name; stacked: it is below it.
     if (sideBySide) expect(buttonBox.y).toBeLessThan(name2.y + name2.height + 40);
     else expect(buttonBox.y).toBeGreaterThan(name2.y + name2.height);
+  });
+}
+
+for (const [name, size] of [
+  ["1440", DESKTOP],
+  ["768", TABLET],
+  ["390", { width: 390, height: 844 }],
+] as const) {
+  test(`表頭不因資料到達而移動 at ${name}: the header cells keep their place and width when the rows replace the skeleton`, async ({
+    browser,
+    page,
+  }) => {
+    const { team, task } = await publishedTask(page, 8);
+    const person = await signedInPerson(browser, team.annotators[0]!, size);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await person.page.route("**/annotation-items**", async (route) => {
+      await held;
+      await route.continue();
+    });
+    const headers = () =>
+      listTable(person.page)
+        .locator("th")
+        .evaluateAll((all) =>
+          all.map((cell) => {
+            const box = cell.getBoundingClientRect();
+            return [box.x, box.y, box.width, box.height].map((value) => Math.round(value));
+          }),
+        );
+
+    await person.page.goto(listAddress({ taskId: task.id }));
+    await expect(person.page.getByText("載入中")).toBeVisible();
+    const before = await headers();
+    release();
+    await expect(listTable(person.page).locator("tbody tr")).toHaveCount(8);
+    const after = await headers();
+
+    expect(before).toHaveLength(4);
+    expect(after).toEqual(before);
+    await person.page.unrouteAll({ behavior: "wait" });
   });
 }

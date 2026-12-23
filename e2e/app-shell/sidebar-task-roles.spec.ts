@@ -275,12 +275,15 @@ test("[07-01-S17] 點標記作業進到的是清單頁: from the dashboard it op
   await expect(person.page.getByText("選一個任務，查看它的資料清單。")).toBeVisible();
 });
 
-/** Address with the task, the role, the stage, both identities and the four view states. */
+/**
+ * Address with the task, the role, the stage, both identities and the view states that are not
+ * defaults: the first page is the default and is never written, so the page keeps no `page=1`.
+ */
 function fullView(taskId: string, role: "annotator" | "reviewer"): string {
   return listAddress({
     taskId,
     role,
-    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&limit=50&page=1",
+    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&limit=50",
   });
 }
 

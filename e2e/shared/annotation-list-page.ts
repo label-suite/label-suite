@@ -74,13 +74,14 @@ export async function publishedTask(
   payload: Partial<TaskPayload> = {},
   team: TeamOptions = {},
   alsoAnnotating: readonly TestAccount[] = [],
+  marked = false,
 ): Promise<PublishedTask> {
   const task = await createConfiguredTask(leaderPage, {
     ...SINGLE_OUTPUT,
     ...payload,
     samplingValue: samples,
   });
-  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount);
+  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount, { marked });
   const people = await addTeam(leaderPage, task.id, team);
   // A person who annotates two tasks: added as an annotator before the round is published.
   if (alsoAnnotating.length > 0) {

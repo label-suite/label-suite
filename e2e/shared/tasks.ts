@@ -310,6 +310,20 @@ export function addInvitation(
  * Gives `taskId` a sealed dataset of `rows` made-up records, through the application's
  * own import (shared/task_db.py `add-dataset`), and binds it to the task.
  */
-export function addDataset(taskId: string, rows: number): void {
-  runHelper(["add-dataset", "--task", taskId, "--rows", String(rows)]);
+export function addDataset(taskId: string, rows: number, options: { marked?: boolean } = {}): void {
+  runHelper([
+    "add-dataset",
+    "--task",
+    taskId,
+    "--rows",
+    String(rows),
+    ...(options.marked === true ? ["--marked"] : []),
+  ]);
 }
+
+/** The marks `addDataset` with `marked` puts in the protected, the answer and the public column. */
+export const DATASET_MARKS = {
+  protected: "PROTMARK-",
+  answer: "ANSWERMARK-",
+  public: "PUBMARK-",
+} as const;
