@@ -25,8 +25,16 @@ from app.modules.task.models import (
     TaskMembership,
 )
 from tests.support.browser import Browser
-from tests.support.task_create import PDF, FilePart, fragment, payload, send_create
+from tests.support.task_create import (
+    PDF,
+    FilePart,
+    fragment,
+    payload,
+    row_counts,
+    send_create,
+)
 from tests.support.task_list import item_ids, list_tasks, sign_in, user_id_of
+from tests.support.task_settings import read_detail
 
 pytestmark = pytest.mark.integration
 
@@ -184,3 +192,40 @@ async def test_the_step_two_configuration_is_stored_as_version_one(
     assert stored["dataset_record_count"] == 100
     assert item_ids(await list_tasks(member, outputType="single_label")) == [task_id]
     assert item_ids(await list_tasks(member, outputType="multi_label")) == []
+
+
+TURNS = {
+    "column": "turns",
+    "text": "text",
+    "speaker": "speaker",
+    "turnId": "turn_id",
+    "replyTo": None,
+}
+"""What the New Task page sends for a dialogue: only the column itself has a role."""
+
+
+async def test_a_dialogue_task_is_created(member: Browser, account_db: AsyncSession) -> None:
+    """Scenario: 對話串任務建立得起來 (the platform half)."""
+    task_id = _task_id(
+        await send_create(member, payload(fieldRoles={"turns": "input"}, threadFields=TURNS))
+    )
+
+    detail = await read_detail(member, task_id)
+
+    assert detail["threadFields"] == TURNS
+    assert detail["fieldRoles"] == {"turns": "input"}
+
+
+async def test_a_thread_column_without_a_role_is_the_only_problem(
+    member: Browser, account_db: AsyncSession
+) -> None:
+    """Scenario: 對話串指到沒有的欄位."""
+    body = payload(fieldRoles={"turns": "input"}, threadFields={**TURNS, "column": "missing"})
+
+    response = await send_create(member, body)
+
+    assert response.status_code == 400, response.text
+    assert [(e["field"], e["code"]) for e in response.json()["errors"]] == [
+        ("payload.threadFields.column", "not_a_column")
+    ]
+    assert set((await row_counts(account_db)).values()) == {0}

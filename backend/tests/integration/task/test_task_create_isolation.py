@@ -56,7 +56,7 @@ async def test_an_annotator_creating_a_task_gets_only_its_own_id(
 
     assert response.status_code == 201, response.text
     data = response.json()["data"]
-    assert set(data) == {"taskId"}
+    assert set(data) == {"taskId", "datasetRecordCount"}
     assert data["taskId"] != str(reviewed.id)
     _assert_bare(response, reviewed.id)
     assert_no_answer(response.json(), reviewed.id)

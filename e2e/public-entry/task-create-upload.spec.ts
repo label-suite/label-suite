@@ -84,7 +84,8 @@ test("the public entry accepts a task with a 2 MiB guideline attachment", async 
   ) {
     throw new Error("The create response is missing its task ID.");
   }
-  expect(Object.keys(body.data)).toEqual(["taskId"]);
+  // The old form carries no dataset, so the platform reports no total.
+  expect(Object.keys(body.data).sort()).toEqual(["datasetRecordCount", "taskId"]);
   expect(created.headers()["location"]).toBe(`${TASKS_PATH}/${body.data.taskId}`);
   const headers = created.headers();
   expect(headers["x-content-type-options"]).toBe("nosniff");

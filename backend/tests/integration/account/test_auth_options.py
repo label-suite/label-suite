@@ -31,6 +31,7 @@ OPTIONS = "/api/v1/auth-options"
 _ENV = (
     "DATABASE_URL",
     "AUTH_SECRET",
+    "DATASET_DIGEST_KEY",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "GOOGLE_REDIRECT_URI",

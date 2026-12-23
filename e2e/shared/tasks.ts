@@ -95,8 +95,6 @@ export interface NewTask {
   members?: readonly NewMember[];
   /** How many such tasks; with more than one each name ends with its two-digit number. */
   count?: number;
-  /** The declared record count, which gives the task the stand-in dataset; no dataset without it. */
-  recordCount?: number;
   /** The reviewers' guideline text of version 1, which annotators must never receive; empty by default. */
   reviewerGuideline?: string;
 }
@@ -117,7 +115,6 @@ export function createTasks(task: NewTask): TestTask[] {
   if (task.updatedAt !== undefined) args.push("--updated-at", task.updatedAt);
   if (task.archived === true) args.push("--archived");
   if (task.count !== undefined) args.push("--count", String(task.count));
-  if (task.recordCount !== undefined) args.push("--record-count", String(task.recordCount));
   if (task.reviewerGuideline !== undefined)
     args.push("--reviewer-guideline", task.reviewerGuideline);
   for (const member of task.members ?? []) {
@@ -307,4 +304,12 @@ export function addInvitation(
   const [written] = addInvitations(taskId, [email], role);
   if (written === undefined) throw new Error("task_db.py wrote no invitation.");
   return written;
+}
+
+/**
+ * Gives `taskId` a sealed dataset of `rows` made-up records, through the application's
+ * own import (shared/task_db.py `add-dataset`), and binds it to the task.
+ */
+export function addDataset(taskId: string, rows: number): void {
+  runHelper(["add-dataset", "--task", taskId, "--rows", String(rows)]);
 }

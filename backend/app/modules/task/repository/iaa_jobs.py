@@ -238,15 +238,15 @@ class AsyncIaaJobRepository:
         return _run_row(task_id, (await self._session.execute(statement)).one_or_none())
 
     async def latest_ended_round(self, task_id: uuid.UUID) -> IaaRunRow | None:
-        """Return the task's round that ended last, in any publish cycle, or ``None``."""
+        """Return the task's newest ended round, in any publish cycle, or ``None``.
+
+        The newest goes by the numbers of its cycle and of the round, never by a time: two
+        rounds may have ended at the same moment.
+        """
         statement = (
             _dry_runs_of(task_id)
             .where(TaskTrialRound.completed_at.is_not(None))
-            .order_by(
-                TaskTrialRound.completed_at.desc(),
-                TaskTrialRound.created_at.desc(),
-                TaskTrialRound.id.desc(),
-            )
+            .order_by(TaskRunCycle.cycle_no.desc(), TaskTrialRound.round_no.desc())
             .limit(1)
         )
         return _run_row(task_id, (await self._session.execute(statement)).one_or_none())

@@ -1,6 +1,6 @@
 /**
  * Everything of one task detail that leaving would lose: a settings section
- * in edit and a publication not finished yet. The workspace tab, the browser
+ * in edit and an action of the overview not finished yet. The workspace tab, the browser
  * and the page's own leave question all go through here, under one key per
  * workspace tab and task (`settingsEditKey`).
  */

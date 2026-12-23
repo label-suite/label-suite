@@ -363,15 +363,13 @@
     }
   }
 
-  /* 每一條完整路徑的正例次數：設定裡的每個節點都算一條，沒有被直接選過的是 0，不併入子孫的次數。 */
-  function labelCounts(groups, options, fallbackNames) {
-    var counts = Object.create(null);
-    var paths = [];
+  /* 這個任務有哪些標籤：設定裡的每個節點各是一條路徑，再加上資料裡出現過的路徑。 */
+  function labelPaths(groups, options, fallbackNames) {
+    var labels = [];
     function add(path) {
       var key = path.join(KEY_SEPARATOR);
-      if (counts[key] !== undefined) return;
-      counts[key] = 0;
-      paths.push(path);
+      if (labels.some(function (label) { return label.key === key; })) return;
+      labels.push({ key: key, name: pathText(path, options, fallbackNames) });
     }
     function walk(level, parents) {
       (level || []).forEach(function (option) {
@@ -381,13 +379,17 @@
       });
     }
     walk(options, []);
-    countLabels(groups).rows.forEach(function (row) {
-      add(row.path);
-      counts[row.path.join(KEY_SEPARATOR)] = row.count;
-    });
-    return paths.map(function (path) {
-      return { name: pathText(path, options, fallbackNames), count: counts[path.join(KEY_SEPARATOR)] };
-    });
+    groups.forEach(function (group) { group.paths.forEach(add); });
+    return labels;
+  }
+
+  /* 一份標記資料裡，每一個人的每一筆各是一組選到的路徑。 */
+  function groupsFromMarks(marks) {
+    return [].concat.apply([], Object.keys(marks).map(function (person) {
+      return Object.keys(marks[person]).map(function (index) {
+        return { count: 1, paths: marks[person][index].map(function (key) { return key.split(KEY_SEPARATOR); }) };
+      });
+    }));
   }
 
   var RENDERERS = { multi_label: renderMultiLabel, multi_dim: renderMultiDim };
@@ -397,6 +399,7 @@
     render: function (type, root, context) {
       if (RENDERERS[type]) RENDERERS[type](root, context);
     },
-    labelCounts: labelCounts,
+    labelPaths: labelPaths,
+    groupsFromMarks: groupsFromMarks,
   };
 }(window));

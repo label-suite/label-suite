@@ -7,22 +7,24 @@
 //
 // It needs `pnpm install`, `uv sync` in backend/ and Playwright's Chromium. Everything it starts
 // lives on free loopback ports with a throwaway SQLite file and upload directory, and is stopped
-// at the end: a Seeder admin is created, all 16 samples are created through the real New Task
-// page, and a second run must create nothing and skip all 16.
+// at the end: a Seeder admin is created, all 16 samples are created with their datasets, a second
+// run must create nothing and skip all 16, every overview must show the dataset's total, and one
+// task must publish its first round.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 
-import { loadChromium, seedTasks } from "../sample-tasks/seed.mjs";
+import { Session, loadChromium, seedTasks, signIn } from "../sample-tasks/seed.mjs";
 import { ROOT, buildSampleTasks } from "../sample-tasks/transform.mjs";
 
 const BACKEND = join(ROOT, "backend");
-const scratch = mkdtempSync(join(tmpdir(), "sample-tasks-stack-"));
+// The upload storage refuses a path with a symlink in it, and macOS's temporary directory has one.
+const scratch = mkdtempSync(join(realpathSync(tmpdir()), "sample-tasks-stack-"));
 const servers = [];
 let ports;
 let env;
@@ -70,6 +72,39 @@ function countTasks() {
     { cwd: BACKEND, env, encoding: "utf8" },
   );
   return Number(output.trim());
+}
+
+/** Runs one of the e2e database helpers against this run's SQLite file. */
+function runHelper(script, args, input = "") {
+  execFileSync("uv", ["run", "python", join(ROOT, "e2e/shared", script), ...args], {
+    cwd: BACKEND,
+    env: { ...env, PYTHONPATH: BACKEND },
+    input,
+    stdio: ["pipe", "ignore", "inherit"],
+  });
+}
+
+/** Signs in and hands `use` a function that sends a request and returns its `data`. */
+async function asLeader(chromium, use) {
+  const browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({ locale: "zh-TW" })).newPage();
+    const base = new URL(`http://localhost:${String(ports.web)}`);
+    const origin = await signIn(new Session(base, [], 60_000), page, account);
+    const cookies = await page.context().cookies(origin);
+    const csrf = cookies.find((cookie) => cookie.name === "__Host-ls_csrf").value;
+    await use(async (method, path, status, data) => {
+      const response = await page.context().request.fetch(`${origin}/api/v1${path}`, {
+        method,
+        headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
+        ...(data === undefined ? {} : { data }),
+      });
+      assert.equal(response.status(), status, await response.text());
+      return (await response.json()).data;
+    });
+  } finally {
+    await browser.close();
+  }
 }
 
 before(async () => {
@@ -146,16 +181,59 @@ after(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
-test("creates the 16 samples through the real New Task page, then a rerun creates nothing", async () => {
+test("creates the 16 samples with their datasets, then a rerun creates nothing", async () => {
   const options = {
     base: new URL(`http://localhost:${String(ports.web)}`),
     credentials: account,
     samples: buildSampleTasks(),
     chromium: await loadChromium(),
-    log: () => {},
+    log: (line) => {
+      if (line.startsWith("FAIL")) console.error(line);
+    },
   };
   assert.deepEqual(await seedTasks(options), { created: 16, skipped: 0, failed: 0 });
   assert.equal(countTasks(), 16);
   assert.deepEqual(await seedTasks(options), { created: 0, skipped: 16, failed: 0 });
   assert.equal(countTasks(), 16);
+});
+
+test("every overview shows the dataset's total, and one task publishes its first round", async () => {
+  await asLeader(await loadChromium(), async (send) => {
+    const { items } = await send("GET", "/tasks?limit=100", 200);
+    const ids = Object.fromEntries(items.map((item) => [item.name, item.id]));
+    for (const sample of buildSampleTasks()) {
+      const overview = await send("GET", `/tasks/${ids[sample.taskName]}/task-overview`, 200);
+      assert.equal(overview.totalItemCount, sample.records.length, sample.name);
+      const unready = overview.publications[0].conditions.filter((c) => c.key === "datasetReady");
+      assert.deepEqual(unready, [], sample.name);
+    }
+
+    const id = ids["[範例] single-label"];
+    const members = ["annotator", "annotator", "reviewer"].map((role, index) => ({
+      email: `member-${String(index)}@example.com`,
+      role,
+    }));
+    for (const { email } of members) {
+      const password = `Aa1${randomBytes(12).toString("base64url")}`;
+      runHelper("account_db.py", ["add", "--email", email, "--name", "範例成員"], password);
+    }
+    const flags = members.flatMap(({ email, role }) => ["--member", `${email}:${role}`]);
+    runHelper("task_db.py", ["add-members", "--task", id, ...flags]);
+    const { revision, eligibleReviewers } = await send(
+      "GET",
+      `/tasks/${id}/task-review-roster`,
+      200,
+    );
+    const reviewers = eligibleReviewers.map(({ membershipId }) => ({
+      membershipId,
+      arbiter: false,
+    }));
+    await send("PUT", `/tasks/${id}/task-review-roster`, 200, { revision, reviewers });
+    const published = await send("POST", `/tasks/${id}/task-publications`, 201, {
+      kind: "dry_run",
+      latestRoundNo: null,
+      revisionNotes: null,
+    });
+    assert.deepEqual([published.roundNo, published.itemCount], [1, 1]);
+  });
 });
