@@ -296,7 +296,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S12 | 用追蹤碼搜尋 | R-0042 附上了追蹤碼 `9c1d7e2a` | 在搜尋框輸入 `9C1D` | 列出 R-0042 |
 | 06-03-S13 | 用回報者搜尋 | 王小明送出過 R-0042 | 在搜尋框輸入「小明」 | 列出 R-0042 |
 | 06-03-S14 | 沒有符合的回報 | 有回報，但沒有一筆含「匯入」 | 在搜尋框輸入「匯入」 | 顯示「找不到符合條件的回報」與「清除篩選」 |
-| 06-03-S15 | 清除篩選 | <mark>已輸入關鍵字，並選了狀態與模組篩選</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | 點擊「清除篩選」 | <mark>關鍵字與四個篩選都清空，模組篩選回到「全部模組」，列出所有回報</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
+| 06-03-S15 | 清除篩選 | <mark>已輸入關鍵字「匯出」，並選了狀態「已送出」、類別「系統錯誤」、模組「任務管理」、影響程度「小問題」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | 點擊「清除篩選」 | <mark>關鍵字清空；四個篩選依序回到「全部狀態」「全部類別」「全部模組」「全部程度」；列出所有回報</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 | 06-03-S16 | 還沒有回報 | 平台上沒有任何回報 | 進入回報管理 | 顯示「目前沒有回報」 |
 | 06-03-S17 | 換頁保留篩選 | 狀態篩選選了「已送出」，共 25 筆 | 換到第 2 頁 | 第 2 頁仍只列已送出的回報 |
 | 06-03-S18 | 狀態暫時無法更新 | 議題追蹤沒有回應 | 進入回報管理 | 清單顯示上一次取得的狀態，上方顯示「狀態暫時無法更新」 |
@@ -345,6 +345,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S61 | 確認時截圖剛好過期 | R-0042 有一張截圖，刪除截圖的確認對話框開著時截圖過了保存期限 | 點「刪除截圖」 | 截圖區塊顯示「截圖已超過保存期限」，處理紀錄沒有增加 |
 | 06-03-S62 | 依模組篩選 | <mark>有三筆回報：甲是「標記作業」、系統錯誤；乙是「標記作業」、功能建議；丙是「其他」、系統錯誤。分兩種：(1) 沒有其他篩選；(2) 類別篩選已選「系統錯誤」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>在模組篩選選「標記作業」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>(1) 列出甲與乙；(2) 只列出甲</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 | 06-03-S63 | 模組篩選的選項 | <mark>系統管理員在回報管理；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>打開模組篩選</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>有八個選項，預設是第一個，依序是 (1) 全部模組、帳號與登入、儀表板、任務管理、標記作業、資料集分析、系統管理、其他；(2) `All Modules`、`Account & Sign-in`、`Dashboard`、`Task Management`、`Annotation`、`Dataset Analysis`、`System Administration`、`Other`</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
+| 06-03-S64 | 關鍵字不比對模組 | <mark>有兩筆回報，模組都是「任務管理」：甲的摘要是「任務管理打不開」；乙的摘要是「匯出沒反應」，編號、回報者與追蹤碼也都沒有「任務管理」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>在搜尋框輸入「任務管理」</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> | <mark>只列出甲</mark><sup>[#1300](https://github.com/label-suite/label-suite/issues/1300)</sup> |
 
 ## 待釐清
 
@@ -492,7 +493,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 > 理由：處理的人可以先挑出自己負責的那一部分；欄位的由來與選項見[規格 07-05 §已確認決議](../07-shared/05-issue-report.mdx#已確認決議) Q28。
 > 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：系統管理員不能改模組，和回報的其他內容相同；關鍵字搜尋不比對模組；新回報通知與電子郵件的內容不變。
-> 落地位置：[§回報清單](#回報清單)第 4、7 條、[§回報詳情](#回報詳情)第 1 條、06-03-S07、S15、S19、S62、S63。
+> 落地位置：[§回報清單](#回報清單)第 4、7 條、[§回報詳情](#回報詳情)第 1 條、06-03-S07、S15、S19、S62～S64。
 > 依據：維護者 2026-12-23 以問答裁定
 > 來源：[Issue #1300](https://github.com/label-suite/label-suite/issues/1300)
 
@@ -500,7 +501,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1300](https://github.com/label-suite/label-suite/issues/1300) | 2026-12-23 | 頁首、§目標、§規格（回報清單 新增第 4 條、原本的第 4～7 條改為第 5～8 條，回報詳情 第 1 條）、§驗收標準（改寫 `06-03-S07`、`06-03-S15`、`06-03-S19`，新增 `06-03-S62`、`06-03-S63`）、§待釐清、§已確認決議；清掉上一輪（#1160）的變更標示 | 清單有三個篩選，看不到模組 | 清單與詳情顯示模組，多一個模組篩選 | **新增 Q18**（維護者裁定 2026-12-23） |
+| [#1300](https://github.com/label-suite/label-suite/issues/1300) | 2026-12-23 | 頁首、§目標、§規格（回報清單 新增第 4 條、原本的第 4～7 條改為第 5～8 條，回報詳情 第 1 條）、§驗收標準（改寫 `06-03-S07`、`06-03-S15`、`06-03-S19`，新增 `06-03-S62`～`06-03-S64`）、§待釐清、§已確認決議；清掉上一輪（#1160）的變更標示 | 清單有三個篩選，看不到模組 | 清單與詳情顯示模組，多一個模組篩選 | **新增 Q18**（維護者裁定 2026-12-23） |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-23 | §查看與刪除截圖、§驗收標準（改寫 S53）、§已確認決議 | 未寫系統管理員同時是標記員時的截圖 | 看得到，和其他系統管理員一樣 | Q17 |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-22 | §目標、§使用角色、§業務流程、§規格（新增「查看與刪除截圖」，改寫「存取與分頁切換」「處理紀錄」「資料欄位」）、§卡控機制、§邊界情況、§驗收標準（新增 S52–S61）、§待釐清、§已確認決議 | 只能回放與刪除操作錄製 | 也可以看截圖與刪除截圖，保存與刪除同錄製；處理紀錄多一種「刪除截圖」 | Q15、Q16 |
 | [#1080](https://github.com/label-suite/label-suite/issues/1080) | 2026-12-16 | §規格 開頭、頁首「參考畫面」 | 頁首寫「參考畫面：無」，§規格 沒有嵌入原型 | 嵌入 `PrototypeFrame`（`admin/report-management`），頁首改指向該原型頁。只加嵌入與導覽，規則一條未改 | 無新決議 |
