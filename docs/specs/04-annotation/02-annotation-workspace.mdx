@@ -1527,7 +1527,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | :--- | :--- | :--- |
 | `標記員原答案` | 單位曾經有爭議項 | 標記員送出的答案，逐輸出類型 |
 | `最終結果` | **一律出現** | 定案的值，逐輸出類型；被排除的項目沒有定案值，寫 `排除於資料集`（英文 `Exclude from dataset`） |
-| `定稿依據` | 單位有項目經仲裁<mark>、負責人裁定</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup>或例外池採用某個答案 | 出現過的依據各寫一次：`仲裁採用標記員答案`、`仲裁採用審核員答案`、`例外池採用標記員答案`、`例外池採用審核員答案`、`例外池採用自訂答案`<mark>、`負責人裁定採用標記員答案`、`負責人裁定採用審核員答案`（後兩種英文 `Leader adjudication adopted the annotator answer`、`Leader adjudication adopted the reviewer answer`）；專案負責人裁定的**不得**寫成仲裁（Q99）</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> |
+| `定稿依據` | 單位有項目經仲裁<mark>、負責人裁定</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup>或例外池採用某個答案 | 出現過的依據各寫一次：`仲裁採用標記員答案`、`仲裁採用審核員答案`、`例外池採用標記員答案`、`例外池採用審核員答案`、`例外池採用自訂答案`<mark>、`負責人裁定採用標記員答案`、`負責人裁定採用審核員答案`（後兩種英文 `Leader adjudication adopted the annotator answer`、`Leader adjudication adopted the reviewer answer`）；專案負責人裁定的**不得**寫成仲裁，而且每一種後面都要寫出是哪一種情況：`（無指定仲裁者）`（英文 ` (no arbiter designated)`）或 `（仲裁者都審過這個單位）`（英文 ` (every arbiter reviewed this unit)`），和[規格 03-03 §負責人裁定](../03-task-management/03-task-detail.mdx#負責人裁定)第 9 條相同（Q99）</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> |
 
 #### 定稿卡上的剩餘可處理量與歸零去向
 
@@ -2933,7 +2933,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S365 | 有仲裁票後改判入口顯示原因 | 某單位爭議中，已有一張仲裁票 | 當事審核員開啟它 | 「修改我的審核」不能用，並顯示「這個單位已有仲裁票，無法再修改你的審核。」 |
 | 04-02-S366 | 有宣告預填欄位就不看輸出欄位 | 輸入是字串，任務宣告了一個用途是背景參考的實體預填欄位，另有一個用途是輸出的實體欄位，兩欄的實體不同 | 開啟整合預覽 | 預填的只有宣告那個欄位的實體，沒有輸出欄位的實體 |
 | 04-02-S367 | 試標的審核員被停用時只改派沒審的單位 | 試標的某一筆有三個審核單位，都指派給同一位審核員，他送出了其中一個 | 專案負責人停用他 | 已送出的那個單位仍是原來那一位；另外兩個一起改派給同一位審核員，每個單位恰有一位 |
-| 04-02-S368 | 仲裁者都審過時由負責人裁定到定稿 | <mark>某單位爭議中，有兩個爭議項；分兩種：(1) 任務唯一啟用中的仲裁者就是審過它的審核員；(2) 任務沒有啟用中的仲裁者。每一種的介面語言分中文與英文</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> | <mark>專案負責人在負責人裁定把一項採標記員答案、另一項採審核員答案</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> | <mark>兩種的單位都推導為已定稿；定稿卡的「定稿依據」中文有 `負責人裁定採用標記員答案` 與 `負責人裁定採用審核員答案`，英文有 `Leader adjudication adopted the annotator answer` 與 `Leader adjudication adopted the reviewer answer`，沒有出現「仲裁採用」</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> |
+| 04-02-S368 | 仲裁者都審過時由負責人裁定到定稿 | <mark>某單位爭議中，有兩個爭議項；分兩種：(1) 任務唯一啟用中的仲裁者就是審過它的審核員；(2) 任務沒有啟用中的仲裁者。每一種的介面語言分中文與英文</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> | <mark>專案負責人在負責人裁定把一項採標記員答案、另一項採審核員答案</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> | <mark>兩種的單位都推導為已定稿，沒有出現「仲裁採用」。定稿卡的「定稿依據」：(1) 中文有 `負責人裁定採用標記員答案（仲裁者都審過這個單位）` 與 `負責人裁定採用審核員答案（仲裁者都審過這個單位）`，英文有 `Leader adjudication adopted the annotator answer (every arbiter reviewed this unit)` 與 `Leader adjudication adopted the reviewer answer (every arbiter reviewed this unit)`；(2) 中文有 `負責人裁定採用標記員答案（無指定仲裁者）` 與 `負責人裁定採用審核員答案（無指定仲裁者）`，英文有 `Leader adjudication adopted the annotator answer (no arbiter designated)` 與 `Leader adjudication adopted the reviewer answer (no arbiter designated)`</mark><sup>[#1352](https://github.com/label-suite/label-suite/issues/1352)</sup> |
 | 04-02-S369 | 無法裁決時整個輸出類型一個爭議項 | 實體辨識的答案有三個實體，審核員選「無法裁決」並送出；分兩種：(1) 沒有改答案；(2) 先刪掉一個實體、改掉另一個的類型，再選「無法裁決」 | 仲裁者開啟那個單位 | 兩種情況都一樣：實體辨識恰有一個爭議項，A 是標記員的三個實體，B 是「無法裁決」 |
 | 04-02-S370 | 已有一項排除時不提供自訂答案 | 正式標記的某單位在實體辨識有一項已排除於資料集、一項待處置 | 專案負責人開啟待處置那一項 | 沒有「自訂答案」可選，原處顯示「這個單位的「實體辨識」已經有項目排除於資料集，不能再用自訂答案取代整份答案。」；其餘三種處置都可以選 |
 | 04-02-S371 | 已有一項排除時直接送出自訂答案被拒絕 | 同上 | 繞過畫面，直接送出實體辨識的自訂答案 | 被拒絕，沒有寫入任何收尾或事件；被排除的那一項仍然沒有答案 |
@@ -3975,7 +3975,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 
 ### Q99. 爭議項的個數可不可以記下來？負責人裁定的定稿依據寫什麼？（已定案，主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）
 
-- [x] 個數可以記在那一次審核裡，項目仍然每次推導；負責人裁定的依據寫「負責人裁定採用…答案」，不寫成仲裁
+- [x] 個數可以記在那一次審核裡，項目仍然每次推導；負責人裁定的依據寫「負責人裁定採用…答案」，後面寫出是沒有指定仲裁者，還是仲裁者都審過這個單位，不寫成仲裁
 - [ ] 個數也每次推導
 - [ ] 負責人裁定也寫「仲裁採用…」
 

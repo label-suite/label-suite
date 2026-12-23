@@ -2816,8 +2816,8 @@
     {
       "id": "04-02-S315",
       "status": "moved",
-      "issue": 1317,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #1317."
+      "issue": 1280,
+      "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
     },
     {
       "id": "04-02-S316",
@@ -5007,7 +5007,7 @@
       "id": "04-01-S101",
       "status": "moved",
       "issue": 1338,
-      "note": "Handed over by the planning of #773; no test yet. #773 verifies its half with the frame of the list; #1338 completes it with the shortened text summary and the layout of the row."
+      "note": "Handed over by the planning of #773, which proves no part of it; no test yet. #1338 builds the shortened text summary and the layout of the row and verifies the whole row."
     },
     {
       "id": "04-02-S236",
