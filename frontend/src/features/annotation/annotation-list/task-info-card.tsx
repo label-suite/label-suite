@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
-import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
+import { useRequestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
 import {
@@ -55,6 +55,7 @@ function QuickEntry({
   const { t } = useTranslation("annotationList");
   const reason = useId();
   const quickReview = useQuickReview();
+  const request = useRequestListFocus(LIST_FOCUS_KEY);
 
   if (task.actingRole === "reviewer") {
     return (
@@ -66,7 +67,7 @@ function QuickEntry({
         className={TASK_ACTION_WIDTH}
         onClick={() => {
           // Changing the address mounts the page again; focus is asked back to this button.
-          requestListFocus(LIST_FOCUS_KEY, QUICK_REVIEW_TARGET);
+          request(QUICK_REVIEW_TARGET);
           quickReview();
         }}
       >
@@ -199,15 +200,27 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
  */
 export function TaskInfoCardSkeleton() {
   const { t } = useTranslation("annotationList");
+  const bar = (className: string) => (
+    <Skeleton animation="shimmer" className={className} aria-hidden="true" />
+  );
 
   return (
     <section aria-label={t("summary.label")} aria-busy="true" data-testid="list-task-info-card">
       <Card className={TASK_SUMMARY_CARD}>
-        <div aria-hidden="true" className="flex flex-col gap-(--space-sm)">
-          <Skeleton animation="shimmer" className="h-5 w-48" />
-          <Skeleton animation="shimmer" className="h-4 w-80 max-w-full" />
-          <Skeleton animation="shimmer" className="mt-1 h-1.5 w-full rounded-full" />
-        </div>
+        {/* The same layout as the card with the height of what it will hold, so nothing moves below. */}
+        <TaskSummaryLayout
+          title={bar("h-6 w-48")}
+          summary={
+            <>
+              {bar("h-5 w-full max-w-prose")}
+              {bar("h-5 w-2/3 max-w-prose @4xl:hidden")}
+            </>
+          }
+          tags={bar("h-6 w-28")}
+          badges={bar("h-6 w-36")}
+          action={bar("h-11 w-34.5")}
+          progress={bar("h-1.5 w-full rounded-full")}
+        />
       </Card>
     </section>
   );

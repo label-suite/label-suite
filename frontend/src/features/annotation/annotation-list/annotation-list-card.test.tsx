@@ -4,16 +4,16 @@
  * of the words, the two empty views, the notice, and the page bar's focus and
  * reading. The area is given; folding the reads into it is 8.4's business.
  */
-import { render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AnnotationItemData } from "@/api/generated/label-suite.schemas";
 import { readTaskAddress, type TaskAddress } from "@/lib/annotation-address";
-import { requestListFocus } from "@/lib/list-focus";
+import { requestListFocusAt } from "@/lib/list-focus";
 
 import { itemData } from "./annotation-fixtures.test-helper";
 import { AnnotationListCard } from "./annotation-list-card";
@@ -175,7 +175,7 @@ describe("標記員的清單", () => {
   });
 
   it("takes focus back to the page button the person pressed when the page comes back", () => {
-    requestListFocus("annotation-list", "page:2");
+    requestListFocusAt("annotation-list", "page:2", "/", { stay: true });
 
     renderCard(rows([itemData()], { total: 45, totalPages: 3, page: 2 }));
 
@@ -285,48 +285,79 @@ describe("審核員的清單", () => {
   });
 });
 
-describe("換頁後的焦點，沒有重新掛載頁面", () => {
-  /** A list that turns the page by itself, as the address does, without mounting again. */
-  function Paged() {
-    const [page, setPage] = useState(1);
+describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () => {
+  /** The card with its page in the address, as the page has it. */
+  function PagedCard() {
+    const [search] = useSearchParams();
+    const navigate = useNavigate();
+    const page = Number(search.get("page") ?? 1);
     return (
-      <MemoryRouter>
-        <AnnotationListCard
-          area={rows([itemData()], { total: 60, totalPages: 3, page })}
-          address={addressAt()}
-          limit={20}
-          noActionable={false}
-          onPageChange={setPage}
-          onLimitChange={() => undefined}
-          onClearFilters={() => undefined}
-        />
-      </MemoryRouter>
+      <AnnotationListCard
+        area={rows([itemData()], { total: 60, totalPages: 3, page })}
+        address={addressAt()}
+        limit={20}
+        noActionable={false}
+        onPageChange={(next) => {
+          void navigate(`/?page=${String(next)}`);
+        }}
+        onLimitChange={() => undefined}
+        onClearFilters={() => undefined}
+      />
     );
   }
 
-  it("keeps focus on the current page's button when next runs into its disabled edge, and back again for previous", async () => {
-    render(<Paged />);
+  /** Takes the page down for a moment and puts it up again whenever the address changes, as the tabs do. */
+  function Tabs() {
+    const { search } = useLocation();
+    return <Remounted key={search} />;
+  }
+  function Remounted() {
+    const [up, setUp] = useState(false);
+    useEffect(() => {
+      queueMicrotask(() => {
+        setUp(true);
+      });
+    }, []);
+    return up ? <PagedCard /> : null;
+  }
+
+  it("keeps focus on the current page's button up to the disabled edge, and back again, through each unmount", async () => {
+    render(
+      <MemoryRouter>
+        <Tabs />
+      </MemoryRouter>,
+    );
     const user = userEvent.setup();
+    await screen.findByRole("button", { name: "下一頁" });
 
     await user.click(screen.getByRole("button", { name: "下一頁" }));
-    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    });
     await user.click(screen.getByRole("button", { name: "下一頁" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "3" })).toHaveFocus();
+    });
     expect(screen.getByRole("button", { name: "下一頁" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "3" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "上一頁" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    });
     await user.click(screen.getByRole("button", { name: "上一頁" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "1" })).toHaveFocus();
+    });
     expect(screen.getByRole("button", { name: "上一頁" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "1" })).toHaveFocus();
   });
 });
 
 describe("欄寬與骨架", () => {
-  it("lays the columns out by fixed widths, the same for the skeleton and the rows", () => {
+  it("lays the columns out by fixed widths, the same for the skeleton and the rows, with the ID at most 15rem", () => {
     const widths = (area: ListArea) => {
       const { container, unmount } = renderCard(area);
       const found = Array.from(container.querySelectorAll("th"), (head) =>
-        Array.from(head.classList).find((name) => name.startsWith("w-[")),
+        Array.from(head.classList).filter((name) => name.startsWith("w-")),
       );
       const fixed = container.querySelector("table")?.classList.contains("table-fixed");
       unmount();
@@ -338,6 +369,7 @@ describe("欄寬與骨架", () => {
 
     expect(skeleton.fixed).toBe(true);
     expect(skeleton).toEqual(filled);
-    expect(skeleton.found.every((width) => width !== undefined)).toBe(true);
+    // 15rem is `w-60`: no share of a wide table widens the ID column.
+    expect(skeleton.found[0]).toEqual(["w-60"]);
   });
 });

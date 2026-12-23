@@ -39,7 +39,7 @@ export function TaskSummaryLayout({
   return (
     <>
       <div className="flex min-w-0 flex-col gap-(--space-sm) @4xl:flex-row @4xl:items-center @4xl:justify-between">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
           {title}
           {summary}
         </div>

@@ -3,14 +3,14 @@ import { Trans, useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
-import { dropListFocus, peekListFocus, requestListFocus } from "@/lib/list-focus";
+import { dropListFocus } from "@/lib/list-focus";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
 import { AnnotationListCard } from "./annotation-list-card";
 import { AnnotationListHeader, type TrailEnd } from "./annotation-list-header";
 import { AnnotationLoadError } from "./annotation-load-error";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { isSameMountTarget, RETRY_TITLE_TARGET } from "./pagination-focus";
+import { RETRY_TITLE_TARGET } from "./pagination-focus";
 import { TaskInfoCard, TaskInfoCardSkeleton } from "./task-info-card";
 import { TaskPicker } from "./task-picker";
 import type { AnnotationListModel, AnnotationListScreen } from "./use-annotation-list";
@@ -22,23 +22,15 @@ export interface AnnotationListViewProps {
 }
 
 /**
- * A request belongs to one action: it ends when the read fails again, when the page turns into
- * a final screen, and, for a target of this mount, when the page goes away.
+ * A request belongs to one action and one address: it ends when the page turns into a final screen
+ * (not found, denied, no task chosen); a retry that fails again is served by the new error itself.
  */
 function useEndFocusRequests(screen: AnnotationListScreen): void {
-  const failedFor = screen.kind === "failed" && !screen.retrying;
   const final =
     screen.kind === "notFound" || screen.kind === "denied" || screen.kind === "notSelected";
   useEffect(() => {
-    if (failedFor || final) dropListFocus(LIST_FOCUS_KEY);
-  }, [failedFor, final]);
-  useEffect(
-    () => () => {
-      const pending = peekListFocus(LIST_FOCUS_KEY);
-      if (pending !== null && isSameMountTarget(pending)) dropListFocus(LIST_FOCUS_KEY);
-    },
-    [],
-  );
+    if (final) dropListFocus(LIST_FOCUS_KEY);
+  }, [final]);
 }
 
 /** The breadcrumb's second level for a screen. */
@@ -128,12 +120,6 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
   useEffect(() => {
     before.current = screen.kind;
   });
-  // A retry that works moves focus to the task's name; one that fails again leaves no request behind.
-  const retry = screen.kind === "failed" ? screen.retry : undefined;
-  const retryWithFocus = () => {
-    requestListFocus(LIST_FOCUS_KEY, RETRY_TITLE_TARGET);
-    retry?.();
-  };
   useEndFocusRequests(screen);
 
   return (
@@ -169,7 +155,11 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
         </>
       ) : null}
       {screen.kind === "failed" ? (
-        <AnnotationLoadError onRetry={retryWithFocus} retrying={screen.retrying} />
+        <AnnotationLoadError
+          onRetry={screen.retry}
+          retrying={screen.retrying}
+          focusTarget={RETRY_TITLE_TARGET}
+        />
       ) : null}
       {screen.kind === "task" ? (
         <>

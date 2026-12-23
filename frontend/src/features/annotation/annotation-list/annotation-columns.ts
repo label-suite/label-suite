@@ -9,10 +9,11 @@ export type Column = (typeof COLUMNS)[number];
  * columns out by these (`table-fixed`), so nothing moves when the data arrive.
  */
 export const COLUMN_WIDTHS = {
-  id: "w-[34%]",
-  status: "w-[22%]",
-  completedAt: "w-[26%]",
-  actions: "w-[18%]",
+  // At most 15rem (240px): a long ID breaks inside it, however wide the table is.
+  id: "w-60",
+  status: "w-36",
+  completedAt: "w-44",
+  actions: "",
 } as const satisfies Record<Column, string>;
 
 /** A body cell's divider, drawn on the cell as the prototype does (it merges with the row's own line). */

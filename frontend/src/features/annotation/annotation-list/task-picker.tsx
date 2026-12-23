@@ -1,18 +1,15 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { RefreshCw } from "lucide-react";
-
 import { ListPagination } from "@/components/list-pagination";
-import { Button } from "@/components/ui/button";
-import { Empty } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requestListFocus } from "@/lib/list-focus";
+import { useRequestListFocus } from "@/lib/list-focus";
 import { DEFAULT_PAGE_SIZE } from "@/lib/use-page-params";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { FIRST_LINK_TARGET, LIMIT_TARGET, pageTarget } from "./pagination-focus";
+import { LIMIT_TARGET, pageTarget } from "./pagination-focus";
 import { usePickerFocus } from "./use-picker-focus";
+import { TaskPickerError } from "./task-picker-error";
 import { TaskPickerCard } from "./task-picker-card";
 import { TaskPickerEmpty } from "./task-picker-empty";
 import { useTaskPicker } from "./use-task-picker";
@@ -36,31 +33,10 @@ export function TaskPicker({ params }: TaskPickerProps) {
   const words = usePaginationWords();
   const root = useRef<HTMLElement>(null);
   usePickerFocus(area, root);
+  const request = useRequestListFocus(LIST_FOCUS_KEY);
 
   if (area.kind === "empty") return <TaskPickerEmpty />;
-  if (area.kind === "error") {
-    return (
-      <Empty
-        title={<span className="text-error">{t("picker.loadError.title")}</span>}
-        description={t("picker.loadError.description")}
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            loading={area.retrying}
-            onClick={() => {
-              requestListFocus(LIST_FOCUS_KEY, FIRST_LINK_TARGET);
-              area.retry();
-            }}
-          >
-            {area.retrying ? null : <RefreshCw aria-hidden="true" />}
-            {t("picker.loadError.retry")}
-          </Button>
-        }
-      />
-    );
-  }
+  if (area.kind === "error") return <TaskPickerError retry={area.retry} retrying={area.retrying} />;
   if (area.kind === "loading") {
     return (
       <div aria-busy="true" className="flex flex-col gap-(--space-sm)">
@@ -97,11 +73,11 @@ export function TaskPicker({ params }: TaskPickerProps) {
           pageCount={area.totalPages}
           limit={params.page.params.limit}
           onPageChange={(page) => {
-            requestListFocus(LIST_FOCUS_KEY, pageTarget(page));
+            request(pageTarget(page));
             params.page.setPage(page);
           }}
           onLimitChange={(limit) => {
-            requestListFocus(LIST_FOCUS_KEY, LIMIT_TARGET);
+            request(LIMIT_TARGET);
             params.page.setLimit(limit);
           }}
           {...words}

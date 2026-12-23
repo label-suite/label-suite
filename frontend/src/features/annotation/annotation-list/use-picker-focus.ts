@@ -1,14 +1,9 @@
-import { useCallback, useEffect, type RefObject } from "react";
+import { useCallback, type RefObject } from "react";
 
-import { dropListFocus, useRestoreListFocus } from "@/lib/list-focus";
+import { useRestoreListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import {
-  FIRST_LINK_TARGET,
-  findPaginationTarget,
-  isPickerTarget,
-  isSameMountTarget,
-} from "./pagination-focus";
+import { FIRST_LINK_TARGET, findPaginationTarget, isPickerTarget } from "./pagination-focus";
 import type { TaskPickerArea } from "./use-task-picker";
 
 /**
@@ -35,10 +30,5 @@ export function usePickerFocus(area: TaskPickerArea, root: RefObject<HTMLElement
     accepts: isPickerTarget,
     find,
     ready,
-    sameMount: isSameMountTarget,
   });
-  const failedFor = area.kind === "error" && !area.retrying;
-  useEffect(() => {
-    if (failedFor) dropListFocus(LIST_FOCUS_KEY);
-  }, [failedFor]);
 }

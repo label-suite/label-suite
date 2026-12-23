@@ -10,9 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { listHref, readListAddress } from "@/lib/annotation-address";
-import { requestListFocus } from "@/lib/list-focus";
+import { useRequestListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
+import { TITLE_TARGET } from "./pagination-focus";
 import { TASK_ACTION_WIDTH, TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { workStatsText } from "./work-summary";
 
@@ -48,13 +49,14 @@ export function TaskPickerCard({ option }: TaskPickerCardProps) {
   const { t } = useTranslation("annotationList");
   const { t: tCommon } = useTranslation("common");
   const navigate = useNavigate();
+  const request = useRequestListFocus(LIST_FOCUS_KEY);
   const nameId = useId();
   const roleName = tCommon(`taskRole.${option.actingRole}`);
   const stats = option.workStats;
   const href = openHref(option);
   const progressName = t("summary.progressName", { task: option.taskName });
   const open = () => {
-    requestListFocus(LIST_FOCUS_KEY, "title");
+    request(TITLE_TARGET);
   };
 
   return (

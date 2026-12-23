@@ -1,33 +1,40 @@
 /**
- * Where focus goes after a page change or a task pick (annotation-list-shell
- * ui-design §狀態管理, §響應式與 a11y): the answer is kept in memory, not in the
- * component, because changing the URL mounts the page again.
+ * Where focus goes after an action on a list (annotation-list-shell ui-design
+ * §狀態管理, §響應式與 a11y). A request belongs to the address its action leads to:
+ * it survives the short unmount of the page when the address changes, is served
+ * by the first mount under that address, and ends under any other address.
  */
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { clearListFocus, requestListFocus, takeListFocus, useRestoreListFocus } from "./list-focus";
+import {
+  clearListFocus,
+  peekListFocus,
+  requestListFocusAt,
+  takeListFocus,
+  useRestoreListFocus,
+} from "./list-focus";
 
 afterEach(() => {
   clearListFocus();
 });
 
-interface ListProps {
-  /** The key the list asks under. */
-  focusKey: string;
-  /** Whether the list has what it needs on screen. */
-  ready?: boolean;
+/** The elements a target names. */
+function find(target: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-focus="${target}"]`);
 }
 
-/** A list that takes back the focus it was asked to. */
-function List({ focusKey, ready = true }: ListProps) {
-  useRestoreListFocus({
-    key: focusKey,
-    accepts: () => true,
-    find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
-    ready,
-  });
+/** A part of a list that serves the targets it is given. */
+function Part({
+  accepts = () => true,
+  ready = true,
+}: {
+  accepts?: (t: string) => boolean;
+  ready?: boolean;
+}) {
+  useRestoreListFocus({ key: "list-a", accepts, find, ready });
   return (
     <div>
       <button type="button" data-focus="page-2">
@@ -40,198 +47,198 @@ function List({ focusKey, ready = true }: ListProps) {
   );
 }
 
-describe("requestListFocus and takeListFocus", () => {
-  it("hands a request over once", () => {
-    requestListFocus("list-a", "page-2");
+/** Lets a test move the router. */
+function Go({ to }: { to: string }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigate(to);
+      }}
+    >
+      go {to}
+    </button>
+  );
+}
 
-    expect(takeListFocus("list-a")).toBe("page-2");
-    expect(takeListFocus("list-a")).toBeNull();
-  });
+/** Where the router is. */
+function Here() {
+  const location = useLocation();
+  return <output>{`${location.pathname}${location.search}`}</output>;
+}
 
-  it("keeps requests of two lists apart, and the newer one wins on one key", () => {
-    requestListFocus("list-a", "page-2");
-    requestListFocus("list-b", "title");
-    requestListFocus("list-a", "title");
-
-    expect(takeListFocus("list-b")).toBe("title");
-    expect(takeListFocus("list-a")).toBe("title");
-  });
-
-  it("forgets every request when cleared", () => {
-    requestListFocus("list-a", "page-2");
-    clearListFocus();
-
-    expect(takeListFocus("list-a")).toBeNull();
-  });
-});
-
-describe("useRestoreListFocus", () => {
-  it("focuses the element a request names when the page mounts again", () => {
-    requestListFocus("list-a", "page-2");
-
-    render(<List focusKey="list-a" />);
-
-    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
-  });
-
-  it("does not take focus without a request, or for another list's request", () => {
-    requestListFocus("list-b", "title");
-
-    render(<List focusKey="list-a" />);
-
-    expect(document.body).toHaveFocus();
-    expect(takeListFocus("list-b")).toBe("title");
-  });
-
-  it("waits until the list is ready, then takes focus once", () => {
-    requestListFocus("list-a", "title");
-    function Wrapper() {
-      const [ready, setReady] = useState(false);
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setReady(true);
-            }}
-          >
-            ready
-          </button>
-          <List focusKey="list-a" ready={ready} />
-        </>
-      );
-    }
-    render(<Wrapper />);
-    expect(screen.getByRole("heading", { name: "Task" })).not.toHaveFocus();
-
-    screen.getByRole("button", { name: "ready" }).click();
-
-    return screen.findByRole("heading", { name: "Task" }).then((heading) => {
-      expect(heading).toHaveFocus();
-      expect(takeListFocus("list-a")).toBeNull();
-    });
-  });
-
-  it("drops the request when the element is not there", () => {
-    requestListFocus("list-a", "nowhere");
-
-    render(<List focusKey="list-a" />);
-
-    expect(document.body).toHaveFocus();
-    expect(takeListFocus("list-a")).toBeNull();
-  });
-});
-
-describe("a request made while the list is on screen (no new mount)", () => {
-  it("focuses the element at once, without the list being mounted again", () => {
-    render(<List focusKey="list-a" />);
-    expect(document.body).toHaveFocus();
+describe("a request that stays where it was made", () => {
+  it("is served at once by a part that is on screen, and only once", () => {
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part />
+      </MemoryRouter>,
+    );
 
     act(() => {
-      requestListFocus("list-a", "page-2");
+      requestListFocusAt("list-a", "page-2", "/list", { stay: true });
     });
 
     expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
     expect(takeListFocus("list-a")).toBeNull();
   });
 
-  it("keeps a request while the list is not ready, and takes it when it is", () => {
-    function Late({ show }: { show: boolean }) {
-      useRestoreListFocus({
-        key: "list-a",
-        accepts: () => true,
-        find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
-        ready: show,
-      });
-      return show ? (
-        <button type="button" data-focus="page-3">
-          3
-        </button>
-      ) : null;
-    }
-    const view = render(<Late show={false} />);
-
+  it("waits while the part is not ready, and is served when it is", () => {
+    const view = render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part ready={false} />
+      </MemoryRouter>,
+    );
     act(() => {
-      requestListFocus("list-a", "page-3");
+      requestListFocusAt("list-a", "title", "/list", { stay: true });
     });
     expect(document.body).toHaveFocus();
-    view.rerender(<Late show />);
 
-    expect(screen.getByRole("button", { name: "3" })).toHaveFocus();
+    view.rerender(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part ready />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Task" })).toHaveFocus();
   });
 
-  it("drops a same-mount request when the list goes away, so it cannot fire when the person comes back", () => {
-    function Page() {
-      useRestoreListFocus({
-        key: "list-a",
-        accepts: () => true,
-        find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
-        ready: false,
-        sameMount: (target) => target.startsWith("page:"),
-      });
-      return null;
-    }
-    const view = render(<Page />);
+  it("is dropped when the element is not there once the part is ready", () => {
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part />
+      </MemoryRouter>,
+    );
+
     act(() => {
-      requestListFocus("list-a", "page:3");
-      requestListFocus("list-b", "title");
+      requestListFocusAt("list-a", "nowhere", "/list", { stay: true });
     });
 
-    view.unmount();
-
-    expect(takeListFocus("list-a")).toBeNull();
-    // A request meant for the next mount stays.
-    expect(takeListFocus("list-b")).toBe("title");
+    expect(document.body).toHaveFocus();
+    expect(peekListFocus("list-a")).toBeNull();
   });
 });
 
 describe("two parts of one list sharing a key", () => {
   it("leaves a request alone that it does not accept, so the part that does can take it", () => {
-    function Card() {
-      useRestoreListFocus({
-        key: "list-a",
-        accepts: (target) => target === "title",
-        find: () => null,
-      });
-      return null;
-    }
-    function Bar() {
-      useRestoreListFocus({
-        key: "list-a",
-        accepts: (target) => target.startsWith("page:"),
-        find: (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
-      });
-      return (
-        <button type="button" data-focus="page:2">
-          2
-        </button>
-      );
-    }
     render(
-      <>
-        <Card />
-        <Bar />
-      </>,
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part accepts={(target) => target === "other"} />
+        <Part accepts={(target) => target.startsWith("page")} />
+      </MemoryRouter>,
     );
 
     act(() => {
-      requestListFocus("list-a", "page:2");
+      requestListFocusAt("list-a", "page-2", "/list", { stay: true });
     });
 
-    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    expect(screen.getAllByRole("button", { name: "2" })[0]).toHaveFocus();
   });
 
   it("keeps a request for a target no part accepts, for a part that mounts later", () => {
-    function Card() {
-      useRestoreListFocus({ key: "list-a", accepts: () => false, find: () => null });
-      return null;
-    }
-    render(<Card />);
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part accepts={() => false} />
+      </MemoryRouter>,
+    );
 
     act(() => {
-      requestListFocus("list-a", "title");
+      requestListFocusAt("list-a", "title", "/list", { stay: true });
     });
 
-    expect(takeListFocus("list-a")).toBe("title");
+    expect(peekListFocus("list-a")).toBe("title");
+  });
+});
+
+describe("a request that leads to another address", () => {
+  /** A page that is taken down for a moment and put up again when the address changes, as the tabs do. */
+  function Tabs({ ready = true }: { ready?: boolean }) {
+    const { pathname, search } = useLocation();
+    const url = `${pathname}${search}`;
+    const [shown, setShown] = useState(url);
+    if (shown !== url) setShown(url);
+    // The page is not there during the render that follows the change.
+    return <PageAt key={shown} ready={ready} />;
+  }
+  function PageAt({ ready }: { ready: boolean }) {
+    const [up, setUp] = useState(false);
+    // Put up again one commit after it was taken down.
+    if (!up)
+      queueMicrotask(() => {
+        setUp(true);
+      });
+    return up ? <Part ready={ready} /> : null;
+  }
+
+  it("survives the page being taken down and put up again, and is served by the first mount under that address", async () => {
+    render(
+      <MemoryRouter initialEntries={["/list?page=1"]}>
+        <Tabs />
+        <Go to="/list?page=2" />
+        <Here />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("button", { name: "2" });
+
+    act(() => {
+      requestListFocusAt("list-a", "page-2", "/list?page=1");
+    });
+    expect(peekListFocus("list-a")).toBe("page-2");
+    act(() => {
+      screen.getByRole("button", { name: "go /list?page=2" }).click();
+    });
+
+    expect(await screen.findByRole("button", { name: "2" })).toHaveFocus();
+    expect(peekListFocus("list-a")).toBeNull();
+  });
+
+  it("is not served at the address the action was taken at, and ends under any other address", () => {
+    render(
+      <MemoryRouter initialEntries={["/list?page=1"]}>
+        <Part />
+        <Go to="/list?page=2" />
+        <Go to="/list?page=3" />
+      </MemoryRouter>,
+    );
+    act(() => {
+      requestListFocusAt("list-a", "page-2", "/list?page=1");
+    });
+    expect(document.body).toHaveFocus();
+    expect(peekListFocus("list-a")).toBe("page-2");
+
+    // The action led to page 2, but the person went on to page 3 before it was served.
+    act(() => {
+      screen.getByRole("button", { name: "go /list?page=3" }).click();
+    });
+    act(() => {
+      screen.getByRole("button", { name: "go /list?page=2" }).click();
+    });
+
+    expect(peekListFocus("list-a")).toBeNull();
+  });
+});
+
+describe("the person has moved the focus", () => {
+  it("keeps it: the request is not served and ends", () => {
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part ready={false} />
+        <input aria-label="elsewhere" />
+      </MemoryRouter>,
+    );
+    act(() => {
+      requestListFocusAt("list-a", "page-2", "/list", { stay: true });
+    });
+    screen.getByLabelText("elsewhere").focus();
+
+    render(
+      <MemoryRouter initialEntries={["/list"]}>
+        <Part ready />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByLabelText("elsewhere")).toHaveFocus();
+    expect(peekListFocus("list-a")).toBeNull();
   });
 });

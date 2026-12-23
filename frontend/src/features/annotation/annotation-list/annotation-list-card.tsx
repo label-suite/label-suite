@@ -5,7 +5,7 @@ import { ListPagination } from "@/components/list-pagination";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { TaskAddress } from "@/lib/annotation-address";
-import { requestListFocus } from "@/lib/list-focus";
+import { useRequestListFocus } from "@/lib/list-focus";
 import type { PageSize } from "@/lib/use-page-params";
 
 import { NoActionableReview } from "../no-actionable-review";
@@ -41,8 +41,7 @@ export interface AnnotationListCardProps {
 function ReviewerBlock({
   area,
   noActionable,
-  onRetry,
-}: Pick<AnnotationListCardProps, "area" | "noActionable"> & { onRetry: () => void }) {
+}: Pick<AnnotationListCardProps, "area" | "noActionable">) {
   const { t } = useTranslation("annotationList");
 
   return (
@@ -57,7 +56,11 @@ function ReviewerBlock({
         </div>
       ) : null}
       {area.kind === "error" ? (
-        <AnnotationLoadError onRetry={onRetry} retrying={area.retrying} />
+        <AnnotationLoadError
+          onRetry={area.retry}
+          retrying={area.retrying}
+          focusTarget={TABLE_TARGET}
+        />
       ) : null}
       {area.kind === "empty" && !noActionable ? (
         <AnnotationListEmpty filtered={false} onClear={() => undefined} />
@@ -86,20 +89,16 @@ export function AnnotationListCard({
   const words = usePaginationWords();
   const root = useRef<HTMLDivElement>(null);
   useListCardFocus(area, root);
-  const retry = area.kind === "error" ? area.retry : undefined;
-  const retryWithFocus = () => {
-    requestListFocus(LIST_FOCUS_KEY, TABLE_TARGET);
-    retry?.();
-  };
+  const request = useRequestListFocus(LIST_FOCUS_KEY);
   const clearWithFocus = () => {
-    requestListFocus(LIST_FOCUS_KEY, TABLE_TARGET);
+    request(TABLE_TARGET);
     onClearFilters();
   };
 
   return (
     <Card ref={root} className="min-w-0 gap-0 overflow-hidden py-0 shadow-none">
       {address.role === "reviewer" ? (
-        <ReviewerBlock area={area} noActionable={noActionable} onRetry={retryWithFocus} />
+        <ReviewerBlock area={area} noActionable={noActionable} />
       ) : (
         <div aria-busy={area.kind === "skeleton" ? true : undefined}>
           {area.kind === "skeleton" ? (
@@ -119,7 +118,11 @@ export function AnnotationListCard({
             <AnnotationListEmpty filtered={area.filtered} onClear={clearWithFocus} />
           ) : null}
           {area.kind === "error" ? (
-            <AnnotationLoadError onRetry={retryWithFocus} retrying={area.retrying} />
+            <AnnotationLoadError
+              onRetry={area.retry}
+              retrying={area.retrying}
+              focusTarget={TABLE_TARGET}
+            />
           ) : null}
         </div>
       )}
@@ -130,11 +133,11 @@ export function AnnotationListCard({
           pageCount={area.totalPages}
           limit={limit}
           onPageChange={(page) => {
-            requestListFocus(LIST_FOCUS_KEY, pageTarget(page));
+            request(pageTarget(page));
             onPageChange(page);
           }}
           onLimitChange={(next) => {
-            requestListFocus(LIST_FOCUS_KEY, LIMIT_TARGET);
+            request(LIMIT_TARGET);
             onLimitChange(next);
           }}
           {...words}
