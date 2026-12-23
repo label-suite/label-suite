@@ -2,7 +2,8 @@
 // Run: node --test scripts/tests/measure-annotation-reads.test.mjs
 //
 // The measuring itself needs Docker and an idle machine, so it is run by hand. Here made-up
-// numbers show that the limits of annotation-list-shell design D6 are enforced for every read,
+// numbers show that the limits of annotation-list-shell design D6, which annotation-workspace-open
+// design D9 takes over for its three reads, are enforced for every read,
 // and that a read which was never measured is a failure and not a pass.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -26,6 +27,8 @@ function problems(tier, change) {
           status: 200,
           seconds: 1,
           total: read.total,
+          submitted: read.submitted,
+          bytes: read.least ?? 1,
         })),
       ),
     ]),
@@ -113,6 +116,34 @@ describe("judge", () => {
     );
   });
 
+  test("a question has no number of rows, but a size", () => {
+    const at = (state, name) =>
+      CASES.content(state).findIndex((read) => read.name === name) +
+      (state === "worked" ? CASES.content("new").length : 0);
+    const text = "question, 1 MB of text";
+    const with_ = (state, change) =>
+      problems("production", (measured) =>
+        Object.assign(measured.content[at(state, text)], change),
+      );
+
+    assert.deepEqual(with_("new", { total: undefined, bytes: 5 * 1024 * 1024 }), []);
+    assert.deepEqual(with_("worked", { bytes: 5 * 1024 * 1024 + 1 }), [
+      `content (worked), ${text}: 5242881 bytes, expected 1000000 to 5242880`,
+    ]);
+    assert.deepEqual(with_("new", { bytes: 900 }), [
+      `content (new), ${text}: 900 bytes, expected 1000000 to 5242880`,
+    ]);
+  });
+
+  test("the frame has to count what the annotator submitted", () => {
+    const frame = CASES["own-trial"]("worked").findIndex(({ name }) => name === "frame");
+
+    assert.deepEqual(
+      problems("lite", (measured) => (measured["own-trial"][frame].submitted = 0)),
+      ["own-trial (worked), frame: 0 submitted, expected 800"],
+    );
+  });
+
   test("a broken limit ends with 1", () => {
     const slow = problems("production", (measured) => (measured.official[0].seconds = 6));
 
@@ -154,6 +185,54 @@ describe("the cases", () => {
     assert.ok(
       urls.includes("/api/v1/tasks/T/acting-roles/annotator/annotation-task?runType=dry_run"),
     );
+  });
+});
+
+describe("the cases of the workspace", () => {
+  test("the annotator has 2,000 items in runs of 200,000 and 600,000 assignments", () => {
+    const loader = readFileSync(
+      new URL("../../backend/tests/support/annotation_volume.py", import.meta.url),
+      "utf8",
+    );
+    assert.match(
+      loader,
+      /"own-official": Case\(tasks=1, items=200_000, per_item=1, official=True, mine=2_000\)/,
+    );
+    assert.match(loader, /"own-trial": Case\(tasks=1, items=200_000, per_item=3, mine=2_000\)/);
+    for (const name of ["own-official", "own-trial"])
+      for (const [state, submitted] of [
+        ["new", 0],
+        ["worked", 800],
+      ]) {
+        const reads = Object.fromEntries(CASES[name](state).map((read) => [read.name, read]));
+        assert.equal(reads.frame.submitted, submitted);
+        assert.equal(reads.frame.total, 2_000);
+        assert.equal(reads["first page"].total, 2_000);
+        assert.equal(reads.question.total, undefined);
+      }
+  });
+
+  test("each of the three reads is asked for, at both ends of the left column", () => {
+    const path = "/api/v1/tasks/T/acting-roles/annotator/annotation-workspace";
+    const urls = CASES["own-official"]("worked").map(({ url }) => url(["T", "A", "Z"]));
+
+    for (const url of [
+      `${path}?runType=official_run&datasetItemId=Z`,
+      `${path}-items?runType=official_run&limit=50&offset=0`,
+      `${path}-items?runType=official_run&limit=50&offset=1950`,
+      `${path}-items/Z?runType=official_run`,
+    ])
+      assert.ok(urls.includes(url), url);
+  });
+
+  test("the largest contents are read, and two pages of fifty of them", () => {
+    const reads = CASES.content("worked");
+    const urls = reads.map(({ url }) => url(["T", "A", "B", "C"]));
+
+    for (const item of ["A", "B", "C"])
+      assert.ok(urls.some((url) => url.includes(`annotation-workspace-items/${item}?`)));
+    for (const offset of [3, 53])
+      assert.ok(urls.some((url) => url.endsWith(`limit=50&offset=${offset}`)));
   });
 });
 

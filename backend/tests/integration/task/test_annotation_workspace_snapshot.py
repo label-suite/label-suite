@@ -20,7 +20,6 @@ from tests.support.annotation_list import (
     SENT,
     exclude_slot,
     ok_data,
-    set_config,
     set_task,
     work_on,
 )
@@ -224,7 +223,6 @@ async def test_a_long_share_costs_no_more_statements(
     counted: dict[int, dict[str, int]] = {}
     for items in (10, 2_000):
         task = await add_large_task(account_db, user_id, items=items)
-        await set_config(account_db, task.task_id, field_role_map={"text": "input"})
         await add_large_run(account_db, task, per_item=1)
         last = task.items[-1]
         frame, queue = [part_path(task.task_id, part) for part in (FRAME, QUEUE)]
