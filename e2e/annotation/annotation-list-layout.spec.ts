@@ -7,6 +7,7 @@
 import type { Page } from "@playwright/test";
 
 import { taskWithOutputs } from "../shared/agreement-thresholds.ts";
+import { gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import {
@@ -28,6 +29,15 @@ import { submitWork } from "../shared/trial-rounds.ts";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, member("標記清單版面負責人"));
+});
+
+/** The person of the journey that answers a read itself, or null. */
+let person: Awaited<ReturnType<typeof signedInPerson>> | null = null;
+
+// A route.fetch interceptor must finish before the page closes, also when an assertion threw.
+test.afterEach(async () => {
+  if (person !== null) await person.page.unrouteAll({ behavior: "wait" });
+  person = null;
 });
 
 /** True when the page itself scrolls sideways. */
@@ -149,17 +159,16 @@ for (const [name, size] of [
       const { team, task } = await publishedTask(page, 8);
       submitWork(task.id, 3, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
       const person = await signedInPerson(browser, team.annotators[0]!, size);
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
+      // Both reads wait, so that nothing is replaced while it is measured; then one answers after the other.
+      const gates = { list: gate(), card: gate() };
+      await person.page.route("**/annotation-items**", async (route) => {
+        await gates.list.opened;
+        await route.continue();
       });
-      await person.page.route(
-        late === "list" ? "**/annotation-items**" : "**/annotation-task**",
-        async (route) => {
-          await held;
-          await route.continue();
-        },
-      );
+      await person.page.route("**/annotation-task?**", async (route) => {
+        await gates.card.opened;
+        await route.continue();
+      });
       const headers = () =>
         listTable(person.page)
           .locator("th")
@@ -177,21 +186,41 @@ for (const [name, size] of [
       await person.page.goto(listAddress({ taskId: task.id }));
       await expect(person.page.getByText("載入中")).toBeVisible();
       const before = { header: await headers(), card: await cardHeight() };
-      release();
-      if (late === "list") await expect(listTable(person.page).locator("tbody tr")).toHaveCount(8);
-      else await expect(infoCard(person.page).getByRole("heading", { level: 2 })).toBeVisible();
-      const after = { header: await headers(), card: await cardHeight() };
-
       expect(before.header).toHaveLength(4);
-      // Within a pixel: two layouts of the same height may round half a pixel apart.
-      after.header.forEach((cell, index) => {
-        cell.forEach((value, at) => {
-          expect(Math.abs(value - (before.header[index]?.[at] ?? Number.NaN))).toBeLessThanOrEqual(
-            1,
-          );
+
+      const same = async () => {
+        const after = { header: await headers(), card: await cardHeight() };
+        // Within a pixel: two layouts of the same height may round half a pixel apart.
+        after.header.forEach((cell, index) => {
+          cell.forEach((value, at) => {
+            expect(
+              Math.abs(value - (before.header[index]?.[at] ?? Number.NaN)),
+            ).toBeLessThanOrEqual(1);
+          });
         });
-      });
-      expect(Math.abs(after.card - before.card)).toBeLessThanOrEqual(2);
+        expect(Math.abs(after.card - before.card)).toBeLessThanOrEqual(2);
+      };
+      const title = infoCard(person.page).getByRole("heading", { level: 2 });
+      const rows = listTable(person.page).locator("tbody tr");
+
+      if (late === "list") {
+        gates.card.open();
+        await expect(title).toBeVisible();
+        await same();
+        gates.list.open();
+      } else {
+        const answered = person.page.waitForResponse((response) =>
+          response.url().includes("/annotation-items"),
+        );
+        gates.list.open();
+        await (await answered).finished();
+        // Without the card's answer the rows are not drawn yet; the skeleton stays.
+        await same();
+        gates.card.open();
+        await expect(title).toBeVisible();
+      }
+      await expect(rows).toHaveCount(8);
+      await same();
       await person.page.unrouteAll({ behavior: "wait" });
     });
   }
@@ -202,7 +231,7 @@ test("長 ID 在欄位內斷行: an ID of 200 characters is shown whole and its 
   page,
 }) => {
   const { team, task } = await publishedTask(page, 4);
-  const person = await signedInPerson(browser, team.annotators[0]!, { width: 1800, height: 900 });
+  person = await signedInPerson(browser, team.annotators[0]!, { width: 1800, height: 900 });
   const long = `${"L".repeat(199)}…`;
   await person.page.route("**/annotation-items**", async (route) => {
     const response = await route.fetch();
@@ -220,7 +249,6 @@ test("長 ID 在欄位內斷行: an ID of 200 characters is shown whole and its 
   if (box === null) throw new Error("the long ID is not drawn");
   expect(box.width).toBeLessThanOrEqual(240);
   expect(await scrollsSideways(person.page)).toBe(false);
-  await person.page.unrouteAll({ behavior: "wait" });
 });
 
 test("很長的任務名稱不撐破卡片: a name of 100 characters without a space and several output types, in English, on a narrow desktop", async ({
