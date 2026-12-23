@@ -183,7 +183,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 2. 使用者勾選後按「同意並繼續」 → 留下同意紀錄，進入儀表板
 3. 使用者沒有勾選就按「同意並繼續」 → 停在原處，勾選框下方顯示「請先勾選同意，才能繼續。」
 4. 使用者按「不同意並登出」 → 這一台登出，回到登入頁，不再多問一次；帳號與資料不動，下次登入再問（[§已確認決議](#已確認決議) Q8）
-5. 送出中 → <mark>「同意並繼續」上的文字換成 spinner（螢幕閱讀器讀出「載入中」／`Loading`）；</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>兩個按鈕與勾選框都不能再按；連按只算一次
+5. 送出中 → <mark>「同意並繼續」上的文字換成旋轉的載入指示（螢幕閱讀器讀出「載入中」，英文介面讀出 `Loading`）；</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>兩個按鈕與勾選框都不能再按；連按只算一次
 
 - 畫面上沒有側欄、:ref[工作頁籤]{id="term.workspace-tabs"}與通知；頁首有品牌與語言切換，和登入頁相同；外觀沿用這台瀏覽器的設定
 - 畫面沒有關閉鈕，按 `Esc` 也不會離開；出口只有上面兩個按鈕
@@ -349,7 +349,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | :--- | :--- | :--- | :--- | :--- |
 | 07-06-S01 | 沒有設定政策連結時註冊頁不變 | 兩個網址都沒有設定 | 開啟註冊頁 | 底部沒有政策連結，表單沒有勾選框 |
 | 07-06-S02 | 沒有設定政策連結時登入不攔人 | 兩個網址都沒有設定，使用者沒有任何同意紀錄 | 登入成功 | 直接進入儀表板 |
-| 07-06-S03 | 只設定一份文件 | 只設定其中一個網址：(1) 隱私政策 (2) 使用條款 | 開啟註冊頁 | 底部只有那一個連結；勾選框的文字是 (1)「我已閱讀並同意隱私政策」(2)「我已閱讀並同意使用條款」 |
+| 07-06-S03 | 只設定一份文件 | 只設定其中一個網址：(1) 隱私政策 (2) 使用條款<mark>；介面是英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(a) 開啟註冊頁 (b) 第一次登入，停在同意畫面 (c) 政策改版後登入，停在同意畫面 (d) 在同意畫面送出的那一刻剛好改版</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | (a) 底部只有那一個連結；勾選框的文字是 (1)「我已閱讀並同意隱私政策」(2)「我已閱讀並同意使用條款」<mark>，英文是 (1) `I have read and agree to the Privacy Policy` (2) `I have read and agree to the Terms of Use`；(b) 說明是 `Before you start, please read the document below and tick the box to agree.` (c) 說明是 `The document has been updated. Please read it again and tick the box to agree.` (d) 提示是 `The document was just updated. Please read it again and tick the box to agree.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S04 | 有網址沒有版本時不啟動 | 設定了網址，沒有設定 `POLICY_VERSION` | 部署單位啟動平台 | 平台沒有啟動，訊息指出缺的是 `POLICY_VERSION` |
 | 07-06-S05 | 設定的格式不對時不啟動 | 其中一個值不合規則：(1) `POLICY_VERSION` 有空白字元 (2) `POLICY_VERSION` 有 33 個字 (3) `TERMS_URL` 不是以 `https://` 或 `http://` 開頭 | 部署單位啟動平台 | 平台沒有啟動，訊息指出是哪一個設定 |
 | 07-06-S06 | 只有版本沒有網址時功能關閉 | 設定了 `POLICY_VERSION`，兩個網址都沒有設定 | 部署單位啟動平台 | 平台照常啟動；登入頁底部沒有政策連結 |
@@ -357,9 +357,9 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | 07-06-S08 | 重新打開同一個版本不再問 | 使用者同意過 `v2`；部署單位關閉功能之後，又用 `v2` 打開 | 登入成功 | 直接進入儀表板，沒有同意畫面 |
 | 07-06-S09 | 只換網址不會再問 | 使用者同意過 `v2`；部署單位換了隱私政策的網址，版本仍是 `v2` | 登入成功 | 直接進入儀表板，沒有同意畫面 |
 | 07-06-S10 | 版本換回同意過的那一版 | 使用者同意過 `v1` 與 `v2`；部署單位把版本換回 `v1` | 登入成功 | 直接進入儀表板，沒有同意畫面 |
-| 07-06-S11 | 登入頁底部的政策連結 | 使用者在登入頁，已填了 Email | 點底部的「隱私政策」 | 新分頁打開設定的隱私政策網址；登入頁還在，Email 仍在 |
-| 07-06-S12 | 註冊頁底部的政策連結 | 未登入的訪客 | 開啟註冊頁 | 底部有「隱私政策」與「使用條款」兩個連結 |
-| 07-06-S13 | 不開放註冊時仍有政策連結 | 這個部署沒有設定寄信服務 | 開啟註冊頁 | 顯示「目前不開放自行註冊」說明卡，沒有勾選框；底部仍有兩個政策連結 |
+| 07-06-S11 | 登入頁底部的政策連結 | 使用者在登入頁，已填了 Email | 點<mark>整頁的底部、卡片之外、置中</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>的「隱私政策」 | 新分頁打開設定的隱私政策網址；登入頁還在，Email 仍在 |
+| 07-06-S12 | 註冊頁底部的政策連結 | 未登入的訪客 | 開啟註冊頁 | <mark>整頁的底部、卡片之外、置中</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>有「隱私政策」與「使用條款」兩個連結 |
+| 07-06-S13 | 不開放註冊時仍有政策連結 | 這個部署沒有設定寄信服務 | 開啟註冊頁 | 顯示「目前不開放自行註冊」說明卡，沒有勾選框；<mark>整頁的底部、卡片之外、置中</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>仍有兩個政策連結 |
 | 07-06-S14 | 側欄沒有政策連結 | 已登入、同意過 `v2` 的使用者 | 查看側欄 | 沒有政策連結 |
 | 07-06-S15 | 讀不到設定時登入頁照常 | 登入頁讀不到部署設定 | 開啟登入頁 | 沒有政策連結，登入的欄位與按鈕照常 |
 | 07-06-S16 | 讀不到設定時註冊送出才判斷 | 註冊頁讀不到部署設定，表單沒有勾選框，四欄都已填妥 | 點「建立帳號」 | 沒有寄出驗證信；出現沒有勾的勾選框與「請先勾選同意，才能繼續。」，四欄內容保留 |
@@ -391,7 +391,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | 07-06-S42 | 不同意不影響其他裝置 | 使用者在裝置 A 改版前就登入著，在裝置 B 停在同意畫面 | 在裝置 B 按「不同意並登出」 | 裝置 B 回到登入頁；裝置 A 照常操作 |
 | 07-06-S43 | 同意畫面開著時改版 | 同意畫面在 `v2` 時打開，已勾選，之後版本換成 `v3` | 按「同意並繼續」 | 沒有同意紀錄；畫面顯示「版本 v3」與「內容剛剛更新了，請重新閱讀並勾選同意。」，勾選框沒有勾 |
 | 07-06-S44 | 送出同意時平台沒有回應 | 使用者停在同意畫面，已勾選，平台沒有回應 | 按「同意並繼續」 | 停在同意畫面，顯示「平台暫時沒有回應，請稍後再試。」，仍是勾選，沒有同意紀錄 |
-| 07-06-S45 | 連按同意只留一筆 | 使用者停在同意畫面，已勾選 | 連按兩次「同意並繼續」 | 進入儀表板，只多一筆同意紀錄；<mark>第一次按下之後「同意並繼續」上顯示 spinner</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
+| 07-06-S45 | 連按同意只留一筆 | 使用者停在同意畫面，已勾選：<mark>(1) 介面是繁體中文 (2) 介面是英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 連按兩次「同意並繼續」 | 進入儀表板，只多一筆同意紀錄；<mark>第一次按下之後按鈕上顯示旋轉的載入指示，螢幕閱讀器讀出 (1)「載入中」(2) `Loading`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S46 | 判斷不出有沒有同意時不放行 | 平台暫時查不到同意紀錄 | 使用者輸入正確的 Email 與密碼並登入 | 沒有進入平台；登入頁顯示「平台暫時沒有回應，請稍後再試。」 |
 | 07-06-S47 | 同意之前直接打開網址 | 使用者停在同意畫面 | 打開下列網址：(1) 任務列表 (2) 登入頁 | 都是同意畫面 |
 | 07-06-S48 | 同意之前向平台要資料被拒絕 | 使用者已登入、還沒同意 | 繞過畫面直接向平台要任務列表 | 被拒絕，只說明要先同意目前的政策，沒有任何任務資料 |
@@ -408,16 +408,16 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 | 07-06-S59 | 同意寫進稽核紀錄 | 使用者停在同意畫面，已勾選 | 按「同意並繼續」 | 多一筆動作是 `user.policy_consented` 的稽核紀錄：操作者是他自己、時間、`v2`；沒有姓名與 Email |
 | 07-06-S60 | 稽核紀錄沒寫成就不算同意 | 使用者停在同意畫面，已勾選；這一次稽核紀錄寫不進去 | 按「同意並繼續」 | 停在同意畫面，顯示可以重試的說明；沒有同意紀錄，也沒有稽核紀錄 |
 | 07-06-S61 | 異動紀錄不顯示同意 | 某個帳號同意過 `v2` | 系統管理員在使用者管理打開這個帳號的異動紀錄 | 沒有同意的紀錄 |
-| 07-06-S62 | 同意紀錄只增不減，帳號刪除後仍保留 | <mark>某個已停用的帳號有一筆 `v2` 的同意紀錄</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 系統管理員：<mark>(1) 繞過畫面要求刪除那一筆 (2) 刪除這個帳號</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(1) 被拒絕，紀錄不變 (2) 帳號刪除；那一筆紀錄仍在，內容只有帳號編號、版本與時間，沒有姓名與 Email</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
-| 07-06-S63 | 個人設定顯示同意的版本與時間 | 使用者 2026-12-22 14:30 同意了 `v2` | 開啟個人設定 | 最後一個區塊「隱私政策與使用條款」有兩個連結與「你在 2026-12-22 14:30 同意了版本 v2。」 |
+| 07-06-S62 | 同意紀錄只增不減，帳號刪除後仍保留 | <mark>某個已停用的帳號有一筆 `v2` 的同意紀錄</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 系統管理員：<mark>(1) 繞過畫面要求刪除那一筆 (2) 刪除這個帳號 (3) 繞過畫面要求修改那一筆的帳號編號、版本或時間</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | <mark>(1) 被拒絕，紀錄不變 (2) 帳號刪除；那一筆紀錄仍在，內容只有帳號編號、版本與時間，沒有姓名與 Email (3) 被拒絕，三項內容都不變</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
+| 07-06-S63 | 個人設定顯示同意的版本與時間 | 使用者 2026-12-22 14:30 同意了 `v2`；<mark>介面是 (1) 繁體中文 (2) 英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 開啟個人設定 | <mark>最後一個區塊：(1) 標題「隱私政策與使用條款」、副標「查看你同意過的版本與時間」、兩個連結與「你在 2026-12-22 14:30 同意了版本 v2。」(2) 標題 `Privacy Policy and Terms of Use`、副標 `See which version you agreed to and when`、兩個連結與 `You agreed to version v2 on 2026-12-22 14:30.`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S64 | 個人設定提醒還沒同意新版本 | 使用者同意過 `v1`，登入期間版本換成 `v2` | 開啟個人設定 | 顯示同意 `v1` 的時間，以及「目前的版本是 v2，下次登入時會請你同意。」 |
 | 07-06-S65 | 個人設定還沒有同意紀錄 | 使用者在功能開啟之前就登入著，沒有同意紀錄 | 開啟個人設定 | 顯示「你還沒有同意紀錄，下次登入時會請你同意。」與兩個連結 |
 | 07-06-S66 | 功能關閉時個人設定沒有這個區塊 | 兩個網址都沒有設定 | 開啟個人設定 | 沒有「隱私政策與使用條款」區塊 |
 | 07-06-S67 | 不能編輯個人資料時仍看得到同意狀態 | 權限設定關掉了「編輯個人資料與密碼」，使用者同意過 `v2` | 開啟個人設定 | 「隱私政策與使用條款」區塊照常顯示 |
-| 07-06-S68 | 同意畫面的焦點與名稱 | 使用螢幕閱讀器的使用者還沒同意 | 登入成功 | 焦點在標題，讀出「請先同意隱私政策與使用條款」；瀏覽器分頁是<mark>「Label Suite — 請先同意隱私政策與使用條款」</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
+| 07-06-S68 | 同意畫面的焦點與名稱 | 使用螢幕閱讀器的使用者還沒同意；<mark>介面是 (1) 繁體中文 (2) 英文</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> | 登入成功 | 焦點在標題，讀出標題；瀏覽器分頁是<mark>標題前加「Label Suite — 」：(1)「Label Suite — 請先同意隱私政策與使用條款」(2) `Label Suite — Please agree to the Privacy Policy and the Terms of Use`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup> |
 | 07-06-S69 | 只用鍵盤完成同意 | 使用者停在同意畫面，焦點在標題 | 只用 `Tab`、空白鍵與 `Enter` 勾選並送出 | 依序經過連結、勾選框與「同意並繼續」，進入儀表板 |
 | 07-06-S70 | 按 Esc 不會離開同意畫面 | 使用者停在同意畫面 | 按 `Esc` | 仍在同意畫面，沒有登出 |
-| 07-06-S71 | 同意畫面切換語言 | 介面是繁體中文，使用者停在同意畫面，已勾選 | 切換成英文 | 標題是 `Please agree to the Privacy Policy and the Terms of Use`，按鈕是 <mark>`Agree and Continue` 與 `Decline and Sign Out`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>；仍是勾選 |
+| 07-06-S71 | 同意畫面切換語言 | 介面是繁體中文，使用者停在同意畫面，已勾選 | 切換成英文 | 標題是 `Please agree to the Privacy Policy and the Terms of Use`，按鈕是 `Agree and Continue` 與 `Decline and Sign Out`；<mark>瀏覽器分頁是 `Label Suite — Please agree to the Privacy Policy and the Terms of Use`</mark><sup>[#1244](https://github.com/label-suite/label-suite/issues/1244)</sup>；仍是勾選 |
 | 07-06-S72 | 手機上完成同意 | 使用者在手機停在同意畫面 | 查看整個畫面 | 文件連結、勾選框與兩個按鈕都看得完整、點得到，不需要左右滑動 |
 | 07-06-S73 | 同意之前信裡的連結照常能用 | 使用者停在同意畫面，在同一個瀏覽器點開信裡還能用的連結：(1) 設定密碼 (2) 重設密碼 (3) 確認新的 Email (4) 確認註冊 | 完成那一頁的步驟 | 沒有被同意畫面擋住：(1)(2) 新密碼設定成功 (3) Email 換成新的 (4) 新帳號建立 |
 | 07-06-S74 | 同意之前平台不說出是誰 | 使用者還沒同意 | 繞過畫面看平台的回答：(1) 登入成功的回答 (2) 詢問現在登入的是誰 | 只有要先同意、版本、政策連結、語言，以及是第一次還是改版後再同意；沒有帳號識別碼、姓名、Email、角色、頭像與任務 |
@@ -606,7 +606,7 @@ import Spec0706PolicyConsentFlow from '@notes/components/spec-07-06-policy-conse
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1244](https://github.com/label-suite/label-suite/issues/1244) | 2026-12-23 | 頁首、§規格（同意紀錄與稽核第 3 條後的說明、常駐連結第 1、2 條、登入後的同意畫面第 5 條、個人設定的同意狀態、畫面文字、鍵盤與螢幕閱讀器第 1 條）、§邊界情況（帳號與登入）、§驗收標準（`07-06-S45`、`07-06-S62`、`07-06-S68`、`07-06-S71`）、§待釐清、§已確認決議 | Q23 待釐清；英文按鈕為 `Agree and continue`、`Decline and sign out`；瀏覽器分頁名稱是標題本身；「頁面底部」未說明位置；送出中沒有 spinner；個人設定區塊沒有英文標題與副標；只設定一份文件時英文仍用複數 | Q23 定案：同意紀錄在帳號刪除後保留，只有帳號編號、版本與時間；英文按鈕改 Title Case；分頁名稱「Label Suite — <標題>」；頁面底部是整頁底部、卡片外置中；送出中以 spinner 取代按鈕文字；補個人設定區塊英文標題與副標；一份文件時英文用單數 | Q23 |
+| [#1244](https://github.com/label-suite/label-suite/issues/1244) | 2026-12-23 | 頁首、§規格（同意紀錄與稽核第 3 條後的說明、常駐連結第 1、2 條、登入後的同意畫面第 5 條、個人設定的同意狀態、畫面文字、鍵盤與螢幕閱讀器第 1 條）、§邊界情況（帳號與登入）、§驗收標準（`07-06-S03`、`07-06-S11`～`07-06-S13`、`07-06-S45`、`07-06-S62`、`07-06-S63`、`07-06-S68`、`07-06-S71`）、§待釐清、§已確認決議 | Q23 待釐清；英文按鈕為 `Agree and continue`、`Decline and sign out`；瀏覽器分頁名稱是標題本身；「頁面底部」未說明位置；送出中沒有旋轉的載入指示；個人設定區塊沒有英文標題與副標；只設定一份文件時英文仍用複數 | Q23 定案：同意紀錄在帳號刪除後保留，只有帳號編號、版本與時間；英文按鈕改 Title Case；分頁名稱「Label Suite — 」加標題（`Label Suite — <標題>`）；頁面底部是整頁底部、卡片外置中；送出中以旋轉的載入指示取代按鈕文字；補個人設定區塊英文標題與副標；一份文件時英文用單數；驗收列補上完整位置、旋轉指示的朗讀名稱、兩種語言的完整字面與第三種「修改紀錄」被拒絕的情況 | Q23 |
 | 初版（[#960](https://github.com/label-suite/label-suite/issues/960)） | 2026-12-22 | 全部 | — | — | Q1～Q22；待釐清 Q23 |
 
 ## Q&A
