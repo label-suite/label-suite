@@ -25,9 +25,7 @@
   },
   "row": {
     "edit": "編輯",
-    "delete": "刪除",
-    "outputTypesLabel": "輸出類型：{{names}}",
-    "outputTypesSeparator": "、"
+    "delete": "刪除"
   },
   "stages": {
     "none": "未建立清單"

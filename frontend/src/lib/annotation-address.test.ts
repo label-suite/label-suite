@@ -15,6 +15,7 @@ import {
   readTaskAddress,
   tidyListSearch,
   workspaceHref,
+  writeListSearch,
   type ListAddress,
   type TaskAddress,
 } from "./annotation-address";
@@ -112,6 +113,25 @@ describe("tidyListSearch", () => {
     );
     expect(tidyListSearch(new URLSearchParams("entry=nav")).toString()).toBe("entry=nav");
     expect(tidyListSearch(new URLSearchParams("entry=x")).toString()).toBe("");
+  });
+
+  it("takes the notice off when the role is not the reviewer or there is no task", () => {
+    const annotator = tidyListSearch(
+      new URLSearchParams(`task_id=${TASK}&notice=no_actionable_review`),
+    );
+    expect(annotator.has("notice")).toBe(false);
+    expect(
+      tidyListSearch(new URLSearchParams("entry=nav&notice=no_actionable_review")).has("notice"),
+    ).toBe(false);
+  });
+
+  it("takes the notice off when the view changes, and keeps it for a plain tidy", () => {
+    const search = new URLSearchParams(
+      `task_id=${TASK}&role=reviewer&run_type=dry_run&notice=no_actionable_review`,
+    );
+    expect(tidyListSearch(search).get("notice")).toBe("no_actionable_review");
+    expect(writeListSearch(search, { page: 2 }).has("notice")).toBe(false);
+    expect(writeListSearch(search, { limit: 50 }).has("notice")).toBe(false);
   });
 
   it("takes an unknown status from an annotator and an unknown notice from anyone", () => {

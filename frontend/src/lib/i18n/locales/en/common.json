@@ -25,5 +25,9 @@
     "project_leader": "Project leader",
     "reviewer": "Reviewer",
     "annotator": "Annotator"
+  },
+  "outputTypes": {
+    "label": "Output types: {{names}}",
+    "separator": ", "
   }
 }

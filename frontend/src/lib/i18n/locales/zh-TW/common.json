@@ -25,5 +25,9 @@
     "project_leader": "專案負責人",
     "reviewer": "審核員",
     "annotator": "標記員"
+  },
+  "outputTypes": {
+    "label": "輸出類型：{{names}}",
+    "separator": "、"
   }
 }

@@ -143,7 +143,7 @@ function setOrDelete(search: URLSearchParams, key: string, value: string | null)
 }
 
 /** The rule for the list's own parameters; the page and page size are written by the shared helper. */
-function tidyOwn(search: URLSearchParams): URLSearchParams {
+export function tidyListOwn(search: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(search);
   const read = readListAddress(search);
 
@@ -160,8 +160,33 @@ function tidyOwn(search: URLSearchParams): URLSearchParams {
   setOrDelete(next, "reviewer_id", read.reviewerId);
   setOrDelete(next, "status", read.view.status);
   setOrDelete(next, "q", read.view.q === "" ? null : read.view.q);
-  setOrDelete(next, "notice", read.notice);
+  setOrDelete(
+    next,
+    "notice",
+    read.taskId !== null && read.role === "reviewer" ? read.notice : null,
+  );
   return next;
+}
+
+/** The list's own parameters of a write that changes the view: the notice goes (ui-design 「什麼時候消失」). */
+export function tidyListOwnForWrite(search: URLSearchParams): URLSearchParams {
+  const next = tidyListOwn(search);
+  next.delete("notice");
+  return next;
+}
+
+/**
+ * The query after a change of page or page size: the tidy form without the
+ * notice, with the given page values written over the current ones.
+ *
+ * @param search The URL's query; not changed.
+ * @param change The page and page size to change.
+ */
+export function writeListSearch(
+  search: URLSearchParams,
+  change: Partial<PageParams>,
+): URLSearchParams {
+  return writePageParams(tidyListOwnForWrite(search), { ...readPageParams(search), ...change });
 }
 
 /**
@@ -174,7 +199,7 @@ function tidyOwn(search: URLSearchParams): URLSearchParams {
  * @param search The URL's query; not changed.
  */
 export function tidyListSearch(search: URLSearchParams): URLSearchParams {
-  return tidyPageSearch(search, { tidyOwn });
+  return tidyPageSearch(search, { tidyOwn: tidyListOwn });
 }
 
 /**

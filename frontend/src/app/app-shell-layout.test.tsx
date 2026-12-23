@@ -101,7 +101,7 @@ async function openLanding(path = LANDING): Promise<AppRouter> {
 }
 
 /** A signed-in path with no page yet: it goes through `/` back to the landing page. */
-const UNBUILT_PAGE = "/annotation/annotation-list";
+const UNBUILT_PAGE = "/annotation/annotation-workspace";
 
 /** Moves to a page not built yet and waits until the redirect chain is back on the landing page. */
 async function walkRedirectChain(current: AppRouter): Promise<void> {

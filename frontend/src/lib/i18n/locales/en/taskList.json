@@ -25,9 +25,7 @@
   },
   "row": {
     "edit": "Edit",
-    "delete": "Delete",
-    "outputTypesLabel": "Output types: {{names}}",
-    "outputTypesSeparator": ", "
+    "delete": "Delete"
   },
   "stages": {
     "none": "No List Yet"

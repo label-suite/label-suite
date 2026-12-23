@@ -66,8 +66,8 @@ export function TaskRow({ task, catalog, onOpen, onDelete }: TaskRowProps) {
       <DataTableCell className="w-70 max-w-70 whitespace-normal">
         <OutputTypeTags
           tags={tags}
-          label={t("row.outputTypesLabel", {
-            names: tags.map((tag) => tag.name ?? tag.key).join(t("row.outputTypesSeparator")),
+          label={tCommon("outputTypes.label", {
+            names: tags.map((tag) => tag.name ?? tag.key).join(tCommon("outputTypes.separator")),
           })}
         />
       </DataTableCell>

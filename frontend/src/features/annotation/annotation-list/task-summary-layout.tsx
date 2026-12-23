@@ -1,0 +1,54 @@
+import type { ReactNode } from "react";
+
+/** Props of {@link TaskSummaryLayout}. */
+export interface TaskSummaryLayoutProps {
+  /** The task's name, the card's heading. */
+  title: ReactNode;
+  /** The progress words under the name; nothing leaves the row out. */
+  summary: ReactNode;
+  /** The output type tags. */
+  tags: ReactNode;
+  /** The stage and status (or role) badges. */
+  badges: ReactNode;
+  /** The card's one action. */
+  action: ReactNode;
+  /** The progress bar along the bottom. */
+  progress: ReactNode;
+}
+
+/** The class a card gives itself so {@link TaskSummaryLayout} looks at the card's width, not the window's. */
+export const TASK_SUMMARY_CARD = "@container min-w-0 gap-0 rounded-md p-(--space-md) shadow-none";
+
+/**
+ * The layout the task information card and the pickable task card share
+ * (annotation-list-shell ui-design §元件樹 TaskSummaryLayout): the name with
+ * its summary on one side, the tags, badges and action on the other, the bar
+ * along the bottom. It sits inside a Card carrying {@link TASK_SUMMARY_CARD},
+ * so it follows the card's width: side by side from 896px, stacked below (the
+ * sidebar takes 240px of a window).
+ */
+export function TaskSummaryLayout({
+  title,
+  summary,
+  tags,
+  badges,
+  action,
+  progress,
+}: TaskSummaryLayoutProps) {
+  return (
+    <>
+      <div className="flex min-w-0 flex-col gap-(--space-sm) @4xl:flex-row @4xl:items-center @4xl:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          {title}
+          {summary}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-(--space-sm) @4xl:flex-nowrap @4xl:justify-end">
+          {tags}
+          {badges}
+          {action}
+        </div>
+      </div>
+      <div className="mt-2.5">{progress}</div>
+    </>
+  );
+}
