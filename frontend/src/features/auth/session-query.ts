@@ -98,6 +98,8 @@ export function sessionQueryOptions() {
       const next = await fetchSessionState(signal);
       const previous = client.getQueryData<SessionState>(sessionQueryKey);
       if (previous?.kind !== "signedIn") return next;
+      // The account decides, not the session: a person who signed in again in another
+      // tab goes on here, and an answer to what was sent before is still theirs (07-02-S88).
       const changed = next.kind === "signedIn" && next.user.id !== previous.user.id;
       // Told first, so the pages let go of what they hold before its reads are dropped.
       if (changed) announceAccountChange();

@@ -11,6 +11,7 @@ import {
 } from "@/api/generated/label-suite";
 import type { ProfileData, ProfileUpdateRequest } from "@/api/generated/label-suite.schemas";
 import { sessionSignal } from "@/lib/session-signal";
+import { useUnsentContent } from "@/lib/unsent-content";
 
 import { useReportAccessLoss } from "./access-loss-report";
 import type { AccountName, Notify } from "./notice";
@@ -56,6 +57,8 @@ interface ProfileWrite {
   fields: ProfileUpdateRequest;
   avatar: File | null | undefined;
   signal: AbortSignal;
+  /** Hears that the request has left. */
+  onSent: () => void;
 }
 
 function isCurrentProfileWrite({ owner, signal }: ProfileWrite, account: AccountName) {
@@ -71,15 +74,16 @@ function isSuperseded(error: unknown, operation: AbortController, account: Accou
   );
 }
 
-function saveProfile({ owner, fields, avatar, signal }: ProfileWrite) {
+function saveProfile({ owner, fields, avatar, signal, onSent }: ProfileWrite) {
   const headers = { "X-Expected-Account-Id": owner };
-  if (avatar === undefined) return updateCurrentProfile(fields, headers, undefined, signal);
+  const options = { onSent };
+  if (avatar === undefined) return updateCurrentProfile(fields, headers, options, signal);
   return updateCurrentProfileAvatar(
     avatar === null
       ? { ...fields, avatarAction: "remove" }
       : { ...fields, avatarAction: "replace", avatar },
     headers,
-    undefined,
+    options,
     signal,
   );
 }
@@ -113,6 +117,7 @@ function useProfileFields(profile: ProfileData) {
   return {
     name,
     contact,
+    changed: name !== profile.name || contact !== profile.contactInfo,
     errors,
     serverErrors,
     nameRef,
@@ -157,6 +162,14 @@ function applyFieldErrors(error: unknown, fields: ReturnType<typeof useProfileFi
   return true;
 }
 
+/** The platform does not take the chosen avatar. */
+function isAvatarRefused(error: unknown): boolean {
+  return (
+    isApiError(error) &&
+    (error.status === 413 || error.fieldErrors?.some((field) => field.field === "avatar") === true)
+  );
+}
+
 /** One save, aborted with its session: the same account may sign in again before it is answered. */
 function operationOf(session: AbortSignal): AbortController {
   const operation = new AbortController();
@@ -185,6 +198,7 @@ export function useProfileInfoForm(
   const draft = useAvatarDraft();
   const fields = useProfileFields(profile);
   const { name, contact } = fields;
+  const unsent = useUnsentContent(fields.changed || draft.avatar !== undefined);
   // The sentence and its trace id live in one value, so one never outlives the other.
   const [failure, setFailure] = useState<{ traceId: string | null } | null>(null);
   const sending = useRef<AbortController | null>(null);
@@ -221,14 +235,12 @@ export function useProfileInfoForm(
         fields: { name: name.trim(), contactInfo: contact },
         avatar: draft.avatar,
         signal: operation.signal,
+        onSent: unsent.onSent,
       },
       {
         onError: (error) => {
           if (isSuperseded(error, operation, account)) return;
-          if (
-            isApiError(error) &&
-            (error.status === 413 || error.fieldErrors?.some((field) => field.field === "avatar"))
-          ) {
+          if (isAvatarRefused(error)) {
             draft.setInvalidAvatar(true);
             return;
           }
@@ -244,6 +256,7 @@ export function useProfileInfoForm(
         },
         onSettled: () => {
           sending.current = null;
+          unsent.onSettled();
           mutation.reset();
         },
       },

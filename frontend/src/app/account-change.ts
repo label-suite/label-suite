@@ -4,6 +4,8 @@
  * in one place. The address stays; the shell opens it as the only tab of the
  * new account.
  */
+import { flushSync } from "react-dom";
+
 import {
   clearWorkspaceTabs,
   dismissToast,
@@ -16,12 +18,13 @@ import {
   isTaskNewSent,
   pruneUnsavedWork,
 } from "@/features/task-management";
+import { hasUnsentContent } from "@/lib/unsent-content";
 
-/** Whether `tabs` hold something the previous account had not sent. */
+/** Whether `tabs`, New Task or a form on the page hold something the previous account had not sent. */
 function anyUnsent(tabs: readonly WorkspaceTab[]): boolean {
   // A creation on its way or done was sent, though New Task's tab is still marked.
   const sent = (tab: WorkspaceTab) => tab.display.kind === "taskNew" && isTaskNewSent();
-  return hasUnsentTaskNew() || tabs.some((tab) => tab.unsaved && !sent(tab));
+  return hasUnsentTaskNew() || hasUnsentContent() || tabs.some((tab) => tab.unsaved && !sent(tab));
 }
 
 /** Clears everything of the previous account; true when something unsent was among it. */
@@ -42,4 +45,26 @@ export function dropPreviousAccount(): boolean {
  */
 export function hadUnsentTaskNew(tabs: readonly WorkspaceTab[]): boolean {
   return tabs.some((tab) => tab.unsaved && tab.display.kind === "taskNew");
+}
+
+const pages = new Set<() => void>();
+
+/** Calls `leave` when the previous account's pages have to go; returns the unsubscribe. */
+export function onLeavePages(leave: () => void): () => void {
+  pages.add(leave);
+  return () => {
+    pages.delete(leave);
+  };
+}
+
+/**
+ * Takes the previous account's pages down at once, not with the next drawing:
+ * their requests are cancelled in the same turn, and none of them may still
+ * show that something failed. Ask {@link dropPreviousAccount} first: the forms
+ * have to be there to say what they hold.
+ */
+export function leavePages(): void {
+  flushSync(() => {
+    for (const leave of [...pages]) leave();
+  });
 }

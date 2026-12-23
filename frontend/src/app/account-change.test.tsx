@@ -73,6 +73,14 @@ import {
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import {
+  CURRENT_PROFILE_URL,
+  SPEC_PROFILE,
+  preferencesHandler,
+  profileBody,
+  profileHandler,
+} from "@/test/profile-fixtures";
+import { ROLE_MATRIX_URL, roleMatrixHandler } from "@/test/role-matrix-fixtures";
 import { SAMPLE_ADMIN, SPEC_MEMBER, signedInHandler } from "@/test/session-fixtures";
 
 import type { AppRouter } from "./router";
@@ -96,6 +104,7 @@ const DENIED = {
   en: "You don't have permission to create tasks.",
 } as const;
 const EDIT_BASICS = /^(編輯基本資料|Edit Task basics)$/i;
+const OTHER_ADMIN_ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const LANGUAGES = ["zh-TW", "en"] as const;
 
 /** Account B: a platform member too, who does not lead or join A's task. */
@@ -554,6 +563,85 @@ describe("unsaved settings", () => {
       ).toBeInTheDocument();
       expect(notices()).toEqual([]);
     });
+  });
+});
+
+describe("the forms of a page", () => {
+  /** 個人設定 as A, with the platform counting what is saved. */
+  async function openProfile(): Promise<{ saves: () => number }> {
+    let saves = 0;
+    server.use(
+      profileHandler(SPEC_PROFILE),
+      preferencesHandler(),
+      http.patch(CURRENT_PROFILE_URL, () => {
+        saves += 1;
+        return HttpResponse.json(profileBody(SPEC_PROFILE));
+      }),
+    );
+    openAt("/account/profile");
+    await screen.findByRole("textbox", { name: /姓名/ });
+    return { saves: () => saves };
+  }
+
+  it("a changed name in 個人設定 goes with one notice, and nothing is saved", async () => {
+    const user = userEvent.setup();
+    const { saves } = await openProfile();
+    await user.type(screen.getByRole("textbox", { name: /姓名/ }), "改過的姓名");
+
+    signInElsewhere(OTHER);
+    server.use(profileHandler({ ...SPEC_PROFILE, name: OTHER.name }));
+    await user.click(screen.getAllByRole("button", { name: "儲存" })[0] ?? document.body);
+
+    expect(await screen.findByText(NOTICE["zh-TW"])).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: /姓名/ })).toHaveValue(OTHER.name);
+    });
+    expect(notices()).toHaveLength(1);
+    expect(saves()).toBe(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("個人設定 without a change goes on for the other account without a notice", async () => {
+    const user = userEvent.setup();
+    const { saves } = await openProfile();
+
+    signInElsewhere(OTHER);
+    server.use(profileHandler({ ...SPEC_PROFILE, name: OTHER.name }));
+    await user.click(screen.getAllByRole("button", { name: "儲存" })[0] ?? document.body);
+
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: /姓名/ })).toHaveValue(OTHER.name);
+    });
+    expect(notices()).toEqual([]);
+    expect(saves()).toBe(0);
+  });
+
+  it("a changed role matrix goes with the one notice, not with a failed save", async () => {
+    const user = userEvent.setup();
+    const saves = vi.fn();
+    server.use(
+      signedInHandler(SAMPLE_ADMIN),
+      roleMatrixHandler(),
+      http.put(ROLE_MATRIX_URL, () => {
+        saves();
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    openAt("/admin/role-settings");
+    await user.click(await screen.findByRole("button", { name: "編輯" }));
+    const cell = screen
+      .getAllByRole("checkbox")
+      .find((box) => !box.hasAttribute("disabled") && box.getAttribute("aria-disabled") !== "true");
+    if (cell === undefined) throw new Error("no cell to change");
+    await user.click(cell);
+
+    signInElsewhere({ ...SAMPLE_ADMIN, id: OTHER_ADMIN_ID, name: "管理員乙" });
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(await screen.findByText(NOTICE["zh-TW"])).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "編輯" })).toBeInTheDocument();
+    expect(notices()).toHaveLength(1);
+    expect(saves).not.toHaveBeenCalled();
   });
 });
 

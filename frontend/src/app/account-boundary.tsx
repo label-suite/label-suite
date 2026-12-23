@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 
 import { PageBackdrop, useCachedSessionState } from "@/features/auth";
-import { onAccountChange } from "@/lib/account-change";
+
+import { onLeavePages } from "./account-change";
 
 /** Props of {@link AccountBoundary}. */
 export interface AccountBoundaryProps {
@@ -24,7 +25,7 @@ export function AccountBoundary({ children }: AccountBoundaryProps) {
 
   useEffect(
     () =>
-      onAccountChange(() => {
+      onLeavePages(() => {
         setLeft(accountId);
       }),
     [accountId],

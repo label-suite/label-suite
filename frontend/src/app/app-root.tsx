@@ -18,7 +18,7 @@ import {
 
 import { onAccountChange } from "@/lib/account-change";
 
-import { dropPreviousAccount } from "./account-change";
+import { dropPreviousAccount, leavePages } from "./account-change";
 import { SessionCheckContext, createSessionCheckMark } from "./session-check";
 
 /**
@@ -73,7 +73,9 @@ export function AppRoot() {
   useEffect(
     () =>
       onAccountChange(() => {
-        if (dropPreviousAccount()) showToast({ variant: "warning", message: t("accountChanged") });
+        const dropped = dropPreviousAccount();
+        leavePages();
+        if (dropped) showToast({ variant: "warning", message: t("accountChanged") });
       }),
     [t],
   );
