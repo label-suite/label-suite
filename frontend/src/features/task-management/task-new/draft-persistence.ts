@@ -12,7 +12,9 @@
  * the real ones. A closed tab runs no code, so each New Task opening asks the
  * other tabs over a BroadcastChannel which saves are theirs and deletes the
  * rest. Every step runs after the one before it, so a clear always lands
- * after a save already under way.
+ * after a save already under way. A save the browser refuses to delete is
+ * remembered by its tab id (draft-uncleared.ts) and deleted before anything is
+ * read the next time; while that fails too, it is never read back.
  */
 import {
   FILE_GROUPS,
@@ -27,6 +29,7 @@ import {
   type SavedEntry,
   type TaskNewSnapshot,
 } from "./draft-saved";
+import { rememberUncleared, unclearedTabs } from "./draft-uncleared";
 
 export { toSavedDraft };
 export type { FileGroup, SavedDraft, SavedEntry, TaskNewSnapshot } from "./draft-saved";
@@ -86,6 +89,8 @@ export interface DraftPersistenceDeps {
   database: DraftDatabase;
   /** sessionStorage; null when the browser forbids it. */
   tabIds: TabIdStorage | null;
+  /** localStorage, for the tab ids whose saves could not be deleted; null when forbidden. */
+  marks: TabIdStorage | null;
   /** Opens a channel by name; null when the browser has none. */
   channel: (name: string) => ChannelPort | null;
   /** A new tab id. */
@@ -116,8 +121,11 @@ export interface DraftPersistence {
   flush: () => Promise<void>;
   /** Reads this tab's save; another account's is deleted and nothing comes back. */
   load: (currentAccountId: string) => Promise<LoadedDraft | null>;
-  /** Deletes this tab's save and forgets the tab id. */
-  clear: () => Promise<void>;
+  /**
+   * Deletes this tab's save and forgets the tab id; false when the browser
+   * refused, so the save is still there until the platform is opened again.
+   */
+  clear: () => Promise<boolean>;
   /** Deletes saves no open tab answers for, and every other account's. */
   cleanOrphans: (currentAccountId: string) => Promise<void>;
   /** Deletes every save another account owns. */
@@ -183,10 +191,14 @@ class TabDraftPersistence implements DraftPersistence {
     return this.enqueue(() => this.read(currentAccountId)).catch(() => null);
   }
 
-  clear(): Promise<void> {
+  clear(): Promise<boolean> {
     const id = this.forget();
-    if (id === null) return this.settled();
-    return this.enqueue(() => this.deleteWhere((tab) => tab !== id)).catch(() => undefined);
+    if (id === null) return this.settled().then(() => true);
+    return this.enqueue(async () => {
+      const cleared = await this.deleteWhere((tab) => tab !== id).catch(() => false);
+      if (!cleared) rememberUncleared(this.deps.marks, [...unclearedTabs(this.deps.marks), id]);
+      return cleared;
+    });
   }
 
   async cleanOrphans(currentAccountId: string): Promise<void> {
@@ -199,17 +211,28 @@ class TabDraftPersistence implements DraftPersistence {
     const answered = new Set(this.alive);
     const keep = (tab: string, owner: string) =>
       owner === currentAccountId && (tab === mine || answered.has(tab));
-    await this.enqueue(() => this.deleteWhere(keep)).catch(() => undefined);
+    await this.enqueue(() => this.deleteWhere(keep)).catch(() => false);
   }
 
   purgeOthers(currentAccountId: string): Promise<void> {
     const keep = (_tab: string, owner: string) => owner === currentAccountId;
-    return this.enqueue(() => this.deleteWhere(keep)).catch(() => undefined);
+    return this.enqueue(async () => {
+      await this.finishClears();
+      await this.deleteWhere(keep);
+    }).catch(() => undefined);
   }
 
   deleteAll(): Promise<void> {
     this.forget();
     return this.enqueue(() => this.deps.database.deleteDatabase()).catch(() => undefined);
+  }
+
+  /** Deletes the saves an earlier clear could not; the ones that stay are still remembered. */
+  private async finishClears(): Promise<void> {
+    const left = unclearedTabs(this.deps.marks);
+    if (left.length === 0) return;
+    const cleared = await this.deleteWhere((tab) => !left.includes(tab)).catch(() => false);
+    if (cleared) rememberUncleared(this.deps.marks, []);
   }
 
   private openChannel(): ChannelPort | null {
@@ -295,9 +318,10 @@ class TabDraftPersistence implements DraftPersistence {
   }
 
   private async read(currentAccountId: string): Promise<LoadedDraft | null> {
+    await this.finishClears();
     const id = this.tabId();
     const store = await this.deps.database.open();
-    if (id === null || store === null) return null;
+    if (id === null || store === null || unclearedTabs(this.deps.marks).includes(id)) return null;
     const meta = await store.get(id);
     const owner = ownerOf(meta);
     if (!isRecord(meta) || owner === null || typeof meta.savedAt !== "number") return null;
@@ -315,13 +339,15 @@ class TabDraftPersistence implements DraftPersistence {
     return { savedAt: meta.savedAt, draft: meta.draft, files };
   }
 
-  private async deleteWhere(keep: (tab: string, owner: string) => boolean): Promise<void> {
+  /** Deletes every entry `keep` does not hold on to; false without a database to look in. */
+  private async deleteWhere(keep: (tab: string, owner: string) => boolean): Promise<boolean> {
     const store = await this.deps.database.open();
-    if (store === null) return;
+    if (store === null) return false;
     for (const { key, value } of await store.list()) {
       const owner = ownerOf(value);
       if (owner === null || !keep(owner.tabId, owner.ownerAccountId)) await store.delete(key);
     }
+    return true;
   }
 }
 

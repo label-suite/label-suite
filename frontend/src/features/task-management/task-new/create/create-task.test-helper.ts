@@ -28,7 +28,7 @@ export interface SeenCreate {
 }
 
 /** A created task's 201 answer. */
-export function createdResponse(taskId: string, datasetRecordCount = 100): Response {
+export function createdResponse(taskId: string, datasetRecordCount: number | null = 100): Response {
   return HttpResponse.json(
     {
       success: true,

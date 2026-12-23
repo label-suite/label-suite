@@ -13,6 +13,7 @@
  * new account (Hard Rule 6). Saving resumes for the signed-in account once
  * the page is blank again.
  */
+import { getCreateAttempt } from "./create/create-attempt-store";
 import { getTaskNewSnapshot } from "./draft-later-steps";
 import { getDraftPersistence } from "./draft-persistence-browser";
 import { isTaskNewDirty, subscribeTaskNewDraft } from "./task-new-draft-store";
@@ -29,6 +30,8 @@ function save(): void {
     owner = signedIn;
     return;
   }
+  // A created task's content is being cleared; it is not written back meanwhile.
+  if (getCreateAttempt().phase === "succeeded") return;
   if (paused || owner === null || owner !== signedIn) return;
   getDraftPersistence().scheduleSave(getTaskNewSnapshot(), owner);
 }

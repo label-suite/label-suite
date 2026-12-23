@@ -511,6 +511,8 @@
     "submit": "Create task",
     "submitting": "Creating…",
     "succeeded": "Task created — opening task detail…",
+    "recordsDiffer": "{{n}} records were imported, not the {{m}} shown before.",
+    "notCleared": "What you entered is still stored in this browser. It will be cleared the next time you open the platform.",
     "failed": "The task wasn't created. Everything you entered is still here. Select Create task to try again.",
     "conflict": "This creation was already submitted with different content, so no new task was created. The earlier submission may have created a task. Check the task list first.",
     "permissionDenied": "You don't have permission to create tasks.",

@@ -9,6 +9,7 @@
  * shown. Answers are sorted by `code` only, never by `message`.
  */
 import { useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { isAccessLoss, isApiError } from "@/api/api-error";
@@ -21,6 +22,7 @@ import type {
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { getTaskNewSnapshot } from "../draft-later-steps";
+import { getDraftPersistence } from "../draft-persistence-browser";
 import { configDraftOf } from "../draft-settings";
 import { toConfigDocument } from "../label-config/config-document";
 import {
@@ -149,6 +151,39 @@ function refusalOf(
 /** The platform's codes for a list title it takes no more. */
 const LOST_LIST_TITLE: readonly string[] = ["role_not_allowed", "list_title_column"];
 
+/** How the creation went besides having succeeded. */
+interface CreatedOutcome {
+  /** The records the platform counted; null when it did not say. */
+  imported: number | null;
+  /** The records this page counted. */
+  shown: number;
+  /** The content kept in the browser for a reload is gone. */
+  cleared: boolean;
+}
+
+/**
+ * The notice of a created task (ui-design §儲存與建立 第 8、9 條): one notice, in
+ * the warning style with a line each when the platform counted other records
+ * than this page, or when the browser would not delete the saved content.
+ */
+function successNotice(
+  t: TFunction<"taskNew">,
+  language: string,
+  { imported, shown, cleared }: CreatedOutcome,
+): ToastNotice {
+  const format = new Intl.NumberFormat(language);
+  const lines: string[] = [];
+  if (imported !== null && imported !== shown) {
+    const counts = { n: format.format(imported), m: format.format(shown) };
+    lines.push(t("create.recordsDiffer", counts));
+  }
+  if (!cleared) lines.push(t("create.notCleared"));
+  const message = t("create.succeeded");
+  return lines.length === 0
+    ? { variant: "success", message, placement: "bottom-end" }
+    : { variant: "warning", message, description: lines.join("\n"), placement: "bottom-end" };
+}
+
 /** What the create button needs. */
 export interface CreateTaskSubmit {
   /** Presses 「建立任務」. */
@@ -160,7 +195,7 @@ export function useCreateTaskSubmit(
   options: TaskCreationOptionsData,
   notify: (notice: ToastNotice) => void,
 ): CreateTaskSubmit {
-  const { t } = useTranslation("taskNew");
+  const { t, i18n } = useTranslation("taskNew");
   const queryClient = useQueryClient();
   const { mutateAsync } = useCreateTask({ request: { timeoutMs: CREATE_TASK_TIMEOUT_MS } });
 
@@ -213,9 +248,19 @@ export function useCreateTaskSubmit(
     }).then(
       (answer) => {
         if (!current()) return;
+        const clearing = getDraftPersistence().clear();
         succeedCreateAttempt(answer.data.taskId);
         void queryClient.invalidateQueries({ queryKey: getListTasksQueryKey() });
-        notify({ variant: "success", message: t("create.succeeded"), placement: "bottom-end" });
+        void clearing.then((cleared) => {
+          const imported = answer.data.datasetRecordCount;
+          notify(
+            successNotice(t, i18n.language, {
+              imported,
+              shown: fields.datasetRecordCount,
+              cleared,
+            }),
+          );
+        });
       },
       (error: unknown) => {
         if (!current()) return;

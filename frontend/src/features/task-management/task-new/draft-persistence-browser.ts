@@ -1,7 +1,7 @@
 /**
  * The real browser pieces `draft-persistence.ts` saves through (design D3):
  * IndexedDB `label-suite-task-new` with one object store, this tab's
- * sessionStorage, a BroadcastChannel and `pagehide`. Each one the browser
+ * sessionStorage, localStorage, a BroadcastChannel and `pagehide`. Each one the browser
  * forbids (a private window, site data turned off) is left out, and saving
  * quietly does nothing, as when a save cannot be read back. Checked end to
  * end in a real browser; jsdom has none of them.
@@ -125,11 +125,11 @@ function browserDatabase(): DraftDatabase {
   };
 }
 
-function browserTabIds(): TabIdStorage | null {
+function browserStorage(name: "sessionStorage" | "localStorage"): TabIdStorage | null {
   try {
-    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+    return typeof window === "undefined" ? null : window[name];
   } catch {
-    // Reading `sessionStorage` itself throws where site data is turned off.
+    // Reading the storage itself throws where site data is turned off.
     return null;
   }
 }
@@ -156,7 +156,8 @@ function browserChannel(name: string): ChannelPort | null {
 export function browserDraftPersistenceDeps(): DraftPersistenceDeps {
   return {
     database: browserDatabase(),
-    tabIds: browserTabIds(),
+    tabIds: browserStorage("sessionStorage"),
+    marks: browserStorage("localStorage"),
     channel: browserChannel,
     onPageHide: (listener) => {
       window.addEventListener("pagehide", listener);
@@ -180,7 +181,9 @@ export function setDraftPersistence(persistence: DraftPersistence | null): void 
 /**
  * Deletes the saves of every account but `currentAccountId`, or every save
  * when nobody is signed in (design D3; Hard Rule 6). The content in memory is
- * left alone: a creation sent from it is refused for the other account.
+ * left alone: a creation sent from it is refused for the other account. The
+ * app calls it as it opens, so a save an earlier clear could not delete goes
+ * now, before anything is read.
  */
 export function purgeTaskNewSavedDrafts(currentAccountId: string | null): void {
   const persistence = getDraftPersistence();

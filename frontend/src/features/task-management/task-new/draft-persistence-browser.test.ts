@@ -13,6 +13,7 @@ import { createDraftPersistence, TAB_ID_KEY, type TaskNewSnapshot } from "./draf
 import {
   browserDraftPersistenceDeps,
   getDraftPersistence,
+  purgeTaskNewSavedDrafts,
   setDraftPersistence,
 } from "./draft-persistence-browser";
 import { ownerOf } from "./draft-saved";
@@ -45,6 +46,7 @@ class StandInIndexedDB {
   blockDelete = false;
   closed = 0;
   refusePut: (value: unknown) => boolean = () => false;
+  refuseDelete = false;
 
   open(): StandInRequest {
     const request = new StandInRequest();
@@ -111,6 +113,9 @@ class StandInIndexedDB {
         return finish(new StandInRequest(), key);
       },
       delete: (key: string) => {
+        if (this.refuseDelete) {
+          return finish(new StandInRequest(), undefined, new DOMException("no", "UnknownError"));
+        }
         this.records.delete(key);
         return finish(new StandInRequest(), undefined);
       },
@@ -190,6 +195,7 @@ beforeEach(() => {
   vi.stubGlobal("BroadcastChannel", StandInChannel);
   StandInChannel.open = [];
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -251,6 +257,29 @@ describe("browserDraftPersistenceDeps", () => {
     await persistence.flush();
 
     expect(idb.records.size).toBeGreaterThan(0);
+  });
+
+  it("暫存清不掉: the browser refuses the delete, and the next opening of the platform clears it", async () => {
+    const persistence = createDraftPersistence(browserDraftPersistenceDeps());
+    persistence.scheduleSave(SNAPSHOT, "account-a");
+    await persistence.flush();
+    idb.refuseDelete = true;
+
+    expect(await persistence.clear()).toBe(false);
+
+    expect(idb.records.size).toBeGreaterThan(0);
+    // Only the tab's id is remembered outside the database, never its content.
+    expect(JSON.stringify(Object.entries(window.localStorage))).not.toMatch(/情感分類|data\.json/);
+
+    // A new browser tab: sessionStorage is gone, localStorage is not.
+    window.sessionStorage.clear();
+    idb.refuseDelete = false;
+    setDraftPersistence(createDraftPersistence(browserDraftPersistenceDeps()));
+    purgeTaskNewSavedDrafts("account-a");
+
+    expect(await getDraftPersistence().load("account-a")).toBeNull();
+    expect(idb.records.size).toBe(0);
+    expect(window.localStorage).toHaveLength(0);
   });
 
   it("skips entries it did not write when cleaning", async () => {

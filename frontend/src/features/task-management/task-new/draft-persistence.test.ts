@@ -314,6 +314,77 @@ describe("clearing", () => {
     expect(deps.tabIds.getItem(TAB_ID_KEY)).toBeNull();
   });
 
+  it("says whether the save is gone, and that there was none to clear", async () => {
+    const { persistence } = tab("tab-a");
+    expect(await persistence.clear()).toBe(true);
+    await saveNow(persistence);
+
+    expect(await persistence.clear()).toBe(true);
+  });
+
+  describe("a save the browser refuses to delete", () => {
+    const refuse = () => {
+      throw new DOMException("refused", "UnknownError");
+    };
+
+    /** Tab A's save after a clear the browser refused; the marks outlive the tab. */
+    async function leftOver() {
+      const a = tab("tab-a");
+      await saveNow(a.persistence);
+      database.beforeDelete = refuse;
+      expect(await a.persistence.clear()).toBe(false);
+      expect(database.entries.size).toBeGreaterThan(0);
+      return a.deps.marks;
+    }
+
+    /** The platform opened again with the marks, optionally as a copy of the old tab. */
+    function reopened(marks: ReturnType<typeof tabDeps>["marks"], tabId?: string) {
+      const deps = { ...tabDeps(database, channel, "tab-b"), marks };
+      if (tabId !== undefined) deps.tabIds.setItem(TAB_ID_KEY, tabId);
+      return createDraftPersistence(deps);
+    }
+
+    it("暫存清不掉: it goes the next time the platform is opened", async () => {
+      const marks = await leftOver();
+      database.beforeDelete = () => undefined;
+
+      await reopened(marks).purgeOthers(OWNER);
+
+      expect(database.entries.size).toBe(0);
+      expect(marks.values.size).toBe(0);
+    });
+
+    it("下次仍然清不掉: it is not read, not even under the same tab id", async () => {
+      const marks = await leftOver();
+
+      const again = reopened(marks, "tab-a");
+      await again.purgeOthers(OWNER);
+
+      expect(await again.load(OWNER)).toBeNull();
+      expect(marks.values.size).toBe(1);
+    });
+
+    it("is deleted before anything is read when New Task is opened first", async () => {
+      const marks = await leftOver();
+      database.beforeDelete = () => undefined;
+
+      expect(await reopened(marks, "tab-a").load(OWNER)).toBeNull();
+
+      expect(database.entries.size).toBe(0);
+    });
+
+    it("leaves the saves of this account's other tabs alone", async () => {
+      const marks = await leftOver();
+      database.beforeDelete = () => undefined;
+      await saveNow(tab("tab-c").persistence);
+
+      await reopened(marks).purgeOthers(OWNER);
+
+      expect([...database.entries.keys()].every((key) => key.startsWith("tab-c"))).toBe(true);
+      expect(database.entries.size).toBeGreaterThan(0);
+    });
+  });
+
   it("a save still waiting is dropped by clearing", async () => {
     vi.useFakeTimers();
     const { persistence } = tab("tab-a");
@@ -446,7 +517,7 @@ describe("when the browser's storage fails", () => {
     const { persistence } = tab("tab-a");
 
     await saveNow(persistence);
-    await expect(persistence.clear()).resolves.toBeUndefined();
+    await expect(persistence.clear()).resolves.toBe(false);
     await expect(persistence.purgeOthers(OWNER)).resolves.toBeUndefined();
     await expect(persistence.cleanOrphans(OWNER)).resolves.toBeUndefined();
     await expect(persistence.deleteAll()).resolves.toBeUndefined();
@@ -506,8 +577,8 @@ describe("the browser's defaults", () => {
   it("makes a UUID tab id, stamps the time, and waits 300 ms for other tabs", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(new Date("2026-12-16T08:00:00Z"));
-    const { tabIds } = tabDeps(database, channel, "unused");
-    const persistence = createDraftPersistence({ database, tabIds, channel });
+    const { tabIds, marks } = tabDeps(database, channel, "unused");
+    const persistence = createDraftPersistence({ database, tabIds, marks, channel });
 
     persistence.scheduleSave(SNAPSHOT, OWNER);
     await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);

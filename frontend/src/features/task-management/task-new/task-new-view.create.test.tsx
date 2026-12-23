@@ -6,11 +6,21 @@
  */
 import { act, screen, waitFor } from "@testing-library/react";
 import { delay, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import type { ToastNotice } from "@/components/ui/toast";
 import { server } from "@/test/msw-server";
 
+import { getCreateAttempt } from "./create/create-attempt-store";
 import { finishAll } from "./dataset/worker-stand-in.test-helper";
+import { createDraftPersistence } from "./draft-persistence";
+import { getDraftPersistence, setDraftPersistence } from "./draft-persistence-browser";
+import {
+  channelHub,
+  memoryDatabase,
+  tabDeps,
+  type MemoryDatabase,
+} from "./draft-persistence.test-helper";
 import {
   createdResponse,
   createErrorResponse,
@@ -299,5 +309,64 @@ describe("建立沒有成功時留在標記說明", () => {
     await host.user.click(screen.getByRole("button", { name: "下一步" }));
 
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("建立成功的通知", () => {
+  let database: MemoryDatabase;
+
+  beforeEach(() => {
+    database = memoryDatabase();
+    setDraftPersistence(createDraftPersistence(tabDeps(database, channelHub(), "tab-a")));
+  });
+
+  afterEach(() => {
+    setDraftPersistence(null);
+  });
+
+  /** Creates the task, which the platform answers with `count` records. */
+  async function created(count: number | null): Promise<ToastNotice | undefined> {
+    server.use(createTaskHandler(() => createdResponse("T-1", count)).handler);
+    const host = await atGuidelines();
+    await act(async () => {
+      await getDraftPersistence().flush();
+    });
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(host.notices).toHaveLength(1);
+    });
+    return host.notices[0];
+  }
+
+  it("[03-02-S268] 總筆數不同時的畫面: the second line gives both counts", async () => {
+    expect(await created(50)).toMatchObject({
+      variant: "warning",
+      message: "任務建立成功，正在前往任務詳情…",
+      description: "實際匯入 50 筆，和剛才顯示的 100 筆不同。",
+    });
+  });
+
+  it.each([100, null])(
+    "says nothing more when the count is the same or not given (%s)",
+    async (n) => {
+      const notice = await created(n);
+
+      expect(notice?.variant).toBe("success");
+      expect(notice?.description).toBeUndefined();
+    },
+  );
+
+  it("暫存清不掉: the creation still succeeds, and a last line says when the content goes", async () => {
+    database.beforeDelete = () => {
+      throw new DOMException("refused", "UnknownError");
+    };
+
+    expect(await created(50)).toMatchObject({
+      variant: "warning",
+      message: "任務建立成功，正在前往任務詳情…",
+      description:
+        "實際匯入 50 筆，和剛才顯示的 100 筆不同。\n這次填寫的內容還留在瀏覽器裡，下次打開平台時會清掉。",
+    });
+    expect(getCreateAttempt()).toMatchObject({ phase: "succeeded", createdTaskId: "T-1" });
   });
 });
