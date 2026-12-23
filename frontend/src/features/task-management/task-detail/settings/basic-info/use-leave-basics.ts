@@ -16,6 +16,8 @@ import { editButtonId, requestSettingsFocus } from "../settings-focus";
 export interface LeaveBasics {
   /** The task left its draft (N28). */
   notDraft: () => void;
+  /** Only the dataset is out of reach (N14, N15); whether the save took effect is not said. */
+  datasetDenied: (canView: boolean) => void;
   /** The task cannot be read or edited any more; the page takes over. */
   accessLoss: () => void;
 }
@@ -27,21 +29,24 @@ export function useLeaveBasics(): LeaveBasics {
   const queryClient = useQueryClient();
   const pathId = encodeURIComponent(task.id);
 
+  const leaveWith = (message: string) => {
+    discardSettingsEdit(editKey);
+    requestSettingsFocus(editButtonId("basic"));
+    for (const queryKey of [getGetTaskQueryKey(pathId), getGetTaskSettingsDetailQueryKey(pathId)]) {
+      void queryClient.invalidateQueries({ queryKey, exact: true });
+    }
+    notify({
+      variant: "warning",
+      message,
+      placement: "bottom-end",
+    });
+  };
   return {
     notDraft: () => {
-      discardSettingsEdit(editKey);
-      requestSettingsFocus(editButtonId("basic"));
-      for (const queryKey of [
-        getGetTaskQueryKey(pathId),
-        getGetTaskSettingsDetailQueryKey(pathId),
-      ]) {
-        void queryClient.invalidateQueries({ queryKey, exact: true });
-      }
-      notify({
-        variant: "warning",
-        message: t("settings.saveResult.leftDraft"),
-        placement: "bottom-end",
-      });
+      leaveWith(t("settings.saveResult.leftDraft"));
+    },
+    datasetDenied: (canView) => {
+      leaveWith(t(`settings.basic.dataset.${canView ? "cannotImport" : "cannotView"}`));
     },
     accessLoss: () => {
       discardSettingsEdit(editKey);

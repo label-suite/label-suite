@@ -18,6 +18,12 @@ import {
   checkClassification,
   type ClassificationCheck,
 } from "../../../dataset-classification/classification-problems";
+import {
+  datasetErrorLines,
+  type DatasetErrorContext,
+  type DatasetErrorT,
+  type DatasetProblem,
+} from "../../../dataset-classification/dataset-error-text";
 import { fieldRolesOf, threadFieldsOf } from "../../../task-new/create/create-task-payload";
 import { currentRoles } from "../../../task-new/dataset-draft";
 import { sourceKey } from "../../../task-new/dataset/record-source";
@@ -45,6 +51,12 @@ export type FieldMessage =
   | {
       /** The new file whose classification or review is not complete. */
       fileId: string;
+    }
+  | {
+      /** What the platform refused, worded in the interface language when drawn. */
+      refused: readonly DatasetProblem[];
+      /** What the positions are turned back into names with. */
+      context: DatasetErrorContext;
     };
 
 /** The fields a basics check can mark, in the editor's order. */
@@ -230,38 +242,76 @@ export function firstError(errors: BasicErrors): BasicField | null {
 
 const SELECTION_FIELDS: ReadonlySet<string> = new Set(["categories", "inputType", "outputTypes"]);
 
-/** Where one `400` item lands, or null when no field shows it. */
-function serverField(
-  item: SaveFieldError,
-  values: BasicInfoValues,
-  options: TaskCreationOptionsData,
-): [BasicField, FieldMessage] | null {
-  if (item.field === "name") return ["name", { key: "settings.basic.errors.nameRequired" }];
-  if (SELECTION_FIELDS.has(item.field)) {
-    return ["selection", { key: "settings.basic.errors.selectionIncomplete" }];
-  }
-  if (item.field.startsWith("fieldRoles")) {
-    const message = rolesMessage(values, options, dataConditions(values, options));
-    return message === undefined ? null : ["roles", message];
-  }
+/** The codes of a list title the platform takes no more: it goes back to auto, and says so there. */
+const LOST_LIST_TITLE: ReadonlySet<string> = new Set(["role_not_allowed", "list_title_column"]);
+
+/**
+ * The position as a save with files gives it: the endpoints that take JSON
+ * leave the `payload.` out.
+ */
+function withPayload({ field, code }: SaveFieldError): DatasetProblem {
+  const whole = /^(payload|datasetFiles|reviewEvidence|dataset\.files)\b/.test(field);
+  return { field: whole ? field : `payload.${field}`, code };
+}
+
+/** The field one of the platform's problems is said under; null when none shows it. */
+function fieldOf({ field, code }: DatasetProblem): BasicField | null {
+  const name = field.replace(/^payload\./, "");
+  if (name === "name") return "name";
+  if (code === "input_count_mismatch") return "roles";
+  if (SELECTION_FIELDS.has(name)) return "selection";
+  if (/^(payload\.(fieldRoles|listTitle|threadFields)|dataset\.files)\b/.test(field))
+    return "roles";
+  if (/^(payload\.dataset\.files|reviewEvidence)\./.test(field)) return "classification";
+  if (/^(datasetFiles|payload\.dataset|payload\.rowSource)\b/.test(field)) return "dataset";
   return null;
 }
 
+/** What a platform `400` does to the editor. */
+export interface PlacedErrors {
+  /** Each marked field's message. */
+  errors: BasicErrors;
+  /** The line at the card's foot; null when every problem has its place. */
+  outcome: "failed" | "filesChanged" | null;
+  /** The list title goes back to auto. */
+  revertTitle: boolean;
+}
+
 /**
- * The fields a platform `400` marks, worded as the editor's own checks; an
- * item no field shows leaves `unplaced` true for the card's foot.
+ * Where a platform `400` lands (ui-design §錯誤碼對到畫面上的字): the name and the
+ * task type in the editor's own words, the rest in the dataset's sentences,
+ * under the field each is about; the foot says that nothing was saved when a
+ * problem has no sentence.
  */
 export function placeServerErrors(
   items: readonly SaveFieldError[],
-  values: BasicInfoValues,
-  options: TaskCreationOptionsData,
-): { errors: BasicErrors; unplaced: boolean } {
-  const errors: BasicErrors = {};
-  let unplaced = items.length === 0;
-  for (const item of items) {
-    const placed = serverField(item, values, options);
-    if (placed === null) unplaced = true;
-    else errors[placed[0]] = placed[1];
+  context: DatasetErrorContext,
+  t: DatasetErrorT,
+): PlacedErrors {
+  const refused = items.map(withPayload);
+  if (refused.some(({ code }) => code === "unknown_source")) {
+    return { errors: {}, outcome: "filesChanged", revertTitle: false };
   }
-  return { errors, unplaced };
+  const titleLost = refused.some(({ code }) => LOST_LIST_TITLE.has(code));
+  const groups = new Map<BasicField, DatasetProblem[]>();
+  let unplaced = items.length === 0;
+  for (const item of refused) {
+    if (LOST_LIST_TITLE.has(item.code)) continue;
+    const field = fieldOf(item);
+    if (field === null) unplaced = true;
+    else groups.set(field, [...(groups.get(field) ?? []), item]);
+  }
+  const errors: BasicErrors = {};
+  for (const [field, problems] of groups) {
+    if (field === "name") errors.name = { key: "settings.basic.errors.nameRequired" };
+    else if (field === "selection") {
+      errors.selection = { key: "settings.basic.errors.selectionIncomplete" };
+    } else {
+      // The language only matters for the words, which are written when they are drawn.
+      const { lines, unnamed } = datasetErrorLines(problems, context, t, "en");
+      if (unnamed) unplaced = true;
+      if (lines.length > 0) errors[field] = { refused: problems, context };
+    }
+  }
+  return { errors, outcome: unplaced ? "failed" : null, revertTitle: titleLost };
 }

@@ -40,8 +40,8 @@ export interface FieldPreviewProps {
   messages: {
     /** On the record source row; null for none. */
     recordSource: string | null;
-    /** Below the table; null for none. */
-    inputCount: string | null;
+    /** Below the table, a line each. */
+    inputCount: readonly string[];
   };
   /** The role feedback may show (no file is reading, Q18). */
   showFeedback: boolean;
@@ -87,11 +87,11 @@ function PreviewBody({ profile, labelledBy, draft, options, actions, ...props }:
         labelledBy={labelledBy}
         firstRoleId={props.firstRoleId}
       />
-      {inputCount === null ? null : (
-        <FieldError id={countId} testId="input-count-error" show>
-          {inputCount}
+      {inputCount.map((line, index) => (
+        <FieldError key={line} id={`${countId}-${String(index)}`} testId="input-count-error" show>
+          {line}
         </FieldError>
-      )}
+      ))}
       <ListTitlePreview
         lines={listTitlePreview(
           views.titleRows,

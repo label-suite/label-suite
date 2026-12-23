@@ -28,8 +28,8 @@ export interface DatasetEditFieldProps {
   canReplace: boolean;
   /** What the controls do. */
   actions: BasicDatasetActions;
-  /** The message below the upload area, or null. */
-  error: string | null;
+  /** The messages below the upload area. */
+  errors: readonly string[];
 }
 
 const NOTE = "text-(length:--text-meta) text-muted-foreground";
@@ -56,7 +56,7 @@ function FileRows({
   canReplace,
   actions,
   onPreview,
-}: Omit<DatasetEditFieldProps, "total" | "error"> & {
+}: Omit<DatasetEditFieldProps, "total" | "errors"> & {
   /** Opens a file's preview, from `trigger`. */
   onPreview: (fileId: string, trigger: HTMLElement) => void;
 }) {
@@ -147,6 +147,24 @@ function useFocusAfterRemove() {
   };
 }
 
+/** 「資料集」, required. */
+function DatasetLabel({ id }: { id: string }) {
+  const { t } = useTranslation("taskDetail");
+  return (
+    <span
+      id={id}
+      data-testid="dataset-label"
+      className="text-(length:--text-meta) font-semibold text-foreground"
+    >
+      {t("settings.basic.rows.dataset")}
+      <span aria-hidden="true" className="ml-0.5 text-error">
+        *
+      </span>
+      <span className="sr-only">{t("settings.required")}</span>
+    </span>
+  );
+}
+
 /**
  * 「資料集」 in the basics editor (ui-design §元件樹 DatasetEditField): the upload
  * area above a row per file, the imported ones without a preview and the added
@@ -154,7 +172,7 @@ function useFocusAfterRemove() {
  * who cannot import sees the rows only, one who cannot view just the total.
  */
 export function DatasetEditField(props: DatasetEditFieldProps) {
-  const { data, read, total, canReplace, actions, error } = props;
+  const { data, read, total, canReplace, actions, errors } = props;
   const { t, i18n } = useTranslation("taskDetail");
   const labelId = useId();
   const errorId = useId();
@@ -166,17 +184,7 @@ export function DatasetEditField(props: DatasetEditFieldProps) {
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex min-w-0 flex-col gap-(--space-sm)">
-      <span
-        id={labelId}
-        data-testid="dataset-label"
-        className="text-(length:--text-meta) font-semibold text-foreground"
-      >
-        {t("settings.basic.rows.dataset")}
-        <span aria-hidden="true" className="ml-0.5 text-error">
-          *
-        </span>
-        <span className="sr-only">{t("settings.required")}</span>
-      </span>
+      <DatasetLabel id={labelId} />
       {read.phase === "denied" ? (
         <>
           <p className="text-(length:--text-caption) text-foreground">
@@ -195,17 +203,26 @@ export function DatasetEditField(props: DatasetEditFieldProps) {
             <DatasetDropZone
               id={BASIC_FIELD_IDS.dataset}
               onFiles={actions.addFiles}
-              blocked={error !== null || data.blockedNotes.length > 0}
+              blocked={errors.length > 0 || data.blockedNotes.length > 0}
               disabled={read.phase !== "ready"}
-              describedBy={error === null ? undefined : errorId}
+              describedBy={errors.length === 0 ? undefined : errorId}
             />
           ) : (
             <PermissionNote data={data} />
           )}
-          {error === null ? null : (
-            <FieldError id={errorId} testId="dataset-error" show>
-              {error}
-            </FieldError>
+          {errors.length === 0 ? null : (
+            <div id={errorId} className="flex flex-col gap-(--space-xs)">
+              {errors.map((line, index) => (
+                <FieldError
+                  key={line}
+                  id={`${errorId}-${String(index)}`}
+                  testId="dataset-error"
+                  show
+                >
+                  {line}
+                </FieldError>
+              ))}
+            </div>
           )}
           <FileRows
             data={data}

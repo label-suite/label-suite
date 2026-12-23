@@ -345,6 +345,10 @@ describe("useSaveTaskSettings", () => {
   });
 
   it("classifies anything that is not an ApiError as a failure", () => {
-    expect(classifySaveError(new Error("boom"))).toEqual({ kind: "failed", errors: [] });
+    expect(classifySaveError(new Error("boom"))).toEqual({
+      kind: "failed",
+      errors: [],
+      lost: "none",
+    });
   });
 });

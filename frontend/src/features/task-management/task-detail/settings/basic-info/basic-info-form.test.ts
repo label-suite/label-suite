@@ -11,6 +11,9 @@ import { classified, reviewed } from "../../../dataset-classification/classifica
 import { datasetParts } from "../../../task-new/create/create-task-payload";
 import { summarizeRecords } from "../../../task-new/dataset/field-profile";
 import { sourceKey } from "../../../task-new/dataset/record-source";
+import { i18n } from "@/lib/i18n";
+
+import type { DatasetErrorContext } from "../../../dataset-classification/dataset-error-text";
 import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
 import type { BasicInfoValues } from "../settings-edit-store";
 import { datasetData, settingsData } from "../settings-fixtures.test-helper";
@@ -167,28 +170,71 @@ describe("datasetParts", () => {
 });
 
 describe("placeServerErrors", () => {
-  it("places a 400's items under their fields, and the rest at the card's foot", () => {
-    expect(
-      placeServerErrors(
-        [
-          { field: "name", code: "blank" },
-          { field: "outputTypes", code: "output_outside_category" },
-        ],
-        readValues(),
-        OPTIONS_ZH,
-      ),
-    ).toEqual({
-      errors: {
-        name: { key: "settings.basic.errors.nameRequired" },
-        selection: { key: "settings.basic.errors.selectionIncomplete" },
-      },
-      unplaced: false,
-    });
-    for (const items of [[{ field: "threadFields.text", code: "not_a_column" }], []]) {
-      expect(placeServerErrors(items, readValues(), OPTIONS_ZH)).toEqual({
-        errors: {},
-        unplaced: true,
+  const context: DatasetErrorContext = {
+    place: "basics",
+    limits: OPTIONS_ZH.limits,
+    inputs: { name: "單一項目", count: 1 },
+    sent: {
+      fieldRoles: { message: "input", channel: "evidence" },
+      listTitle: "channel",
+      threadFields: null,
+      dataset: { files: [] },
+    },
+    fileNames: ["b.json"],
+    evidenceNames: [],
+    imported: [{ ordinal: 1, name: "a.json" }],
+  };
+  const place = (...items: { field: string; code: string }[]) =>
+    placeServerErrors(items, context, i18n.getFixedT("zh-TW", ["taskNew", "taskDetail"]));
+
+  it("puts each problem under its field, with or without the payload in its position", () => {
+    for (const prefix of ["", "payload."]) {
+      expect(
+        place(
+          { field: `${prefix}name`, code: "blank" },
+          { field: `${prefix}outputTypes`, code: "output_outside_category" },
+          { field: `${prefix}fieldRoles.0`, code: "not_a_column" },
+        ),
+      ).toEqual({
+        errors: {
+          name: { key: "settings.basic.errors.nameRequired" },
+          selection: { key: "settings.basic.errors.selectionIncomplete" },
+          roles: { refused: [{ field: "payload.fieldRoles.0", code: "not_a_column" }], context },
+        },
+        outcome: null,
+        revertTitle: false,
       });
     }
+  });
+
+  it("keeps a missing value's column and record together, under the roles", () => {
+    const { errors } = place(
+      { field: "fieldRoles.1", code: "missing_value" },
+      { field: "dataset.files.1.records.42", code: "missing_value" },
+    );
+
+    expect(errors.roles).toMatchObject({ refused: [{}, {}] });
+  });
+
+  it("holds the save when the files are others than on the platform", () => {
+    expect(place({ field: "payload.dataset.keptSources", code: "unknown_source" })).toEqual({
+      errors: {},
+      outcome: "filesChanged",
+      revertTitle: false,
+    });
+  });
+
+  it("gives the list title up without another line", () => {
+    expect(place({ field: "listTitle", code: "list_title_column" })).toEqual({
+      errors: {},
+      outcome: null,
+      revertTitle: true,
+    });
+  });
+
+  it("says at the foot that nothing was saved for a problem without a sentence, or for none", () => {
+    expect(place({ field: "payload.dataset", code: "dataset_unchanged" }).outcome).toBe("failed");
+    expect(place({ field: "somewhere", code: "else" }).outcome).toBe("failed");
+    expect(place().outcome).toBe("failed");
   });
 });

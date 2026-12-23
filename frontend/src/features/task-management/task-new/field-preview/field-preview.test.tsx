@@ -360,7 +360,7 @@ describe("given its data and actions by the page", () => {
         draft={importedDraft()}
         options={OPTIONS_ZH}
         actions={actions}
-        messages={{ recordSource: null, inputCount: null }}
+        messages={{ recordSource: null, inputCount: [] }}
         showFeedback
         {...props}
       />,
@@ -379,7 +379,7 @@ describe("given its data and actions by the page", () => {
 
   it("hands every choice to the page and draws the page's messages", async () => {
     const { actions, user } = renderWith({
-      messages: { recordSource: "來源的說明", inputCount: "數量的說明" },
+      messages: { recordSource: "來源的說明", inputCount: ["數量的說明"] },
       firstRoleId: "first-role",
     });
 

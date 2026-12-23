@@ -20,7 +20,7 @@ function renderField(props: Partial<DatasetEditFieldProps> = {}) {
       total={1698}
       canReplace
       actions={basicDatasetActions("none", OPTIONS_ZH, vi.fn())}
-      error={null}
+      errors={[]}
       {...props}
     />,
   );
@@ -28,7 +28,7 @@ function renderField(props: Partial<DatasetEditFieldProps> = {}) {
 
 describe("DatasetEditField", () => {
   it("describes the upload area with its message", () => {
-    renderField({ error: "至少要有一個資料集。" });
+    renderField({ errors: ["至少要有一個資料集。"] });
 
     expect(screen.getByRole("group", { name: /^資料集/ })).toBeInTheDocument();
     expect(screen.getByTestId("dataset-drop-zone")).toHaveAccessibleDescription(

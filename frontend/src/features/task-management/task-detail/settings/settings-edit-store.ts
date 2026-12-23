@@ -18,6 +18,8 @@ import { useSyncExternalStore } from "react";
 import type { ConfigFormat } from "../../task-new/label-config/config-document";
 import type { OutputSettingsValue } from "../../task-new/label-config/output-config";
 import { comparableDataset, type BasicDataset } from "./basic-info/basic-dataset";
+import type { BasicErrors } from "./basic-info/basic-info-form";
+import type { SentSave } from "./basic-info/use-basic-info-requests";
 import type { GuidelineValues } from "./guideline/guideline-form";
 import type { ReviewListError, ReviewValues } from "./review/roster-rules";
 import type { SamplingErrors, SamplingValues } from "./sampling/sampling-form";
@@ -56,8 +58,24 @@ export interface ApplyEditor {
   loadedFileName: string | null;
 }
 
-/** The last save's outcome kept on the card; null when there is none. */
-export type SaveOutcome = "failed" | "conflict" | "tooLarge";
+/**
+ * The last save's outcome kept on the card; null when there is none. For the
+ * basics also `filesChanged` (the platform has other files), and the two that
+ * say nobody knows yet: `unknown` and `unreadable`.
+ */
+export type SaveOutcome =
+  "failed" | "conflict" | "tooLarge" | "filesChanged" | "unknown" | "unreadable";
+
+/** The basics' request under way: a check, a save, or a save that sends files. */
+export type BasicsSending = "check" | "save" | "upload";
+
+/** A save whose result was lost, to compare with what is stored before sending again. */
+export interface LostBasics {
+  /** What it sent. */
+  sent: SentSave;
+  /** No answer came for it or for one before it, so one may still be under way. */
+  unanswered: boolean;
+}
 
 /** One section in edit. */
 export type SettingsEdit =
@@ -69,6 +87,12 @@ export type SettingsEdit =
       base: BasicInfoValues;
       /** The values as edited. */
       draft: BasicInfoValues;
+      /** The request under way, which goes on when the page is left for another tab. */
+      sending?: BasicsSending | null;
+      /** Each marked field's message after the last 「儲存」. */
+      errors?: BasicErrors;
+      /** The last save, while its result is not known. */
+      lost?: LostBasics | null;
       /** The last save's outcome. */
       outcome: SaveOutcome | null;
     }

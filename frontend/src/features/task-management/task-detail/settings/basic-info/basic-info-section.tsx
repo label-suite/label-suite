@@ -1,4 +1,11 @@
-import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
+import { useTranslation } from "react-i18next";
+
+import type {
+  TaskCreationOptionsData,
+  TaskSettingsDetailData,
+} from "@/api/generated/label-suite.schemas";
+
+import { UploadWaitNote } from "../../../dataset-classification/upload-wait-note";
 
 import { editAccess } from "../edit-access";
 import { SaveImpactDialog } from "../save-impact-dialog";
@@ -12,7 +19,7 @@ import { SettingsSectionCard } from "../settings-section-card";
 import { useSectionEditor } from "../use-section-editor";
 import { BasicInfoEditor } from "./basic-info-editor";
 import { isReading } from "./basic-dataset";
-import { BASIC_FIELDS, BASIC_FIELD_IDS, basicValuesOf } from "./basic-info-form";
+import { BASIC_FIELD_IDS, basicValuesOf } from "./basic-info-form";
 import { BasicInfoView } from "./basic-info-view";
 import { basicDatasetActions, useBasicDatasetRead } from "./use-basic-dataset";
 import { useBasicInfoSave } from "./use-basic-info-save";
@@ -23,20 +30,45 @@ function outputTypeName({ categories }: TaskCreationOptionsData, key: string): s
   return types.find((type) => type.key === key)?.name ?? key;
 }
 
+/** Beside the buttons: what to expect of an upload, or that a result is not known yet (N17, N18, N36). */
+function SaveNote({ edit }: { edit: Extract<SettingsEdit, { section: "basic" }> }) {
+  const { t } = useTranslation("taskDetail");
+  const { outcome, sending } = edit;
+  const known = sending != null || (outcome !== "unknown" && outcome !== "unreadable");
+  return (
+    <UploadWaitNote
+      waiting={sending === "upload"}
+      warning={known ? null : t(`settings.saveResult.${outcome}`)}
+    />
+  );
+}
+
+/** A new edit of what is stored. */
+function basicEditOf(detail: TaskSettingsDetailData): SettingsEdit {
+  const values = basicValuesOf(detail);
+  return {
+    section: "basic",
+    revision: detail.revision,
+    base: values,
+    draft: values,
+    outcome: null,
+  };
+}
+
 /** True when 「儲存」 has something to send: not after a stale save, nor before the files are read. */
 function canSave(edit: Extract<SettingsEdit, { section: "basic" }>, canReplace: boolean): boolean {
   const { data } = edit.draft;
+  const held = edit.outcome === "conflict" || edit.outcome === "filesChanged";
   // An old draft needs a dataset first, which this caller cannot give it (N14).
   const stuck = data.read && data.content === null && !canReplace;
-  return edit.outcome !== "conflict" && !isReading(data) && !stuck;
+  return !held && !isReading(data) && !stuck;
 }
 
 /**
  * The basics section (ui-design §元件樹 BasicInfoSection): its card with the
  * title row's entry, the view, or the editor while it is in edit. 「編輯」
  * starts from the stored settings, reads the imported files and puts focus on
- * the name; 「取消」 goes
- * through the leave guard; 「儲存」 runs {@link useBasicInfoSave}. The line at
+ * the name; 「取消」 goes through the leave guard; 「儲存」 runs {@link useBasicInfoSave}. The line at
  * the foot keeps the last failed save's words.
  */
 export function BasicInfoSection() {
@@ -45,6 +77,7 @@ export function BasicInfoSection() {
   const basics = useBasicInfoSave();
   const edit = editor.edit?.section === "basic" ? editor.edit : null;
 
+  const saving = edit?.sending != null;
   const leave = useLeaveBasics();
   const read = useBasicDatasetRead(edit, {
     onNotDraft: leave.notDraft,
@@ -52,19 +85,6 @@ export function BasicInfoSection() {
   });
   const { canReplaceDataset } = task.viewer;
   const actions = basicDatasetActions(editKey, options, basics.clearErrors);
-
-  const start = () => {
-    const values = basicValuesOf(detail);
-    editor.start({
-      section: "basic",
-      revision: detail.revision,
-      base: values,
-      draft: values,
-      outcome: null,
-    });
-    basics.clearErrors(...BASIC_FIELDS);
-    requestSettingsFocus(BASIC_FIELD_IDS.name);
-  };
 
   return (
     <SettingsSectionCard
@@ -74,9 +94,12 @@ export function BasicInfoSection() {
           section="basic"
           access={editAccess(task.viewer, task.status, "basic")}
           editing={edit !== null}
-          saving={basics.saving}
+          saving={saving}
           canSave={edit !== null && canSave(edit, canReplaceDataset)}
-          onEdit={start}
+          onEdit={() => {
+            editor.start(basicEditOf(detail));
+            requestSettingsFocus(BASIC_FIELD_IDS.name);
+          }}
           onCancel={() => {
             editor.cancel(guardLeave);
           }}
@@ -90,25 +113,31 @@ export function BasicInfoSection() {
       {edit === null ? (
         <BasicInfoView detail={detail} options={options} />
       ) : (
-        <BasicInfoEditor
-          detail={detail}
-          options={options}
-          values={edit.draft}
-          read={read}
-          canReplace={canReplaceDataset}
-          actions={actions}
-          reveal={basics.reveal}
-          errors={basics.errors}
-          saving={basics.saving}
-          onChange={(change, field) => {
-            updateSettingsEdit(editKey, (current) =>
-              current.section === "basic"
-                ? { ...current, draft: { ...current.draft, ...change } }
-                : current,
-            );
-            basics.clearErrors(field);
-          }}
-        />
+        <div className="flex min-w-0 flex-col">
+          {/* No gap of its own, so the status leaves none while it is empty. */}
+          <div className="has-[p:not(:empty)]:mb-(--space-md)">
+            <SaveNote edit={edit} />
+          </div>
+          <BasicInfoEditor
+            detail={detail}
+            options={options}
+            values={edit.draft}
+            read={read}
+            canReplace={canReplaceDataset}
+            actions={actions}
+            reveal={basics.reveal}
+            errors={edit.errors ?? {}}
+            saving={saving}
+            onChange={(change, field) => {
+              updateSettingsEdit(editKey, (current) =>
+                current.section === "basic"
+                  ? { ...current, draft: { ...current.draft, ...change } }
+                  : current,
+              );
+              basics.clearErrors(field);
+            }}
+          />
+        </div>
       )}
       <SaveImpactDialog
         dialog={basics.impact}

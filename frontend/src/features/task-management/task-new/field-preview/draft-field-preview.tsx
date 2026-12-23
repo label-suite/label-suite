@@ -39,7 +39,7 @@ export function DraftFieldPreview({ options }: DraftFieldPreviewProps) {
       actions={ACTIONS}
       messages={{
         recordSource: fields.recordSource === null ? null : text(fields.recordSource),
-        inputCount: fields.inputCount === null ? null : text(fields.inputCount),
+        inputCount: fields.inputCount === null ? [] : [text(fields.inputCount)],
       }}
       showFeedback={settled}
     />

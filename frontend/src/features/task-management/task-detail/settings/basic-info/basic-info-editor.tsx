@@ -5,6 +5,7 @@ import type {
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
 
+import { datasetErrorLines } from "../../../dataset-classification/dataset-error-text";
 import type { RevealedFile } from "../../../dataset-classification/dataset-classification";
 import { DialogueFields } from "../../../task-new/field-preview/dialogue-fields";
 import { FieldPreview } from "../../../task-new/field-preview/field-preview";
@@ -52,16 +53,24 @@ export interface BasicInfoEditorProps {
   onChange: (change: Partial<BasicInfoValues>, field: BasicField) => void;
 }
 
-/** Writes a field's message; null for none. */
-function useMessageText(): (message: FieldMessage | undefined) => string | null {
+/** Writes a field's message, a line each; none for none. */
+function useMessageLines(): (message: FieldMessage | undefined) => string[] {
   const { t } = useTranslation("taskDetail");
+  const { t: tn, i18n } = useTranslation(["taskNew", "taskDetail"]);
   const conditionText = useConditionText();
   return (message) => {
-    if (message === undefined || "fileId" in message) return null;
-    return "condition" in message
-      ? conditionText(message.condition)
-      : t(message.key, message.values ?? {});
+    // An incomplete file says what it lacks in its own classification.
+    if (message === undefined || "fileId" in message) return [];
+    if ("condition" in message) return [conditionText(message.condition)];
+    if ("key" in message) return [t(message.key, message.values ?? {})];
+    return datasetErrorLines(message.refused, message.context, tn, i18n.language).lines;
   };
+}
+
+/** The same as one sentence; null for none. */
+function useMessageText(): (message: FieldMessage | undefined) => string | null {
+  const lines = useMessageLines();
+  return (message) => lines(message)[0] ?? null;
 }
 
 /**
@@ -127,6 +136,7 @@ function Columns(props: BasicInfoEditorProps) {
   const { options, values, read, actions, errors } = props;
   const { t } = useTranslation("taskNew");
   const text = useMessageText();
+  const lines = useMessageLines();
   const { data } = values;
   if (read.phase === "denied") return <StoredColumns {...props} />;
   const anyFile = data.kept.length > 0 || data.files.some((file) => file.status === "ready");
@@ -140,7 +150,7 @@ function Columns(props: BasicInfoEditorProps) {
       messages={{
         recordSource:
           fields.recordSource === null ? null : text({ condition: fields.recordSource }),
-        inputCount: text(errors.roles),
+        inputCount: lines(errors.roles),
       }}
       showFeedback={settled}
       sourceNote={data.kept.length > 0 ? t("dataset.platform.rowSourceFixed") : null}
@@ -158,6 +168,7 @@ function Columns(props: BasicInfoEditorProps) {
 export function BasicInfoEditor(props: BasicInfoEditorProps) {
   const { detail, options, values, errors, saving, actions, onChange } = props;
   const text = useMessageText();
+  const lines = useMessageLines();
   const classification = newFilesClassification(values, options);
   return (
     <div
@@ -180,7 +191,7 @@ export function BasicInfoEditor(props: BasicInfoEditorProps) {
         total={detail.totalItemCount}
         canReplace={props.canReplace}
         actions={actions}
-        error={text(errors.dataset)}
+        errors={lines(errors.dataset)}
       />
       <Columns {...props} />
       {classification.files.length === 0 ? null : (
@@ -190,7 +201,7 @@ export function BasicInfoEditor(props: BasicInfoEditorProps) {
           limits={options.limits}
           actions={actions}
           reveal={props.reveal}
-          errors={[]}
+          errors={lines(errors.classification)}
         />
       )}
       <TaskTypeChoices
