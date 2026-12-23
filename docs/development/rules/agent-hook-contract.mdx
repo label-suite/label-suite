@@ -167,13 +167,13 @@ updatedAt: '2026-11-28'
 
 :::
 
-**後端測試分份平行跑**：SQLite 與 PostgreSQL 兩輪各拆成三份平行的 job，由名為 `backend-sqlite`、`backend-postgres` 的彙總 job 決定過不過；三份都成功，而且每個測試剛好跑一次，彙總才是綠的。
+**後端測試分份平行跑**：SQLite 與 PostgreSQL 兩輪各拆成四份平行的 job，由名為 `backend-sqlite`、`backend-postgres` 的彙總 job 決定過不過；四份都成功，而且每個測試剛好跑一次，彙總才是綠的。
 
 | job | 做什麼 | 上限 |
 | :--- | :--- | :--- |
-| `backend-sqlite (1)`～`backend-sqlite (3)` | 各跑約三分之一的測試檔；第 1 份另外先跑只需一次的 `ruff`、`mypy`、`lint-imports` 與架構 lint | 各 30 分鐘 |
-| `backend-postgres (1)`～`backend-postgres (3)` | 同樣的分法，每份有自己的 PostgreSQL 服務，任何 skipped 都讓那一份失敗 | 各 30 分鐘 |
-| `backend-sqlite`、`backend-postgres` | 彙總：三份的結果，加上 `scripts/backend-test-parts.mjs check` 的比對 | 各 10 分鐘 |
+| `backend-sqlite (1)`～`backend-sqlite (4)` | 各跑約四分之一的測試檔；第 1 份另外先跑只需一次的 `ruff`、`mypy`、`lint-imports` 與架構 lint | 各 40 分鐘 |
+| `backend-postgres (1)`～`backend-postgres (4)` | 同樣的分法，每份有自己的 PostgreSQL 服務，任何 skipped 都讓那一份失敗 | 各 40 分鐘 |
+| `backend-sqlite`、`backend-postgres` | 彙總：四份的結果，加上 `scripts/backend-test-parts.mjs check` 的比對 | 各 10 分鐘 |
 
 以測試檔為單位分配，同一個檔不拆開。新增測試檔不必登記，下一次執行就會分到某一份；分配的理由見 [ADR-003 的 D1](../adr/003-backend-architecture.mdx#d1-前後端放在同一個-repo)。
 
@@ -187,7 +187,7 @@ updatedAt: '2026-11-28'
 | 任一份失敗、逾時、被取消或沒有跑 | 失敗；其他份照常跑完 |
 | 整次執行被取消 | 失敗（條件用 `always()`，因為略過會被當成通過） |
 | 部分或全部的份命中通過紀錄 | 照常比對：命中的那一份交出紀錄裡的 JUnit 報告 |
-| 三份都成功，但有測試沒有任何一份跑到、跑了兩次，或跑了清單以外的測試 | 失敗，列出測試名稱 |
+| 四份都成功，但有測試沒有任何一份跑到、跑了兩次，或跑了清單以外的測試 | 失敗，列出測試名稱 |
 
 - **分配**：每一份各自以 `scripts/backend-test-parts.mjs select` 從 `backend/tests/` 現有的測試檔算出同一個結果：由重到輕，依序放進目前最輕的一份。權重在 `backend/tests/part-weights.json`，只列耗時達平均三倍的檔，其餘共用一個預設值；權重只影響平衡，不影響跑哪些測試
 - **比對的清單**：彙總 job 自己以 `uv run pytest --collect-only` 收集全部測試，不經過分配腳本；PostgreSQL 輪的收集只讀 `TEST_DATABASE_URL` 的字串，不連資料庫
@@ -196,7 +196,7 @@ updatedAt: '2026-11-28'
 
 :::
 
-**後端測試的通過紀錄**：三個後端檢查的每個測試 job（兩個資料庫輪各三份，加上 `backend-redis`）執行時先以 `scripts/ci-backend-inputs.mjs` 算出輸入雜湊，同樣的雜湊先前已通過時略過檢查步驟、上傳當時存下的覆蓋率檔（資料庫輪另有 JUnit 報告）並以成功結束，必要檢查照樣是綠的，`coverage` 照常合併實測資料（[testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)）。紀錄是 `actions/cache` 的一筆項目，鍵為 job 名稱加雜湊，只在該 job 的檢查全部通過後寫入；每一份以自己的名稱（例如 `backend-sqlite-1`）存一筆，所以一份的紀錄不能代表另一份。沒有命中時檢查照常全跑，PostgreSQL 與 Redis 輪的「不得有 skipped」也照常判定。
+**後端測試的通過紀錄**：三個後端檢查的每個測試 job（兩個資料庫輪各四份，加上 `backend-redis`）執行時先以 `scripts/ci-backend-inputs.mjs` 算出輸入雜湊，同樣的雜湊先前已通過時略過檢查步驟、上傳當時存下的覆蓋率檔（資料庫輪另有 JUnit 報告）並以成功結束，必要檢查照樣是綠的，`coverage` 照常合併實測資料（[testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)）。紀錄是 `actions/cache` 的一筆項目，鍵為 job 名稱加雜湊，只在該 job 的檢查全部通過後寫入；每一份以自己的名稱（例如 `backend-sqlite-1`）存一筆，所以一份的紀錄不能代表另一份。沒有命中時檢查照常全跑，PostgreSQL 與 Redis 輪的「不得有 skipped」也照常判定。
 
 - **雜湊範圍**：CI 取出的合併後 commit 裡，`ci-changed-paths.mjs` 的 `BACKEND_RECORD_INPUTS` 列出的每個檔案（`backend` 群組全部路徑，加上 `.github/workflows/ci.yml`、`.nvmrc`、`.gitignore` 與兩支路由腳本）的模式與 blob；再加 job 名稱、Node 版本、runner 映像（`ImageOS`、`ImageVersion`）、uv 版本（後端 job 的 `setup-uv` 固定版本，其他 job 仍取最新；uv 與它選的 Python build 若浮動，每次 uv 發版雜湊都會變，紀錄幾乎不會命中）、Python 版本，以及 PostgreSQL 或 Redis 服務容器的映像 id。`uv.lock` 與 `.python-version` 在 `backend/` 裡。路徑清單與 `changes` 的 `backend` 群組同一個來源，不會各自漂移；取出的檔案與 commit 不一致時（改名與複製的來源和目的都算）雜湊步驟失敗；寫入紀錄前再查一次並重算雜湊，檢查步驟改到任何輸入時不寫紀錄、job 失敗。雜湊步驟在 log 逐行印出檔案摘要、job、Node、runner 與每個 identity，沒有命中時可以比對是哪一項變了
 - **為什麼偽造不了**：GitHub 的快取範圍規則下，PR 的執行寫入的快取屬於該 PR 的合併 ref（`refs/pull/N/merge`），只有同一張 PR 之後的執行讀得到，base 分支與其他 PR 都讀不到；PR 的執行能讀的另外只有 base 分支與預設分支的快取，而本 workflow 只在 `pull_request` 觸發，那兩個範圍沒有通過紀錄，要寫進去得先合併程式。fork 的 PR 不讀也不寫紀錄、每次全跑，因為它的程式不是有寫入權的人寫的。剩下能寫紀錄的只有同一張同 repo PR 自己先前的執行，也就是已有寫入權、本來就能改 workflow 的人；他要偽造得在 PR 裡放一個中間 commit，以 merge commit 合併時那個 commit 會留在歷史裡
@@ -423,6 +423,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-23 | `hooks` 的 macOS 只在改到工具檔或 `changes` 失敗時加入，其餘改動跑 ubuntu 與 Windows（[§H7](#h7-ci重跑必要檢查)） | `hooks` 每次都在三個平台各跑一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
+| 2026-12-23 | 兩個資料庫輪各改為四份平行，每份上限 40 分鐘，彙總 job 名稱不變（[§H7](#h7-ci重跑必要檢查)） | 各三份、上限 30 分鐘：同樣的程式在不同機器上每份跑 14 到 30 分鐘，有三份被切斷而沒有測試失敗 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | `backend-sqlite` 與 `backend-postgres` 改為彙總 job，各判定三份平行的測試（[§H7](#h7-ci重跑必要檢查)） | 兩個資料庫輪各由單一 job 跑完 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | `e2e` 列入 `main` 的必要檢查（[§H7](#h7-ci重跑必要檢查)） | 必要檢查沒有 `e2e` | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
 | 2026-12-22 | `e2e` 改為彙總 job：五份旅程與一個檢查 job 都成功、且實際跑到的測試與全部清單一致才通過（[§H7](#h7-ci重跑必要檢查)） | 單一個 `e2e` job 依序跑完全部 | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
