@@ -15,8 +15,13 @@ import {
   taskData,
   taskUrl,
 } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import {
+  overviewError,
+  overviewHandler,
+} from "@/features/task-management/task-detail/overview/overview-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import {
   DETAIL_URL,
@@ -104,6 +109,32 @@ describe("the task detail page", () => {
       expect(currentUrl()).toBe(DETAIL_URL);
     });
     expect(screen.getByRole("tab", { name: "概覽" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("an overview refused with a 401 while the sign-in is good stops at Retry, and nothing is read by itself", async () => {
+    const user = userEvent.setup();
+    let overviewReads = 0;
+    const taskReads = answerTask(taskData());
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()),
+      http.get(`${taskUrl()}/task-overview`, () => {
+        overviewReads += 1;
+        return overviewError(401, "AUTH_REQUIRED");
+      }),
+    );
+    openAt(DETAIL_URL);
+
+    expect(await screen.findByText("這個分頁載入失敗")).toBeInTheDocument();
+    const before = [taskReads(), overviewReads];
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect([taskReads(), overviewReads]).toEqual(before);
+    expect(screen.getByRole("heading", { level: 1, name: TASK_NAME })).toBeInTheDocument();
+
+    server.use(overviewHandler().handler);
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    await waitFor(() => {
+      expect(screen.queryByText("這個分頁載入失敗")).toBeNull();
+    });
   });
 
   it("does not read again when the window regains focus", async () => {
