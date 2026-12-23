@@ -2913,7 +2913,7 @@
       "id": "04-02-S331",
       "status": "moved",
       "issue": 1228,
-      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S332",
@@ -2949,7 +2949,7 @@
       "id": "04-02-S337",
       "status": "moved",
       "issue": 1228,
-      "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S338",
@@ -2972,8 +2972,8 @@
     {
       "id": "07-01-S51",
       "status": "moved",
-      "issue": 1229,
-      "note": "Handed over by the sidebar change (#720); the review shortcuts are listed only once review can be submitted."
+      "issue": 1228,
+      "note": "Handed over by the sidebar change (#720), moved from #1229 by a spec change (#1326); the review shortcuts are listed once #1228 makes them work."
     },
     {
       "id": "04-02-S351",
@@ -3242,8 +3242,8 @@
     {
       "id": "04-02-S355",
       "status": "moved",
-      "issue": 1228,
-      "note": "Added by a spec change (#1236); no test yet. #1228 builds the review unit and its assignment."
+      "issue": 1327,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
     },
     {
       "id": "04-02-S356",
@@ -3711,13 +3711,13 @@
       "id": "04-02-S15",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the reviewer's breadcrumb."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S239",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1268); no test yet. #1228 builds the grouped left column of the reviewer."
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S08",
@@ -4672,6 +4672,144 @@
       "status": "moved",
       "issue": 1317,
       "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S204",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S240",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S308",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S309",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S311",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S416",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S417",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S418",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S419",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S420",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S421",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S422",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S423",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S424",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "04-02-S207",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S212",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S216",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S221",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Moved from #1228 by a spec change (#1326); no test yet. It needs a submitted review, which #1229 builds."
+    },
+    {
+      "id": "04-02-S234",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1229 builds the card of a finalized unit."
+    },
+    {
+      "id": "04-02-S152",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1326); no test yet. #1319 locks an answer once its review has started."
+    },
+    {
+      "id": "03-03-S420",
+      "status": "moved",
+      "issue": 1327,
+      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
+    },
+    {
+      "id": "03-03-S421",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Added by a spec change (#1326); no test yet. #1259 builds the review history and its filter in the result tab."
+    },
+    {
+      "id": "03-03-S422",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1326); no test yet. #1312 builds the expiry of invitations and their actions."
     }
   ]
 }
