@@ -206,22 +206,23 @@ classDiagram
 
 `app/core/cookies.py` 加一個常數 `ENDED_SESSION_GRACE = timedelta(days=30)`，兩處共用；`app/modules/account/service/session.py` 改一處判斷（見下）。
 
-| 東西                                                           | 留多久                                                                                      |
-| :------------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
-| `__Host-ls_at`、`__Host-ls_csrf`                               | 不變：到登入狀態結束                                                                        |
-| `__Host-ls_rt`                                                 | 登入狀態結束後再 30 天；`Max-Age` 是 `expires_at + 30 天 − now`                             |
-| 資料庫的延續憑證（`token_grace_after_natural_end`）            | 自然到期後 30 天才由每日工作清掉。少了這一半，憑證查不到，平台會回「無效」而不是「過期」    |
-| 已撤銷的登入狀態的延續憑證                                     | 不變：每日清掉，之後延續回「無效」。因過期而撤銷的，同一個回應已清掉 cookie，不會再拿它來問 |
-| 登入狀態的 90 天與 7 天、`expires_at`、access token 的 15 分鐘 | 不變                                                                                        |
+| 東西                                                           | 留多久                                                                                             |
+| :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- |
+| `__Host-ls_at`、`__Host-ls_csrf`                               | 不變：到登入狀態結束                                                                               |
+| `__Host-ls_rt`                                                 | 登入狀態結束後再 30 天；`Max-Age` 是 `expires_at + 30 天 − now`                                    |
+| 資料庫的延續憑證（`token_grace_after_natural_end`）            | 自然到期後 30 天才由每日工作清掉。少了這一半，憑證查不到，平台會回「無效」而不是「過期」           |
+| 期限到之前就撤銷的登入狀態的延續憑證                           | 不變：每日清掉，之後延續回「無效」。因期限而結束的，不論 `revoked_at` 寫了沒有，都照上一列留 30 天 |
+| 登入狀態的 90 天與 7 天、`expires_at`、access token 的 15 分鐘 | 不變                                                                                               |
 
-**過期的登入狀態不論問幾次都答「過期」**：第一次發現過期的延續會撤銷它（寫下 `revoked_at`）再回「過期」。兩個分頁同時發現，或第一次的回應遺失時，第二次會先看到「已撤銷」。`SessionService.refresh` 因此這樣判斷，查到憑證時與鎖住帳號後重讀時相同：
+**過期的登入狀態不論問幾次都答「過期」**：第一次發現過期的延續會撤銷它（寫下 `revoked_at`）再回「過期」。兩個分頁同時發現，或第一次的回應遺失時，第二次會先看到「已撤銷」。`SessionService.refresh` 因此依序判斷；第 1～3 種在查到憑證時與鎖住帳號後重讀時都判斷，第 4、5 種只在重讀之後：
 
 1. 帳號停用或已刪除（`may_sign_in` 不成立）：`SessionInvalidError`。
 2. 有 `revoked_at`，而且撤銷的那一刻已經超過期限（`is_expired(started_at, last_seen_at, revoked_at)`）：`SessionExpiredError`。
 3. 有 `revoked_at`，撤銷時還沒過期（登出、改密碼、疑似被盜用等）：`SessionInvalidError`。
-4. 沒有 `revoked_at`：照現況判斷過期、重用與寬限。
+4. 沒有 `revoked_at`，登入狀態已超過期限：照現況撤銷它，再丟 `SessionExpiredError`。
+5. 登入狀態還有效，而這張憑證沒用過、已超過自己的 `expires_at`：`SessionExpiredError`。不撤銷登入狀態，它可能還靠另一張憑證使用中。已用過的憑證不看這一條，照現況判斷重用與寬限。
 
-第 2 種什麼都不寫，也不讓任何人登入；router 照樣清掉三個 cookie。
+第 2、5 種什麼都不寫，也不讓任何人登入；router 照樣清掉三個 cookie。
 
 **多留的憑證不能做什麼**：`SessionService.refresh` 先看 `started_at` 與 `last_seen_at`，過期就拒絕。另外兩個 cookie 已經沒了，其他端點都回 `401 AUTH_REQUIRED`。`CsrfMiddleware` 沒有 access cookie 時本來就放行到認證那一步，延續與登出本來就不查 CSRF，所以 `core/csrf.py` 不改。前端以記憶體裡的值辨認登入狀態，CSRF cookie 到期不影響。
 
