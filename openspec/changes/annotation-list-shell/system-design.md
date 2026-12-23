@@ -584,7 +584,7 @@ sequenceDiagram
 | 同步或 async   | 依賴與 `visible` 都是 async，只讀                                                                                                                                                                                                                                                                        |
 | 失敗後誰負責   | 沒有寫入，不必清理、不重試                                                                                                                                                                                                                                                                               |
 | 生命週期與邊界 | `keys` 與 `visible` 在載入時固定、沒有狀態；`AccessGrant` 只活在這個請求，不進回應、不跨請求或交給背景工作                                                                                                                                                                                               |
-| 下一個呼叫者   | #775、#776 的清單與 #777 起的工作區，直接用 `router/common.py` 的 `ACTING_GRANT`；寫入的動作另外自己加指派與狀態的條件                                                                                                                                                                                   |
+| 下一個呼叫者   | #775、#776 的清單與 #1279 起的工作區，直接用 `router/common.py` 的 `ACTING_GRANT`；寫入的動作另外自己加指派與狀態的條件                                                                                                                                                                                  |
 
 `visible` 只在格不通過、要回 `403` 之前，以及格通過之後各有一次機會說「看不到」；它只能丟 `NotFoundError`。
 
@@ -611,7 +611,7 @@ sequenceDiagram
 | 離開再回來       | 頁面重新掛載。內容靠查詢快取留著：先畫上次的再重讀，頁籤關閉才釋放                                                                         |
 | 看不到了         | 畫找不到或無權限，留在原地、不移除頁籤，剛開啟的也一樣；`reportBlocked(true)`，內容回來時改回 `false`；重新讀取**結束**後才 `consumeFresh` |
 | 登入的檢查       | 讀取跟著開始時的那次登入（`lib/session-signal.ts`）：登入結束或換了帳號之後到的回應不進快取、不顯示                                        |
-| 進工作區         | 連結帶著清單的篩選。同一筆而篩選不同時，工作區的網址不同，外殼當成換了內容、從最上面開始；#777 照這個前提做                                |
+| 進工作區         | 連結帶著清單的篩選。同一筆而篩選不同時，工作區的網址不同，外殼當成換了內容、從最上面開始；#1279 照這個前提做                               |
 
 要登記的地方：`frontend/src/app/router.tsx` 的 `handle.workspaceTab`（`kind: "annotationList"`、`title: "workspaceTabs.pageName.annotationList"`、`reportsUnsaved: false`，沒有小標籤）；`frontend/src/app/workspace-tabs/use-tab-cache-release.ts` 的 `RELEASES`；頁籤的記號放 `frontend/src/pages/annotation-annotation-list/use-annotation-list-tab-marks.ts`，寫法同任務列表的那一份，但不導走。`appShell.json` 的頁籤名稱已經有了。
 
@@ -630,27 +630,52 @@ sequenceDiagram
 
 #1199（`270ba3be`）與 #1147（`06061165`）都在 `main`。#1258 排在 #779 之後，**沒有合併**，所以下面這些由本單照它登記的路徑與簽章先建，只建本頁要的；它之後沿用。
 
-| 本單建的                                                                 | 簽章                                                                     | 規則                                                                                                      |
-| :----------------------------------------------------------------------- | :----------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
-| `task` 的 `repository/slot_states.py`                                    | 一段 SQL 運算式                                                          | 依序判定：已排除、已提交、未指派、草稿中、已指派待處理。不改 #1147 的 `RunProgressRepository.slot_counts` |
-| `task` 的 `item_summary.py`                                              | `RunItem(item_id: UUID, position: int)`；`sample_label`                  | `position` 從 1 起算。只建編號，不建摘要；最多 200 個碼位，超過加「…」                                    |
-| `task` 的 `service/item_texts.py`                                        | `ItemTextReader.labels(config, version_id, items) -> Mapping[UUID, str]` | 唯一呼叫下面兩個函式的地方                                                                                |
-| `dataset` 的 `service/public_values.py`、`repository/public_items.py`    | `public_values(db, item_ids, columns)`                                   | 只讀 `dataset_item`，只回點名的欄位，一次最多 100 筆                                                      |
-| `dataset` 的 `service/public_columns.py`、`repository/public_columns.py` | `is_public_in_every_record(db, version_id, column) -> bool`              | 見下方                                                                                                    |
+| 本單建的                                                                 | 簽章                                                                                        | 規則                                                                   |
+| :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------- |
+| `task` 的 `repository/slot_states.py`                                    | `SlotState`、`slot_state() -> ColumnElement[str]`、`join_slot_state(statement) -> Select`   | 見下方「名額狀態」。不改 #1147 的 `RunProgressRepository.slot_counts`  |
+| `task` 的 `item_summary.py`                                              | `RunItem(item_id: UUID, position: int)`；`sample_label`                                     | `position` 從 1 起算。只建編號，不建摘要；最多 200 個碼位，超過加「…」 |
+| `task` 的 `service/item_texts.py`                                        | `ItemTextReader.labels(config, version_id, items) -> Mapping[UUID, str]`                    | 唯一呼叫下面兩個函式的地方                                             |
+| `dataset` 的 `service/public_values.py`、`repository/public_items.py`    | `public_values(db, item_ids, columns) -> Mapping[UUID, Mapping[str, object]]`；`NumberText` | 見下方「公開欄位的值」                                                 |
+| `dataset` 的 `service/public_columns.py`、`repository/public_columns.py` | `is_public_in_every_record(db, version_id, column) -> bool`                                 | 見下方                                                                 |
 
 `is_public_in_every_record`：
 
-- 先只取各檔案分類裡的公開名單（`classification_manifest` 的 `public`，不選另外三類），有一個有紀錄的檔案沒有列它就回否，不看紀錄；全部檔案都零筆時也回否
+- 先只取各檔案分類裡的公開名單，有一個有紀錄的檔案沒有列它就回否，不看紀錄；全部檔案都零筆時也回否
+- **取公開名單只用 #1200 的寫法**：`dataset` 的 `repository/json_text.py` 的 `json_member_as_text(DatasetImportBatch.classification_manifest, "public", dialect)`，讀回來由 `read_member_text` 還原。不得直接用 `classification_manifest -> 'public'`：PostgreSQL 會解開整份清單，只要任何一個欄位名稱（**受保護的也算**）含 `U+0000` 或單獨的代理字元就失敗，清單回 `500`，資料庫的錯誤還引用那些名稱
 - 都公開才找「有沒有一筆沒有值」，找到第一筆就停。字串去掉前後空白後還有字、數字、布林算有值；空字串、只有空白、`null`、沒有這個鍵、陣列與物件算沒有
-- `public_payload` 在 PostgreSQL 是 `json`，同一筆任何地方有 `U+0000` 或單獨的代理字元，取值就會失敗；判斷空不空之前先把這兩種跳脫換成普通字元
+- 看 `public_payload` 有沒有值時也有同一個限制：先把 `U+0000` 與單獨的代理字元的跳脫換成普通字元，再取值。只用來判斷空不空，換掉的內容不離開資料庫
 - **已定版**的版本把 `(version_id, column)` 的答案記在行程裡，最多 1,024 個；草稿照算、不記，查詢失敗不記
 - 結果只有是或否。欄位名稱不進例外、`repr` 與 log
+
+**`json_text.py` 從哪裡來**：開工時 #1200 已在 `main` 就直接用它的 `PublicContentRepository.batches(version_id)`，它已經只給有紀錄的檔案與公開名單。還沒有就把 commit `5e06d0037` 的 `json_member_as_text`、`read_member_text`、`MemberKey` **原樣**帶進來，連同測它們的部分（`test_public_contents.py` 的 `AWKWARD` 名稱與「只取 `public`」那一則，改由 `repository/public_columns.py` 呼叫）。不改寫、不另寫第二種；之後 #1200 合併時以它的檔案為準。
+
+**洩漏掃描要一起改**：#1199 的 `forbidden_statement` 看到 `classification_manifest` 就算洩漏，所以 `listAnnotationItems` 一讀分類就會失敗。照 #1200 同一個 commit 的做法，在 `tests/support/leak_scan.py` 的 `MAY_SELECT` 只替 `listAnnotationItems` 登記 `_PUBLIC_LIST`，它只認得這一種寫法，換一個鍵或讀整欄都不算；`MAY_SELECT` 還不在 `main` 時連同 `test_leak_scan_rules.py` 的反例原樣帶進來。這放行的是那一句 SQL，回應與 log 要找的內容一項都不少。
+
+**名額狀態**：
+
+- `SlotState` 是五個值，依判定的順序：`excluded`、`submitted`、`unassigned`、`draft`、`pending`
+- `join_slot_state(statement)` 替選了 `TaskAnnotationAssignment` 的查詢加兩個 `LEFT JOIN`：`task_annotation_exclusion`（`assignment_id` 等於名額）；`annotation_record`（`task_id`、`run_id`、`assignment_id` 都相同，而且 `status <> 'abandoned'`）。兩個都有唯一限制，一個名額只有一列；沒作廢的紀錄可以在同一句取 `submitted_at`
+- `slot_state()` 是一個 `CASE`：有排除 → `excluded`；紀錄是 `submitted` → `submitted`；沒有受派者 → `unassigned`；紀錄是 `saved` → `draft`；其他 → `pending`
+- `GROUP BY` 用標籤名稱，不重複寫整個 `CASE`：帶綁定參數的兩個 `CASE`，PostgreSQL 當成不同的運算式（#1147 的 `slot_counts` 已經這樣寫）
+- 本頁把 `draft` 對成回應的 `saved`；`excluded` 與 `unassigned` 不會出現在自己那一份
+
+**公開欄位的值**：
+
+- 只讀 `dataset_item.public_payload` 的原文（`json_as_text`），在 Python 解析後只留點名的欄位，不在 SQL 用 `->`。一次最多 100 筆；沒有那一欄的樣本，結果裡就沒有那個鍵
+- **數字留成檔案裡的寫法**：解析時以 `parse_int`、`parse_float` 把數字留成 `NumberText`（`str` 的子類別），巢狀裡的也一樣。`1.10` 還是 `1.10`；5,000 位的整數不會讓清單失敗。一般的解析會把前者變成 `1.1`，後者直接丟例外
+- `sample_label` 直接用那段文字，再照 200 個碼位截斷
+
+**測試**（兩種資料庫）：
+
+- 受保護欄位的**名稱**含 `U+0000`、另一個含單獨的代理字元，名稱都帶記號，其餘名稱照 `AWKWARD`：清單照常回 `200`；讓那一句失敗一次時，例外、回應與 log 都沒有任何一個名稱
+- `id` 是 `1.10` 的顯示 `1.10`；`id` 是 5,000 位整數的顯示前 200 位加「…」，清單回 `200`
+- 名額狀態的全部組合各一例，合計和 `slot_counts` 相等
 
 放行：`app.modules.task.service.item_texts -> app.modules.dataset.service`。independence 契約由六條變七條，全部豁免由七條變八條；`tests/unit/import_tree.py` 的樣本樹跟著加。主規格 `backend-code-boundaries` 寫死這兩個數字，delta 要補。
 
 - 作答的形狀 `answer_values.py` 與標記紀錄的涵蓋索引不建：本單不讀作答；索引等量測超過上限才提前
 - 作用角色的檢查留在本單（clarification Q5）
-- #774 與本單不互相需要；本單的資格由自己那一句帶出，不加新方法。#1147 已有的 `TaskMembershipRepository.active_id` 只給收尾動作用
+- #774 不用這裡的任何一個檔案，兩張不互相需要；本單的資格由自己那一句帶出，不加新方法。#1147 已有的 `TaskMembershipRepository.active_id` 只給收尾動作用
 
 ## 風險
 
@@ -699,3 +724,4 @@ sequenceDiagram
 | `LockedRun`、鎖的順序、`getTaskOverview`          | 都在；本單只讀、不拿鎖，三個都不用                                                        | 沒有改                                                 |
 | 前端沿用的元件                                    | 都在原本的路徑；`list-focus.ts` 沒有任何地方有                                            | `tasks.md` 6.1、6.3                                    |
 | S195 只談兼任的人                                 | 規格改成三種人、換了名稱                                                                  | §關鍵情境、§測試怎麼守、契約、畫面、delta              |
+| 直接從分類清單取 `public`                         | PostgreSQL 遇到特殊的欄位名稱會失敗，錯誤還引用受保護的名稱；掃描也擋這一欄               | §共用部分由本單建                                      |
