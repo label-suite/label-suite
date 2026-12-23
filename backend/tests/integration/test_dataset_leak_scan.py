@@ -16,7 +16,7 @@ import logging
 import os
 import tempfile
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -40,7 +40,6 @@ from app.modules.task.models import Task
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
 from tests.support.annotation_list import set_task
-from tests.support.browser import Browser
 from tests.support.dataset_change import Draft
 from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
 from tests.support.leak_scan import (
@@ -53,17 +52,21 @@ from tests.support.leak_scan import (
     secrets_of,
     worker_messages,
 )
-from tests.support.leak_scene import DOCUMENT, PEOPLE, Scene, call_everything, target_of
+from tests.support.leak_scene import (
+    DOCUMENT,
+    PEOPLE,
+    ROLES,
+    Scene,
+    call_everything,
+    marked_task,
+    shape_of,
+    target_of,
+)
 from tests.support.publications import ReadyTask, add_team, published, send_publication
-from tests.support.task_create import PDF, FilePart
 from tests.support.task_create_dataset import send_dataset
 from tests.support.task_list import Role, sign_in
 
 pytestmark = pytest.mark.integration
-
-ATTACHMENT: FilePart = ("annotatorAttachments", "guide.pdf", PDF)
-UNUSED = [CANARIES[f"{kind}_column"] for kind in ("answer", "split", "other")]
-ROLES = {"text": "input", **dict.fromkeys(UNUSED, "unused")}
 
 
 @pytest.fixture
@@ -111,21 +114,10 @@ def watch(
         yield Watch(app.state.engine.sync_engine, db, spool, log, caplog, messages)
 
 
-async def _task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
-    """Create a task with its dataset, two annotators and a spare one, and a review roster."""
-    created = await send_dataset(
-        owner, [marked_file(5, missing)], fieldRoles=ROLES, attachments=[ATTACHMENT]
-    )
-    assert created.status_code == 201, created.text
-    task_id = uuid.UUID(created.json()["data"]["taskId"])
-    team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
-    return ReadyTask(task_id, owner, team, roster)
-
-
 @pytest.fixture
 async def scene(http: httpx.AsyncClient, db: AsyncSession) -> Scene:
     owner = await sign_in(http, db, "owner@example.com")
-    return Scene(owner, await _task(owner, db), await _task(owner, db, missing=[2, 4]))
+    return Scene(owner, await marked_task(owner, db), await marked_task(owner, db, missing=[2, 4]))
 
 
 # --- 每一個操作都要有呼叫方式 -----------------------------------------------------------
@@ -354,13 +346,6 @@ async def test_a_member_learns_nothing_of_a_changed_dataset(
 # --- 標記員到得了的地方 -----------------------------------------------------------------
 
 
-def _shape(value: Any) -> Any:
-    """Return the keys of a body at every depth, without its values."""
-    if isinstance(value, dict):
-        return {name: _shape(child) for name, child in value.items()}
-    return [_shape(child) for child in value[:1]] if isinstance(value, list) else None
-
-
 async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
@@ -378,7 +363,7 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     for path in ("/api/v1/tasks", "/api/v1/dashboard-entry-access"):
         seen, usual = [await each.request("GET", path) for each in (caller, other)]
         assert (seen.status_code, usual.status_code) == (200, 200)
-        assert _shape(seen.json()["data"]) == _shape(usual.json()["data"])
+        assert shape_of(seen.json()["data"]) == shape_of(usual.json()["data"])
         assert found_in(said(seen), secrets) == []
     for name in ("", "/task-overview", "/task-settings-detail", "/task-dataset-lineage"):
         refused = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}{name}")
@@ -413,7 +398,7 @@ async def test_an_assigned_annotator_reads_a_list_like_any_other(
         assert scan.leaks == []
         assert told["listAnnotationItems"]["total"] == len(told["listAnnotationItems"]["items"])
         assert told["listAnnotationItems"]["total"] == told["getAnnotationTask"]["itemCount"] == 1
-        shapes.append(_shape(told))
+        shapes.append(shape_of(told))
 
     assert shapes[0] == shapes[1]
     assert await watch.leaks() == []
