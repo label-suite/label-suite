@@ -101,7 +101,7 @@
 - 錯誤：`400 TASK_SETTINGS_INVALID`，`errors` 多一種 `code`。範例 `field`：`config.outputs.0.config.dimensions.1.step`。已發布任務仍回 `409 TASK_NOT_DRAFT`，不重新檢查。其餘錯誤碼不變。
 - 欄位遮蔽：無。測試集答案隔離：無。
 
-`errors` 的一項示意：`{ "location": "body", "field": "config.outputs.0.config.dimensions.1.step", "code": "step_exceeds_range" }`；外層欄位、訊息與 `Content-Language` 照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 與既有錯誤相同。
+`errors` 的一項示意：`{ "location": "body", "field": "config.outputs.0.config.dimensions.1.step", "code": "step_exceeds_range" }`；外層欄位、訊息與 `Content-Language` 照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 與既有錯誤相同。
 
 ## 固定開啟的欄位
 
