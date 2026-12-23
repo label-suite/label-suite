@@ -9,10 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/api-error";
 import { getListTasksQueryKey } from "@/api/generated/label-suite";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 
 import { optionsHandler } from "../task-new-fixtures.test-helper";
 import { reachStep, renderTaskNewHost, type TaskNewHost } from "../task-new-host.test-helper";
+import { getTaskNewDraft } from "../task-new-draft-store";
 import { getCreateAttempt } from "./create-attempt-store";
 import { createdResponse, createErrorResponse, createTaskHandler } from "./create-task.test-helper";
 import { CREATE_TASK_TIMEOUT_MS, classifyCreateError } from "./use-create-task";
@@ -251,6 +254,111 @@ describe("the create request's timeout", () => {
     vi.useRealTimers();
     await waitFor(() => {
       expect(getCreateAttempt()).toMatchObject({ phase: "idle", lastError: "failed" });
+    });
+  });
+});
+
+describe("the creation belongs to its account and session", () => {
+  /** Presses 「建立任務」 and holds the platform's answer. */
+  async function sendAndHold(answer: () => Response) {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { handler, seen } = createTaskHandler(async (n) => {
+      if (n === 1) await held;
+      return n === 1 ? answer() : createErrorResponse("TASK_CREATE_ACCOUNT_MISMATCH", 403);
+    });
+    server.use(handler);
+    const host = await atStepFour();
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    return { host, seen, release };
+  }
+
+  /** Lets an answer that must change nothing arrive and be dealt with. */
+  async function arrive(release: () => void): Promise<void> {
+    await act(async () => {
+      release();
+      await delay(50);
+    });
+  }
+
+  it.each([
+    ["created", () => createdResponse("T-1")],
+    ["refused", () => createErrorResponse("PERMISSION_DENIED", 403)],
+  ])("an answer after another account signed in changes nothing (%s)", async (_, answer) => {
+    const { host, release } = await sendAndHold(answer);
+    const invalidate = vi.spyOn(host.client, "invalidateQueries");
+    const before = getTaskNewDraft();
+
+    act(() => {
+      endSession(host.client);
+    });
+    expect(getCreateAttempt()).toMatchObject({ phase: "idle", lastError: null });
+    await arrive(release);
+
+    expect(getCreateAttempt()).toMatchObject({
+      phase: "idle",
+      lastError: null,
+      createdTaskId: null,
+    });
+    expect(getTaskNewDraft()).toBe(before);
+    expect(host.notices).toEqual([]);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the content still names the account it was made under, so the platform refuses it for another", async () => {
+    const { host, seen, release } = await sendAndHold(() => createdResponse("T-1"));
+    act(() => {
+      endSession(host.client);
+    });
+    await arrive(release);
+
+    await host.user.click(create());
+
+    await waitFor(() => {
+      expect(getCreateAttempt().lastError).toBe("accountMismatch");
+    });
+    expect(seen.map(({ expected }) => expected)).toEqual([ACCOUNT, ACCOUNT]);
+  });
+
+  it("a creation that succeeded unseen leaves nothing for the next account", async () => {
+    server.use(createTaskHandler(() => createdResponse("T-1")).handler);
+    const host = await atStepFour();
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(getCreateAttempt().phase).toBe("succeeded");
+    });
+
+    act(() => {
+      endSession(host.client);
+    });
+
+    expect(getCreateAttempt()).toMatchObject({ phase: "idle", createdTaskId: null });
+    expect(getTaskNewDraft().files).toEqual([]);
+  });
+
+  it("no mutation holds the files after a failure or a success", async () => {
+    const { handler } = createTaskHandler((n) =>
+      n === 1 ? createErrorResponse("INTERNAL_ERROR", 500) : createdResponse("T-1"),
+    );
+    server.use(handler);
+    const host = await atStepFour();
+
+    await host.user.click(create());
+    await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(heldVariables(host.client)).toEqual([]);
+    });
+
+    await host.user.click(create());
+    await waitFor(() => {
+      expect(getCreateAttempt().phase).toBe("succeeded");
+      expect(heldVariables(host.client)).toEqual([]);
     });
   });
 });

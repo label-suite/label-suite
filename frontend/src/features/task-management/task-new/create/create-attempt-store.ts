@@ -142,6 +142,14 @@ export function dismissCreateError(): void {
   );
 }
 
+/**
+ * The session the attempt was sent in is over: it is idle again without an
+ * outcome. The key and the expected account stay with the content they belong to.
+ */
+export function releaseCreateAttempt(): void {
+  store.set(({ key, expectedAccountId }) => ({ ...INITIAL, key, expectedAccountId }));
+}
+
 /** The task was created. */
 export function succeedCreateAttempt(taskId: string): void {
   store.set((current) => ({

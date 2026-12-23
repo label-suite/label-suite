@@ -8,7 +8,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 
 import { getTaskHandler, taskData } from "../../task-detail-fixtures.test-helper";
 import { pruneSettingsEdits } from "../settings-edit-store";
@@ -483,6 +485,84 @@ describe("when the result does not arrive", () => {
       expect(status()).toHaveTextContent(UNREADABLE);
     });
     expectKept();
+  });
+});
+
+describe("a save with files belongs to its account and session", () => {
+  /** Saves `b.json` with an answer that comes once the session is over. */
+  async function saveAcrossSessions(answer: () => Response, reread: () => Response) {
+    server.use(datasetImpactHandler([]).handler);
+    const view = await withNewFile();
+    let ended = 0;
+    server.use(
+      http.put(settingsUrl("task-dataset"), () => {
+        if (ended === 0) endSession(view.client);
+        ended += 1;
+        return answer();
+      }),
+      http.get(settingsUrl("task-settings-detail"), reread),
+    );
+    await saveAndConfirm(view);
+    await waitFor(() => {
+      expect(ended).toBe(1);
+      expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+    });
+    return view;
+  }
+
+  it.each([
+    ["saved", () => HttpResponse.json(settingsBody(CHANGED))],
+    ["refused", () => settingsError(403, "PERMISSION_DENIED")],
+    ["lost", () => HttpResponse.error()],
+  ])("an answer after another account signed in changes nothing (%s)", async (_, answer) => {
+    const reread = vi.fn(() => HttpResponse.json(settingsBody(CHANGED)));
+
+    const { notify, onAccessLoss, client } = await saveAcrossSessions(answer, reread);
+
+    expect(notify).not.toHaveBeenCalled();
+    expect(onAccessLoss).not.toHaveBeenCalled();
+    expect(reread).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    await waitFor(() => {
+      expect(heldVariables(client)).toEqual([]);
+    });
+  });
+
+  it("says nothing when the session ends while a lost save is looked up", async () => {
+    server.use(datasetImpactHandler([]).handler);
+    const view = await withNewFile();
+    const looked = vi.fn();
+    server.use(
+      http.put(settingsUrl("task-dataset"), () => HttpResponse.error()),
+      http.get(settingsUrl("task-settings-detail"), () => {
+        endSession(view.client);
+        looked();
+        return HttpResponse.json(settingsBody(CHANGED));
+      }),
+    );
+
+    await saveAndConfirm(view);
+
+    await waitFor(() => {
+      expect(looked).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+    });
+    expect(screen.queryByText(UNREADABLE)).toBeNull();
+    expect(view.notify).not.toHaveBeenCalled();
+  });
+
+  it("no mutation holds the files after a failure", async () => {
+    const view = await loseSave(
+      [settingsError(500, "INTERNAL_ERROR")],
+      [settingsData()],
+      [datasetData()],
+    );
+    await screen.findByRole("alert");
+
+    await waitFor(() => {
+      expect(heldVariables(view.client)).toEqual([]);
+    });
   });
 });
 

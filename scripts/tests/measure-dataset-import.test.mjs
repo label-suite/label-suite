@@ -94,7 +94,7 @@ function good() {
     createAndChange: {
       sends: [send({ what: "change", status: 200, hold: 20 }), send({ what: "creation" })],
       memoryMb: 300,
-      readsAtOnce: 2,
+      workedOnAtOnce: 2,
       polls: [
         { what: "task list", status: 200, seconds: 0.1 },
         { what: "health check", status: 200, seconds: 0.1 },
@@ -327,9 +327,10 @@ describe("judge", () => {
         [`${name}: 1 of 2 requests measured`],
       );
       assert.deepEqual(
-        problems(tier, (m) => (m[name].readsAtOnce = 1)),
-        [`${name}: 1 imports read at once, expected 2`],
+        problems(tier, (m) => (m[name].workedOnAtOnce = 1)),
+        [`${name}: 1 requests in the back end at once, expected 2`],
       );
+      assert.match(problems(tier, (m) => (m[name].workedOnAtOnce = NaN))[0], /NaN requests/);
       const poll = { what: "task list", status: 504, seconds: 60 };
       assert.match(problems(tier, (m) => m[name].polls.push(poll))[0], /task list answered 504/);
     }
@@ -466,6 +467,7 @@ test("the stopwatch starts at the first part of a request, not at every one", ()
     "utf8",
   );
   assert.match(app, /if message\["type"\] == "http\.request" and "received" not in marks:/);
+  assert.match(app, /"backendSpan": \[marks\.get\("received"\), marks\.get\("responded"\)\]/);
 });
 
 test("a second stop signal does not kill the script while it takes its stack down", () => {

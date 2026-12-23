@@ -7,6 +7,7 @@
  */
 import type { Browser, Page } from "@playwright/test";
 
+import { followAnswers, followed } from "../shared/answer-log.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn, signedInDevice } from "../shared/fixtures/roles.ts";
 import {
@@ -64,16 +65,15 @@ const PAYLOAD = {
   fieldRoles: { message: "input", channel: "evidence" },
 } as const;
 
-/** Keeps the text of every API answer `page` receives. */
-function answersOf(page: Page): { all: () => Promise<string> } {
-  const bodies: Promise<string>[] = [];
-  page.on("response", (response) => {
-    if (!new URL(response.url()).pathname.startsWith("/api/")) return;
-    // An answer the page left behind has no body to read any more.
-    bodies.push(response.text().catch(() => ""));
-  });
-  return { all: async () => (await Promise.all(bodies)).join("\n") };
-}
+// The routes that read the answers are waited for even when the journey fails.
+test.afterEach(async ({ page }) => {
+  await page.context().unrouteAll({ behavior: "wait" });
+  for (const context of followed.splice(0)) {
+    if (context === page.context()) continue;
+    await context.unrouteAll({ behavior: "wait" });
+    await context.close();
+  }
+});
 
 async function leaderWithMarks(page: Page): Promise<TestTask> {
   await page.setViewportSize(DESKTOP);
@@ -107,7 +107,7 @@ test("[05-03-S68] 檔名與大小只有負責人編輯時讀得到: in the basic
   browser,
 }) => {
   const task = await leaderWithMarks(page);
-  const viewing = answersOf(page);
+  const answers = await followAnswers(page.context(), GOLD);
   await walkSettings(page, task);
   await startEdit(page, "審核設定");
   await cardButton(page, "取消").click();
@@ -115,33 +115,41 @@ test("[05-03-S68] 檔名與大小只有負責人編輯時讀得到: in the basic
   await startEdit(page, "標記設定");
   await expect(page.getByRole("region", { name: "標記預覽" })).toContainText("第 1 則範例訊息");
   await cardButton(page, "取消").click();
-  const seen = await viewing.all();
+  const seen = await answers.read(
+    `/tasks/${task.id}`,
+    "/task-settings-detail",
+    "/task-settings-options",
+    "/task-label-preview",
+  );
   expectNoneOf(seen, [FILE, "byteSize", ...PROTECTED]);
 
   await editDataset(page, task);
   await expect(importedFile(page, FILE)).toHaveCount(1);
   await expect(importedFile(page, FILE)).toContainText(/\d+(\.\d)? (B|KB)/);
-  const editing = await viewing.all();
+  const editing = await answers.read("/task-dataset");
   expect(editing).toContain(FILE);
   expectNoneOf(editing, PROTECTED);
   await cardButton(page, "取消").click();
 
-  const reviewer = await otherPerson(browser, task, "reviewer");
-  const reviewed = answersOf(reviewer.page);
-  await walkSettings(reviewer.page, task);
-  expectNoneOf(await reviewed.all(), [FILE, "byteSize", ...PROTECTED]);
-  await reviewer.context.close();
-
-  for (const role of ["annotator", null] as const) {
-    const person = await otherPerson(browser, task, role);
-    const received = answersOf(person.page);
-    await person.page.goto(detailHref(task.id, "&tab=settings"));
-    await expect(person.page.getByRole("main")).toBeVisible();
-    await person.page.goto(LIST_PATH);
-    await expect(listHeading(person.page)).toBeVisible();
-    const text = (await received.all()) + (await person.page.locator("body").innerText());
-    expectNoneOf(text, [FILE, "byteSize", ...PROTECTED]);
-    await person.context.close();
+  for (const role of ["reviewer", "annotator", null] as const) {
+    const { context, page: other } = await otherPerson(browser, task, role);
+    const received = await followAnswers(context, GOLD);
+    if (role === "reviewer") {
+      await walkSettings(other, task);
+      await received.read("/task-settings-detail");
+    } else {
+      await other.goto(detailHref(task.id, "&tab=settings"));
+      await expect(other.getByRole("main")).toBeVisible();
+    }
+    await received.read(`/tasks/${task.id}`);
+    await other.goto(LIST_PATH);
+    await expect(listHeading(other)).toBeVisible();
+    const text = await received.read("/api/v1/tasks");
+    expectNoneOf(text + (await other.locator("body").innerText()), [
+      FILE,
+      "byteSize",
+      ...PROTECTED,
+    ]);
   }
 });
 
@@ -195,7 +203,7 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
 }) => {
   const said: string[] = [];
   page.on("console", (message) => said.push(message.text()));
-  const received = answersOf(page);
+  const received = await followAnswers(page.context(), GOLD);
   const marks = [FILE, ADDED, GOLD, PERSONAL, ...Object.values(COLUMNS)];
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("瀏覽器留存旅程"));
@@ -223,7 +231,11 @@ test("瀏覽器裡不留下答案、個資、切分與來源資訊: storage, add
   await saveDataset(page);
   await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
 
-  expect(await received.all()).not.toMatch(/"(digest|recordPath|preprocessingVersion|sourceRef)"/);
+  // The creation, the read for the edit and the change itself, each with its body.
+  const all = await received.read("/api/v1/tasks", "/task-settings-detail", "/task-dataset");
+  expect(all).toContain(`"datasetRecordCount":${String(records.length)}`);
+  expect(all).toContain(`"totalItemCount":${String(records.length + 5)}`);
+  expect(all).not.toMatch(/"(digest|recordPath|preprocessingVersion|sourceRef)"/);
   expectNoneOf(said.join("\n"), marks);
   for (const tab of ALL_TABS) {
     await selectTab(page, tab);
