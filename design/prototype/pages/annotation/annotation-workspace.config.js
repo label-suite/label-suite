@@ -1913,7 +1913,7 @@
   /* 專案負責人進不了標記清單，他的來處是任務詳情的最終例外池（規格 04-02 §入口麵包屑的第三層 第 8 條）。 */
   function buildExceptionPoolUrl(taskId) {
     return '../task-management/task-detail.html?task_id=' + encodeURIComponent(taskId)
-      + '&task_role=project_leader&tab=annotation-progress#final-exception-pool';
+      + '&task_role=project_leader&tab=annotation-progress' + window.LabelSuiteOwnAnnotation.demoQuery() + '#final-exception-pool';
   }
 
   function renderEntryBreadcrumb() {

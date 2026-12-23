@@ -1025,6 +1025,18 @@
     .leader-adjudication-answers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-sm); margin: 6px 0 8px; font-size: 13px; }
     .leader-adjudication-answers dt { color: var(--color-text-soft); }
     .leader-adjudication-answers dd { margin: 0; color: var(--color-ink); font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+    /* 自己還沒送出標記的那幾筆（規格 03-03 §標記結果 第 35～37 條、§負責人裁定 第 12 條、§最終例外池 第 12 條）：
+       藏起來的格子不著色，停用的按鈕旁邊寫原因。 */
+    .own-pending-text { font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); white-space: normal; }
+    .annotator-row > .own-pending-text { flex-shrink: 0; white-space: nowrap; }
+    .leader-adjudication-answers dd.own-pending-text { font-weight: 400; color: var(--color-ink-muted); }
+    .own-pending-action { display: flex; align-items: center; gap: var(--space-sm); }
+    .own-pending-action .mini-btn { flex-shrink: 0; }
+    td .own-pending-action .own-pending-text { min-width: 150px; }
+    .own-pending-note { margin: 0 0 var(--space-sm); font-size: 13px; line-height: 1.6; color: var(--color-info); }
+    .schema-toggle-card.is-fixed,
+    .schema-toggle-card.is-fixed .toggle-slider { cursor: not-allowed; }
+    .schema-toggle-card.is-fixed .toggle-switch { opacity: 0.45; }
     .leader-adjudication-choices { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
     .md-id-cell { font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
     .member-table .md-text-cell { font-size: 13px; min-width: 200px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2299,11 +2311,13 @@
      task-detail.data.js above (annotation-workspace.data.js's own header
      comment documents that load order). -->
 <script src="../annotation/annotation-workspace.data.js"></script>
+<script src="../annotation/own-annotation.js"></script>
 <script src="task-config.data.js"></script>
 <script src="task-config.yaml.js"></script>
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
+<script src="task-detail.labeling.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -2428,6 +2442,10 @@
       settingsCodeLabel: 'CODE',
       settingsSaveCodeBtnLabel: '套用',
       settingsCodeAppliedToast: '已套用至 Visual，請按儲存送出',
+      bypassAlwaysAllowed: '這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。',
+      bypassKeptOnTpl: '「{types}」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。',
+      bypassTypeSeparator: '、',
+      fieldNoteNoPrefillTpl: '有 {n} 筆沒有值，所以這一欄不會用來預填。',
       settingsSaveSuccess: '標記設定已更新',
       settingsSaving: '儲存中…',
       settingsSaveFailed: '儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。',
@@ -3057,6 +3075,7 @@
       arFilteredEmptyHint: '請調整上方的篩選條件。',
       arUndetermined: '無法判定',
       arNobodyAssigned: '這筆樣本的作業還沒有指派給任何人。',
+      ownPendingNote: '自己還沒送出的資料，要送出之後才看得到其他人的答案。',
       arBandAbove: '高於範圍',
       arBandBelow: '低於範圍',
       arBandWithin: '在範圍內',
@@ -3183,6 +3202,10 @@
       settingsCodeLabel: 'CODE',
       settingsSaveCodeBtnLabel: 'Apply',
       settingsCodeAppliedToast: 'Applied to Visual. Click Save to submit.',
+      bypassAlwaysAllowed: 'Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.',
+      bypassKeptOnTpl: '"Unable to determine (Bypass)" is always allowed for {types}, so the setting that turns it off was not applied.',
+      bypassTypeSeparator: ', ',
+      fieldNoteNoPrefillTpl: 'Records without a value: {n}. This column will not be used to prefill answers.',
       settingsSaveSuccess: 'Label settings updated',
       settingsSaving: 'Saving…',
       settingsSaveFailed: 'Save failed and no changes took effect. Your edits are still here; press Save again.',
@@ -3795,6 +3818,7 @@
       arFilteredEmptyHint: 'Adjust the filters above.',
       arUndetermined: 'Unable to determine',
       arNobodyAssigned: 'No one is assigned to this sample yet.',
+      ownPendingNote: "For items you have not submitted yet, other people's answers appear after you submit.",
       arBandAbove: 'Above the range',
       arBandBelow: 'Below the range',
       arBandWithin: 'Within the range',
@@ -5322,6 +5346,7 @@ function interpolate(template, payload) {
       TASK_DATA.list_title_field = profile.list_title_field ?? null;
       TASK_DATA.dialogue_fields = profile.dialogue_fields ?? null;
       TASK_DATA.prefill_fields = profile.prefill_fields ?? null;
+      applyDemoSettings(profile);
       /* issue singyichen/label-suite#1120 (FR-010f-3, maintainer ruling 2026-10-05): a profile's
          datasetTotal covers the whole dataset including trial-history
          samples that are not in datasetRecords (the official records stay
@@ -5696,6 +5721,26 @@ function interpolate(template, payload) {
       date: '2026-08-23',
       iaaComputationStatus: iaaCase.iaaComputationStatus || 'done'
     }];
+  }
+
+  /* 原型專用（#1304），不帶參數時什麼都不做：
+     `sim_bypass_off=1` 以前存下來的設定把每一種的「允許無法判定」關掉；`sim_prefill` 改第二筆的預填欄位，
+     `missing` 是沒有值、`empty` 是空的清單；`sim_no_arbiter=1` 沒有指定仲裁者，爭議由負責人裁定。 */
+  function applyDemoSettings(profile) {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('sim_bypass_off') === '1') {
+      TASK_DATA.outputs.forEach(function(output) { output.config = Object.assign({}, output.config, { allow_bypass: false }); });
+    }
+    if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = [];
+    var second = TASK_DATA.datasetRecords[1];
+    var prefill = params.get('sim_prefill');
+    if (!second || (prefill !== 'missing' && prefill !== 'empty')) return;
+    Object.keys(TASK_DATA.fieldRoleMap).filter(function(col) {
+      return TASK_DATA.fieldRoleMap[col] === 'output' || Object.values(TASK_DATA.prefill_fields || {}).indexOf(col) !== -1;
+    }).forEach(function(col) {
+      if (prefill === 'missing') delete second[col];
+      else if (Array.isArray(second[col])) second[col] = [];
+    });
   }
 
   function parseRole() {
@@ -11485,7 +11530,7 @@ function interpolate(template, payload) {
     var annotatorId = (getVisibleProgressMembers().filter(function(member) { return member.name === memberName && member.role === 'annotator'; })[0] || {}).annotatorId;
     var rows = [];
     if (!annotatorId) return rows;
-    getAnnotationResultsData().forEach(function(sample) {
+    getAnnotationResultsData().map(hideOthersAnswers).forEach(function(sample) {
       (sample.annotations || []).forEach(function(ann) {
         /* 只列已送出的，由新到舊；還沒送出的沒有審核狀態可寫（D7）。 */
         if (ann.annotator === annotatorId && ann.submittedAt) rows.push({ sample: sample, ann: ann });
@@ -11540,6 +11585,11 @@ function interpolate(template, payload) {
 
     emptyEl.classList.toggle('hidden', total > 0);
     document.getElementById('memberDetailTable').classList.toggle('hidden', total === 0);
+
+    /* §標記進度 第 28 條：說明寫在表格上方，這一頁有藏起來的列才出現。 */
+    var ownNote = document.getElementById('memberDetailOwnPending');
+    ownNote.textContent = t('ownPendingNote');
+    ownNote.classList.toggle('hidden', !pageRows.some(function(row) { return row.ann.isHidden; }));
 
     pageRows.forEach(function(row) {
       var sample = row.sample;
@@ -11756,7 +11806,8 @@ function interpolate(template, payload) {
       '&sample_id=' + encodeURIComponent(item.sampleId) +
       '&role=project_leader' +
       '&run_type=' + encodeURIComponent(item.runType) +
-      '&annotator_id=' + encodeURIComponent(item.annotatorId);
+      '&annotator_id=' + encodeURIComponent(item.annotatorId) +
+      window.LabelSuiteOwnAnnotation.demoQuery();
   }
 
   /* FR-018: 014's only new render surface for the final exception pool --
@@ -11814,7 +11865,8 @@ function interpolate(template, payload) {
       return;
     }
 
-    items.forEach(function(item) {
+    items.forEach(function(item, index) {
+      var ownPending = isOwnPending(item.sampleId, item.runType);
       var tr = document.createElement('tr');
       tr.setAttribute('data-testid', 'final-exception-pool-row');
 
@@ -11830,18 +11882,22 @@ function interpolate(template, payload) {
       tr.appendChild(td(item.reviewerIds.join(', ') || '-', 'fep-reviewer'));
       tr.appendChild(td(item.outputType, 'fep-output-type'));
       tr.appendChild(td(
-        (item.source === 'leader' ? t('leaderAdjudicationSourceLabel') : (item.arbiterId || '-')) + ' · ' + (item.reason || t('fepReasonFallback')),
+        (item.source === 'leader' ? t('leaderAdjudicationSourceLabel') : (item.arbiterId || '-')) + ' · ' + (ownPending ? ownLabel('hidden') : item.reason || t('fepReasonFallback')),
         'fep-arbiter'
       ));
       tr.appendChild(td(item.fellAt || '-', 'fep-fell-at'));
 
       var actionsTd = document.createElement('td');
-      var link = document.createElement('a');
-      link.className = 'mini-btn';
-      link.href = buildFinalExceptionPoolResolveUrl(item);
-      link.textContent = t('fepResolveLinkLabel');
-      link.setAttribute('data-testid', 'fep-resolve-link');
-      actionsTd.appendChild(link);
+      if (ownPending) {
+        actionsTd.appendChild(buildOwnPendingAction(t('fepResolveLinkLabel'), 'fepOwnPending' + index));
+      } else {
+        var link = document.createElement('a');
+        link.className = 'mini-btn';
+        link.href = buildFinalExceptionPoolResolveUrl(item);
+        link.textContent = t('fepResolveLinkLabel');
+        link.setAttribute('data-testid', 'fep-resolve-link');
+        actionsTd.appendChild(link);
+      }
       tr.appendChild(actionsTd);
 
       tbody.appendChild(tr);
@@ -11851,7 +11907,7 @@ function interpolate(template, payload) {
   /* §負責人裁定（#770 G6，維護者 2026-12-22）：每列列出兩邊答案，唯讀。
      getDisputeItems() 只讀已送出的審核（readReviewerSubmissions 濾掉草稿），
      負責審核的那一位和 submitLeaderAdjudication() 取的是同一個人。 */
-  function buildLeaderAdjudicationAnswers(wsData, item) {
+  function buildLeaderAdjudicationAnswers(wsData, item, ownPending) {
     var identity = { annotatorId: item.annotatorId };
     var dispute = wsData.getDisputeItems(item.taskId, item.runType, item.sampleId, identity, [item.outKey])
       .filter(function(candidate) { return candidate.key === item.key; })[0] || { reviewerValues: {} };
@@ -11873,8 +11929,8 @@ function interpolate(template, payload) {
     var list = document.createElement('dl');
     list.className = 'leader-adjudication-answers';
     [
-      ['leaderAdjudicationAnnotatorAnswer', toText(dispute.annotatorValue), 'annotator'],
-      ['leaderAdjudicationReviewerAnswer', bypassed
+      ['leaderAdjudicationAnnotatorAnswer', ownPending ? ownLabel('hidden') : toText(dispute.annotatorValue), 'annotator'],
+      ['leaderAdjudicationReviewerAnswer', ownPending ? ownLabel('hidden') : bypassed
         ? window.LabelSuiteSharedSidebar.BYPASS_WORDING[state.lang].answer
         : toText(reviewerValue), 'reviewer']
     ].forEach(function(entry) {
@@ -11883,6 +11939,7 @@ function interpolate(template, payload) {
       var value = document.createElement('dd');
       value.setAttribute('data-leader-adjudication-answer', entry[2]);
       value.textContent = entry[1];
+      if (ownPending) value.className = 'own-pending-text';
       list.appendChild(term);
       list.appendChild(value);
     });
@@ -11913,13 +11970,14 @@ function interpolate(template, payload) {
     /* Full-page re-renders (e.g. the post-skeleton one) must not wipe a
        half-filled row: rebuild only when the listed items or language change. */
     var signature = state.lang + '|' + items.map(function(item) {
-      return item.runType + '::' + item.sampleId + '::' + item.annotatorId + '::' + item.outKey + '::' + item.key;
+      return item.runType + '::' + item.sampleId + '::' + item.annotatorId + '::' + item.outKey + '::' + item.key + '::' + isOwnPending(item.sampleId, item.runType);
     }).join(',');
     if (list.getAttribute('data-signature') === signature) return;
     list.setAttribute('data-signature', signature);
     while (list.firstChild) list.removeChild(list.firstChild);
 
-    items.forEach(function(item) {
+    items.forEach(function(item, index) {
+      var ownPending = isOwnPending(item.sampleId, item.runType);
       var row = document.createElement('div');
       row.className = 'leader-adjudication-item';
       row.setAttribute('data-leader-adjudication-item', '');
@@ -11928,7 +11986,7 @@ function interpolate(template, payload) {
       var heading = document.createElement('div');
       heading.textContent = item.sampleId + ' · ' + item.annotatorId + ' · ' + item.outputType;
       row.appendChild(heading);
-      row.appendChild(buildLeaderAdjudicationAnswers(wsData, item));
+      row.appendChild(buildLeaderAdjudicationAnswers(wsData, item, ownPending));
 
       var choice = '';
       var buttons = [];
@@ -11950,6 +12008,7 @@ function interpolate(template, payload) {
           btn.setAttribute('data-choice', pair[0]);
           btn.setAttribute('aria-pressed', 'false');
           btn.textContent = t(pair[1]);
+          btn.disabled = ownPending;
           btn.addEventListener('click', function() {
             choice = pair[0];
             buttons.forEach(function(b) {
@@ -11971,7 +12030,13 @@ function interpolate(template, payload) {
       reason.setAttribute('aria-label', t('leaderAdjudicationReasonPlaceholder'));
       /* No input listener: syncConfirm() no longer reads the reason, so
          listening here would be a no-op. 第 8 條 keeps the field itself. */
+      reason.disabled = ownPending;
       row.appendChild(reason);
+      if (ownPending) {
+        row.appendChild(buildOwnPendingAction(t('leaderAdjudicationConfirm'), 'adjudicationOwnPending' + index));
+        list.appendChild(row);
+        return;
+      }
 
       confirm.type = 'button';
       confirm.className = 'mini-btn';
@@ -12454,13 +12519,90 @@ function interpolate(template, payload) {
     syncUrlToViewState();
   }
 
+  /* ── 自己還沒送出標記的那幾筆（規格 03-03 §標記結果 第 35～39 條、Q102）──────────
+     指派由示範參數 `sim_own_pending` 給（annotation/own-annotation.js），不帶參數時畫面不變。
+     示範資料裡，看的人在結果表用這個標記員帳號出現；他送出的紀錄存在他自己的帳號底下。 */
+  var OWN_ANNOTATOR_ID = 'iris_tsai';
+
+  function getViewerAccount() {
+    var data = window.LabelSuiteAnnotationWorkspaceData;
+    return state.taskRole === 'reviewer' ? data.DEFAULT_REVIEWER_ID : data.DEFAULT_PROJECT_LEADER_ID;
+  }
+
+  function isOwnPending(sampleId, runType) {
+    return window.LabelSuiteOwnAnnotation.isPending(TASK_DATA.taskId, runType, sampleId, getViewerAccount());
+  }
+
+  function ownLabel(key) { return window.LabelSuiteOwnAnnotation.labels(state.lang)[key]; }
+
+  function buildOwnPendingText(key) {
+    var text = document.createElement('span');
+    text.className = 'own-pending-text';
+    text.textContent = ownLabel(key);
+    return text;
+  }
+
+  function buildOwnPendingNote() {
+    var note = document.createElement('p');
+    note.className = 'own-pending-note';
+    note.setAttribute('data-testid', 'own-pending-note');
+    note.textContent = t('ownPendingNote');
+    return note;
+  }
+
+  /* 停用的按鈕用鍵盤仍然停得到，讀得到旁邊的原因。 */
+  function buildOwnPendingAction(label, reasonId) {
+    var wrap = document.createElement('div');
+    wrap.className = 'own-pending-action';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mini-btn';
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-describedby', reasonId);
+    button.textContent = label;
+    var reason = buildOwnPendingText('submitFirst');
+    reason.id = reasonId;
+    wrap.appendChild(button);
+    wrap.appendChild(reason);
+    return wrap;
+  }
+
+  /* 把他自己那一份放進樣本：還沒送出是草稿，送出之後和其他人的一樣。 */
+  function withOwnAssignment(sample) {
+    if (!window.LabelSuiteOwnAnnotation.isAssigned(sample.sampleId)) return sample;
+    var pending = isOwnPending(sample.sampleId, sample.stage === 'official' ? 'official_run' : 'dry_run');
+    /* T014～T016 的結果來自標記工作區，他送出的那一份已經在裡面。 */
+    if (sample.annotations.some(function(annotation) { return annotation.annotator === getViewerAccount(); })) return sample;
+    var others = sample.annotations.filter(function(annotation) { return annotation.annotator !== OWN_ANNOTATOR_ID; });
+    var answered = others.filter(function(annotation) { return annotation.value; })[0] || {};
+    var own = {
+      annotator: OWN_ANNOTATOR_ID, value: cloneData(answered.value || null), submittedAt: pending ? '' : '2026-05-02 17:40',
+      reviewStatus: pending ? null : 'pending', reviews: [], draft: pending, isOwnDraft: pending
+    };
+    return Object.assign({}, sample, { annotations: others.concat(own), ownPending: pending });
+  }
+
+  /* 畫面拿到的樣本：還沒送出的那幾筆拿掉其他人的答案、審核歷程與裁定。篩選、數字與匯出照用完整的那一份（第 39 條）。 */
+  function hideOthersAnswers(sample) {
+    if (!sample.ownPending) return sample;
+    return Object.assign({}, sample, {
+      annotations: sample.annotations.map(function(annotation) {
+        if (annotation.isOwnDraft) return annotation;
+        return {
+          annotator: annotation.annotator, submittedAt: annotation.submittedAt, reviewStatus: annotation.reviewStatus,
+          draft: annotation.draft, value: null, reviews: [], isHidden: Boolean(annotation.submittedAt)
+        };
+      })
+    });
+  }
+
   /* 結果表的樣本：TASK_RUNS 裡的同一批，正式標記在前、回合在後。未指派與已排除的
      作業不列；作業全部被排除的樣本整筆不列。 */
   function getAnnotationResultsData() {
     return TASK_RUNS.slice().sort(function(a, b) {
       return (a.stage === 'dry') - (b.stage === 'dry');
     }).reduce(function(all, run) {
-      return all.concat(run.samples.filter(function(sample) {
+      return all.concat(run.samples.map(withOwnAssignment).filter(function(sample) {
         return !sample.annotations.length || sample.annotations.some(function(annotation) { return !annotation.excluded; });
       }).map(function(sample) {
         var annotations = sample.annotations.filter(function(annotation) { return !annotation.excluded && !annotation.unassigned; });
@@ -12773,7 +12915,7 @@ function interpolate(template, payload) {
 
   /* An annotation that is not submitted has no result: it is not shown, counted
      or exported (§邊界情況「某樣本所有標記員都還沒提交」). */
-  function getSubmittedValue(annotation) { return annotation.submittedAt ? annotation.value : null; }
+  function getSubmittedValue(annotation) { return annotation.submittedAt || annotation.isOwnDraft ? annotation.value : null; }
 
   /* D15（#1258）：標記畫面允許交「無法判定」；它不是答案，也不是沒交。 */
   function isOutputUndetermined(output, value) {
@@ -12793,7 +12935,7 @@ function interpolate(template, payload) {
   }
 
   function getSampleAnswers(sample, output) {
-    return sample.annotations.map(function(annotation) {
+    return sample.annotations.filter(function(annotation) { return annotation.submittedAt; }).map(function(annotation) {
       return getOutputAnswer(output, getSubmittedValue(annotation), sample);
     }).filter(function(answer) { return answer !== undefined; });
   }
@@ -12834,6 +12976,10 @@ function interpolate(template, payload) {
      results table's child row and the member detail (#770 G5); `compact` is the
      latter, where labels are chips and scores are plain text (§標記進度 第 17 條). */
   function appendOutputResults(container, sample, annotation, compact) {
+    if (annotation.isHidden) {
+      container.appendChild(buildOwnPendingText('hidden'));
+      return;
+    }
     var outputs = TASK_DATA.outputs || [];
     var list = document.createElement('div');
     list.className = 'ar-output-results';
@@ -12875,7 +13021,8 @@ function interpolate(template, payload) {
         node = document.createElement('span');
         node.className = 'annotator-result-tag';
         node.textContent = text || '—';
-        if (handler.isScore && text) {
+        /* 自己的草稿不著色：顏色是拿全體的答案算的（第 37 條）。 */
+        if (handler.isScore && text && !annotation.isOwnDraft) {
           var colorClass = getScoreColorClass(output, answer, getSampleAnswers(sample, output));
           node.classList.add(colorClass);
           appendScoreBand(node, colorClass);
@@ -12909,7 +13056,8 @@ function interpolate(template, payload) {
   function renderArDistCell(td, sample) {
     var statsEl = document.createElement('span');
     statsEl.className = 'reviewer-stats';
-    statsEl.textContent = getArStatsText(sample);
+    if (sample.ownPending) statsEl = buildOwnPendingText('hidden');
+    else statsEl.textContent = getArStatsText(sample);
     td.className = 'reviewer-stats-cell';
     td.appendChild(statsEl);
   }
@@ -13178,7 +13326,8 @@ function interpolate(template, payload) {
     if (!tbody) return;
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
 
-    samples.forEach(function(sample) {
+    samples.forEach(function(fullSample) {
+      var sample = hideOthersAnswers(fullSample);
       var expanded = !!state.arExpandedRows[sample.sampleId];
       var text = getSampleText(sample);
       var statusBadge = getArStatusBadge(sample.status);
@@ -13209,7 +13358,7 @@ function interpolate(template, payload) {
         state.arExpandedRows[sample.sampleId] = !state.arExpandedRows[sample.sampleId];
         renderArResultTable(samples);
         /* The table is rebuilt: give the focus back to the same button. */
-        document.querySelectorAll('#arResultTableBody .ar-expand-btn')[samples.indexOf(sample)].focus();
+        document.querySelectorAll('#arResultTableBody .ar-expand-btn')[samples.indexOf(fullSample)].focus();
       });
       tdExpand.appendChild(expandBtn);
       tr.appendChild(tdExpand);
@@ -13271,6 +13420,7 @@ function interpolate(template, payload) {
         var detailInner = document.createElement('div');
         detailInner.className = 'annotator-detail-inner';
 
+        if (sample.ownPending) detailInner.appendChild(buildOwnPendingNote());
         if (!sample.annotations.length) {
           var nobody = document.createElement('p');
           nobody.className = 'annotator-row annotator-submitted-at';
