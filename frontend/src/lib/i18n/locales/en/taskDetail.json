@@ -572,7 +572,8 @@
     "statuses": {
       "active": "Active",
       "disabled": "Disabled",
-      "invited": "Invited"
+      "invited": "Invited",
+      "invitation_expired": "Invitation expired"
     },
     "list": {
       "title": "Current members",

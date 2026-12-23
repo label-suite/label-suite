@@ -572,7 +572,8 @@
     "statuses": {
       "active": "啟用",
       "disabled": "停用",
-      "invited": "邀請中"
+      "invited": "邀請中",
+      "invitation_expired": "邀請已過期"
     },
     "list": {
       "title": "目前成員清單",

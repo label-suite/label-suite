@@ -3056,8 +3056,11 @@ export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getT
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const createTaskInvitationAcceptance = (
@@ -3115,8 +3118,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const useCreateTaskInvitationAcceptance = <TError = ErrorType<ErrorResponse>,

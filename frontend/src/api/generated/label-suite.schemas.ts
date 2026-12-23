@@ -2869,13 +2869,17 @@ export interface TaskInvitationAcceptanceCreate {
 }
 
 /**
- * Whether the invitation was accepted; never which task.
+ * What came of an invitation's link; never which task, or why it no longer works.
  *
  * Attributes:
- *     accepted: The caller's current Email was invited and the task is open.
+ *     accepted: The link works and the caller's current Email was invited.
+ *     link_invalid: The link no longer works and the caller does not hold its role in its
+ *         task. Never true together with ``accepted``; when both are false there is nothing to
+ *         say, which does not tell "already in the task" from "someone else's link".
  */
 export interface TaskInvitationAcceptanceData {
   accepted: boolean;
+  linkInvalid: boolean;
 }
 
 export interface TaskInvitationAcceptanceDataResponse {
@@ -3061,6 +3065,7 @@ export const TaskMemberDataStatus = {
   active: 'active',
   disabled: 'disabled',
   invited: 'invited',
+  invitation_expired: 'invitation_expired',
 } as const;
 
 export type TaskMemberDataTaskRole = typeof TaskMemberDataTaskRole[keyof typeof TaskMemberDataTaskRole];
@@ -3096,9 +3101,10 @@ export interface TaskReviewLoadData {
  *     deleted_code: The deleted account's code; ``None`` otherwise.
  *     email: The account's or the invited Email; ``None`` for a deleted account.
  *     task_role: The task role.
- *     status: ``active``, ``disabled`` or ``invited``.
+ *     status: ``active`` or ``disabled``; ``invited`` or ``invitation_expired`` for an
+ *         invitation, judged when the platform reads it.
  *     review_load: A reviewer's load; ``None`` for every other row.
- *     joined_at: When the membership began, or when the invitation was sent (UTC).
+ *     joined_at: When the membership began, or when the invitation was first sent (UTC).
  *     last_activity_at: When the member last worked in the task; ``None`` before.
  *     last_active_leader: Whether this is the task's last active project leader.
  */

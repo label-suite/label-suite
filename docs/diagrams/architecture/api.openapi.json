@@ -6183,15 +6183,20 @@
       },
       "TaskInvitationAcceptanceData": {
         "additionalProperties": false,
-        "description": "Whether the invitation was accepted; never which task.\n\nAttributes:\n    accepted: The caller's current Email was invited and the task is open.",
+        "description": "What came of an invitation's link; never which task, or why it no longer works.\n\nAttributes:\n    accepted: The link works and the caller's current Email was invited.\n    link_invalid: The link no longer works and the caller does not hold its role in its\n        task. Never true together with ``accepted``; when both are false there is nothing to\n        say, which does not tell \"already in the task\" from \"someone else's link\".",
         "properties": {
           "accepted": {
             "title": "Accepted",
             "type": "boolean"
+          },
+          "linkInvalid": {
+            "title": "Linkinvalid",
+            "type": "boolean"
           }
         },
         "required": [
-          "accepted"
+          "accepted",
+          "linkInvalid"
         ],
         "title": "TaskInvitationAcceptanceData",
         "type": "object"
@@ -6682,7 +6687,7 @@
       },
       "TaskMemberData": {
         "additionalProperties": false,
-        "description": "One row of the member list: a membership or a pending invitation.\n\nAttributes:\n    kind: ``membership`` or ``invitation``.\n    id: The membership's or the invitation's ID.\n    name: The account's name now; ``None`` for an invitation or a deleted account.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    email: The account's or the invited Email; ``None`` for a deleted account.\n    task_role: The task role.\n    status: ``active``, ``disabled`` or ``invited``.\n    review_load: A reviewer's load; ``None`` for every other row.\n    joined_at: When the membership began, or when the invitation was sent (UTC).\n    last_activity_at: When the member last worked in the task; ``None`` before.\n    last_active_leader: Whether this is the task's last active project leader.",
+        "description": "One row of the member list: a membership or a pending invitation.\n\nAttributes:\n    kind: ``membership`` or ``invitation``.\n    id: The membership's or the invitation's ID.\n    name: The account's name now; ``None`` for an invitation or a deleted account.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    email: The account's or the invited Email; ``None`` for a deleted account.\n    task_role: The task role.\n    status: ``active`` or ``disabled``; ``invited`` or ``invitation_expired`` for an\n        invitation, judged when the platform reads it.\n    review_load: A reviewer's load; ``None`` for every other row.\n    joined_at: When the membership began, or when the invitation was first sent (UTC).\n    last_activity_at: When the member last worked in the task; ``None`` before.\n    last_active_leader: Whether this is the task's last active project leader.",
         "properties": {
           "deletedCode": {
             "anyOf": [
@@ -6765,7 +6770,8 @@
             "enum": [
               "active",
               "disabled",
-              "invited"
+              "invited",
+              "invitation_expired"
             ],
             "title": "Status",
             "type": "string"
@@ -12690,7 +12696,7 @@
     },
     "/api/v1/task-invitation-acceptances": {
       "post": {
-        "description": "Accept a task invitation with the code from the mail's link.\n\nIt is accepted only when the signed-in account's current Email is the invited one and\nthe task is still open; the account then joins the task with the invited role. Either\nway the answer is only whether it was accepted, never which task.",
+        "description": "Accept a task invitation with the code from the mail's link.\n\nIt is accepted only when the signed-in account's current Email is the invited one and\nthe link still works: last sent less than 7 days ago, not replaced by a newer one, not\ntaken back, and the task still open. The account then joins the task with the invited role.\n`linkInvalid` is true when the link no longer works and the account does not hold that role\nin the task. When both are false there is nothing to say. The answer never names the task or\nthe reason.",
         "operationId": "createTaskInvitationAcceptance",
         "requestBody": {
           "content": {
