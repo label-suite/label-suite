@@ -11,7 +11,15 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CASES, LIMITS, STATES, judge, report, triplesOf } from "../measure-annotation-reads.mjs";
+import {
+  CASES,
+  LIMITS,
+  NEXT_ITEM_LIMIT,
+  STATES,
+  judge,
+  report,
+  triplesOf,
+} from "../measure-annotation-reads.mjs";
 
 /** The amounts of data the loader knows, as Python writes them. */
 const AMOUNTS = readFileSync(
@@ -63,6 +71,28 @@ describe("judge", () => {
     assert.deepEqual(
       problems("lite", (measured) => (measured.tasks[1].seconds = 10.5)),
       ["tasks (worked), limit 100: 10.50 s, limit 10 s"],
+    );
+  });
+
+  test("finding the next item has a limit of its own, each of its three times", () => {
+    assert.equal(NEXT_ITEM_LIMIT, 1);
+    const names = CASES.submit("worked").map(({ name }) => name);
+    assert.equal(names.filter((name) => name.startsWith("next item")).length, 3);
+    for (const tier of ["lite", "production"])
+      assert.deepEqual(
+        problems(tier, (measured) => (measured.submit.at(-3).seconds = 1.01)),
+        ["submit (worked), next item, time 3: 1.01 s, limit 1 s"],
+      );
+    assert.deepEqual(
+      problems("production", (measured) => {
+        measured.submit.at(-2).seconds = 4;
+        measured.submit.at(-1).seconds = 5.5;
+      }),
+      ["submit (worked), locks held, time 3: 5.50 s, limit 5 s"],
+    );
+    assert.deepEqual(
+      problems("lite", (measured) => measured.submit.splice(0, 1)),
+      ["submit (worked), next item, time 1: not measured"],
     );
   });
 

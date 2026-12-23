@@ -2,7 +2,9 @@
 // measure-annotation-reads.mjs — measures the reads of the annotation list and of the annotation
 // workspace against design D6 of annotation-list-shell, which D9 of annotation-workspace-open takes
 // over: 5 s on PostgreSQL and 10 s on SQLite for any single answer. A question whose answers start
-// with 1 MiB of the dataset follows design D8 of annotation-answering.
+// with 1 MiB of the dataset follows design D8 of annotation-answering. The case "submit" measures
+// one write: finding the next item of 200,000 when only the last one is left may take 1 s
+// (annotation-submission D6).
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -18,7 +20,7 @@
 //
 // Exit codes: 0 every limit holds; 1 a limit is exceeded or a number is missing; 2 usage; 3 the
 // measuring itself failed.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { cpus, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -147,6 +149,22 @@ function readsOfAPrefill(largest = PREFILL, empty = { total: 0 }) {
 /** The same triples as a reference in the question and, declared as the source, as its prefill. */
 const SHOWN = { ...PREFILL, least: 7_000_000, shown: PREFILL.total };
 
+/** The most seconds finding the next item may take, on either tier (annotation-submission D6). */
+export const NEXT_ITEM_LIMIT = 1;
+const TIMES = 3;
+
+/**
+ * One submission, three times. It is not read through the public entry: a probe does it inside the
+ * back-end container, because only there can the search and the locks be told from the rest.
+ */
+function partsOfASubmission() {
+  return Array.from({ length: TIMES }, (_, index) => `time ${index + 1}`).flatMap((time) => [
+    { name: `next item, ${time}`, limit: NEXT_ITEM_LIMIT, probe: "next item" },
+    { name: `submission, ${time}`, probe: "submission" },
+    { name: `locks held, ${time}`, probe: "locks held" },
+  ]);
+}
+
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -163,6 +181,7 @@ export const CASES = {
   "prefill-small": () => readsOfAPrefill(),
   prefill: () => readsOfAPrefill(),
   "prefill-shown": () => readsOfAPrefill(SHOWN, { total: 0, shown: 0 }),
+  submit: () => partsOfASubmission(),
 };
 
 /**
@@ -175,11 +194,11 @@ export const CASES = {
  * @returns {string[]} one line per problem, naming the case and the read; empty when all is well
  */
 export function judge(tier, measured, cases = Object.keys(CASES)) {
-  const limit = LIMITS[tier];
   return cases.flatMap((name) =>
     STATES[tier].flatMap((state) =>
       CASES[name](state).flatMap((expected) => {
         const what = `${name} (${state}), ${expected.name}`;
+        const limit = expected.limit ?? LIMITS[tier];
         const read = (measured[name] ?? []).find(
           (one) => one.state === state && one.name === expected.name,
         );
@@ -294,13 +313,29 @@ async function measureCase(stack, name) {
   return reads;
 }
 
+const PROBE = join(ROOT, "backend/tests/support/submission_probe.py");
+
+/** Submits once inside the back-end container and returns the seconds of each part. */
+function submitOnce(stack) {
+  const output = stack.compose(
+    ["exec", "-T", "backend", "python", "-"],
+    readFileSync(PROBE, "utf8"),
+  );
+  return JSON.parse(output.trim().split("\n").at(-1));
+}
+
 /** Does every read of a case in one state and adds the results to `reads`. */
 async function readAll(stack, name, headers, tasks, reads, state) {
-  for (const { name: read, fresh, url } of CASES[name](state)) {
+  let parts;
+  for (const { name: read, fresh, url, probe } of CASES[name](state)) {
     if (fresh) restart(stack);
     const load1 = loadavg()[0];
     stack.resetMemory();
-    reads.push({ state, name: read, ...(await readOnce(stack, headers, url(tasks))) });
+    if (probe === "next item") parts = submitOnce(stack);
+    const found = probe
+      ? { status: 200, seconds: parts[probe] }
+      : await readOnce(stack, headers, url(tasks));
+    reads.push({ state, name: read, ...found });
     const memory = stack.memoryMb().toFixed(0);
     const { status, seconds, total, bytes } = reads.at(-1);
     const cells = [name, state, read, status, total ?? "-", bytes ?? "-", seconds.toFixed(2)];
