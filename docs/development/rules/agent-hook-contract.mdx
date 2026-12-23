@@ -126,7 +126,7 @@ updatedAt: '2026-11-28'
 | | |
 | :--- | :--- |
 | **目的** | 本機 hook 有**四條**被跳過的途徑——Git 的 `--no-verify`、Claude 的 `disableAllHooks`、Codex 的 `[features] hooks = false`，以及 Codex 的 hook 未被信任而 skipped——所以合併前的真正 gate 在 CI |
-| **事件** | `pull_request`（`.github/workflows/ci.yml`）。必要檢查是每次都跑的 `commit-messages`、`format`、`specs`、`semgrep`，以及沒有相關改動時會依路徑略過的 `docs-site`、`backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend`、`e2e`、`api-contract`、`coverage`、`scripts-tests`。在 ubuntu、macOS 與 Windows（Git Bash）三個平台跑檢查器回歸測試的 `hooks`，以及 Windows 的 `scripts-tests-windows`，都不列入必過。矩陣 job 被 job 層 `if:` 略過時，回報的是未展開的名稱，所以 `hooks (...)` 這類名稱不能設為必過；`backend-sqlite`、`backend-postgres` 與 `e2e` 因此各有一個同名的彙總 job |
+| **事件** | `pull_request`（`.github/workflows/ci.yml`）。必要檢查是每次都跑的 `commit-messages`、`format`、`specs`、`semgrep`，以及沒有相關改動時會依路徑略過的 `docs-site`、`backend-sqlite`、`backend-postgres`、`backend-redis`、`frontend`、`e2e`、`api-contract`、`coverage`、`scripts-tests`。跑檢查器回歸測試的 `hooks`（ubuntu 與 Windows 的 Git Bash 每次都跑，macOS 只在改到工具檔時加入，見下方「`hooks` 的 macOS」），以及 Windows 的 `scripts-tests-windows`，都不列入必過。矩陣 job 被 job 層 `if:` 略過時，回報的是未展開的名稱，所以 `hooks (...)` 這類名稱不能設為必過；`backend-sqlite`、`backend-postgres` 與 `e2e` 因此各有一個同名的彙總 job |
 | **適用路徑／角色** | 整個 PR。`commit-messages`、`format`、`specs`、`semgrep`、`dependency-audit`、`changes`、`scenario-coverage` 每次都跑；其餘 job 只在相關路徑有改動時跑，見下方「依路徑略過的 job」 |
 | **payload 欄位** | GitHub 事件的 `base.sha` 與 `head.sha`（`commit-messages` 與 `changes` 都在用） |
 | **共用檢查器** | 與 H3、H4、H5 **同一組**。CI 與本機共用邏輯是防漂移的唯一辦法 |
@@ -136,6 +136,8 @@ updatedAt: '2026-11-28'
 | **缺工具／無適用檔案** | CI 不得標 not applicable 來跳過已宣告啟用的必要檢查。branch protection 的啟用是**維護者的設定權限**，不是實作這份契約的人能改的——這兩件事要分清楚。依路徑略過 job 是設計好的例外：略過的依據是 `changes` job 算出的路徑，不是 job 自己標 not applicable |
 
 **依路徑略過的 job**：`changes` job 依 `scripts/ci-changed-paths.mjs` 的路徑表決定每個條件 job 跑不跑，路徑表以那支腳本為準。條件 job 一律寫 `needs: changes` 加 job 層的 `if:`，不用 workflow 層的 `paths`，因為以 `if:` 略過的 job 在必要檢查裡算通過。改到全域觸發路徑、base 算不出差異，或 `changes` job 本身失敗時，所有條件 job 都跑。後端各份、`backend-redis` 與彙總 job 的路徑涵蓋後端測試讀到的每個檔案，包括 `backend/` 以外的前端語系檔，所以只改前端的 PR 不跑後端測試；這時 `coverage` 只拿前端和基準比，後端沿用基準值，作法見 [testing-agent-rules T10](testing-agent-rules.mdx#t10-覆蓋率)。
+
+**`hooks` 的 macOS**：`hooks` 跑起來時固定有 ubuntu 與 Windows；macOS 只在 `changes` 的 `hooks_macos` 為 `true` 時加入，也就是改到 `scripts/`、`.claude/`、`.codex/`、`.agents/`、`.semgrep/`、`AGENTS.md` 或 `CLAUDE.md`，或碰到全域觸發路徑、base 算不出差異、`changes` 本身失敗時。回歸測試只測檢查器，檢查器只隨這些檔案變動，其他改動在 macOS 再跑一次驗不到新東西；GitHub 也常排不到 macOS 主機，維護者允許不等它就合併。
 
 **E2E 分份平行跑**：全端旅程拆成五份平行的 job，由名為 `e2e` 的彙總 job 決定過不過；五份都成功、只跑一次的檢查也成功、而且沒有測試被漏跑，`e2e` 才是綠的。
 
@@ -420,6 +422,7 @@ Codex 的 `command` 欄位是**字串，不是陣列**——官方文件的範�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | `hooks` 的 macOS 只在改到工具檔或 `changes` 失敗時加入，其餘改動跑 ubuntu 與 Windows（[§H7](#h7-ci重跑必要檢查)） | `hooks` 每次都在三個平台各跑一次 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-22 | `backend-sqlite` 與 `backend-postgres` 改為彙總 job，各判定三份平行的測試（[§H7](#h7-ci重跑必要檢查)） | 兩個資料庫輪各由單一 job 跑完 | [#1168](https://github.com/label-suite/label-suite/issues/1168) |
 | 2026-12-22 | `e2e` 列入 `main` 的必要檢查（[§H7](#h7-ci重跑必要檢查)） | 必要檢查沒有 `e2e` | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
 | 2026-12-22 | `e2e` 改為彙總 job：五份旅程與一個檢查 job 都成功、且實際跑到的測試與全部清單一致才通過（[§H7](#h7-ci重跑必要檢查)） | 單一個 `e2e` job 依序跑完全部 | [#1165](https://github.com/label-suite/label-suite/issues/1165) |
