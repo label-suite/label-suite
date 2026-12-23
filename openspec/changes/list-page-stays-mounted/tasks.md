@@ -71,7 +71,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：`UM/use-user-list-params.ts`、`UM/use-user-list-params.test.tsx`、`UM/user-management-view.tsx`、新檔 `UM/use-clear-focus.ts`、`UM/user-list-conditions.test.tsx`；`APP/list-pages-stay.test.tsx`。
 
-- [ ] 5.1 `use-user-list-params.ts` 換成 `useKeywordBox`（不傳上限）；`SEARCH_DELAY_MS` 仍從這裡轉出，`UM/user-list.test.tsx` 才不必改。篩選、換頁、每頁筆數、清除都呼叫 `noteWrite`；**頁碼修正走同一個換頁、會帶輸入框的字，也要呼叫**（D4）。測試 `use-user-list-params.test.tsx`：「停頓之後接著打不掉字」；「a page correction that carries the box's text keeps what is typed after it」 [@frontend-developer]
+- [x] 5.1 `use-user-list-params.ts` 換成 `useKeywordBox`（不傳上限）；`SEARCH_DELAY_MS` 仍從這裡轉出，`UM/user-list.test.tsx` 才不必改。篩選、換頁、每頁筆數、清除都呼叫 `noteWrite`；**頁碼修正走同一個換頁、會帶輸入框的字，也要呼叫**（D4）。測試 `use-user-list-params.test.tsx`：「停頓之後接著打不掉字」；「a page correction that carries the box's text keeps what is typed after it」 [@frontend-developer]
 - [ ] 5.2 `user-management-view.tsx`：條件一換就 `reset()` 並再讀；`use-clear-focus.ts` 在列回來後把焦點給表格框，期間焦點到別處就不搶。測試 `user-list-conditions.test.tsx`：「重查失敗後換條件」「清除篩選後的焦點」（含不搶焦點） [@frontend-developer]
 - [ ] 5.3 `list-pages-stay.test.tsx` 加使用者管理：打字、保留舊的列、鍵盤換到最後一頁，打法與斷言同 4.4 [@frontend-developer]
 
