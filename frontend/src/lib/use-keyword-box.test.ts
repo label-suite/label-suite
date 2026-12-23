@@ -335,72 +335,68 @@ describe("useKeywordBox with a word that is open but already what it says", () =
 });
 
 describe("useKeywordBox with a word open while something else would change the text", () => {
-  it.each([
-    ["apple", "apples"],
-    ["한", "한국"],
-    ["ㄊㄞ", "台"],
-  ])(
-    "leaves an open %s alone when the address changes from outside, and what follows wins",
-    (word, next) => {
-      const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
-      compose();
-      open(word, word);
-      arrive("other");
-      expect(box()).toMatchObject({ text: word, keyword: "other" });
-      pause(SEARCH_DELAY_MS * 3);
-      expect(apply).not.toHaveBeenCalled();
+  /** An open `word` after "old ", and the address changed to "other" under it. */
+  function changedUnder(word: string) {
+    const view = boxAt("old");
+    view.type("old ");
+    view.compose();
+    view.open(word, `old ${word}`);
+    view.arrive("other");
+    view.pause(SEARCH_DELAY_MS * 3);
+    expect(view.box()).toMatchObject({ text: `old ${word}`, keyword: "other" });
+    expect(view.apply).not.toHaveBeenCalled();
+    return view;
+  }
 
-      open(next, next);
-      settle(next);
-      expect(box().text).toBe(next);
+  describe.each([
+    ["the last change comes before the end", false],
+    ["the last change comes after the end", true],
+  ])("when %s", (_name, changeAfter) => {
+    it.each([
+      ["apple", "apple"],
+      ["apple", "apples"],
+      ["한", "한국"],
+      ["ㄊㄞ", "台"],
+    ])("keeps the text and applies it once when an open %s is chosen as %s", (word, chosen) => {
+      const { apply, box, type, settle, pause, arrive } = changedUnder(word);
+      const text = `old ${chosen}`;
+      if (!changeAfter) type(text);
+      settle(text);
+      if (changeAfter) type(text);
+      expect(box().text).toBe(text);
       pause();
-      expect(apply.mock.calls).toEqual([[next]]);
-    },
-  );
+      arrive(text);
+      pause();
+      expect(apply.mock.calls).toEqual([[text]]);
+      expect(box().text).toBe(text);
+    });
 
-  it.each(["apple", "한", "ㄊㄞ"])(
-    "shows what came from outside once an open %s is chosen as it was, or given up",
-    (word) => {
-      for (const left of [`old ${word}`, "old "]) {
-        const { apply, box, type, compose, open, settle, pause, arrive } = boxAt("old");
-        type("old ");
-        compose();
-        open(word, `old ${word}`);
-        arrive("other");
-        if (left === "old ") open("", left);
+    it.each(["apple", "한", "ㄊㄞ"])(
+      "keeps the rest of the text and applies it once when an open %s is given up",
+      (word) => {
+        const { apply, box, type, settle, pause, arrive } = changedUnder(word);
+        if (!changeAfter) type("old ");
+        settle("old ");
+        if (changeAfter) type("old ");
+        expect(box().text).toBe("old ");
         pause();
-        expect(box().text).toBe(left);
-        settle(left);
-        expect(box().text).toBe("other");
+        arrive("old");
         pause();
-        expect(apply).not.toHaveBeenCalled();
-      }
-    },
-  );
-
-  it("still shows it when only a filter was changed in between", () => {
-    const { box, compose, open, settle, note, arrive } = boxAt("");
-    compose();
-    open("apple", "apple");
-    arrive("other");
-    note();
-    settle("apple");
-    expect(box().text).toBe("other");
+        expect(apply.mock.calls).toEqual([["old"]]);
+        expect(box().text).toBe("old ");
+      },
+    );
   });
 
-  it("does not take its own write for a change from outside", () => {
+  it("leaves the text alone when the address changes to the very text that is open", () => {
     const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
     compose();
     open("apple", "apple");
-    arrive("other");
-    open("apples", "apples");
-    pause();
-    arrive("apples");
-    open("apple", "apple");
+    arrive("apple");
     settle("apple");
-    expect(box().text).toBe("apple");
     pause();
-    expect(apply.mock.calls).toEqual([["apples"], ["apple"]]);
+    expect(box().text).toBe("apple");
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it("does not cut an open English word at the limit, only the keyword and the chosen word", () => {
