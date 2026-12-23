@@ -11,9 +11,10 @@
 import type { Locator, Page, Route } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
-import { fulfillError } from "../shared/api-stubs.ts";
+import { fulfillError, gate } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
+import { activeIndex, tabTitles, tabs } from "../shared/task-list-page.ts";
 
 // route.fetch interceptors must finish before the page closes.
 test.afterEach(async ({ page }) => {
@@ -124,6 +125,80 @@ test("[01-04-S189] 失效連結面板的回個人設定被帶回儀表板", asyn
 
   await expect(page).toHaveURL(pathIs(LANDING_PATH));
   await expect(page.getByRole("alert").filter({ hasText: VIEW_NOTICE })).toBeVisible();
+});
+
+/** Expects the blocked screen in the 「個人設定」 tab, which stayed beside the dashboard's. */
+async function expectBlockedTab(page: Page): Promise<void> {
+  await expect(blockedScreen(page).getByRole("heading", { name: BLOCKED_TITLE })).toBeVisible();
+  await expect(page).toHaveURL(pathIs(PROFILE_PATH));
+  expect(await tabTitles(page)).toEqual(["儀表板", "個人設定"]);
+  expect(await activeIndex(page)).toBe(1);
+  await expect(page.getByText(VIEW_NOTICE)).toHaveCount(0);
+}
+
+test("重新整理後還原的頁籤算已開著 (workspace-tabs)", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member());
+  await openProfile(page);
+  await closeViewCell(page);
+
+  await page.reload();
+
+  await expectBlockedTab(page);
+});
+
+test("直接開網址撞到已開著的頁籤 (workspace-tabs)", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member());
+  await openProfile(page);
+  await tabs(page).nth(0).click();
+  await expect(page).toHaveURL(pathIs(LANDING_PATH));
+  await closeViewCell(page);
+
+  await page.goto(PROFILE_PATH);
+
+  await expectBlockedTab(page);
+});
+
+test("還沒讀完就切走再切回 (workspace-tabs): the tab is no longer just opened", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member());
+  const held = gate();
+  await page.route(PROFILE_API, async (route) => {
+    await held.opened;
+    await fulfillError(route, 403, "PERMISSION_DENIED");
+  });
+  const reading = page.waitForRequest(PROFILE_API);
+  await page.getByRole("link", { name: "前往個人設定" }).click();
+  await reading;
+  await tabs(page).nth(0).click();
+  await expect(page).toHaveURL(pathIs(LANDING_PATH));
+  held.open();
+
+  await tabs(page).nth(1).click();
+
+  await expectBlockedTab(page);
+});
+
+test("瀏覽器不讓記東西時每次到達都算新開 (workspace-tabs)", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "sessionStorage", {
+      get: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+  });
+  await signIn(page, member());
+  await closeViewCell(page);
+
+  await page.goto(PROFILE_PATH);
+
+  await expect(page).toHaveURL(pathIs(LANDING_PATH));
+  await expect(page.getByRole("alert").filter({ hasText: VIEW_NOTICE })).toHaveCount(1);
+  await expect.poll(() => tabTitles(page)).toEqual(["儀表板"]);
 });
 
 for (const [label, viewport] of [

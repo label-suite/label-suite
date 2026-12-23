@@ -17,15 +17,25 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.statuses import TaskStatus
 from tests.factories.tasks import add_task
+from tests.support.bound_dataset import bind_dataset
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, sign_in
+from tests.support.task_settings import create_task
 from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
 NAME = "客服對話意圖標記"
-DATA_FIELDS = {"id", "name", "status", "annotationStage", "currentRoundNo", "viewer"}
+DATA_FIELDS = {
+    "id",
+    "name",
+    "status",
+    "annotationStage",
+    "currentRoundNo",
+    "totalItemCount",
+    "viewer",
+}
 VIEWER_FIELDS = {"roles", "canEditSettings", "canManageMembers", "canManageLifecycle"}
 
 
@@ -54,6 +64,7 @@ async def test_a_project_leader_reads_a_draft(
 ) -> None:
     """Scenario: 專案負責人看得到六個分頁 (the response)."""
     task_id = await _task(account_db)
+    await bind_dataset(account_db, task_id, rows=1_198)
     leader = await sign_in(client, account_db, "a@example.com", Role(task_id, "project_leader"))
 
     response = await _read(leader, task_id, headers={"Accept-Language": "zh-TW"})
@@ -64,6 +75,7 @@ async def test_a_project_leader_reads_a_draft(
         "status": "draft",
         "annotationStage": None,
         "currentRoundNo": None,
+        "totalItemCount": 1_198,
         "viewer": {
             "roles": ["project_leader"],
             "canEditSettings": True,
@@ -76,6 +88,15 @@ async def test_a_project_leader_reads_a_draft(
     assert response.headers["Cache-Control"] == "private, no-store"
     assert response.headers["Content-Language"] == "en"
     assert "Accept-Language" not in response.headers.get("Vary", "")
+
+
+async def test_a_declared_count_is_not_the_total(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 沒有資料集時總筆數是空值."""
+    leader, task_id = await create_task(client, account_db, datasetRecordCount=100)
+
+    assert _data(await _read(leader, task_id))["totalItemCount"] is None
 
 
 async def test_a_reviewer_gets_the_same_fields_and_no_action(

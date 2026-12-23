@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import {
+  ACCESS_URL,
+  CATALOG_URL,
   TASKS_URL,
   catalogHandler,
   accessHandler,
@@ -189,6 +191,40 @@ describe("切回失權的任務列表頁籤", () => {
       .map((query) => JSON.stringify(query.queryKey));
     expect(cached).toHaveLength(1);
     expect(cached[0]).toContain('"status":"draft"');
+  });
+});
+
+describe("還沒讀完就切走再切回", () => {
+  it("stays on the blocked screen: a tab left before its first result is no longer just opened", async () => {
+    const user = userEvent.setup();
+    let answer: () => void = () => undefined;
+    const reading = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const heldThenDenied = async () => {
+      await reading;
+      return viewDenied();
+    };
+    server.use(
+      http.get(TASKS_URL, heldThenDenied),
+      http.get(CATALOG_URL, heldThenDenied),
+      http.get(ACCESS_URL, heldThenDenied),
+    );
+    openAt(DASHBOARD_PATH);
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    await user.click(screen.getByRole("link", { name: "任務管理" }));
+    await screen.findByRole("tab", { name: "任務列表", selected: true });
+    await user.click(screen.getByRole("tab", { name: "儀表板" }));
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    viewClosed();
+    answer();
+
+    await user.click(screen.getByRole("tab", { name: "任務列表" }));
+
+    await expectBlockedScreen();
+    expect(currentUrl()).toBe(LIST_PATH);
+    expect(tabNames()).toEqual(["儀表板", "任務列表"]);
+    expect(screen.queryByText("無權限檢視任務列表")).toBeNull();
   });
 });
 

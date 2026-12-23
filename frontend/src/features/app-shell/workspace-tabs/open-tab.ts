@@ -1,14 +1,15 @@
 /**
  * The open rule (workspace-tabs design D1–D4; spec 07-02 §開啟頁籤與去重,
  * §數量上限與淘汰): a location whose identity is already open switches to that
- * tab; otherwise a new tab goes to the right of the active one. At the cap,
+ * tab, which takes the address arrived at when the page is told apart by named
+ * params (workspace-tab-content design D3); otherwise a new tab goes to the right of the active one. At the cap,
  * the tab that became active longest ago and has no unsaved changes is
  * evicted onto the recently closed list, judged once at this moment; when
  * every tab has unsaved changes, the open is refused. A blocked mark does not
  * count here: only the unsaved flag protects a tab.
  */
 import type { WorkspaceTabDeclaration } from "./declaration";
-import { identityKey } from "./identity";
+import { identityKey, isSameParamsTab } from "./identity";
 import {
   TAB_CAP,
   displayFor,
@@ -140,19 +141,44 @@ export function insertTab(
   return { type: "opened", state: { ...room, tabs, activeId: tab.id }, tabId: tab.id };
 }
 
-/** Switches to `tab`, navigating to its URL when it differs from `arrivedAt`. */
+/**
+ * `tab` at the address arrived at; its name and unsaved flag stay. Other
+ * content of a page told apart by named params starts at the top, because
+ * the old scroll position belongs to the content that is gone.
+ */
+export function arriveAt(tab: WorkspaceTab, arrival: Arrival): WorkspaceTab {
+  const { url, declaration, params } = arrival;
+  const otherContent = tab.url !== url && isSameParamsTab(tab, declaration, url);
+  return {
+    ...tab,
+    url,
+    display: displayFor(declaration, url),
+    taskId: taskIdFor(declaration, params, url),
+    scrollY: otherContent ? 0 : tab.scrollY,
+  };
+}
+
+/**
+ * Switches to `tab`. A page told apart by named params shows the address
+ * arrived at; any other page keeps its own, navigated to when it differs.
+ */
 export function switchTo(
   state: WorkspaceTabsState,
   tab: WorkspaceTab,
-  arrivedAt: string | null,
+  arrival: Arrival,
   context: ModelContext,
 ): OpenOutcome {
-  return {
-    type: "switched",
-    state: withActive(state, tab.id, context.now),
-    tabId: tab.id,
-    navigateTo: tab.url === arrivedAt ? null : tab.url,
-  };
+  const active = withActive(state, tab.id, context.now);
+  if (!isSameParamsTab(tab, arrival.declaration, arrival.url)) {
+    return {
+      type: "switched",
+      state: active,
+      tabId: tab.id,
+      navigateTo: tab.url === arrival.url ? null : tab.url,
+    };
+  }
+  const tabs = active.tabs.map((each) => (each.id === tab.id ? arriveAt(each, arrival) : each));
+  return { type: "switched", state: { ...active, tabs }, tabId: tab.id, navigateTo: null };
 }
 
 /** Applies the open rule to `arrival`. */
@@ -164,6 +190,6 @@ export function openOrSwitch(
 ): OpenOutcome {
   const display = displayFor(arrival.declaration, arrival.url);
   const open = findSameTab(state, display, arrival.url);
-  if (open !== undefined) return switchTo(state, open, arrival.url, context);
+  if (open !== undefined) return switchTo(state, open, arrival, context);
   return insertTab(state, newTabFrom(arrival, context), context, options);
 }

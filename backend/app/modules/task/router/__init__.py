@@ -4,10 +4,11 @@ A package rather than one file so each file stays within the 400-line limit (B11
 task-list routes live in ``listing``, the New Task routes in ``creation``, the task
 detail in ``detail``, the task settings in ``settings`` and its guideline, sampling and
 review sections in ``settings_sections``, the overview in ``overview``, publishing in
-``publications``, member management in ``members`` and the two routes that take no task in
-``self_service``; ``common`` holds what they share. ``app.main`` imports only the single
-``router`` assembled here, the request models ``createTask``, publishing and
-the settings writes read from their bodies themselves (``OPENAPI_COMPONENT_MODELS``) and
+``publications``, closing a cycle and retrying its agreement in ``lifecycle``, member
+management in ``members`` and the two routes that take no task in ``self_service``;
+``common`` holds what they share. ``app.main`` imports only the single ``router`` assembled
+here, the request models ``createTask``, publishing, the lifecycle actions and the settings
+writes read from their bodies themselves (``OPENAPI_COMPONENT_MODELS``) and
 ``IDEMPOTENCY_KEY_HEADER``.
 
 The router only turns HTTP into service calls and wraps the result in the envelope.
@@ -21,7 +22,10 @@ from app.core.schemas import RequestModel
 from app.modules.task.router.common import IDEMPOTENCY_KEY_HEADER
 from app.modules.task.router.creation import EXPECTED_ACCOUNT_HEADER
 from app.modules.task.router.creation import router as creation_router
+from app.modules.task.router.dataset_lineage import router as dataset_lineage_router
 from app.modules.task.router.detail import router as detail_router
+from app.modules.task.router.lifecycle import REQUEST_MODELS as LIFECYCLE_REQUEST_MODELS
+from app.modules.task.router.lifecycle import router as lifecycle_router
 from app.modules.task.router.listing import router as listing_router
 from app.modules.task.router.members import REQUEST_MODELS as MEMBER_REQUEST_MODELS
 from app.modules.task.router.members import router as members_router
@@ -34,7 +38,14 @@ from app.modules.task.router.settings import REQUEST_MODELS as SETTINGS_REQUEST_
 from app.modules.task.router.settings import router as settings_router
 from app.modules.task.router.settings_sections import REQUEST_MODELS as SECTION_REQUEST_MODELS
 from app.modules.task.router.settings_sections import router as sections_router
-from app.modules.task.schemas import TaskCreateFields, TaskThreadFields
+from app.modules.task.schemas import (
+    TaskCreateDataset,
+    TaskCreateDatasetFileFields,
+    TaskCreateFields,
+    TaskDatasetClassification,
+    TaskDatasetReview,
+    TaskThreadFields,
+)
 
 __all__ = [
     "EXPECTED_ACCOUNT_HEADER",
@@ -48,7 +59,9 @@ router.include_router(listing_router)
 router.include_router(creation_router)
 router.include_router(detail_router)
 router.include_router(overview_router)
+router.include_router(dataset_lineage_router)
 router.include_router(publications_router)
+router.include_router(lifecycle_router)
 router.include_router(settings_router)
 router.include_router(sections_router)
 router.include_router(members_router)
@@ -57,9 +70,14 @@ router.include_router(self_service_router)
 OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     TaskCreateFields,
     TaskThreadFields,
+    TaskCreateDataset,
+    TaskCreateDatasetFileFields,
+    TaskDatasetClassification,
+    TaskDatasetReview,
     *SETTINGS_REQUEST_MODELS,
     *SECTION_REQUEST_MODELS,
     *PUBLICATION_REQUEST_MODELS,
+    *LIFECYCLE_REQUEST_MODELS,
     *MEMBER_REQUEST_MODELS,
     *SELF_REQUEST_MODELS,
 )

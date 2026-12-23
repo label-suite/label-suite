@@ -143,13 +143,19 @@ def test_the_list_title_must_be_a_column_that_is_not_an_output() -> None:
     assert _check(listTitle="label") == [(("payload", "listTitle"), "role_not_allowed")]
 
 
-def test_thread_fields_must_be_columns() -> None:
-    thread = {"column": "text", "text": "text", "speaker": None, "turnId": None, "replyTo": None}
+def test_only_the_thread_column_itself_must_be_a_column() -> None:
+    """The four sub-fields live inside each turn, so they are never first-level columns."""
+    thread = {
+        "column": "text",
+        "text": "utterance",
+        "speaker": "who",
+        "turnId": "turn_id",
+        "replyTo": "parent",
+    }
 
     assert _check(threadFields=thread) == []
-    assert _check(threadFields={**thread, "column": "missing", "replyTo": "gone"}) == [
+    assert _check(threadFields={**thread, "column": "missing"}) == [
         (("payload", "threadFields", "column"), "not_a_column"),
-        (("payload", "threadFields", "replyTo"), "not_a_column"),
     ]
 
 
@@ -359,9 +365,9 @@ def test_with_stored_columns_the_list_title_column_stays_a_used_non_output(role:
     assert "title" not in repr([p.path for p in problems])
 
 
-def test_with_stored_columns_the_input_count_and_thread_columns_are_checked() -> None:
-    stored = {"a", "b", "turns", "text"}
-    roles = {"a": "input", "b": "input", "turns": "evidence", "text": "unused"}
+def test_with_stored_columns_the_input_count_and_the_thread_column_are_checked() -> None:
+    stored = {"a", "b", "turns"}
+    roles = {"a": "input", "b": "input", "turns": "unused"}
 
     problems = check_columns(
         roles, "single_item", None, _thread(), RULES, (), stored_columns=stored
@@ -369,5 +375,5 @@ def test_with_stored_columns_the_input_count_and_thread_columns_are_checked() ->
 
     assert problems == [
         CreateProblem(("fieldRoles",), "input_count_mismatch"),
-        CreateProblem(("threadFields", "text"), "not_a_column"),
+        CreateProblem(("threadFields", "column"), "not_a_column"),
     ]

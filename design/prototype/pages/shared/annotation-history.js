@@ -157,118 +157,77 @@
     });
   }
 
-  /* FR-087 (position-bearing half): a span-aligned comparator, registered
-     per OUTPUT_TYPE_REGISTRY output-type key rather than per task. The
-     plain-value path compares one stringified answer per key, which for a
-     span type reads "unchanged" whenever an entity keeps its text and moves
-     its boundary -- the single most common review correction there is.
-
-     Alignment rule: an entity is the same entity when its start point AND
-     its label both match, so a changed `end` is a boundary change while a
-     changed label is a delete plus an add. Pairing on the label too is
-     deliberate: collapsing a relabel into a boundary change would hide the
-     error the reviewer actually corrected. */
-  var SPAN_EXTRACTORS = {
-    entity_recognition: function (snapshot) {
-      return (snapshot.previewEntities || []).map(function (entity) {
-        return { start: entity.start, end: entity.end, label: entity.type, text: entity.text };
-      });
-    },
-    /* issue singyichen/label-suite#581 change 2 (PR singyichen/label-suite#657) moved this output type off the token
-       grid: previewState.sequence_tagging now holds `spans[]` of half-open
-       character offsets, the same shape entity_recognition already used.
-       `text` is left for the caller to resolve (this module has no access
-       to the sample's source text), matching the entity_recognition entries
-       above only where a snapshot happens to carry it already. */
-    sequence_tagging: function (snapshot) {
-      var spans = ((snapshot.previewState || {}).sequence_tagging || {}).spans;
-      return (Array.isArray(spans) ? spans : []).map(function (span) {
-        return { start: span.start, end: span.end, label: span.label };
-      });
-    },
-    /* FR-098 §5 (issue singyichen/label-suite#590): exactly two entities per triple -- subject and
-       object -- never a third one for `rel`, which is a display field (the
-       relation type or trigger word), not an alignable span. `relationKey`
-       is embedded into each entity's label (not just the bare `role`) so
-       that two different relation types sharing the same subject/object
-       start do not collide into a single indexSpans() key; `relType` wins
-       over the `rel` display string when non-empty. `text` is denormalized
-       straight from the triple, matching entity_recognition's own pattern.
-       `subjStart`/`subjEnd`/`objStart`/`objEnd` are `null` for source shapes
-       that never carried position data (FR-098 §7's known gap) -- read with
-       `!= null`, never `||`, since 0 is a legitimate offset. */
-    relation_identification: function (snapshot) {
-      var triples = Array.isArray(snapshot.previewTriples) ? snapshot.previewTriples : [];
-      return triples.reduce(function (spans, triple) {
-        var relationKey = triple.relType ? triple.relType : triple.rel;
-        spans.push({
-          start: triple.subjStart != null ? triple.subjStart : null,
-          end: triple.subjEnd != null ? triple.subjEnd : null,
-          label: 'subj@' + relationKey,
-          text: triple.subj,
-        });
-        spans.push({
-          start: triple.objStart != null ? triple.objStart : null,
-          end: triple.objEnd != null ? triple.objEnd : null,
-          label: 'obj@' + relationKey,
-          text: triple.obj,
-        });
-        return spans;
-      }, []);
-    },
+  /* FR-087 (position-bearing half): the items of an output type that records
+     where a mark is. Whether two of them are the same item is not decided
+     here: compareOutputAnswer() and its itemMergeKey() settle it for the
+     differences, the disputes and this history alike (spec 04-02, difference
+     comparison, points 7 to 9). */
+  var ITEM_LISTS = {
+    entity_recognition: function (snapshot) { return snapshot.previewEntities; },
+    sequence_tagging: function (snapshot) { return ((snapshot.previewState || {}).sequence_tagging || {}).spans; },
+    relation_identification: function (snapshot) { return snapshot.previewTriples; },
   };
 
   function isPositionalOutput(outKey) {
-    return Object.prototype.hasOwnProperty.call(SPAN_EXTRACTORS, outKey);
+    return Object.prototype.hasOwnProperty.call(ITEM_LISTS, outKey);
   }
 
-  function indexSpans(snapshot, outKey) {
-    return SPAN_EXTRACTORS[outKey](snapshot || {}).reduce(function (byKey, span) {
-      byKey[span.start + '\u0000' + span.label] = span;
-      return byKey;
-    }, {});
-  }
-
-  /* FR-098 §6 (issue singyichen/label-suite#590): source shapes such as gold plain-string triples
-     never carry offsets, so their extracted spans all have a null start/end.
-     Comparing two such snapshots positionally would read as an empty diff
-     (every span shares the same "null" key) rather than the plain-value
-     diff they used to get -- worse than doing nothing, per this section's own
-     rationale. This predicate lets a caller (the per-snapshot-pair dispatch
-     that decides positional-vs-plain-value) check BOTH snapshots produced
-     at least one span with a real position before trusting diffPositional's
-     result; wiring that dispatch into the caller is out of this module's
-     scope. */
+  /* True when both snapshots record a place (offsets, segment or utterance)
+     for at least one item. Without any, the caller keeps the plain-value
+     before/after line instead of listing items (FR-098 §6). */
   function hasComparablePositions(outKey, before, after) {
     if (!isPositionalOutput(outKey)) return false;
-    function hasPositionalSpan(snapshot) {
-      return SPAN_EXTRACTORS[outKey](snapshot || {}).some(function (span) {
-        return span.start != null && span.end != null;
+    function hasPlace(snapshot) {
+      return (ITEM_LISTS[outKey](snapshot || {}) || []).some(function (item) {
+        return Object.keys(item).some(function (field) {
+          return /^(start|segment|utt_id|.*(Start|Segment|UttId))$/.test(field) && item[field] != null;
+        });
       });
     }
-    return hasPositionalSpan(before) && hasPositionalSpan(after);
+    return hasPlace(before) && hasPlace(after);
   }
 
-  /* Returns per-entity changes for a position-bearing output type, or null
-     when the type is not one. An empty array means genuinely no change --
-     the caller must not read that as "nothing to compare". */
+  /* The item with every end moved onto its start: an added and a removed item
+     that agree on this differ only in where they end. */
+  function withoutEnds(item) {
+    var out = Object.assign({}, item);
+    [['start', 'end'], ['subjStart', 'subjEnd'], ['relStart', 'relEnd'], ['objStart', 'objEnd']].forEach(function (pair) {
+      if (item[pair[0]] != null) out[pair[1]] = item[pair[0]];
+    });
+    return out;
+  }
+
+  /* Returns per-item changes for a position-bearing output type, or null when
+     the type is not one. An empty array means genuinely no change -- the
+     caller must not read that as "nothing to compare". An item that kept its
+     start and its label and only moved an end is one `boundary` change; a
+     changed label is a removal plus an addition, so that a relabel is never
+     hidden inside a boundary change. */
   function diffPositional(outKey, before, after) {
     if (!isPositionalOutput(outKey)) return null;
-    var was = indexSpans(before, outKey);
-    var now = indexSpans(after, outKey);
+    var data = global.LabelSuiteAnnotationWorkspaceData;
+    var removed = [];
     var changes = [];
-    Object.keys(now).forEach(function (key) {
-      var current = now[key];
-      var previous = was[key];
-      if (!previous) changes.push({ kind: 'added', span: current });
-      else if (previous.end !== current.end) changes.push({ kind: 'boundary', span: current, from: previous });
+    data.compareOutputAnswer(outKey, data.convertSubmissionAnswer(outKey, before || {}),
+      data.convertSubmissionAnswer(outKey, after || {})).diffs.forEach(function (diff) {
+      if (diff.annotator) removed.push(diff.annotator);
+      else changes.push({ kind: 'added', item: diff.reviewer });
     });
-    Object.keys(was).forEach(function (key) {
-      if (!now[key]) changes.push({ kind: 'removed', span: was[key] });
+    changes.forEach(function (change) {
+      var key = data.itemMergeKey(outKey, withoutEnds(change.item));
+      var previous = removed.filter(function (item) {
+        return data.itemMergeKey(outKey, withoutEnds(item)) === key;
+      })[0];
+      if (!previous) return;
+      removed.splice(removed.indexOf(previous), 1);
+      change.kind = 'boundary';
+      change.from = previous;
     });
-    return changes.sort(function (a, b) {
-      return a.span.start - b.span.start;
-    });
+    function startOf(change) {
+      return change.item.start != null ? change.item.start : change.item.subjStart || 0;
+    }
+    return changes.concat(removed.map(function (item) { return { kind: 'removed', item: item }; }))
+      .sort(function (a, b) { return startOf(a) - startOf(b); });
   }
 
   /* FR-088 duration formatting. Whole seconds under a minute, m:ss above

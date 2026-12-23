@@ -38,6 +38,11 @@ export function currentRounds(overview: TaskOverviewData): TaskTrialRoundData[] 
   return overview.rounds.filter((round) => round.cycleNo === overview.currentCycleNo);
 }
 
+/** The current cycle's latest round, or null before its first. */
+export function latestRound(overview: TaskOverviewData): TaskTrialRoundData | null {
+  return currentRounds(overview).find((round) => round.roundNo === overview.currentRoundNo) ?? null;
+}
+
 /** The items the current cycle's trials used and left, or null while either is unknown. */
 export interface PoolCounts {
   /** Every item of the dataset. */

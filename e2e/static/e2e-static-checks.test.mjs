@@ -4,7 +4,9 @@
 // The samples below build host names and ports from pieces on purpose: this
 // file is itself scanned by the "no host or port outside the config" check.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -472,24 +474,20 @@ describe("the IAA stand-in setting in the resolved config", () => {
   });
 });
 
-describe("the dataset stand-in setting in the resolved config", () => {
+describe("the dataset setting in the resolved config", () => {
   const backendEnv = (/** @type {ReturnType<typeof resolveConfig>} */ config) =>
     config.webServer?.find((server) => server.name === "backend")?.env;
 
-  it("e2e 自起的後端打開資料集替身: on, whatever the surrounding environment says", () => {
-    const unset = resolveConfig({}, ["E2E_TARGET", "DATASET_SOURCE_STAND_IN_ENABLED"]);
-    assert.equal(backendEnv(unset)?.DATASET_SOURCE_STAND_IN_ENABLED, "true");
-    const off = resolveConfig({ DATASET_SOURCE_STAND_IN_ENABLED: "false" }, ["E2E_TARGET"]);
-    assert.equal(backendEnv(off)?.DATASET_SOURCE_STAND_IN_ENABLED, "true");
+  it("設定檔沒有替身: the backend gets no dataset stand-in, whatever the surrounding environment says", () => {
+    const unset = resolveConfig({}, ["E2E_TARGET"]);
+    assert.ok(!JSON.stringify(backendEnv(unset)).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
+    const on = resolveConfig({ DATASET_SOURCE_STAND_IN_ENABLED: "true" }, ["E2E_TARGET"]);
+    assert.ok(!JSON.stringify(backendEnv(on)).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
   });
 
-  it("對準容器入口時不帶資料集替身的設定", () => {
-    const config = resolveConfig({
-      E2E_TARGET: "compose",
-      E2E_BASE_URL: "http://example.test",
-    });
-    assert.equal(config.webServer, undefined);
-    assert.ok(!JSON.stringify(config).includes("DATASET_SOURCE_STAND_IN_ENABLED"));
+  it("the config file does not name the dataset stand-in at all", () => {
+    const text = readFileSync(new URL("../playwright.config.ts", import.meta.url), "utf8");
+    assert.ok(!text.includes("DATASET_SOURCE_STAND_IN_ENABLED"));
   });
 });
 
@@ -613,5 +611,84 @@ describe("the one-time link commands of shared/account_db.py (reset-password des
     assert.doesNotMatch(body, /update\(/);
     assert.doesNotMatch(source, /update\(AccountPasswordToken/);
     assert.doesNotMatch(source, /\.expires_at\s*=/);
+  });
+});
+
+describe("the commands of shared/task_db.py write only this run's database (task-lifecycle)", () => {
+  const HELPER = path.join(E2E_ROOT, "shared", "task_db.py");
+  const REPO_ROOT = path.resolve(E2E_ROOT, "..");
+  const RUN_FILE = path.join(E2E_ROOT, "test-results", "static-check", "never-created.db");
+  const SOME_TASK = "00000000-0000-4000-8000-000000000000";
+  const REFUSED = /^task_db\.py writes only/m;
+
+  /**
+   * Runs one command with a Python that has none of the backend's packages, so an answer
+   * other than an import error shows that the check comes before any database code.
+   *
+   * @param {string[]} args
+   * @param {Record<string, string>} env
+   */
+  function run(args, env) {
+    const childEnv = { ...process.env, ...env };
+    for (const name of ["DATABASE_URL", "SQLITE_PATH"]) {
+      if (!(name in env)) delete childEnv[name];
+    }
+    return spawnSync("python3", ["-I", HELPER, ...args], { env: childEnv, encoding: "utf8" });
+  }
+
+  it("指到別的資料庫時拒絕: DATABASE_URL is set", () => {
+    const answer = run(["submit-work", "--task", SOME_TASK, "--count", "1"], {
+      DATABASE_URL: "postgresql://made-up@db.example.test/label_suite",
+      SQLITE_PATH: RUN_FILE,
+    });
+    assert.notEqual(answer.status, 0);
+    assert.match(answer.stderr, REFUSED);
+    assert.match(answer.stderr, /DATABASE_URL/);
+    assert.equal(existsSync(RUN_FILE), false);
+  });
+
+  it("指到別的資料庫時拒絕: the SQLite file is elsewhere, or none is named", () => {
+    const elsewhere = mkdtempSync(path.join(tmpdir(), "task-db-"));
+    try {
+      const file = path.join(elsewhere, "label_suite.db");
+      writeFileSync(file, "made-up content");
+      const outside = path.join(E2E_ROOT, "test-results", "..", "outside.db");
+      for (const env of [{ SQLITE_PATH: file }, { SQLITE_PATH: outside }, {}]) {
+        const answer = run(["exclude-work", "--task", SOME_TASK], env);
+        assert.notEqual(answer.status, 0);
+        assert.match(answer.stderr, REFUSED);
+      }
+      assert.equal(readFileSync(file, "utf8"), "made-up content");
+      assert.deepEqual(readdirSync(elsewhere), ["label_suite.db"]);
+      assert.equal(existsSync(outside), false);
+    } finally {
+      rmSync(elsewhere, { recursive: true });
+    }
+  });
+
+  it("lets a file under test-results/ through, so the refusals above are not vacuous", () => {
+    const answer = run(["exclude-work", "--task", SOME_TASK], { SQLITE_PATH: RUN_FILE });
+    assert.doesNotMatch(answer.stderr, REFUSED);
+  });
+
+  it("產品程式沒有準備資料的指令: neither backend/app nor the API description names one", () => {
+    const command = /task_db|finish[-_]round|submit[-_]work|exclude[-_]work/i;
+    const appRoot = path.join(REPO_ROOT, "backend", "app");
+    const sources = readdirSync(appRoot, { recursive: true, encoding: "utf8" }).filter((file) =>
+      file.endsWith(".py"),
+    );
+    assert.ok(sources.length > 0);
+    assert.deepEqual(
+      sources.filter((file) => command.test(readFileSync(path.join(appRoot, file), "utf8"))),
+      [],
+    );
+    const description = readFileSync(path.join(REPO_ROOT, "backend", "openapi.json"), "utf8");
+    assert.doesNotMatch(description, command);
+    const paths = Object.keys(JSON.parse(description).paths);
+    assert.ok(paths.length > 0);
+    assert.deepEqual(
+      paths.filter((each) => /\/(e2e|test|testing|fixtures?|stand-in)(\/|-|$)/.test(each)),
+      [],
+    );
   });
 });

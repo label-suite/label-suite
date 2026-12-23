@@ -177,7 +177,7 @@ async def test_the_nine_tables_reject_invalid_values(work_engine: AsyncEngine) -
     rejected only when the database raised and named the expected constraint or column, so
     a write that fails on another constraint does not pass for the one under test.
     """
-    chain = await write_chain(work_engine, "invalid-values@example.test")
+    chain = await write_chain(work_engine, "invalid-values@example.test", dataset=True)
     outcomes: dict[str, str] = {}
     for case, (write, expected) in REJECTED_WRITES.items():
         try:
@@ -194,7 +194,7 @@ async def test_the_nine_tables_reject_invalid_values(work_engine: AsyncEngine) -
 
 async def test_a_none_json_value_is_stored_as_sql_null(work_engine: AsyncEngine) -> None:
     """``None`` 存成 SQL 的 ``NULL``，不是 JSON 的 ``null`` 字面值."""
-    chain = await write_chain(work_engine, "json-null@example.test")
+    chain = await write_chain(work_engine, "json-null@example.test", dataset=True)
     async with work_engine.begin() as conn:
         await conn.execute(
             insert(AnnotationHistoryEvent),

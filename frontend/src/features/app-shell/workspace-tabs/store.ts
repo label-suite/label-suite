@@ -14,7 +14,7 @@
 import { useSyncExternalStore } from "react";
 
 import { parseWorkspaceTabs, serializeWorkspaceTabs } from "./serialization";
-import { setBlocked, setTaskName, setUnsaved, type TaskNameReport } from "./tab-flags";
+import { clearFresh, setBlocked, setTaskName, setUnsaved, type TaskNameReport } from "./tab-flags";
 import { emptyWorkspaceTabs, findTab, withoutTabs, type WorkspaceTabsState } from "./tab-model";
 
 /** The sessionStorage key of the stored copy. */
@@ -154,8 +154,8 @@ export function reportBlocked(blocked: boolean): void {
 /** The page's first final result arrived: the active tab no longer counts as freshly opened. */
 export function consumeFresh(id: string): void {
   const { state } = snapshot;
-  if (!state.freshIds.includes(id)) return;
-  commitWorkspaceTabs({ ...state, freshIds: state.freshIds.filter((each) => each !== id) });
+  const next = clearFresh(state, id);
+  if (next !== state) commitWorkspaceTabs(next);
 }
 
 /**
