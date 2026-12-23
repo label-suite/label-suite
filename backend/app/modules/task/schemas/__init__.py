@@ -17,6 +17,7 @@ from app.modules.task.schemas.annotation_list import (
     AnnotationTaskOptionData,
     AnnotationWorkStatsData,
 )
+from app.modules.task.schemas.annotation_workspace import ItemFieldFormat, ItemFieldRole
 from app.modules.task.schemas.creation_options import (
     BooleanField,
     ChoiceField,
@@ -177,6 +178,8 @@ __all__ = [
     "AnnotationTaskData",
     "AnnotationTaskOptionData",
     "AnnotationWorkStatsData",
+    "ItemFieldFormat",
+    "ItemFieldRole",
     "AgreementResult",
     "OutputAgreementStatus",
     "ProgressConditionKey",
