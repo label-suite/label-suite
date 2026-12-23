@@ -176,6 +176,20 @@ updatedAt: '2026-12-23'
 - 每一個檔案的每一種代碼最多列前 20 筆，整個回應最多 200 項。
 - `getTaskDatasetLineage` 回既有的 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
+### 標記作答的寫入（規劃中）
+
+本節是規劃，實作後併入 [§task](#task) 並依程式校正。會回它們的只有 `updateAnnotationDraft` 與 `updateAnnotationSubmission`。五個都什麼都沒寫入，不帶送來的內容、設定的名稱或識別碼；前端依碼顯示自己語言檔的文字。
+
+| 碼 | HTTP | 訊息鍵 | 產生的位置 |
+| :--- | :--- | :--- | :--- |
+| `ANNOTATION_INVALID` | `400` | `annotation.invalid` | `check_answer`：作答不符合設定或題目，或送出時還沒完成；`errors` 列出每一個位置與規則代碼 |
+| `ANNOTATION_VERSION_CONFLICT` | `409` | `annotation.version_conflict` | 鎖住名額之後，內容不同而修訂記號不是現在的 |
+| `ANNOTATION_ROUND_CLOSED` | `409` | `annotation.round_closed` | 那一次執行不再進行，或同一筆已屬於新的一輪 |
+| `ANNOTATION_ALREADY_SUBMITTED` | `409` | `annotation.already_submitted` | 只有存草稿：那一筆已經送出 |
+| `ANNOTATION_REQUEST_TOO_LARGE` | `413` | `annotation.request_too_large` | body 超過 5 MiB |
+
+兩個端點也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`（任務看不到與不是自己的那一筆相同，先於 `400`）、`VALIDATION_FAILED`。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
@@ -188,6 +202,7 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記作答的寫入（規劃，待實作後依程式校正）：新增五個碼；沒有重送鍵，同內容重送得到原本的 `200`；不是自己的那一筆是 `NOT_FOUND`，不說原因（[§標記作答的寫入（規劃中）](#標記作答的寫入規劃中)） | 標記作答沒有寫入的端點 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：兩個碼、HTTP 狀態、訊息鍵、兩種語言的訊息、規則代碼與會回它們的端點都和規劃相同，併入 task 表；`TASK_PUBLICATION_STATE_CHANGED` 多比對 `cycleNo`（[§task](#task)） | 2026-12-22 規劃列的「待實作後依程式校正」與另立的一節；已知限制「其餘狀態轉換的 `409`」 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 紀錄以外的鍵名不限個數與合計大小，單一個超過 1 MB 才回 `column_name_too_long`；`U+0000` 也查整份設定裡的鍵（[§帶資料集的建立](#帶資料集的建立)） | 合計超過 1 MB 回 `too_many_columns`；設定只查值，鍵在 PostgreSQL 寫入時是 `500` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 任務要存的文字含 `U+0000` 時回 `422 VALIDATION_FAILED` 的 `invalid_characters`，建立與設定分頁相同；單一檔案或來源檔合計超過上限時，收檔當下就停（[§帶資料集的建立](#帶資料集的建立)） | PostgreSQL 寫入時的 `500`；`payload.rowSource` 的 `400`；整份收完才檢查大小 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

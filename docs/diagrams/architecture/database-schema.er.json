@@ -2368,13 +2368,13 @@
      "name": "saved_at",
      "type": "timestamptz",
      "required": "required",
-     "note": "最近一次保存"
+     "note": "最近一次寫入，含送出（規劃）"
     },
     {
      "name": "submitted_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "正式提交時間；CHECK status='submitted' → submitted_at IS NOT NULL。來源：04-01 的「完成時間」讀它：還沒提交的沒有值"
+     "note": "第一次送出的時間，改過再送不變（規劃）；CHECK status='submitted' → submitted_at IS NOT NULL。來源：04-01 的「完成時間」讀它：還沒提交的沒有值"
     },
     {
      "name": "abandoned_at",

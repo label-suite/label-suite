@@ -4091,6 +4091,89 @@ sequenceDiagram
   S-->>Client: 200：題目；有預填的輸出類型
 ```
 
+### 04-02 儲存草稿與送出（規劃中）
+
+標記員存草稿、送出，並讀回自己的作答。本節是規劃，還沒有程式。
+
+- **兩個寫入、一個方法**：`updateAnnotationDraft` 與 `updateAnnotationSubmission` 都送整筆作答，由 `AnnotationWriteService.write` 擁有交易。送出不是收尾動作，不經過 `ClosingActionRunner`，也不呼叫完成檢查。
+- **先檢查、再上鎖**：作答對照凍結的設定與題目，全部錯誤一次回。通過之後才開寫入的交易：更新自己成員資格的最後活動（拿到列鎖）、鎖名額並確認仍是自己的、讀紀錄、寫紀錄、寫歷程。不鎖 `task`。任何一步不成立都 rollback，什麼都不留。
+- **重送比內容**：和存著的相同就回原本的結果，不寫。內容不同時，修訂記號要相符；記號包含名額、紀錄與版本。
+- **已送出的可以再送**：審核員送出審核之前，同一份紀錄更新、版本加一、多一筆歷程；第一次送出的時間不變。已送出的不能再存成草稿。
+- **能不能改只有一處回答**：`AnswerLockReader`，現在只看這一次執行還在不在進行。
+- **檢查不看輸出類型的名稱**：只看清單登錄的形狀、作答規則與實體來源。整合時實體的無法判定連帶關係，由平台自己補上。瀏覽器與平台跑同一份案例檔。
+- **耗時不擋作答**：起算時間必帶；耗時不合理時記成未知。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/annotation_writes.py` | 兩個 `PUT` |
+| Service | `service/annotation_writes.py`、`service/answer_lock.py`、`service/annotation_events.py` | 寫入的交易；為什麼不能改；全部送完之後的接點 |
+| 純函式 | `answer_check.py`、`answer_revision.py`、`work_timing.py` | 對照設定與題目的檢查；修訂記號；耗時合不合理 |
+| Repository | `repository/annotation_work.py`、`repository/annotator_share.py` | 鎖與寫入；下一筆還沒送出的 |
+
+```mermaid
+classDiagram
+  direction LR
+  class AnnotationWriteService {
+    <<service>>
+    +write(grant AccessGrant, run_type RunType, item_id str, body AnnotationWriteRequest, action WriteAction) WriteOutcome
+  }
+  class AnswerLockReader {
+    <<service>>
+    +reason(slot LockedSlot, running RunningRun | None) AnswerLock | None
+  }
+  class answer_check {
+    <<純函式>>
+    +check_answer(sent, rules AnswerRules, item AnsweringContent, *, draft bool) CheckedAnswer
+  }
+  class AnnotationWorkRepository {
+    <<repository>>
+    +touch_membership(task_id UUID, user_id UUID, role TaskRole, at datetime) UUID | None
+    +lock_slot(task_id UUID, run_id UUID, item_id UUID, membership_id UUID) LockedSlot | None
+    +write_record(slot LockedSlot, before AnnotationRecordRow | None, values RecordValues) AnnotationRecordRow
+  }
+  class AnnotatorShareRepository {
+    <<repository>>
+    +next_unsubmitted(share ShareKey, after_item UUID) UUID | None
+  }
+  class record_history {
+    <<service>>
+  }
+  AnnotationWriteService ..> answer_check
+  AnnotationWriteService --> AnswerLockReader
+  AnnotationWriteService --> AnnotationWorkRepository
+  AnnotationWriteService --> AnnotatorShareRepository
+  AnnotationWriteService --> record_history
+```
+
+#### 送出一筆作答
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant S as AnnotationWriteService
+  participant C as check_answer
+  participant Repo as AnnotationWorkRepository
+  participant H as record_history
+  participant DB
+  Client->>S: PUT …/annotation-submission（授權已通過）
+  S->>DB: 那一筆是自己的；凍結的設定與題目
+  S->>C: 整筆檢查
+  opt 沒完成或不合法
+    C-->>Client: 400：每一個錯的位置與代碼
+  end
+  S->>Repo: touch_membership、lock_slot、current_record
+  alt 內容和已送出的相同
+    S-->>Client: 200：原本的結果，不寫
+  else 執行已結束，或記號不符
+    S-->>Client: 409
+  else 成立
+    S->>Repo: write_record
+    S->>H: 已送出與整筆作答的快照
+    S->>DB: 下一筆還沒送出的；commit
+    S-->>Client: 200：下一筆的識別碼
+  end
+```
+
 ## dataset
 
 `dataset` 模組收下來源檔，把可公開與受保護的內容分開存放，定版後給任務綁定。**它沒有自己的端點**：匯入經 `task` 的 `createTask`，來源與版本資訊經 `task` 的 `getTaskDatasetLineage`。05-01、05-02 的分析之後加進同一個模組。
@@ -5286,6 +5369,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入共用一個交易，由自己的成員資格開始上鎖而不鎖任務；重送比內容，不存請求的識別；已送出的在審核員送出之前可以再送，同一份紀錄加一版；不加表、不加 `ignore_imports`（[§04-02 儲存草稿與送出（規劃中）](#04-02-儲存草稿與送出規劃中)） | 沒有功能寫入標記紀錄 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§04-02 作答的設定與預填（規劃中）](#04-02-作答的設定與預填規劃中)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：收尾動作的順序、五種數字的單一讀取與審核的接點都和規劃相同；原因與條件的檢查另成 `closure_checks.py`；還沒有人送出時概覽不把審核寫成做完；封存草稿先鎖住任務再封存；未實作的表數照字典重數（[§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)、[§03-01 任務列表](#03-01-任務列表)） | 2026-12-22 規劃列的「待實作後依程式校正」；封存以 `UPDATE` 裡的 `EXISTS` 判斷專案負責人 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
