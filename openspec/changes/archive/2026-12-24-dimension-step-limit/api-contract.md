@@ -22,7 +22,13 @@
 | PUT    | `/api/v1/tasks/{taskId}/task-basic-info`       | `updateTaskBasicInfo`    | `task`      | 既有，不變 | 回應的設定同上                                               |
 | GET    | `/api/v1/tasks/{taskId}/task-dataset`          | `getTaskDataset`         | `task`      | 既有，不變 | 每一欄多 `emptyListCount`                                    |
 
-間距的檢查沒有其他端點執行：`createTaskBasicInfoImpact` 與 `updateTaskBasicInfo` 只走 `check_basic_info`，不呼叫 `check_config`；沒有標記設定的試算端點。
+間距只在標記設定是這次請求送來或改變的內容時擋下。改基本資料（`createTaskBasicInfoImpact`、`updateTaskBasicInfo`）與換資料集（`createTaskDatasetImpact`、`updateTaskDataset`）只是把存著的標記設定帶過去：
+
+- 輸出類型和存著的相同時，內容和存著的完全相同的那幾種設定，本來就有的問題不擋，設定照原樣留著。規則之前建立、間距過大的草稿因此仍然可以改名稱、換檔案。
+- 輸出類型有改變時，整份設定都檢查，仍可能回 `400 TASK_SETTINGS_INVALID` 與 `step_exceeds_range`。
+- 這次請求自己改到的內容（欄位、項目名稱、換了內容的設定）照舊檢查。
+
+儲存標記設定照舊擋下。沒有標記設定的試算端點。
 
 ## 常駐文件異動
 
@@ -95,7 +101,7 @@
 - 錯誤：`400 TASK_SETTINGS_INVALID`，`errors` 多一種 `code`。範例 `field`：`config.outputs.0.config.dimensions.1.step`。已發布任務仍回 `409 TASK_NOT_DRAFT`，不重新檢查。其餘錯誤碼不變。
 - 欄位遮蔽：無。測試集答案隔離：無。
 
-`errors` 的一項示意：`{ "location": "body", "field": "config.outputs.0.config.dimensions.1.step", "code": "step_exceeds_range" }`；外層欄位、訊息與 `Content-Language` 照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 與既有錯誤相同。
+`errors` 的一項示意：`{ "location": "body", "field": "config.outputs.0.config.dimensions.1.step", "code": "step_exceeds_range" }`；外層欄位、訊息與 `Content-Language` 照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工) 與既有錯誤相同。
 
 ## 固定開啟的欄位
 

@@ -237,6 +237,15 @@ export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
 }
 
+/**
+ * Stores 「允許無法判定」 of `outputType` off in the current settings of task
+ * `taskId`, as a draft from before the platform kept it on (#1159): the API
+ * stores it on, whatever is sent.
+ */
+export function turnOffBypass(taskId: string, outputType: string): void {
+  runHelper(["turn-off-bypass", "--task", taskId, "--output-type", outputType]);
+}
+
 /** One stored change of a task's data isolation. */
 export interface IsolationRecord {
   /** Isolation before the change. */

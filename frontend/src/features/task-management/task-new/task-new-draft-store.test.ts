@@ -1101,7 +1101,7 @@ describe("the label settings' prefill, editor and item names (#761)", () => {
     setStep("labelConfig");
     editConfigText(getTaskNewDraft().configEditor.text.replace("name: negative", "name: 負向"));
 
-    expect(saveConfigText()).toBe(true);
+    expect(saveConfigText()).toEqual([]);
 
     expect(labelNames()).toEqual(["positive", "neutral", "負向"]);
     expect(getTaskNewDraft().configEditor).toMatchObject({ status: "synced", problem: null });
@@ -1112,7 +1112,7 @@ describe("the label settings' prefill, editor and item names (#761)", () => {
     const settings = getTaskNewDraft().outputSettings;
     editConfigText("input_type: item_pair\noutputs: []\n");
 
-    expect(saveConfigText()).toBe(false);
+    expect(saveConfigText()).toBeNull();
 
     expect(getTaskNewDraft().outputSettings).toBe(settings);
     expect(getTaskNewDraft().configEditor).toMatchObject({

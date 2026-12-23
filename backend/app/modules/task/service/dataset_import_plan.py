@@ -66,7 +66,7 @@ from app.modules.task.task_settings_rules import (
     SettingsSelection,
     StoredSettings,
     check_basic_info,
-    check_config,
+    check_composed_config,
     compose_config,
     input_columns_changed,
     updated_at_of,
@@ -401,7 +401,7 @@ class DatasetChangeChecker:
                 or input_columns_changed(stored.field_roles, fields.field_roles)
             ),
         )
-        problems = check_config(config, selection, self._rules)
+        problems = check_composed_config(config, selection, stored, self._rules)
         if problems:
             raise invalid_settings(problems)
         return config

@@ -8,6 +8,7 @@
  */
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
+import { completeColumns } from "./dataset/field-profile";
 import type { PrefillFileSummary } from "./dataset/prefill-scan";
 import { prefillLimits } from "./draft-jobs";
 import { configDraftOf } from "./draft-settings";
@@ -65,7 +66,12 @@ function finish(draft: TaskNewDraft, options: TaskCreationOptionsData): TaskNewD
     return summary === undefined ? [] : [summary];
   });
   const merged = mergePrefillSummaries(files, prefillLimits(options));
-  const plan = planPrefill(merged, configDraftOf(draft), taskConfigCatalog(options));
+  const plan = planPrefill(
+    merged,
+    configDraftOf(draft),
+    taskConfigCatalog(options),
+    completeColumns(draft.dataset.profile),
+  );
   const checked = checkPrefillPositions(
     merged.firstRecord,
     inputFieldCount(draft, options) ?? 1,

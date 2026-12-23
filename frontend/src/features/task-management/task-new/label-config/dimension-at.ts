@@ -12,7 +12,7 @@ import type { SettingsPath } from "./validate-label-config";
 export interface NamedDimension {
   /** Its name; "" when it has none. */
   name: string;
-  /** Its maximum less its minimum; "" when one of them is not a number. */
+  /** Its maximum less its minimum; "" when one of them is not a finite number. */
   range: string;
 }
 
@@ -22,13 +22,17 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 function read(values: Readonly<Record<string, unknown>>, keys: TaskDimensionKeys): NamedDimension {
   const name = values[keys.name];
   const min = values[keys.min];
   const max = values[keys.max];
   return {
     name: typeof name === "string" ? name : "",
-    range: typeof min === "number" && typeof max === "number" ? rangeText(min, max) : "",
+    range: isFiniteNumber(min) && isFiniteNumber(max) ? rangeText(min, max) : "",
   };
 }
 

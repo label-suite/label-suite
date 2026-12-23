@@ -91,7 +91,7 @@ function DimensionCard({
       role="group"
       aria-label={title}
       data-testid="regression-dimension-settings-card"
-      className="relative flex flex-col gap-(--space-sm) rounded-(--radius-md) border border-border bg-surface-subtle p-(--space-md)"
+      className="relative flex min-w-0 flex-col gap-(--space-sm) rounded-(--radius-md) border border-border bg-surface-subtle p-(--space-md)"
     >
       {onRemove === undefined ? null : (
         <Button
@@ -106,7 +106,7 @@ function DimensionCard({
           <X aria-hidden="true" />
         </Button>
       )}
-      <div className="flex flex-col gap-(--space-xs) pr-(--space-xl)">
+      <div className="flex min-w-0 flex-col gap-(--space-xs) pr-(--space-xl)">
         <Label htmlFor={`${id}-name`} className="text-(length:--text-label)">
           {t("labelConfig.dimension.name")}
         </Label>
@@ -124,7 +124,7 @@ function DimensionCard({
       </div>
       <div className="grid grid-cols-1 items-start gap-(--space-sm) md:grid-cols-3">
         {PARTS.map((part) => (
-          <div key={part} className="flex flex-col gap-(--space-xs)">
+          <div key={part} className="flex min-w-0 flex-col gap-(--space-xs)">
             <Label htmlFor={`${id}-${part}`} className="text-(length:--text-label)">
               {t(`labelConfig.dimension.${part}`)}
             </Label>
