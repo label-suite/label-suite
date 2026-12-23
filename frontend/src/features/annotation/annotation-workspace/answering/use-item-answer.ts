@@ -19,6 +19,8 @@ export interface OutputAnswer {
   value: AnswerValue;
   /** 「無法判定」 is ticked, so nothing else is answered. */
   bypassed: boolean;
+  /** The output type its entities come from is bypassed, so it is empty as well. */
+  withheld: boolean;
   /** The prefilled scores out of range, by dimension; they count until that one is scored. */
   refusedScores: readonly (number | null)[];
   /** What it started with; it never changes. */
@@ -31,22 +33,33 @@ export interface ItemAnswer {
   outputs: readonly OutputAnswer[];
   /** Puts a new value in the place of an output type's; does nothing to one that is bypassed. */
   change: (key: string, value: AnswerValue) => void;
-  /** Ticks 「無法判定」, which clears that one, or takes it back, which starts it over. */
-  bypass: (key: string, on: boolean) => void;
+  /**
+   * Ticks 「無法判定」, which clears that one, or takes it back, which starts it
+   * over. `follower` takes the entities of `key`: it is emptied and starts over
+   * with it, and its own tick stays what it is.
+   */
+  bypass: (key: string, on: boolean, follower?: string) => void;
 }
 
-function begun({ key, start }: OutputStart): OutputAnswer {
+/** The output type as it starts: with its prefill, or empty while either of the two is on. */
+function startedOver(
+  { key, start }: OutputStart,
+  { bypassed, withheld }: Pick<OutputAnswer, "bypassed" | "withheld">,
+): OutputAnswer {
   const { value, refusedScores } = start;
-  return { key, value, bypassed: false, refusedScores, start };
-}
-
-function cleared({ key, start }: OutputStart): OutputAnswer {
-  const { value, refusedScores } = start;
+  if (!bypassed && !withheld) return { key, value, refusedScores, bypassed, withheld, start };
   const empty =
     value.kind === "scores"
       ? { ...value, values: value.values.map(() => null) }
       : emptyValue(value.kind, { dimensions: [] });
-  return { key, value: empty, bypassed: true, refusedScores: refusedScores.map(() => null), start };
+  return {
+    key,
+    value: empty,
+    refusedScores: refusedScores.map(() => null),
+    bypassed,
+    withheld,
+    start,
+  };
 }
 
 /**
@@ -59,29 +72,27 @@ function cleared({ key, start }: OutputStart): OutputAnswer {
  * @param begin Gives every output type and what it starts with; called once.
  */
 export function useItemAnswer(begin: () => readonly OutputStart[]): ItemAnswer {
-  const [starts] = useState(begin);
-  const [outputs, setOutputs] = useState<readonly OutputAnswer[]>(() => starts.map(begun));
+  const [outputs, setOutputs] = useState<readonly OutputAnswer[]>(() =>
+    begin().map((start) => startedOver(start, { bypassed: false, withheld: false })),
+  );
 
   const change = useCallback((key: string, value: AnswerValue) => {
     setOutputs((now) =>
-      now.map((output) => (output.key === key && !output.bypassed ? { ...output, value } : output)),
+      now.map((output) =>
+        output.key === key && !output.bypassed && !output.withheld ? { ...output, value } : output,
+      ),
     );
   }, []);
-  const bypass = useCallback(
-    (key: string, on: boolean) => {
-      const start = starts.find((each) => each.key === key);
-      if (start === undefined) return;
-      setOutputs((now) =>
-        now.map((output) =>
-          output.key === key && output.bypassed !== on
-            ? on
-              ? cleared(start)
-              : begun(start)
-            : output,
-        ),
-      );
-    },
-    [starts],
-  );
+  const bypass = useCallback((key: string, on: boolean, follower?: string) => {
+    setOutputs((now) =>
+      now.map((output) => {
+        if (output.key === key && output.bypassed !== on)
+          return startedOver(output, { ...output, bypassed: on });
+        if (output.key === follower && output.withheld !== on)
+          return startedOver(output, { ...output, withheld: on });
+        return output;
+      }),
+    );
+  }, []);
   return { outputs, change, bypass };
 }

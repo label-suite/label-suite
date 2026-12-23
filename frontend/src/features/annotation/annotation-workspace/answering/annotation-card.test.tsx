@@ -350,20 +350,91 @@ describe("無法判定", () => {
     expect(within(card()).getByText(SENTENCE).closest("[inert]")).toBeNull();
   });
 
-  it("整合時兩個勾選: the entities' one clears both, the relations' one only the triples", async () => {
-    const { answer } = renderCard([ENTITY, RELATION]);
-    dragSelect(within(card()).getByTestId("sequence-source-text"), 0, 3);
-    await press("ORG");
-    await press(`關係識別：${tick}`);
+  describe("整合時兩個勾選", () => {
+    const at = (text: string, start: number, end: number) => ({
+      text,
+      position: { segment: null, start, end },
+    });
+    const both = {
+      prefills: [
+        {
+          outputType: ENTITY.key,
+          value: {
+            shape: "spans" as const,
+            value: [{ segment: null, start: 0, end: 3, label: "ORG" }],
+          },
+        },
+        {
+          outputType: RELATION.key,
+          value: {
+            shape: "triples" as const,
+            value: [
+              {
+                first: at("台積電", 0, 3),
+                relation: { text: "r", position: null },
+                second: at("魏哲家", 6, 9),
+                relationType: null,
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const entityTick = `實體辨識：${tick}`;
+    const relationTick = `關係識別：${tick}`;
 
-    expect(answer(RELATION.key).bypassed).toBe(true);
-    expect(answer(ENTITY.key).value).toMatchObject({ spans: [{ start: 0 }] });
-    expect(within(card()).getByTestId("sequence-source-text").closest("[inert]")).toBeNull();
+    /** The two answers, short enough to compare at a glance. */
+    function open() {
+      const { answer } = renderCard([ENTITY, RELATION], both);
+      return () => {
+        const [entities, relations] = [answer(ENTITY.key), answer(RELATION.key)];
+        return {
+          spans: entities.value.kind === "spans" ? entities.value.spans.length : null,
+          triples: relations.value.kind === "triples" ? relations.value.triples.length : null,
+          ticked: [entities.bypassed, relations.bypassed],
+        };
+      };
+    }
 
-    await press(`關係識別：${tick}`);
-    await press(`實體辨識：${tick}`);
-    expect(answer(ENTITY.key)).toMatchObject({ bypassed: true, value: { spans: [] } });
-    expect(within(card()).getByTestId("sequence-source-text").closest("[inert]")).not.toBeNull();
+    it("the entities' one empties both answers, and gives each back its own prefill", async () => {
+      const state = open();
+      // One triple less than the prefill, so starting over can be told from staying.
+      const row = screen.getByTestId("relation-triple-row");
+      await userEvent.click(within(row).getByRole("button", { name: "刪除" }));
+      expect(state()).toEqual({ spans: 1, triples: 0, ticked: [false, false] });
+      await press(entityTick);
+      await press(entityTick);
+      expect(state()).toEqual({ spans: 1, triples: 1, ticked: [false, false] });
+
+      await press(entityTick);
+
+      expect(state()).toEqual({ spans: 0, triples: 0, ticked: [true, false] });
+      expect(screen.queryAllByTestId("relation-triple-row")).toHaveLength(0);
+      expect(within(card()).getByTestId("sequence-source-text").closest("[inert]")).not.toBeNull();
+    });
+
+    it("the relations' one empties only the triples", async () => {
+      const state = open();
+      await press(relationTick);
+
+      expect(state()).toEqual({ spans: 1, triples: 0, ticked: [false, true] });
+      expect(within(card()).getByTestId("sequence-source-text").closest("[inert]")).toBeNull();
+      await press(relationTick);
+      expect(state()).toEqual({ spans: 1, triples: 1, ticked: [false, false] });
+    });
+
+    it("the relations' own tick stays what it is, and brings nothing back into an emptied block", async () => {
+      const state = open();
+      await press(relationTick);
+      await press(entityTick);
+      expect(state()).toEqual({ spans: 0, triples: 0, ticked: [true, true] });
+      await press(relationTick);
+      expect(state()).toEqual({ spans: 0, triples: 0, ticked: [true, false] });
+      await press(relationTick);
+      await press(entityTick);
+
+      expect(state()).toEqual({ spans: 1, triples: 0, ticked: [false, true] });
+    });
   });
 });
 
