@@ -6,6 +6,7 @@
 
 共同約定：
 
+- **開工前先併入 #773**：群組 5 用它的 `repository/slot_states.py`。
 - **先紅後綠**：每個 task 先寫失敗的測試，確認失敗的原因是行為還沒做，再實作到通過；測試與實作同一個 task 交付。只搬程式、不改行為的 task 以既有測試保持通過為準。
 - **路徑**相對於 repo 根目錄；沒寫全名的後端程式在 `backend/app/modules/task/`。後端指令在 `backend/` 執行。Python 用 `uv`，JavaScript 用 `pnpm`；不新增套件。
 - **測試**：integration 一律兩種資料庫都跑；測試名稱或 docstring 寫 spec 的 Scenario 名稱。**不得**在前綴標 `[04-02-S…]` 這類驗收 ID：那些列屬於後面的單。只在 SQLite 有意義的測試自己開一個 `tmp_path` 的 SQLite 檔，兩輪都執行，不得在 PostgreSQL 那一輪略過（CI 要求 0 skipped）；只在 PostgreSQL 有意義的可以在 SQLite 那一輪略過。檔案太長時照主題再拆，不放寬行數上限。
@@ -21,13 +22,13 @@
 
 ## 1. 資料庫：耗時的組合、索引與只能追加
 
-- [ ] 1.1 把 `backend/tests/integration/conftest.py` 給 `users` 用的清除抽成 `backend/tests/support/protected_tables.py` 的 `delete_protected(conn, model)`；`clear_accounts` 的 `users` 與 `AnnotationHistoryEvent`、`backend/tests/integration/task/conftest.py` 的 `_reset` 都改用它。先寫 `backend/tests/integration/test_protected_tables.py`：清 `users` 之後觸發器還在、清除中途失敗時資料與觸發器都回來——呼叫 `delete_protected` 是那個交易的第一個動作，前面沒有任何寫入，兩種資料庫都驗（先在還沒開交易就拿掉觸發器的寫法下看到 SQLite 失敗）、表沒有觸發器時也能清。驗證：兩種資料庫的 `pytest` 全部通過（D8；clarification R4；sd §測試怎麼清資料） [@dba]
-- [ ] 1.2 新增 revision（`backend/alembic/versions/<日期>_<revision>_protect_annotation_history.py`，先接 `e2c94b7d10a6`）並改 `models/history_events.py`：拿掉成對的 CHECK、加 `ix_annotation_history_event_account_session_id`、加兩種資料庫的觸發器；升版與降版照 sd §Migration，docstring 寫明 B5 的例外理由與降版會拒絕的情況。先寫失敗的測試：
+- [ ] 1.1 把 `backend/tests/integration/conftest.py` 的 `_triggers_lifted` 搬到 `backend/tests/support/protected_tables.py`、改名 `triggers_lifted`，原本的兩個使用處（`users`、資料集四張表）改用它；`_delete_tasks_and_datasets` 與 `backend/tests/integration/task/conftest.py` 的 `_reset` 清 `AnnotationHistoryEvent` 時包在它裡面。先寫 `backend/tests/integration/test_protected_tables.py`：清除之後觸發器還在；拿掉觸發器是交易裡的第一個動作、中途失敗時，資料與觸發器都回來，兩種資料庫都驗（先看到現在的寫法在 SQLite 失敗，再加上明白送出的 `BEGIN`）；表沒有觸發器時也能清。驗證：兩種資料庫的 `pytest` 全部通過（D8；clarification R4、M3；sd §測試怎麼清資料） [@dba]
+- [ ] 1.2 新增 revision（`backend/alembic/versions/<日期>_<revision>_protect_annotation_history.py`，接 `a7d3e5f1b208`）並改 `models/history_events.py`：拿掉成對的 CHECK、加 `ix_annotation_history_event_account_session_id`、加兩種資料庫的觸發器；升版與降版照 sd §Migration，docstring 寫明 B5 的例外理由與降版會拒絕的情況。先寫失敗的測試：
   - `backend/tests/integration/test_annotation_history_migration.py`：「有事件時升版只改這三件事」「起算時間與耗時的四種組合都存得下」「成對的事件可以降版再升版」「有未知耗時的事件時降版被拒絕」
   - `backend/tests/integration/test_annotation_history_migration_resume.py`（自己的 SQLite 檔）：「升版中斷後重跑」「降版中斷後重跑」，各三個中斷點
   - `backend/tests/integration/task/test_history_append_only.py`：「SQLite 拒絕修改與刪除」「PostgreSQL 拒絕修改、刪除與清空」
 
-  同一個 task 改會因此失敗的既有測試：`integration/task/conftest.py` 與 `integration/test_annotation_work_migration.py` 的 `work_engine`、`integration/test_trial_iaa_result_migration.py` 的 `iaa_engine`（降版前先清歷程）；寫死 head 的五個 `integration/test_*_migration.py`（清單在 sd §會因此失敗的既有測試）；`integration/task/test_task_schema.py` 說明裡的 revision；`unit/task/test_annotation_work_models.py`、`integration/task/test_annotation_work_schema.py` 的名稱清單；`unit/test_check_constraints_match_migrations.py` 的歷程表。驗證：兩種資料庫全部通過，`uv run alembic heads` 只有一個（D5、D8、D10；spec `database-migration`、`annotation-history`「歷程事件只能追加」） [@dba]
+  同一個 task 改會因此失敗的既有測試：`integration/task/conftest.py` 與 `integration/test_annotation_work_migration.py` 的 `work_engine`、`integration/test_trial_iaa_result_migration.py` 的 `iaa_engine`（降版前先清歷程）；`integration/test_annotation_exclusion_migration.py`（唯一寫死 head 的）與 `integration/test_task_creation_migration.py` 的 `chain`；`unit/task/test_annotation_work_models.py`、`integration/task/test_annotation_work_schema.py` 的名稱清單；`unit/test_check_constraints_match_migrations.py` 的歷程表。驗證：兩種資料庫全部通過，`uv run alembic heads` 只有一個（D5、D8、D10；spec `database-migration`、`annotation-history`「歷程事件只能追加」） [@dba]
 
 - [ ] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx` 與 `database-schema.er.json`：歷程表原有的已落地標記保留，另寫明這次 revision 落地了哪三件事，拿掉這三件事的「規劃」字樣；決策紀錄那一列同步。寫入者、讀取者的「規劃」留給 4.2、5.3。驗證：`pnpm check:er`、`pnpm check:specs` 通過 [@dba]
 - [ ] 1.4 跑「全套」，回報兩種資料庫的 pytest 摘要與 skipped 數 [@dba]
@@ -42,15 +43,15 @@
 ## 3. 型別與純規則（可與群組 2 同時）
 
 - [ ] 3.1 新增 `history_types.py`（`HistoryWrite`、`HistoryItem`、`WorkTiming`、`HistoryEntryError`、三層回傳型別、`HistoryActor`、`ShownTiming`、`UnitActivity` 兩層、`TotalTime`，照 ac §給後面的單）與 `round_reveal.py`。先寫失敗的 `backend/tests/unit/task/test_history_types.py`（事件列的型別沒有內容、耗時、來源識別與操作者序號的欄位；`WorkTiming` 沒有「不給起算時間」的選項）與 `test_round_reveal.py`（揭露的三個 Scenario）。驗證：兩檔通過、`mypy --strict` 通過（D2、D5） [@backend-developer]
-- [ ] 3.2 新增 `history_visibility.py`：`HistoryLevel`、`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`level_for`。先寫失敗的 `backend/tests/unit/task/test_history_visibility.py`：sd §級別 的每一列，system-analysis 的 A1–A7、R1–R4、J1–J5、L1–L3 逐格各有「拿得到」與「拿不到」；另一檔 `test_history_visibility_combinations.py` 跑「全部組合都不會因為少知道而看到更多」。驗證：兩檔通過（D1、D3；spec「缺少事實時給得最少」「說不出是哪一回合時當成還沒揭露」） [@backend-developer]
-- [ ] 3.3 新增 `history_activity.py`。先寫失敗的 `backend/tests/unit/task/test_history_activity.py`：最新一筆與同時間的先後、145 秒、同一個帳號兩個角色取最大、一筆未知整個未知、全部沒有是「沒有紀錄」、四種組合讀成三種狀態。驗證：同檔通過（D5） [@backend-developer]
+- [ ] 3.2 新增 `history_visibility.py`：`HistoryLevel`、`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`HistoryUse`、`level_for`；`use` 與 `own_work_settled` 都沒有預設值。先寫失敗的 `backend/tests/unit/task/test_history_visibility.py`：sd §級別 的每一列，system-analysis 的 A1–A7、R1–R4、J1–J5、L1–L3 與 sd 的 A8、O1–O3 逐格各有「拿得到」與「拿不到」；另一檔 `test_history_visibility_combinations.py` 跑「全部組合都不會因為少知道而看到更多」。驗證：兩檔通過（D1、D3；spec「缺少事實時給得最少」「說不出是哪一回合時當成還沒揭露」） [@backend-developer]
+- [ ] 3.3 新增 `history_activity.py`。先寫失敗的 `backend/tests/unit/task/test_history_activity.py`：最新一筆與同時間的先後、145 秒、同一個帳號兩個角色取最大、同一個單位兩筆已送出、一筆未知整個未知、全部沒有是「沒有紀錄」、四種組合讀成三種狀態。驗證：同檔通過（D5） [@backend-developer]
 - [ ] 3.4 跑「全套」，回報摘要 [@backend-developer]
 
 ## 4. 寫入
 
 - [ ] 4.1 新增 `repository/history.py` 寫入要用的部分（`lock_units`、`last_event_nos` 與新增）（讀名額時一併讀操作者成員身分的角色；有快照時自己讀那次執行凍結的設定，以 `dimension_names` 取維度名稱交給 `expected_dimensions`，呼叫端不傳；沒有快照時不多這一次查詢）和 `service/history_writer.py` 的 `record_history`，由 `service/__init__.py` 匯出；`HistoryRepository` 不從 `repository/__init__.py` 匯出。先寫失敗的測試：
   - `backend/tests/unit/task/test_history_write_checks.py`：spec「動作只有八種而且要符合任務角色」「答案有變就一定留快照」（含改過答案的無法裁決，D6）「快照只能是作答」「理由一定寫入且輸出類型照動作填」「每一次動作都記起算時間且耗時只在第一筆」的每一種拒絕，含例外收尾與已排除沒有輸出類型；「採用沒填理由的無法判定時成立」「逐項採用後什麼都不剩時成立」「標記員送出無法判定卻沒有理由時拒絕」與「標記員送出空的清單時拒絕」；快照的正確作答讀案例檔
-  - `backend/tests/integration/task/test_history_writer.py`：「一次送出的多筆事件一起成立或一起退回」「單位不屬於這個任務時拒絕」「成員身分和角色不符時拒絕」（原因是 `actor_role`）、R1 的兩例寫入後讀回相同、「評分的快照缺維度時拒絕」以真的凍結設定驗、有快照才多一次讀設定的查詢、耗時只在第一筆、來源放進動作對應的欄位、登入紀錄不確定時是空的、錯誤與日誌不含標記字串
+  - `backend/tests/integration/task/test_history_writer.py`：「一次送出的多筆事件一起成立或一起退回」「改過再送是第二筆已送出」「單位不屬於這個任務時拒絕」「成員身分和角色不符時拒絕」（原因是 `actor_role`）、R1 的兩例寫入後讀回相同、「評分的快照缺維度時拒絕」以真的凍結設定驗、有快照才多一次讀設定的查詢、耗時只在第一筆、來源放進動作對應的欄位、登入紀錄不確定時是空的、錯誤與日誌不含標記字串
   - `backend/tests/integration/task/test_history_writer_race.py`：「同時寫同一個單位時順序不重複」，PostgreSQL 用兩條真的連線
 
   驗證：三檔在兩種資料庫通過（D1、D5、D6、D7；clarification R1、R5、R7；sd §寫入） [@backend-developer]
@@ -59,14 +60,15 @@
 
 ## 5. 讀取
 
-- [ ] 5.1 在 `repository/memberships.py` 加 `active_membership_id`（`main` 已有 #1147 的就沿用），在 `repository/history.py` 加讀取的查詢，新增 `service/history_reader.py`（`HistoryReader`、`ReviewStandingSource`、`NoReviewStandings`、`REVIEW_STANDINGS`），由 `service/__init__.py` 匯出。先寫準備資料 `backend/tests/support/history.py`（事件、記號字串、測試用的審核事實，結束時必清歷程）與失敗的測試：
+- [ ] 5.1 有效資格沿用 `TaskMembershipRepository.active_id`，名額的狀態沿用 #773 的 `join_slot_state`、`slot_state`；在 `repository/history.py` 加讀取的查詢（同一句帶出檢視者帳號在同一筆的標記名額），新增 `service/history_reader.py`（`HistoryReader`、`ReviewStandingSource`、`NoReviewStandings`、`REVIEW_STANDINGS`），由 `service/__init__.py` 匯出。先寫準備資料 `backend/tests/support/history.py`（事件、記號字串、測試用的審核事實，結束時必清歷程）與失敗的測試：
   - `backend/tests/integration/task/test_history_reader_access.py`：有效資格、作用角色、別的回合、還沒送出的判斷、停用的操作者、刪除的帳號
   - `test_history_reader_annotator.py`、`test_history_reader_reviewer.py`、`test_history_reader_arbiter.py`、`test_history_reader_leader.py`（同一個目錄）：spec 逐格的「拿得到」與「不在輸出裡」；後者把結果序列化成 JSON，搜尋記號與欄位名稱
+  - `test_history_reader_own_work.py`（同一個目錄）：「自己還沒送出標記時看不到同一筆的歷程」的四個 Scenario，標記員與審核員是同一個帳號的兩列成員資格
   - `test_history_reader_output.py`：由新到舊、同一時間依單位、單位內後寫的在前、事件識別碼排序、不留痕跡、來源識別與序號（含同名的兩個人、同一個人用審核員與專案負責人兩個角色）、讀內容的那一句 SQL 的參數沒有看不到的事件、不傳審核事實時得到最少
 
   審核事實一律由建構子傳入，不替換模組裡的物件。驗證：全部在兩種資料庫通過（D2、D3；clarification R6、R9；sd §`timeline`、§權限檢查點） [@backend-developer]
 
-- [ ] 5.2 加 `HistoryReader.activity`。先寫失敗的 `backend/tests/integration/task/test_history_activity.py`（「看不到的事件不改變最後活動時間」「清單與歷程的結論相同」含不在這一頁的另一個單位、「一筆都看不到的單位沒有結果」「其他人的結果沒有累計」「超過一百個時拒絕」）與 `test_history_activity_volume.py`（20 與 100 個單位的查詢次數相同，兩種資料庫的查詢計畫都沒有掃描整張歷程表）。驗證：兩檔在兩種資料庫通過（D3；sd §`activity`） [@backend-developer]
+- [ ] 5.2 加 `HistoryReader.activity`。先寫失敗的 `backend/tests/integration/task/test_history_activity.py`（「看不到的事件不改變最後活動時間」「清單與歷程的結論相同」含不在這一頁的另一個單位、「標記員的清單只算自己的動作」的兩個 Scenario、「審核員的清單仍有動作與時間」、「一筆都看不到的單位沒有結果」「其他人的結果沒有累計」「超過一百個時拒絕」）與 `test_history_activity_volume.py`（20 與 100 個單位的查詢次數相同，兩種資料庫的查詢計畫都沒有掃描整張歷程表）。驗證：兩檔在兩種資料庫通過（D3；sd §`activity`） [@backend-developer]
 - [ ] 5.3 新增 `backend/tests/support/history_access_check.py` 與 `backend/tests/lint/test_history_access.py`：四條規則各先寫一段會失敗的樣本，再讓整個 `app/` 通過。依實作校正 `backend-modules.mdx` §標記歷程 的讀取部分、類別圖與字典的讀取權限，拿掉已落地的「規劃」字樣；「標記結果」用途維持寫成還沒有。驗證：四段樣本各自失敗在對的規則與行，`app/` 沒有違規（D3、D4；spec「歷程只有一個寫入入口與一個讀取出口」） [@backend-developer]
 - [ ] 5.4 跑「全套」，回報摘要 [@backend-developer]
 
@@ -84,5 +86,5 @@
 
 ## 7. 併入 main 與最後的核對
 
-- [ ] 7.1 併入 `origin/main`，把 1.2 的 `down_revision`（與檔頭的 `Revises`）設成當時唯一的 head，一起改寫死 head 與前一版的測試；清資料的名單補上新來的表，新來的觸發器也用 `delete_protected` 清；字典與 ER 的衝突兩邊的決策紀錄都保留；定義作答形狀的那一節與它的紀錄若兩邊都有，只留 `main` 的一份。`answer_values.py` 若兩邊都有，留先合併的那份，只補本單的案例。驗證：`uv run alembic heads` 只有一個；從空資料庫升到最新、降回 `main` 原本的 head、再升，在兩種資料庫通過；`pnpm check:er` 通過（design §合併順序） [@dba]
+- [ ] 7.1 併入 `origin/main`；有新的 revision 時，把 1.2 的 `down_revision`（與檔頭的 `Revises`）改成當時唯一的 head，一起改指名前一版的測試；清資料的名單補上新來的表，新來的觸發器也用 `triggers_lifted` 清；字典與 ER 的衝突兩邊的決策紀錄都保留；定義作答形狀的那一節與它的紀錄若兩邊都有，只留 `main` 的一份。`answer_values.py` 若兩邊都有，留先合併的那份，只補本單的案例。驗證：`uv run alembic heads` 只有一個；從空資料庫升到最新、降回 `main` 原本的 head、再升，在兩種資料庫通過；`pnpm check:er` 通過（design §合併順序） [@dba]
 - [ ] 7.2 併入之後重跑「全套」，並證明契約零差異：`git diff --exit-code origin/main -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出，重新產生之後 `git status --porcelain` 在這三處也沒有輸出；回報指令與 pytest 摘要（spec「本能力不新增端點也不改既有回應」） [@backend-developer]

@@ -1494,7 +1494,7 @@ import PluginView from '@/components/PluginView.astro';
 | | |
 | :--- | :--- |
 | **寫入者** | `task` 的 `record_history`（規劃），在產生事件的那個動作自己的交易裡寫；沒有別的寫入函式 |
-| **讀取權限** | 只經 `task` 的 `HistoryReader`（規劃），依檢視者**目前的作用角色**、他和這個審核單位的關係與回合狀態，逐筆決定給事件列、內容還是耗時，見[後端模組 §標記歷程](./backend-modules.mdx#標記歷程)。事件列只有角色、姓名、時間與動作；`output_key`、`result_snapshot`、`reason` 屬於內容。**別的標記員的事件不得進入標記員的輸出（連事件列都不行）**；**試標回合揭露之前（`task_trial_round.completed_at` 為空），標記員的歷程輸出只含他本人的事件**；標記員的輸出沒有 `started_at`、`lead_time_ms`。登入紀錄的每日清除只讀 `account_session_id` 有沒有被引用，不讀事件 |
+| **讀取權限** | 只經 `task` 的 `HistoryReader`（規劃），依檢視者**目前的作用角色**、他和這個審核單位的關係與回合狀態，逐筆決定給事件列、內容還是耗時，見[後端模組 §標記歷程](./backend-modules.mdx#標記歷程)。事件列只有角色、姓名、時間與動作；`output_key`、`result_snapshot`、`reason` 屬於內容。**別的標記員的事件不得進入標記員的輸出（連事件列都不行）**；**試標回合揭露之前（`task_trial_round.completed_at` 為空），標記員的歷程輸出只含他本人的事件**，清單的最後動作則一律只算他本人的；審核員、仲裁者與處置例外的專案負責人自己還沒送出同一筆的標記時，歷程是空的；標記員的輸出沒有 `started_at`、`lead_time_ms`。登入紀錄的每日清除只讀 `account_session_id` 有沒有被引用，不讀事件 |
 | **不可變** | **整列不可變，只能追加**。兩層資料庫都以觸發器擋（規劃）：拒絕每一種 `UPDATE` 與 `DELETE`、拒絕沿用既有 `id` 或既有 `(run_id, assignment_id, event_no)` 的取代式新增（SQLite 的 `INSERT OR REPLACE`），PostgreSQL 另拒絕 `TRUNCATE`。**之後以重建表的方式改這張表時，SQLite 的觸發器會消失，必須在同一個 revision 重建** |
 | **保留** | **永不刪除**（與 `audit_events` 的「紀錄一直保留、其中的個資自寫下起 13 個月後清除」是兩套政策，見 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)） |
 
