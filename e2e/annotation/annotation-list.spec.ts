@@ -80,7 +80,7 @@ test("[04-01-S02] 儀表板非快速區進來是清單: an address that names th
   await expect(listTable(person.page).getByRole("row")).toHaveCount(own.items.length + 1);
 });
 
-test("[04-01-S04] 清單上的快速繼續同行為: the link goes to the workspace on the item the backend names", async ({
+test("清單上的快速繼續同行為: the link goes to the workspace on the item the backend names", async ({
   browser,
   page,
 }) => {
@@ -203,7 +203,7 @@ test("[04-01-S19] 任務資訊卡的內容: the name, the summary, the tags, bot
   await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
 });
 
-test("[04-01-S51] 返回時保留捲動位置: leaving the tab and coming back to the same address restores the scroll", async ({
+test("返回時保留捲動位置: leaving the tab and coming back to the same address restores the scroll", async ({
   browser,
   page,
 }) => {

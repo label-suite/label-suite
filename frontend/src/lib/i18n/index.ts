@@ -9,9 +9,12 @@
  * `taskList` (the task list, with the status and stage words other pages
  * share; task-list design 決策 11), `taskNew` (New Task; task-new-basics
  * design 決策 9) and `taskDetail` (Task Detail; task-detail-overview design
- * D10) and `annotationList` (the annotation list; annotation-list-shell
- * ui-design §字面) are loaded at start-up and ship in the production bundle (sidebar-nav
- * D10); with the three development namespaces that makes thirteen.
+ * D10), `annotationList` (the annotation list; annotation-list-shell
+ * ui-design §字面) and `annotationWorkspace` (the annotation workspace;
+ * annotation-workspace-open ui-design §字面) are loaded at start-up and ship
+ * in the production bundle (sidebar-nav D10); with the three development
+ * namespaces that makes fourteen. The words the two annotation pages share
+ * are in `common`, under `annotation`.
  * Output type, category and input type names are not here: they come from the
  * backend's output type catalog and task creation options (Hard Rule 5). Development page
  * namespaces such as `systemHealth` and `devGallery` are added by their own
@@ -30,6 +33,7 @@ import { initReactI18next } from "react-i18next";
 
 import enAdmin from "./locales/en/admin.json";
 import enAnnotationList from "./locales/en/annotationList.json";
+import enAnnotationWorkspace from "./locales/en/annotationWorkspace.json";
 import enAppShell from "./locales/en/appShell.json";
 import enAuth from "./locales/en/auth.json";
 import enCommon from "./locales/en/common.json";
@@ -40,6 +44,7 @@ import enTaskList from "./locales/en/taskList.json";
 import enTaskNew from "./locales/en/taskNew.json";
 import zhTWAdmin from "./locales/zh-TW/admin.json";
 import zhTWAnnotationList from "./locales/zh-TW/annotationList.json";
+import zhTWAnnotationWorkspace from "./locales/zh-TW/annotationWorkspace.json";
 import zhTWAppShell from "./locales/zh-TW/appShell.json";
 import zhTWAuth from "./locales/zh-TW/auth.json";
 import zhTWCommon from "./locales/zh-TW/common.json";
@@ -85,8 +90,8 @@ function applyDocumentLanguage(language: AppLanguage): void {
 
 /**
  * Initialises the i18n instance with the `common`, `auth`, `appShell`,
- * `dashboard`, `profile`, `admin`, `taskList`, `taskNew`, `taskDetail` and `annotationList` namespaces, in the remembered
- * language, and sets `<html lang>` to match.
+ * `dashboard`, `profile`, `admin`, `taskList`, `taskNew`, `taskDetail`,
+ * `annotationList` and `annotationWorkspace` namespaces, in the remembered language, and sets `<html lang>` to match.
  */
 export function initI18n(): I18nInstance {
   const language = readStoredLanguage();
@@ -105,6 +110,7 @@ export function initI18n(): I18nInstance {
       "taskNew",
       "taskDetail",
       "annotationList",
+      "annotationWorkspace",
     ],
     defaultNS: "common",
     resources: {
@@ -119,6 +125,7 @@ export function initI18n(): I18nInstance {
         taskNew: zhTWTaskNew,
         taskDetail: zhTWTaskDetail,
         annotationList: zhTWAnnotationList,
+        annotationWorkspace: zhTWAnnotationWorkspace,
       },
       en: {
         common: enCommon,
@@ -131,6 +138,7 @@ export function initI18n(): I18nInstance {
         taskNew: enTaskNew,
         taskDetail: enTaskDetail,
         annotationList: enAnnotationList,
+        annotationWorkspace: enAnnotationWorkspace,
       },
     },
     initAsync: false,

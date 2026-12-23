@@ -24,6 +24,7 @@ export interface AnnotationLoadErrorProps {
  */
 export function AnnotationLoadError({ onRetry, retrying, focusTarget }: AnnotationLoadErrorProps) {
   const { t } = useTranslation("annotationList");
+  const { t: tCommon } = useTranslation("common");
   const focus = useRetryFocus(focusTarget, retrying);
 
   return (
@@ -45,7 +46,7 @@ export function AnnotationLoadError({ onRetry, retrying, focusTarget }: Annotati
             }}
           >
             {retrying ? null : <RefreshCw aria-hidden="true" />}
-            {t("loadError.retry")}
+            {tCommon("annotation.retry")}
           </Button>
         }
       />

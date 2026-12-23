@@ -4,17 +4,19 @@
  * picker is shown, and folded into what the picker draws. An answer with no
  * rows past a first page sends the person back to the first page (S208).
  */
-import { keepPreviousData } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   getListAnnotationTasksQueryKey,
+  listAnnotationTasks,
   useListAnnotationTasks,
 } from "@/api/generated/label-suite";
 import type { AnnotationTaskOptionData } from "@/api/generated/label-suite.schemas";
 import { toApiRange } from "@/lib/use-page-params";
 
+import { guardedRead } from "../guarded-read";
 import type { AnnotationListParams } from "./use-annotation-list-params";
 
 /** What the picker draws. */
@@ -41,11 +43,14 @@ export type TaskPickerArea =
  * @param enabled True while the picker is what the address asks for.
  */
 export function useTaskPicker(params: AnnotationListParams, enabled: boolean): TaskPickerArea {
+  const client = useQueryClient();
   const { i18n } = useTranslation("annotationList");
   const range = toApiRange(params.page.params);
   const query = useListAnnotationTasks(range, {
     query: {
       queryKey: [...getListAnnotationTasksQueryKey(range), { language: i18n.language }],
+      queryFn: ({ signal }) =>
+        guardedRead(client, signal, (guarded) => listAnnotationTasks(range, undefined, guarded)),
       enabled: enabled && params.ready,
       placeholderData: keepPreviousData,
       // Read again whenever the picker is shown (a role may have been added meanwhile).

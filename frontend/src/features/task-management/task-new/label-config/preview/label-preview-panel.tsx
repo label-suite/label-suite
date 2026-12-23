@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { EvidenceBlock } from "@/components/sample-content/evidence-block";
 import { Separator } from "@/components/ui/separator";
 
 import type { PreviewPrefill } from "../draft-preview";
@@ -8,10 +9,10 @@ import { orderPreviews } from "../preview-order";
 import { evidenceBlocks, type PreviewRecord } from "../preview-text";
 import type { ChosenOutputType } from "../step-two-state";
 import { EntityRelationPreview } from "./entity-relation-preview";
-import { EvidenceBlock } from "./evidence-block";
 import { GenericInputBlock } from "./generic-input-block";
 import { OutputPreview } from "./output-preview";
 import { NO_PREFILL, type OutputPreviewProps, type TypePrefill } from "./output-preview-props";
+import { PreviewContentView } from "./preview-content";
 
 /** One type's share of the prefill. */
 function typePrefill(prefill: PreviewPrefill | undefined, key: string): TypePrefill {
@@ -113,6 +114,7 @@ export function LabelPreviewPanel({
   note,
   entityNotice,
 }: LabelPreviewPanelProps) {
+  const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
     ? evidenceBlocks(record)
     : [];
@@ -127,7 +129,17 @@ export function LabelPreviewPanel({
     <section aria-labelledby="label-preview-title" className="flex min-w-0 flex-col gap-1.5">
       <PreviewHeading note={note} />
       <div className="flex min-h-55 flex-col gap-2.5 rounded-(--radius-md) border border-border bg-surface-subtle px-(--space-md) py-3">
-        {evidence.length > 0 ? <EvidenceBlock blocks={evidence} /> : null}
+        {evidence.length > 0 ? (
+          <EvidenceBlock
+            title={t("labelConfig.preview.evidence")}
+            headingLevel={4}
+            testId="generation-evidence-preview"
+            blocks={evidence.map(({ column, content }) => ({
+              name: column ?? "",
+              content: <PreviewContentView content={content} sample="" />,
+            }))}
+          />
+        ) : null}
         {generic ? (
           <>
             <GenericInputBlock

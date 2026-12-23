@@ -34,6 +34,7 @@ import {
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
+import { ANNOTATION_WORKSPACE_PATH } from "@/lib/annotation-address";
 import {
   ANNOTATION_LIST_PATH,
   PROFILE_HREF,
@@ -43,6 +44,7 @@ import {
   USER_MANAGEMENT_HREF,
 } from "@/lib/route-paths";
 import { AnnotationListPage } from "@/pages/annotation-annotation-list";
+import { AnnotationWorkspacePage } from "@/pages/annotation-annotation-workspace";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { ProfilePage } from "@/pages/account-profile";
 import { RoleSettingsPage } from "@/pages/admin-role-settings";
@@ -66,6 +68,16 @@ import { AppShellLayout } from "./app-shell-layout";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
+
+/** The keys of the annotation workspace in the shortcut overview; #1317 adds saving and submitting. */
+const ANNOTATION_WORKSPACE_SHORTCUT_GROUP = {
+  id: "annotationWorkspace",
+  titleKey: "annotationWorkspace:shortcuts.group",
+  shortcuts: [
+    { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
+    { keys: ["Alt", "→"], labelKey: "annotationWorkspace:shortcuts.next" },
+  ],
+};
 
 /** The developer-only routes: two lazy pages, outside the guards. */
 function devRoutes(): RouteObject[] {
@@ -178,6 +190,45 @@ function annotationListRoute(): RouteObject {
         title: "workspaceTabs.pageName.annotationList",
         iconNavKey: "annotation",
         identity: "viewState",
+        reportsUnsaved: false,
+      },
+    },
+  };
+}
+
+/**
+ * The annotation workspace (annotation-workspace-open ui-design §頁面與路由;
+ * spec 07-02 Q23): one tab for a task and a role, whatever the stage and the
+ * item; it has nothing unsaved yet (#1317).
+ */
+function annotationWorkspaceRoute(): RouteObject {
+  return {
+    path: ANNOTATION_WORKSPACE_PATH,
+    element: <AnnotationWorkspacePage />,
+    handle: {
+      navKey: "annotation",
+      shortcutGroups: [ANNOTATION_WORKSPACE_SHORTCUT_GROUP],
+      workspaceTab: {
+        kind: "annotationWorkspace",
+        title: {
+          chip: {
+            param: "role",
+            values: {
+              annotator: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+              reviewer: { key: "workspaceTabs.chip.review", tone: "info" },
+            },
+            fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+          },
+          kindNameKey: "workspaceTabs.kindName.annotationWorkspace",
+        },
+        taskIdParam: { query: "task_id" },
+        iconNavKey: "annotation",
+        identity: {
+          params: [
+            "task_id",
+            { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
+          ],
+        },
         reportsUnsaved: false,
       },
     },
@@ -301,6 +352,7 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
             },
             ...taskManagementRoutes(),
             annotationListRoute(),
+            annotationWorkspaceRoute(),
             adminRoutes(),
             ...devShellRoutes,
           ],

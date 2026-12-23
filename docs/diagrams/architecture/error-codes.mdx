@@ -199,6 +199,16 @@ updatedAt: '2026-12-23'
 
 沒有自己的碼。[`getAnnotationTask`](/view/diagrams/architecture/api.openapi#op/getAnnotationTask) 與 [`listAnnotationItems`](/view/diagrams/architecture/api.openapi#op/listAnnotationItems) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`；[`listAnnotationTasks`](/view/diagrams/architecture/api.openapi#op/listAnnotationTasks) 只回 `AUTH_REQUIRED` 與 `VALIDATION_FAILED`。任務不存在、已封存、從沒發布過、沒有路徑上那個作用角色，都是同一個 `NOT_FOUND`，不帶原因與送來的值；`PERMISSION_DENIED` 只在有那個角色、任務發布過而平台關掉那一格時出現。沒有資料、篩不到、頁次超過最後一頁都不是錯誤。
 
+### task 的標記工作區
+
+沒有自己的碼。[`getAnnotationWorkspace`](/view/diagrams/architecture/api.openapi#op/getAnnotationWorkspace)、[`listAnnotationWorkspaceItems`](/view/diagrams/architecture/api.openapi#op/listAnnotationWorkspaceItems) 與 [`getAnnotationWorkspaceItem`](/view/diagrams/architecture/api.openapi#op/getAnnotationWorkspaceItem) 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`、`VALIDATION_FAILED`。任務不存在、已封存、從沒發布過、路徑上的作用角色不是標記員或他沒有標記員身分，都是同一個 `NOT_FOUND`；`getAnnotationWorkspaceItem` 的那一筆不存在、不是自己的、屬於別的回合、被排除或格式不對，也是同一個，不帶原因與送來的值。`PERMISSION_DENIED` 只在有標記員身分、任務發布過而平台關掉那一格時出現。自己一筆都沒有、`getAnnotationWorkspace` 收到的那一筆不是自己的、頁次超過最後一頁，都不是錯誤。
+
+### task 的說明檔案與確認（規劃中）
+
+本節是規劃，實作後併入 [§task](#task) 並依程式校正。
+
+沒有新的碼。`getAnnotationGuidelineFile` 與 `updateAnnotationGuidelineConfirmation` 回 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`；前者另有 `INTERNAL_ERROR`（儲存讀不到），後者另有 CSRF 的拒絕與 `VALIDATION_FAILED`（內文的形狀）。看不到任務、不是標記員、自己一筆都沒有、不是那一次執行釘住的版本、沒有那一個檔案、檔案不在儲存裡，都是同一個 `NOT_FOUND`。`getTaskGuidelineAttachment` 對不在儲存裡的檔案也改成 `NOT_FOUND`。已經確認過再確認一次不是錯誤。
+
 ## 已知限制
 
 | 還沒有 | 風險 | 追蹤 |
@@ -217,6 +227,9 @@ updatedAt: '2026-12-23'
 | 2026-12-23 | 換資料集與編輯時的讀取（規劃，待實作後依程式校正）：不新增錯誤碼，設定的檢查多五個規則代碼；已匯入的欄位不存在與受保護回同一個答案；建立任務不帶資料集改成拒絕（[§換資料集](#換資料集)） | 清單標題那一欄的問題寫在 `fieldRoles`；沒有資料集也能建立任務與存基本資料 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 標記清單的三個讀取已落地並依實作校正：回的碼與規劃相同（[§task 的標記清單](#task-的標記清單)） | 同日規劃列 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 標記清單的三個讀取（規劃，待實作後依程式校正）：沒有新的碼；看不到任務的四種情況共用同一個 `NOT_FOUND`（[§task 的標記清單](#task-的標記清單)） | 無 | [#773](https://github.com/label-suite/label-suite/issues/773) |
+| 2026-12-23 | 標記員的說明檔案與確認（規劃，待實作後依程式校正）：沒有新的碼；說明附件不在儲存裡由 `INTERNAL_ERROR` 改成 `NOT_FOUND`，任務詳情的下載一起改（[§task 的說明檔案與確認（規劃中）](#task-的說明檔案與確認規劃中)） | 附件不在儲存裡回 `500` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
+| 2026-12-23 | 標記工作區的三個讀取已落地：沒有新的碼，和規劃相同（[§task 的標記工作區](#task-的標記工作區)） | 同日規劃列 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
+| 2026-12-23 | 標記工作區的三個讀取（規劃，待實作後依程式校正）：沒有新的碼；看不到任務與不是自己的那一筆共用同一個 `NOT_FOUND`（[§task 的標記工作區](#task-的標記工作區)） | 無 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：兩個碼、HTTP 狀態、訊息鍵、兩種語言的訊息、規則代碼與會回它們的端點都和規劃相同，併入 task 表；`TASK_PUBLICATION_STATE_CHANGED` 多比對 `cycleNo`（[§task](#task)） | 2026-12-22 規劃列的「待實作後依程式校正」與另立的一節；已知限制「其餘狀態轉換的 `409`」 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | 紀錄以外的鍵名不限個數與合計大小，單一個超過 1 MB 才回 `column_name_too_long`；`U+0000` 也查整份設定裡的鍵（[§帶資料集的建立](#帶資料集的建立)） | 合計超過 1 MB 回 `too_many_columns`；設定只查值，鍵在 PostgreSQL 寫入時是 `500` | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | 任務要存的文字含 `U+0000` 時回 `422 VALIDATION_FAILED` 的 `invalid_characters`，建立與設定分頁相同；單一檔案或來源檔合計超過上限時，收檔當下就停（[§帶資料集的建立](#帶資料集的建立)） | PostgreSQL 寫入時的 `500`；`payload.rowSource` 的 `400`；整份收完才檢查大小 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |

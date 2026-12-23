@@ -43,7 +43,7 @@ function ReviewerBlock({
   area,
   noActionable,
 }: Pick<AnnotationListCardProps, "area" | "noActionable">) {
-  const { t } = useTranslation("annotationList");
+  const { t } = useTranslation("common");
 
   return (
     <div className="px-(--space-md)">
@@ -51,7 +51,7 @@ function ReviewerBlock({
       {area.kind === "skeleton" && !noActionable ? (
         <div aria-busy="true" className="flex flex-col gap-(--space-sm) py-(--space-md)">
           <p role="status" className="sr-only">
-            {t("loading")}
+            {t("annotation.loading")}
           </p>
           <Skeleton animation="shimmer" className="h-4 w-48" />
         </div>
@@ -86,7 +86,7 @@ export function AnnotationListCard({
   onLimitChange,
   onClearFilters,
 }: AnnotationListCardProps) {
-  const { t } = useTranslation("annotationList");
+  const { t } = useTranslation("common");
   const words = usePaginationWords();
   const root = useRef<HTMLDivElement>(null);
   useListCardFocus(area, root);
@@ -105,7 +105,7 @@ export function AnnotationListCard({
         <div aria-busy={area.kind === "skeleton" ? true : undefined}>
           {area.kind === "skeleton" ? (
             <p role="status" className="sr-only">
-              {t("loading")}
+              {t("annotation.loading")}
             </p>
           ) : null}
           <AnnotationTable busy={area.kind === "rows" && area.busy}>

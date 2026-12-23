@@ -3,14 +3,14 @@
 A package rather than one file so each file stays within the 400-line limit (B11). The
 task-list routes live in ``listing``, the New Task routes in ``creation``, the task
 detail in ``detail``, a draft's dataset in ``dataset``, the annotation list in
-``annotation_list``, the task settings in ``settings`` and its guideline, sampling and review
-sections in ``settings_sections``, the overview in ``overview``, publishing in
-``publications``, closing a cycle and retrying its agreement in ``lifecycle``, member
-management in ``members`` and the two routes that take no task in ``self_service``; ``common``
-holds what they share. ``app.main`` imports only the single ``router`` assembled here, the
-request models ``createTask``, publishing, the lifecycle actions and the settings writes read
-from their bodies themselves (``OPENAPI_COMPONENT_MODELS``) and the names of the request
-headers CORS has to allow.
+``annotation_list``, the annotation workspace in ``annotation_workspace``, the task settings in
+``settings`` and its guideline, sampling and review sections in ``settings_sections``, the
+overview in ``overview``, publishing in ``publications``, closing a cycle and retrying its
+agreement in ``lifecycle``, member management in ``members`` and the two routes that take no
+task in ``self_service``; ``common`` holds what they share. ``app.main`` imports only the single
+``router`` assembled here, the request models ``createTask``, publishing, the lifecycle actions
+and the settings writes read from their bodies themselves (``OPENAPI_COMPONENT_MODELS``) and the
+names of the request headers CORS has to allow.
 
 The router only turns HTTP into service calls and wraps the result in the envelope.
 Handler docstrings become the published operation descriptions, so they stay free of
@@ -21,6 +21,7 @@ from fastapi import APIRouter
 
 from app.core.schemas import RequestModel
 from app.modules.task.router.annotation_list import router as annotation_list_router
+from app.modules.task.router.annotation_workspace import router as annotation_workspace_router
 from app.modules.task.router.common import IDEMPOTENCY_KEY_HEADER
 from app.modules.task.router.creation import EXPECTED_ACCOUNT_HEADER
 from app.modules.task.router.creation import router as creation_router
@@ -74,6 +75,7 @@ router.include_router(sections_router)
 router.include_router(members_router)
 router.include_router(self_service_router)
 router.include_router(annotation_list_router)
+router.include_router(annotation_workspace_router)
 
 OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     TaskCreateFields,

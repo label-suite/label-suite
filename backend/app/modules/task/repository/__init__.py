@@ -15,6 +15,7 @@ from app.modules.task.repository.annotation_work import (
     AnnotationRecordRow,
     AnnotationWorkRepository,
 )
+from app.modules.task.repository.annotation_workspace import AnnotationWorkspaceRepository
 from app.modules.task.repository.annotator_share import (
     AnnotatorShareRepository,
     RunPosition,
@@ -88,6 +89,7 @@ __all__ = [
     "AnnotationTaskRepository",
     "AnnotationTaskRow",
     "AnnotationWorkRepository",
+    "AnnotationWorkspaceRepository",
     "AnnotatorShareRepository",
     "RunPosition",
     "ShareItemRow",

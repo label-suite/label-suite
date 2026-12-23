@@ -13,6 +13,10 @@ from app.modules.task.service.annotation_tasks import (
     AnnotationTaskService,
     get_annotation_task_service,
 )
+from app.modules.task.service.annotation_workspace import (
+    AnnotationWorkspaceService,
+    get_annotation_workspace_service,
+)
 from app.modules.task.service.annotator_work import (
     AnnotatorWork,
     AnnotatorWorkReader,
@@ -121,6 +125,7 @@ __all__ = [
     "TASK_PUBLISHED",
     "AnnotationItemService",
     "AnnotationTaskService",
+    "AnnotationWorkspaceService",
     "AnnotatorWork",
     "AnnotatorWorkReader",
     "ShareKey",
@@ -166,6 +171,7 @@ __all__ = [
     "build_task_settings_update_service",
     "get_annotation_item_service",
     "get_annotation_task_service",
+    "get_annotation_workspace_service",
     "get_closing_action_runner",
     "get_task_archive_service",
     "get_task_create_service",

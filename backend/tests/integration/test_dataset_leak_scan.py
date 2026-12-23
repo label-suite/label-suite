@@ -13,12 +13,10 @@ PostgreSQL's own log is checked by ``scripts/check-dataset-db-log.sh``.
 import io
 import json
 import logging
-import os
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import replace
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -30,12 +28,9 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.celery_app import create_celery_app
-from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset import tasks as dataset_tasks
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
-from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
@@ -58,6 +53,7 @@ from tests.support.leak_scene import (
     ROLES,
     Scene,
     call_everything,
+    leave_an_orphan,
     marked_task,
     shape_of,
     target_of,
@@ -349,8 +345,8 @@ async def test_a_member_learns_nothing_of_a_changed_dataset(
 async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
-    """[05-03-S22][05-03-S48] Scenarios: 標記員讀不到答案; 不得因部署方式降低保護 (the rounds on
-    SQLite and PostgreSQL expect the same codes and keys)."""
+    """[05-03-S48] Scenarios: 不得因部署方式降低保護 (the rounds on SQLite and PostgreSQL expect the
+    same codes and keys); 標記員讀不到答案, for the rest of the platform."""
     plain = await send_dataset(
         scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
     )
@@ -371,10 +367,21 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
         assert found_in(said(refused), secrets) == []
 
 
-async def test_an_assigned_annotator_reads_a_list_like_any_other(
+PAGES_OF_ANNOTATORS = {
+    "listAnnotationTasks",
+    "getAnnotationTask",
+    "listAnnotationItems",
+    "getAnnotationWorkspace",
+    "listAnnotationWorkspaceItems",
+    "getAnnotationWorkspaceItem",
+}
+
+
+async def test_an_assigned_annotator_reads_their_pages_like_any_other(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
-    """The annotation list of a task with a test set has the keys of one without (#773)."""
+    """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
+    test set answer an assigned annotator, with the keys of a task without one (#773, #1279)."""
     plain = await send_dataset(
         scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
     )
@@ -391,13 +398,19 @@ async def test_an_assigned_annotator_reads_a_list_like_any_other(
         scan = Scan(caller, db, watch.engine)
         told = {}
         for operation in operations(DOCUMENT):
-            if operation.id in ("listAnnotationTasks", "getAnnotationTask", "listAnnotationItems"):
+            if operation.id in PAGES_OF_ANNOTATORS:
                 body = await scan.call(operation, target, await CALLS[operation.id](target))
                 told[operation.id] = json.loads(body)["data"]
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
-        assert told["listAnnotationItems"]["total"] == len(told["listAnnotationItems"]["items"])
-        assert told["listAnnotationItems"]["total"] == told["getAnnotationTask"]["itemCount"] == 1
+        assert set(told) == PAGES_OF_ANNOTATORS
+        for listed in ("listAnnotationItems", "listAnnotationWorkspaceItems"):
+            assert told[listed]["total"] == len(told[listed]["items"]) == 1
+        for counted in ("getAnnotationTask", "getAnnotationWorkspace"):
+            assert told[counted]["itemCount"] == 1
+        [field] = told["getAnnotationWorkspaceItem"]["fields"]
+        assert field["text"]
+        assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == field["text"]
         shapes.append(shape_of(told))
 
     assert shapes[0] == shapes[1]
@@ -447,18 +460,6 @@ def _failing_write(engine: Engine) -> Callable[[], None]:
     return lambda: event.remove(engine, "before_cursor_execute", fail)
 
 
-def _leave_an_orphan(root: Path) -> None:
-    """Store a marked file no batch refers to, and age every stored file by a day and an hour."""
-    batch = UploadStorage(root).begin(UploadScope(SOURCE_NAMESPACE, uuid.uuid4().hex))
-    anything = UploadPolicy(4096, {".json": "application/json"}, lambda _stream, _type: True)
-    batch.stage(io.BytesIO(marked_file().content), marked_file().name, anything)
-    batch.publish()
-    moment = (utc_now() - timedelta(hours=25)).timestamp()
-    namespace = root / SOURCE_NAMESPACE
-    for path in (*sorted(namespace.rglob("*"), reverse=True), namespace):
-        os.utime(path, (moment, moment))
-
-
 async def test_no_record_of_any_outcome_holds_protected_content(
     app: FastAPI, scene: Scene, watch: Watch
 ) -> None:
@@ -473,7 +474,7 @@ async def test_no_record_of_any_outcome_holds_protected_content(
     restore()
     await published(scene.ready)
     blocked = await send_publication(owner, scene.short.id)
-    _leave_an_orphan(settings.upload_storage_root)
+    leave_an_orphan(settings.upload_storage_root)
     worker = create_celery_app(settings)
     try:
         worker.tasks[dataset_tasks.SWEEP_ORPHAN_DATASET_FILES].apply(throw=True)
