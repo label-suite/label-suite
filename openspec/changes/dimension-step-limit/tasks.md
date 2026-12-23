@@ -80,7 +80,7 @@
 ## 5. 間距的規則與兩處顯示，前端
 
 - [x] 5.1 `LC/validate-label-config.ts`：先跑 `pnpm --filter frontend test validate-label-config`，確認 3.1 的案例是紅的。`settingsProblemCodes` 在 `step_not_positive` 之後加 `step_exceeds_range`；整數比較用 `BigInt`，超過 20 位退回浮點；差的格式化（退回時取 15 位有效數字）。`validate-label-config.test.ts` 加格式化的案例：0.2、0.3、超過 20 位不帶長串尾數。驗證：該檔通過；和 3.1 一起提交 [@frontend-developer]
-- [ ] 5.2 文字：`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json` 加 `labelConfig.blocker.stepTooLarge`；`LC/use-step-two-reason-message.ts` 與 `LC/config-tools/config-error-text.ts` 認得新代碼。先改 `config-tools/config-error-text.test.ts`、`config-tools/config-tools-card.test.tsx`：貼上的設定內容顯示同一句、沒有套用。驗證：兩檔通過 [@frontend-developer]
+- [x] 5.2 文字：`frontend/src/lib/i18n/locales/{zh-TW,en}/taskNew.json` 加 `labelConfig.blocker.stepTooLarge`；`LC/use-step-two-reason-message.ts` 與 `LC/config-tools/config-error-text.ts` 認得新代碼。先改 `config-tools/config-error-text.test.ts`、`config-tools/config-tools-card.test.tsx`：貼上的設定內容顯示同一句、沒有套用。驗證：兩檔通過 [@frontend-developer]
 - [ ] 5.3 預覽滑桿的停點：`LC/preview/regression-slider.tsx`（ui §預覽滑桿的停點）。先寫失敗的 `LC/preview/regression-slider.test.tsx`：1 到 6 間距 2 是 1、3、5、6；間距 5 是 1、6；1 到 7 間距 2 是 1、3、5、7；2.5 的左右箭頭；Home、End；小數間距沒有雜訊。`dimension-preview.test.tsx` 隨之核對。驗證：兩檔通過 [@frontend-developer]
 - [ ] 5.4 欄位下方的訊息：
   - `LC/step-two-conditions.ts` 另給全部設定問題；`step-two-card.tsx` 與 `LS/label-settings-editor.tsx` 把全部傳進面板，最下方仍只傳第一個

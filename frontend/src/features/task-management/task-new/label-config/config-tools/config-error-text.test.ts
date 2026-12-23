@@ -146,6 +146,39 @@ describe("useConfigErrorText", () => {
     );
   });
 
+  it.each([
+    [
+      "a list item",
+      ["outputs", 2, "config", "dimensions", 0, "step"],
+      "multi_dimension",
+      { dimensions: [{ name: "流暢度", min: 0.1, max: 0.3, step: 0.21 }] },
+      "多維度 › 維度設定 › 流暢度 › step",
+      "0.2",
+    ],
+    [
+      "the single dimension",
+      ["outputs", 2, "config", "step"],
+      "single_dimension",
+      { dimension_name: "流暢度", min: 1, max: 6, step: 7 },
+      "single_dimension › step",
+      "5",
+    ],
+  ])(
+    "says how large the range of %s is when the step is larger, in both languages",
+    async (_name, path, outputType, settings, place, range) => {
+      const problem = config({ path, code: "step_exceeds_range", outputType });
+      const document = { outputs: [{}, {}, { type: outputType, config: settings }] };
+
+      expect(word(problem, document)).toBe(
+        `${place}：「流暢度」的間距不能大於最大值與最小值的差（${range}）`,
+      );
+      await i18n.changeLanguage("en");
+      expect(word(problem, document)).toMatch(
+        `The step of "流暢度" cannot be greater than the difference between its maximum and minimum (${range}).`,
+      );
+    },
+  );
+
   it("words root problems by their path alone, counting from 1", () => {
     expect(
       word(config({ path: ["input_type"], code: "selection_mismatch", outputType: null })),

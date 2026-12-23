@@ -341,6 +341,7 @@
       "tooLong": "「{{field}}」不可超過 {{max}} 字",
       "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
       "stepNotPositive": "「{{name}}」的間距要大於 0",
+      "stepTooLarge": "「{{name}}」的間距不能大於最大值與最小值的差（{{range}}）",
       "tooFewItems": "{{name}}至少要有一個維度",
       "prefix": "{{n}}. {{name}}：{{message}}",
       "prefillReading": "正在從資料集帶入預設值，請稍候",
