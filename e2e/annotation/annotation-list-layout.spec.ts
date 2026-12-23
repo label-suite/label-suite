@@ -141,39 +141,112 @@ for (const [name, size] of [
   ["768", TABLET],
   ["390", { width: 390, height: 844 }],
 ] as const) {
-  test(`表頭不因資料到達而移動 at ${name}: the header cells keep their place and width when the rows replace the skeleton`, async ({
-    browser,
-    page,
-  }) => {
-    const { team, task } = await publishedTask(page, 8);
-    const person = await signedInPerson(browser, team.annotators[0]!, size);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await person.page.route("**/annotation-items**", async (route) => {
-      await held;
-      await route.continue();
-    });
-    const headers = () =>
-      listTable(person.page)
-        .locator("th")
-        .evaluateAll((all) =>
-          all.map((cell) => {
-            const box = cell.getBoundingClientRect();
-            return [box.x, box.y, box.width, box.height].map((value) => Math.round(value));
-          }),
-        );
+  for (const late of ["list", "card"] as const) {
+    test(`表頭不因資料到達而移動 at ${name}, the ${late} answers last: the header cells keep their place and width, and the card keeps its height`, async ({
+      browser,
+      page,
+    }) => {
+      const { team, task } = await publishedTask(page, 8);
+      submitWork(task.id, 3, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
+      const person = await signedInPerson(browser, team.annotators[0]!, size);
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await person.page.route(
+        late === "list" ? "**/annotation-items**" : "**/annotation-task**",
+        async (route) => {
+          await held;
+          await route.continue();
+        },
+      );
+      const headers = () =>
+        listTable(person.page)
+          .locator("th")
+          .evaluateAll((all) =>
+            all.map((cell) => {
+              const box = cell.getBoundingClientRect();
+              return [box.x, box.y, box.width, box.height].map((value) => Math.round(value));
+            }),
+          );
+      const cardHeight = () =>
+        infoCard(person.page)
+          .locator("[data-slot=card]")
+          .evaluate((card) => Math.round(card.getBoundingClientRect().height));
 
-    await person.page.goto(listAddress({ taskId: task.id }));
-    await expect(person.page.getByText("載入中")).toBeVisible();
-    const before = await headers();
-    release();
-    await expect(listTable(person.page).locator("tbody tr")).toHaveCount(8);
-    const after = await headers();
+      await person.page.goto(listAddress({ taskId: task.id }));
+      await expect(person.page.getByText("載入中")).toBeVisible();
+      const before = { header: await headers(), card: await cardHeight() };
+      release();
+      if (late === "list") await expect(listTable(person.page).locator("tbody tr")).toHaveCount(8);
+      else await expect(infoCard(person.page).getByRole("heading", { level: 2 })).toBeVisible();
+      const after = { header: await headers(), card: await cardHeight() };
 
-    expect(before).toHaveLength(4);
-    expect(after).toEqual(before);
-    await person.page.unrouteAll({ behavior: "wait" });
-  });
+      expect(before.header).toHaveLength(4);
+      // Within a pixel: two layouts of the same height may round half a pixel apart.
+      after.header.forEach((cell, index) => {
+        cell.forEach((value, at) => {
+          expect(Math.abs(value - (before.header[index]?.[at] ?? Number.NaN))).toBeLessThanOrEqual(
+            1,
+          );
+        });
+      });
+      expect(Math.abs(after.card - before.card)).toBeLessThanOrEqual(2);
+      await person.page.unrouteAll({ behavior: "wait" });
+    });
+  }
 }
+
+test("長 ID 在欄位內斷行: an ID of 200 characters is shown whole and its cell is at most 15rem wide, however wide the table", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!, { width: 1800, height: 900 });
+  const long = `${"L".repeat(199)}…`;
+  await person.page.route("**/annotation-items**", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: { items: { sampleId: string }[] } };
+    const first = body.data.items[0];
+    if (first !== undefined) first.sampleId = long;
+    await route.fulfill({ response, json: body });
+  });
+
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  const cell = listTable(person.page).getByText(long);
+  await expect(cell).toBeVisible();
+  const box = await cell.boundingBox();
+  if (box === null) throw new Error("the long ID is not drawn");
+  expect(box.width).toBeLessThanOrEqual(240);
+  expect(await scrollsSideways(person.page)).toBe(false);
+  await person.page.unrouteAll({ behavior: "wait" });
+});
+
+test("很長的任務名稱不撐破卡片: a name of 100 characters without a space and several output types, in English, on a narrow desktop", async ({
+  browser,
+  page,
+}) => {
+  const payload = {
+    ...taskWithOutputs("free_text", "multi_dimension", "entity_recognition"),
+    name: "N".repeat(90),
+  };
+  const { team, task } = await publishedTask(page, 6, payload);
+  const person = await signedInPerson(browser, team.annotators[0]!, { width: 1180, height: 900 });
+  await person.page.addInitScript(() => {
+    window.localStorage.setItem("labelsuite.lang", "en");
+  });
+
+  await person.page.goto(listAddress({ taskId: task.id }));
+
+  // The interface is in English here, so the card is found by its test id, not by its Chinese name.
+  const card = person.page.getByTestId("list-task-info-card").locator("[data-slot=card]");
+  await expect(card.getByRole("heading", { level: 2 })).toContainText("NNNNNNNNNN");
+  const overflow = await card.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await scrollsSideways(person.page)).toBe(false);
+  const name = await card.getByRole("heading", { level: 2 }).boundingBox();
+  const frame = await card.boundingBox();
+  if (name === null || frame === null) throw new Error("the card is not drawn");
+  expect(name.x + name.width).toBeLessThanOrEqual(frame.x + frame.width);
+});

@@ -283,7 +283,7 @@ function fullView(taskId: string, role: "annotator" | "reviewer"): string {
   return listAddress({
     taskId,
     role,
-    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&limit=50",
+    more: "&annotator_id=a-1&reviewer_id=r-1&status=pending&q=%E5%AE%A2%E6%9C%8D&page=2",
   });
 }
 
@@ -292,17 +292,20 @@ test("[07-01-S104] 在標記模組裡點標記作業保留目前的任務 ((1) �
   page,
 }) => {
   await signedIn(page, createAccount({ name: "沿用任務負責人" }));
-  const { team, task } = await publishedTask(page);
+  const { team, task } = await publishedTask(page, 45);
   const annotator = await signedInPerson(browser, team.annotators[0]!);
   const reviewer = await signedInPerson(browser, team.reviewer);
 
   const mine = fullView(task.id, "annotator");
   await annotator.page.goto(mine);
   await expect(infoCard(annotator.page)).toBeVisible();
+  // The second page is what the address names, and the link keeps it.
+  await expect(annotator.page.getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();
   await expect(thirdItem(annotator.page)).toHaveAttribute("href", mine);
   const tabs = await annotator.page.getByRole("tab").count();
   await thirdItem(annotator.page).click();
   await expect(annotator.page).toHaveURL(urlIs(mine));
+  await expect(annotator.page.getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();
   await expect(annotator.page.getByRole("tab")).toHaveCount(tabs);
 
   const theirs = fullView(task.id, "reviewer");

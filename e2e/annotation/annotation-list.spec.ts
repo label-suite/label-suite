@@ -334,3 +334,101 @@ test("準備資料: each option of submit-work is written once and read back by 
   const others = await readItems(other.page, { taskId: task.id });
   expect(others.items.filter((item) => item.status !== "pending")).toEqual([]);
 });
+
+test("換頁與改每頁筆數之後的焦點: next, previous and a page number leave focus on the page reached, also where next ends, and the size choice keeps it", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 45);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+  const bar = pageBar(person.page);
+  const focusedPage = (name: string) => bar.getByRole("button", { name, exact: true });
+
+  for (const reached of ["2", "3"]) {
+    await bar.getByRole("button", { name: "下一頁" }).press("Enter");
+    await expect(bar.getByText(`共 45 筆 · 第 ${reached} / 3 頁`)).toBeVisible();
+    await expect(focusedPage(reached)).toBeFocused();
+  }
+  await expect(bar.getByRole("button", { name: "下一頁" })).toBeDisabled();
+  await bar.getByRole("button", { name: "上一頁" }).press("Enter");
+  await expect(bar.getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();
+  await expect(focusedPage("2")).toBeFocused();
+  await focusedPage("1").press("Enter");
+  await expect(bar.getByText("共 45 筆 · 第 1 / 3 頁")).toBeVisible();
+  await expect(focusedPage("1")).toBeFocused();
+  await expect(bar.getByRole("button", { name: "上一頁" })).toBeDisabled();
+  await bar.getByRole("combobox", { name: "每頁筆數" }).selectOption("50");
+  await expect(bar.getByText("共 45 筆 · 第 1 / 1 頁")).toBeVisible();
+  await expect(bar.getByRole("combobox", { name: "每頁筆數" })).toBeFocused();
+});
+
+test("清除篩選之後的焦點: the filter that finds nothing is cleared and the table takes the focus", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 10);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await openAnnotationList(
+    person.page,
+    listAddress({ taskId: task.id, more: "&status=submitted" }),
+  );
+  await expect(person.page.getByText("找不到符合條件的資料。")).toBeVisible();
+
+  await person.page.getByRole("button", { name: "清除篩選" }).press("Enter");
+
+  await expect(listTable(person.page).locator("tbody tr")).toHaveCount(10);
+  await expect(person.page).toHaveURL(urlIs(listAddress({ taskId: task.id })));
+  await expect(person.page.getByRole("region", { name: "標記清單", exact: true })).toBeFocused();
+});
+
+test("重試之後的焦點: a retry that fails again stays on 「重試」, one that works goes to the table, or to the task's name", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 10);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  let failItems = true;
+  let cards = 0;
+  const failure = {
+    success: false,
+    code: "INTERNAL_ERROR",
+    message: "made up",
+    data: null,
+    timestamp: "2026-12-23T08:00:00.000Z",
+    traceId: "7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e",
+    errors: null,
+  };
+  await person.page.route("**/annotation-items**", async (route) => {
+    if (failItems) await route.fulfill({ status: 500, json: failure });
+    else await route.continue();
+  });
+  await person.page.route("**/annotation-task**", async (route) => {
+    cards += 1;
+    if (cards <= 1) await route.fulfill({ status: 500, json: failure });
+    else await route.continue();
+  });
+
+  await person.page.goto(listAddress({ taskId: task.id }));
+  // The card failed and the list too: the whole page has one 「重試」.
+  await person.page.getByRole("button", { name: "重試" }).press("Enter");
+  // The card works now, the list still fails: only the list has 「重試」.
+  await expect(infoCard(person.page).getByRole("heading", { level: 2 })).toBeVisible();
+  const retry = person.page.getByRole("button", { name: "重試" });
+  await expect(retry).toBeVisible();
+  // A retry that fails again: the error is taken down and put up again, and the focus is on 「重試」.
+  const before = cards;
+  await retry.press("Enter");
+  await expect(person.page.getByText("標記清單載入失敗")).toBeVisible();
+  await expect(person.page.getByRole("button", { name: "重試" })).toBeFocused();
+  expect(cards).toBeGreaterThanOrEqual(before);
+  // One that works: the table takes the focus.
+  failItems = false;
+  const again = person.page.getByRole("button", { name: "重試" });
+  // The button of a retry that is under way takes no key.
+  await expect(again).not.toHaveAttribute("aria-busy", "true");
+  await again.press("Enter");
+  await expect(listTable(person.page).locator("tbody tr")).toHaveCount(10);
+  await expect(person.page.getByRole("region", { name: "標記清單", exact: true })).toBeFocused();
+  await person.page.unrouteAll({ behavior: "wait" });
+});
