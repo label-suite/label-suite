@@ -31,11 +31,20 @@ export function findPaginationTarget(root: ParentNode | null, target: string): H
 
 /** A page or page size target only makes sense while the list stays; it is not carried to a later mount. */
 export function isSameMountTarget(target: string): boolean {
-  return target === LIMIT_TARGET || target.startsWith("page:");
+  return (
+    target === LIMIT_TARGET ||
+    target === TABLE_TARGET ||
+    target === FIRST_LINK_TARGET ||
+    target === RETRY_TITLE_TARGET ||
+    target.startsWith("page:")
+  );
 }
 
 /** The task's name on the information card: after a successful retry of the whole page. */
 export const TITLE_TARGET = "title";
+
+/** The task's name after a retry of the whole page; it belongs to this mount only. */
+export const RETRY_TITLE_TARGET = "retry-title";
 
 /** The list's table region: after a retry of the list alone, and after clearing the filter. */
 export const TABLE_TARGET = "table";
@@ -58,7 +67,7 @@ export function isPickerTarget(target: string): boolean {
 
 /** The targets the information card serves. */
 export function isInfoCardTarget(target: string): boolean {
-  return target === TITLE_TARGET || target === QUICK_REVIEW_TARGET;
+  return target === TITLE_TARGET || target === RETRY_TITLE_TARGET || target === QUICK_REVIEW_TARGET;
 }
 
 /** Finds the list card's element for a target: the page bar's, or the table region. */

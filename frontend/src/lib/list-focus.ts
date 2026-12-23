@@ -6,8 +6,16 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 
+/** A request: what to focus, and where the focus was when it was made. */
+interface Request {
+  /** The target, in the list's own words. */
+  target: string;
+  /** The element that had focus when the action was taken; null for none. */
+  from: Element | null;
+}
+
 /** The requests waiting, by the key of the list that will take them. */
-const waiting = new Map<string, string>();
+const waiting = new Map<string, Request>();
 
 /** Counts the requests made, so a list that is already on screen can react to a new one. */
 let version = 0;
@@ -37,7 +45,8 @@ function changed(): void {
  * @param target What the list should focus, in the list's own words.
  */
 export function requestListFocus(key: string, target: string): void {
-  waiting.set(key, target);
+  const active = typeof document === "undefined" ? null : document.activeElement;
+  waiting.set(key, { target, from: active === document.body ? null : active });
   changed();
 }
 
@@ -48,7 +57,7 @@ export function requestListFocus(key: string, target: string): void {
  * @returns The target, or null when nothing was asked.
  */
 export function takeListFocus(key: string): string | null {
-  const target = waiting.get(key) ?? null;
+  const target = waiting.get(key)?.target ?? null;
   waiting.delete(key);
   return target;
 }
@@ -66,7 +75,18 @@ export function clearListFocus(): void {
  * @returns The target, or null when nothing was asked.
  */
 export function peekListFocus(key: string): string | null {
-  return waiting.get(key) ?? null;
+  return waiting.get(key)?.target ?? null;
+}
+
+/**
+ * True while the focus is still where it was when the request was made, or on
+ * the page itself (the control that was pressed may be gone). A person who has
+ * moved the focus since keeps it.
+ */
+function focusIsStillHis(key: string): boolean {
+  const active = document.activeElement;
+  if (active === null || active === document.body) return true;
+  return waiting.get(key)?.from === active;
 }
 
 /** Drops the request for `key`, when nobody can serve it any more. */
@@ -112,13 +132,14 @@ export function useRestoreListFocus({
     if (!ready) return;
     const target = peekListFocus(key);
     if (target === null || !accepts(target)) return;
+    const mine = focusIsStillHis(key);
     dropListFocus(key);
-    find(target)?.focus();
+    if (mine) find(target)?.focus();
   }, [key, accepts, find, ready, requests]);
 
   useEffect(
     () => () => {
-      const pending = waiting.get(key);
+      const pending = waiting.get(key)?.target;
       if (pending !== undefined && accepts(pending) && sameMount(pending)) waiting.delete(key);
     },
     // The predicates are read when the part goes away; a changing one changes nothing earlier.

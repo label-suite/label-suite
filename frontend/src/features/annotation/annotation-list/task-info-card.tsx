@@ -14,7 +14,12 @@ import { workspaceHref, type TaskAddress } from "@/lib/annotation-address";
 import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { isInfoCardTarget, QUICK_REVIEW_TARGET } from "./pagination-focus";
+import {
+  isInfoCardTarget,
+  QUICK_REVIEW_TARGET,
+  RETRY_TITLE_TARGET,
+  TITLE_TARGET,
+} from "./pagination-focus";
 import { TASK_SUMMARY_CARD, TaskSummaryLayout } from "./task-summary-layout";
 import { countText, joinSummary, workStatsText } from "./work-summary";
 
@@ -114,7 +119,11 @@ export function TaskInfoCard({ task, address }: TaskInfoCardProps) {
   const quick = useRef<HTMLButtonElement>(null);
   const find = useCallback(
     (target: string) =>
-      target === "title" ? title.current : target === QUICK_REVIEW_TARGET ? quick.current : null,
+      target === TITLE_TARGET || target === RETRY_TITLE_TARGET
+        ? title.current
+        : target === QUICK_REVIEW_TARGET
+          ? quick.current
+          : null,
     [],
   );
   useRestoreListFocus({ key: LIST_FOCUS_KEY, accepts: isInfoCardTarget, find });

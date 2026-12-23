@@ -5,7 +5,7 @@
  * filter, and a page that turns into not found. The address changing does not
  * mount the page again here. Opening a page directly never moves focus.
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -224,6 +224,97 @@ describe("頁面變成找不到", () => {
     renderAnnotationList({ url: LIST });
 
     expect(await screen.findByRole("heading", { name: "找不到這個任務" })).toBeVisible();
+    expect(document.body).toHaveFocus();
+  });
+});
+
+describe("一個請求只屬於一個動作", () => {
+  it("ends when the page turns into a final screen: a valid address opened later does not take the focus", async () => {
+    let answer: "fail" | "gone" | "ok" = "fail";
+    server.use(
+      taskHandler((request) => {
+        const id = new URL(request.url).pathname.split("/")[4];
+        if (id !== TASK_ID)
+          return HttpResponse.json(
+            taskBody(taskData({ taskId: id ?? "", taskName: "CANARY-另一個" })),
+          );
+        return answer === "fail" ? errorResponse("INTERNAL_ERROR", 500) : notFound();
+      }),
+      itemsHandler((request) =>
+        new URL(request.url).pathname.split("/")[4] === TASK_ID
+          ? answer === "fail"
+            ? errorResponse("INTERNAL_ERROR", 500)
+            : notFound()
+          : HttpResponse.json(itemsBody({ items: [itemData()] })),
+      ),
+    );
+    const view = renderAnnotationList({ url: LIST });
+    const user = userEvent.setup();
+    const retry = await screen.findByRole("button", { name: "重試" });
+    answer = "gone";
+    await user.click(retry);
+    await screen.findByRole("heading", { name: "找不到這個任務" });
+
+    act(() => {
+      view.navigate(
+        "/annotation/annotation-list?task_id=00000000-0000-4000-8000-0000000000aa&role=annotator&run_type=dry_run",
+      );
+    });
+
+    await screen.findByRole("heading", { level: 2, name: "CANARY-另一個" });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("is not served when the person moved the focus while the answer was awaited", async () => {
+    let release: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let n = 0;
+    server.use(
+      taskHandler(() => HttpResponse.json(taskBody(taskData()))),
+      itemsHandler(async () => {
+        n += 1;
+        if (n === 1) return errorResponse("INTERNAL_ERROR", 500);
+        await waiting;
+        return HttpResponse.json(itemsBody({ items: [itemData({ sampleId: "S-LATE" })] }));
+      }),
+    );
+    renderAnnotationList({ url: LIST });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "重試" }));
+
+    const crumb = within(screen.getByRole("navigation", { name: "頁面路徑" })).getByRole("link");
+    crumb.focus();
+    release();
+
+    await screen.findByText("S-LATE");
+    expect(crumb).toHaveFocus();
+  });
+});
+
+describe("頁面變成尚未選擇任務", () => {
+  it("moves focus to the heading when an open page turns into 「尚未選擇任務」", async () => {
+    server.use(
+      taskHandler(() => HttpResponse.json(taskBody(taskData()))),
+      itemsHandler(() => HttpResponse.json(itemsBody({ items: [itemData()] }))),
+    );
+    const view = renderAnnotationList({ url: LIST });
+    await screen.findByRole("heading", { level: 2, name: "CANARY-任務甲" });
+
+    act(() => {
+      view.navigate("/annotation/annotation-list");
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "尚未選擇任務" })).toHaveFocus();
+    });
+  });
+
+  it("does not move focus when the page is opened on it", async () => {
+    renderAnnotationList({ url: "/annotation/annotation-list" });
+
+    expect(await screen.findByRole("heading", { name: "尚未選擇任務" })).toBeVisible();
     expect(document.body).toHaveFocus();
   });
 });
