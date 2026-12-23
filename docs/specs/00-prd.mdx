@@ -175,7 +175,7 @@ prompt: |
     MODULES：01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面（模組色依 prd-writing 的 visualize.md）
     PAGES：與本章條列逐項一致，模組歸屬依規格編號；每個節點標規格編號
     FEATURES：各規格「## 規格」底下的 ### 小節，排除資料欄位、螢幕寬度、這一頁定什麼不定什麼、載入中／空的／載入失敗等畫面狀態、網址與畫面狀態同步、語言切換、導向其他頁面這些通用小節（清單在產生腳本裡）
-    不是獨立頁面：01-05、07-01、07-02、07-03、07-04、07-05、07-06 用另一種圖示與虛線框，並附圖例
+    不是獨立頁面：01-05、05-03、07-01、07-02、07-03、07-04、07-05、07-06 用另一種圖示與虛線框，並附圖例
 caption: 全站頁面與功能一覽；點模組或頁面展開，點頁面或功能開啟規格
 status: generated
 */}
@@ -183,7 +183,7 @@ status: generated
 import GeneratedFrame from '@/components/GeneratedFrame.astro'
 import PrdSiteMapTree from '@notes/components/prd-site-map-tree'
 
-<GeneratedFrame id="prd-site-map-tree" type="diagram" prompt={"核心洞察：一張圖看完整個系統有哪些頁面、每一頁有哪些功能，不必逐頁打開規格；查角色權限用下方的互動圖。\n互動：點模組或頁面展開、收合（預設只展開到頁面層）；「全部展開」「全部收合」；搜尋功能名稱，自動展開所在的模組與頁面並高亮符合的功能；頁面節點連到該頁規格，功能節點連到規格裡那一節的錨點；全螢幕沿用 GeneratedFrame 的「放大檢視」，不另做縮放與平移。\n圖形：由左到右的樹狀圖，根節點「入口」→ 七個模組 → 23 頁 → 各頁的功能；第一次 render 就是預設收合後的高度。\n資料：\n  來源：.notecraft/components/site-map-data.ts，由 scripts/gen-site-map-data.mjs 從本章條列與各規格「## 規格」底下的 ### 小節產生；CI 檢查它是否過期，元件不手寫資料\n  MODULES：01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面（模組色依 prd-writing 的 visualize.md）\n  PAGES：與本章條列逐項一致，模組歸屬依規格編號；每個節點標規格編號\n  FEATURES：各規格「## 規格」底下的 ### 小節，排除資料欄位、螢幕寬度、這一頁定什麼不定什麼、載入中／空的／載入失敗等畫面狀態、網址與畫面狀態同步、語言切換、導向其他頁面這些通用小節（清單在產生腳本裡）\n  不是獨立頁面：01-05、07-01、07-02、07-03、07-04、07-05、07-06 用另一種圖示與虛線框，並附圖例\n"} caption="全站頁面與功能一覽；點模組或頁面展開，點頁面或功能開啟規格">
+<GeneratedFrame id="prd-site-map-tree" type="diagram" prompt={"核心洞察：一張圖看完整個系統有哪些頁面、每一頁有哪些功能，不必逐頁打開規格；查角色權限用下方的互動圖。\n互動：點模組或頁面展開、收合（預設只展開到頁面層）；「全部展開」「全部收合」；搜尋功能名稱，自動展開所在的模組與頁面並高亮符合的功能；頁面節點連到該頁規格，功能節點連到規格裡那一節的錨點；全螢幕沿用 GeneratedFrame 的「放大檢視」，不另做縮放與平移。\n圖形：由左到右的樹狀圖，根節點「入口」→ 七個模組 → 23 頁 → 各頁的功能；第一次 render 就是預設收合後的高度。\n資料：\n  來源：.notecraft/components/site-map-data.ts，由 scripts/gen-site-map-data.mjs 從本章條列與各規格「## 規格」底下的 ### 小節產生；CI 檢查它是否過期，元件不手寫資料\n  MODULES：01 帳號、02 儀表板、03 任務管理、04 標記作業、05 資料集、06 系統管理、07 共用介面（模組色依 prd-writing 的 visualize.md）\n  PAGES：與本章條列逐項一致，模組歸屬依規格編號；每個節點標規格編號\n  FEATURES：各規格「## 規格」底下的 ### 小節，排除資料欄位、螢幕寬度、這一頁定什麼不定什麼、載入中／空的／載入失敗等畫面狀態、網址與畫面狀態同步、語言切換、導向其他頁面這些通用小節（清單在產生腳本裡）\n  不是獨立頁面：01-05、05-03、07-01、07-02、07-03、07-04、07-05、07-06 用另一種圖示與虛線框，並附圖例\n"} caption="全站頁面與功能一覽；點模組或頁面展開，點頁面或功能開啟規格">
   <PrdSiteMapTree client:visible />
 </GeneratedFrame>
 
@@ -224,7 +224,6 @@ import PrdSiteMap from '@notes/components/prd-site-map'
     - 標記工作區（標記員、審核員；專案負責人處理例外）：見 [規格 04-02](./04-annotation/02-annotation-workspace.mdx)
   - 資料集分析列表（專案負責人）：見 [規格 05-01](./05-dataset/01-analysis-list.mdx)
     - 資料集分析詳情（專案負責人）：見 [規格 05-02](./05-dataset/02-analysis-detail.mdx)
-    - 資料匯入與版本（專案負責人<mark>，不是獨立頁面，這一期沒有畫面</mark><sup>[#1242](https://github.com/label-suite/label-suite/issues/1242)</sup>）：見 [規格 05-03](./05-dataset/03-ingestion-lineage.mdx)
   - 個人設定（所有登入的使用者 (o)）：見 [規格 01-04](./01-account/04-profile.mdx)
   - 使用者管理（系統管理員）：見 [規格 06-01](./06-admin/01-user-management.mdx)
   - 角色設定（系統管理員）：見 [規格 06-02](./06-admin/02-role-settings.mdx)
@@ -235,6 +234,7 @@ import PrdSiteMap from '@notes/components/prd-site-map'
   - 工作頁籤（所有登入的使用者）：見 [規格 07-02](./07-shared/02-workspace-tabs.mdx)
   - 無權限與找不到（所有登入的使用者）：見 [規格 07-03](./07-shared/03-denied-and-not-found.mdx)
   - 通知事件（所有登入的使用者）：見 [規格 07-04](./07-shared/04-notification-events.mdx)。這一項連畫面都沒有，是一份跨模組的事件清單
+  - 資料匯入與版本（專案負責人）：見 [規格 05-03](./05-dataset/03-ingestion-lineage.mdx)<mark>。這一期沒有畫面</mark><sup>[#1242](https://github.com/label-suite/label-suite/issues/1242)</sup>
   - 問題回報（所有登入的使用者；這個部署有設定議題追蹤時）：見 [規格 07-05](./07-shared/05-issue-report.mdx)。從任何一頁打開的視窗，不換頁
   - 隱私政策與使用條款的同意（所有使用者；這個部署有設定政策連結時）：見 [規格 07-06](./07-shared/06-policy-consent.mdx)。登入後的同意畫面，加上放在登入、註冊、設定密碼與個人設定四頁裡的連結、勾選框與同意狀態
 
