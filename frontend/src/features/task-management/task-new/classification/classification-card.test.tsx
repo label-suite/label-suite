@@ -128,6 +128,48 @@ describe("ClassificationCard", () => {
     expect(within(preview).getAllByRole("listitem")[0]).toHaveTextContent("1");
   });
 
+  it("[03-02-S238] 切分只能有一欄: a second split column holds Next and says that there may be only one", async () => {
+    const records = [1, 2, 3].map((id) => ({ id, text: "t", split: "train", fold: "train" }));
+    const host = await onClassification(file(records));
+    await choose(host, { id: "public", text: "public", fold: "other", split: "split" });
+    await review(host);
+    await answer(host);
+    expect(next()).toBeEnabled();
+
+    await choose(host, { fold: "split" });
+    await answer(host);
+
+    const sentence = "一個檔案只能有一欄是資料切分。";
+    expect(next()).toBeDisabled();
+    expect(banner()).toHaveTextContent(sentence);
+    for (const column of ["split", "fold"]) {
+      expect(kindOf(column)).toHaveAccessibleDescription(sentence);
+      expect(kindOf(column)).toBeInvalid();
+    }
+
+    await choose(host, { fold: "other" });
+    expect(next()).toBeEnabled();
+  });
+
+  it("[03-02-S237] 欄名像答案也照宣告處理: gold_label made public is taken without a warning", async () => {
+    const records = [1, 2, 3].map((id) => ({ id, text: "t", gold_label: "pos" }));
+    const host = await onClassification(file(records));
+    await choose(host, { id: "public", text: "public" });
+    await review(host);
+
+    await choose(host, { gold_label: "public" });
+
+    expect(kindOf("gold_label")).toHaveDisplayValue("可公開");
+    expect(kindOf("gold_label")).toHaveAccessibleDescription("");
+    expect(kindOf("gold_label")).toBeValid();
+    expect(screen.getByTestId("classification-counts")).toHaveTextContent("標準答案 0");
+    expect(banner()).toBeEmptyDOMElement();
+    // The column's name is on its row only: nothing on the page speaks about it.
+    expect(screen.getAllByText(/gold_label/)).toHaveLength(1);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(next()).toBeEnabled();
+  });
+
   it("切分值不合法就擋下: Next waits for the check, then the reason names the column", async () => {
     const host = await onClassification(file(RECORDS.map((record) => ({ ...record, text: "t" }))));
     await choose(host, { id: "public", text: "public", note: "other", turns: "other" });
