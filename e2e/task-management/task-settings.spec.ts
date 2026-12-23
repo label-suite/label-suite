@@ -10,6 +10,8 @@
  * 「—」 only for a draft from before tasks had one. Waits are web-first
  * assertions or expect.poll.
  */
+import { randomUUID } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
@@ -30,7 +32,9 @@ import {
   SINGLE_OUTPUT,
   TWO_OUTPUTS,
   chooseSection,
+  apiOrigin,
   createConfiguredTask,
+  csrfOf,
   openSettings,
   rowOf,
   rowsOf,
@@ -237,6 +241,17 @@ test.describe("the basics in view", () => {
     const publish = nextStep(page).getByRole("button", { name: "新增試標回合 R1" });
     await expect(publish).toBeDisabled();
     await expect(publish).toHaveAccessibleDescription(/這個任務還沒有資料集/);
+
+    // It is the only kind left: a creation without a dataset is refused.
+    const refused = await page.context().request.post(`${await apiOrigin(page)}/api/v1/tasks`, {
+      headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
+      multipart: { payload: JSON.stringify({ ...SINGLE_OUTPUT, name: task.name }) },
+    });
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      code: "TASK_CREATE_INVALID",
+      errors: [{ field: "payload.dataset", code: "incomplete_dataset" }],
+    });
   });
 });
 
