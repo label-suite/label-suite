@@ -123,6 +123,105 @@
       "evidence": "Evidence"
     }
   },
+  "classification": {
+    "intro": "Decide whether annotators can see each column. Annotators never see a protected column anywhere, and after import you can't read its content back from the platform either.",
+    "newFilesOnly": "Only the files you added this time need classification and review. Imported files don't.",
+    "status": {
+      "joined": "{{classification}} · {{review}}",
+      "classified_one": "{{n}} column classified",
+      "classified_other": "All {{n}} columns classified",
+      "unclassified_one": "{{n}} column not classified",
+      "unclassified_other": "{{n}} columns not classified",
+      "conflict": "Classification needs fixing",
+      "reviewed": "Review complete",
+      "notReviewed": "Review incomplete"
+    },
+    "summary": {
+      "counts": "Public <num>{{public}}</num> · Ground truth <num>{{answer}}</num> · Data split <num>{{split}}</num> · Personal or other <num>{{other}}</num> · <open>Not classified {{unclassified}}</open>",
+      "markRest": "Mark the rest as \"Personal data or other\"",
+      "apply": "Apply this classification to the other files"
+    },
+    "table": {
+      "column": "Column",
+      "first": "First record",
+      "firstShort": "First record",
+      "role": "Role",
+      "roleFromBasics": "Role (set in Basic info)",
+      "kind": "Classification",
+      "label": "Column classification: {{name}}",
+      "kindOf": "Classification for {{column}}",
+      "viewContent": "View content",
+      "viewContentOf": "View content: {{column}}"
+    },
+    "kinds": {
+      "none": "Choose",
+      "public": "Public",
+      "answer": "Protected: ground truth",
+      "split": "Protected: data split",
+      "other": "Protected: personal data or other"
+    },
+    "roles": {
+      "unused": "Not used",
+      "input": "Input",
+      "evidence": "Evidence",
+      "output": "Output"
+    },
+    "hints": {
+      "hasRole": "This column has a role, so it can only be public.",
+      "nested": "All fields inside it become public too.",
+      "checking": "Checking this column's values…",
+      "noAnswer": "This file has no ground truth column.",
+      "noAnswerWithTest": "This file has a test set but no ground truth column. You can create the task, but you can't publish a trial round."
+    },
+    "problems": {
+      "unclassified": "Not classified yet. Choose public or protected.",
+      "unclassifiedIn": "\"{{column}}\" in {{file}} isn't classified yet. Choose public or protected.",
+      "role": "\"{{column}}\" has the role {{role}}, so it can't be protected. Make it public, or go back to Basic info and set its role to not used.",
+      "roleAbove": "\"{{column}}\" has the role {{role}}, so it can't be protected. Make it public, or set its role to not used above.",
+      "severalSplits": "A file can have only one data split column.",
+      "splitValues_one": "{{n}} record in \"{{column}}\" isn't train, validation or test. Fix the source file and upload it again.",
+      "splitValues_other": "{{n}} records in \"{{column}}\" aren't train, validation or test. Fix the source file and upload it again.",
+      "outcome": "Choose a review result.",
+      "contradiction": "No column is marked as protected yet. Change the classification or the review result.",
+      "basis": "Write the basis for the review.",
+      "basisTooLong": "The basis can be up to {{max}} characters. It has {{n}}."
+    },
+    "notes": {
+      "sourceChanged": "The record source changed. Classify the columns again.",
+      "titleReverted": "\"{{column}}\" is protected, so the list title was reset to auto.",
+      "applied_one": "Applied to {{n}} file. Complete the review for each one.",
+      "applied_other": "Applied to {{n}} files. Complete the review for each one.",
+      "marked_one": "Marked {{n}} column as \"Personal data or other\".",
+      "marked_other": "Marked {{n}} columns as \"Personal data or other\"."
+    },
+    "contentDialog": {
+      "title": "First record of \"{{column}}\""
+    },
+    "applyDialog": {
+      "title": "Apply to the other files?",
+      "description_one": "The classification of \"{{name}}\" will replace what you chose for the other {{n}} file. The personal data review isn't copied.",
+      "description_other": "The classification of \"{{name}}\" will replace what you chose for the other {{n}} files. The personal data review isn't copied.",
+      "confirm": "Apply"
+    },
+    "review": {
+      "title": "Personal data review: {{name}}",
+      "outcome": "Review result",
+      "outcomes": {
+        "no_sensitive_content": "This file has no personal data or sensitive content",
+        "sensitive_fields_protected": "It does, and those columns are marked as protected",
+        "deidentified_before_upload": "It did, and it was de-identified before upload"
+      },
+      "basis": "Basis for the review",
+      "basisHelp": "Write only the basis. Don't paste real personal data from the file. Up to {{max}} characters.",
+      "basisPlaceholder": "Example: which consent form or de-identification procedure, when, and who checked it",
+      "evidence": "Evidence (optional)",
+      "choose": "Choose file",
+      "evidenceHelp": "PDF, image (PNG, JPG, JPEG, WebP) or Markdown. Annotators and reviewers can't see it.",
+      "evidenceTaken": "\"{{name}}\" wasn't added because this file already has an evidence document. Remove it first to replace it.",
+      "evidenceLost": "Attach the evidence for \"{{name}}\" again after reloading. You can also continue without it."
+    },
+    "uploading": "Uploading and importing the dataset. Large files can take a few minutes. Don't close this tab."
+  },
   "leave": {
     "title": "Leave this page?",
     "description": "You have unsaved changes. Leaving will discard all progress.",

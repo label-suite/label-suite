@@ -11,6 +11,7 @@ import {
   type ColumnKind,
 } from "./classification-state";
 import type { ClassificationColumn, ClassificationFile } from "./classification-files";
+import { checkClassification, type FileCheck } from "./classification-problems";
 
 /** A file with string columns named `columns`, whose first record is made up. */
 export function fileOf(id: string, name: string, columns: readonly string[]): ClassificationFile {
@@ -52,4 +53,15 @@ export function reviewed(state: ClassificationState, fileId: string): Classifica
     fileId,
     "依 2026-11 的去識別化程序檢查過",
   );
+}
+
+/** One file's result among `files`, as the components read it. */
+export function checkOf(
+  file: ClassificationFile,
+  state: ClassificationState,
+  roles: FieldRoles = new Map(),
+): FileCheck {
+  const [check] = checkClassification({ files: [file], state, roles, basisMaxLength: 500 }).files;
+  if (check === undefined) throw new Error("no file to check");
+  return check;
 }
