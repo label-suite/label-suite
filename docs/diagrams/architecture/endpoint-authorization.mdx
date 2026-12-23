@@ -138,6 +138,15 @@ updatedAt: '2026-12-23'
 | `listAnnotationWorkspaceItems` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items` | 同上 | 同上 | 同上 | 只有自己受派的列，六個欄位；編號是自己那一份裡的位置，不給資料的 `id` 與整張清單的列號；摘要不讀用途是輸出的欄位；不帶切分、測試集標記、來源順序與作答（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_workspace.py`、`AnnotationWorkspaceService.items` |
 | `getAnnotationWorkspaceItem` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}` | 同上 | 同上；那一筆還要是呼叫者自己受派、沒有被排除、屬於目前那一次執行，否則是同一個 `404` | 同上 | 只有用途是輸入或背景參考的公開欄位；用途是輸出、沒有用途的欄位與受保護的欄位（名稱與值）都不在回應裡，也沒有遮蔽的記號；每一筆的形狀相同（**答案：無**）；`Cache-Control: private, no-store` | `task/router/annotation_workspace.py`、`AnnotationWorkspaceService.item` |
 
+### 說明檔案與確認的端點（規劃中）
+
+本節是規劃，實作後併入上表並依程式校正。`getAnnotationWorkspace` 另多三個欄位：標記員那一組的檔案清單（第幾個、檔名、類型）、那一版的識別碼、本人要不要先讀說明；放行的人不變。
+
+| `operationId` | Method 與路徑 | 系統角色 | 任務成員身分 | PRD 權限矩陣 | 遮蔽的欄位（含答案） | 出處 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `getAnnotationGuidelineFile` | `GET /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}` | 只在該任務有生效角色時放行，系統角色不隱含任務角色 | 只看路徑上的作用角色，而且只收標記員，其他都是 `404`；自己要有受派的資料；組別與版本由作用角色與那一次執行決定，請求帶的版本識別碼只比對 | `annotation.annotate`，格關掉 `403`；依任務角色：04 標記清單與標記工作區（產出標記），標記員 `R/C/E (o)`，用到 `R` | 只給標記員那一組；審核員那一組與其他版本和檔案不存在是同一個 `404`，不說有（**答案：無**）；PDF 內嵌，其他下載；`Cache-Control: private, no-store` | `task/router/annotation_guideline.py`、`AnnotationGuidelineService.file` |
+| `updateAnnotationGuidelineConfirmation` | `PUT /api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation` | 同上 | 同上；只寫登入者自己帳號的一列，不收帳號與時間 | `annotation.annotate`；同一格，用到 `C` | 只回本人還要不要先讀說明；別人有沒有確認不在任何回應裡（**答案：無**） | `task/router/annotation_guideline.py`、`AnnotationGuidelineService.confirm` |
+
 ## 不在本表的路徑
 
 下表的路徑由 `main` 上的程式提供或掛載，但不是 `/api/v1` 的業務端點，不進 [§端點](#端點)。
@@ -163,6 +172,7 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記員的說明檔案與確認（規劃，待實作後依程式校正）：只以標記員這個作用角色授權，組別與版本不由請求指定；確認紀錄只有本人的請求讀得到（[§說明檔案與確認的端點（規劃中）](#說明檔案與確認的端點規劃中)） | 無 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-23 | 標記工作區的三個讀取（規劃，待實作後依程式校正）：只以標記員這個作用角色授權，只讀得到自己那一份（[§標記工作區的端點（規劃中）](#標記工作區的端點規劃中)） | 無 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
 | 2026-12-23 | 任務狀態、完成條件與結案已落地並依實作校正：兩個端點併入 [§端點](#端點)，放行的角色、對到的 PRD 格、第 4 步與遮蔽都和規劃相同；`getTaskOverview` 的 `progress` 只給專案負責人，`cycles` 與 `agreement` 給專案負責人與審核員；端點總數 68 → 70（任務模組三十一）；CSRF 清單外的寫入補上發布與這兩個 | 2026-12-22 規劃列的「待實作後依程式校正」與另立的一節 | [#1147](https://github.com/label-suite/label-suite/issues/1147) |
 | 2026-12-23 | `getTask`、`getTaskSettingsDetail` 的總筆數與發布被擋時缺答案的位置已落地並依實作校正：誰看得到和規劃相同，兼任標記員的專案負責人只有總筆數（[§端點](#端點)） | [§規劃中的端點與異動](#規劃中的端點與異動) 的兩列 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
