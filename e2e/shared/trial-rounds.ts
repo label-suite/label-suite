@@ -1,7 +1,7 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
  * published, through the API with the project leader's session, from a dataset
- * the application's own import made (`addDataset`). Only what nothing can do yet
+ * the create request itself carried. Only what nothing can do yet
  * is written into the database by shared/task_db.py: ending a round with its IAA
  * status and going back to draft (both until #1147), and a pool the settings API
  * would refuse to leave empty. The revision notes are made up on purpose and hold no
@@ -26,7 +26,7 @@ import {
   settingsApi,
   type TaskPayload,
 } from "./task-settings.ts";
-import { addDataset, runHelper, type TestTask } from "./tasks.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
 
 /** How far a finished round's IAA is; the value of `computed` is a fixed made-up one. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
@@ -214,7 +214,6 @@ export async function createReadyTask(
   team: TeamOptions = {},
 ): Promise<TestTask> {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, ...payload, samplingValue });
-  addDataset(task.id, payload.datasetRecordCount ?? SINGLE_OUTPUT.datasetRecordCount);
   await addTeam(page, task.id, team);
   return task;
 }

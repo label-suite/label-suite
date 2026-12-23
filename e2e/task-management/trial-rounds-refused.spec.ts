@@ -12,7 +12,7 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { nextStep, openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
 import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
-import { addDataset, setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
   createReadyTask,
@@ -163,7 +163,6 @@ test("[03-03-S311] 標記員人數不足擋下發布: in the draft's row, and by
   await expect(action(page, "新增試標回合 R1")).toHaveAccessibleDescription(/標記員還差 1 位$/);
 
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
-  addDataset(task.id, 100);
   const { annotators } = await addTeam(page, task.id);
   await publishRound(page, task.id);
   finishRound(task.id);
@@ -179,7 +178,6 @@ test("[03-03-S311] 標記員人數不足擋下發布: in the draft's row, and by
 
 test("[03-03-S312] 審核員不足一位擋下發布", async ({ page }) => {
   const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
-  addDataset(task.id, 100);
   const { reviewer } = await addTeam(page, task.id, { arbiter: false });
   setTaskMember(task.id, reviewer, { role: "reviewer", status: "disabled" });
 
