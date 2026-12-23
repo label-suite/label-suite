@@ -7,8 +7,16 @@
         "url": "pages/task-management/task-detail.html?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1"
       },
       "frontend": {
-        "url": "/task-management/task-detail?tab=member-management",
-        "path": "/task-management/task-detail"
+        "url": "/task-management/task-list",
+        "path": "/task-management/task-detail",
+        "steps": [
+          {
+            "click": "main >> role=link[name^='客服對話意圖標記'] >> nth=0"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          }
+        ]
       },
       "elements": [
         {
@@ -35,8 +43,16 @@
         "url": "pages/task-management/task-detail.html?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1&sim_no_mail=1"
       },
       "frontend": {
-        "url": "/task-management/task-detail?tab=member-management",
-        "path": "/task-management/task-detail"
+        "url": "/task-management/task-list",
+        "path": "/task-management/task-detail",
+        "steps": [
+          {
+            "click": "main >> role=link[name^='沒有寄信服務的任務'] >> nth=0"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          }
+        ]
       },
       "elements": [
         {
@@ -89,9 +105,15 @@
         ]
       },
       "frontend": {
-        "url": "/task-management/task-detail?tab=member-management",
+        "url": "/task-management/task-list",
         "path": "/task-management/task-detail",
         "steps": [
+          {
+            "click": "main >> role=link[name^='客服對話意圖標記'] >> nth=0"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          },
           {
             "click": "main >> role=table[name='目前成員清單'] >> role=row >> nth=-1 >> role=button[name^='移除']"
           }
