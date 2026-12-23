@@ -88,7 +88,8 @@
       wsTextLimit: '已達字數上限 {max} 字',
       wsMultiLabelLimit: '已達最多可選數量（{n}），請先移除一個再選',
       taskInstructionsTitle: '操作指引',
-      guidelineFileBroken: '無法開啟「{name}」（追蹤碼 {traceId}）。標記可以照常進行。',
+      guidelineExternalImage: '在新分頁開啟圖片',
+      guidelineFileBroken: '無法開啟「{name}」。標記可以照常進行。',
       wsSubmitSuccess: '標記已送出',
       reviewSubmitLabel: '送出審核',
       reviewApproveLabel: '通過',
@@ -304,7 +305,8 @@
       wsTextLimit: 'You have reached the {max}-character limit',
       wsMultiLabelLimit: 'You have selected the maximum of {n}. Remove one before adding another.',
       taskInstructionsTitle: 'Instructions',
-      guidelineFileBroken: 'Cannot open “{name}” (trace ID {traceId}). You can keep annotating.',
+      guidelineExternalImage: 'Open image in a new tab',
+      guidelineFileBroken: 'Cannot open “{name}”. You can keep annotating.',
       wsSubmitSuccess: 'Submitted',
       reviewSubmitLabel: 'Submit review',
       reviewApproveLabel: 'Approve',
@@ -529,7 +531,8 @@
   var TOAST_DURATIONS = { success: 3000, info: 5000, warning: 8000, error: 0 };
   /* msg 可以是函式：不會自己消失的通知要跟著語言切換重寫。 */
   var toastText = null;
-  function showToast(msg, variant) {
+  /* traceId：錯誤帶有追蹤碼時，句子下方加全站共用的那一行（規格 07-01 Q26）。 */
+  function showToast(msg, variant, traceId) {
     toastText = typeof msg === 'function' ? msg : null;
     var toast = document.getElementById('toast');
     var toastMsg = document.getElementById('toastMsg');
@@ -537,6 +540,7 @@
     var v = TOAST_DURATIONS.hasOwnProperty(variant) ? variant : 'success';
     toast.className = 'toast toast-' + v + ' visible';
     toastMsg.textContent = (toastText ? toastText() : msg) || '';
+    if (traceId) toastMsg.appendChild(window.LabelSuiteIssueReport.renderTraceLine(traceId));
     clearTimeout(toastTimer);
     if (TOAST_DURATIONS[v] > 0) {
       toastTimer = setTimeout(function () {
@@ -7223,6 +7227,31 @@
   function isSafeMarkdownUrl(url) {
     return /^(https?:\/\/|mailto:|\.{0,2}\/|#)/i.test(url);
   }
+  /* 圖片只直接顯示平台自己網站的；其他網站的不載入，改成開新分頁的連結（規格 04-02 §說明檔案的三種預覽 第 6 條）。
+     `src` 與 `alt` 進來之前都已經跳脫。 */
+  function markdownImage(src, alt) {
+    if (new URL(src, window.location.href).origin === window.location.origin) return '<img src="' + src + '" alt="' + alt + '">';
+    return '<a href="' + src + '" target="_blank" rel="noopener noreferrer">' + (alt.trim() || t('guidelineExternalImage')) + '</a>';
+  }
+  /* 連結開新分頁，兩種例外：同一份說明的標題在視窗裡捲過去（scrollToGuidelineHeading），信件位址交給信件程式。 */
+  function markdownLink(href, label) {
+    var newTab = /^(#|mailto:)/i.test(href) ? '' : ' target="_blank" rel="noopener noreferrer"';
+    return '<a href="' + href + '"' + newTab + '>' + label.replace(/<\/?a\b[^>]*>/g, '') + '</a>';
+  }
+  /* 找不到那個標題時留在原處，不換網址，也不另開一個工作區（Q72）。
+     進場的視窗接了好幾份說明，錨點只在自己那一份裡找。 */
+  function scrollToGuidelineHeading(event) {
+    var link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    event.preventDefault();
+    var id = link.getAttribute('href').slice(1);
+    try { id = decodeURIComponent(id); } catch (e) { /* 照原樣找 */ }
+    var heading = guidelineElementById(link.closest('[data-guideline-doc]') || event.currentTarget, id);
+    if (!heading) return;
+    heading.setAttribute('tabindex', '-1');
+    heading.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+  }
   /* Anchor ids for headings (issue singyichen/label-suite#620, FR-096/FR-020D): derived from the
      heading text itself, not the heading's position in the document, so a
      stable id survives paragraph insertions elsewhere in the same source.
@@ -7254,12 +7283,12 @@
     var out = escapeHtml(text);
     out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
     out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (_m, alt, src) {
-      return isSafeMarkdownUrl(src) ? '<img src="' + src + '" alt="' + alt + '">' : alt;
+      return isSafeMarkdownUrl(src) ? markdownImage(src, alt) : alt;
     });
     out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
     out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_m, label, href) {
-      return isSafeMarkdownUrl(href) ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>' : label;
+      return isSafeMarkdownUrl(href) ? markdownLink(href, label) : label;
     });
     return out;
   }
@@ -7458,7 +7487,7 @@
       item.appendChild(action);
       item.addEventListener('click', function () {
         if (file.unavailable) {
-          reportBrokenGuideline(file.name);
+          reportBrokenGuideline(file.name, file.unavailable === 'offline');
         } else if (file.type === 'pdf') {
           openGuidelinePdfModal(file.url, file.name, item);
         } else if (file.type === 'image') {
@@ -7470,12 +7499,12 @@
       container.appendChild(item);
     });
   }
-  /* 說明檔案打不開不影響標記：只給一則帶追蹤碼的錯誤訊息，留到使用者自己關掉。 */
-  function reportBrokenGuideline(name) {
-    var traceId = Math.random().toString(16).slice(2, 10);
+  /* 說明檔案打不開不影響標記：只給一則錯誤訊息，留到使用者自己關掉。連線中斷時沒有追蹤碼，也就沒有那一行。 */
+  function reportBrokenGuideline(name, offline) {
+    var traceId = offline ? '' : Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, '0');
     showToast(function () {
-      return t('guidelineFileBroken').replace('{name}', name).replace('{traceId}', traceId);
-    }, 'error');
+      return t('guidelineFileBroken').replace('{name}', name);
+    }, 'error', traceId);
   }
   /* 操作指引，帶小標；任務沒有設就不顯示。沒有「任務目標」（規格 04-02 §右欄 第 6 條，Q65）。 */
   function renderTaskBrief() {
@@ -7526,6 +7555,7 @@
   function setupGuidelineMdModal() {
     var modal = document.getElementById('wsGuidelineMdModal');
     var closeBtn = document.getElementById('wsGuidelineMdModalClose');
+    document.getElementById('wsGuidelineMdModalBody').addEventListener('click', scrollToGuidelineHeading);
     if (closeBtn) closeBtn.addEventListener('click', closeGuidelineMdModal);
     if (modal) {
       modal.addEventListener('click', function (e) {
@@ -7643,15 +7673,6 @@
     var run = runs && runs[currentRunType];
     return run && run.guidelineVersionId ? run.guidelineVersionId : null;
   }
-  function guidelineGateActorId() {
-    if (currentRole === 'reviewer') return currentIdentity && currentIdentity.reviewerId;
-    /* 負責人不能折進標記員的 id：折了的話負責人按過確認，同一台機器的標記員
-       就被抑制，正是第 8 條「共用電腦的第二個人照樣要讀」要擋的事。 */
-    if (currentRole === 'project_leader') {
-      return window.LabelSuiteAnnotationWorkspaceData.DEFAULT_PROJECT_LEADER_ID;
-    }
-    return currentAnnotatorId();
-  }
   function guidelineModalStorageKey(taskId, actorId, versionId) {
     return 'labelsuite.guidelineModalSeen.' + actorId + '.' + taskId + '.' + versionId;
   }
@@ -7661,12 +7682,15 @@
     var backBtn = document.getElementById('wsGuidelineModalBack');
     var body = document.getElementById('wsGuidelineModalBody');
     if (!modal || !confirmBtn) return;
-    if (!currentProfile || !currentProfile.forceShowGuideline) {
+    var brief = currentProfile && currentProfile.brief;
+    var files = (currentProfile && currentProfile.guidelineFiles) || [];
+    /* 只有標記員要先讀說明；開關開著、但沒有說明內容也沒有檔案時也不跳（第 1、2 條，Q61）。 */
+    if (!currentProfile || !currentProfile.forceShowGuideline || currentRole !== 'annotator' || (!brief && !files.length)) {
       modal.classList.remove('show');
       return;
     }
     var versionId = currentGuidelineVersionId();
-    var actorId = guidelineGateActorId();
+    var actorId = currentAnnotatorId();
     var storageKey = versionId && actorId
       ? guidelineModalStorageKey(currentProfile.id, actorId, versionId)
       : null;
@@ -7687,27 +7711,21 @@
     }
     if (!seen) {
       if (body) {
-        /* Same data source as the right-side 說明 tab (renderGuidelinePanel):
-           guidelineFiles[]. The markdown entry's `content` is the only
-           actual prose text in that data -- pdf/image entries are links,
-           not text -- so it's what "guideline text" means here. */
-        var files = currentProfile.guidelineFiles || [];
+        /* 和右欄「說明與檔案」同一個來源：先放說明內容（純文字、保留換行），再放 Markdown 檔案的全文（第 4 條）。 */
         var mdFiles = files.filter(function (file) {
           return file.type === 'markdown';
         });
-        if (mdFiles.length) {
-          /* 有好幾份時依右欄檔案清單的順序全部接起來，每一份前面加檔名（Q24）。
+        if (brief || mdFiles.length) {
+          /* 依右欄檔案清單的順序全部接起來，每一份前面加檔名，只有一份時也有（Q24）。
              innerHTML only receives escapeHtml() / renderMarkdown() output (issue singyichen/label-suite#527). */
-          body.innerHTML = mdFiles.map(function (file) {
-            var name = mdFiles.length > 1 ? '<div class="guideline-md-file-name">' + escapeHtml(file.name) + '</div>' : '';
-            return name + renderMarkdown(file.content);
-          }).join('');
+          body.innerHTML = (brief ? '<p class="guideline-gate-brief" data-testid="ws-guideline-modal-brief">' + escapeHtml(brief[state.lang]) + '</p>' : '')
+            + mdFiles.map(function (file) {
+              return '<section data-guideline-doc><div class="guideline-md-file-name">' + escapeHtml(file.name) + '</div>'
+                + renderMarkdown(file.content) + '</section>';
+            }).join('');
+          body.addEventListener('click', scrollToGuidelineHeading);
         } else {
-          body.textContent = files
-            .map(function (file) {
-              return file.name;
-            })
-            .join('\n');
+          body.innerHTML = '<ul>' + files.map(function (file) { return '<li>' + escapeHtml(file.name) + '</li>'; }).join('') + '</ul>';
         }
       }
       modal.classList.add('show');
@@ -7836,7 +7854,7 @@
            is not a sample switch, so AC-5.1/5.2 persistence is unaffected */
         renderGuidelinePanel();
         renderWorkspace();
-        if (toastText) document.getElementById('toastMsg').textContent = toastText();
+        if (toastText) document.getElementById('toastMsg').firstChild.nodeValue = toastText(); /* 下方可能還有追蹤碼那一行 */
       });
     });
   }
