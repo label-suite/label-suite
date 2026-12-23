@@ -54,9 +54,9 @@
 ## 4. 旅程：登入狀態在真正的後端結束
 
 - [x] 4.1 `e2e/shared/accounts.ts` 加 `revokeSessions(email)` 與 `outliveSignIn(context)`：後者讀出瀏覽器每個 cookie 真正的到期時間，全部往前移「access cookie 剩下的時間加 1 分鐘」，已到期的刪掉、其餘照 `context.cookies()` 讀到的樣子放回（`domain`、`path`、`secure` 等都不改），只換 `expires`，不寫死哪個 cookie 會留下。新增 `e2e/account/session-ended.spec.ts` 三則：`[01-05-S06][01-05-S27]` 英文、滿 90 天、任務列表搜尋；`[01-05-S07]` 中文、閒置超過 7 天、重新開啟平台，重新整理後沒有句子；`[01-05-S28]` 英文、撤銷、任務詳情點「設定」，過程中沒有「重試」，重新登入後照常使用。三則都不替換回應。`scenario-ledger.json` 加 01-05-S07，owner 是 `e2e`。驗證：`cd e2e && pnpm exec playwright test account/session-ended.spec.ts account/session-guard.spec.ts` 與 `pnpm check:scenarios` 通過；把後端的 30 天暫時改成 0，逾時的兩則會失敗 [@frontend-developer]
-- [ ] 4.2 整合檢查：前端檢查、`pnpm check:specs`、`pnpm exec openspec validate session-expired --strict` 通過；`git diff --name-only origin/main...HEAD` 沒有上面「不碰」的目錄。完整的測試由主 session 以 pull request 1394 的 CI 確認後勾選 [@frontend-developer]
+- [x] 4.2 整合檢查：前端檢查、`pnpm check:specs`、`pnpm exec openspec validate session-expired --strict` 通過；`git diff --name-only origin/main...HEAD` 沒有上面「不碰」的目錄。完整的測試由主 session 以 pull request 1394 的 CI 確認後勾選 [@frontend-developer] （主 session 已以 `11ae5b142` 的 CI 確認；彙整的 `backend-sqlite` 由主 session 在合併前看）
 
 ## Workflow follow-up
 
 - 歸檔時更新 `docs/specs/01-account/index.mdx` 01-05 那一列的實作進度。
-- 收掉 `guarded-read.ts` 與各頁多餘的「`401` 就再問一次」留到 #778 合併之後，寫進它的移交或另開一張單。
+- 收掉 `guarded-read.ts` 與各頁多餘的「`401` 就再問一次」留到 #778 合併之後，寫進它的移交或另開一張單。結果：移交 #1317。
