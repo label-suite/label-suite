@@ -27,7 +27,14 @@ import {
   useActiveTabBlocked,
   useActiveTabFresh,
 } from "./store";
-import { WORKSPACE, plainTabs, stateOf, tab } from "./tab-fixtures.test-helper";
+import {
+  ITEM_WORKSPACE,
+  WORKSPACE,
+  itemUrl,
+  plainTabs,
+  stateOf,
+  tab,
+} from "./tab-fixtures.test-helper";
 import { toClosed } from "./tab-model";
 
 /** An in-memory Storage. */
@@ -198,6 +205,36 @@ describe("workspace tab store", () => {
 
     expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
     expect(getWorkspaceTabsSnapshot().state.recentlyClosed).toEqual([]);
+  });
+
+  it("reads back identity params stored by name only, and ones with allowed values and a default", () => {
+    loadWorkspaceTabs("user-1");
+    const byName = tab("N", "/tasks/T-1/workspace?mode=annotate", { declaration: WORKSPACE });
+    const withDefault = tab("W", itemUrl("2"), { declaration: ITEM_WORKSPACE });
+    commitWorkspaceTabs(stateOf([byName, withDefault], "W", [toClosed(withDefault)]));
+    expect(stored(window.sessionStorage)).toMatchObject({ version: 2 });
+
+    loadWorkspaceTabs("user-1");
+
+    const { state } = getWorkspaceTabsSnapshot();
+    expect(state.tabs).toEqual([byName, withDefault]);
+    expect(state.recentlyClosed).toEqual([toClosed(withDefault)]);
+  });
+
+  it("drops only the stored tab whose identity params are not valid", () => {
+    loadWorkspaceTabs("user-1");
+    const broken = tab("W", itemUrl("2"), { declaration: ITEM_WORKSPACE });
+    const params = [{ name: "role", values: ["reviewer"], default: "annotator" }];
+    commitWorkspaceTabs(
+      stateOf(
+        [tab("A", "/p/A"), { ...broken, display: { ...broken.display, identity: { params } } }],
+        "A",
+      ),
+    );
+
+    loadWorkspaceTabs("user-1");
+
+    expect(getWorkspaceTabsSnapshot().state.tabs.map((each) => each.id)).toEqual(["A"]);
   });
 
   it("notifies subscribers on every commit and stops after unsubscribing", () => {

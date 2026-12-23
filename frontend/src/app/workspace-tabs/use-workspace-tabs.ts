@@ -12,6 +12,7 @@ import type { ShellViewport, ShellWorkspaceTabs } from "@/components/app-shell/t
 import {
   findTab,
   getWorkspaceTabsSnapshot,
+  isSameParamsTab,
   loadWorkspaceTabs,
   readWorkspaceTabDeclaration,
   reconcileLocation,
@@ -41,7 +42,7 @@ export function noteSidebarLink(href: string): void {
 export interface WorkspaceTabsWiring {
   /** What the shell draws. */
   view: ShellWorkspaceTabs;
-  /** The page may be drawn: the location has been judged and is the active tab's. */
+  /** The page may be drawn: the location has been judged and is the active tab's page. */
   showPage: boolean;
 }
 
@@ -183,18 +184,30 @@ export function useWorkspaceTabs(
   const liveScrollY = useRef(0);
   const effects = useTabEffects({ closeOverlays, liveScrollY });
   const judged = useReconcile(ownerId, effects);
-  const declared = readWorkspaceTabDeclaration(useMatches().map((match) => match.handle)) !== null;
+  const declaration = readWorkspaceTabDeclaration(useMatches().map((match) => match.handle));
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
   // The page shows once this mount has judged a location and the URL is the
-  // active tab's (a same-URL navigation keeps it mounted). A route without a
+  // active tab's (a same-URL navigation keeps it mounted). A page told apart
+  // by named params also stays while only its content changes, before the tab
+  // has taken the new URL (workspace-tab-content design D1). A route without a
   // declaration (none should exist; the router test fails on one) draws as is.
-  const showPage = judged && (!declared || (active !== undefined && active.url === url));
-  const empty = judged && declared && snapshot.state.activeId === null;
+  const showPage =
+    judged &&
+    (declaration === null ||
+      (active !== undefined && (active.url === url || isSameParamsTab(active, declaration, url))));
+  const empty = judged && declaration !== null && snapshot.state.activeId === null;
   useScrollKeeping(showPage, active, liveScrollY);
   usePendingFocus(effects, `${url} ${String(snapshot.state.activeId)} ${String(empty)}`);
 
-  const actions = useTabActions({ effects, snapshot, inStep: showPage, viewport, closeOverview });
+  const actions = useTabActions({
+    effects,
+    snapshot,
+    inStep: showPage,
+    url,
+    viewport,
+    closeOverview,
+  });
   useTabShortcuts(viewport, useShortcutHandlers(actions));
   const view = useTabView({
     snapshot,

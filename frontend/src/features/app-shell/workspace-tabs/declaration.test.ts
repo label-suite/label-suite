@@ -80,6 +80,32 @@ describe("readWorkspaceTabDeclaration", () => {
     ).toEqual(WORKSPACE);
   });
 
+  it("reads identity params that name their allowed values and default, beside plain names", () => {
+    const declared = {
+      ...WORKSPACE,
+      identity: {
+        params: [
+          "task_id",
+          { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
+        ],
+      },
+    };
+
+    expect(readWorkspaceTabDeclaration([{ workspaceTab: declared }])).toEqual(declared);
+  });
+
+  it.each([
+    ["no allowed values", { name: "role", values: [], default: "annotator" }],
+    ["a default outside its values", { name: "role", values: ["reviewer"], default: "annotator" }],
+    ["no default", { name: "role", values: ["annotator"] }],
+    ["a value that is not text", { name: "role", values: ["annotator", 1], default: "annotator" }],
+    ["a name that is not text", { name: 1, values: ["annotator"], default: "annotator" }],
+    ["an empty name", { name: "", values: ["annotator"], default: "annotator" }],
+  ])("rejects the whole declaration when an identity param has %s", (_label, param) => {
+    const broken = { ...WORKSPACE, identity: { params: ["task_id", param] } };
+    expect(readWorkspaceTabDeclaration([{ workspaceTab: broken }])).toBeNull();
+  });
+
   it("drops fields it does not know", () => {
     expect(
       readWorkspaceTabDeclaration([{ workspaceTab: { ...DASHBOARD, colour: "red" } }]),

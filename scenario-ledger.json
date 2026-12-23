@@ -1079,7 +1079,7 @@
     {
       "id": "03-02-S05",
       "owner": "e2e",
-      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them.",
+      "note": "Both layers fully verify the Then; e2e owns it because reaching step two needs a real file read by the real Web Worker. A spec change (#1144) made the wizard five steps with column classification second; the tests still show the four steps, and #1200 updates them. Rewritten by a spec change (#1314): a file without records in the current source blocks the step, also built by #1200.",
       "status": "partial",
       "issue": 1200
     },
@@ -2010,6 +2010,180 @@
       "note": "Rewritten by a spec change (#1294); no test yet. #1200 builds the replacement of a dataset; the version a round has used stays."
     },
     {
+      "id": "07-05-S57",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S58",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S59",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S60",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S61",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S62",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S63",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S64",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S65",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S66",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S67",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S68",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S69",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S70",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S71",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S72",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S73",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S74",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "07-05-S75",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S52",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S53",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S54",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S55",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S56",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S57",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S58",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S59",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S60",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
+      "id": "06-03-S61",
+      "status": "moved",
+      "issue": 1071,
+      "note": "Added by a spec change (#1160); no test yet. #1071 builds the issue reports."
+    },
+    {
       "id": "07-06-S01",
       "status": "moved",
       "issue": 962,
@@ -2553,7 +2727,7 @@
       "id": "04-02-S315",
       "status": "moved",
       "issue": 779,
-      "note": "From the split of #777 (#1281); no test yet. #1280 verifies the message and that the rest of the page keeps working; answering waits for #779."
+      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #779."
     },
     {
       "id": "04-02-S316",
@@ -2571,7 +2745,7 @@
       "id": "04-02-S318",
       "status": "moved",
       "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S319",
@@ -3927,7 +4101,7 @@
       "id": "04-02-S107",
       "status": "moved",
       "issue": 778,
-      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "03-03-S400",
@@ -3970,6 +4144,66 @@
       "status": "moved",
       "issue": 781,
       "note": "Rewritten by a spec change (#1294); no test yet. #781 builds arbitration, the exception pool and the history."
+    },
+    {
+      "id": "04-02-S95",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S104",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S109",
+      "status": "moved",
+      "issue": 778,
+      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
+    },
+    {
+      "id": "04-02-S389",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S390",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S391",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S392",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S393",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S394",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S395",
+      "status": "moved",
+      "issue": 1280,
+      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
     }
   ]
 }
