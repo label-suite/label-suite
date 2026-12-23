@@ -316,9 +316,10 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | Outgoing | 點擊「使用者管理」或「角色設定」tab | `/admin/user-management`、`/admin/role-settings` |
 | Outgoing | 詳情的「在議題追蹤開啟 ↗」 | 新分頁（原型開空白頁，議題追蹤是模擬的） |
 | Outgoing | Shared sidebar 其他項目、使用者 chip、登出 | 同 `/admin/user-management` |
-| Inline | 搜尋 / 三個篩選 / 清除篩選 / 換頁與每頁筆數 | 停留，即時更新清單 |
+| Inline | 搜尋 / 四個篩選（狀態、類別、模組、影響程度） / 清除篩選 / 換頁與每頁筆數 | 停留，即時更新清單 |
 | Inline | 點一列 | 停留，右側打開詳情面板（767 以下從底部升起） |
 | Inline | 詳情的「回放」「重送」「刪除錄製」 | 停留：回放在面板裡播放；重送顯示「重送中」後依結果更新；刪除錄製先跳確認對話框 |
+| Inline | 詳情的截圖縮圖、「刪除截圖」 | 停留：縮圖在面板裡放大；「刪除截圖」先跳確認對話框，一次刪除這筆的全部截圖 |
 | Inline | 原型狀態切換列（`proto-btn`）：讀不到清單、狀態暫時無法更新、沒有任何回報、下一次重送失敗、下一次重送前已被送出 | 停留；見 §網址參數 的「不靠網址的兩種狀態」 |
 
 ---
@@ -541,6 +542,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `tracker` | `off` \| `on` | `off` 模擬這個部署沒有設定議題追蹤：側欄、手機品牌列與追蹤碼那一行都沒有「回報問題」，側欄也不載入回報視窗（規格 07-05 Q23）。`/admin/report-management` 例外：它自己載入 `issue-report.js` 來畫追蹤碼那一行與回放，但那一行同樣不顯示「回報問題」；記在 `sessionStorage`，換頁後仍然有效，`on` 還原 |
 | `task_roles` | `none`，或 `annotator`、`reviewer`、`lead` 其中幾個（用逗號疊加，例如 `annotator,reviewer`）；其他值清除 | 示範這位使用者在所有任務裡的任務角色（規格 07-01 §導覽項目與可見性 第 7、8 條，`sidebar.js:88`–`:114`）：`none` 時「標記作業」與「資料集分析」都停用；只有 `annotator`、`reviewer` 時只有「資料集分析」停用；有 `lead` 或不帶時兩項都可以點。通知清單也照它只列那個人收得到的（規格 07-04 §事件清單），不帶時三種角色的都列。記在 `sessionStorage`，換頁後仍然有效，登出時清掉 |
 | `sim_logged_out` | `1` | 不論登入旗標如何都**留在本頁**（`sidebar.js:212`）。登入旗標（`labelsuite.loggedIn`，`:51`）一寫下去，那四個帳號頁都會把你導開，而它們沒有側欄可以登出，所以這是唯一的回頭路（`:197`–`:198`） |
+| `sim_report` | `new` \| `shots` \| `mine` | 一進頁就打開回報視窗（規格 07-05，`issue-report.js:1194`）：`new` 是空白的「新回報」，「模組」依這一頁預選（資料夾就是模組）；可以真的貼上、選擇或拖放圖片，圖片只留在這一頁的記憶體，重新整理或換頁之後就沒有；`shots` 已附 4 張示範截圖；`mine` 是「我的回報」，`R-0042` 有截圖、`R-0037` 的截圖已刪除、`R-0021` 的已超過保存期限。任何有側欄的頁面都可以帶，例：`/dashboard/dashboard?sim_report=shots` |
 | `sim_notifications` | `empty` \| `error` \| `many` \| `deleted` | `empty` 通知清單是空的、`error` 通知清單載入失敗、`many` 有 53 則而清單只列最近 50 則，較早的 3 則未讀，鈴鐺寫 3（07-01-S107）、`deleted` 操作者的帳號都已刪除，寫「已刪除的使用者 #短碼」（07-04-S27）（規格 07-01 §通知、07-01-S44，`sidebar.js:437`）。只在載入那一頁有效 |
 
 `pages/annotation/annotation-workspace.data.js`（標記清單、工作區、儀表板、任務詳情、新增任務、資料集分析詳情都載入它）：
@@ -601,7 +603,7 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 | `/account/policy-consent` | `sim_policy`、`sim_consent`、`sim_consent_submit` |
 | `/account/profile` | `sim_no_mail`、`sim_policy`、`sim_consent`、`sim_seeder` |
 | `/account/verify-email` | `sim_hold` |
-| `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情；讀完就從網址拿掉，不記進工作頁籤 |
+| `/admin/report-management` | `report`（回報編號，例如 `R-0043`）：打開那一筆的詳情（截圖：`R-0043` 有 3 張、`R-0037` 沒有、`R-0021` 已超過保存期限、`R-0009` 已刪除）；讀完就從網址拿掉，不記進工作頁籤 |
 | `/admin/user-management` | `role`（`user` \| `super_admin`，`user-management.html:961` 的 `VALID_URL_ROLES`；不在清單內的值忽略）、`q`、`status`、`limit`、`page`（從 1 起算，不記 `offset`） |
 | `/task-management/task-list` | `keyword`、`status`、`output_type`、`run_stage`、`task_role`、`limit`、`page`（從 1 起算，不記 `offset`）、`view`（認 `empty`、`error`、`skeleton`、`denied`）、`blocked`（一次性，`dataset_analysis` \| `task_create`，讀完即從網址拿掉；`task_create` 改寫成 `can_create=0`）、`can_create`（`0` 不畫「新增任務」）、`unauthorized`（一次性）、`sim_delete_error` |
 | `/task-management/task-detail` | **`task_id`（必填）**——沒帶就顯示找不到任務、說明網址沒有指定任務（`task-detail.html:5762`）；被規格書的 `PrototypeFrame` 用 iframe 嵌入時例外，照舊落到第一個示範任務。`task_role`（`project_leader` \| `reviewer` \| `annotator`，不給或不認得一律落到 `annotator`）；**`role` 是它的別名，`task_role` 優先**（`task-detail.html:5759`）、`status`、`view`（`error` 整頁載入失敗、`skeleton` 停在載入中的骨架，`:5765`）、`sim_403`、`sim_member_search`、`sim_invite_error`、`sim_settings_save`、`sim_no_edit_settings`、`sim_isolation_no_change`、`sim_export_denied`、`sim_export_background`、`sim_no_mail`、`sim_invites`、`sim_resend`、`sim_own_pending`、`sim_bypass_off`、`sim_prefill`、`sim_no_arbiter`、`sim_iaa`（把最新回合換成規格 03-03 §每一種輸出類型的 IAA 怎麼寫 那張表的一種情況，配 `task_id=T019`：`one-passed`、`one-below`、`one-below-close`、`one-uncomputable`、`one-no-target`、`one-free-text`、`many-passed`、`many-below`、`many-below-two`、`many-uncomputable`、`many-no-target`、`running`、`computing`、`compute-failed`），以及 `URL_VIEW_STATE` 那 **24 個**畫面狀態參數（見下表）。`tab=annotation-progress` 加區塊錨點 `#final-exception-pool` 直接捲到最終例外池；不是專案負責人就導回概覽並提示沒有權限（`followFinalExceptionPoolLink()`，`task-detail.html:11921`）。`status=completed` 另外帶出匯出記錄表的示範紀錄（可下載、處理中、已過期、已撤銷、來源已刪除、驗證未通過；`T013`、`T018` 維持空的，`seedArExportHistory()`，`:14042`） |
@@ -679,6 +681,8 @@ Living styleguide（issue singyichen/label-suite#183）：即時列舉 `assets/t
 
 | Version | Date | Change Summary |
 |---------|------|----------------|
+| 1.7.17 | 2026-12-23 | 回報視窗與 `/admin/report-management` 加上「模組」（[Issue #1301](https://github.com/label-suite/label-suite/issues/1301)）；`/admin/report-management` 的語言切換開始有作用，外殼與模組的字會換，其他字規格還沒有英文。 |
+| 1.7.16 | 2026-12-23 | 回報視窗與 `/admin/report-management` 照 #1160 的裁定更新（[Issue #1306](https://github.com/label-suite/label-suite/issues/1306)）：回報可以附截圖；新增共用參數 `sim_report`。 |
 | 1.7.15 | 2026-12-23 | `/task-management/task-detail` 的成員管理與側欄通知照 #1299 的裁定更新（[Issue #1311](https://github.com/label-suite/label-suite/issues/1311)）：新增 `sim_invites`、`sim_resend`；`sim_notifications` 新增 `many`、`deleted`；通知清單只列最近 50 則。 |
 | 1.7.14 | 2026-12-23 | `/account/profile` 與 `/account/policy-consent` 照 #1244 的裁定更新（[Issue #1305](https://github.com/label-suite/label-suite/issues/1305)）：個人設定的同意區塊最下方多一句撤回說明，新增 `sim_seeder`（Seeder 管理員不顯示這一句）；§網址參數 與 `/account/profile` 的 Inline 補上。 |
 | 1.7.13 | 2026-12-23 | `/task-management/task-detail` 照 #1294、#1320 的裁定更新（[Issue #1304](https://github.com/label-suite/label-suite/issues/1304)）：`sim_own_pending` 也作用在這一頁，工作區導回最終例外池時帶著它；新增 `sim_bypass_off`、`sim_prefill`、`sim_no_arbiter`。 |
