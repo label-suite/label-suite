@@ -10,6 +10,9 @@ import { useLayoutEffect, type RefObject } from "react";
 /** How much of the line with 「上一筆」 stands under the breadcrumb at most, with its progress below. */
 const NAVIGATION = 88;
 
+/** Between what is brought into sight and the bar: the browser follows the cursor, not the field round it. */
+const GAP = 24;
+
 /** Which end of the screen, and how the element there is measured. */
 const ENDS = {
   top: {
@@ -19,7 +22,7 @@ const ENDS = {
   },
   bottom: {
     property: "scroll-padding-bottom",
-    measure: (row: HTMLElement) => row.getBoundingClientRect().height + stop(row, "bottom"),
+    measure: (row: HTMLElement) => row.getBoundingClientRect().height + stop(row, "bottom") + GAP,
   },
 } as const;
 

@@ -23,7 +23,7 @@ it("is as high as the element and what is under it, and goes with it", () => {
     new DOMRect(0, 0, 100, 77),
   );
   const { unmount } = render(<Row end="bottom" />);
-  expect(room("bottom")).toBe("213px");
+  expect(room("bottom")).toBe("237px");
   unmount();
   expect(room("bottom")).toBe("");
 
