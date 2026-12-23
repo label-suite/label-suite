@@ -13,6 +13,7 @@ import {
   subscribeCreateAttempt,
 } from "./create/create-attempt-store";
 import { getDraftPersistence } from "./draft-persistence-browser";
+import { endRestore } from "./draft-restore-run";
 import { clearRestoreNotices } from "./restore-notice-store";
 import type { TaskNewSnapshot } from "./draft-saved";
 import {
@@ -51,8 +52,12 @@ export function laterStepsDirty(): boolean {
   return isStartupDirty() || isGuidelinesDirty();
 }
 
-/** Empties the startup settings, the guidelines, the create attempt, and this tab's save. */
+/**
+ * Empties the startup settings, the guidelines, the create attempt, and this
+ * tab's save; a restore still reading it is ended first.
+ */
 export function clearLaterSteps(): void {
+  endRestore();
   clearStartup();
   clearGuidelines();
   clearCreateAttempt();

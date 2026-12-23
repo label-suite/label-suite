@@ -8,7 +8,7 @@ import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { beginCreateAttempt, succeedCreateAttempt } from "./create/create-attempt-store";
-import { pauseTaskNewAutosave, startTaskNewAutosave } from "./draft-autosave";
+import { startTaskNewAutosave } from "./draft-autosave";
 import { createDraftPersistence, type DraftPersistence } from "./draft-persistence";
 import { purgeTaskNewSavedDrafts, setDraftPersistence } from "./draft-persistence-browser";
 import {
@@ -51,7 +51,6 @@ beforeEach(() => {
   saving = createDraftPersistence({ ...tabDeps(database, channelHub(), "tab-a"), tabIds });
   setDraftPersistence(saving);
   resetTaskNewDraft();
-  pauseTaskNewAutosave(false);
 });
 
 afterEach(() => {

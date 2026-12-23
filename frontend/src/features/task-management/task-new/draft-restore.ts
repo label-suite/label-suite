@@ -28,18 +28,30 @@ import {
   taskNewStoreInternals as store,
 } from "./task-new-draft-store";
 
-/** Resolves once `ready` holds for the draft. */
-function whenDraft(ready: (draft: TaskNewDraft) => boolean): Promise<void> {
+/** True once the restore was ended; asked again after every wait. */
+function ended(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
+/** Resolves once `ready` holds for the draft, or once the restore was ended. */
+function whenDraft(
+  ready: (draft: TaskNewDraft) => boolean,
+  signal: AbortSignal | undefined,
+): Promise<void> {
   return new Promise((resolve) => {
-    if (ready(getTaskNewDraft())) {
+    if (ended(signal) || ready(getTaskNewDraft())) {
       resolve();
       return;
     }
-    const stop = subscribeTaskNewDraft(() => {
-      if (!ready(getTaskNewDraft())) return;
+    const finish = () => {
       stop();
+      signal?.removeEventListener("abort", finish);
       resolve();
+    };
+    const stop = subscribeTaskNewDraft(() => {
+      if (ready(getTaskNewDraft())) finish();
     });
+    signal?.addEventListener("abort", finish);
   });
 }
 
@@ -66,8 +78,12 @@ function firstSteps(choices: RestoredChoices): TaskNewDraft {
 }
 
 /** Puts the saved source, roles, list title and dialogue back over the files read again. */
-async function restoreSource(choices: RestoredChoices): Promise<void> {
-  await whenDraft(settled);
+async function restoreSource(
+  choices: RestoredChoices,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  await whenDraft(settled, signal);
+  if (ended(signal)) return;
   store.update((current) =>
     chooseSource(
       { ...current, sourceRoles: choices.sourceRoles },
@@ -75,7 +91,8 @@ async function restoreSource(choices: RestoredChoices): Promise<void> {
       store.options(),
     ),
   );
-  await whenDraft(settled);
+  await whenDraft(settled, signal);
+  if (ended(signal)) return;
   store.update((current) => {
     const basis = choices.prefillRead ? prefillBasis(current) : null;
     return {
@@ -107,13 +124,17 @@ function restoreReviews(
 
 /**
  * Reads this browser tab's save for `accountId` and puts it back; resolves
- * once the page can be shown at the saved step.
+ * once the page can be shown at the saved step. Once `signal` is aborted (the
+ * page was cleared, or another account signed in) nothing more is put back:
+ * it is looked at after every wait.
  */
 export async function restoreTaskNew(
   accountId: string,
   persistence: DraftPersistence = getDraftPersistence(),
+  signal?: AbortSignal,
 ): Promise<void> {
   const loaded = await persistence.load(accountId);
+  if (ended(signal)) return;
   const parsed = loaded === null ? null : parseSavedDraft(loaded.draft);
   if (loaded === null || parsed === null) return;
   const { files } = loaded;
@@ -133,7 +154,8 @@ export async function restoreTaskNew(
   setRestoreNotices(notices);
   if (files.dataset === null || files.dataset.length === 0) return;
   addDatasetFiles(files.dataset);
-  await restoreSource(parsed.choices);
+  await restoreSource(parsed.choices, signal);
+  if (ended(signal)) return;
   const evidence = restoreReviews(parsed.choices, files.dataset, files.evidence);
   setRestoreNotices({ ...notices, evidence });
 }
