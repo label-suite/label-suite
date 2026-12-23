@@ -17,8 +17,10 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
+import { okEnvelope } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, SIGN_IN_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
+import { newRegistrant, submitRegistration, verificationPathIn } from "../shared/registration.ts";
 import { DESKTOP, openList, toast } from "../shared/task-list-page.ts";
 import {
   INVITATION_WORDS,
@@ -82,8 +84,8 @@ interface Device {
   page: Page;
   /** The interface language. */
   language: Language;
-  /** The body of every answer that reached the page so far. */
-  received: string[];
+  /** Waits for the body of every answer that reached the page so far. */
+  received: () => Promise<string>;
 }
 
 /** A fresh device in `language`, with nobody signed in. */
@@ -93,11 +95,12 @@ async function deviceIn(browser: Browser, language: Language = "zh-TW"): Promise
     window.localStorage.setItem("labelsuite.lang", value);
   }, language);
   const page = await context.newPage();
-  const received: string[] = [];
-  page.on("response", async (response) => {
+  const answers: Promise<string>[] = [];
+  page.on("response", (response) => {
     if (!new URL(response.url()).pathname.startsWith("/api/v1/")) return;
-    received.push(await response.text().catch(() => ""));
+    answers.push(response.text().catch(() => ""));
   });
+  const received = async () => (await Promise.all(answers)).join("\n");
   return { context, page, language, received };
 }
 
@@ -277,7 +280,9 @@ for (const language of LANGUAGES) {
         await expectNotice(device);
         await device.page.clock.runFor(10_000);
         await expectNotice(device);
-        const seen = [await device.page.locator("body").innerText(), ...device.received].join("\n");
+        const received = await device.received();
+        expect(received).toContain('"linkInvalid":true');
+        const seen = `${await device.page.locator("body").innerText()}\n${received}`;
         for (const word of [task.name, account.name, account.email, token]) {
           expect(seen).not.toContain(word);
         }
@@ -346,8 +351,10 @@ for (const language of LANGUAGES) {
 
       await expectNotice(device);
       await expect(device.page.getByText(task.name)).toHaveCount(0);
-      expect(device.received.join("\n")).not.toContain(task.name);
-      expect(device.received.join("\n")).not.toContain(account.name);
+      const received = await device.received();
+      expect(received).toContain('"linkInvalid":true');
+      expect(received).not.toContain(task.name);
+      expect(received).not.toContain(account.name);
       expect(await heldRoles(device.page)).toEqual([]);
       await device.context.close();
     });
@@ -402,5 +409,65 @@ for (const signedIn of [false, true]) {
     await openMembers(page, task);
     await expect(cellsOf(memberRow(page, amy.email, "標記員")).nth(4)).toHaveText("邀請中");
     await expect(memberRows(page).filter({ hasText: ben.name })).toHaveCount(0);
+  });
+}
+
+for (const way of ["Google", "a registration"] as const) {
+  test(`Back to the link after ${way} neither sends nor says it again`, async ({
+    page,
+    browser,
+    mailbox,
+  }) => {
+    const { task } = await leaderOn(page);
+    const registrant = newRegistrant();
+    const invitee =
+      way === "Google"
+        ? createAccount({ name: "取消 Google 的受邀者" })
+        : { ...registrant, id: "" };
+    const { token } = addInvitation(task.id, invitee.email, "annotator", 8);
+    const device = await deviceIn(browser);
+    const other = device.page;
+    let sent = 0;
+    other.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === ACCEPT) sent += 1;
+    });
+    if (way === "Google") {
+      await other.route("**/api/v1/google-authorization", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: okEnvelope({ authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth" }),
+        }),
+      );
+      await other.route("https://accounts.google.com/**", (route) =>
+        route.fulfill({ status: 200, contentType: "text/html", body: "<title>Google</title>" }),
+      );
+    }
+
+    await other.goto(linkOf(token));
+    if (way === "Google") {
+      await other.getByRole("button", { name: "使用 Google 帳號繼續登入" }).click();
+      await expect(other).toHaveURL(/^https:\/\/accounts\.google\.com\//);
+      await other.goto("/account/google/callback?error=access_denied&state=s1");
+      await signInOn(device, invitee);
+    } else {
+      await other.getByRole("link", { name: "前往註冊" }).click();
+      await submitRegistration(other, registrant);
+      await expect.poll(async () => (await mailbox.messagesTo(registrant.email)).length).toBe(1);
+      const [mail] = await mailbox.messagesTo(registrant.email);
+      await other.goto(verificationPathIn(mail?.text ?? "") ?? "/no-verification-link");
+    }
+    await expectNotice(device);
+    await toast(other).getByRole("button", { name: FORM["zh-TW"].close, exact: true }).click();
+    await expect(toast(other)).toHaveCount(0);
+    expect(sent).toBe(1);
+
+    // Back past the page between, to the sign-in page the link opened.
+    await other.goBack();
+    await other.goBack();
+
+    await expectNoNotice(device);
+    expect(sent).toBe(1);
+    await device.context.close();
   });
 }

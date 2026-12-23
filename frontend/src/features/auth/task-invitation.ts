@@ -57,16 +57,46 @@ function clearStorage(): void {
  *
  * @param token The code from the link.
  * @param accountId The account it is being sent for; left out as the link is opened.
+ * @returns False when only the memory of this page load holds it.
  */
-export function keepTaskInvitation(token: string, accountId: string | null = null): void {
+export function keepTaskInvitation(token: string, accountId: string | null = null): boolean {
   const kept: KeptTaskInvitation = { token, accountId };
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
     inMemory = null;
+    return true;
   } catch {
     clearStorage();
     inMemory = kept;
+    return false;
   }
+}
+
+/** The mark on a history entry whose link was taken; nobody else writes this key. */
+const TAKEN_KEY = "taskInvitationTaken";
+
+/**
+ * Keeps the code of the link the browser is on, once for its history entry.
+ * Google and registering leave that entry behind, address and all, so Back
+ * would open the link a second time after it was handled. The address stays as
+ * it is: a person whose sign-in fails still has it (spec account-login). The
+ * mark sits beside the router's own state, which the sign-in page clears.
+ *
+ * Without storage the mark counts for this page load only: a reload has nothing
+ * but the address to take the code from.
+ *
+ * @param token The code from the link.
+ */
+export function takeOpenedTaskInvitation(token: string): void {
+  const entry: unknown = window.history.state;
+  const state = isRecord(entry) ? entry : {};
+  const taken = state[TAKEN_KEY];
+  if (taken === true || taken === performance.timeOrigin) return;
+  const stored = keepTaskInvitation(token);
+  window.history.replaceState(
+    { ...state, [TAKEN_KEY]: stored ? true : performance.timeOrigin },
+    "",
+  );
 }
 
 /** The code this tab still has to handle, or null. */

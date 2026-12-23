@@ -191,10 +191,10 @@ test("[03-03-S168] 邀請成功顯示邀請中", async ({ page, mailbox }) => {
   const stranger = freshEmail("amy");
   const known = createAccount({ name });
   /** Every answer about this task that reached the page. */
-  const received: string[] = [];
-  page.on("response", async (response) => {
+  const answers: Promise<string>[] = [];
+  page.on("response", (response) => {
     if (!new URL(response.url()).pathname.startsWith(`/api/v1/tasks/${task.id}/`)) return;
-    received.push(await response.text().catch(() => ""));
+    answers.push(response.text().catch(() => ""));
   });
   await openMembers(page, task);
 
@@ -230,8 +230,9 @@ test("[03-03-S168] 邀請成功顯示邀請中", async ({ page, mailbox }) => {
   await page.reload();
   await expect(memberRow(page, known.email, "標記員")).toHaveCount(1);
   await expect(page.getByText(name)).toHaveCount(0);
-  expect(received.length).toBeGreaterThan(0);
-  expect(received.join("\n")).not.toContain(name);
+  const received = (await Promise.all(answers)).join("\n");
+  expect(received).toContain(known.email);
+  expect(received).not.toContain(name);
 
   // (3) An account that already reviews in this task: its own row stays as it was.
   const reviewer = createAccount({ name });

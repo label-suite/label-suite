@@ -14,7 +14,7 @@ import { forgetSessionEnd } from "@/api/session-end";
 import { rememberSession } from "@/api/session-watch";
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import type { SessionUserData } from "@/api/generated/label-suite.schemas";
-import { getToastSnapshot } from "@/features/app-shell/toast-store";
+import { dismissToast, getToastSnapshot } from "@/features/app-shell/toast-store";
 import { dropTaskInvitation, keptTaskInvitation } from "@/features/auth";
 import {
   clearInvalidInvitation,
@@ -38,7 +38,7 @@ import {
 import { TASK_ROLE_SUMMARY_URL, taskRoleSummaryBody } from "@/test/task-role-fixtures";
 
 import { createQueryClient } from "./query-client";
-import { currentUrl, openAt } from "./task-list-page.test-helper";
+import { currentUrl, openAt, openHere } from "./task-list-page.test-helper";
 
 const ACCEPT_URL = `${TEST_API_BASE_URL}/api/v1/task-invitation-acceptances`;
 const LANDING = "/dashboard/dashboard";
@@ -277,6 +277,112 @@ describe("one link, whichever way the person signs in", () => {
     await screen.findByRole("heading", { level: 1, name: "任務列表" });
 
     expect(sent).toEqual([]);
+  });
+});
+
+describe("going back to the link's own address", () => {
+  /** Leaves the open page for `path` as a link or Google does: a new entry, a new page load. */
+  function leaveFor(path: string): void {
+    cleanup();
+    window.history.pushState(null, "", path);
+    openAt(path);
+  }
+
+  /** Presses Back until the link's own entry is reached, and lets the page settle. */
+  async function backToTheLink(): Promise<void> {
+    const reached: string[] = [];
+    const note = () => reached.push(`${window.location.pathname}${window.location.search}`);
+    window.addEventListener("popstate", note);
+    for (let presses = 0; presses < 3 && !reached.includes(LINK); presses += 1) {
+      const before = reached.length;
+      act(() => {
+        window.history.back();
+      });
+      await waitFor(() => {
+        expect(reached.length).toBeGreaterThan(before);
+      });
+    }
+    window.removeEventListener("popstate", note);
+    expect(reached).toContain(LINK);
+    await onDashboard();
+    await settle();
+  }
+
+  const WAYS: Array<[string, () => Promise<void>]> = [
+    [
+      "Google",
+      () => {
+        leaveFor("/account/google/callback?code=c&state=s");
+        return Promise.resolve();
+      },
+    ],
+    [
+      "a registration",
+      async () => {
+        await userEvent.setup().click(await screen.findByRole("link", { name: "前往註冊" }));
+        await waitFor(() => {
+          expect(currentUrl()).toBe("/account/register");
+        });
+        leaveFor("/account/verify-email#token=v");
+      },
+    ],
+  ];
+
+  it.each(WAYS)("after %s: not sent and not said again", async (_way, signInThere) => {
+    links(dead);
+    openAt(LINK);
+    await onLoginPage();
+    await signInThere();
+    expect(await screen.findByText(INVALID)).toBeVisible();
+    act(() => {
+      dismissToast();
+    });
+
+    await backToTheLink();
+
+    expect(sent).toEqual(["abc123"]);
+    expect(getToastSnapshot()).toBeNull();
+  });
+
+  it("keeps the link through a reload of the sign-in page", async () => {
+    links(joined);
+    openAt(LINK);
+    await onLoginPage();
+    cleanup();
+    openHere();
+    await signInByEmail();
+    await onDashboard();
+
+    expect(sent).toEqual(["abc123"]);
+  });
+
+  it("keeps it through a reload without storage too, where only the address has it", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    links(joined);
+    openAt(LINK);
+    await onLoginPage();
+    cleanup();
+    // A new page load: the memory of the one before is gone, and time has another origin.
+    dropTaskInvitation();
+    vi.spyOn(performance, "timeOrigin", "get").mockReturnValue(1);
+    openHere();
+    await signInByEmail();
+    await onDashboard();
+
+    expect(sent).toEqual(["abc123"]);
+  });
+
+  it("handles the link again when it is opened again", async () => {
+    links(dead);
+    user = SPEC_MEMBER;
+    openAt(LINK);
+    await onDashboard();
+    reloadAt(LINK);
+    await onDashboard();
+
+    expect(sent).toEqual(["abc123", "abc123"]);
   });
 });
 

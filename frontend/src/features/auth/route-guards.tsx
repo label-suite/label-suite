@@ -6,12 +6,12 @@
  * All of them read the same "current session" query. Until it answers, only
  * the page background is drawn, so no page flashes before a redirect.
  */
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 
 import { LANDING_PATH, LOGIN_PATH } from "./paths";
 import { useSessionState } from "./session-query";
-import { keepTaskInvitation, readTaskInvitation } from "./task-invitation";
+import { readTaskInvitation, takeOpenedTaskInvitation } from "./task-invitation";
 
 /** The page background alone: what the guards and the Google callback show while waiting. */
 export function PageBackdrop() {
@@ -34,7 +34,7 @@ export function RequireAuthRoute() {
  * Keeps the task invitation of the address for whoever signs in
  * (invitation-expiry system-design §連結怎麼撐過登入). Only the sign-in page,
  * where the mail's link lands, reads the parameter: the other public pages
- * under this guard keep nothing. A layout effect, so the code is kept before a
+ * under this guard keep nothing. Going back to the address takes nothing again. A layout effect, so the code is kept before a
  * signed-in visitor is sent on.
  */
 function useTaskInvitationKept(): void {
@@ -42,8 +42,14 @@ function useTaskInvitationKept(): void {
   const { pathname } = useLocation();
   const token = pathname === LOGIN_PATH ? readTaskInvitation(search) : null;
 
+  // StrictMode runs the effect again after a signed-in visitor was sent on, when the
+  // browser is on another entry already.
+  const taken = useRef<string | null>(null);
+
   useLayoutEffect(() => {
-    if (token !== null) keepTaskInvitation(token);
+    if (token === null || taken.current === token) return;
+    taken.current = token;
+    takeOpenedTaskInvitation(token);
   }, [token]);
 }
 
