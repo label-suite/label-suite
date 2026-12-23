@@ -8,12 +8,13 @@ constraint. The data is made up and holds no ground-truth answer (Hard Rule 6).
 
 import hashlib
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
 from app.modules.task.models import MembershipStatus, TaskMemberInvitation, TaskMembership
 from tests.factories.accounts import add_user
@@ -147,8 +148,12 @@ async def add_invitation(
     invited_by: uuid.UUID,
     *,
     token: str | None = None,
+    sent_ago: timedelta = timedelta(0),
 ) -> TaskMemberInvitation:
-    """Write one pending invitation; its token is ``token`` or a fresh one, stored hashed."""
+    """Write one pending invitation, sent ``sent_ago`` before now.
+
+    Its token is ``token`` or a fresh one, stored hashed.
+    """
     raw = token or uuid.uuid4().hex
     invitation = TaskMemberInvitation(
         id=uuid.uuid4(),
@@ -157,6 +162,7 @@ async def add_invitation(
         task_role=role,
         token_hash=hashlib.sha256(raw.encode()).hexdigest(),
         invited_by_user_id=invited_by,
+        created_at=utc_now() - sent_ago,
     )
     db.add(invitation)
     await db.commit()

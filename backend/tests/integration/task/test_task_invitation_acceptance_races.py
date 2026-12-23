@@ -3,7 +3,7 @@
 
 The invitation is read before the task's lock is taken, so a removal committed in between
 must not let the acceptance go through: after the lock the invitation is consumed, and an
-acceptance that consumed nothing answers ``accepted: false`` and adds no one. Two
+acceptance that consumed nothing adds no one and is answered as a dead link. Two
 acceptances of one code end with one membership and one ``true``.
 """
 
@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.modules.task.models import TaskMemberInvitation, TaskMembership
 from app.modules.task.repository import TaskMemberWriteRepository
 from tests.support.browser import Browser
+from tests.support.invitations import LINK_INVALID
 from tests.support.task_list import sign_in, user_id_of
 from tests.support.task_members import add_invitation, invitation_path, json_request
 from tests.support.task_settings import create_task
@@ -78,7 +79,7 @@ async def test_a_removal_committed_before_the_lock_wins(
     response = await _accept(invitee)
 
     assert response.status_code == 200, response.text
-    assert response.json()["data"] == {"accepted": False}
+    assert response.json()["data"] == LINK_INVALID
     assert await _state(account_db, task_id) == (0, 0)
 
 
@@ -106,4 +107,5 @@ async def test_two_acceptances_of_one_code_add_one_member(
 
     answers = sorted([first.json()["data"]["accepted"], second.json()["data"]["accepted"]])
     assert answers == [False, True]
+    assert not first.json()["data"]["linkInvalid"] and not second.json()["data"]["linkInvalid"]
     assert await _state(account_db, task_id) == (0, 1)

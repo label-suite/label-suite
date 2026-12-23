@@ -33,6 +33,7 @@ from app.modules.task.errors import (
     TaskMemberAccountUnavailableError,
     TaskMemberDuplicateError,
 )
+from app.modules.task.models import InvitationOutcome, TaskMemberInvitationTrace
 from app.modules.task.repository import (
     MemberRow,
     TaskInvitationRepository,
@@ -60,7 +61,7 @@ class TaskMemberService(TaskMemberReads):
     Args:
         db: The request's session; written and committed by the changes.
         mail_configured: Whether the deployment can send invitations.
-        clock: The time of a change; read once per change.
+        clock: The time of a change or of a read of the list; read once for each.
         recorder: Writes the audit record; given by tests only, to let it fail.
     """
 
@@ -72,8 +73,7 @@ class TaskMemberService(TaskMemberReads):
         clock: Clock = utc_now,
         recorder: AuditRecorder | None = None,
     ) -> None:
-        super().__init__(db, mail_configured=mail_configured)
-        self._clock = clock
+        super().__init__(db, mail_configured=mail_configured, clock=clock)
         self._writes = TaskMemberWriteRepository(db)
         self._invitations = TaskInvitationRepository(db)
         self._events = MemberEventWriter(db, recorder=recorder)
@@ -81,8 +81,8 @@ class TaskMemberService(TaskMemberReads):
     async def add(self, grant: AccessGrant, request: TaskMembershipCreate) -> TaskMemberData:
         """Add an account to the task as an active member with one role.
 
-        The same Email's pending invitation for that role is settled in the same
-        transaction.
+        The same Email's invitation for that role, expired or not, is settled in the same
+        transaction and its link leaves a trace.
 
         Raises:
             NotFoundError: The task is gone or archived, or the caller lost every role.
@@ -107,7 +107,11 @@ class TaskMemberService(TaskMemberReads):
                 )
             except IntegrityError:
                 raise TaskMemberDuplicateError from None
-            await self._invitations.delete_matching(task_id, account.email, request.task_role)
+            settled = await self._invitations.delete_matching(
+                task_id, account.email, request.task_role
+            )
+            if settled is not None:
+                await self._trace(task_id, settled, request.task_role, "added_by_search")
             self._events.record(
                 "member.added",
                 grant.principal,
@@ -194,7 +198,7 @@ class TaskMemberService(TaskMemberReads):
             raise
 
     async def remove_invitation(self, grant: AccessGrant, invitation_id: uuid.UUID) -> None:
-        """Delete one pending invitation of the task; its link no longer works.
+        """Delete one invitation of the task, expired or not; its link no longer works.
 
         Raises:
             NotFoundError: The task or the invitation is gone (accepted or removed) or not
@@ -204,12 +208,24 @@ class TaskMemberService(TaskMemberReads):
         """
         try:
             task_id, _ = await self._lock(grant)
-            if not await self._invitations.delete(task_id, invitation_id):
+            removed = await self._invitations.delete(task_id, invitation_id)
+            if removed is None:
                 raise NotFoundError
+            await self._trace(task_id, *removed, "removed")
             await self._db.commit()
         except BaseException:
             await self._db.rollback()
             raise
+
+    async def _trace(
+        self, task_id: uuid.UUID, token_hash: str, role: str, outcome: InvitationOutcome
+    ) -> None:
+        """Keep what became of the link of an invitation that has just been deleted."""
+        await self._invitations.add_trace(
+            TaskMemberInvitationTrace(
+                token_hash=token_hash, task_id=task_id, task_role=role, outcome=outcome
+            )
+        )
 
     async def _lock(self, grant: AccessGrant) -> tuple[uuid.UUID, datetime]:
         """Lock the granted task for a member change and return it with the change's time."""
