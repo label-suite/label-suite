@@ -2087,7 +2087,7 @@
       "id": "07-05-S70",
       "status": "moved",
       "issue": 1334,
-      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
+      "note": "Rewritten by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
     },
     {
       "id": "07-05-S71",
@@ -2129,7 +2129,7 @@
       "id": "07-05-S77",
       "status": "moved",
       "issue": 1333,
-      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
+      "note": "Added by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports. Extended by a spec change (#1356): what the page field says without an open tab."
     },
     {
       "id": "07-05-S78",
@@ -2172,6 +2172,102 @@
       "status": "moved",
       "issue": 1333,
       "note": "Rewritten by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
+    },
+    {
+      "id": "07-05-S02",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S16",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S26",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S83",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S84",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S85",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S86",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S87",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S88",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S89",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S90",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S91",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S92",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S93",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S94",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S95",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
     },
     {
       "id": "06-03-S52",
@@ -4313,7 +4409,7 @@
       "id": "03-03-S418",
       "status": "moved",
       "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
+      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations. Extended by a spec change (#1346): a disabled member and a removed one."
     },
     {
       "id": "03-03-S167",
@@ -4446,6 +4542,12 @@
       "status": "moved",
       "issue": 740,
       "note": "Rewritten by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S90",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
     },
     {
       "id": "07-04-S28",
@@ -5016,6 +5118,84 @@
       "status": "moved",
       "issue": 1350,
       "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 completes it with the number of dispute items."
+    },
+    {
+      "id": "03-03-S168",
+      "status": "partial",
+      "issue": 1312,
+      "note": "Rewritten by a spec change (#1346); the tests still show the earlier wording. The card verifies that the row is the same whether or not the Email has an account. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S436",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1358); no test yet. #1200 builds the explanation of a publication blocked by the dataset."
+    },
+    {
+      "id": "03-03-S437",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S438",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S439",
+      "status": "moved",
+      "issue": 1312,
+      "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
+    },
+    {
+      "id": "03-03-S440",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S441",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S442",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S443",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S444",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S445",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S446",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S447",
+      "status": "moved",
+      "issue": 1260,
+      "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
       "id": "04-02-S148",
