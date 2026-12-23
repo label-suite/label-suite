@@ -158,6 +158,33 @@ describe("麵包屑與任務資訊卡", () => {
   });
 });
 
+describe("換標記階段", () => {
+  it("the task information of the new stage comes first, the list is late: the old stage's rows are not shown under it", async () => {
+    server.use(
+      taskDataHandler(taskData()),
+      itemsHandler(() =>
+        HttpResponse.json(itemsBody({ items: [itemData({ sampleId: "S-DRY" })] })),
+      ),
+    );
+    openAt(TASK_URL);
+    await screen.findByText("S-DRY");
+    server.use(
+      taskHandler(() => HttpResponse.json(taskBody(taskData({ runType: "official_run" })))),
+      itemsHandler(() => new Promise<Response>(() => undefined)),
+    );
+
+    await act(() =>
+      currentRouter().navigate(
+        `${LIST_PATH}?task_id=${TASK_ID}&role=annotator&run_type=official_run`,
+      ),
+    );
+
+    await screen.findByText(/共 10 筆資料/);
+    expect(screen.queryByText("S-DRY")).toBeNull();
+    expect(screen.getByText("載入中")).toBeVisible();
+  });
+});
+
 describe("讀取失敗", () => {
   it("任務資訊卡讀取失敗: one failure block for the card and the list, and 「重試」 reads both", async () => {
     let n = 0;
@@ -301,7 +328,11 @@ describe("審核員與快速審核", () => {
     expect(
       screen
         .getAllByRole("status")
-        .some((region) => region.textContent.includes("這個任務沒有待你處理的審核")),
+        .some(
+          (region) =>
+            region.textContent ===
+            "這個任務沒有待你處理的審核。你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。",
+        ),
     ).toBe(true);
   });
 
@@ -323,6 +354,34 @@ describe("審核員與快速審核", () => {
       expect(currentQuery().has("notice")).toBe(false);
     });
     expect(screen.queryByText("這個任務沒有待你處理的審核")).toBeNull();
+  });
+});
+
+describe("快速審核的朗讀", () => {
+  it("reads one complete English text, with its own full stop and no Chinese mark", async () => {
+    await changeInterfaceLanguage("en");
+    server.use(
+      taskDataHandler(
+        taskData({
+          actingRole: "reviewer",
+          itemCount: null,
+          workStats: null,
+          resumeDatasetItemId: null,
+        }),
+      ),
+      itemsPageHandler({ items: [] }),
+    );
+    openAt(`${REVIEWER_URL}&notice=no_actionable_review`);
+
+    await screen.findAllByText("No reviews waiting for you in this task");
+    const text = screen
+      .getAllByRole("status")
+      .map((region) => region.textContent)
+      .find((each) => each.includes("No reviews"));
+    expect(text).toBe(
+      "No reviews waiting for you in this task. You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate.",
+    );
+    expect(text).not.toContain("。");
   });
 });
 

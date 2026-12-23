@@ -76,11 +76,7 @@ function NoticeStatus({ shown }: { shown: boolean }) {
 
   return (
     <div role="status" className="sr-only">
-      {shown ? (
-        <span key={location.key}>
-          {t("noActionableReview.title")}。{t("noActionableReview.description")}
-        </span>
-      ) : null}
+      {shown ? <span key={location.key}>{t("noActionableReview.announcement")}</span> : null}
     </div>
   );
 }

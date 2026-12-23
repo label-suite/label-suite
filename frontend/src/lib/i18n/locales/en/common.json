@@ -32,6 +32,7 @@
   },
   "noActionableReview": {
     "title": "No reviews waiting for you in this task",
-    "description": "You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate."
+    "description": "You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate.",
+    "announcement": "No reviews waiting for you in this task. You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate."
   }
 }

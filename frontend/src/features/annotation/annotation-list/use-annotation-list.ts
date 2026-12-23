@@ -143,6 +143,19 @@ function areaOf(
   };
 }
 
+/** The stage a list read was asked for; it is in the parameters, not in the url part of the key. */
+function runTypeOf(key: readonly unknown[]): unknown {
+  const params = key[1];
+  return typeof params === "object" && params !== null && "runType" in params
+    ? params.runType
+    : undefined;
+}
+
+/** Two list reads are of the same list when the task and role (the url) and the stage are the same. */
+function sameList(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a[0] === b[0] && runTypeOf(a) === runTypeOf(b);
+}
+
 /** Reads the annotation list for the address and folds the reads into one screen. */
 export function useAnnotationList(): AnnotationListModel {
   const client = useQueryClient();
@@ -191,9 +204,11 @@ export function useAnnotationList(): AnnotationListModel {
       staleTime: 0,
       refetchOnMount: "always",
       gcTime: KEEP_UNTIL_TAB_CLOSES,
-      // Another page of the same task and role keeps its rows on screen; another task never does.
+      // Another page of the same task, role and stage keeps its rows on screen; no other read does.
       placeholderData: (previous, previousQuery) =>
-        previousQuery?.queryKey[0] === itemsKey[0] ? previous : undefined,
+        previousQuery !== undefined && sameList(previousQuery.queryKey, itemsKey)
+          ? previous
+          : undefined,
     },
   });
 
