@@ -20,8 +20,9 @@ from tests.factories.tasks import add_task
 from tests.support.bound_dataset import bind_dataset
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
+from tests.support.task_create import form_parts, payload, send_create
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
-from tests.support.task_settings import create_task, set_status
+from tests.support.task_settings import set_status
 from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
@@ -103,7 +104,9 @@ async def test_a_declared_count_is_not_the_total(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 沒有資料集時總筆數是空值."""
-    leader, task_id = await create_task(client, account_db, datasetRecordCount=100)
+    leader = await sign_in(client, account_db, "a@example.com")
+    created = await send_create(leader, parts=form_parts(payload(datasetRecordCount=100)))
+    task_id = uuid.UUID(created.json()["data"]["taskId"])
 
     assert _data(await _read(leader, task_id))["totalItemCount"] is None
 

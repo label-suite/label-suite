@@ -20,7 +20,14 @@ from app.modules.task.models import Task, TaskConfigVersion
 from tests.factories.datasets import CANARIES, stored_items
 from tests.support.browser import Browser
 from tests.support.datasets import statements
-from tests.support.task_create import PDF, payload, row_counts, send_create, stored_files
+from tests.support.task_create import (
+    PDF,
+    form_parts,
+    payload,
+    row_counts,
+    send_create,
+    stored_files,
+)
 from tests.support.task_create_dataset import (
     assert_no_canary,
     batches_of,
@@ -156,7 +163,7 @@ async def test_the_old_form_still_creates_a_task_without_a_dataset(
     member: Browser, audit_db: AsyncSession
 ) -> None:
     """Scenario: 舊表單照常建立 (the platform half)."""
-    response = await send_create(member, payload())
+    response = await send_create(member, parts=form_parts(payload()))
 
     assert response.status_code == 201, response.text
     assert response.json()["data"]["datasetRecordCount"] is None

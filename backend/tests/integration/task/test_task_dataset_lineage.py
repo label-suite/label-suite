@@ -34,7 +34,7 @@ from tests.support.browser import Browser
 from tests.support.dataset_drafts import draft_service
 from tests.support.profile import assert_error
 from tests.support.publications import overview_path, send_publication
-from tests.support.task_create import payload, send_create
+from tests.support.task_create import form_parts, payload, send_create
 from tests.support.task_create_dataset import (
     assert_no_canary,
     canary_request,
@@ -224,7 +224,7 @@ async def test_the_file_name_and_size_are_told_to_nobody(
 
 async def test_a_task_without_a_dataset(leader: Browser) -> None:
     """Scenario: 沒有資料集的任務."""
-    task_id = await _created(await send_create(leader, payload()))
+    task_id = await _created(await send_create(leader, parts=form_parts(payload())))
 
     response = await leader.request("GET", _path(task_id))
 

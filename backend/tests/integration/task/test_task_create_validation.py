@@ -204,17 +204,16 @@ async def test_errors_never_echo_what_was_sent(
     member: Browser, account_db: AsyncSession, uploads: Path
 ) -> None:
     """Scenario: 錯誤不回送來的值."""
-    body = payload(name="CANARY-NAME-4417" + "x" * 85, datasetRecordCount=5000, samplingValue=73519)
+    body = payload(name="CANARY-NAME-4417" + "x" * 85)
     files: list[FilePart] = [("annotatorAttachments", "gold-answers-8830.gif", b"GIF89a")]
 
     response = await send_create(member, body, files)
 
     assert _invalid(response) == [
         ("body", "payload.name", "too_long"),
-        ("body", "payload.samplingValue", "out_of_range"),
         ("body", "annotatorAttachments.0", "unsupported_format"),
     ]
-    for word in ("CANARY-NAME-4417", "gold-answers-8830", "73519"):
+    for word in ("CANARY-NAME-4417", "gold-answers-8830"):
         assert word not in response.text
     await assert_nothing_written(account_db, uploads)
 

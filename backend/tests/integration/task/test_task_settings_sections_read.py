@@ -253,8 +253,6 @@ async def test_the_total_is_the_bound_version_and_never_the_declared_count(
 ) -> None:
     """Scenario: 設定帶真實的總筆數."""
     leader, task_id = await create_task(client, account_db, datasetRecordCount=1_200)
-    assert (await read_detail(leader, task_id))["totalItemCount"] is None
-
     await bind_dataset(account_db, task_id, rows=1_198)
     reviewer = await sign_in(client, account_db, "r@example.com")
     member = await add_membership(

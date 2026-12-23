@@ -30,7 +30,15 @@ from tests.support.browser import Browser
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.profile import assert_error
 from tests.support.registration import serve
-from tests.support.task_create import MARKDOWN, PDF, FilePart, payload, row_counts, send_create
+from tests.support.task_create import (
+    MARKDOWN,
+    PDF,
+    FilePart,
+    form_parts,
+    payload,
+    row_counts,
+    send_create,
+)
 from tests.support.task_create_dataset import dataset_counts, plain_file, send_dataset
 from tests.support.task_list import sign_in
 
@@ -122,10 +130,11 @@ async def test_a_creation_from_before_the_upgrade_is_recognised(
     other's creations.
     """
     key = str(uuid.uuid4())
-    first = await send_create(member, payload(), OLD_FILES, key=key)
+    parts = form_parts(payload(), OLD_FILES)
+    first = await send_create(member, parts=parts, key=key)
 
     stored = (await audit_db.scalars(select(TaskCreationRequest.request_digest))).one()
-    again = await send_create(member, payload(), OLD_FILES, key=key)
+    again = await send_create(member, parts=parts, key=key)
 
     assert stored == OLD_DIGEST
     assert again.status_code == 200

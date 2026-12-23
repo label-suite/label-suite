@@ -23,6 +23,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import delete, exists, insert, inspect, select, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.core.audit import AuditEvent
 from app.modules.account.models import (
     AccountEmailChangeRequest,
     AccountNotificationPreference,
@@ -101,14 +102,25 @@ async def clear_accounts(engine: AsyncEngine) -> None:
 
     Everything goes in one transaction. The task tables are emptied first, then the dataset
     tables, because both restrict deleting accounts and a task restricts deleting the version
-    it is bound to.
+    it is bound to. So does the audit record that sealing a dataset leaves behind, which every
+    task created through the API has.
     """
     async with engine.begin() as conn:
         await _delete_tasks_and_datasets(conn)
+        await _delete_audit_events(conn)
         for model in ACCOUNT_MODELS:
             await conn.execute(delete(model))
         async with _triggers_lifted(conn, "users"):
             await conn.execute(delete(User))
+
+
+async def _delete_audit_events(conn: AsyncConnection) -> None:
+    """Delete the audit records, if the table is there and has any."""
+    table = AuditEvent.__tablename__
+    present = await conn.run_sync(lambda sync: inspect(sync).has_table(table))
+    if present and await conn.scalar(select(exists(AuditEvent.id))):
+        async with _triggers_lifted(conn, table):
+            await conn.execute(delete(AuditEvent))
 
 
 async def _delete_tasks_and_datasets(conn: AsyncConnection) -> None:
@@ -137,7 +149,8 @@ async def _triggers_lifted(conn: AsyncConnection, *tables: str) -> AsyncIterator
     """Lift the triggers of ``tables`` for the block, inside the caller's transaction.
 
     The Seeder triggers refuse to delete the Seeder row and the dataset triggers refuse to
-    delete a sealed version, by design. Test cleanup is the one place that must do both, and
+    delete a sealed version, by design, and the audit log refuses to lose a record. Test
+    cleanup is the one place that must do all of it, and
     no application code can. The triggers are back before the transaction commits; a failure
     rolls the whole step back, triggers included. PostgreSQL disables and re-enables them;
     SQLite has no switch, so they are dropped and recreated from their stored DDL.

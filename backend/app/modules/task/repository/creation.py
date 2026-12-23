@@ -92,6 +92,8 @@ class TaskCreationRepository:
     ) -> bool:
         """Bind a dataset version to a task that has none; return whether it was bound.
 
+        The task keeps the ``updated_at`` its creation gave it.
+
         Args:
             task_id: The new task.
             version_id: The version.
@@ -104,7 +106,8 @@ class TaskCreationRepository:
         bound = await self._session.scalar(
             update(Task)
             .where(Task.id == task_id, Task.dataset_version_id.is_(None), condition)
-            .values(dataset_version_id=version_id)
+            # Not a change of its own: without this the column's ``onupdate`` reads the clock.
+            .values(dataset_version_id=version_id, updated_at=Task.updated_at)
             .returning(Task.id)
             .execution_options(synchronize_session=False)
         )

@@ -47,8 +47,11 @@ async def _save(browser: Browser, task_id: uuid.UUID, **changes: Any) -> httpx.R
 
 async def _audit_rows(db: AsyncSession, task_id: uuid.UUID) -> int:
     await db.rollback()
+    # Creating the task sealed its dataset, which is a record too.
     count = await db.scalar(
-        select(func.count()).select_from(AuditEvent).where(AuditEvent.task_id == task_id)
+        select(func.count())
+        .select_from(AuditEvent)
+        .where(AuditEvent.task_id == task_id, AuditEvent.action != "dataset_version.sealed")
     )
     return count or 0
 
@@ -179,7 +182,9 @@ async def test_a_real_isolation_change_is_recorded_each_time(
     assert (last["before"], last["after"]) == (False, True)
     assert await _audit_rows(audit_db, task_id) == 2
     await audit_db.rollback()
-    rows = (await audit_db.scalars(select(AuditEvent).where(AuditEvent.task_id == task_id))).all()
+    of_task = select(AuditEvent).where(AuditEvent.task_id == task_id).order_by(AuditEvent.id)
+    sealed, *rows = (await audit_db.scalars(of_task)).all()
+    assert sealed.action == "dataset_version.sealed"
     assert {row.action for row in rows} == {"task.isolation_changed"}
     assert all(
         row.payload_summary["details"] == {"reason_code": "sampling_settings"} for row in rows
