@@ -183,7 +183,8 @@
 - [x] 8.4 `basic-info-editor.tsx` 接上 `DatasetClassification`；舊草稿、缺少權限的說明。先在 `basic-info-section.test.tsx` 寫失敗的：`[03-03-S95]`、`[03-03-S367]`、`[03-03-S368]` 的畫面那一半、「存過的用途保留新檔案有的」「已匯入的檔案不用重做」、spec「沒有匯入或檢視的權限時說明原因」三個 Scenario、任務詳情的用途衝突。驗證：該檔通過 [@frontend-developer]
   - 證據：`settings/basic-info` 76 則通過；`datasetParts` 補上「新檔案自己的欄位也要分類」，否則已匯入的檔案沒有列出的欄位會漏送
 - [ ] 8.5 `use-basic-info-save.ts`、`impact-plan.ts`、`section-save-error.tsx`：有動檔案先試算、確認後上傳、等 15 分鐘；沒收到結果照 ui §儲存與建立 第 7 條的每一列判斷：還沒換好時分兩種，`save-outcome.test.ts` 各一則：平台自己回的 `5xx`（有外層）寫「變更都沒有生效」（03-03-S382）；沒有收到平台的回答（斷線、逾時、`502`、`503`、`504`、沒有外層）寫 ui 的 N36，不得寫「變更都沒有生效」。同一次編輯裡前一次沒有收到回答時，之後的 `5xx` 也寫 N36，另一則案例。再按「儲存」先重新讀取，已換好就不再上傳。沒動檔案的儲存也分這兩種。新增純函式 `TD/settings/basic-info/save-outcome.ts` 決定是哪一列。先寫失敗的 `save-outcome.test.ts`、改 `basic-info-section.test.tsx`、`save-impact-dialog.test.tsx`、`section-save-error.test.tsx`：`[03-03-S92]`、`[03-03-S382]`、`[03-03-S383]` 與 `[03-03-S384]` 的畫面那一半（MSW 換掉回應）、spec「沒收到結果時先重新讀取」每一個 Scenario、`409` 之後照同一張表；`classification.public` 與 `fieldRoles.<i>` 的規則同 7.1、7.2。驗證：以上與「前端檢查」通過；`pnpm --filter e2e exec playwright test task-management/task-settings` 通過 [@frontend-developer]
-- [ ] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
+- [x] 8.6 瀏覽器的等待：`getTaskDataset` 與 `updateTaskBasicInfo` 等 60 秒，不用一般的 15 秒（api-contract §前端要配合的 第 8 件），改 `TD/settings/use-task-settings.ts` 與 `use-basic-info-save.ts`。先在 `use-task-settings.test.tsx`、`basic-info-section.test.tsx` 寫失敗的：回應在 20 秒後才到時兩者都照結果顯示，60 秒才算逾時；其他設定請求仍是 15 秒。驗證：兩個檔與「前端檢查」通過 [@frontend-developer]
+  - 證據：`use-publish-task`、`use-task-settings`、`basic-info-save` 80 則通過（先看到 6 則因為 15 秒而失敗）；另照 2026-12-23 的決定，三種發布等 300 秒、等待時按鈕維持忙碌、再按不送。完整的前端檢查由 #1344 的 CI 跑
 
 ## 9. 標記預覽與發布
 

@@ -260,7 +260,10 @@ function datasetStatus(reading: boolean, fetching: boolean, error: unknown): Tas
 export function useTaskDataset(taskId: string, reading: boolean): TaskDatasetRead {
   const queryClient = useQueryClient();
   const pathId = pathIdOf(taskId);
-  const read = useGetTaskDataset(pathId, { query: { enabled: reading, gcTime: 0 } });
+  const read = useGetTaskDataset(pathId, {
+    query: { enabled: reading, gcTime: 0 },
+    request: { timeoutMs: DATASET_READ_TIMEOUT_MS },
+  });
 
   useEffect(() => {
     if (!reading) return;
@@ -352,7 +355,7 @@ export function useSettingsWriter(taskId: string): SettingsWriter {
 export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
   const pathId = pathIdOf(taskId);
   const write = useSettingsWriter(taskId);
-  const basic = useUpdateTaskBasicInfo();
+  const basic = useUpdateTaskBasicInfo({ request: { timeoutMs: DATASET_READ_TIMEOUT_MS } });
   const label = useUpdateTaskLabelConfig();
   const impact = useCreateTaskBasicInfoImpact();
 

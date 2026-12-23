@@ -42,6 +42,13 @@ import {
 } from "./publish-store";
 import { readTaskAndOverview, recheckSession } from "./read-together";
 
+/**
+ * How long a publication is waited for: 5 minutes instead of the usual 15
+ * seconds (dataset-classify design D15). Drawing a round from a dataset near
+ * its limits takes the platform longer than that, and succeeds.
+ */
+export const PUBLICATION_TIMEOUT_MS = 300_000;
+
 /** What is published: the kind, the latest round on screen and the revision notes. */
 export type PublishRequest = TaskPublicationCreate;
 
@@ -67,7 +74,10 @@ export interface PublishTask {
 export function usePublishTask(key: string, taskId: string): PublishTask {
   const queryClient = useQueryClient();
   // Not kept once the page is gone: the request holds the revision notes (Hard Rule 6).
-  const { mutateAsync } = useCreateTaskPublication({ mutation: { gcTime: 0 } });
+  const { mutateAsync } = useCreateTaskPublication({
+    mutation: { gcTime: 0 },
+    request: { timeoutMs: PUBLICATION_TIMEOUT_MS },
+  });
   const { sending } = usePublishWork(key);
   const pathId = encodeURIComponent(taskId);
 

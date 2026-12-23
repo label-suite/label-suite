@@ -293,3 +293,47 @@ describe("usePublishTask", () => {
     expect(second).not.toBe(first);
   });
 });
+
+describe("how long a publication is waited for", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each<[string, PublishRequest]>([
+    ["the first dry run", R1],
+    ["a further round", r2("第一輪的發現")],
+    ["the official run", { ...R1, kind: "official_run", latestRoundNo: 1 }],
+  ])("%s waits 300 seconds, busy, and a second press sends nothing", async (_, request) => {
+    answerReads(draftOverview(), runningOverview());
+    const view = await setup(publicationData());
+    let calls = 0;
+    server.use(
+      http.post(`${taskUrl(TASK_ID)}/task-publications`, () => {
+        calls += 1;
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let first: Promise<unknown> = Promise.resolve();
+    act(() => {
+      first = view.result.current.publish.publish(request);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(299_000);
+    });
+
+    expect(view.result.current.publish.publishing).toBe(request.kind);
+    await act(async () => {
+      expect(await view.result.current.publish.publish(request)).toBeNull();
+    });
+    expect(calls).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    vi.useRealTimers();
+    await act(async () => {
+      expect(await first).toMatchObject({ ok: false, failure: { kind: "unknown" } });
+    });
+  });
+});

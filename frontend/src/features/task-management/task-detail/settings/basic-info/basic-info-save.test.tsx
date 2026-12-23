@@ -4,7 +4,7 @@
  * 什麼」, 「筆數以平台數的為準」, 「失敗不留半套而且可以再來一次」, 「沒收到結果時先
  * 重新讀取」). MSW stands in for the platform's half.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,7 @@ import {
   datasetImpactHandler,
   datasetSaveHandler,
   detailHandler,
+  settingsBody,
   settingsData,
   settingsError,
   settingsUrl,
@@ -513,5 +514,56 @@ describe("a save without files whose result does not arrive", () => {
     await loseName(DROPPED, settingsData());
     expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
     expect(screen.queryByText(FAILED)).toBeNull();
+  });
+});
+
+describe("how long a save is waited for", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Saves a new name under fake timers, the answer coming after `ms`. */
+  async function saveAnsweredAfter(ms: number) {
+    const saved = settingsData({ name: "新名稱", revision: "r2" });
+    server.use(
+      http.put(settingsUrl("task-basic-info"), async () => {
+        await delay(ms);
+        return HttpResponse.json(settingsBody(saved));
+      }),
+      detailHandler().handler,
+    );
+    const view = renderBasics();
+    await view.edit();
+    await view.user.type(screen.getByLabelText(/任務名稱/), "改");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+    return view;
+  }
+
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it("updateTaskBasicInfo waits 60 seconds: an answer after 20 is a success", async () => {
+    const { notify } = await saveAnsweredAfter(20_000);
+    await advance(19_000);
+    expect(screen.getByRole("button", { name: "儲存中…" })).toBeInTheDocument();
+    await advance(2_000);
+    vi.useRealTimers();
+
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledWith(expect.objectContaining({ variant: "success" }));
+    });
+  });
+
+  it("gives up after 60 seconds, without saying that nothing took effect", async () => {
+    await saveAnsweredAfter(90_000);
+    await advance(59_000);
+    expect(screen.getByRole("button", { name: "儲存中…" })).toBeInTheDocument();
+    await advance(2_000);
+    vi.useRealTimers();
+
+    expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
   });
 });
