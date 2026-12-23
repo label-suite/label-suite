@@ -153,6 +153,15 @@ export function outputCounts(profile: Pick<FieldProfile, "present" | "missing" |
   return { present: present + emptyLists, missing: missing - emptyLists };
 }
 
+/** The columns every record has a value in, were they outputs; the only ones that prefill. */
+export function completeColumns(profile: DatasetProfile | null): ReadonlySet<string> {
+  return new Set(
+    [...(profile?.fields ?? [])].flatMap(([column, field]) =>
+      outputCounts(field).missing === 0 ? [column] : [],
+    ),
+  );
+}
+
 function valueType(value: unknown): ValueType {
   if (Array.isArray(value)) return "array";
   if (isPlainObject(value)) return "object";

@@ -9,6 +9,7 @@ import { datasetSample, type CaseName } from "./dataset-samples.test-helper";
 import {
   MISSING_REFS_CAP,
   isMissingValue,
+  completeColumns,
   mergeSummaries,
   outputCounts,
   profileFields,
@@ -227,5 +228,15 @@ describe("outputCounts (an output's empty list is a value, spec 03-02 Q54)", () 
       present: 2,
       missing: 0,
     });
+  });
+
+  it("names the columns that have a value in every record as an output", () => {
+    const profile = profileFields([
+      { whole: 0, lists: [], gap: "a" },
+      { whole: false, lists: [1], gap: null },
+    ]);
+
+    expect([...completeColumns(profile)]).toEqual(["whole", "lists"]);
+    expect(completeColumns(null).size).toBe(0);
   });
 });

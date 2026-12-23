@@ -699,3 +699,118 @@ describe("free text from the prefill", () => {
     expect(screen.queryByText("回答")).toBeNull();
   });
 });
+
+describe("the empty lists of an output column (Q54)", () => {
+  const PATHS = { filled: [["emotion", "joy"]], other: [["topic"]] };
+  const SPANS = { filled: [span(0, 2, "PER")], other: [span(2, 4, "LOC")] };
+  const TRIPLES = { filled: [triple("causes")], other: [triple("part_of")] };
+  const drawn = () => ({
+    marks: screen.queryAllByTestId("sequence-span").length,
+    triples: screen.queryAllByTestId("relation-triple-row").length,
+    picked: screen.queryAllByRole("button", { name: /^移除 emotion › joy$/ }).length,
+  });
+  const NOTHING = { marks: 0, triples: 0, picked: 0 };
+  const TYPES = [
+    ["sequence_tagging", SPANS, { marks: 1, triples: 0, picked: 0 }],
+    ["entity_recognition", SPANS, { marks: 1, triples: 0, picked: 0 }],
+    ["relation_identification", TRIPLES, { marks: 2, triples: 1, picked: 0 }],
+    ["multi_label", PATHS, { marks: 0, triples: 0, picked: 1 }],
+  ] as const;
+  const CASES = TYPES.flatMap(([key, values, filled]) => [
+    [key, "the first record is empty", [[], values.filled, values.other], NOTHING] as const,
+    [
+      key,
+      "the fifth record is empty",
+      [values.filled, values.other, values.other, values.other, []],
+      filled,
+    ] as const,
+  ]);
+
+  it.each(CASES)(
+    "[03-02-S278] leave only their own record without a prefill: %s, %s",
+    (key, _name, values, expected) => {
+      renderPrefilled({
+        records: values.map((value) => ({ text: TRIPLE_TEXT, answer: value })),
+        roles: { text: "input", answer: "output" },
+        keys: [key],
+      });
+
+      expect(drawn()).toEqual(expected);
+      expect(rejections()).toEqual([]);
+      expect(blocker()).toBeNull();
+      expect(next()).toBeEnabled();
+      if (key === "multi_label")
+        for (const name of ["emotion", "joy", "topic"])
+          expect(screen.getAllByDisplayValue(name).length).toBeGreaterThan(0);
+    },
+  );
+});
+
+describe("an output column with a record without a value (Q52)", () => {
+  /** One column whose third record has none, and the value the first one holds. */
+  function renderGap(key: string, first: unknown, second: unknown, gap: unknown = null) {
+    renderPrefilled({
+      records: [first, second, gap].map((value) => ({ text: TRIPLE_TEXT, answer: value })),
+      roles: { text: "input", answer: "output" },
+      keys: [key],
+    });
+  }
+
+  it.each([
+    ["sequence_tagging", [span(0, 2, "PER")], []],
+    ["entity_recognition", [span(0, 2, "PER")], []],
+    ["relation_identification", [triple("causes")], []],
+    ["multi_label", [["emotion", "joy"]], [["topic"]]],
+    ["single_label", "正向", "負向"],
+    ["free_text", "標準回答", "另一個"],
+    ["single_dimension", 5, 4],
+    ["multi_dimension", { valence: 0.2 }, { valence: 0.9 }],
+  ])("prefills no answer of %s", (key, first, second) => {
+    renderGap(key, first, second);
+
+    expect(screen.queryAllByTestId("sequence-span")).toHaveLength(0);
+    expect(screen.queryAllByTestId("relation-triple-row")).toHaveLength(0);
+    expect(document.querySelector("[aria-pressed='true']")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /^移除 emotion/ })).toHaveLength(0);
+    if (key === "free_text") expect(screen.getByTestId("generation-answer-input")).toHaveValue("");
+    if (key === "single_dimension")
+      expect(screen.getByRole("slider", { name: "score" })).toHaveValue("3");
+    if (key === "multi_dimension")
+      expect(screen.getByRole("slider", { name: "valence" })).toHaveValue("0.5");
+    expect(blocker()).toBeNull();
+    expect(next()).toBeEnabled();
+  });
+
+  it.each([
+    ["null", null],
+    ["{}", {}],
+  ])("空值照樣讓整欄不預填: %s, and nothing is listed as wrong", (_name, gap) => {
+    renderGap("sequence_tagging", [span(0, 2, "PER"), span(4, 99, "LOC")], [], gap);
+
+    expect(marks()).toEqual([]);
+    expect(screen.queryByTestId("prefill-error-list")).toBeNull();
+    expect(screen.queryByRole("listitem", { name: /PER/ })).toBeNull();
+    expect(next()).toBeEnabled();
+  });
+
+  it("關係識別的欄位有缺值時沒有既有實體: the note stays, the types are taken", () => {
+    renderGap("relation_identification", [triple("causes")], [triple("part_of")]);
+
+    expect(screen.getByRole("note")).toHaveTextContent("需要資料集裡已有實體");
+    expect(
+      screen.getAllByRole("button", { name: /^移除 / }).map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["移除 causes", "移除 part_of"]);
+  });
+
+  it("有缺值時不檢查選取的數量: too many selected in a column with a gap is not said", async () => {
+    const user = userEvent.setup();
+    renderGap("multi_label", ["a", "b", "c"], ["a"]);
+    const limit = screen.getByRole("spinbutton", { name: /最多可選數量/ });
+
+    await user.clear(limit);
+    await user.type(limit, "2");
+
+    expect(screen.queryByText(/超過最多可選數量/)).toBeNull();
+    expect(next()).toBeEnabled();
+  });
+});

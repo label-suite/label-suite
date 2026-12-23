@@ -20,7 +20,8 @@ function typePrefill(prefill: PreviewPrefill | undefined, key: string): TypePref
     value: prefill.firstValues.get(key) ?? null,
     rejected: prefill.rejected.get(key) ?? [],
     problems: prefill.problems.get(key) ?? [],
-    column: prefill.sources.get(key) ?? null,
+    // Only a prefilled type has a column: another one's value was never going to be shown.
+    column: prefill.firstValues.has(key) ? (prefill.sources.get(key) ?? null) : null,
   };
 }
 
