@@ -9,6 +9,7 @@ import { arriveAt, findSameTab, openOrSwitch, type Arrival, type OpenOutcome } f
 import {
   displayFor,
   findTab,
+  taskIdFor,
   withActive,
   withFresh,
   type ModelContext,
@@ -171,4 +172,45 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
     return { action: "redirect", state, navigateTo: active.url, notice: null };
   }
   return fromOpen(openOrSwitch(state, arrival, context, options), true);
+}
+
+/** What {@link pageStays} reads. */
+export interface PageStaysInput {
+  /** The tabs, which may not have taken the new location yet. */
+  state: WorkspaceTabsState;
+  /** The location now, with its declaration and params. */
+  arrival: Arrival;
+  /**
+   * The tab the page on screen belongs to since the last judgement; null
+   * while the tab layer still has to navigate itself.
+   */
+  pageTabId: string | null;
+  /** The location was reached by a plain click on a sidebar link. */
+  sidebarLink: boolean;
+}
+
+/**
+ * Whether the page may be drawn at this location, judged or not
+ * (list-page-stays-mounted system-design §一條規則). At the active tab's own
+ * address it always may. At another one it stays only when reconcileLocation
+ * is sure to do no more than rewrite the tab the page belongs to: the same
+ * tab, path and task, no other tab open at that view state, no sidebar link,
+ * and no blocked screen, which has to be checked anew. The task is read from
+ * both addresses; a route parameter is the same on the same path. Pages told
+ * apart by named params keep their own rule (workspace-tab-content design D1).
+ */
+export function pageStays({ state, arrival, pageTabId, sidebarLink }: PageStaysInput): boolean {
+  const { url, declaration, params } = arrival;
+  const active = findTab(state, state.activeId);
+  if (active === undefined) return false;
+  if (active.url === url) return true;
+  if (typeof declaration.identity !== "string") return isSameParamsTab(active, declaration, url);
+  return (
+    pageTabId === active.id &&
+    !sidebarLink &&
+    !state.blockedIds.includes(active.id) &&
+    pathOf(url) === pathOf(active.url) &&
+    taskIdFor(declaration, params, url) === taskIdFor(declaration, params, active.url) &&
+    findSameTab(state, displayFor(declaration, url), url, active.id) === undefined
+  );
 }
