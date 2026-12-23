@@ -18,6 +18,7 @@ from app.modules.dataset.repository.lineage import (
     VersionLineage,
 )
 from app.modules.dataset.repository.public_contents import (
+    KeptBatch,
     PublicBatch,
     PublicContentRepository,
     PublicRow,
@@ -33,6 +34,7 @@ from app.modules.dataset.repository.versions import (
 )
 
 __all__ = [
+    "KeptBatch",
     "PublicBatch",
     "PublicContentRepository",
     "SourceFacts",

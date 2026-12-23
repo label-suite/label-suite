@@ -19,9 +19,22 @@ from app.modules.dataset.errors import (
     DatasetImportRefusedError,
     DatasetNotSealableError,
 )
-from app.modules.dataset.import_plan import FilePlan, ImportPlan, UploadedFile
+from app.modules.dataset.import_plan import (
+    FilePlan,
+    ImportPlan,
+    KeptFiles,
+    UploadedFile,
+    check_totals,
+)
 from app.modules.dataset.prepared_import import PreparedImport
 from app.modules.dataset.service.answer_gaps import AnswerGaps, version_answer_gaps
+from app.modules.dataset.service.bound_files import (
+    KeptCheck,
+    KeptScan,
+    check_kept,
+    kept_files,
+    public_columns,
+)
 from app.modules.dataset.service.drafts import DatasetDraftService, DiscardedFiles
 from app.modules.dataset.service.importing import DatasetImportService, ImportContext
 from app.modules.dataset.service.lineage import VersionLineage, version_lineage
@@ -47,6 +60,13 @@ from app.modules.dataset.service.version_preview import (
 from app.modules.dataset.stored_files import StoredFiles
 
 __all__ = [
+    "KeptCheck",
+    "KeptFiles",
+    "KeptScan",
+    "check_kept",
+    "check_totals",
+    "kept_files",
+    "public_columns",
     "MAX_CONCURRENT_SCANS",
     "PublicRecord",
     "VersionPreview",

@@ -3,12 +3,12 @@
 The classification names the protected columns as well, so it is never selected whole: the
 database cuts the ``public`` list out of it (``json_member_as_text``) and nothing else leaves it.
 Only ``sources`` selects a file's name and size, which the editing of a draft's basic data may
-show (spec 05-03, #1200).
+show (spec 05-03, #1200); ``kept_batches`` needs the size as well, for the limit of them all.
 """
 
 import json
 import uuid
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncGenerator, Collection
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
@@ -21,7 +21,7 @@ from app.modules.dataset.repository.json_text import (
     read_member_text,
 )
 
-__all__ = ["PublicBatch", "PublicContentRepository", "PublicRow", "SourceFacts"]
+__all__ = ["KeptBatch", "PublicBatch", "PublicContentRepository", "PublicRow", "SourceFacts"]
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,16 @@ class SourceFacts:
     name: str = field(repr=False)
     byte_size: int
     item_count: int
+
+
+@dataclass(frozen=True)
+class KeptBatch:
+    """What a new file has to fit of one source file; neither its name nor a column's."""
+
+    ordinal: int
+    item_count: int
+    byte_size: int
+    columns: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -67,6 +77,33 @@ class PublicContentRepository:
         return await self._db.scalar(
             select(DatasetVersion.version_no).where(DatasetVersion.id == version_id)
         )
+
+    async def dataset_of(self, version_id: uuid.UUID) -> uuid.UUID | None:
+        """Return the dataset of a version, or ``None`` when there is no such version."""
+        return await self._db.scalar(
+            select(DatasetVersion.dataset_id).where(DatasetVersion.id == version_id)
+        )
+
+    async def kept_batches(self, version_id: uuid.UUID) -> list[KeptBatch]:
+        """Return what new files have to fit of every source file, in source order.
+
+        Of the content digests only the one of the column names is taken.
+        """
+        dialect = self._db.get_bind().dialect.name
+        rows = await self._db.execute(
+            select(
+                DatasetImportBatch.source_ordinal,
+                DatasetImportBatch.item_count,
+                DatasetImportBatch.source_byte_size,
+                json_member_as_text(DatasetImportBatch.content_digests, "columns", dialect),
+            )
+            .where(DatasetImportBatch.dataset_version_id == version_id)
+            .order_by(DatasetImportBatch.source_ordinal)
+        )
+        return [
+            KeptBatch(ordinal, count, size, json.loads(read_member_text(columns)))
+            for ordinal, count, size, columns in rows
+        ]
 
     async def sources(self, version_id: uuid.UUID) -> list[SourceFacts]:
         """Return every source file of a version in source order, those without records too."""
@@ -125,7 +162,7 @@ class PublicContentRepository:
 
     async def public_pages(
         self, batch_id: uuid.UUID, max_rows: int, max_length: int
-    ) -> AsyncIterator[list[PublicRow]]:
+    ) -> AsyncGenerator[list[PublicRow]]:
         """Read the public part of a batch in row order, in pages of bounded size.
 
         Args:

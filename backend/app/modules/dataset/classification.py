@@ -58,6 +58,7 @@ type DatasetProblemCode = (
         "columns_differ",
         "total_too_large",
         "too_few_records",
+        "too_many_files",
         "unknown_split",
         "missing_value",
     ]
@@ -71,7 +72,9 @@ class DatasetProblem:
     Attributes:
         path: Where: ``("files", n, …)`` in the declarations, ``("sources", n, …)`` in the
             source files with the row after ``"records"``, ``("evidence", i)`` in the
-            supporting documents. File, list and document numbers start at 0, rows at 1.
+            supporting documents, ``("dataset",)`` for the files as a whole. File, list and
+            document numbers start at 0, rows at 1. ``("kept", s, "records", r)`` is in a file
+            imported before, by its source order ``s`` from 1.
         code: Why.
     """
 

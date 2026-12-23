@@ -41,6 +41,8 @@ __all__ = [
     "PublicRecord",
     "VersionPreview",
     "first_public_record",
+    "shared_public_columns",
+    "stored_members",
     "version_preview",
 ]
 
@@ -89,7 +91,8 @@ class PublicRecord:
     content: str = field(repr=False)
 
 
-def _public_columns(batches: Sequence[PublicBatch]) -> tuple[str, ...]:
+def shared_public_columns(batches: Sequence[PublicBatch]) -> tuple[str, ...]:
+    """Return the columns every batch has as public ones, in the order of the first."""
     if not batches:
         return ()
     first, *others = batches
@@ -97,7 +100,7 @@ def _public_columns(batches: Sequence[PublicBatch]) -> tuple[str, ...]:
     return tuple(name for name in first.public if name in shared and is_sendable(name))
 
 
-def _members(payload: str) -> ObjectMembers:
+def stored_members(payload: str) -> ObjectMembers:
     """Decode a stored record, which was checked when it was imported."""
     found = read_flat_object(payload, 0) if payload.count("{") == 1 else None
     return (found or read_object(payload, 0))[0]
@@ -136,7 +139,7 @@ class _Scan:
     def take(self, ordinal: int, page: Sequence[PublicRow]) -> None:
         """Count a page of records; blocking, so it runs in a thread."""
         for row in page:
-            record = _members(row.payload)
+            record = stored_members(row.payload)
             if len(self.records) < PREVIEW_RECORDS:
                 content = _content(record, self._columns)
                 self.records.append(PreviewRecord(ordinal, row.row_no, content))
@@ -167,7 +170,7 @@ async def version_preview(db: AsyncSession, version_id: uuid.UUID) -> VersionPre
         return None
     sources = await contents.sources(version_id)
     batches = await contents.batches(version_id)
-    scan = _Scan(_public_columns(batches))
+    scan = _Scan(shared_public_columns(batches))
     for batch in batches:
         async for page in contents.public_pages(
             batch.batch_id, WRITE_BATCH_ROWS, WRITE_BATCH_BYTES
@@ -203,5 +206,5 @@ async def first_public_record(
     row = await contents.first_item(batches[0].batch_id) if batches else None
     if row is None:
         return None
-    kept = tuple(name for name in _public_columns(batches) if name in columns)
-    return PublicRecord(kept, _content(_members(row.payload), kept))
+    kept = tuple(name for name in shared_public_columns(batches) if name in columns)
+    return PublicRecord(kept, _content(stored_members(row.payload), kept))

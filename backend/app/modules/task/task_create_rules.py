@@ -122,8 +122,14 @@ DatasetCreateProblemCode = Literal[
     "unsupported_number",
     "unknown_split",
     "missing_value",
+    "dataset_required",
+    "dataset_unchanged",
+    "unknown_source",
+    "row_source_fixed",
+    "too_many_files",
 ]
-"""The rule codes only a dataset sent with a create request reports."""
+"""The rule codes only a dataset reports, sent with a create request or changed later; the last
+five are of a change (#1200)."""
 
 PublicationProblemCode = Literal[
     "note_required",

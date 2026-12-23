@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.upload_storage import UploadStorage
 from app.modules.dataset.classification import ColumnNeeds, FileReview
-from app.modules.dataset.import_plan import FilePlan, ImportPlan
+from app.modules.dataset.import_plan import FilePlan, ImportPlan, KeptFiles
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
 from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.dataset.service.importing import ImportContext
@@ -324,12 +324,14 @@ async def test_two_tasks_of_different_kinds_import_the_same_dataset(
     """
     fields = {
         field.name
-        for t in (ImportPlan, FilePlan, ColumnNeeds, ImportContext)
+        for t in (ImportPlan, FilePlan, ColumnNeeds, ImportContext, KeptFiles)
         for field in dataclasses.fields(t)
     }
     assert fields == {
         "record_source", "files", "needs", "classification", "review", "evidence_index",
         "existing", "nested", "public", "filled", "account_id", "actor", "task_id", "now",
+        "kept", "dataset_id", "version_id", "ordinals", "source_count", "record_count",
+        "byte_size", "columns", "nested_found",
     }  # fmt: skip
 
     first = await import_draft(db, root, user_id, [canary_file()])

@@ -84,6 +84,11 @@ DATASET_PROBLEM_MESSAGES: dict[str, str] = {
     "unsupported_number": "A number cannot be stored",
     "unknown_split": "The data split is not one of the accepted spellings",
     "missing_value": "A column used as input or evidence has no value",
+    "dataset_required": "The task needs at least one source file",
+    "dataset_unchanged": "The source files are the same as before",
+    "unknown_source": "Is not a source file of the current dataset, or is out of order",
+    "row_source_fixed": "Cannot change while an imported file is kept",
+    "too_many_files": "The dataset has too many source files",
 }
 """The fixed English message of each rule code only a dataset reports."""
 
