@@ -28,7 +28,7 @@ operationId 由路徑最後一段與回應的形狀算出，不和既有的、�
 
 - **沿用現況**：envelope、cookie 身分。沒有 envelope 的例外。都是 `GET`，沒有 CSRF。
 - **標頭**：`Cache-Control: private, no-store`，沒有 `ETag`。`getAnnotationWorkspace`（輸出類型的名稱）與 `listAnnotationWorkspaceItems`（「N 筆資料」這類摘要）帶 `Vary: Accept-Language`；`getAnnotationWorkspaceItem` 沒有依語言的內容，不帶。
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`。畫面只看 `code`。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`。畫面只看 `code`。
 - **一致**：一個回應裡的內容讀自同一個時間點。三個回應之間不保證，見[§畫面怎麼處理每一種回應](#畫面怎麼處理每一種回應)。
 - **沒有 `annotatorId`、`reviewerId` 參數**，也沒有回合、說明版本或組別的參數。沒宣告的 query 參數會被忽略，不影響結果。
 - **讀取不留下任何紀錄**，伺服器不把它當成「他打開了這一筆」。
@@ -164,7 +164,7 @@ operationId 由路徑最後一段與回應的形狀算出，不和既有的、�
 
 ### Response
 
-分頁照 [A3](../../../docs/development/rules/api-agent-rules.mdx#a3-分頁) 的七個欄位；`total` 等於 `itemCount`。`items` 的一筆（`AnnotationWorkspaceItemData`）：
+分頁照 [A3](../../../../docs/development/rules/api-agent-rules.mdx#a3-分頁) 的七個欄位；`total` 等於 `itemCount`。`items` 的一筆（`AnnotationWorkspaceItemData`）：
 
 | 欄位            | 型別                                      | nullable | 說明                                                                                                                                                                                                 |
 | :-------------- | :---------------------------------------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
