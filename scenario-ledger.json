@@ -2184,6 +2184,12 @@
       "note": "Rewritten by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
     },
     {
+      "id": "07-05-S16",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
       "id": "07-05-S26",
       "status": "moved",
       "issue": 1334,
