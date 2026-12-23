@@ -9,7 +9,7 @@ change `annotation-workspace-open`（issue #1279）的畫面設計：開啟標�
 - [#777 規劃時的決定](https://github.com/label-suite/label-suite/issues/777#issuecomment-7965506736)，下稱「決定 N」
 - [畫面設計的決定](https://github.com/label-suite/label-suite/issues/1279#issuecomment-7966332114)（主 session 2026-12-23，依維護者 2026-12-22 的授權，維護者可覆核），下稱「畫面決定」
 - 長相：`design/prototype/pages/annotation/annotation-workspace.html`，2026-12-23 以 390、768、1024、1440 實際開過，淺色與深色、中文與英文都看過；樣式數值由 `compare-prototype-impl.mjs --prototype-only` 量到
-- #773 的 `ui-design.md`（分支 `feat/annotation-list-shell`，程式已對過 `75a950e4c`）：網址、頁籤、標籤與共用元件沿用它，不另訂一套。已建好的名稱：`frontend/src/lib/annotation-address.ts` 的 `readTaskAddress`、`workspaceHref`、`listHrefFromWorkspace`，`frontend/src/lib/list-focus.ts`，`C/task-role-badge.tsx`、`C/run-stage-badge.tsx`，`common` 語言檔的 `runStage.*`、`taskRole.*`
+- #773 的 `ui-design.md`（`openspec/changes/archive/2026-12-23-annotation-list-shell/`，程式已對過 `948377021`）：網址、頁籤、標籤與共用元件沿用它，不另訂一套。已建好的名稱：`frontend/src/lib/annotation-address.ts` 的 `readTaskAddress`、`workspaceHref`、`listHrefFromWorkspace`，`frontend/src/lib/list-focus.ts`，`C/task-role-badge.tsx`、`C/run-stage-badge.tsx`，`common` 語言檔的 `runStage.*`、`taskRole.*`
 
 規格 04-01、04-02 以外的條文會寫出規格編號；只寫「§」的是規格 04-02。
 
@@ -564,17 +564,17 @@ AnnotationWorkspacePage            新建，放 frontend/src/pages/annotation-an
 
 焦點：
 
-| 做了什麼                 | 焦點到哪裡                                         |
-| :----------------------- | :------------------------------------------------- |
-| 進來                     | 不搶焦點                                           |
-| 「上一筆」「下一筆」     | 留在那一顆，停用了也一樣                           |
-| 點左欄的列               | 留在那一列                                         |
-| `Alt` 加方向鍵           | 不動。原本停在左欄的列上時，跟著移到新的那一列     |
-| 收合、展開說明；開關抽屜 | 留在那一顆                                         |
-| 「重試」，還是失敗       | 留在「重試」                                       |
-| 「重試」，成功           | 題目：小標「原始文本」；左欄：目前那一列；整頁：h1 |
-| 換成找不到、無權限       | 那個畫面的標題（`BlockedScreen` 已有）             |
-| 從一筆被帶回第一筆       | 不動；焦點所在的東西不見了，就到 h1                |
+| 做了什麼                 | 焦點到哪裡                                                                                                                    |
+| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| 進來                     | 不搶焦點                                                                                                                      |
+| 「上一筆」「下一筆」     | 留在那一顆，停用了也一樣                                                                                                      |
+| 點左欄的列               | 留在那一列                                                                                                                    |
+| `Alt` 加方向鍵           | 不動。原本停在左欄的列上時，跟著移到新的那一列                                                                                |
+| 收合、展開說明；開關抽屜 | 留在那一顆                                                                                                                    |
+| 「重試」，還是失敗       | 留在「重試」                                                                                                                  |
+| 「重試」，成功           | 題目：小標「原始文本」；左欄：目前那一列；整頁：h1。用 `frontend/src/lib/list-focus.ts`，等的時候換了筆或他自己移開焦點就不搶 |
+| 換成找不到、無權限       | 那個畫面的標題（`BlockedScreen` 已有）                                                                                        |
+| 從一筆被帶回第一筆       | 不動；焦點所在的東西不見了，就到 h1                                                                                           |
 
 朗讀（`role="status"`，一次一則）：
 
