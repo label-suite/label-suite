@@ -79,7 +79,7 @@
 ## 6. 前端：清單、預覽與彈窗（依序）
 
 - [ ] 6.1 讀檔案與清單：`AW/use-guideline-file.ts`（經 `guardedRead`）、`AW/guideline-file-list.tsx`，接在 `TaskGuide` 下方，接進 `guideline-column.tsx` 與 `guideline-drawer.tsx`；`workspace-model.ts` 與 `workspace-screen.ts` 帶出三個欄位與重讀外框的方法；`annotation-workspace-cache.ts` 加說明檔案的鍵（開頭和其他讀取相同，既有的清除就清得到）；`frontend/src/styles/theme.css` 補 `--file-markdown`；新增語言檔全部的鍵；`use-guideline-file.ts` 加進 `critical-coverage.json` 的前端清單。先寫失敗的同名測試：`[04-02-S47]`、「不認得的類型」的畫面那一半（照常列出、點了不送請求）、「沒有檔案」「換筆時檔案清單不變」「開檔案時發現說明換了版本」「看著檔案時失去角色」（快取是空的）、換了帳號時檔案也清掉、重讀外框只有一次；`frontend/src/app/annotation-workspace-page.guideline.test.tsx`：`[04-02-S48]`。驗證：`cd frontend && pnpm exec vitest run src/features/annotation src/app/annotation-workspace-page.guideline.test.tsx src/lib/i18n` 與「前端檢查」；`node --test scripts/tests/check-critical-coverage.test.mjs`（D2） [@frontend-developer]
-- [ ] 6.2 預覽視窗：`AW/guideline-preview-dialog.tsx` 與拿著它的 `AW/guideline-layer.tsx`；`annotation-workspace-view.tsx` 只掛上後者，不超過 300 行。打不開的通知用 `AW/workspace-notice.ts`，在上方置中。`AW/submission/use-lead-time.ts` 改成焦點在預覽的 PDF 裡時繼續計時，只加 `document.hasFocus()` 這一問，心跳與 `visibilitychange` 是 #1317 的（D12）；在 `use-lead-time.test.tsx` 先寫失敗的「看預覽的時間算作答」（假的時鐘與 `document.hasFocus()`：進到內嵌框時有 `blur` 而仍有焦點；在框裡離開、沒有任何事件；直接回到框裡、也沒有事件；在框裡換分頁），既有的測試一條都不改就通過，含失焦時暫停與停下時沒有心跳。先寫失敗的同名測試：三種內容與標題、關閉鈕的名稱、關掉就取消讀取、`pdfViewerEnabled` 是 `false` 或沒有時都沒有內嵌框、是 `true` 時問到 `200` 才有框而且下方有「下載檔案」、通知收到的句子裡沒有追蹤碼而 `traceId` 是讀檔案那一次的、沒有回應時是空值（外殼不改）、記得剛點的那一列。驗證：同 6.1（等 6.1；D4、D12） [@frontend-developer]
+- [ ] 6.2 預覽視窗：`AW/guideline-preview-dialog.tsx` 與拿著它的 `AW/guideline-layer.tsx`；`annotation-workspace-view.tsx` 只掛上後者，不超過 300 行。打不開的通知用 `AW/workspace-notice.ts`，在上方置中。`AW/submission/use-lead-time.ts` 改成焦點在預覽的 PDF 裡時繼續計時，只加 `document.hasFocus()` 這一問，心跳與 `visibilitychange` 是 #1317 的（D12）；在 `use-lead-time.test.tsx` 先寫失敗的「看預覽的時間算作答」（假的時鐘與 `document.hasFocus()`：進到內嵌框時有 `blur` 而仍有焦點；在框裡離開、沒有任何事件；直接回到框裡、也沒有事件；在框裡換分頁），既有的測試一條都不改就通過，含失焦時暫停與停下時沒有心跳。先寫失敗的同名測試：三種內容與標題、關閉鈕的名稱、關掉就取消讀取、`pdfViewerEnabled` 是 `false` 或沒有時都沒有內嵌框、是 `true` 時問到 `200` 才有框，沒有「下載檔案」、通知收到的句子裡沒有追蹤碼而 `traceId` 是讀檔案那一次的、沒有回應時是空值（外殼不改）、記得剛點的那一列。驗證：同 6.1（等 6.1；D4、D12） [@frontend-developer]
 - [ ] 6.3 進場彈窗：`AW/guideline-gate-dialog.tsx`、`AW/use-guideline-gate.ts`，由 `guideline-layer.tsx` 畫；`AW/submission/use-lead-time.ts` 在說明還沒確認時不計時。`use-sample-shortcuts.ts` 不改，加測試證明四個鍵都只攔下。先寫失敗的同名測試：`[04-02-S68]`、`[04-02-S69]`、`[04-02-S314]`、`[04-02-S382]`、`[04-02-S394]`、`[04-02-S395]`、「兩份之中一份已經不在」「伺服器沒有記下時有追蹤碼」「不能排版的說明可以確認」「較早的讀取晚回來」（舊的回應晚到、換語言、正等著外框重讀時確認各一則）、「讀說明的時間不算作答」、彈窗開著時兩顆按鈕與控制項都沒有作用而且沒有送出請求、spec error-trace-display「說明檔案的三句錯誤附上追蹤碼」的彈窗那兩句、一份一份讀、記下之後不重讀外框。驗證：同 6.1，加 `src/features/annotation/annotation-workspace/use-sample-shortcuts.test.tsx`、`submission/use-lead-time.test.tsx`，既有的斷言不改（等 6.2；D3、D7、D12） [@frontend-developer]
 
 ## 7. E2E（依序）
@@ -91,7 +91,7 @@
 
 ## 8. 原型對照與第二次審查
 
-- [ ] 8.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。用真的 Safari 開一次 PDF：說能顯示卻是空白或自動下載就停下回報（D4）；手邊有 iPhone 也在真機開一次；沒有就記下「沒有驗到」。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
+- [ ] 8.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。用真的 Safari 開一次 PDF：說能顯示卻是空白或自動下載就停下回報，附上看到的，由維護者決定（D4）；手邊有 iPhone 也在真機開一次；沒有就記下「沒有驗到」。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
 - [ ] 8.2 **第二次審查。** 本機檢查與 CI 同 5.1；主 session 以 `codex exec` 審查群組 6 到 8，特別看失去角色與換版本時殘留什麼、彈窗擋不擋得住、焦點，以及 PDF 測試是不是真的看到內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
 
 ## 9. 整體檢查
@@ -126,4 +126,4 @@ S378 的文字那一半先在 #1279 驗過，在這裡整條結清。
   - #1229、#775：排版用 `MarkdownDocument`；引用只存 `MD/heading-anchors.ts` 推導、沒有前綴的錨點，規則不得改
   - #781：右欄換成兩個頁籤時，檔案清單留在第一個
 - `ops` 更新 `docs/specs/04-annotation/index.mdx` 裡 04-02 的實作進度。歸檔前從主規格重新複製本單改過的條文；#778 與 #1317 要先歸檔，每份 delta 開頭寫著以哪一張為底。
-- PR 本文列出 ui §待維護者確認（W1、W2、W4）、兩個新套件，與 clarification 的決議。
+- PR 本文列出 ui §待維護者確認（W1、W2）、兩個新套件，與 clarification 的決議。
