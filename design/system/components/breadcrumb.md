@@ -60,8 +60,8 @@
 | :--- | :--- |
 | `components-showcase#state-default` | 兩層與三層各一 |
 | `task-management/task-detail`（全部 `#tab-*`） | 本頁一行式的 `.breadcrumb`（`task-detail.html:50`–`:52`，markup `:2050`–`:2055`），兩層 |
-| `annotation/annotation-list`（`#state-default`、`#role-*`） | `#entryBreadcrumb`（`annotation-list.html:522`），最後一層 `aria-current="page"`（`:2974`） |
-| `annotation/annotation-workspace`（全部視圖） | `nav#entryBreadcrumb`（`annotation-workspace.html:1340`），第三層是樣本，`aria-current="page"`；一列放不下時只截斷第二層的任務名稱，`title` 是全文（`.breadcrumb-task`，`:78`）（`annotation-workspace.config.js:1856`） |
+| `annotation/annotation-list`（`#state-default`、`#role-*`） | `#entryBreadcrumb`（`annotation-list.html:529`），最後一層 `aria-current="page"`（`:3032`） |
+| `annotation/annotation-workspace`（全部視圖） | `nav#entryBreadcrumb`（`annotation-workspace.html:1348`），第三層是樣本，`aria-current="page"`；一列放不下時只截斷第二層的任務名稱，`title` 是全文（`.breadcrumb-task`，`:78`）（`annotation-workspace.config.js:1947`） |
 | `dataset/dataset-analysis-detail`（全部視圖） | 本頁 `nav.breadcrumb`（`dataset-analysis-detail.html:286`–`:290`，樣式 `:39`–`:41`）：兩層「資料集分析 › 任務名稱」，分隔符 `aria-hidden`，目前頁是純文字 `<span>`、沒有 `aria-current` |
 
 b1 的帳號頁一個都沒用（它們是登出狀態的單層頁）。b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。
