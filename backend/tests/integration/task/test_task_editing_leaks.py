@@ -15,10 +15,13 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.dataset.models import DatasetImportBatch
+from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
+from app.modules.dataset.models.private_items import DatasetItemPrivate
+from app.modules.dataset.repository.json_text import json_member_as_text
 from tests.factories.datasets import CANARIES
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import (
+    MAY_SELECT,
     Scan,
     forbidden_statement,
     found_in,
@@ -177,3 +180,72 @@ def test_a_save_that_keeps_the_files_reads_no_more_than_the_public_columns(
     operation: str, column: Any
 ) -> None:
     assert forbidden_statement(str(select(column)), operation)
+
+
+BATCH = DatasetImportBatch
+PROTECTED = (
+    DatasetItemPrivate.hidden_answer,
+    DatasetItemPrivate.protected_payload,
+    DatasetItemPrivate.declared_split,
+    DatasetVersion.digest_salt,
+    BATCH.missing_answer_rows,
+    BATCH.missing_answer_count,
+    BATCH.source_ref,
+    BATCH.source_name,
+    BATCH.source_byte_size,
+    BATCH.source_digest_salt,
+    BATCH.classification_manifest,
+    BATCH.content_digests,
+    BATCH.review_outcome,
+    BATCH.review_basis,
+    BATCH.review_evidence,
+)
+"""Every column that holds protected content or tells something of it."""
+PLAIN: dict[str, set[Any]] = {
+    "getTaskDataset": {BATCH.source_name, BATCH.source_byte_size},
+    "createTaskDatasetImpact": {BATCH.source_byte_size},
+    "updateTaskDataset": {BATCH.source_byte_size},
+}
+"""The whole columns an operation may select."""
+MEMBERS = {
+    "getTaskDataset": {"public"},
+    "getTaskLabelPreview": {"public"},
+    "createTaskBasicInfoImpact": {"public"},
+    "updateTaskBasicInfo": {"public"},
+    "createTaskDatasetImpact": {"columns"},
+    "updateTaskDataset": {"public", "columns"},
+}
+"""The one member an operation may take out of the classification or the content digests."""
+
+
+def test_no_other_operation_may_read_more() -> None:
+    assert set(MAY_SELECT) == set(MEMBERS)
+
+
+@pytest.mark.parametrize("operation", [*MEMBERS, "getTask", "getTaskSettingsDetail"])
+def test_each_operation_reads_what_it_is_allowed_and_nothing_next_to_it(operation: str) -> None:
+    """Every exception by itself, and then with each protected column selected beside it."""
+    kinds = {
+        "public": BATCH.classification_manifest,
+        "answer": BATCH.classification_manifest,
+        "split": BATCH.classification_manifest,
+        "other": BATCH.classification_manifest,
+        "columns": BATCH.content_digests,
+        "protected": BATCH.content_digests,
+    }
+    taken = {name: str(select(_member(kinds[name], name))) for name in kinds}
+    plain = {column: str(select(column)) for column in PROTECTED}
+
+    passed = {name for name, each in taken.items() if not forbidden_statement(each, operation)}
+    whole = {column for column, each in plain.items() if not forbidden_statement(each, operation)}
+
+    assert passed == MEMBERS.get(operation, set())
+    assert whole == PLAIN.get(operation, set())
+    for column in set(PROTECTED) - whole:
+        for name in passed:
+            both = str(select(_member(kinds[name], name), column))
+            assert forbidden_statement(both, operation), column.key
+
+
+def _member(column: Any, key: Any) -> Any:
+    return json_member_as_text(column, key, "sqlite")

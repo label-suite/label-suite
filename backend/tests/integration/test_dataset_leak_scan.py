@@ -40,6 +40,7 @@ from app.modules.task.models import Task
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
 from tests.support.browser import Browser
+from tests.support.dataset_change import Draft
 from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
 from tests.support.leak_scan import (
     FILE_NAME,
@@ -308,6 +309,45 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
     else:
         assert "getTaskDatasetLineage" not in succeeded
         assert not found_in(refused, {})
+
+
+SIZE = 1_357_913
+"""The size of a changed file: seven digits that no other number of an answer has."""
+
+
+@pytest.mark.parametrize("kind", ["reviewer", "annotator"])
+async def test_a_member_learns_nothing_of_a_changed_dataset(
+    http: httpx.AsyncClient,
+    db: AsyncSession,
+    matrix_db: AsyncEngine,
+    scene: Scene,
+    watch: Watch,
+    kind: str,
+) -> None:
+    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; the lists, the
+    items and the results are #775, #777 and #770)."""
+    person, file = PEOPLE[kind], marked_file(5)
+    larger = replace(file, content=file.content.ljust(SIZE))
+    changed = await Draft(scene.owner, scene.ready.id).replace([1], [larger], fieldRoles=ROLES)
+    assert changed.status_code == 200, changed.text
+    email = "caller@example.com"
+    roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
+    caller = await sign_in(http, db, email, *roles)
+    ready, short = [await target_of(db, task, email) for task in (scene.ready, scene.short)]
+    scan = Scan(caller, db, watch.engine, secrets={"file size": str(SIZE)})
+
+    detail = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}/task-settings-detail")
+    await call_everything(scan, ready, short)
+
+    assert scan.leaks == []
+    assert await watch.leaks() == []
+    if kind == "reviewer":
+        data = detail.json()["data"]
+        assert data["fieldRoles"] == {"text": "input"}
+        assert data["fieldOrder"] == ["text"]
+        assert found_in(said(detail), await secrets_of(db)) == []
+    else:
+        assert detail.status_code == 403
 
 
 # --- 標記員到得了的地方 -----------------------------------------------------------------

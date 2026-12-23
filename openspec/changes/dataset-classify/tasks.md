@@ -213,7 +213,8 @@
 
 ## 12. 洩漏、部署與量測
 
-- [ ] 12.1 `BT/integration/test_dataset_leak_scan.py` 補齊每一種會失敗的換檔，並確認例外只有 3.2、3.3、4.2 到 4.4 寫出來的那幾種，每一種都有反例：影響試算與換檔只多讀檔案大小、不讀檔名，錯誤位置只放行 4.2 與 4.4 寫的形式（端點都已在各自的工作登記）：`[03-02-S254]` 的本單部分、「專案負責人也拿不到」「換檔的紀錄沒有內容」、不存在與受保護的欄位得到同一個答案。先讓一個端點回記號，測試要抓到。驗證：兩輪通過 [@backend-developer]
+- [x] 12.1 `BT/integration/test_dataset_leak_scan.py` 補齊每一種會失敗的換檔，並確認例外只有 3.2、3.3、4.2 到 4.4 寫出來的那幾種，每一種都有反例：影響試算與換檔只多讀檔案大小、不讀檔名，錯誤位置只放行 4.2 與 4.4 寫的形式（端點都已在各自的工作登記）：`[03-02-S254]` 的本單部分、「專案負責人也拿不到」「換檔的紀錄沒有內容」、不存在與受保護的欄位得到同一個答案。先讓一個端點回記號，測試要抓到。驗證：兩輪通過 [@backend-developer]
+  - 證據：新增 `BT/integration/task/test_task_dataset_update_leaks.py`（27 種被拒的換檔，兩種負責人的回答相同；每個寫入點失敗、提交結果不明；四個端點對不存在與受保護的欄位同一個答案；5 則反例先讓端點多說記號），`test_dataset_leak_scan.py` 加 `[03-02-S254]`，`test_task_editing_leaks.py` 逐一核對 `MAY_SELECT` 的六個操作只多讀寫出來的那幾樣。三個檔案加 `test_size_limits.py` 兩輪各 199 則通過、0 skipped。資料庫自己的紀錄由 `scripts/check-dataset-db-log.sh` 查
 - [ ] 12.2 用 4.8 的腳本在兩種編排再量一次，條件與停止條件相同；另量建立與換檔同時各送一個，先在 `measure-dataset-import.test.mjs` 加失敗的判斷。驗證：結束碼 0，數字留給 `acceptance.md` [@backend-developer]
 - [ ] 12.3 `docs/development/workflow/local-development.mdx` 與 `CHANGELOG.md`：三個 BREAKING 端點、前後端一起部署的順序、入口要放寬的路徑、每換一次檔多一份資料、舊草稿怎麼補、已存在的範例任務要先移除才會重建。驗證：`pnpm check:specs`、`pnpm format:check`；照文件在正式層的編排由 #1199 的映像升級並回滾一次，貼出輸出 [@technical-writer]
 
