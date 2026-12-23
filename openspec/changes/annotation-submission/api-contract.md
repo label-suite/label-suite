@@ -66,9 +66,9 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 | `revision`   | string                     | 是            | 讀到的 `answer.revision` 原樣送回。最多 128 個字元；看不懂的字串回 `422` |
 | `startedAt`  | string（ISO 8601，帶時區） | 是            | 這一次開啟的起算時間，換算成平台的時鐘。同一次開啟的每次寫入送同一個值   |
 | `leadTimeMs` | integer                    | 是，可 `null` | 累計的毫秒；量不到送 `null`。不合理的值不會被拒絕，記成未知              |
-| `outputs`    | `AnnotationOutputData[]`   | 是            | 外框的每一種輸出類型恰好一項，順序不拘                                   |
+| `outputs`    | `AnnotationOutputData[]`   | 是            | 外框的每一種輸出類型恰好一項，**順序同外框的 `outputTypes`**             |
 
-沒作答的那一種：`{ "outputType": "…", "value": null, "bypassed": false, "bypassReason": "" }`。
+沒作答的那一種（清空的也一樣）：`{ "outputType": "…", "value": null, "bypassed": false, "bypassReason": "" }`。
 
 ```json
 {
@@ -208,7 +208,7 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 | 409  | `ANNOTATION_SUBMISSION_FINAL`  | 那一筆已經送出，而他在這個任務也負責審核或管理：存草稿，或送出不同的內容。先於下一列與版本衝突                             | 說 `剛才的內容沒有存入。`，重讀那一筆並清掉沒存的內容                                                                                                                                          |
 | 409  | `ANNOTATION_ALREADY_SUBMITTED` | **只有存草稿**：那一筆已經送出                                                                                             | 重讀那一筆                                                                                                                                                                                     |
 | 413  | `ANNOTATION_REQUEST_TOO_LARGE` | body 超過 5 MiB                                                                                                            | 說明內容太大，沒有存入                                                                                                                                                                         |
-| 422  | `VALIDATION_FAILED`            | 缺欄位、型別不對、未知欄位、含 NUL、起算時間沒有時區、`runType` 或記號不合法                                               | 一般的錯誤；正常的畫面不會發生                                                                                                                                                                 |
+| 422  | `VALIDATION_FAILED`            | 缺欄位、型別不對、未知欄位、含 NUL、單獨的代理字元、起算時間沒有時區、`runType` 或記號不合法                               | 一般的錯誤；正常的畫面不會發生                                                                                                                                                                 |
 | 500  | `INTERNAL_ERROR`               | 平台出錯；**不確定有沒有存入**                                                                                             | 說明沒有確認存入，可以再按一次；網路中斷也一樣                                                                                                                                                 |
 
 `500` 或網路中斷之後，再按一次不算版本衝突（S407）。內容沒再改過時直接再送就好；改過、或中間去看過別筆的話，畫面先重讀那一筆：`answer.outputs` 和上次送的相同，就改用新的 `revision` 再送。
@@ -217,22 +217,21 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 
 `location` 一律是 `body`。`field` 是位置：`outputs.{第幾項}`，再接 `value.{paths,scores,spans,triples}.{第幾筆}` 或 `bypassReason`，從 0 起算，順序是**請求裡的順序**；整筆的問題是 `outputs`。`code`：
 
-| `code`                                            | 意思                                               |
-| :------------------------------------------------ | :------------------------------------------------- |
-| `settings_incomplete`                             | 任務設定不完整，沒有可作答的項目                   |
-| `output_mismatch`                                 | 少了、多了或重複某一種輸出                         |
-| `invalid_shape`、`duplicate`                      | 形狀不對；同一種裡有兩筆相同                       |
-| `required`                                        | 還沒作答（只有送出）                               |
-| `bypass_not_allowed`                              | 這一種不允許無法判定                               |
-| `bypass_reason_required`                          | 沒有理由（只有送出）                               |
-| `unknown_option`、`too_many`                      | 不在設定裡；超過最多可選                           |
-| `out_of_range`、`too_long`                        | 分數超出範圍；字數超過上限                         |
-| `segment_missing`、`out_of_text`、`text_mismatch` | 記的段落不存在；位置超出那一段；文字和位置不一致   |
-| `overlap`                                         | 範圍相交                                           |
-| `input_missing`                                   | 題目缺了一段內容，`field` 是 `outputs`（只有送出） |
-| `not_answerable_yet`                              | 要在對話串上標記，還不能作答                       |
+| `code`                                            | 意思                                                                   |
+| :------------------------------------------------ | :--------------------------------------------------------------------- |
+| `settings_incomplete`                             | 任務設定不完整，沒有可作答的項目                                       |
+| `invalid_shape`、`duplicate`                      | 形狀不對，或少了某一種輸出、順序和設定不同；同一種輸出或同一筆出現兩次 |
+| `required`                                        | 還沒作答（只有送出）                                                   |
+| `bypass_not_allowed`                              | 這一種不允許無法判定                                                   |
+| `bypass_reason_required`                          | 沒有理由（只有送出）                                                   |
+| `unknown_option`、`too_many`                      | 輸出類型、標籤、關係類型或維度不在設定裡；超過最多可選                 |
+| `out_of_range`、`too_long`                        | 分數超出範圍；字數超過上限                                             |
+| `segment_missing`、`out_of_text`、`text_mismatch` | 記的段落不存在；位置超出那一段；文字和位置不一致                       |
+| `overlap`                                         | 範圍相交                                                               |
+| `input_missing`                                   | 題目缺了一段內容，`field` 是 `outputs`（只有送出）                     |
+| `not_answerable_yet`                              | 要在對話串上標記，還不能作答                                           |
 
-`message` 是固定的英文。前五類中的 `invalid_shape`、`duplicate`、`required`、`bypass_reason_required` 與維度的 `unknown_option` 來自 #774 的 `check_answer_payload`，位置只把 `bypass_reason` 換成 `bypassReason`。**`errors` 不含**送來的值、標籤與維度的名稱、設定的範圍、題目的文字或欄位名稱；畫面自己有這些。實體的無法判定缺理由時，只列實體那一項。
+`message` 是固定的英文。前五類中的 `invalid_shape`、`duplicate`、`required`、`bypass_reason_required`，以及輸出類型與維度的 `unknown_option`，來自 #774 的 `check_answer_payload`，位置只把 `bypass_reason` 換成 `bypassReason`。**`errors` 不含**送來的值、標籤與維度的名稱、設定的範圍、題目的文字或欄位名稱；畫面自己有這些。實體的無法判定缺理由時，只列實體那一項。
 
 ```json
 {

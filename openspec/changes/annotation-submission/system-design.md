@@ -26,25 +26,25 @@
 
 除了標明的檔案，都在 `backend/app/modules/task/`。
 
-| 層         | 檔案                                                               | 狀態 | 做什麼                                                                                         |
-| :--------- | :----------------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------------------- |
-| Router     | `router/annotation_writes.py`                                      | 新增 | 兩個 `PUT`；授權用 #1279 的 `WORKSPACE_GRANT`；讀 body 有上限                                  |
-| Schemas    | `schemas/annotation_answers.py`                                    | 新增 | 請求、讀回的作答、五種形狀的聯集                                                               |
-| Schemas    | `schemas/annotation_workspace.py`（#1279）                         | 修改 | 題目多 `answer`                                                                                |
-| Service    | `service/annotation_writes.py`                                     | 新增 | `AnnotationWriteService.write`，擁有交易                                                       |
-| Service    | `service/answer_lock.py`                                           | 新增 | `AnswerLockReader`：這一份為什麼不能改；純函式 `final_by_role`：另一個角色讓它定下來了嗎       |
-| Service    | `service/members.py`（既有）                                       | 修改 | 停用與移除改成鎖住那一列成員資格之後才讀時鐘，見[§也負責審核或管理的人](#也負責審核或管理的人) |
-| Service    | `service/annotation_events.py`                                     | 新增 | `after_all_submitted`，#740 的接點；現在只記一行 log                                           |
-| Service    | `service/annotation_workspace.py`（#1279、#778）                   | 修改 | 題目加讀自己的紀錄，經既有的 `current_record`                                                  |
-| 純函式     | `answer_check.py`                                                  | 新增 | 對照設定與題目的檢查；整合的連帶；整理成要存的樣子                                             |
-| 純函式     | `answer_revision.py`                                               | 新增 | 修訂記號的組與拆                                                                               |
-| 純函式     | `work_timing.py`                                                   | 新增 | 起算時間與耗時合不合理                                                                         |
-| Repository | `repository/annotation_work.py`                                    | 修改 | 加 `touch_membership`、`lock_slot`、`write_record`                                             |
-| Repository | `repository/memberships.py`、`repository/member_writes.py`（既有） | 修改 | 前者加 `other_roles`；後者加 `lock_member`                                                     |
-| Repository | `repository/annotator_share.py`（#773、#1279）                     | 修改 | 加 `next_unsubmitted`                                                                          |
-| 設定       | `output_types.json`、`output_types.py`                             | 修改 | `answer_rules` 補本單要的項目，見[§怎麼不寫輸出類型的名稱](#怎麼不寫輸出類型的名稱)            |
-| 錯誤       | `errors.py`、`service/problems.py`                                 | 修改 | 六個錯誤碼與規則代碼的固定句子                                                                 |
-| 前端容器   | `frontend/nginx.conf`                                              | 修改 | 兩個路徑的 body 上限 6m；不改的話，超過 1 MiB 會先被 nginx 以 HTML 擋下                        |
+| 層         | 檔案                                                               | 狀態 | 做什麼                                                                                                                                                                                                    |
+| :--------- | :----------------------------------------------------------------- | :--- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router     | `router/annotation_writes.py`                                      | 新增 | 兩個 `PUT`；授權用 #1279 的 `WORKSPACE_GRANT`；讀 body 有上限                                                                                                                                             |
+| Schemas    | `schemas/annotation_answers.py`                                    | 新增 | 請求、讀回的作答、五種形狀的聯集                                                                                                                                                                          |
+| Schemas    | `schemas/annotation_workspace.py`（#1279）                         | 修改 | 題目多 `answer`                                                                                                                                                                                           |
+| Service    | `service/annotation_writes.py`                                     | 新增 | `AnnotationWriteService.write`，擁有交易                                                                                                                                                                  |
+| Service    | `service/answer_lock.py`                                           | 新增 | `AnswerLockReader`：這一份為什麼不能改。純函式 `final_by_role`（另一個角色讓它定下來了嗎）另放 `answer_lock_rules.py`，讀題目用它時才不會連到整輪的進度                                                   |
+| Service    | `service/members.py`（既有）                                       | 修改 | 停用與移除改成鎖住那一列成員資格之後才讀時鐘，見[§也負責審核或管理的人](#也負責審核或管理的人)                                                                                                            |
+| Service    | `service/annotation_events.py`                                     | 新增 | `after_all_submitted`，#740 的接點；現在只記一行 log                                                                                                                                                      |
+| Service    | `service/annotation_workspace.py`（#1279、#778）                   | 修改 | 題目加讀自己的紀錄，只經新的 `service/own_answer.py`：它是標記清單與工作區背後唯一能碰作答的檔案，裡面用既有的 `current_record`。`BT/lint/test_annotation_list_readers.py` 比照 `DATASET_DOOR` 加一個例外 |
+| 純函式     | `answer_check.py`                                                  | 新增 | 對照設定與題目的檢查；整合的連帶；整理成要存的樣子                                                                                                                                                        |
+| 純函式     | `answer_revision.py`                                               | 新增 | 修訂記號的組與拆                                                                                                                                                                                          |
+| 純函式     | `work_timing.py`                                                   | 新增 | 起算時間與耗時合不合理                                                                                                                                                                                    |
+| Repository | `repository/annotation_work.py`                                    | 修改 | 加 `touch_membership`、`lock_slot`、`write_record`                                                                                                                                                        |
+| Repository | `repository/memberships.py`、`repository/member_writes.py`（既有） | 修改 | 前者加 `other_roles`；後者加 `lock_member`                                                                                                                                                                |
+| Repository | `repository/annotator_share.py`（#773、#1279）                     | 修改 | 加 `next_unsubmitted`                                                                                                                                                                                     |
+| 設定       | `output_types.json`、`output_types.py`                             | 修改 | `answer_rules` 補本單要的項目，見[§怎麼不寫輸出類型的名稱](#怎麼不寫輸出類型的名稱)                                                                                                                       |
+| 錯誤       | `errors.py`、`service/problems.py`                                 | 修改 | 六個錯誤碼與規則代碼的固定句子                                                                                                                                                                            |
+| 前端容器   | `frontend/nginx.conf`                                              | 修改 | 兩個路徑的 body 上限 6m；不改的話，超過 1 MiB 會先被 nginx 以 HTML 擋下                                                                                                                                   |
 
 **沿用**：#774 的 `record_history` 與 `answer_values.py`；#778 的 `workspace_outputs`（設定完不完整、能不能無法判定）與 `ItemTextReader.answering`（題目的文字）；#1147 的 `running_run`；`current_record`；`read_snapshot`；`problem_details`。
 
@@ -92,7 +92,7 @@ classDiagram
   }
   class answer_values {
     <<純函式，#774>>
-    +check_answer_payload(payload, catalog, *, draft, bypass_reason_required, empty_lists_allowed, expected_dimensions) tuple~AnswerProblem~
+    +check_answer_payload(payload, catalog, *, draft, bypass_reason_required, empty_lists_allowed, expected_dimensions, expected_outputs) tuple~AnswerProblem~
     +dimension_names(config) Mapping~str, tuple~
   }
   class work_timing {
@@ -267,24 +267,25 @@ classDiagram
 
 瀏覽器先查，平台用同樣的規則再查一次。兩邊跑同一份案例檔 `backend/tests/contracts/answer_check_cases.json`：一例給設定片段、題目的各段文字、整筆作答、存草稿或送出，期望的錯誤代碼與位置。前端的 `answer-check.ts`（#778）讀同一份。
 
-`check_answer` 依序做，**全部錯誤一次回**，不遇到第一個就停；只有第 1、2 步不成立時，後面沒有東西可以對照，只回那一個：
+`check_answer` 依序做，**全部錯誤一次回**，不遇到第一個就停；只有第 1 步不成立時，後面沒有東西可以對照，只回那一個：
 
-| 順序 | 檢查                                                                          | 存草稿                                                                   | 送出                                                                      | 規則代碼                                                                                               |
-| ---: | :---------------------------------------------------------------------------- | :----------------------------------------------------------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- |
-|    1 | 設定完整（`workspace_outputs` 有內容）                                        | 擋                                                                       | 擋                                                                        | `settings_incomplete`                                                                                  |
-|    2 | 設定的每一種輸出類型恰好一筆，沒有多的                                        | 擋                                                                       | 擋                                                                        | `output_mismatch`                                                                                      |
-|    3 | 整合的連帶，見下方                                                            | —                                                                        | —                                                                         | —                                                                                                      |
-|    4 | **整份作答的形狀與完不完整**：呼叫 #774 的 `check_answer_payload`，不另寫一份 | `draft=True`、`bypass_reason_required=False`、`empty_lists_allowed=True` | `draft=False`、`bypass_reason_required=True`、`empty_lists_allowed=False` | `invalid_shape`、`duplicate`、`unknown_option`（設定沒有的維度）、`required`、`bypass_reason_required` |
-|    5 | 沒有允許的「無法判定」                                                        | 擋                                                                       | 擋                                                                        | `bypass_not_allowed`                                                                                   |
-|    6 | 標籤、路徑、關係類型在設定裡；不超過設定的最多可選                            | 擋                                                                       | 擋                                                                        | `unknown_option`、`too_many`                                                                           |
-|    7 | 分數在範圍內。不看級距，3.4 原樣收                                            | 擋                                                                       | 擋                                                                        | `out_of_range`                                                                                         |
-|    8 | 字數：自由文本照設定，理由 500 字，以碼位計                                   | 擋                                                                       | 擋                                                                        | `too_long`                                                                                             |
-|    9 | 位置：段落存在、沒有超出那一段、文字和那一段相同                              | 擋                                                                       | 擋                                                                        | `segment_missing`、`out_of_text`、`text_mismatch`                                                      |
-|   10 | 範圍不相交，除非設定允許                                                      | 擋                                                                       | 擋                                                                        | `overlap`                                                                                              |
-|   11 | 項目對的每一段都有內容                                                        | 可以                                                                     | 擋                                                                        | `input_missing`                                                                                        |
-|   12 | 輸入是對話串、又要圈選位置的那幾種（#1318 之前）                              | 有內容就擋；空的可以                                                     | 擋，勾無法判定也擋                                                        | `not_answerable_yet`                                                                                   |
+| 順序 | 檢查                                                                                                | 存草稿                                                                   | 送出                                                                      | 規則代碼                                                                                               |
+| ---: | :-------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- |
+|    1 | 設定完整（`workspace_outputs` 有內容）                                                              | 擋                                                                       | 擋                                                                        | `settings_incomplete`                                                                                  |
+|    2 | 設定的每一種輸出類型恰好一筆、順序相同、沒有多的：**由第 4 步一起查**（`expected_outputs`），不另寫 | 擋                                                                       | 擋                                                                        | 少了或順序不同是 `invalid_shape`，重複是 `duplicate`，多的是 `unknown_option`                          |
+|    3 | 整合的連帶，見下方                                                                                  | —                                                                        | —                                                                         | —                                                                                                      |
+|    4 | **整份作答的形狀與完不完整**：呼叫 #774 的 `check_answer_payload`，不另寫一份                       | `draft=True`、`bypass_reason_required=False`、`empty_lists_allowed=True` | `draft=False`、`bypass_reason_required=True`、`empty_lists_allowed=False` | `invalid_shape`、`duplicate`、`unknown_option`（設定沒有的維度）、`required`、`bypass_reason_required` |
+|    5 | 沒有允許的「無法判定」                                                                              | 擋                                                                       | 擋                                                                        | `bypass_not_allowed`                                                                                   |
+|    6 | 標籤、路徑、關係類型在設定裡；不超過設定的最多可選                                                  | 擋                                                                       | 擋                                                                        | `unknown_option`、`too_many`                                                                           |
+|    7 | 分數在範圍內。不看級距，3.4 原樣收                                                                  | 擋                                                                       | 擋                                                                        | `out_of_range`                                                                                         |
+|    8 | 字數：自由文本照設定，理由 500 字，以碼位計                                                         | 擋                                                                       | 擋                                                                        | `too_long`                                                                                             |
+|    9 | 位置：段落存在、沒有超出那一段、文字和那一段相同                                                    | 擋                                                                       | 擋                                                                        | `segment_missing`、`out_of_text`、`text_mismatch`                                                      |
+|   10 | 範圍不相交，除非設定允許                                                                            | 擋                                                                       | 擋                                                                        | `overlap`                                                                                              |
+|   11 | 項目對的每一段都有內容                                                                              | 可以                                                                     | 擋                                                                        | `input_missing`                                                                                        |
+|   12 | 輸入是對話串、又要圈選位置的那幾種（#1318 之前）                                                    | 有內容就擋；空的可以                                                     | 擋，勾無法判定也擋                                                        | `not_answerable_yet`                                                                                   |
 
-- 第 4 步的 `expected_dimensions` 是 `dimension_names(config)`。交給它的作答維持**請求的順序**，位置才對得上；檢查完要存的時候才照設定排。
+- 第 4 步的 `expected_dimensions` 是 `dimension_names(config)`，`expected_outputs` 是設定的 `outputs`（#774 的歷程以同樣的條件再查一次快照）。請求的順序就是設定的順序，所以存的時候不必重排，位置也對得上。
+- 存進去的文字不能有 NUL，`jsonb` 收不下：`request_body.py` 的 `_FIELDS` 要加 `outputs`，`validated_body` 才會查到作答裡面。單獨的代理字元在解析 JSON 時就被拒絕，兩種都是 `422`。
 - 第 5 步以後只有對照任務設定與題目的部分。第 4 步指出形狀不對的那一筆，後面不再查。
 - 位置由 `check_answer_payload` 以存下的鍵名給（`outputs.1.bypass_reason`），端點只換一種寫法：`bypass_reason` 變成 `bypassReason`，其他鍵同名。第 5 步以後的位置用同一個格式。
 - 預填的分數超出範圍、還沒重新評分時，存草稿的請求裡**沒有那個維度**（畫面當作還沒作答），不是把 9 送來。
@@ -624,7 +625,7 @@ sequenceDiagram
 | 動作           | 誰                               | 檢查                                                         |
 | :------------- | :------------------------------- | :----------------------------------------------------------- |
 | 存草稿、送出   | 作用角色是標記員，那一筆是自己的 | 授權依賴一次，交易裡第 5、6 步再一次，不沿用打開頁面時的結果 |
-| 讀回自己的作答 | 同上                             | `current_record`                                             |
+| 讀回自己的作答 | 同上                             | `own_answer.py` 的 `current_record`                          |
 
 對到 PRD §權限矩陣「04 標記清單與標記工作區（產出標記）」標記員的 `R/C/E (o)`，沒有超出上限；同時是審核員或專案負責人也不放寬，而且送出之後就不能再改（比只當標記員的人嚴）。寫入有既有的 CSRF 檢查。
 
@@ -634,7 +635,9 @@ sequenceDiagram
 
 ### #774（`annotation-history`）
 
-它原本把「已提交而內容不同」寫成拒絕，和決定 1 不同。**下表都已改好**，2026-12-23 和它的最終規劃對過，兩邊相同：寫入的先後、已存草稿沒有快照、耗時不合理記成未知、檢查的四個參數。當時要改的句子：
+**對過它的程式**（2026-12-24，`74094c287`）：鎖的順序、交易、時間、耗時、登入紀錄、角色與 `source_id` 都和下面的步驟相符；`record_history` 會再鎖一次同一個名額，自己已經拿著，不會等。它用模組裡的常數讀輸出類型的清單，不能經 dependency 換掉，測試虛構的輸出類型時要一起換。本單不用 `HistoryReader`，也不碰 `REVIEW_STANDINGS`。
+
+它原本把「已提交而內容不同」寫成拒絕，和決定 1 不同。**下表都已改好**，2026-12-23 和它的最終規劃對過，兩邊相同：寫入的先後、已存草稿沒有快照、耗時不合理記成未知、檢查的參數（現在是五個）。當時要改的句子：
 
 | 檔案                                                               | 現在的句子                                                                                      | 改成                                                                                                                               |
 | :----------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
