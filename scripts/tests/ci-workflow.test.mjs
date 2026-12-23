@@ -995,7 +995,7 @@ describe("C8: the e2e parts (issue #1165)", () => {
     ]);
   });
 
-  test("a failing part does not cancel the others, and each has twenty-five minutes", () => {
+  test("a failing part does not cancel the others, each part has 40 minutes and the checks job 25", () => {
     assert.equal(job("e2e-parts").strategy["fail-fast"], false);
     assert.equal(job("e2e-parts")["timeout-minutes"], 40);
     assert.equal(job("e2e-checks")["timeout-minutes"], 25);
