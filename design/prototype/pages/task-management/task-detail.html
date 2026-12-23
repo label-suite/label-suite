@@ -14434,13 +14434,13 @@ function interpolate(template, payload) {
       var ops = document.createElement('div');
       ops.className = 'ar-export-ops';
       ops.appendChild(dlBtn);
-      /* #770 G10: processing and expired switch the button off, only with
-         aria-disabled, so pressing it still says why (S280, S442). A failed row
-         keeps the button. A revoked one is not also called expired (第 59 條). */
+      /* #770 G10: processing is disabled (第 53 條); expired only aria-disabled, so pressing still says why
+         (S280); a failed row keeps the button. A revoked one is not also called expired (第 59 條). */
       var statusKey = { processing: 'arExportStatusProcessing', failed: 'arExportStatusFailed' }[record.state] ||
         (record.refusal !== 'revoked' && isArExportExpired(record) ? 'arExportStatusExpired' : '');
       if (statusKey) {
-        if (record.state !== 'failed') dlBtn.setAttribute('aria-disabled', 'true');
+        if (record.state === 'processing') dlBtn.disabled = true;
+        else if (record.state !== 'failed') dlBtn.setAttribute('aria-disabled', 'true');
         var statusBadge = document.createElement('span');
         statusBadge.className = 'badge badge-draft';
         statusBadge.textContent = t(statusKey);
