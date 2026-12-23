@@ -119,6 +119,8 @@ clarification §交給後續產出。`frontend/nginx.conf` 與 `frontend/src/api
 
 ui §進場先讀說明；#1317 `tasks.md` 的移交。彈窗用共用的 `Dialog`，後面的控制項與兩顆按鈕點不到、`Tab` 走不到；四個快捷鍵由 #1279 的 `use-sample-shortcuts.ts` 統一判斷「有視窗開著就只攔下」，本單不加第二套。計時由 #1317 的 `use-lead-time.ts` 管，本單只告訴它說明還沒讀完。
 
+作答途中打開預覽照樣計時，焦點在 PDF 裡時也是（clarification Q7）。焦點進到內嵌框時，這一頁的視窗會收到失焦的事件，但人沒有離開，所以判斷改看 `document.hasFocus()`，它把內嵌框也算進來。焦點在框裡時切去別的程式，這一頁收不到事件，所以那段期間每秒再問一次；不是失焦就不停。
+
 - **放棄**：讓送出的端點也檢查確認過沒有。確認是提醒，不是授權（clarification O2）
 - 兩個視窗與「哪一份開著」放在新的 `guideline-layer.tsx`：`annotation-workspace-view.tsx` 已經 273 行，上限 300，#1317 還會加操作列
 

@@ -73,7 +73,7 @@ AnnotationWorkspaceView（#1279）                      只掛上下面的 Guide
 | `AW/annotation-workspace-cache.ts`（#1279）             | 修改。加說明檔案的鍵，開頭和其他讀取相同，所以失去角色、關頁籤與換帳號時既有的函式就會一起清掉；另加「換了版本就丟掉舊的檔案」與「把每一種語言的外框寫成已確認」                         |
 | `AW/workspace-model.ts`、`workspace-screen.ts`（#1279） | 修改。`OpenWorkspace` 多三個欄位，與「重讀外框」的方法（走 `workspace-course.ts` 既有的那一條）                                                                                          |
 | `AW/use-sample-shortcuts.ts`（#1279、#1317）            | 不改。它看到開著的視窗就只攔下，四個鍵都一樣；本單只加測試                                                                                                                               |
-| `AW/submission/use-lead-time.ts`（#1317）               | 修改。彈窗還沒按下確認時不計時                                                                                                                                                           |
+| `AW/submission/use-lead-time.ts`（#1317）               | 修改。彈窗還沒按下確認時不計時；作答途中看預覽照樣計，焦點在 PDF 裡也不算失焦（clarification Q7）                                                                                        |
 | `frontend/src/api/mutator.ts`                           | 修改。`blob` 收哪些類型由呼叫端宣告，只有讀說明檔案的操作加收 `text/markdown`；加選項 `headersOnly`，收到 `200` 與 `application/pdf` 就中止，不讀本文（`api-contract.md` §打開一份 PDF） |
 | `frontend/src/styles/theme.css`                         | 修改。對照層加 `--file-markdown`，指到既有的 `--color-file-markdown`；不改 token                                                                                                         |
 | 套件                                                    | 以 `pnpm add` 新增 `react-markdown` 與 `remark-gfm`，第一次用到才載入（Q1）                                                                                                              |

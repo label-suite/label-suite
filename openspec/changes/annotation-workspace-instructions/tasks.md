@@ -19,13 +19,14 @@
 
 ### 什麼可以先開始
 
-| 什麼時候                                            | 後端                  | 前端                  |
-| :-------------------------------------------------- | :-------------------- | :-------------------- |
-| #1317 還在做（要主 session 先准，clarification Q8） | 2.1 → 2.2             | 1.1 → 4.1 → 4.2 → 4.3 |
-| #1317 的後端做完並推上（它的 5.6）                  | 3.1 → 3.2 → 3.3 → 3.4 | 修 4 的問題           |
-| #1317 合併之後                                      | 1.2；5.1              | 1.3                   |
-| 關卡 5.1 通過之後                                   | 修審查的問題；9       | 6 → 7 → 8             |
+| 什麼時候                              | 後端                  | 前端                  |
+| :------------------------------------ | :-------------------- | :-------------------- |
+| #1317 還在做，**主 session 通知之後** | 2.1 → 2.2             | 1.1 → 4.1 → 4.2 → 4.3 |
+| #1317 的後端做完並推上（它的 5.6）    | 3.1 → 3.2 → 3.3 → 3.4 | 修 4 的問題           |
+| #1317 合併之後                        | 1.2；5.1              | 1.3                   |
+| 關卡 5.1 通過之後                     | 修審查的問題；9       | 6 → 7 → 8             |
 
+- **第一列已准（clarification Q8），但要等通知**：一次最多兩張產品單，有空位時主 session 才通知；沒有通知不開始，也只做這一列
 - **第一列的程式檔案，#1317 都不碰**，只有兩處例外：`frontend/nginx.conf`（4.1 加一行在 `/api/v1/`，它加的是另外兩個路徑）；字典與 ER（2.1 改自己的那張表、已落地的張數與決策紀錄，它改 `annotation_record`、`task_membership`）。合併時兩邊都留
 - **2.2 不改常駐文件**，三份都留到 3.4，#1317 那時已經改完
 - **群組 3 要等 #1317 的後端**：兩張都改 `TK/service/annotation_workspace.py`、`TK/schemas/annotation_workspace.py`、`BT/unit/task/test_annotation_workspace_schemas.py`、`BT/lint/test_annotation_list_readers.py`、`BT/support/leak_calls.py`、`critical-coverage.json`、`openapi.json` 與產生的 client
@@ -78,7 +79,7 @@
 ## 6. 前端：清單、預覽與彈窗（依序）
 
 - [ ] 6.1 讀檔案與清單：`AW/use-guideline-file.ts`（經 `guardedRead`）、`AW/guideline-file-list.tsx`，接在 `TaskGuide` 下方，接進 `guideline-column.tsx` 與 `guideline-drawer.tsx`；`workspace-model.ts` 與 `workspace-screen.ts` 帶出三個欄位與重讀外框的方法；`annotation-workspace-cache.ts` 加說明檔案的鍵（開頭和其他讀取相同，既有的清除就清得到）；`frontend/src/styles/theme.css` 補 `--file-markdown`；新增語言檔全部的鍵；`use-guideline-file.ts` 加進 `critical-coverage.json` 的前端清單。先寫失敗的同名測試：`[04-02-S47]`、「不認得的類型」的畫面那一半（照常列出、點了不送請求）、「沒有檔案」「換筆時檔案清單不變」「開檔案時發現說明換了版本」「看著檔案時失去角色」（快取是空的）、換了帳號時檔案也清掉、重讀外框只有一次；`frontend/src/app/annotation-workspace-page.guideline.test.tsx`：`[04-02-S48]`。驗證：`cd frontend && pnpm exec vitest run src/features/annotation src/app/annotation-workspace-page.guideline.test.tsx src/lib/i18n` 與「前端檢查」；`node --test scripts/tests/check-critical-coverage.test.mjs`（D2） [@frontend-developer]
-- [ ] 6.2 預覽視窗：`AW/guideline-preview-dialog.tsx` 與拿著它的 `AW/guideline-layer.tsx`；`annotation-workspace-view.tsx` 只掛上後者，不超過 300 行。打不開的通知用 `AW/workspace-notice.ts`，在上方置中。先寫失敗的同名測試：三種內容與標題、關閉鈕的名稱、關掉就取消讀取、不能內嵌時不畫框、通知收到的句子裡沒有追蹤碼而 `traceId` 是讀檔案那一次的、沒有回應時是空值（外殼不改）、記得剛點的那一列。驗證：同 6.1（等 6.1；D4） [@frontend-developer]
+- [ ] 6.2 預覽視窗：`AW/guideline-preview-dialog.tsx` 與拿著它的 `AW/guideline-layer.tsx`；`annotation-workspace-view.tsx` 只掛上後者，不超過 300 行。打不開的通知用 `AW/workspace-notice.ts`，在上方置中。`AW/submission/use-lead-time.ts` 改成焦點在預覽的 PDF 裡時繼續計時；在 `use-lead-time.test.tsx` 先寫失敗的「看預覽的時間算作答」（假的時鐘與 `document.hasFocus()`：進到內嵌框、在框裡離開、回來），既有的「失焦時暫停」不改就通過。先寫失敗的同名測試：三種內容與標題、關閉鈕的名稱、關掉就取消讀取、不能內嵌時不畫框、通知收到的句子裡沒有追蹤碼而 `traceId` 是讀檔案那一次的、沒有回應時是空值（外殼不改）、記得剛點的那一列。驗證：同 6.1（等 6.1；D4、D12） [@frontend-developer]
 - [ ] 6.3 進場彈窗：`AW/guideline-gate-dialog.tsx`、`AW/use-guideline-gate.ts`，由 `guideline-layer.tsx` 畫；`AW/submission/use-lead-time.ts` 在說明還沒確認時不計時。`use-sample-shortcuts.ts` 不改，加測試證明四個鍵都只攔下。先寫失敗的同名測試：`[04-02-S68]`、`[04-02-S69]`、`[04-02-S314]`、`[04-02-S382]`、`[04-02-S394]`、`[04-02-S395]`、「兩份之中一份已經不在」「伺服器沒有記下時有追蹤碼」「不能排版的說明可以確認」「較早的讀取晚回來」（舊的回應晚到、換語言、正等著外框重讀時確認各一則）、「讀說明的時間不算作答」、彈窗開著時兩顆按鈕與控制項都沒有作用而且沒有送出請求、spec error-trace-display「說明檔案的三句錯誤附上追蹤碼」的彈窗那兩句、一份一份讀、記下之後不重讀外框。驗證：同 6.1，加 `src/features/annotation/annotation-workspace/use-sample-shortcuts.test.tsx`、`submission/use-lead-time.test.tsx`，既有的斷言不改（等 6.2；D3、D7、D12） [@frontend-developer]
 
 ## 7. E2E（依序）
@@ -86,7 +87,7 @@
 - [ ] 7.1 準備資料：新增 `e2e/shared/annotation-guidelines.ts`，以產品的操作建立帶說明檔案的任務並發布，提供真的多頁 PDF、圖片與 Markdown；`e2e/shared/annotation-workspace-page.ts` 加檔案清單、預覽與彈窗的操作；`e2e/shared/task_db.py` 只加「把一個說明檔案從儲存拿掉」，防護不變。驗證：每一種各做一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
 - [ ] 7.2 新增 `e2e/annotation/annotation-guideline-files.spec.ts`：`[04-02-S38]`、`[04-02-S49]`、`[04-02-S52]`、`[04-02-S53]`（含從手機抽屜打開）、`[04-02-S56]`、`[04-02-S315]`（兩種、兩種語言，通知下方的追蹤碼那一行與「複製」；通知還在時作答、存草稿、再送出都成立，並以端點讀回）、`[04-02-S384]`（監聽請求，外部網站一個都沒有）、`[04-02-S389]`、`[04-02-S390]`（進頁面前把 `navigator.pdfViewerEnabled` 設成 `false`，真的下載）、「寬的表格」；375、768、1440 整頁不左右滑。驗證：以自己的埠、`--repeat-each=3` 通過（等 7.1） [@frontend-developer]
 - [ ] 7.3 新增 `e2e/annotation/annotation-guideline-gate.spec.ts`：`[04-02-S40]`、`[04-02-S59]`、`[04-02-S60]`、`[04-02-S61]`、`[04-02-S62]`、`[04-02-S63]`、`[04-02-S64]`、`[04-02-S65]`、`[04-02-S393]`（用 7.1 真的拿掉檔案，兩種語言）。S60、S61、S393 用真的作答控制項、「儲存草稿」「送出標記」與四個快捷鍵驗：彈窗開著時沒有任何寫入，確認之後作答並存得下。驗證：同 7.2（等 7.2） [@frontend-developer]
-- [ ] 7.4 經公開入口：新增 `e2e/public-entry/annotation-guideline-pdf.spec.ts`：`[04-02-S50]`（照 1.1 定下的瀏覽器模式，斷言看得到 PDF 的內容、沒有新分頁、沒有 CSP 違規）、「PDF 不下載兩次」（20 MB，第一次請求是被中止的）、「檔案下載沒有重複的安全標頭」的三種檔案。需要的標記員帳號沿用 #1317 在 `.github/workflows/ci.yml` 的 `compose` job 準備的；不夠才照同樣的步驟加，連同 `scripts/tests/ci-workflow.test.mjs`。驗證：經公開入口跑這一檔 `--repeat-each=3`；`node --test scripts/tests/ci-workflow.test.mjs`（等 7.3；D4） [@frontend-developer]
+- [ ] 7.4 經公開入口：新增 `e2e/public-entry/annotation-guideline-pdf.spec.ts`：`[04-02-S50]`（照 1.1 定下的瀏覽器模式，斷言看得到 PDF 的內容、沒有新分頁、沒有 CSP 違規）、「看預覽的時間算作答」的真的瀏覽器那一半（點進 PDF 停幾秒再送出，看送出的請求帶的耗時含那幾秒）、「PDF 不下載兩次」（20 MB，第一次請求是被中止的）、「檔案下載沒有重複的安全標頭」的三種檔案。需要的標記員帳號沿用 #1317 在 `.github/workflows/ci.yml` 的 `compose` job 準備的；不夠才照同樣的步驟加，連同 `scripts/tests/ci-workflow.test.mjs`。驗證：經公開入口跑這一檔 `--repeat-each=3`；`node --test scripts/tests/ci-workflow.test.mjs`（等 7.3；D4） [@frontend-developer]
 
 ## 8. 原型對照與第二次審查
 
