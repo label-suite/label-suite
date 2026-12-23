@@ -4683,7 +4683,7 @@
       "id": "04-02-S204",
       "status": "moved",
       "issue": 1228,
-      "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
       "id": "04-02-S240",
@@ -4981,6 +4981,12 @@
     },
     {
       "id": "04-02-S203",
+      "status": "moved",
+      "issue": 1228,
+      "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
+    },
+    {
+      "id": "04-02-S202",
       "status": "moved",
       "issue": 1228,
       "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
