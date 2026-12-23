@@ -34,6 +34,7 @@ from app.modules.task.creation_options import (
 from app.modules.task.output_settings import OUTPUT_SETTINGS_FILE, OutputSettingsCatalog
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.service import TaskCreationService
+from tests.support.output_entries import LABELS_ANSWER
 
 CATEGORIES = (
     ("classification", "分類", "Classification", "single", ("single_label", "multi_label")),
@@ -61,6 +62,7 @@ def _catalog(*keys: str) -> OutputTypeCatalog:
             "group": "single",
             "name": {"zh-TW": key, "en": key.title()},
             "iaa_metric": None,
+            **LABELS_ANSWER,
         }
         for key in keys
     )

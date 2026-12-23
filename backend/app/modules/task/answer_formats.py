@@ -12,7 +12,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
-__all__ = ["AnswerFormat", "Presentation", "answer_format", "answer_format_problems"]
+__all__ = [
+    "SETTINGS_RULES",
+    "AnswerFormat",
+    "Presentation",
+    "answer_format",
+    "answer_format_problems",
+]
 
 type Presentation = Literal["labels", "scores", "spans", "relations", "text"]
 """The shape of an answer's ``value``."""
@@ -49,6 +55,12 @@ _RULES: Mapping[Presentation, Mapping[str, _Check]] = {
 }
 """The rules of each shape, every one of them required, with what a wrong value is not."""
 
+SETTINGS_RULES: Mapping[str, str] = {"overlap_setting": "boolean"}
+"""The rules whose value is a settings field, each with the kind the field must have.
+
+``output_settings_parts.check_answer_rules`` checks them against the declared fields.
+"""
+
 
 @dataclass(frozen=True, slots=True)
 class AnswerFormat:
@@ -69,19 +81,8 @@ class AnswerFormat:
     overlap_setting: str | None = None
 
 
-def _is_unregistered(entry: Mapping[str, Any]) -> bool:
-    """Return whether an entry registers neither part, as hand-made catalogs of tests do.
-
-    Such an entry loads, and asking the catalog for its answer format is refused. The shipped
-    file registers every output type (``tests/unit/task/test_output_types.py``).
-    """
-    return "presentation" not in entry and "answer_rules" not in entry
-
-
 def answer_format_problems(entry: Mapping[str, Any]) -> list[str]:
     """Return what is wrong with ``presentation`` and ``answer_rules`` of one raw entry."""
-    if _is_unregistered(entry):
-        return []
     presentation = entry.get("presentation")
     if not isinstance(presentation, str) or presentation not in PRESENTATIONS:
         return [f"has a presentation that is not one of {', '.join(PRESENTATIONS)}"]
@@ -102,8 +103,6 @@ def answer_format_problems(entry: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-def answer_format(entry: Mapping[str, Any]) -> AnswerFormat | None:
-    """Return the format of an entry without problems; ``None`` when it registers none."""
-    if _is_unregistered(entry):
-        return None
+def answer_format(entry: Mapping[str, Any]) -> AnswerFormat:
+    """Return the format of an entry without problems."""
     return AnswerFormat(presentation=entry["presentation"], **entry["answer_rules"])

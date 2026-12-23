@@ -91,20 +91,21 @@ def test_a_wrong_registration_stops_the_start_up_and_names_the_output_type(
         OutputTypeCatalog.from_entries(_probe(**registered))
 
 
-@pytest.mark.parametrize("missing", ["presentation", "answer_rules"])
-def test_half_a_registration_stops_the_start_up(missing: str) -> None:
+@pytest.mark.parametrize(
+    "missing", [("presentation",), ("answer_rules",), ("presentation", "answer_rules")]
+)
+def test_an_output_type_that_does_not_register_its_answer_stops_the_start_up(
+    missing: tuple[str, ...],
+) -> None:
+    """漏登錄時服務起不來: also when it registers nothing at all."""
     entries = _probe()
-    del entries[1][missing]
+    for name in missing:
+        del entries[1][name]
 
-    with pytest.raises(OutputTypeCatalogError, match=f"'probe_output'.*{missing}"):
+    with pytest.raises(OutputTypeCatalogError, match=f"'probe_output'.*{missing[0]}"):
         OutputTypeCatalog.from_entries(entries)
 
 
-def test_an_output_type_without_a_format_is_refused_when_asked_for() -> None:
-    entry = output_entry("probe_output", "labels")
-    del entry["presentation"], entry["answer_rules"]
-    catalog = OutputTypeCatalog.from_entries([entry])
-
-    for key in ("probe_output", "not_in_catalog"):
-        with pytest.raises(ValueError, match="no answer format"):
-            catalog.answer_format(key)
+def test_an_output_type_nobody_registered_has_no_format() -> None:
+    with pytest.raises(ValueError, match="not in the catalog"):
+        OUTPUT_TYPE_CATALOG.answer_format("not_in_catalog")

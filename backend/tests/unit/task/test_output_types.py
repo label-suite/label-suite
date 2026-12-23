@@ -24,6 +24,7 @@ from app.modules.task.output_types import (
     OutputTypeCatalog,
     OutputTypeCatalogError,
 )
+from tests.support.output_entries import LABELS_ANSWER
 
 KEYS = (
     "single_label",
@@ -96,7 +97,13 @@ APP_DIR = Path(__file__).resolve().parents[3] / "app"
 
 
 def _entry(key: str, zh: str = "名稱", en: str = "Name", group: str = "single") -> dict[str, Any]:
-    return {"key": key, "group": group, "name": {"zh-TW": zh, "en": en}, "iaa_metric": None}
+    return {
+        "key": key,
+        "group": group,
+        "name": {"zh-TW": zh, "en": en},
+        "iaa_metric": None,
+        **LABELS_ANSWER,
+    }
 
 
 def _with_metric(metric: object) -> list[dict[str, Any]]:

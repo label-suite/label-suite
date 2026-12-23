@@ -25,6 +25,7 @@ from app.modules.task.task_settings_resets import (
     suggested_sampling,
 )
 from app.modules.task.task_settings_rules import SettingsSelection, StoredSettings
+from tests.support.output_entries import LABELS_ANSWER
 from tests.support.task_settings import stored_settings
 
 RATIOS = {c.key: c.dry_run_sample_ratio for c in TASK_CREATION_OPTIONS.categories()}
@@ -138,6 +139,7 @@ def _catalog() -> OutputTypeCatalog:
             "key": key,
             "group": "sequence",
             "name": names,
+            **LABELS_ANSWER,
             "iaa_metric": {"name": names}
             if default is None
             else {"name": names, "default_threshold": default},

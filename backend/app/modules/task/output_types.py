@@ -68,7 +68,7 @@ class _OutputType:
     names: Mapping[str, str]
     iaa_calculator: str | None
     iaa_metric: IaaMetric | None
-    answer_format: AnswerFormat | None
+    answer_format: AnswerFormat
 
 
 def _is_threshold(value: object) -> bool:
@@ -172,7 +172,7 @@ class OutputTypeCatalog:
             OutputTypeCatalogError: The list is empty, a key is not lower-case letters and
                 underscores or repeats, a group is missing, a supported language has no
                 name, an ``iaa_calculator`` is not a non-empty string, an ``iaa_metric`` is
-                missing or breaks a rule above, or the answer is half registered or breaks a
+                missing or breaks a rule above, or the answer is not registered or breaks a
                 rule of ``answer_formats``.
         """
         raw = list(entries)
@@ -259,11 +259,11 @@ class OutputTypeCatalog:
         """Return the shape and the rules of the answer to ``key``.
 
         Raises:
-            ValueError: ``key`` is not in the catalog, or registers no answer format.
+            ValueError: ``key`` is not in the catalog.
         """
         output_type = self._by_key.get(key)
-        if output_type is None or output_type.answer_format is None:
-            raise ValueError("the output type has no answer format")
+        if output_type is None:
+            raise ValueError("the output type is not in the catalog")
         return output_type.answer_format
 
     def option(self, key: str, locale: str) -> OutputTypeOption:
