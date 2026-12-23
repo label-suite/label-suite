@@ -3103,7 +3103,7 @@
       },
       "TaskBasicInfoDraft": {
         "additionalProperties": false,
-        "description": "The basic info section as sent to the impact check; every field is required.\n\nAttributes:\n    revision: The ``revision`` last read.\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each stored column and its role; ``unused`` columns stop being stored.\n    thread_fields: The thread columns, or ``None`` when there is no thread.",
+        "description": "The basic info section as sent to the impact check; every field is required.\n\nAttributes:\n    revision: The ``revision`` last read.\n    name: The task name as typed.\n    categories: The chosen category keys.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each stored column and its role; ``unused`` columns stop being stored.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None`` when there is no thread.",
         "properties": {
           "categories": {
             "items": {
@@ -3129,6 +3129,17 @@
           "inputType": {
             "title": "Inputtype",
             "type": "string"
+          },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
           },
           "name": {
             "title": "Name",
@@ -3165,6 +3176,7 @@
           "inputType",
           "outputTypes",
           "fieldRoles",
+          "listTitle",
           "threadFields"
         ],
         "title": "TaskBasicInfoDraft",
@@ -3274,6 +3286,17 @@
             "title": "Inputtype",
             "type": "string"
           },
+          "listTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listtitle"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3309,6 +3332,7 @@
           "inputType",
           "outputTypes",
           "fieldRoles",
+          "listTitle",
           "threadFields",
           "acknowledgeResets"
         ],
@@ -7272,7 +7296,7 @@
       },
       "TaskSettingsDetailData": {
         "additionalProperties": false,
-        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.\n    total_item_count: How many records the task's dataset has, or ``None`` without one;\n        never the count declared when the task was created.",
+        "description": "A task's basic info and label settings as stored, with their ``revision``.\n\nAttributes:\n    name: The task name.\n    categories: The chosen category keys, in order.\n    input_type: The chosen input type key.\n    output_types: The chosen output type keys, in the task's order.\n    field_roles: Each used column and its role; only names, never data.\n    field_order: The names of ``field_roles`` in the source file's order, because an object\n        does not keep one; settings stored before there was an order have any.\n    list_title: The list-title column, or ``None`` for automatic.\n    thread_fields: The thread columns, or ``None``.\n    config: The whole configuration (snake_case keys, as ``createTask`` sends it).\n    config_file_name: The uploaded configuration file's name, or ``None``.\n    created_by: The creator as named now.\n    created_at: When the task was created (UTC).\n    updated_at: When the task last changed (UTC).\n    revision: The opaque version a save sends back.\n    guideline: The current guideline.\n    sampling: The sampling section.\n    review: The counts of the review roster.\n    reset_settings: The settings a basic-info save reset that were not saved again.\n    total_item_count: How many records the task's dataset has, or ``None`` without one;\n        never the count declared when the task was created.",
         "properties": {
           "categories": {
             "items": {
@@ -7304,6 +7328,13 @@
           },
           "createdBy": {
             "$ref": "#/components/schemas/TaskCreatorData"
+          },
+          "fieldOrder": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fieldorder",
+            "type": "array"
           },
           "fieldRoles": {
             "additionalProperties": {
@@ -7397,6 +7428,7 @@
           "inputType",
           "outputTypes",
           "fieldRoles",
+          "fieldOrder",
           "listTitle",
           "threadFields",
           "config",
@@ -7572,7 +7604,7 @@
       },
       "TaskViewerData": {
         "additionalProperties": false,
-        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller leads the task, so may move it to its next\n        stage; whether that is possible now is part of the task's overview.",
+        "description": "What the caller may do in the task; it describes the caller only.\n\nAttributes:\n    roles: The caller's effective task roles, in matrix column order (project leader,\n        reviewer, annotator), without repeats; never empty.\n    can_edit_settings: Whether the caller may edit the task's settings.\n    can_manage_members: Whether the caller may manage the task's members and roles.\n    can_manage_lifecycle: Whether the caller leads the task, so may move it to its next\n        stage; whether that is possible now is part of the task's overview.\n    can_view_dataset: Whether the caller may read the imported dataset while editing the\n        task, whatever its status; each read decides again.\n    can_replace_dataset: Whether the caller may change the source files, likewise.",
         "properties": {
           "canEditSettings": {
             "title": "Caneditsettings",
@@ -7584,6 +7616,14 @@
           },
           "canManageMembers": {
             "title": "Canmanagemembers",
+            "type": "boolean"
+          },
+          "canReplaceDataset": {
+            "title": "Canreplacedataset",
+            "type": "boolean"
+          },
+          "canViewDataset": {
+            "title": "Canviewdataset",
             "type": "boolean"
           },
           "roles": {
@@ -7603,7 +7643,9 @@
           "roles",
           "canEditSettings",
           "canManageMembers",
-          "canManageLifecycle"
+          "canManageLifecycle",
+          "canViewDataset",
+          "canReplaceDataset"
         ],
         "title": "TaskViewerData",
         "type": "object"

@@ -1479,12 +1479,14 @@ export interface TaskThreadFields {
  *     input_type: The chosen input type key.
  *     output_types: The chosen output type keys, in the task's order.
  *     field_roles: Each stored column and its role; ``unused`` columns stop being stored.
+ *     list_title: The list-title column, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None`` when there is no thread.
  */
 export interface TaskBasicInfoDraft {
   categories: string[];
   fieldRoles: TaskBasicInfoDraftFieldRoles;
   inputType: string;
+  listTitle: string | null;
   name: string;
   outputTypes: string[];
   /**
@@ -1543,6 +1545,7 @@ export interface TaskBasicInfoUpdate {
   categories: string[];
   fieldRoles: TaskBasicInfoUpdateFieldRoles;
   inputType: string;
+  listTitle: string | null;
   name: string;
   outputTypes: string[];
   /**
@@ -2276,11 +2279,16 @@ export const TaskViewerDataRolesItem = {
  *     can_manage_members: Whether the caller may manage the task's members and roles.
  *     can_manage_lifecycle: Whether the caller leads the task, so may move it to its next
  *         stage; whether that is possible now is part of the task's overview.
+ *     can_view_dataset: Whether the caller may read the imported dataset while editing the
+ *         task, whatever its status; each read decides again.
+ *     can_replace_dataset: Whether the caller may change the source files, likewise.
  */
 export interface TaskViewerData {
   canEditSettings: boolean;
   canManageLifecycle: boolean;
   canManageMembers: boolean;
+  canReplaceDataset: boolean;
+  canViewDataset: boolean;
   roles: TaskViewerDataRolesItem[];
 }
 
@@ -3285,6 +3293,8 @@ export type TaskSettingsDetailDataFieldRoles = {[key: string]: 'evidence' | 'inp
  *     input_type: The chosen input type key.
  *     output_types: The chosen output type keys, in the task's order.
  *     field_roles: Each used column and its role; only names, never data.
+ *     field_order: The names of ``field_roles`` in the source file's order, because an object
+ *         does not keep one; settings stored before there was an order have any.
  *     list_title: The list-title column, or ``None`` for automatic.
  *     thread_fields: The thread columns, or ``None``.
  *     config: The whole configuration (snake_case keys, as ``createTask`` sends it).
@@ -3306,6 +3316,7 @@ export interface TaskSettingsDetailData {
   configFileName: string | null;
   createdAt: string;
   createdBy: TaskCreatorData;
+  fieldOrder: string[];
   fieldRoles: TaskSettingsDetailDataFieldRoles;
   guideline: TaskGuidelineData;
   inputType: string;
