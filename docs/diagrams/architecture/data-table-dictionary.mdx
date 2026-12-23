@@ -584,7 +584,7 @@ import PluginView from '@/components/PluginView.astro';
 | `parent_version_id` | 父版本 | `uuid` | **可空** | **複合 FK `(dataset_id, parent_version_id)` → `(dataset_id, id)`**；CHECK `parent_version_id <> id` | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**只記錄版本來源**；**不得跨資料集、不得自參照、不得形成循環**；第一版沒有 |
 | `state` | 版本狀態 | `varchar(16)` | NOT NULL | CHECK 限 `draft`／`sealed`；`content_deleted`（內容已刪除）由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 加上 | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**只能草稿 → 已定版 → 內容已刪除，不得回頭**。`content_deleted` 只來自換檔（[§保存與刪除的四級規則](../../specs/05-dataset/03-ingestion-lineage.mdx#保存與刪除的四級規則) 第 6 條），不能再綁給任務，查可用的版本時不列出、不計入 |
 | `content_digest` | 版本摘要 | `char(64)` | **可空** | **CHECK** 已定版時不得為空，草稿時必為空；和 `state`、`sealed_at` 同一條（`ck_dataset_version_sealed_fields_together`）；`content_deleted` 時改成空的，由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 加上 | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**已定版時必填**，完整快照的摘要。以平台保管的密鑰計算（HMAC-SHA-256），輸入是 `digest_salt`、各批次的摘要與分類，推不出答案；內容相同的兩個版本，摘要不同 |
-| `digest_salt` | 版本摘要的隨機值 | `char(64)` | NOT NULL | `content_deleted` 時改成空的，由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 放寬成可空，CHECK 其他狀態不得為空 | [05-03 §標記員碰不到答案](../../specs/05-dataset/03-ingestion-lineage.mdx#標記員碰不到答案) 第 9 條：沒有它，任何成員都能拿平台算出猜測內容的摘要來比對。建立版本時產生，**不進任何回應、log 與稽核** |
+| `digest_salt` | 版本摘要的隨機值 | `char(64)` | **可空** | CHECK 只有 `content_deleted` 時為空，其他狀態不得為空；現在資料庫仍是 NOT NULL，由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 放寬 | [05-03 §標記員碰不到答案](../../specs/05-dataset/03-ingestion-lineage.mdx#標記員碰不到答案) 第 9 條：沒有它，任何成員都能拿平台算出猜測內容的摘要來比對。建立版本時產生，**不進任何回應、log 與稽核** |
 | `created_at` | 建立時間 | `timestamptz` | 系統寫入 | — | UTC |
 | `imported_by_user_id` | 匯入的人 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：匯入這個版本的人，系統填；內容刪除之後仍留著，所以不能只靠批次的 `reviewed_by_user_id`。既有的列由 `dataset_version.sealed` 稽核事件的操作者補；**之後的批次**（[#1295](https://github.com/label-suite/label-suite/issues/1295)） |
 | `sealed_at` | 定版時間 | `timestamptz` | **可空** | **CHECK** 已定版與內容已刪除時不得為空，草稿時必為空 | [05-03](../../specs/05-dataset/03-ingestion-lineage.mdx#資料欄位)：**一律以 UTC 表示** |
@@ -716,7 +716,7 @@ import PluginView from '@/components/PluginView.astro';
 | 每筆項目恰有一筆受保護紀錄 | **應用層** | 主鍵擋住第二筆；「至少一筆」由定版前的核對擋 |
 | 宣告的切分只有三個值 | **DB** | CHECK；同義寫法在匯入時換成這三個值 |
 | 審查結果與依據 | **DB** | CHECK：三選一、長度 1 到 500 |
-| 定版後整組不可變 | **DB** | 觸發器，兩種資料庫各一套：版本定版後，四張表（版本、批次、項目、受保護紀錄）的新增、更新與刪除都被拒絕，也不能直接新增一個已定版的版本。四張表的識別碼與所屬的父列不論定版與否都不能改，所以沒有東西能搬進或搬出。PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入（含以隱藏的 `rowid` 取代）也擋；PostgreSQL 會鎖住版本列，所以和定版同時寫也擋得住。SQLite 的 batch migration 重建這四張表時觸發器會跟著消失，重建的 migration 要重新建立 |
+| 定版後整組不可變 | **DB** | 觸發器，兩種資料庫各一套：版本定版後，四張表（版本、批次、項目、受保護紀錄）的新增、更新與刪除都被拒絕，也不能直接新增一個已定版的版本。**唯一放行的改變**（規劃，由 [#1295](https://github.com/label-suite/label-suite/issues/1295) 落地）是 `sealed` → `content_deleted`：同一次操作裡刪掉這個版本的批次、項目與受保護紀錄，把 `content_digest` 與 `digest_salt` 改成空的、寫入 `content_deleted_at`；改完之後這一列又完全不能改。四張表的識別碼與所屬的父列不論定版與否都不能改，所以沒有東西能搬進或搬出。PostgreSQL 的 `TRUNCATE`、SQLite 的取代寫入（含以隱藏的 `rowid` 取代）也擋；PostgreSQL 會鎖住版本列，所以和定版同時寫也擋得住。SQLite 的 batch migration 重建這四張表時觸發器會跟著消失，重建的 migration 要重新建立 |
 | 撤回欄位定版後只能從空值寫一次 | **應用層** | DB 無法表達「這兩欄只能從空值寫一次」 |
 | 撤回欄位的前提成對 | **DB** | 兩條 CHECK（**提案**）：撤回只發生在已定版的版本；沒有撤回時間就不能有撤回原因 |
 | 任務只能綁已定版的版本 | **應用層** | 綁定的更新帶「版本已定版」的條件；發布時再看一次 |
@@ -1150,7 +1150,7 @@ import PluginView from '@/components/PluginView.astro';
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 | `updated_at` | 最後改動 | `timestamptz` | NOT NULL | — | — |
 
-**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:699`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1090`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
+**規格來源**：[04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)（`:701`「審核單位｜**任務的某個回合 × 某一筆指派**」——這張表就是那個單位的定址）、[03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位)（`:1090`「標記作業狀態……**推導值，不另存**」——所以這張表刻意沒有 `status` 欄）。**這兩條是表說明引用的規格**，它們**算**來源（[盤點總帳 D8](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
 **沒有 `status` 欄，這是刻意的。** [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫「標記作業狀態……**推導值，不另存**」，由不可撤回的排除、目前的標記紀錄與受派者**依序**判定。存一個 `status` 會與那個順序產生第二個真相。
 
