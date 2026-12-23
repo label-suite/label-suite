@@ -436,7 +436,7 @@ import PluginView from '@/components/PluginView.astro';
 | | |
 | :--- | :--- |
 | **寫入者** | 全部系統寫入，只經共用層的稽核寫入函式，與業務異動同一個交易 |
-| **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜）；任務層事件另見 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
+| **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜只讀角色矩陣的紀錄，[06-01](../../specs/06-admin/01-user-management.mdx) 的異動紀錄只讀帳號的紀錄）；任務層事件（封存、成員異動、隔離變更、狀態變更）本期不提供畫面、只供資料庫查核，見 [03-01](../../specs/03-task-management/01-task-list.mdx) 與 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
 | **不可變** | **只能追加，整列不得刪**；唯一放行的更新是把 `pii_values` 從有值改成空值（SQL `NULL`，寫成 JSON `null` 也被拒絕），其餘十欄一字不變。兩層資料庫都以觸發器拒絕 `DELETE` 與其他任何 `UPDATE`、拒絕沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`；SQLite 另拒絕非正數的 `id`）。**之後在本表加欄，必須同時更新更新觸發器 `audit_events_guard_update` 的放行條件**：放行條件逐欄列出其他欄，漏列的新欄會被清除那句更新順手改掉 |
 | **保留** | **紀錄本身一直保留、不刪除**；其中的個資（`pii_values`）自 `occurred_at` 起保留 13 個日曆月，由每日工作清除，實際最多晚一天（[06-02](../../specs/06-admin/02-role-settings.mdx#稽核事件與保存期限) 第 4 條）。帳號刪除時這個帳號的個資當下清除，走同一個清除寫法 |
 
@@ -1775,6 +1775,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- |
 | 2026-12-23 | 標記歷程的寫入與讀取：`annotation_history_event` 以 Alembic revision `b4e8d1c60a27`（接在 `a7d3e5f1b208` 之後）拿掉「起算時間與耗時同時有或同時沒有」的 CHECK，改以組合分辨量到、量不到、沒有自己的耗時；加 `account_session_id` 的索引；兩層資料庫以觸發器擋修改與刪除；寫明唯一的寫入者與讀取者、改過答案的通過、無法裁決與例外收尾也要留快照；`task_trial_round.completed_at` 寫明就是揭露的依據；`answer_payload` 寫明標記員提交時只有空白的「無法判定」理由也算沒填；ER 同步 | CHECK `ck_annotation_history_event_lead_time_pair`；「歷程只能追加」由應用層擋；落在 DB 的限制維持 37 條、應用層維持 27 條，表、欄與單欄 FK 的數目不變 | [#774](https://github.com/label-suite/label-suite/issues/774) |
 | 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組；「無法判定」的理由必填與清單至少一筆只在標記員提交時成立；維度齊不齊以凍結的設定為準，草稿缺維度就不放那一筆，單一爭議項的定案值只有那一個維度。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
+| 2026-12-23 | `audit_events` 的「讀取權限」改為列出實際的讀取者：06-02 操作紀錄抽屜、06-01 異動紀錄各只讀自己的動作；任務層事件（含任務封存與成員異動）本期沒有畫面、只供資料庫查核；欄位、型別與限制不變 | 「任務層事件另見 03-03」 | 規格 03-01 §刪除任務 第 11 條、規格 03-03 §成員異動的稽核 第 7 條 |
 | 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 新增 `task_guideline_confirmation`（規劃，待 Alembic 落地後校正）：4 欄，唯一 `(user_id, guideline_version_id)`，兩個 RESTRICT 外鍵；以帳號為鍵、不存任務，只有本人的請求讀得到 | 表 48 → 49、欄 423 → 427、單欄 FK 50 → 52；`task` 組 7 → 8 張；讀過說明的確認沒有地方存 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-23 | `config_payload.field_order[]` 的讀取已落地並依實作校正：由 `StoredSettings.field_roles` 一處讀，標記工作區使用；寫入仍待 [#1200](https://github.com/label-suite/label-suite/issues/1200) | 同日規劃列的讀取那一半 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |
