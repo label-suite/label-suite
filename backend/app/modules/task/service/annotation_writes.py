@@ -62,7 +62,7 @@ from app.modules.task.repository import (
     TrialRoundRepository,
 )
 from app.modules.task.schemas import AnnotationWriteRequest
-from app.modules.task.service.annotation_events import after_all_submitted
+from app.modules.task.service.annotation_events import AllSubmitted, after_all_submitted
 from app.modules.task.service.annotation_tasks import find_granted_task, frozen_settings
 from app.modules.task.service.annotation_workspace import get_output_settings_catalog
 from app.modules.task.service.annotator_work import ShareKey
@@ -161,6 +161,7 @@ class AnnotationWriteService:
         clock: The current time. It is read before the caller's role is locked, for the last
             activity, and once after it, for the answer and its event.
         locks: Says why an answer cannot be written.
+        all_submitted: What is told once an annotator has submitted everything.
     """
 
     def __init__(
@@ -170,11 +171,13 @@ class AnnotationWriteService:
         catalog: WorkspaceCatalog,
         clock: Clock = utc_now,
         locks: AnswerLockReader | None = None,
+        all_submitted: AllSubmitted = after_all_submitted,
     ) -> None:
         self._db = db
         self._catalog = catalog
         self._clock = clock
         self._locks = locks or AnswerLockReader()
+        self._all_submitted = all_submitted
         self._shares = AnnotatorShareRepository(db)
         self._writes = AnnotationWriteRepository(db)
 
@@ -398,9 +401,13 @@ class AnnotationWriteService:
     async def _tell(self, slot: LockedSlot) -> None:
         """Tell that everything is submitted; the answer is stored whatever becomes of it."""
         try:
-            await after_all_submitted(slot.task_id, slot.run_id, slot.membership_id)
+            await self._all_submitted(slot.task_id, slot.run_id, slot.membership_id)
         except Exception:
-            _log.exception("after_all_submitted failed: task=%s run=%s", slot.task_id, slot.run_id)
+            _log.exception(
+                "telling that everything is submitted failed: task=%s run=%s",
+                slot.task_id,
+                slot.run_id,
+            )
 
 
 def get_annotation_write_service(

@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clock import Clock
+from app.core.clock import Clock, utc_now
 from app.core.db import Base, get_db
 from app.modules.task.answer_revision import encode
 from app.modules.task.models import (
@@ -29,6 +29,7 @@ from app.modules.task.models import (
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.service import AnnotationWriteService, get_annotation_write_service
+from app.modules.task.service.annotation_events import AllSubmitted, after_all_submitted
 from app.modules.task.workspace_settings import WorkspaceCatalog
 from tests.factories.datasets import source_file
 from tests.support.annotation_list import ok_data, set_config
@@ -251,12 +252,14 @@ async def stored(db: AsyncSession) -> list[list[tuple[Any, ...]]]:
 
 
 @contextmanager
-def served_at(app: FastAPI, clock: Clock) -> Iterator[None]:
-    """Serve the writes of answers with this clock."""
+def served_at(
+    app: FastAPI, clock: Clock = utc_now, *, all_submitted: AllSubmitted = after_all_submitted
+) -> Iterator[None]:
+    """Serve the writes of answers with this clock, and this to be told of the last one."""
 
     def service(db: Annotated[AsyncSession, Depends(get_db)]) -> AnnotationWriteService:
         catalog = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
-        return AnnotationWriteService(db, catalog=catalog, clock=clock)
+        return AnnotationWriteService(db, catalog=catalog, clock=clock, all_submitted=all_submitted)
 
     app.dependency_overrides[get_annotation_write_service] = service
     try:

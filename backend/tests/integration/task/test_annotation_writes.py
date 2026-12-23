@@ -6,6 +6,7 @@ Through the real routes, on both databases. What is refused is in
 ``test_annotation_writes_refused.py``.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -409,24 +410,23 @@ async def test_no_write_locks_the_task(
 
 
 async def test_the_last_first_submission_is_told_once(
-    client: httpx.AsyncClient, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Neither a draft nor sending again nor changing an answer tells it; a failure stays inside."""
-    told: list[tuple[object, ...]] = []
+    told: list[tuple[uuid.UUID, ...]] = []
 
-    async def tell(*what: object) -> None:
+    async def tell(*what: uuid.UUID) -> None:
         told.append(what)
         raise RuntimeError("nobody listens")
 
-    monkeypatch.setattr("app.modules.task.service.annotation_writes.after_all_submitted", tell)
     desk = await add_desk(client, account_db, texts=["one", "two"])
-
-    await desk.wrote("submission", label())
-    await desk.wrote("draft", label(), number=1)
-    assert told == []
-    await desk.wrote("submission", label(), number=1)
-    await desk.wrote("submission", label(), number=1)
-    await desk.wrote("submission", label("neutral"), number=1)
+    with served_at(app, all_submitted=tell):
+        await desk.wrote("submission", label())
+        await desk.wrote("draft", label(), number=1)
+        assert told == []
+        await desk.wrote("submission", label(), number=1)
+        await desk.wrote("submission", label(), number=1)
+        await desk.wrote("submission", label("neutral"), number=1)
 
     assert told == [(desk.mine.task.id, desk.round.run_id, desk.mine.member)]
     assert [record.status for record in await desk.records()] == ["submitted", "submitted"]

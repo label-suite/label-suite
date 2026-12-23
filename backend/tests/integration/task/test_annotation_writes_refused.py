@@ -18,8 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.answer_revision import encode
 from app.modules.task.models import Task, TaskMembership
-from app.modules.task.repository import AnnotatorShareRepository
-from app.modules.task.repository.history import HistoryRepository
 from tests.support.annotation_list import exclude_slot, set_task
 from tests.support.annotation_work import WHEN
 from tests.support.annotation_workspace import hand_over
@@ -35,6 +33,7 @@ from tests.support.annotation_writes import (
     stored,
     write_body,
 )
+from tests.support.failing_writes import failing_commit, writes_of
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
@@ -252,32 +251,35 @@ async def test_a_revision_of_an_abandoned_draft_is_out_of_date(
     assert (await desk.wrote(action, label()))["revision"] != old
 
 
-@pytest.mark.parametrize(
-    ("action", "fails"),
-    [("draft", "the event"), ("submission", "the event"), ("submission", "the next item")],
-)
-async def test_a_write_that_fails_half_way_leaves_nothing(
-    app: FastAPI,
-    client: httpx.AsyncClient,
-    account_db: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
-    action: Action,
-    fails: str,
+@each_action
+@pytest.mark.parametrize("first", [True, False], ids=["the first answer", "a changed one"])
+async def test_a_write_that_fails_anywhere_leaves_nothing(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession, action: Action, first: bool
 ) -> None:
-    """Scenario: 拒絕什麼都不留, when the history or what comes after it fails."""
-    desk = await add_desk(client, account_db)
+    """Scenario: 拒絕什麼都不留: each statement that writes fails once, and so does the commit."""
+    engine = app.state.engine.sync_engine
+    desk = await add_desk(client, account_db, texts=["one", "two"])
+    if not first:
+        await desk.wrote("draft", label("neutral"))
+        await desk.wrote("draft", label("neutral"), number=1)
     before = await stored(account_db)
+    revision = await desk.revision(1)
 
-    async def broken(*_: object) -> None:
-        raise RuntimeError("the database went away")
+    with writes_of(engine) as writes:
+        await desk.wrote(action, label())
+    after = await stored(account_db)
+    assert writes == ["task_membership", "annotation_record", "annotation_history_event"]
+    assert before != after
 
-    owner: Any = HistoryRepository if fails == "the event" else AnnotatorShareRepository
-    name = "add_events" if fails == "the event" else "next_unsubmitted"
-    with monkeypatch.context() as patched:
-        patched.setattr(owner, name, broken)
-        refused = await desk.send(action, label())
+    for number in range(1, len(writes) + 1):
+        with writes_of(engine, fail_at=number) as reached:
+            refused = await desk.send(action, label(), number=1, revision=revision)
+        assert reached == writes[:number]
+        assert_status(refused, 500, "INTERNAL_ERROR")
+        assert await stored(account_db) == after
+    with failing_commit(engine):
+        lost = await desk.send(action, label(), number=1, revision=revision)
+    assert_status(lost, 500, "INTERNAL_ERROR")
+    assert await stored(account_db) == after
 
-    assert_status(refused, 500, "INTERNAL_ERROR")
-
-    assert await stored(account_db) == before
-    assert (await desk.wrote(action, label()))["status"] in ("saved", "submitted")
+    await desk.wrote(action, label(), number=1, revision=revision)

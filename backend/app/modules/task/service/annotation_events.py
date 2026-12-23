@@ -7,8 +7,12 @@ annotator, whose answer is stored by then.
 
 import logging
 import uuid
+from collections.abc import Awaitable, Callable
 
-__all__ = ["after_all_submitted"]
+__all__ = ["AllSubmitted", "after_all_submitted"]
+
+type AllSubmitted = Callable[[uuid.UUID, uuid.UUID, uuid.UUID], Awaitable[None]]
+"""What is told of the task, the run and the annotator's membership."""
 
 _log = logging.getLogger(__name__)
 
