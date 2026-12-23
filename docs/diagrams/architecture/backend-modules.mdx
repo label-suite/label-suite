@@ -4365,7 +4365,7 @@ classDiagram
     +member_role(task_id, membership_id) TaskRole | None
     +frozen_configs(units) dict~UUID, dict~
     +last_event_nos(units) dict~UUID, int~
-    +append(write, units, last_nos) tuple~UUID~
+    +add_events(write, units, last_nos) tuple~UUID~
     +units_of_items(task_id, assignment_ids) list~UnitRow~
     +headers(units) list~EventHeader~
     +contents(event_ids) dict~UUID, EventContent~

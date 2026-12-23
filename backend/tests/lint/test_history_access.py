@@ -131,7 +131,7 @@ _IMPORT = "from app.modules.task.repository.history import HistoryRepository\n"
 @pytest.mark.parametrize(
     ("path", "line"),
     [
-        (READER, "await HistoryRepository(db).append(write, units, numbers)"),
+        (READER, "await HistoryRepository(db).add_events(write, units, numbers)"),
         (READER, "await HistoryRepository(db).lock_units(task_id, slots)"),
         (WRITER, "rows = await HistoryRepository(db).contents(event_ids)"),
         (WRITER, "rows = await HistoryRepository(db).headers(units)"),
@@ -148,7 +148,7 @@ def test_a_service_only_uses_its_own_part_of_the_repository(path: str, line: str
 @pytest.mark.parametrize(
     "use",
     [
-        "await self._events.append(write, units, numbers)",
+        "await self._events.add_events(write, units, numbers)",
         "other = self._events",
         "helper(self._events)",
     ],

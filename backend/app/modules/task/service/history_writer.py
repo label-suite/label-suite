@@ -99,7 +99,7 @@ async def record_history(db: AsyncSession, write: HistoryWrite) -> tuple[uuid.UU
         raise HistoryEntryError("actor_role")
     if any(item.snapshot is not None for item in write.items):
         _check_shapes(write.items, units, await repository.frozen_configs(units))
-    return await repository.append(write, units, await repository.last_event_nos(units))
+    return await repository.add_events(write, units, await repository.last_event_nos(units))
 
 
 def _check_write(write: HistoryWrite) -> None:

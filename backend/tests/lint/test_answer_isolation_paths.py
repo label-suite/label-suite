@@ -24,10 +24,20 @@ ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / "backend" / "app"
 LIST = ROOT / "critical-coverage.json"
 
-COLUMNS = frozenset({"public_payload", "hidden_answer", "protected_payload", "answer_payload"})
+COLUMNS = frozenset(
+    {
+        "public_payload",
+        "hidden_answer",
+        "protected_payload",
+        "answer_payload",
+        "result_snapshot",
+    }
+)
 """The columns that hold an item's content or an answer; their names count as strings too."""
 
-ROWS = frozenset({"DatasetItem", "DatasetItemPrivate", "AnnotationRecord"})
+ROWS = frozenset(
+    {"DatasetItem", "DatasetItemPrivate", "AnnotationRecord", "AnnotationHistoryEvent"}
+)
 """The models whose whole row brings content along."""
 
 
@@ -239,6 +249,9 @@ def test_every_file_that_reads_content_is_listed() -> None:
         "query = select(DatasetItem)",
         "row = await db.get(AnnotationRecord, record_id)",
         "row = await AnnotationWorkRepository(db).current_record(task, run, slot, member)",
+        "query = select(AnnotationHistoryEvent.result_snapshot)",
+        "query = select(AnnotationHistoryEvent)",
+        "told = await events.contents(event_ids)",
     ],
 )
 @pytest.mark.parametrize("name", ["new_reader.py", "new_package/__init__.py"])
