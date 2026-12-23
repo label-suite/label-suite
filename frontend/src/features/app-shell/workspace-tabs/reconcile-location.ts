@@ -187,6 +187,8 @@ export interface PageStaysInput {
   pageTabId: string | null;
   /** The location was reached by a plain click on a sidebar link. */
   sidebarLink: boolean;
+  /** How the location was reached. */
+  navigationType: NavigationKind;
 }
 
 /**
@@ -198,18 +200,29 @@ export interface PageStaysInput {
  * and no blocked screen, which has to be checked anew. The task is read from
  * both addresses; a route parameter is the same on the same path. A page told
  * apart by named params stays by its own identity instead of path and task
- * (workspace-tab-content design D1).
+ * (workspace-tab-content design D1), and keeps its blocked screen while it
+ * replaces its own address: refused at the next item, it goes back to the one
+ * it came from, which is not a person asking again.
  */
-export function pageStays({ state, arrival, pageTabId, sidebarLink }: PageStaysInput): boolean {
+export function pageStays({
+  state,
+  arrival,
+  pageTabId,
+  sidebarLink,
+  navigationType,
+}: PageStaysInput): boolean {
   const { url, declaration, params } = arrival;
   const active = findTab(state, state.activeId);
   if (active === undefined) return false;
   if (active.url === url) return true;
-  if (pageTabId !== active.id || sidebarLink || state.blockedIds.includes(active.id)) {
-    return false;
+  if (pageTabId !== active.id || sidebarLink) return false;
+  const blocked = state.blockedIds.includes(active.id);
+  if (typeof declaration.identity !== "string") {
+    const asked = blocked && navigationType !== "REPLACE";
+    return !asked && isSameParamsTab(active, declaration, url);
   }
-  if (typeof declaration.identity !== "string") return isSameParamsTab(active, declaration, url);
   return (
+    !blocked &&
     pathOf(url) === pathOf(active.url) &&
     taskIdFor(declaration, params, url) === taskIdFor(declaration, params, active.url) &&
     findSameTab(state, displayFor(declaration, url), url, active.id) === undefined

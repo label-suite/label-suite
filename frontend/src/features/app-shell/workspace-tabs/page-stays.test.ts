@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { pageStays } from "./reconcile-location";
+import { pageStays, type NavigationKind } from "./reconcile-location";
 import {
   ITEM_WORKSPACE,
   PLAIN,
@@ -32,6 +32,7 @@ function stays(
     activeId = "A",
     pageTabId = "A",
     sidebarLink = false,
+    navigationType = "PUSH",
     blockedIds = [],
   }: {
     tabs: WorkspaceTab[];
@@ -40,6 +41,7 @@ function stays(
     activeId?: string | null;
     pageTabId?: string | null;
     sidebarLink?: boolean;
+    navigationType?: NavigationKind;
     blockedIds?: string[];
   },
 ): boolean {
@@ -48,6 +50,7 @@ function stays(
     arrival: arrival(url, declaration, params),
     pageTabId,
     sidebarLink,
+    navigationType,
   });
 }
 
@@ -145,7 +148,16 @@ describe("pageStays: a page told apart by named params", () => {
   it("leaves the screen without permission, so the next item is checked anew", () => {
     const options = { tabs, declaration: ITEM_WORKSPACE, blockedIds: ["A"] };
     expect(stays(itemUrl("2"), options)).toBe(false);
+    expect(stays(itemUrl("2"), { ...options, navigationType: "POP" })).toBe(false);
     expect(stays(itemUrl("1"), options)).toBe(true);
+  });
+
+  it("stays blocked while it puts its own address back to the item it was refused from", () => {
+    const options = { tabs, declaration: ITEM_WORKSPACE, blockedIds: ["A"] };
+    expect(stays(itemUrl("2"), { ...options, navigationType: "REPLACE" })).toBe(true);
+    // A list has no such step: every other address is checked anew.
+    const list = { tabs: LIST, navigationType: "REPLACE" } as const;
+    expect(stays("/list?task_id=1&page=3", { ...list, blockedIds: ["A"] })).toBe(false);
   });
 
   it("leaves when the page on screen is another tab's, or a sidebar link was followed", () => {

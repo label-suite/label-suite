@@ -203,6 +203,7 @@ export function useWorkspaceTabs(
   const effects = useTabEffects({ closeOverlays, liveScrollY });
   const { judged, pageTabId } = useReconcile(ownerId, effects);
   const matches = useMatches();
+  const navigationType = useNavigationType();
   const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
@@ -219,6 +220,7 @@ export function useWorkspaceTabs(
         arrival: { url, declaration, params: matches[matches.length - 1]?.params ?? {} },
         pageTabId,
         sidebarLink: sidebarTarget === url,
+        navigationType,
       }));
   const empty = judged && declaration !== null && snapshot.state.activeId === null;
   useScrollKeeping(showPage, active, liveScrollY);
