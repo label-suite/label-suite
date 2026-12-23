@@ -126,7 +126,7 @@
 - [x] 8.3 圈範圍與實體：**先證明選取留得住**（D9），以不提交的程式在新增任務的實體辨識預覽，`devices['Pixel 7']` 與 `devices['iPhone 14']` 各一次：選字停住後更新清單而原文不重畫，選取還在、再調整一端仍是同一次；結果寫進 PR。留不住就照 D9 的第二種畫法，並先改 D9。再做 `AC/sequence-control.tsx`、`entity-control.tsx`、`use-entity-marks.ts`、`span-rejection.tsx` 的 `refuseOverlap`、`overlapMessage`、`snapNotice`，與「換掉這一筆」（比相交時不算它自己，被拒絕就留著原本的）。先寫失敗的測試：「選好之後再調整就換掉那一筆」的 (1) 到 (3)、`[04-02-S96]`、`[04-02-S97]`、`[04-02-S98]`、`[04-02-S99]`、`[04-02-S100]`、`[04-02-S101]`、`[04-02-S105]`、`[04-02-S292]`、`[04-02-S306]`、`[04-02-S319]`、`[04-02-S320]`；拒絕訊息裡長的文字只寫前 30 個字。**量長的原文**：一筆 200,000 個字元（含 😀，連同預填不超過一筆紀錄的上限 1 MiB）、5,000 個預填範圍，在瀏覽器量到原文畫出來、以及再標一筆各花多少毫秒，並記下其中位置換算占多少；換算超過 100 毫秒時，`AC/text-positions.ts` 加一次走完整段、換算全部位置的函式給 `span-text` 與清單用，並以隨機的位置（含小於 0、超過結尾與單獨的代理字元）證明結果和 `positionToIndex` 相同。數字寫進 PR。驗證：上面的指令（等 8.2） [@frontend-developer]
 - [x] 8.4 鍵盤與手指圈選：`AC/span-text.tsx` 的 `keyboardSelect`、`touchSettle`，超過 300 行時把游標與計時各搬成 `AC/use-span-cursor.ts`、`AC/use-touch-settle.ts`。手指照 D9 的五條：放開才計時、選取留著、同一次的判斷、`pointerdown` 取選取、選取還在時不重畫原文。先寫失敗的測試（假的時鐘）：「手指停住就算選好」「手指還按著不算停住」「選取結束之後是新的一筆」、`touchcancel`、選取還在時原文的文字節點是同一個、捲動不結束、「滑鼠不必等」「鍵盤的取消與換筆」、換筆與勾「無法判定」時取消計時、方向鍵、`Shift`、`Home`、`End`、`Enter`、`Esc`、不攔 `Alt`、一次只在一段、游標不停在一個字元中間（😀）；上下與行首行尾要看實際的折行，由 10.3 在瀏覽器裡證明。驗證：上面的指令（D9；等 8.3） [@frontend-developer]
 - [x] 8.5 三元組與整合：`AC/relation-builder.tsx`、`relation-triples.ts`（主體與客體可以沒有位置）、`relation-control.tsx`、`entity-relation-control.tsx` 的 `duplicateMessage`、`cascadeMessage`、`framed`、`onAnnounce`。先寫失敗的測試：純模式的控制項與沒有實體的那一句（S106 由 10.5 主責）、`[04-02-S108]`、`[04-02-S109]`、`[04-02-S110]`、`[04-02-S111]`、`[04-02-S113]`、`[04-02-S318]`（四種，含整合模式；滑鼠、鍵盤、手指與兩種語言，部分重疊時圈選一完成就拒絕）、手指選好後按 `E1/Arg1` 用按下那一刻的選取、待填的範圍再調整時換掉；S109 五種、兩種語言；「選取不是既有實體」「沒有位置的一端不算用到」「再圈一次時選定的類型不變」、重複時比合併鍵、「焦點與朗讀」。驗證：上面的指令（等 8.4） [@frontend-developer]
-- [ ] 8.6 自由文本與無法判定：`AC/free-text-control.tsx` 的 `limitMessage`、`counter`（字數用 `text-positions.ts`），`AC/bypass-tick.tsx` 的 `ruled`，各控制項的 `headingLevel`。先寫失敗的測試：`[04-02-S114]`、`[04-02-S115]`（打字、貼上、輸入法選字三種）、「勾了只清空那一塊」、自由文本勾「無法判定」時題目讀得到、整合時兩個勾選。驗證：上面的指令；重跑 5.5 的 (a)、(b)、(c)，既有的斷言仍然一個都沒改，(c) 只多長標籤那一處（等 8.5） [@frontend-developer]
+- [x] 8.6 自由文本與無法判定：`AC/free-text-control.tsx` 的 `limitMessage`、`counter`（字數用 `text-positions.ts`），`AC/bypass-tick.tsx` 的 `ruled`，各控制項的 `headingLevel`。先寫失敗的測試：`[04-02-S114]`、`[04-02-S115]`（打字、貼上、輸入法選字三種）、「勾了只清空那一塊」、自由文本勾「無法判定」時題目讀得到、整合時兩個勾選。驗證：上面的指令；重跑 5.5 的 (a)、(b)、(c)，既有的斷言仍然一個都沒改，(c) 只多長標籤那一處（等 8.5） [@frontend-developer]
 
 ## 9. 前端：接進標記工作區
 
@@ -146,7 +146,7 @@
 
 ## 11. 原型對照與第二次審查
 
-- [ ] 11.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answering/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異；W5 到 W12 的數值改成實際量到的，尤其是已選標籤的框色。量不到的照 ui §版面與控制項對照 與 §畫面狀態 的表逐格看，1440 與 390、淺色與深色、中文與英文。驗證：結束碼 0，回報輸出與看過的格子 [@frontend-developer]
+- [x] 11.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answering/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異；W5 到 W12 的數值改成實際量到的，尤其是已選標籤的框色。量不到的照 ui §版面與控制項對照 與 §畫面狀態 的表逐格看，1440 與 390、淺色與深色、中文與英文。驗證：結束碼 0，回報輸出與看過的格子 [@frontend-developer]
 - [ ] 11.2 **第二次審查。** 本機檢查與 CI 同 6.1；主 session 以 `codex exec` 審查群組 7 到 11 的差異，特別看：字元與索引的換算、預填只帶一次、換筆時殘留什麼、每一塊的狀態判斷、鍵盤焦點、新增任務有沒有給到工作區的 prop。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer]
 
 ## 12. 整體檢查
