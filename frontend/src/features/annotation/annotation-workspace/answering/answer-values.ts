@@ -8,26 +8,50 @@
 import type { PlacedText } from "@/components/answer-controls/relation-triples";
 import { sameRange, type SpanRange } from "@/components/answer-controls/span-rules";
 
-/** One marked range. */
-export interface AnswerSpan extends SpanRange {
-  /** Its label, or the entity's type. */
-  label: string;
+/** What a stored piece of text may say besides its words and its place. */
+interface Spoken {
+  /** Which utterance of a conversation it is in, from 1; absent for any other input. */
+  utterance?: number;
 }
 
-/** One relation; each part may have its text only. */
+/** One marked range. */
+export interface PlacedSpan extends SpanRange, Spoken {
+  /** Its label, or the entity's type. */
+  label: string;
+  /** The words it was stored with; absent for one marked here, which has the source's. */
+  text?: string;
+}
+
+/** An entity a stored answer has without a place; it is kept, but it cannot be drawn. */
+export interface UnplacedSpan extends Spoken {
+  label: string;
+  text: string;
+  start?: undefined;
+}
+
+/** One entry of an answer that marks the text. */
+export type AnswerSpan = PlacedSpan | UnplacedSpan;
+
+/** One part of a relation; it may have its text only. */
+export interface AnswerPart extends PlacedText, Spoken {
+  /** The entity's type it was stored with. */
+  label?: string;
+}
+
+/** One relation. */
 export interface AnswerTriple {
   /** The first argument. */
-  e1: PlacedText;
+  e1: AnswerPart;
   /** The words that relate them. */
-  rel: PlacedText;
+  rel: AnswerPart;
   /** The second argument. */
-  e2: PlacedText;
+  e2: AnswerPart;
   /** Its type; null when none is chosen. */
   type: string | null;
 }
 
 /** What one output type's control holds. */
-export type AnswerValue =
+export type AnswerValue = (
   | {
       /** One of the labels, or none. */
       kind: "choice";
@@ -45,7 +69,14 @@ export type AnswerValue =
     }
   | { kind: "spans"; spans: readonly AnswerSpan[] }
   | { kind: "triples"; triples: readonly AnswerTriple[] }
-  | { kind: "text"; text: string };
+  | { kind: "text"; text: string }
+) & {
+  /**
+   * It was stored, though with nothing in it. That is not the same as not
+   * begun: a reviewer may settle on none at all.
+   */
+  isStored?: boolean;
+};
 
 /** The kinds of values. They are not the names of the controls, nor of the output types. */
 export type AnswerKind = AnswerValue["kind"];
@@ -69,7 +100,7 @@ export interface AnswerContext {
   /** The dimensions' names, in the settings' order. */
   dimensions: readonly string[];
   /** The entities the ends of a relation may be, with their types. */
-  entities: readonly AnswerSpan[];
+  entities: readonly PlacedSpan[];
 }
 
 /** A piece of the text as it is stored. */
@@ -79,6 +110,7 @@ export interface StoredPart {
   start?: number;
   end?: number;
   segment?: number;
+  utterance?: number;
 }
 
 /** One relation as it is stored. */
@@ -132,57 +164,112 @@ export function cutter({
   };
 }
 
-function storedPlace({ segment, start, end }: SpanRange): Omit<StoredPart, "text"> {
-  return { start, end, ...(segment === null ? {} : { segment }) };
+/** The entries that can be drawn, in order. */
+export function placedSpans({ spans }: { spans: readonly AnswerSpan[] }): PlacedSpan[] {
+  return spans.filter((span): span is PlacedSpan => span.start !== undefined);
 }
 
-/** A part as it is stored; its words are the ones at its place, when it has one. */
-function storedPart(
-  { text, position }: PlacedText,
-  cut: (range: SpanRange) => string,
-  entities: readonly AnswerSpan[],
-): StoredPart {
-  if (position === null) return { text };
-  const label = entities.find((entity) => sameRange(entity, position))?.label;
+/** The answer with other drawn entries; the ones without a place stay, whatever was marked. */
+export function withPlaced(
+  { spans }: { spans: readonly AnswerSpan[] },
+  placed: readonly PlacedSpan[],
+): AnswerValue {
+  const others = spans.filter((span) => span.start === undefined);
+  return { kind: "spans", spans: [...others, ...placed] };
+}
+
+/** The keys that say where a piece is; a key without a value is left out. */
+function storedPlace(
+  position: SpanRange | null,
+  { utterance }: Spoken,
+): Omit<StoredPart, "text" | "label"> {
+  const where = position === null ? {} : { start: position.start, end: position.end };
+  const segment = position?.segment ?? null;
   return {
-    text: cut(position),
-    ...(label === undefined ? {} : { label }),
-    ...storedPlace(position),
+    ...where,
+    ...(segment === null ? {} : { segment }),
+    ...(utterance === undefined ? {} : { utterance }),
   };
 }
 
-/** The value as it is stored; null when there is nothing to store yet. */
+function storedSpan(
+  span: AnswerSpan,
+  cut: (range: SpanRange) => string,
+): StoredPart & { label: string } {
+  if (span.start === undefined) {
+    return { label: span.label, text: span.text, ...storedPlace(null, span) };
+  }
+  return {
+    label: span.label,
+    text: wordsAt(span, span.text, span, cut),
+    ...storedPlace(span, span),
+  };
+}
+
+/**
+ * The words at a place. The source has them, whatever was stored; in a
+ * conversation a place counts from its utterance, which is not among the texts
+ * here (#1318), so there the stored ones are kept.
+ */
+function wordsAt(
+  position: SpanRange,
+  stored: string | undefined,
+  { utterance }: Spoken,
+  cut: (range: SpanRange) => string,
+): string {
+  const words = utterance === undefined ? cut(position) : "";
+  return words === "" ? (stored ?? "") : words;
+}
+
+/** A part as it is stored, with the type of the entity at its place, when there is one. */
+function storedPart(
+  part: AnswerPart,
+  cut: (range: SpanRange) => string,
+  entities: readonly PlacedSpan[],
+): StoredPart {
+  const { text, position } = part;
+  const at = position === null ? undefined : entities.find((each) => sameRange(each, position));
+  const label = at?.label ?? part.label;
+  return {
+    text: position === null ? text : wordsAt(position, text, part, cut),
+    ...(label === undefined ? {} : { label }),
+    ...storedPlace(position, part),
+  };
+}
+
+/** The value as it is stored; null when nothing of it was begun. */
 export function toStored(value: AnswerValue, context: AnswerContext): StoredValue | null {
+  const stored = storedValue(value, context);
+  return isEmpty(stored) && value.isStored !== true ? null : stored;
+}
+
+function isEmpty(stored: StoredValue): boolean {
+  return Object.values(stored).every((each: string | unknown[]) => each.length === 0);
+}
+
+function storedValue(value: AnswerValue, context: AnswerContext): StoredValue {
   switch (value.kind) {
     case "choice":
-      return value.label === null ? null : { paths: [[value.label]] };
-    case "tree": {
-      const paths = value.selected.flatMap((id) => {
-        const node = context.nodes.find((each) => each.id === id);
-        return node === undefined ? [] : [[...node.path]];
-      });
-      return paths.length === 0 ? null : { paths };
-    }
-    case "scores": {
-      const scores = context.dimensions.flatMap((dimension, index) => {
-        const score = value.values[index] ?? null;
-        return score === null ? [] : [{ dimension, value: score }];
-      });
-      return scores.length === 0 ? null : { scores };
-    }
-    case "spans": {
-      if (value.spans.length === 0) return null;
-      const cut = cutter(context);
+      return { paths: value.label === null ? [] : [[value.label]] };
+    case "tree":
       return {
-        spans: value.spans.map((span) => ({
-          label: span.label,
-          text: cut(span),
-          ...storedPlace(span),
-        })),
+        paths: value.selected.flatMap((id) => {
+          const node = context.nodes.find((each) => each.id === id);
+          return node === undefined ? [] : [[...node.path]];
+        }),
       };
+    case "scores":
+      return {
+        scores: context.dimensions.flatMap((dimension, index) => {
+          const score = value.values[index] ?? null;
+          return score === null ? [] : [{ dimension, value: score }];
+        }),
+      };
+    case "spans": {
+      const cut = cutter(context);
+      return { spans: value.spans.map((span) => storedSpan(span, cut)) };
     }
     case "triples": {
-      if (value.triples.length === 0) return null;
       const cut = cutter(context);
       return {
         triples: value.triples.map(({ e1, rel, e2, type }) => ({
@@ -194,8 +281,13 @@ export function toStored(value: AnswerValue, context: AnswerContext): StoredValu
       };
     }
     case "text":
-      return value.text === "" ? null : { text: value.text };
+      return { text: value.text };
   }
+}
+
+/** The keys of a stored piece that are neither its words nor its place. */
+function spokenOf({ utterance }: StoredPart): Spoken {
+  return utterance === undefined ? {} : { utterance };
 }
 
 function placeOf({ start, end, segment }: StoredPart): SpanRange | null {
@@ -203,8 +295,14 @@ function placeOf({ start, end, segment }: StoredPart): SpanRange | null {
   return { segment: segment ?? null, start, end };
 }
 
-function placedText(part: StoredPart): PlacedText {
-  return { text: part.text, position: placeOf(part) };
+function placedText(part: StoredPart): AnswerPart {
+  const { text, label } = part;
+  return {
+    text,
+    position: placeOf(part),
+    ...(label === undefined ? {} : { label }),
+    ...spokenOf(part),
+  };
 }
 
 /** Reads one kind out of a stored value; null when it has another shape. */
@@ -222,14 +320,15 @@ const READERS: Readonly<Record<AnswerKind, Reader>> = {
     const byName = new Map(stored.scores.map(({ dimension, value }) => [dimension, value]));
     return { kind: "scores", values: dimensions.map((name) => byName.get(name) ?? null) };
   },
-  // Every range an annotator marks has its place; one without cannot be drawn.
   spans: (stored) =>
     "spans" in stored
       ? {
           kind: "spans",
-          spans: stored.spans.flatMap((span) => {
+          spans: stored.spans.map((span) => {
+            const { label, text } = span;
             const place = placeOf(span);
-            return place === null ? [] : [{ ...place, label: span.label }];
+            const said = { label, text, ...spokenOf(span) };
+            return place === null ? said : { ...place, ...said };
           }),
         }
       : null,
@@ -254,12 +353,16 @@ export function fromStored(
   stored: StoredValue | null,
   context: AnswerContext,
 ): AnswerValue {
-  const read = stored === null ? null : READERS[kind](stored, context);
-  return read ?? emptyValue(kind, context);
+  if (stored === null) return emptyValue(kind, context);
+  const read = READERS[kind](stored, context);
+  if (read === null) return emptyValue(kind, context);
+  return isEmpty(stored) ? { ...read, isStored: true } : read;
 }
 
-function keyPart({ text, position }: PlacedText): unknown {
-  return position === null ? text : [position.segment, position.start, position.end];
+function keyPart({ text, position, utterance }: AnswerPart): unknown {
+  const said = utterance ?? null;
+  if (position === null) return [said, text];
+  return [said, position.segment, position.start, position.end];
 }
 
 /** What makes two relations the same one: the places, or the words where there is none, and the type. */

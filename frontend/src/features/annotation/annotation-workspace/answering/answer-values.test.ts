@@ -5,13 +5,19 @@
  */
 import { describe, expect, it } from "vitest";
 
+import caseList from "../../../../../../backend/tests/contracts/answer_value_cases.json";
+
 import {
   emptyValue,
   fromStored,
+  placedSpans,
   relationKey,
   toStored,
+  withPlaced,
   type AnswerContext,
+  type AnswerKind,
   type AnswerValue,
+  type StoredValue,
 } from "./answer-values";
 
 const context: AnswerContext = {
@@ -84,7 +90,8 @@ describe("控制項的值與五種形狀互換", () => {
 
   it.each(cases)("writes %s, and reads it back unchanged", (_name, value, stored, of = context) => {
     expect(toStored(value, of)).toEqual(stored);
-    expect(fromStored(value.kind, toStored(value, of), of)).toEqual(value);
+    // What comes back says besides which words were stored.
+    expect(fromStored(value.kind, toStored(value, of), of)).toMatchObject(value);
   });
 
   it("沒有的位置不放鍵: neither an offset, a segment nor a type that is not there", () => {
@@ -145,12 +152,108 @@ describe("控制項的值與五種形狀互換", () => {
   });
 });
 
+/** One output of a stored answer, as the platform's case list has it. */
+interface StoredOutput {
+  kind: string;
+  value: StoredValue | null;
+}
+
+/** The kind of value each output type of the list holds. */
+const KINDS: Readonly<Record<string, AnswerKind>> = {
+  single_label: "choice",
+  multi_label: "tree",
+  single_dimension: "scores",
+  multi_dimension: "scores",
+  sequence_tagging: "spans",
+  entity_recognition: "spans",
+  relation_identification: "triples",
+  free_text: "text",
+};
+
+/** Every value of the platform's legal answers. */
+const LEGAL = caseList.payloads
+  .filter(({ problems }) => problems.length === 0)
+  .flatMap(({ name, payload }) =>
+    (payload as unknown as { outputs: StoredOutput[] }).outputs.map(
+      ({ kind, value }) => [`${name}: ${kind}`, kind, value] as const,
+    ),
+  );
+
+/** The settings order the scores, which are told apart by their dimension. */
+function inAnyOrder(stored: StoredValue | null): StoredValue | null {
+  if (stored === null || !("scores" in stored)) return stored;
+  const byName = [...stored.scores].sort((a, b) => a.dimension.localeCompare(b.dimension));
+  return { scores: byName };
+}
+
+describe("存下的答案讀進來再存回去", () => {
+  it("has the platform's legal answers of every output type to compare", () => {
+    expect(LEGAL.length).toBeGreaterThan(30);
+    expect(new Set(LEGAL.map(([, kind]) => kind))).toEqual(new Set(Object.keys(KINDS)));
+  });
+
+  it.each(LEGAL)("%s loses nothing", (_name, output, stored) => {
+    const kind = KINDS[output];
+    if (kind === undefined) throw new Error(`no kind for ${output}`);
+    const paths = stored !== null && "paths" in stored ? stored.paths : [];
+    const scores = stored !== null && "scores" in stored ? stored.scores : [];
+    // The settings of the run the answer belongs to; the list has no source text.
+    const of: AnswerContext = {
+      texts: [],
+      isPair: false,
+      nodes: paths.map((path) => ({ id: path.at(-1) ?? "", path })),
+      dimensions: scores.map(({ dimension }) => dimension),
+      entities: [],
+    };
+
+    const back = toStored(fromStored(kind, stored, of), of);
+
+    expect(inAnyOrder(back)).toStrictEqual(inAnyOrder(stored));
+  });
+
+  it("goes by the place and not by the stored words when the two differ", () => {
+    const value = fromStored(
+      "spans",
+      { spans: [{ label: "ORG", text: "別的字", start: 1, end: 4 }] },
+      context,
+    );
+
+    expect(toStored(value, context)).toEqual({
+      spans: [{ label: "ORG", text: "台積電", start: 1, end: 4 }],
+    });
+  });
+
+  it("keeps an entity without a place beside the ones that can be drawn", () => {
+    const value = fromStored(
+      "spans",
+      {
+        spans: [
+          { label: "a", text: "x" },
+          { label: "ORG", text: "台積電", start: 1, end: 4 },
+        ],
+      },
+      context,
+    );
+    if (value.kind !== "spans") throw new Error("no spans");
+
+    expect(placedSpans(value)).toMatchObject([{ label: "ORG", start: 1, end: 4 }]);
+    const changed = withPlaced(value, []);
+    expect(toStored(changed, context)).toEqual({ spans: [{ label: "a", text: "x" }] });
+  });
+});
+
 describe("兩筆三元組是不是同一筆", () => {
   const part = (text: string, position: ReturnType<typeof at> | null = null) => ({
     text,
     position,
   });
   const base = { e1: part("a", at(0, 1)), rel: part("r"), e2: part("c", at(5, 6)), type: null };
+
+  it("tells the same words of two utterances apart", () => {
+    const said = (utterance: number) => ({ ...base, e1: { ...part("a"), utterance } });
+
+    expect(relationKey(said(1))).not.toBe(relationKey(said(2)));
+  });
 
   it("compares the places, or the words where there is no place, and the type", () => {
     expect(relationKey({ ...base, e1: part("其他字", at(0, 1)) })).toBe(relationKey(base));

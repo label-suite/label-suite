@@ -4,9 +4,10 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { PrefillPositionData, PrefillTripleData, PrefillValueData } from "./answering-data";
-import { toStored, type AnswerKind } from "./answer-values";
-import { readPrefill, type OutputRules } from "./read-prefill";
+import type { PrefillPositionData, PrefillTripleData } from "@/api/generated/label-suite.schemas";
+
+import { placedSpans, toStored, type AnswerKind } from "./answer-values";
+import { readPrefill, type OutputRules, type PrefillValueData } from "./read-prefill";
 
 const TEXT = "一二三四五六七八九十一二三四五六七八九十";
 
@@ -98,7 +99,7 @@ describe("單選、多選與自由文本", () => {
     ).toMatchObject({ value: { selected: ["joy", "emotion"] }, mismatched: 2 });
   });
 
-  it("選得太多: chooses none of them, and counts 1 for all", () => {
+  it("選得太多: chooses none of them and counts 1 for that, besides the ones it cannot find", () => {
     const three = ["emotion", "joy", "gold"];
 
     expect(read("tree", { shape: "label_list", value: three }, { limit: 2 })).toMatchObject({
@@ -107,7 +108,7 @@ describe("單選、多選與自由文本", () => {
     });
     expect(
       read("tree", { shape: "label_list", value: [...three, "CANARY-x"] }, { limit: 2 }).mismatched,
-    ).toBe(1);
+    ).toBe(2);
     expect(read("tree", { shape: "label_list", value: three }, { limit: 3 }).mismatched).toBe(0);
   });
 });
@@ -223,7 +224,7 @@ describe("範圍", () => {
   it("finds an overlap in whatever order the data has the ranges", () => {
     const kept = (...ranges: [number, number][]) => {
       const { value } = read("spans", spans(...ranges.map(([start, end]) => span(start, end))));
-      return value.kind === "spans" ? value.spans.map(({ start, end }) => [start, end]) : [];
+      return value.kind === "spans" ? placedSpans(value).map(({ start, end }) => [start, end]) : [];
     };
 
     expect(kept([8, 10], [2, 4], [5, 6], [4, 5], [0, 20], [3, 9], [9, 10], [6, 8])).toEqual([
@@ -233,6 +234,21 @@ describe("範圍", () => {
       [4, 5],
       [6, 8],
     ]);
+  });
+
+  it("takes a whole record of ranges at once, in whatever order", () => {
+    // 1 MiB of records holds about 25,000 ranges.
+    const count = 25_000;
+    const texts = ["字".repeat(count * 2 + 1)];
+    const down = Array.from({ length: count }, (_, index) => {
+      const start = (count - index) * 2 - 2;
+      return span(start, start + 1);
+    });
+    const long = span(0, count * 2);
+    const { value, skipped } = read("spans", spans(...down, long), { texts });
+
+    expect(value.kind === "spans" ? value.spans.length : 0).toBe(count);
+    expect(skipped).toEqual([{ reason: "overlap", segment: null, start: 0, end: count * 2 }]);
   });
 
   it("keeps both where overlapping is allowed, but the same range and label once", () => {

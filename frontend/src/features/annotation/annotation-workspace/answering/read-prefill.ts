@@ -7,12 +7,18 @@
  * left out and only counted. Neither ever carries a label or a text (Hard
  * Rule 6).
  */
+import type {
+  AnnotationWorkspacePrefillData,
+  PrefillPositionData,
+  PrefillPartData,
+  PrefillTripleData,
+} from "@/api/generated/label-suite.schemas";
 import {
   positionProblem,
   type PositionProblem,
 } from "@/components/answer-controls/prefill-position";
 import type { PlacedText } from "@/components/answer-controls/relation-triples";
-import { rangesIntersect, type SpanRange } from "@/components/answer-controls/span-rules";
+import { type SpanRange } from "@/components/answer-controls/span-rules";
 import { textLength } from "@/components/answer-controls/text-positions";
 
 import {
@@ -21,16 +27,13 @@ import {
   relationKey,
   type AnswerKind,
   type AnswerNode,
-  type AnswerSpan,
+  type PlacedSpan,
   type AnswerTriple,
   type AnswerValue,
 } from "./answer-values";
-import type {
-  PrefillPartData,
-  PrefillPositionData,
-  PrefillTripleData,
-  PrefillValueData,
-} from "./answering-data";
+
+/** What an output type is prefilled with, told apart by its shape. */
+export type PrefillValueData = AnnotationWorkspacePrefillData["value"];
 
 /** A dimension's name and range; its step does not matter to a prefill. */
 export interface ScoredDimension {
@@ -105,14 +108,17 @@ function readText(text: string, rules: OutputRules): PrefillStart {
     : starting({ kind: "text", text: "" }, rules, { mismatched: 1 });
 }
 
-/** Chooses the nodes that are there; more of them than the limit are not chosen at all. */
+/**
+ * Chooses the nodes that are there, and counts each one that is not. More of
+ * them than the limit are not chosen at all, which counts as one more.
+ */
 function readNodes(ids: readonly (string | null)[], rules: OutputRules): PrefillStart {
   const selected = [...new Set(ids.filter((id) => id !== null))];
+  const unknown = ids.filter((id) => id === null).length;
   if (rules.limit > 0 && selected.length > rules.limit) {
-    return starting({ kind: "tree", selected: [] }, rules, { mismatched: 1 });
+    return starting({ kind: "tree", selected: [] }, rules, { mismatched: unknown + 1 });
   }
-  const mismatched = ids.filter((id) => id === null).length;
-  return starting({ kind: "tree", selected }, rules, { mismatched });
+  return starting({ kind: "tree", selected }, rules, { mismatched: unknown });
 }
 
 function nodeAt(path: readonly string[], nodes: readonly AnswerNode[]): string | null {
@@ -150,7 +156,7 @@ function readNumberMap(
 /** Looks at places one after the other, and remembers the ones left out. */
 class Places {
   readonly skipped: SkippedPrefill[] = [];
-  private readonly lengths: number[];
+  readonly lengths: readonly number[];
   private readonly rules: OutputRules;
 
   constructor(rules: OutputRules) {
@@ -180,38 +186,59 @@ class KnownSpans {
   private readonly keys = new Set<string>();
 
   /** Whether the span is a new one. */
-  add({ segment, start, end, label }: AnswerSpan): boolean {
+  add({ segment, start, end, label }: PlacedSpan): boolean {
     const before = this.keys.size;
     this.keys.add(JSON.stringify([segment, start, end, label]));
     return this.keys.size > before;
   }
 }
 
+/** How many characters are looked at together. */
+const BLOCK = 256;
+
+/** The characters of one text that are taken, and the blocks that have such a one. */
+interface TakenText {
+  characters: Uint8Array;
+  blocks: Uint8Array;
+}
+
 /**
  * Takes ranges that share no character with an earlier one of the same text.
- * They are kept in order, so an item with tens of thousands opens at once.
+ * It remembers the characters and not the ranges, so a whole record of ranges
+ * opens at once in whatever order they come.
  */
 class ApartSpans {
-  private readonly bySegment = new Map<number | null, SpanRange[]>();
+  private readonly texts: TakenText[];
+
+  constructor(lengths: readonly number[]) {
+    this.texts = lengths.map((length) => ({
+      characters: new Uint8Array(length),
+      blocks: new Uint8Array(Math.ceil(length / BLOCK)),
+    }));
+  }
 
   /** Whether the span shares nothing with those taken before. */
-  add(span: AnswerSpan): boolean {
-    const taken = this.bySegment.get(span.segment) ?? [];
-    this.bySegment.set(span.segment, taken);
-    let low = 0;
-    let high = taken.length;
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if ((taken[middle]?.start ?? 0) < span.start) low = middle + 1;
-      else high = middle;
-    }
-    if (
-      [taken[low - 1], taken[low]].some((each) => each !== undefined && rangesIntersect(each, span))
-    )
-      return false;
-    taken.splice(low, 0, span);
+  add({ segment, start, end }: SpanRange): boolean {
+    const text = this.texts[segment ?? 0];
+    if (text === undefined || !isFree(text, start, end)) return false;
+    text.characters.fill(1, start, end);
+    text.blocks.fill(1, Math.floor(start / BLOCK), Math.floor((end - 1) / BLOCK) + 1);
     return true;
   }
+}
+
+function isFree({ characters, blocks }: TakenText, start: number, end: number): boolean {
+  let at = start;
+  while (at < end) {
+    if (at % BLOCK === 0 && at + BLOCK <= end) {
+      if (blocks[at / BLOCK] === 1) return false;
+      at += BLOCK;
+    } else {
+      if (characters[at] === 1) return false;
+      at += 1;
+    }
+  }
+  return true;
 }
 
 function readSpans(
@@ -220,8 +247,8 @@ function readSpans(
 ): PrefillStart {
   const places = new Places(rules);
   const labels = new Set(rules.labels);
-  const taken = rules.allowsOverlap ? new KnownSpans() : new ApartSpans();
-  const spans: AnswerSpan[] = [];
+  const taken = rules.allowsOverlap ? new KnownSpans() : new ApartSpans(places.lengths);
+  const spans: PlacedSpan[] = [];
   let mismatched = 0;
   for (const item of given) {
     if (!places.allows(item)) continue;

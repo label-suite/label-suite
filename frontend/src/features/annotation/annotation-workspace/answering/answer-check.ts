@@ -89,6 +89,7 @@ function spanProblems(
 ): AnswerProblem[] {
   const lengths = texts.map(textLength);
   return spans.flatMap((span, index): AnswerProblem[] => {
+    if (span.start === undefined) return [];
     const problem = positionProblem(span, lengths);
     if (problem === null) return [];
     const named = { item: index + 1, label: span.label };
