@@ -3,7 +3,7 @@
  * ui-design §狀態管理, §響應式與 a11y): the answer is kept in memory, not in the
  * component, because changing the URL mounts the page again.
  */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -118,5 +118,66 @@ describe("useRestoreListFocus", () => {
 
     expect(document.body).toHaveFocus();
     expect(takeListFocus("list-a")).toBeNull();
+  });
+});
+
+describe("a request made while the list is on screen (no new mount)", () => {
+  it("focuses the element at once, without the list being mounted again", () => {
+    render(<List focusKey="list-a" />);
+    expect(document.body).toHaveFocus();
+
+    act(() => {
+      requestListFocus("list-a", "page-2");
+    });
+
+    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    expect(takeListFocus("list-a")).toBeNull();
+  });
+
+  it("keeps a request while the list is not ready, and takes it when it is", () => {
+    function Late({ show }: { show: boolean }) {
+      useRestoreListFocus(
+        "list-a",
+        (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+        show,
+      );
+      return show ? (
+        <button type="button" data-focus="page-3">
+          3
+        </button>
+      ) : null;
+    }
+    const view = render(<Late show={false} />);
+
+    act(() => {
+      requestListFocus("list-a", "page-3");
+    });
+    expect(document.body).toHaveFocus();
+    view.rerender(<Late show />);
+
+    expect(screen.getByRole("button", { name: "3" })).toHaveFocus();
+  });
+
+  it("drops a same-mount request when the list goes away, so it cannot fire when the person comes back", () => {
+    function Page() {
+      useRestoreListFocus(
+        "list-a",
+        (target) => document.querySelector<HTMLElement>(`[data-focus="${target}"]`),
+        false,
+        (target) => target.startsWith("page:"),
+      );
+      return null;
+    }
+    const view = render(<Page />);
+    act(() => {
+      requestListFocus("list-a", "page:3");
+      requestListFocus("list-b", "title");
+    });
+
+    view.unmount();
+
+    expect(takeListFocus("list-a")).toBeNull();
+    // A request meant for the next mount stays.
+    expect(takeListFocus("list-b")).toBe("title");
   });
 });

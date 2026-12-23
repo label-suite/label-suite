@@ -5,6 +5,7 @@
  * reading. The area is given; folding the reads into it is 8.4's business.
  */
 import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
@@ -281,5 +282,41 @@ describe("審核員的清單", () => {
     const failure = screen.getByText("標記清單載入失敗");
     expect(notice.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
+  });
+});
+
+describe("換頁後的焦點，沒有重新掛載頁面", () => {
+  /** A list that turns the page by itself, as the address does, without mounting again. */
+  function Paged() {
+    const [page, setPage] = useState(1);
+    return (
+      <MemoryRouter>
+        <AnnotationListCard
+          area={rows([itemData()], { total: 60, totalPages: 3, page })}
+          address={addressAt()}
+          limit={20}
+          noActionable={false}
+          onPageChange={setPage}
+          onLimitChange={() => undefined}
+          onClearFilters={() => undefined}
+        />
+      </MemoryRouter>
+    );
+  }
+
+  it("keeps focus on the current page's button when next runs into its disabled edge, and back again for previous", async () => {
+    render(<Paged />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "下一頁" }));
+    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "下一頁" }));
+    expect(screen.getByRole("button", { name: "下一頁" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "3" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "上一頁" }));
+    await user.click(screen.getByRole("button", { name: "上一頁" }));
+    expect(screen.getByRole("button", { name: "上一頁" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "1" })).toHaveFocus();
   });
 });

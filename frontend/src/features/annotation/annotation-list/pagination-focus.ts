@@ -28,3 +28,8 @@ export function findPaginationTarget(root: ParentNode | null, target: string): H
   const buttons = root.querySelectorAll<HTMLElement>("nav button");
   return Array.from(buttons).find((button) => button.textContent === page) ?? null;
 }
+
+/** A page or page size target only makes sense while the list stays; it is not carried to a later mount. */
+export function isSameMountTarget(target: string): boolean {
+  return target === LIMIT_TARGET || target.startsWith("page:");
+}

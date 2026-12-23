@@ -15,7 +15,12 @@ import { AnnotationLoadError } from "./annotation-load-error";
 import { AnnotationRow, AnnotationTable } from "./annotation-table";
 import { AnnotationTableSkeleton } from "./annotation-table-skeleton";
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { findPaginationTarget, LIMIT_TARGET, pageTarget } from "./pagination-focus";
+import {
+  findPaginationTarget,
+  isSameMountTarget,
+  LIMIT_TARGET,
+  pageTarget,
+} from "./pagination-focus";
 import { usePaginationWords } from "./use-pagination-words";
 
 /** Props of {@link AnnotationListCard}. */
@@ -84,7 +89,7 @@ export function AnnotationListCard({
   const words = usePaginationWords();
   const root = useRef<HTMLDivElement>(null);
   const find = useCallback((target: string) => findPaginationTarget(root.current, target), []);
-  useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "rows");
+  useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "rows" && !area.busy, isSameMountTarget);
 
   return (
     <Card ref={root} className="min-w-0 gap-0 overflow-hidden py-0 shadow-none">

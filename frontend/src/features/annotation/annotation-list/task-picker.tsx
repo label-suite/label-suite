@@ -11,7 +11,12 @@ import { requestListFocus, useRestoreListFocus } from "@/lib/list-focus";
 import { DEFAULT_PAGE_SIZE } from "@/lib/use-page-params";
 
 import { LIST_FOCUS_KEY } from "./list-focus-key";
-import { findPaginationTarget, LIMIT_TARGET, pageTarget } from "./pagination-focus";
+import {
+  findPaginationTarget,
+  isSameMountTarget,
+  LIMIT_TARGET,
+  pageTarget,
+} from "./pagination-focus";
 import { TaskPickerCard } from "./task-picker-card";
 import { TaskPickerEmpty } from "./task-picker-empty";
 import { useTaskPicker } from "./use-task-picker";
@@ -35,7 +40,7 @@ export function TaskPicker({ params }: TaskPickerProps) {
   const words = usePaginationWords();
   const root = useRef<HTMLElement>(null);
   const find = useCallback((target: string) => findPaginationTarget(root.current, target), []);
-  useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "cards");
+  useRestoreListFocus(LIST_FOCUS_KEY, find, area.kind === "cards" && !area.busy, isSameMountTarget);
 
   if (area.kind === "empty") return <TaskPickerEmpty />;
   if (area.kind === "error") {
