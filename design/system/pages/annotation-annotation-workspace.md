@@ -45,18 +45,18 @@
 | 項目對缺一段內容 | 題目的位置改成錯誤訊息，按「送出標記」不會送出 |
 | 預填分數超出範圍 | 滑桿停在中點、標「尚未評分」，下方寫明原本的分數（`seedScores`，`annotation-workspace.config.js:898`） |
 | 預標記沒有帶入 | 原文下方一則錯誤，一筆一句，不擋送出；項目對超出文本時寫出是哪一段（`takePrefilledSpans`，`annotation-workspace.spans.js:187`） |
-| 草稿的位置不合法 | 按「送出標記」後，區塊下方寫明是第幾筆（`invalidSpanText`，`annotation-workspace.spans.js:769`）；項目對寫出是哪一段 |
+| 草稿的位置不合法 | 按「送出標記」後，區塊下方寫明是第幾筆（`invalidSpanText`，`annotation-workspace.spans.js:772`）；項目對寫出是哪一段 |
 | 別的分頁先存了 | 儲存與送出都不寫入，錯誤通知請他重新載入（`hasNewerStoredVersion`，`annotation-workspace.config.js:3532`） |
 | 爭議中的多個項目 | 仲裁版面逐項列出；審核員選「無法裁決」的輸出類型整個是一項（`renderArbitrationCard`） |
 | 改判時出現仲裁票 | 退回唯讀摘要，寫明不能再修改（`hasArbitrationVote`，`annotation-workspace.config.js:6156`） |
 | 自訂答案的範圍 | 確認之前列出會一併收尾與被取代的項目（`siblingItems`，`annotation-workspace.config.js:5650`）；已有一項排除時不提供 |
 | 處置之前單位有變動 | 整批不寫入，請他重新載入（`dispositionVersion`，`annotation-workspace.config.js:5665`） |
-| 預填和任務設定不符 | `prefill_mismatch`：不符的不帶入，錯誤清單只寫一次個數（`placePrefillMismatch`，`annotation-workspace.config.js:632`；`misfitCount`，`annotation-workspace.spans.js:278`） |
+| 預填和任務設定不符 | `prefill_mismatch`：不符的不帶入，錯誤清單只寫一次個數（`placePrefillMismatch`，`annotation-workspace.config.js:632`；`misfitCount`，`annotation-workspace.spans.js:281`） |
 | 沒有可以連的實體 | `T008` 加 `no_entities` 只有第一筆（它的清單是空的），加 `column_incomplete` 每一筆都是（整欄不預填）：原始文本上方一句，請他勾「無法判定」（`appendNoEntitiesNote`，`annotation-workspace.config.js:1452`） |
 | 重複的三元組 | `triple_twins`（`T008`、`T010`）：新增或改類型會和另一筆相同時不動作，建構器下方寫「這一筆已經在清單裡」，三格內容留著、焦點回到剛按的按鈕（`tripleExists`，`annotation-workspace.spans.js:141`） |
-| 舊設定關掉「無法判定」 | `bypass_off`：序列標註、實體辨識、關係識別照樣有「無法判定」（`isBypassAllowed`，`annotation-workspace.spans.js:308`） |
+| 舊設定關掉「無法判定」 | `bypass_off`：序列標註、實體辨識、關係識別照樣有「無法判定」（`isBypassAllowed`，`annotation-workspace.spans.js:311`） |
 
-輸出欄位整份資料集每一筆都有值才預填，少一筆就整欄不帶；沒有這個鍵、空值與空的文字才算沒有值，空的清單算有值（`isCompleteColumn`，`annotation-workspace.spans.js:231`）。`T003` 的第四筆是空的清單，只有那一筆沒有預填；`column_incomplete` 讓第一筆沒有值，每一筆都不預填。
+輸出欄位整份資料集每一筆都有值才預填，少一筆就整欄不帶；沒有這個鍵、空值與空的文字才算沒有值，空的清單算有值（`isCompleteColumn`，`annotation-workspace.spans.js:234`）。`T003` 的第四筆是空的清單，只有那一筆沒有預填；`column_incomplete` 讓第一筆沒有值，每一筆都不預填。
 
 審核員自己也被指派標記同一筆、還沒送出時，由網址的 `sim_own_pending` 帶出（`isOwnAnnotationPending`，`annotation-workspace.config.js:1889`）：左欄照列但停用並寫出原因（`appendOwnPendingReason`，`annotation-workspace.config.js:3194`），「上一筆」「下一筆」跳過（`unitBeside`，`annotation-workspace.config.js:2329`），用網址開啟時導回清單，定稿卡沒有別的可處理單位時只寫那一句；`later` 是按下送出時才輪到他標，什麼都不寫入、決策留在草稿（`refuseSubmitForOwnAnnotation`，`annotation-workspace.config.js:1899`）。專案負責人的例外處置照同一條，導回最終例外池；池子那一側的那一句由 #1304 處理。
 
@@ -75,7 +75,7 @@
 | `.progress-track`／`.progress-fill`（`:340`–`:351`） | 與 Progress Bar 同尺寸同 token，只換了 class 名 |
 | `.toast*`（`:1117`–`:1161`） | [Toast](../components/toast.md)：分級存續時間照 UXC-07（`TOAST_DURATIONS`，`annotation-workspace.config.js:530`–`:550`） |
 | 作答控制項 | `task-config.engine.js` 的 `renderOutputPreview`（`task-config.engine.js:3685`）畫按鈕（例如 `renderSingleLabelPreview`）。#420 之前用 inline 樣式並寫死三個色值（原文見 G-50）；#420 起改套 `task-config.css` 的 `.chip` 一族，標籤自己的顏色經 `--chip-color` 傳入，引擎已沒有 hex。它仍不屬正典的 [Chip](../components/chip.md) → G-50 |
-| 原文的圈選區 `.ws-span-area`（`:1230`） | 序列標記、實體辨識、關係識別共用（`buildSourceArea`，`annotation-workspace.spans.js:494`）。單筆一塊；項目對上下兩塊，各帶項目對名稱，拖曳跨到另一塊不建立範圍。凍結的「新增任務」用引擎原本的版本，所以工作區的規則不寫在引擎裡 |
+| 原文的圈選區 `.ws-span-area`（`:1230`） | 序列標記、實體辨識、關係識別共用（`buildSourceArea`，`annotation-workspace.spans.js:497`）。單筆一塊；項目對上下兩塊，各帶項目對名稱，拖曳跨到另一塊不建立範圍。凍結的「新增任務」用引擎原本的版本，所以工作區的規則不寫在引擎裡 |
 | `.ws-alert`（`:1208`） | 作答控制項的錯誤，token 同 [Alert Banner](../components/alert-banner.md) |
 | `.ws-unscored`（`:1227`） | 還沒評分的滑桿，數值標籤右邊的「尚未評分」小標；動過滑桿或數字輸入框就消失 |
 | `.rv-trace-row`（`annotation-workspace.html:584`） | 定稿卡的微型衝突歷程：每個曾衝突的項目一條責任鏈，停留或聚焦時展開帳號與時間（`buildConflictTrace`，`annotation-workspace.config.js:5406`） |

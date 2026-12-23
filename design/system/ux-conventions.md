@@ -35,7 +35,7 @@
 - [Spinner](components/spinner.md)：取代送出鈕的文字，帶 `aria-label="載入中"`（`design/prototype/pages/account/login.html:715`）
 - [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:215`）
 
-引用處：`design/prototype/pages/account/profile.html:362`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1605`（「loading state + double-submission guard while the (simulated) request runs」）、`:1648`。
+引用處：`design/prototype/pages/account/profile.html:362`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1608`（「loading state + double-submission guard while the (simulated) request runs」）、`:1651`。
 
 **已知缺口**：`.btn-loading` 只關掉滑鼠（`pointer-events: none`），**沒有加 `disabled`**，所以鍵盤仍然按得動——防護只擋得住一半（[`design-gaps.md`](design-gaps.md) G-06）。
 
@@ -97,7 +97,7 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1117`；`cancelEdit` 在 `isDirty` 時先開它，`:1877`–`:1883`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:2157`）
+- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1117`；`cancelEdit` 在 `isDirty` 時先開它，`:1877`–`:1883`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:2169`）
 - [Alert Banner](components/alert-banner.md)：`admin/role-settings` 的 `.dirty-banner`（`role-settings.html:387`）在離開之前就先把「有未儲存的變更」說出來
 
 瀏覽器層：`role-settings.html:1859`–`:1863`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。

@@ -25,7 +25,7 @@
 | on | 有，軌道換 `--color-primary`、圓鈕右移 18px | `components-showcase.html:341`、`:341` |
 | hover | **未觀察到** | 正典區塊沒有 `:hover` |
 | focus | **未觀察到**。`<input>` 被壓成 0×0 且 `opacity: 0`，原生 focus ring 無處可畫，而 `.toggle-slider` 沒有 `:focus-within` | `components-showcase.html:338` → `../design-gaps.md` G-05 |
-| disabled | **未觀察到** | 正典區塊沒有 `:disabled` |
+| disabled | 只有任務詳情的「允許無法判定」固定開啟時：軌道半透明（`.is-fixed`，`task-detail.html:1039`），原因寫在下方（#1304） | 正典區塊沒有 `:disabled` |
 | 載入中／錯誤／空 | 不適用 | — |
 
 ## token

@@ -223,10 +223,13 @@
   }
 
   /* 整份資料集每一筆都有值，那一欄才拿來預填（§預填 第 12 條，Q68；沒有這個鍵、空值與空的文字
-     才算沒有值；空的清單是「看過了，這裡沒有」，算有值，維護者裁定 2026-12-23，#1303）。用途是輸出的欄位由工作區在讀資料時整欄拿掉，
+     、空物件
+     才算沒有值；空的清單是「看過了，這裡沒有」，算有值，規格 03-02 Q54、04-02 Q74）。用途是輸出的欄位由工作區在讀資料時整欄拿掉，
      宣告的預填欄位可能同時是題目，不能拿掉，所以在取值的地方擋。 */
   function hasValue(value) {
-    return value != null && !(typeof value === 'string' && value.trim() === '');
+    if (value == null || Array.isArray(value)) return value != null;
+    if (typeof value === 'string') return value.trim() !== '';
+    return typeof value !== 'object' || Object.keys(value).length > 0;
   }
   function isCompleteColumn(records, column) {
     return records.every(function (record) { return hasValue(record[column]); });

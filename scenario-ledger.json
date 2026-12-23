@@ -1106,8 +1106,8 @@
     {
       "id": "03-02-S47",
       "status": "partial",
-      "issue": 779,
-      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value. #760 draws the step-two preview's thread (a null reply_to as an unindented root) but does not tag S47; the annotation list showing that utterance as a root, not indented and with no reply relation, is verified by #779."
+      "issue": 1318,
+      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value. #760 draws the step-two preview's thread (a null reply_to as an unindented root) but does not tag S47; the annotation list showing that utterance as a root, not indented and with no reply relation, is verified by #1318."
     },
     {
       "id": "03-02-S57",
@@ -1672,7 +1672,7 @@
       "id": "03-03-S361",
       "status": "moved",
       "issue": 771,
-      "note": "Added by a spec change (#1169); no test yet. The work log tab does not exist and #771 builds it."
+      "note": "Rewritten by a spec change (#1321); no test yet. The work log tab does not exist and #771 builds it."
     },
     {
       "id": "03-03-S365",
@@ -2816,8 +2816,8 @@
     {
       "id": "04-02-S315",
       "status": "moved",
-      "issue": 779,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #779."
+      "issue": 1317,
+      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #1317."
     },
     {
       "id": "04-02-S316",
@@ -2870,44 +2870,44 @@
     {
       "id": "04-02-S324",
       "status": "moved",
-      "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "issue": 1317,
+      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
     },
     {
       "id": "04-02-S325",
       "status": "moved",
-      "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "issue": 1317,
+      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
     },
     {
       "id": "04-02-S326",
       "status": "moved",
-      "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "issue": 1317,
+      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
     },
     {
       "id": "04-02-S327",
       "status": "moved",
-      "issue": 779,
-      "note": "Rewritten by a spec change (#1294); no test yet. #779 builds the bypass option of the answer area, saving and submitting."
+      "issue": 1317,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1317 builds the bypass option of the answer area, saving and submitting."
     },
     {
       "id": "04-02-S328",
       "status": "moved",
-      "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "issue": 1317,
+      "note": "Added by a spec change (#1231); no test yet. #1317 builds the combined answers, saving and submitting."
     },
     {
       "id": "04-02-S329",
       "status": "moved",
-      "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "issue": 1319,
+      "note": "Added by a spec change (#1231); no test yet. #1319 locks an answer once its review has started."
     },
     {
       "id": "04-02-S330",
       "status": "moved",
-      "issue": 779,
-      "note": "Added by a spec change (#1231); no test yet. #779 builds the combined and threaded answers, saving and submitting."
+      "issue": 1318,
+      "note": "Added by a spec change (#1231); no test yet. #1318 builds the threaded answers."
     },
     {
       "id": "04-02-S331",
@@ -3477,7 +3477,7 @@
       "id": "04-01-S214",
       "status": "moved",
       "issue": 773,
-      "note": "Added by a spec change (#1267); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
+      "note": "Rewritten by a spec change (#1321); no test yet. #773 builds the shell of the annotation list, its task card and its entries."
     },
     {
       "id": "04-01-S215",
@@ -3842,14 +3842,14 @@
     {
       "id": "04-02-S10",
       "status": "moved",
-      "issue": 779,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #779 builds saving a draft."
+      "issue": 1317,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1317 builds saving a draft."
     },
     {
       "id": "04-02-S33",
       "status": "moved",
-      "issue": 779,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #779 builds saving a draft."
+      "issue": 1317,
+      "note": "Handed over by the split of #777 (#1281); no test yet. #1317 builds saving a draft."
     },
     {
       "id": "04-02-S12",
@@ -3908,14 +3908,14 @@
     {
       "id": "04-02-S05",
       "status": "moved",
-      "issue": 779,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the message and that no default control appears; the blocked submission waits for #779."
+      "issue": 1317,
+      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the message and that no default control appears; the blocked submission waits for #1317."
     },
     {
       "id": "04-02-S29",
       "status": "moved",
-      "issue": 779,
-      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the previous and next shortcuts; saving and submitting wait for #779."
+      "issue": 1317,
+      "note": "From the split of #777 (#1281); no test yet. #1279 verifies the previous and next shortcuts; saving and submitting wait for #1317."
     },
     {
       "id": "04-02-S45",
@@ -3927,7 +3927,7 @@
       "id": "05-03-S22",
       "status": "partial",
       "issue": 1279,
-      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #1279 (split off #777, #1281); the answer to a submission waits for #779."
+      "note": "The dataset-import change (#1199) verifies the platform half: the task, the lists, the settings, the source and the status hold no answer for an annotator. Assignments and items wait for #1279 (split off #777, #1281); the answer to a submission waits for #1317."
     },
     {
       "id": "07-03-S02",
@@ -3950,8 +3950,8 @@
     {
       "id": "04-02-S119",
       "status": "moved",
-      "issue": 779,
-      "note": "Rewritten by a spec change (#1281); no test yet. #779 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1281); no test yet. #1318 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
     },
     {
       "id": "03-02-S273",
@@ -4034,8 +4034,8 @@
     {
       "id": "04-02-S140",
       "status": "moved",
-      "issue": 779,
-      "note": "Rewritten by a spec change (#1294); no test yet. #779 builds the bypass option of the answer area, saving and submitting."
+      "issue": 1317,
+      "note": "Rewritten by a spec change (#1294); no test yet. #1317 builds the bypass option of the answer area, saving and submitting."
     },
     {
       "id": "04-02-S38",
@@ -4222,6 +4222,12 @@
       "status": "partial",
       "issue": 1295,
       "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
+    },
+    {
+      "id": "05-03-S77",
+      "status": "moved",
+      "issue": 1200,
+      "note": "Added by a spec change (#1325); no test yet. #1200 changes the import checks, which decide which test records count as unanswered."
     },
     {
       "id": "02-01-S46",
@@ -4516,6 +4522,162 @@
       "status": "moved",
       "issue": 1280,
       "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
+    },
+    {
+      "id": "04-02-S139",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Rewritten by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S162",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Rewritten by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S163",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Rewritten by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S150",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Rewritten by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
+    },
+    {
+      "id": "04-02-S396",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S397",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S398",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S399",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S400",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S401",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S403",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S404",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S405",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S406",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S407",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S408",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S410",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S402",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Added by a spec change (#1321); no test yet. #1319 builds the read-only answer of a round that has ended."
+    },
+    {
+      "id": "04-02-S409",
+      "status": "moved",
+      "issue": 1229,
+      "note": "Added by a spec change (#1321); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-01-S92",
+      "status": "moved",
+      "issue": 774,
+      "note": "Rewritten by a spec change (#1321); no test yet. #774 builds the handling column of the annotation list."
+    },
+    {
+      "id": "04-02-S411",
+      "status": "moved",
+      "issue": 1319,
+      "note": "Added by a spec change (#1321); no test yet. #1319 builds the lock of an answer once its review has started."
+    },
+    {
+      "id": "03-03-S419",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1321); no test yet. #1258 builds the annotation progress and result tabs."
+    },
+    {
+      "id": "04-02-S412",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S413",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S414",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
+    },
+    {
+      "id": "04-02-S415",
+      "status": "moved",
+      "issue": 1317,
+      "note": "Added by a spec change (#1321); no test yet. #1317 builds saving and submitting an answer."
     }
   ]
 }
