@@ -3,14 +3,20 @@
  * design D17; spec frontend-api-client 「登入狀態換了就先問是誰」). The CSRF
  * cookie's value stands for the session, as the backend makes it.
  */
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
-import { accountErrorResponse, sessionCreatedResponse } from "@/test/session-fixtures";
+import {
+  SESSION_REFRESH_URL,
+  accountErrorResponse,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 
 import { apiFetch } from "./mutator";
+import { forgetSessionEnd } from "./session-end";
+import { REFRESH_CONFLICT_WAIT_MS } from "./session-refresh";
 import {
   ASK_LIMIT_MS,
   currentSessionValue,
@@ -253,7 +259,8 @@ describe("before a failure is handed over", () => {
 
   it.each(["the question", "the screen"])("waits for %s 15 seconds at most", async (slow) => {
     vi.useFakeTimers();
-    if (slow === "the question") ask.mockReturnValue(new Promise(() => undefined));
+    let reply: (same: boolean) => void = () => undefined;
+    if (slow === "the question") ask.mockReturnValue(new Promise((resolve) => (reply = resolve)));
     else {
       rememberSession(null);
       redrawn.mockReturnValue(new Promise(() => undefined));
@@ -265,5 +272,212 @@ describe("before a failure is handed over", () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(waiting).resolves.toBe(true);
     expect(ASK_LIMIT_MS).toBe(15_000);
+    // The question itself goes on; answered, it is out of the next one's way.
+    reply(true);
+  });
+});
+
+describe.each(["GET", "POST"] as const)("a %s that stays refused after the renewal", (method) => {
+  const WRITE = method === "POST";
+  let requests = 0;
+  let renewals = 0;
+  let renewal: () => Response;
+
+  const send = () => apiFetch<{ data: unknown }>({ url: URL, method });
+  const refused = () => accountErrorResponse("AUTH_REQUIRED", 401);
+  /** The question answers that `value` is signed in now, or nobody. */
+  const answers = (value: string | null) => {
+    ask.mockImplementation(() => {
+      rememberSession(value);
+      return Promise.resolve(value === "one");
+    });
+  };
+
+  beforeEach(() => {
+    requests = 0;
+    renewals = 0;
+    answer = refused;
+    renewal = refused;
+    server.use(
+      http[WRITE ? "post" : "get"](TEST_API_BASE_URL + URL, () => {
+        requests += 1;
+        return answer();
+      }),
+      http.post(SESSION_REFRESH_URL, () => {
+        renewals += 1;
+        return renewal();
+      }),
+    );
+    answers("one");
+  });
+
+  afterEach(() => {
+    forgetSessionEnd();
+  });
+
+  it.each<[string, () => Response, object, number]>([
+    ["the renewal has nothing to renew", refused, { status: 401, code: "AUTH_REQUIRED" }, 1],
+    [
+      "the sign-in timed out",
+      () => accountErrorResponse("ACCOUNT_SESSION_EXPIRED", 401),
+      { status: 401, code: "ACCOUNT_SESSION_EXPIRED" },
+      1,
+    ],
+    [
+      "the sign-in was revoked",
+      () => accountErrorResponse("ACCOUNT_SESSION_INVALID", 401),
+      { status: 401, code: "ACCOUNT_SESSION_INVALID" },
+      1,
+    ],
+    [
+      "the renewed sign-in is refused too",
+      () => sessionCreatedResponse(),
+      { status: 401, code: "AUTH_REQUIRED" },
+      2,
+    ],
+  ])("asks once and hands over the failure: %s", async (_, reply, failure, sends) => {
+    renewal = reply;
+
+    await expect(send()).rejects.toMatchObject(failure);
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(requests).toBe(sends);
+    expect(renewals).toBe(1);
+  });
+
+  it("asks once when the renewal conflicts to the end", async () => {
+    renewal = () => accountErrorResponse("ACCOUNT_REFRESH_CONFLICT", 409);
+
+    await expect(send()).rejects.toMatchObject({ status: 409, code: "ACCOUNT_REFRESH_CONFLICT" });
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect([requests, renewals]).toEqual([2, 2]);
+  });
+
+  it("asks once for three that fail together", async () => {
+    const failures = await Promise.allSettled([send(), send(), send()]);
+
+    expect(failures.map(({ status }) => status)).toEqual(["rejected", "rejected", "rejected"]);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect([requests, renewals]).toEqual([3, 1]);
+  });
+
+  it("asks no more once the sign-in is known to be over, and fails after the screen is drawn", async () => {
+    answers(null);
+    const events: string[] = [];
+    redrawn.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      events.push("drawn");
+    });
+    const failing = () => send().catch(() => events.push("failed"));
+
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let calls = 0;
+    const later = apiFetch<{ data: unknown }>({ url: "/api/v1/later", method: "GET" });
+    server.use(
+      http.get(`${TEST_API_BASE_URL}/api/v1/later`, async () => {
+        calls += 1;
+        await held;
+        return refused();
+      }),
+    );
+    const laterFailed = later.catch(() => events.push("later failed"));
+    await failing();
+    release();
+    await laterFailed;
+
+    expect(events).toEqual(["drawn", "failed", "drawn", "later failed"]);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(1);
+  });
+
+  it("is cancelled when another account is signed in now", async () => {
+    answers("two");
+
+    await expect(send()).rejects.toMatchObject({ kind: "aborted" });
+  });
+
+  it("asks nothing for a request of an earlier session", async () => {
+    answer = () => {
+      // Signed in again while the answer was on its way.
+      rememberSession("two");
+      cookie = "__Host-ls_csrf=two";
+      return refused();
+    };
+
+    await expect(send()).rejects.toMatchObject({ kind: "http", status: 401 });
+
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => Response, object]>([
+    ["403", () => accountErrorResponse("CSRF_FAILED", 403), { status: 403, code: "CSRF_FAILED" }],
+    ["404", () => accountErrorResponse("ACCOUNT_LINK_UNUSABLE", 404), { status: 404 }],
+    ["503", () => accountErrorResponse("ACCOUNT_GOOGLE_UNAVAILABLE", 503), { status: 503 }],
+    ["a lost connection", () => HttpResponse.error(), { kind: "network" }],
+    [
+      "a wrong password",
+      () => accountErrorResponse("ACCOUNT_INVALID_CREDENTIALS", 401),
+      { status: 401 },
+    ],
+  ])("asks nothing after %s", async (_, reply, failure) => {
+    answer = reply;
+
+    await expect(send()).rejects.toMatchObject(failure);
+
+    expect(ask).not.toHaveBeenCalled();
+    expect(requests).toBe(1);
+  });
+});
+
+describe("a write whose session cookie is gone before it is sent again", () => {
+  const conflict = () => accountErrorResponse("ACCOUNT_REFRESH_CONFLICT", 409);
+
+  beforeEach(() => {
+    answer = () => accountErrorResponse("AUTH_REQUIRED", 401);
+    server.use(http.post(SESSION_REFRESH_URL, conflict));
+  });
+
+  it("is not sent again, asks once and fails with the refusal", async () => {
+    ask.mockImplementation(() => {
+      rememberSession(null);
+      return Promise.resolve(false);
+    });
+    setTimeout(() => (cookie = ""), REFRESH_CONFLICT_WAIT_MS / 2);
+
+    await expect(request()).rejects.toMatchObject({ status: 401, code: "AUTH_REQUIRED" });
+
+    expect(sent).toEqual(["one"]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the same person signed in again: the refusal", "two", true, { status: 401 }],
+    ["another account: a cancel", "two", false, { kind: "aborted" }],
+  ])("replaced by a new one, %s", async (_, value, same, failure) => {
+    ask.mockImplementation(() => {
+      rememberSession(value);
+      return Promise.resolve(same);
+    });
+    setTimeout(() => (cookie = `__Host-ls_csrf=${value}`), REFRESH_CONFLICT_WAIT_MS / 2);
+
+    await expect(request()).rejects.toMatchObject(failure);
+
+    expect(sent).toEqual(["one"]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays a cancel, and asks nothing, when the caller gave it up", async () => {
+    const giveUp = new AbortController();
+    setTimeout(() => {
+      giveUp.abort();
+    }, REFRESH_CONFLICT_WAIT_MS / 2);
+
+    await expect(
+      apiFetch({ url: URL, method: "POST", signal: giveUp.signal }),
+    ).rejects.toMatchObject({ kind: "aborted" });
+
+    expect(ask).not.toHaveBeenCalled();
   });
 });
