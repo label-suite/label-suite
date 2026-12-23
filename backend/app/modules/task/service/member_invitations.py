@@ -18,6 +18,12 @@ the invitation is consumed first (one removed or accepted meanwhile consumes not
 the answer is ``False``) and the caller becomes an active member with the role unless
 they already hold it. Every other case answers ``False`` and changes nothing, and neither
 answer names the task. Time comes from the injected clock.
+
+Accepting adds one ``member.added`` record to the shared audit log, by the invited person. It
+belongs to the moment the membership becomes active, not to the invitation being consumed:
+someone who already held the role adds no record, and neither does sending, resending, removing
+or an expired invitation (spec 03-03 §成員異動的稽核). The membership and its record are always
+written in one transaction.
 """
 
 import uuid
@@ -27,6 +33,7 @@ from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditRecorder
 from app.core.auth import Principal
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
@@ -53,6 +60,7 @@ from app.modules.task.repository import (
 from app.modules.task.schemas import AssignableRole, TaskMemberData, TaskMemberInvitationCreate
 from app.modules.task.service import member_directory
 from app.modules.task.service.invitation_mail import TaskInvitationMailComposer
+from app.modules.task.service.membership_events import MemberEventWriter
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.refusal import explain_refusal
@@ -92,6 +100,7 @@ class TaskMemberInvitationService:
         composer: Builds the mail and its link; ``None`` when no mail is configured.
         mail_configured: Whether the deployment has a mail service.
         clock: The time of an invitation; read once per invitation.
+        recorder: Writes the audit record; given by tests only, to let it fail.
     """
 
     def __init__(
@@ -102,6 +111,7 @@ class TaskMemberInvitationService:
         composer: TaskInvitationMailComposer | None,
         mail_configured: bool,
         clock: Clock = utc_now,
+        recorder: AuditRecorder | None = None,
     ) -> None:
         self._db = db
         self._mail = mail
@@ -111,6 +121,7 @@ class TaskMemberInvitationService:
         self._invitations = TaskInvitationRepository(db)
         self._memberships = TaskMembershipRepository(db)
         self._writes = TaskMemberWriteRepository(db)
+        self._events = MemberEventWriter(db, recorder=recorder)
 
     async def invite(
         self, grant: AccessGrant, request: TaskMemberInvitationCreate
@@ -166,7 +177,8 @@ class TaskMemberInvitationService:
             Whether the invitation was accepted; ``False`` changes nothing.
 
         Raises:
-            Exception: Whatever the database raises, after a rollback, unchanged.
+            Exception: Whatever the database or the audit log raises, after a rollback,
+                unchanged.
         """
         try:
             invitation = await self._invitations.find_by_token_hash(hash_token(token))
@@ -189,7 +201,18 @@ class TaskMemberInvitationService:
                 await self._db.rollback()
                 return False
             if principal.user_id not in await self._memberships.holders(task_id, _role(role)):
-                await self._writes.add_active(task_id, principal.user_id, _role(role), now)
+                membership_id = await self._writes.add_active(
+                    task_id, principal.user_id, _role(role), now
+                )
+                self._events.record(
+                    "member.added",
+                    principal,
+                    task_id=task_id,
+                    membership_id=membership_id,
+                    user_id=principal.user_id,
+                    task_role=_role(role),
+                    now=now,
+                )
             await self._db.commit()
             return True
         except BaseException:

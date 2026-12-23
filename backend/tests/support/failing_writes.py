@@ -2,7 +2,8 @@
 
 A test first counts the writes of a transaction that succeeds with ``writes_of``, then repeats it
 once per write with that write failing and once under ``failing_commit``. A write added later is
-covered without touching the test.
+covered without touching the test. ``RefusingRecorder`` stands in for an audit log that rejects
+the record before anything is sent.
 """
 
 import re
@@ -12,7 +13,9 @@ from typing import Any
 
 from sqlalchemy import Engine, event
 
-__all__ = ["failing_commit", "writes_of"]
+from app.core.audit import AuditEntry, AuditEntryError, AuditEvent, AuditRecorder
+
+__all__ = ["RefusingRecorder", "failing_commit", "writes_of"]
 
 _WRITE = re.compile(r"\s*(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
 _TABLE = re.compile(r"\s*(?:INSERT INTO|UPDATE|DELETE FROM)\s+\"?(\w+)", re.IGNORECASE)
@@ -51,3 +54,11 @@ def failing_commit(engine: Engine) -> Iterator[None]:
         yield
     finally:
         event.remove(engine, "commit", commit)
+
+
+class RefusingRecorder(AuditRecorder):
+    """Refuses every record, as an entry that does not match its registration would be."""
+
+    def record(self, session: Any, entry: AuditEntry) -> AuditEvent | None:
+        """Raise instead of adding the record."""
+        raise AuditEntryError("unregistered_action", entry.action)
