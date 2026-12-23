@@ -82,10 +82,10 @@ function createMarkedTask(page: Page, payload: TaskPayload): Promise<TestTask> {
     return {
       ...Object.fromEntries(columns),
       pii_note: `${DATASET_MARKS.protected}${n}`,
-      answer_gold: `${DATASET_MARKS.answer}${n}`,
+      kept_answer: `${DATASET_MARKS.answer}${n}`,
     };
   });
-  return createDatasetTask(page, payload, records, { answer: "answer_gold", other: "pii_note" });
+  return createDatasetTask(page, payload, records, { answer: "kept_answer", other: "pii_note" });
 }
 
 /**
