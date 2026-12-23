@@ -1,6 +1,6 @@
 ## 驗收：list-page-stays-mounted
 
-結論：**不通過**（待維護者確認 0 筆）。只差一處規格文字，見[缺陷 1](#缺陷)；產品的行為都對，文字改好就是通過，不必重測
+結論：**通過**（待維護者確認 0 筆）。唯一的缺陷是一處規格文字，已在 `7a9719a31` 改正，見[缺陷 1](#缺陷)；產品的行為沒有改，不必重測
 
 四個頁面改搜尋、篩選或頁碼時都不再整頁重畫：打的字、焦點與捲動位置都在。同一套打字動作在改之前的版本 20 種全部掉字或掉焦點，改之後 Chromium 與 WebKit 各 40 次都完整。沒有發現任何人看到別人的資料。
 
@@ -14,54 +14,54 @@
 
 46 個情境。「實測」是這次在真的服務上做的；「守著」是既有測試，行為沒有改，由 CI 證明。沒有寫瀏覽器的實測，兩種引擎都做過。檔名縮寫：`page-stays` 是 `app-shell-layout.page-stays.test.tsx`，`list-pages-stay` 是 `app/list-pages-stay.test.tsx`，`tl` 是 `task-list-conditions.test.tsx`，`um` 是 `user-list-conditions.test.tsx`，旅程是 `e2e/app-shell/list-page-stays.spec.ts`。
 
-| 規格            | Scenario                         | 規格頁驗收標準 | 證據                                                                                                                                                  | 結果   |
-| :-------------- | :------------------------------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :----- |
-| workspace-tabs  | 同一個頁籤換成另一個任務         | 無             | `page-stays`、`list-pages-stay`；實測逐格看，乙的網址上 0 格有甲的資料，Email 空的，沒有寫入                                                          | 通過   |
-| workspace-tabs  | 搜尋到一半切到另一個列表頁籤     | 07-02-S84      | `page-stays`；實測兩頁，兩個頁籤的網址都沒有剛打的字                                                                                                  | 通過   |
-| workspace-tabs  | 帶著條件時從側欄點同一頁         | 無             | `page-stays`；實測兩頁，新頁籤是空的                                                                                                                  | 通過   |
-| workspace-tabs  | 側欄的目標就是現在的網址         | 無             | `page-stays`（掛載次數與元素都不變）                                                                                                                  | 通過   |
-| workspace-tabs  | 打字打到已開著的條件             | 無             | `page-stays`；實測兩頁，切過去並說「已切換至既有頁籤」，原頁籤網址不變                                                                                | 通過   |
-| workspace-tabs  | 停在無權限的頁籤改變網址         | 07-02-S26      | `page-stays`、`app-shell-layout.tabs.test.tsx`；實測改成只剩標記員、恢復、按上一頁，重讀並顯示原來的分頁                                              | 通過   |
-| workspace-tabs  | 在列表按上一頁離開又被導回       | 07-02-S25      | `page-stays`、旅程；實測兩頁，網址與頁籤不變                                                                                                          | 通過   |
-| workspace-tabs  | 在頁面裡換一筆                   | 無             | 守著：`app-shell-layout.tabs.test.tsx`、`workspace-tab-content.spec.ts`                                                                               | 通過   |
-| workspace-tabs  | 上一頁回到前一筆                 | 無             | 守著：同上                                                                                                                                            | 通過   |
-| workspace-tabs  | 打字時頁面留著                   | 無             | 旅程（捲到 60，停頓前後都不變）、`list-pages-stay`；實測見打字的表                                                                                    | 通過   |
-| workspace-tabs  | 同一個任務按上一頁               | 07-02-S25      | `page-stays`；實測從設定回到概覽，標頭還在                                                                                                            | 通過   |
-| workspace-tabs  | 確認對話開著時按上一頁           | 無             | 守著：`app-shell-layout.tabs.test.tsx`、`workspace-tab-content.spec.ts`                                                                               | 通過   |
-| workspace-tabs  | 任務詳情的離開確認開著時按上一頁 | 無             | `use-task-detail-unsaved.test.ts`、`list-pages-stay`；實測對話不見、頁籤標著未儲存、按「下一頁」回去改的字還在                                        | 通過   |
-| task-list       | 清除篩選時不先說尚無任務         | 無             | `tl`（觀察器從頭看到尾）；實測慢 1.2 秒，沒有出現「尚無任務」                                                                                         | 通過   |
-| task-list       | 沒有結果之後換關鍵字             | 無             | `tl`；實測打字的表                                                                                                                                    | 通過   |
-| task-list       | 停頓之後接著打不掉字             | 無             | `use-keyword-box.test.ts`、`list-pages-stay`；實測慢 2 秒                                                                                             | 通過   |
-| task-list       | 載入失敗之後換條件               | 無             | `tl`                                                                                                                                                  | 通過   |
-| task-list       | 用鍵盤換到最後一頁               | 03-01-S14      | 旅程、`list-pages-stay`、`pagination.test.tsx`；實測                                                                                                  | 通過   |
-| task-list       | 清除篩選後的焦點                 | 無             | `tl`（兩顆按鈕各一）；實測                                                                                                                            | 通過   |
-| task-list       | 重查失敗後換條件                 | 無             | `tl`                                                                                                                                                  | 通過   |
-| task-list       | 重查仍可看之後換回原來的條件     | 無             | `tl`（數請求）                                                                                                                                        | 通過   |
-| task-list       | 切回之後讀取失敗再改篩選         | 無             | `tl`                                                                                                                                                  | 通過   |
-| user-management | 停頓之後接著打不掉字             | 無             | 旅程、`list-pages-stay`；實測慢 2 秒                                                                                                                  | 通過   |
-| user-management | 用鍵盤換到最後一頁               | 無             | `list-pages-stay`；實測                                                                                                                               | 通過   |
-| user-management | 清除篩選後的焦點                 | 無             | `um`（含不搶焦點）；實測                                                                                                                              | 通過   |
-| user-management | 沒有結果之後換條件               | 無             | `um`；實測慢 1.2 秒                                                                                                                                   | 通過   |
-| user-management | 載入失敗之後換條件               | 無             | `um`                                                                                                                                                  | 通過   |
-| user-management | 頁次超過時打字仍等停頓           | 無             | `um`（每一個字都看網址）                                                                                                                              | 通過   |
-| user-management | 重查失敗後換條件                 | 無             | `um`                                                                                                                                                  | 通過   |
-| task-detail     | 成員清單換頁不掉邀請 Email       | 無             | 旅程、`list-pages-stay`；實測換過去再換回來                                                                                                           | 通過   |
-| task-detail     | 切分頁後焦點在分頁上             | 03-03-S10      | `list-pages-stay`（標頭是同一個元素）                                                                                                                 | 通過   |
-| task-detail     | 切區塊不重讀設定                 | 03-03-S80      | `settings-tab.test.tsx`（數請求、連播兩次）                                                                                                           | 通過   |
-| task-detail     | 換頁時放棄影響試算               | 無             | `member-list-paging.test.tsx`；實測晚到的試算沒有開對話，回來再按照常                                                                                 | 通過   |
-| task-detail     | 找不到之後按上一頁重新讀取       | 無             | `list-pages-stay`；實測移除身分後切分頁、加回來、按上一頁，重讀任務與概覽                                                                             | 通過   |
-| task-detail     | 再次到達成員管理時再通知         | 無             | `use-task-detail-params.test.tsx`；實測（Chromium）第一次到達加兩次再到達，每次通知一次                                                               | 通過   |
-| task-detail     | 開著時被改成審核員再點成員管理   | 無             | `task-detail-page.role-change.test.tsx`（數請求）；實測成員清單讀 1 次、任務因為被拒絕多讀 1 次，90 ms 內停下來，通知一次，停在概覽，沒有「成員管理」 | 通過   |
-| task-detail     | 開著時整個被移出再切分頁         | 03-03-S54      | 實測不停在載入中、之後 10 秒沒有再讀，但畫面是「找不到任務」，不是條文寫的無權限                                                                      | 缺陷 1 |
-| annotation-list | 讀取中顯示載入中                 | 04-01-S29      | 守著：`annotation-list-page.list.test.tsx`                                                                                                            | 通過   |
-| annotation-list | 載入中與空狀態分得出來           | 04-01-S30      | 守著：同上                                                                                                                                            | 通過   |
-| annotation-list | 篩選後沒有結果的文案             | 04-01-S27      | 守著：同上；實測以網址帶條件                                                                                                                          | 通過   |
-| annotation-list | 本來就沒有資料的文案             | 04-01-S28      | 守著：同上                                                                                                                                            | 通過   |
-| annotation-list | 兩種空不混用                     | 04-01-S31      | 守著：同上                                                                                                                                            | 通過   |
-| annotation-list | 任務資訊卡或清單讀取失敗         | 無             | 守著：同上                                                                                                                                            | 通過   |
-| annotation-list | 換頁時保留目前的列               | 無             | `list-pages-stay`；實測慢 2 秒，20 列還在並標示忙碌，沒有「載入中」，資訊卡沒有重讀，焦點在「2」                                                      | 通過   |
-| annotation-list | 原來是空的時換條件顯示載入中     | 無             | `use-annotation-list.test.tsx`；實測慢 2 秒，之後焦點在表格                                                                                           | 通過   |
-| annotation-list | 換任務時顯示載入中               | 無             | `list-pages-stay`；實測換任務，載入時沒有前一個任務的列                                                                                               | 通過   |
+| 規格            | Scenario                         | 規格頁驗收標準 | 證據                                                                                                                                                  | 結果 |
+| :-------------- | :------------------------------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :--- |
+| workspace-tabs  | 同一個頁籤換成另一個任務         | 無             | `page-stays`、`list-pages-stay`；實測逐格看，乙的網址上 0 格有甲的資料，Email 空的，沒有寫入                                                          | 通過 |
+| workspace-tabs  | 搜尋到一半切到另一個列表頁籤     | 07-02-S84      | `page-stays`；實測兩頁，兩個頁籤的網址都沒有剛打的字                                                                                                  | 通過 |
+| workspace-tabs  | 帶著條件時從側欄點同一頁         | 無             | `page-stays`；實測兩頁，新頁籤是空的                                                                                                                  | 通過 |
+| workspace-tabs  | 側欄的目標就是現在的網址         | 無             | `page-stays`（掛載次數與元素都不變）                                                                                                                  | 通過 |
+| workspace-tabs  | 打字打到已開著的條件             | 無             | `page-stays`；實測兩頁，切過去並說「已切換至既有頁籤」，原頁籤網址不變                                                                                | 通過 |
+| workspace-tabs  | 停在無權限的頁籤改變網址         | 07-02-S26      | `page-stays`、`app-shell-layout.tabs.test.tsx`；實測改成只剩標記員、恢復、按上一頁，重讀並顯示原來的分頁                                              | 通過 |
+| workspace-tabs  | 在列表按上一頁離開又被導回       | 07-02-S25      | `page-stays`、旅程；實測兩頁，網址與頁籤不變                                                                                                          | 通過 |
+| workspace-tabs  | 在頁面裡換一筆                   | 無             | 守著：`app-shell-layout.tabs.test.tsx`、`workspace-tab-content.spec.ts`                                                                               | 通過 |
+| workspace-tabs  | 上一頁回到前一筆                 | 無             | 守著：同上                                                                                                                                            | 通過 |
+| workspace-tabs  | 打字時頁面留著                   | 無             | 旅程（捲到 60，停頓前後都不變）、`list-pages-stay`；實測見打字的表                                                                                    | 通過 |
+| workspace-tabs  | 同一個任務按上一頁               | 07-02-S25      | `page-stays`；實測從設定回到概覽，標頭還在                                                                                                            | 通過 |
+| workspace-tabs  | 確認對話開著時按上一頁           | 無             | 守著：`app-shell-layout.tabs.test.tsx`、`workspace-tab-content.spec.ts`                                                                               | 通過 |
+| workspace-tabs  | 任務詳情的離開確認開著時按上一頁 | 無             | `use-task-detail-unsaved.test.ts`、`list-pages-stay`；實測對話不見、頁籤標著未儲存、按「下一頁」回去改的字還在                                        | 通過 |
+| task-list       | 清除篩選時不先說尚無任務         | 無             | `tl`（觀察器從頭看到尾）；實測慢 1.2 秒，沒有出現「尚無任務」                                                                                         | 通過 |
+| task-list       | 沒有結果之後換關鍵字             | 無             | `tl`；實測打字的表                                                                                                                                    | 通過 |
+| task-list       | 停頓之後接著打不掉字             | 無             | `use-keyword-box.test.ts`、`list-pages-stay`；實測慢 2 秒                                                                                             | 通過 |
+| task-list       | 載入失敗之後換條件               | 無             | `tl`                                                                                                                                                  | 通過 |
+| task-list       | 用鍵盤換到最後一頁               | 03-01-S14      | 旅程、`list-pages-stay`、`pagination.test.tsx`；實測                                                                                                  | 通過 |
+| task-list       | 清除篩選後的焦點                 | 無             | `tl`（兩顆按鈕各一）；實測                                                                                                                            | 通過 |
+| task-list       | 重查失敗後換條件                 | 無             | `tl`                                                                                                                                                  | 通過 |
+| task-list       | 重查仍可看之後換回原來的條件     | 無             | `tl`（數請求）                                                                                                                                        | 通過 |
+| task-list       | 切回之後讀取失敗再改篩選         | 無             | `tl`                                                                                                                                                  | 通過 |
+| user-management | 停頓之後接著打不掉字             | 無             | 旅程、`list-pages-stay`；實測慢 2 秒                                                                                                                  | 通過 |
+| user-management | 用鍵盤換到最後一頁               | 無             | `list-pages-stay`；實測                                                                                                                               | 通過 |
+| user-management | 清除篩選後的焦點                 | 無             | `um`（含不搶焦點）；實測                                                                                                                              | 通過 |
+| user-management | 沒有結果之後換條件               | 無             | `um`；實測慢 1.2 秒                                                                                                                                   | 通過 |
+| user-management | 載入失敗之後換條件               | 無             | `um`                                                                                                                                                  | 通過 |
+| user-management | 頁次超過時打字仍等停頓           | 無             | `um`（每一個字都看網址）                                                                                                                              | 通過 |
+| user-management | 重查失敗後換條件                 | 無             | `um`                                                                                                                                                  | 通過 |
+| task-detail     | 成員清單換頁不掉邀請 Email       | 無             | 旅程、`list-pages-stay`；實測換過去再換回來                                                                                                           | 通過 |
+| task-detail     | 切分頁後焦點在分頁上             | 03-03-S10      | `list-pages-stay`（標頭是同一個元素）                                                                                                                 | 通過 |
+| task-detail     | 切區塊不重讀設定                 | 03-03-S80      | `settings-tab.test.tsx`（數請求、連播兩次）                                                                                                           | 通過 |
+| task-detail     | 換頁時放棄影響試算               | 無             | `member-list-paging.test.tsx`；實測晚到的試算沒有開對話，回來再按照常                                                                                 | 通過 |
+| task-detail     | 找不到之後按上一頁重新讀取       | 無             | `list-pages-stay`；實測移除身分後切分頁、加回來、按上一頁，重讀任務與概覽                                                                             | 通過 |
+| task-detail     | 再次到達成員管理時再通知         | 無             | `use-task-detail-params.test.tsx`；實測（Chromium）第一次到達加兩次再到達，每次通知一次                                                               | 通過 |
+| task-detail     | 開著時被改成審核員再點成員管理   | 無             | `task-detail-page.role-change.test.tsx`（數請求）；實測成員清單讀 1 次、任務因為被拒絕多讀 1 次，90 ms 內停下來，通知一次，停在概覽，沒有「成員管理」 | 通過 |
+| task-detail     | 開著時整個被移出再切分頁         | 03-03-S54      | `role-change`；實測顯示「找不到任務」，不停在載入中，之後 10 秒沒有再讀                                                                               | 通過 |
+| annotation-list | 讀取中顯示載入中                 | 04-01-S29      | 守著：`annotation-list-page.list.test.tsx`                                                                                                            | 通過 |
+| annotation-list | 載入中與空狀態分得出來           | 04-01-S30      | 守著：同上                                                                                                                                            | 通過 |
+| annotation-list | 篩選後沒有結果的文案             | 04-01-S27      | 守著：同上；實測以網址帶條件                                                                                                                          | 通過 |
+| annotation-list | 本來就沒有資料的文案             | 04-01-S28      | 守著：同上                                                                                                                                            | 通過 |
+| annotation-list | 兩種空不混用                     | 04-01-S31      | 守著：同上                                                                                                                                            | 通過 |
+| annotation-list | 任務資訊卡或清單讀取失敗         | 無             | 守著：同上                                                                                                                                            | 通過 |
+| annotation-list | 換頁時保留目前的列               | 無             | `list-pages-stay`；實測慢 2 秒，20 列還在並標示忙碌，沒有「載入中」，資訊卡沒有重讀，焦點在「2」                                                      | 通過 |
+| annotation-list | 原來是空的時換條件顯示載入中     | 無             | `use-annotation-list.test.tsx`；實測慢 2 秒，之後焦點在表格                                                                                           | 通過 |
+| annotation-list | 換任務時顯示載入中               | 無             | `list-pages-stay`；實測換任務，載入時沒有前一個任務的列                                                                                               | 通過 |
 
 ### 規格頁驗收標準覆蓋
 
@@ -229,7 +229,7 @@ CPU 慢 4 倍、每頁 100 筆，Chromium。每個字隔 0.11 秒，空白後停
 
 | 項目                                                   | 結果                                                                                                                                            |
 | :----------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 每個 Scenario                                          | 不通過：45 / 46，見缺陷 1                                                                                                                       |
+| 每個 Scenario                                          | 通過：46 / 46，缺陷 1 已改正                                                                                                                    |
 | 後端測試，SQLite 與 PostgreSQL                         | CI 執行 51424917564（`0ed5c8b84`）都通過；本單沒有改後端。`d3fb983f8` 的執行 51437696069 寫這份報告時還在跑，合併前由主 session 確認            |
 | 前端測試、型別、lint、建置                             | 同一次執行的 `frontend` 通過                                                                                                                    |
 | 整套 E2E                                               | 同一次執行的四份與 `matrix` 通過                                                                                                                |
@@ -266,13 +266,14 @@ CPU 慢 4 倍、每頁 100 筆，Chromium。每個字隔 0.11 秒，空白後停
 
 ### 缺陷
 
-1. **delta 說整個被移出的人看到「無權限的畫面」，規格頁與平台都是「找不到任務」**
+1. **delta 說整個被移出的人看到「無權限的畫面」，規格頁與平台都是「找不到任務」**（已改正，`7a9719a31`）
    - 對應 Scenario：`task-detail`「開著時整個被移出再切分頁」
    - 預期：規格 03-03 §誰進得來 第 4 條與主規格「整個被移出的人看到找不到」都寫「找不到任務」，不透露任務存在。無權限面板是給只剩標記員角色的人
    - 實際：delta 的 THEN 寫「顯示無權限的畫面」，和主規格互相矛盾。產品在兩種引擎都顯示「找不到任務」，是對的。`task-detail-page.role-change.test.tsx` 的後兩則讓被移出的人得到 `403`，真的平台回 `404`，所以沒有發現
    - 重現步驟：以專案負責人打開任務詳情，用 `task_db.py set-member --drop`（或 `--status removed`）移出，點「設定」
    - 負責角色：planner（把 THEN 改成「顯示找不到任務的畫面」）、frontend-developer（那兩則測試改用 `404`，或把 `403` 的情況改名成「只剩標記員」）
-   - 重驗：不必重跑，產品的行為已在上面的表驗過
+   - 改正：`7a9719a31` 把 THEN 改成「顯示找不到任務的畫面」；被移出的兩則測試改用 `404`，`403` 另成一則「只剩標記員」
+   - 重驗：不必重跑，產品的行為已在上面的表驗過；那個測試檔 4 則通過
 
 ### 觀察
 
