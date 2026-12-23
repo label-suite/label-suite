@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 01-04 個人設定
 
-:badge[已定案]{variant="success"} :badge[變更 #1264]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1264"} :badge[帳號]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1299]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1299"} :badge[帳號]{variant="neutral"}
 
 > 來源：舊 repo `specs/account/005-profile-settings/spec.md`（52 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/01-04-profile.ids` 的首行
 > 參考畫面：`design/prototype/pages/account/profile.html`
@@ -340,7 +340,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
    | :--- | :--- |
    | 標記員完成標記作業 | 有人完成所有標記項目時 |
    | 審核員完成審核 | 有人完成所有審核項目時 |
-   | <mark>試標例外待處置</mark><sup>[#1264](https://github.com/label-suite/label-suite/issues/1264)</sup> | <mark>試標的標註、審核與仲裁都做完，但最終例外池還有項目時</mark><sup>[#1264](https://github.com/label-suite/label-suite/issues/1264)</sup> |
+   | 試標例外待處置 | 試標的標註、審核與仲裁都做完，但最終例外池還有項目時 |
    | 正式標記全員完成 | 所有參與者完成正式標記時 |
    | 你被分配標記清單 | 有新的標記清單指派給我時 |
    | 你被分配審核清單 | 有新的審核清單指派給我時 |
@@ -354,7 +354,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 - 通知偏好存在帳號上、跨裝置，和外觀偏好不同
 - 側欄的通知清單也不提供偏好設定的入口，它指到這一頁（[規格 07-01 §通知](../07-shared/01-sidebar.mdx#通知)）
 - 來源只給了六個事件的識別名，**畫面上的中文名稱與觸發說明以 prototype 為準**；本頁寫的是這一頁表格有哪六列
-- <mark>第 3 列的名稱與觸發說明例外：名稱是 `試標例外待處置`（英文 `Dry run exceptions to resolve`），觸發說明是 `試標的標註、審核與仲裁都做完，但最終例外池還有項目時通知我`（英文 `Notify me when dry run annotation, review and arbitration are done but items remain in the final exception pool`）：五條完成條件都滿足時改送「IAA 待確認」，不送這一則（[規格 07-04 §已確認決議](../07-shared/04-notification-events.mdx#已確認決議) Q11）</mark><sup>[#1264](https://github.com/label-suite/label-suite/issues/1264)</sup>
+- 第 3 列的名稱與觸發說明例外：名稱是 `試標例外待處置`（英文 `Dry run exceptions to resolve`），觸發說明是 `試標的標註、審核與仲裁都做完，但最終例外池還有項目時通知我`（英文 `Notify me when dry run annotation, review and arbitration are done but items remain in the final exception pool`）：五條完成條件都滿足時改送「IAA 待確認」，不送這一則（[規格 07-04 §已確認決議](../07-shared/04-notification-events.mdx#已確認決議) Q11）
 - 側欄的通知清單由哪一份規格定義：[規格 07-01 §已確認決議](../07-shared/01-sidebar.mdx#已確認決議) Q4 定的是「事件清單不由側欄那一頁定義」，平台層的清單在[規格 07-04 通知事件](../07-shared/04-notification-events.mdx)。**這六列就是那份清單的前六項**；而第 7、8 列（匯出完成、IAA 待確認）**不加進這張表**、一律送達（該頁[§已確認決議](../07-shared/04-notification-events.mdx#已確認決議) Q4），所以這張表維持六列；第 9 列（有新的問題回報）加進這張表，只對系統管理員顯示（[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q7）
 
 ### 連結 Google 帳號
@@ -399,6 +399,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 17. 第一次連結成功（含在[規格 01-01 §用 Google 帳號登入](./01-login.mdx#用-google-帳號登入)第 5 條登入時的自動連結）與更換成功，各寫一筆稽核紀錄：操作者（這個帳號自己）、時間、動作（連結或更換）、之前與之後連結的 Google 帳號 Email（第一次連結時「之前」是空的；平台還沒記下目前連結的 Google 帳號 Email、只顯示「已連結」時（第 5 條）更換，「之前」也是空的）（[§已確認決議](#已確認決議) Q57）
     - 連結或更換沒有成功（取消、驗證不通過、已連在另一個帳號、現有密碼錯誤或被擋下），以及第 15 條的沒有更換，都不寫
     - 這些紀錄屬於平台共用的稽核事件，保存期限、其中個資的清除、帳號刪除時的處理都依[規格 06-02 §稽核事件與保存期限](../06-admin/02-role-settings.mdx#稽核事件與保存期限)
+    - <mark>本期**只供資料庫查核，不提供畫面**：這一頁與[規格 06-01 §異動紀錄](../06-admin/01-user-management.mdx#異動紀錄)都看不到（[§已確認決議](#已確認決議) Q69）</mark><sup>[#1299](https://github.com/label-suite/label-suite/issues/1299)</sup>
 
 - 第 3、4 條的後果都由 01-05 定義，這一頁只寫「使用者在這裡做什麼、會看到什麼」
 - 第 7 條的說明**不分原因**：取消、驗證不通過都是同一句，沿用[規格 01-03 §連結無法使用](./03-reset-password.mdx#連結無法使用)第 3 條的慣例（[§已確認決議](#已確認決議) Q20）。這一句中文的字面是「沒有連結 Google 帳號，請再試一次」，英文是「Your Google account was not linked. Please try again.」（同 Q20）
@@ -772,7 +773,7 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 | 01-04-S206 | 系統管理員與 Seeder 管理員的編輯權限也會被關掉 | 權限設定關掉系統管理員的「編輯個人資料與密碼」，「檢視個人設定頁」仍開著；分兩種登入者：(1) 系統管理員；(2) Seeder 管理員 | 開啟個人設定頁 | 兩種都看到鎖住的樣子：頁首下方顯示「目前的權限設定讓你無法修改個人資料與密碼。請聯絡平台維運人員檢查權限設定。」；個人資料、換 Email、連結 Google 帳號只顯示目前的值，密碼設定只留區段標題；沒有編輯、儲存、變更、連結等按鈕 |
 | 01-04-S207 | 系統管理員的通知設定多一列 | 已登入的系統管理員在個人設定頁 | 捲到通知設定 | 顯示七列，最後一列是「有新的問題回報」，有觸發說明與兩個開關 |
 | 01-04-S208 | 系統管理員關掉新回報通知 | 系統管理員關掉「有新的問題回報」的站內通知並儲存 | 平台成員送出一筆問題回報 | 他的側欄通知沒有新增那一則 |
-| 01-04-S209 | 試標例外待處置的名稱與觸發說明 | <mark>已登入的使用者在個人設定頁；介面分兩種：(1) 中文；(2) 英文</mark><sup>[#1264](https://github.com/label-suite/label-suite/issues/1264)</sup> | <mark>查看通知設定的第 3 列</mark><sup>[#1264](https://github.com/label-suite/label-suite/issues/1264)</sup> | <mark>名稱與觸發說明依序是：(1) `試標例外待處置`、`試標的標註、審核與仲裁都做完，但最終例外池還有項目時通知我`；(2) `Dry run exceptions to resolve`、`Notify me when dry run annotation, review and arbitration are done but items remain in the final exception pool`</mark><sup>[#1264](https://github.com/label-suite/label-suite/issues/1264)</sup> |
+| 01-04-S209 | 試標例外待處置的名稱與觸發說明 | 已登入的使用者在個人設定頁；介面分兩種：(1) 中文；(2) 英文 | 查看通知設定的第 3 列 | 名稱與觸發說明依序是：(1) `試標例外待處置`、`試標的標註、審核與仲裁都做完，但最終例外池還有項目時通知我`；(2) `Dry run exceptions to resolve`、`Notify me when dry run annotation, review and arbitration are done but items remain in the final exception pool` |
 
 ## 待釐清
 
@@ -1341,10 +1342,21 @@ Email 是登入用的識別，所以**要先證明新信箱收得到信，才會
 > 理由：權限矩陣管的是登入之後的功能（見[§使用角色](#使用角色)未登入的訪客那一列）；帳號外洩時，忘記密碼重設也是使用者自己能走的一條路（Q62）。
 > 來源：[Issue #989 的維護者裁定，第二批](https://github.com/label-suite/label-suite/issues/989#issuecomment-7536814307)（未登入的流程）
 
+### Q69. 連結與更換 Google 帳號的稽核紀錄在哪裡看？（已定案，維護者裁定 2026-12-23）
+
+- [x] 本期只供資料庫查核，不提供畫面
+- [ ] 提供畫面
+
+> 理由：驗收標準早就寫了兩頁都看不到（01-04-S168、S169），條文卻沒有說明是刻意的；寫明之後不會被當成漏做。
+> 落地位置：[§連結 Google 帳號](#連結-google-帳號)第 17 條、01-04-S168、S169。
+> 依據：維護者 2026-12-23 以問答裁定
+> 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1299](https://github.com/label-suite/label-suite/issues/1299) | 2026-12-23 | 頁首、§規格 › 連結 Google 帳號（第 17 條）、§已確認決議；清掉上一輪（#1264）的變更標示，內容不變 | 稽核紀錄沒有寫在哪裡看 | 寫明本期只供資料庫查核，不提供畫面；驗收照原本的 `01-04-S168`、`01-04-S169` | **新增 Q69**（維護者裁定 2026-12-23） |
 | [#1264](https://github.com/label-suite/label-suite/issues/1264) | 2026-12-23 | 頁首、§規格 › 通知設定（第 3 條的表與表下說明）、§驗收標準（新增 `01-04-S209`）；清掉上一輪（#960）的變更標示 | 「試標完成」寫標註、必要審核與必要仲裁皆完成時通知 | 名稱改成「試標例外待處置」，標註、審核與仲裁都做完、但最終例外池還有項目時通知；已交付的畫面與原型仍是舊句子，由 [#740](https://github.com/label-suite/label-suite/issues/740) 一起改 | 本頁無新決議；依[規格 07-04 §已確認決議](../07-shared/04-notification-events.mdx#已確認決議) Q11 |
 | [#960](https://github.com/label-suite/label-suite/issues/960) | 2026-12-22 | 頁首、§規格（頁面的內容的摘要句、第 2 條、新增第 5 條；權限設定收窄這一頁時 第 2 條；語言切換 第 1 條；不同螢幕寬度的呈現 第 1 條）、§邊界情況（載入那一列）、§驗收標準（`01-04-S01`、`01-04-S03`、`01-04-S54`、`01-04-S56`、`01-04-S57`、`01-04-S68`）；清掉上一輪（#1070）的變更標示，內容不變 | 頁面固定是五個區塊（沒有設定 Google 登入時四個） | 有設定政策連結時，最後多一個「隱私政策與使用條款」區塊；談全部區塊的條文改寫「每個區塊」，講數目的兩列補上前提。規則在規格 07-06 | 無本頁新決議；依[規格 07-06 §已確認決議](../07-shared/06-policy-consent.mdx#已確認決議) Q12 |
 | [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§規格 › 通知設定（第 3、4 條、事件表新增一列、最後一則註）、§資料欄位、§邊界情況、§驗收標準（S49、S50、S52 與新增 `01-04-S207`、`S208`）；清掉上一輪（#989）的變更標示，內容不變 | 通知設定對每個人都是六列 | 系統管理員多第七列「有新的問題回報」，可以關掉；平台成員仍是六列 | 無本頁新決議；依[規格 06-03 §已確認決議](../06-admin/03-report-management.mdx#已確認決議) Q7 |
