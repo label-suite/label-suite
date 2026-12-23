@@ -43,7 +43,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：`APP/workspace-tabs/use-workspace-tabs.ts`、`APP/router.tsx`、`APP/router.test.tsx`、`APP/app-shell-layout.tabs.test.tsx`、新檔 `APP/app-shell-layout.page-stays.test.tsx`。`APP/app-shell-layout.tsx` 不改。
 
-- [ ] 2.1 `use-workspace-tabs.ts` 的 `showPage` 改問 `pageStays`，`useReconcile` 多回傳 `pageTabId`（sd §`pageTabId`）。測試 `APP/app-shell-layout.page-stays.test.tsx`，假頁面記掛載次數與每次畫出時的「頁籤加網址」：
+- [x] 2.1 `use-workspace-tabs.ts` 的 `showPage` 改問 `pageStays`，`useReconcile` 多回傳 `pageTabId`（sd §`pageTabId`）。測試 `APP/app-shell-layout.page-stays.test.tsx`，假頁面記掛載次數與每次畫出時的「頁籤加網址」：
   - 「打字時頁面留著」「同一個任務按上一頁」：同一個元素，字與焦點還在，掛載一次
   - 「同一個頁籤換成另一個任務」「搜尋到一半切到另一個列表頁籤」「帶著條件時從側欄點同一頁」「打字打到已開著的條件」「停在無權限的頁籤改變網址」與關閉、重開、達上限：重新掛載，之前的字不在
   - 「側欄的目標就是現在的網址」：掛載次數不變

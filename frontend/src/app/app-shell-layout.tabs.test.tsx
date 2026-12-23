@@ -815,7 +815,7 @@ describe("a close interrupted by switching away (design D4)", () => {
     });
   });
 
-  it("still closes after a same-path POP redrew the page with its confirmation open", async () => {
+  it("drops the close when a same-path POP changes the page with its confirmation open", async () => {
     const user = userEvent.setup();
     const memory = openAt("/u/1", "/u/1?view=2");
     await user.type(await screen.findByLabelText("draft"), "x");
@@ -828,9 +828,15 @@ describe("a close interrupted by switching away (design D4)", () => {
     await waitFor(() => {
       expect(url()).toBe("/u/1");
     });
-    await screen.findByLabelText("draft");
-    expect(screen.queryByRole("dialog", { name: "discard?" })).toBeNull();
+    // The page stays, its draft included; this one leaves its own dialog open.
+    expect(screen.getByLabelText("draft")).toHaveValue("x");
 
+    // An answer after the change is about content that is gone.
+    await user.click(screen.getByRole("button", { name: "discard" }));
+    expect(screen.queryByRole("dialog", { name: "discard?" })).toBeNull();
+    expect(await tabNames()).toEqual(["新增任務"]);
+
+    // Closing again asks again.
     await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));
     await user.click(await screen.findByRole("button", { name: "discard" }));
     await waitFor(() => {
