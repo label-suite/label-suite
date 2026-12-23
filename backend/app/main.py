@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any, Protocol
 
+from anyio import CapacityLimiter
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import SecretStr
@@ -49,7 +50,7 @@ from app.modules.account.service import AccountPrincipalLoader, create_login_fai
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.service import AdminPermissionMatrixProvider
 from app.modules.dashboard.router import router as dashboard_router
-from app.modules.dataset.service import DatasetImportService
+from app.modules.dataset.service import MAX_CONCURRENT_SCANS, DatasetImportService
 from app.modules.health.router import router as health_router
 
 # Registers the IAA task with this process's Celery app: ``IaaScheduleService`` publishes
@@ -200,10 +201,15 @@ def _with_secrets(settings: Settings) -> tuple[Settings, SecretStr, SecretStr]:
 
 
 def _attach_datasets(app: FastAPI, settings: Settings, digest_key: SecretStr) -> None:
-    """Put the one ``DatasetImportService`` in ``app.state``; it limits concurrent reads."""
+    """Put the one ``DatasetImportService`` and the limiter of the scans in ``app.state``.
+
+    The first limits the imports that read files at once, the second the requests that walk
+    imported content, so that editing a task does not wait for somebody else's import.
+    """
     app.state.dataset_import_service = DatasetImportService(
         UploadStorage(settings.upload_storage_root), digest_key, GUIDELINE_ATTACHMENT_POLICY
     )
+    app.state.dataset_scan_limiter = CapacityLimiter(MAX_CONCURRENT_SCANS)
 
 
 def _flag_missing_scheduler(settings: Settings) -> None:
@@ -260,7 +266,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ``app.state.celery_app``, and puts the mail entry's ``MailService`` in
         ``app.state.mail_service``; neither opens a connection. Puts the dataset module's
         ``DatasetImportService`` in ``app.state.dataset_import_service``, one per process so
-        that it can limit how many imports read files at once. Puts the task module's
+        that it can limit how many imports read files at once, and the limiter of the scans
+        of imported content in ``app.state.dataset_scan_limiter``. Puts the task module's
         ``TaskRoleReader`` in ``app.state.task_membership_reader`` for step 2 of
         task-scoped authorization.
 

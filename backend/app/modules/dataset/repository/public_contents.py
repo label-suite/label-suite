@@ -1,0 +1,168 @@
+"""Reading the public half of a version: its source files, public columns and public records.
+
+The classification names the protected columns as well, so it is never selected whole: the
+database cuts the ``public`` list out of it (``json_member_as_text``) and nothing else leaves it.
+Only ``sources`` selects a file's name and size, which the editing of a draft's basic data may
+show (spec 05-03, #1200).
+"""
+
+import json
+import uuid
+from collections.abc import AsyncIterator, Collection
+from dataclasses import dataclass, field
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
+from app.modules.dataset.repository.json_text import (
+    json_as_text,
+    json_member_as_text,
+    read_member_text,
+)
+
+__all__ = ["PublicBatch", "PublicContentRepository", "PublicRow", "SourceFacts"]
+
+
+@dataclass(frozen=True)
+class SourceFacts:
+    """One source file as the editing of a draft shows it."""
+
+    ordinal: int
+    name: str = field(repr=False)
+    byte_size: int
+    item_count: int
+
+
+@dataclass(frozen=True)
+class PublicBatch:
+    """One source file that has records, with the columns declared public in it, in order."""
+
+    batch_id: uuid.UUID
+    ordinal: int
+    public: tuple[str, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class PublicRow:
+    """One item's public part as JSON text."""
+
+    item_id: uuid.UUID
+    row_no: int
+    payload: str = field(repr=False)
+
+
+class PublicContentRepository:
+    """Reads public content only.
+
+    Args:
+        db: The caller's session.
+    """
+
+    def __init__(self, db: AsyncSession) -> None:
+        self._db = db
+
+    async def version_no(self, version_id: uuid.UUID) -> int | None:
+        """Return a version's number, or ``None`` when there is no such version."""
+        return await self._db.scalar(
+            select(DatasetVersion.version_no).where(DatasetVersion.id == version_id)
+        )
+
+    async def sources(self, version_id: uuid.UUID) -> list[SourceFacts]:
+        """Return every source file of a version in source order, those without records too."""
+        rows = await self._db.execute(
+            select(
+                DatasetImportBatch.source_ordinal,
+                DatasetImportBatch.source_name,
+                DatasetImportBatch.source_byte_size,
+                DatasetImportBatch.item_count,
+            )
+            .where(DatasetImportBatch.dataset_version_id == version_id)
+            .order_by(DatasetImportBatch.source_ordinal)
+        )
+        return [SourceFacts(*row) for row in rows]
+
+    async def batches(
+        self, version_id: uuid.UUID, ordinals: Collection[int] | None = None
+    ) -> list[PublicBatch]:
+        """Return the source files with records, in source order, with their public columns.
+
+        Args:
+            version_id: The version.
+            ordinals: Only these source orders, or ``None`` for all of them.
+        """
+        dialect = self._db.get_bind().dialect.name
+        query = select(
+            DatasetImportBatch.id,
+            DatasetImportBatch.source_ordinal,
+            json_member_as_text(DatasetImportBatch.classification_manifest, "public", dialect),
+        ).where(
+            DatasetImportBatch.dataset_version_id == version_id, DatasetImportBatch.item_count > 0
+        )
+        if ordinals is not None:
+            query = query.where(DatasetImportBatch.source_ordinal.in_(ordinals))
+        rows = await self._db.execute(query.order_by(DatasetImportBatch.source_ordinal))
+        return [
+            PublicBatch(batch_id, ordinal, tuple(json.loads(read_member_text(names))))
+            for batch_id, ordinal, names in rows
+        ]
+
+    async def first_item(self, batch_id: uuid.UUID) -> PublicRow | None:
+        """Return the first record of a source file, reading one row."""
+        row = (
+            await self._db.execute(
+                select(
+                    DatasetItem.id,
+                    DatasetItem.source_row_no,
+                    json_as_text(DatasetItem.public_payload),
+                )
+                .where(DatasetItem.dataset_import_batch_id == batch_id)
+                .order_by(DatasetItem.source_row_no)
+                .limit(1)
+            )
+        ).one_or_none()
+        return None if row is None else PublicRow(*row)
+
+    async def public_pages(
+        self, batch_id: uuid.UUID, max_rows: int, max_length: int
+    ) -> AsyncIterator[list[PublicRow]]:
+        """Read the public part of a batch in row order, in pages of bounded size.
+
+        Args:
+            batch_id: The batch.
+            max_rows: The most items of a page.
+            max_length: The most characters of a page, unless one item alone has more.
+        """
+        length = func.length(json_as_text(DatasetItem.public_payload))
+        sizes = (
+            await self._db.execute(
+                select(DatasetItem.source_row_no, length)
+                .where(DatasetItem.dataset_import_batch_id == batch_id)
+                .order_by(DatasetItem.source_row_no)
+            )
+        ).all()
+        start = 0
+        while start < len(sizes):
+            end, held = start, 0
+            while end < len(sizes) and end - start < max_rows:
+                held += sizes[end][1]
+                if end > start and held > max_length:
+                    break
+                end += 1
+            yield await self._public_page(batch_id, sizes[start][0], sizes[end - 1][0])
+            start = end
+
+    async def _public_page(self, batch_id: uuid.UUID, first: int, last: int) -> list[PublicRow]:
+        rows = await self._db.execute(
+            select(
+                DatasetItem.id,
+                DatasetItem.source_row_no,
+                json_as_text(DatasetItem.public_payload),
+            )
+            .where(
+                DatasetItem.dataset_import_batch_id == batch_id,
+                DatasetItem.source_row_no.between(first, last),
+            )
+            .order_by(DatasetItem.source_row_no)
+        )
+        return [PublicRow(*row) for row in rows]

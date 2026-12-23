@@ -57,7 +57,10 @@ class Endpoint:
         return self.method != "GET"
 
 
-READS = [Endpoint("GET", "task-dataset"), Endpoint("GET", "task-label-preview")]
+READS = [
+    Endpoint("GET", "task-dataset", done=True),
+    Endpoint("GET", "task-label-preview", done=True),
+]
 WRITES = [Endpoint("PUT", "task-dataset"), Endpoint("POST", "task-dataset-impacts")]
 ENDPOINTS = [*READS, *WRITES]
 

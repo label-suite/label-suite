@@ -47,6 +47,7 @@ class TaskSettingsRow:
         reset_setting_keys: The stored keys of the settings an impact confirmation reset.
         agreement_overrides: The stored target thresholds by output type.
         guideline: The current guideline version.
+        dataset_version_id: The dataset version the task is bound to, or ``None``.
     """
 
     id: uuid.UUID
@@ -65,6 +66,7 @@ class TaskSettingsRow:
     reset_setting_keys: tuple[str, ...]
     agreement_overrides: dict[str, float]
     guideline: GuidelineRow
+    dataset_version_id: uuid.UUID | None
 
 
 @dataclass(frozen=True)
@@ -119,6 +121,7 @@ class TaskSettingsRepository:
                     Task.force_guideline,
                     Task.reset_setting_keys,
                     Task.target_agreement_overrides,
+                    Task.dataset_version_id,
                     TaskConfigVersion.id.label("config_version_id"),
                     TaskConfigVersion.config_payload,
                     TaskConfigVersion.content_digest,
@@ -174,6 +177,7 @@ class TaskSettingsRepository:
                 reviewer_assets=tuple(row.reviewer_guideline_assets),
                 content_digest=row.guideline_digest,
             ),
+            dataset_version_id=row.dataset_version_id,
         )
 
     async def update_current(

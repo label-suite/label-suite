@@ -31,6 +31,7 @@ from tests.support.leak_calls import Operation, Target
 
 __all__ = [
     "FILE_NAME",
+    "MAY_SELECT",
     "Scan",
     "Watch",
     "audit_text",
@@ -59,6 +60,21 @@ _FORBIDDEN = re.compile(
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
 )
+
+_PUBLIC_LIST = re.compile(
+    r"CAST\((?:CAST\()?replace\(replace\(CAST\(dataset_import_batch\.classification_manifest"
+    r" AS TEXT\), '\\\\', '\\u005c'\), '\\u', '\\\\u'\)(?: AS JSON\))? -> 'public' AS TEXT\)"
+)
+"""The classification with nothing taken out of it but the ``public`` list, exactly as
+``json_member_as_text`` writes it; another key, or the whole column, does not match."""
+_NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b")
+
+MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
+    "getTaskDataset": (_PUBLIC_LIST, _NAME_AND_SIZE),
+    "getTaskLabelPreview": (_PUBLIC_LIST,),
+}
+"""What single operations may select on top of the others: the columns a project leader may see
+while editing a draft and, only here, the name and size of its files (spec 05-03-S68, #1200)."""
 
 
 def marked_file(rows: int = 5, missing: Sequence[int] = ()) -> SourceFile:
@@ -128,8 +144,15 @@ def sent_statements(engine: Engine) -> Iterator[list[str]]:
         event.remove(engine, "before_cursor_execute", record)
 
 
-def forbidden_statement(statement: str) -> bool:
-    """Whether a request's statement reads protected content, or how many answers are missing."""
+def forbidden_statement(statement: str, operation: str = "") -> bool:
+    """Whether a request's statement reads protected content, or how many answers are missing.
+
+    Args:
+        statement: The statement, in one line.
+        operation: The operation that sent it; its ``MAY_SELECT`` is overlooked.
+    """
+    for allowed in MAY_SELECT.get(operation, ()):
+        statement = allowed.sub("", statement)
     if _FORBIDDEN.search(statement):
         return True
     return "missing_answer_count" in re.sub(r"missing_answer_count > ", "", statement)
@@ -192,14 +215,20 @@ class Scan:
 
     def _note(self, name: str, response: httpx.Response, sent: list[str]) -> None:
         refused = name == "createTaskPublication" and "missing_answer_total" in response.text
+        text = said(response)
+        if name == "getTaskDataset" and response.status_code == 200:
+            # The one answer that tells the file's name; it is taken out and all else checked,
+            # the words that hint at a secret included (spec 05-03-S68).
+            text = text.replace(FILE_NAME, "")
         self.leaks += [
-            f"{name}: {secret}"
-            for secret in found_in(said(response), self.secrets, hints=not refused)
+            f"{name}: {secret}" for secret in found_in(text, self.secrets, hints=not refused)
         ]
         # Creating a task writes the protected half itself, and the refused publication is the
         # one request that may ask which answers are missing (spec 05-03 Q21).
         if name != "createTask" and not refused:
-            self.leaks += [f"{name}: {each[:80]}" for each in sent if forbidden_statement(each)]
+            self.leaks += [
+                f"{name}: {each[:80]}" for each in sent if forbidden_statement(each, name)
+            ]
 
 
 @dataclass

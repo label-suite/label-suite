@@ -37,9 +37,21 @@ from app.modules.dataset.service.source import (
     version_item_count,
     version_item_ids,
 )
+from app.modules.dataset.service.version_preview import (
+    MAX_CONCURRENT_SCANS,
+    PublicRecord,
+    VersionPreview,
+    first_public_record,
+    version_preview,
+)
 from app.modules.dataset.stored_files import StoredFiles
 
 __all__ = [
+    "MAX_CONCURRENT_SCANS",
+    "PublicRecord",
+    "VersionPreview",
+    "first_public_record",
+    "version_preview",
     "AnswerGaps",
     "version_answer_gaps",
     "VersionFacts",

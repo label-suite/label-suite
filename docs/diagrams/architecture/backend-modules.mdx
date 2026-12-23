@@ -136,7 +136,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | # | 呼叫端 → 被呼叫端 | 用途 |
 | ---: | :--- | :--- |
 | 1 | `task` → `account` | 顯示使用者姓名與頭像（`task` 側指向 `users` 的 FK、標記歷程的真實操作者）；03-03 成員管理的搜尋平台成員、成員清單的姓名與 Email、以 Email 判斷邀請是否重複與受邀者是否用受邀的 Email 登入（`account` 的 `search_member_accounts`、`member_accounts`、`member_account_by_email`，見 [§03-03 成員管理](#03-03-成員管理)）；寄「你被分配標記／審核清單」前讀通知開關（[07-04](../../specs/07-shared/04-notification-events.mdx) 事件 5、6） |
-| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊（三條 `ignore_imports`，見 [§dataset](#dataset)）；**規劃中**：03-03 換資料集、編輯時讀可公開的內容、基本資料的欄位檢查（再四條，見 [§03-03 換資料集](#03-03-換資料集規劃中)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
+| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊、編輯時讀可公開的內容（四條 `ignore_imports`，見 [§dataset](#dataset)）；**規劃中**：03-03 換資料集、基本資料的欄位檢查（再三條，見 [§03-03 換資料集](#03-03-換資料集規劃中)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
 | 3 | `dataset` → `task` | 05-01 列出可分析的任務；05-02 驗成員資格、讀試標 IAA 結果、用指派與排除算統計、即時計算標記與審核結果 |
 | 4 | `dataset` → `account` | 05-03 顯示資料集的建立者 |
 | 5 | `dashboard` → `task` | 02-01 的任務角色摘要、任務列欄位、「快速繼續」與「快速審核」、審核覆蓋率與審核單位計數 |
@@ -2613,7 +2613,7 @@ sequenceDiagram
 - **帶資料集**：另有選填的 `payload.dataset`、`datasetFiles` 與 `reviewEvidence`，三者都沒有就是原本的建立，只有一部分回 `400 incomplete_dataset`（`task_dataset_rules.py`）。順序：找重送紀錄後放開連線 → 不必讀檔的檢查 → `DatasetImportService.prepare` 讀檔與檢查 → 存放附件、來源檔、證明文件 → 一個交易寫任務五列、資料集、定版並以「已定版」為條件綁定 → commit → 保留檔案。總筆數與抽樣筆數的檢查以平台數的為準；有資料集的重送摘要以 `DATASET_DIGEST_KEY` 計算，沒有的和以前一字不差。讀檔與隔離的規則見 [§dataset](#dataset)。
 - **請求**：`multipart/form-data`。`payload` 一段 JSON（`TaskCreateFields`，未知欄位拒收），加上兩組附件 `annotatorAttachments`、`reviewerAttachments`（各自依序、可以沒有）。`Idempotency-Key` 標頭是瀏覽器為「同一次建立」產生的 UUID；它不宣告成型別化的 `Header` 參數，由 handler 讀出再轉成 UUID（OpenAPI 以 `openapi_extra` 列為必填標頭），缺少或不是 UUID 回 `422 VALIDATION_FAILED`，所以判定順序是 `401` → `403 PERMISSION_DENIED` → `403 TASK_CREATE_ACCOUNT_MISMATCH` → `422`（`Idempotency-Key`）→ 讀 multipart。`creation_form.py` 的 `task_create_form` 以有界串流讀整個請求，上限是 `TaskCreateRequestLimits`，由依賴 `get_task_create_request_limits` 交給 handler：各段內容的位元組合計不得超過 `TASK_CREATE_REQUEST_MAX_BYTES`（`payload` 上限 `TASK_CREATE_PAYLOAD_MAX_BYTES` 2 MiB 加 20 個附件各 20 MB），所以每一段都在自己上限內的請求一定放得下；multipart 的邊界與段標頭另有 `TASK_CREATE_FRAMING_MAX_BYTES`（1 MiB）的額度，宣告的 `Content-Length` 或讀到的位元組超過「內容上限加額度」也停止。超過就停止讀取並回 `413 TASK_CREATE_REQUEST_TOO_LARGE`。附件交給 Starlette 的暫存檔（超過 1 MB 落到磁碟），讀取時同時算每個檔案的 SHA-256；context 結束時關閉所有暫存檔。只收一段 `payload`（一般欄位，或類型為 `application/json` 的檔案段）與兩組檔案段，全部至多 21 段：段數超過、沒有或多一段 `payload`、`payload` 是其他類型的檔案、附件不是檔案、不認得的段名、不合法的檔名（`validate_upload_filename`）、`payload` 不是 JSON 或不符 `TaskCreateFields`（`model_validate_json`，路徑接在 `payload` 之後），都回 `422`；不認得的段名不回傳（`field` 為空字串），訊息也不回傳送來的內容。
 - **重送**：讀完請求後，service 先以呼叫者與 `Idempotency-Key` 讀 `task_creation_request`，重送不重跑檢查。請求摘要是 `payload` 的正規化 JSON 加上每個附件的組別、序號、檔名、位元組數與 SHA-256 的 SHA-256。找到而且 `expires_at` 還沒到：摘要相同就回原本那一個任務、不寫入也不暫存檔案；摘要不同就丟 `TaskCreateConflictError`，回 `409 TASK_CREATE_CONFLICT`。找到但已過期：在同一個交易裡刪掉那一列，當成新的建立；沒有找到也是新的建立。
-- **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不讀附件內容、不丟例外，問題全部收集後依契約的欄位順序回傳：任務名稱（去空白後不為空、不超過 `TASK_NAME_MAX_LENGTH` 個 code point）、第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `payload.config` 之後）、欄位用途（欄位名不為空、不超過 `COLUMN_NAME_MAX_LENGTH`，用途為輸入的個數等於輸入類型的 `inputFieldCount`）、清單標題是欄位而且用途不是輸出、對話串的每個非空欄位都是欄位、資料集總筆數至少 `DATASET_MIN_RECORDS`、每回合抽樣筆數是 1 到總筆數減 1、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`，最後依組別是每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、各附件的副檔名在 `GUIDELINE_ATTACHMENT_EXTENSIONS` 裡而且不是 0 位元組（否則判格式不支援），不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（`location` 為 `body`、`field` 是從表單段開始以點串接的路徑、規則代碼與固定的英文訊息；附件以組別與序號指出，不回檔名）。
+- **檢查**：新的建立才檢查。`task_create_rules.py` 的 `check_task_create(fields, attachments, rules)` 是純函式，不讀資料庫、不讀附件內容、不丟例外，問題全部收集後依契約的欄位順序回傳：任務名稱（去空白後不為空、不超過 `TASK_NAME_MAX_LENGTH` 個 code point）、第一步的選擇（大分類、輸入類型、輸出類型都在設定裡而且不重複，每個輸出類型屬於已選的大分類，單選的大分類最多一個）、整份設定（呼叫 `validate_task_config`，路徑接在 `payload.config` 之後）、欄位用途（欄位名不為空、不超過 `COLUMN_NAME_MAX_LENGTH`，用途為輸入的個數等於輸入類型的 `inputFieldCount`）、清單標題是輸入或背景的欄位，或沒有用途而名稱是 `id` 的欄位（`check_list_title`，基本資料的儲存用同一個函式）、對話串的每個非空欄位都是欄位、資料集總筆數至少 `DATASET_MIN_RECORDS`、每回合抽樣筆數是 1 到總筆數減 1、兩段說明不超過 `GUIDELINE_TEXT_MAX_LENGTH`，最後依組別是每組附件不超過 `GUIDELINE_ATTACHMENTS_MAX_COUNT` 個、各附件的副檔名在 `GUIDELINE_ATTACHMENT_EXTENSIONS` 裡而且不是 0 位元組（否則判格式不支援），不超過 `GUIDELINE_ATTACHMENT_MAX_BYTES`。有問題時 service 丟 `TaskCreateInvalidError`，回 `400 TASK_CREATE_INVALID`，每個問題一個 `ErrorDetail`（`location` 為 `body`、`field` 是從表單段開始以點串接的路徑、規則代碼與固定的英文訊息；附件以組別與序號指出，不回檔名）。
 - **寫入**：先配置任務、設定版本與指引版本三個 UUID。附件以 `UploadStorage.begin(guideline_scope(task_id))`（`task-guideline` 範圍、任務 ID 的十六進位）開一批，逐檔 `stage`（`GUIDELINE_ATTACHMENT_POLICY` 以檔頭判斷 PDF、PNG、JPEG、WebP，Markdown 要是不含 NUL 的 UTF-8，都只以有界的分段讀取）後 `publish`；內容與副檔名不符的附件全部收集後回 `400 TASK_CREATE_INVALID`（`upload_problem_code` 把超過位元組上限對到 `too_large`、其餘對到 `unsupported_format`），這一批檔案一起回復。上傳儲存的同步 I/O 都經 `anyio.to_thread`。接著在同一個交易依序寫 `task`（flush）、`task_config_version` 第 1 版、`task_guideline_version` 第 1 版（附件參照是 `object_key`、檔名、類型與位元組數，依上傳順序）、`task_membership`（建立者、`project_leader`、`active`）與 `task_creation_request`（`expires_at` 是 `now` 加 24 小時），commit 時才檢查兩個延後複合 FK；commit 成功才 `retain()`。失敗的分類照 `ProfileService._save`：commit 之前的任何失敗、`is_write_conflict` 成立、連線沒有失效的 `IntegrityError`，都 `rollback` 並 `UploadBatch.rollback()`，不留下只有一半的任務或沒人引用的附件；commit 途中連線失效（結果不明）只回復資料庫、保留檔案，因為資料可能已寫入。錯誤原樣往上傳，回 `500 INTERNAL_ERROR`。兩個同一次建立的重送同時到時，後寫入的那一個撞上 `uq_task_creation_request_user_id_idempotency_key`（PostgreSQL 等先到的交易結束；SQLite 在 `busy_timeout` 內等寫入鎖）：回復自己的寫入與檔案，重讀先寫入的那一列，依摘要回原本那一個（`200`）或 `409`。時間取自建構子注入的 `clock`（預設 `utc_now`），一次建立只取一次，五列與 `expires_at` 共用。
 - **設定的存法**：`config_payload` 依[候選資料表字典](./data-table-dictionary.mdx)的形狀：`outputs` 是依序的輸出類型 key 清單，每一種的片段放在 `output_configs`（`allow_bypass` 留在片段裡），另有 `categories`、`input_type`、`item_names`、`field_role_map`、`list_title`、`thread_field_map`、`row_source` 與 `dataset_record_count`；`content_digest` 是正規化 JSON 的 SHA-256。不把 `validate_task_config` 的文件原樣存進去，列表比對輸出類型時才只讀得到 key、讀不到片段裡的文字。
 - **不寫稽核**：建立者與建立時間就在 `task` 上，與刪除草稿任務一樣不寫 `audit_events`。
@@ -2893,7 +2893,7 @@ sequenceDiagram
 
 | 端點 | 授權 | 做什麼 |
 | :--- | :--- | :--- |
-| `GET /tasks/{taskId}/task-settings-detail`（`getTaskSettingsDetail`） | `task.detail.view` | 兩個區塊的檢視與進編輯時的初值：任務名稱、三組選擇、欄位用途、清單標題、對話串對應、整份設定（`input_type`、`item_names`、`outputs[]`，與建立任務送出的形狀相同）、設定檔檔名、建立者目前的姓名、建立與更新時間，以及這一刻的 `revision` |
+| `GET /tasks/{taskId}/task-settings-detail`（`getTaskSettingsDetail`） | `task.detail.view` | 兩個區塊的檢視與進編輯時的初值：任務名稱、三組選擇、欄位用途與它們的順序（`fieldOrder`）、清單標題、對話串對應、整份設定（`input_type`、`item_names`、`outputs[]`，與建立任務送出的形狀相同）、設定檔檔名、建立者目前的姓名、建立與更新時間，以及這一刻的 `revision` |
 | `GET /tasks/{taskId}/task-settings-options`（`getTaskSettingsOptions`） | `task.detail.view` | 與 `getTaskCreationOptions` 同一個回應（大分類、輸入類型、輸出類型的設定宣告、範本與上限），由 `TaskCreationService.options` 組出；只換授權的格，所以「建立新任務」那一格關掉的專案負責人仍能編輯自己任務的設定 |
 | `POST /tasks/{taskId}/task-basic-info-impacts`（`createTaskBasicInfoImpact`） | `task.detail.edit` + 草稿 | 以這次要存的基本資料試算會被重設的值，回每一項的目前值與儲存後的值；不寫入、不 commit |
 | `PUT /tasks/{taskId}/task-basic-info`（`updateTaskBasicInfo`） | `task.detail.edit` + 草稿 | 整個基本資料區塊一次存進去；有值會被重設而請求沒有確認時拒絕 |
@@ -2902,7 +2902,7 @@ sequenceDiagram
 - **只有草稿可寫（授權第 4 步）**：`service/conditions.py` 的 `TaskStatusCondition`（frozen dataclass：放行的狀態集合與拒絕時丟的錯誤）實作 `core.authz.AccessCondition`，`kind` 為 `task_state`，以 `TaskRepository.find_for_archive` 讀任務狀態：讀不到丟 `NotFoundError`，狀態不在放行集合裡丟它帶的錯誤。模組層常數 `TASK_DRAFT_ONLY` 是只放行草稿、拒絕時丟 `TaskNotDraftError`（`409 TASK_NOT_DRAFT`）的實例，三個寫入端點共用；只放行草稿與等待 IAA 確認的 `TASK_GUIDELINE_WRITABLE` 見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)。第 3 步在它之前，所以審核員與「編輯任務設定」那一格被關掉的專案負責人拿到的是 `403 PERMISSION_DENIED`，不會因任務狀態而看到 `409`。條件只擋請求進來時的狀態；寫入那一刻的狀態由條件式 `UPDATE` 再確認一次。
 - **revision 前置條件**：讀取端點回 `revision`，是 `task.updated_at` 轉成的不透明字串（`task_settings_rules.py` 的 `revision_of`、`updated_at_of`）；寫入端點都要帶回它。service 先比對讀到的 `updated_at`，不同就回 `409 TASK_SETTINGS_CONFLICT`，再做內容檢查；寫入時以 `TaskSettingsRepository.update_current` 的一個條件式 `UPDATE`（`status = 'draft'`、未封存、`updated_at` 等於帶回的值、呼叫者仍是有效專案負責人）同時確認狀態與版本。沒有更新到列時再讀一次說明原因：任務不見或沒有生效角色是 `404`，有角色但不是專案負責人是 `403 PERMISSION_DENIED`，不是草稿是 `409 TASK_NOT_DRAFT`，其餘是 `409 TASK_SETTINGS_CONFLICT`。
 - **全有或全無**：一次儲存在一個交易裡做完，回應的設定也在同一個交易、commit 之前讀回，讀回失敗就和其他錯誤一樣整筆 rollback：條件式更新 `task` 的 `name`、`current_config_version_id`、`sampling_value`、`updated_at`，再新增一列 `task_config_version`（`version_no` 為這個任務現有最大值加一）；任何一步失敗都 rollback，交易由 service 擁有（[B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層)）。任務指向當前設定版本是延後複合 FK，所以先更新 `task`、後新增版本列，提交時才檢查。新的 `config_payload` 與存著的整份相同、名稱與抽樣筆數也沒有變時不寫入、不更新 `updated_at`，直接回目前的設定；只改名稱時不新增設定版本，`current_config_version_id` 維持原值。
-- **基本資料的內容**：可改任務名稱、三組選擇（大分類、輸入類型、輸出類型）、欄位用途與對話串對應（`null` 存成「沒有」）。欄位用途只能在已存的欄位之間調整，不能加入新欄位名稱，也不能讓清單標題那一欄變成輸出或不使用（`list_title_column`）；清單標題、資料列來源與宣告的資料集總筆數沿用已存的值。檢查重用 `task_create_rules.py` 拆出的 `check_task_name`、`check_first_step`、`check_columns`（給 `stored_columns` 時多擋已存欄位之外的名稱與清單標題那一欄），路徑從請求的欄位開始，欄位問題的路徑一律是 `fieldRoles`。整份設定由 `compose_config` 依新的三組選擇調整：仍選著的輸出類型保留已存的片段，取消的移除，新加的以 `default_settings` 依請求語言組出預設片段，宣告了實體來源（`entitySource`）的片段依來源類型有沒有被選加上或拿掉那個鍵，輸入類型改了時 `item_names` 依新輸入類型的退回名稱個數重設成空字串（沒有退回名稱時拿掉）；調整後的整份設定再過一次 `validate_task_config`。規則只讀宣告與建立選項，不認得任何輸出類型或大分類的名字。
+- **基本資料的內容**：可改任務名稱、三組選擇（大分類、輸入類型、輸出類型）、欄位用途、清單標題與對話串對應（`null` 存成「沒有」）。欄位用途只能在已存的欄位之間調整，不能加入新欄位名稱；清單標題和用途一起存，規則和建立任務相同；資料列來源、宣告的資料集總筆數與欄位的順序沿用已存的值。檢查重用 `task_create_rules.py` 拆出的 `check_task_name`、`check_first_step`、`check_columns`（給 `stored_columns` 時多擋已存欄位之外的名稱），路徑從請求的欄位開始，欄位問題的路徑是 `fieldRoles`，清單標題的是 `listTitle`。整份設定由 `compose_config` 依新的三組選擇調整：仍選著的輸出類型保留已存的片段，取消的移除，新加的以 `default_settings` 依請求語言組出預設片段，宣告了實體來源（`entitySource`）的片段依來源類型有沒有被選加上或拿掉那個鍵，輸入類型改了時 `item_names` 依新輸入類型的退回名稱個數重設成空字串（沒有退回名稱時拿掉）；調整後的整份設定再過一次 `validate_task_config`。規則只讀宣告與建立選項，不認得任何輸出類型或大分類的名字。
 - **要被重設的值**：`plan_resets` 比較儲存前後，三組選擇有任何一組改變時（只換順序不算），以新選擇的大分類中最高的 `dryRunSampleRatio` 乘宣告的資料集總筆數、四捨五入（0.5 進位），再夾在 1 與總筆數減 1 之間，得到建議的抽樣筆數；和目前的 `sampling_value` 不同才列為一項重設。同一個條件也清空全部目標門檻：仍在任務裡、而且生效門檻真的會變的輸出類型各列一項，其餘不列但一樣清掉。重設清單是以 `setting` 區分的兩種項目：抽樣筆數帶整數，門檻帶輸出類型與小數。試算端點與儲存端點呼叫同一個函式，它回的 `ResetPlan` 帶重設清單，以及儲存後的抽樣筆數、目標門檻與重設標記；沒有改三組選擇的儲存與標記設定的儲存用 `ResetPlan.keeping`，把存著的值原樣寫回；儲存時有重設項而請求的 `acknowledgeResets` 不是 `true`，回 `409 TASK_SETTINGS_RESET_UNCONFIRMED`、不寫入。
 - **標記設定的內容**：整份設定與設定檔檔名。設定的輸入類型與輸出類型集合必須和已存的三組選擇相同，以 `validate_task_config` 依已存的選擇檢查（少了某個輸出類型就不通過）；存入時 `outputs[]` 依已存的輸出類型順序排列。`configFileName` 為 `null` 時沿用已存的檔名，是字串時整串不得含控制字元，只取最後一段路徑（`config_file_name_of`），那一段去空白後不得為空、至多 255 字，寫進設定版本的 `config_file_name` 鍵。
 - **錯誤不回送值**：內容檢查不通過回 `400 TASK_SETTINGS_INVALID`，`errors` 每一項只有路徑、規則代碼與 `service/problems.py` 的固定英文訊息，不帶送來的值、欄位名稱、鍵或檔名：`unknown_key` 的路徑停在裝著那個鍵的物件。body 不合請求模型的 `422` 由 `request_paths.py` 的 `declared_loc`（建立任務的 `multipart_form.py` 也用它）把路徑截在最後一個宣告過的欄位或容器，未宣告的欄位與 `fieldRoles`、`config` 裡的鍵都不出現。
@@ -3556,7 +3556,7 @@ sequenceDiagram
 
 ### 03-03 換資料集（規劃中）
 
-**本節還沒有程式。** 草稿任務的基本資料可以追加、移除、換掉或補上資料集，並在編輯時讀回已匯入資料的可公開部分。四個端點都只給專案負責人、只在草稿，掛在 `task`，因為要先知道任務綁哪一個版本。
+**兩個讀取已有程式；換檔與試算只有路由、授權與 `precheck`，其餘回 `500`。** 草稿任務的基本資料可以追加、移除、換掉或補上資料集，並在編輯時讀回已匯入資料的可公開部分。四個端點都只給專案負責人、只在草稿，掛在 `task`，因為要先知道任務綁哪一個版本。
 
 | 端點 | 授權 | 做什麼 |
 | :--- | :--- | :--- |
@@ -3574,10 +3574,14 @@ sequenceDiagram
 - **不動檔案的儲存**仍是 `updateTaskBasicInfo`：欄位改成可以是綁定版本裡可公開的任何欄位，清單標題一起存，新改成輸入或背景的欄位由平台看全部紀錄有沒有缺值，沒有資料集時拒絕。
 - **不說哪一欄受保護**：已匯入的檔案裡不存在的欄位和受保護的欄位得到同一個答案；新檔案的欄位不同時只說不同，比的是欄位名稱的摘要。
 - **檔名與大小只在 `getTaskDataset`**：只有編輯基本資料時用它；標記預覽有自己的讀取，查詢不選這兩欄。
-- **掃描有自己的名額**：讀取可公開內容的型別與缺值、儲存時檢查缺值與對話串子欄位，同時至多 2 個，不和匯入共用；先放開連線、拿到名額才查詢。
+- **掃描有自己的名額**：讀取可公開內容的型別與缺值、儲存時檢查缺值與對話串子欄位，同時至多 2 個（`app.state.dataset_scan_limiter`，每個行程一個），不和匯入共用；先放開連線、拿到名額才查詢。每一頁在執行緒裡解析。
+- **讀取的授權**：`router/dataset.py` 的 `require_dataset_reading` 依序取兩格，`require_dataset_replacement` 依序取三格，草稿的條件掛在最後一格，所以缺了任何一格的人不會知道任務的狀態。
+- **一次掃描做完**：`version_preview` 逐頁讀全部可公開的內容一次，同時得到型別、缺值、前 3 筆與前 20 筆的形狀；`first_public_record` 只讀一列，不掃，也不選來源檔的檔名與大小。
+- **只取可公開的那一份**：`json_member_as_text` 由資料庫從分類清單切出 `public`。PostgreSQL 直接用 `->` 時，清單裡任何一個名稱含 `U+0000` 或單獨的代理字元都會失敗，錯誤還帶著整份清單，所以先把 `\u` 換成普通文字再取，讀回來由 `read_member_text` 還原。這種名稱的欄位存不進任務，兩個讀取都不列。
+- **和瀏覽器同一套規則**：`column_profiles.py` 的型別、缺值與對話串形狀，和瀏覽器讀檔時算的相同，兩邊跑同一份案例檔的 `profile`。
 - **對話串的子欄位**：對應有改或移除了已匯入的檔案才掃保留的檔案；只追加時把存著的子欄位當成已找到，交給讀新檔案的那一步合起來判斷。
 - **`bulk_write` 只在沒有保留任何檔案時用**：它把復原日誌放在記憶體，只給一句寫一列的敘述用；複製保留的檔案是一句寫整份，所以那時整個交易都不用。
-- **欄位的順序**另存成 `config_payload.field_order[]`，取自第一個有紀錄的檔案的可公開清單，因為 PostgreSQL 的 `jsonb` 不保存鍵的順序。建立任務、換檔與基本資料的儲存都寫；`StoredSettings.field_roles` 依它排，`getTaskSettingsDetail` 以 `fieldOrder` 給畫面。沒有這個鍵的舊版本照物件的順序，不補寫。
+- **欄位的順序**另存成 `config_payload.field_order[]`，取自第一個有紀錄的檔案的可公開清單，因為 PostgreSQL 的 `jsonb` 不保存鍵的順序。建立任務與基本資料的儲存都寫，標記設定的儲存原樣帶過去；不帶資料集建立時照請求的順序；`StoredSettings.field_roles` 依它排，`getTaskSettingsDetail` 以 `fieldOrder` 給畫面。沒有這個鍵的舊版本照物件的順序，不補寫。
 - **不改資料表**：後繼版本、來源檔大小與綁定欄都是既有的。
 
 | 層 | 檔案 | 做什麼 |
@@ -4029,6 +4033,7 @@ sequenceDiagram
 
 - **交易屬於呼叫端**：寫入的函式都收呼叫端的 session，不 commit。建立任務時，任務、資料集、版本、項目、受保護紀錄、定版、稽核與綁定在同一個交易。
 - **先讀完、再開交易**：每個檔案以有上限的緩衝逐筆讀，檢查全部規則、算摘要，並把要寫的列放進不具名的暫存檔；全部通過才存放來源檔、開交易寫入。讀取是固定記憶體，和檔案大小無關。同時最多兩個匯入在讀檔，第三個排隊。
+- **檔名與可公開內容的讀取**經 `task` 的 `getTaskDataset` 與 `getTaskLabelPreview`（[§03-03 換資料集](#03-03-換資料集規劃中)）。
 - **和瀏覽器一樣的讀檔規則**：先當整份 JSON、不行才一行一筆；去掉 BOM；不是物件的紀錄略過而行序照原位置；缺值照規格 03-02 的定義。`file_form.py` 只看第一個有內容的行與它後面有沒有東西，就能判斷是哪一種，不必讀整份。兩邊跑同一份案例檔 `backend/tests/contracts/dataset_reading_cases.json`。
 - **同名的欄位一律拒絕**：紀錄裡的由 `json_object.py` 發現，指到第幾筆；紀錄以外的每一層物件由 `json_names.py` 發現，只指到檔案。名稱的個數沒有上限：同時開著的物件，名稱合計在一筆紀錄的大小（1 MB）以內放在記憶體，超過就移到不具名的暫存檔，讀完再分段比對，所以記憶體不隨檔案變大。單一個名稱就超過 1 MB 時是 `column_name_too_long`。
 - **存的是檔案自己的文字**：`json_object.py` 逐欄切出原文，寫進資料庫時不重新序列化，所以 `1.10`、`1E5`、`\u0000` 與單獨的代理字元都原樣保留；`repository/json_text.py` 的 `JsonText` 讓兩種資料庫直接收這段文字，`json_as_text` 把它原樣讀回。
@@ -4046,14 +4051,17 @@ sequenceDiagram
 | Service | `service/importing.py` | `DatasetImportService`：`check` 檢查不必讀檔的宣告、`prepare` 讀檔與檢查、`store` 存放檔案、`write` 寫入並定版（`write_draft`、`add_files` 只寫） |
 | Service | `service/sealing.py`、`service/drafts.py` | `DatasetSealingService.seal`；`DatasetDraftService` 的 `open_successor`、`add_files`、`protect_column`、`discard` |
 | Service | `service/source.py`、`service/lineage.py` | 給 `task` 用的公開函式：版本已定版的條件 `sealed_version`、總筆數 `version_item_count`、能不能發布 `version_facts`、項目的識別碼 `version_item_ids`、來源資訊 `version_lineage` |
+| Service | `service/version_preview.py` | 編輯草稿時的讀取：`version_preview` 掃一次全部可公開的內容，`first_public_record` 只讀第 1 筆；上限 `MAX_CONCURRENT_SCANS`、`PREVIEW_RECORDS`、`SHAPED_RECORDS` |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
 | Service | `service/orphan_files.py` | `OrphanFileService.sweep`：兩個命名空間依序列出 24 小時沒改過的整批，沒有批次用到就刪；一次最多刪 1,000 批、240 秒，只回批數 |
 | Repository | `repository/imports.py`、`repository/versions.py`、`repository/drafts.py` | 寫入；定版要的事實；後繼版本的複製與草稿的改動；都不碰受保護紀錄 |
+| Repository | `repository/public_contents.py`、`repository/json_text.py` | 唯一選檔名與大小的查詢；有紀錄的檔案各自可公開的欄位；公開內容的分頁讀取（改分類也用它）；JSON 欄的原文進出，與只取一個鍵的 `json_member_as_text` |
 | Repository | `repository/answer_gaps.py` | 唯一選缺答案筆數與行序的查詢 |
 | Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
 | Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
+| 純函式 | `column_profiles.py` | 每一欄的型別、缺值與前 3 筆缺值的位置；一筆紀錄的對話串形狀，沒有任何值 |
 | 純函式 | `reading_rules.py`、`classification.py`、`manifest.py`、`digests.py` | 上限、空白、缺值與切分寫法；分類與審查的檢查、把一筆拆成四份；分類清單的存法；摘要 |
 | 匯入 | `import_plan.py`、`prepared_import.py` | 呼叫端交來的宣告；讀完全部檔案、收集問題、等著寫入的結果 |
 | 檔案 | `row_spool.py`、`stored_files.py` | 不具名暫存檔，讀檔與寫入之間的緩衝；來源檔與證明文件的兩個命名空間 |
@@ -4061,7 +4069,7 @@ sequenceDiagram
 | Models | `models/` | 五張表；受保護的那一個不從套件轉出 |
 | Tasks | `tasks.py` | `sweep_orphan_dataset_files`，`DAILY_JOBS` 的最後一列；log 只有 `datasetFileSweep seen= deleted= failed= complete=` |
 
-`task` 對它的呼叫列在 independence 契約的 `ignore_imports`：`service.task_create`、`service.dataset_lineage`、`service.dataset_sources` → `app.modules.dataset.service`。另有兩條匯入契約：只有 `repository/private_items.py` 能 import 受保護的 model；沒有任何模組能 import `scoring_access`，第一個計分工作登記自己時才把它加進 `allowed_importers`。
+`task` 對它的呼叫列在 independence 契約的 `ignore_imports`：`service.task_create`、`service.dataset_lineage`、`service.dataset_sources`、`service.dataset_reading` → `app.modules.dataset.service`。另有兩條匯入契約：只有 `repository/private_items.py` 能 import 受保護的 model；沒有任何模組能 import `scoring_access`，第一個計分工作登記自己時才把它加進 `allowed_importers`。
 
 ```mermaid
 classDiagram
@@ -5217,6 +5225,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 編輯時的兩個讀取、四個端點的授權與欄位的順序已落地並依實作校正：分層、類別與兩個函式和規劃相同；分類清單的 `public` 經 `json_member_as_text` 取，不直接用 `->`；前 3 筆與前 20 筆由同一次掃描得到，沒有另外的查詢；清單標題三條路共用 `check_list_title`（[§03-03 換資料集](#03-03-換資料集規劃中)、[§dataset](#dataset)） | 規劃的讀取部分；`public_pages` 在 `repository/drafts.py`；清單標題的問題在 `fieldRoles` | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換資料集（規劃，待實作後依程式校正）：`task` 加四個端點，換檔與基本資料在同一個交易裡存；`dataset` 加後繼版本的單一入口、保留檔案的檢查與可公開內容的讀取；`task` → `dataset` 再加四條 `ignore_imports`；不改資料表（[§03-03 換資料集](#03-03-換資料集規劃中)） | 後繼版本沒有入口；基本資料只能改存著的欄位；沒有資料集也能存 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 建立任務的寫入包在 `core/db.py` 新增的 `bulk_write` 裡，資料集的列直接經連線寫入、不經 ORM；開發機上 20 萬筆的寫入由約 21 秒降到約 13 秒 | 每寫一列就寫一次暫存檔 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-23 | Lite 層的資料庫檔改用 WAL，等鎖上限 60 秒，在每條連線建立時設定；大的匯入期間讀取照常有回應（[§資料庫雙層](#資料庫雙層)） | 不開 WAL、等鎖上限 30 秒，匯入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
