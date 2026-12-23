@@ -1877,16 +1877,15 @@
           profile.id, context.runType, recordId, identity, profile.outputTypes) || REVIEW_UNIT_STATUS.PENDING;
         var submittedAt = data.getSampleSubmittedAt(
           profile.id, 'annotator', context.runType, recordId, identity);
-        units.push(Object.assign({
+        var ownPending = window.LabelSuiteOwnAnnotation.isPending(
+          profile.id, context.runType, recordId, identity.reviewerId);
+        /* 自己還沒送出標記的那幾列不帶答案（規格 04-01 第 91 條）：搜尋、篩選與列的標記都拿不到。 */
+        units.push(Object.assign(ownPending ? {} : { mockRow: mockRow, mockRows: mockRows, rowIdx: rowIdx }, {
           recordId: recordId,
           annotator: mockRow.annotator,
           arbiterEntry: status === REVIEW_UNIT_STATUS.DISPUTED &&
             data.isArbiterCandidate(profile.id, context.runType, recordId, identity),
-          ownPending: window.LabelSuiteOwnAnnotation.isPending(
-            profile.id, context.runType, recordId, identity.reviewerId),
-          mockRow: mockRow,
-          mockRows: mockRows,
-          rowIdx: rowIdx,
+          ownPending: ownPending,
           status: status,
           statusLabel: reviewUnitStatusText(status),
           completedAt: submittedAt ? formatActivityAt(submittedAt) : ''
