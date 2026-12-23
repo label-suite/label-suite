@@ -74,6 +74,8 @@ StatusPill                        status-pill.md：新建，放 UI/status-pill.t
 | `frontend/src/features/annotation/history-actions.ts`           | 新建，純函式。動作的名稱與徽章色調，**只有一份**。工作區的「操作紀錄」（#781）與審核員的清單（#776）也讀它                                                                                                                                                                                                                          |
 | `features/task-management/task-new/field-preview/list-title.ts` | 改。對話串的標題預覽補「〈發言者〉：」（03-02-S271），版面不變                                                                                                                                                                                                                                                                      |
 
+**改網址時頁面會重新掛載**（三頁都宣告完整檢視狀態為同一性），搜尋框的焦點、游標與結尾的空白都會不見，任務列表與帳號列表現在就是這樣。怎麼修由 `clarification.md` Q6 決定；不論哪一種，打字停下來之後焦點與游標都要還在框裡。
+
 改用同一份之後，任務列表與帳號列表的行為不變，由它們**原有的測試不改就通過**來證明：
 
 - 任務列表：`task-list/use-task-list-params.test.tsx`（停 300 毫秒才寫網址、只有空白不算、清除後保留每頁筆數、頁次修正時不帶還沒套用的字）、`task-list-toolbar.test.tsx`
