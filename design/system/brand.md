@@ -124,7 +124,7 @@ banner 與 social preview 上的產品副標是「NLP Annotation Portal」（`de
 
 ### 標點與格式
 
-- 中文句末多數不加句號（欄位標籤、toast 標題、按鈕），完整句子才加（例：`task-new.html:627` 的 `s3NoticeText`）；toast 副文字是子句，不加句號（`profile.html:1266`）。
+- 中文句末多數不加句號（欄位標籤、toast 標題、按鈕），完整句子才加（例：`task-new.html:627` 的 `s3NoticeText`）；toast 副文字是子句，不加句號（`profile.html:1267`）。
 - 「？」用全形（「忘記密碼？」「還沒有帳號？」，`login.html:524`、`:526`）。
 - 破折號用全形雙線「——」（`profile.html:1262`）。
 - **日期、時間、數字（維護者裁定 2026-11-18）：**
