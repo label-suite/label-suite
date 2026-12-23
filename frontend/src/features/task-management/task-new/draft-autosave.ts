@@ -6,18 +6,15 @@
  * once per page load and kept, so changes while the page is away are saved
  * too; a reload being put back is not saved over until it is done.
  *
- * The content in memory belongs to the account it was made under. When
- * another account signs in while that content is still on the page (another
- * tab switched accounts; clarification Q6), nothing more is saved: the content
- * stays on screen for the platform to refuse, but it is never saved for the
- * new account (Hard Rule 6). Saving resumes for the signed-in account once
- * the page is blank again.
+ * The content in memory belongs to the account it was made under. Once another
+ * account is signed in it is cleared (dataset-classify design D17), and it is
+ * never saved for the new one (Hard Rule 6).
  */
 import { getCreateAttempt } from "./create/create-attempt-store";
 import { getTaskNewSnapshot } from "./draft-later-steps";
 import { getDraftPersistence } from "./draft-persistence-browser";
 import { isRestoreUnderWay } from "./draft-restore-run";
-import { isTaskNewDirty, subscribeTaskNewDraft } from "./task-new-draft-store";
+import { clearTaskNewDraft, isTaskNewDirty, subscribeTaskNewDraft } from "./task-new-draft-store";
 
 /** The account signed in now. */
 let signedIn: string | null = null;
@@ -34,6 +31,11 @@ function save(): void {
   if (getCreateAttempt().phase === "succeeded") return;
   if (isRestoreUnderWay() || owner === null || owner !== signedIn) return;
   getDraftPersistence().scheduleSave(getTaskNewSnapshot(), owner);
+}
+
+/** Clears the content when it belongs to another account than `accountId` (null: nobody is signed in). */
+export function clearContentOfOthers(accountId: string | null): void {
+  if (owner !== null && owner !== accountId && isTaskNewDirty()) clearTaskNewDraft();
 }
 
 /**

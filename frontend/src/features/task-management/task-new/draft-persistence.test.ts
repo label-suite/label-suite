@@ -12,6 +12,7 @@ import {
   startSplitCheck,
 } from "../dataset-classification/classification-state";
 import { classified, reviewed } from "../dataset-classification/classification.test-helper";
+import { startTaskNewAutosave } from "./draft-autosave";
 import type { CreateAttempt } from "./create/create-attempt-store";
 import {
   SAVE_DELAY_MS,
@@ -71,6 +72,7 @@ const ATTEMPT: CreateAttempt = {
   key: "key-1",
   expectedAccountId: OWNER,
   phase: "submitting",
+  sent: true,
   lastError: "failed",
   lastProblem: null,
   lastRefusal: null,
@@ -688,17 +690,19 @@ describe("purgeTaskNewSavedDrafts", () => {
     expect(await b.persistence.load(OTHER)).not.toBeNull();
   });
 
-  it("leaves the content in memory alone", async () => {
+  it("clears the content in memory of another account, and leaves the current one's alone", async () => {
     const { persistence } = tab("tab-a");
     setDraftPersistence(persistence);
     resetTaskNewDraft();
+    startTaskNewAutosave(OWNER);
     setTaskName("情感分類");
+
+    purgeTaskNewSavedDrafts(OWNER);
+    expect(getTaskNewDraft().taskName).toBe("情感分類");
 
     purgeTaskNewSavedDrafts(OTHER);
     await persistence.flush();
-
-    expect(getTaskNewDraft().taskName).toBe("情感分類");
-    resetTaskNewDraft();
+    expect(getTaskNewDraft().taskName).toBe("");
   });
 
   it("deletes the whole database when nobody is signed in", async () => {

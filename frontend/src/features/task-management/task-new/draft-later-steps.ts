@@ -47,6 +47,12 @@ export function enterLaterStep(step: TaskNewStep): void {
   enterStartup(draft.dataset.profile?.total ?? 0, ratios);
 }
 
+/** True once the content has gone out as a creation: created, or sent and not answered yet. */
+export function isSent(): boolean {
+  const { phase, sent } = getCreateAttempt();
+  return phase === "succeeded" || sent;
+}
+
 /** True when the startup settings differ from their prefill or the guidelines hold anything. */
 export function laterStepsDirty(): boolean {
   return isStartupDirty() || isGuidelinesDirty();

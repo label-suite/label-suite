@@ -1,18 +1,24 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router";
 
 import {
   clearWorkspaceTabs,
   getWorkspaceTabsSnapshot,
+  showToast,
   subscribeWorkspaceTabs,
 } from "@/features/app-shell";
-import { useCachedSessionState } from "@/features/auth";
+import { useCachedSessionState, watchSession } from "@/features/auth";
 import {
   clearTaskNewDraft,
   pruneUnsavedWork,
   purgeTaskNewSavedDrafts,
 } from "@/features/task-management";
 
+import { onAccountChange } from "@/lib/account-change";
+
+import { dropPreviousAccount } from "./account-change";
 import { SessionCheckContext, createSessionCheckMark } from "./session-check";
 
 /**
@@ -45,15 +51,32 @@ import { SessionCheckContext, createSessionCheckMark } from "./session-check";
  * The first account read after a full page load, and every change of account
  * after that, deletes New Task's reload saves of any other account; once
  * nobody is signed in, every save goes (task-new-create design D3; Hard Rule
- * 6). The content in memory is left alone.
+ * 6).
+ *
+ * When another account is found signed in without a sign-out in between, it
+ * drops all of the above at once and says so if something unsent was among it
+ * (dataset-classify design D17). It also has every request ask who is signed
+ * in once the browser has another session than the one asked about.
  */
 export function AppRoot() {
   const mark = useRef(createSessionCheckMark());
   const { pathname } = useLocation();
   const session = useCachedSessionState();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation("appShell");
 
   const accountId =
     session === undefined ? undefined : session.kind === "signedIn" ? session.user.id : null;
+
+  useEffect(() => watchSession(queryClient), [queryClient]);
+
+  useEffect(
+    () =>
+      onAccountChange(() => {
+        if (dropPreviousAccount()) showToast({ variant: "warning", message: t("accountChanged") });
+      }),
+    [t],
+  );
 
   useEffect(() => {
     if (session?.kind === "signedOut") clearWorkspaceTabs();

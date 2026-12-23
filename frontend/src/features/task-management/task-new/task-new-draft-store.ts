@@ -135,6 +135,16 @@ export function isTaskNewDirty(): boolean {
   );
 }
 
+/** True while the page's content is on its way to the platform or has become a task. */
+export function isTaskNewSent(): boolean {
+  return laterSteps.isSent();
+}
+
+/** True when the page holds something that was not sent. */
+export function hasUnsentTaskNew(): boolean {
+  return isTaskNewDirty() && !isTaskNewSent();
+}
+
 /**
  * Empties the content and terminates every Worker still reading, the
  * prefill's too; the startup settings, the guidelines and the create attempt are emptied next.

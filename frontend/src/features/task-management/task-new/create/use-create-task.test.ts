@@ -39,8 +39,9 @@ describe("classifyCreateError", () => {
     new ApiError({ kind: "http", status, code, message: "m", fieldErrors });
 
   it("sorts by code, never by message", () => {
+    // Reached only when the account turned out to be the same after all.
     expect(classifyCreateError(http(403, "TASK_CREATE_ACCOUNT_MISMATCH"), [])).toEqual({
-      kind: "accountMismatch",
+      kind: "failed",
       problem: null,
       errors: [],
     });
@@ -329,7 +330,7 @@ describe("the creation belongs to its account and session", () => {
     await host.user.click(create());
 
     await waitFor(() => {
-      expect(getCreateAttempt().lastError).toBe("accountMismatch");
+      expect(getCreateAttempt().lastError).toBe("failed");
     });
     expect(seen.map(({ expected }) => expected)).toEqual([ACCOUNT, ACCOUNT]);
   });

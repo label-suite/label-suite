@@ -9,12 +9,16 @@
  * shown. Answers are sorted by `code` only, never by `message`. A send belongs
  * to its account and session: once that is over its answer changes nothing.
  */
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { isAccessLoss, isApiError } from "@/api/api-error";
-import { getListTasksQueryKey, useCreateTask } from "@/api/generated/label-suite";
+import {
+  getGetCurrentSessionQueryKey,
+  getListTasksQueryKey,
+  useCreateTask,
+} from "@/api/generated/label-suite";
 import type {
   ErrorDetail,
   TaskCreateFields,
@@ -38,6 +42,7 @@ import {
   beginCreateAttempt,
   failCreateAttempt,
   getCreateAttempt,
+  markCreateSent,
   releaseCreateAttempt,
   succeedCreateAttempt,
   type CreateAttemptHeaders,
@@ -104,7 +109,7 @@ function classifyRefusal(
 }
 
 /**
- * Sorts a failed send (ui-design §資料來源 錯誤對照): the account check, lost
+ * Sorts a failed send (ui-design §資料來源 錯誤對照): lost
  * access (`isAccessLoss`), a conflicting resend, a request that is too large
  * (also when the public entry says so, without an envelope), a config the
  * platform refused (named by its output, `outputTypes` in the order sent),
@@ -122,7 +127,6 @@ export function classifyCreateError(
   });
   if (isApiError(error) && error.status === 413) return plain("tooLarge");
   if (!isApiError(error) || error.kind !== "http") return plain("failed");
-  if (error.code === "TASK_CREATE_ACCOUNT_MISMATCH") return plain("accountMismatch");
   if (isAccessLoss(error)) return plain("permissionDenied");
   if (error.code === "TASK_CREATE_CONFLICT") return plain("conflict");
   if (error.code !== "TASK_CREATE_INVALID") return plain("failed");
@@ -189,11 +193,24 @@ function successNotice(
     : { variant: "warning", message, description: lines.join("\n"), placement: "bottom-end" };
 }
 
+/** Another account is signed in than the one expected, so the platform created nothing. */
+function isAccountMismatch(error: unknown): boolean {
+  return isApiError(error) && error.code === "TASK_CREATE_ACCOUNT_MISMATCH";
+}
+
 /** The request; it is not kept once it is answered, since it holds the files. */
 function useSendCreate() {
   const { mutateAsync, reset } = useCreateTask({
     mutation: { gcTime: 0 },
-    request: { timeoutMs: CREATE_TASK_TIMEOUT_MS },
+    request: {
+      timeoutMs: CREATE_TASK_TIMEOUT_MS,
+      onSent: () => {
+        markCreateSent(true);
+      },
+      onFailed: (error) => {
+        if (isAccountMismatch(error)) markCreateSent(false);
+      },
+    },
   });
   return (data: Parameters<typeof mutateAsync>[0]["data"], headers: CreateAttemptHeaders) =>
     mutateAsync({
@@ -211,6 +228,15 @@ function useSendCreate() {
 function endAttempt(): void {
   if (getCreateAttempt().phase === "succeeded") clearTaskNewDraft();
   else releaseCreateAttempt();
+}
+
+/**
+ * After the platform refused because another account is signed in than the one
+ * expected: asks who it is, and the app clears the page for another one.
+ */
+async function recheckAccount(queryClient: QueryClient, error: unknown): Promise<void> {
+  if (!isAccountMismatch(error)) return;
+  await queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
 }
 
 /** What the create button needs. */
@@ -288,7 +314,8 @@ export function useCreateTaskSubmit(
           );
         });
       },
-      (error: unknown) => {
+      async (error: unknown) => {
+        await recheckAccount(queryClient, error);
         if (!current()) return;
         const { kind, problem, errors } = classifyCreateError(error, draft.outputTypeKeys);
         const refusal = kind === "refused" ? refusalOf(errors, fields, parts, options) : null;
