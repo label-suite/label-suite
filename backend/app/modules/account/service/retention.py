@@ -238,9 +238,9 @@ class AccountRetentionService:
     def purge_refresh_tokens(self) -> RetentionOutcome:
         """Delete the refresh tokens of ended sessions; sessions themselves stay.
 
-        Tokens of a revoked session go at once; those of a session that ended naturally
-        go ``token_grace_after_natural_end`` after its end. Tokens of active sessions are
-        never touched.
+        Tokens of a session ended before its limit go at once; those of a session that
+        reached its limit, noticed or not, go ``token_grace_after_natural_end`` after its
+        natural end. Tokens of active sessions are never touched.
 
         Side effects:
             Deletes ``account_refresh_token`` rows, committing after each batch.

@@ -131,6 +131,11 @@ async def _add_session(
 async def _set_last_seen(db: AsyncSession, session_id: uuid.UUID, ago: timedelta) -> None:
     now = datetime.now(UTC)
     await db.execute(
+        update(AccountRefreshToken)
+        .where(AccountRefreshToken.session_id == session_id)
+        .values(expires_at=now - ago + timedelta(days=7))
+    )
+    await db.execute(
         update(AccountSession)
         .where(AccountSession.id == session_id)
         .values(started_at=now - ago - timedelta(hours=1), last_seen_at=now - ago)
@@ -172,6 +177,73 @@ async def test_tokens_of_a_natural_end_go_only_thirty_days_after_it(
     assert await _tokens(account_db, older) == 0
     refreshed = await browser.refresh()
     assert (refreshed.status_code, refreshed.json()["code"]) == (401, "ACCOUNT_SESSION_EXPIRED")
+
+
+async def test_a_noticed_expiry_is_still_answered_as_expired_after_the_purge(
+    worker: LabelSuiteCelery, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The first tab's renewal ends the session; the purge runs; the second tab renews."""
+    user = await add_user(account_db)
+    first_tab = await _signed_in(client, account_db, user)
+    second_tab = Browser(client)
+    second_tab.cookies = dict(first_tab.cookies)
+    [session_id] = await _session_ids(account_db, user)
+    await _set_last_seen(account_db, session_id, timedelta(days=8))
+    noticed = await first_tab.refresh()
+    assert noticed.json()["code"] == "ACCOUNT_SESSION_EXPIRED"
+
+    outcome = _run(worker, "purge_refresh_tokens")
+
+    assert outcome.removed == 0
+    again = await second_tab.refresh()
+    assert (again.status_code, again.json()["code"]) == (401, "ACCOUNT_SESSION_EXPIRED")
+
+
+async def test_the_tokens_of_a_noticed_expiry_go_thirty_days_after_the_natural_end(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    user = await add_user(account_db)
+    recent = await _add_session(
+        account_db, user, seen_ago=timedelta(days=36), revoked_ago=timedelta(days=1)
+    )
+    older = await _add_session(
+        account_db, user, seen_ago=timedelta(days=38), revoked_ago=timedelta(days=1)
+    )
+
+    _run(worker, "purge_refresh_tokens")
+
+    assert await _tokens(account_db, recent) == 3
+    assert await _tokens(account_db, older) == 0
+
+
+async def test_a_signed_out_session_loses_its_long_expired_tokens_in_any_batch_size(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    """Used tokens that expired before the sign-out go too, even when batches split them."""
+    user = await add_user(account_db)
+    session_id = await _add_session(
+        account_db, user, seen_ago=timedelta(hours=2), revoked_ago=timedelta(hours=1)
+    )
+    now = datetime.now(UTC)
+    for index in range(2):
+        account_db.add(
+            AccountRefreshToken(
+                id=uuid.UUID(int=(1 << 128) - 1 - index),
+                session_id=session_id,
+                token_hash=secrets.token_hex(32),
+                issued_at=now - timedelta(days=20),
+                expires_at=now - timedelta(days=13),
+                consumed_at=now - timedelta(days=19),
+            )
+        )
+    await account_db.commit()
+
+    with worker_session(worker) as db:
+        policy = RetentionPolicy(batch_size=1)
+        outcome = AccountRetentionService(db, policy=policy).purge_refresh_tokens()
+
+    assert await _tokens(account_db, session_id) == 0
+    assert outcome == RetentionOutcome(removed=5, scrubbed=0, batches=5, complete=True)
 
 
 async def test_the_tokens_of_an_active_session_stay_used_or_not(
