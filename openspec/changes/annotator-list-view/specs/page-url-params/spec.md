@@ -38,6 +38,11 @@
 - **WHEN** 成員管理的網址是 `?task_id=T&tab=member-management&offset=20&mm_page=abc&mm_limit=30`
 - **THEN** 網址一次整理成 `?task_id=T&tab=member-management&offset=20`，其他參數原樣保留
 
+#### Scenario: 任務列表的網址帶太長的關鍵字
+
+- **WHEN** 任務列表的網址帶 201 個字的 `keyword`
+- **THEN** 照舊以前 200 個字搜尋，搜尋框也是那 200 個字
+
 #### Scenario: 選字途中不寫進網址
 
 - **WHEN** 分別在任務列表、帳號列表與標記清單以注音輸入，選字框開著超過停頓的時間，之後選定
