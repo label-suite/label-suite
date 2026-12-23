@@ -34,7 +34,8 @@
 | Service    | `service/member_directory.py`（既有）         | 修改 | `annotator_names`：姓名、刪除短碼、同名時的短碼                                                                |
 | `account`  | `service/member_accounts.py`                  | 修改 | `MemberAccount` 多 `code`，見[§標記員怎麼稱呼](#標記員怎麼稱呼)                                                |
 | 純函式     | `review_branch.py`                            | 新增 | 六個分支                                                                                                       |
-| 純函式     | `answer_diff.py`                              | 新增 | 合併鍵、差異項、差異項的文字、答案指紋                                                                         |
+| 純函式     | `answer_diff.py`                              | 新增 | 差異項、差異項的文字、答案指紋                                                                                 |
+| 純函式     | `answer_values.py`（#774）                    | 修改 | 找重複的合併鍵抽成 `merge_keys`                                                                                |
 | 純函式     | `review_entities.py`                          | 新增 | 純關係任務的實體清單與它們的位置                                                                               |
 | 純函式     | `decision_payload.py`                         | 新增 | 決策草稿內容的形狀：組、讀、和現在的答案對                                                                     |
 | Repository | `repository/reviewer_share.py`                | 新增 | 他那一份單位：一頁、位置、第一個能開的、筆數；一筆有幾個；#776 之後用同一個                                    |
@@ -43,7 +44,7 @@
 
 **沿用**：#773 的 `require_acting_permission`、`TaskPublishedCondition`、`AnnotationTaskRepository.find`、`sample_label`；#1279 的 `summarise`、`item_fields`；#778 的 `workspace_outputs`、`version_column_facts`；#774 的五種形狀型別；#1327 的 `review_units`、`unit_state`、`find_unit`、`lock_unit`、`reviewed_by`；既有的 `ReviewRosterRepository`、`read_snapshot`。
 
-**新增前搜過什麼**：`main` 沒有任何審核的讀寫，也沒有比對兩份作答的程式；#774 只在同一份作答裡找重複，合併鍵寫在它的檢查裡，本單把那一小段移到 `answer_diff.py`、讓它改用同一個函式。沒有替未刪除的帳號產生短碼的東西。`app/core/` 不改。`ignore_imports` 不加：帳號經 `member_directory`、資料集經 `item_texts`，都是已經登記的。
+**新增前搜過什麼**：`main` 沒有任何審核的讀寫，也沒有比對兩份作答的程式；#774 只在同一份作答裡找重複，合併鍵寫在它的檢查裡，本單把那一小段在 `answer_values.py` 裡抽成 `merge_keys`，兩邊用同一個。沒有替未刪除的帳號產生短碼的東西。`app/core/` 不改。`ignore_imports` 不加：帳號經 `member_directory`、資料集經 `item_texts`，都是已經登記的。
 
 ```mermaid
 classDiagram
@@ -85,7 +86,6 @@ classDiagram
   }
   class answer_diff {
     <<純函式，新增>>
-    +merge_keys(output Output, form AnswerForm) tuple~MergeKey~
     +compare(annotator Output, reviewer Output, form AnswerForm) OutputDiff
     +mark_text(mark Mark, segments Sequence~str~) str
     +answer_mark(output Output, form AnswerForm) str
@@ -266,6 +266,7 @@ classDiagram
 - 合併鍵照字典 §`answer_payload`：段落或第幾則只要記了就在鍵裡；兩端的實體類型不在
 - `mark_text`：有位置時從原文取，沒有位置時用記下的文字
 - **誰用**：畫面判斷「改過了沒有」（本單）；#1229 的後果提示、「通過但改過答案」與定稿；#781 的爭議項；05-02 的一致性計算只用 `merge_keys`，容差是它自己的
+- **合併鍵放在 `answer_values.py`**，和作答的形狀在一起，找重複用它；`answer_diff.py` 從那裡引用。反過來放會互相 import
 - 案例檔 `backend/tests/contracts/answer_diff_cases.json`：形狀、兩份作答、各段文字、期望的差異項。兩邊各跑全部
 
 ## 純關係任務的實體
@@ -528,11 +529,11 @@ sequenceDiagram
 
 #1327 已照本單的要求改好：草稿不記整份答案的版本、`lock_unit` 用寫入來鎖、草稿的外鍵指向單位。
 
-| 單    | 要知道的事                                                                                 |
-| :---- | :----------------------------------------------------------------------------------------- |
-| #774  | `answer_values.py` 找重複的合併鍵改用本單的 `merge_keys`；由本單改，它不必等               |
-| #776  | 清單的列用 `ReviewerShareRepository`，筆數才會和左欄相同；`annotatorId` 是任務成員的識別碼 |
-| #1229 | 給審核員看自己先前送出的內容（S332）；已定稿的單位走過哪一條路                             |
+| 單    | 要知道的事                                                                                                 |
+| :---- | :--------------------------------------------------------------------------------------------------------- |
+| #774  | 找重複的那一段在它自己的 `answer_values.py` 裡抽成 `merge_keys`，`answer_diff.py` 引用；由本單改，它不必等 |
+| #776  | 清單的列用 `ReviewerShareRepository`，筆數才會和左欄相同；`annotatorId` 是任務成員的識別碼                 |
+| #1229 | 給審核員看自己先前送出的內容（S332）；已定稿的單位走過哪一條路                                             |
 
 ## 待決
 
