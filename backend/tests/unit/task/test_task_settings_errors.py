@@ -1,4 +1,4 @@
-"""Unit tests for the task-settings and publication errors (api-contract §錯誤碼與訊息; D8).
+"""Unit tests for the settings, publication and lifecycle errors (api-contract §錯誤碼與訊息; D8).
 
 Each error maps to its code, HTTP status and message key, and both languages' messages are
 exactly the contract's. ``TASK_NOT_DRAFT`` keeps its code and status, and now says the task
@@ -11,6 +11,8 @@ from app.core.errors import AppError
 from app.core.i18n import MessageCatalog
 from app.core.schemas import ErrorDetail
 from app.modules.task.errors import (
+    TaskClosureInvalidError,
+    TaskLifecycleStateChangedError,
     TaskNotDraftError,
     TaskPublicationConflictError,
     TaskPublicationInvalidError,
@@ -94,6 +96,25 @@ PUBLICATION_CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
     ),
 ]
 
+LIFECYCLE_CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
+    (
+        TaskClosureInvalidError,
+        400,
+        "TASK_CLOSURE_INVALID",
+        "task.closure_invalid",
+        "檢查沒有通過，任務沒有變動。",
+        "Some checks didn't pass, so the task wasn't changed.",
+    ),
+    (
+        TaskLifecycleStateChangedError,
+        409,
+        "TASK_LIFECYCLE_STATE_CHANGED",
+        "task.lifecycle_state_changed",
+        "這個任務剛剛有變動，這次沒有執行。請重新載入後再試一次。",
+        "This task just changed, so nothing was done. Reload and try again.",
+    ),
+]
+
 NOTE_CODES = ("note_required", "note_not_allowed", "too_long", "invalid_characters")
 CONDITION_CODES = (
     "annotators_short",
@@ -107,7 +128,8 @@ CONDITION_CODES = (
 
 
 @pytest.mark.parametrize(
-    ("error", "status", "code", "key", "zh_tw", "en"), [*CASES, *PUBLICATION_CASES]
+    ("error", "status", "code", "key", "zh_tw", "en"),
+    [*CASES, *PUBLICATION_CASES, *LIFECYCLE_CASES],
 )
 def test_each_error_has_the_contract_code_status_and_messages(
     error: type[AppError], status: int, code: str, key: str, zh_tw: str, en: str
@@ -144,3 +166,34 @@ def test_a_publication_problem_names_its_field_and_code_with_a_fixed_message() -
     assert len(set(messages)) == len(messages)
     assert not any(character.isdigit() for message in messages for character in message)
     assert TaskPublicationInvalidError(errors=details).errors == tuple(details)
+
+
+def test_a_closure_problem_has_the_contract_message() -> None:
+    problems = [
+        CreateProblem(("reason",), "too_long"),
+        CreateProblem(("reason",), "invalid_characters"),
+        CreateProblem(("reason",), "reason_not_allowed"),
+        CreateProblem((), "work_not_submitted"),
+        CreateProblem((), "reviews_not_final"),
+        CreateProblem((), "disputes_open"),
+        CreateProblem((), "exceptions_open"),
+        CreateProblem((), "quality_not_ready"),
+    ]
+
+    details = problem_details(problems)
+
+    assert [(item.location, item.field, item.code, item.message) for item in details] == [
+        ("body", "reason", "too_long", "Is longer than allowed"),
+        ("body", "reason", "invalid_characters", "Contains control characters"),
+        ("body", "reason", "reason_not_allowed", "Completing a task does not take a reason"),
+        ("body", "", "work_not_submitted", "Some annotation work is not submitted yet"),
+        ("body", "", "reviews_not_final", "Some reviews are not final yet"),
+        ("body", "", "disputes_open", "Some disputes are not settled yet"),
+        ("body", "", "exceptions_open", "Some exceptions are not handled yet"),
+        (
+            "body",
+            "",
+            "quality_not_ready",
+            "The agreement of the latest round is not computed yet",
+        ),
+    ]

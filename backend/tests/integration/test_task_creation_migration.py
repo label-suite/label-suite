@@ -58,6 +58,7 @@ def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_under_the_membe
     None
 ):
     chain = {
+        "a7d3e5f1b208": "a7c3e5190b42",
         "a7c3e5190b42": "e2c94b7d10a6",
         "e2c94b7d10a6": TARGET_AGREEMENT_REVISION,
         TARGET_AGREEMENT_REVISION: TRIAL_IAA_REVISION,

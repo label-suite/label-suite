@@ -6,6 +6,10 @@ here, not from the submodules.
 """
 
 from app.modules.task.service.archiving import TaskArchiveService, get_task_archive_service
+from app.modules.task.service.closing_actions import (
+    ClosingActionRunner,
+    get_closing_action_runner,
+)
 from app.modules.task.service.conditions import (
     TASK_DRAFT_ONLY,
     TASK_GUIDELINE_WRITABLE,
@@ -36,6 +40,10 @@ from app.modules.task.service.guideline_update import (
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
+from app.modules.task.service.lifecycle import (
+    TaskLifecycleService,
+    get_task_lifecycle_service,
+)
 from app.modules.task.service.listing import TaskListService, get_task_list_service
 from app.modules.task.service.member_invitations import (
     TaskMemberInvitationService,
@@ -57,6 +65,12 @@ from app.modules.task.service.publication import (
 from app.modules.task.service.role_summary import (
     TaskRoleSummaryService,
     get_task_role_summary_service,
+)
+from app.modules.task.service.round_completion import RunStateError
+from app.modules.task.service.run_progress_reader import (
+    REVIEW_PROGRESS,
+    ReviewProgressReader,
+    RunProgressReader,
 )
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
 from app.modules.task.service.section_update import (
@@ -84,9 +98,11 @@ __all__ = [
     "TaskDatasetUpdateService",
     "get_task_dataset_update_service",
     "MAX_TASK_IDS",
+    "REVIEW_PROGRESS",
     "TASK_DRAFT_ONLY",
     "TASK_GUIDELINE_WRITABLE",
     "TASK_LEADER_ONLY",
+    "ClosingActionRunner",
     "GuidelineAttachmentFile",
     "IaaComputationService",
     "IaaDispatchStatus",
@@ -96,6 +112,9 @@ __all__ = [
     "IaaScheduleService",
     "KeywordMatch",
     "PublicationOutcome",
+    "ReviewProgressReader",
+    "RunProgressReader",
+    "RunStateError",
     "TaskArchiveService",
     "TaskCreateOutcome",
     "TaskCreateService",
@@ -103,6 +122,7 @@ __all__ = [
     "TaskDetailService",
     "TaskGuidelineUpdateService",
     "TaskLeaderCondition",
+    "TaskLifecycleService",
     "TaskListService",
     "TaskMemberInvitationService",
     "TaskMemberService",
@@ -120,6 +140,7 @@ __all__ = [
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
+    "get_closing_action_runner",
     "get_task_archive_service",
     "get_task_create_service",
     "get_task_creation_service",
@@ -129,6 +150,7 @@ __all__ = [
     "get_task_publication_service",
     "get_task_role_summary_service",
     "get_task_section_update_service",
+    "get_task_lifecycle_service",
     "get_task_list_service",
     "get_task_member_invitation_service",
     "get_task_member_service",

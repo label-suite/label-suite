@@ -39,7 +39,7 @@
 
 ### Requirement: 發布的請求與成功的回應
 
-請求 SHALL 帶標頭 `Idempotency-Key`（UUID）與 body 的 `kind`（`dry_run` 或 `official_run`）、`latestRoundNo`、`revisionNotes`；形狀不對或多帶欄位回 `422 VALIDATION_FAILED`，超過 2 MiB 回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`。成功 SHALL 回 `201`、`Location` 指向這個任務的概覽、`Cache-Control: private, no-store`，`data` 恰有 `kind`、`cycleNo`、`roundNo`、`itemCount`、`annotatorsPerItem`、`publishedAt`。
+請求 SHALL 帶標頭 `Idempotency-Key`（UUID）與 body 的 `kind`（`dry_run` 或 `official_run`）、`cycleNo`、`latestRoundNo`、`revisionNotes`；一輪的第一次發布 `cycleNo` 是 `null`，其餘是目前這一輪的編號；形狀不對或多帶欄位回 `422 VALIDATION_FAILED`，超過 2 MiB 回 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`。成功 SHALL 回 `201`、`Location` 指向這個任務的概覽、`Cache-Control: private, no-store`，`data` 恰有 `kind`、`cycleNo`、`roundNo`、`itemCount`、`annotatorsPerItem`、`publishedAt`。
 
 來源：規格 03-03 §試標回合與修訂紀錄 第 3、6 條；api-agent-rules A1、A6。
 
@@ -51,8 +51,8 @@
 
 #### Scenario: 請求的形狀不對
 
-- **WHEN** 專案負責人分別不帶 `Idempotency-Key`、帶不是 UUID 的值、送 `kind: "pilot"`、少送 `latestRoundNo`、多送一個 `extra`、送超過 2 MiB 的內容
-- **THEN** 前五次是 `422 VALIDATION_FAILED`，最後一次是 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`，都沒有寫入
+- **WHEN** 專案負責人分別不帶 `Idempotency-Key`、帶不是 UUID 的值、送 `kind: "pilot"`、少送 `latestRoundNo`、少送 `cycleNo`、多送一個 `extra`、送超過 2 MiB 的內容
+- **THEN** 前六次是 `422 VALIDATION_FAILED`，最後一次是 `413 TASK_SETTINGS_REQUEST_TOO_LARGE`，都沒有寫入
 
 ### Requirement: 標記清單只在發布時建立
 
@@ -293,7 +293,7 @@
 
 ### Requirement: 任務已經變動時不發布
 
-任務的狀態不允許這種發布，或 `latestRoundNo` 不等於這一輪的最新回合時，SHALL 回 `409 TASK_PUBLICATION_STATE_CHANGED`，MUST NOT 寫入。發布、成員異動與設定儲存同時發生時 SHALL 依序生效，後到的看到先完成的結果。
+任務的狀態不允許這種發布，`cycleNo` 不是目前這一輪，或 `latestRoundNo` 不是這一輪的最新回合時，SHALL 回 `409 TASK_PUBLICATION_STATE_CHANGED`，MUST NOT 寫入。發布、成員異動與設定儲存同時發生時 SHALL 依序生效，後到的看到先完成的結果。
 
 來源：規格 03-03 §試標回合與修訂紀錄 第 7、24、25、40 條、§任務的五個狀態與轉換。
 
@@ -304,7 +304,7 @@
 
 #### Scenario: 畫面上的回合已經過時
 
-- **WHEN** 任務的最新回合是 R2、在等待 IAA 確認，專案負責人的畫面還停在 R1，以 `latestRoundNo: 1` 發布
+- **WHEN** 任務的最新回合是 R2、在等待 IAA 確認，專案負責人的畫面還停在 R1，以同一輪的 `cycleNo` 與 `latestRoundNo: 1` 發布
 - **THEN** 回 `409 TASK_PUBLICATION_STATE_CHANGED`，沒有新的回合
 
 #### Scenario: 狀態不允許發布
@@ -322,6 +322,16 @@
 - **WHEN** 把抽樣筆數從 20 改成 30 的儲存和發布同時送出，分別讓儲存先完成與發布先完成
 - **THEN** 儲存先完成時 R1 是 30 筆；發布先完成時 R1 是 20 筆，那次儲存回 `409 TASK_NOT_DRAFT`
 
+#### Scenario: 停在前一輪的畫面不能發布
+
+- **WHEN** 專案負責人的畫面停在第 1 輪的 R1，任務已經退回草稿、又做完第 2 輪的 R1，他以 `cycleNo: 1`、`latestRoundNo: 1` 與修訂紀錄發布下一個試標回合
+- **THEN** 回 `409 TASK_PUBLICATION_STATE_CHANGED`，第 2 輪沒有 R2；畫面更新後通知「任務剛剛有變動，這次沒有發布。畫面已更新，請確認後再試一次。」
+
+#### Scenario: 退回過的草稿發布第一個回合
+
+- **WHEN** 任務退回草稿後，分別以 `cycleNo: null` 與 `cycleNo: 1` 發布第一個試標回合，`latestRoundNo` 都是 `null`
+- **THEN** 前者是 `201`、`cycleNo` 為 2；後者是 `409`，沒有寫入
+
 ### Requirement: 發布全部成立或全部不成立
 
 一次發布的清單、指派、回合、狀態轉換與紀錄 SHALL 全部成立或全部不成立。中途失敗後，以同一個 `Idempotency-Key` 再送 SHALL 能正常發布。
@@ -336,7 +346,7 @@
 
 ### Requirement: 重送得到原本的結果
 
-以同一個 `Idempotency-Key` 與相同內容重送已成功的發布，SHALL 回 `200` 與原本的 `data`，MUST NOT 重新抽樣、多建指派或多寫紀錄；任務之後又往前走也一樣，沒有期限。同一個鍵帶不同內容 SHALL 回 `409 TASK_PUBLICATION_CONFLICT`。
+以同一個 `Idempotency-Key` 與相同內容重送已成功的發布，SHALL 回 `200` 與原本的 `data`，MUST NOT 重新抽樣、多建指派或多寫紀錄；任務之後又往前走也一樣，沒有期限。`cycleNo` 是內容的一部分。同一個鍵帶不同內容 SHALL 回 `409 TASK_PUBLICATION_CONFLICT`。
 
 來源：規格 03-03 §試標回合與修訂紀錄 第 39、40 條；Scenario 03-03-S223。
 
@@ -347,8 +357,8 @@
 
 #### Scenario: 同一個鍵帶不同內容
 
-- **WHEN** 發布 R2 成功後，以同一個鍵送出另一段前一輪發現摘要
-- **THEN** 回 `409 TASK_PUBLICATION_CONFLICT`，保存的修訂紀錄沒有改變
+- **WHEN** 發布 R2 成功後，以同一個鍵送出另一段前一輪發現摘要，另一次只換 `cycleNo`
+- **THEN** 兩次都是 `409 TASK_PUBLICATION_CONFLICT`，保存的修訂紀錄沒有改變
 
 #### Scenario: 同一個請求同時送達兩次
 
@@ -475,7 +485,7 @@
 
 ### Requirement: 發布被擋下時說明原因並更新畫面
 
-發布被拒絕時 SHALL 重新讀取任務與概覽，並以通知說明；兩份 SHALL 都讀到才一起顯示，其中一份讀不到時 MUST NOT 說畫面已更新，概覽 SHALL 顯示載入失敗與「重試」；發布成功之後的重讀也一樣；MUST NOT 顯示後端的訊息。條件沒過時 SHALL 列出全部認得的原因，資料池與人數之間以「；」連接。沒有得到明確結果時，內容沒改就再按 SHALL 用同一個 `Idempotency-Key`；其餘情況換新的。
+發布被拒絕時 SHALL 重新讀取任務與概覽，並以通知說明；兩份 SHALL 都讀到才一起顯示，其中一份讀不到時 MUST NOT 說畫面已更新，概覽 SHALL 顯示載入失敗與「重試」；發布成功之後的重讀也一樣；MUST NOT 顯示後端的訊息。條件沒過時 SHALL 列出全部認得的原因，資料池與人數之間以「；」連接。沒有得到明確結果時，內容沒改就再按 SHALL 用同一個 `Idempotency-Key`；其餘情況換新的。發布得到 `403 PERMISSION_DENIED` 時 SHALL 重讀任務：還讀得到的人留在頁面、看到唯讀的畫面，讀不到時才整頁換成無權限或找不到任務的畫面；`404` SHALL 一律整頁換掉。
 
 來源：規格 03-03 §試標回合與修訂紀錄 第 23、32、37 條；#1146 Ready gate G4、#1146 裁定。
 
@@ -507,8 +517,13 @@
 
 #### Scenario: 發布時失去權限
 
-- **WHEN** 發布得到 `403 PERMISSION_DENIED`，另一次得到 `404`
-- **THEN** 對話框關閉，整頁分別換成無權限與找不到任務的畫面
+- **WHEN** 發布得到 `403 PERMISSION_DENIED`，重讀任務之後這個人還讀得到它（例如仍是審核員）
+- **THEN** 對話框關閉，使用者留在任務詳情，看到唯讀的畫面，不換成無權限的畫面
+
+#### Scenario: 發布時失去權限且已讀不到任務
+
+- **WHEN** 發布得到 `403 PERMISSION_DENIED`，重讀任務之後這個人讀不到它；另一次發布得到 `404`
+- **THEN** 對話框關閉，整頁分別換成無權限與找不到任務的畫面；`404` 一律整頁換掉
 
 ### Requirement: 缺答案的位置只告訴按下發布的專案負責人
 

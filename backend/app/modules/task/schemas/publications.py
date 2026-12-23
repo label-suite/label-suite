@@ -36,13 +36,17 @@ class TaskPublicationCreate(RequestModel):
 
     Attributes:
         kind: Publish the next dry-run round, or start the official run.
-        latest_round_no: The task's latest round as the caller last read it, or ``None``
-            for a draft.
+        cycle_no: The task's current cycle as the caller last read it, or ``None`` for a
+            draft, even one that had cycles before. Every cycle starts from round 1, so
+            the round alone would not tell a stale page.
+        latest_round_no: The latest round of that cycle as the caller last read it, or
+            ``None`` for a draft.
         revision_notes: The notes a second or later round needs; ``None`` for the first
             round and the official run.
     """
 
     kind: RunType
+    cycle_no: StrictInt | None
     latest_round_no: StrictInt | None
     revision_notes: TaskRevisionNotes | None
 

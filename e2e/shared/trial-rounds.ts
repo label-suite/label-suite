@@ -1,10 +1,10 @@
 /**
  * Tasks with trial rounds (trial-rounds design D9). A round is always really
- * published, through the API with the project leader's session, from a dataset
- * the create request itself carried. Only what nothing can do yet
- * is written into the database by shared/task_db.py: ending a round with its IAA
- * status and going back to draft (both until #1147), and a pool the settings API
- * would refuse to leave empty. The revision notes are made up on purpose and hold no
+ * published and sent back to draft, through the API with the project leader's
+ * session, from a dataset the create request itself carried. Only what nothing
+ * can do yet is written into the database by shared/task_db.py: submitting and
+ * excluding work, ending a round with its IAA status (until #781), and a pool the
+ * settings API would refuse to leave empty. The revision notes are made up on purpose and hold no
  * ground-truth answer (Hard Rule 6). The overview's type is the generated
  * contract's, imported as a type only, so nothing of the frontend is loaded.
  */
@@ -28,7 +28,7 @@ import {
 } from "./task-settings.ts";
 import { runHelper, type TestTask } from "./tasks.ts";
 
-/** How far a finished round's IAA is; the value of `computed` is a fixed made-up one. */
+/** How far a finished round's IAA is; the values of `computed` are made up. */
 export type RoundIaa = "pending" | "failed" | "computed" | "uncomputable";
 
 /** Who a task gets, besides its project leader. */
@@ -148,13 +148,14 @@ async function publish(
   kind: "dry_run" | "official_run",
   findings = NOTES.priorRoundFindings,
 ): Promise<void> {
-  const { currentRoundNo } = await readOverview(page, taskId);
+  const { currentCycleNo, currentRoundNo } = await readOverview(page, taskId);
   await write(
     page,
     "POST",
     `/api/v1/tasks/${taskId}/task-publications`,
     {
       kind,
+      cycleNo: currentCycleNo,
       latestRoundNo: currentRoundNo,
       revisionNotes:
         kind === "dry_run" && currentRoundNo !== null
@@ -178,15 +179,49 @@ export async function startOfficialRun(page: Page, taskId: string): Promise<void
 
 /**
  * Ends the running round; the task then waits for the IAA confirmation. On a
- * round that already ended it only changes the IAA status.
+ * round that already ended it only changes the IAA status. With numbers by
+ * output type key instead of a status, the round is computed with those, and an
+ * output type left out has no value; `"computed"` gives every one the same number.
  */
-export function finishRound(taskId: string, iaa: RoundIaa = "uncomputable"): void {
-  runHelper(["finish-round", "--task", taskId, "--iaa", iaa]);
+export function finishRound(
+  taskId: string,
+  iaa: RoundIaa | Readonly<Record<string, number>> = "uncomputable",
+): void {
+  const status = typeof iaa === "string" ? iaa : "computed";
+  const values = typeof iaa === "string" ? [] : Object.entries(iaa);
+  runHelper([
+    "finish-round",
+    "--task",
+    taskId,
+    "--iaa",
+    status,
+    ...values.flatMap(([key, value]) => ["--value", `${key}=${String(value)}`]),
+  ]);
 }
 
-/** Closes the current cycle; the task is a draft again and keeps its rounds. */
-export function closeCycle(taskId: string): void {
-  runHelper(["close-cycle", "--task", taskId]);
+/** Submits the first `count` slots nobody submitted yet of the run the task is on now. */
+export function submitWork(taskId: string, count: number): void {
+  runHelper(["submit-work", "--task", taskId, "--count", String(count)]);
+}
+
+/** Excludes every slot nobody submitted of the run the task is on now. */
+export function excludeWork(taskId: string): void {
+  runHelper(["exclude-work", "--task", taskId]);
+}
+
+/**
+ * Sends the task back to draft through the API, for `reason` or for none; it has
+ * to wait for the IAA confirmation. Its rounds are kept.
+ */
+export async function closeCycle(page: Page, taskId: string, reason = ""): Promise<void> {
+  const { currentCycleNo, currentRoundNo } = await readOverview(page, taskId);
+  await write(
+    page,
+    "POST",
+    `/api/v1/tasks/${taskId}/task-cycle-closures`,
+    { kind: "returned_to_draft", cycleNo: currentCycleNo, roundNo: currentRoundNo, reason },
+    201,
+  );
 }
 
 /**

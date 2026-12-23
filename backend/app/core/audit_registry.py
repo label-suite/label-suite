@@ -225,7 +225,15 @@ _TASK_STATUS = AuditFieldSpec(
 _STATUS_REASON = AuditFieldSpec(
     "reason_code",
     pii=False,
-    allowed_values=frozenset({"dry_run_published", "official_run_published"}),
+    allowed_values=frozenset(
+        {
+            "dry_run_published",
+            "official_run_published",
+            "trial_round_completed",
+            "returned_to_draft",
+            "official_run_completed",
+        }
+    ),
 )
 """What moved the task; a fixed code, never the caller's own text."""
 

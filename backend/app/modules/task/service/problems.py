@@ -5,9 +5,10 @@ fixed English message of each code live here once. The path is joined with dots 
 first step; no submitted value, column, key or file name is ever part of an item.
 
 The settings sections and the member requests add their own rule codes
-(``SECTION_PROBLEM_MESSAGES``), and so does publishing (``PUBLICATION_PROBLEM_MESSAGES``),
-whose conditions have an empty path and never say how many are missing; only the missing
-answers of a test set have their number and rows in the path. ``required`` and
+(``SECTION_PROBLEM_MESSAGES``), and so do publishing (``PUBLICATION_PROBLEM_MESSAGES``) and
+closing a cycle (``CLOSURE_PROBLEM_MESSAGES``), whose conditions have an empty path and never
+say how many are missing; only the missing answers of a test set have their number and rows in
+the path. ``required`` and
 ``below_minimum`` are also codes of a task configuration's own checks, so a problem inside a
 configuration keeps the messages it had before: those two read as ``CONFIG_MESSAGE`` there.
 """
@@ -19,6 +20,7 @@ from app.modules.task.schemas import DATASET_FILES
 from app.modules.task.task_create_rules import CreateProblem
 
 __all__ = [
+    "CLOSURE_PROBLEM_MESSAGES",
     "CONFIG_MESSAGE",
     "DATASET_PROBLEM_MESSAGES",
     "PROBLEM_MESSAGES",
@@ -113,6 +115,16 @@ PUBLICATION_PROBLEM_MESSAGES: dict[str, str] = {
 }
 """The fixed English message of each rule code only publishing reports."""
 
+CLOSURE_PROBLEM_MESSAGES: dict[str, str] = {
+    "reason_not_allowed": "Completing a task does not take a reason",
+    "work_not_submitted": "Some annotation work is not submitted yet",
+    "reviews_not_final": "Some reviews are not final yet",
+    "disputes_open": "Some disputes are not settled yet",
+    "exceptions_open": "Some exceptions are not handled yet",
+    "quality_not_ready": "The agreement of the latest round is not computed yet",
+}
+"""The fixed English message of each rule code only closing a cycle reports."""
+
 CONFIG_MESSAGE = "The task configuration does not pass the checks"
 """The message of a configuration problem whose code has no message of its own."""
 
@@ -147,6 +159,7 @@ def _message(problem: CreateProblem) -> str:
     own = {
         **SECTION_PROBLEM_MESSAGES,
         **PUBLICATION_PROBLEM_MESSAGES,
+        **CLOSURE_PROBLEM_MESSAGES,
         **DATASET_PROBLEM_MESSAGES,
     }
     return own.get(problem.code, CONFIG_MESSAGE)

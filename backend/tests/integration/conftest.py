@@ -49,6 +49,7 @@ from app.modules.task.models import (
     Submission,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
     TaskGuidelineVersion,
@@ -76,6 +77,7 @@ ACCOUNT_MODELS = (
 )
 TASK_MODELS = (
     TaskTrialIaaResult,
+    TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,
     Submission,

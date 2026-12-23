@@ -4,15 +4,15 @@
  * location change, then applies the result: the new state, a replace
  * navigation when one is needed, and the notice to show.
  */
-import { pathOf } from "./identity";
-import { findSameTab, openOrSwitch, type Arrival, type OpenOutcome } from "./open-tab";
+import { isSameParamsTab, pathOf } from "./identity";
+import { arriveAt, findSameTab, openOrSwitch, type Arrival, type OpenOutcome } from "./open-tab";
 import {
   displayFor,
   findTab,
-  taskIdFor,
   withActive,
   withFresh,
   type ModelContext,
+  type WorkspaceTab,
   type WorkspaceTabsState,
 } from "./tab-model";
 
@@ -82,7 +82,37 @@ function fromOpen(outcome: OpenOutcome, silentSwitch: boolean): ReconcileResult 
   };
 }
 
-/** Row 3: the active tab's path with another query. */
+/**
+ * Whether the location is still the active tab's page: the same identity when
+ * it is told apart by named params, whose task may be in the query, and the
+ * same path otherwise (workspace-tab-content design D4).
+ */
+function staysOnPage(active: WorkspaceTab, arrival: Arrival): boolean {
+  return typeof arrival.declaration.identity === "string"
+    ? pathOf(arrival.url) === pathOf(active.url)
+    : isSameParamsTab(active, arrival.declaration, arrival.url);
+}
+
+/**
+ * Row 1: the open rule. A whole page load that lands on an open page told
+ * apart by named params counts as just opened, so the page can leave when it
+ * cannot be entered (workspace-tab-content design D5); a judgement made only
+ * because no tab is active does not.
+ */
+function firstJudgement(input: ReconcileInput, context: ModelContext): ReconcileResult {
+  const { arrival } = input;
+  const outcome = openOrSwitch(input.state, arrival, context, {
+    singleTab: input.singleTab === true,
+  });
+  const result = fromOpen(outcome, true);
+  const arrived =
+    input.firstInMount &&
+    outcome.type === "switched" &&
+    typeof arrival.declaration.identity !== "string";
+  return arrived ? { ...result, state: withFresh(result.state, outcome.tabId) } : result;
+}
+
+/** Row 3: the active tab's page with other content. */
 function withinActivePath(
   input: ReconcileInput,
   activeId: string,
@@ -99,10 +129,7 @@ function withinActivePath(
       notice: "switchedToExisting",
     };
   }
-  const taskId = taskIdFor(arrival.declaration, arrival.params, arrival.url);
-  const tabs = state.tabs.map((each) =>
-    each.id === activeId ? { ...each, url: arrival.url, display, taskId } : each,
-  );
+  const tabs = state.tabs.map((each) => (each.id === activeId ? arriveAt(each, arrival) : each));
   return { action: "update", state: { ...state, tabs }, navigateTo: null, notice: null };
 }
 
@@ -110,9 +137,9 @@ function withinActivePath(
  * Decides one location change (design D3, rows in order):
  * 1. the first judgement of this mount, or no active tab: the open rule;
  * 2. the tab layer's own navigation: mark that tab active;
- * 3. the active tab's path with another query, unless a sidebar link was
+ * 3. the active tab's page with another query, unless a sidebar link was
  *    followed: update it, or switch on a clash;
- * 4. a POP to another path: go back to the active tab;
+ * 4. a POP to another page: go back to the active tab;
  * 5. anything else: the open rule.
  */
 export function reconcileLocation(input: ReconcileInput, context: ModelContext): ReconcileResult {
@@ -120,7 +147,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   const options = { singleTab: input.singleTab === true };
   const active = findTab(state, state.activeId);
   if (input.firstInMount || active === undefined) {
-    return fromOpen(openOrSwitch(state, arrival, context, options), true);
+    return firstJudgement(input, context);
   }
   if (input.expectedUrl !== null && input.expectedUrl === arrival.url) {
     const target = state.tabs.find((each) => each.url === arrival.url);
@@ -136,7 +163,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   if (arrival.url === active.url) {
     return { action: "none", state, navigateTo: null, notice: null };
   }
-  if (pathOf(arrival.url) === pathOf(active.url) && input.sidebarLink !== true) {
+  if (staysOnPage(active, arrival) && input.sidebarLink !== true) {
     return withinActivePath(input, active.id, context);
   }
   // In the single-tab mode there is no other tab to protect: a POP opens like any page change.

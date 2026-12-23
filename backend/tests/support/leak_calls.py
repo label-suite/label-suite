@@ -31,12 +31,15 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.task.models import Task
 from tests.factories.accounts import PLAIN
 from tests.support.agreement import sampling_body
 from tests.support.browser import Browser
-from tests.support.publications import FIRST_ROUND
+from tests.support.lifecycle import RETRY, closure
+from tests.support.publications import FIRST_ROUND, end_round
 from tests.support.task_create import form_parts, payload
 from tests.support.task_create_dataset import canary_request, dataset_fields, dataset_parts
 from tests.support.task_settings import guideline_fields, read_detail
@@ -215,6 +218,15 @@ async def _publication(_target: Target) -> Request:
     return {"json": dict(FIRST_ROUND), "headers": {"Idempotency-Key": str(uuid.uuid4())}}
 
 
+async def _retry(target: Target) -> Request:
+    """End the round the publication started as failed; without one the call is refused."""
+    await target.db.commit()
+    status = await target.db.scalar(select(Task.status).where(Task.id == target.task_id))
+    if status == "dry_run_in_progress":
+        await end_round(target.db, target.task_id, iaa_status="failed")
+    return {"json": dict(RETRY)}
+
+
 async def _create(_target: Target) -> Request:
     files, roles = canary_request()
     body = payload(fieldRoles=roles, samplingValue=1, dataset=dataset_fields(files))
@@ -280,6 +292,7 @@ CALLS: Mapping[str, Build] = {
     "deleteTaskMemberInvitation": nothing,
     "createTaskInvitationAcceptance": _token,
     "createTaskPublication": _publication,
+    "createTaskIaaRetry": _retry,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),
@@ -305,6 +318,8 @@ CALLS: Mapping[str, Build] = {
     "createPasswordLinkRedemption": _json(**{"token": "not-a-token", "password": PLAIN}),
     # What ends the task or the session.
     "deleteTask": nothing,
+    # After it, so that it is refused for a task with a round: this one is a draft again.
+    "createTaskCycleClosure": _json(**closure()),
     "updateCurrentPassword": _json(currentPassword="wrong", newPassword=PLAIN),
     "createSessionRefresh": _json(),
     "createSession": _sign_in,
@@ -341,6 +356,8 @@ LEADER_DOES = frozenset(
         "deleteTaskMembership",
         "deleteTaskMemberInvitation",
         "createTaskPublication",
+        "createTaskIaaRetry",
+        "createTaskCycleClosure",
         "deleteTask",
     }
 )

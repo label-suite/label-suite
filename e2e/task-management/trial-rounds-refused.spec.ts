@@ -5,13 +5,15 @@
  * neither the settings nor publishing can produce one. Waits are web-first
  * assertions; there is no fixed sleep.
  */
+import { randomUUID } from "node:crypto";
+
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { nextStep, openDetail } from "../shared/task-detail-page.ts";
 import { DESKTOP, member, toast } from "../shared/task-list-page.ts";
-import { SINGLE_OUTPUT, createConfiguredTask } from "../shared/task-settings.ts";
+import { SINGLE_OUTPUT, apiOrigin, createConfiguredTask, csrfOf } from "../shared/task-settings.ts";
 import { setTaskMember, type TestTask } from "../shared/tasks.ts";
 import {
   addTeam,
@@ -130,7 +132,9 @@ test("[03-03-S219] 資料池不足與 IAA 分開講", async ({ page }) => {
 
   await openDetail(page, task.id, task.name);
 
-  await expect(nextStep(page).getByTestId("condition-value").first()).toHaveText(POOL_EMPTY);
+  await expect(
+    nextStep(page).locator("li[data-status='unmet']").getByTestId("condition-value").first(),
+  ).toHaveText(POOL_EMPTY);
   await expect(nextStep(page)).not.toContainText(/未達標|計算中/);
   expect((await readOverview(page, task.id)).rounds[0]?.iaaStatus).toBe("computed");
 });
@@ -153,7 +157,7 @@ test("[03-03-S220] 草稿就提前揭露池不足", async ({ page }) => {
   ]);
 });
 
-test("[03-03-S311] 標記員人數不足擋下發布: in the draft's row, and by the backend while waiting", async ({
+test("[03-03-S311] 標記員人數不足擋下發布: in the list, in the draft and while waiting, and by the backend anyway", async ({
   page,
 }) => {
   const draft = await createReadyTask(page, 10);
@@ -170,9 +174,21 @@ test("[03-03-S311] 標記員人數不足擋下發布: in the draft's row, and by
   if (away === undefined) throw new Error("the team has no annotator");
   setTaskMember(task.id, away, { role: "annotator", status: "disabled" });
   await openDetail(page, task.id, task.name);
-  await action(page, "開始正式標記").click();
-
-  await expect(toast(page)).toContainText("啟用中成員人數不足，無法發布：標記員還差 1 位");
+  for (const name of ["開始正式標記", "新增試標回合 R2"]) {
+    await expect(action(page, name)).toBeDisabled();
+    await expect(action(page, name)).toHaveAccessibleDescription(/標記員還差 1 位/);
+  }
+  const answer = await page
+    .context()
+    .request.post(`${await apiOrigin(page)}/api/v1/tasks/${task.id}/task-publications`, {
+      headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
+      data: { kind: "official_run", cycleNo: 1, latestRoundNo: 1, revisionNotes: null },
+    });
+  expect(answer.status()).toBe(400);
+  expect(await answer.json()).toMatchObject({
+    code: "TASK_PUBLICATION_INVALID",
+    errors: [{ code: "annotators_short" }],
+  });
   await expectStillWaiting(page, task);
 });
 

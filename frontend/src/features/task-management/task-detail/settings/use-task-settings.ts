@@ -13,13 +13,15 @@
  *   read, so the header and the Edit entries follow. Nothing is optimistic.
  * - A save's failure is classified by its code alone (spec frontend-i18n): the
  *   result never carries the backend's message, only a 400's paths and codes.
- *   A `401` goes to the sign-in guard and is not classified here.
+ *   After a `401` the session is asked for again: once it is over, the guard
+ *   goes to sign-in and the section says nothing. The same for any answer that
+ *   arrives after the session it was sent in is over; it is not cached either.
  */
-import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { classifyRejection, isApiError } from "@/api/api-error";
+import { classifyRejection, isApiError, isAuthError } from "@/api/api-error";
 import {
   getGetTaskDatasetQueryKey,
   getGetTaskOverviewQueryKey,
@@ -43,7 +45,9 @@ import type {
   TaskLabelConfigUpdate,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
+import { sessionSignal } from "@/lib/session-signal";
 
+import { recheckSession } from "../overview/read-together";
 import type { SaveOutcome } from "./settings-edit-store";
 
 /** A settings save's answer as the client hands it over. */
@@ -71,6 +75,7 @@ export type SaveFailureKind =
   | "tooLarge"
   | "notDraft"
   | "accessLoss"
+  | "signedOut"
   | "failed";
 
 /** One item of a `400`: its path and rule code, never its message. */
@@ -121,6 +126,7 @@ export type SaveFailureEffect =
   | { kind: "line"; outcome: SaveOutcome }
   | { kind: "notDraft" }
   | { kind: "accessLoss" }
+  | { kind: "signedOut" }
   | { kind: "resetUnconfirmed" }
   | { kind: "isolationUnconfirmed" }
   | { kind: "invalid"; errors: SaveFailure["errors"] };
@@ -128,8 +134,8 @@ export type SaveFailureEffect =
 /**
  * The effect of a failed save, by its kind alone: a line at the card's foot
  * (failed, stale, too large), back to the view with an error notice (no longer
- * a draft), the page's lost-permission handling, the impact question again, or
- * the fields' own messages.
+ * a draft), the page's lost-permission handling, nothing (signed out, the
+ * guard's), the impact question again, or the fields' own messages.
  */
 export function saveFailureEffect(failure: SaveFailure): SaveFailureEffect {
   switch (failure.kind) {
@@ -267,10 +273,20 @@ export interface TaskSettingsSaves {
   checkImpact: (body: TaskBasicInfoDraft) => Promise<SaveResult<TaskBasicInfoImpactData["resets"]>>;
 }
 
-async function settle<T, R>(run: () => Promise<R>, pick: (answer: R) => T): Promise<SaveResult<T>> {
+const SIGNED_OUT = { ok: false, failure: { kind: "signedOut", errors: [] } } as const;
+
+async function settle<T, R>(
+  client: QueryClient,
+  run: () => Promise<R>,
+  pick: (answer: R) => T,
+): Promise<SaveResult<T>> {
+  const session = sessionSignal(client);
   try {
-    return { ok: true, data: pick(await run()) };
+    const answer = await run();
+    return session.aborted ? SIGNED_OUT : { ok: true, data: pick(answer) };
   } catch (error) {
+    if (isAuthError(error) && !(await recheckSession(client))) return SIGNED_OUT;
+    if (session.aborted) return SIGNED_OUT;
     return { ok: false, failure: classifySaveError(error) };
   }
 }
@@ -302,7 +318,7 @@ export function useSettingsWriter(taskId: string): SettingsWriter {
     return answer.data;
   };
   return async (send) => {
-    const result = await settle(() => send(pathId), saved);
+    const result = await settle(queryClient, () => send(pathId), saved);
     if (!result.ok && result.failure.kind === "notDraft") refreshTask();
     return result;
   };
@@ -310,6 +326,7 @@ export function useSettingsWriter(taskId: string): SettingsWriter {
 
 /** The settings tab's writes for `taskId`. */
 export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
+  const queryClient = useQueryClient();
   const pathId = pathIdOf(taskId);
   const write = useSettingsWriter(taskId);
   const basic = useUpdateTaskBasicInfo();
@@ -321,6 +338,7 @@ export function useSaveTaskSettings(taskId: string): TaskSettingsSaves {
     saveLabelConfig: (body) => write((id) => label.mutateAsync({ taskId: id, data: body })),
     checkImpact: (body) =>
       settle(
+        queryClient,
         () => impact.mutateAsync({ taskId: pathId, data: body }),
         (answer) => answer.data.resets,
       ),

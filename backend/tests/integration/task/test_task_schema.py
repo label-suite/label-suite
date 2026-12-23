@@ -46,7 +46,7 @@ from app.modules.task.models import (
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
+from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, LATER_WORK_TABLES
 from tests.integration.conftest import clear_accounts
 from tests.integration.dataset_rows import DATASET_TABLES
 
@@ -437,6 +437,6 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    later_tables = ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"} | DATASET_TABLES
+    later_tables = ANNOTATION_WORK_TABLES | LATER_WORK_TABLES | DATASET_TABLES
     assert again == before | TASK_TABLES | later_tables
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)
