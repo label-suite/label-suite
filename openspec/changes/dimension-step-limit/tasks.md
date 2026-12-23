@@ -46,8 +46,9 @@
 
 ## 1. 併入與核對
 
-- [ ] 1.1 確認 #1200 已合併進 `main` 並封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；`openspec/changes/` 只剩本單；「後端檢查」「前端檢查」通過 [@backend-developer]
-- [ ] 1.2 封存之後再核對一次規格。`pnpm exec openspec validate dimension-step-limit --strict` 不得再有 `Archive would refuse`。併入 1.1 前後各看 `git diff b3c9d8b08 HEAD -- docs/specs/03-task-management`：15 條與相關條文沒有變。再看 `git diff b3c9d8b08 HEAD -- openspec/specs`：本單 MODIFIED 的十個 Requirement 和 #1200 的 delta 相同。有不同就停下回報，由 `planner` 改 [@backend-developer]
+- [x] 1.1 確認 #1200 已合併進 `main` 並封存，把 `origin/main` 併入本分支。驗證：`git merge-base --is-ancestor origin/main HEAD`；`ls openspec/changes/archive` 有 `dataset-classify`；`openspec/changes/` 只剩本單；「後端檢查」「前端檢查」通過 [@backend-developer]
+- [x] 1.2 封存之後再核對一次規格。`pnpm exec openspec validate dimension-step-limit --strict` 不得再有 `Archive would refuse`。併入 1.1 前後各看 `git diff b3c9d8b08 HEAD -- docs/specs/03-task-management`：15 條與相關條文沒有變。再看 `git diff b3c9d8b08 HEAD -- openspec/specs`：本單 MODIFIED 的十個 Requirement 和 #1200 的 delta 相同。有不同就停下回報，由 `planner` 改 [@backend-developer]
+  - 開工時再核對（2026-12-23，`f8de883b1`）：15 條去掉變更標記後逐字相同，十個 MODIFIED 的原文和 #1200 的 delta 或原本的主規格相同，嚴格檢查通過而且沒有 `Archive would refuse`
   - 規劃時已核對（2026-12-23，對著 `b3c9d8b08`）：十個 MODIFIED 的原文都和改寫時相同；15 條裡只有 S278 多了三種，delta 已照著改
 - [x] 1.3 核對 #1200 之後的檔名與函式名（2026-12-23，對著 `b3c9d8b08`，由 `planner` 完成）。清單裡的檔案都在，結果：
   - 「有沒有改變」的比較只有一處：`TK/service/settings_write.py` 的 `new_values`。`settings_update.py` 與 `dataset_update.py` 都呼叫它，所以換資料集也跟著對
