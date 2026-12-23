@@ -97,7 +97,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
 
 檔案：新檔 `e2e/app-shell/list-page-stays.spec.ts`；需要的步驟沿用 `e2e/shared/`，不改 #778 與 #1385 在改的 `accounts.ts`、`annotation-workspace-page.ts`、`task_db.py`。
 
-- [ ] 8.1 旅程：任務列表往下捲，用 `pressSequentially` 加間隔打含空白的字，中途停超過 0.3 秒、等網址變了再接著打，字完整、焦點在、`scrollY` 不變、沒出現「載入中」（用觀察器從頭記到尾，不只看最後）；套用後立刻接著打；用鍵盤換到最後一頁；按上一頁被導回；結尾空白。使用者管理打字一次；任務詳情換成員頁、Email 還在。檔案不得依賴 Chromium 專有功能，驗收要用同一個檔跑 WebKit。先暫時讓 `pageStays` 回 `false`，看到打字、捲動與 Email 的旅程失敗，再改回來，不提交；失敗的訊息寫進回報。驗證：`pnpm --filter e2e exec playwright test app-shell/list-page-stays.spec.ts` [@frontend-developer]
+- [x] 8.1 旅程：任務列表往下捲，用 `pressSequentially` 加間隔打含空白的字，中途停超過 0.3 秒、等網址變了再接著打，字完整、焦點在、`scrollY` 不變、沒出現「載入中」（用觀察器從頭記到尾，不只看最後）；套用後立刻接著打；用鍵盤換到最後一頁；按上一頁被導回；結尾空白。使用者管理打字一次；任務詳情換成員頁、Email 還在。檔案不得依賴 Chromium 專有功能，驗收要用同一個檔跑 WebKit。先暫時讓 `pageStays` 回 `false`，看到打字、捲動與 Email 的旅程失敗，再改回來，不提交；失敗的訊息寫進回報。驗證：`pnpm --filter e2e exec playwright test app-shell/list-page-stays.spec.ts` [@frontend-developer]
 
 ## 9. 等 #1385 合併之後
 
