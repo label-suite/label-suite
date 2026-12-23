@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// measure-dataset-import.mjs — measures large dataset imports against design D9 of dataset-import.
+// measure-dataset-import.mjs — measures large dataset imports against design D9 of dataset-import,
+// and the editing of a draft with a large dataset against task 4.8 of dataset-classify.
 //
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.yml
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.prod.yml
@@ -31,13 +32,24 @@ import {
 import { once } from "node:events";
 import { cpus, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { ROOT, buildSampleTasks } from "./sample-tasks/transform.mjs";
 
 /** Every case; `records50` also measures the triggers. `POLLED` says which also poll. */
-export const CASES = ["records370", "columns1000", "nonObjects", "records50", "concurrent"];
+export const CASES = [
+  "records370",
+  "columns1000",
+  "nonObjects",
+  "records50",
+  "concurrent",
+  "append",
+  "editingRead",
+  "editingSave",
+  "readDuringImports",
+];
 
 /** Design D9 (seconds and MB) and the spec's 300 s for any answer. Lower the design, not these. */
 export const LIMITS = {
@@ -48,11 +60,18 @@ export const LIMITS = {
   response: 300,
   memoryMb: 200,
   readsAtOnce: 2,
+  editing: { editingRead: 15, editingSave: 15, readDuringImports: 30 },
 };
 
 const TIERS = { "docker-compose.yml": "lite", "docker-compose.prod.yml": "production" };
 /** What is read once a second during a case; every answer has to be 200. */
-const POLLED = { records370: ["task list", "health check"], concurrent: ["health check"] };
+const POLLED = {
+  records370: ["task list", "health check"],
+  concurrent: ["health check"],
+  append: ["task list", "health check"],
+};
+/** The roles of the edited task: its input, and the public column that becomes the input. */
+export const EDITED = { input: "text", unused: "title" };
 const MIB = 1024 * 1024;
 
 const fixed = (seconds) => seconds.toFixed(1);
@@ -73,16 +92,19 @@ export function slowestStep({ read, store, hold }) {
 
 function judgeSend(tier, name, send, over) {
   const found = [];
-  const status = name === "nonObjects" ? 400 : 201;
+  const status = { nonObjects: 400, append: 200 }[name] ?? 201;
   if (send.status !== status) {
     found.push(`${name}: answered ${send.status}, expected ${status}`);
+    // How long it held the lock counts for everybody else, whatever it answered in the end.
+    if (Number.isFinite(send.hold))
+      over(found, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
     return found;
   }
   if (status === 400 && send.code !== "too_few_records")
     found.push(`${name}: refused with ${send.code}, expected too_few_records`);
   if (name in LIMITS.read) over(found, `${name}: reading`, send.read, LIMITS.read[name], "s");
-  if (status === 201) over(found, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
-  const alone = name !== "nonObjects" && name !== "concurrent";
+  if (status !== 400) over(found, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
+  const alone = !["nonObjects", "concurrent", "append"].includes(name);
   const limit = alone ? LIMITS.request : LIMITS.response;
   over(found, `${name}: the request`, send.total, limit, "s");
   if (found.length > 0) found[0] += `; slowest step: ${slowestStep(send)}`;
@@ -104,6 +126,84 @@ function judgePolls(name, polls) {
 }
 
 /**
+ * Two very large imports at once. On Lite, whose SQLite has one writer, the later one may wait
+ * for longer than the platform does and be refused; that is a known limit (dataset-classify
+ * clarification Q11) as long as the other one succeeds and nothing of the refused one is left.
+ *
+ * @returns {{ problems: string[], known: string[] }} what breaks a limit, and what is known
+ */
+function judgeTwoImports(tier, one, over) {
+  const name = "readDuringImports";
+  const [problems, slow] = [[], []];
+  const sends = one.sends ?? [];
+  if (sends.length !== 2) problems.push(`${name}: ${sends.length} of 2 requests measured`);
+  for (const send of sends) {
+    if (send.status === 201 || Number.isFinite(send.hold))
+      over(slow, `${name}: writing`, send.hold, LIMITS.hold[tier], "s");
+    over(problems, `${name}: the request`, send.total, LIMITS.response, "s");
+  }
+  if (one.readsAtOnce !== LIMITS.readsAtOnce)
+    problems.push(
+      `${name}: ${one.readsAtOnce} imports read at once, expected ${LIMITS.readsAtOnce}`,
+    );
+  const failed = sends.filter(({ status }) => status !== 201);
+  if (tier !== "lite") {
+    for (const { status } of failed)
+      problems.push(`${name}: an import answered ${status}, expected 201`);
+    return { problems: [...problems, ...slow], known: [] };
+  }
+  // A missing lock time is no known limit, only one that was measured.
+  const isMeasured = sends.every(({ status, hold }) => status !== 201 || Number.isFinite(hold));
+  if (!isMeasured) problems.push(...slow);
+  const known = isMeasured ? [...slow] : [];
+  if (failed.length === 0) return { problems, known };
+  if (failed.length > 1) problems.push(`${name}: both imports were refused`);
+  for (const { status } of failed)
+    if (status !== 500) problems.push(`${name}: an import answered ${status}, expected 201 or 500`);
+  const { tasks, versions, files } = one.leftover ?? {};
+  if (![tasks, versions, files].every(Number.isFinite))
+    problems.push(`${name}: what the refused import left not measured`);
+  else if (tasks !== 0 || versions !== 0 || files !== 0)
+    problems.push(
+      `${name}: the refused import left ${tasks} tasks, ${versions} versions, ${files} files`,
+    );
+  else
+    known.push(
+      `${name}: one of the two imports answered 500 after ${fixed(failed[0].total)} s and left nothing`,
+    );
+  return { problems, known };
+}
+
+/** The problems of the reads and saves of a person who edits a task, however many there were. */
+function judgeEditing(name, one, over) {
+  const reads = one.reads ?? [];
+  if (reads.length === 0) return [`${name}: not measured`];
+  const found = [];
+  for (const status of new Set(reads.map((read) => read.status)))
+    if (status !== 200) found.push(`${name}: answered ${status}, expected 200`);
+  const slowest = Math.max(...reads.map(({ seconds }) => seconds ?? NaN));
+  over(found, `${name}:`, slowest, LIMITS.editing[name], "s");
+  return found;
+}
+
+function over(found, what, value, limit, unit) {
+  if (!Number.isFinite(value)) found.push(`${what} not measured`);
+  else if (value > limit) found.push(`${what} ${fixed(value)} ${unit}, limit ${limit} ${unit}`);
+}
+
+/**
+ * What the measurements show that is a known limit of the tier and no problem.
+ *
+ * @param {"lite" | "production"} tier
+ * @param {Record<string, object>} measured what `measure` returned, by case
+ * @returns {string[]} one line each, with the numbers
+ */
+export function knownLimits(tier, measured) {
+  const one = measured.readDuringImports;
+  return one === undefined ? [] : judgeTwoImports(tier, one, over).known;
+}
+
+/**
  * Every limit the measurements break; a number that is missing counts as broken.
  *
  * @param {"lite" | "production"} tier
@@ -112,20 +212,21 @@ function judgePolls(name, polls) {
  * @returns {string[]} one line per problem, naming the case; empty when every limit holds
  */
 export function judge(tier, measured, cases = CASES) {
-  const over = (found, what, value, limit, unit) => {
-    if (!Number.isFinite(value)) found.push(`${what} not measured`);
-    else if (value > limit) found.push(`${what} ${fixed(value)} ${unit}, limit ${limit} ${unit}`);
-  };
   return cases.flatMap((name) => {
     const one = measured[name];
     if (one === undefined) return [`${name}: not measured`];
+    if (name in LIMITS.editing) {
+      const imports = name === "readDuringImports" ? judgeTwoImports(tier, one, over).problems : [];
+      return [...judgeEditing(name, one, over), ...imports];
+    }
     const found = one.sends.flatMap((send) => judgeSend(tier, name, send, over));
     const expected = name === "concurrent" ? 3 : 1;
     if (one.sends.length !== expected)
       found.push(`${name}: ${one.sends.length} of ${expected} requests measured`);
     // The limit is for one import; of several at once, only `readsAtOnce` are read together.
+    // The editing of a draft has none of its own.
     const memoryMb = LIMITS.memoryMb * (name === "concurrent" ? LIMITS.readsAtOnce : 1);
-    over(found, `${name}: memory`, one.memoryMb, memoryMb, "MB");
+    if (name !== "append") over(found, `${name}: memory`, one.memoryMb, memoryMb, "MB");
     found.push(...judgePolls(name, one.polls ?? []));
     if (name === "records50")
       over(found, "triggers:", one.triggers?.on - one.triggers?.off, LIMITS.triggers[tier], "s");
@@ -215,6 +316,31 @@ export function recordsDataset(megabytes) {
   };
 }
 
+/**
+ * The dataset of the task that is edited, and the 10 records added to it: together they are as
+ * many records as a dataset may have.
+ */
+export function editedDataset(megabytes) {
+  const added = 10;
+  const half = Math.round((100_000 * megabytes) / CONCURRENT_MB) - added / 2;
+  const records = 2 * half;
+  const bytes = (megabytes * MIB) / 2;
+  const recordBytes = Math.floor(bytes / half);
+  const shared = { classification: WIDE, input: EDITED.input };
+  return {
+    base: {
+      ...shared,
+      files: [0, 1].map((n) => () => recordRows(n * half, (n + 1) * half, bytes, true)),
+      records,
+    },
+    added: {
+      ...shared,
+      files: [() => recordRows(records, records + added, added * recordBytes, true)],
+      records: added,
+    },
+  };
+}
+
 /** What each made-up dataset is: its files, its columns and the column that is annotated. */
 const DATASETS = {
   records370: recordsDataset(370),
@@ -253,6 +379,16 @@ for name in names:
     db.execute(f'DROP TRIGGER "{name}"')
 db.commit()
 print(len(names))
+`;
+
+const COUNT_STORED = `
+import json, os, sqlite3
+db = sqlite3.connect(os.environ["SQLITE_PATH"])
+count = lambda table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+root = os.environ["UPLOAD_STORAGE_ROOT"]
+stored = ("dataset-source", "dataset-review")
+files = sum(len(names) for each in stored for _, _, names in os.walk(os.path.join(root, each)))
+print(json.dumps({"tasks": count("task"), "versions": count("dataset_version"), "files": files}))
 `;
 
 /** One compose project of this run: started, used for some cases, and taken down for good. */
@@ -367,6 +503,12 @@ networks:
     return lines.map((line) => JSON.parse(line)).filter(({ key }) => keys.includes(key));
   }
 
+  /** How many tasks, dataset versions and dataset files Lite holds; `undefined` in production. */
+  stored() {
+    if (this.tier !== "lite") return undefined;
+    return JSON.parse(this.backend(["python", "-c", COUNT_STORED]));
+  }
+
   /** Takes the sealing triggers away; this database is thrown away afterwards. */
   removeTriggers() {
     if (this.tier === "lite") {
@@ -438,58 +580,180 @@ function startPolls(base, headers, what) {
   };
 }
 
-/** Generates one dataset's files, sends them `copies` times at once, and returns the numbers. */
-async function measure(stack, dir, datasetName, options = {}) {
-  const { copies = 1, polled = [], dataset = DATASETS[datasetName] } = options;
-  const sample = buildSampleTasks().find(({ name }) => name === "single-label");
-  const paths = dataset.files.map((_, index) => join(dir, `${datasetName}-${index}.json`));
-  const headers = await stack.signIn();
-  const reader = await stack.signIn();
+/** Writes a dataset's files, hands them to `use` as blobs, and deletes them afterwards. */
+async function withFiles(dir, name, dataset, use) {
+  const paths = dataset.files.map((_, index) => join(dir, `${name}-${index}.json`));
   try {
     for (const [index, path] of paths.entries()) await writeText(path, dataset.files[index]());
-    const blobs = await Promise.all(paths.map((path) => openAsBlob(path)));
-    const megabytes = blobs.reduce((sum, blob) => sum + blob.size, 0) / MIB;
-    stack.resetMemory();
-    const stopPolls = startPolls(stack.base, reader, polled);
-    const keys = Array.from({ length: copies }, () => randomUUID());
-    const answers = await Promise.all(
-      keys.map(async (key, index) => {
-        const form = new FormData();
-        const name = `Measure ${datasetName} ${key.slice(0, 8)}`;
-        form.append("payload", JSON.stringify(payloadOf(name, dataset, sample)));
-        for (const [at, blob] of blobs.entries())
-          form.append("datasetFiles", blob, `made-up-${at}.json`);
-        const started = performance.now();
-        const response = await fetch(`${stack.base}/api/v1/tasks`, {
-          method: "POST",
-          headers: { ...headers, "Idempotency-Key": keys[index] },
-          body: form,
-        });
-        const body = await response.text();
-        const count = response.status === 201 ? JSON.parse(body).data.datasetRecordCount : null;
-        if (dataset.records !== undefined && response.status === 201 && count !== dataset.records)
-          throw new Error(`${datasetName}: ${count} records counted, ${dataset.records} sent`);
-        return {
-          key,
-          status: response.status,
-          records: count,
-          code: response.status === 400 ? JSON.parse(body).errors?.[0]?.code : null,
-          total: (performance.now() - started) / 1_000,
-        };
-      }),
-    );
-    const polls = await stopPolls();
-    const memoryMb = stack.memoryMb();
-    const timings = stack.timings(keys);
-    const sends = answers.map((answer) => ({
-      ...timings.find(({ key }) => key === answer.key),
-      ...answer,
-    }));
-    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
-    return { sends, polls, memoryMb, megabytes, readsAtOnce };
+    return await use(await Promise.all(paths.map((path) => openAsBlob(path))));
   } finally {
     for (const path of paths) rmSync(path, { force: true });
   }
+}
+
+/** Creates one task with the files and says how it went; `key` finds its timings again. */
+async function create(stack, headers, label, dataset, blobs, key) {
+  const sample = buildSampleTasks().find(({ name }) => name === "single-label");
+  const form = new FormData();
+  const name = `Measure ${label} ${key.slice(0, 8)}`;
+  form.append("payload", JSON.stringify(payloadOf(name, dataset, sample)));
+  for (const [at, blob] of blobs.entries()) form.append("datasetFiles", blob, `made-up-${at}.json`);
+  const started = performance.now();
+  const response = await fetch(`${stack.base}/api/v1/tasks`, {
+    method: "POST",
+    headers: { ...headers, "Idempotency-Key": key },
+    body: form,
+  });
+  const body = await response.text();
+  const data = response.status === 201 ? JSON.parse(body).data : null;
+  const count = data?.datasetRecordCount ?? null;
+  if (dataset.records !== undefined && response.status === 201 && count !== dataset.records)
+    throw new Error(`${label}: ${count} records counted, ${dataset.records} sent`);
+  return {
+    key,
+    status: response.status,
+    taskId: data?.taskId,
+    records: count,
+    code: response.status === 400 ? JSON.parse(body).errors?.[0]?.code : null,
+    total: (performance.now() - started) / 1_000,
+  };
+}
+
+/** Adds what the stopwatch noted to the answers of the same requests. */
+function withTimings(stack, answers) {
+  const timings = stack.timings(answers.map(({ key }) => key));
+  return answers.map((answer) => ({ ...timings.find(({ key }) => key === answer.key), ...answer }));
+}
+
+const megabytesOf = (blobs) => blobs.reduce((sum, blob) => sum + blob.size, 0) / MIB;
+
+/** Generates one dataset's files, sends them `copies` times at once, and returns the numbers. */
+async function measure(stack, dir, datasetName, options = {}) {
+  const { copies = 1, polled = [], dataset = DATASETS[datasetName] } = options;
+  const headers = await stack.signIn();
+  const reader = await stack.signIn();
+  return withFiles(dir, datasetName, dataset, async (blobs) => {
+    const megabytes = megabytesOf(blobs);
+    stack.resetMemory();
+    const stopPolls = startPolls(stack.base, reader, polled);
+    const answers = await Promise.all(
+      Array.from({ length: copies }, () =>
+        create(stack, headers, datasetName, dataset, blobs, randomUUID()),
+      ),
+    );
+    const polls = await stopPolls();
+    const memoryMb = stack.memoryMb();
+    const sends = withTimings(stack, answers);
+    const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
+    return { sends, polls, memoryMb, megabytes, readsAtOnce };
+  });
+}
+
+// --- Editing a draft with a large dataset ---------------------------------------------------
+
+/** Sends one request and returns its status, the parsed `data` and how long the answer took. */
+async function timed(url, init) {
+  const started = performance.now();
+  const response = await fetch(url, init);
+  const body = await response.text();
+  const seconds = (performance.now() - started) / 1_000;
+  const isJson = response.headers.get("content-type")?.startsWith("application/json");
+  const data = isJson ? JSON.parse(body).data : null;
+  return { status: response.status, data, seconds };
+}
+
+/** The basic info section as stored, which both saves send back with their changes. */
+async function storedSection(path, headers) {
+  const { data } = await timed(`${path}/task-settings-detail`, { headers });
+  const kept = ["name", "categories", "inputType", "outputTypes", "fieldRoles"];
+  const section = Object.fromEntries(
+    [...kept, "listTitle", "threadFields"].map((name) => [name, data[name]]),
+  );
+  return { revision: data.revision, section };
+}
+
+/** Adds the small file to the kept large ones, polling meanwhile. */
+async function append(stack, dir, path, headers, added) {
+  const reader = await stack.signIn();
+  const { revision, section } = await storedSection(path, headers);
+  return withFiles(dir, "added", added, async (blobs) => {
+    const review = { outcome: "no_sensitive_content", basis: "編造的內容", evidenceIndex: null };
+    const files = [{ classification: added.classification, review }];
+    const payload = { ...section, rowSource: [], dataset: { keptSources: [1, 2], files } };
+    const form = new FormData();
+    form.append("payload", JSON.stringify({ ...payload, acknowledgeResets: true }));
+    form.append("datasetFiles", blobs[0], "made-up-added.json");
+    const key = randomUUID();
+    const stopPolls = startPolls(stack.base, reader, POLLED.append);
+    const { status, data, seconds } = await timed(`${path}/task-dataset`, {
+      method: "PUT",
+      headers: { ...headers, "X-Expected-Revision": revision, "X-Measure-Key": key },
+      body: form,
+    });
+    const polls = await stopPolls();
+    const answer = { key, status, records: data?.totalItemCount ?? null, total: seconds };
+    return { sends: withTimings(stack, [answer]), polls, megabytes: megabytesOf(blobs) };
+  });
+}
+
+/** Makes a public column without a role the input, so every record has to be looked at. */
+async function saveNewInput(path, headers) {
+  const { revision, section } = await storedSection(path, headers);
+  const fieldRoles = { [EDITED.unused]: "input" };
+  const body = { ...section, revision, fieldRoles, acknowledgeResets: false };
+  const answer = await timed(`${path}/task-basic-info`, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (answer.status === 200 && answer.data.fieldRoles[EDITED.unused] !== "input")
+    throw new Error("the save did not change the input");
+  return { reads: [answer] };
+}
+
+/** Reads the dataset again and again while two imports near the limits are under way. */
+async function readDuringImports(stack, path, headers, base, blobs) {
+  const importer = await stack.signIn();
+  const before = stack.stored();
+  let isDone = false;
+  const imports = Promise.all(
+    [0, 1].map(() => create(stack, importer, "import", base, blobs, randomUUID())),
+  ).finally(() => {
+    isDone = true;
+  });
+  const reads = [];
+  while (!isDone) reads.push(await timed(`${path}/task-dataset`, { headers }));
+  const sends = withTimings(stack, await imports);
+  const readsAtOnce = mostAtOnce(sends.map(({ readSpan }) => readSpan));
+  if (before === undefined) return { reads, sends, readsAtOnce };
+  // What is there beyond the imports that succeeded.
+  const after = stack.stored();
+  const done = sends.filter(({ status }) => status === 201).length;
+  const leftover = {
+    tasks: after.tasks - before.tasks - done,
+    versions: after.versions - before.versions - done,
+    files: after.files - before.files - done * blobs.length,
+  };
+  return { reads, sends, readsAtOnce, leftover };
+}
+
+/** Creates the task with the large dataset, then measures one thing its leader does with it. */
+async function measureEditing(stack, dir, name) {
+  const { base, added } = editedDataset(CONCURRENT_MB);
+  const headers = await stack.signIn();
+  return withFiles(dir, "base", base, async (blobs) => {
+    const { status, taskId } = await create(stack, headers, "base", base, blobs, randomUUID());
+    if (status !== 201) throw new Error(`creating the edited task answered ${status}`);
+    const path = `${stack.base}/api/v1/tasks/${taskId}`;
+    stack.resetMemory();
+    const measured = await {
+      append: () => append(stack, dir, path, headers, added),
+      editingRead: async () => ({ reads: [await timed(`${path}/task-dataset`, { headers })] }),
+      editingSave: () => saveNewInput(path, headers),
+      readDuringImports: () => readDuringImports(stack, path, headers, base, blobs),
+    }[name]();
+    return { megabytes: megabytesOf(blobs), ...measured, memoryMb: stack.memoryMb() };
+  });
 }
 
 // --- The report -----------------------------------------------------------------------------
@@ -497,7 +761,9 @@ async function measure(stack, dir, datasetName, options = {}) {
 const cell = (seconds) => (Number.isFinite(seconds) ? fixed(seconds) : "-");
 
 function printCase(name, one) {
-  for (const send of one.sends) {
+  for (const { status, seconds } of one.reads ?? [])
+    console.log(`  ${name}: answered ${status} after ${cell(seconds)} s`);
+  for (const send of one.sends ?? []) {
     const numbers = [send.read, send.store, send.hold, send.backend, send.total].map(cell);
     const facts = [name, send.status, one.megabytes.toFixed(0), send.records ?? "-", ...numbers];
     console.log(`| ${[...facts, one.memoryMb.toFixed(0)].join(" | ")} |`);
@@ -516,6 +782,7 @@ function printCase(name, one) {
 }
 
 async function measureCase(stack, dir, name, concurrentMb) {
+  if (name === "append" || name in LIMITS.editing) return measureEditing(stack, dir, name);
   if (name === "concurrent")
     return measure(stack, dir, name, {
       copies: 3,
@@ -585,6 +852,9 @@ async function main(argv) {
       printCase(name, measured[name]);
       console.log(`  load average: ${loadavg().map(fixed).join(" ")}`);
       stack.down();
+      // The next stack has the same address. Docker runs while nothing else here does, so let
+      // the process notice that its open connections to this one are gone.
+      await setTimeout(1_000);
     }
   } catch (error) {
     console.error(`the measuring failed: ${error.message}`, error.cause ?? "");
@@ -594,6 +864,7 @@ async function main(argv) {
     stack.removeImages();
     rmSync(dir, { recursive: true, force: true });
   }
+  for (const line of knownLimits(tier, measured)) console.log(`KNOWN LIMIT: ${line}`);
   const problems = judge(tier, measured, chosen);
   for (const problem of problems) console.log(`FAIL: ${problem}`);
   if (problems.length === 0) console.log(`OK: every limit holds (${chosen.join(", ")})`);

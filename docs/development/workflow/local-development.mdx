@@ -93,6 +93,8 @@ docker compose run --rm -it backend python -m app.scripts.create_seeder --email 
 
 正式層在 `docker compose` 後面加 `-f docker-compose.prod.yml`。這支指令的行為見 [§建立第一位系統管理員](#建立第一位系統管理員)。只有要清除資料時才使用 `docker compose down -v`，正式層同樣加 `-f docker-compose.prod.yml`。此操作會刪除選定專案的資料庫與上傳 volume，該層的帳號和上傳檔案也會一起刪除。
 
+Lite 層請一次只匯入一個很大的資料集（幾百 MB、接近二十萬筆）。同時送出兩個時，後到的那一個可能等太久而失敗；它不會留下任何東西，等前一個完成後再送一次就好。
+
 登入的 cookie 只在 HTTPS 或 `localhost` 上存得進瀏覽器，所以 Lite 層要用 `http://localhost:8080` 開，不要用區網位址；原因見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)的「登入 cookie 的前提」列。
 
 兩層的 `scheduler` 每天在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）觸發一次已登記的每日工作；不想等到那個時刻，可以手動觸發（正式層同樣加 `-f docker-compose.prod.yml`），結束碼與輸出見 [§每日工作](#每日工作)：
