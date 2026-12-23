@@ -77,7 +77,7 @@ const STATES: State[] = [
 ];
 
 const TRANSITIONS: Transition[] = [
-  { id: "t1", from: "none", to: "pending", label: "提交", trigger: "標記員提交這一筆；系統指派恰好一位審核員", module: "annotator", labelOffset: 14 },
+  { id: "t1", from: "none", to: "pending", label: "提交", trigger: "標記員提交這一筆；系統指派恰好一位審核員，沒有人可以分派時先留著", module: "annotator", labelOffset: 14 },
   { id: "t2", from: "pending", to: "final", label: "全部通過", trigger: "指派的審核員送出，逐項決策全部是通過，而且沒有改過答案", module: "reviewer", labelOffset: 16 },
   { id: "t3", from: "pending", to: "dispute", label: "修正或無法裁決", trigger: "審核員送出，任一項是修正或無法裁決；選了通過但答案和標記員的不同也算", module: "reviewer", labelOffset: 14 },
   { id: "t4", from: "dispute", to: "final", label: "仲裁定案", trigger: "所有爭議項都由仲裁採 A 或採 B 定案（任務沒有啟用中的仲裁者時，由專案負責人裁定）", module: "arbiter", bend: 34, labelOffset: 16 },
