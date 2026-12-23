@@ -153,7 +153,8 @@
                 "background-color": { "light": "rgb(255 255 255)", "dark": "rgb(22 22 31)" },
                 "border-color": { "light": "rgb(199 210 254)", "dark": "rgb(55 48 163)" }
               }
-            }
+            },
+            { "id": "W2", "properties": { "font-weight": "500" } }
           ]
         },
         {
@@ -169,7 +170,8 @@
                 "border-style": "solid",
                 "border-color": "transparent"
               }
-            }
+            },
+            { "id": "W2", "properties": { "font-weight": "500" } }
           ]
         }
       ]
