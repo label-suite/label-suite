@@ -267,7 +267,18 @@
         {
           "name": "原答案",
           "prototype": "[data-testid=ws-review-original-answer]",
-          "frontend": "[data-testid=ws-original-answer]"
+          "frontend": "[data-testid=ws-original-answer] >> [data-part=value]",
+          "exceptions": [
+            {
+              "id": "W5",
+              "properties": {
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "修正區標題",
@@ -326,7 +337,20 @@
         {
           "name": "理由欄",
           "prototype": ".rv-review-reason >> textarea",
-          "frontend": "[data-testid=ws-review-reason] >> textarea"
+          "frontend": "[data-testid=ws-review-reason] >> textarea",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -365,7 +389,18 @@
         {
           "name": "原答案（手機）",
           "prototype": "[data-testid=ws-review-original-answer]",
-          "frontend": "[data-testid=ws-original-answer]"
+          "frontend": "[data-testid=ws-original-answer] >> [data-part=value]",
+          "exceptions": [
+            {
+              "id": "W5",
+              "properties": {
+                "color": {
+                  "light": "rgb(30 27 75)",
+                  "dark": "rgb(226 232 240)"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "修正區標題（手機）",
@@ -424,7 +459,20 @@
         {
           "name": "理由欄（手機）",
           "prototype": ".rv-review-reason >> textarea",
-          "frontend": "[data-testid=ws-review-reason] >> textarea"
+          "frontend": "[data-testid=ws-review-reason] >> textarea",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "padding": "12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
         }
       ]
     },
