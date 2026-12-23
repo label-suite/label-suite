@@ -436,7 +436,7 @@ import PluginView from '@/components/PluginView.astro';
 | | |
 | :--- | :--- |
 | **寫入者** | 全部系統寫入，只經共用層的稽核寫入函式，與業務異動同一個交易 |
-| **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜）；任務層事件另見 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
+| **讀取權限** | 系統管理員（[06-02](../../specs/06-admin/02-role-settings.mdx) 的操作紀錄抽屜只讀角色矩陣的紀錄，[06-01](../../specs/06-admin/01-user-management.mdx) 的異動紀錄只讀帳號的紀錄）；任務層事件（封存、成員異動、隔離變更、狀態變更）本期不提供畫面、只供資料庫查核，見 [03-01](../../specs/03-task-management/01-task-list.mdx) 與 [03-03](../../specs/03-task-management/03-task-detail.mdx) |
 | **不可變** | **只能追加，整列不得刪**；唯一放行的更新是把 `pii_values` 從有值改成空值（SQL `NULL`，寫成 JSON `null` 也被拒絕），其餘十欄一字不變。兩層資料庫都以觸發器拒絕 `DELETE` 與其他任何 `UPDATE`、拒絕沿用既有 `id` 的新增（PostgreSQL 另拒絕 `TRUNCATE`；SQLite 另拒絕非正數的 `id`）。**之後在本表加欄，必須同時更新更新觸發器 `audit_events_guard_update` 的放行條件**：放行條件逐欄列出其他欄，漏列的新欄會被清除那句更新順手改掉 |
 | **保留** | **紀錄本身一直保留、不刪除**；其中的個資（`pii_values`）自 `occurred_at` 起保留 13 個日曆月，由每日工作清除，實際最多晚一天（[06-02](../../specs/06-admin/02-role-settings.mdx#稽核事件與保存期限) 第 4 條）。帳號刪除時這個帳號的個資當下清除，走同一個清除寫法 |
 
@@ -1709,6 +1709,7 @@ import PluginView from '@/components/PluginView.astro';
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | 因期限到而結束的 `account_refresh_token` 過 30 天再清除，不論有沒有 `revoked_at`，表、欄與 ER 都不變；理由是查得到憑證，延續才回得出登入已過期 | 過 1 天再清除，有 `revoked_at` 的一律當天清除 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
+| 2026-12-23 | `audit_events` 的「讀取權限」改為列出實際的讀取者：06-02 操作紀錄抽屜、06-01 異動紀錄各只讀自己的動作；任務層事件（含任務封存與成員異動）本期沒有畫面、只供資料庫查核；欄位、型別與限制不變 | 「任務層事件另見 03-03」 | 規格 03-01 §刪除任務 第 11 條、規格 03-03 §成員異動的稽核 第 7 條 |
 | 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 新增 `task_guideline_confirmation`（規劃，待 Alembic 落地後校正）：4 欄，唯一 `(user_id, guideline_version_id)`，兩個 RESTRICT 外鍵；以帳號為鍵、不存任務，只有本人的請求讀得到 | 表 48 → 49、欄 423 → 427、單欄 FK 50 → 52；`task` 組 7 → 8 張；讀過說明的確認沒有地方存 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-23 | `config_payload.field_order[]` 的讀取已落地並依實作校正：由 `StoredSettings.field_roles` 一處讀，標記工作區使用；寫入仍待 [#1200](https://github.com/label-suite/label-suite/issues/1200) | 同日規劃列的讀取那一半 | [#1279](https://github.com/label-suite/label-suite/issues/1279) |

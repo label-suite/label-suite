@@ -1112,6 +1112,10 @@
         "additionalProperties": false,
         "description": "A switch.",
         "properties": {
+          "alwaysOn": {
+            "title": "Alwayson",
+            "type": "boolean"
+          },
           "default": {
             "title": "Default",
             "type": "boolean"
@@ -1151,7 +1155,8 @@
           "label",
           "required",
           "hint",
-          "default"
+          "default",
+          "alwaysOn"
         ],
         "title": "BooleanField",
         "type": "object"
@@ -4911,8 +4916,12 @@
       },
       "TaskDatasetColumnData": {
         "additionalProperties": false,
-        "description": "One column that every source file with records has as a public one.\n\nAttributes:\n    name: Its name.\n    types: The kinds of value found in all records; several mean mixed, none means that\n        every value is missing.\n    present_count: How many records have a value in it.\n    missing_count: How many do not.\n    missing_records: The first of those, at most 3.",
+        "description": "One column that every source file with records has as a public one.\n\nAttributes:\n    name: Its name.\n    types: The kinds of value found in all records; several mean mixed, none means that\n        every value is missing.\n    present_count: How many records have a value in it.\n    missing_count: How many do not.\n    empty_list_count: How many of those have an empty list, which counts as a value when\n        the column is used as output.\n    missing_records: The first of those, at most 3.",
         "properties": {
+          "emptyListCount": {
+            "title": "Emptylistcount",
+            "type": "integer"
+          },
           "missingCount": {
             "title": "Missingcount",
             "type": "integer"
@@ -4952,6 +4961,7 @@
           "types",
           "presentCount",
           "missingCount",
+          "emptyListCount",
           "missingRecords"
         ],
         "title": "TaskDatasetColumnData",
@@ -5315,8 +5325,12 @@
       },
       "TaskDatasetMissingRecordData": {
         "additionalProperties": false,
-        "description": "One record without a value in a column.\n\nAttributes:\n    source_ordinal: The source order of its file, from 1.\n    row_no: Its position in that file, from 1.\n    record_id: Its ``id``, when that column is public and holds a text or a number; at\n        most 200 characters.",
+        "description": "One record without a value in a column.\n\nAttributes:\n    source_ordinal: The source order of its file, from 1.\n    row_no: Its position in that file, from 1.\n    record_id: Its ``id``, when that column is public and holds a text or a number; at\n        most 200 characters.\n    is_empty_list: Whether its value is an empty list.",
         "properties": {
+          "isEmptyList": {
+            "title": "Isemptylist",
+            "type": "boolean"
+          },
           "recordId": {
             "anyOf": [
               {
@@ -5340,7 +5354,8 @@
         "required": [
           "sourceOrdinal",
           "rowNo",
-          "recordId"
+          "recordId",
+          "isEmptyList"
         ],
         "title": "TaskDatasetMissingRecordData",
         "type": "object"

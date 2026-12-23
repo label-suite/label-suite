@@ -161,6 +161,21 @@ describe("firstRecordView (the step-two preview's first record, design D4)", () 
     ]);
   });
 
+  it("counts the length in characters over the whole text, before the cut", () => {
+    const [short, long] = firstRecordView(
+      { short: "\u{1F44D}\u{1F3FD}今天天氣很好", long: "\u{1F600}".repeat(600) },
+      ["short", "long"],
+    ).cells;
+
+    expect(short).toMatchObject({ length: 8, truncated: false });
+    expect(long).toEqual({
+      kind: "text",
+      text: "\u{1F600}".repeat(PREVIEW_TEXT_MAX / 2),
+      length: 600,
+      truncated: true,
+    });
+  });
+
   it("gives objects, numbers and booleans as raw JSON, the first 500 characters of the indented text", () => {
     const meta = { source: "x".repeat(600), lang: "zh" };
     const json = JSON.stringify(meta, null, 2);

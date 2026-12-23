@@ -54,6 +54,7 @@
         "backend/app/modules/dataset/service/public_columns.py",
         "backend/app/modules/dataset/repository/public_contents.py",
         "backend/app/modules/dataset/service/version_preview.py",
+        "backend/app/modules/dataset/column_profiles.py",
         "backend/app/modules/dataset/service/bound_files.py",
         "backend/app/modules/dataset/service/replacing.py",
         "backend/app/modules/task/item_summary.py",

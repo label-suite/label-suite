@@ -52,6 +52,7 @@ const MADE_UP: TaskOutputSettings = {
       required: false,
       hint: null,
       default: false,
+      alwaysOn: false,
     },
     {
       key: "zz_limit",
@@ -118,6 +119,7 @@ const MADE_UP: TaskOutputSettings = {
       required: false,
       hint: null,
       default: true,
+      alwaysOn: false,
     },
   ],
 };

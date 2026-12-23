@@ -42,6 +42,17 @@ describe("snapSelection", () => {
     });
   });
 
+  it("吸附到詞界後位置仍以字元計: a word after two emoji keeps its place in characters", () => {
+    expect(
+      snapSelection(
+        "\u{1F44D}\u{1F3FD} hello brave \u{1F600} world",
+        { segment: null, start: 10, end: 18 },
+        "word",
+        "en",
+      ),
+    ).toEqual({ segment: null, start: 9, end: 22 });
+  });
+
   it("環境判斷不出詞界就退回不吸附: falls back to no snapping without Intl.Segmenter, and the setting stays word", () => {
     vi.stubGlobal("Intl", { ...Intl, Segmenter: undefined });
     const setting = "word";

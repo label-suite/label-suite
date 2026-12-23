@@ -176,11 +176,13 @@ class TaskDatasetMissingRecordData(ResponseModel):
         row_no: Its position in that file, from 1.
         record_id: Its ``id``, when that column is public and holds a text or a number; at
             most 200 characters.
+        is_empty_list: Whether its value is an empty list.
     """
 
     source_ordinal: int
     row_no: int
     record_id: Annotated[str | None, Field(repr=False)]
+    is_empty_list: bool
 
 
 class TaskDatasetColumnData(ResponseModel):
@@ -192,6 +194,8 @@ class TaskDatasetColumnData(ResponseModel):
             every value is missing.
         present_count: How many records have a value in it.
         missing_count: How many do not.
+        empty_list_count: How many of those have an empty list, which counts as a value when
+            the column is used as output.
         missing_records: The first of those, at most 3.
     """
 
@@ -199,6 +203,7 @@ class TaskDatasetColumnData(ResponseModel):
     types: list[ColumnValueType]
     present_count: int
     missing_count: int
+    empty_list_count: int
     missing_records: list[TaskDatasetMissingRecordData]
 
 

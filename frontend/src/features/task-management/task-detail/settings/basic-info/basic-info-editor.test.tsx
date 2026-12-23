@@ -45,6 +45,7 @@ function dialogueDataset() {
     types: ["array" as const],
     presentCount: 1698,
     missingCount: 0,
+    emptyListCount: 0,
     missingRecords: [],
   });
   return datasetData({
@@ -197,6 +198,99 @@ describe("the field preview", () => {
 
     await user.selectOptions(roleSelect("id"), "evidence");
     expect(roleSelect("id")).toHaveValue("evidence");
+  });
+
+  describe("an output column of the imported files", () => {
+    afterEach(async () => {
+      await i18n.changeLanguage("zh-TW");
+    });
+
+    /** The dataset with 1,698 records whose `intent` lacks `missing` values, `lists` of them `[]`. */
+    function withGaps(missing: number, lists: number) {
+      const base = datasetData();
+      return datasetData({
+        columns: base.columns.map((column) =>
+          column.name === "intent"
+            ? {
+                ...column,
+                types: ["array" as const],
+                presentCount: 1698 - missing,
+                missingCount: missing,
+                emptyListCount: lists,
+                missingRecords: Array.from({ length: missing }, (_, index) => ({
+                  sourceOrdinal: index < 2 ? 1 : 2,
+                  rowNo: index + 1,
+                  recordId: `m-${String(index)}`,
+                  isEmptyList: index < lists,
+                })),
+              }
+            : column,
+        ),
+      });
+    }
+    const note = (column = "角色：intent") =>
+      screen
+        .getByRole("combobox", { name: column })
+        .closest("th")
+        ?.querySelector('[data-testid="field-role-feedback"]')?.textContent ?? null;
+
+    it("任務詳情與新增任務顯示同樣的覆蓋率: an empty list is a value, and missing as Evidence", async () => {
+      const { user, edit } = renderBasics({ dataset: [withGaps(3, 3)] });
+      await edit();
+      await user.selectOptions(roleSelect("intent"), "output");
+
+      expect(note()).toBe("1,698/1,698 筆有預標記");
+
+      await user.selectOptions(roleSelect("intent"), "evidence");
+      expect(note()).toBe("3/1,698 筆缺值如：m-0、m-1、m-2");
+    });
+
+    it("任務詳情的欄位預覽也有那一句, in both languages", async () => {
+      const { user, edit } = renderBasics({ dataset: [withGaps(5, 3)] });
+      await edit();
+      await user.selectOptions(roleSelect("intent"), "output");
+
+      expect(note()).toBe("1,696/1,698 筆有預標記有 2 筆沒有值，所以這一欄不會用來預填。");
+
+      await act(() => i18n.changeLanguage("en"));
+      expect(note("Role for: intent")).toBe(
+        "1,696/1,698 rows pre-annotatedRecords without a value: 2. This column will not be used to prefill answers.",
+      );
+    });
+
+    it("counts again without the file that was removed", async () => {
+      const { user, edit } = renderBasics({ dataset: [withGaps(5, 2)] });
+      await edit();
+      await user.selectOptions(roleSelect("intent"), "output");
+
+      // Removing a file resets the roles.
+      await user.click(removeButton("complaints.json"));
+      await user.selectOptions(roleSelect("intent"), "output");
+      expect(note()).toBe("497/500 筆有預標記有 3 筆沒有值，所以這一欄不會用來預填。");
+    });
+
+    it("says neither when the numbers are not known", async () => {
+      const known = withGaps(5, 2);
+      const { user, edit } = renderBasics({
+        dataset: [
+          {
+            ...known,
+            columns: known.columns.map((column) => ({
+              ...column,
+              missingRecords: column.missingRecords.slice(0, 1),
+            })),
+          },
+        ],
+      });
+      await edit();
+      await user.selectOptions(roleSelect("intent"), "output");
+      expect(note()).toContain("筆有預標記");
+
+      // Removing a file resets the roles.
+      await user.click(removeButton("complaints.json"));
+      await user.selectOptions(roleSelect("intent"), "output");
+      expect(note()).toBeNull();
+    });
   });
 
   it("自動清單標題不用受保護的 id: the row number, without a reason", async () => {

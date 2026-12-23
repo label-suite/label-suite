@@ -13,9 +13,10 @@ const MISSING = {
   types: ["string" as const],
   presentCount: 1696,
   missingCount: 2,
+  emptyListCount: 1,
   missingRecords: [
-    { sourceOrdinal: 1, rowNo: 42, recordId: "c-042" },
-    { sourceOrdinal: 2, rowNo: 7, recordId: null },
+    { sourceOrdinal: 1, rowNo: 42, recordId: "c-042", isEmptyList: true },
+    { sourceOrdinal: 2, rowNo: 7, recordId: null, isEmptyList: false },
   ],
 };
 
@@ -33,6 +34,7 @@ describe("importedSummary", () => {
           types: ["string"],
           present: 1696,
           missing: 2,
+          emptyLists: 1,
           missingRefs: [{ id: "c-042" }, { row: 1205 }],
         },
       ],
@@ -76,6 +78,19 @@ describe("importedSummary", () => {
     expect(summary?.summary.tableRows).toEqual([]);
     expect(summary?.summary.shapeRows).toEqual([]);
   });
+
+  it.each([
+    ["the second", [1], 1],
+    ["the first", [2], 0],
+  ])(
+    "移除一個檔案後重新算: without %s file only the empty lists that stay count",
+    (_name, kept, left) => {
+      const summary = importedSummary(datasetData({ columns: [MISSING] }), kept);
+
+      expect(summary?.summary.fields[0]?.[1]).toMatchObject({ missing: 1, emptyLists: left });
+      expect(summary?.partial.size).toBe(0);
+    },
+  );
 
   it("says a count is not known when the platform named too few of the missing records", () => {
     const summary = importedSummary(

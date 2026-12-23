@@ -44,7 +44,14 @@ from tests.support.task_list import Role, add_creator, sign_in, stored_task, use
 
 pytestmark = pytest.mark.integration
 
-COLUMN_KEYS = {"name", "types", "presentCount", "missingCount", "missingRecords"}
+COLUMN_KEYS = {
+    "name",
+    "types",
+    "presentCount",
+    "missingCount",
+    "emptyListCount",
+    "missingRecords",
+}
 
 
 @pytest.fixture
@@ -99,6 +106,7 @@ async def test_the_files_and_the_first_records(leader: Browser) -> None:
             "types": [kind],
             "presentCount": 5,
             "missingCount": 0,
+            "emptyListCount": 0,
             "missingRecords": [],
         }
         for name, kind in (("id", "number"), ("text", "string"))
@@ -176,7 +184,9 @@ async def test_a_missing_value_is_pointed_at(leader: Browser, kind: str, told: s
     dataset = await _dataset(leader, await _created(leader, [source_file(rows, **kinds)]))
 
     [channel] = [column for column in dataset["columns"] if column["name"] == "channel"]
-    assert channel["missingRecords"] == [{"sourceOrdinal": 1, "rowNo": 42, "recordId": told}]
+    assert channel["missingRecords"] == [
+        {"sourceOrdinal": 1, "rowNo": 42, "recordId": told, "isEmptyList": False}
+    ]
 
 
 async def test_a_dataset_without_a_public_column(leader: Browser, audit_db: AsyncSession) -> None:
@@ -281,7 +291,10 @@ async def test_the_missing_values_of_all_records_are_counted(leader: Browser) ->
         "types": ["string"],
         "presentCount": 1_197,
         "missingCount": 1,
-        "missingRecords": [{"sourceOrdinal": 1, "rowNo": 900, "recordId": None}],
+        "emptyListCount": 0,
+        "missingRecords": [
+            {"sourceOrdinal": 1, "rowNo": 900, "recordId": None, "isEmptyList": False}
+        ],
     }
 
 
