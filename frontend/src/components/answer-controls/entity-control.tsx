@@ -9,6 +9,7 @@ import { SpanRejection } from "./span-rejection";
 import type { LabelledSpan } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
+import { SPAN_CONTROL } from "./finger-selection";
 
 /** Props of {@link EntityControl}. */
 export interface EntityControlProps {
@@ -39,6 +40,10 @@ export interface EntityControlProps {
   overlapMessage?: OverlapMessage;
   /** Said under the text where the browser cannot find words; absent for nothing. */
   snapNotice?: string;
+  /** A finger's selection counts once it rests for 0.8 seconds; else only a released drag counts. */
+  touchSettle?: boolean;
+  /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
+  keyboardSelect?: string;
 }
 
 /**
@@ -54,8 +59,11 @@ export function EntityControl(props: EntityControlProps) {
   const marking = useEntityMarks(props);
   const drawn = drawnEntities(entities, labels, marking, refuseOverlap);
   return (
-    <div className="flex flex-col gap-3">
+    <div {...SPAN_CONTROL} className="flex flex-col gap-3">
       <SpanSources
+        touchSettle={props.touchSettle}
+        keyboardSelect={props.keyboardSelect}
+        onSelectionEnd={marking.onSelectionEnd}
         items={items}
         marks={drawn.marks}
         highlight={drawn.highlight}

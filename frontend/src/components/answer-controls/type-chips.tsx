@@ -1,6 +1,7 @@
 import { AnswerChip } from "./answer-chip";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { paintColor } from "./entity-palette";
+import { TAKES_SELECTION } from "./finger-selection";
 
 /** Props of {@link TypeChips}. */
 export interface TypeChipsProps {
@@ -30,7 +31,7 @@ export function TypeChips({
   return (
     <div className="flex flex-col gap-1.5">
       <ControlHeading level={headingLevel}>{title}</ControlHeading>
-      <div className="flex flex-wrap gap-(--space-sm)">
+      <div {...TAKES_SELECTION} className="flex flex-wrap gap-(--space-sm)">
         {labels.map((label) => (
           <AnswerChip
             key={label.name}

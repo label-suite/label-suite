@@ -16,6 +16,7 @@ import {
   type Triple,
 } from "./relation-triples";
 import { TripleRow } from "./triple-row";
+import { TAKES_SELECTION } from "./finger-selection";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -118,7 +119,7 @@ function RelationSteps({ builder, itemNames }: RelationStepsProps) {
           })}
         </span>
       </div>
-      <div className="flex flex-wrap gap-(--space-sm)">
+      <div {...TAKES_SELECTION} className="flex flex-wrap gap-(--space-sm)">
         {SLOTS.map((slot) => (
           <Button
             key={slot}

@@ -8,6 +8,7 @@ import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple } from "./relation-triples";
 import { type SourceItem, textAt } from "./source-text";
 import { SpanSources } from "./span-sources";
+import { SPAN_CONTROL } from "./finger-selection";
 
 /** Props of {@link RelationControl}. */
 export interface RelationControlProps {
@@ -33,6 +34,10 @@ export interface RelationControlProps {
   headingLevel?: ControlHeadingLevel;
   /** Draws the rule above the relation part; a page that allows no lines leaves it out. */
   ruled?: boolean;
+  /** A finger's selection counts once it rests for 0.8 seconds; else only a released drag counts. */
+  touchSettle?: boolean;
+  /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
+  keyboardSelect?: string;
 }
 
 /**
@@ -52,13 +57,17 @@ export function RelationControl({
   notes,
   headingLevel,
   ruled = true,
+  touchSettle,
+  keyboardSelect,
 }: RelationControlProps) {
   const { t } = useTranslation("answerControls");
   const [selection, setSelection] = useState<TextSlot | null>(null);
   return (
-    <div className="flex flex-col gap-3">
+    <div {...SPAN_CONTROL} className="flex flex-col gap-3">
       {notice}
       <SpanSources
+        touchSettle={touchSettle}
+        keyboardSelect={keyboardSelect}
         items={items}
         marks={entities.map((entity) => ({ ...entity, color: "var(--ring)" }))}
         highlight={selection === null ? null : { ...selection, tone: "pending" }}

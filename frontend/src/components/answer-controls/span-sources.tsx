@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { SourceItem } from "./source-text";
 import type { SpanRange } from "./span-rules";
 import { SegmentBlock } from "@/components/sample-content/segment-block";
 
-import { SpanText, type TextHighlight, type TextMark } from "./span-text";
+import type { TextHighlight, TextMark } from "./span-pieces";
+import { SpanText } from "./span-text";
+import { useTouchSettle } from "./use-touch-settle";
 
 /** One mark, in the text it is in. */
 export type SourceMark = TextMark & SpanRange;
@@ -20,8 +23,17 @@ export interface SpanSourcesProps {
   marks: readonly SourceMark[];
   /** The selection to show, in its own text only. */
   highlight: SourceHighlight | null;
-  /** A drag ended on a non-empty range inside one text. */
-  onSelect: (range: SpanRange) => void;
+  /**
+   * A drag ended on a non-empty range inside one text; `again` when a finger
+   * adjusted the last one, which the new range replaces.
+   */
+  onSelect: (range: SpanRange, again?: boolean) => void;
+  /** The selection a finger made is gone: the next one is a new one. */
+  onSelectionEnd?: () => void;
+  /** A finger's selection counts once it rests for 0.8 seconds; else only a released drag counts. */
+  touchSettle?: boolean;
+  /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
+  keyboardSelect?: string;
   /** What stands in the place of a text that could not be brought back, in the page's words. */
   omitted?: ReactNode;
   /** Each selectable text's data-testid. */
@@ -54,9 +66,22 @@ export function SpanSources({
   marks,
   highlight,
   onSelect,
+  onSelectionEnd,
+  touchSettle = false,
+  keyboardSelect,
   omitted = null,
   testId,
 }: SpanSourcesProps) {
+  const { t } = useTranslation("answerControls");
+  const root = useRef<HTMLDivElement>(null);
+  const held = useTouchSettle({
+    enabled: touchSettle,
+    root,
+    onSelect,
+    onEnd: () => {
+      onSelectionEnd?.();
+    },
+  });
   const blocks = items.map(({ segment, name, source }) => (
     <SegmentBlock key={segment ?? 0} name={name}>
       {source.kind === "omitted" ? (
@@ -71,13 +96,17 @@ export function SpanSources({
             onSelect({ ...range, segment });
           }}
           testId={testId}
+          held={held}
+          keyboardSelect={keyboardSelect}
+          label={name === null ? t("text") : `${t("text")} ${name}`}
         />
       )}
     </SegmentBlock>
   ));
-  if (items.length < 2) return blocks;
+  if (items.length < 2) return touchSettle ? <div ref={root}>{blocks}</div> : blocks;
   return (
     <div
+      ref={root}
       className="flex min-w-0 flex-col gap-(--space-sm)"
       onMouseUp={(event) => {
         dropCrossing(event.currentTarget);

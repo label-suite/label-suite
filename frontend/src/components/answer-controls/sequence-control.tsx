@@ -12,6 +12,7 @@ import type { LabelledSpan } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { TypeChips } from "./type-chips";
 import { useSequenceMarks } from "./use-sequence-marks";
+import { SPAN_CONTROL } from "./finger-selection";
 
 /** Props of {@link SequenceControl}. */
 export interface SequenceControlProps {
@@ -37,6 +38,10 @@ export interface SequenceControlProps {
   overlapMessage?: OverlapMessage;
   /** Said under the text where the browser cannot find words; absent for nothing. */
   snapNotice?: string;
+  /** A finger's selection counts once it rests for 0.8 seconds; else only a released drag counts. */
+  touchSettle?: boolean;
+  /** Makes each text a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
+  keyboardSelect?: string;
 }
 
 /**
@@ -57,12 +62,15 @@ export function SequenceControl(props: SequenceControlProps) {
   const drawn = drawnMarks(marks, labels, marking.pending, marking.refusal);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div {...SPAN_CONTROL} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <ControlHeading level={headingLevel} testId="sequence-source-text-label">
           {t("text")}
         </ControlHeading>
         <SpanSources
+          touchSettle={props.touchSettle}
+          keyboardSelect={props.keyboardSelect}
+          onSelectionEnd={marking.onSelectionEnd}
           omitted={omitted}
           items={items}
           marks={drawn.marks}

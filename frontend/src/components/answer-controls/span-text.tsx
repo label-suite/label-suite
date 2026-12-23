@@ -1,25 +1,11 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 
-import { cssVar } from "./css-vars";
-import type { TextRange } from "./span-rules";
-import { indexesOf, textLength } from "./text-positions";
 import { cn } from "@/lib/utils";
 
-/** One marked range, painted in its type's colour. */
-export interface TextMark extends TextRange {
-  /** The colour to paint (a palette variable or a stored colour). */
-  color: string;
-  /** Draw a dashed outline: this mark blocked the current selection. */
-  outlined?: boolean;
-  /** The type's name, for the title. */
-  label?: string;
-}
-
-/** The current selection drawn over the text. */
-export interface TextHighlight extends TextRange {
-  /** `pending` waits for a type; `error` was refused (M4, `--color-error*`). */
-  tone: "pending" | "error";
-}
+import { offsetIn, SPAN_TEXT } from "./finger-selection";
+import { SpanPieces, type TextHighlight, type TextMark } from "./span-pieces";
+import type { TextRange } from "./span-rules";
+import { useSpanCursor } from "./use-span-cursor";
 
 /** Props of {@link SpanText}. */
 export interface SpanTextProps {
@@ -35,59 +21,12 @@ export interface SpanTextProps {
   segment?: number | null;
   /** The text's data-testid. */
   testId?: string;
-}
-
-/** The position in characters of a DOM point inside `container`. */
-function offsetIn(container: HTMLElement, node: Node, offset: number): number {
-  const before = document.createRange();
-  before.selectNodeContents(container);
-  before.setEnd(node, offset);
-  return textLength(before.toString());
-}
-
-/** A mark with where it is in the string. */
-interface PlacedMark {
-  /** The mark. */
-  mark: TextMark;
-  /** Its string indexes. */
-  at: TextRange;
-}
-
-/** A stretch of the text that is drawn alike. */
-interface Piece {
-  /** Its first string index. */
-  start: number;
-  /** One past its last. */
-  end: number;
-  /** The mark on top of it, the last given; null for none. */
-  mark: TextMark | null;
-}
-
-/** The text cut wherever a mark or one of `edges` starts or ends, in one pass over the marks. */
-function piecesOf(length: number, marks: readonly PlacedMark[], edges: readonly number[]): Piece[] {
-  const drawn = marks.map((placed, order) => ({ ...placed, order }));
-  const starting = drawn
-    .filter(({ at }) => at.start < at.end)
-    .sort((a, b) => a.at.start - b.at.start);
-  const points = [
-    ...new Set([0, length, ...edges, ...drawn.flatMap(({ at }) => [at.start, at.end])]),
-  ];
-  points.sort((a, b) => a - b);
-  let next = 0;
-  let open: typeof drawn = [];
-  return points.slice(0, -1).map((start, index) => {
-    open = open.filter(({ at }) => at.end > start);
-    for (let mark = starting[next]; mark !== undefined && mark.at.start <= start;) {
-      open.push(mark);
-      next += 1;
-      mark = starting[next];
-    }
-    const top = open.reduce<(typeof drawn)[number] | null>(
-      (last, each) => (last === null || each.order > last.order ? each : last),
-      null,
-    );
-    return { start, end: points[index + 1] ?? start, mark: top?.mark ?? null };
-  });
+  /** The browser's own selection is still in it, so it is not drawn again until that ends. */
+  held?: boolean;
+  /** Its name for a screen reader, where it can be selected with the keyboard. */
+  label?: string;
+  /** Makes it a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
+  keyboardSelect?: string;
 }
 
 /**
@@ -98,22 +37,18 @@ function piecesOf(length: number, marks: readonly PlacedMark[], edges: readonly 
  * fill without a border in every preview, as in the prototype. Releasing a drag reports the
  * selected half-open range in characters.
  */
-export function SpanText({ text, marks, highlight, onSelect, segment, testId }: SpanTextProps) {
+export function SpanText(props: SpanTextProps) {
+  const { text, marks, highlight, onSelect, segment, testId, held = false, keyboardSelect } = props;
   const ref = useRef<HTMLParagraphElement>(null);
-  // Cut by string index; the marks themselves, and what a drag reports, stay in characters.
-  const ranges = highlight === null ? marks : [...marks, highlight];
-  const indexOf = indexesOf(
+  const help = useId();
+  const keyboard = useSpanCursor({
+    enabled: keyboardSelect !== undefined,
     text,
-    ranges.flatMap(({ start, end }) => [start, end]),
-  );
-  const toIndexes = ({ start, end }: TextRange) => ({ start: indexOf(start), end: indexOf(end) });
-  const lit = highlight === null ? null : toIndexes(highlight);
-  const pieces = piecesOf(
-    text.length,
-    marks.map((mark) => ({ mark, at: toIndexes(mark) })),
-    lit === null ? [] : [lit.start, lit.end],
-  );
-
+    element: ref,
+    onSelect: (range) => {
+      onSelect?.(range);
+    },
+  });
   const onMouseUp = () => {
     const container = ref.current;
     const selection = window.getSelection();
@@ -125,59 +60,56 @@ export function SpanText({ text, marks, highlight, onSelect, segment, testId }: 
     const start = offsetIn(container, range.startContainer, range.startOffset);
     const end = offsetIn(container, range.endContainer, range.endOffset);
     selection.removeAllRanges();
+    keyboard.drop();
     if (end > start) onSelect({ start, end });
   };
 
-  return (
+  const paragraph = (
     <p
       ref={ref}
+      {...SPAN_TEXT}
       data-testid={testId}
       data-segment={segment ?? undefined}
+      {...(keyboardSelect === undefined
+        ? {}
+        : {
+            role: "textbox",
+            "aria-readonly": true,
+            "aria-multiline": true,
+            "aria-label": props.label,
+            "aria-describedby": help,
+            tabIndex: 0,
+          })}
+      {...keyboard.handlers}
       onMouseUp={onMouseUp}
-      className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground"
+      className={cn(
+        "rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground",
+        keyboardSelect !== undefined &&
+          "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
+      )}
     >
-      {pieces.map(({ start, end, mark }) => {
-        const piece = text.slice(start, end);
-        if (highlight !== null && lit !== null && lit.start <= start && start < lit.end) {
-          return (
-            <span
-              key={start}
-              data-testid={
-                highlight.tone === "error"
-                  ? "sequence-span-selection-error"
-                  : "sequence-span-pending"
-              }
-              className={cn(
-                "rounded-sm",
-                highlight.tone === "error"
-                  ? "border-b-2 border-error bg-error-bg text-error"
-                  : "bg-ring/30",
-              )}
-            >
-              {piece}
-            </span>
-          );
+      <SpanPieces
+        text={text}
+        marks={marks}
+        highlight={
+          keyboard.selected === null ? highlight : { ...keyboard.selected, tone: "pending" }
         }
-        if (mark === null) return <span key={start}>{piece}</span>;
-        return (
-          <span
-            key={start}
-            data-testid="sequence-span"
-            data-start={mark.start}
-            data-end={mark.end}
-            data-label={mark.label}
-            data-overlap-blocked={mark.outlined === true ? "true" : undefined}
-            title={mark.label}
-            style={cssVar("--span-color", mark.color)}
-            className={cn(
-              "rounded-sm border-b-2 border-(--span-color) bg-(--span-color)/20 font-medium text-(--span-color)",
-              mark.outlined === true && "outline-2 outline-offset-2 outline-error outline-dashed",
-            )}
-          >
-            {piece}
-          </span>
-        );
-      })}
+        held={held}
+        cursor={keyboard.cursor}
+      />
     </p>
+  );
+  if (keyboardSelect === undefined) return paragraph;
+  return (
+    <div className="flex min-w-0 flex-col gap-(--space-xs)">
+      {paragraph}
+      <p
+        id={help}
+        hidden={keyboard.cursor === null}
+        className="text-(length:--text-label) text-muted-foreground"
+      >
+        {keyboardSelect}
+      </p>
+    </div>
   );
 }
