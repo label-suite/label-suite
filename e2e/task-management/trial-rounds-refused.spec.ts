@@ -178,7 +178,10 @@ test.describe("測試集有紀錄沒有標準答案", () => {
       "CANARY-FILE.json",
     );
     await addTeam(device.page, task.id);
-    if (alsoAnnotates) setTaskMember(task.id, leader, { role: "annotator", status: "active" });
+    if (alsoAnnotates) {
+      const both = { role: "annotator", status: "active", keepOtherRoles: true } as const;
+      setTaskMember(task.id, leader, both);
+    }
     await openDetail(device.page, task.id, task.name);
     await action(device.page, "新增試標回合 R1").click();
     return { ...device, task };
