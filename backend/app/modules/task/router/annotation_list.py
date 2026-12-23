@@ -19,13 +19,15 @@ from app.modules.task.router.common import (
     NO_STORE_HEADER,
     VARY_HEADER,
     ActingGrant,
+    Limit,
+    Offset,
+    RunTypeQuery,
     TaskId,
     headers,
     locale_of,
     no_store,
 )
 from app.modules.task.schemas import (
-    MAX_ANNOTATION_PAGE,
     ActingRole,
     AnnotationItemData,
     AnnotationItemStatus,
@@ -38,7 +40,6 @@ from app.modules.task.service import (
     get_annotation_item_service,
     get_annotation_task_service,
 )
-from app.modules.task.work_states import RunType
 
 __all__ = ["router"]
 
@@ -50,9 +51,6 @@ Items = Annotated[AnnotationItemService, Depends(get_annotation_item_service)]
 ActingRolePath = Annotated[
     ActingRole, Path(alias="actingRole", description="The caller's task role to act in.")
 ]
-RunTypeQuery = Annotated[RunType, Query(alias="runType", description="The annotation stage.")]
-Limit = Annotated[int, Query(ge=1, le=MAX_ANNOTATION_PAGE, description="Page size.")]
-Offset = Annotated[int, Query(ge=0, description="Rows to skip.")]
 
 _BY_LANGUAGE = {"Cache-Control": NO_STORE_HEADER, "Vary": VARY_HEADER}
 

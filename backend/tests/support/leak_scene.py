@@ -10,10 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import TaskRole
+from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
 from tests.factories.accounts import add_user
+from tests.factories.datasets import stored_items
 from tests.support.browser import Browser
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan
@@ -62,6 +65,22 @@ PEOPLE = {
 """Every kind of caller the scan is run as."""
 
 
+async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID:
+    """Return an item assigned to the caller, or else the first one of the task's dataset."""
+    slot, member = TaskAnnotationAssignment, TaskMembership
+    own = await db.scalar(
+        select(slot.dataset_item_id)
+        .join(member, member.id == slot.assignee_membership_id)
+        .where(member.task_id == task_id, member.user_id == user_id)
+        .limit(1)
+    )
+    if own is not None:
+        return own
+    version = (await db.get_one(Task, task_id, populate_existing=True)).dataset_version_id
+    assert version is not None
+    return (await stored_items(db, version))[0].item_id
+
+
 async def target_of(
     db: AsyncSession, task: ReadyTask, caller_email: str, owner_email: str = "owner@example.com"
 ) -> Target:
@@ -80,6 +99,7 @@ async def target_of(
         member=task.annotators[2],
         invitation=pending.id,
         spare=spare.id,
+        item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
     )
 
 

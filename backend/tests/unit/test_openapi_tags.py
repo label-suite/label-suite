@@ -172,6 +172,14 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/annotation-tasks"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-task"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items"): [
+        "task"
+    ],
+    (
+        "GET",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}",
+    ): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-publications"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-cycle-closures"): ["task"],

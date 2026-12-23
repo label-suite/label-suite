@@ -53,6 +53,8 @@
         "backend/app/modules/task/item_summary.py",
         "backend/app/modules/task/item_fields.py",
         "backend/app/modules/task/service/item_texts.py",
+        "backend/app/modules/task/service/annotation_workspace.py",
+        "backend/app/modules/task/repository/annotation_workspace.py",
         "backend/app/modules/task/service/annotation_tasks.py",
         "backend/app/modules/task/service/annotation_items.py",
         "backend/app/modules/task/repository/annotator_share.py",
