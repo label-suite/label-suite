@@ -49,6 +49,8 @@
   /* 沒列在這裡的只對標記員視角有作用。 */
   var SIM_ROLES = {
     pair: ['annotator', 'reviewer'],
+    guideline_gate: ['annotator', 'reviewer', 'project_leader'],
+    guideline_links: ['annotator', 'reviewer'],
     finalized_mixed: ['reviewer'],
     dispute_items: ['reviewer'],
     pair_dispute: ['reviewer'],
@@ -147,8 +149,40 @@
       profile.guidelineFiles.forEach(function (file) { if (file.type === 'pdf') file.unavailable = true; });
     },
 
-    /* 任務要求先讀說明。T014～T016 有兩份 Markdown。 */
+    /* 同上，但是連線中斷：沒有追蹤碼，也沒有那一行。 */
+    guideline_offline: function (profile) {
+      profile.guidelineFiles.forEach(function (file) { if (file.type === 'pdf') file.unavailable = 'offline'; });
+    },
+
+    /* 多一份 Markdown：平台自己的圖片、其他網站的圖片（有、沒有替代文字），同一份說明的標題連結（找得到、
+       找不到），以及一般網址與信件位址。 */
+    guideline_links: function (profile) {
+      profile.guidelineFiles.push({
+        name: '圖片與連結.md',
+        type: 'markdown',
+        content: '# 圖片與連結\n\n看不懂時先看[難例](#難例)；連結找不到標題時會[留在原處](#沒有這個標題)。\n\n## 圖片\n\n' +
+          '![通用範例圖](../../assets/images/task-management/generic-guideline-example.svg)\n\n' +
+          '![其他網站的示意圖](https://example.com/guideline.png)\n\n![](https://example.com/no-alt.png)\n\n## 難例\n\n' +
+          '- [一般網址](https://example.com/)\n- [寫信詢問](mailto:guideline@example.com)\n- [不成立的網址](http://[)\n- ![不成立的圖片位址](http://[)',
+      });
+    },
+
+    /* 任務要求先讀說明，只有標記員會看到。T014～T016 有兩份 Markdown。 */
     guideline_gate: function (profile) { profile.forceShowGuideline = true; },
+
+    /* 要求先讀說明，但沒有說明內容也沒有檔案：不跳出視窗。 */
+    guideline_none: function (profile) {
+      profile.forceShowGuideline = true;
+      profile.brief = null;
+      profile.guidelineFiles = [];
+    },
+
+    /* 要求先讀說明，沒有說明內容也沒有 Markdown：退回檔名清單。 */
+    guideline_names: function (profile) {
+      profile.forceShowGuideline = true;
+      profile.brief = null;
+      profile.guidelineFiles = profile.guidelineFiles.filter(function (file) { return file.type !== 'markdown'; });
+    },
 
     /* 單筆改成項目對：每一筆文字從中間切成兩段，預標記改記它在哪一段。 */
     pair: function (profile, context) {

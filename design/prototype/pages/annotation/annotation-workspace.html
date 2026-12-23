@@ -931,7 +931,7 @@
       align-items: center;
       gap: 6px;
     }
-    .guideline-summary-text { font-size: 13px; line-height: 1.7; color: var(--color-ink); }
+    .guideline-summary-text { white-space: pre-line; font-size: 13px; line-height: 1.7; color: var(--color-ink); }
     .guideline-brief-title { margin-top: var(--space-sm); font-family: inherit; font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
     .guideline-brief-mobile { margin-bottom: var(--space-md); }
     /* issue singyichen/label-suite#988: read-only review-gate callout (OFF_ROSTER/NOT_ASSIGNED/
@@ -1007,6 +1007,7 @@
     .guideline-md-preview ul, .guideline-md-preview ol { margin: 0 0 var(--space-sm); padding-left: 20px; }
     .guideline-md-preview li { margin-bottom: 4px; }
     .guideline-md-preview code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--color-border-muted); }
+    .guideline-md-preview [id]:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
     .guideline-md-preview a { color: var(--color-primary-strong); text-decoration: underline; }
     .guideline-md-preview pre { margin: 0 0 var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm); background: var(--color-border-muted); overflow-x: auto; }
     .guideline-md-preview pre code { padding: 0; background: transparent; white-space: pre; }
@@ -1016,6 +1017,7 @@
     .guideline-md-preview img { max-width: 100%; height: auto; display: block; margin: 0 0 var(--space-sm); border-radius: var(--radius-sm); }
     /* 說明很長（好幾份接起來）時只捲內容，標題與兩顆按鈕一直看得到 */
     #wsGuidelineModalBody { max-height: 55vh; overflow: auto; }
+    .guideline-gate-brief { white-space: pre-line; }
     .guideline-md-file-name { margin: var(--space-md) 0 var(--space-sm); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-border); font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
     .md-modal { max-width: 720px; width: 92vw; }
     .md-modal .guideline-md-preview { max-height: 70vh; overflow: auto; }
@@ -1143,7 +1145,7 @@
     .toast-info    { color: var(--color-info);    background: var(--color-info-bg);    border-color: var(--color-info-border); }
     .toast-warning { color: var(--color-warning); background: var(--color-warning-bg); border-color: var(--color-warning-border); }
     .toast-error   { color: var(--color-error);   background: var(--color-error-bg);   border-color: var(--color-error-border); }
-    .toast-msg { flex: 1; }
+    .toast-msg { flex: 1; min-width: 0; }
     .toast-close {
       background: none;
       border: none;
