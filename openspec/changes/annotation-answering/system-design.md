@@ -2,7 +2,7 @@
 
 本文件是 change `annotation-answering`（issue #778）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，用詞也照它。九個待決問題照主 session 2026-12-23 的決定，下文寫「決定 n」。這是預先規劃，還沒有程式；欄位與錯誤的全文在 `api-contract.md`，畫面在 `ui-design.md`。
 
-本單接在 #1279、#1159（與它要等的 #1200）之後，#1317 之前；不等 #1280，它排在 #1317 之後。#1279 的名稱取自它現在的規劃，它實作後改了名稱就跟著改。
+本單接在 #1279、#1159（與它要等的 #1200）之後，#1317 之前；不等 #1280，它排在 #1317 之後。#1279 的名稱已對過它的程式（`b6da58b72`），#1200 對過它的分支（`b3c9d8b08`）。
 
 ## 決定
 
@@ -34,18 +34,17 @@
 
 ### `backend/app/modules/task/`
 
-| 層         | 檔案                                                                  | 狀態 | 做什麼                                                                                  |
-| :--------- | :-------------------------------------------------------------------- | :--- | :-------------------------------------------------------------------------------------- |
-| 純函式     | `prefill_sources.py`                                                  | 新增 | 每一種輸出類型由哪一欄預填，見[§哪一欄預填哪一種](#哪一欄預填哪一種)                    |
-| 純函式     | `workspace_settings.py`                                               | 新增 | 凍結的設定變成畫面要的清單，並判斷有沒有缺少必要內容                                    |
-| Service    | `service/item_texts.py`（#1258、#1279）                               | 修改 | `content` 改名 `answering`，題目與預填一次讀。仍是唯一向 `dataset` 要內容的地方         |
-| Service    | `service/annotation_workspace.py`（#1279）                            | 修改 | 外框呼叫 `workspace_outputs`；一筆題目改呼叫 `answering`                                |
-| Repository | `repository` 的 `AnnotationTaskRepository.find`（#773）               | 修改 | 回傳多 `dataset_version_id`，取自和設定同一列的 `task_run_cycle`，不多一句查詢          |
-| Schemas    | `schemas/annotation_workspace.py`（#1279）                            | 修改 | 見[§瀏覽器多收到什麼](#瀏覽器多收到什麼)                                                |
-| 設定       | `task_settings_rules.py`、`service/task_create_payload.py`            | 修改 | `StoredSettings.prefill_fields`；`build_config_payload` 多一個選填的具名參數，有值才寫  |
-| 設定       | `service/settings_update.py`，與 #1200 的 `service/dataset_update.py` | 修改 | 每一條會寫新設定版本的路都把存著的原樣帶過去（規格 03-02 §欄位預覽與欄位的用途 補充條） |
+| 層      | 檔案                                                                  | 狀態 | 做什麼                                                                                                                                                                                             |
+| :------ | :-------------------------------------------------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 純函式  | `prefill_sources.py`                                                  | 新增 | 每一種輸出類型由哪一欄預填，見[§哪一欄預填哪一種](#哪一欄預填哪一種)                                                                                                                               |
+| 純函式  | `workspace_settings.py`                                               | 新增 | 凍結的設定變成畫面要的清單，並判斷有沒有缺少必要內容                                                                                                                                               |
+| Service | `service/item_texts.py`（#1279）                                      | 修改 | `content` 改成 `answering`：在快照裡把題目與預填要的值一次讀回，還不整理；`prefills_of` 在快照之後整理成預填。仍是唯一能 import `dataset` 的地方（`BT/lint/test_annotation_list_readers.py` 會擋） |
+| Service | `service/annotation_workspace.py`（#1279）                            | 修改 | 外框以 `workspace_outputs` 取代清單也用的 `output_types_of`；一筆題目改呼叫 `answering`，離開快照之後和 `item_fields` 在同一個執行緒做 `prefills_of`                                               |
+| Schemas | `schemas/annotation_workspace.py`（#1279）                            | 修改 | 見[§瀏覽器多收到什麼](#瀏覽器多收到什麼)                                                                                                                                                           |
+| 設定    | `task_settings_rules.py`、`service/task_create_payload.py`            | 修改 | `StoredSettings.prefill_fields`；`build_config_payload` 多一個選填的具名參數，有值才寫                                                                                                             |
+| 設定    | `service/settings_update.py`，與 #1200 的 `service/dataset_update.py` | 修改 | 每一條會寫新設定版本的路都把存著的原樣帶過去（規格 03-02 §欄位預覽與欄位的用途 補充條）                                                                                                            |
 
-**新增前搜過什麼**：`dataset` 沒有存整欄的事實。#1200 的 `column_profiles.py` 算型別與缺值，但每次現算、只給編輯草稿的負責人用，也不分預填的形狀。#1258 的 `is_public_in_every_record` 只回一欄有沒有缺，第一次要掃描，而且不知道形狀。缺值的判斷沿用 `reading_rules.is_missing`；取值沿用 `public_values`；實體與關係是哪兩種沿用清單的 `entitySource`。`app/core/` 不加東西。
+**新增前搜過什麼**：`dataset` 沒有存整欄的事實。#1200 的 `column_profiles.py` 算型別與缺值，但每次現算、只給編輯草稿的負責人用，也不分預填的形狀。#1258 的 `is_public_in_every_record` 只回一欄有沒有缺，第一次要掃描，而且不知道形狀。開一筆要的資料集版本，`AnnotationTaskRow.dataset_version_id` 已經有。缺值的判斷沿用 `reading_rules.is_missing`；取值沿用 `public_values`；實體與關係是哪兩種沿用清單的 `entitySource`。`app/core/` 不加東西。
 
 `ignore_imports` 不另加：沿用 #1258 登記的 `app.modules.task.service.item_texts -> app.modules.dataset.service`。兩個純函式不 import `dataset`，事實以 Protocol 收。
 
@@ -66,6 +65,7 @@ classDiagram
   class ItemTextReader {
     <<service，修改>>
     +answering(config StoredSettings, version_id UUID, item_id UUID) AnsweringContent
+    +prefills_of(content AnsweringContent) tuple~OutputPrefill~
   }
   class workspace_settings {
     <<純函式，新增>>
@@ -110,8 +110,9 @@ classDiagram
   }
   class AnsweringContent {
     <<value object>>
-    +fields tuple~ItemField~
-    +prefills tuple~OutputPrefill~
+    +columns tuple~ContentColumn~
+    +values Mapping~str, object~
+    +sources Mapping~str, str~
   }
   class WorkspaceOutputs {
     <<value object>>
@@ -149,16 +150,16 @@ classDiagram
 
 `outputTypes[]` 依凍結的設定的順序（04-02-S71）。既有的 `key`、`name`、`group` 之外加：
 
-| 欄位                | 型別                           | 來源                                                                                                                                     |
-| :------------------ | :----------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
-| `preview`           | 互動種類（既有的列舉）         | 清單登錄的。**用哪一種控制項只看它**                                                                                                     |
-| `showsPreviewTitle` | boolean                        | 清單既有的登錄：要不要顯示輸出類型的名稱（`output_settings.json` 的 `showsPreviewTitle`）                                                |
-| `rendersInput`      | boolean                        | 清單登錄的：自己會不會呈現題目                                                                                                           |
-| `rendersEvidence`   | boolean                        | 清單登錄的：自己會不會呈現背景參考                                                                                                       |
-| `entitySource`      | string，可空                   | 清單登錄的：實體從哪一種輸出類型來。整合區塊看它，不看名稱                                                                               |
-| `fields[]`          | `{ key, kind, dimensionKeys }` | 清單登錄的設定欄位；不含「允許無法判定」，那一項看 `allowsBypass`。`dimensionKeys` 只有單一維度有，其他是 `null`。標題、提示與預設值不給 |
-| `settings`          | 物件                           | 凍結的片段裡，**鍵屬於 `fields[]` 的那些**。沒有登錄、不收、已淘汰的鍵與 `entitySource` 的紀錄都不給                                     |
-| `allowsBypass`      | boolean                        | 允許無法判定。固定允許的三種一律為真（#1159 的規則，用它的函式）；其他看凍結的設定，沒寫時照清單的預設                                   |
+| 欄位                | 型別                           | 來源                                                                                                                                                              |
+| :------------------ | :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preview`           | 互動種類（既有的列舉）         | 清單登錄的。**用哪一種控制項只看它**                                                                                                                              |
+| `showsPreviewTitle` | boolean                        | 清單既有的登錄：要不要顯示輸出類型的名稱（`output_settings.json` 的 `showsPreviewTitle`）                                                                         |
+| `rendersInput`      | boolean                        | 清單登錄的：自己會不會呈現題目                                                                                                                                    |
+| `rendersEvidence`   | boolean                        | 清單登錄的：自己會不會呈現背景參考                                                                                                                                |
+| `entitySource`      | string，可空                   | 清單登錄的：實體從哪一種輸出類型來。整合區塊看它，不看名稱                                                                                                        |
+| `fields[]`          | `{ key, kind, dimensionKeys }` | 清單登錄的設定欄位；不含「允許無法判定」，那一項看 `allowsBypass`。`dimensionKeys` 只有單一維度有，其他是 `null`。標題、提示與預設值不給                          |
+| `settings`          | 物件                           | 凍結的片段裡，**鍵屬於 `fields[]` 的那些**。沒有登錄、不收、已淘汰的鍵與 `entitySource` 的紀錄都不給                                                              |
+| `allowsBypass`      | boolean                        | 允許無法判定。固定允許的三種一律為真（#1159 的 `keep_always_on`；`frozen_settings` 直接拿存著的設定，所以這裡要自己呼叫它）；其他看凍結的設定，沒寫時照清單的預設 |
 
 外框另加 `itemNames`：字串的清單，凍結的項目對名稱；不是項目對時是空的。空字串照給，畫面退回欄位的原始名稱（04-02-S76）。
 
@@ -205,6 +206,7 @@ classDiagram
 | 空清單         | `[]` 算有值（維護者裁定 2026-12-23，04-02 Q74、03-02 Q54）：`complete` 仍然是真。它不是一種形狀，形狀只看其他筆；全部都是空清單時記 `shape` 是 `empty`、`complete` 是真，和「全部沒有值」（`complete` 是假）分得開。`is_missing` 不改，因為輸入與背景參考的空清單仍算缺值；`column_facts.py` 只多一個「空清單除外」 |
 | 換檔（#1200）  | 保留的檔案一起複製，新的檔案重算                                                                                                                                                                                                                                                                                    |
 | 兩種資料庫     | 計算在 Python，在寫進資料庫之前，所以結果相同。欄位型別是 `json`，和同一張表的其他 JSON 欄相同，收得下 `U+0000`                                                                                                                                                                                                     |
+| 數字           | 匯入時已經是浮點數，寫不進浮點數的在匯入就被拒絕；讀取時 `public_values` 給的是 `NumberText`，它是字串的一種。`read_prefill` 先變成浮點數再判斷形狀，兩邊才會相同；直接判斷會把每個分數當成標籤                                                                                                                     |
 | 以前匯入的檔案 | 是空值。版本裡只要有一個這樣的檔案，整個版本都不預填，新的檔案也一樣；全部重新上傳才有。見 O1                                                                                                                                                                                                                       |
 | 多花多少       | 在開發機以試寫的程式量過（2026-12-23，Python 3.12）：20 萬筆、20 個一般的欄位約 0.4 秒；20 萬筆、每筆 20 個範圍約 1.7 秒；2,000 萬格約 3 秒。匯入時只判斷形狀，不建立整理過的內容。記憶體怎麼量、超過時改成寫入後分批算，見 `design.md` D8                                                                          |
 
@@ -333,6 +335,8 @@ sequenceDiagram
   P-->>T: 單選標籤由那一欄預填
   T->>D: public_values([那一筆], 題目的欄位加那一欄)
   D->>DB: dataset_item 一列
+  Note over S,DB: 快照結束
+  S->>T: prefills_of(讀回來的值)
   T->>D: read_prefill(值)
   D-->>T: 形狀與整理過的內容
   opt 值是空的，或形狀和事實不同
@@ -467,7 +471,7 @@ sequenceDiagram
 | 匯入、複製、改成受保護、定版     | `tests/integration/dataset/test_column_facts_stored.py`：存的欄位和可公開的清單相同；受保護欄位的名稱與值帶記號，新的一欄裡找不到；後繼版本保留的檔案有同樣的事實；草稿改成受保護後那一項不見；事實少一欄時不能定版；定版後改不動                                                                                                                                   |
 | 內容已刪除的版本                 | 同一個檔案：直接以 `content_deleted` 的版本呼叫會丟程式錯誤；換檔之後舊版本的內容刪掉，新版本保留的檔案仍有事實（#1295 合併之後才加）                                                                                                                                                                                                                               |
 | 空值                             | 同一個檔案：`public_column_facts` 是空值的批次，匯入舊的樣子，`prefills` 是空的，不是 `500`；一個舊檔案加一個新檔案的版本也一樣（`test_workspace_prefill.py` 再從端點驗一次）                                                                                                                                                                                       |
-| **只差切分的兩份資料集逐字相同** | `tests/integration/task/test_workspace_prefill_isolation.py`：固定識別碼與發布的種子，公開內容相同，只有切分、答案與其他受保護的值不同；有預填、少一筆、宣告的欄位三種設定，兩個端點的每一筆、兩種語言，本文與標頭逐字相同，只先換掉時間與追蹤編號                                                                                                                  |
+| **只差切分的兩份資料集逐字相同** | `tests/integration/task/test_workspace_prefill_isolation.py`：固定識別碼與發布的種子，公開內容相同，只有切分、答案與其他受保護的值不同；以 #1279 的 `annotation_world` 建；有預填、少一筆、宣告的欄位三種設定，兩個端點的每一筆、兩種語言，本文與標頭逐字相同，只先換掉時間與追蹤編號                                                                               |
 | 比對真的抓得到                   | 同上的反例：把測試集的那幾筆改成多一個鍵、或把事實改成連受保護的欄位一起算，比對必須失敗                                                                                                                                                                                                                                                                            |
 | 不說原因                         | 同上：`api-contract.md` §沒有預填時不說原因 的六種，每一種的每個變體都各讀一次，題目回應除了識別碼、時間與追蹤編號逐字相同                                                                                                                                                                                                                                          |
 | 每一筆的項目相同                 | 同上：同一個任務裡的每一筆，`prefills` 的 `outputType` 清單相同，包含切分是測試的那幾筆                                                                                                                                                                                                                                                                             |
