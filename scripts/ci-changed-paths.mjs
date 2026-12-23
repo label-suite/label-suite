@@ -185,12 +185,21 @@ const TABLE = {
       "scripts/",
       ".claude/",
       ".codex/",
+      ".agents/",
       ".semgrep/",
       "backend/",
       "frontend/",
       "e2e/",
       "docs/",
     ],
+  },
+  // macOS runs the hooks job only for the files that hold the checkers and their tests; for a
+  // change to documents, the back end or the front end it repeats what ubuntu already proved,
+  // and GitHub often has no macOS machine to give (issue #1353). The global triggers and an
+  // undecidable base answer true here like everywhere else.
+  hooks_macos: {
+    exact: ["AGENTS.md", "CLAUDE.md"],
+    prefixes: ["scripts/", ".claude/", ".codex/", ".agents/", ".semgrep/"],
   },
 };
 
