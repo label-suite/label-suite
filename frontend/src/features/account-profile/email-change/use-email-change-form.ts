@@ -20,6 +20,7 @@ import type {
   PendingEmailChangeData,
 } from "@/api/generated/label-suite.schemas";
 import { emailAccepted } from "@/lib/email-policy";
+import { useUnsentContent } from "@/lib/unsent-content";
 
 import type { CurrentCredentialError } from "../use-password-form";
 
@@ -134,6 +135,26 @@ function focusTarget(
   return found.currentCredential === undefined ? null : password;
 }
 
+/** What is sent; the password only for an account that has one. */
+function requestOf(values: EmailChangeValues, hasPassword: boolean): EmailChangeRequest {
+  const newEmail = values.newEmail.trim();
+  return hasPassword ? { newEmail, currentPassword: values.currentPassword } : { newEmail };
+}
+
+/** The request; it is not kept once it is answered, since it holds the typed password. */
+function useRequest({ newEmail, currentPassword }: EmailChangeValues) {
+  const unsent = useUnsentContent(newEmail !== "" || currentPassword !== "");
+  const mutation = useCreateEmailChange({
+    mutation: { gcTime: 0 },
+    request: { onSent: unsent.onSent },
+  });
+  const forget = () => {
+    unsent.onSettled();
+    mutation.reset();
+  };
+  return { mutation, forget };
+}
+
 /**
  * Holds the input state's fields and sends them.
  *
@@ -145,8 +166,8 @@ export function useEmailChangeForm(
   handlers: EmailChangeFormHandlers,
 ): EmailChangeFormControl {
   const queryClient = useQueryClient();
-  const mutation = useCreateEmailChange();
   const [values, setValues] = useState<EmailChangeValues>(EMPTY);
+  const { mutation, forget } = useRequest(values);
   const [failure, setFailure] = useState<SubmitFailure>({});
   const sending = useRef(false);
   const newEmailRef = useRef<HTMLInputElement>(null);
@@ -191,12 +212,8 @@ export function useEmailChangeForm(
     if (sending.current || !canSubmit) return;
     sending.current = true;
     setFailure({});
-    const newEmail = values.newEmail.trim();
-    const data: EmailChangeRequest = hasPassword
-      ? { newEmail, currentPassword: values.currentPassword }
-      : { newEmail };
     mutation.mutate(
-      { data },
+      { data: requestOf(values, hasPassword) },
       {
         onSuccess: (response) => {
           void queryClient.invalidateQueries({ queryKey: getGetCurrentProfileQueryKey() });
@@ -205,6 +222,7 @@ export function useEmailChangeForm(
         onError,
         onSettled: () => {
           sending.current = false;
+          forget();
         },
       },
     );

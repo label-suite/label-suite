@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from tests.factories.tasks import add_task
+from tests.support.output_entries import LABELS_ANSWER
 from tests.support.profile import assert_error, set_cell
 from tests.support.task_list import CATALOG, Role, add_creator, list_tasks, sign_in
 
@@ -84,6 +85,7 @@ def stand_in(app: FastAPI) -> Iterator[None]:
             "group": "single",
             "name": {"zh-TW": key, "en": key.title()},
             "iaa_metric": None,
+            **LABELS_ANSWER,
         }
         for key in ("free_text", "alpha", "beta")
     )

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // check-critical-coverage.mjs — branch coverage of the critical paths (login-auth-guard design D10,
-// spec ci-quality-gates "認證與授權的關鍵路徑分支覆蓋率門檻", testing-agent-rules T10).
+// spec ci-quality-gates "認證、授權與答案隔離的關鍵路徑分支覆蓋率門檻", testing-agent-rules T10).
 //
 //   node scripts/check-critical-coverage.mjs \
 //     --list critical-coverage.json \
@@ -19,7 +19,9 @@
 // Fails, naming the cause, when: an item or tier is below the threshold (the line
 // carries the item, the tier, the threshold and the measured value, one decimal);
 // a listed file or directory is not in the report (a missing file is not in it);
-// the list holds anything but the authentication and authorization items.
+// the list holds anything but the authentication, authorization and answer-isolation items.
+// Whether answer-isolation lists every back-end file that reads content is checked by
+// backend/tests/lint/test_answer_isolation_paths.py.
 //
 // --skip-backend is for a run whose backend tests were skipped because no file the backend
 // tests read changed (scripts/ci-changed-paths.mjs, the backend group): the backend tier is
@@ -32,8 +34,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The only items the list may hold (spec ci-quality-gates "清單只有兩項"). */
-export const ITEMS = ["authentication", "authorization"];
+/** The only items the list may hold (spec ci-quality-gates "清單只有三項"). */
+export const ITEMS = ["authentication", "authorization", "answer-isolation"];
 const TIERS = ["backend", "frontend"];
 const OPTIONS = ["--list", "--backend", "--frontend", "--root"];
 const REQUIRED = ["--list", "--frontend"];
@@ -113,7 +115,7 @@ export function frontendBranches(report, root) {
   return result;
 }
 
-/** Validate the list: exactly the two items, each with string arrays for both tiers. */
+/** Validate the list: exactly the three items, each with string arrays for both tiers. */
 export function validateList(list) {
   const problems = [];
   if (typeof list?.threshold !== "number") problems.push("the list has no numeric threshold");

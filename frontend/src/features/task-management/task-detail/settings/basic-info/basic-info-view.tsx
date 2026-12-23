@@ -100,11 +100,11 @@ export interface BasicInfoViewProps {
  * The basics in view (ui-design §元件樹 BasicInfoView; spec 03-03 §基本資料
  * 第 1–3 條; W9, W10): six rows in a fixed order, the first three with the red
  * required star. The task type writes the three choices by their option
- * names; the dataset has no source yet and reads 「—」 (U2); a deleted
- * creator is named by the short code; times are local `YYYY-MM-DD HH:mm`.
+ * names; the dataset writes only its total, with a thousands comma and no
+ * file name, or 「—」 for a draft without one (S93); a deleted creator is named by the short code; times are local `YYYY-MM-DD HH:mm`.
  */
 export function BasicInfoView({ detail, options }: BasicInfoViewProps) {
-  const { t } = useTranslation("taskDetail");
+  const { t, i18n } = useTranslation("taskDetail");
   const empty = t("settings.empty");
   const names = choiceNames(detail, options);
   const join = (list: readonly string[]) =>
@@ -112,6 +112,13 @@ export function BasicInfoView({ detail, options }: BasicInfoViewProps) {
   const creator =
     detail.createdBy.name ??
     t("settings.basic.deletedUser", { code: detail.createdBy.deletedCode ?? "" });
+  const { totalItemCount: total } = detail;
+  const dataset =
+    total === null
+      ? empty
+      : t("settings.basic.datasetTotal", {
+          n: new Intl.NumberFormat(i18n.language).format(total),
+        });
 
   return (
     <SettingsRows>
@@ -126,7 +133,7 @@ export function BasicInfoView({ detail, options }: BasicInfoViewProps) {
         })}
       </SettingsRow>
       <SettingsRow label={t("settings.basic.rows.dataset")} required>
-        {empty}
+        {dataset}
       </SettingsRow>
       <SettingsRow label={t("settings.basic.rows.createdBy")}>{creator}</SettingsRow>
       <SettingsRow label={t("settings.basic.rows.createdAt")}>

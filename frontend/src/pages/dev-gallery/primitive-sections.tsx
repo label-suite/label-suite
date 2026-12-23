@@ -138,7 +138,7 @@ function SkeletonSamples() {
 
 /**
  * The Skeleton · Empty section: the Skeleton animations, then Empty's panel,
- * compact and table-cell samples (empty-state.md §變體).
+ * compact, table-cell and whole-area samples (empty-state.md §變體).
  */
 export function StatesSection() {
   const { t } = useTranslation(NAMESPACE);
@@ -159,6 +159,16 @@ export function StatesSection() {
         data-gallery-item={galleryItem("empty", "sample", "cell")}
         title={t("states.emptyCellTitle")}
         description={t("states.emptyCellDescription")}
+      />
+      <Empty
+        size="page"
+        data-gallery-item={galleryItem("empty", "sample", "page")}
+        description={t("states.emptyCellDescription")}
+        action={
+          <Button variant="neutral-outline" size="sm">
+            {t("states.emptyPageAction")}
+          </Button>
+        }
       />
     </GallerySection>
   );

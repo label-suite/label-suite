@@ -195,6 +195,15 @@ async def test_a_record_that_cannot_be_read(refused: Refuse, record: str, code: 
     assert await refused([GOOD, seventh]) == [("datasetFiles.1.records.7", code)]
 
 
+async def test_what_is_no_record_counts_for_the_place_of_the_next(refused: Refuse) -> None:
+    """Scenario: 不是物件的紀錄不影響第幾筆."""
+    good, twice = '{"CANARY-COL":"a"}', '{"CANARY-COL":"a","CANARY-COL":"b"}'
+
+    problems = await refused([_file(_records(good, "5", good, twice))])
+
+    assert problems == [("datasetFiles.0.records.4", "duplicate_field")]
+
+
 async def test_a_name_that_comes_twice_around_the_records(refused: Refuse) -> None:
     """[03-02-S265] Scenario: 紀錄外面的物件有同名欄位."""
     first = _file(b'{"data":[{"CANARY-COL":"a"}]}')
@@ -323,10 +332,6 @@ THREAD = {"column": "utterances", "text": "t", "speaker": None, "turnId": None, 
             "payload.fieldRoles.2",
         ),
         (
-            {"listTitle": COL, "fieldRoles": {"text": "input", COL: "unused"}},
-            "payload.listTitle",
-        ),
-        (
             {
                 "threadFields": {**THREAD, "column": COL},
                 "fieldRoles": {"text": "input", COL: "unused"},
@@ -341,7 +346,7 @@ THREAD = {"column": "utterances", "text": "t", "speaker": None, "turnId": None, 
             "payload.threadFields.speaker",
         ),
     ],
-    ids=["role", "list-title", "thread", "inside-the-thread"],
+    ids=["role", "thread", "inside-the-thread"],
 )
 async def test_a_column_in_use_that_no_file_has(
     refused: Refuse, fields: dict[str, Any], field: str
@@ -351,6 +356,15 @@ async def test_a_column_in_use_that_no_file_has(
     file = source_file(rows, public=["text", "id", "utterances"], name="CANARY.json")
 
     assert await refused([file], **fields) == [(field, "not_a_column")]
+
+
+async def test_only_an_id_that_a_file_has_can_be_the_list_title_without_a_role(
+    refused: Refuse,
+) -> None:
+    file = source_file([{"text": "a"}, {"text": "b"}], public=["text"], name="CANARY.json")
+    fields = {"listTitle": "id", "fieldRoles": {"text": "input", "id": "unused"}}
+
+    assert await refused([file], **fields) == [("payload.listTitle", "not_a_column")]
 
 
 async def test_a_thread_field_in_any_turn_is_enough(member: Browser) -> None:

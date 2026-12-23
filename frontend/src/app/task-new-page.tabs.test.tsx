@@ -25,7 +25,11 @@ import {
   setStep,
   setTaskName,
 } from "@/features/task-management/task-new/task-new-draft-store";
-import { recordsFile } from "@/features/task-management/task-new/task-new-host.test-helper";
+import {
+  classifyEverything,
+  passClassification,
+  recordsFile,
+} from "@/features/task-management/task-new/task-new-host.test-helper";
 import {
   datasetSample,
   toFile,
@@ -127,7 +131,7 @@ describe("取消", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("選繼續編輯留在原處: Esc on step two stays there, step one kept", async () => {
+  it("選繼續編輯留在原處: Esc on the label settings stays there, step one kept", async () => {
     const user = userEvent.setup();
     openAt(NEW_PATH);
     await typeName(user);
@@ -136,6 +140,7 @@ describe("取消", () => {
     await user.click(screen.getByRole("radio", { name: "單一標籤" }));
     await user.click(screen.getByRole("radio", { name: "單一項目" }));
     await user.click(screen.getByRole("button", { name: "下一步" }));
+    await passClassification(user);
     await screen.findByRole("heading", { level: 2, name: "標記設定檔" });
 
     await user.click(screen.getByRole("button", { name: "取消" }));
@@ -145,6 +150,7 @@ describe("取消", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "取消" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "上一步" }));
     await user.click(screen.getByRole("button", { name: "上一步" }));
     expect(await stepOne()).toHaveValue("情感分類");
   });
@@ -423,7 +429,7 @@ describe("memory only", () => {
 });
 
 /** Fills step one through the store and stands on `step`. */
-async function reachLater(step: 3 | 4): Promise<void> {
+async function reachLater(step: "startup" | "guidelines"): Promise<void> {
   await stepOne();
   await act(async () => {
     setTaskName("情感分類");
@@ -432,20 +438,21 @@ async function reachLater(step: 3 | 4): Promise<void> {
     setCategoryKeys(["classification"]);
     setOutputTypeKeys(["single_label"]);
     setInputTypeKey("single_item");
-    setStep(2);
+    classifyEverything();
+    setStep("labelConfig");
     await finishAll(standIns);
-    setStep(3);
-    if (step === 4) setStep(4);
+    setStep("startup");
+    if (step === "guidelines") setStep("guidelines");
   });
 }
 
-describe("leaving from steps three and four", () => {
-  it("在第四步取消並離開不建立任務", async () => {
+describe("leaving from the last steps", () => {
+  it("在標記說明取消並離開不建立任務", async () => {
     const { handler, seen } = createTaskHandler(() => createdResponse("T-1"));
     server.use(handler);
     const user = userEvent.setup();
     openAt(NEW_PATH);
-    await reachLater(4);
+    await reachLater("guidelines");
     act(() => {
       setGuidelineText("annotator", "先讀完整句");
     });
@@ -461,13 +468,13 @@ describe("leaving from steps three and four", () => {
     expect(getTaskNewDraft().taskName).toBe("");
   });
 
-  it.each([3, 4] as const)(
-    "[03-02-S64] 選繼續編輯留在原處 on step %i: the step and its content stay",
+  it.each(["startup", "guidelines"] as const)(
+    "[03-02-S64] 選繼續編輯留在原處 on %s: the step and its content stay",
     async (step) => {
       const user = userEvent.setup();
       openAt(NEW_PATH);
       await reachLater(step);
-      const title = step === 3 ? "啟動設定" : "標記說明";
+      const title = step === "startup" ? "啟動設定" : "標記說明";
 
       await user.click(screen.getByRole("button", { name: "取消" }));
       await user.click(await screen.findByRole("button", { name: "繼續編輯" }));
@@ -478,10 +485,10 @@ describe("leaving from steps three and four", () => {
     },
   );
 
-  it("關閉頁籤也會先確認 from step three", async () => {
+  it("關閉頁籤也會先確認 from the startup settings", async () => {
     const user = userEvent.setup();
     openAt(NEW_PATH);
-    await reachLater(3);
+    await reachLater("startup");
     await toDashboard(user);
 
     await user.click(screen.getByRole("button", { name: "關閉 新增任務" }));

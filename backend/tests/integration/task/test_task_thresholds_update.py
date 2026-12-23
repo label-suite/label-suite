@@ -25,6 +25,7 @@ from tests.support.agreement import (
 )
 from tests.support.browser import Browser
 from tests.support.profile import assert_error
+from tests.support.random_text import without_random
 from tests.support.task_authz import assert_status
 from tests.support.task_list import stored_task
 from tests.support.task_settings import read_detail, sampling_path, send
@@ -112,7 +113,7 @@ async def test_a_position_counts_the_list_that_was_sent(
     assert _problems(response) == [
         ("agreementThresholds.0.targetThreshold", "threshold_out_of_range")
     ]
-    assert "1.5" not in response.text
+    assert "1.5" not in without_random(response.text)
     assert RELATION not in response.text
 
 

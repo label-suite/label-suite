@@ -67,6 +67,14 @@ afterEach(async () => {
 });
 
 describe("the loaded matrix", () => {
+  it("draws every box for the theme: an unchosen one is not a bright square in the dark", async () => {
+    server.use(roleMatrixHandler());
+    renderRoleSettings();
+
+    for (const box of within(await matrixTable()).getAllByRole("checkbox"))
+      expect(box).toHaveClass("dark:scheme-dark");
+  });
+
   it("[06-02-S03] splits the role columns into 系統角色 and 任務角色", async () => {
     server.use(roleMatrixHandler());
     renderRoleSettings();

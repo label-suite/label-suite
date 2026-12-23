@@ -95,6 +95,8 @@ describe("Switch", () => {
     const thumb = toggle.querySelector('[data-slot="switch-thumb"]');
 
     expect(toggle.className).toMatch(/focus-visible:outline-ring/);
+    // `outline-none` sets the style to none, so the outline has to name its own to be drawn.
+    expect(toggle).toHaveClass("focus-visible:outline-solid");
     expect(toggle.className).toMatch(/motion-reduce:transition-none/);
     expect(thumb?.className).toMatch(/motion-reduce:transition-none/);
   });

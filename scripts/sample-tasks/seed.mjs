@@ -6,9 +6,8 @@
 // 2. Checks every positioned span of the transformed data against its record's text, and every
 //    configuration with the backend's check_first_step and validate_task_config (validate_configs.py).
 // 3. Signs in through the real page and sends one `createTask` request per sample from it: the
-//    payload, the source file, and the file's classification and review. New Task has no screen for
-//    those two yet (#1200). A sample whose task name already exists is skipped; nothing is ever
-//    deleted.
+//    payload, the source file, and the file's classification and review. A sample whose task name
+//    already exists is skipped, also when that task has no dataset; nothing is ever deleted.
 //
 // Only a local stack is accepted. local-guard.mjs keeps the browser on loopback hosts from before
 // the first page loads: anything else, including a redirect or an API on another host, is refused

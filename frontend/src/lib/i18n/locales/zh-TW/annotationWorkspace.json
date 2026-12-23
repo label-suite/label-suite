@@ -1,0 +1,90 @@
+{
+  "pageName": "標記作業",
+  "heading": "標記作業 - {{task}}（{{stage}}） - {{place}}",
+  "place": "樣本 {{position}} / {{total}}",
+  "samples": {
+    "title": "標記清單",
+    "count": "{{total}} 筆",
+    "countOne": "{{total}} 筆",
+    "turns": "{{total}} 則發言",
+    "turnsOne": "{{total}} 則發言",
+    "speakers": "{{total}} 位發言者",
+    "speakersOne": "{{total}} 位發言者",
+    "pending": "待標記",
+    "loadError": "清單載入失敗"
+  },
+  "navigation": {
+    "previous": "上一筆",
+    "next": "下一筆",
+    "progress": "{{done}} / {{total}} 已送出",
+    "progressName": "送出進度",
+    "collapseGuide": "收合說明區",
+    "expandGuide": "展開說明區"
+  },
+  "announce": {
+    "selected": "已選取「{{text}}」",
+    "added": "已新增 {{label}}「{{text}}」，共 {{n}} 筆",
+    "deleted": "已刪除 {{label}}「{{text}}」，共 {{n}} 筆",
+    "tripleAdded": "已新增三元組，共 {{n}} 筆",
+    "tripleDeleted": "已刪除三元組，共 {{n}} 筆",
+    "both": "{{first}}；{{second}}"
+  },
+  "answer": {
+    "limit": "已達最多可選數量（{{n}}），請先移除一個再選",
+    "unscored": "尚未評分",
+    "noEntities": "這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。",
+    "notInTalk": "這一項要在對話串上標記，目前還不能作答。",
+    "unanswered": "這一項還沒作答，完成後才能送出",
+    "scoreRefused": "預填的分數 {{score}} 不在 {{min}}–{{max}} 內，請重新評分",
+    "spanOutside": "第 {{item}} 筆〈{{label}}〉的位置超出原始文本，請刪除後重標",
+    "spanOutsideNamed": "第 {{item}} 筆〈{{label}}〉的位置超出〈{{segment}}〉的文字範圍，請刪除後重標",
+    "spanWithoutText": "第 {{item}} 筆〈{{label}}〉記的段落不存在，請刪除後重標",
+    "overlap": "新圈選的範圍與既有標記相交：{{list}}，請重新圈選",
+    "overlapItem": "{{label}}「{{text}}」",
+    "separator": "、",
+    "snapNotice": "此瀏覽器不支援詞界判定，圈選會停在放開滑鼠的位置，請自行對齊詞的起訖。",
+    "keyboardHelp": "用方向鍵移動，按住 Shift 選取，按 Enter 完成，按 Esc 取消。",
+    "duplicate": "這一筆已經在清單裡",
+    "cascade": "已一併刪除用到它的 {{n}} 筆三元組",
+    "textLimit": "已達字數上限 {{max}} 字"
+  },
+  "prefill": {
+    "mismatched": "有 {{n}} 個預標記和任務設定不符，未帶入",
+    "pastEnd": "預標記（{{start}}–{{end}}）超出原始文本範圍，未帶入",
+    "pastEndNamed": "「{{name}}」的預標記（{{start}}–{{end}}）超出原始文本範圍，未帶入",
+    "overlap": "預標記（{{start}}–{{end}}）與前面的預標記相交，未帶入",
+    "invalidRange": "預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。",
+    "invalidRangeNamed": "「{{name}}」的預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。",
+    "missingSegment": "預標記 offset ({{start}}, {{end}}) 沒有記是哪一段文字，已略過該筆。",
+    "unknownSegment": "預標記 offset ({{start}}, {{end}}) 記的段落不存在，已略過該筆。"
+  },
+  "question": {
+    "input": "原始文本",
+    "evidence": "背景參考 (Evidence)",
+    "empty": "沒有內容",
+    "missingContent": "這筆資料缺少「{{field}}」的內容，無法送出，請回報專案負責人",
+    "loadError": "這一筆載入失敗",
+    "notSaved": "目前可以試著作答，還不能儲存或送出；換到別筆、切到別的頁籤或重新整理就會清掉。",
+    "readOnly": "目前只能閱讀題目，還不能作答。",
+    "incomplete": "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。"
+  },
+  "guide": {
+    "title": "說明與檔案",
+    "task": "任務說明",
+    "instructions": "操作指引"
+  },
+  "loadError": {
+    "title": "標記工作區載入失敗",
+    "description": "請重試，或稍後再回到這一頁。"
+  },
+  "denied": {
+    "title": "無法開啟標記工作區",
+    "description": "目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。",
+    "back": "回儀表板"
+  },
+  "shortcuts": {
+    "group": "工作區",
+    "previous": "上一筆",
+    "next": "下一筆"
+  }
+}

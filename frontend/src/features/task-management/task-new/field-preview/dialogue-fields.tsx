@@ -220,7 +220,7 @@ export function DialogueFields({
           onChange={(event) => {
             onEnabledChange(event.target.checked);
           }}
-          className="size-4 accent-primary"
+          className="size-4 accent-primary dark:scheme-dark"
         />
         <label htmlFor={toggleId} className="text-(length:--text-caption) text-foreground">
           {t("fieldPreview.dialogue.toggle")}

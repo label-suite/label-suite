@@ -1,0 +1,2119 @@
+{
+  "about": [
+    "One list of output columns judged by the platform and by the New Task page (issue #778).",
+    "backend/tests/unit/dataset/test_column_facts.py and backend/tests/unit/task/test_prefill_source_cases.py run every case, and so does prefill-source-cases.test.ts in the frontend.",
+    "files are the source files in order, each a list of records. outputs are the columns whose role is output, every other one is an input. outputTypes are the chosen output types in order, declared as in output_settings.json.",
+    "expected.columns is each output column over all files: its shape, whether every record has a value (an empty list is one), sound false when a label or a step is no text or a path is empty (default true), objects true when some value is a list with an object in it (default false).",
+    "expected.sources is the column each output type is prefilled from; a type that is not named has none.",
+    "The page has two names where the platform has one: other is mixed without a mixed_shapes error, or unknown. mixed_lists is mixed with that error. The page has nothing for objects, and for sound false it has the errors non_string_segment or not_from_root.",
+    "On the page, sources are the columns of planPrefill that have a first value. It also refuses a label under two parents and too many labels, which the platform leaves to the screen; no case has either.",
+    "browser is only given when the page differs, which it does only for a triple without positions. Its shapes are the page's own names.",
+    "All content is made up."
+  ],
+  "cases": [
+    {
+      "name": "label",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "positive"
+          },
+          {
+            "text": "t",
+            "y": "negative"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {
+          "single_label": "y"
+        }
+      }
+    },
+    {
+      "name": "freeText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "a sentence"
+          },
+          {
+            "text": "t",
+            "y": "another"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["free_text"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {
+          "free_text": "y"
+        }
+      }
+    },
+    {
+      "name": "number",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": 1
+          },
+          {
+            "text": "t",
+            "y": 3.4
+          },
+          {
+            "text": "t",
+            "y": 0
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "number",
+            "complete": true
+          }
+        },
+        "sources": {
+          "single_dimension": "y"
+        }
+      }
+    },
+    {
+      "name": "labelList",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a", "b"]
+          },
+          {
+            "text": "t",
+            "y": ["c"]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_list",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "y"
+        }
+      }
+    },
+    {
+      "name": "labelPaths",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [["a", "b"]]
+          },
+          {
+            "text": "t",
+            "y": [["a"], ["a", "c"]]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_paths",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "y"
+        }
+      }
+    },
+    {
+      "name": "numberMap",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": {
+              "fluency": 3,
+              "faith": 4.5
+            }
+          },
+          {
+            "text": "t",
+            "y": {
+              "fluency": 1,
+              "faith": 2
+            }
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "number_map",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_dimension": "y"
+        }
+      }
+    },
+    {
+      "name": "spansToTagging",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 3,
+                "end": 5,
+                "label": "PER",
+                "segment": 0
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "sequence_tagging": "y"
+        }
+      }
+    },
+    {
+      "name": "spansToEntities",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 3,
+                "end": 5,
+                "label": "PER"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "entity_recognition": "y"
+        }
+      }
+    },
+    {
+      "name": "triples",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": "r",
+                "e2": {
+                  "text": "b",
+                  "start": 2,
+                  "end": 3
+                }
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": "r",
+                "e2": {
+                  "text": "b",
+                  "start": 2,
+                  "end": 3
+                },
+                "relation_type": "treats"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      }
+    },
+    {
+      "name": "triplesSubjObj",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "subj": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": {
+                  "text": "r",
+                  "start": 4,
+                  "end": 5
+                },
+                "obj": {
+                  "text": "b",
+                  "start": 2,
+                  "end": 3
+                }
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "subj": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": {
+                  "text": "r"
+                },
+                "obj": {
+                  "text": "b",
+                  "start": 0,
+                  "end": 1
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      }
+    },
+    {
+      "name": "triplesAsTexts",
+      "note": "The platform takes a triple without positions, the page does not (clarification Q7).",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": "a",
+                "rel": "r",
+                "e2": "b"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": "a",
+                "rel": "r",
+                "e2": "b"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      },
+      "browser": {
+        "columns": {
+          "y": {
+            "shape": "unknown",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "triplesWithoutPositions",
+      "note": "As triplesAsTexts.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "subj": {
+                  "text": "a"
+                },
+                "rel": "r",
+                "obj": {
+                  "text": "b",
+                  "start": null,
+                  "end": null
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      },
+      "browser": {
+        "columns": {
+          "y": {
+            "shape": "unknown",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "tripleOneEndWithoutPosition",
+      "note": "As triplesAsTexts, in one record of two.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": "r",
+                "e2": "b"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": "r",
+                "e2": {
+                  "text": "b",
+                  "start": 2,
+                  "end": 3
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "triples",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "relation_identification": "y"
+        }
+      },
+      "browser": {
+        "columns": {
+          "y": {
+            "shape": "mixed",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "tripleHalfAPosition",
+      "note": "A start without an end is no position and not the lack of one.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0
+                },
+                "rel": "r",
+                "e2": {
+                  "text": "b",
+                  "start": 0,
+                  "end": 1
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "tripleRelationHalfAPosition",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": {
+                  "text": "r",
+                  "end": 2
+                },
+                "e2": {
+                  "text": "b",
+                  "start": 0,
+                  "end": 1
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "tripleWithoutRelation",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "e2": {
+                  "text": "b",
+                  "start": 0,
+                  "end": 1
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "spanWithoutLabel",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "spanPositionsAsTexts",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": "0",
+                "end": "1",
+                "label": "ORG"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "spanSegmentIsAText",
+      "note": "A wrong segment never changes the shape.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG",
+                "segment": "0"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG",
+                "segment": 0.5
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "sequence_tagging": "y"
+        }
+      }
+    },
+    {
+      "name": "spanPositionsOutOfOrder",
+      "note": "Whether a position makes sense is judged on the screen.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 5,
+                "end": 2,
+                "label": "ORG"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": -1,
+                "end": 2.5,
+                "label": "ORG"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "sequence_tagging": "y"
+        }
+      }
+    },
+    {
+      "name": "spansAndTriplesInOneList",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              },
+              {
+                "e1": {
+                  "text": "a",
+                  "start": 0,
+                  "end": 1
+                },
+                "rel": "r",
+                "e2": {
+                  "text": "b",
+                  "start": 2,
+                  "end": 3
+                }
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging", "relation_identification"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "missingKey",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "positive"
+          },
+          {
+            "text": "t"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "missingNull",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "positive"
+          },
+          {
+            "text": "t",
+            "y": null
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "missingEmptyText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "positive"
+          },
+          {
+            "text": "t",
+            "y": ""
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "missingBlankText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "positive"
+          },
+          {
+            "text": "t",
+            "y": " \t\n　"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "missingEmptyObject",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": {
+              "a": 1
+            }
+          },
+          {
+            "text": "t",
+            "y": {}
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "number_map",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "allMissing",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": null
+          },
+          {
+            "text": "t",
+            "y": ""
+          },
+          {
+            "text": "t"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "empty",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "booleanTrue",
+      "note": "A boolean is a value and no number.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": true
+          },
+          {
+            "text": "t",
+            "y": true
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label", "single_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "booleanFalse",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": false
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "booleanAndNumber",
+      "note": "A boolean is no number, so the column mixes two shapes.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": 1
+          },
+          {
+            "text": "t",
+            "y": true
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "mixedLabelAndNumber",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "a"
+          },
+          {
+            "text": "t",
+            "y": 1
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label", "single_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "mixedListsInOneValue",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [["a"], "b"]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "mixed_lists",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "mixedListsAcrossRecords",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          },
+          {
+            "text": "t",
+            "y": [["a", "b"]]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "mixed_lists",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "mixedListsThenText",
+      "note": "Once labels and paths mix, nothing after it changes that.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          },
+          {
+            "text": "t",
+            "y": [["a", "b"]]
+          },
+          {
+            "text": "t",
+            "y": "c"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "mixed_lists",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "textThenBothLists",
+      "note": "Shapes are compared with the first one, so this mixture has no list to it.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "c"
+          },
+          {
+            "text": "t",
+            "y": ["a"]
+          },
+          {
+            "text": "t",
+            "y": [["a", "b"]]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "listsAndObjects",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              ["a"],
+              {
+                "b": 1
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "mixed_lists",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "textsAndObjects",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              "a",
+              {
+                "b": 1
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "labelIsNoText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          },
+          {
+            "text": "t",
+            "y": ["a", 1]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_list",
+            "complete": true,
+            "sound": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "labelIsNull",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [null]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_list",
+            "complete": true,
+            "sound": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "stepIsNoText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [["a", 1]]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_paths",
+            "complete": true,
+            "sound": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "emptyPath",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [["a"], []]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_paths",
+            "complete": true,
+            "sound": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "numberMapWithText",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": {
+              "a": 1,
+              "b": "2"
+            }
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_dimension"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "someEmptyLists",
+      "note": "An empty list is a value: looked at, and nothing there.",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": []
+          },
+          {
+            "text": "t",
+            "y": []
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {
+          "sequence_tagging": "y"
+        }
+      }
+    },
+    {
+      "name": "onlyEmptyLists",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": []
+          },
+          {
+            "text": "t",
+            "y": []
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "empty",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "emptyListsAndNull",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          },
+          {
+            "text": "t",
+            "y": []
+          },
+          {
+            "text": "t",
+            "y": null
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": false,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "onlyEmptyListsAndNull",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": []
+          },
+          {
+            "text": "t",
+            "y": null
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "empty",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "emptyListAmongTexts",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "positive"
+          },
+          {
+            "text": "t",
+            "y": []
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {
+          "single_label": "y"
+        }
+      }
+    },
+    {
+      "name": "emptyListColumnTakesNothing",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": [],
+            "b": ["x"]
+          },
+          {
+            "text": "t",
+            "a": [],
+            "b": ["y"]
+          }
+        ]
+      ],
+      "outputs": ["a", "b"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "empty",
+            "complete": true
+          },
+          "b": {
+            "shape": "label_list",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "b"
+        }
+      }
+    },
+    {
+      "name": "oneColumnTwoTypes",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": [
+              {
+                "start": 0,
+                "end": 1,
+                "label": "ORG"
+              }
+            ]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["sequence_tagging", "entity_recognition"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "spans",
+            "complete": true,
+            "objects": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "labelForTwoTypes",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "a"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label", "free_text"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "twoColumnsOneType",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": "x",
+            "b": "y"
+          }
+        ]
+      ],
+      "outputs": ["a", "b"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "label",
+            "complete": true
+          },
+          "b": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "incompleteColumnKeepsItsPlace",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": "x",
+            "b": "y"
+          },
+          {
+            "text": "t",
+            "a": null,
+            "b": "z"
+          }
+        ]
+      ],
+      "outputs": ["a", "b"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "label",
+            "complete": false
+          },
+          "b": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "unsoundColumnKeepsItsPlace",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": ["x"],
+            "b": [1]
+          }
+        ]
+      ],
+      "outputs": ["a", "b"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "label_list",
+            "complete": true
+          },
+          "b": {
+            "shape": "label_list",
+            "complete": true,
+            "sound": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "mixedListsKeepTheirPlace",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": ["x"],
+            "b": ["x", ["y"]]
+          }
+        ]
+      ],
+      "outputs": ["a", "b"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "label_list",
+            "complete": true
+          },
+          "b": {
+            "shape": "mixed_lists",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "otherMixtureKeepsNoPlace",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": ["x"],
+            "b": ["x"]
+          },
+          {
+            "text": "t",
+            "a": ["x"],
+            "b": 1
+          }
+        ]
+      ],
+      "outputs": ["a", "b"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "label_list",
+            "complete": true
+          },
+          "b": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "a"
+        }
+      }
+    },
+    {
+      "name": "severalTypes",
+      "files": [
+        [
+          {
+            "text": "t",
+            "a": "x",
+            "b": 2,
+            "c": [["r", "s"]]
+          }
+        ]
+      ],
+      "outputs": ["a", "b", "c"],
+      "outputTypes": ["multi_label", "single_dimension", "single_label"],
+      "expected": {
+        "columns": {
+          "a": {
+            "shape": "label",
+            "complete": true
+          },
+          "b": {
+            "shape": "number",
+            "complete": true
+          },
+          "c": {
+            "shape": "label_paths",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "c",
+          "single_dimension": "b",
+          "single_label": "a"
+        }
+      }
+    },
+    {
+      "name": "namesLikeNumbers",
+      "files": [
+        [
+          {
+            "text": "t",
+            "2": "x",
+            "1": 3
+          }
+        ]
+      ],
+      "outputs": ["2", "1"],
+      "outputTypes": ["single_label", "single_dimension"],
+      "expected": {
+        "columns": {
+          "2": {
+            "shape": "label",
+            "complete": true
+          },
+          "1": {
+            "shape": "number",
+            "complete": true
+          }
+        },
+        "sources": {
+          "single_label": "2",
+          "single_dimension": "1"
+        }
+      }
+    },
+    {
+      "name": "shapeNoTypeTakes",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": 3
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "number",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "twoFiles",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "a"
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": "b"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {
+          "single_label": "y"
+        }
+      }
+    },
+    {
+      "name": "secondFileMissesOne",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "a"
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": "b"
+          },
+          {
+            "text": "t",
+            "y": null
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": false
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "secondFileOnlyEmptyLists",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": []
+          },
+          {
+            "text": "t",
+            "y": []
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_list",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "y"
+        }
+      }
+    },
+    {
+      "name": "firstFileOnlyEmptyLists",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": []
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_list",
+            "complete": true
+          }
+        },
+        "sources": {
+          "multi_label": "y"
+        }
+      }
+    },
+    {
+      "name": "fileWithoutRecords",
+      "files": [
+        [],
+        [
+          {
+            "text": "t",
+            "y": "a"
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label",
+            "complete": true
+          }
+        },
+        "sources": {
+          "single_label": "y"
+        }
+      }
+    },
+    {
+      "name": "filesMixLists",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": [["a", "b"]]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "mixed_lists",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "filesMixShapes",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": "a"
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": 1
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["single_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "other",
+            "complete": true
+          }
+        },
+        "sources": {}
+      }
+    },
+    {
+      "name": "secondFileUnsound",
+      "files": [
+        [
+          {
+            "text": "t",
+            "y": ["a"]
+          }
+        ],
+        [
+          {
+            "text": "t",
+            "y": [1]
+          }
+        ]
+      ],
+      "outputs": ["y"],
+      "outputTypes": ["multi_label"],
+      "expected": {
+        "columns": {
+          "y": {
+            "shape": "label_list",
+            "complete": true,
+            "sound": false
+          }
+        },
+        "sources": {}
+      }
+    }
+  ]
+}

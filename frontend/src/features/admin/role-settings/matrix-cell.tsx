@@ -70,7 +70,7 @@ export function MatrixCell(props: MatrixCellProps) {
             props.onChange(event.target.checked);
           }}
           className={cn(
-            "size-4 cursor-pointer rounded-sm disabled:cursor-not-allowed",
+            "size-4 cursor-pointer rounded-sm disabled:cursor-not-allowed dark:scheme-dark",
             layer === "system" ? "accent-icon-accent" : "accent-task-role",
           )}
         />

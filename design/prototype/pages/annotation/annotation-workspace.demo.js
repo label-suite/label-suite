@@ -27,9 +27,32 @@
     T019: { zh: '先選整體態度，再標面向與意見並連成三元組，最後標地點與時間。同一個詞在兩個區塊都要標時，兩邊各標一次。', en: 'Choose the overall attitude, mark aspects and opinions and link them, then mark places and times. When both parts need the same words, mark them in each.' },
   };
 
+  /* 提供給審核員的那一組說明（第 11 條）。T018 刻意沒有設，右欄就沒有那一區。 */
+  var REVIEWER_BRIEF = {
+    zh: '只看標記員有沒有照指引選，不看你自己會怎麼選。指引沒寫到的情況選「無法裁決」。',
+    en: 'Check only whether the annotator followed the guideline, not what you would have chosen. When the guideline does not cover the case, choose “Cannot adjudicate”.',
+  };
   function withTaskBrief(profile) {
-    return Object.assign({}, profile, { brief: TASK_BRIEFS[profile.id] || null });
+    var brief = TASK_BRIEFS[profile.id] || null;
+    return Object.assign({}, profile, {
+      brief: brief,
+      reviewerBrief: brief && REVIEWER_BRIEF,
+      reviewerGuidelineFiles: brief ? [{ name: '審核判準.pdf', type: 'pdf', url: '../../assets/guidelines/annotation-guideline-sample.pdf' }] : [],
+    });
   }
+
+  /* 示範帳號的姓名，審核員看到的只有姓名（規格 04-02 §審核員視角的左欄 第 17 條）。審核員的姓名和任務詳情的成員清單相同。 */
+  var PEOPLE = {
+    113450022: { name: '王小明' },
+    kioleemg12: { name: '李小華' },
+    tony0950127: { name: '陳怡君' },
+    reviewer_wang: { name: '王小明' },
+    reviewer_li: { name: '李大華' },
+    reviewer_chen: { name: '陳美玲' },
+    reviewer_lin: { name: '林佳蓉' },
+    'mandy@labelsuite.io': { name: 'Iris Tsai' },
+  };
+  function people(profile) { return Object.assign({}, PEOPLE, profile.people); }
 
   /* ── sim_state：平常走不到的畫面狀態 ──────────────────────────────
      可以用逗號疊加，例如 `sim_state=pair,prefill_skipped`；每一種只對 SIM_ROLES 寫的角色有作用。
@@ -58,6 +81,11 @@
     finalized_custom: ['reviewer'],
     vote_during_edit: ['reviewer'],
     lead_time_unknown: ['reviewer'],
+    draft_not_saved: ['reviewer'],
+    draft_newer: ['reviewer'],
+    answer_changed: ['reviewer'],
+    namesakes: ['reviewer'],
+    long_answers: ['reviewer'],
     exceptions_many: ['project_leader'],
     exception_excluded: ['project_leader'],
     exception_settled: ['project_leader'],
@@ -70,9 +98,8 @@
     while (Date.now() - from < 2) { /* 下一筆紀錄的時間要比較晚，操作紀錄才排得出先後 */ }
   }
 
-  /* 替同時有實體辨識與關係識別的任務準備第一筆的一個審核單位：標記員送出三個實體與兩筆
-     三元組，審核員改掉一個實體的類型、刪掉一個。回傳爭議項。 */
-  function seedReviewedUnit(profile, context, reviewerId, relationDecision) {
+  /* 同時有實體辨識與關係識別的任務：第一筆的前三個實體與前兩筆三元組，寫成標記員送出的樣子。 */
+  function annotatedFirstSample(profile, entityCount, tripleCount) {
     var data = window.LabelSuiteAnnotationWorkspaceData;
     var types = (outputConfig(profile, 'entity_recognition').entities || []).map(function (entity) { return entity.name; });
     if (!types.length || !outputConfig(profile, 'relation_identification').relation_types) return null;
@@ -81,16 +108,25 @@
     var lists = Object.keys(record).map(function (col) { return record[col]; }).filter(isPositionedList);
     function halfOpen(slot) { return { text: slot.text, start: slot.start, end: slot.start + slot.text.length }; }
     function named(slot) { return slot.text + ' (' + slot.start + ',' + slot.end + ')'; }
-    var entities = lists.filter(function (list) { return !list[0].entity1; })[0].slice(0, 3).map(function (entity) {
+    var entities = lists.filter(function (list) { return !list[0].entity1; })[0].slice(0, entityCount).map(function (entity) {
       return Object.assign(halfOpen(entity), { type: entity.type });
     });
-    var triples = lists.filter(function (list) { return list[0].entity1; })[0].slice(0, 2).map(function (triple) {
+    var triples = lists.filter(function (list) { return list[0].entity1; })[0].slice(0, tripleCount).map(function (triple) {
       var e1 = halfOpen(triple.entity1), rel = halfOpen(triple.relation), e2 = halfOpen(triple.entity2);
       return {
         subj: named(e1), rel: named(rel), relStart: rel.start, relEnd: rel.end, obj: named(e2), relType: triple.relation_type,
         subjStart: e1.start, subjEnd: e1.end, objStart: e2.start, objEnd: e2.end,
       };
     });
+    return { sampleId: sampleId, types: types, entities: entities, triples: triples };
+  }
+
+  /* 替這種任務準備第一筆的一個審核單位：標記員送出三個實體與兩筆三元組，審核員改掉一個實體的類型、刪掉一個。
+     回傳爭議項。 */
+  function seedReviewedUnit(profile, context, reviewerId, relationDecision) {
+    var sample = annotatedFirstSample(profile, 3, 2);
+    if (!sample) return null;
+    var sampleId = sample.sampleId, types = sample.types, entities = sample.entities, triples = sample.triples;
     var retyped = Object.assign({}, entities[1], { type: types.filter(function (type) { return type !== entities[1].type; })[0] });
     return submitReviewedUnit(profile, context, sampleId, reviewerId,
       { previewState: {}, previewEntities: entities, previewTriples: triples },
@@ -488,6 +524,74 @@
         }), []);
     },
 
+    /* 選了決策之後沒有存進去，那一行留在操作列上方；瀏覽器回報網路恢復（online 事件）時自動存好。 */
+    draft_not_saved: function (profile) { profile.draftProblem = 'not_saved'; },
+
+    /* 畫面開著的時候，另一個視窗在同一個單位存過較新的決策：這裡再選就不覆寫，也不再試。 */
+    draft_newer: function (profile, context) {
+      profile.draftProblem = 'newer';
+      profile.afterLoad = function (sampleId) {
+        var decisions = {};
+        profile.outputs.forEach(function (output) { decisions[output.type] = { decision: 'bypass', corrected: false }; });
+        window.LabelSuiteAnnotationWorkspaceData.saveReviewRowDecisionDraft(
+          profile.id, context.runType, sampleId, decisions, context.identity);
+      };
+    },
+
+    /* 審核員兩種輸出類型都選了「通過」之後，標記員刪掉一個實體再送出：實體辨識要重新決定，關係識別照舊。 */
+    answer_changed: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      var sample = annotatedFirstSample(profile, 3, 2);
+      if (!sample) return;
+      var annotator = { annotatorId: context.identity.annotatorId };
+      function submit(entities) {
+        var answer = { previewState: {}, previewEntities: entities, previewTriples: sample.triples };
+        data.markSampleSubmitted(profile.id, 'annotator', context.runType, sample.sampleId, answer, '', annotator);
+        pause();
+        return answer;
+      }
+      var judged = submit(sample.entities);
+      var decisions = {};
+      ['entity_recognition', 'relation_identification'].forEach(function (type) {
+        decisions[type] = {
+          decision: 'approve', corrected: false, answer: data.answerToken(type, data.convertSubmissionAnswer(type, judged)),
+        };
+      });
+      data.saveReviewRowDecisionDraft(profile.id, context.runType, sample.sampleId, decisions, context.identity);
+      submit(sample.entities.slice(0, 2));
+    },
+
+    /* 同一筆有兩位同名的標記員，第三位的帳號已經刪除；要用一筆有三位標記員的任務。 */
+    namesakes: function (profile) {
+      profile.people = { kioleemg12: { name: '王小明' }, tony0950127: { deleted: true } };
+    },
+
+    /* 標記員的原答案很長：實體與關係是整份預填再加上原文每兩個字一個實體；自由文本是很多行。 */
+    long_answers: function (profile, context) {
+      var data = window.LabelSuiteAnnotationWorkspaceData;
+      var annotator = { annotatorId: context.identity.annotatorId };
+      var sample = annotatedFirstSample(profile, 100, 100);
+      if (sample) {
+        var text = profile.datasetRecords[0][inputColumn(profile)];
+        for (var at = 0; at + 2 <= text.length; at += 2) {
+          var end = at + 2;
+          if (!sample.entities.some(function (entity) { return entity.start < end && at < entity.end; })) {
+            sample.entities.push({ text: text.slice(at, end), start: at, end: end, type: sample.types[at / 2 % sample.types.length] });
+          }
+        }
+        data.markSampleSubmitted(profile.id, 'annotator', context.runType, sample.sampleId,
+          { previewState: {}, previewEntities: sample.entities, previewTriples: sample.triples }, '', annotator);
+        return;
+      }
+      if (!profile.outputs.some(function (output) { return output.type === 'free_text'; })) return;
+      profile.datasetRecords.forEach(function (record, i) {
+        data.markSampleSubmitted(profile.id, 'annotator', context.runType, data.getRecordId(record, i), {
+          previewState: { free_text: { text: Array.from({ length: 30 }, function (_, n) { return '第 ' + (n + 1) + ' 行：這是標記員寫的內容。'; }).join('\n') } },
+          previewEntities: [], previewTriples: [],
+        }, '', annotator);
+      });
+    },
+
     /* 自由文本的字數上限剛好等於預填的字數。 */
     text_limit: function (profile) {
       var column = Object.keys(profile.fieldRoleMap).filter(function (col) { return profile.fieldRoleMap[col] === 'output'; })[0];
@@ -563,5 +667,5 @@
     return copy;
   }
 
-  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState };
+  window.LabelSuiteWorkspaceDemo = { withTaskBrief: withTaskBrief, applySimState: applySimState, people: people };
 })();

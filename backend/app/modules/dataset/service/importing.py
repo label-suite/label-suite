@@ -26,6 +26,7 @@ from app.modules.dataset.classification import (
     FileReview,
     ItemParts,
 )
+from app.modules.dataset.column_facts import stored_facts
 from app.modules.dataset.digests import new_salt, request_digest, source_digest
 from app.modules.dataset.import_plan import ImportPlan, UploadedFile, check_plan
 from app.modules.dataset.manifest import StoredClassification, write_manifest
@@ -297,6 +298,7 @@ class DatasetImportService:
                     "reviewed_at": context.now,
                     "missing_answer_count": file.missing_answer_count,
                     "missing_answer_rows": list(file.missing_answer_rows),
+                    "public_column_facts": stored_facts(file.column_facts),
                     "created_at": context.now,
                 }
             )

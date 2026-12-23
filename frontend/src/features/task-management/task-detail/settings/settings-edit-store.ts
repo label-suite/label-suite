@@ -3,7 +3,9 @@
  * design D12; ui-design §狀態管理). The shell unmounts the page on a sidebar
  * click or another workspace tab, and the spec wants the edit back on return
  * (03-03 第 14 條), so each edit lives here, keyed by workspace tab and task.
- * It stays in memory only: a reload starts over, after the browser asked.
+ * It stays in memory only: a reload starts over, after the browser asked. The
+ * basics' files, classification and reviews are kept here too, and so go with
+ * the edit (dataset-classify design D8).
  *
  * At most one section per key is in edit. An edit holds what was stored when
  * it started (`base`), the draft, and the last save's outcome; a label edit
@@ -13,9 +15,11 @@
  */
 import { useSyncExternalStore } from "react";
 
-import type { FieldRole } from "../../task-new/field-role";
 import type { ConfigFormat } from "../../task-new/label-config/config-document";
 import type { OutputSettingsValue } from "../../task-new/label-config/output-config";
+import { comparableDataset, type BasicDataset } from "./basic-info/basic-dataset";
+import type { BasicErrors } from "./basic-info/basic-info-form";
+import type { SentSave } from "./basic-info/use-basic-info-requests";
 import type { GuidelineValues } from "./guideline/guideline-form";
 import type { ReviewListError, ReviewValues } from "./review/roster-rules";
 import type { SamplingErrors, SamplingValues } from "./sampling/sampling-form";
@@ -30,10 +34,8 @@ export interface BasicInfoValues {
   inputTypeKey: string | null;
   /** The chosen output type keys, in order. */
   outputTypeKeys: readonly string[];
-  /** Each stored column and its role; `unused` drops the column on save. */
-  fieldRoles: Readonly<Record<string, FieldRole>>;
-  /** Whether the stored dialogue mapping is kept. */
-  threadEnabled: boolean;
+  /** The files, the roles, the list title and the dialogue. */
+  data: BasicDataset;
 }
 
 /** The label settings section's editable values. */
@@ -56,8 +58,24 @@ export interface ApplyEditor {
   loadedFileName: string | null;
 }
 
-/** The last save's outcome kept on the card; null when there is none. */
-export type SaveOutcome = "failed" | "conflict" | "tooLarge";
+/**
+ * The last save's outcome kept on the card; null when there is none. For the
+ * basics also `filesChanged` (the platform has other files), and the two that
+ * say nobody knows yet: `unknown` and `unreadable`.
+ */
+export type SaveOutcome =
+  "failed" | "conflict" | "tooLarge" | "filesChanged" | "unknown" | "unreadable";
+
+/** The basics' request under way: a check, a save, or a save that sends files. */
+export type BasicsSending = "check" | "save" | "upload";
+
+/** A save whose result was lost, to compare with what is stored before sending again. */
+export interface LostBasics {
+  /** What it sent. */
+  sent: SentSave;
+  /** No answer came for it or for one before it, so one may still be under way. */
+  unanswered: boolean;
+}
 
 /** One section in edit. */
 export type SettingsEdit =
@@ -69,6 +87,12 @@ export type SettingsEdit =
       base: BasicInfoValues;
       /** The values as edited. */
       draft: BasicInfoValues;
+      /** The request under way, which goes on when the page is left for another tab. */
+      sending?: BasicsSending | null;
+      /** Each marked field's message after the last 「儲存」. */
+      errors?: BasicErrors;
+      /** The last save, while its result is not known. */
+      lost?: LostBasics | null;
       /** The last save's outcome. */
       outcome: SaveOutcome | null;
     }
@@ -170,8 +194,16 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return Object.is(a, b);
 }
 
+/** The basics as they would be stored: what is only shown (a preview, a kept-out file) is left out. */
+function comparableBasics({ data, ...values }: BasicInfoValues): unknown {
+  return { ...values, data: comparableDataset(data) };
+}
+
 /** True when an edit differs from what was stored. */
 export function editIsDirty(edit: SettingsEdit): boolean {
+  if (edit.section === "basic") {
+    return !sameValue(comparableBasics(edit.base), comparableBasics(edit.draft));
+  }
   if (!sameValue(edit.base, edit.draft)) return true;
   return edit.section === "labeling" && (edit.editor.status !== "synced" || edit.fileName !== null);
 }

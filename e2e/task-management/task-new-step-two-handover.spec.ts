@@ -12,7 +12,14 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import type { UploadPayload } from "../shared/fixtures/task-new-datasets.ts";
 import { DESKTOP, member } from "../shared/task-list-page.ts";
-import { action, nameField, openNew, roleOf, upload } from "../shared/task-new-page.ts";
+import {
+  action,
+  nameField,
+  openNew,
+  roleOf,
+  toLabelConfig,
+  upload,
+} from "../shared/task-new-page.ts";
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -32,7 +39,7 @@ function triple(text: string, cause: string, effect: string) {
   };
 }
 
-/** Signs in, fills step one with `file`, `roles` and one output type, and enters step two. */
+/** Signs in, fills step one with `file`, `roles` and one output type, and enters the label settings. */
 async function stepTwo(
   page: Page,
   file: UploadPayload,
@@ -50,8 +57,7 @@ async function stepTwo(
   await page.getByRole("checkbox", { name: category, exact: true }).click();
   await page.getByRole(kind, { name: type, exact: true }).click();
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+  await toLabelConfig(page);
   await expect(page.getByText("正在從資料集帶入預設值…")).toHaveCount(0);
 }
 

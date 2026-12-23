@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
 import type { DraftFile } from "../draft-transitions";
+import { FILE_LINE, FULL_NAME_WHEN_STACKED, formatBytes } from "./file-line";
 
 /** A file read within this time shows no progress at all (ui-design §Web Worker 的讀取狀態). */
 const PROGRESS_DELAY_MS = 300;
@@ -19,13 +20,12 @@ export interface DatasetFileRowProps {
   onPreview: (trigger: HTMLElement) => void;
   /** Removes the file, cancelling it while it is read. */
   onRemove: () => void;
-}
-
-/** `1.5 KB`, `12.0 MB`, as the prototype formats sizes. */
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  /**
+   * Where the file comes from, for a list that also has imported files
+   * (dataset-classify ui-design N10): it sits with the size before the
+   * buttons, and the whole name shows in a narrow list. None in New Task.
+   */
+  origin?: string;
 }
 
 /**
@@ -127,10 +127,12 @@ function ReadingProgress({ file, shown }: ReadingProgressProps) {
  * then again only when the progress enters another quarter or analysis
  * starts, so a screen reader is not flooded.
  */
-export function DatasetFileRow({ file, onPreview, onRemove }: DatasetFileRowProps) {
+export function DatasetFileRow({ file, onPreview, onRemove, origin }: DatasetFileRowProps) {
   const { t } = useTranslation("taskNew");
   const ready = file.status === "ready";
   const showProgress = useProgressShown(!ready, file.progress);
+  const removeLabel =
+    origin === undefined ? t("dataset.remove") : t("guidelines.remove", { name: file.name });
 
   return (
     <div
@@ -145,7 +147,12 @@ export function DatasetFileRow({ file, onPreview, onRemove }: DatasetFileRowProp
     >
       <FileIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col gap-(--space-xs)">
-        <div className="flex min-w-0 items-baseline gap-(--space-sm)">
+        <div
+          className={cn(
+            "flex min-w-0 items-baseline gap-(--space-sm)",
+            origin !== undefined && FILE_LINE,
+          )}
+        >
           <button
             type="button"
             disabled={!ready}
@@ -154,14 +161,16 @@ export function DatasetFileRow({ file, onPreview, onRemove }: DatasetFileRowProp
               onPreview(event.currentTarget);
             }}
             className={cn(
-              "min-w-0 cursor-pointer truncate rounded-(--radius-sm) text-left text-(length:--text-caption) font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-default",
+              "min-w-0 cursor-pointer rounded-(--radius-sm) text-left text-(length:--text-caption) font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid disabled:cursor-default",
               ready ? "text-success" : "text-foreground",
+              origin === undefined ? "truncate" : FULL_NAME_WHEN_STACKED,
             )}
           >
             {file.name}
           </button>
           <span className="shrink-0 text-(length:--text-label) text-muted-foreground">
             {formatBytes(file.size)}
+            {origin === undefined ? null : <span className="ml-(--space-sm)">{origin}</span>}
           </span>
         </div>
         <ReadingProgress file={file} shown={showProgress} />
@@ -184,8 +193,9 @@ export function DatasetFileRow({ file, onPreview, onRemove }: DatasetFileRowProp
         type="button"
         variant="ghost-error"
         size="sm"
-        aria-label={t("dataset.remove")}
-        title={t("dataset.remove")}
+        data-remove-file
+        aria-label={removeLabel}
+        title={removeLabel}
         onClick={() => {
           onRemove();
         }}
