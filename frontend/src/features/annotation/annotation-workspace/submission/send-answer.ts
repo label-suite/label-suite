@@ -28,6 +28,7 @@ import {
   keptAnswer,
   rememberSent,
   type AnswerWrite,
+  type SentAnswer,
 } from "./unsaved-answers";
 
 /** A refusal that says what is wrong with one word. */
@@ -143,10 +144,14 @@ async function lookFirst(client: QueryClient, order: WriteOrder): Promise<ItemRe
   const sent = getAnswer(key)?.sent ?? null;
   if (sent === null) return now;
   const { outputs, revision } = now.data.answer;
-  await putItem(client, scope, now, () => {
-    if (outputs !== null && sameValue(outputs, sent.content)) answerSaved(key, sent, revision);
-    else answerRefused(key, sent);
-  });
+  if (outputs !== null && sameValue(outputs, sent.content)) {
+    await putItem(client, scope, now, () => {
+      answerSaved(key, sent, revision);
+    });
+  } else {
+    // Another one is stored, or none. What he holds stays on the page: the write is judged next.
+    answerRefused(key, sent);
+  }
   return now;
 }
 
@@ -214,17 +219,36 @@ async function put(
   }
 }
 
+/**
+ * A refused version may be his own: the write nobody answered can reach the
+ * platform after it was looked for. When that one is what is stored now, the
+ * write goes on from there.
+ */
+async function putAfterOwn(
+  client: QueryClient,
+  order: WriteOrder,
+  earlier: SentAnswer,
+): Promise<WriteResult> {
+  const { scope, key, reading } = order;
+  const now = await readItem(client, scope, reading.data.datasetItemId, NEVER_GIVEN_UP);
+  const { outputs, revision } = now.data.answer;
+  if (outputs === null || !sameValue(outputs, earlier.content)) return { kind: "conflict" };
+  const own = rememberSent(key, earlier.content);
+  if (own === null) return { kind: "taken" };
+  answerSaved(key, own, revision);
+  return put(client, order, now);
+}
+
 /** Writes the answer; what is kept and what was read of the item is settled when it returns. */
 export async function sendAnswer(client: QueryClient, order: WriteOrder): Promise<WriteResult> {
-  let before = order.reading;
-  if (getAnswer(order.key)?.sent != null) {
-    try {
-      const now = await lookFirst(client, order);
-      if (now === null) return { kind: "taken" };
-      before = now;
-    } catch (error: unknown) {
-      return resultOf(error);
-    }
+  const earlier = getAnswer(order.key)?.sent ?? null;
+  if (earlier === null) return put(client, order, order.reading);
+  try {
+    const now = await lookFirst(client, order);
+    if (now === null) return { kind: "taken" };
+    const result = await put(client, order, now);
+    return result.kind === "conflict" ? await putAfterOwn(client, order, earlier) : result;
+  } catch (error: unknown) {
+    return resultOf(error);
   }
-  return put(client, order, before);
 }

@@ -135,6 +135,8 @@ export interface WorkspaceBackend {
   now: string;
   /** Answers a write instead of the stand-in's own rules; undefined leaves it to them. */
   answerWrite: ((asked: Asked) => Response | undefined) | null;
+  /** Writes are stored, but their answers are lost on the way. */
+  losesAnswers: boolean;
   /** Every read is refused or fails like this. */
   access: Trouble | null;
   /** One kind of read is refused or fails, or one item, by its id. */
@@ -291,7 +293,8 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     const sent = (await request.clone().json()) as AnnotationWriteRequest;
     return read(part, request, id, (asked) => {
       asked.sent = sent;
-      return backend.answerWrite?.(asked) ?? store(part, id, sent);
+      const answer = backend.answerWrite?.(asked) ?? store(part, id, sent);
+      return backend.losesAnswers ? HttpResponse.error() : answer;
     });
   }
 
@@ -307,6 +310,7 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     changeable: true,
     now: "2026-12-23T06:05:00.000Z",
     answerWrite: null,
+    losesAnswers: false,
     access: null,
     trouble: new Map(),
     total: null,

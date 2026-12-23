@@ -132,7 +132,7 @@ describe("儲存狀態只有三句", () => {
 });
 
 describe("存草稿", () => {
-  it("存檔後標籤即時更新: the row at once, the progress not, and he stays where he is", async () => {
+  it("[04-02-S10] 存檔後標籤即時更新: the row at once, the progress not, and he stays where he is", async () => {
     await open();
     await userEvent.click(choice("negative"));
     const url = currentUrl();

@@ -10,18 +10,22 @@ import {
   answerKey,
   answerRefused,
   answerSaved,
+  beginWrite,
   changeAnswer,
   discardAnswer,
   discardTabAnswers,
+  endWrite,
   getAnswer,
   hasUnsavedAnswers,
   isUnsaved,
   keptAnswer,
   pruneUnsavedAnswers,
+  refreshAnswer,
   rememberSent,
   startAnswer,
   subscribeUnsavedAnswers,
   unsavedAnswers,
+  writeUnderWay,
   type AnswerPlace,
   type AnswerRead,
   type AnswerStart,
@@ -365,5 +369,43 @@ describe("what was sent", () => {
 
   it("has nothing to send for an item that is not open", () => {
     expect(rememberSent(KEY)).toBeNull();
+  });
+});
+
+describe("a write under way", () => {
+  it("is refused a second time until it is over, and is each item's own", () => {
+    expect(beginWrite(KEY, "draft")).toBe(true);
+    expect(beginWrite(KEY, "submission")).toBe(false);
+    expect(beginWrite(OTHER, "submission")).toBe(true);
+    expect([writeUnderWay(KEY), writeUnderWay(OTHER)]).toEqual(["draft", "submission"]);
+    endWrite(KEY);
+
+    expect([writeUnderWay(KEY), writeUnderWay(OTHER)]).toEqual([null, "submission"]);
+    expect(beginWrite(KEY, "submission")).toBe(true);
+    endWrite(KEY);
+    endWrite(OTHER);
+  });
+});
+
+describe("a later reading of the item on the page", () => {
+  const read = (text: string, revision: string) => start(text, { revision, status: "saved" });
+
+  it("keeps the controls as they are when it says the same, and goes on from its revision", () => {
+    startAnswer(KEY, start("stored"));
+    const before = getAnswer(KEY);
+    refreshAnswer(KEY, read("stored", "r5"));
+
+    expect(getAnswer(KEY)?.outputs).toBe(before?.outputs);
+    expect(getAnswer(KEY)).toMatchObject({ revision: "r5", clock: before?.clock });
+  });
+
+  it("takes another one's place only while nothing was changed", () => {
+    startAnswer(KEY, start("stored"));
+    refreshAnswer(KEY, read("newer", "r5"));
+    expect(getAnswer(KEY)?.content).toEqual(content("newer"));
+    type(KEY, "mine");
+    refreshAnswer(KEY, read("newest", "r6"));
+
+    expect(getAnswer(KEY)).toMatchObject({ content: content("mine"), revision: "r5" });
   });
 });

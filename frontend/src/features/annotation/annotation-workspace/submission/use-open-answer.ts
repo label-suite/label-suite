@@ -148,11 +148,12 @@ export function useOpenAnswer(options: OpenAnswerOptions): OpenAnswer {
     },
     [key, contentOf],
   );
-  const shown = kept ?? fresh;
+  // What was kept under other settings has no place in these controls; the opening clears it.
+  const shown = kept?.settings === settings ? kept : fresh;
   return {
     answer: useItemAnswer(shown.outputs, update),
     content: shown.content,
-    contentNow: () => getAnswer(key)?.content ?? shown.content,
+    contentNow: () => getAnswer(key)?.content ?? fresh.content,
     unsaved,
     writing,
     settings,

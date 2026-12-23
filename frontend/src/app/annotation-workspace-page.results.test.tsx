@@ -1,0 +1,661 @@
+/**
+ * What each result of a write does to the page (annotation-submission 8.4; spec
+ * 04-02 §儲存草稿與提交, §版本衝突, §跨回合、凍結與併發; ui-design §寫入的結果):
+ * nothing is ever said to be stored that is not, what he filled in stays
+ * whenever it may, and a result belongs to its own item.
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  MULTI,
+  SINGLE,
+} from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
+import {
+  idOf,
+  refusal,
+  type Stored,
+  type WorkspaceBackend,
+} from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
+import { changeInterfaceLanguage } from "@/lib/i18n";
+import { formatLocalMonthDayTime } from "@/lib/date";
+
+import {
+  DASHBOARD_PATH,
+  currentQuery,
+  currentRouter,
+  currentUrl,
+} from "./annotation-list-page.test-helper";
+import {
+  answeringBackend,
+  choice,
+  chosen,
+  notice,
+  noticed,
+  open,
+  press,
+  row,
+  saveButton,
+  savedAt,
+  settled,
+  status,
+  submitButton,
+  writesOf,
+} from "./annotation-workspace-page.answers.test-helper";
+
+const NOW = "2026-12-23T06:05:00.000Z";
+const CHANGED = "尚未儲存的變更";
+const CONFLICT =
+  "這一筆在其他分頁已有較新的儲存，這次沒有存入。請重新載入，比對後再手動合併你的修改。";
+const N1 = "這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。";
+const N3 = "這一回合已經結束，不能再修改或送出。";
+const NOT_STORED = { "zh-TW": "剛才的內容沒有存入。", en: "Your latest input was not saved." };
+const UNSURE = {
+  "zh-TW": "沒有收到回應，不確定有沒有存入。你填的內容還在，請再按一次。",
+  en: "No response, so it may not have been saved. Your input is still here. Please try again.",
+};
+const LANGUAGES = ["zh-TW", "en"] as const;
+const ACTIONS = ["draft", "submission"] as const;
+
+let backend: WorkspaceBackend;
+
+beforeEach(() => {
+  backend = answeringBackend();
+});
+
+const button = (action: (typeof ACTIONS)[number]) =>
+  action === "draft" ? saveButton() : submitButton();
+const note = () => screen.queryByTestId("ws-action-note")?.textContent ?? null;
+const answer = (label: string): Stored["outputs"] => [
+  { outputType: SINGLE.key, value: { paths: [[label]] }, bypassed: false, bypassReason: "" },
+];
+
+/** Opens the n-th item in a language and changes its answer. */
+async function openChanged(language: (typeof LANGUAGES)[number] = "zh-TW", n = 1): Promise<void> {
+  await open(n);
+  if (language === "en") {
+    await act(() => changeInterfaceLanguage(language));
+    await settled();
+  }
+  await userEvent.click(choice("negative"));
+}
+
+/** Goes to another tab, lets something happen there, and comes back. */
+async function away(meanwhile: () => void): Promise<void> {
+  await act(() => currentRouter().navigate(DASHBOARD_PATH));
+  await waitFor(() => {
+    expect(screen.queryByTestId("ws-root")).toBeNull();
+  });
+  meanwhile();
+  await userEvent.click(await screen.findByRole("tab", { name: /CANARY-任務甲/ }));
+  await settled();
+}
+
+/** Somebody else, or another window of his, stores an answer to the n-th item. */
+function storedElsewhere(n: number, stored: Partial<Stored> = {}): void {
+  const version = (backend.stored.get(n)?.version ?? 0) + 1;
+  const outputs = [{ ...answer("positive")[0], bypassed: true, value: null, bypassReason: "x" }];
+  backend.stored.set(n, {
+    status: "saved",
+    savedAt: "2026-12-23T07:30:00.000Z",
+    version,
+    outputs: outputs as Stored["outputs"],
+    ...stored,
+  });
+}
+
+function takeAway(...taken: number[]): void {
+  backend.share = backend.share.filter((n) => !taken.includes(n));
+}
+
+function startRound(share: number[] = backend.share): void {
+  backend.round = "round-2";
+  backend.share = share;
+  backend.stored.clear();
+}
+
+describe("版本衝突擋覆寫", () => {
+  it.each(ACTIONS)(
+    "%s: says so until it is closed, and keeps what he filled in",
+    async (action) => {
+      await openChanged();
+      storedElsewhere(1);
+      await userEvent.click(button(action));
+
+      await noticed(CONFLICT, "error");
+      expect(status()).toBe(CHANGED);
+      expect(chosen()).toEqual(["negative"]);
+      expect(currentQuery().get("sample_id")).toBe(idOf(1));
+      expect(button(action)).toHaveFocus();
+      await userEvent.click(button(action));
+      await settled();
+      expect(backend.stored.get(1)?.outputs[0]?.bypassed).toBe(true);
+    },
+  );
+});
+
+describe("[04-02-S401] 不是自己的了就說沒有存入", () => {
+  describe.each(LANGUAGES)("%s", (language) => {
+    const told = () => noticed(NOT_STORED[language], "warning");
+    const at = (n: number) => {
+      expect(currentQuery().get("sample_id")).toBe(idOf(n));
+      expect(document.body).not.toHaveTextContent(N3);
+    };
+
+    it.each([
+      ["(1) 剛改派走，送出", "submission"],
+      ["(2) 剛改派走，存草稿", "draft"],
+      ["(3) 剛被排除，送出", "submission"],
+    ] as const)("%s: his own first one, without what he filled in", async (_name, action) => {
+      await openChanged(language, 3);
+      takeAway(3);
+      await userEvent.click(button(action));
+
+      await told();
+      await screen.findByText("CANARY-題目 1");
+      at(1);
+      await settled();
+      expect(chosen()).toEqual(["positive"]);
+      expect(screen.getAllByRole("link", { name: /^\d/ })).toHaveLength(4);
+      expect(writesOf(backend)).toHaveLength(1);
+    });
+
+    it("(4) 他沒有別筆: the list", async () => {
+      await openChanged(language);
+      takeAway(1, 2, 3, 4, 5);
+      await userEvent.click(submitButton());
+
+      await told();
+      await waitFor(() => {
+        expect(currentUrl()).toContain("/annotation/annotation-list");
+      });
+    });
+
+    it.each([
+      ["(5) 設定改了再發布", true],
+      ["(6) 設定沒有改", false],
+    ])("%s: starts over with the new round's own", async (_name, isChanged) => {
+      await openChanged(language);
+      await away(() => {
+        startRound();
+        if (isChanged) backend.outputTypes = [MULTI];
+      });
+
+      await told();
+      at(1);
+      expect(status()).toMatch(/尚未儲存$|Not saved yet/);
+      expect(chosen()).toEqual(isChanged ? [] : ["positive"]);
+    });
+
+    it("(7) 新的回合已經開始: its first item, and not that the round has ended", async () => {
+      await openChanged(language);
+      startRound([6, 7]);
+      await userEvent.click(submitButton());
+
+      await told();
+      await screen.findByText("CANARY-題目 6");
+      at(6);
+    });
+
+    it("(8) 離開時改派走: told as he comes back", async () => {
+      await openChanged(language, 3);
+      await away(() => {
+        takeAway(3);
+      });
+
+      await told();
+      await screen.findByText("CANARY-題目 1");
+      at(1);
+    });
+  });
+
+  it("keeps what is not saved of the others", async () => {
+    await openChanged();
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 2");
+    await userEvent.click(choice("negative"));
+    takeAway(2);
+    await userEvent.click(submitButton());
+    await noticed(NOT_STORED["zh-TW"], "warning");
+    await screen.findByText("CANARY-題目 1");
+
+    expect(chosen()).toEqual(["negative"]);
+    expect(status()).toBe(CHANGED);
+  });
+
+  it("目前那一筆改派給別人: says nothing when nothing was changed", async () => {
+    await open(3);
+    await away(() => {
+      takeAway(3);
+    });
+    await screen.findByText("CANARY-題目 1");
+
+    expect(notice()).toBeNull();
+  });
+});
+
+describe("沒有重新打開就按下去", () => {
+  it.each(ACTIONS)(
+    "%s: stays on the item and starts over with the new settings",
+    async (action) => {
+      await openChanged("zh-TW", 3);
+      startRound();
+      backend.outputTypes = [
+        { ...SINGLE, settings: { label_options: [{ name: "positive", color: "#10B981" }] } },
+      ];
+      await userEvent.click(button(action));
+
+      await noticed(NOT_STORED["zh-TW"], "warning");
+      await waitFor(() => {
+        expect(chosen()).toEqual(["positive"]);
+      });
+      await settled();
+      expect(currentQuery().get("sample_id")).toBe(idOf(3));
+      expect(screen.queryByRole("button", { name: "negative" })).toBeNull();
+      expect(document.body).not.toHaveTextContent(N3);
+      expect(status()).toBe("尚未儲存");
+      expect(backend.stored.size).toBe(0);
+      // It is a new opening, and can be saved.
+      await userEvent.click(saveButton());
+      await noticed("已儲存", "success");
+    },
+  );
+});
+
+describe("[04-02-S407] 沒有收到回應時說不確定", () => {
+  describe.each(LANGUAGES)("%s", (language) => {
+    it("(1) 連線中斷: stays, with what he filled in and no row of the trace", async () => {
+      await openChanged(language);
+      backend.trouble.set("submission", "offline");
+      await userEvent.click(submitButton());
+
+      await noticed(UNSURE[language], "error");
+      expect(chosen()).toEqual(["negative"]);
+      expect(status()).toMatch(/尚未儲存的變更|Unsaved changes/);
+      expect(currentQuery().get("sample_id")).toBe(idOf(1));
+      expect(notice()).not.toHaveTextContent(/追蹤碼|Trace ID|Copy|複製/);
+      expect(submitButton()).not.toHaveAttribute("aria-busy");
+    });
+
+    it.each([
+      ["(2) 其實沒有存入", false, false],
+      ["(3) 其實已經存入", true, false],
+      ["(3) 其實已經存入，又改了內容", true, true],
+    ])("%s: the next press goes through and leads on", async (_name, isStored, changesAgain) => {
+      await openChanged(language);
+      if (isStored) backend.losesAnswers = true;
+      else backend.trouble.set("submission", "offline");
+      await userEvent.click(submitButton());
+      await noticed(UNSURE[language], "error");
+      backend.losesAnswers = false;
+      backend.trouble.clear();
+      if (changesAgain) await userEvent.click(choice("positive"));
+      await userEvent.click(submitButton());
+
+      await noticed(language === "en" ? "Submitted" : "標記已送出", "success");
+      await screen.findByText("CANARY-題目 2");
+      const stored = backend.stored.get(1);
+      expect(stored?.version).toBe(changesAgain ? 2 : 1);
+      expect(stored?.outputs).toEqual(answer(changesAgain ? "positive" : "negative"));
+    });
+  });
+
+  it("asks what became of it before it sends again, and says so again when nobody answers", async () => {
+    await openChanged();
+    backend.losesAnswers = true;
+    await userEvent.click(saveButton());
+    await noticed(UNSURE["zh-TW"], "error");
+    backend.trouble.set("item", "offline");
+    await userEvent.click(saveButton());
+    await settled();
+
+    expect(writesOf(backend)).toHaveLength(1);
+    expect(notice()).toHaveTextContent(UNSURE["zh-TW"]);
+    expect(chosen()).toEqual(["negative"]);
+  });
+});
+
+describe("不確定有沒有存入時附上追蹤碼", () => {
+  it.each(LANGUAGES.flatMap((language) => ACTIONS.map((action) => [language, action] as const)))(
+    "%s, %s: the platform's own failure has its row, and the sentence does not name it",
+    async (language, action) => {
+      await openChanged(language);
+      backend.answerWrite = () => refusal("INTERNAL_ERROR", 500);
+      await userEvent.click(button(action));
+
+      await waitFor(() => {
+        expect(notice()).toHaveTextContent(UNSURE[language]);
+      });
+      expect(notice()).toHaveAttribute("data-variant", "error");
+      const trace = notice()?.querySelector("[data-slot=toast-trace]");
+      expect(trace).toHaveTextContent(
+        language === "en" ? "Trace ID: 9c1d7e2a" : "追蹤碼：9c1d7e2a",
+      );
+      expect(
+        within(trace as HTMLElement).getByRole("button", { name: /Copy|複製/ }),
+      ).toBeInTheDocument();
+      expect(chosen()).toEqual(["negative"]);
+    },
+  );
+});
+
+describe("斷線之後去看別筆再回來", () => {
+  /** Saves without an answer, looks at the next item and comes back, and changes the answer. */
+  async function saveLostAndReturn(meanwhile: () => void): Promise<void> {
+    await openChanged();
+    backend.losesAnswers = true;
+    await userEvent.click(saveButton());
+    await noticed(UNSURE["zh-TW"], "error");
+    backend.losesAnswers = false;
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 2");
+    meanwhile();
+    await press("上一筆");
+    await screen.findByText("CANARY-題目 1");
+    await settled();
+    expect(chosen()).toEqual(["negative"]);
+    await userEvent.click(choice("positive"));
+    await userEvent.click(saveButton());
+  }
+
+  it("is not refused for his own", async () => {
+    await saveLostAndReturn(() => undefined);
+    await noticed("已儲存", "success");
+
+    expect(backend.stored.get(1)?.outputs).toEqual(answer("positive"));
+    expect(status()).toBe(savedAt(NOW));
+  });
+
+  it("is refused when another window has saved something else since", async () => {
+    await saveLostAndReturn(() => {
+      storedElsewhere(1);
+    });
+
+    await noticed(CONFLICT, "error");
+    expect(chosen()).toEqual(["positive"]);
+    expect(backend.stored.get(1)?.outputs[0]?.bypassed).toBe(true);
+  });
+});
+
+describe("逾時的那一次晚到", () => {
+  it("is not taken for another window's when it is stored only after he was told that nothing was", async () => {
+    await openChanged();
+    backend.trouble.set("draft", "offline");
+    await userEvent.click(saveButton());
+    await noticed(UNSURE["zh-TW"], "error");
+    backend.trouble.clear();
+    await userEvent.click(choice("positive"));
+    // The first request reaches the platform just before the second one.
+    backend.answerWrite = () => {
+      backend.answerWrite = null;
+      storedElsewhere(1, { outputs: answer("negative") });
+      return undefined;
+    };
+    await userEvent.click(saveButton());
+
+    await noticed("已儲存", "success");
+    expect(backend.stored.get(1)?.outputs).toEqual(answer("positive"));
+  });
+});
+
+describe("[04-02-S408] 別的分頁已經送出就不能存草稿", () => {
+  it("keeps what he filled in, and shows the item as submitted", async () => {
+    storedElsewhere(1, { outputs: answer("positive") });
+    await openChanged();
+    storedElsewhere(1, { status: "submitted" });
+    backend.submitted.add(1);
+    await userEvent.click(saveButton());
+
+    await noticed(N1, "warning");
+    await waitFor(() => {
+      expect(note()).toBe(N1);
+    });
+    expect(chosen()).toEqual(["negative"]);
+    expect(status()).toBe(CHANGED);
+    expect(saveButton()).toHaveAttribute("aria-disabled", "true");
+    expect(saveButton()).toHaveFocus();
+    expect(submitButton()).not.toHaveAttribute("aria-disabled", "true");
+    // What he has is older than what is stored: it does not go over it unseen.
+    await userEvent.click(submitButton());
+    await noticed(CONFLICT, "error");
+  });
+});
+
+describe("[04-02-S415] 不合設定或太大的內容不寫入", () => {
+  const CASES = {
+    ANNOTATION_REQUEST_TOO_LARGE: {
+      variant: "error",
+      "zh-TW": "這一筆的內容太大，沒有存入。請減少一些再試一次。",
+      en: "This item's answer is too large and was not saved. Shorten it and try again.",
+    },
+    ANNOTATION_INVALID: {
+      variant: "warning",
+      "zh-TW": "這一項的內容不符合任務設定，沒有存入。",
+      en: "This answer does not match the task settings and was not saved.",
+    },
+  } as const;
+
+  it.each(
+    LANGUAGES.flatMap((language) =>
+      ACTIONS.flatMap((action) =>
+        (["ANNOTATION_REQUEST_TOO_LARGE", "ANNOTATION_INVALID"] as const).map(
+          (code) => [code, action, language] as const,
+        ),
+      ),
+    ),
+  )("%s, %s, %s: stays with what he filled in", async (code, action, language) => {
+    await openChanged(language);
+    backend.answerWrite = () =>
+      code === "ANNOTATION_INVALID"
+        ? refusal(code, 400, [{ field: "outputs.0.value.paths.0", code: "unknown_option" }])
+        : refusal(code, 413);
+    await userEvent.click(button(action));
+
+    const { variant, ...words } = CASES[code];
+    await noticed(words[language], variant);
+    await settled();
+    expect(chosen()).toEqual(["negative"]);
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    expect(status()).toMatch(/尚未儲存的變更|Unsaved changes/);
+    const said = screen.queryAllByTestId("ws-output-error").map((each) => each.textContent);
+    expect(said).toEqual(code === "ANNOTATION_INVALID" ? [words[language]] : []);
+  });
+
+  it("the public entry's own limit says the same without the platform's envelope", async () => {
+    await openChanged();
+    backend.answerWrite = () => new Response("<html>413</html>", { status: 413 });
+    await userEvent.click(saveButton());
+
+    await noticed(CASES.ANNOTATION_REQUEST_TOO_LARGE["zh-TW"], "error");
+  });
+});
+
+describe("回合已經結束", () => {
+  it("只有一行: also for who reviews as well; both buttons are off and his answer can be read", async () => {
+    backend.changeable = false;
+    await openChanged();
+    expect(note()).toMatch(/^你在這個任務也負責審核或管理/);
+    backend.answerWrite = () => refusal("ANNOTATION_ROUND_CLOSED", 409);
+    await userEvent.click(submitButton());
+
+    await waitFor(() => {
+      expect(note()).toBe(N3);
+    });
+    expect(notice()).toBeNull();
+    expect(screen.getAllByTestId("ws-action-note")).toHaveLength(1);
+    for (const each of [saveButton(), submitButton()]) {
+      expect(each).toHaveAttribute("aria-disabled", "true");
+      expect(each).toHaveAccessibleDescription(expect.stringContaining(N3) as string);
+    }
+    expect(submitButton()).toHaveFocus();
+    expect(status()).toBe(CHANGED);
+    await userEvent.keyboard("{Control>}s{/Control}{Control>}{Enter}{/Control}");
+    await settled();
+    expect(writesOf(backend)).toHaveLength(1);
+    // Another item finds out for itself.
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 2");
+    expect(note()).not.toBe(N3);
+  });
+});
+
+describe("結果回來時已經在別筆", () => {
+  it.each([
+    ["成功", undefined, "樣本 1：已儲存", "success"],
+    ["失敗", 409, `樣本 1：${CONFLICT}`, "error"],
+    ["回合結束", 0, `樣本 1：${N3}`, "warning"],
+  ] as const)("%s: changes that item only, and names it", async (_name, code, words, variant) => {
+    await openChanged();
+    if (code !== undefined)
+      backend.answerWrite = () =>
+        refusal(code === 409 ? "ANNOTATION_VERSION_CONFLICT" : "ANNOTATION_ROUND_CLOSED", 409);
+    const release = backend.hold(({ part }) => part === "draft");
+    await userEvent.click(saveButton());
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 2");
+    const url = currentUrl();
+    act(release);
+
+    await noticed(words, variant);
+    await settled();
+    expect(currentUrl()).toBe(url);
+    expect(status()).toBe("尚未儲存");
+    expect(chosen()).toEqual(["positive"]);
+    expect(note()).toBeNull();
+    expect(row(1)).toHaveTextContent(code === undefined ? "已儲存" : "待標記");
+  });
+
+  it("a submission does not take him away from where he has gone", async () => {
+    await openChanged();
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await userEvent.click(row(4));
+    await screen.findByText("CANARY-題目 4");
+    await userEvent.click(choice("negative"));
+    act(release);
+
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(4));
+    expect(chosen()).toEqual(["negative"]);
+    expect(status()).toBe(CHANGED);
+    expect(row(1)).toHaveTextContent("已送出");
+  });
+
+  it("another item taken away meanwhile: names it, keeps the one he is at", async () => {
+    await openChanged();
+    const release = backend.hold(({ part }) => part === "draft");
+    takeAway(1);
+    await userEvent.click(saveButton());
+    await userEvent.click(row(3));
+    await screen.findByText("CANARY-題目 3");
+    await userEvent.click(choice("negative"));
+    act(release);
+
+    await noticed(`樣本 1：${NOT_STORED["zh-TW"]}`, "warning");
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(3));
+    expect(chosen()).toEqual(["negative"]);
+    expect(row(1)).toHaveTextContent("CANARY-摘要 2");
+  });
+
+  it("two items written at the same time get their own results, whichever comes first", async () => {
+    await openChanged();
+    const first = backend.hold(({ part, id }) => part === "draft" && id === idOf(1));
+    const second = backend.hold(({ part, id }) => part === "draft" && id === idOf(2));
+    await userEvent.click(saveButton());
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 2");
+    await userEvent.click(saveButton());
+    act(second);
+    await noticed("已儲存", "success");
+    expect(status()).toBe(savedAt(NOW));
+    expect(row(1)).toHaveTextContent("待標記");
+    act(first);
+    await noticed("樣本 1：已儲存", "success");
+    await press("上一筆");
+    await screen.findByText("CANARY-題目 1");
+
+    expect(status()).toBe(savedAt(NOW));
+    expect([1, 2].map((n) => backend.stored.get(n)?.outputs)).toEqual([
+      answer("negative"),
+      answer("positive"),
+    ]);
+  });
+
+  it("the page is gone: the item is stored, and what he changed is there no more as unsaved", async () => {
+    await openChanged();
+    const release = backend.hold(({ part }) => part === "draft");
+    await userEvent.click(saveButton());
+    await away(() => {
+      act(release);
+    });
+
+    await waitFor(() => {
+      expect(status()).toBe(savedAt(NOW));
+    });
+    expect(chosen()).toEqual(["negative"]);
+    expect(writesOf(backend)).toHaveLength(1);
+  });
+});
+
+describe("平台關掉標記員的寫入", () => {
+  it.each([
+    ["denied", "無法開啟標記工作區"],
+    ["notFound", "找不到這個任務"],
+  ] as const)("%s: shows it in the place of all, and keeps nothing", async (access, title) => {
+    await openChanged();
+    backend.access = access;
+    await userEvent.click(saveButton());
+
+    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+    await settled();
+    expect(notice()).toBeNull();
+    expect(screen.getByTestId("ws-root")).not.toHaveTextContent(/CANARY-題目|negative/);
+  });
+});
+
+describe("沒改就不多寫，已送出的改了再送", () => {
+  it.each(LANGUAGES)(
+    "沒改就不多寫 (%s): says that it is saved, with the time of the last real one",
+    async (language) => {
+      const early = "2026-12-23T05:05:00.000Z";
+      storedElsewhere(1, { savedAt: early, outputs: answer("negative") });
+      await open();
+      await act(() => changeInterfaceLanguage(language));
+      await settled();
+      await userEvent.click(saveButton());
+
+      await noticed(language === "en" ? "Saved" : "已儲存", "success");
+      expect(status()).toContain(formatLocalMonthDayTime(early));
+      expect(row(1)).toHaveTextContent(language === "en" ? "Saved" : "已儲存");
+    },
+  );
+
+  it.each([
+    ["改了再送", "positive", NOW],
+    ["沒改再送", "negative", "2026-12-22T02:00:00.000Z"],
+  ])(
+    "%s: leads on, and shows the time of the last real one when he comes back",
+    async (_name, label, time) => {
+      storedElsewhere(1, {
+        status: "submitted",
+        savedAt: "2026-12-22T02:00:00.000Z",
+        outputs: answer("negative"),
+      });
+      backend.submitted.add(1);
+      await open();
+      await userEvent.click(choice(label));
+      if (chosen().length === 0) await userEvent.click(choice(label));
+      await userEvent.click(submitButton());
+      await noticed("標記已送出", "success");
+      await screen.findByText("CANARY-題目 2");
+      await press("上一筆");
+      await screen.findByText("CANARY-題目 1");
+
+      expect(status()).toBe(savedAt(time));
+      expect(chosen()).toEqual([label]);
+    },
+  );
+});
