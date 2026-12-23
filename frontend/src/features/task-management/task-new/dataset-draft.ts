@@ -14,6 +14,9 @@
  * - Choosing or changing the input type: only never-assigned columns of the
  *   current source are guessed, up to the new count; nothing is taken back.
  *
+ * A draft's basics may start with imported files. They fix the record source
+ * and decide which columns can have a role; everything else is the same.
+ *
  * After any of these the list title and the dialogue proposal are reconciled.
  */
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
@@ -31,10 +34,18 @@ import type { DatasetBlock } from "./dataset/dataset-limits";
 import type { FileSummary } from "./dataset/analyze-dataset";
 import type { SourceSummary } from "./dataset/field-profile";
 import { sourceKey, type RecordSourceCandidate, type SourcePath } from "./dataset/record-source";
-import { deriveDataset, EMPTY_DATASET, type DraftDataset, type ReadFile } from "./draft-dataset";
+import {
+  deriveDataset,
+  EMPTY_DATASET,
+  type DraftDataset,
+  type ImportedSummary,
+  type ReadFile,
+} from "./draft-dataset";
 import {
   detectDialogue,
   reconcileDialogue,
+  type DialogueDetection,
+  type DialogueMapping,
   type DialogueState,
 } from "./field-preview/dialogue-detect";
 import {
@@ -42,7 +53,7 @@ import {
   reconcileListTitle,
   type ListTitleState,
 } from "./field-preview/list-title";
-import type { FieldRole } from "./field-role";
+import { roleOf, type FieldRole, type FieldRoles } from "./field-role";
 
 /** Where one accepted file is in its reading. */
 export type DraftFileStatus = "queued" | "reading" | "analyzing" | "ready";
@@ -100,6 +111,14 @@ export interface DatasetPreview {
   jobId: number | null;
 }
 
+/** A stored dialogue mapping, offered whatever the first records show. */
+export interface StoredDialogue {
+  /** What its selects offer. */
+  detection: DialogueDetection;
+  /** The stored mapping. */
+  mapping: DialogueMapping;
+}
+
 /** The part of a page's draft that is about its dataset. */
 export interface DatasetDraft {
   /** The chosen input type key. */
@@ -122,6 +141,12 @@ export interface DatasetDraft {
   classification: ClassificationState;
   /** The single-file preview, while it is open. */
   preview: DatasetPreview | null;
+  /** The imported files that stay; none in New Task. */
+  imported?: ImportedSummary | null;
+  /** Roles stored before the draft had a dataset, put back where its files have the column. */
+  storedRoles?: FieldRoles | null;
+  /** The stored dialogue mapping, while the files it was made for stay. */
+  storedDialogue?: StoredDialogue | null;
 }
 
 const NO_ROLES: SourceRoles = { roles: new Map(), assigned: new Set() };
@@ -149,6 +174,10 @@ function readFiles(files: readonly DraftFile[]): ReadFile[] {
   );
 }
 
+function datasetOf(draft: DatasetDraft, path: SourcePath | null): DraftDataset {
+  return deriveDataset(readFiles(draft.files), path, draft.imported ?? null);
+}
+
 /** The current source's columns that no file protects: only these can title an item. */
 export function openColumns(draft: DatasetDraft): string[] {
   const columns = draft.dataset.profile?.columns ?? [];
@@ -170,19 +199,32 @@ export function releaseProtectedTitle<D extends DatasetDraft>(draft: D): D {
   };
 }
 
+/**
+ * What the dialogue section offers for the current roles: the stored mapping
+ * while its column has a role that shows it, else what the first records show.
+ */
+export function dialogueOf(
+  draft: DatasetDraft,
+  options: TaskCreationOptionsData | null,
+): DialogueDetection | null {
+  const columns = draft.dataset.profile?.columns ?? [];
+  const { roles } = currentRoles(draft);
+  const stored = draft.storedDialogue?.detection;
+  if (stored !== undefined && columns.includes(stored.column)) {
+    const role = roleOf(roles, stored.column);
+    if (role === "input" || role === "evidence") return stored;
+  }
+  const { shapeRows } = draft.dataset.views;
+  return detectDialogue(shapeRows, columns, roles, inputFieldCount(draft, options));
+}
+
 /** Reconciles the list title and the dialogue proposal with the current roles. */
 export function refreshDerived<D extends DatasetDraft>(
   draft: D,
   options: TaskCreationOptionsData | null,
 ): D {
-  const columns = draft.dataset.profile?.columns ?? [];
   const { roles } = currentRoles(draft);
-  const detection = detectDialogue(
-    draft.dataset.views.shapeRows,
-    columns,
-    roles,
-    inputFieldCount(draft, options),
-  );
+  const detection = dialogueOf(draft, options);
   return {
     ...draft,
     listTitle: reconcileListTitle(draft.listTitle, openColumns(draft), roles),
@@ -208,6 +250,17 @@ function guessCurrent<D extends DatasetDraft>(
   return { ...draft, sourceRoles };
 }
 
+/** On a source's first visit, the roles stored before there was a dataset, where it has the column. */
+function withStoredRoles<D extends DatasetDraft>(draft: D): D {
+  const { storedRoles, sourcePath } = draft;
+  if (storedRoles == null || sourcePath === null) return draft;
+  const columns = draft.dataset.profile?.columns ?? [];
+  const roles = new Map([...storedRoles].filter(([column]) => columns.includes(column)));
+  const sourceRoles = new Map(draft.sourceRoles);
+  sourceRoles.set(sourceKey(sourcePath), { roles, assigned: new Set(roles.keys()) });
+  return { ...draft, sourceRoles };
+}
+
 /** True when `path` is not the draft's record source. */
 function leavesSource({ sourcePath }: DatasetDraft, path: SourcePath | null): boolean {
   if (sourcePath === null) return false;
@@ -227,7 +280,7 @@ export function chooseSource<D extends DatasetDraft>(
   const chosen = {
     ...draft,
     sourcePath: path,
-    dataset: deriveDataset(readFiles(draft.files), path),
+    dataset: datasetOf(draft, path),
     classification: leavesSource(draft, path)
       ? clearForNewSource(draft.classification)
       : draft.classification,
@@ -245,11 +298,11 @@ export function completeSource<D extends DatasetDraft>(
   draft: D,
   options: TaskCreationOptionsData | null,
 ): D {
-  const next = { ...draft, dataset: deriveDataset(readFiles(draft.files), draft.sourcePath) };
+  const next = { ...draft, dataset: datasetOf(draft, draft.sourcePath) };
   const path = next.sourcePath;
   const firstVisit =
     path !== null && next.dataset.complete && !next.sourceRoles.has(sourceKey(path));
-  return refreshDerived(firstVisit ? guessCurrent(next, options) : next, options);
+  return refreshDerived(firstVisit ? guessCurrent(withStoredRoles(next), options) : next, options);
 }
 
 /** Starts the roles over: best source again, every role dropped, guessed once. */
@@ -258,6 +311,9 @@ export function redetect<D extends DatasetDraft>(
   options: TaskCreationOptionsData | null,
 ): D {
   const read = readFiles(draft.files);
+  if (draft.imported != null) {
+    return chooseSource({ ...draft, sourceRoles: new Map() }, draft.imported.path, options);
+  }
   if (read.length === 0) {
     return refreshDerived(
       {
@@ -289,7 +345,9 @@ export function acceptFile<D extends DatasetDraft>(
   options: TaskCreationOptionsData | null,
 ): D {
   const others = readFiles(draft.files.filter((file) => file.id !== fileId));
-  const fresh = firstRead && (others.length === 0 || draft.sourcePath === null);
+  // With imported files the source is theirs, and the new file was read under it.
+  const fresh =
+    draft.imported == null && (draft.sourcePath === null || (firstRead && others.length === 0));
   const key = summary.sourcePath === null ? null : sourceKey(summary.sourcePath);
   const files = draft.files.map((file) => {
     if (file.id !== fileId) return file;

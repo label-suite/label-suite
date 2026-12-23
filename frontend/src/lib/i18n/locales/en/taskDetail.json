@@ -291,8 +291,6 @@
       "nameSeparator": ", ",
       "deletedUser": "Deleted user #{{code}}",
       "datasetTotal": "{{n}} items",
-      "datasetNote": "The dataset's file list, adding files and removing files will be available once dataset import opens.",
-      "fieldRolesNote": "The dataset isn't on the platform, so only column names and roles are listed.",
       "fieldColumn": "Column",
       "fieldRole": "Role",
       "errors": {
@@ -300,8 +298,20 @@
         "selectionIncomplete": "Pick at least one category, input type and output type.",
         "datasetRequired": "Keep at least one dataset.",
         "inputCount_one": "Input type \"{{name}}\" requires exactly {{count}} Input field in field preview",
-        "inputCount_other": "Input type \"{{name}}\" requires exactly {{count}} Input fields in field preview",
-        "listTitleColumn": "The list title column \"{{column}}\" can't become Output or unused"
+        "inputCount_other": "Input type \"{{name}}\" requires exactly {{count}} Input fields in field preview"
+      },
+      "dataset": {
+        "imported": "Imported",
+        "newFile": "New file",
+        "none": "This task has no dataset yet. Upload the files and complete the classification and review to add one.",
+        "cannotImport": "You don't have permission to import datasets, so you can't add or remove files.",
+        "cannotSave": "This task needs a dataset before Task basics can be saved. Contact a system administrator.",
+        "cannotView": "You don't have permission to view the dataset.",
+        "loadFailed": "Couldn't load the imported files.",
+        "retry": "Retry",
+        "columnSeparator": "\", \"",
+        "lostRole": "The new files don't have \"{{column}}\", so its role was removed. The other roles are kept.",
+        "rolesReset": "The file was removed and the column roles were reset. Check them again."
       }
     },
     "labeling": {
@@ -359,7 +369,8 @@
       "failed": "Save failed and no changes took effect. Your edits are still here; press Save again.",
       "notDraft": "The task is no longer a draft, so this section can't be edited and these changes were not saved.",
       "conflict": "This section was updated while you were editing, so your changes were not saved. Press Cancel to discard them, then edit again.",
-      "tooLarge": "The settings are too large to save. Reduce the content, then press Save again."
+      "tooLarge": "The settings are too large to save. Reduce the content, then press Save again.",
+      "leftDraft": "The task is no longer a draft, so it can't be edited. The saved settings are shown here."
     },
     "guideline": {
       "rows": {

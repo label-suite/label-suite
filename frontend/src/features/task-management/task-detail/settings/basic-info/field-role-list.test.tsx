@@ -11,7 +11,12 @@ describe("FieldRoleList", () => {
     render(
       <FieldRoleList
         order={["text", "source"]}
-        roles={{ text: "input", source: "evidence" }}
+        roles={
+          new Map([
+            ["text", "input" as const],
+            ["source", "evidence" as const],
+          ])
+        }
         firstSelectId="first"
         error={null}
         onChange={onChange}
@@ -39,7 +44,12 @@ describe("FieldRoleList", () => {
     render(
       <FieldRoleList
         order={["2", "1"]}
-        roles={{ "2": "input", "1": "evidence" }}
+        roles={
+          new Map([
+            ["2", "input" as const],
+            ["1", "evidence" as const],
+          ])
+        }
         firstSelectId="first"
         error={null}
         onChange={vi.fn()}
@@ -59,7 +69,7 @@ describe("FieldRoleList", () => {
     render(
       <FieldRoleList
         order={["text"]}
-        roles={{ text: "input" }}
+        roles={new Map([["text", "input" as const]])}
         firstSelectId="first"
         error="錯誤說明"
         onChange={vi.fn()}

@@ -7,11 +7,17 @@
  * their best score; under the chosen source the profile and the views are
  * the files' summaries merged in file order, and a file with no records there
  * is named and left out of the total.
+ *
+ * A draft's basics may start with imported files (dataset-classify design D8):
+ * they are one more summary, first in order. They fix the record source, and
+ * only their columns are listed, never saying which others a new file has.
  */
 import {
   NO_VIEWS,
   mergeSummaries,
+  type ColumnSummary,
   type DatasetProfile,
+  type MergedSummary,
   type RecordViews,
   type SourceSummary,
 } from "./dataset/field-profile";
@@ -68,6 +74,18 @@ export interface DraftDataset {
   firstRecord: DatasetFirstRecord | null;
 }
 
+/** The imported files that stay, as one summary. */
+export interface ImportedSummary {
+  /** Their record source, which a new file has to have as well. */
+  path: SourcePath;
+  /** The files, for the limits on their number and size. */
+  files: readonly { name: string; size: number }[];
+  /** What their records give; its columns are the ones a role can be given to. */
+  summary: SourceSummary;
+  /** The columns whose counts are not known exactly. */
+  partial: ReadonlySet<string>;
+}
+
 /** The dataset before any file is read. */
 export const EMPTY_DATASET: DraftDataset = {
   candidates: [],
@@ -99,18 +117,11 @@ export function mergeSources(files: readonly ReadFile[]): MergedSource[] {
     .map(([key, { path, count }]) => ({ key, path, count }));
 }
 
-/** The merged dataset under `sourcePath`. */
-export function deriveDataset(
+/** Every file's summary under one source, and the files without records there. */
+function summariesUnder(
   files: readonly ReadFile[],
-  sourcePath: SourcePath | null,
-): DraftDataset {
-  if (files.length === 0) return EMPTY_DATASET;
-  const candidates = mergeSources(files);
-  if (sourcePath === null) return { ...EMPTY_DATASET, candidates };
-  const key = sourceKey(sourcePath);
-  if (files.some((file) => !file.summaries.has(key))) {
-    return { ...EMPTY_DATASET, candidates, complete: false };
-  }
+  key: string,
+): { summaries: SourceSummary[]; filesWithoutRecords: string[] } {
   const summaries: SourceSummary[] = [];
   const filesWithoutRecords: string[] = [];
   for (const file of files) {
@@ -118,6 +129,73 @@ export function deriveDataset(
     if (summary === null || summary.count === 0) filesWithoutRecords.push(file.name);
     else summaries.push(summary);
   }
+  return { summaries, filesWithoutRecords };
+}
+
+const NOT_COUNTED: ColumnSummary = { types: [], present: 0, missing: 0, missingRefs: [] };
+
+/** `summary` with only `columns`; one it lacks is not counted, since the platform compares them. */
+function onlyColumns(summary: SourceSummary, columns: readonly string[]): SourceSummary {
+  const fields = new Map(summary.fields);
+  return {
+    ...summary,
+    columns: [...columns],
+    fields: columns.map((column) => [column, fields.get(column) ?? NOT_COUNTED]),
+    objectArrayColumns: summary.objectArrayColumns.filter((column) => columns.includes(column)),
+  };
+}
+
+/** The imported files' summary merged with the new files'. */
+function mergeImported(imported: ImportedSummary, added: readonly SourceSummary[]): MergedSummary {
+  const { columns } = imported.summary;
+  const merged = mergeSummaries([
+    imported.summary,
+    ...added.map((summary) => onlyColumns(summary, columns)),
+  ]);
+  const unknown = new Set(imported.partial);
+  for (const summary of added) {
+    for (const column of columns) if (!summary.columns.includes(column)) unknown.add(column);
+  }
+  const fields = new Map(merged.profile.fields);
+  for (const column of unknown) {
+    const field = fields.get(column);
+    if (field !== undefined) fields.set(column, { ...field, partial: true });
+  }
+  return { ...merged, profile: { ...merged.profile, fields } };
+}
+
+/** The dataset of the imported files that stay and the new ones, under the imported source. */
+function deriveImported(files: readonly ReadFile[], imported: ImportedSummary): DraftDataset {
+  const key = sourceKey(imported.path);
+  const { summaries, filesWithoutRecords } = summariesUnder(files, key);
+  const merged =
+    imported.summary.count === 0 ? mergeSummaries(summaries) : mergeImported(imported, summaries);
+  return {
+    candidates: [{ path: imported.path, key, count: merged.profile.total }],
+    complete: true,
+    views: merged.views,
+    objectArrayColumns: merged.objectArrayColumns,
+    profile: merged.profile.total === 0 ? null : merged.profile,
+    filesWithoutRecords,
+    firstRecord: null,
+  };
+}
+
+/** The merged dataset under `sourcePath`, or under the imported files' own source. */
+export function deriveDataset(
+  files: readonly ReadFile[],
+  sourcePath: SourcePath | null,
+  imported: ImportedSummary | null = null,
+): DraftDataset {
+  if (imported !== null) return deriveImported(files, imported);
+  if (files.length === 0) return EMPTY_DATASET;
+  const candidates = mergeSources(files);
+  if (sourcePath === null) return { ...EMPTY_DATASET, candidates };
+  const key = sourceKey(sourcePath);
+  if (files.some((file) => !file.summaries.has(key))) {
+    return { ...EMPTY_DATASET, candidates, complete: false };
+  }
+  const { summaries, filesWithoutRecords } = summariesUnder(files, key);
   if (summaries.length === 0) return { ...EMPTY_DATASET, candidates, filesWithoutRecords };
   const merged = mergeSummaries(summaries);
   const [first] = summaries;

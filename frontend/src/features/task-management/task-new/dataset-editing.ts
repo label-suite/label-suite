@@ -13,6 +13,7 @@ import {
   type ClassificationState,
 } from "../dataset-classification/classification-state";
 import {
+  columnsBlock,
   fileColumns,
   recordsBlock,
   toggleDialogue,
@@ -296,7 +297,8 @@ export class DatasetEditing<D extends DatasetDraft> {
     const { name, size } = file;
     const limits = this.#host.options()?.limits ?? null;
     const reason = precheckDatasetFile(file, this.#maxFileBytes());
-    const block = reason === null ? overFileLimits(file, draft.files, limits) : { reason };
+    const others = [...(draft.imported?.files ?? []), ...draft.files];
+    const block = reason === null ? overFileLimits(file, others, limits) : { reason };
     if (block !== null) {
       this.update((current) => ({
         ...current,
@@ -310,7 +312,13 @@ export class DatasetEditing<D extends DatasetDraft> {
       ...current,
       files: [...current.files, { ...row, candidates: null, summaries: new Map() }],
     }));
-    this.reader.enqueue(id, file);
+    // Beside imported files a new one is read under their record source only.
+    const path = draft.imported?.path;
+    this.reader.enqueue(
+      id,
+      file,
+      path === undefined ? undefined : { kind: "summarize", sourcePath: path },
+    );
   }
 
   /** Takes a file out after a Worker looked at it, and says why. */
@@ -332,7 +340,10 @@ export class DatasetEditing<D extends DatasetDraft> {
     this.#settle(fileId, job);
     const draft = this.#host.get();
     const block =
-      draft === null ? null : recordsBlock(draft, fileId, summary, this.#host.options());
+      draft === null
+        ? null
+        : (columnsBlock(draft, fileId, summary) ??
+          recordsBlock(draft, fileId, summary, this.#host.options()));
     if (block !== null) {
       this.#blockFile(fileId, block);
       return;

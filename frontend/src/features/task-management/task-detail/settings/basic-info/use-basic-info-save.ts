@@ -20,6 +20,7 @@ import {
   focusBasicField,
   placeServerErrors,
   type BasicErrors,
+  type BasicField,
 } from "./basic-info-form";
 
 /** The edit a save starts from. */
@@ -38,8 +39,8 @@ export interface BasicInfoSave {
   saving: boolean;
   /** Each marked field's message. */
   errors: BasicErrors;
-  /** Clears one field's message once it is edited. */
-  setErrors: (errors: BasicErrors) => void;
+  /** Clears the messages of the fields being edited. */
+  clearErrors: (...fields: BasicField[]) => void;
   /** The impact question open now, or null. */
   impact: ImpactDialog | null;
   /** 「儲存」. */
@@ -52,7 +53,7 @@ export interface BasicInfoSave {
 
 /** The basics section's save. */
 export function useBasicInfoSave(): BasicInfoSave {
-  const { task, detail, options, editKey } = useSettingsContext();
+  const { task, options, editKey } = useSettingsContext();
   const saves = useSaveTaskSettings(task.id);
   const apply = useSectionSave("basic");
   const [saving, setSaving] = useState(false);
@@ -60,7 +61,7 @@ export function useBasicInfoSave(): BasicInfoSave {
   const [impact, setImpact] = useState<ImpactDialog | null>(null);
 
   const showInvalid = (failure: SaveFailure, draft: BasicInfoValues) => {
-    const placed = placeServerErrors(failure.errors, draft, detail, options);
+    const placed = placeServerErrors(failure.errors, draft, options);
     setErrors(placed.errors);
     if (placed.unplaced) updateSettingsEdit(editKey, (edit) => ({ ...edit, outcome: "failed" }));
     const first = firstError(placed.errors);
@@ -69,7 +70,7 @@ export function useBasicInfoSave(): BasicInfoSave {
 
   const check = async (source: BasicSaveSource) => {
     setSaving(true);
-    const result = await saves.checkImpact(basicDraftBody(source.draft, source.revision, detail));
+    const result = await saves.checkImpact(basicDraftBody(source.draft, source.revision));
     setSaving(false);
     if (result.ok) {
       setImpact(impactDialog(result.data));
@@ -81,7 +82,7 @@ export function useBasicInfoSave(): BasicInfoSave {
 
   const send = async (source: BasicSaveSource, acknowledgeResets: boolean) => {
     setSaving(true);
-    const body = basicDraftBody(source.draft, source.revision, detail);
+    const body = basicDraftBody(source.draft, source.revision);
     const result = await saves.saveBasicInfo({ ...body, acknowledgeResets });
     setSaving(false);
     const left = apply(result);
@@ -90,7 +91,7 @@ export function useBasicInfoSave(): BasicInfoSave {
   };
 
   const save = (source: BasicSaveSource) => {
-    const found = checkBasicInfo(source.draft, detail, options);
+    const found = checkBasicInfo(source.draft, options);
     const first = firstError(found);
     setErrors(found);
     if (first !== null) {
@@ -104,7 +105,14 @@ export function useBasicInfoSave(): BasicInfoSave {
   return {
     saving,
     errors,
-    setErrors,
+    clearErrors: (...fields) => {
+      setErrors((current) => {
+        if (fields.every((field) => current[field] === undefined)) return current;
+        const left: BasicErrors = { ...current };
+        for (const field of fields) left[field] = undefined;
+        return left;
+      });
+    },
     impact,
     save,
     cancelImpact: () => {

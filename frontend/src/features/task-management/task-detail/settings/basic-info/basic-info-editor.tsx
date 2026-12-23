@@ -1,132 +1,158 @@
-import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
   TaskCreationOptionsData,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
-import { FieldError } from "@/components/field-error";
 
 import { DialogueFields } from "../../../task-new/field-preview/dialogue-fields";
-import { OutputSelectionFields } from "../../../task-new/output-selection/output-selection-fields";
+import { FieldPreview } from "../../../task-new/field-preview/field-preview";
+import { currentRoles } from "../../../task-new/dataset-draft";
 import { TaskNameField } from "../../../task-new/task-name-field";
+import { useConditionText } from "../../../task-new/use-condition-text";
 import type { BasicInfoValues } from "../settings-edit-store";
+import { lostColumns, type BasicDataset } from "./basic-dataset";
 import {
   BASIC_FIELD_IDS,
+  dataConditions,
+  datasetDraftOf,
   type BasicErrors,
   type BasicField,
   type FieldMessage,
 } from "./basic-info-form";
-import { DatasetSummaryField } from "./dataset-summary-field";
+import { DatasetEditField } from "./dataset-edit-field";
 import { FieldRoleList } from "./field-role-list";
+import { TaskTypeChoices } from "./task-type-choices";
+import type { BasicDatasetActions, BasicDatasetRead } from "./use-basic-dataset";
 
 /** Props of {@link BasicInfoEditor}. */
 export interface BasicInfoEditorProps {
-  /** The stored settings: the dialogue mapping and the list title. */
+  /** The stored settings: the stored columns' order and the total. */
   detail: TaskSettingsDetailData;
   /** The settings options. */
   options: TaskCreationOptionsData;
   /** The values as edited. */
-  draft: BasicInfoValues;
+  values: BasicInfoValues;
+  /** The read of the imported files. */
+  read: BasicDatasetRead;
+  /** The caller may import files. */
+  canReplace: boolean;
+  /** What the dataset's controls do. */
+  actions: BasicDatasetActions;
   /** Each marked field's message. */
   errors: BasicErrors;
   /** True while a save is out: the fields take no input. */
   saving: boolean;
-  /** The draft changed, in `field` (null for the dialogue tick). */
-  onChange: (draft: BasicInfoValues, field: BasicField | null) => void;
+  /** The name or the task type changed, in `field`. */
+  onChange: (change: Partial<BasicInfoValues>, field: BasicField) => void;
 }
 
-/** The output types of `categories` in the options. */
-function outputsOf(options: TaskCreationOptionsData, categories: readonly string[]): Set<string> {
-  return new Set(
-    options.categories
-      .filter((category) => categories.includes(category.key))
-      .flatMap((category) => category.outputTypes.map((type) => type.key)),
-  );
-}
-
-/** Props of {@link TaskTypeChoices}. */
-interface TaskTypeChoicesProps {
-  /** The settings options. */
-  options: TaskCreationOptionsData;
-  /** The values as edited. */
-  draft: BasicInfoValues;
-  /** The message under the choices, or null. */
-  error: string | null;
-  /** The three choices changed. */
-  onChange: (draft: BasicInfoValues) => void;
+/** Writes a field's message; null for none. */
+function useMessageText(): (message: FieldMessage | undefined) => string | null {
+  const { t } = useTranslation("taskDetail");
+  const conditionText = useConditionText();
+  return (message) => {
+    if (message === undefined) return null;
+    return "condition" in message
+      ? conditionText(message.condition)
+      : t(message.key, message.values ?? {});
+  };
 }
 
 /**
- * 「任務類型」: the three choices as one required group, which its message
- * describes and marks invalid; taking a category off drops its output types.
+ * What happened to the roles without being asked (ui-design N13, N27), in one
+ * polite live region that is always there, so each sentence is read out once.
  */
-function TaskTypeChoices({ options, draft, error, onChange }: TaskTypeChoicesProps) {
+function RoleNotes({ data }: { data: BasicDataset }) {
   const { t } = useTranslation("taskDetail");
-  const errorId = useId();
-  const titleId = useId();
+  const lost = lostColumns(data).join(t("settings.basic.dataset.columnSeparator"));
+  const lines = [
+    ...(data.rolesReset ? [t("settings.basic.dataset.rolesReset")] : []),
+    ...(lost === "" ? [] : [t("settings.basic.dataset.lostRole", { column: lost })]),
+  ];
   return (
-    <div
-      id={BASIC_FIELD_IDS.selection}
-      role="group"
-      aria-labelledby={titleId}
-      aria-describedby={error === null ? undefined : errorId}
-      aria-invalid={error === null ? undefined : true}
-      aria-required="true"
-      className="flex flex-col gap-(--space-sm)"
-    >
-      <h3 id={titleId} className="text-(length:--text-meta) font-semibold text-foreground">
-        {t("settings.basic.rows.taskType")}
-        <span aria-hidden="true" className="ml-0.5 text-error">
-          *
-        </span>
-        <span className="sr-only">{t("settings.required")}</span>
-      </h3>
-      <OutputSelectionFields
-        options={options}
-        value={draft}
-        inputTypeMessage={null}
-        onCategoryKeys={(categoryKeys) => {
-          const allowed = outputsOf(options, categoryKeys);
-          const outputTypeKeys = draft.outputTypeKeys.filter((key) => allowed.has(key));
-          onChange({ ...draft, categoryKeys, outputTypeKeys });
-        }}
-        onInputTypeKey={(inputTypeKey) => {
-          onChange({ ...draft, inputTypeKey });
-        }}
-        onOutputTypeKeys={(outputTypeKeys) => {
-          onChange({ ...draft, outputTypeKeys });
-        }}
-      />
-      {error === null ? null : (
-        <FieldError id={errorId} testId="task-type-error" show>
-          {error}
-        </FieldError>
-      )}
+    <div aria-live="polite" className="text-(length:--text-meta) text-warning">
+      {lines.map((line) => (
+        <p key={line} className="[overflow-wrap:anywhere]">
+          {line}
+        </p>
+      ))}
     </div>
+  );
+}
+
+/** Props of {@link StoredColumns}. */
+type StoredColumnsProps = Pick<BasicInfoEditorProps, "detail" | "values" | "actions" | "errors">;
+
+/** Without the right to view the dataset: the stored columns' roles and the stored mapping. */
+function StoredColumns({ detail, values, actions, errors }: StoredColumnsProps) {
+  const { t } = useTranslation("taskNew");
+  const text = useMessageText();
+  const { data } = values;
+  const { roles } = currentRoles(datasetDraftOf(values));
+  return (
+    <>
+      <FieldRoleList
+        order={detail.fieldOrder}
+        roles={roles}
+        firstSelectId={BASIC_FIELD_IDS.roles}
+        error={text(errors.roles)}
+        onChange={actions.preview.onRoleChange}
+      />
+      {data.listTitle.stale ? (
+        <p className="text-(length:--text-meta) text-warning">
+          {t("fieldPreview.listTitle.reverted")}
+        </p>
+      ) : null}
+      {data.storedDialogue == null || data.dialogue.column === null ? null : (
+        <DialogueFields
+          readOnlyMapping
+          dialogue={data.dialogue}
+          detection={data.storedDialogue.detection}
+          onEnabledChange={actions.preview.onDialogueEnabledChange}
+          onFieldChange={actions.preview.onDialogueFieldChange}
+        />
+      )}
+    </>
+  );
+}
+
+/** The columns: the field preview once the files are read, or only what is stored. */
+function Columns(props: BasicInfoEditorProps) {
+  const { options, values, read, actions, errors } = props;
+  const { t } = useTranslation("taskNew");
+  const text = useMessageText();
+  const { data } = values;
+  if (read.phase === "denied") return <StoredColumns {...props} />;
+  const anyFile = data.kept.length > 0 || data.files.some((file) => file.status === "ready");
+  if (read.phase !== "ready" || !anyFile) return null;
+  const { fields, settled } = dataConditions(values, options);
+  return (
+    <FieldPreview
+      draft={datasetDraftOf(values)}
+      options={options}
+      actions={actions.preview}
+      messages={{
+        recordSource:
+          fields.recordSource === null ? null : text({ condition: fields.recordSource }),
+        inputCount: text(errors.roles),
+      }}
+      showFeedback={settled}
+      sourceNote={data.kept.length > 0 ? t("dataset.platform.rowSourceFixed") : null}
+      firstRoleId={BASIC_FIELD_IDS.roles}
+      notes={<RoleNotes data={data} />}
+    />
   );
 }
 
 /**
  * The basics in edit (ui-design §元件樹 BasicInfoEditor; spec 03-03 §基本資料
- * 第 4–13 條; W2–W4): the task name with its count, the dataset as 「—」, the
- * stored columns' roles, the dialogue section when a mapping is stored (its
- * mapping as text), and the three choices. Taking a category off drops its
- * output types. Each field's message sits below it.
+ * 第 4–17 條), laid out as New Task's first step: the name, the files, the
+ * field preview and the three choices. Each field's message sits below it.
  */
-export function BasicInfoEditor({
-  detail,
-  options,
-  draft,
-  errors,
-  saving,
-  onChange,
-}: BasicInfoEditorProps) {
-  const { t } = useTranslation("taskDetail");
-  const text = (message: FieldMessage | undefined) =>
-    message === undefined ? null : t(message.key, message.values ?? {});
-  const thread = detail.threadFields;
-
+export function BasicInfoEditor(props: BasicInfoEditorProps) {
+  const { detail, options, values, errors, saving, actions, onChange } = props;
+  const text = useMessageText();
   return (
     <div
       inert={saving}
@@ -135,49 +161,29 @@ export function BasicInfoEditor({
     >
       <TaskNameField
         inputId={BASIC_FIELD_IDS.name}
-        value={draft.name}
+        value={values.name}
         maxLength={options.limits.taskNameMaxLength}
         error={text(errors.name)}
         onChange={(name) => {
-          onChange({ ...draft, name }, "name");
+          onChange({ name }, "name");
         }}
       />
-      <DatasetSummaryField />
-      <FieldRoleList
-        order={detail.fieldOrder}
-        roles={draft.fieldRoles}
-        firstSelectId={BASIC_FIELD_IDS.roles}
-        error={text(errors.roles)}
-        onChange={(column, role) => {
-          onChange({ ...draft, fieldRoles: { ...draft.fieldRoles, [column]: role } }, "roles");
-        }}
+      <DatasetEditField
+        data={values.data}
+        read={props.read}
+        total={detail.totalItemCount}
+        canReplace={props.canReplace}
+        actions={actions}
+        error={text(errors.dataset)}
       />
-      {thread === null ? null : (
-        <DialogueFields
-          readOnlyMapping
-          dialogue={{
-            column: thread.column,
-            declined: !draft.threadEnabled,
-            mapping: {
-              text: thread.text,
-              speaker: thread.speaker,
-              turnId: thread.turnId,
-              replyTo: thread.replyTo,
-            },
-          }}
-          detection={{ column: thread.column, textKeys: [], turnIdKeys: [], replyKeys: [] }}
-          onEnabledChange={(enabled) => {
-            onChange({ ...draft, threadEnabled: enabled }, null);
-          }}
-          onFieldChange={() => undefined}
-        />
-      )}
+      <Columns {...props} />
       <TaskTypeChoices
         options={options}
-        draft={draft}
+        value={values}
         error={text(errors.selection)}
-        onChange={(next) => {
-          onChange(next, "selection");
+        onChange={({ categoryKeys, inputTypeKey, outputTypeKeys }) => {
+          if (inputTypeKey !== values.inputTypeKey) actions.chooseInputType(inputTypeKey);
+          onChange({ categoryKeys, outputTypeKeys }, "selection");
         }}
       />
     </div>

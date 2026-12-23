@@ -291,8 +291,6 @@
       "nameSeparator": "、",
       "deletedUser": "已刪除的使用者 #{{code}}",
       "datasetTotal": "{{n}} 筆",
-      "datasetNote": "資料集的檔案清單、追加與移除要等資料集匯入開放後才能使用。",
-      "fieldRolesNote": "資料集內容不在平台上，這裡只列欄位名稱與用途。",
       "fieldColumn": "欄位",
       "fieldRole": "角色",
       "errors": {
@@ -300,8 +298,20 @@
         "selectionIncomplete": "請至少選擇大分類、輸入類型與輸出類型各一項。",
         "datasetRequired": "至少要有一個資料集。",
         "inputCount_one": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位",
-        "inputCount_other": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位",
-        "listTitleColumn": "清單標題使用的欄位「{{column}}」不能改成 Output 或不使用"
+        "inputCount_other": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位"
+      },
+      "dataset": {
+        "imported": "已匯入",
+        "newFile": "新檔案",
+        "none": "這個任務還沒有資料集。上傳檔案，再完成欄位分類與個資審查，就能補上。",
+        "cannotImport": "你沒有匯入資料集的權限，不能追加或移除檔案。",
+        "cannotSave": "這個任務要先有資料集才能儲存基本資料，請洽系統管理員。",
+        "cannotView": "你沒有查看資料集的權限。",
+        "loadFailed": "讀不到已匯入的檔案。",
+        "retry": "重試",
+        "columnSeparator": "」、「",
+        "lostRole": "新檔案沒有「{{column}}」，原本的用途已拿掉。其他欄位的用途都保留。",
+        "rolesReset": "檔案已移除，欄位用途已重設，請重新確認。"
       }
     },
     "labeling": {
@@ -359,7 +369,8 @@
       "failed": "儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。",
       "notDraft": "任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。",
       "conflict": "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
-      "tooLarge": "設定內容太大，無法儲存。請縮減內容後再按一次「儲存」。"
+      "tooLarge": "設定內容太大，無法儲存。請縮減內容後再按一次「儲存」。",
+      "leftDraft": "任務已經不是草稿，不能再編輯。這裡顯示目前存著的設定。"
     },
     "guideline": {
       "rows": {

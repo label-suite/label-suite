@@ -12,14 +12,19 @@ import {
 } from "@/components/ui/data-table";
 import { NativeSelect } from "@/components/ui/list-toolbar";
 
-import { fieldRoleValues, type FieldRole } from "../../../task-new/field-role";
+import {
+  fieldRoleValues,
+  roleOf,
+  type FieldRole,
+  type FieldRoles,
+} from "../../../task-new/field-role";
 
 /** Props of {@link FieldRoleList}. */
 export interface FieldRoleListProps {
   /** The stored columns in the source file's order (`fieldOrder`). */
   order: readonly string[];
-  /** Each column's role; an object's own keys have no reliable order. */
-  roles: Readonly<Record<string, FieldRole>>;
+  /** Each column's role. */
+  roles: FieldRoles;
   /** The id of the first role select, where a check moves focus. */
   firstSelectId: string;
   /** The message under the table, or null. */
@@ -35,8 +40,8 @@ function isFieldRole(value: string): value is FieldRole {
 /**
  * The field role table of the basics editor (ui-design §元件樹 FieldRoleList;
  * W3, U3): one row per stored column with its name and a role select, and no
- * record, value or type badge, since the dataset is not on the platform. The
- * table scrolls in its own frame on a narrow screen.
+ * record, value or type badge: it is shown only to a project leader who may
+ * not view the dataset (dataset-classify ui-design N15). The table scrolls in its own frame on a narrow screen.
  */
 export function FieldRoleList({
   order,
@@ -55,9 +60,6 @@ export function FieldRoleList({
       <h3 id={titleId} className="text-(length:--text-meta) font-semibold text-foreground">
         {t("fieldPreview.title")}
       </h3>
-      <p className="text-(length:--text-meta) text-muted-foreground">
-        {td("settings.basic.fieldRolesNote")}
-      </p>
       <DataTable
         labelledBy={titleId}
         className="min-w-0"
@@ -80,7 +82,7 @@ export function FieldRoleList({
                   size="sm"
                   wrapperClassName="min-w-30"
                   aria-label={t("fieldPreview.roleLabel", { column })}
-                  value={roles[column]}
+                  value={roleOf(roles, column)}
                   onChange={(event) => {
                     if (isFieldRole(event.target.value)) onChange(column, event.target.value);
                   }}

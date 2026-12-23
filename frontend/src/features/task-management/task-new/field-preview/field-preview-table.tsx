@@ -30,6 +30,8 @@ export interface FieldPreviewTableProps {
   onRoleChange: (column: string, role: FieldRole) => void;
   /** The id of the heading that names the table. */
   labelledBy: string;
+  /** The first role select's id, for a page that moves focus to it. */
+  firstRoleId?: string;
 }
 
 function isFieldRole(value: string): value is FieldRole {
@@ -57,7 +59,7 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
     <DataTable labelledBy={labelledBy} className="min-w-0">
       <DataTableHeader>
         <DataTableRow>
-          {profile.columns.map((column) => {
+          {profile.columns.map((column, index) => {
             const field = profile.fields.get(column);
             const role = roleOf(roles, column);
             return (
@@ -68,6 +70,7 @@ export function FieldPreviewTable(props: FieldPreviewTableProps) {
                     {t(`fieldPreview.types.${field?.type ?? "empty"}`)}
                   </Badge>
                   <NativeSelect
+                    id={index === 0 ? props.firstRoleId : undefined}
                     size="sm"
                     // The prototype's 120 px: a narrow screen scrolls the table
                     // instead of squeezing the select to a dash.

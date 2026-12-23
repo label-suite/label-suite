@@ -7,8 +7,7 @@
  * through the real createTask API (shared/task-settings.ts).
  *
  * Partial scenarios carry their ID and check this change's half only, as the
- * title says: S92 (the type change; a dataset change waits for #737), S99 (no
- * stored mapping; detecting one in the data waits for #737) and S115 (the
+ * title says: S92 (the type change; a dataset change waits for #737) and S115 (the
  * sample text; comparing real input columns waits for #737). The moved S95,
  * S96, S114, S154 and S157 are not written here. Waits are web-first
  * assertions or expect.poll.
@@ -111,6 +110,18 @@ async function editName(page: Page, task: TestTask, name = "改過的名稱"): P
   await openSettings(page, task);
   await startEdit(page, "基本資料");
   await nameField(page).fill(name);
+}
+
+/** The dialogue section's selects show the mapping of {@link DIALOGUE}. */
+async function expectStoredMapping(page: Page): Promise<void> {
+  const block = page.getByTestId("dialogue-fields-block");
+  for (const [label, value] of [
+    ["文字欄位", "text"],
+    ["發言者欄位", "who"],
+    ["發言編號欄位", "turn_no"],
+  ]) {
+    await expect(block.getByRole("combobox", { name: label })).toHaveValue(value ?? "");
+  }
 }
 
 /** The first label name box of the label settings on the left. */
@@ -345,7 +356,7 @@ test.describe("the basics editor", () => {
     await expect(card.getByRole("checkbox", { name: "自由文字", exact: true })).toBeChecked();
   });
 
-  test("[03-03-S98] 對話串任務帶出確認區: the switch on, the stored mapping as text", async ({
+  test("[03-03-S98] 對話串任務帶出確認區: the switch on, the stored mapping in the selects", async ({
     page,
   }) => {
     const task = await leaderWith(page, DIALOGUE);
@@ -353,23 +364,21 @@ test.describe("the basics editor", () => {
     await startEdit(page, "基本資料");
 
     await expect(page.getByTestId("dialogue-fields-toggle")).toBeChecked();
-    const mapping = page.getByTestId("dialogue-mapping-text");
-    await expect(mapping.locator("dd")).toHaveText(["text", "who", "turn_no"]);
-    await expect(mapping.locator("dt")).toHaveText(["文字欄位", "發言者欄位", "發言編號欄位"]);
+    await expectStoredMapping(page);
   });
 
-  test("[03-03-S99] 非對話串任務不顯示確認區 (this change's half: no stored mapping; detecting one in the data waits for #737)", async ({
+  test("非對話串任務不顯示確認區: no stored mapping, and none found in the imported records", async ({
     page,
   }) => {
     const task = await leaderWith(page);
     await openSettings(page, task);
     await startEdit(page, "基本資料");
 
-    await expect(nameField(page)).toBeVisible();
+    await expect(page.getByTestId("imported-file-row")).toHaveCount(1);
     await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
   });
 
-  test("[03-03-S100][03-03-S340] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
+  test("[03-03-S100] 取消提議後存成「沒有」: stored as null, and the next edit has no dialogue section", async ({
     page,
   }) => {
     const task = await leaderWith(page, DIALOGUE);
@@ -382,8 +391,8 @@ test.describe("the basics editor", () => {
     await expect(toast(page).filter({ hasText: SAVED_BASIC })).toHaveCount(1);
     expect((await readSettings(page, task.id)).threadFields).toBeNull();
     await startEdit(page, "基本資料");
+    await expect(page.getByTestId("imported-file-row")).toHaveCount(1);
     await expect(page.getByTestId("dialogue-fields-block")).toHaveCount(0);
-    await expect(page.getByTestId("dialogue-fields-toggle")).toHaveCount(0);
   });
 
   test("[03-03-S101] 取消編輯會還原對話串設定: after 放棄變更 the next edit has the switch on and the stored mapping", async ({
@@ -400,11 +409,7 @@ test.describe("the basics editor", () => {
     await startEdit(page, "基本資料");
 
     await expect(page.getByTestId("dialogue-fields-toggle")).toBeChecked();
-    await expect(page.getByTestId("dialogue-mapping-text").locator("dd")).toHaveText([
-      "text",
-      "who",
-      "turn_no",
-    ]);
+    await expectStoredMapping(page);
   });
 
   test("[03-03-S92] 改任務類型後儲存要先確認影響 (this change's half: a type change resets the sample, read again as nothing left to reset; a dataset change waits for #737)", async ({

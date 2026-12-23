@@ -4,19 +4,15 @@
  * 「改了任務類型的儲存先在影響確認對話框確認」「儲存的結果在區塊內呈現並以錯誤代碼
  * 選文字」). MSW answers the writes and only drives the screen states.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskDetailData, TaskSettingsDetailData } from "@/api/generated/label-suite.schemas";
-import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
-import { OPTIONS_ZH } from "../../../task-new/task-new-fixtures.test-helper";
-import { TASK_ID, taskData } from "../../task-detail-fixtures.test-helper";
-import { SettingsContext } from "../settings-context";
-import { pruneSettingsEdits, settingsEditKey } from "../settings-edit-store";
+import { taskData } from "../../task-detail-fixtures.test-helper";
+import { pruneSettingsEdits } from "../settings-edit-store";
 import {
   REVISION,
   basicInfoHandler,
@@ -24,51 +20,11 @@ import {
   settingsData,
   settingsError,
 } from "../settings-fixtures.test-helper";
-import { SettingsLeaveDialog } from "../settings-leave-dialog";
-import { useSettingsLeave } from "../use-settings-leave";
-import { BasicInfoSection } from "./basic-info-section";
+import { renderBasics } from "./basic-info.test-helper";
 
-const KEY = settingsEditKey("tab-1", TASK_ID);
-
-interface HarnessProps {
-  task: TaskDetailData;
-  detail: TaskSettingsDetailData;
-  notify: () => void;
-  onAccessLoss: () => void;
-}
-
-function Harness({ task, detail, notify, onAccessLoss }: HarnessProps) {
-  const leave = useSettingsLeave(KEY);
-  return (
-    <SettingsContext
-      value={{
-        task,
-        detail,
-        options: OPTIONS_ZH,
-        editKey: KEY,
-        guardLeave: leave.guardLeave,
-        onAccessLoss,
-        notify,
-      }}
-    >
-      <BasicInfoSection />
-      <SettingsLeaveDialog {...leave.dialog} />
-    </SettingsContext>
-  );
-}
-
-function renderSection(
-  detail: TaskSettingsDetailData = settingsData(),
-  task: TaskDetailData = taskData(),
-) {
-  const notify = vi.fn();
-  const onAccessLoss = vi.fn();
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <Harness task={task} detail={detail} notify={notify} onAccessLoss={onAccessLoss} />
-    </QueryClientProvider>,
-  );
-  return { notify, onAccessLoss, user: userEvent.setup() };
+/** The section in view, its imported files read once 「編輯」 is pressed. */
+function renderSection(detail?: TaskSettingsDetailData, task?: TaskDetailData) {
+  return renderBasics({ detail, task });
 }
 
 function nameField(): HTMLElement {
@@ -77,6 +33,7 @@ function nameField(): HTMLElement {
 
 afterEach(() => {
   pruneSettingsEdits([]);
+  vi.unstubAllGlobals();
 });
 
 describe("BasicInfoSection", () => {
@@ -127,21 +84,6 @@ describe("BasicInfoSection", () => {
 
     await user.type(nameField(), "新");
     expect(screen.queryByText("請輸入任務名稱")).toBeNull();
-  });
-
-  it("清單標題那一欄的角色不能改成輸出: stopped with a line under the table", async () => {
-    const write = basicInfoHandler();
-    server.use(write.handler);
-    const { user } = renderSection(settingsData({ listTitle: "channel" }));
-
-    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "角色：channel" }), "output");
-    await user.click(screen.getByRole("button", { name: "儲存" }));
-
-    expect(
-      screen.getByText("清單標題使用的欄位「channel」不能改成 Output 或不使用"),
-    ).toBeInTheDocument();
-    expect(write.requests()).toHaveLength(0);
   });
 
   it("只改名稱不問 and 儲存成功回到檢視並通知", async () => {
@@ -319,19 +261,19 @@ describe("BasicInfoSection", () => {
 
   it("取消編輯會還原對話串設定: discard, then the stored mapping comes back", async () => {
     const thread = {
-      column: "turns",
+      column: "message",
       text: "utterance",
       speaker: null,
       turnId: null,
       replyTo: null,
     };
-    const { user } = renderSection(settingsData({ threadFields: thread }));
+    const { user, edit } = renderSection(settingsData({ threadFields: thread }));
 
-    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+    await edit();
     await user.click(screen.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" }));
     await user.click(screen.getByRole("button", { name: "取消" }));
     await user.click(await screen.findByRole("button", { name: "放棄變更" }));
-    await user.click(screen.getByRole("button", { name: "編輯基本資料" }));
+    await edit();
 
     expect(screen.getByRole("checkbox", { name: "以對話串呈現此輸入欄位" })).toBeChecked();
   });

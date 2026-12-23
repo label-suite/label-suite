@@ -21,7 +21,8 @@ import {
 } from "../../dataset-classification/classification-state";
 import { sourceKey } from "../dataset/record-source";
 import { configDraftOf } from "../draft-settings";
-import { currentRoles, type TaskNewDraft } from "../draft-transitions";
+import { currentRoles, type DatasetDraft } from "../dataset-draft";
+import type { TaskNewDraft } from "../draft-transitions";
 import { roleOf } from "../field-role";
 import { toConfigDocument } from "../label-config/config-document";
 import type { TaskConfigCatalog } from "../label-config/validate-task-config";
@@ -92,7 +93,7 @@ function classificationOf(
  * columns are listed in the field preview table's order: the platform keeps the
  * order of the first file's public ones (design D16).
  */
-export function datasetParts(draft: TaskNewDraft): DatasetParts | null {
+export function datasetParts(draft: DatasetDraft): DatasetParts | null {
   if (draft.sourcePath === null || draft.files.length === 0) return null;
   const key = sourceKey(draft.sourcePath);
   const order = draft.dataset.profile?.columns ?? [];
@@ -117,7 +118,8 @@ export function datasetParts(draft: TaskNewDraft): DatasetParts | null {
   return parts;
 }
 
-function threadFieldsOf(draft: TaskNewDraft): TaskThreadFields | null {
+/** The confirmed dialogue mapping; null for none. */
+export function threadFieldsOf(draft: DatasetDraft): TaskThreadFields | null {
   const { column, declined, mapping } = draft.dialogue;
   if (column === null || declined || mapping.text === null) return null;
   return {
@@ -129,7 +131,8 @@ function threadFieldsOf(draft: TaskNewDraft): TaskThreadFields | null {
   };
 }
 
-function fieldRolesOf(draft: TaskNewDraft): TaskCreateFields["fieldRoles"] {
+/** Every listed column with its role, `unused` included. */
+export function fieldRolesOf(draft: DatasetDraft): TaskCreateFields["fieldRoles"] {
   const { roles } = currentRoles(draft);
   const columns = draft.dataset.profile?.columns ?? [];
   return Object.fromEntries(columns.map((column) => [column, roleOf(roles, column)]));
