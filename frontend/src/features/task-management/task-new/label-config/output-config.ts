@@ -34,16 +34,43 @@ export function defaultSettings(declaration: TaskOutputSettings): Record<string,
 }
 
 /**
+ * The settings with every switch the platform keeps on (`alwaysOn`) that was
+ * turned off back on (spec 03-02 §無法判定 第 10–12 條). A value that is not a
+ * switch's stays, so the checker still reports it. The same object when there
+ * is nothing to change.
+ */
+export function keepAlwaysOn(
+  declaration: TaskOutputSettings,
+  settings: OutputSettingsValue,
+): OutputSettingsValue {
+  const off = turnedOff(declaration, settings);
+  return off.length === 0
+    ? settings
+    : { ...settings, ...Object.fromEntries(off.map((key) => [key, true])) };
+}
+
+/** The keys of the switches the platform keeps on that `settings` turn off. */
+export function turnedOff(
+  declaration: TaskOutputSettings,
+  settings: OutputSettingsValue,
+): string[] {
+  return declaration.fields
+    .filter((field) => field.kind === "boolean" && field.alwaysOn && settings[field.key] === false)
+    .map((field) => field.key);
+}
+
+/**
  * Settings read in from elsewhere (an uploaded or pasted file, #761), cleaned
  * up before the checker sees them: retired keys are removed, and a field
  * missing altogether gets its default. A field present but blank keeps its
  * value, so the checker stops it (`blank_text`); a rejected key is left for
- * the checker to report (`rejected_key`). The input is not changed.
+ * the checker to report (`rejected_key`); a switch the platform keeps on is on.
+ * The input is not changed.
  */
 export function normalizeLoadedSettings(
   declaration: TaskOutputSettings,
   settings: OutputSettingsValue,
-): Record<string, unknown> {
+): OutputSettingsValue {
   const retired = new Set(declaration.retiredKeys);
   const result: Record<string, unknown> = Object.fromEntries(
     Object.entries(settings)
@@ -56,5 +83,5 @@ export function normalizeLoadedSettings(
       for (const [key, value] of entries) result[key] = value;
     }
   }
-  return result;
+  return keepAlwaysOn(declaration, result);
 }

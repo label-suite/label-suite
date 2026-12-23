@@ -3,6 +3,7 @@
  * (task-new-output-settings design D4): null, or exactly one cell per column,
  * every string within its cap and the whole within `FIRST_RECORD_BUDGET`.
  */
+import { textLength } from "../label-config/text-positions";
 import { MAX_COLUMNS, count, exact, list, text } from "./message-guards";
 import {
   KEY_NAME_MAX,
@@ -41,13 +42,13 @@ function isTurns(value: unknown): value is FirstRecordTurns | null {
   );
 }
 
-/** A preview string: at most `PREVIEW_TEXT_MAX` characters of a value `length` long. */
+/** A preview string: at most `PREVIEW_TEXT_MAX` long, of a value of `length` characters. */
 function isPreviewText(value: unknown, length: unknown, truncated: unknown): boolean {
   return (
     typeof value === "string" &&
     value.length <= PREVIEW_TEXT_MAX &&
     count(length) &&
-    value.length <= length &&
+    textLength(value) <= length &&
     typeof truncated === "boolean"
   );
 }

@@ -13,6 +13,7 @@ import type {
 
 import {
   fromConfigDocument,
+  keptOnTypes,
   normalizeConfigDocument,
   parseConfigText,
   serializeConfig,
@@ -57,9 +58,14 @@ export function labelConfigText(
   return serializeConfig(toConfigDocument(draftOf(values, detail), catalog), format);
 }
 
-/** A text's check: its first problem, or the values it applies. */
-export type ConfigCheck =
-  { problem: EditorProblem; values: null } | { problem: null; values: ConfigValues };
+/**
+ * A text's check: its first problem, or the values it applies. `keptOn` names
+ * the output types whose switch the text turned off and the platform keeps on,
+ * in the task's order; none when the text does not pass.
+ */
+export type ConfigCheck = { keptOn: string[] } & (
+  { problem: EditorProblem; values: null } | { problem: null; values: ConfigValues }
+);
 
 /**
  * Checks `text` as a whole configuration against the stored choices: parsed,
@@ -73,13 +79,19 @@ export function checkConfigText(
 ): ConfigCheck {
   const parsed = parseConfigText(text, format);
   if (!("value" in parsed)) {
-    return { problem: { kind: "syntax", error: parsed.syntaxError }, values: null };
+    return { problem: { kind: "syntax", error: parsed.syntaxError }, values: null, keptOn: [] };
   }
   const document = normalizeConfigDocument(parsed.value, catalog);
   const selection = { inputType: detail.inputType, outputTypes: detail.outputTypes };
   const [problem] = validateTaskConfig(document, selection, catalog);
-  if (problem !== undefined) return { problem: { kind: "config", problem }, values: null };
-  return { problem: null, values: fromConfigDocument(document, catalog) };
+  if (problem !== undefined) {
+    return { problem: { kind: "config", problem }, values: null, keptOn: [] };
+  }
+  return {
+    problem: null,
+    values: fromConfigDocument(document, catalog),
+    keptOn: keptOnTypes(parsed.value, detail.outputTypes, catalog),
+  };
 }
 
 /**

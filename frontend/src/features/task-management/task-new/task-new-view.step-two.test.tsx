@@ -4,11 +4,12 @@
  * The `task-new-view.test.tsx` host is reused: the real store, Worker stand-ins.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
+import { i18n } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import { datasetSample, toFile } from "./dataset/dataset-samples.test-helper";
@@ -17,9 +18,16 @@ import {
   workerStandIns,
   type WorkerStandIns,
 } from "./dataset/worker-stand-in.test-helper";
-import { clearTaskNewDraft, getTaskNewDraft, resetTaskNewDraft } from "./task-new-draft-store";
+import {
+  clearTaskNewDraft,
+  getTaskNewDraft,
+  resetTaskNewDraft,
+  setCategoryKeys,
+  setOutputTypeKeys,
+  setStep,
+} from "./task-new-draft-store";
 import { optionsHandler } from "./task-new-fixtures.test-helper";
-import { passClassification } from "./task-new-host.test-helper";
+import { passClassification, reachStep, renderTaskNewHost } from "./task-new-host.test-helper";
 import { TaskNewView } from "./task-new-view";
 import { useTaskNew } from "./use-task-new";
 
@@ -455,4 +463,82 @@ describe("TaskNewView label settings wiring (#761)", () => {
     expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
     expect(next()).toBeDisabled();
   });
+});
+
+describe("a settings file that turns off a switch that stays on", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("zh-TW");
+  });
+
+  it.each([
+    [
+      "zh-TW" as const,
+      { save: "儲存", next: "下一步", editor: "YAML / JSON 設定", saved: "Code 設定已同步" },
+      "「實體辨識」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+    ],
+    [
+      "en" as const,
+      {
+        save: "Save",
+        next: "Next",
+        editor: "YAML / JSON config",
+        saved: "Code configuration synced",
+      },
+      '"Unable to determine (Bypass)" is always allowed for Entity Recognition, so the setting that turns it off was not applied.',
+    ],
+  ])(
+    "[03-02-S274] applies the rest, keeps it on and says so once, in %s",
+    async (language, words, said) => {
+      await i18n.changeLanguage(language);
+      server.use(optionsHandler());
+      const host = await renderTaskNewHost();
+      await reachStep(host, "labelConfig");
+      act(() => {
+        setCategoryKeys(["classification", "sequence"]);
+        setOutputTypeKeys(["single_label", "entity_recognition"]);
+        setStep("labelConfig");
+      });
+      const file = {
+        input_type: "single_item",
+        outputs: [
+          {
+            type: "single_label",
+            config: { label_options: [{ name: "好", color: "#10B981" }], allow_bypass: false },
+          },
+          {
+            type: "entity_recognition",
+            config: { entities: [{ name: "人", color: "#6366F1" }], allow_bypass: false },
+          },
+        ],
+      };
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (input === null) throw new Error("no file input");
+      await host.user.upload(input, new File([JSON.stringify(file)], "labels.json"));
+      const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: words.editor });
+      await waitFor(() => {
+        expect(editor().value).toContain("好");
+      });
+
+      await host.user.click(screen.getByRole("button", { name: words.save }));
+
+      const written = JSON.parse(editor().value) as typeof file;
+      expect(written.outputs.map((output) => output.config.allow_bypass)).toEqual([false, true]);
+      // The second type came after the panels were drawn, so its panel is closed.
+      await host.user.click(screen.getByRole("button", { name: /^2\. / }));
+      const [single, entity] = screen
+        .getAllByRole("switch")
+        .filter((toggle) => /Bypass/.test(toggle.closest("label")?.textContent ?? ""));
+      expect(single).not.toBeChecked();
+      expect(entity).toBeChecked();
+      expect(screen.getByDisplayValue("人")).toBeInTheDocument();
+      expect(host.notices.at(-1)).toEqual({
+        variant: "warning",
+        message: words.saved,
+        description: said,
+        placement: "bottom-end",
+      });
+      expect(host.notices.filter((notice) => notice.description !== undefined)).toHaveLength(1);
+      expect(screen.getByRole("button", { name: words.next })).toBeEnabled();
+    },
+  );
 });

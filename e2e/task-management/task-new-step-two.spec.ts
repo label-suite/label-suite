@@ -196,6 +196,118 @@ test.describe("標記設定檔的版面", () => {
   });
 });
 
+/** The dimension preview's slider, named by its dimension. */
+function previewSlider(page: Page, name: string): Locator {
+  return page.getByRole("slider", { name, exact: true });
+}
+
+/** Drags the slider's thumb from its left end to its right one; every value shown on the way. */
+async function dragAlong(page: Page, slider: Locator): Promise<string[]> {
+  await slider.focus();
+  await page.keyboard.press("Home");
+  // The value above the thumb, which a screen reader hears.
+  const shown = page.locator("[data-preview] output");
+  const track = await boxOf(slider);
+  const y = track.y + track.height / 2;
+  const seen = [(await shown.textContent()) ?? ""];
+  await page.mouse.move(track.x + 8, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 40; step += 1) {
+    await page.mouse.move(track.x + 8 + ((track.width - 16) * step) / 40, y);
+    const value = (await shown.textContent()) ?? "";
+    if (value !== seen.at(-1)) seen.push(value);
+  }
+  await page.mouse.up();
+  // Let go, the thumb stays on a stop.
+  await expect(shown).toHaveText(seen.at(-1) ?? "");
+  return seen;
+}
+
+/** Every value from the minimum on the right arrow key, until it stands still. */
+async function walkAlong(page: Page, slider: Locator): Promise<string[]> {
+  const shown = page.locator("[data-preview] output");
+  await slider.focus();
+  await page.keyboard.press("Home");
+  const seen = [(await shown.textContent()) ?? ""];
+  for (;;) {
+    await page.keyboard.press("ArrowRight");
+    const value = (await shown.textContent()) ?? "";
+    if (value === seen.at(-1)) return seen;
+    seen.push(value);
+  }
+}
+
+test.describe("維度的間距與兩處顯示的訊息", () => {
+  test("[03-02-S226][03-02-S227][03-02-S228][03-02-S229] a step of 7 from 1 to 6 is told under its field and below the panels, 0 too; 5 and 2 pass, and the slider ends at 6", async ({
+    page,
+  }) => {
+    await arrive(page);
+    await reachLabelConfig(page, [["回歸", "radio", "單維度"]], datasetUpload("array"));
+    const name = page.getByRole("textbox", { name: "維度名稱" });
+    const step = page.getByRole("spinbutton", { name: "間距", exact: true });
+    const message = page.getByTestId("settings-field-error");
+    const blocker = page.getByTestId("step-two-blocker");
+    await name.fill("流暢度");
+    await page.getByRole("spinbutton", { name: "最大值", exact: true }).fill("6");
+    await expect(message).toHaveCount(0);
+
+    await step.fill("7");
+
+    const tooLarge = "「流暢度」的間距不能大於最大值與最小值的差（5）";
+    await expect(message).toHaveText([tooLarge]);
+    await expect(blocker).toHaveText(`1. 單維度：${tooLarge}`);
+    await expect(step).toHaveAttribute("aria-invalid", "true");
+    await expect(step).toHaveAccessibleDescription(tooLarge);
+    await expect(action(page, "下一步")).toBeDisabled();
+    // Right under its own box, whose row stays level.
+    const box = await boxOf(step);
+    const line = await boxOf(message);
+    expect(Math.abs(line.x - box.x)).toBeLessThan(1);
+    expect(line.y - (box.y + box.height)).toBeGreaterThanOrEqual(0);
+    expect(line.y - (box.y + box.height)).toBeLessThan(8);
+    const minimum = await boxOf(page.getByRole("spinbutton", { name: "最小值", exact: true }));
+    expect(Math.abs(minimum.y - box.y)).toBeLessThan(1);
+
+    await step.fill("0");
+    const notPositive = "「流暢度」的間距要大於 0";
+    await expect(message).toHaveText([notPositive]);
+    await expect(blocker).toHaveText(`1. 單維度：${notPositive}`);
+
+    for (const [value, stops] of [
+      ["5", ["1", "6"]],
+      ["2", ["1", "3", "5", "6"]],
+    ] as const) {
+      await step.fill(value);
+      await expect(message).toHaveCount(0);
+      await expect(blocker).toHaveCount(0);
+      await expect(action(page, "下一步")).toBeEnabled();
+      const slider = previewSlider(page, "流暢度");
+      expect(await dragAlong(page, slider)).toEqual(stops);
+      expect(await walkAlong(page, slider)).toEqual(stops);
+      await page.keyboard.press("Home");
+      await page.keyboard.press("End");
+      await expect(page.locator("[data-preview] output")).toHaveText("6");
+    }
+
+    // 390 px 寬、很長又沒有空白的維度名稱不撐出橫向捲動: it wraps, nothing is cut off.
+    await page.setViewportSize(PHONE);
+    const long = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrs";
+    await name.fill(long);
+    await step.fill("7");
+    await expect(message).toHaveText([`「${long}」的間距不能大於最大值與最小值的差（5）`]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      PHONE.width,
+    );
+    for (const wrapped of [message, blocker, page.locator("[data-preview]").getByText(long)]) {
+      const { x, width } = await boxOf(wrapped);
+      expect(x + width).toBeLessThanOrEqual(PHONE.width);
+    }
+    const card = await boxOf(page.getByTestId("regression-dimension-settings-card"));
+    const nameBox = await boxOf(name);
+    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(card.x + card.width);
+  });
+});
+
 test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照原型呈現", () => {
   /** The first record's text, which every preview but the single label's marks. */
   const TEXT = "句子 1";

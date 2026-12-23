@@ -225,6 +225,26 @@ describe("ConfigToolsCard", () => {
     expect(tools.next()).toBeDisabled();
   });
 
+  it("貼上的設定內容含間距過大時顯示同一句", async () => {
+    const tools = renderConfigTools(["single_dimension"]);
+    const before = getTaskNewDraft().outputSettings;
+
+    await pasteJson(tools, {
+      input_type: "single_item",
+      outputs: [
+        {
+          type: "single_dimension",
+          config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+        },
+      ],
+    });
+    await tools.user.click(tools.save());
+
+    expect(errorLine()).toHaveTextContent("「流暢度」的間距不能大於最大值與最小值的差（5）");
+    expect(getTaskNewDraft().outputSettings).toBe(before);
+    expect(tools.next()).toBeDisabled();
+  });
+
   it("設定內容不能改第一步的選擇", async () => {
     const tools = renderConfigTools(["single_label"]);
     const original = tools.editor().value;
@@ -461,5 +481,83 @@ describe("ConfigToolsCard", () => {
     await tools.user.click(tools.save());
 
     expect(errorLine()).toHaveTextContent(/› level8 › level9：標籤樹深度不可超過 8 層。$/);
+  });
+});
+
+describe("a settings text that turns off a switch that stays on", () => {
+  const noteOf = (tools: Tools) => tools.notices().querySelectorAll("p");
+  /** Replaces every `allow_bypass` in the synced JSON text. */
+  async function writeBypass(tools: Tools, value: string) {
+    await tools.user.click(format("JSON"));
+    const text = tools.editor().value;
+    await replaceText(tools, text.replaceAll('"allow_bypass": true', `"allow_bypass": ${value}`));
+    await tools.user.click(tools.save());
+  }
+
+  it("好幾種一起被關掉時依選擇的順序列出, once", async () => {
+    const tools = renderConfigTools([
+      "relation_identification",
+      "sequence_tagging",
+      "single_label",
+      "entity_recognition",
+    ]);
+
+    await writeBypass(tools, "false");
+
+    expect([...noteOf(tools)].map((note) => note.textContent)).toEqual([
+      "「關係識別、序列標註、實體辨識」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+    ]);
+    const notice = within(tools.notices()).getByText("Code 設定已同步");
+    expect(notice).toHaveAttribute("data-variant", "warning");
+    expect(notice).toHaveAttribute("data-placement", "bottom-end");
+    expect(getTaskNewDraft().outputSettings.single_label?.allow_bypass).toBe(false);
+    expect(getTaskNewDraft().outputSettings.sequence_tagging?.allow_bypass).toBe(true);
+    expect(tools.next()).toBeEnabled();
+  });
+
+  it("沒有寫那個開關時不提示: only the notice it always had", async () => {
+    const tools = renderConfigTools(["entity_recognition"]);
+    await tools.user.click(format("JSON"));
+    const text = tools.editor().value;
+
+    await replaceText(tools, text.replace(/,\s*"allow_bypass": true/, ""));
+    await tools.user.click(tools.save());
+
+    expect(errorLine()).toBeNull();
+    expect(getTaskNewDraft().outputSettings.entity_recognition?.allow_bypass).toBe(true);
+    expect(within(tools.notices()).getByText("Code 設定已同步")).toHaveAttribute(
+      "data-variant",
+      "success",
+    );
+    expect(noteOf(tools)).toHaveLength(0);
+  });
+
+  it.each(["null", '"no"'])("寫的不是是或否時照樣算錯誤: %s", async (value) => {
+    const tools = renderConfigTools(["entity_recognition"]);
+    const before = getTaskNewDraft().outputSettings;
+
+    await writeBypass(tools, value);
+
+    expect(errorLine()).toHaveTextContent(/^實體辨識 › 允許無法判定 \(Bypass\)：/);
+    expect(tools.editor().value).toContain(`"allow_bypass": ${value}`);
+    expect(getTaskNewDraft().outputSettings).toBe(before);
+    expect(within(tools.notices()).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("設定內容有其他錯誤時不提示", async () => {
+    const tools = renderConfigTools(["single_label", "entity_recognition"]);
+    const document = {
+      input_type: "single_item",
+      outputs: [
+        { type: "single_label", config: { label_options: [], allow_bypass: true } },
+        { type: "entity_recognition", config: { allow_bypass: false } },
+      ],
+    };
+
+    await pasteJson(tools, document);
+    await tools.user.click(tools.save());
+
+    expect(errorLine()).toHaveTextContent(/^單一標籤 › 標籤選項：/);
+    expect(within(tools.notices()).queryAllByRole("listitem")).toHaveLength(0);
   });
 });
