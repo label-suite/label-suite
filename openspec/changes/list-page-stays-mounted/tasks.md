@@ -49,7 +49,7 @@ sd §測試 寫在這些測試檔的案例改放新檔：`TL/task-list-condition
   - 「側欄的目標就是現在的網址」：掛載次數不變
   - 「在列表按上一頁離開又被導回」：被導回的頁面一次都沒有畫出
   - 「never draws a page under another tab's address」：上面每一案的紀錄都檢查 [@frontend-developer]
-- [ ] 2.2 `router.tsx` 的標記清單宣告加 `taskIdParam: { query: "task_id" }`，`router.test.tsx` 那一則跟著改；`app-shell-layout.tabs.test.tsx` 那一則改成斷言關閉作廢、之後的回答不關頁籤、再按一次會重問。開工前先看 `git diff origin/main...origin/fix/session-expired --name-only` 仍沒有這個測試檔（D7）；有的話停下回報。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` 全綠 [@frontend-developer]
+- [x] 2.2 `router.tsx` 的標記清單宣告加 `taskIdParam: { query: "task_id" }`，`router.test.tsx` 那一則跟著改；`app-shell-layout.tabs.test.tsx` 那一則改成斷言關閉作廢、之後的回答不關頁籤、再按一次會重問。開工前先看 `git diff origin/main...origin/fix/session-expired --name-only` 仍沒有這個測試檔（D7）；有的話停下回報。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` 全綠 [@frontend-developer]
 
 ## 3. 兩個共用的 hook
 
