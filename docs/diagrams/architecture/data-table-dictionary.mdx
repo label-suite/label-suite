@@ -1045,7 +1045,7 @@ import PluginView from '@/components/PluginView.astro';
 | `iaa_computation_status` | IAA 計算狀態 | `varchar(16)` | NOT NULL | CHECK 限 `pending`／`done`／`failed`；預設 `pending` | [05-02](../../specs/05-dataset/02-analysis-detail.mdx#資料欄位) 的「品質指標就緒訊號」：**只說 IAA 算完了沒，不說達不達標** |
 | `created_by_user_id` | 發布者 | `uuid` | NOT NULL | **FK → `users.id`，RESTRICT** | — |
 | `created_at` | 發布時間 | `timestamptz` | NOT NULL | — | — |
-| `completed_at` | 回合結束時間 | `timestamptz` | **可空** | — | 轉入「等待 IAA 確認」時寫一次 |
+| `completed_at` | 回合結束時間 | `timestamptz` | **可空** | — | 轉入「等待 IAA 確認」時寫一次，之後不清空。**有值就是這一回合已揭露**，歷程與試標歷史回饋都只看這一欄，不看 `iaa_computation_status`，也不看任務目前的狀態 |
 
 **三個摘要欄構成一組跨欄位條件限制，DB 擋不住：**
 
@@ -1318,17 +1318,72 @@ import PluginView from '@/components/PluginView.astro';
 | `submitted_at` | 正式提交時間 | `timestamptz` | **可空** | **CHECK** `status='submitted' → submitted_at IS NOT NULL` | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位) 的「完成時間」讀它：**還沒提交的沒有值** |
 | `abandoned_at` | 舊草稿退役時間 | `timestamptz` | **可空** | **CHECK** `status='abandoned' → abandoned_at IS NOT NULL` | [03-03](../../specs/03-task-management/03-task-detail.mdx#未指派的標記作業) 第 13 條：舊草稿在**停用、移除或重新指派的同一個動作裡作廢**，那一刻寫一次；[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#跨回合凍結與併發) 第 10 條：保留原作者 |
 
-**`answer_payload` 的結構**（[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 的「標記員的作答」逐欄）：
+**`answer_payload` 的結構**（[04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 的「標記員的作答」逐欄；規劃中，還沒有功能寫入真的作答）。審核修正值、仲裁定案值與歷程的結果快照都用同一份形狀：
 
 | 鍵 | 內容 | 規格要點 |
 | :--- | :--- | :--- |
-| `outputs[]` | 每一種輸出類型一筆，依設定的順序 | — |
-| `outputs[].kind` | 哪一種輸出類型 | 八種之一 |
-| `outputs[].value` | 作答值，形狀依型別 | 單選／階層路徑／評分／span／實體／三元組／自由文本 |
+| `outputs[]` | 每一種輸出類型一筆，依設定的順序 | 頂層只有這一個鍵 |
+| `outputs[].kind` | 哪一種輸出類型 | 設定裡 `outputs[]` 的鍵 |
+| `outputs[].value` | 作答值，五種形狀之一 | 勾了「無法判定」時是 `null`；草稿裡還沒作答也是 `null` |
 | `outputs[].bypassed` | 是否勾了「無法判定」 | **勾了之後其餘作答內容須為空** |
-| `outputs[].bypass_reason` | 「無法判定」的理由 | **整份規格裡唯一仍然必填的理由**；沒填擋下送出 |
+| `outputs[].bypass_reason` | 「無法判定」的理由 | 標記員提交時必填，是**整份規格裡唯一仍然必填的理由**；其他寫入可以是空字串，見下方「看誰寫入」。沒勾時是空字串 |
 
-四個**規格明文**的結構要點，照收進 `value` 的形狀：**多選階層標籤記從根到節點的完整路徑**；**序列標記與實體的終點本身不算在範圍內；序列標記的範圍不得相交，實體能不能相交看釘住的設定裡的「允許重疊標記」**；**三元組的位置只能來自本來就帶位置的來源，沒帶就是沒有、不得用字串比對回推**；**三元組的主體、關係觸發詞與客體都記文字，有位置的各自記起訖；對話串另記各自的所屬發言，有沒有位置都記；配對任務的每一個範圍與三元組有位置的部分另記段落，來源沒帶位置就不記段落**。
+每一筆的四個鍵都一定要有，不得多。
+
+**使用者能自己取的名字一律放在值裡，不得當鍵。** 維度、標籤、關係類型與發言的名稱都是使用者或資料集給的，可能剛好叫 `split` 或 `gold`；鍵只用下表列出的固定名稱，檢查「有沒有受保護內容混進來」才能只看鍵名。以後加形狀或加鍵也照這一條。
+
+**五種形狀。** 哪一種輸出類型用哪一種，由輸出類型清單登錄，程式不看輸出類型的名稱：
+
+| 形狀 | 現在的輸出類型 | `value` |
+| :--- | :--- | :--- |
+| 標籤 | `single_label`、`multi_label` | `{"paths": [["上層", "下層"]]}`：每個選到的標籤一條從根到節點的完整路徑；單一標籤恰好一條、只有一層 |
+| 評分 | `single_dimension`、`multi_dimension` | `{"scores": [{"dimension": "valence", "value": 6.5}]}`：每個維度一筆，依設定的順序；單維度也是一筆；缺維度的情況見下方「維度齊不齊」。值是有限的數字，原樣存，不吸附 |
+| 範圍 | `sequence_tagging`、`entity_recognition` | `{"spans": [{"label": "ORG", "text": "台積電", "start": 0, "end": 3}]}` |
+| 關係 | `relation_identification` | `{"triples": [{"subject": {…}, "relation": {…}, "object": {…}, "type": "treats"}]}` |
+| 文字 | `free_text` | `{"text": "……"}`；草稿可以是空字串 |
+
+範圍的一筆，與三元組的主體、關係觸發詞、客體，各自有這些鍵。**沒有就不放這個鍵**，不寫 `null`：
+
+| 鍵 | 型別 | 什麼時候有 | 規格 |
+| :--- | :--- | :--- | :--- |
+| `text` | 字串，不得是空的 | 一定有。有位置時必須等於原文從 `start` 到 `end` 那一段；不一致以位置為準 | [04-02 §差異比對](../../specs/04-annotation/02-annotation-workspace.mdx#差異比對審核員到底改了什麼) 第 5、6 條 |
+| `label` | 字串 | 範圍：一定有（標籤或實體類型）。主體與客體：知道實體類型時才有，存的時候抄自那個實體，只供顯示、不進合併鍵。關係觸發詞：沒有 | 同上第 7、9 條；[03-03 §標記結果](../../specs/03-task-management/03-task-detail.mdx#標記結果) 第 19 條 |
+| `start`、`end` | 整數，`0 <= start < end` | 兩個一起有或一起沒有。序列標註一定有；實體與三元組的三個部分，來源帶了位置才有，**不得用文字回推** | [04-02 §關係識別](../../specs/04-annotation/02-annotation-workspace.mdx#關係識別) 第 13–15 條 |
+| `segment` | 整數，從 0 起算 | 輸入是項目對，**而且有位置**時一定有；其他情況沒有 | [04-02 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置) 第 1、6 條 |
+| `utterance` | 整數，從 1 起算 | 輸入是對話串時一定有，**有沒有位置都要**；其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
+
+- 三元組的 `type` 是選填的關係類型，沒指定就不放
+- `utterance` 記這一則在那筆資料裡排第幾則，不記發言編號：發言編號是資料集給的，可能重複，兩則就分不開。畫面與匯出要發言編號時，由凍結的資料換回來
+
+**看誰寫入。** 形狀到處都一樣，只有兩條規則依寫入的動作而定：
+
+| 規則 | 標記員提交，與它的快照 | 草稿、仲裁定案、例外收尾，與其他動作的快照 | 規格 |
+| :--- | :--- | :--- | :--- |
+| 勾了「無法判定」時，理由是不是必填 | 必填；空字串與只有空白都算沒填 | 可以是空字串 | [04-02 §「無法判定」](../../specs/04-annotation/02-annotation-workspace.mdx#無法判定) 第 6 條 |
+| 清單（`paths`、`spans`、`triples`）可不可以是空的 | 不可以：沒勾「無法判定」的每一種輸出類型至少一筆 | 可以：逐項裁定之後可能一筆都不留 | [04-02 §序列標註](../../specs/04-annotation/02-annotation-workspace.mdx#序列標註) 第 15 條、[§作答完整性與提交阻擋](../../specs/04-annotation/02-annotation-workspace.mdx#作答完整性與提交阻擋) 第 1 條 |
+
+兩條各是檢查函式的一個參數，互不相干。以後要放寬「提交至少一筆」，只改提交時傳的那一個參數，形狀與存著的資料都不變。其餘規則不看誰寫入：四個鍵都要有、每一筆的鍵與位置、合併鍵不重複。
+
+**維度齊不齊。** 評分的維度名稱取自和那一輪一起凍結的設定，由呼叫端交給檢查函式；檢查函式自己不讀設定：
+
+| 內容 | `scores` 有哪些維度 | 給不給維度名稱 |
+| :--- | :--- | :--- |
+| 標記員提交、其他整份的作答，與**每一種動作的快照**（快照記的是那一筆樣本的完整作答） | 設定的每一個維度恰好一筆 | 給；缺一個或多一個都拒絕 |
+| 草稿 | 只有填了的維度。**還沒填的不放那一筆，不寫 `null`**；一個都沒填就是還沒作答，`value` 是 `null` | 給；可以缺，不可以有設定沒有的 |
+| 多維度裡單一爭議項的定案值 | **只有那一個維度** | 不給 |
+
+**`start` 與 `end` 的單位是 Unicode 碼位**（Python 的 `len` 與切片），不是 UTF-16 單位（JavaScript 的 `length`）。一個表情符號算 1。`end` 那個字元不算在範圍內。位置從它所在的那一段文字開頭算：項目對是那一段、對話串是那一則、其他是整個輸入欄位；那段文字原樣使用，不正規化、不改換行。資料集帶進來的位置也是這個單位。
+
+**合併鍵**（判斷「是不是同一筆」，規則在 [04-02 §差異比對](../../specs/04-annotation/02-annotation-workspace.mdx#差異比對審核員到底改了什麼) 第 7–9 條）全部由上面的鍵組成。「地方」是 `segment` 或 `utterance`（有的話），加上 `start`、`end`；沒有位置時以 `text` 代替 `start`、`end`：
+
+| 形狀 | 合併鍵 |
+| :--- | :--- |
+| 範圍 | 地方＋`label` |
+| 關係 | 主體的地方＋關係觸發詞的地方＋`type`＋客體的地方；主體與客體的 `label` 不算 |
+| 標籤 | 整條路徑 |
+| 評分 | `dimension` |
+
+有位置時 `text` 不進鍵；同一份作答裡，同一種輸出類型不得有兩筆合併鍵相同。**序列標記的範圍不得相交，實體能不能相交看釘住的設定裡的「允許重疊標記」**，都只在同一段、同一則裡比。
 
 **`note` 這一欄留著但本專案不渲染。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#工作區不得有存不了的備註欄) 明寫工作區「**不渲染任何沒有持久化路徑的備註欄**」，而它確實有持久化路徑——所以不是「不該存」而是「目前沒有畫面」。**吸附單位不進表**：規格明寫它「只影響滑鼠落點，不影響存下來的值」。
 
@@ -1475,7 +1530,7 @@ import PluginView from '@/components/PluginView.astro';
 
 **已落地**：Alembic revision `4ae0a68be1b3`
 
-**append-only。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 明寫「事件**永不刪除**，一般寫入路徑**只能追加**」。
+**append-only。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 明寫「事件**永不刪除**，一般寫入路徑**只能追加**」。只能追加的觸發器、`account_session_id` 的索引，以及起算時間與耗時各自可空，落地於 Alembic revision `b4e8d1c60a27`；有一筆事件只有其中一個時，那個 revision 拒絕降版。
 
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1484,12 +1539,12 @@ import PluginView from '@/components/PluginView.astro';
 | `event_no` | 單位內單調序號 | `integer` | NOT NULL | **唯一 `(run_id, assignment_id, event_no)`**；CHECK `>= 1` | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)：「最後活動時間」**同時戳時取最後寫入的那一筆**——所以需要時戳以外的排序 |
 | `actor_membership_id` | 當次真實操作者 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**真實身分**，不得用「目前這位」之類的字面值 |
 | `actor_task_role` | 當次角色快照 | `varchar(24)` | NOT NULL | — | 同上。**快照而非即時 JOIN**，角色事後改了歷程要留當時的 |
-| `account_session_id` | 可驗證的登入狀態 | `uuid` | **可空** | **FK → `account_session.id`，RESTRICT** | **不得由操作者或時間猜測補值** |
+| `account_session_id` | 可驗證的登入狀態 | `uuid` | **可空** | **FK → `account_session.id`，RESTRICT**；索引 `ix_annotation_history_event_account_session_id` | **不得由操作者或時間猜測補值**；每日清除登入紀錄時靠這個索引查有沒有被引用 |
 | `action` | 動作 | `varchar(24)` | NOT NULL | CHECK 限八值：`draft_saved`、`submitted`、`modified`、`accepted`、`bypassed`、`adjudicated`、`exception_resolved`、`excluded` | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**不得是自由字串**；集合外的舊值**原樣顯示英文原值**（有兩個例外仍顯示中文標籤） |
-| `output_key` | 動作所涉輸出類型 | `varchar(120)` | **可空** | — | 整單位動作時為空 |
+| `output_key` | 動作所涉輸出類型 | `varchar(120)` | **可空** | — | 「已存草稿」與「已送出」是整筆，為空；其他六種動作必填（**應用層**） |
 | `reason` | 當次理由 | `text` | **NOT NULL，允許空字串** | — | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#責任鏈與它誠實的那一句)：**欄位仍然必須隨每筆事件寫入**，空值以空字串表示，**不得用「沒有這個欄位」來表示空**。與 `annotation_review_decision.reason` 同一條原則 |
-| `result_snapshot` | 結果快照 | `jsonb` | **可空** | **CHECK** 三種改變答案的 action（`submitted`、`modified`、`adjudicated`）→ 非空；空值是 SQL `NULL`，不是 JSON 的 `null`，CHECK 才擋得住；Lite 層（SQLite）是 JSON 文字 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**只有會改變答案的事件（提交、審核修正、仲裁定案）必須保存**；**必須排除原始文本與資料集欄位**；**差異在呈現時由相鄰兩筆計算、不另存** |
-| `started_at` | 起算時間 | `timestamptz` | **可空** | **CHECK** 與 `lead_time_ms` 同時為空或同時非空 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**一次作業只記一份**；審核員一次送出多筆事件時**只有第一筆帶** |
+| `result_snapshot` | 結果快照 | `jsonb` | **可空** | **CHECK** 三種改變答案的 action（`submitted`、`modified`、`adjudicated`）→ 非空；空值是 SQL `NULL`，不是 JSON 的 `null`，CHECK 才擋得住；Lite 層（SQLite）是 JSON 文字 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**會改變答案的事件（提交、審核修正、仲裁定案）必須保存**；改過答案的「審核通過」「無法裁決」與「例外收尾」也必須保存，由**應用層**擋；「已存草稿」與「已排除」一律沒有快照（**應用層**）；形狀照 `annotation_record` 的 `answer_payload`；**必須排除原始文本與資料集欄位**；**差異在呈現時由相鄰兩筆計算、不另存** |
+| `started_at` | 起算時間 | `timestamptz` | **可空** | 與 `lead_time_ms` 各自可空，組合的意義見下表 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**一次作業只記一份**；審核員一次送出多筆事件時**只有第一筆帶** |
 | `lead_time_ms` | 耗時 | `integer` | **可空** | CHECK `>= 0`；見上 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**頁面可見時間累計**，切到背景暫停；**不得用事件時間相減**；**登入狀態失效的時間不得當結束時間**；算不出來就**留空並顯示「未知」、不補推估值**（不論原因） |
 | `occurred_at` | 動作完成時間 | `timestamptz` | NOT NULL | 索引 | — |
 | `annotation_record_id` | 來源：標記紀錄 | `uuid` | **可空** | **CHECK** 四個來源欄**至多一個非空** | 由哪一種動作產生的 |
@@ -1497,14 +1552,24 @@ import PluginView from '@/components/PluginView.astro';
 | `arbitration_vote_id` | 來源：仲裁票 | `uuid` | **可空** | 同上 | — |
 | `exception_resolution_id` | 來源：例外收尾 | `uuid` | **可空** | 同上 | — |
 
+**起算時間與耗時的組合**（每一次動作的第一筆一定有起算時間，不分角色，由應用層擋）：
+
+| `started_at` | `lead_time_ms` | 意義 | 呈現 |
+| :--- | :--- | :--- | :--- |
+| 有 | 有 | 量到了 | 照數字；同一人、同一個起算時間的取最大 |
+| 有 | 空 | 有開始作業，但量不到可信的耗時 | 「未知」；累計裡有一筆，整個累計就是「未知」 |
+| 空 | 空 | 這一筆沒有自己的耗時（同一次送出的第二筆起） | 不顯示，不影響累計 |
+| 空 | 有 | 沒有起算時間的舊事件；寫入函式不產生這一種 | 照數字，各自加進累計 |
+
 **`lead_time_ms` 不等於工時，兩個數不能共用一欄。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位) 明寫「這裡的耗時**不等於工時**——工時由 03-03 那一側計算」，而那一側是 `task_work_interval`。
 
 **未提交的審核員草稿不產生事件。** [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#盲審隔離還沒送出的判斷只有本人看得到) 的盲審隔離要求連「已有動作」都不得外洩，所以草稿**不寫歷程**——這是結構上的保證，不只是遮蔽。
 
 | | |
 | :--- | :--- |
-| **讀取權限** | 事件列對所有能檢視那一筆的人可見，但**`result_snapshot` 與 `reason` 依角色遮蔽**。另有兩道更嚴的：**別的標記員的事件不得進入標記員的輸出（連事件列都不行）**；**試標回合揭露之前，標記員的歷程輸出只含他本人的事件** |
-| **不可變** | **整列不可變，只能追加** |
+| **寫入者** | `task` 的 `record_history`，在產生事件的那個動作自己的交易裡寫；沒有別的寫入函式 |
+| **讀取權限** | 只經 `task` 的 `HistoryReader`，依檢視者**目前的作用角色**、他和這個審核單位的關係與回合狀態，逐筆決定給事件列、內容還是耗時，見[後端模組 §標記歷程](./backend-modules.mdx#標記歷程)。事件列只有角色、姓名、時間與動作；`output_key`、`result_snapshot`、`reason` 屬於內容。**別的標記員的事件不得進入標記員的輸出（連事件列都不行）**；**試標回合揭露之前（`task_trial_round.completed_at` 為空），標記員的歷程輸出只含他本人的事件**，清單的最後動作則一律只算他本人的；審核員、仲裁者與處置例外的專案負責人自己還沒送出同一筆的標記時，歷程是空的；標記員的輸出沒有 `started_at`、`lead_time_ms`。登入紀錄的每日清除只讀 `account_session_id` 有沒有被引用，不讀事件 |
+| **不可變** | **整列不可變，只能追加**。兩層資料庫都以觸發器擋：拒絕每一種 `UPDATE` 與 `DELETE`、拒絕沿用既有 `id`、既有 `(run_id, assignment_id, event_no)` 或既有 `rowid` 的取代式新增（SQLite 的 `INSERT OR REPLACE`），PostgreSQL 另拒絕 `TRUNCATE`。**之後以重建表的方式改這張表時，SQLite 的觸發器會消失，必須在同一個 revision 重建** |
 | **保留** | **永不刪除**（與 `audit_events` 的「紀錄一直保留、其中的個資自寫下起 13 個月後清除」是兩套政策，見 [D3](./data-field-inventory.mdx#五裁定紀錄與待裁決)） |
 
 ### `annotation` 與 `review` 組的關聯與限制
@@ -1522,7 +1587,7 @@ import PluginView from '@/components/PluginView.astro';
 | 修正時修正值不得為空 | **DB** | CHECK |
 | 只有排除沒有定案值 | **DB** | CHECK |
 | 四個來源欄至多一個非空 | **DB** | CHECK |
-| 起算時間與耗時成對 | **DB** | CHECK |
+| 歷程只能追加 | **DB** | 兩層資料庫的觸發器，見 `annotation_history_event` 的「不可變」 |
 | 改答案的事件必須有快照 | **DB** | CHECK |
 | **決策完整性**（每個釘住的輸出恰一次） | **應用層** | DB 不知道那次釘住的設定有幾個輸出 |
 | **仲裁資格**（名冊勾選且在該單位沒有自己的審核提交） | **應用層** | 跨表條件 |
@@ -1532,7 +1597,7 @@ import PluginView from '@/components/PluginView.astro';
 | **首票後禁止改判** | **應用層** | — |
 | **審核員首次提交後凍結標記來源** | **應用層** | — |
 | **快照排除原始文本與資料集欄位** | **應用層** | JSON 內容的約束 |
-| **歷程只能追加** | **應用層**（可加觸發器） | DB 擋不住 DELETE |
+| **起算時間與耗時的四種組合** | **應用層** | 四種組合都合法，意義見 `annotation_history_event`；寫入函式只產生前三種 |
 | **盲審隔離** | **應用層（查詢層）** | 結構讓它可能，擋住要靠查詢與回應模型 |
 
 ### 不進表的推導值
@@ -1708,6 +1773,8 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-23 | 標記歷程的寫入與讀取：`annotation_history_event` 以 Alembic revision `b4e8d1c60a27`（接在 `a7d3e5f1b208` 之後）拿掉「起算時間與耗時同時有或同時沒有」的 CHECK，改以組合分辨量到、量不到、沒有自己的耗時；加 `account_session_id` 的索引；兩層資料庫以觸發器擋修改與刪除；寫明唯一的寫入者與讀取者、改過答案的通過、無法裁決與例外收尾也要留快照；`task_trial_round.completed_at` 寫明就是揭露的依據；`answer_payload` 寫明標記員提交時只有空白的「無法判定」理由也算沒填；ER 同步 | CHECK `ck_annotation_history_event_lead_time_pair`；「歷程只能追加」由應用層擋；落在 DB 的限制維持 37 條、應用層維持 27 條，表、欄與單欄 FK 的數目不變 | [#774](https://github.com/label-suite/label-suite/issues/774) |
+| 2026-12-23 | `annotation_record.answer_payload` 的 `value` 定出五種形狀與每一個鍵（規劃，待第一個寫入作答的功能落地後校正）：使用者取的名字不得當鍵；沒有就不放鍵；位置的單位是 Unicode 碼位；所屬發言記第幾則；序列標註也存文字；寫明合併鍵怎麼組；「無法判定」的理由必填與清單至少一筆只在標記員提交時成立；維度齊不齊以凍結的設定為準，草稿缺維度就不放那一筆，單一爭議項的定案值只有那一個維度。快照、修正值與定案值用同一份；ER 的說明同步；表、欄、索引與限制都不變 | 只用文字說明形狀，沒有鍵名，也沒有位置的單位 | [#1258](https://github.com/label-suite/label-suite/issues/1258) |
 | 2026-12-23 | `audit_events` 的「讀取權限」改為列出實際的讀取者：06-02 操作紀錄抽屜、06-01 異動紀錄各只讀自己的動作；任務層事件（含任務封存與成員異動）本期沒有畫面、只供資料庫查核；欄位、型別與限制不變 | 「任務層事件另見 03-03」 | 規格 03-01 §刪除任務 第 11 條、規格 03-03 §成員異動的稽核 第 7 條 |
 | 2026-12-23 | 標記員的清單筆數、完成率與今日完成寫明只算自己受派的名額與台北時間；表、欄、索引與限制都不變 | `task_run.item_count` 的規格來源寫 04-01 的清單筆數讀它 | [#773](https://github.com/label-suite/label-suite/issues/773) |
 | 2026-12-23 | 新增 `task_guideline_confirmation`（規劃，待 Alembic 落地後校正）：4 欄，唯一 `(user_id, guideline_version_id)`，兩個 RESTRICT 外鍵；以帳號為鍵、不存任務，只有本人的請求讀得到 | 表 48 → 49、欄 423 → 427、單欄 FK 50 → 52；`task` 組 7 → 8 張；讀過說明的確認沒有地方存 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |

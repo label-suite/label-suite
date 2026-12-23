@@ -66,6 +66,7 @@ ANNOTATION_WORK_MIGRATION = (
 )
 TRIAL_IAA_MIGRATION = VERSIONS_DIR / "20261222_0927_45b142204bb3_add_trial_iaa_result_table.py"
 EXCLUSION_MIGRATION = VERSIONS_DIR / "20261223_1010_a7d3e5f1b208_add_task_annotation_exclusion.py"
+HISTORY_MIGRATION = VERSIONS_DIR / "20261223_2230_b4e8d1c60a27_protect_annotation_history.py"
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
 DATASET_TABLES = tuple(
     model.__table__
@@ -86,7 +87,7 @@ ANNOTATION_WORK_TABLES = tuple(
         AnnotationHistoryEvent,
     )
 )
-"""The nine annotation work tables; every CHECK of theirs is compared below."""
+"""The nine annotation work tables; every CHECK the models still have is compared below."""
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -238,6 +239,14 @@ def test_the_model_check_text_equals_the_migration_text(
     )
 
 
+def test_the_lead_time_pair_is_gone_from_the_model_and_dropped_by_a_later_revision() -> None:
+    names = {constraint.name for constraint in AnnotationHistoryEvent.__table__.constraints}
+    dropped = "ck_annotation_history_event_lead_time_pair"
+
+    assert dropped not in names
+    assert f'"{dropped}"' in HISTORY_MIGRATION.read_text(encoding="utf-8")
+
+
 def test_the_system_role_tuple_and_type_hold_the_same_values() -> None:
     assert set(SYSTEM_ROLES) == set(get_args(SystemRole))
 
@@ -257,7 +266,7 @@ def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
 
 
 @pytest.mark.parametrize(
-    ("tables", "expected"), [(ANNOTATION_WORK_TABLES, 28), (DATASET_TABLES, 12)]
+    ("tables", "expected"), [(ANNOTATION_WORK_TABLES, 27), (DATASET_TABLES, 12)]
 )
 def test_every_check_of_the_table_groups_is_compared(
     tables: tuple[Table, ...], expected: int
