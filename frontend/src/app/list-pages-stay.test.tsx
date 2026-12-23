@@ -24,6 +24,26 @@ import {
   tasksPageHandler,
 } from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
 import {
+  envelope,
+  leaderRow,
+  memberRow,
+  memberUrl,
+  overviewData,
+} from "@/features/task-management/task-detail/members/member-fixtures.test-helper";
+import { overviewHandler } from "@/features/task-management/task-detail/overview/overview-fixtures.test-helper";
+import {
+  detailHandler,
+  settingsData,
+  settingsOptionsHandler,
+} from "@/features/task-management/task-detail/settings/settings-fixtures.test-helper";
+import {
+  OTHER_TASK_ID,
+  TASK_ID as DETAIL_TASK_ID,
+  TASK_NAME,
+  getTaskHandler,
+  taskData as detailData,
+} from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import {
   accessHandler,
   catalogHandler,
   listHandler,
@@ -31,7 +51,13 @@ import {
   taskItem,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { clearListFocus } from "@/lib/list-focus";
-import { ANNOTATION_LIST_PATH, TASK_LIST_HREF, USER_MANAGEMENT_HREF } from "@/lib/route-paths";
+import {
+  ANNOTATION_LIST_PATH,
+  TASK_LIST_HREF,
+  USER_MANAGEMENT_HREF,
+  taskDetailHref,
+} from "@/lib/route-paths";
+import { forgetShownTasks } from "@/pages/task-management-task-detail/shown-tasks";
 import { server } from "@/test/msw-server";
 import {
   SAMPLE_ADMIN,
@@ -107,6 +133,7 @@ afterEach(() => {
   window.sessionStorage.clear();
   clearWorkspaceTabs();
   clearListFocus();
+  forgetShownTasks();
 });
 
 describe("the task list", () => {
@@ -373,5 +400,133 @@ describe("the annotation list", () => {
       expect(screen.getByRole("heading", { level: 2, name: "CANARY-任務甲" })).toHaveFocus();
     });
     expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+});
+
+describe("the task detail", () => {
+  const OTHER_NAME = "新聞情緒標記";
+  const URL_A = taskDetailHref(DETAIL_TASK_ID);
+  const URL_B = taskDetailHref(OTHER_TASK_ID);
+
+  /** Answers the members of `taskId`, two pages of them; returns every invitation sent. */
+  function answerMembers(taskId: string): string[] {
+    const sent: string[] = [];
+    const url = (path: string) => memberUrl(path).replace(DETAIL_TASK_ID, taskId);
+    server.use(
+      http.get(url("task-member-overview"), ({ request }) => {
+        const second = new URL(request.url).searchParams.get("offset") === "20";
+        const rows = second ? [memberRow({ name: "陳美" })] : [leaderRow(), memberRow()];
+        return HttpResponse.json(envelope(overviewData(rows, {}, 21)));
+      }),
+      http.post(url("task-member-invitations"), () => {
+        sent.push(taskId);
+        return HttpResponse.json(envelope(memberRow()));
+      }),
+    );
+    return sent;
+  }
+
+  /** Answers every read of task A's overview and settings. */
+  function answerTaskA(): void {
+    server.use(
+      getTaskHandler(detailData()).handler,
+      overviewHandler().handler,
+      detailHandler(settingsData()).handler,
+      settingsOptionsHandler().handler,
+    );
+  }
+
+  it("成員清單換頁不掉邀請 Email", async () => {
+    answerTaskA();
+    const sent = answerMembers(DETAIL_TASK_ID);
+    const user = typist();
+    openAt(`${URL_A}&tab=member-management`);
+    const email = await screen.findByLabelText("邀請的電子郵件", {}, { timeout: 3000 });
+    await user.type(email, "a@example.com");
+
+    screen.getByRole("button", { name: "下一頁" }).focus();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText("陳美")).toBeVisible();
+    expect(screen.getByLabelText("邀請的電子郵件")).toBe(email);
+    expect(email).toHaveValue("a@example.com");
+    expect(screen.getByRole("button", { name: "2" })).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
+  it("切分頁後焦點在分頁上: the header and the row are the same elements throughout", async () => {
+    answerTaskA();
+    const user = typist();
+    openAt(URL_A);
+    const title = await screen.findByRole("heading", { level: 1, name: TASK_NAME });
+    const settings = screen.getByRole("tab", { name: "設定" });
+
+    screen.getByRole("tab", { name: "概覽" }).focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(await screen.findByRole("tablist", { name: "設定區塊" })).toBeVisible();
+    expect(query().get("tab")).toBe("settings");
+    expect(screen.getByRole("tab", { name: "設定" })).toBe(settings);
+    expect(settings).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 1, name: TASK_NAME })).toBe(title);
+  });
+
+  it("同一個頁籤換成另一個任務: nothing typed travels, nothing is sent", async () => {
+    answerTaskA();
+    server.use(
+      getTaskHandler(detailData({ id: OTHER_TASK_ID, name: OTHER_NAME }), OTHER_TASK_ID).handler,
+    );
+    const sent = [answerMembers(DETAIL_TASK_ID), answerMembers(OTHER_TASK_ID)];
+    const user = typist();
+    const current = openAt(`${URL_A}&tab=member-management`);
+    await user.type(await screen.findByLabelText("邀請的電子郵件"), "a@example.com");
+
+    await act(() => current.navigate(`${URL_B}&tab=member-management`));
+
+    await screen.findByRole("heading", { level: 1, name: OTHER_NAME });
+    expect(await screen.findByLabelText("邀請的電子郵件")).toHaveValue("");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("heading", { name: TASK_NAME })).toBeNull();
+    expect(sent).toEqual([[], []]);
+  });
+
+  it("找不到之後按上一頁重新讀取", async () => {
+    answerTaskA();
+    const current = openAt(URL_A);
+    await screen.findByRole("heading", { level: 1, name: TASK_NAME });
+
+    server.use(getTaskHandler("NOT_FOUND").handler);
+    await userEvent.click(screen.getByRole("tab", { name: "工時紀錄" }));
+    await screen.findByRole("heading", { name: "找不到任務" });
+
+    answerTaskA();
+    await act(() => current.navigate(-1));
+
+    expect(await screen.findByRole("heading", { level: 1, name: TASK_NAME })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "概覽" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("heading", { name: "找不到任務" })).toBeNull();
+  });
+
+  it("任務詳情的離開確認開著時按上一頁: the edit is there on return, the tab was not closed", async () => {
+    answerTaskA();
+    const user = typist();
+    const current = openAt(URL_A);
+    await user.click(await screen.findByRole("tab", { name: "設定" }));
+    await user.click(await screen.findByRole("button", { name: "編輯基本資料" }));
+    const field = screen.getByLabelText(/任務名稱/);
+    await user.clear(field);
+    await user.type(field, "改過");
+    await user.click(screen.getByRole("button", { name: `關閉 詳情 ${TASK_NAME}` }));
+    await screen.findByRole("alertdialog", { name: "放棄未儲存的變更？" });
+
+    await act(() => current.navigate(-1));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+    expect(screen.getByRole("tab", { name: "概覽" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: `關閉 詳情 ${TASK_NAME}` })).toBeVisible();
+    await act(() => current.navigate(`${URL_A}&tab=settings`));
+    expect(await screen.findByLabelText(/任務名稱/)).toHaveValue("改過");
   });
 });
