@@ -135,17 +135,17 @@ function readsOfLargeContents() {
  */
 const PREFILL = { least: 5_000_000, most: 10 * 1024 * 1024, total: 38_834 };
 
-function readsOfAPrefill(largest = PREFILL) {
+function readsOfAPrefill(largest = PREFILL, empty = { total: 0 }) {
   const question = (name, index, expected = {}) => ({
     name: `question, ${name}`,
     ...expected,
     url: ([task, ...items]) => `${workspace(task, `-items/${items[index]}`)}?runType=dry_run`,
   });
-  return [question("1 MiB of triples", 0, largest), question("an empty list", 1, { total: 0 })];
+  return [question("1 MiB of triples", 0, largest), question("an empty list", 1, empty)];
 }
 
 /** The same triples as a reference in the question and, declared as the source, as its prefill. */
-const SHOWN = { ...PREFILL, least: 7_000_000 };
+const SHOWN = { ...PREFILL, least: 7_000_000, shown: PREFILL.total };
 
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
@@ -162,7 +162,7 @@ export const CASES = {
   content: () => readsOfLargeContents(),
   "prefill-small": () => readsOfAPrefill(),
   prefill: () => readsOfAPrefill(),
-  "prefill-shown": () => readsOfAPrefill(SHOWN),
+  "prefill-shown": () => readsOfAPrefill(SHOWN, { total: 0, shown: 0 }),
 };
 
 /**
@@ -189,6 +189,8 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
           return [`${what}: ${read.total} rows, expected ${expected.total}`];
         if (read.submitted !== expected.submitted)
           return [`${what}: ${read.submitted} submitted, expected ${expected.submitted}`];
+        if (read.shown !== expected.shown)
+          return [`${what}: ${read.shown} triples shown, expected ${expected.shown}`];
         const { least, most } = expected;
         if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
           return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
@@ -240,6 +242,24 @@ function restart(stack) {
   stack.compose(["up", "--no-recreate", "--wait", "--wait-timeout", "300"]);
 }
 
+const PART = '{"text":"","position":null}';
+const GIVEN = `{"first":${PART},"relation":${PART},"second":${PART},"relationType":null}`;
+const WRITTEN = '{"e1":"","rel":"","e2":""}';
+
+const sameAs = (items, whole) => items.filter((item) => JSON.stringify(item) === whole).length;
+
+/**
+ * How many whole triples a question starts with, as `total`, and how many its reference shows, as
+ * `shown`; each only when the question has one. A triple with a part missing does not count.
+ */
+export function triplesOf({ fields = [], prefills = [] }) {
+  const reference = fields.find(({ role }) => role === "evidence");
+  return {
+    ...(prefills.length > 0 && { total: sameAs(prefills[0].value.value, GIVEN) }),
+    ...(reference && { shown: sameAs(JSON.parse(reference.text), WRITTEN) }),
+  };
+}
+
 async function readOnce(stack, headers, url) {
   const started = performance.now();
   // A kept connection would lead to the stack of the case before, which is gone.
@@ -253,7 +273,8 @@ async function readOnce(stack, headers, url) {
   return {
     status: 200,
     seconds,
-    total: data.total ?? data.itemCount ?? data.prefills?.[0]?.value.value.length,
+    total: data.total ?? data.itemCount,
+    ...triplesOf(data),
     submitted: data.submittedCount,
     bytes: Buffer.byteLength(body),
   };

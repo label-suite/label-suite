@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CASES, LIMITS, STATES, judge, report } from "../measure-annotation-reads.mjs";
+import { CASES, LIMITS, STATES, judge, report, triplesOf } from "../measure-annotation-reads.mjs";
 
 /** The amounts of data the loader knows, as Python writes them. */
 const AMOUNTS = readFileSync(
@@ -33,6 +33,7 @@ function problems(tier, change) {
           seconds: 1,
           total: read.total,
           submitted: read.submitted,
+          shown: read.shown,
           bytes: read.least ?? 1,
         })),
       ),
@@ -164,7 +165,11 @@ describe("judge", () => {
       problems("lite", (measured) => Object.assign(measured["prefill-shown"][0], change));
 
     assert.equal(question.total, 38_834);
+    assert.equal(question.shown, 38_834);
     assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 }), []);
+    const what = `prefill-shown (worked), ${question.name}`;
+    assert.deepEqual(with_({ shown: 38_833 }), [`${what}: 38833 triples shown, expected 38834`]);
+    assert.deepEqual(with_({ total: 38_833 }), [`${what}: 38833 rows, expected 38834`]);
     // A smaller answer has the triples only once.
     assert.deepEqual(with_({ bytes: 5_204_117 }), [
       `prefill-shown (worked), ${question.name}: 5204117 bytes, expected 7000000 to 10485760`,
@@ -198,6 +203,28 @@ describe("judge", () => {
 
     assert.deepEqual(judge("lite", { tasks: read }, ["tasks"]), []);
   });
+});
+
+test("only whole triples count, those of the question and those it starts with", () => {
+  const part = { text: "", position: null };
+  const given = { first: part, relation: part, second: part, relationType: null };
+  const written = { e1: "", rel: "", e2: "" };
+  const question = (value, text) => ({
+    fields: [
+      { role: "input", text: "t" },
+      { role: "evidence", text: JSON.stringify(text, null, 2) },
+    ],
+    prefills: [{ value: { shape: "triples", value } }],
+  });
+
+  assert.deepEqual(triplesOf(question([given, given], [written])), { total: 2, shown: 1 });
+  assert.deepEqual(triplesOf(question([given, { ...given, second: null }], [written, {}])), {
+    total: 1,
+    shown: 1,
+  });
+  assert.deepEqual(triplesOf(question([], [])), { total: 0, shown: 0 });
+  assert.deepEqual(triplesOf({ fields: [{ role: "input", text: "t" }], prefills: [] }), {});
+  assert.deepEqual(triplesOf({ items: [] }), {});
 });
 
 describe("the cases", () => {
