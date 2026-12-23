@@ -215,6 +215,14 @@ test.describe("[04-02-S146] 有預填就以實際值初始化", () => {
   }
 });
 
+/**
+ * The two cases with declared entities cannot be made through the page: the
+ * product refuses a background column in which a record has no value or an empty
+ * list, and no page declares a prefill column. `answeringTask` therefore stores
+ * the column's use together with the declaration, directly in the draft. The
+ * dataset is one file here; two files are proved by the back end's
+ * test_workspace_prefill.py.
+ */
 test.describe("[04-02-S385] 少一筆就整欄不預填", () => {
   const entities = {
     outputs: [OUTPUTS.entity, OUTPUTS.relation],
