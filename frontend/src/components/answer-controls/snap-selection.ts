@@ -7,7 +7,7 @@
  * setting itself is never rewritten. Offsets stay half-open (ADR-006 D3) and
  * in characters; the segmenter's string indexes never leave this file.
  */
-import type { SpanRange } from "@/components/answer-controls/span-rules";
+import type { SpanRange } from "./span-rules";
 import { indexToPosition, positionToIndex } from "./text-positions";
 
 /** The `snap_unit` values; anything else snaps like `character`. */

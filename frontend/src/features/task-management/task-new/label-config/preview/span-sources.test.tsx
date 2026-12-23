@@ -5,10 +5,10 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { SourceItem } from "@/components/answer-controls/source-text";
+import type { SpanRange } from "@/components/answer-controls/span-rules";
 import { plainClasses } from "@/test/plain-classes";
 
-import type { SpanRange } from "@/components/answer-controls/span-rules";
-import type { SourceItem } from "./preview-source";
 import { dragAcross, dragSelect } from "./span-previews.test-helper";
 import { SpanSources } from "./span-sources";
 

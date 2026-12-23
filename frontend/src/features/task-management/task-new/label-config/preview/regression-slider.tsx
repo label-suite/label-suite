@@ -1,10 +1,9 @@
 import { useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Input } from "@/components/ui/input";
-
-import { nearestStop, neighbourStop } from "../dimension-range";
 import { cssVar } from "@/components/answer-controls/css-vars";
+import { nearestStop, neighbourStop } from "@/components/answer-controls/dimension-range";
+import { Input } from "@/components/ui/input";
 
 /** Props of {@link RegressionSlider}. */
 export interface RegressionSliderProps {

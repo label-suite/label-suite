@@ -2,6 +2,9 @@ import { ChevronDown, X } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { SelectorNode } from "@/components/answer-controls/answer-settings";
+import { cssVar } from "@/components/answer-controls/css-vars";
+import { TaxonomySelectedTag } from "@/components/answer-controls/taxonomy-selected-tag";
 import { FieldError } from "@/components/field-error";
 import { Button } from "@/components/ui/button";
 import { EmptyCompact } from "@/components/ui/empty";
@@ -14,9 +17,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-
-import { cssVar } from "@/components/answer-controls/css-vars";
-import { TaxonomySelectedTag } from "@/components/answer-controls/taxonomy-selected-tag";
 
 /** At or below this width the panel is a sheet on the window's bottom (task-new.html:192). */
 const PHONE_QUERY = "(max-width: 480px)";
@@ -40,18 +40,6 @@ function usePhone(): boolean {
     () => phoneQuery()?.matches === true,
     () => false,
   );
-}
-
-/** One node of the flattened tree. */
-export interface SelectorNode {
-  /** The node id, what is selected. */
-  id: string;
-  /** Its display name. */
-  name: string;
-  /** Its names from the root, 「emotion › joy」. */
-  path: string;
-  /** Its level, roots being 1. */
-  depth: number;
 }
 
 /** Props of {@link TaxonomySelector}. */

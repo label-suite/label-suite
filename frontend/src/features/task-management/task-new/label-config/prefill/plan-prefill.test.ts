@@ -6,10 +6,11 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { paletteColor } from "@/components/answer-controls/entity-palette";
+
 import { completeColumns, mergeSummaries, summarizeRecords } from "../../dataset/field-profile";
 import { OPTIONS_ZH } from "../../task-new-fixtures.test-helper";
 import type { ConfigDraft } from "../config-document";
-import { paletteColor } from "@/components/answer-controls/entity-palette";
 import { defaultSettings } from "../output-config";
 import { taskConfigCatalog } from "../validate-task-config";
 import { mergePrefillSummaries } from "./merge-prefill";

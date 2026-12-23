@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Separator } from "@/components/ui/separator";
-
-import type { OutputPreviewProps } from "./output-preview-props";
-import { PrefillErrorList } from "./prefill-error-list";
-import { prefilledTriples } from "./prefill-values";
-import { relationTypesOf, sourceItems, textAt } from "./preview-source";
-import { RelationBuilder } from "./relation-builder";
-import { RelationEntityNotice } from "./relation-entity-notice";
 import {
   entityAt,
   type TextSlot,
   type Triple,
 } from "@/components/answer-controls/relation-triples";
+import { textAt } from "@/components/answer-controls/source-text";
+import { Separator } from "@/components/ui/separator";
+
+import type { OutputPreviewProps } from "./output-preview-props";
+import { PrefillErrorList } from "./prefill-error-list";
+import { prefilledTriples } from "./prefill-values";
+import { relationTypesOf, sourceItems } from "./preview-source";
+import { RelationBuilder } from "./relation-builder";
+import { RelationEntityNotice } from "./relation-entity-notice";
 import { SpanSources } from "./span-sources";
 
 /** The existing entities: both ends of every triple, each range of a text once, in order (Q2). */

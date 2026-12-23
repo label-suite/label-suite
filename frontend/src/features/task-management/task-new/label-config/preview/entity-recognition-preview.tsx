@@ -1,19 +1,14 @@
 import { useTranslation } from "react-i18next";
 
+import { colorFor, labelsOf } from "@/components/answer-controls/answer-settings";
 import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
+import { nameOf, textAt } from "@/components/answer-controls/source-text";
 import { TypeChips } from "@/components/answer-controls/type-chips";
+
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
-import {
-  colorFor,
-  labelsOf,
-  nameOf,
-  snapUnitOf,
-  sourceItems,
-  spanFieldKeys,
-  textAt,
-} from "./preview-source";
+import { snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
 

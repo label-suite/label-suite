@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { instructionSettings, numberSetting } from "@/components/answer-controls/answer-settings";
 import { Textarea } from "@/components/ui/textarea";
 
 import { inputBlocks, outputPrefill } from "../preview-text";
@@ -9,17 +10,12 @@ import { prefilledText } from "./prefill-values";
 import { PreviewContentView } from "./preview-content";
 
 /** The declaration's two instruction texts (in field order) and its length limit. */
-function freeTextSettings(props: OutputPreviewProps) {
-  const { fields } = props.type.declaration;
-  const { settings } = props.type;
-  const texts = fields.filter((field) => field.kind === "text").map((field) => settings[field.key]);
-  const limitKey = fields.find((field) => field.kind === "number")?.key;
-  const limit = limitKey === undefined ? undefined : settings[limitKey];
-  const text = (value: unknown) => (typeof value === "string" ? value : "");
+function freeTextSettings({ type }: OutputPreviewProps) {
+  const { fields } = type.declaration;
+  const limit = numberSetting(fields, type.settings);
   return {
-    input: text(texts[0]),
-    output: text(texts[1]),
-    maxLength: typeof limit === "number" && limit > 0 ? limit : null,
+    ...instructionSettings(fields, type.settings),
+    maxLength: limit > 0 ? limit : null,
   };
 }
 

@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 
-import { BypassArea } from "./bypass-area";
 import { BypassTick } from "@/components/answer-controls/bypass-tick";
+
+import { BypassArea } from "./bypass-area";
 import { BYPASS_KEY, OUTPUT_PREVIEWS, SELF_BYPASS } from "./output-preview-registry";
 import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 

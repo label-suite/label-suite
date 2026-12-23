@@ -8,10 +8,6 @@ import { ArrowRight, Check } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-
 import {
   placed,
   type ResolveEntity,
@@ -20,6 +16,9 @@ import {
   type Triple,
 } from "@/components/answer-controls/relation-triples";
 import { TripleEnd } from "@/components/answer-controls/triple-end";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 const SLOTS = ["e1", "rel", "e2"] as const;
 type SlotName = (typeof SLOTS)[number];

@@ -2,25 +2,18 @@ import { useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
-import { snapSelection } from "../snap-selection";
-import { blockingSpans, type SpanRange } from "@/components/answer-controls/span-rules";
+import { colorFor, labelsOf } from "@/components/answer-controls/answer-settings";
 import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
+import { snapSelection } from "@/components/answer-controls/snap-selection";
+import { nameOf, type SourceItem, textAt, textOf } from "@/components/answer-controls/source-text";
+import { SpanRejection } from "@/components/answer-controls/span-rejection";
+import { blockingSpans, type SpanRange } from "@/components/answer-controls/span-rules";
+import { TypeChips } from "@/components/answer-controls/type-chips";
+
 import type { OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans } from "./prefill-values";
-import {
-  colorFor,
-  labelsOf,
-  nameOf,
-  snapUnitOf,
-  sourceItems,
-  type SourceItem,
-  spanFieldKeys,
-  textAt,
-  textOf,
-} from "./preview-source";
-import { SpanRejection } from "@/components/answer-controls/span-rejection";
-import { TypeChips } from "@/components/answer-controls/type-chips";
+import { snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
 import { SpanSources, type SourceHighlight, type SourceMark } from "./span-sources";
 
 /** One trial mark: a range and its type. */

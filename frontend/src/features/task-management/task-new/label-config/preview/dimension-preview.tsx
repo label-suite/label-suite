@@ -1,53 +1,13 @@
 import { useTranslation } from "react-i18next";
 
+import { dimensionSettings } from "@/components/answer-controls/answer-settings";
+import { regressionColor } from "@/components/answer-controls/entity-palette";
 import { ColorDot } from "@/components/ui/color-dot";
 import { EmptyCompact } from "@/components/ui/empty";
 
-import { regressionColor } from "@/components/answer-controls/entity-palette";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { prefilledNumbers } from "./prefill-values";
 import { RegressionSlider } from "./regression-slider";
-
-/** One dimension as the preview reads it. */
-interface Dimension {
-  /** Its name; "" when unnamed. */
-  name: unknown;
-  /** Its lower bound. */
-  min: unknown;
-  /** Its upper bound. */
-  max: unknown;
-  /** Its step. */
-  step: unknown;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The dimensions of a `dimension` field (four flat keys) or a `dimension_list` field. */
-function dimensionsOf(props: OutputPreviewProps): Dimension[] {
-  const { settings, declaration } = props.type;
-  return declaration.fields.flatMap((field): Dimension[] => {
-    if (field.kind === "dimension") {
-      const keys = field.dimensionKeys;
-      return [
-        {
-          name: settings[keys.name],
-          min: settings[keys.min],
-          max: settings[keys.max],
-          step: settings[keys.step],
-        },
-      ];
-    }
-    if (field.kind !== "dimension_list") return [];
-    const list = settings[field.key];
-    return Array.isArray(list)
-      ? list
-          .filter(isRecord)
-          .map((item) => ({ name: item.name, min: item.min, max: item.max, step: item.step }))
-      : [];
-  });
-}
 
 function isNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -63,7 +23,7 @@ function isNumber(value: unknown): value is number {
  */
 export function DimensionPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
-  const dimensions = dimensionsOf(props);
+  const dimensions = dimensionSettings(props.type.declaration.fields, props.type.settings);
   const prefilled = prefilledNumbers(props.prefill?.value);
   if (dimensions.length === 0)
     return <EmptyCompact>{t("labelConfig.preview.noDimensions")}</EmptyCompact>;

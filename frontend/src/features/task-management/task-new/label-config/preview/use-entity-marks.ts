@@ -1,9 +1,9 @@
 /** The entity preview's trial marks, shared by entity recognition and the unified preview. */
 import { useState } from "react";
 
-import { snapSelection } from "../snap-selection";
+import { snapSelection } from "@/components/answer-controls/snap-selection";
+import { type SourceItem, textOf } from "@/components/answer-controls/source-text";
 import { sameRange, type SpanRange } from "@/components/answer-controls/span-rules";
-import { type SourceItem, textOf } from "./preview-source";
 
 /** One trial entity: a range and its type. */
 export interface Entity extends SpanRange {

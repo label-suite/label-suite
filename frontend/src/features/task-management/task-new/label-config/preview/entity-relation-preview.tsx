@@ -1,28 +1,21 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Separator } from "@/components/ui/separator";
-
+import { colorFor, labelsOf } from "@/components/answer-controls/answer-settings";
+import { BypassRegion, type BypassTickState } from "@/components/answer-controls/bypass-region";
 import { BypassChip, BypassRow } from "@/components/answer-controls/bypass-tick";
 import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
+import { entityAt, type TextSlot } from "@/components/answer-controls/relation-triples";
+import { nameOf, textAt } from "@/components/answer-controls/source-text";
+import { TypeChips } from "@/components/answer-controls/type-chips";
+import { Separator } from "@/components/ui/separator";
+
 import { BYPASS_KEY } from "./output-preview-registry";
 import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 import { PrefillErrorList } from "./prefill-error-list";
 import { prefilledSpans, prefilledTriples } from "./prefill-values";
-import {
-  colorFor,
-  labelsOf,
-  nameOf,
-  relationTypesOf,
-  snapUnitOf,
-  sourceItems,
-  spanFieldKeys,
-  textAt,
-} from "./preview-source";
+import { relationTypesOf, snapUnitOf, sourceItems, spanFieldKeys } from "./preview-source";
 import { RelationBuilder } from "./relation-builder";
-import { entityAt, type TextSlot } from "@/components/answer-controls/relation-triples";
-import { BypassRegion, type BypassTickState } from "@/components/answer-controls/bypass-region";
-import { TypeChips } from "@/components/answer-controls/type-chips";
 import { SpanSources } from "./span-sources";
 import { useBypassTick } from "./use-bypass-tick";
 import { useEntityMarks } from "./use-entity-marks";
