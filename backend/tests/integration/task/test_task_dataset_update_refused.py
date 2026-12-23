@@ -327,7 +327,7 @@ async def test_a_file_over_a_limit_ends_the_reading(app: FastAPI, draft: Draft) 
         return FormLimits(groups, payload_max_bytes=4_096)
 
     assert get_task_dataset_form_limits().content_max_bytes == 602 * 1024 * 1024
-    # nosemgrep: label-suite-test-dependency-overrides -- smaller limits, not another behaviour
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 smaller limits, not another behaviour
     app.dependency_overrides[get_task_dataset_form_limits] = limits
     try:
         small, large = [replace(_guarded(), content=b"[" + b" " * n + b"]") for n in (160, 210)]
@@ -338,7 +338,7 @@ async def test_a_file_over_a_limit_ends_the_reading(app: FastAPI, draft: Draft) 
         ]
         huge = await draft.replace([1], [small], name="x" * 5_000)
     finally:
-        # nosemgrep: label-suite-test-dependency-overrides -- smaller limits
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 smaller limits
         app.dependency_overrides.pop(get_task_dataset_form_limits)
 
     assert [problems_of(answer) for answer in answers] == [

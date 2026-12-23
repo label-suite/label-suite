@@ -16,7 +16,7 @@ from app.modules.dataset.models import DatasetVersion
 from app.modules.dataset.service import sealed_version
 from app.modules.task.dataset_items import DatasetBinding
 from app.modules.task.models import Task
-from app.modules.task.repository import TaskCreationRepository
+from app.modules.task.repository import TaskSettingsRepository
 from app.modules.task.service.dataset_sources import BoundDatasetSource, get_dataset_item_source
 from tests.factories.datasets import SourceFile, source_file
 from tests.support.bound_dataset import bind_dataset, write_dataset
@@ -80,7 +80,7 @@ async def test_a_draft_version_can_neither_be_bound_nor_published(
     creator = (await stored_task(audit_db, task.id)).created_by_user_id
     draft = (await write_dataset(audit_db, creator, sealed=False)).version_id
 
-    bound = await TaskCreationRepository(audit_db).bind_dataset(
+    bound = await TaskSettingsRepository(audit_db).bind_dataset(
         task.id, draft, sealed_version(draft)
     )
     await audit_db.commit()

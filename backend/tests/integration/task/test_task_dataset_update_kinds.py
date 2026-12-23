@@ -92,11 +92,11 @@ def invented(app: FastAPI) -> Iterator[None]:
         get_task_create_service: create,
         get_task_dataset_update_service: change,
     }
-    # nosemgrep: label-suite-test-dependency-overrides -- other configuration files, same code
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 other configuration files, same code
     app.dependency_overrides.update(changed)
     yield
     for dependency in changed:
-        # nosemgrep: label-suite-test-dependency-overrides -- other configuration files
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 other configuration files
         app.dependency_overrides.pop(dependency)
 
 
