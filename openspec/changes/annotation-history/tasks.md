@@ -35,9 +35,15 @@
 
 ## 2. 作答的形狀（可與群組 3 同時）
 
-- [ ] 2.1（#773 也改：`data-table-dictionary.mdx`）先查 `origin/main` 有沒有 `backend/app/modules/task/answer_values.py`，結果記在 PR，下面兩個 task 照它走。**有**：字典那一節已在 `main`，只核對。**沒有**：`git fetch origin feat/task-progress-results`，把那個分支的 `docs/diagrams/architecture/data-table-dictionary.mdx` 裡 `annotation_record` 的「`answer_payload` 的結構」整節、它在決策紀錄的那一列，以及 `database-schema.er.json` 對應的 `answer_payload` 說明逐字帶入；不帶同一分支的其他異動（名額的兩欄、索引、張數與欄數）。分支不在遠端，或那一節還沒有寫明 R1 的兩項差別與「維度齊不齊」，或「不給維度名稱」那一列還寫著「與它的快照」時，停下回報，不自己寫。驗證：那一節與分支逐字相同（以 `git show` 取出比對），`pnpm check:er`、`pnpm check:specs` 通過（D7；clarification R3） [@dba]
-- [ ] 2.2 2.1 查到**有**：不改它，確認五種形狀的檢查把「理由必填」「清單不得是空的」和形狀分開，而且有參數 `expected_dimensions`（每種輸出類型的維度名稱，沒有預設值，`None` 只給單一爭議項的定案值），同一個模組有 `dimension_names(config)`，`backend/tests/contracts/answer_value_cases.json` 在、`backend/tests/unit/task/test_answer_values.py` 通過，記在 PR；2.3 也以同樣方式確認。缺 R1 那兩個案例時只補案例，檢查沒有分開或少了 `expected_dimensions`、`dimension_names` 時停下回報。**沒有**：先寫案例檔與失敗的 `test_answer_values.py`，再建 `answer_values.py`，含純函式 `dimension_names(config)`：只看 `output_settings.json` 宣告為 `dimension`、`dimension_list` 的欄位，不看輸出類型的名稱；測試含單一維度、多個維度、完全沒有維度的設定，以及以測試用的輸出類型宣告維度欄位；鍵名、形狀、錯誤代碼與必含的案例照 #1258 的 `system-design.md` §作答的形狀 與 2.1 帶入的字典那一節。檢查函式只收形狀與規則，不看輸出類型的名稱。驗證：案例全部通過，含維度 `split`、標籤 `gold`、表情符號前後的位置、多一個鍵、`null` 位置、`end` 等於 `start`，以及 R1 的兩例：無法判定而理由是空字串、清單是空的，兩例在標記員提交時都被拒絕，在草稿與其他動作都通過；「至少一筆」是一個參數；`expected_dimensions` 的案例：剛好通過、順序不同也通過、缺一個與多一個都拒絕、`None` 時只有一個維度的定案值通過、草稿一個維度都沒填時 `value` 是 `null` 通過、空的 `scores` 不論哪一種都拒絕（D7；clarification R1） [@backend-developer]
-- [ ] 2.3（#773 也改：`output_types.py`）2.1 是「沒有」時：在 `output_types.json` 的每一種加 `presentation` 與 `answer_rules`，由 `output_types.py` 載入時檢查，沒有寫或不認得就起不來；以 `OutputTypeCatalog.from_entries` 自己組目錄的既有測試與 `backend/tests/support/agreement.py` 一起補上兩欄。先在 `backend/tests/unit/task/test_output_types.py` 寫失敗的測試：缺欄、不認得的值、以平台沒有的 `probe_output` 登錄成每一種形狀。驗證：同檔通過，`getTaskOutputTypeCatalog` 的既有測試不改就通過、回應沒有新欄位（D7；`AGENTS.md` Hard Rule 5） [@backend-developer]
+- [ ] 2.1（#773 也改：`data-table-dictionary.mdx`）核對字典 `annotation_record` 的「`answer_payload` 的結構」、它在決策紀錄的那一列與 `database-schema.er.json` 的 `answer_payload` 說明：規劃階段已逐字帶入，這裡不改寫。併入 #773 之後五種形狀、「看誰寫入」、「維度齊不齊」、碼位單位與合併鍵都還在；和 `git show origin/feat/task-progress-results:docs/diagrams/architecture/data-table-dictionary.mdx` 的同一節逐字比對，有差異就停下回報。驗證：比對沒有差異，`pnpm check:er`、`pnpm check:specs` 通過（D7；clarification R1、R3、M11） [@dba]
+- [ ] 2.2（#773 也改：`output_types.py`）在 `output_types.json` 的每一種加 `presentation`（標籤、評分、範圍、關係、文字之一）與 `answer_rules`（`max_paths`、`positions_required`、`overlap_setting`，哪一種形狀收哪幾項照 D7 的表），由 `output_types.py` 載入時檢查；`overlap_setting` 指的欄位要是那一種輸出類型在 `output_settings.json` 宣告的布林欄位，由 `output_settings.py` 載入時檢查，寫成可以檢查任何「值是設定欄位名」項目的一個函式。先寫失敗的測試：`backend/tests/unit/task/test_output_types.py`（缺欄、不認得的形狀、那種形狀不收的項目、少一項、以平台沒有的 `probe_output` 登錄成每一種形狀）、`backend/tests/unit/task/test_output_settings.py`（欄位不存在、欄位不是布林）。同一個 task 替自己組目錄的既有測試補上兩欄：`backend/tests/support/agreement.py`、`backend/tests/support/iaa.py`、`unit/task/` 的 `test_creation_options.py`、`test_iaa_calculators.py`、`test_agreement_targets.py`、`test_task_settings_resets.py`、`integration/task/` 的 `test_task_overview_agreement.py`、`test_task_creation_options_isolation.py`、`test_task_output_type_catalog.py`。驗證：上列各檔通過，`getTaskOutputTypeCatalog` 的回應沒有新欄位（D7；`AGENTS.md` Hard Rule 5） [@backend-developer]
+- [ ] 2.3 新增 `answer_values.py`：五種形狀的檢查與讀出的型別，四個參數 `bypass_reason_required`、`empty_lists_allowed`、`draft`、`expected_dimensions` 都沒有預設值；純函式 `dimension_names(config)` 只看 `output_settings.json` 宣告為 `dimension`、`dimension_list` 的欄位。形狀、鍵名、碼位與合併鍵照 2.1 的字典，每種輸出類型的差別只看 2.2 的目錄，不看名稱；不讀資料庫。先寫案例檔 `backend/tests/contracts/answer_value_cases.json` 與失敗的 `backend/tests/unit/task/test_answer_values.py`。案例檔三組：
+  - 整筆作答，每一例有四個參數與預期通過或錯誤代碼：五種形狀各自的正確作答；維度叫 `split`、標籤叫 `gold` 通過；多一個鍵、少一個鍵、`null` 位置、只有起點、`end` 等於 `start`、合併鍵重複、單一標籤有兩條路徑、序列標註沒有位置都拒絕；「無法判定而理由是空字串」與「清單是空的」在標記員提交時拒絕，在草稿與定案時通過；維度剛好通過、順序不同也通過、缺一個與多一個都拒絕；草稿缺維度通過，一個都沒填時 `value` 是 `null` 通過；不給維度名稱時只有一個維度通過；維度的值是 `null`、空的 `scores` 不論哪一種都拒絕
+  - 兩筆算不算同一筆：同樣文字在兩則發言、配對的兩段同起訖是不同筆；起訖與類型相同是同一筆；只有關係觸發詞沒有位置
+  - 文字、碼位位置與對應的 UTF-16 位置，含表情符號前後，給前端的換算用
+
+  `dimension_names` 另測單一維度、多個維度、完全沒有維度的設定，與測試用的輸出類型宣告維度欄位。驗證：案例全部通過，錯誤訊息不含作答的文字，`mypy --strict` 通過（D7；clarification R1、M11；sd §快照用哪一種寬嚴） [@backend-developer]
+
 - [ ] 2.4 跑「全套」，回報摘要 [@backend-developer]
 
 ## 3. 型別與純規則（可與群組 2 同時）
@@ -56,7 +62,7 @@
 
   驗證：三檔在兩種資料庫通過（D1、D5、D6、D7；clarification R1、R5、R7、M6、M7；sd §寫入） [@backend-developer]
 
-- [ ] 4.2（#773 也改：`backend-modules.mdx`、`data-table-dictionary.mdx`）依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §標記歷程 的寫入部分與字典的寫入者，拿掉已落地的「規劃」字樣；跑「全套」，回報摘要 [@backend-developer]
+- [ ] 4.2（#773 也改：`backend-modules.mdx`、`data-table-dictionary.mdx`）依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §標記歷程 的寫入部分、輸出類型清單的說明（多兩項登錄與 `answer_values.py`）與字典的寫入者，拿掉已落地的「規劃」字樣；跑「全套」，回報摘要 [@backend-developer]
 
 ## 5. 讀取
 
@@ -86,5 +92,5 @@
 
 ## 7. 併入 main 與最後的核對
 
-- [ ] 7.1 併入 `origin/main`；有新的 revision 時，把 1.2 的 `down_revision`（與檔頭的 `Revises`）改成當時唯一的 head，一起改指名前一版的測試；清資料的名單補上新來的表，新來的觸發器也用 `triggers_lifted` 清；字典與 ER 的衝突兩邊的決策紀錄都保留；定義作答形狀的那一節與它的紀錄若兩邊都有，只留 `main` 的一份。`answer_values.py` 若兩邊都有，留先合併的那份，只補本單的案例。驗證：`uv run alembic heads` 只有一個；從空資料庫升到最新、降回 `main` 原本的 head、再升，在兩種資料庫通過；`pnpm check:er` 通過（design §合併順序） [@dba]
+- [ ] 7.1 併入 `origin/main`；有新的 revision 時，把 1.2 的 `down_revision`（與檔頭的 `Revises`）改成當時唯一的 head，一起改指名前一版的測試；清資料的名單補上新來的表，新來的觸發器也用 `triggers_lifted` 清；字典與 ER 的衝突兩邊的決策紀錄都保留，定義作答形狀的那一節只有一份。驗證：`uv run alembic heads` 只有一個；從空資料庫升到最新、降回 `main` 原本的 head、再升，在兩種資料庫通過；`pnpm check:er` 通過（design §合併順序） [@dba]
 - [ ] 7.2 併入之後重跑「全套」，並證明契約零差異：`git diff --exit-code origin/main -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出，重新產生之後 `git status --porcelain` 在這三處也沒有輸出；回報指令與 pytest 摘要（spec「本能力不新增端點也不改既有回應」） [@backend-developer]

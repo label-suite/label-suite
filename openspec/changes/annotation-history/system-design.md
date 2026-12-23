@@ -37,27 +37,27 @@
 
 除了標明的檔案，都在 `backend/app/modules/task/`。
 
-| 層         | 元件                                                                        | 異動       | 職責                                                                                                                                                               |
-| :--------- | :-------------------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Router     | —                                                                           | 無         | 本單沒有端點                                                                                                                                                       |
-| 型別       | `history_types.py`                                                          | 新增       | 寫入的輸入、讀取的回傳、`HistoryEntryError`；欄位在 `api-contract.md`                                                                                              |
-| 規則       | `history_visibility.py`                                                     | 新增       | 純函式 `level_for`；`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`HistoryLevel`。`HistoryViewer` 在 `app/` 裡只有 `HistoryReader.viewer` 可以建立 |
-| 規則       | `history_activity.py`                                                       | 新增       | 純函式：由看得到的事件算最後動作、最後活動時間、累計耗時                                                                                                           |
-| 規則       | `round_reveal.py`                                                           | 新增       | `is_round_revealed(run_type, completed_at)`；#775 共用                                                                                                             |
-| Service    | `service/history_writer.py`                                                 | 新增       | `record_history`                                                                                                                                                   |
-| Service    | `service/history_reader.py`                                                 | 新增       | `HistoryReader`；Protocol `ReviewStandingSource`、`NoReviewStandings`、接點 `REVIEW_STANDINGS`                                                                     |
-| 規則       | `answer_values.py`、`output_types.json` 的 `presentation` 與 `answer_rules` | 沿用或新增 | 作答五種形狀的檢查，由 #1258 與本單先實作的那一張建，連同字典定義形狀的那一節，見[§作答的形狀從哪裡來](#作答的形狀從哪裡來)                                        |
-| Service    | `service/history_session_references.py`                                     | 新增       | `HistorySessionReferences`，給每日清除用（同步）                                                                                                                   |
-| Repository | `repository/history.py`                                                     | 新增       | `HistoryRepository`（非同步）與模組層函式 `referenced_sessions`（同步）；不從 `repository/__init__.py` 匯出                                                        |
-| Repository | `repository/memberships.py`                                                 | 沿用       | `TaskMembershipRepository.active_id(task_id, user_id, task_role)`（#1147 已寫好），不另寫                                                                          |
-| Repository | `repository/slot_states.py` 的 `slot_state`、`join_slot_state`              | 沿用       | 名額現在的狀態（#773，先合併），用來知道「已送出了嗎」，不另寫一份判斷                                                                                             |
-| Model      | `models/history_events.py`                                                  | 修改       | 拿掉成對的 CHECK，加索引                                                                                                                                           |
-| Service    | `account` 的 `service/session_references.py`                                | 新增       | Protocol `SessionReferenceChecker`（由 `retention.py` 移來）、合成多個來源的 `CombinedSessionReferences`、`load_session_references(app)`                           |
-| Service    | `account` 的 `service/retention.py`                                         | 修改       | 拿掉 `NoSessionReferences` 與建構參數 `references`；`purge_login_sessions(references)` 改成必填參數                                                                |
-| Task       | `account` 的 `tasks.py`                                                     | 修改       | `purge_login_sessions` 以 `load_session_references(self.app)` 取得 checker 再交給 service                                                                          |
-| 組裝       | `app/worker.py`                                                             | 修改       | `SESSION_REFERENCE_SOURCES`，寫進 `celery_app.conf.session_reference_sources`                                                                                      |
+| 層         | 元件                                                                        | 異動 | 職責                                                                                                                                                               |
+| :--------- | :-------------------------------------------------------------------------- | :--- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router     | —                                                                           | 無   | 本單沒有端點                                                                                                                                                       |
+| 型別       | `history_types.py`                                                          | 新增 | 寫入的輸入、讀取的回傳、`HistoryEntryError`；欄位在 `api-contract.md`                                                                                              |
+| 規則       | `history_visibility.py`                                                     | 新增 | 純函式 `level_for`；`HistoryViewer`、`UnitFacts`、`EventFacts`、`ReviewStanding`、`HistoryLevel`。`HistoryViewer` 在 `app/` 裡只有 `HistoryReader.viewer` 可以建立 |
+| 規則       | `history_activity.py`                                                       | 新增 | 純函式：由看得到的事件算最後動作、最後活動時間、累計耗時                                                                                                           |
+| 規則       | `round_reveal.py`                                                           | 新增 | `is_round_revealed(run_type, completed_at)`；#775 共用                                                                                                             |
+| Service    | `service/history_writer.py`                                                 | 新增 | `record_history`                                                                                                                                                   |
+| Service    | `service/history_reader.py`                                                 | 新增 | `HistoryReader`；Protocol `ReviewStandingSource`、`NoReviewStandings`、接點 `REVIEW_STANDINGS`                                                                     |
+| 規則       | `answer_values.py`、`output_types.json` 的 `presentation` 與 `answer_rules` | 新增 | 作答五種形狀的檢查，連同案例檔，見[§作答的形狀從哪裡來](#作答的形狀從哪裡來)                                                                                       |
+| Service    | `service/history_session_references.py`                                     | 新增 | `HistorySessionReferences`，給每日清除用（同步）                                                                                                                   |
+| Repository | `repository/history.py`                                                     | 新增 | `HistoryRepository`（非同步）與模組層函式 `referenced_sessions`（同步）；不從 `repository/__init__.py` 匯出                                                        |
+| Repository | `repository/memberships.py`                                                 | 沿用 | `TaskMembershipRepository.active_id(task_id, user_id, task_role)`（#1147 已寫好），不另寫                                                                          |
+| Repository | `repository/slot_states.py` 的 `slot_state`、`join_slot_state`              | 沿用 | 名額現在的狀態（#773，先合併），用來知道「已送出了嗎」，不另寫一份判斷                                                                                             |
+| Model      | `models/history_events.py`                                                  | 修改 | 拿掉成對的 CHECK，加索引                                                                                                                                           |
+| Service    | `account` 的 `service/session_references.py`                                | 新增 | Protocol `SessionReferenceChecker`（由 `retention.py` 移來）、合成多個來源的 `CombinedSessionReferences`、`load_session_references(app)`                           |
+| Service    | `account` 的 `service/retention.py`                                         | 修改 | 拿掉 `NoSessionReferences` 與建構參數 `references`；`purge_login_sessions(references)` 改成必填參數                                                                |
+| Task       | `account` 的 `tasks.py`                                                     | 修改 | `purge_login_sessions` 以 `load_session_references(self.app)` 取得 checker 再交給 service                                                                          |
+| 組裝       | `app/worker.py`                                                             | 修改 | `SESSION_REFERENCE_SOURCES`，寫進 `celery_app.conf.session_reference_sources`                                                                                      |
 
-**沿用**：`core` 的 `Base`、`UtcDateTime`、`TaskRole`；`task` 的 `HISTORY_ACTIONS`、`ANSWER_CHANGING_ACTIONS`、`OutputTypeCatalog`；`answer_values.py`（#1258 先合併時）；`service/member_directory.py`（姓名與短碼，`task` → `account` 已有的那一條 `ignore_imports`）。
+**沿用**：`core` 的 `Base`、`UtcDateTime`、`TaskRole`；`task` 的 `HISTORY_ACTIONS`、`ANSWER_CHANGING_ACTIONS`、`OutputTypeCatalog`；`service/member_directory.py`（姓名與短碼，`task` → `account` 已有的那一條 `ignore_imports`）。
 
 **新增前搜過什麼**：全後端沒有讀寫 `annotation_history_event` 的程式；`AuditRecorder` 的做法（呼叫端的交易、程式錯誤的例外、不含值的訊息）照抄，但不共用：兩張表的欄位與保留規則不同，字典寫明不可合併。`SessionReferenceChecker` 只有 `account` 一處定義。
 
@@ -101,7 +101,7 @@ classDiagram
     +role TaskRole
   }
   class answer_values {
-    <<純函式，#1258 或本單建>>
+    <<新增 純函式>>
   }
   class round_reveal {
     <<新增 純函式>>
@@ -238,19 +238,19 @@ classDiagram
 
 ### 作答的形狀從哪裡來
 
-形狀與位置單位的本體在資料表字典 `annotation_record` §`answer_payload` 的結構，由 #1258（change `task-progress-results`）寫在它的分支；模組與案例檔的名稱在它的 `system-design.md` §作答的形狀。本文不重抄。字典的那一節由先實作的那一張帶進 `main`，本單先做時**逐字照抄** #1258 分支的那一節，兩個分支的文字相同才不會衝突。
+形狀、鍵名、位置單位與合併鍵的本體在資料表字典 `annotation_record` §`answer_payload` 的結構，已經逐字從 #1258（change `task-progress-results`）的規劃帶進本分支；本文不重抄，也不改寫。**檢查它的程式由本單建**，#1258 之後沿用（`clarification.md` M11）。
 
-本單需要它的：
+| 檔案                                              | 異動 | 做什麼                                                                                                                                                      |
+| :------------------------------------------------ | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/app/modules/task/answer_values.py`       | 新增 | 五種形狀（標籤、評分、範圍、關係、文字）各一個檢查函式與讀出的型別，上面四個參數，`dimension_names(config)`。只收形狀與規則，不看輸出類型的名稱，不讀資料庫 |
+| `output_types.json`、`output_types.py`            | 修改 | 每種輸出類型加 `presentation` 與 `answer_rules`；沒有寫、不認得或不屬於那種形狀的項目，服務起不來。`getTaskOutputTypeCatalog` 的回應不變                    |
+| `output_settings.py`                              | 修改 | 載入時檢查 `answer_rules` 裡「值是設定欄位名」的項目指得到欄位，現在是 `overlap_setting`                                                                    |
+| `backend/tests/contracts/answer_value_cases.json` | 新增 | 三組案例：整筆作答、兩筆算不算同一筆、碼位與 UTF-16 位置的對照。快照的測試直接讀它，不另寫一份正確的作答                                                    |
+| `backend/tests/unit/task/test_answer_values.py`   | 新增 | 跑案例檔全部，加 `dimension_names`                                                                                                                          |
 
-- 五種形狀與固定的鍵名（標籤、評分、範圍、關係、文字），使用者取的名稱不當鍵
-- `start`、`end` 的單位是 Unicode 碼位。歷程只原樣存，不換算；比對差異的 #781 用同一個單位
-- `backend/app/modules/task/answer_values.py` 的檢查函式（含上面四個參數，與「維度齊不齊」的規則），與 `output_types.json` 每種輸出類型的 `presentation`、`answer_rules`
-- 案例檔 `backend/tests/contracts/answer_value_cases.json`：快照的測試直接讀它，不另寫一份正確的作答
-
-| 誰先合併 | 本單做什麼                                                                                                                                                                                                                                                                      |
-| :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| #1258    | 直接用，只加歷程自己的測試                                                                                                                                                                                                                                                      |
-| 本單     | 照上面的路徑與名稱建那個模組、目錄的兩個欄位（沒有寫或不認得時服務起不來）、案例檔與它的單元測試，**連同** `docs/diagrams/architecture/data-table-dictionary.mdx` 定義形狀與位置單位的那一節（§`answer_payload` 的結構，逐字取自 #1258 的分支）。#1258 之後沿用，只補自己的案例 |
+- `answer_rules` 第一版的三個項目（`max_paths`、`positions_required`、`overlap_setting`）與留給 #1317 的位置，在 `design.md` D7
+- 使用者取的名稱不當鍵；`start`、`end` 是 Unicode 碼位，歷程原樣存、不換算，比對差異的 #781 用同一個單位
+- 要看設定或原文才查得到的不在這裡：標籤在不在設定裡、單一標籤只有一層、分數範圍、選取數上限、能不能相交、位置有沒有超出原文，由 #1317 查
 
 ### 後面的單怎麼呼叫
 
@@ -570,7 +570,7 @@ sequenceDiagram
 | `annotation_history_event` | 加只能追加的觸發器                                      | —                            | 無                                        | 可以                   | PostgreSQL：一個函式加擋 `UPDATE`／`DELETE` 的列觸發器與擋 `TRUNCATE` 的；SQLite：三個觸發器，見下 |
 | `task_trial_round`         | 沒有改結構，只寫明 `completed_at` 就是揭露的依據        | —                            | 無                                        | —                      | —                                                                                                  |
 
-表、欄與單欄 FK 的數目不變。
+`annotation_record` 只改 `answer_payload` 的說明（五種形狀、鍵名與碼位單位），不進這次的 revision。表、欄與單欄 FK 的數目不變。
 
 ### Migration
 

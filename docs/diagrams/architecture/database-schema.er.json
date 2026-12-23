@@ -2338,7 +2338,7 @@
      "name": "answer_payload",
      "type": "jsonb",
      "required": "required",
-     "note": "作答內容；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 null。來源：04-02 的十四列作答欄位全在這裡，依釘住的設定驗證"
+     "note": "作答內容；Lite 層（SQLite）是 JSON 文字；不存 JSON 的 null；outputs[].value 是五種形狀之一，使用者取的名字不當鍵，位置以 Unicode 碼位計，見字典。來源：04-02 的十四列作答欄位全在這裡，依釘住的設定驗證"
     },
     {
      "name": "note",
