@@ -3,14 +3,14 @@
  * (list-page-stays-mounted system-design §一條規則; spec 07-02 §切換頁籤與狀態
  * 還原). The shell, its tabs and the router are the real ones; the list is a
  * page of this test, on the task list's path so the sidebar's link leads to
- * it. Its typed draft lives in the page alone, and it notes every time it is
- * drawn for which tab and at which address. After each case that record is
- * compared with the addresses the tabs really had.
+ * it. Its typed draft lives in the page alone, and at every drawing it
+ * compares the address it gets with the tab and the task it was mounted for,
+ * so a wrong page is noted even when the next drawing puts it right.
  */
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createMemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -21,7 +21,6 @@ import {
   getWorkspaceTabsSnapshot,
   reportBlocked,
   reportUnsaved,
-  subscribeWorkspaceTabs,
 } from "@/features/app-shell";
 import { DASHBOARD_HREF, TASK_LIST_HREF } from "@/lib/route-paths";
 import { server } from "@/test/msw-server";
@@ -49,14 +48,34 @@ const LIST_TAB = {
   reportsUnsaved: true,
 };
 
-/** How often the list was mounted, the dashboard drawn, and where the list was drawn. */
-const seen = { mounts: 0, dashboards: 0, drawn: new Set<string>(), addresses: new Set<string>() };
+/** How often the list was mounted and drawn, the dashboard drawn, and every wrong drawing. */
+const seen = { mounts: 0, drawings: 0, dashboards: 0, wrong: [] as string[] };
 
-/** Notes the address every open tab has now. */
-function noteAddresses(): void {
-  for (const tab of getWorkspaceTabsSnapshot().state.tabs) {
-    seen.addresses.add(`${tab.id} ${tab.url}`);
+/** What a page was mounted for. */
+interface MountedFor {
+  /** The tab that was active. */
+  tabId: string | null;
+  /** The task in the address. */
+  task: string | null;
+}
+
+/**
+ * Notes whether this drawing at `address` is wrong. A page is mounted at the
+ * very address of its tab; later it may be ahead of the tab, but never with
+ * another tab active, another task, or the address of another open tab.
+ */
+function check(mounted: MountedFor | null, address: string, task: string | null): void {
+  seen.drawings += 1;
+  const { tabs, activeId } = getWorkspaceTabsSnapshot().state;
+  const active = tabs.find((tab) => tab.id === activeId);
+  const others = tabs.filter((tab) => tab.id !== activeId);
+  if (mounted === null) {
+    if (active?.url !== address) seen.wrong.push(`mounted at ${address} for ${active?.url ?? "-"}`);
+    return;
   }
+  if (mounted.tabId !== activeId) seen.wrong.push(`${address} drawn by another tab's page`);
+  if (mounted.task !== task) seen.wrong.push(`${address} drawn by another task's page`);
+  if (others.some((tab) => tab.url === address)) seen.wrong.push(`${address} is another tab's`);
 }
 
 function Dashboard() {
@@ -69,7 +88,12 @@ function ListPage() {
   const { pathname, search } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  seen.drawn.add(`${String(getWorkspaceTabsSnapshot().state.activeId)} ${pathname}${search}`);
+  const task = params.get("task");
+  const [mounted, setMounted] = useState<MountedFor | null>(null);
+  check(mounted, `${pathname}${search}`, task);
+  if (mounted === null) {
+    setMounted({ tabId: getWorkspaceTabsSnapshot().state.activeId, task });
+  }
   useEffect(() => {
     seen.mounts += 1;
   }, []);
@@ -100,7 +124,6 @@ function ListPage() {
 }
 
 let memory: ReturnType<typeof createMemoryRouter> | undefined;
-let stopNoting: () => void = () => undefined;
 
 function openAt(...entries: string[]) {
   memory = createMemoryRouter(
@@ -118,6 +141,9 @@ function openAt(...entries: string[]) {
               },
               {
                 path: TASK_LIST_HREF,
+                // Answers a moment later, as a route loaded on first use does, so the
+                // tab is seen to change before the address follows.
+                loader: () => new Promise((resolve) => setTimeout(resolve, 5, null)),
                 element: <ListPage />,
                 handle: { navKey: "taskManagement", workspaceTab: LIST_TAB },
               },
@@ -185,14 +211,12 @@ beforeEach(() => {
   dismissToast();
   seen.mounts = 0;
   seen.dashboards = 0;
-  seen.drawn.clear();
-  seen.addresses.clear();
-  stopNoting = subscribeWorkspaceTabs(noteAddresses);
+  seen.drawings = 0;
+  seen.wrong = [];
   server.use(http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody(SPEC_MEMBER))));
 });
 
 afterEach(() => {
-  stopNoting();
   memory?.dispose();
   memory = undefined;
   clearWorkspaceTabs();
@@ -200,10 +224,10 @@ afterEach(() => {
 });
 
 describe("never draws a page under another tab's address", () => {
-  // Every case below: what the list was drawn for is an address that tab had.
+  // Holds for every case below, at every single drawing.
   afterEach(() => {
-    expect(seen.drawn.size).toBeGreaterThan(0);
-    expect([...seen.drawn].filter((each) => !seen.addresses.has(each))).toEqual([]);
+    expect(seen.drawings).toBeGreaterThan(0);
+    expect(seen.wrong).toEqual([]);
   });
 
   describe("the page stays", () => {
