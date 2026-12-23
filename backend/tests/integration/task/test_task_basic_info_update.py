@@ -1,4 +1,4 @@
-"""Saving a task's basic info (spec task-settings "儲存基本資料整個區塊一次寫入並依新選擇調整標記
+"""Saving a task's basic info (spec task-settings "儲存基本資料一次寫入整個區塊並依新選擇調整標記
 設定", "一次儲存全有或全無且過時的版本被拒"; api-contract §updateTaskBasicInfo).
 
 The whole section is written at once: the name, the three choices, the column roles and
@@ -172,9 +172,9 @@ async def test_a_new_input_type_resets_the_item_names(
 @pytest.mark.parametrize(
     ("changes", "field", "code"),
     [
-        ({"fieldRoles": {**ROLES, "new": "evidence"}}, "fieldRoles", "not_a_column"),
+        ({"fieldRoles": {**ROLES, "new": "evidence"}}, "fieldRoles.4", "not_a_column"),
         ({"fieldRoles": {**ROLES, "title": "output"}}, "listTitle", "role_not_allowed"),
-        ({"listTitle": "note"}, "listTitle", "list_title_column"),
+        ({"listTitle": "note"}, "listTitle", "not_a_column"),
         ({"fieldRoles": {**ROLES, "title": "unused"}}, "listTitle", "list_title_column"),
         (
             {"inputType": "item_pair", "acknowledgeResets": True},
@@ -190,7 +190,7 @@ async def test_column_problems_are_refused_without_the_name(
     field: str,
     code: str,
 ) -> None:
-    """Scenarios: 欄位用途只能在已存的欄位之間改; 清單標題和用途一起存;
+    """Scenarios: 欄位不在可公開的範圍; 清單標題和用途一起存;
     輸入欄位數不合輸入類型."""
     leader, task_id = await create_task(client, account_db, fieldRoles=ROLES, listTitle="title")
     before = await read_detail(leader, task_id)

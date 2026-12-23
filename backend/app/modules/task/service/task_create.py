@@ -38,20 +38,13 @@ from app.core.upload_storage import (
     UploadStorage,
 )
 from app.modules.dataset.service import (
-    ColumnNeeds,
     DatasetImportRefusedError,
     DatasetImportService,
     DatasetProblem,
-    FileClassification,
-    FilePlan,
-    FileReview,
     ImportContext,
     ImportPlan,
-    NamedColumn,
-    NestedFields,
     PreparedImport,
     StoredFiles,
-    UploadedFile,
     sealed_version,
     version_item_count,
 )
@@ -69,6 +62,12 @@ from app.modules.task.schemas import (
     TaskCreateAttachment,
     TaskCreateDatasetFile,
     TaskCreateFields,
+)
+from app.modules.task.service.dataset_import_plan import (
+    column_needs,
+    dataset_problems,
+    file_plans,
+    uploads,
 )
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.task_create_files import (
@@ -89,7 +88,6 @@ from app.modules.task.task_create_rules import (
 from app.modules.task.task_dataset_rules import (
     check_dataset_parts,
     is_dataset_sent,
-    request_path,
     used_columns,
 )
 
@@ -106,45 +104,21 @@ def _invalid(problems: Sequence[CreateProblem]) -> TaskCreateInvalidError:
     return TaskCreateInvalidError(errors=problem_details(problems))
 
 
-def _uploads(files: Sequence[TaskCreateDatasetFile]) -> list[UploadedFile]:
-    return [UploadedFile(f.filename, f.stream, f.byte_size, f.sha256) for f in files]
-
-
 def _plan(fields: TaskCreateFields) -> ImportPlan:
-    """Turn what the request declares into an import, without a word about the task's kind."""
     assert fields.dataset is not None  # noqa: S101 - check_dataset_parts has passed
-    used = used_columns(fields)
-    needs = ColumnNeeds(
-        existing=tuple(NamedColumn(use.path, use.name) for use in used.columns),
-        nested=None
-        if used.thread is None
-        else NestedFields(
-            used.thread, tuple(NamedColumn(use.path, use.name) for use in used.thread_fields)
-        ),
-        public=used.public,
-        filled=used.filled,
+    used = used_columns(
+        fields.field_roles, fields.list_title, fields.thread_fields, prefix=("payload",)
     )
-    files = tuple(
-        FilePlan(
-            FileClassification(
-                public=tuple(file.classification.public),
-                answer=tuple(file.classification.answer),
-                split=tuple(file.classification.split),
-                other=tuple(file.classification.other),
-            ),
-            FileReview(file.review.outcome, file.review.basis),
-            file.review.evidence_index,
-        )
-        for file in fields.dataset.files
+    return ImportPlan(
+        tuple(fields.row_source), file_plans(fields.dataset.files), column_needs(used)
     )
-    return ImportPlan(tuple(fields.row_source), files, needs)
 
 
 def _dataset_problems(
     problems: Sequence[DatasetProblem], fields: TaskCreateFields, item_count: int | None = None
 ) -> list[CreateProblem]:
     """Return an import's problems at their places in the request, with the sample's."""
-    found = [CreateProblem(request_path(problem.path), problem.code) for problem in problems]
+    found = dataset_problems(problems)
     if item_count is not None and fields.sampling_value >= item_count:
         whole = sum(1 for problem in found if len(problem.path) == 1)
         found.insert(whole, CreateProblem(("payload", "samplingValue"), "out_of_range"))
@@ -288,7 +262,7 @@ class TaskCreateService:
         plan = None
         if not any(problem.code == "incomplete_dataset" for problem in dataset):
             plan = _plan(fields)
-            found = self._imports().check(_uploads(parts.sources), _uploads(parts.evidence), plan)
+            found = self._imports().check(uploads(parts.sources), uploads(parts.evidence), plan)
             dataset += _dataset_problems(found, fields)
         if problems or dataset:
             raise _invalid([*problems, *dataset])
@@ -305,7 +279,7 @@ class TaskCreateService:
         """
         problems: list[CreateProblem] = []
         try:
-            prepared = await self._imports().prepare(_uploads(parts.sources), plan)
+            prepared = await self._imports().prepare(uploads(parts.sources), plan)
         except DatasetImportRefusedError as error:
             problems = _dataset_problems(error.problems, fields, error.item_count)
         if problems:
@@ -359,7 +333,7 @@ class TaskCreateService:
             problems = []
             try:
                 files.dataset = await self._imports().store(
-                    prepared, _uploads(parts.evidence), dataset_id
+                    prepared, uploads(parts.evidence), dataset_id
                 )
             except DatasetImportRefusedError as error:
                 problems = _dataset_problems(error.problems, new.fields)

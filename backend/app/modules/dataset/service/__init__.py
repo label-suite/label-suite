@@ -32,6 +32,7 @@ from app.modules.dataset.service.bound_files import (
     KeptCheck,
     KeptScan,
     check_kept,
+    check_version,
     kept_files,
     public_columns,
 )
@@ -64,6 +65,7 @@ __all__ = [
     "KeptFiles",
     "KeptScan",
     "check_kept",
+    "check_version",
     "check_totals",
     "kept_files",
     "public_columns",

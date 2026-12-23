@@ -30,7 +30,14 @@ from app.modules.dataset.repository import PublicBatch, PublicContentRepository,
 from app.modules.dataset.service.importing import WRITE_BATCH_BYTES, WRITE_BATCH_ROWS
 from app.modules.dataset.service.version_preview import shared_public_columns, stored_members
 
-__all__ = ["KeptCheck", "KeptScan", "check_kept", "kept_files", "public_columns"]
+__all__ = [
+    "KeptCheck",
+    "KeptScan",
+    "check_kept",
+    "check_version",
+    "kept_files",
+    "public_columns",
+]
 
 
 @dataclass(frozen=True)
@@ -104,13 +111,23 @@ async def kept_files(
     )
 
 
-async def public_columns(db: AsyncSession, version_id: uuid.UUID) -> tuple[str, ...]:
+async def public_columns(
+    db: AsyncSession, version_id: uuid.UUID, ordinals: Collection[int] | None = None
+) -> tuple[str, ...]:
     """Return the columns a task may use of a version: public in every file with records.
+
+    Args:
+        db: The caller's session; only read.
+        version_id: The version the task is bound to.
+        ordinals: Only the files of these source orders, or ``None`` for all of them.
+
+    Returns:
+        The columns in the order of the first file with records.
 
     Raises:
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
-    return shared_public_columns(await PublicContentRepository(db).batches(version_id))
+    return shared_public_columns(await PublicContentRepository(db).batches(version_id, ordinals))
 
 
 class _Look:
@@ -196,8 +213,32 @@ async def check_kept(
     known = scan.known_nested or frozenset()
     if kept.version_id is None or kept.columns is None:
         return KeptCheck(replace(kept, nested_found=known), (), ())
-    contents = PublicContentRepository(db)
-    batches = await contents.batches(kept.version_id, kept.ordinals)
+    batches = await PublicContentRepository(db).batches(kept.version_id, kept.ordinals)
+    return await _checked(db, kept, batches, needs, scan)
+
+
+async def check_version(
+    db: AsyncSession, version_id: uuid.UUID, needs: ColumnNeeds, scan: KeptScan
+) -> KeptCheck:
+    """Check all files of a version the way ``check_kept`` does, for a save that keeps them.
+
+    It selects nothing of the files but their public columns; of ``KeptCheck.kept`` only the
+    version and the fields found are filled in.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
+    """
+    batches = await PublicContentRepository(db).batches(version_id)
+    return await _checked(db, KeptFiles(version_id=version_id), batches, needs, scan)
+
+
+async def _checked(
+    db: AsyncSession,
+    kept: KeptFiles,
+    batches: Sequence[PublicBatch],
+    needs: ColumnNeeds,
+    scan: KeptScan,
+) -> KeptCheck:
     public = shared_public_columns(batches)
     absent = [
         DatasetProblem(need.path, "not_a_column")
@@ -208,8 +249,8 @@ async def check_kept(
         return KeptCheck(kept, public, tuple(absent))
     look = _Look(scan.filled, needs.nested if scan.known_nested is None else None)
     if scan.reads_values(needs):
-        await _look(contents, batches, look)
-    found = known | look.found
+        await _look(PublicContentRepository(db), batches, look)
+    found = (scan.known_nested or frozenset()) | look.found
     problems = look.problems()
     if not problems and needs.nested is not None and scan.is_whole:
         problems = [

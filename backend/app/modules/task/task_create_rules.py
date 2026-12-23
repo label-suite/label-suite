@@ -10,7 +10,7 @@ only the storage can read (a file header) is checked when the attachment is stag
 The name, the first step's choice and the column checks are also public on their own
 (``check_task_name``, ``check_first_step``, ``check_columns``): the task settings run the
 same rules on a stored task, with their problems under another path prefix and the
-columns limited to the stored ones.
+columns limited to those of its dataset.
 
 Every problem is a path from the form part and a rule code, never a submitted value or a
 file name. Problems come in the contract's field order (api-contract §TaskCreateFields),
@@ -304,18 +304,18 @@ def check_list_title(
         columns: The columns that exist, or ``None`` when that is not known here.
 
     Returns:
-        Nothing for an input or evidence column, or for one called ``id`` without a role;
-        otherwise ``role_not_allowed`` for an output, ``not_a_column`` for one outside
-        ``columns`` and ``list_title_column`` for another without a role.
+        ``not_a_column`` for one outside ``columns``. Then nothing for an input or evidence
+        column, or for one called ``id`` without a role; ``role_not_allowed`` for an output
+        and ``list_title_column`` for another without a role.
     """
+    place = (*path, "listTitle")
+    if title is not None and columns is not None and title not in columns:
+        return [CreateProblem(place, "not_a_column")]
     role = "unused" if title is None else roles.get(title, "unused")
     if title is None or role in ("input", "evidence"):
         return []
-    place = (*path, "listTitle")
     if role == "output":
         return [CreateProblem(place, "role_not_allowed")]
-    if columns is not None and title not in columns:
-        return [CreateProblem(place, "not_a_column")]
     return [] if title == LIST_TITLE_WITHOUT_ROLE else [CreateProblem(place, "list_title_column")]
 
 
@@ -327,16 +327,15 @@ def check_columns(
     rules: TaskCreateRules,
     path: Path,
     *,
-    stored_columns: Collection[str] | None = None,
+    is_new: bool = True,
+    columns: Collection[str] | None = None,
 ) -> list[CreateProblem]:
     """Check the column roles, the list title and the thread column.
 
-    Without ``stored_columns`` these are the create rules: the list title and the thread
-    column must be named in ``field_roles``. With them (the task settings) every column must
-    be a stored one, and the thread column one whose role is not ``unused``. The list title
-    follows ``check_list_title`` in both; no problem names a column. The thread's other four
-    fields (text, speaker, turn ID, reply target) are sub-fields inside each turn, not
-    columns, so they are not checked here.
+    For a new task the list title and the thread column must be named in ``field_roles``. For
+    a stored one the thread column needs a role other than ``unused``, and every column that is
+    used must be in ``columns`` when they are given. No problem names a column. The thread's
+    other four fields are inside each turn, not columns, so they are not checked here.
 
     Args:
         field_roles: Each column and its role.
@@ -345,11 +344,13 @@ def check_columns(
         thread: The thread column and its sub-fields, or ``None``.
         rules: The creation options to check against.
         path: The prefix of every problem path.
-        stored_columns: The columns the task already stores, or ``None`` when creating.
+        is_new: Whether the task is being created.
+        columns: The columns a stored task may use, or ``None`` when that is not known here. A
+            protected one is not among them, so it is refused like one that does not exist.
 
     Returns:
-        Blank or too long column names, columns outside ``stored_columns``, the input
-        count, the list title, then the thread column; empty when all hold.
+        Blank or too long column names, the position of each column outside ``columns``, the
+        input count, the list title, then the thread column; empty when all hold.
     """
     roles = field_roles
     problems: list[CreateProblem] = []
@@ -357,20 +358,20 @@ def check_columns(
         problems.append(CreateProblem((*path, "fieldRoles"), "blank"))
     if any(len(name) > COLUMN_NAME_MAX_LENGTH for name in roles):
         problems.append(CreateProblem((*path, "fieldRoles"), "too_long"))
-    if stored_columns is not None and any(name not in stored_columns for name in roles):
-        problems.append(CreateProblem((*path, "fieldRoles"), "not_a_column"))
+    problems.extend(
+        CreateProblem((*path, "fieldRoles", index), "not_a_column")
+        for index, (name, role) in enumerate(roles.items())
+        if columns is not None and role != "unused" and name not in columns
+    )
     counts = {i.key: i.input_field_count for i in rules.options.input_types()}
     expected = counts.get(input_type)
     inputs = sum(1 for role in roles.values() if role == "input")
     if expected is not None and inputs != expected:
         problems.append(CreateProblem((*path, "fieldRoles"), "input_count_mismatch"))
-    known = roles.keys() if stored_columns is None else None
-    problems.extend(check_list_title(roles, list_title, path, known))
+    problems.extend(check_list_title(roles, list_title, path, roles.keys() if is_new else columns))
     if thread is not None:
-        used = (
-            roles if stored_columns is None else {k: v for k, v in roles.items() if v != "unused"}
-        )
-        if thread.column not in used:
+        used = {name for name, role in roles.items() if is_new or role != "unused"}
+        if thread.column not in (used if columns is None else used.intersection(columns)):
             problems.append(CreateProblem((*path, "threadFields", "column"), "not_a_column"))
     return problems
 

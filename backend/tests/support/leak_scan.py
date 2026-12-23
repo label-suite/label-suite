@@ -39,6 +39,7 @@ __all__ = [
     "found_in",
     "marked_file",
     "said",
+    "said_by",
     "secrets_of",
     "sent_statements",
     "worker_messages",
@@ -72,9 +73,15 @@ _NAME_AND_SIZE = re.compile(r"dataset_import_batch\.source_(?:name|byte_size)\b"
 MAY_SELECT: Mapping[str, tuple[re.Pattern[str], ...]] = {
     "getTaskDataset": (_PUBLIC_LIST, _NAME_AND_SIZE),
     "getTaskLabelPreview": (_PUBLIC_LIST,),
+    "createTaskBasicInfoImpact": (_PUBLIC_LIST,),
+    "updateTaskBasicInfo": (_PUBLIC_LIST,),
 }
 """What single operations may select on top of the others: the columns a project leader may see
-while editing a draft and, only here, the name and size of its files (spec 05-03-S68, #1200)."""
+or use while editing a draft and, only for ``getTaskDataset``, the name and size of its files
+(spec 05-03-S68, #1200)."""
+
+_NAMES_RECORDS = frozenset({"updateTaskBasicInfo"})
+_RECORD = re.compile(r"dataset\.files\.[1-9]\d*\.records\.[1-9]\d*")
 
 
 def marked_file(rows: int = 5, missing: Sequence[int] = ()) -> SourceFile:
@@ -120,6 +127,26 @@ def found_in(text: str, secrets: Mapping[str, str], *, hints: bool = True) -> li
 def said(response: httpx.Response) -> str:
     """Return everything a response says: its status line, headers and body."""
     return f"{response.status_code} {response.headers.multi_items()} {response.text}"
+
+
+def said_by(operation: str, response: httpx.Response) -> str:
+    """Return what a response says, without the one thing the operation may tell.
+
+    ``getTaskDataset`` tells the name of the source files (spec 05-03-S68). A refused save tells
+    which imported records have no value in a **public** column, at the place where a refused
+    publication tells which have no answer; so the place is left out only next to the code
+    ``missing_value`` (#1200). All the rest of the response is still looked at.
+    """
+    if operation == "getTaskDataset" and response.status_code == 200:
+        return said(response).replace(FILE_NAME, "")
+    if operation in _NAMES_RECORDS and response.status_code == 400:
+        body = response.json()
+        for item in body["errors"]:
+            if item["code"] == "missing_value" and _RECORD.fullmatch(item["field"]):
+                item["field"] = ""
+        told = json.dumps(body, ensure_ascii=False)
+        return f"{response.status_code} {response.headers.multi_items()} {told}"
+    return said(response)
 
 
 async def audit_text(db: AsyncSession) -> str:
@@ -215,11 +242,7 @@ class Scan:
 
     def _note(self, name: str, response: httpx.Response, sent: list[str]) -> None:
         refused = name == "createTaskPublication" and "missing_answer_total" in response.text
-        text = said(response)
-        if name == "getTaskDataset" and response.status_code == 200:
-            # The one answer that tells the file's name; it is taken out and all else checked,
-            # the words that hint at a secret included (spec 05-03-S68).
-            text = text.replace(FILE_NAME, "")
+        text = said_by(name, response)
         self.leaks += [
             f"{name}: {secret}" for secret in found_in(text, self.secrets, hints=not refused)
         ]

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models import TaskReviewerRosterMember
 from tests.factories.accounts import add_user
-from tests.factories.datasets import CANARIES
+from tests.factories.datasets import CANARIES, source_file
 from tests.factories.tasks import add_membership
 from tests.support.agreement import sampling_body
 from tests.support.bound_dataset import bind_dataset
@@ -253,7 +253,8 @@ async def test_the_total_is_the_bound_version_and_never_the_declared_count(
 ) -> None:
     """Scenario: 設定帶真實的總筆數."""
     leader, task_id = await create_task(client, account_db, datasetRecordCount=1_200)
-    await bind_dataset(account_db, task_id, rows=1_198)
+    rows = [{"text": f"text {row}", "label": "a"} for row in range(1_198)]
+    await bind_dataset(account_db, task_id, files=[source_file(rows, public=["text", "label"])])
     reviewer = await sign_in(client, account_db, "r@example.com")
     member = await add_membership(
         account_db,

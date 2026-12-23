@@ -1,69 +1,72 @@
 """Saving a task's settings (spec 03-03 §調整任務設定; design D4, D7).
 
-The skeleton follows system-design §寫入的流程與全有或全無.
+The skeleton follows system-design §寫入的流程與全有或全無. The basic info is saved here while the
+source files stay; ``dataset_update`` saves it together with other files (#1200).
 
 ``TaskSettingsUpdateService`` runs after ``require_permission(task.detail.edit,
 conditions=(TASK_DRAFT_ONLY,))`` has granted the request and the router has read the
-bounded body. Every save follows one skeleton: read the open task and its current
-configuration, compare the ``revision`` (``409 TASK_SETTINGS_CONFLICT``), check the
-content (``400 TASK_SETTINGS_INVALID``), build the new ``config_payload``, write nothing
-when nothing changed, and otherwise write the task in one conditional ``UPDATE`` and add a
-configuration version when the configuration changed, then read the settings back in the
-same transaction and commit last. When the conditional write matches
-no row, a second read tells why (``explain_refusal``). The service owns the transaction: it
-commits a write and rolls back on any failure, so a refused save writes nothing. Nothing is
-audited (system-design §稽核). Time comes from the injected clock, read once per save.
+bounded body. Every save reads the open task, compares the ``revision`` (``409
+TASK_SETTINGS_CONFLICT``), checks the content (``400 TASK_SETTINGS_INVALID``) and builds the
+new ``config_payload``. When anything changed it writes the task and its next configuration
+version (``TaskSettingsWriter``), reads the settings back in the same transaction and commits
+last; any failure rolls all of it back. Nothing is audited (system-design §稽核). Time comes
+from the injected clock, read once per save.
 """
 
-import uuid
-from typing import Annotated, Any, NoReturn
+from dataclasses import dataclass
+from typing import Annotated, Any
 
-from fastapi import Depends
+from anyio import CapacityLimiter
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db
 from app.core.errors import NotFoundError
-from app.modules.task.agreement_targets import ThresholdReset
+from app.modules.dataset.service import (
+    MAX_CONCURRENT_SCANS,
+    check_version,
+    public_columns,
+)
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS, TaskCreationOptions
 from app.modules.task.errors import (
-    TaskNotDraftError,
     TaskSettingsConflictError,
-    TaskSettingsInvalidError,
     TaskSettingsResetUnconfirmedError,
 )
-from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import (
     OUTPUT_TYPE_CATALOG,
     OutputTypeCatalog,
     get_output_type_catalog,
 )
-from app.modules.task.repository import (
-    TaskCurrentValues,
-    TaskSettingsRepository,
-    TaskSettingsRow,
-)
+from app.modules.task.repository import TaskSettingsRepository, TaskSettingsRow
 from app.modules.task.schemas import (
-    TaskAgreementThresholdResetData,
     TaskBasicInfoDraft,
     TaskBasicInfoImpactData,
     TaskBasicInfoUpdate,
     TaskLabelConfigUpdate,
-    TaskSettingResetData,
     TaskSettingsDetailData,
 )
+from app.modules.task.service.basic_info import SHIPPED_RULES, impact_data, invalid_settings
+from app.modules.task.service.dataset_import_plan import (
+    column_needs,
+    dataset_problems,
+    kept_scan,
+)
 from app.modules.task.service.memberships import TaskRoleReader
-from app.modules.task.service.problems import problem_details
-from app.modules.task.service.refusal import explain_refusal
 from app.modules.task.service.settings import TaskSettingsService, stored_settings_of
+from app.modules.task.service.settings_write import (
+    TaskSettingsWriter,
+    new_values,
+    stored_values,
+)
 from app.modules.task.service.task_create_payload import (
     build_config_payload,
-    content_digest,
     thread_field_map_of,
 )
 from app.modules.task.task_create_rules import CreateProblem, TaskCreateRules
-from app.modules.task.task_settings_resets import ResetPlan, SettingReset, plan_resets
+from app.modules.task.task_dataset_rules import used_columns
+from app.modules.task.task_settings_resets import ResetPlan, plan_resets
 from app.modules.task.task_settings_rules import (
     SettingsSelection,
     StoredSettings,
@@ -72,6 +75,7 @@ from app.modules.task.task_settings_rules import (
     check_label_config,
     compose_config,
     config_file_name_of,
+    input_columns_changed,
     order_outputs,
     updated_at_of,
 )
@@ -81,18 +85,6 @@ __all__ = [
     "build_task_settings_update_service",
     "get_task_settings_update_service",
 ]
-
-_DRAFT = frozenset({"draft"})
-"""The statuses the settings saves accept."""
-
-_SHIPPED_RULES = TaskCreateRules.from_configuration(
-    TASK_CREATION_OPTIONS, OUTPUT_SETTINGS_CATALOG, OUTPUT_TYPE_CATALOG
-)
-"""The rules over the shipped configuration, built once when the module is imported."""
-
-
-def _invalid(problems: list[CreateProblem]) -> TaskSettingsInvalidError:
-    return TaskSettingsInvalidError(errors=problem_details(problems))
 
 
 def _payload(
@@ -118,17 +110,13 @@ def _selection(draft: TaskBasicInfoDraft) -> SettingsSelection:
     return SettingsSelection(tuple(draft.categories), draft.input_type, tuple(draft.output_types))
 
 
-def _reset_data(
-    reset: SettingReset | ThresholdReset,
-) -> TaskSettingResetData | TaskAgreementThresholdResetData:
-    if isinstance(reset, SettingReset):
-        return TaskSettingResetData(setting=reset.setting, current=reset.current, after=reset.after)
-    return TaskAgreementThresholdResetData(
-        setting="agreementThreshold",
-        output_type=reset.output_type,
-        current=reset.current,
-        after=reset.after,
-    )
+@dataclass(frozen=True)
+class _Planned:
+    """A checked basic-info save: its configuration, resets and the columns in order."""
+
+    config: dict[str, Any]
+    resets: ResetPlan
+    columns: tuple[str, ...]
 
 
 class TaskSettingsUpdateService:
@@ -141,6 +129,7 @@ class TaskSettingsUpdateService:
         roles: Reads the caller's effective roles when a write matched no row.
         reader: Reads the settings back after a save; over the same ``catalog``.
         catalog: The registered metrics and default thresholds.
+        scans: The places of the scans of imported content, one limiter per process.
         tasks: Reads and writes the task; built over ``db`` when omitted.
         clock: The time of a save; read once per save.
     """
@@ -154,16 +143,18 @@ class TaskSettingsUpdateService:
         roles: TaskRoleReader,
         reader: TaskSettingsService,
         catalog: OutputTypeCatalog,
+        scans: CapacityLimiter,
         tasks: TaskSettingsRepository | None = None,
         clock: Clock = utc_now,
     ) -> None:
         self._db = db
         self._rules = rules
         self._options = options
-        self._roles = roles
         self._reader = reader
         self._catalog = catalog
+        self._scans = scans
         self._tasks = tasks or TaskSettingsRepository(db)
+        self._writer = TaskSettingsWriter(db, self._tasks, roles)
         self._clock = clock
 
     async def impact(
@@ -171,8 +162,9 @@ class TaskSettingsUpdateService:
     ) -> TaskBasicInfoImpactData:
         """Return what saving ``draft`` would reset, checking it as the save would.
 
-        It reads, compares the revision and checks the content like ``update_basic_info``
-        and computes the resets with the same ``plan_resets``, then rolls back: nothing
+        It reads, compares the revision and checks the content like ``update_basic_info``,
+        except that it does not look at the records (a missing value, a thread field), and
+        computes the resets with the same ``plan_resets``, then rolls back: nothing
         is written or committed.
 
         Args:
@@ -190,11 +182,11 @@ class TaskSettingsUpdateService:
             Exception: Whatever the database raises, unchanged.
         """
         try:
-            _, stored = await self._load(grant, draft.revision)
-            _, plan = self._planned(draft, stored, locale)
+            row, stored = await self._load(grant, draft.revision)
+            planned = await self._planned(draft, row, stored, locale)
         finally:
             await self._db.rollback()
-        return TaskBasicInfoImpactData(resets=[_reset_data(reset) for reset in plan.resets])
+        return impact_data(planned.resets)
 
     async def update_basic_info(
         self, grant: AccessGrant, update: TaskBasicInfoUpdate, locale: str
@@ -202,10 +194,12 @@ class TaskSettingsUpdateService:
         """Save the basic info section: name, choices, column roles, list title and thread.
 
         The whole configuration is composed for the new choice (``compose_config``) and
-        checked again. When the choice resets other values (``plan_resets``) the save
-        needs ``acknowledge_resets`` and writes the reset values with it. A name-only save
-        writes the task without a new configuration version; a save that changes nothing
-        writes nothing. No single task type is derived or stored.
+        checked again. A column that becomes an input or evidence needs a value in every
+        record, and a changed thread its fields; both take a walk through the public records,
+        for which the save waits for a place without a connection. When the choice resets
+        other values (``plan_resets``) the save needs ``acknowledge_resets`` and writes the
+        reset values with it. A name-only save writes the task without a new configuration
+        version; a save that changes nothing writes nothing.
 
         Args:
             grant: The ``task.detail.edit`` grant of the task-scoped request.
@@ -229,52 +223,92 @@ class TaskSettingsUpdateService:
         """
         try:
             row, stored = await self._load(grant, update.revision)
-            config, plan = self._planned(update, stored, locale)
+            planned = await self._planned(update, row, stored, locale)
+            await self._check_records(update, row, stored)
             payload = build_config_payload(
                 categories=update.categories,
                 input_type=update.input_type,
-                config=config,
+                config=planned.config,
                 field_roles=update.field_roles,
                 list_title=update.list_title,
                 thread_field_map=thread_field_map_of(update.thread_fields),
                 row_source=stored.row_source,
                 dataset_record_count=stored.dataset_record_count,
-                field_order=list(stored.field_roles),
+                field_order=planned.columns,
                 config_file_name=stored.config_file_name,
             )
-            if plan.resets and not update.acknowledge_resets:
+            if planned.resets.resets and not update.acknowledge_resets:
                 raise TaskSettingsResetUnconfirmedError
-            return await self._write(grant, row, update.name, payload, plan)
+            return await self._write(grant, row, update.name, payload, planned.resets)
         except BaseException:
             await self._db.rollback()
             raise
 
-    def _planned(
-        self, draft: TaskBasicInfoDraft, stored: StoredSettings, locale: str
-    ) -> tuple[dict[str, Any], ResetPlan]:
-        """Check a basic-info request and return its composed configuration and resets.
+    async def _planned(
+        self, draft: TaskBasicInfoDraft, row: TaskSettingsRow, stored: StoredSettings, locale: str
+    ) -> _Planned:
+        """Check all of a basic-info request that needs no record, and compose what it stores.
 
         Raises:
-            TaskSettingsInvalidError: The request or the composed configuration breaks a
-                rule.
+            TaskSettingsInvalidError: The task has no dataset, or the request or the composed
+                configuration breaks a rule.
         """
         selection = _selection(draft)
-        problems = check_basic_info(
-            draft.name,
-            selection,
-            draft.field_roles,
-            draft.list_title,
-            draft.thread_fields,
-            stored,
-            self._rules,
+        problems: list[CreateProblem] = []
+        columns: tuple[str, ...] | None = None
+        if row.dataset_version_id is None:
+            problems.append(CreateProblem(("dataset",), "dataset_required"))
+        else:
+            columns = await public_columns(self._db, row.dataset_version_id)
+        problems.extend(
+            check_basic_info(
+                draft.name,
+                selection,
+                draft.field_roles,
+                draft.list_title,
+                draft.thread_fields,
+                self._rules,
+                columns=columns,
+            )
         )
         if problems:
-            raise _invalid(problems)
-        config = compose_config(stored, selection, self._rules.config, locale)
+            raise invalid_settings(problems)
+        config = compose_config(
+            stored,
+            selection,
+            self._rules.config,
+            locale,
+            reset_item_names=input_columns_changed(stored.field_roles, draft.field_roles),
+        )
         problems = check_config(config, selection, self._rules)
         if problems:
-            raise _invalid(problems)
-        return config, plan_resets(stored, selection, self._options, self._catalog)
+            raise invalid_settings(problems)
+        resets = plan_resets(stored, selection, self._options, self._catalog)
+        return _Planned(config, resets, columns or ())
+
+    async def _check_records(
+        self, update: TaskBasicInfoUpdate, row: TaskSettingsRow, stored: StoredSettings
+    ) -> None:
+        """Look at the imported records for what only they can tell, when there is any need.
+
+        The transaction ends before the wait and again after the walk. A sealed version does not
+        change, and whether the task does in the meantime is for the conditional write to see.
+
+        Raises:
+            TaskSettingsInvalidError: A new input or evidence column has no value somewhere, or
+                a thread field occurs nowhere.
+        """
+        used = used_columns(update.field_roles, update.list_title, update.thread_fields)
+        needs = column_needs(used)
+        scan = kept_scan(stored, used, update.thread_fields, files_go=False, is_whole=True)
+        if row.dataset_version_id is None or not scan.reads_values(needs):
+            return
+        await self._db.rollback()
+        async with self._scans:
+            checked = await check_version(self._db, row.dataset_version_id, needs, scan)
+            await self._db.rollback()
+        if checked.problems:
+            raise invalid_settings(dataset_problems(checked.problems))
 
     async def update_label_config(
         self, grant: AccessGrant, update: TaskLabelConfigUpdate
@@ -310,7 +344,7 @@ class TaskSettingsUpdateService:
                 update.config, update.config_file_name, stored, self._rules
             )
             if problems:
-                raise _invalid(problems)
+                raise invalid_settings(problems)
             file_name = (
                 stored.config_file_name
                 if update.config_file_name is None
@@ -354,55 +388,15 @@ class TaskSettingsUpdateService:
         Returns:
             The settings as they stand after the save, with the new ``revision``.
         """
-        changed = payload != row.config_payload
-        now = self._clock()
-        values = TaskCurrentValues(
-            name=name,
-            config_version_id=uuid.uuid4() if changed else row.config_version_id,
-            sampling_value=plan.sampling_value,
-            reset_setting_keys=plan.reset_setting_keys,
-            agreement_overrides=plan.agreement_overrides,
-        )
-        stored = TaskCurrentValues(
-            name=row.name,
-            config_version_id=row.config_version_id,
-            sampling_value=row.sampling_value,
-            reset_setting_keys=row.reset_setting_keys,
-            agreement_overrides=row.agreement_overrides,
-        )
-        if values == stored:
+        values = new_values(row, name, payload, plan)
+        if values == stored_values(row):
             return await self._reader.detail(grant)
-        written = await self._tasks.update_current(
-            row.id,
-            expected_updated_at=row.updated_at,
-            leader_user_id=grant.principal.user_id,
-            values=values,
-            now=now,
-        )
-        if not written:
-            await self._refusal(grant, row.id)
-        if changed:
-            await self._tasks.add_config_version(
-                row.id,
-                version_id=values.config_version_id,
-                payload=payload,
-                digest=content_digest(payload),
-                now=now,
-            )
+        now = self._clock()
+        await self._writer.update_task(grant, row, values, now)
+        await self._writer.add_version(row, values, payload, now)
         data = await self._reader.detail(grant)
         await self._db.commit()
         return data
-
-    async def _refusal(self, grant: AccessGrant, task_id: uuid.UUID) -> NoReturn:
-        """Raise the error that explains why the conditional write changed no row."""
-        await explain_refusal(
-            self._db,
-            self._roles,
-            grant.principal,
-            task_id,
-            allowed=_DRAFT,
-            refusal=TaskNotDraftError,
-        )
 
 
 def build_task_settings_update_service(
@@ -411,6 +405,7 @@ def build_task_settings_update_service(
     tasks: TaskSettingsRepository | None = None,
     reader: TaskSettingsService | None = None,
     catalog: OutputTypeCatalog = OUTPUT_TYPE_CATALOG,
+    scans: CapacityLimiter | None = None,
 ) -> TaskSettingsUpdateService:
     """Return the service over ``db`` and the shipped configuration.
 
@@ -422,21 +417,26 @@ def build_task_settings_update_service(
             ``db`` when omitted.
         catalog: The registered metrics and default thresholds; the shipped ones when
             omitted.
+        scans: The places of the scans of imported content; a limiter of its own when omitted.
     """
     return TaskSettingsUpdateService(
         db,
-        rules=_SHIPPED_RULES,
+        rules=SHIPPED_RULES,
         options=TASK_CREATION_OPTIONS,
         roles=TaskRoleReader(),
         reader=reader or TaskSettingsService(db, catalog=catalog),
         catalog=catalog,
+        scans=scans or CapacityLimiter(MAX_CONCURRENT_SCANS),
         tasks=tasks,
     )
 
 
 def get_task_settings_update_service(
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
 ) -> TaskSettingsUpdateService:
-    """FastAPI dependency: a ``TaskSettingsUpdateService`` over the request's session."""
-    return build_task_settings_update_service(db, catalog=catalog)
+    """FastAPI dependency: the service over the request's session and the process's limiter."""
+    return build_task_settings_update_service(
+        db, catalog=catalog, scans=request.app.state.dataset_scan_limiter
+    )
