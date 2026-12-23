@@ -359,6 +359,7 @@ export const SITE_MAP_PAGES: SiteMapPage[] = [
       { title: "附上截圖", anchor: "附上截圖" },
       { title: "送出回報", anchor: "送出回報" },
       { title: "查看我的回報", anchor: "查看我的回報" },
+      { title: "畫面文字", anchor: "畫面文字" },
     ],
   },
   {

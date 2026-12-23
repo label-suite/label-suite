@@ -2091,7 +2091,7 @@
       "id": "07-05-S70",
       "status": "moved",
       "issue": 1334,
-      "note": "Added by a spec change (#1160); no test yet. #1334 builds the recording and the screenshots of issue reports."
+      "note": "Rewritten by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
     },
     {
       "id": "07-05-S71",
@@ -2176,6 +2176,84 @@
       "status": "moved",
       "issue": 1333,
       "note": "Rewritten by a spec change (#1300); no test yet. #1333 builds filling in, sending and listing issue reports."
+    },
+    {
+      "id": "07-05-S02",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S26",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S83",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S84",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S85",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S86",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S87",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Added by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
+    },
+    {
+      "id": "07-05-S88",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S89",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S90",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S91",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S92",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
+    },
+    {
+      "id": "07-05-S93",
+      "status": "moved",
+      "issue": 1334,
+      "note": "Added by a spec change (#1356); no test yet. #1334 builds the recording and the screenshots."
     },
     {
       "id": "06-03-S52",
@@ -4450,6 +4528,12 @@
       "status": "moved",
       "issue": 740,
       "note": "Rewritten by a spec change (#1299); no test yet. #740 stores the notices and builds the list in the sidebar."
+    },
+    {
+      "id": "07-01-S90",
+      "status": "moved",
+      "issue": 1333,
+      "note": "Rewritten by a spec change (#1356); no test yet. #1333 builds filling in and submitting a report and the list of own reports."
     },
     {
       "id": "07-04-S28",
