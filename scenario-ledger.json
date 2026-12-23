@@ -2727,7 +2727,7 @@
       "id": "04-02-S315",
       "status": "moved",
       "issue": 779,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies both messages and that the rest of the page keeps working; answering waits for #779."
+      "note": "Rewritten by a spec change (#1307); no test yet. #1280 verifies the message, its trace line and that the rest of the page keeps working; answering waits for #779."
     },
     {
       "id": "04-02-S316",
