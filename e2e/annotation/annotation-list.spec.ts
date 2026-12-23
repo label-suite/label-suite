@@ -29,7 +29,8 @@ import {
 } from "../shared/annotation-list-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { urlIs } from "../shared/workspace-tabs.ts";
-import { submitWork } from "../shared/trial-rounds.ts";
+import { runHelper } from "../shared/tasks.ts";
+import { finishRound, startOfficialRun, submitWork } from "../shared/trial-rounds.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
@@ -56,15 +57,27 @@ test("[04-01-S02] 儀表板非快速區進來是清單: an address that names th
   page,
 }) => {
   const { team, task } = await publishedTask(page);
+  // Work of the trial round, which the official run's numbers must not count.
+  submitWork(task.id, 2, { member: team.annotators[0]! });
+  finishRound(task.id);
+  await startOfficialRun(page, task.id);
   const person = await signedInPerson(browser, team.annotators[0]!);
+  const official = { taskId: task.id, runType: "official_run" } as const;
+  const own = await readItems(person.page, official, 20);
+  expect(own.total).toBeGreaterThan(0);
 
-  await openAnnotationList(person.page, listAddress({ taskId: task.id, runType: "dry_run" }));
+  await openAnnotationList(person.page, listAddress(official));
 
+  const card = infoCard(person.page);
+  await expect(card.getByRole("heading", { level: 2, name: task.name })).toBeVisible();
+  await expect(card.getByText("正式標記", { exact: true })).toBeVisible();
+  // The whole sentence of 04-01-S205, with the unknown speed the backend really answers.
   await expect(
-    infoCard(person.page).getByRole("heading", { level: 2, name: task.name }),
+    card.getByText(`完成率 0.0% · 今日完成 0 筆 · 平均速度 未知 · 共 ${String(own.total)} 筆資料`, {
+      exact: true,
+    }),
   ).toBeVisible();
-  await expect(infoCard(person.page).getByText("試標", { exact: true })).toBeVisible();
-  await expect(listTable(person.page)).toBeVisible();
+  await expect(listTable(person.page).getByRole("row")).toHaveCount(own.items.length + 1);
 });
 
 test("[04-01-S04] 清單上的快速繼續同行為: the link goes to the workspace on the item the backend names", async ({
@@ -130,8 +143,9 @@ test("[04-01-S11] 側欄沒帶任務時列出可挑的任務: both roles' tasks 
 }) => {
   const asAnnotator = await publishedTask(page);
   const asReviewer = await publishedTask(page);
-  const person = await signedInPerson(browser, asAnnotator.team.annotators[0]!);
-  void asReviewer;
+  const account = asAnnotator.team.annotators[0]!;
+  runHelper(["add-members", "--task", asReviewer.task.id, "--member", `${account.email}:reviewer`]);
+  const person = await signedInPerson(browser, account);
 
   await person.page.goto(`${LIST_PATH}${ENTRY_QUERY}`);
 
@@ -140,6 +154,10 @@ test("[04-01-S11] 側欄沒帶任務時列出可挑的任務: both roles' tasks 
   await expect(
     picker(person.page).getByRole("link", { name: `進入 ${asAnnotator.task.name}（標記員）` }),
   ).toBeVisible();
+  await expect(
+    picker(person.page).getByRole("link", { name: `進入 ${asReviewer.task.name}（審核員）` }),
+  ).toBeVisible();
+  await expect(picker(person.page).getByRole("link")).toHaveCount(2);
 });
 
 test("[04-01-S12] 挑一個任務進到它的清單: the task's card and list replace the picker, and the way back is one step", async ({
