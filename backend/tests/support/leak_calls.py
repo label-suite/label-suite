@@ -78,6 +78,7 @@ class Target:
             "invitationId": str(self.invitation),
             "membershipId": str(self.member),
             "userId": str(self.spare),
+            "actingRole": "annotator",
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -235,6 +236,9 @@ CALLS: Mapping[str, Build] = {
     "getTaskMemberOverview": nothing,
     "getTaskMemberSearch": _query(keyword="example", taskRole="annotator"),
     "getTaskMembershipImpact": nothing,
+    "listAnnotationTasks": _query(limit=100),
+    "getAnnotationTask": _query(runType="dry_run"),
+    "listAnnotationItems": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
