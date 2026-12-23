@@ -19,10 +19,12 @@ import {
   saveDataset,
 } from "../shared/task-dataset.ts";
 import { nextStep, openDetail } from "../shared/task-detail-page.ts";
+import { switchLanguage } from "../shared/prototype-look.ts";
 import { boxOf, expectNoSideScroll, member } from "../shared/task-list-page.ts";
 import {
   action,
   classification,
+  completeClassification,
   fillStepOne,
   fileInput,
   kindOf,
@@ -278,4 +280,47 @@ test("第二步: five steps in a row, the files side by side on a desktop and st
   }
   await expect(first).toHaveCSS("border-top-color", await token(page, "--color-primary"));
   await expect(action(page, "下一步")).toBeDisabled();
+});
+
+test("進度指示（英文）: beside the open sidebar the names wrap, whole and in one row, and no step scrolls sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("英文進度指示旅程"));
+  await openNew(page);
+  await fillStepOne(
+    page,
+    datasetFile(
+      "one.json",
+      Array.from({ length: 20 }, (_, index) => ({ text: `第 ${String(index)} 句` })),
+    ),
+  );
+  const list = page.locator("ol").filter({ has: page.locator("li[aria-current='step']") });
+  const items = list.locator("li:not([aria-hidden])");
+
+  for (let step = 0; step < 5; step += 1) {
+    if (step === 2) await completeClassification(page);
+    if (step > 0) await action(page, "下一步").click();
+    await expect(items.nth(step)).toHaveAttribute("aria-current", "step");
+    await switchLanguage(page, "en");
+    for (const width of [768, 800]) {
+      await page.setViewportSize({ width, height: 1024 });
+      await expect(async () => {
+        const [scroll, client] = await page.evaluate(() => [
+          document.documentElement.scrollWidth,
+          document.documentElement.clientWidth,
+        ]);
+        expect(scroll, `step ${String(step + 1)} at ${String(width)}`).toBe(client);
+      }).toPass({ timeout: 5_000 });
+      const whole = await items.evaluateAll((each) =>
+        each.every((item) => item.scrollWidth <= item.clientWidth),
+      );
+      expect(whole).toBe(true);
+      const tops = await items.evaluateAll((each) =>
+        each.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size).toBe(1);
+    }
+    await switchLanguage(page, "zh-TW");
+  }
 });
