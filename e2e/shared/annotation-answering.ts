@@ -165,7 +165,11 @@ export interface AnsweringTask {
   roles?: TaskPayload["fieldRoles"];
   /** The names of a pair's two texts; the task is a pair when they are given, even blank. */
   itemNames?: readonly [string, string];
-  /** The column each output type is declared to be prefilled from. */
+  /**
+   * The column each output type is declared to be prefilled from. It is sent
+   * without a use and becomes a background column with the declaration, because
+   * a record without a value in a background column is refused at creation.
+   */
   declared?: Readonly<Record<string, string>>;
   /** The columns imported as protected. */
   kept?: ProtectedColumns;
@@ -208,13 +212,16 @@ function configured(outputs: readonly OutputSetting[]): OutputSetting[] {
 
 /** The create payload of a task; its categories are not what these journeys look at. */
 function payloadOf(task: AnsweringTask): TaskPayload {
-  const { name, outputs, records, outputColumns = [], roles = {}, itemNames, kept = {} } = task;
+  const { name, outputs, records, outputColumns = [], itemNames, kept = {} } = task;
+  const declared = Object.fromEntries(
+    Object.values(task.declared ?? {}).map((column) => [column, "unused" as const]),
+  );
   const inputType = itemNames === undefined ? "single_item" : "item_pair";
   const present = new Set(records.flatMap((record) => Object.keys(record)));
   for (const column of [kept.answer, kept.split, kept.other]) {
     if (column !== undefined) present.delete(column);
   }
-  const known = { ...KNOWN_ROLES, ...roles };
+  const known = { ...KNOWN_ROLES, ...task.roles, ...declared };
   const fieldRoles = Object.fromEntries(
     [...present].map((column) => [
       column,
@@ -244,7 +251,7 @@ function payloadOf(task: AnsweringTask): TaskPayload {
   };
 }
 
-/** Declares the column an output type of a draft is prefilled from; no page does it yet. */
+/** Declares the background column an output type of a draft is prefilled from; no page does it yet. */
 export function declarePrefill(taskId: string, outputType: string, column: string): void {
   runHelper(["declare-prefill", "--task", taskId, "--output-type", outputType, "--column", column]);
 }

@@ -436,13 +436,21 @@ async def _turn_off_bypass(db: AsyncSession, args: argparse.Namespace) -> object
 
 
 async def _declare_prefill(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Store the column ``--output-type`` is prefilled from in a draft's current settings."""
+    """Store the column ``--output-type`` is prefilled from in a draft's current settings.
+
+    Its role is stored with it: the API refuses a background column in which a record has no
+    value, and such a column is what a journey about a missing value needs.
+    """
     task = await _task(db, args.task)
     version = await db.get(TaskConfigVersion, task.current_config_version_id)
     if version is None or task.status != "draft":
         raise SystemExit("only a draft's settings can still be written")
-    declared = {**version.config_payload.get("prefill_fields", {}), args.output_type: args.column}
-    version.config_payload = {**version.config_payload, "prefill_fields": declared}
+    payload = version.config_payload
+    declared = {**payload.get("prefill_fields", {}), args.output_type: args.column}
+    roles = {**payload["field_role_map"], args.column: args.role}
+    order = [name for name in payload["field_order"] if name != args.column] + [args.column]
+    changed = {"prefill_fields": declared, "field_role_map": roles, "field_order": order}
+    version.config_payload = {**payload, **changed}
     await db.commit()
     return {"id": args.task, "declared": declared}
 
@@ -812,6 +820,7 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     declare.add_argument("--task", required=True, help="the task's id")
     declare.add_argument("--output-type", required=True, help="the output type's key")
     declare.add_argument("--column", required=True, help="the column's name")
+    declare.add_argument("--role", choices=["input", "evidence"], default="evidence")
     declare.set_defaults(run=_declare_prefill)
 
 

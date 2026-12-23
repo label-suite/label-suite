@@ -141,7 +141,7 @@
 - [ ] 10.2 新增 `e2e/annotation/annotation-answering-controls.spec.ts`：`[04-02-S83]`、`[04-02-S84]`（1440 與 375）、`[04-02-S86]`（量到 100 毫秒內）。驗證：以自己的埠、`--repeat-each=3` 通過（等 10.1） [@frontend-developer]
 - [ ] 10.3 新增 `e2e/annotation/annotation-answering-spans.spec.ts`，都用真的拖曳：`[04-02-S95]`、`[04-02-S104]`、`[04-02-S290]`、`[04-02-S298]`、`[04-02-S307]`、`[04-02-S373]`；S95 的三種與 S104 的四種方式（含手指停住 0.8 秒、停住後再調整一端只有一筆，與提早點類型）都在主責的那一則裡，手指用 Chromium 的裝置模擬；CI 只有 Chromium，WebKit 在本機以 `devices['iPhone 14']` 跑同一組手指的步驟，結果寫進 PR。另加「折成好幾行的文字」：上、下、`Home`、`End` 依畫面上的行移動。驗證：同 10.2（等 10.2） [@frontend-developer]
 - [ ] 10.4 新增 `e2e/annotation/annotation-answering-relations.spec.ts`：`[04-02-S107]`（四種，含全程只用鍵盤；兩種語言）、整合區塊刪除實體。驗證：同 10.2（等 10.3） [@frontend-developer]
-- [ ] 10.5 新增 `e2e/annotation/annotation-answering-prefill.spec.ts`：`[04-02-S106]`（四種，兩種語言）、`[04-02-S146]`（四種，空清單的不算已作答）、`[04-02-S385]`（三種，不同的那一筆指派給別人）、「宣告欄位用途是背景參考就載入」的畫面、「受保護的資料不在預填裡」（畫面、網址與瀏覽器儲存都沒有記號）。驗證：同 10.2（等 10.4） [@frontend-developer]
+- [x] 10.5 新增 `e2e/annotation/annotation-answering-prefill.spec.ts`：`[04-02-S106]`（四種，兩種語言）、`[04-02-S146]`（四種，空清單的不算已作答）、`[04-02-S385]`（三種，不同的那一筆指派給別人）、「宣告欄位用途是背景參考就載入」的畫面、「受保護的資料不在預填裡」（畫面、網址與瀏覽器儲存都沒有記號）。驗證：同 10.2（等 10.4） [@frontend-developer]
 - [ ] 10.6 新增 `e2e/annotation/annotation-answering-layout.spec.ts`：`[04-02-S01]`（從 `e2e/annotation/annotation-workspace-open.spec.ts` 移過來，加上作答那一半）；「很長的名稱在手機」；375、768、1024、1440 整頁不左右滑，八種都按得到。驗證：同 10.2；`e2e/annotation/` 全部以自己的埠通過（等 10.5） [@frontend-developer]
 
 ## 11. 原型對照與第二次審查
