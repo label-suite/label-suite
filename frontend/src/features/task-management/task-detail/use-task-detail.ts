@@ -120,16 +120,20 @@ export function useTaskDetail({ taskId, checkKey }: TaskDetailOptions): TaskDeta
 
   const recheckAccess = useCallback(() => {
     if (taskId === null) return;
-    const [base] = getGetTaskQueryKey(pathIdOf(taskId));
-    void refetch();
+    const queryKey = getGetTaskQueryKey(pathIdOf(taskId));
+    const [base] = queryKey;
+    // Through the cache, not this hook's own read: a write may be refused after the page
+    // has gone, as when the sign-in ended, and then nobody is left to read for.
+    void queryClient.refetchQueries({ queryKey, exact: true, type: "active" });
     void queryClient.refetchQueries(
       {
+        type: "active",
         predicate: (query) =>
           isTaskQuery(query, base) && query.queryKey[0] !== base && query.state.status !== "error",
       },
       { cancelRefetch: false },
     );
-  }, [queryClient, taskId, refetch]);
+  }, [queryClient, taskId]);
 
   return {
     ...toModel(taskId, refusal, read.isError, read.data?.data),
