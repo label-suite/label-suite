@@ -279,6 +279,34 @@ test("[04-01-S208] 頁次無效或超過最後一頁時回到第一頁: 0 and 9 
   }
 });
 
+test("標記清單的瀏覽器標題: the page's name without the task's, in both languages and also where no task is shown", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const missing = listAddress({ taskId: "00000000-0000-4000-8000-000000000000" });
+  const addresses = [
+    listAddress({ taskId: task.id }),
+    `${LIST_PATH}${ENTRY_QUERY}`,
+    LIST_PATH,
+    missing,
+  ];
+
+  for (const address of addresses) {
+    await openAnnotationList(person.page, address);
+    await expect(person.page).toHaveTitle("Label Suite — 標記清單");
+  }
+  await person.page.getByTestId("lang-toggle").first().click();
+  for (const address of addresses) {
+    await person.page.goto(address);
+    await expect(
+      person.page.getByRole("heading", { level: 1, name: "Annotation List" }),
+    ).toBeVisible();
+    await expect(person.page).toHaveTitle("Label Suite — Annotation List");
+  }
+});
+
 test("準備資料: each option of submit-work is written once and read back by getAnnotationTask and the list", async ({
   browser,
   page,

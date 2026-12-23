@@ -6,6 +6,7 @@
  */
 import type { Page } from "@playwright/test";
 
+import { taskWithOutputs } from "../shared/agreement-thresholds.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import {
@@ -103,6 +104,37 @@ for (const [name, size] of [
     else expect(buttonBox.y).toBeGreaterThan(name2.y + name2.height);
   });
 }
+
+test("中等寬度的卡片: at 768 with three output types and a long name, the name and the summary use the whole card and the button stays inside it", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 8, {
+    ...taskWithOutputs("entity_recognition", "relation_identification", "free_text"),
+    name: "跨院區門診病歷摘要的實體與關係標註以及自由文字說明，第三階段擴充資料與補充說明",
+  });
+  const person = await signedInPerson(browser, team.annotators[0]!, TABLET);
+
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  const card = infoCard(person.page).locator("[data-slot=card]");
+  await expect(card.getByRole("list", { name: /^輸出類型：/ }).getByRole("listitem")).toHaveCount(
+    3,
+  );
+  const box = await card.boundingBox();
+  const title = await card.getByRole("heading", { level: 2 }).boundingBox();
+  const summary = await card.getByText(/^完成率 /).boundingBox();
+  const button = await card.getByRole("link", { name: "快速繼續" }).boundingBox();
+  if (box === null || title === null || summary === null || button === null)
+    throw new Error("the card is not drawn whole");
+  // The card's own padding and border are all that is left beside them.
+  expect(title.width).toBeGreaterThan(box.width - 40);
+  expect(summary.width).toBeGreaterThan(box.width - 40);
+  expect(summary.height).toBeLessThan(70);
+  expect(button.x).toBeGreaterThanOrEqual(box.x);
+  expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(await scrollsSideways(person.page)).toBe(false);
+});
 
 for (const [name, size] of [
   ["1440", DESKTOP],
