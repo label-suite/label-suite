@@ -23,7 +23,7 @@
 - [x] 1.2 `backend/app/modules/account/service/retention.py` 的 `token_grace_after_natural_end` 取同一個常數。先改 `backend/tests/unit/account/test_retention_policy.py` 與 `backend/tests/integration/account/test_account_retention_temporary.py`：account-retention「自然到期滿三十天後才清除延續憑證」，含 29 天那一段延續回 `ACCOUNT_SESSION_EXPIRED`。驗證：以上檔案兩輪都通過 [@backend-developer]
 - [x] 1.3 `backend/app/modules/account/service/session.py` 的 `refresh` 與 `_enter_for_refresh`：因逾時而失效的登入狀態仍丟 `SessionExpiredError`（D7）。先在 `backend/tests/integration/account/test_session_refresh.py` 寫 login-session「兩個分頁同時發現逾時，兩邊都說已過期」，用兩個 `Browser` 帶同一組 cookie。登出、重用與停用帳號的現有測試不改也通過。驗證：該檔案與 `backend/tests/unit/account/test_session_service.py` 兩輪都通過 [@backend-developer]
 - [x] 1.4 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`、`docs/diagrams/architecture/data-table-dictionary.mdx`、`docs/diagrams/architecture/error-codes.mdx`、`docs/development/architecture.mdx`，拿掉這次的「規劃，待實作後校正」。驗證：`pnpm check:specs && pnpm check:er` 通過，四份都搜不到 `session-expired` 旁的「規劃」 [@backend-developer]
-- [ ] 1.5 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：`pnpm api:sync` 之後 `git diff` 沒有差異。驗證：後端檢查與 `cd backend && uv run pytest tests/unit tests/integration/account` 通過 [@backend-developer]
+- [x] 1.5 重新產生 openapi.json 與前端型別並確認與 api-contract 一致：`pnpm api:sync` 之後 `git diff` 沒有差異。驗證：後端檢查與 `cd backend && uv run pytest tests/unit tests/integration/account` 通過 [@backend-developer]
 
 ## 2. 前端：記住原因，還不改請求的行為
 
