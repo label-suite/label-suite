@@ -125,21 +125,21 @@
 
 沒有寫規格編號的是 04-02；＊是只驗一部分的 3 條。
 
-| 在哪裡驗         | task | 檔案                                                                         | 編號                                                                           | 條數 |
-| :--------------- | :--- | :--------------------------------------------------------------------------- | :----------------------------------------------------------------------------- | ---: |
-| 後端 integration | 4.2  | `IT/test_annotation_writes.py`                                               | S110、S118、S291、S317、S326＊、S396＊、S404                                   |    7 |
-| 後端 integration | 4.4  | `IT/test_annotation_writes_final.py`                                         | S414                                                                           |    1 |
-| 後端 integration | 5.2  | `IT/test_annotation_writes_isolation.py`                                     | 05-03-S22                                                                      |    1 |
-| 前端 unit        | 6.2  | `AC/entity-relation-control.test.tsx`                                        | S116、S117、S143、S144、S325、S328                                             |    6 |
-| 前端 unit        | 6.4  | `AW/answering/output-block.test.tsx`、`AW/submission/bypass-reason.test.tsx` | S138、S139、S140、S327、S406                                                   |    5 |
-| 前端 unit        | 6.5  | `AW/submission/use-lead-time.test.tsx`                                       | S405                                                                           |    1 |
-| 前端頁面         | 8.2  | `frontend/src/app/annotation-workspace-page.submission.test.tsx`             | S29、S33、S161、S162、S166、S167、S168＊                                       |    7 |
-| 前端頁面         | 8.3  | `frontend/src/app/annotation-workspace-page.blocked.test.tsx`                | S05、S75、S89、S92、S102、S103、S141、S142、S146、S160、S173、S293、S297、S321 |   14 |
-| 前端頁面         | 8.4  | `frontend/src/app/annotation-workspace-page.results.test.tsx`                | S10、S401、S407、S408、S415                                                    |    5 |
-| 前端頁面         | 8.5  | `frontend/src/app/annotation-workspace-page.unsaved.test.tsx`                | S397、S398、S403、S410                                                         |    4 |
-| E2E              | 9.2  | `e2e/annotation/annotation-submission.spec.ts`                               | S163、S164、S165、S169、S170、S171、S172、S288、S324                           |    9 |
-| E2E              | 9.3  | `e2e/annotation/annotation-unsaved-work.spec.ts`                             | S399、S400                                                                     |    2 |
-| E2E              | 9.4  | `e2e/annotation/annotation-final-answer.spec.ts`                             | S412、S413                                                                     |    2 |
+| 在哪裡驗         | task | 檔案                                                                                                          | 編號                                                                           | 條數 |
+| :--------------- | :--- | :------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------- | ---: |
+| 後端 integration | 4.2  | `IT/test_annotation_writes.py`                                                                                | S110、S118、S291、S317、S326＊、S396＊、S404                                   |    7 |
+| 後端 integration | 4.4  | `IT/test_annotation_writes_final.py`                                                                          | S414                                                                           |    1 |
+| 後端 integration | 5.2  | `IT/test_annotation_writes_isolation.py`                                                                      | 05-03-S22                                                                      |    1 |
+| 前端 unit        | 6.2  | `AC/entity-relation-control.test.tsx`                                                                         | S116、S117、S143、S144、S325、S328                                             |    6 |
+| 前端 unit        | 6.4  | `AW/answering/annotation-card.test.tsx`、`AW/submission/bypass-reason.test.tsx`                               | S138、S139、S140、S327、S406                                                   |    5 |
+| 前端 unit        | 6.5  | `AW/submission/use-lead-time.test.tsx`                                                                        | S405                                                                           |    1 |
+| 前端頁面         | 8.2  | `frontend/src/app/annotation-workspace-page.submission.test.tsx`、`AW/submission/action-row.test.tsx`（S168） | S10、S29、S33、S161、S162、S166、S167、S168＊                                  |    8 |
+| 前端頁面         | 8.3  | `frontend/src/app/annotation-workspace-page.blocked.test.tsx`                                                 | S05、S75、S89、S92、S102、S103、S141、S142、S146、S160、S173、S293、S297、S321 |   14 |
+| 前端頁面         | 8.4  | `frontend/src/app/annotation-workspace-page.results.test.tsx`                                                 | S401、S407、S408、S415                                                         |    4 |
+| 前端頁面         | 8.5  | `frontend/src/app/annotation-workspace-page.unsaved.test.tsx`                                                 | S397、S398、S403、S410                                                         |    4 |
+| E2E              | 9.2  | `e2e/annotation/annotation-submission.spec.ts`                                                                | S163、S164、S165、S169、S170、S171、S172、S288、S324                           |    9 |
+| E2E              | 9.3  | `e2e/annotation/annotation-unsaved-work.spec.ts`                                                              | S399、S400                                                                     |    2 |
+| E2E              | 9.4  | `e2e/annotation/annotation-final-answer.spec.ts`                                                              | S412、S413                                                                     |    2 |
 
 S396、S404 的平台那一半由 4.2 主責並帶編號；畫面那一半只寫 Scenario 名稱：S396 (1)、(2)、(4) 在 8.2「已送出的那一行」，(3)、(5) 與 S404 兩種在 8.4。
 

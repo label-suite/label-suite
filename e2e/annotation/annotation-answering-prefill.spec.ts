@@ -144,7 +144,7 @@ test.describe("[04-02-S106] 純模式不給編實體", () => {
   }
 });
 
-test.describe("[04-02-S146] 有預填就以實際值初始化", () => {
+test.describe("有預填就以實際值初始化", () => {
   test("a label is chosen, and can be changed", async ({ browser, page: leaderPage }) => {
     const { page } = await openItem(
       browser,

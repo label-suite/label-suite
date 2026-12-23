@@ -178,10 +178,7 @@ test("整條路: she answers, saves, closes the browser, comes back, changes it,
   });
 });
 
-test("[04-02-S163] [04-02-S164] 存了草稿顯示時間，重新整理後時間還在", async ({
-  browser,
-  page,
-}) => {
+test("[04-02-S163] 存了草稿顯示時間", async ({ browser, page }) => {
   const own = await fiveItems(browser, page);
   await openToAnswer(own.page, workspaceAddress({ taskId: own.task.id }, idAt(own.items, 2)));
   await expect(saveState(own.page)).toHaveText(NEVER);
@@ -200,6 +197,15 @@ test("[04-02-S163] [04-02-S164] 存了草稿顯示時間，重新整理後時間
   }, savedAt ?? "");
   const words = `上次儲存於 ${month}/${day} ${time}`;
   await expect(saveState(own.page)).toHaveText(words);
+});
+
+test("[04-02-S164] 重新整理後時間還在", async ({ browser, page }) => {
+  const own = await fiveItems(browser, page);
+  await openToAnswer(own.page, workspaceAddress({ taskId: own.task.id }, idAt(own.items, 2)));
+  await choose(own.page, LABELS.second);
+  await saveButton(own.page).click();
+  await expect(saveState(own.page)).toHaveText(SAVED_AT);
+  const words = await saveState(own.page).innerText();
 
   await own.page.reload();
 
