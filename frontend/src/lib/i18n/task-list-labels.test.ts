@@ -63,17 +63,9 @@ describe("taskList status and stage words (spec 03-01 Q31)", () => {
     });
   });
 
-  it("names the two stages and No List Yet word for word in both languages", () => {
-    expect(zhTWTaskList.stages).toEqual({
-      dry_run: "試標",
-      official_run: "正式標記",
-      none: "未建立清單",
-    });
-    expect(enTaskList.stages).toEqual({
-      dry_run: "Dry Run",
-      official_run: "Official Run",
-      none: "No List Yet",
-    });
+  it("names No List Yet word for word in both languages; the two stages live in common", () => {
+    expect(zhTWTaskList.stages).toEqual({ none: "未建立清單" });
+    expect(enTaskList.stages).toEqual({ none: "No List Yet" });
   });
 });
 

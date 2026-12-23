@@ -15,12 +15,13 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import { buildRequestUrl } from "@/api/mutator";
 
-import { extensionOf, guidelineTextTooLong } from "../../../task-new/guidelines/attachment-rules";
+import { guidelineTextTooLong } from "../../../task-new/guidelines/attachment-rules";
 import type {
   GuidelineFile,
-  GuidelineFileKind,
   GuidelineGroupKey,
 } from "../../../task-new/guidelines/task-new-guidelines-store";
+
+export { attachmentKind } from "../../../task-new/guidelines/attachment-rules";
 
 /** The two groups, in screen order. */
 export const GUIDELINE_GROUPS: readonly GuidelineGroupKey[] = ["annotator", "reviewer"];
@@ -70,13 +71,6 @@ export function keptAttachments(
     const found = stored.get(index);
     return found === undefined ? [] : [found];
   });
-}
-
-/** The kind tag of a file named `name`, as task creation shows it. */
-export function attachmentKind(name: string): GuidelineFileKind {
-  const extension = extensionOf(name);
-  if (extension === "pdf") return "pdf";
-  return extension === "md" || extension === "markdown" ? "markdown" : "image";
 }
 
 /** How many attachments a group holds now, kept and added. */

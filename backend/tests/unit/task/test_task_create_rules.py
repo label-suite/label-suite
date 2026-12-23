@@ -15,12 +15,18 @@ import pytest
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
-from app.modules.task.schemas import TaskCreateAttachment, TaskCreateFields, TaskThreadFields
+from app.modules.task.schemas import (
+    FieldRole,
+    TaskCreateAttachment,
+    TaskCreateFields,
+    TaskThreadFields,
+)
 from app.modules.task.task_create_rules import (
     CreateProblem,
     TaskCreateRules,
     check_columns,
     check_first_step,
+    check_list_title,
     check_task_create,
     check_task_name,
 )
@@ -141,6 +147,11 @@ def test_the_list_title_must_be_a_column_that_is_not_an_output() -> None:
     assert _check(listTitle="text") == []
     assert _check(listTitle="missing") == [(("payload", "listTitle"), "not_a_column")]
     assert _check(listTitle="label") == [(("payload", "listTitle"), "role_not_allowed")]
+    unused = {"text": "input", "id": "unused", "note": "unused"}
+    assert _check(fieldRoles=unused, listTitle="id") == []
+    assert _check(fieldRoles=unused, listTitle="note") == [
+        (("payload", "listTitle"), "list_title_column")
+    ]
 
 
 def test_only_the_thread_column_itself_must_be_a_column() -> None:
@@ -159,25 +170,17 @@ def test_only_the_thread_column_itself_must_be_a_column() -> None:
     ]
 
 
-def test_too_few_records() -> None:
-    assert _check(datasetRecordCount=1, samplingValue=1) == [
-        (("payload", "datasetRecordCount"), "too_few_records"),
-        (("payload", "samplingValue"), "out_of_range"),
-    ]
-    assert _check(datasetRecordCount=2, samplingValue=1) == []
+@pytest.mark.parametrize("count", [-1, 0, 1, 12])
+def test_the_declared_record_count_is_not_looked_at(count: int) -> None:
+    assert _check(datasetRecordCount=count, samplingValue=12) == []
 
 
-@pytest.mark.parametrize("value", [100, 0, -3, 101])
-def test_a_sample_outside_one_to_records_minus_one_is_out_of_range(value: int) -> None:
+@pytest.mark.parametrize("value", [0, -3])
+def test_a_sample_below_one_is_out_of_range(value: int) -> None:
     """[03-02-S185] (platform half) Scenario: 平台端擋下不在範圍內的抽樣筆數."""
     assert _check(datasetRecordCount=100, samplingValue=value) == [
         (("payload", "samplingValue"), "out_of_range")
     ]
-
-
-@pytest.mark.parametrize("value", [1, 99])
-def test_a_sample_from_one_to_records_minus_one_passes(value: int) -> None:
-    assert _check(datasetRecordCount=100, samplingValue=value) == []
 
 
 def test_guideline_texts_are_bounded_in_code_points() -> None:
@@ -224,7 +227,7 @@ def test_problems_follow_the_contract_order_and_echo_no_value() -> None:
 
     problems = check_task_create(
         TaskCreateFields.model_validate(
-            payload(name=name, datasetRecordCount=5000, samplingValue=73519)
+            payload(name=name, datasetRecordCount=5000, samplingValue=-73519)
         ),
         files,
         RULES,
@@ -330,7 +333,7 @@ def _thread(**values: str | None) -> TaskThreadFields:
     return TaskThreadFields.model_validate(base)
 
 
-def test_the_column_check_without_stored_columns_keeps_the_create_rules() -> None:
+def test_the_column_check_of_a_new_task() -> None:
     roles = {"text": "input", "label": "output", "extra": "unused"}
 
     problems = check_columns(roles, "single_item", "label", None, RULES, ("payload",))
@@ -341,36 +344,74 @@ def test_the_column_check_without_stored_columns_keeps_the_create_rules() -> Non
     ]
 
 
-def test_not_a_column_appears_only_when_stored_columns_are_given() -> None:
-    roles = {"text": "input", "label": "output", "new": "evidence"}
+def test_not_a_column_appears_only_when_the_columns_are_known() -> None:
+    roles = {"gone": "unused", "text": "input", "label": "output", "new": "evidence"}
 
     assert check_columns(roles, "single_item", None, None, RULES, ()) == []
     problems = check_columns(
-        roles, "single_item", None, None, RULES, (), stored_columns={"text", "label"}
+        roles, "single_item", None, None, RULES, (), is_new=False, columns={"text", "label"}
     )
 
-    assert problems == [CreateProblem(("fieldRoles",), "not_a_column")]
+    assert problems == [CreateProblem(("fieldRoles", 3), "not_a_column")]
     assert "new" not in repr(problems)
 
 
-@pytest.mark.parametrize("role", ["output", "unused"])
-def test_with_stored_columns_the_list_title_column_stays_a_used_non_output(role: str) -> None:
-    roles = {"text": "input", "title": role}
+@pytest.mark.parametrize(
+    ("title", "role", "code"),
+    [
+        ("title", "input", None),
+        ("title", "evidence", None),
+        ("title", "output", "role_not_allowed"),
+        ("title", "unused", "list_title_column"),
+        ("id", "unused", None),
+        ("id", "output", "role_not_allowed"),
+        ("ID", "unused", "list_title_column"),
+    ],
+)
+@pytest.mark.parametrize("columns", [None, {"title", "id", "ID"}], ids=["unknown", "known"])
+def test_the_list_title_has_a_role_or_is_called_id(
+    title: str, role: FieldRole, code: str | None, columns: set[str] | None
+) -> None:
+    problems = check_list_title({"text": "input", title: role}, title, ("payload",), columns)
 
-    problems = check_columns(
-        roles, "single_item", "title", None, RULES, (), stored_columns={"text", "title"}
+    assert [(p.path, p.code) for p in problems] == (
+        [] if code is None else [(("payload", "listTitle"), code)]
     )
 
-    assert problems == [CreateProblem(("fieldRoles",), "list_title_column")]
-    assert "title" not in repr([p.path for p in problems])
+
+def test_a_list_title_outside_the_known_columns_is_not_a_column() -> None:
+    for title in ("id", "missing"):
+        [problem] = check_list_title({"text": "input"}, title, (), {"text"})
+        assert (problem.path, problem.code) == (("listTitle",), "not_a_column")
+    assert check_list_title({"text": "input"}, "id", (), None) == []
+    [problem] = check_list_title({"text": "input"}, "note", (), None)
+    assert problem.code == "list_title_column"
 
 
-def test_with_stored_columns_the_input_count_and_the_thread_column_are_checked() -> None:
-    stored = {"a", "b", "turns"}
+@pytest.mark.parametrize("role", ["input", "output", "unused"])
+def test_a_column_that_is_not_there_is_that_before_anything_else(role: FieldRole) -> None:
+    """A protected column must not differ from none in any place it is named (Hard Rule 6)."""
+    roles: dict[str, FieldRole] = {"text": "input", "gone": role}
+    thread = _thread(column="gone")
+
+    problems = check_columns(
+        roles, "single_item", "gone", thread, RULES, (), is_new=False, columns={"text"}
+    )
+
+    found = [(p.path, p.code) for p in problems if p.code != "input_count_mismatch"]
+    places = [("listTitle",), ("threadFields", "column")]
+    used = [] if role == "unused" else [("fieldRoles", 1)]
+    assert found == [(path, "not_a_column") for path in [*used, *places]]
+
+
+@pytest.mark.parametrize("columns", [None, {"a", "b", "turns"}], ids=["unknown", "known"])
+def test_for_a_stored_task_the_input_count_and_the_thread_column_are_checked(
+    columns: set[str] | None,
+) -> None:
     roles = {"a": "input", "b": "input", "turns": "unused"}
 
     problems = check_columns(
-        roles, "single_item", None, _thread(), RULES, (), stored_columns=stored
+        roles, "single_item", None, _thread(), RULES, (), is_new=False, columns=columns
     )
 
     assert problems == [

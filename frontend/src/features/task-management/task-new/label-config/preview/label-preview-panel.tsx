@@ -1,6 +1,7 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { EvidenceBlock } from "@/components/sample-content/evidence-block";
 import { Separator } from "@/components/ui/separator";
 
 import type { PreviewPrefill } from "../draft-preview";
@@ -8,10 +9,10 @@ import { orderPreviews } from "../preview-order";
 import { evidenceBlocks, type PreviewRecord } from "../preview-text";
 import type { ChosenOutputType } from "../step-two-state";
 import { EntityRelationPreview } from "./entity-relation-preview";
-import { EvidenceBlock } from "./evidence-block";
 import { GenericInputBlock } from "./generic-input-block";
 import { OutputPreview } from "./output-preview";
 import { NO_PREFILL, type OutputPreviewProps, type TypePrefill } from "./output-preview-props";
+import { PreviewContentView } from "./preview-content";
 
 /** One type's share of the prefill. */
 function typePrefill(prefill: PreviewPrefill | undefined, key: string): TypePrefill {
@@ -20,7 +21,8 @@ function typePrefill(prefill: PreviewPrefill | undefined, key: string): TypePref
     value: prefill.firstValues.get(key) ?? null,
     rejected: prefill.rejected.get(key) ?? [],
     problems: prefill.problems.get(key) ?? [],
-    column: prefill.sources.get(key) ?? null,
+    // Only a prefilled type has a column: another one's value was never going to be shown.
+    column: prefill.firstValues.has(key) ? (prefill.sources.get(key) ?? null) : null,
   };
 }
 
@@ -61,7 +63,7 @@ export interface LabelPreviewPanelProps {
    * One line under the title, such as why the preview shows sample text
    * (task-settings-edit ui-design W5); New Task passes none.
    */
-  note?: string;
+  note?: ReactNode;
   /** Words the relation preview's entity-source notice; absent, New Task's. */
   entityNotice?: (name: string, source: string) => string;
 }
@@ -69,7 +71,7 @@ export interface LabelPreviewPanelProps {
 /** Props of {@link PreviewHeading}. */
 interface PreviewHeadingProps {
   /** One line under the title, or none. */
-  note: string | undefined;
+  note: ReactNode;
 }
 
 /** 「標記預覽」 and the caller's line under it. */
@@ -84,7 +86,7 @@ function PreviewHeading({ note }: PreviewHeadingProps) {
         {t("labelConfig.previewTitle")}
       </h3>
       {note === undefined ? null : (
-        <p className="text-(length:--text-meta) text-muted-foreground">{note}</p>
+        <div className="text-(length:--text-meta) text-muted-foreground">{note}</div>
       )}
     </>
   );
@@ -112,6 +114,7 @@ export function LabelPreviewPanel({
   note,
   entityNotice,
 }: LabelPreviewPanelProps) {
+  const { t } = useTranslation("taskNew");
   const evidence = chosen.some((type) => type.declaration.rendersEvidence)
     ? evidenceBlocks(record)
     : [];
@@ -126,7 +129,17 @@ export function LabelPreviewPanel({
     <section aria-labelledby="label-preview-title" className="flex min-w-0 flex-col gap-1.5">
       <PreviewHeading note={note} />
       <div className="flex min-h-55 flex-col gap-2.5 rounded-(--radius-md) border border-border bg-surface-subtle px-(--space-md) py-3">
-        {evidence.length > 0 ? <EvidenceBlock blocks={evidence} /> : null}
+        {evidence.length > 0 ? (
+          <EvidenceBlock
+            title={t("labelConfig.preview.evidence")}
+            headingLevel={4}
+            testId="generation-evidence-preview"
+            blocks={evidence.map(({ column, content }) => ({
+              name: column ?? "",
+              content: <PreviewContentView content={content} sample="" />,
+            }))}
+          />
+        ) : null}
         {generic ? (
           <>
             <GenericInputBlock

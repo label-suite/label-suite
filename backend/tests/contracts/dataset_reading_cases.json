@@ -4,6 +4,8 @@
     "backend/tests/unit/dataset/test_reading_cases.py and frontend/src/features/task-management/task-new/dataset/reading-cases.test.ts run every case.",
     "text is the file as UTF-8, base64 its raw bytes. rows are positions in the record list, from 1. The order of columns is not compared.",
     "browser is only given when the browser differs from expected: reads means only the platform refuses the file; refused means the browser refuses it, which for an expected error is the same answer.",
+    "profile is given for every file the platform reads: types are the kinds of value of each column in all records, in the order string, number, boolean, array, object; shapes are the first 20 records as the detection of a conversation sees them, each column that is there and not null with null or, for a list of objects, its sub-fields and which of isText, isTurnId, isScalar and isFilled hold. Where only the browser keeps the file out (an empty list), it has nothing to compare.",
+    "profile.emptyLists is how many records have an empty list in a column, each of them also counted in missing; a column that is not named has none.",
     "All content is made up."
   ],
   "cases": [
@@ -21,6 +23,16 @@
           "label": 0,
           "meta": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"], "label": ["string"], "meta": ["object"] },
+        "shapes": [
+          { "id": null, "text": null, "label": null, "meta": null },
+          { "id": null, "text": null, "label": null, "meta": null },
+          { "id": null, "text": null, "label": null, "meta": null },
+          { "id": null, "text": null, "label": null, "meta": null },
+          { "id": null, "text": null, "label": null, "meta": null }
+        ]
       }
     },
     {
@@ -36,6 +48,14 @@
           "text": 0,
           "label": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"], "label": ["string"] },
+        "shapes": [
+          { "id": null, "text": null, "label": null },
+          { "id": null, "text": null, "label": null },
+          { "id": null, "text": null, "label": null }
+        ]
       }
     },
     {
@@ -51,6 +71,14 @@
           "id": 0,
           "text": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"] },
+        "shapes": [
+          { "id": null, "text": null },
+          { "id": null, "text": null },
+          { "id": null, "text": null }
+        ]
       }
     },
     {
@@ -65,6 +93,13 @@
           "id": 0,
           "text": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"] },
+        "shapes": [
+          { "id": null, "text": null },
+          { "id": null, "text": null }
+        ]
       }
     },
     {
@@ -79,6 +114,13 @@
           "id": 0,
           "text": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"] },
+        "shapes": [
+          { "id": null, "text": null },
+          { "id": null, "text": null }
+        ]
       }
     },
     {
@@ -117,6 +159,10 @@
           "id": 0,
           "text": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"] },
+        "shapes": [{ "id": null, "text": null }]
       }
     },
     {
@@ -131,6 +177,13 @@
           "id": 0,
           "text": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"] },
+        "shapes": [
+          { "id": null, "text": null },
+          { "id": null, "text": null }
+        ]
       }
     },
     {
@@ -145,6 +198,14 @@
           "id": 0,
           "body": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "body": ["string"] },
+        "shapes": [
+          { "id": null, "body": null },
+          { "id": null, "body": null },
+          { "id": null, "body": null }
+        ]
       }
     },
     {
@@ -160,6 +221,20 @@
           "text": 0,
           "note": 6
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"], "note": ["number", "boolean"] },
+        "emptyLists": { "note": 1 },
+        "shapes": [
+          { "id": null, "text": null },
+          { "id": null, "text": null },
+          { "id": null, "text": null, "note": null },
+          { "id": null, "text": null, "note": null },
+          { "id": null, "text": null, "note": null },
+          { "id": null, "text": null, "note": null },
+          { "id": null, "text": null, "note": null },
+          { "id": null, "text": null, "note": null }
+        ]
       }
     },
     {
@@ -174,6 +249,13 @@
           "id": 0,
           "value": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "value": ["string", "number"] },
+        "shapes": [
+          { "id": null, "value": null },
+          { "id": null, "value": null }
+        ]
       }
     },
     {
@@ -192,6 +274,40 @@
           "gold_entities": 0,
           "context": 0
         }
+      },
+      "profile": {
+        "types": {
+          "text": ["string"],
+          "content": ["string"],
+          "gold_label": ["string"],
+          "answer": ["string"],
+          "gold_entities": ["array"],
+          "context": ["string"]
+        },
+        "shapes": [
+          {
+            "text": null,
+            "content": null,
+            "gold_label": null,
+            "answer": null,
+            "gold_entities": {
+              "start": ["isTurnId", "isScalar", "isFilled"],
+              "end": ["isTurnId", "isScalar", "isFilled"]
+            },
+            "context": null
+          },
+          {
+            "text": null,
+            "content": null,
+            "gold_label": null,
+            "answer": null,
+            "gold_entities": {
+              "start": ["isTurnId", "isScalar", "isFilled"],
+              "end": ["isTurnId", "isScalar", "isFilled"]
+            },
+            "context": null
+          }
+        ]
       }
     },
     {
@@ -206,6 +322,38 @@
           "id": 0,
           "turns": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "turns": ["array"] },
+        "shapes": [
+          {
+            "id": null,
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "speaker": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "turn_id": ["isTurnId", "isScalar", "isFilled"],
+              "reply_to": ["isScalar", "isFilled"]
+            }
+          },
+          {
+            "id": null,
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "speaker": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "turn_id": ["isTurnId", "isScalar", "isFilled"],
+              "reply_to": ["isScalar", "isFilled"]
+            }
+          },
+          {
+            "id": null,
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "speaker": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "turn_id": ["isTurnId", "isScalar", "isFilled"],
+              "reply_to": ["isScalar", "isFilled"]
+            }
+          }
+        ]
       }
     },
     {
@@ -220,6 +368,32 @@
           "id": 0,
           "turns": 0
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "turns": ["array"] },
+        "shapes": [
+          {
+            "id": null,
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "tags": ["isFilled"]
+            }
+          },
+          {
+            "id": null,
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "tags": ["isFilled"]
+            }
+          },
+          {
+            "id": null,
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "tags": ["isFilled"]
+            }
+          }
+        ]
       }
     },
     {
@@ -234,6 +408,13 @@
           "id": 0,
           "text": 1
         }
+      },
+      "profile": {
+        "types": { "id": ["number"], "text": ["string"] },
+        "shapes": [
+          { "id": null, "text": null },
+          { "id": null, "text": null }
+        ]
       }
     },
     {
@@ -248,6 +429,10 @@
         "missing": {
           "v": 1
         }
+      },
+      "profile": {
+        "types": { "v": ["string"] },
+        "shapes": [{ "v": null }, { "v": null }, { "v": null }, { "v": null }, { "v": null }]
       }
     },
     {
@@ -262,6 +447,11 @@
           "a": 1,
           "b": 1
         }
+      },
+      "profile": {
+        "types": { "a": ["number"], "b": ["array"] },
+        "emptyLists": { "b": 1 },
+        "shapes": [{ "a": null, "b": null }, { "b": null }]
       }
     },
     {
@@ -275,6 +465,10 @@
         "missing": {
           "a": 0
         }
+      },
+      "profile": {
+        "types": { "a": ["number"] },
+        "shapes": [{ "a": null }, { "a": null }, { "a": null }]
       }
     },
     {
@@ -289,7 +483,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{ "a": null }, { "a": null }] }
     },
     {
       "name": "oneLineThenOtherSpaces",
@@ -303,7 +498,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{ "a": null }] }
     },
     {
       "name": "otherSpacesThenLines",
@@ -316,7 +512,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{ "a": null }] }
     },
     {
       "name": "lineStartingWithOtherSpace",
@@ -353,7 +550,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{ "a": null }] }
     },
     {
       "name": "threeByteOrderMarks",
@@ -391,7 +589,8 @@
         "missing": {
           "b": 0
         }
-      }
+      },
+      "profile": { "types": { "b": ["number"] }, "shapes": [{ "b": null }] }
     },
     {
       "name": "lineAsSource",
@@ -404,7 +603,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{ "a": null }, { "a": null }] }
     },
     {
       "name": "brokenDocument",
@@ -573,7 +773,8 @@
         "missing": {
           "b": 0
         }
-      }
+      },
+      "profile": { "types": { "b": ["number"] }, "shapes": [{ "b": null }, { "b": null }] }
     },
     {
       "name": "keysWithSlashAndTilde",
@@ -586,7 +787,8 @@
         "missing": {
           "x": 0
         }
-      }
+      },
+      "profile": { "types": { "x": ["number"] }, "shapes": [{ "x": null }] }
     },
     {
       "name": "escapedSourceKey",
@@ -599,7 +801,8 @@
         "missing": {
           "x": 0
         }
-      }
+      },
+      "profile": { "types": { "x": ["number"] }, "shapes": [{ "x": null }] }
     },
     {
       "name": "skippedSiblings",
@@ -613,7 +816,8 @@
         "missing": {
           "x": 0
         }
-      }
+      },
+      "profile": { "types": { "x": ["number"] }, "shapes": [{ "x": null }] }
     },
     {
       "name": "sourceIsNotThere",
@@ -698,6 +902,10 @@
         "missing": {
           "a": 0
         }
+      },
+      "profile": {
+        "types": { "a": ["number"] },
+        "shapes": [{ "a": null }, { "a": null }, { "a": null }]
       }
     },
     {
@@ -711,7 +919,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{ "a": null }, { "a": null }] }
     },
     {
       "name": "emptyArray",
@@ -723,6 +932,7 @@
         "columns": [],
         "missing": {}
       },
+      "profile": { "types": {}, "shapes": [] },
       "browser": "refused"
     },
     {
@@ -735,6 +945,7 @@
         "columns": [],
         "missing": {}
       },
+      "profile": { "types": {}, "shapes": [] },
       "browser": "refused"
     },
     {
@@ -747,6 +958,7 @@
         "columns": [],
         "missing": {}
       },
+      "profile": { "types": {}, "shapes": [] },
       "browser": "refused"
     },
     {
@@ -760,7 +972,8 @@
         "missing": {
           "a": 1
         }
-      }
+      },
+      "profile": { "types": { "a": ["number"] }, "shapes": [{}, { "a": null }] }
     },
     {
       "name": "missingByAbsence",
@@ -774,6 +987,10 @@
           "a": 3,
           "b": 1
         }
+      },
+      "profile": {
+        "types": { "a": ["number"], "b": ["string", "array"] },
+        "shapes": [{ "a": null }, { "b": null }, { "b": null }, { "b": null }]
       }
     },
     {
@@ -788,6 +1005,10 @@
           "a": 1,
           "\ud801": 2
         }
+      },
+      "profile": {
+        "types": { "a": ["string"], "\ud801": ["number"] },
+        "shapes": [{ "a": null }, { "a": null }, { "\ud801": null, "a": null }]
       }
     },
     {
@@ -802,6 +1023,10 @@
           "a": 1,
           "a\u0000b": 1
         }
+      },
+      "profile": {
+        "types": { "a": ["string"], "a\u0000b": ["number"] },
+        "shapes": [{ "a": null }, { "a\u0000b": null }]
       }
     },
     {
@@ -815,6 +1040,18 @@
         "missing": {
           "n": 0
         }
+      },
+      "profile": {
+        "types": { "n": ["number"] },
+        "shapes": [
+          { "n": null },
+          { "n": null },
+          { "n": null },
+          { "n": null },
+          { "n": null },
+          { "n": null },
+          { "n": null }
+        ]
       }
     },
     {
@@ -829,6 +1066,13 @@
           "漢字欄位": 0,
           "n": 0
         }
+      },
+      "profile": {
+        "types": { "\u6f22\u5b57\u6b04\u4f4d": ["string"], "n": ["number"] },
+        "shapes": [
+          { "\u6f22\u5b57\u6b04\u4f4d": null, "n": null },
+          { "\u6f22\u5b57\u6b04\u4f4d": null, "n": null }
+        ]
       }
     },
     {
@@ -842,7 +1086,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["string"] }, "shapes": [{ "a": null }] }
     },
     {
       "name": "duplicateColumn",
@@ -1086,7 +1331,8 @@
         "missing": {
           "a": 0
         }
-      }
+      },
+      "profile": { "types": { "a": ["array"] }, "shapes": [{ "a": null }] }
     },
     {
       "name": "tooDeep",
@@ -1113,6 +1359,156 @@
           "constructor": 1,
           "a": 1
         }
+      },
+      "profile": {
+        "types": { "constructor": ["number"], "a": ["number"] },
+        "shapes": [{ "constructor": null }, { "a": null }]
+      }
+    },
+    {
+      "name": "subfieldNamedLikeABuiltIn",
+      "note": "A sub-field named like an object built-in is absent from the turn without a key of its own.",
+      "text": "[{\"turns\":[{\"text\":\"a\",\"constructor\":\"x\"},{\"text\":\"b\"}]},{\"turns\":[{\"text\":\"c\"}]}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["turns"],
+        "missing": {
+          "turns": 0
+        }
+      },
+      "profile": {
+        "types": { "turns": ["array"] },
+        "shapes": [
+          {
+            "turns": {
+              "text": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "constructor": ["isScalar", "isFilled"]
+            }
+          },
+          { "turns": { "text": ["isText", "isTurnId", "isScalar", "isFilled"] } }
+        ]
+      }
+    },
+    {
+      "name": "subfieldsOfEveryKind",
+      "note": "What a sub-field is over the turns of one record; a blank text is filled, an empty one is not, and a list of other things has no shape.",
+      "text": "[{\"turns\":[{\"t\":\"a\",\"n\":1,\"m\":null,\"o\":{},\"b\":true,\"e\":\"\",\"s\":\" \"},{\"t\":\"b\",\"n\":\"2\",\"o\":[],\"b\":false,\"e\":\"\",\"s\":\" \"}],\"mixed\":[{\"t\":\"a\"},1],\"none\":[],\"list\":[1],\"one\":{\"t\":\"a\"},\"gone\":null},{\"turns\":[{}],\"mixed\":0,\"none\":\"\",\"list\":false,\"one\":\"x\",\"gone\":[]}]",
+      "rowSource": [],
+      "expected": {
+        "count": 2,
+        "rows": [1, 2],
+        "columns": ["turns", "mixed", "none", "list", "one", "gone"],
+        "missing": {
+          "turns": 0,
+          "mixed": 0,
+          "none": 2,
+          "list": 0,
+          "one": 0,
+          "gone": 2
+        }
+      },
+      "profile": {
+        "types": {
+          "turns": ["array"],
+          "mixed": ["number", "array"],
+          "none": [],
+          "list": ["boolean", "array"],
+          "one": ["string", "object"],
+          "gone": []
+        },
+        "emptyLists": { "none": 1, "gone": 1 },
+        "shapes": [
+          {
+            "turns": {
+              "t": ["isText", "isTurnId", "isScalar", "isFilled"],
+              "n": ["isTurnId", "isScalar", "isFilled"],
+              "m": ["isScalar"],
+              "o": ["isFilled"],
+              "b": ["isFilled"],
+              "e": ["isText", "isTurnId", "isScalar"],
+              "s": ["isText", "isTurnId", "isScalar", "isFilled"]
+            },
+            "mixed": null,
+            "none": null,
+            "list": null,
+            "one": null
+          },
+          { "turns": {}, "mixed": null, "none": null, "list": null, "one": null, "gone": null }
+        ]
+      }
+    },
+    {
+      "name": "emptyLists",
+      "note": "Only a list without any element is one: not a list that holds an empty list or null.",
+      "text": "{\"id\":1,\"spans\":[],\"every\":[]}\n{\"id\":2,\"spans\":[ ],\"every\":[]}\n{\"id\":3,\"spans\":[[]],\"every\":[ ]}\n{\"id\":4,\"spans\":{},\"every\":[]}\n{\"id\":5,\"spans\":null,\"every\":[]}\n{\"id\":6,\"spans\":\"\",\"every\":[]}\n{\"id\":7,\"spans\":0,\"every\":[]}\n{\"id\":8,\"spans\":[null],\"every\":[]}\n{\"id\":9,\"every\":[]}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 9,
+        "rows": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "columns": ["id", "spans", "every"],
+        "missing": {
+          "id": 0,
+          "spans": 6,
+          "every": 9
+        }
+      },
+      "profile": {
+        "types": {
+          "id": ["number"],
+          "spans": ["number", "array"],
+          "every": []
+        },
+        "emptyLists": {
+          "spans": 2,
+          "every": 9
+        },
+        "shapes": [
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "every": null
+          }
+        ]
       }
     }
   ]

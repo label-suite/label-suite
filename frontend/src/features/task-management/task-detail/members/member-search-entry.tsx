@@ -217,7 +217,7 @@ export function RoleSelect({ value, disabled = false, describedBy, onChange }: R
     >
       {ADDABLE_ROLES.map((role) => (
         <option key={role} value={role}>
-          {t(`members.roles.${role}`)}
+          {t(`taskRole.${role}`, { ns: "common" })}
         </option>
       ))}
     </NativeSelect>
@@ -272,7 +272,7 @@ export function MemberSearchEntry({
   const { t } = useTranslation("taskDetail");
   const search = useMemberSearch(taskId, minLength);
   const [adding, setAdding] = useState<string | null>(null);
-  const roleName = t(`members.roles.${search.role}`);
+  const roleName = t(`taskRole.${search.role}`, { ns: "common" });
   const lost = search.state.kind === "accessLoss";
 
   useEffect(() => {

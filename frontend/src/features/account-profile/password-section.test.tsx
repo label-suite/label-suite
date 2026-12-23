@@ -17,6 +17,7 @@ import type { ProfileData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_PASSWORD_URL,
   CURRENT_PROFILE_URL,
@@ -242,6 +243,27 @@ describe("改密碼取消待驗證的換 Email", () => {
 });
 
 describe("現有密碼錯誤時不換密碼且不鎖定", () => {
+  it("keeps none of the sent passwords in the cache, refused or changed", async () => {
+    const user = userEvent.setup();
+    answerPuts(wrongCurrent, noContent);
+    const client = renderSection();
+    await fill(user, { current: "WrongPass1", next: NEXT, confirm: NEXT });
+
+    await user.click(submit());
+    await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(heldVariables(client)).toEqual([]);
+    });
+
+    await user.click(submit());
+    await waitFor(() => {
+      expect(notices).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(heldVariables(client)).toEqual([]);
+    });
+  });
+
   it("[01-04-S38] 現有密碼錯誤: the sentence under the current field, the new ones kept", async () => {
     const user = userEvent.setup();
     answerPuts(wrongCurrent);

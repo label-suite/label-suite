@@ -79,11 +79,16 @@ async def bind_dataset(
     rows: int = 100,
     files: Sequence[SourceFile] | None = None,
 ) -> BoundDataset:
-    """Bind a new sealed dataset to a task and commit; see ``write_dataset``."""
+    """Bind a new sealed dataset to a task and commit; see ``write_dataset``.
+
+    The task's ``updated_at`` stays, so the test's own times and ``revision`` hold.
+    """
     task = await db.get_one(Task, task_id)
     dataset = await write_dataset(db, task.created_by_user_id, rows=rows, files=files)
     await db.execute(
-        update(Task).where(Task.id == task_id).values(dataset_version_id=dataset.version_id)
+        update(Task)
+        .where(Task.id == task_id)
+        .values(dataset_version_id=dataset.version_id, updated_at=Task.updated_at)
     )
     await db.commit()
     return dataset

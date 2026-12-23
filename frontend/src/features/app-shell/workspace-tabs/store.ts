@@ -15,7 +15,13 @@ import { useSyncExternalStore } from "react";
 
 import { parseWorkspaceTabs, serializeWorkspaceTabs } from "./serialization";
 import { clearFresh, setBlocked, setTaskName, setUnsaved, type TaskNameReport } from "./tab-flags";
-import { emptyWorkspaceTabs, findTab, withoutTabs, type WorkspaceTabsState } from "./tab-model";
+import {
+  emptyWorkspaceTabs,
+  findTab,
+  withoutTabs,
+  type WorkspaceTab,
+  type WorkspaceTabsState,
+} from "./tab-model";
 
 /** The sessionStorage key of the stored copy. */
 export const WORKSPACE_TABS_STORAGE_KEY = "labelsuite.workspaceTabs";
@@ -81,15 +87,19 @@ export function useWorkspaceTabsSnapshot(): WorkspaceTabsSnapshot {
  * Loads the stored copy for the signed-in `ownerId`. Another owner's copy,
  * an unreadable one, or none reads as empty; storage that throws switches
  * to the single-tab mode.
+ *
+ * @returns The tabs another owner had left, which are dropped.
  */
-export function loadWorkspaceTabs(ownerId: string): void {
+export function loadWorkspaceTabs(ownerId: string): readonly WorkspaceTab[] {
   confirms.clear();
   try {
     const restored = parseWorkspaceTabs(window.sessionStorage.getItem(WORKSPACE_TABS_STORAGE_KEY));
-    const state = restored?.ownerId === ownerId ? restored.state : emptyWorkspaceTabs;
-    publish({ state, singleTab: false, ownerId });
+    const own = restored?.ownerId === ownerId;
+    publish({ state: own ? restored.state : emptyWorkspaceTabs, singleTab: false, ownerId });
+    return own ? [] : (restored?.state.tabs ?? []);
   } catch {
     publish({ state: emptyWorkspaceTabs, singleTab: true, ownerId });
+    return [];
   }
 }
 

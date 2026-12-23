@@ -2,8 +2,9 @@
 // Run: node --test scripts/tests/measure-dataset-import.test.mjs
 //
 // The measuring itself needs Docker and most of an hour, so it is run by hand. Here made-up
-// numbers show that every limit of dataset-import design D9 is enforced, that a number which
-// was never measured is a failure and not a pass, and that a limit names what broke it.
+// numbers show that every limit of dataset-import design D9 and of dataset-classify tasks 4.8 and
+// 12.2 is enforced, that a number which was never measured is a failure and not a pass, and that a limit
+// names what broke it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -13,8 +14,11 @@ import { fileURLToPath } from "node:url";
 import {
   CASES,
   CONCURRENT_MB,
+  EDITED,
   LIMITS,
+  editedDataset,
   judge,
+  knownLimits,
   mostAtOnce,
   recordsDataset,
   slowestStep,
@@ -67,6 +71,35 @@ function good() {
       readsAtOnce: 2,
       polls: [{ what: "health check", status: 200, seconds: 0.1 }],
     },
+    append: {
+      sends: [send({ status: 200, read: 0.1, hold: 30 })],
+      memoryMb: 150,
+      polls: [
+        { what: "task list", status: 200, seconds: 0.1 },
+        { what: "health check", status: 200, seconds: 0.1 },
+      ],
+    },
+    editingRead: { reads: [{ status: 200, seconds: 9 }], memoryMb: 150 },
+    editingSave: { reads: [{ status: 200, seconds: 10 }], memoryMb: 150 },
+    readDuringImports: {
+      reads: [
+        { status: 200, seconds: 12 },
+        { status: 200, seconds: 25 },
+      ],
+      sends: [send(), send()],
+      memoryMb: 300,
+      readsAtOnce: 2,
+      leftover: { tasks: 0, versions: 0, files: 0 },
+    },
+    createAndChange: {
+      sends: [send({ what: "change", status: 200, hold: 20 }), send({ what: "creation" })],
+      memoryMb: 300,
+      workedOnAtOnce: 2,
+      polls: [
+        { what: "task list", status: 200, seconds: 0.1 },
+        { what: "health check", status: 200, seconds: 0.1 },
+      ],
+    },
   };
 }
 
@@ -86,6 +119,7 @@ describe("judge", () => {
       response: 300,
       memoryMb: 200,
       readsAtOnce: 2,
+      editing: { editingRead: 15, editingSave: 15, readDuringImports: 30 },
     });
   });
 
@@ -135,6 +169,32 @@ describe("judge", () => {
       /concurrent: the request/,
     ],
     ["three reads at once", "lite", (m) => (m.concurrent.readsAtOnce = 3), /concurrent: 3 imports/],
+    ["the Lite copy", "lite", (m) => (m.append.sends[0].hold = 50.1), /append: writing 50\.1 s/],
+    [
+      "the PostgreSQL copy",
+      "production",
+      (m) => (m.append.sends[0].hold = 60.1),
+      /append: writing 60\.1 s, limit 60 s/,
+    ],
+    ["the whole change", "lite", (m) => (m.append.sends[0].total = 300.1), /append: the request/],
+    [
+      "reading to edit",
+      "lite",
+      (m) => (m.editingRead.reads[0].seconds = 15.1),
+      /editingRead: 15\.1 s, limit 15 s/,
+    ],
+    [
+      "saving a new input",
+      "production",
+      (m) => (m.editingSave.reads[0].seconds = 15.1),
+      /editingSave: 15\.1 s, limit 15 s/,
+    ],
+    [
+      "one read during two imports",
+      "lite",
+      (m) => (m.readDuringImports.reads[0].seconds = 30.1),
+      /readDuringImports: 30\.1 s, limit 30 s/,
+    ],
   ]) {
     test(`${what} over its limit is one problem that names the case`, () => {
       const found = problems(tier, change);
@@ -210,6 +270,139 @@ describe("judge", () => {
     }
   });
 
+  test("a change that copies may take longer than an import, up to the time of any answer", () => {
+    assert.deepEqual(
+      problems("lite", (m) => (m.append.sends[0].total = 299)),
+      [],
+    );
+    assert.match(
+      problems("lite", (m) => (m.append.sends[0].status = 409))[0],
+      /append: answered 409/,
+    );
+    const poll = { what: "task list", status: 504, seconds: 60 };
+    assert.match(
+      problems("lite", (m) => m.append.polls.push(poll))[0],
+      /append: task list answered/,
+    );
+  });
+
+  test("a read while editing has to succeed, and two imports have to run beside it", () => {
+    for (const name of ["editingRead", "editingSave", "readDuringImports"]) {
+      const failed = problems("lite", (m) => m[name].reads.push({ status: 503, seconds: 1 }));
+      assert.deepEqual(failed, [`${name}: answered 503, expected 200`]);
+      assert.deepEqual(
+        problems("lite", (m) => (m[name].reads = [])),
+        [`${name}: not measured`],
+      );
+      assert.match(problems("lite", (m) => delete m[name].reads[0].seconds)[0], /not measured/);
+    }
+    const alone = problems("lite", (m) => (m.readDuringImports.readsAtOnce = 1));
+    assert.deepEqual(alone, ["readDuringImports: 1 imports read at once, expected 2"]);
+    const lost = problems("production", (m) => (m.readDuringImports.sends[1].status = 500));
+    assert.match(lost[0], /readDuringImports: an import answered 500/);
+  });
+
+  test("a creation and a change at once both have to succeed within the limits, on both tiers", () => {
+    const name = "createAndChange";
+    for (const tier of ["lite", "production"]) {
+      const limit = LIMITS.hold[tier];
+      for (const [at, what, expected] of [
+        [0, "change", 200],
+        [1, "creation", 201],
+      ]) {
+        const said = (change) => problems(tier, (m) => Object.assign(m[name].sends[at], change));
+        assert.deepEqual(said({ hold: limit, total: 300 }), []);
+        assert.match(said({ hold: limit + 1 })[0], new RegExp(`${name}: the ${what}: writing`));
+        assert.match(said({ total: 300.1 })[0], new RegExp(`${name}: the ${what}: the request`));
+        assert.match(said({ hold: null })[0], /writing not measured/);
+        assert.deepEqual(said({ status: 500, hold: null }), [
+          `${name}: the ${what}: answered 500, expected ${expected}`,
+        ]);
+      }
+      const measured = good();
+      measured[name].sends[1].status = 500;
+      assert.deepEqual(knownLimits(tier, measured), []);
+      assert.deepEqual(
+        problems(tier, (m) => m[name].sends.pop()),
+        [`${name}: 1 of 2 requests measured`],
+      );
+      assert.deepEqual(
+        problems(tier, (m) => (m[name].workedOnAtOnce = 1)),
+        [`${name}: 1 requests in the back end at once, expected 2`],
+      );
+      assert.match(problems(tier, (m) => (m[name].workedOnAtOnce = NaN))[0], /NaN requests/);
+      const poll = { what: "task list", status: 504, seconds: 60 };
+      assert.match(problems(tier, (m) => m[name].polls.push(poll))[0], /task list answered 504/);
+    }
+  });
+
+  // What was measured on 2026-12-23: SQLite has one writer, so the second import gave up.
+  const refused = { status: 500, read: 16, store: 1.4, hold: null, write: null, total: 93.2 };
+  const twoOnLite = (m) => {
+    Object.assign(m.readDuringImports.sends[0], refused);
+    Object.assign(m.readDuringImports.sends[1], { hold: 63.7, total: 94.6 });
+  };
+
+  test("on Lite, one of two very large imports may be refused: reported, no problem", () => {
+    const measured = good();
+    twoOnLite(measured);
+    assert.deepEqual(judge("lite", measured), []);
+    assert.deepEqual(knownLimits("lite", measured), [
+      "readDuringImports: writing 63.7 s, limit 50 s",
+      "readDuringImports: one of the two imports answered 500 after 93.2 s and left nothing",
+    ]);
+    assert.deepEqual(knownLimits("lite", good()), []);
+  });
+
+  for (const [what, tier, change, wanted] of [
+    ["production", "production", twoOnLite, /an import answered 500/],
+    ["both refused", "lite", (m) => (m.readDuringImports.sends[1].status = 500), /both imports/],
+    ["another answer", "lite", (m) => (m.readDuringImports.sends[0].status = 504), /answered 504/],
+    ["one import only", "lite", (m) => m.readDuringImports.sends.pop(), /1 of 2 requests/],
+    ["a task left", "lite", (m) => (m.readDuringImports.leftover.tasks = 1), /left 1 tasks/],
+    ["a version left", "lite", (m) => (m.readDuringImports.leftover.versions = 1), /1 versions/],
+    ["files left", "lite", (m) => (m.readDuringImports.leftover.files = 2), /2 files/],
+    ["nobody looked", "lite", (m) => delete m.readDuringImports.leftover, /left not measured/],
+    ["no lock time", "lite", (m) => (m.readDuringImports.sends[1].hold = null), /writing not/],
+    [
+      "over 300 s",
+      "lite",
+      (m) => (m.readDuringImports.sends[0].total = 300.1),
+      /the request 300.1/,
+    ],
+  ]) {
+    test(`the known limit does not cover ${what}`, () => {
+      const measured = good();
+      twoOnLite(measured);
+      change(measured);
+      assert.match(judge(tier, measured).join("\n"), wanted);
+    });
+  }
+
+  test("the lock time counts when an answer is a 500, and for both imports in production", () => {
+    const slow = problems("production", (m) => (m.readDuringImports.sends[1].hold = 60.1));
+    assert.deepEqual(slow, ["readDuringImports: writing 60.1 s, limit 60 s"]);
+    for (const name of ["append", "records370"]) {
+      const both = problems("lite", (m) =>
+        Object.assign(m[name].sends[0], { status: 500, hold: 50.1 }),
+      );
+      assert.match(both.join("\n"), /answered 500/);
+      assert.match(both.join("\n"), /writing 50\.1 s, limit 50 s/);
+    }
+    const measured = good();
+    measured.append.sends[0].hold = 50.1;
+    assert.deepEqual(knownLimits("lite", measured), []);
+  });
+
+  test("the memory limit of one import is not one of the editing of a draft", () => {
+    const more = (m) => {
+      for (const name of ["append", "createAndChange", ...Object.keys(LIMITS.editing)])
+        m[name].memoryMb = 500;
+    };
+    assert.deepEqual(problems("lite", more), []);
+    assert.equal(problems("lite", (m) => (m.records370.memoryMb = 200.1)).length, 1);
+  });
+
   test("a missing number, case or poll is a problem, never a pass", () => {
     assert.match(problems("lite", (m) => (m.records370.sends[0].read = null))[0], /not measured/);
     assert.match(problems("lite", (m) => (m.records370.sends[0].hold = NaN))[0], /not measured/);
@@ -274,6 +467,7 @@ test("the stopwatch starts at the first part of a request, not at every one", ()
     "utf8",
   );
   assert.match(app, /if message\["type"\] == "http\.request" and "received" not in marks:/);
+  assert.match(app, /"backendSpan": \[marks\.get\("received"\), marks\.get\("responded"\)\]/);
 });
 
 test("a second stop signal does not kill the script while it takes its stack down", () => {
@@ -293,4 +487,28 @@ test("the simultaneous files are full size unless told otherwise; smaller ones h
   assert.equal(new Set(records.map(({ id }) => id)).size, small.records);
   const bytes = files.reduce((sum, file) => sum + Buffer.byteLength(file), 0);
   assert.ok(Math.abs(bytes / (2 * 1024 * 1024) - 1) < 0.05, `${bytes} bytes`);
+});
+
+test("the edited dataset has room for exactly the records that are added", () => {
+  const { base, added } = editedDataset(2);
+  const rows = (dataset) => dataset.files.flatMap((chunks) => JSON.parse([...chunks()].join("")));
+  const [before, after] = [rows(base), rows(added)];
+  assert.equal(before.length, base.records);
+  assert.equal(after.length, 10);
+  assert.deepEqual(
+    Object.keys(after[0]),
+    Object.keys(before[0]),
+    "the columns have to be the same",
+  );
+  assert.equal(new Set([...before, ...after].map(({ id }) => id)).size, before.length + 10);
+  assert.equal(editedDataset(CONCURRENT_MB).base.records, 199_990);
+  const { half } = editedDataset(2);
+  const other = rows(half);
+  assert.equal(other.length, half.records);
+  assert.equal(other.length, before.length / 2, "it takes the place of one of the two files");
+  assert.equal(new Set([...before, ...other].map(({ id }) => id)).size, before.length * 1.5);
+  // The column that becomes the input has no role before and a value in every record.
+  assert.ok(base.classification.public.includes(EDITED.unused));
+  assert.notEqual(base.input, EDITED.unused);
+  assert.ok(before.every((row) => row[EDITED.unused]));
 });

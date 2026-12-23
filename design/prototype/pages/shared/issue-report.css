@@ -196,7 +196,8 @@
 }
 .ir-req { color: var(--color-error); margin-left: 3px; }
 .ir-optional { font-weight: 400; color: var(--color-text-soft); }
-.ir-counter { font-size: 12px; font-weight: 400; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+.ir-field-foot { display: flex; align-items: baseline; gap: 12px; }
+.ir-counter { margin: 4px 0 0 auto; font-size: 12px; font-weight: 400; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
 .ir-input,
 .ir-textarea {
   width: 100%;
@@ -217,8 +218,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
 }
 .ir-input[aria-invalid="true"], .ir-textarea[aria-invalid="true"] { border-color: var(--color-error); }
-.ir-error-text { margin: 6px 0 0; font-size: 12px; color: var(--color-error); }
-.ir-hint { margin: 4px 0 0; font-size: 12px; color: var(--color-text-soft); }
+.ir-error-text { margin: 4px 0 0; font-size: 12px; color: var(--color-error); }
 
 /* 類別與影響程度：選項卡 */
 .ir-choices { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -271,7 +271,7 @@
 .ir-trace-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ir-trace-item label {
   display: grid;
-  grid-template-columns: 18px 52px minmax(0, 1fr) auto;
+  grid-template-columns: 18px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
@@ -388,12 +388,13 @@
 .ir-row-meta { grid-column: 1 / -1; font-size: 12px; color: var(--color-text-soft); }
 .ir-empty { text-align: center; padding: var(--space-2xl, 48px) var(--space-md); }
 .ir-empty p { margin: 0 0 var(--space-md); color: var(--color-text-soft); }
+.ir-empty .ir-trace-line { justify-content: center; }
 
 .ir-detail-head { display: flex; align-items: center; gap: 8px; margin: var(--space-md) 0 4px; }
 .ir-detail-title { margin: 0 0 var(--space-md); font-size: 16px; font-weight: 700; color: var(--color-ink); }
 .ir-muted-note { margin: var(--space-md) 0 0; font-size: 12px; color: var(--color-text-soft); }
 
-/* ── 回放（規格 07-05 Q8：資料內容在回放裡是灰色區塊） ──────── */
+/* ── 回放（規格 07-05 Q8、Q29：灰色區塊是空的元素，遮掉的字不在裡面） ──────── */
 .ir-replay {
   margin-top: 10px;
   border: 1px solid var(--color-border);
@@ -401,42 +402,45 @@
   background: var(--color-white);
   overflow: hidden;
 }
-.ir-replay-screen { position: relative; padding: 12px 14px 14px; background: var(--color-surface); }
-.ir-replay-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12px; font-weight: 600; color: var(--color-ink); }
-.ir-mask { display: block; height: 10px; margin-bottom: 6px; border-radius: 4px; background: var(--color-border); }
-.ir-mask-box { height: 44px; margin: 10px 0; border-radius: var(--radius-md); }
+.ir-replay-screen { display: grid; grid-template-columns: 96px minmax(0, 1fr); background: var(--color-surface); font-size: 12px; line-height: 1.5; color: var(--color-ink); white-space: normal; }
+.ir-replay-side { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-right: 1px solid var(--color-border); background: var(--color-white); overflow-wrap: anywhere; }
+.ir-replay-main { min-width: 0; min-height: 212px; }
+.ir-replay-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--color-border); }
+.ir-replay-tabs span { padding: 4px 10px; color: var(--color-text-soft); }
+.ir-replay-tabs .is-active { background: var(--color-white); color: var(--color-ink); font-weight: 600; }
+.ir-replay-page { padding: 10px 12px 12px; }
+.ir-replay-title { margin: 0 0 8px; font-weight: 600; }
+.ir-replay-error { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--color-error-border); border-radius: var(--radius-md); background: var(--color-error-bg); color: var(--color-error); }
+.ir-replay-table { width: 100%; border-collapse: collapse; background: var(--color-white); }
+.ir-replay-table th, .ir-replay-table td { position: relative; padding: 4px 8px; border: 1px solid var(--color-border); text-align: left; overflow-wrap: anywhere; }
+.ir-mask { display: block; height: 10px; margin-bottom: 6px; border-radius: 4px; background: var(--color-border-control); opacity: 0.5; }
+.ir-mask-inline { display: inline-block; max-width: 100%; height: 0.9em; border-radius: 3px; background: var(--color-border-control); opacity: 0.5; vertical-align: -0.1em; }
+.ir-mask-box { height: 40px; margin: 10px 0; border-radius: var(--radius-md); }
 .ir-replay-options { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.ir-replay-options span {
-  padding: 3px 10px;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-white);
-  font-size: 12px;
-  color: var(--color-ink);
-}
-.ir-replay-submit { margin-top: 10px; text-align: right; }
-.ir-replay-submit span {
+.ir-replay-options .ir-mask { width: 60px; height: 24px; margin: 0; border-radius: var(--radius-md); }
+.ir-replay-submit { margin-top: 8px; text-align: right; }
+.ir-replay-btn {
+  position: relative;
   display: inline-block;
   padding: 4px 12px;
   border-radius: var(--radius-md);
   background: var(--color-cta);
   color: var(--color-on-cta);
-  font-size: 12px;
   font-weight: 600;
 }
 .ir-replay-cursor {
   position: absolute;
+  right: 6px;
+  bottom: -4px;
   width: 14px;
   height: 14px;
-  margin: -7px 0 0 -7px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--color-error) 70%, transparent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-error) 20%, transparent);
   pointer-events: none;
-  transition: left 600ms var(--ease-standard, ease), top 600ms var(--ease-standard, ease);
 }
 .ir-replay-controls { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--color-border); }
-.ir-replay-controls input[type="range"] { flex: 1; accent-color: var(--color-primary); }
+.ir-replay-controls input[type="range"] { flex: 1; min-width: 0; accent-color: var(--color-primary); }
 .ir-replay-time { font-size: 12px; color: var(--color-text-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ir-icon-btn {
   display: inline-flex;
@@ -480,11 +484,19 @@
 }
 .ir-recpill.show { display: inline-flex; }
 .ir-recdot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-error); animation: ir-blink 1.2s ease-in-out infinite; }
+/* 讀不到錄製或截圖：說明加「重試」；「回放」與旁邊的長度 */
+.ir-load-failed, .ir-recording-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ir-recording-line + .ir-load-failed { margin-top: 8px; }
+.ir-load-failed .ir-error-text { margin: 0; }
+
 .ir-rectime { font-variant-numeric: tabular-nums; color: var(--color-text-soft); }
+/* 回報視窗開著時標示在視窗裡。放得下就留在右下角，放不下會蓋住視窗的按鈕，改排在兩個分頁下方。 */
+@media (max-width: 1099px) {
+  .ir-dialog .ir-recpill { position: static; align-self: center; margin-top: var(--space-md); box-shadow: none; }
+}
 @keyframes ir-blink { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
   .ir-recdot { animation: none; }
-  .ir-replay-cursor { transition: none; }
 }
 
 /* ── 原型狀態切換（原型鷹架，不是產品介面；配色比照 role-settings.html 的切換列）。
@@ -526,6 +538,12 @@ body.ir-open .proto-toggle-bar { display: none; }
   .ir-choices, .ir-choices-3 { grid-template-columns: minmax(0, 1fr); }
   .ir-dl { grid-template-columns: 96px minmax(0, 1fr); }
   /* 放在品牌列正下方，不蓋住品牌列的按鈕，也不擋底部導覽。 */
-  .ir-recpill { top: calc(var(--navbar-mobile-top-height, 64px) + 8px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+  body > .ir-recpill { top: calc(var(--navbar-mobile-top-height, 64px) + 8px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+  /* 追蹤碼清單：頁面名稱換到第二行，時間與追蹤碼才放得完整。 */
+  .ir-trace-item label { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .ir-trace-page { grid-row: 2; grid-column: 2 / -1; }
+  /* 回放：示意畫面的側欄改排在上方 */
+  .ir-replay-screen { grid-template-columns: minmax(0, 1fr); }
+  .ir-replay-side { flex-flow: row wrap; gap: 0 8px; padding: 6px 10px; border-right: none; border-bottom: 1px solid var(--color-border); }
   .ir-proto { border-radius: 0; padding: 6px 10px; }
 }

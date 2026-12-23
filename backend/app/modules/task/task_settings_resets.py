@@ -1,7 +1,8 @@
 """What a basic-info save resets (spec 03-03 Q20; system-design §要被重設的值, §重設).
 
-Only a change of the categories, the input type or the output types resets anything: the
-sample gets the new categories' suggested value and every target threshold is cleared.
+A change of the categories, the input type or the output types gives the sample the new
+categories' suggested value and clears every target threshold. Other source files give the
+sample the suggested value of their own record count and leave the thresholds alone.
 ``plan_resets`` is the one place that decides it, so the impact check and the save agree.
 Pure functions; they read the ratios and the registered defaults, never an output type's or
 a category's key (Hard Rule 5).
@@ -74,7 +75,7 @@ def suggested_sampling(record_count: int, ratios: Sequence[float]) -> int:
     between 1 and ``record_count - 1`` so it can be stored.
 
     Args:
-        record_count: The declared record count; at least 2.
+        record_count: How many records the task has; at least 2.
         ratios: The dry-run ratios of the chosen categories; none gives 0 before the clamp.
     """
     product = record_count * max(ratios) if ratios else 0.0
@@ -107,36 +108,44 @@ def plan_resets(
     selection: SettingsSelection,
     options: TaskCreationOptions,
     catalog: OutputTypeCatalog,
+    record_count: int | None = None,
 ) -> ResetPlan:
     """Return what a basic-info save with ``selection`` resets.
 
-    Without a change of any of the three choices everything stays. With one, the sample
-    becomes ``suggested_sampling`` of the declared record count and the new categories'
-    dry-run ratios, and every target threshold is cleared. A value is listed and marked only
-    when it differs afterwards, so a target of an output type that leaves, or one equal to
-    its default, is cleared without being listed.
+    Without a change of any of the three choices or of the files everything stays. With one,
+    the sample becomes ``suggested_sampling`` of the record count and the categories' dry-run
+    ratios; with other choices every target threshold is cleared as well. A value is listed
+    and marked only when it differs afterwards, so a target of an output type that leaves, or
+    one equal to its default, is cleared without being listed.
 
     Args:
         stored: The task's stored settings.
         selection: The new three choices; already checked.
         options: The categories and their ratios.
         catalog: The registered default thresholds.
+        record_count: How many records the changed dataset has, at least 2; ``None`` when the
+            files stay, and then the stored count applies.
 
     Returns:
         The values after the save and the changes to tell the user, possibly none.
     """
     before = stored.selection
-    if _same_choices(before, selection):
+    same_choices = _same_choices(before, selection)
+    if same_choices and record_count is None:
         return ResetPlan.keeping(stored)
     ratios = {category.key: category.dry_run_sample_ratio for category in options.categories()}
     sample = suggested_sampling(
-        stored.dataset_record_count, [ratios[key] for key in selection.categories if key in ratios]
+        stored.dataset_record_count if record_count is None else record_count,
+        [ratios[key] for key in selection.categories if key in ratios],
     )
     resets: list[SettingReset | ThresholdReset] = []
     added: list[str] = []
     if sample != stored.sampling_value:
         resets.append(SettingReset("samplingValue", stored.sampling_value, sample))
         added.append(_SAMPLING_KEY)
+    if same_choices:
+        marks = _marks(stored, selection, added)
+        return ResetPlan(tuple(resets), sample, stored.agreement_overrides, marks)
     staying = [key for key in selection.output_types if key in before.output_types]
     thresholds = threshold_resets(catalog, staying, stored.agreement_overrides)
     resets.extend(thresholds)

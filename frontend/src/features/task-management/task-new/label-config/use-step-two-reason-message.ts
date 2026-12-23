@@ -5,32 +5,18 @@
  */
 import { useTranslation } from "react-i18next";
 
+import { dimensionAt } from "./dimension-at";
 import type { StepTwoReason } from "./step-two-conditions";
 import type { ChosenOutputType } from "./step-two-state";
 import { useDataProblemMessage } from "./use-data-problem-message";
 import type { SettingsProblem } from "./validate-label-config";
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The dimension a range problem is about: the list item, or the single dimension's flat keys. */
-function dimensionName(type: ChosenOutputType, path: SettingsProblem["path"]): string {
-  const [key, index] = path;
-  const list = typeof key === "string" ? type.settings[key] : undefined;
-  const items: readonly unknown[] = Array.isArray(list) ? list : [];
-  const item = typeof index === "number" ? items[index] : undefined;
-  if (isRecord(item)) return typeof item.name === "string" ? item.name : "";
-  const field = type.declaration.fields.find((entry) => entry.kind === "dimension");
-  const name = field?.kind === "dimension" ? type.settings[field.dimensionKeys.name] : undefined;
-  return typeof name === "string" ? name : "";
-}
-
-/** The message for one problem (ui-design §文案 §阻擋訊息), before the panel prefix. */
-function useProblemMessage() {
+/** The message for one problem (ui-design §文案 §阻擋訊息), without the panel prefix. */
+export function useProblemMessage() {
   const { t } = useTranslation("taskNew");
   return (problem: SettingsProblem, type: ChosenOutputType): string => {
     const field = type.declaration.fields.find((entry) => entry.key === problem.path[0]);
+    const dimension = () => dimensionAt(type.declaration, problem.path, type.settings);
     switch (problem.code) {
       case "too_long":
         return t("labelConfig.blocker.tooLong", {
@@ -38,11 +24,11 @@ function useProblemMessage() {
           max: field?.kind === "text" ? (field.maxLength ?? 0) : 0,
         });
       case "min_not_below_max":
-        return t("labelConfig.blocker.minNotBelowMax", { name: dimensionName(type, problem.path) });
+        return t("labelConfig.blocker.minNotBelowMax", { ...dimension() });
       case "step_not_positive":
-        return t("labelConfig.blocker.stepNotPositive", {
-          name: dimensionName(type, problem.path),
-        });
+        return t("labelConfig.blocker.stepNotPositive", { ...dimension() });
+      case "step_exceeds_range":
+        return t("labelConfig.blocker.stepTooLarge", { ...dimension() });
       case "too_few_items":
         return t("labelConfig.blocker.tooFewItems", { name: type.name });
       case "rejected_key":

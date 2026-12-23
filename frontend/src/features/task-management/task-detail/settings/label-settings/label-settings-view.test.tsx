@@ -71,6 +71,30 @@ describe("LabelSettingsView", () => {
     ]);
   });
 
+  it("已發布任務間距過大的舊設定凍結不顯示錯誤: no field, no message", () => {
+    render(
+      <LabelSettingsView
+        detail={settingsData({
+          outputTypes: ["single_dimension"],
+          config: {
+            input_type: "single_item",
+            outputs: [
+              {
+                type: "single_dimension",
+                config: { dimension_name: "流暢度", min: 1, max: 6, step: 7, allow_bypass: true },
+              },
+            ],
+          },
+        })}
+        options={OPTIONS_ZH}
+      />,
+    );
+
+    expect(screen.getByText(/流暢度/)).toBeInTheDocument();
+    expect(document.querySelector("[aria-invalid], input, [role='slider']")).toBeNull();
+    expect(document.body.textContent).not.toContain("間距不能大於");
+  });
+
   it("標籤是「設定檔」: no 設定檔版本 anywhere", () => {
     render(
       <LabelSettingsView

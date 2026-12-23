@@ -225,6 +225,7 @@ async def add_record(
     status: AnnotationRecordStatus = "saved",
     *,
     answer: str = "draft",
+    at: datetime = WHEN,
 ) -> uuid.UUID:
     """Write and commit one record of a slot.
 
@@ -233,8 +234,9 @@ async def add_record(
         run: The slot's run.
         assignment_id: The slot.
         author: The annotator membership that wrote it.
-        status: ``saved``, ``submitted`` or ``abandoned``; the matching time is ``WHEN``.
+        status: ``saved``, ``submitted`` or ``abandoned``; the matching time is ``at``.
         answer: A made-up answer, so a test can tell two records apart.
+        at: When it was saved, and submitted or abandoned.
 
     Returns:
         The record's id.
@@ -248,9 +250,9 @@ async def add_record(
         answer_payload={"outputs": [{"value": answer}]},
         version=1,
         status=status,
-        saved_at=WHEN,
-        submitted_at=WHEN if status == "submitted" else None,
-        abandoned_at=WHEN if status == "abandoned" else None,
+        saved_at=at,
+        submitted_at=at if status == "submitted" else None,
+        abandoned_at=at if status == "abandoned" else None,
     )
     db.add(row)
     await db.commit()

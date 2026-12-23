@@ -1,9 +1,9 @@
 /**
- * Acceptance journeys for New Task's steps three and four and for creating the
+ * Acceptance journeys for New Task's startup settings and the guidelines and for creating the
  * task (task-new-create acceptance; spec task-creation). They fill the gaps the
- * implementation's journeys leave at the browser level: step three's notice,
- * single field, prefill and blocking; step four's two independent groups and
- * per-file checks; the optional step four; what the page sends and how it
+ * implementation's journeys leave at the browser level: the startup settings' notice,
+ * single field, prefill and blocking; the guidelines' two independent groups and
+ * per-file checks; the optional guidelines; what the page sends and how it
  * answers each failure the platform can return; the push to task details; and
  * what the browser holds and receives. Failure answers are stubbed with
  * `page.route` so no journey narrows the permission matrix the parallel
@@ -41,6 +41,7 @@ import {
   nameField,
   newTaskTab,
   openNew,
+  toLabelConfig,
   upload,
 } from "../shared/task-new-page.ts";
 import { createTask } from "../shared/tasks.ts";
@@ -55,7 +56,6 @@ const FAILED = "任務沒有建立成功。已填的內容都還在，請再按�
 const CONFLICT =
   "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。";
 const DENIED = "無權限建立任務";
-const SWITCHED = "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。";
 const FORMAT_REASON =
   "不是支援的格式，沒有加入。附件只接受 PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。";
 const CREATE_PATH = "/api/v1/tasks";
@@ -70,8 +70,8 @@ async function arrive(page: Page, who: TestAccount, viewport = DESKTOP): Promise
   await openNew(page);
 }
 
-/** Step one with `file`, 分類 › 單一標籤 (and 生成 › 自由文字), 單一項目; then on to step three. */
-async function reachStepThree(
+/** Step one with `file`, 分類 › 單一標籤 (and 生成 › 自由文字), 單一項目; then on to the startup settings. */
+async function reachStartup(
   page: Page,
   file: UploadPayload = recordsUpload(100),
   generation = false,
@@ -86,14 +86,13 @@ async function reachStepThree(
     await page.getByRole("checkbox", { name: "自由文字" }).click();
   }
   await page.getByRole("radio", { name: "單一項目" }).click();
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+  await toLabelConfig(page);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
 }
 
-/** From step three with a passing count to step four. */
-async function toStepFour(page: Page, samples = "1"): Promise<void> {
+/** From the startup settings with a passing count to the guidelines. */
+async function toGuidelines(page: Page, samples = "1"): Promise<void> {
   await count(page).fill(samples);
   await action(page, "下一步").click();
   await expect(page.getByRole("heading", { level: 2, name: "標記說明" })).toBeVisible();
@@ -197,12 +196,12 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
-test.describe("第三步", () => {
+test.describe("啟動設定", () => {
   test("03-02-S175 03-02-S186 03-02-S187 03-02-S176 提示在最前、只有一個筆數欄位、資料隔離開著、只選分類預填 12", async ({
     page,
   }) => {
-    await arrive(page, member("第三步驗收"));
-    await reachStepThree(page);
+    await arrive(page, member("啟動設定驗收"));
+    await reachStartup(page);
 
     const step = card(page, "啟動設定");
     const notice = step.getByRole("note");
@@ -232,7 +231,7 @@ test.describe("第三步", () => {
 
   test("說明泡泡寫出範圍: focusing ? shows 1 到 99 of 100 and Esc closes it", async ({ page }) => {
     await arrive(page, member("說明泡泡驗收"));
-    await reachStepThree(page);
+    await reachStartup(page);
 
     const help = page.getByRole("button", { name: "抽樣筆數規則" });
     await count(page).focus();
@@ -250,7 +249,7 @@ test.describe("第三步", () => {
     page,
   }) => {
     await arrive(page, member("筆數擋下驗收"));
-    await reachStepThree(page);
+    await reachStartup(page);
     const next = action(page, "下一步");
     const below = page.getByTestId("sampling-error");
 
@@ -284,27 +283,28 @@ test.describe("第三步", () => {
 
   test("03-02-S177 多個大分類取最高比例 and 沒手改過時依新的資料重算 to 36", async ({ page }) => {
     await arrive(page, member("重算驗收"));
-    await reachStepThree(page, recordsUpload(100), true);
+    await reachStartup(page, recordsUpload(100), true);
     await expect(count(page)).toHaveValue("18");
 
     await action(page, "上一步").click();
     await action(page, "上一步").click();
+    await action(page, "上一步").click();
     await page.getByTestId("dataset-file-row").getByRole("button", { name: /移除/ }).click();
     await upload(page, recordsUpload(200));
-    await action(page, "下一步").click();
+    await toLabelConfig(page);
     await action(page, "下一步").click();
 
     await expect(count(page)).toHaveValue("36");
   });
 });
 
-test.describe("第四步", () => {
+test.describe("標記說明", () => {
   test("03-02-S193 03-02-S194 兩組附件清單彼此獨立；逐檔移除後焦點落在下一個移除鈕；類型標記", async ({
     page,
   }) => {
     await arrive(page, member("附件清單驗收"));
-    await reachStepThree(page, recordsUpload(10));
-    await toStepFour(page);
+    await reachStartup(page, recordsUpload(10));
+    await toGuidelines(page);
 
     await expect(rowsOf(page, "提供給標記員")).toHaveCount(0);
     await expect(rowsOf(page, "提供給審核員")).toHaveCount(0);
@@ -333,8 +333,8 @@ test.describe("第四步", () => {
     page,
   }) => {
     await arrive(page, member("附件格式驗收"));
-    await reachStepThree(page, recordsUpload(10));
-    await toStepFour(page);
+    await reachStartup(page, recordsUpload(10));
+    await toGuidelines(page);
 
     await attach(page, "提供給標記員", [
       { name: "a.pdf", mimeType: "application/pdf", buffer: PDF },
@@ -359,9 +359,9 @@ test.describe("第四步", () => {
   test("03-02-S197 03-02-S198 強制顯示預設關閉; the last button reads 建立任務, no arrow, and can be pressed", async ({
     page,
   }) => {
-    await arrive(page, member("第四步操作列驗收"));
-    await reachStepThree(page, recordsUpload(10));
-    await toStepFour(page);
+    await arrive(page, member("標記說明操作列驗收"));
+    await reachStartup(page, recordsUpload(10));
+    await toGuidelines(page);
 
     const step = card(page, "標記說明");
     await expect(step.getByRole("note")).toHaveText("此步驟為選填。不上傳說明，仍可完成任務建立。");
@@ -378,7 +378,7 @@ test.describe("第四步", () => {
   });
 
   const optional: { title: string; fill: (page: Page) => Promise<void> }[] = [
-    { title: "[03-02-S189] 第四步整步可以空著", fill: async () => undefined },
+    { title: "[03-02-S189] 標記說明整步可以空著", fill: async () => undefined },
     {
       title: "[03-02-S190] 只填標記員說明也可以",
       fill: async (page) => {
@@ -407,8 +407,8 @@ test.describe("第四步", () => {
     }) => {
       const taskName = `選填驗收 ${String(index + 1)}`;
       await arrive(page, member(`選填驗收${String(index)}`));
-      await reachStepThree(page, recordsUpload(10), false, taskName);
-      await toStepFour(page);
+      await reachStartup(page, recordsUpload(10), false, taskName);
+      await toGuidelines(page);
       await variant.fill(page);
 
       await action(page, "建立任務").click();
@@ -439,8 +439,8 @@ test.describe("建立任務的請求與結果", () => {
       await route.fallback();
     });
     await arrive(page, member("送出中驗收"));
-    await reachStepThree(page, recordsUpload(10));
-    await toStepFour(page);
+    await reachStartup(page, recordsUpload(10));
+    await toGuidelines(page);
     await page.getByRole("textbox", { name: "標記說明內容" }).fill("送出前的說明");
 
     await action(page, "建立任務").click();
@@ -484,7 +484,7 @@ test.describe("建立任務的請求與結果", () => {
     expect(sent).toHaveLength(1);
   });
 
-  test("03-02-S207 建立失敗後留在第四步; the same key again; 409 then a new key; 403 and the switched account stay on step four", async ({
+  test("03-02-S207 建立失敗後留在標記說明; the same key again; 409 then a new key; 403 stays on the guidelines", async ({
     page,
   }) => {
     const who = member("建立失敗驗收");
@@ -493,7 +493,6 @@ test.describe("建立任務的請求與結果", () => {
       { status: 500, code: "INTERNAL_ERROR" },
       { status: 409, code: "TASK_CREATE_CONFLICT" },
       { status: 403, code: "PERMISSION_DENIED" },
-      { status: 403, code: "TASK_CREATE_ACCOUNT_MISMATCH" },
       {
         status: 400,
         code: "TASK_CREATE_INVALID",
@@ -511,8 +510,8 @@ test.describe("建立任務的請求與結果", () => {
       { status: 403, code: "CSRF_FAILED" },
     ]);
     await arrive(page, who);
-    await reachStepThree(page, recordsUpload(10));
-    await toStepFour(page);
+    await reachStartup(page, recordsUpload(10));
+    await toGuidelines(page);
     await page.getByRole("textbox", { name: "標記說明內容" }).fill("失敗也要留著");
     await attach(page, "提供給標記員", [
       { name: "guide.pdf", mimeType: "application/pdf", buffer: PDF },
@@ -522,9 +521,8 @@ test.describe("建立任務的請求與結果", () => {
       ["500", FAILED],
       ["409", CONFLICT],
       ["403 PERMISSION_DENIED", DENIED],
-      ["403 TASK_CREATE_ACCOUNT_MISMATCH", SWITCHED],
-      ["400 out_of_range", FAILED],
-      ["413", FAILED],
+      ["400 out_of_range", `每回合抽樣筆數要小於資料集總筆數 10 筆，請改成 9 筆以下。${FAILED}`],
+      ["413", "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"],
       ["422", FAILED],
       ["403 CSRF_FAILED", FAILED],
     ];
@@ -590,20 +588,19 @@ test.describe("建立任務的請求與結果", () => {
     await page.getByRole("checkbox", { name: "分類" }).click();
     await page.getByRole("radio", { name: "多標籤" }).click();
     await page.getByRole("radio", { name: "單一項目" }).click();
+    await toLabelConfig(page);
     await action(page, "下一步").click();
-    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
-    await action(page, "下一步").click();
-    await toStepFour(page);
+    await toGuidelines(page);
 
     await action(page, "建立任務").click();
 
-    await expect(createError(page)).toContainText(/^第二步的設定沒有通過檢查：2\. 多標籤：/);
+    await expect(createError(page)).toContainText(/^第三步的設定沒有通過檢查：2\. 多標籤：/);
     await expect(createError(page)).toContainText(/請按「上一步」回去修正。$/);
   });
 });
 
 test.describe("畫面的請求與瀏覽器裡的資料", () => {
-  test("走到第四步按建立任務之前都不送出: then one options read, one create with cookies, no failed request, no console error, no token in storage", async ({
+  test("走到標記說明按建立任務之前都不送出: then one options read, one create with cookies, no failed request, no console error, no token in storage", async ({
     page,
   }) => {
     const failed: string[] = [];
@@ -627,11 +624,11 @@ test.describe("畫面的請求與瀏覽器裡的資料", () => {
     });
     await arrive(page, member("請求驗收"));
     const afterArrival = api.length;
-    await reachStepThree(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
-    // 走到第四步按建立任務之前都不送出: count and isolation, both texts, two
-    // attachments and the forced display, then back to step three and on again.
+    await reachStartup(page, recordsUpload(10, { gold_label: "GOLD-CANARY-5521" }));
+    // 走到標記說明按建立任務之前都不送出: count and isolation, both texts, two
+    // attachments and the forced display, then back to the startup settings and on again.
     await page.getByRole("switch", { name: "資料隔離" }).click();
-    await toStepFour(page, "3");
+    await toGuidelines(page, "3");
     await page.getByRole("textbox", { name: "標記說明內容" }).fill("標記員說明");
     await page.getByRole("textbox", { name: "審核說明內容" }).fill("審核員說明");
     await attach(page, "提供給標記員", [
@@ -718,8 +715,8 @@ test.describe("畫面的請求與瀏覽器裡的資料", () => {
     await openList(page);
     await expect(rowOf(page, "答案隔離宿主")).toBeVisible();
     await openNew(page);
-    await reachStepThree(page, recordsUpload(10), false, "標記員自己的任務");
-    await toStepFour(page);
+    await reachStartup(page, recordsUpload(10), false, "標記員自己的任務");
+    await toGuidelines(page);
     const answer = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" && new URL(response.url()).pathname === CREATE_PATH,
@@ -728,9 +725,8 @@ test.describe("畫面的請求與瀏覽器裡的資料", () => {
     const created = (await (await answer).json()) as { data: Record<string, unknown> };
     await expect(toast(page)).toContainText(CREATED);
 
-    // The old form carries no dataset, so the platform has no total to report.
     expect(Object.keys(created.data).sort()).toEqual(["datasetRecordCount", "taskId"]);
-    expect(created.data.datasetRecordCount).toBeNull();
+    expect(created.data.datasetRecordCount).toBe(10);
     expect(created.data.taskId).not.toBe(host.id);
     expect(reads.length).toBeGreaterThan(4);
     const everything = (await Promise.all(reads)).join("\n");
@@ -743,7 +739,7 @@ test.describe("畫面的請求與瀏覽器裡的資料", () => {
 });
 
 test.describe("手機", () => {
-  test("03-02-S213 390: four steps, attachments and Create task; no side scroll on any step", async ({
+  test("03-02-S213 390: five steps, attachments and Create task; no side scroll on any step", async ({
     page,
   }) => {
     await arrive(page, member("手機建立驗收"), PHONE);
@@ -753,8 +749,7 @@ test.describe("手機", () => {
     await page.getByRole("radio", { name: "單一標籤" }).click();
     await page.getByRole("radio", { name: "單一項目" }).click();
     await expectNoSideScroll(page);
-    await action(page, "下一步").click();
-    await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeVisible();
+    await toLabelConfig(page);
     await expectNoSideScroll(page);
     await action(page, "下一步").click();
     await expect(page.getByRole("heading", { level: 2, name: "啟動設定" })).toBeVisible();
@@ -762,7 +757,7 @@ test.describe("手機", () => {
     await count(page).fill("0");
     await expect(page.getByTestId("sampling-error")).toBeInViewport();
     await expectNoSideScroll(page);
-    await toStepFour(page);
+    await toGuidelines(page);
     await attach(page, "提供給標記員", [
       {
         name: "a-very-long-guideline-file-name-for-a-phone-screen.pdf",
@@ -789,9 +784,11 @@ test.describe("手機", () => {
     await expect(rowOf(page, "手機建立")).toHaveCount(1);
   });
 
-  test("03-02-S213 390: cancel midway on step three goes back to the list", async ({ page }) => {
+  test("03-02-S213 390: cancel midway on the startup settings goes back to the list", async ({
+    page,
+  }) => {
     await arrive(page, member("手機取消驗收"), PHONE);
-    await reachStepThree(page, recordsUpload(10));
+    await reachStartup(page, recordsUpload(10));
     await action(page, "取消").click();
     await page
       .getByRole("dialog", { name: LEAVE_TITLE })

@@ -1,5 +1,5 @@
 {
-  "$comment": "Critical-path branch coverage (login-auth-guard design D10, testing-agent-rules T10). Checked by scripts/check-critical-coverage.mjs in the CI coverage job. Paths are relative to the repository root; a path ending in / is a directory. The authorization-layer part of answer isolation (GroundTruthBarrier in backend/app/core/authz.py) is counted under authorization; answer isolation as an item of its own, scoring and IAA are not here yet (#111).",
+  "$comment": "Critical-path branch coverage (login-auth-guard design D10, testing-agent-rules T10). Checked by scripts/check-critical-coverage.mjs in the CI coverage job. Paths are relative to the repository root; a path ending in / is a directory. The authorization-layer part of answer isolation (GroundTruthBarrier in backend/app/core/authz.py) is counted under authorization; the files that decide what of an item, an answer or somebody else's work is read are counted under answer-isolation, and backend/tests/lint/test_answer_isolation_paths.py fails when one that reads content is not listed (#1279). Scoring and IAA are not here yet (#111).",
   "threshold": 90,
   "items": [
     {
@@ -23,6 +23,8 @@
         "backend/app/core/auth.py",
         "backend/app/core/csrf.py",
         "backend/app/core/authz.py",
+        "backend/app/core/authz_acting.py",
+        "backend/app/core/authz_paths.py",
         "backend/app/core/authz_types.py",
         "backend/app/core/permissions.py",
         "backend/app/modules/admin/service/matrix_provider.py",
@@ -34,6 +36,51 @@
         "backend/app/modules/task/repository/member_writes.py"
       ],
       "frontend": ["frontend/src/features/auth/route-guards.tsx"]
+    },
+    {
+      "id": "answer-isolation",
+      "name": "答案隔離",
+      "backend": [
+        "backend/app/modules/dataset/classification.py",
+        "backend/app/modules/dataset/repository/private_items.py",
+        "backend/app/modules/dataset/repository/drafts.py",
+        "backend/app/modules/dataset/service/drafts.py",
+        "backend/app/modules/dataset/service/scoring_access.py",
+        "backend/app/modules/dataset/repository/answer_gaps.py",
+        "backend/app/modules/dataset/service/answer_gaps.py",
+        "backend/app/modules/dataset/repository/public_items.py",
+        "backend/app/modules/dataset/service/public_values.py",
+        "backend/app/modules/dataset/repository/public_columns.py",
+        "backend/app/modules/dataset/service/public_columns.py",
+        "backend/app/modules/dataset/repository/public_contents.py",
+        "backend/app/modules/dataset/service/version_preview.py",
+        "backend/app/modules/dataset/column_profiles.py",
+        "backend/app/modules/dataset/service/bound_files.py",
+        "backend/app/modules/dataset/service/replacing.py",
+        "backend/app/modules/task/item_summary.py",
+        "backend/app/modules/task/item_fields.py",
+        "backend/app/modules/task/service/item_texts.py",
+        "backend/app/modules/task/service/dataset_reading.py",
+        "backend/app/modules/task/service/dataset_import_plan.py",
+        "backend/app/modules/task/service/dataset_update.py",
+        "backend/app/modules/task/service/settings_update.py",
+        "backend/app/modules/task/service/annotation_workspace.py",
+        "backend/app/modules/task/repository/annotation_workspace.py",
+        "backend/app/modules/task/service/annotation_tasks.py",
+        "backend/app/modules/task/service/annotation_items.py",
+        "backend/app/modules/task/repository/annotator_share.py",
+        "backend/app/modules/task/service/annotation_work.py",
+        "backend/app/modules/task/repository/annotation_work.py"
+      ],
+      "frontend": [
+        "frontend/src/features/annotation/annotation-workspace/annotation-workspace-cache.ts",
+        "frontend/src/features/annotation/annotation-workspace/use-annotation-workspace.ts",
+        "frontend/src/features/annotation/annotation-workspace/use-workspace-events.ts",
+        "frontend/src/features/annotation/annotation-workspace/use-workspace-stage.ts",
+        "frontend/src/features/annotation/annotation-workspace/workspace-course.ts",
+        "frontend/src/features/annotation/annotation-workspace/workspace-reads.ts",
+        "frontend/src/features/annotation/annotation-workspace/workspace-screen.ts"
+      ]
     }
   ]
 }
