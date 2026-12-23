@@ -7,11 +7,13 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  aheadKey,
   dropQueue,
   dropWorkspace,
   frameKey,
   itemKey,
   keepItems,
+  otherLanguageKey,
   queueKey,
   queuePageKey,
   releaseAnnotationWorkspaceCaches,
@@ -34,6 +36,7 @@ function fill(client: QueryClient, scope: WorkspaceScope): void {
     client.setQueryData(queuePageKey(scope, language, 50), "CANARY-page-50");
   }
   for (const id of ["i1", "i2", "i3"]) client.setQueryData(itemKey(scope, id), `CANARY-${id}`);
+  client.setQueryData(aheadKey(scope, "i4"), "CANARY-i4");
 }
 
 /** How many reads of `scope` are cached. */
@@ -46,8 +49,8 @@ function count(client: QueryClient, scope: WorkspaceScope): number {
     ).length;
 }
 
-/** All nine reads that {@link fill} makes. */
-const ALL = 9;
+/** All ten reads that {@link fill} makes. */
+const ALL = 10;
 
 function url(scope: WorkspaceScope, item = "i1"): string {
   return `${WORKSPACE}?task_id=${scope.taskId}&sample_id=${item}&role=${scope.role}&run_type=${scope.runType}`;
@@ -67,7 +70,40 @@ describe("the keys", () => {
     expect(queuePageKey(DRY, "en", 0)).not.toEqual(queuePageKey(DRY, "zh-TW", 0));
     expect(queuePageKey(DRY, "en", 0)).not.toEqual(queuePageKey(DRY, "en", 50));
     expect(queuePageKey(DRY, "en", 0).slice(0, -1)).toEqual([...queueKey(DRY, "en")]);
-    expect(JSON.stringify(itemKey(DRY, "i1"))).not.toContain("en");
+    expect(JSON.stringify(itemKey(DRY, "i1"))).not.toContain('"en"');
+  });
+});
+
+describe("an item read ahead", () => {
+  it("is not the item's own read, so moving there never takes it for confirmed", () => {
+    expect(aheadKey(DRY, "i1")).not.toEqual(itemKey(DRY, "i1"));
+  });
+});
+
+describe("otherLanguageKey", () => {
+  it("gives the newest answer in another language, for the frame and for the same page", () => {
+    const client = new QueryClient();
+    client.setQueryData(frameKey(DRY, "zh-TW"), "older", { updatedAt: 1 });
+    client.setQueryData(frameKey(DRY, "fr"), "newer", { updatedAt: 2 });
+    client.setQueryData(queuePageKey(DRY, "zh-TW", 0), "page-0");
+    client.setQueryData(queuePageKey(DRY, "zh-TW", 50), "page-50");
+
+    expect(client.getQueryData(otherLanguageKey(client, frameKey(DRY, "en")))).toBe("newer");
+    expect(client.getQueryData(otherLanguageKey(client, queuePageKey(DRY, "en", 50)))).toBe(
+      "page-50",
+    );
+  });
+
+  it("gives nothing of another task, another stage or another page", () => {
+    const client = new QueryClient();
+    fill(client, OTHER);
+    fill(client, OFFICIAL);
+    client.setQueryData(queuePageKey(DRY, "zh-TW", 0), "page-0");
+
+    expect(client.getQueryData(otherLanguageKey(client, frameKey(DRY, "en")))).toBeUndefined();
+    expect(
+      client.getQueryData(otherLanguageKey(client, queuePageKey(DRY, "en", 50))),
+    ).toBeUndefined();
   });
 });
 
@@ -187,6 +223,7 @@ describe("keepItems", () => {
     expect(client.getQueryData(itemKey(DRY, "i1"))).toBe("CANARY-i1");
     expect(client.getQueryData(itemKey(DRY, "i2"))).toBeUndefined();
     expect(client.getQueryData(itemKey(DRY, "i3"))).toBe("CANARY-i3");
+    expect(client.getQueryData(aheadKey(DRY, "i4"))).toBeUndefined();
     expect(client.getQueryData(frameKey(DRY, "en"))).toBe("CANARY-frame");
     expect(count(client, OTHER)).toBe(ALL);
   });

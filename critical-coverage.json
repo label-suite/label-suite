@@ -62,7 +62,13 @@
         "backend/app/modules/task/repository/annotation_work.py"
       ],
       "frontend": [
-        "frontend/src/features/annotation/annotation-workspace/annotation-workspace-cache.ts"
+        "frontend/src/features/annotation/annotation-workspace/annotation-workspace-cache.ts",
+        "frontend/src/features/annotation/annotation-workspace/use-annotation-workspace.ts",
+        "frontend/src/features/annotation/annotation-workspace/use-workspace-events.ts",
+        "frontend/src/features/annotation/annotation-workspace/use-workspace-stage.ts",
+        "frontend/src/features/annotation/annotation-workspace/workspace-course.ts",
+        "frontend/src/features/annotation/annotation-workspace/workspace-reads.ts",
+        "frontend/src/features/annotation/annotation-workspace/workspace-screen.ts"
       ]
     }
   ]

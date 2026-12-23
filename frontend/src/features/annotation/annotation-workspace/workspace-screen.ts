@@ -1,0 +1,213 @@
+/**
+ * Folds the workspace's reads into what each part shows
+ * (annotation-workspace-open ui-design §畫面狀態). A part's error comes before
+ * its data: what may be out of date is never shown as the latest.
+ */
+import type {
+  AnnotationWorkspaceItemContentData,
+  AnnotationWorkspaceItemData,
+  AnnotationWorkspaceItemDataPage,
+} from "@/api/generated/label-suite.schemas";
+
+import { failureOf } from "../read-failure";
+import type {
+  OpenWorkspace,
+  PartFailed,
+  QuestionState,
+  QueueEdge,
+  QueueState,
+  WorkspaceScreen,
+} from "./workspace-model";
+import type { Refusal, Stage } from "./use-workspace-stage";
+import type { WorkspaceCourse } from "./workspace-course";
+import { agrees, standingOf, type FrameAnswer, type Standing } from "./workspace-rules";
+
+/** The part of a query the workspace reads. */
+export interface Read<Data> {
+  data: Data | undefined;
+  error: unknown;
+  isError: boolean;
+  isFetching: boolean;
+  isPlaceholderData: boolean;
+  dataUpdatedAt: number;
+  refetch: () => Promise<unknown>;
+}
+
+/** The frame's read. */
+export type FrameRead = Read<FrameAnswer>;
+/** One page's read. */
+export type PageRead = Read<{ data: AnnotationWorkspaceItemDataPage }>;
+/** The item's read. */
+export type ItemRead = Read<{ data: AnnotationWorkspaceItemContentData }>;
+
+/** A read that is final and is of this language and this item, not one that stands in for it. */
+export function isFinal(read: Read<unknown>): boolean {
+  return read.data !== undefined && !read.isError && !read.isFetching && !read.isPlaceholderData;
+}
+
+/** A read that answered `404` and is not under way again. */
+export function wasRefused(read: Read<unknown> | undefined): boolean {
+  return (
+    read !== undefined && read.isError && !read.isFetching && failureOf(read.error) === "notFound"
+  );
+}
+
+/** Why the task may not be shown: only the frame says it cannot be seen, any read that its cell is closed. */
+export function refusalOf(
+  stage: Stage,
+  frame: FrameRead,
+  others: readonly Read<unknown>[],
+): Refusal | null {
+  if (stage.refusal !== null) return stage.refusal;
+  const denied = [frame, ...others].some(
+    (read) => read.isError && failureOf(read.error) === "denied",
+  );
+  if (denied) return "denied";
+  return frame.isError && failureOf(frame.error) === "notFound" ? "notFound" : null;
+}
+
+/** The loaded pages, in order. */
+export function loadedPages(pages: readonly PageRead[]): AnnotationWorkspaceItemDataPage[] {
+  return pages.flatMap((page) => (page.data === undefined || page.isError ? [] : [page.data.data]));
+}
+
+/** What {@link foldQueue} needs. */
+export interface QueueParts {
+  /** What is remembered. */
+  stage: Stage;
+  /** The frame on the screen; the column waits for it. */
+  answer: FrameAnswer | undefined;
+  /** The pages on the screen. */
+  pages: readonly PageRead[];
+  /** What Retry does, and whether one is under way. */
+  retry: Omit<PartFailed, "kind">;
+  /** Reads the page at an end. */
+  reach: (edge: QueueEdge) => void;
+}
+
+/** The left column: its rows, or why there are none. */
+export function foldQueue({ stage, answer, pages, retry, reach }: QueueParts): QueueState {
+  const failed = pages.some((page) => page.isError && failureOf(page.error) === "failed");
+  if (stage.failedQueue || failed || retry.retrying) return { kind: "failed", ...retry };
+  const loaded = loadedPages(pages);
+  const resolving = pages.some((page) => page.isError);
+  if (answer === undefined || loaded.length === 0 || resolving) return { kind: "loading" };
+  if (!agrees(answer.frame, loaded)) return { kind: "loading" };
+  const rows: AnnotationWorkspaceItemData[] = loaded.flatMap((page) => page.items);
+  return {
+    kind: "rows",
+    rows,
+    reading: {
+      before: pages.at(0)?.data === undefined,
+      after: pages.at(-1)?.data === undefined,
+    },
+    reach,
+  };
+}
+
+/** What {@link foldQuestion} needs. */
+export interface QuestionParts {
+  /** What is remembered. */
+  stage: Stage;
+  /** The frame on the screen. */
+  answer: FrameAnswer;
+  /** The item in the address. */
+  sample: string;
+  /** Its read. */
+  item: ItemRead;
+  /** What Retry does, and whether one is under way. */
+  retry: Omit<PartFailed, "kind">;
+}
+
+/** The question card: the item of the address and never another one. */
+export function foldQuestion({ stage, answer, sample, item, retry }: QuestionParts): QuestionState {
+  if (answer.frame.outputTypes.length === 0) return { kind: "incomplete" };
+  const failed = item.isError && failureOf(item.error) === "failed";
+  if (stage.failedItem === sample || failed || retry.retrying) return { kind: "failed", ...retry };
+  if (item.isError || item.data === undefined) return { kind: "loading" };
+  return { kind: "ready", fields: item.data.data.fields };
+}
+
+/**
+ * The two ways to move. A press starts from where the reader is by now, not
+ * from what is drawn: several presses may come before the page is drawn again.
+ *
+ * @param course Knows the item he is at.
+ * @param queue The left column; without its rows there is nowhere to go.
+ * @param replace Puts an item in the address.
+ */
+export function movesOf(
+  course: WorkspaceCourse,
+  queue: QueueState,
+  replace: (datasetItemId: string) => void,
+): Pick<OpenWorkspace, "step" | "pick"> {
+  const rows = queue.kind === "rows" ? queue.rows : [];
+  const place = (id: string) => rows.findIndex((row) => row.datasetItemId === id);
+  const pick = (datasetItemId: string) => {
+    if (datasetItemId === course.sample || place(datasetItemId) < 0) return;
+    course.onMoved(datasetItemId, place(datasetItemId) < place(course.sample) ? -1 : 1);
+    replace(datasetItemId);
+  };
+  return {
+    pick,
+    step: (by) => {
+      const from = standingOf(rows, course.sample);
+      const to = by === 1 ? from.next : from.previous;
+      if (to !== null) pick(to);
+    },
+  };
+}
+
+/** What {@link foldOpen} puts together. */
+export interface OpenParts extends Pick<
+  OpenWorkspace,
+  "runType" | "sample" | "question" | "queue"
+> {
+  /** The frame on the screen. */
+  answer: FrameAnswer;
+  /** Where the item stands among the rows; null without rows. */
+  standing: Standing | null;
+  /** The two ways to move. */
+  moves: Pick<OpenWorkspace, "step" | "pick">;
+}
+
+/** The open workspace. The place is the row's own; before the rows are there, the frame's for this item. */
+export function foldOpen({ answer, standing, moves, ...parts }: OpenParts): OpenWorkspace {
+  const { currentItem, taskName, itemCount, submittedCount, guidelineText } = answer.frame;
+  const opened = currentItem?.datasetItemId === parts.sample ? currentItem.position : null;
+  return {
+    kind: "open",
+    ...parts,
+    ...moves,
+    taskName,
+    itemCount,
+    submittedCount,
+    guidelineText,
+    position: standing?.row?.position ?? opened,
+    previous: standing?.previous ?? null,
+    next: standing?.next ?? null,
+  };
+}
+
+/** What {@link foldScreen} needs. */
+export interface ScreenParts {
+  /** Why nothing of the task is shown, when the address or a read says so. */
+  closed: "leave" | Refusal | null;
+  /** The frame's read. */
+  frame: FrameRead;
+  /** What Retry of the whole page does, and whether one is under way. */
+  retry: Omit<PartFailed, "kind">;
+  /** Folds the open workspace out of the frame. */
+  open: (answer: FrameAnswer) => OpenWorkspace;
+}
+
+/** The whole page: an error comes before what may be out of date. */
+export function foldScreen({ closed, frame, retry, open }: ScreenParts): WorkspaceScreen {
+  if (closed !== null) return { kind: closed };
+  const failed = frame.isError && failureOf(frame.error) === "failed";
+  if (retry.retrying || failed) return { kind: "failed", ...retry };
+  if (frame.data === undefined) return { kind: "loading" };
+  // Nothing of the stage is his.
+  if (frame.data.frame.currentItem === null) return { kind: "leave" };
+  return open(frame.data);
+}

@@ -120,6 +120,15 @@ export function readListAddress(search: URLSearchParams): ListAddress {
 }
 
 /**
+ * The item a workspace URL names (`datasetItemId`), or none.
+ *
+ * @param search The URL's query; not changed.
+ */
+export function readSample(search: URLSearchParams): string | null {
+  return nonEmpty(search.get(SAMPLE_ID));
+}
+
+/**
  * The address of a list address that names a task, or none when it names none.
  *
  * @param address What a list URL says.
@@ -265,6 +274,20 @@ export function listHref(address: TaskAddress): string {
  */
 export function workspaceHref(address: TaskAddress, datasetItemId: string): string {
   return withQuery(ANNOTATION_WORKSPACE_PATH, contextParams(address, datasetItemId));
+}
+
+/**
+ * A workspace URL's query with the role and the stage written in full. Nothing
+ * else is judged or taken off: the workspace does not read the list's view
+ * states, it only carries them back.
+ *
+ * @param search The workspace URL's query; not changed.
+ */
+export function tidyWorkspaceSearch(search: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(search);
+  setOrDelete(next, "role", readRole(search.get("role")));
+  setOrDelete(next, "run_type", readRunType(search.get("run_type")));
+  return next;
 }
 
 /**

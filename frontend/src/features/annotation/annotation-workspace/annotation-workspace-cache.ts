@@ -9,7 +9,7 @@
  * be read again at every move. The frame and the left column are read once per
  * language; an item has no text that depends on it.
  */
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import {
   ANNOTATION_WORKSPACE_PATH,
@@ -67,9 +67,41 @@ export function queuePageKey(scope: WorkspaceScope, language: string, offset: nu
   return [...queueKey(scope, language), offset] as const;
 }
 
-/** The key of one item's content. */
+/** The key of one item's content, read while it is the item in the address. */
 export function itemKey(scope: WorkspaceScope, datasetItemId: string) {
   return [...scopeKey(scope), "item", datasetItemId] as const;
+}
+
+/**
+ * The key of an item read before the reader gets there. It is only ever drawn
+ * first: the item is read again under its own key, so what was read ahead is
+ * never taken for what he may still read.
+ */
+export function aheadKey(scope: WorkspaceScope, datasetItemId: string) {
+  return [...scopeKey(scope), "ahead", datasetItemId] as const;
+}
+
+/**
+ * The key of the newest answer to the same frame or the same page in another
+ * language. That answer stays on the screen after a change of language until
+ * the new words are there.
+ *
+ * @param client The app's query cache.
+ * @param key The key of the frame or of a page of the left column.
+ * @returns The key; one that holds nothing when there is no such answer.
+ */
+export function otherLanguageKey(
+  client: QueryClient,
+  key: ReturnType<typeof frameKey> | ReturnType<typeof queuePageKey>,
+): QueryKey {
+  const page: unknown = key[6];
+  const newest = client
+    .getQueryCache()
+    .findAll({ queryKey: key.slice(0, 5), predicate: ({ queryKey }) => queryKey[6] === page })
+    .filter(({ state }) => state.data !== undefined)
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+    .at(0);
+  return newest?.queryKey ?? key;
 }
 
 /**
@@ -127,9 +159,11 @@ export function keepItems(
   datasetItemIds: readonly string[],
 ): void {
   const kept = new Set<unknown>(datasetItemIds);
-  client.removeQueries({
-    queryKey: [...scopeKey(scope), "item"],
-    type: "inactive",
-    predicate: ({ queryKey }) => !kept.has(queryKey.at(-1)),
-  });
+  for (const part of ["item", "ahead"]) {
+    client.removeQueries({
+      queryKey: [...scopeKey(scope), part],
+      type: "inactive",
+      predicate: ({ queryKey }) => !kept.has(queryKey.at(-1)),
+    });
+  }
 }

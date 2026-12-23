@@ -15,6 +15,7 @@ import {
   readTaskAddress,
   replaceSample,
   tidyListSearch,
+  tidyWorkspaceSearch,
   workspaceHref,
   writeListSearch,
   type ListAddress,
@@ -333,6 +334,18 @@ describe("listHrefFromWorkspace", () => {
     );
     expect(back.has("sample_id")).toBe(false);
     expect(back.has("notice")).toBe(false);
+  });
+});
+
+describe("tidyWorkspaceSearch", () => {
+  it("writes the role and the stage in full and leaves everything else, in its place", () => {
+    const tidy = (query: string) => tidyWorkspaceSearch(new URLSearchParams(query)).toString();
+
+    expect(tidy(`tag=b&task_id=${TASK}&sample_id=${ITEM}&run_type=x&tag=a&status=odd`)).toBe(
+      `tag=b&task_id=${TASK}&sample_id=${ITEM}&run_type=dry_run&tag=a&status=odd&role=annotator`,
+    );
+    const full = `task_id=${TASK}&sample_id=${ITEM}&role=reviewer&run_type=official_run&from=mail`;
+    expect(tidy(full)).toBe(full);
   });
 });
 
