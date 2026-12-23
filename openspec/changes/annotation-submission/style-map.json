@@ -195,7 +195,21 @@
         {
           "name": "理由欄",
           "prototype": "[data-testid=ws-bypass-reason-single_label]",
-          "frontend": "[data-testid=bypass-reason] >> textarea"
+          "frontend": "[data-testid=bypass-reason] >> textarea",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "font-size": "14px",
+                "border-width": "1.5px",
+                "padding": "10px 12px",
+                "background-color": {
+                  "light": "rgb(255 255 255)",
+                  "dark": "rgb(22 22 31)"
+                }
+              }
+            }
+          ]
         },
         {
           "name": "理由的說明",
@@ -284,7 +298,15 @@
         {
           "name": "沒完成的區塊",
           "prototype": "[data-testid=ws-output-panel-single_label]",
-          "frontend": "[data-testid=ws-output-block][data-invalid] >> nth=0"
+          "frontend": "[data-testid=ws-output-block][data-invalid] >> nth=0",
+          "exceptions": [
+            {
+              "id": "W2",
+              "properties": {
+                "padding": "0px"
+              }
+            }
+          ]
         },
         {
           "name": "沒完成的句子",

@@ -172,6 +172,7 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 | `answer.savedAt`  | string（ISO 8601）                        | 是       | 最近一次寫入；`pending` 時 `null` |
 | `answer.outputs`  | `AnnotationOutputData[]`                  | 是       | 依設定的順序；`pending` 時 `null` |
 
+- 打開一筆時畫面依序用：還沒儲存的內容、`answer.outputs`、`prefills`
 - `outputs` 不是 `null` 時整筆照它，**不帶入 `prefills`**；空的那一種就是空的。
 - 存著的內容不重新檢查，照原樣給；位置超出題目時由畫面標出來並擋送出。
 - 接手的人看到的是 `pending`，不說之前有人作答過。
@@ -207,7 +208,7 @@ path 與 query 的 `runType` 同 #1279。body（`AnnotationWriteRequest`，兩�
 | 422  | `VALIDATION_FAILED`            | 缺欄位、型別不對、未知欄位、含 NUL、起算時間沒有時區、`runType` 或記號不合法                               | 一般的錯誤；正常的畫面不會發生                                                                 |
 | 500  | `INTERNAL_ERROR`               | 平台出錯；**不確定有沒有存入**                                                                             | 說明沒有確認存入，可以再按一次；網路中斷也一樣                                                 |
 
-`500` 或網路中斷之後，畫面下次寫入之前先重讀那一筆：`answer.outputs` 和上次送的相同，就改用新的 `revision` 再送。
+`500` 或網路中斷之後，再按一次不算版本衝突（S407）。內容沒再改過時直接再送就好；改過的話，畫面先重讀那一筆：`answer.outputs` 和上次送的相同，就改用新的 `revision` 再送。
 
 ### `ANNOTATION_INVALID` 的 `errors`
 
