@@ -38,7 +38,7 @@
 
 ## 2. 紀錄與守門
 
-檔案：新檔 `APP/workspace-tabs/tab-history.ts`、`APP/workspace-tabs/tab-history.test.ts`、`APP/app-shell-layout.history.test.tsx`；`APP/workspace-tabs/use-workspace-tabs.ts`、`APP/router.tsx`。
+檔案：新檔 `APP/workspace-tabs/tab-history.ts`、`APP/workspace-tabs/tab-history.test.ts`、`APP/app-shell-layout.history.test.tsx`（不是自己的紀錄）、`APP/app-shell-layout.history-owner.test.tsx`（主人與放行）、兩者共用的 `APP/tab-history.test-helper.tsx`；`APP/workspace-tabs/use-workspace-tabs.ts`、`APP/router.tsx`。
 
 - [x] 2.1 `tab-history.ts` 的 `readEntryTab`、`markEntry`，三個條件照 sd §寫主人。測試 `tab-history.test.ts`：沒有 `key` 當成 `default`；路徑、查詢或 `key` 不同時不讀不寫；沒有呼叫過 `watchTabHistory()` 時不寫；`usr`、`key`、`idx` 留著；瀏覽器拒絕時不丟錯 [@frontend-developer]
 - [x] 2.2 守門 `watchTabHistory`、`useTabHistoryGuard`，`createAppRouter()` 在建立路由之前呼叫；`useReconcile` 交出主人、判斷完寫主人（sd §守門、§每一種導頁）。測試 `app-shell-layout.history.test.tsx`，用 `createAppRouter` 與真的 `window.history`，每一項各一則：
@@ -55,9 +55,9 @@
 
 ## 3. 旅程
 
-檔案：新檔 `e2e/app-shell/tab-history-back.spec.ts`；`e2e/app-shell/workspace-tab-content.spec.ts`、`e2e/app-shell/list-page-stays.spec.ts`。`e2e/shared/` 只使用，不改。
+檔案：新檔 `e2e/app-shell/tab-history-back.spec.ts`（任務詳情）、`e2e/app-shell/tab-history-annotation.spec.ts`（標記清單與工作區）、兩者共用的 `e2e/shared/tab-history.ts`；`e2e/app-shell/workspace-tab-content.spec.ts`、`e2e/app-shell/list-page-stays.spec.ts`。`e2e/shared/` 既有的檔只使用，不改。
 
-- [x] 3.1 `tab-history-back.spec.ts`，每個 Scenario 一則，標題用 Scenario 名稱：「同種兩個頁籤按上一頁」「別的頁籤的紀錄不動到打到一半的字」（Email、焦點、`scrollY`）「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「下一頁也是同一條規則」（連按與交替）「沒送出的作答留著」（頁籤仍標未儲存）「標記清單換任務之後按上一頁」「重新整理之後按上一頁」「瀏覽紀錄只記頁籤的識別碼」。
+- [x] 3.1 兩個新檔，每個 Scenario 一則，標題用 Scenario 名稱：「同種兩個頁籤按上一頁」「別的頁籤的紀錄不動到打到一半的字」（Email、焦點、`scrollY`）「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「下一頁也是同一條規則」（連按與交替）「沒送出的作答留著」（頁籤仍標未儲存）「標記清單換任務之後按上一頁」「重新整理之後按上一頁」「瀏覽紀錄只記頁籤的識別碼」。
   - 按上一頁之後等瀏覽器走到那一筆再斷言「沒有變」，不用固定的等待時間：守門停住了 `popstate`，後掛的監聽聽不到，所以用 `page.addInitScript` 先掛記錄，或看 `history.state` 的 `key` 或 `idx` 變了而 `tabId` 是作用中的頁籤；等不到就失敗，不吞掉逾時
   - 先暫時拿掉 `createAppRouter` 裡的呼叫，看到兩個任務、同一個任務、Email 與作答的旅程失敗，再改回來，不提交
   - 不用 Chromium 專有功能，驗收要用同一個檔跑 WebKit [@frontend-developer]

@@ -1,229 +1,46 @@
 /**
- * Back and Forward with several workspace tabs open, on the browser's own
- * history (tab-history-back specs 「上一頁與下一頁只走自己頁籤的紀錄」, 「不屬於
- * 自己頁籤的紀錄留在原地」). The app's own router, guards, shell and pages;
- * MSW only drives the screens. jsdom goes back in a task of its own, so a test
- * waits for the entry to have been reached, which a listener set up before the
- * first router counts: later ones never hear of an entry the shell keeps.
+ * An entry of the browser's history that is not the active workspace tab's
+ * (tab-history-back specs 「不屬於自己頁籤的紀錄留在原地」, 「上一頁與下一頁只走自己
+ * 頁籤的紀錄」): the page, the text and the tabs stay as they are.
  */
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { createMemoryRouter } from "react-router";
-import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { clearWorkspaceTabs, dismissToast, getWorkspaceTabsSnapshot } from "@/features/app-shell";
-import {
-  envelope,
-  leaderRow,
-  memberUrl,
-  overviewData,
-} from "@/features/task-management/task-detail/members/member-fixtures.test-helper";
-import { overviewHandler } from "@/features/task-management/task-detail/overview/overview-fixtures.test-helper";
-import {
-  settingsBody,
-  settingsOptionsHandler,
-  settingsUrl,
-} from "@/features/task-management/task-detail/settings/settings-fixtures.test-helper";
-import {
-  OTHER_TASK_ID,
-  TASK_ID,
-  TASK_NAME,
-  getTaskHandler,
-  taskData,
-} from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
-import {
-  accessHandler,
-  catalogHandler,
-  pageHandler,
-  taskItem,
-} from "@/features/task-management/task-list/task-list-fixtures.test-helper";
-import { DASHBOARD_HREF, TASK_LIST_HREF, taskDetailHref } from "@/lib/route-paths";
-import { forgetShownTasks } from "@/pages/task-management-task-detail/shown-tasks";
+import { TASK_NAME } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
+import { DASHBOARD_HREF, TASK_LIST_HREF } from "@/lib/route-paths";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_SESSION_URL,
   SESSIONS_URL,
   SPEC_MEMBER,
-  authOptionsHandler,
   sessionBody,
   sessionCreatedResponse,
-  signedInHandler,
   signedOutHandlers,
 } from "@/test/session-fixtures";
-
-import { App } from "./app";
-import { AppRoot } from "./app-root";
-import { AppShellLayout } from "./app-shell-layout";
-import { AppProviders } from "./providers";
-import { createQueryClient } from "./query-client";
-import { createAppRouter, type AppRouter } from "./router";
-
-/** How many entries Back and Forward have reached, and what the browser did to the scroll there. */
-const reached = { count: 0, scrollsTo: null as number | null };
-window.addEventListener("popstate", () => {
-  reached.count += 1;
-  if (reached.scrollsTo !== null) setScrollY(reached.scrollsTo);
-});
-
-const OTHER_NAME = "新聞情緒標記";
-const A = taskDetailHref(TASK_ID);
-const B = taskDetailHref(OTHER_TASK_ID);
-const MEMBERS = "&tab=member-management";
-const WORK_LOG = "&tab=work-log";
-const SETTINGS = "&tab=settings";
-const LEAVE = "放棄未儲存的變更？";
-
-let router: AppRouter | undefined;
-let observer: MutationObserver | undefined;
-
-function setScrollY(y: number): void {
-  Object.defineProperty(window, "scrollY", { configurable: true, value: y });
-}
-
-/** Opens `path` as a page load would. */
-function openAt(path: string): void {
-  window.history.pushState(null, "", path);
-  router = createAppRouter();
-  render(<App router={router} queryClient={createQueryClient()} />);
-}
-
-/** Goes to `path` as a link would. */
-async function go(path: string): Promise<void> {
-  await act(async () => {
-    await router?.navigate(path);
-  });
-}
-
-/** Presses Back (or Forward) and waits until the browser is at the entry. */
-async function press(step: -1 | 1): Promise<void> {
-  const before = reached.count;
-  await act(async () => {
-    window.history.go(step);
-    await vi.waitFor(() => {
-      expect(reached.count).toBe(before + 1);
-    });
-    // Whatever the router and a frame would still do with it.
-    await new Promise((resolve) => setTimeout(resolve, 40));
-  });
-}
-
-/** The address bar. */
-function address(): string {
-  return window.location.pathname + window.location.search;
-}
-
-/** Every open tab's address, left to right. */
-function tabUrls(): string[] {
-  return getWorkspaceTabsSnapshot().state.tabs.map((tab) => tab.url);
-}
-
-function activeId(): string | null {
-  return getWorkspaceTabsSnapshot().state.activeId;
-}
-
-/** What the current entry carries. */
-function entry(): Record<string, unknown> {
-  const state: unknown = window.history.state;
-  if (typeof state !== "object" || state === null) throw new Error("the entry carries nothing");
-  return { ...state };
-}
-
-async function titled(name: string): Promise<void> {
-  await screen.findByRole("heading", { level: 1, name }, { timeout: 3000 });
-}
-
-/** The workspace tab at `index`, left to right. */
-function tabAt(index: number): HTMLElement {
-  const list = screen.getByRole("tablist", { name: "工作頁籤" });
-  const tab = within(list).getAllByRole("tab")[index];
-  if (tab === undefined) throw new Error(`no tab ${String(index)}`);
-  return tab;
-}
-
-/** Notes every level-1 heading and task name that is drawn from now on. */
-function watchHeadings(): () => string[] {
-  const seen = new Set<string>();
-  const check = () => {
-    for (const each of document.querySelectorAll("h1")) seen.add(each.textContent);
-  };
-  check();
-  observer = new MutationObserver(check);
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  return () => {
-    check();
-    return [...seen];
-  };
-}
-
-/**
- * Opens A's detail, the dashboard and B's detail at `b`, each its own tab, and
- * switches A's inner tab, so the entry before B's is A's. Ends on B.
- */
-async function twoTasks(b = B + MEMBERS): Promise<void> {
-  openAt(A);
-  await titled(TASK_NAME);
-  await go(DASHBOARD_HREF);
-  await titled("儀表板");
-  await go(b);
-  await titled(b.startsWith(B) ? OTHER_NAME : TASK_NAME);
-  await userEvent.click(tabAt(0));
-  await titled(TASK_NAME);
-  await go(A + WORK_LOG);
-  await go(DASHBOARD_HREF);
-  await titled("儀表板");
-  await userEvent.click(tabAt(0));
-  await titled(TASK_NAME);
-  // Entries: A, dashboard, A, A's work log, A's work log (was the dashboard); the last becomes B's.
-  await userEvent.click(tabAt(2));
-  await titled(b.startsWith(B) ? OTHER_NAME : TASK_NAME);
-  expect(tabUrls()).toEqual([A + WORK_LOG, DASHBOARD_HREF, b]);
-}
-
-beforeEach(() => {
-  reached.scrollsTo = null;
-  forgetShownTasks();
-  server.use(
-    signedInHandler(SPEC_MEMBER),
-    authOptionsHandler(),
-    catalogHandler(),
-    accessHandler(true),
-    pageHandler({ items: [taskItem({ name: "列表上的任務" })] }),
-    getTaskHandler(taskData()).handler,
-    getTaskHandler(taskData({ id: OTHER_TASK_ID, name: OTHER_NAME }), OTHER_TASK_ID).handler,
-    overviewHandler().handler,
-    settingsOptionsHandler().handler,
-    http.get(settingsUrl("task-settings-options", OTHER_TASK_ID), () =>
-      HttpResponse.redirect(settingsUrl("task-settings-options")),
-    ),
-  );
-  for (const taskId of [TASK_ID, OTHER_TASK_ID]) {
-    server.use(
-      http.get(memberUrl("task-member-overview").replace(TASK_ID, taskId), () =>
-        HttpResponse.json(envelope(overviewData([leaderRow()]))),
-      ),
-      http.get(settingsUrl("task-settings-detail", taskId), () =>
-        HttpResponse.json(settingsBody()),
-      ),
-    );
-  }
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  observer?.disconnect();
-  observer = undefined;
-  cleanup();
-  dismissToast();
-  router?.dispose();
-  router = undefined;
-  setScrollY(0);
-  window.scrollTo = () => undefined;
-  document.title = "";
-  window.sessionStorage.clear();
-  clearWorkspaceTabs();
-});
+import {
+  OTHER_NAME,
+  A,
+  B,
+  MEMBERS,
+  WORK_LOG,
+  SETTINGS,
+  LEAVE,
+  setScrollY,
+  openAt,
+  address,
+  tabUrls,
+  activeId,
+  entry,
+  tabAt,
+  watchHeadings,
+  go,
+  press,
+  titled,
+  twoTasks,
+  reached,
+} from "./tab-history.test-helper";
 
 describe("an entry that is not the active tab's", () => {
   it("別的頁籤的紀錄不動到打到一半的字: nothing is drawn anew, and B's own history still works", async () => {
@@ -408,156 +225,5 @@ describe("an entry that is not the active tab's", () => {
     expect(screen.getByLabelText("邀請的電子郵件")).toBe(email);
     expect(email).toHaveValue("some");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(OTHER_NAME);
-  });
-});
-
-describe("whose entry it is", () => {
-  it("is the active tab's after every way to get somewhere, beside the router's own fields", async () => {
-    openAt(TASK_LIST_HREF);
-    await titled("任務列表");
-    const nav = within(screen.getByRole("navigation", { name: "主導覽" }));
-    const steps: [string, () => Promise<unknown>, string][] = [
-      ["a page load", () => Promise.resolve(), TASK_LIST_HREF],
-      [
-        "the page's own condition",
-        () =>
-          userEvent.selectOptions(screen.getByRole("combobox", { name: "依狀態篩選" }), "draft"),
-        `${TASK_LIST_HREF}?status=draft`,
-      ],
-      [
-        "a sidebar link",
-        () => userEvent.click(nav.getByRole("link", { name: "儀表板" })),
-        DASHBOARD_HREF,
-      ],
-      ["another link", () => go(A), A],
-      [
-        "an inner tab",
-        () => userEvent.click(screen.getByRole("tab", { name: "工時紀錄" })),
-        A + WORK_LOG,
-      ],
-      ["the tab bar", () => userEvent.click(tabAt(0)), `${TASK_LIST_HREF}?status=draft`],
-      [
-        "closing a tab",
-        () => userEvent.click(screen.getByRole("button", { name: "關閉 任務列表" })),
-        DASHBOARD_HREF,
-      ],
-      [
-        "reopening it",
-        () => userEvent.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}"),
-        `${TASK_LIST_HREF}?status=draft`,
-      ],
-    ];
-
-    for (const [name, take, url] of steps) {
-      await take();
-      await waitFor(() => {
-        expect(address(), name).toBe(url);
-      });
-      await waitFor(() => {
-        expect(entry().tabId, name).toBe(activeId());
-      });
-      expect(entry().idx, name).toEqual(expect.any(Number));
-      if (name !== "a page load") expect(typeof entry().key, name).toBe("string");
-      await waitFor(() => {
-        expect(screen.getByRole("heading", { level: 1 }), name).toBeVisible();
-      });
-    }
-  });
-
-  it("keeps what a page was sent with", async () => {
-    openAt(DASHBOARD_HREF);
-    await titled("儀表板");
-
-    await act(async () => {
-      await router?.navigate(TASK_LIST_HREF, { state: { note: 1 } });
-    });
-    await titled("任務列表");
-
-    expect(entry()).toMatchObject({ usr: { note: 1 }, tabId: activeId() });
-  });
-
-  it("a memory router changes nothing in the browser's history", async () => {
-    openAt(DASHBOARD_HREF);
-    await titled("儀表板");
-    cleanup();
-    router?.dispose();
-    router = undefined;
-    window.sessionStorage.clear();
-    clearWorkspaceTabs();
-    window.history.replaceState({ idx: 0 }, "", "/somewhere");
-
-    const memory = createMemoryRouter(
-      [
-        {
-          element: <AppRoot />,
-          children: [
-            {
-              element: <AppShellLayout />,
-              children: [
-                {
-                  path: "/else",
-                  element: <h1>memory page</h1>,
-                  handle: {
-                    navKey: "dashboard",
-                    workspaceTab: {
-                      kind: "dashboard",
-                      title: "workspaceTabs.pageName.dashboard",
-                      iconNavKey: "dashboard",
-                      identity: "viewState",
-                      reportsUnsaved: false,
-                    },
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      ],
-      { initialEntries: ["/else"] },
-    );
-    render(
-      <AppProviders client={createQueryClient()}>
-        <RouterProvider useTransitions={false} router={memory} />
-      </AppProviders>,
-    );
-    await titled("memory page");
-    expect(tabUrls()).toEqual(["/else"]);
-
-    expect(entry()).toEqual({ idx: 0 });
-    memory.dispose();
-  });
-});
-
-describe("where the shell has no say", () => {
-  it("沒有開著的頁籤時照開啟規則", async () => {
-    openAt(TASK_LIST_HREF);
-    await titled("任務列表");
-    await go(DASHBOARD_HREF);
-    await titled("儀表板");
-    await userEvent.click(screen.getByRole("button", { name: "關閉 任務列表" }));
-    await userEvent.click(screen.getByRole("button", { name: "關閉 儀表板" }));
-    expect(tabUrls()).toEqual([]);
-
-    await press(-1);
-
-    await titled("任務列表");
-    expect(tabUrls()).toEqual([TASK_LIST_HREF]);
-  });
-
-  it("登出後守門不作用: Back goes between the public pages", async () => {
-    openAt(DASHBOARD_HREF);
-    await titled("儀表板");
-    server.use(...signedOutHandlers());
-    await userEvent.click(screen.getByRole("button", { name: "登出" }));
-    await screen.findByRole("region", { name: "登入" });
-    await go("/account/register");
-    await waitFor(() => {
-      expect(screen.queryByRole("region", { name: "登入" })).toBeNull();
-    });
-
-    await press(-1);
-
-    expect(await screen.findByRole("region", { name: "登入" })).toBeVisible();
-    expect(entry()).not.toHaveProperty("tabId");
   });
 });
