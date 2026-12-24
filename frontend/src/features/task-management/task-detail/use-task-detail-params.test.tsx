@@ -222,6 +222,41 @@ describe("useTaskDetailParams", () => {
     expect(view.result.current.tabHref("overview")).toBe(`${DETAIL}?task_id=T&ap_stage=r2`);
   });
 
+  it.each([
+    ["settings", "basic", "&tab=settings"],
+    ["settings", "sampling", "&tab=settings&section=sampling"],
+    ["settings", "review", "&tab=settings&section=review"],
+    ["member-management", undefined, "&tab=member-management"],
+  ] as const)(
+    "一次切到分頁與區塊: %s and %s are one new history entry, and one address",
+    (tab, section, added) => {
+      const from = `${DETAIL}?task_id=T&ap_stage=r2&wl_from=2026-12-01`;
+      const view = renderAt(from);
+      expect(view.result.current.tabHref(tab, section)).toBe(from + added);
+
+      act(() => {
+        view.result.current.selectTab(tab, section);
+      });
+
+      expect(view.result.current.tab).toBe(tab);
+      expect(view.navigation()).toBe("PUSH");
+      expect(view.entries).toEqual([from, from + added]);
+      // What the tab row waits for before it takes the focus.
+      expect(view.result.current.tabHref(tab)).toBe(from + added);
+    },
+  );
+
+  it("takes the section already in the address away for the default one, and only then", () => {
+    const view = renderAt(`${DETAIL}?task_id=T&tab=settings&section=review`);
+
+    expect(view.result.current.tabHref("settings", "basic")).toBe(
+      `${DETAIL}?task_id=T&tab=settings`,
+    );
+    expect(view.result.current.tabHref("settings")).toBe(
+      `${DETAIL}?task_id=T&tab=settings&section=review`,
+    );
+  });
+
   it("網址只有座標: selecting each tab writes only task_id and tab", () => {
     const view = renderAt(`${DETAIL}?task_id=T`);
 
