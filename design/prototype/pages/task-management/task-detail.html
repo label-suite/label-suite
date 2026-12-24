@@ -11044,7 +11044,7 @@ function interpolate(template, payload) {
      (min_reviewers is retired: a review unit always has exactly one
      reviewer). Returns one interpolated "還差 N 位" message per short-handed
      role so canPublish() can surface every gap at once. */
-  function getMembershipGaps() {
+  function getMembershipGaps(describeReviewers) {
     var gaps = { annotators: [], reviewers: [] };
     var annotatorGap = Number(TASK_DATA.minAnnotators) - getActiveAnnotatorMembers().length;
     if (annotatorGap > 0) {
@@ -11053,7 +11053,7 @@ function interpolate(template, payload) {
     var activeReviewerIds = getAbleReviewerIds(TASK_DATA.reviewerIds || []);
     var reviewerGap = 1 - activeReviewerIds.length;
     if (reviewerGap > 0) {
-      gaps.reviewers.push(describeReviewerGap(reviewerGap));
+      gaps.reviewers.push((describeReviewers || describeReviewerGap)(reviewerGap));
     } else {
       var activeArbiterIds = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
       var hasAssignableReviewer = activeReviewerIds.some(function(reviewerId) {
@@ -11065,7 +11065,7 @@ function interpolate(template, payload) {
   }
 
   function getMembershipGapMessages() {
-    var gaps = getMembershipGaps();
+    var gaps = getMembershipGaps(countReviewerGap);
     return gaps.annotators.concat(gaps.reviewers);
   }
 
