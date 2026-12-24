@@ -43,6 +43,7 @@ from app.modules.account.schemas import (
     ManagedUserData,
     UserListSort,
 )
+from app.modules.account.service.user_list_order import USER_LIST_ORDER
 
 __all__ = [
     "UserDirectoryService",
@@ -214,7 +215,7 @@ class UserDirectoryService:
         limit: int,
         offset: int,
     ) -> PaginatedResponse[ManagedUserData]:
-        """Return one page of accounts, newest first.
+        """Return one page of accounts in the order asked for (``USER_LIST_ORDER``).
 
         Args:
             keyword: Part of the name or the Email, trimmed; ``None`` or empty for any.
@@ -230,11 +231,12 @@ class UserDirectoryService:
             The page; ``items`` is empty when ``offset`` is not below the total.
         """
         filters = UserFilters(keyword=keyword or None, role=role, state=status)
-        total = await self._users.count(filters)
-        rows = await self._users.search(filters, limit, offset)
-        items = [managed_user_data(row, mail_configured=self._mail_configured) for row in rows]
+        users = await self._users.matching(filters)
+        # What is shown first, then the order: it cannot depend on what is not shown.
+        rows = [managed_user_data(user, mail_configured=self._mail_configured) for user in users]
+        ordered = await USER_LIST_ORDER.sort(rows, sort)
         return PaginatedResponse[ManagedUserData](
-            items=items, total=total, limit=limit, offset=offset
+            items=ordered[offset : offset + limit], total=len(ordered), limit=limit, offset=offset
         )
 
     async def get_user(self, user_id: uuid.UUID) -> ManagedUserData:

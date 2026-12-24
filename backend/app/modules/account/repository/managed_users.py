@@ -20,7 +20,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.account.models import User
@@ -111,25 +111,15 @@ class ManagedUserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def _filtered(self, filters: UserFilters) -> Select[User]:
-        return select(User).where(and_(*_conditions(filters)))
+    async def matching(self, filters: UserFilters) -> list[User]:
+        """Return every account that matches ``filters``, in no order.
 
-    async def search(self, filters: UserFilters, limit: int, offset: int) -> list[User]:
-        """Return one page of matching accounts, newest first, ``id`` descending on a tie."""
-        result = await self._session.execute(
-            self._filtered(filters)
-            .order_by(User.created_at.desc(), User.id.desc())
-            .limit(limit)
-            .offset(offset)
-        )
+        One statement, so the rows and their number are of the same moment. The caller puts them
+        in order once they are what the response shows: a deleted account's stored stand-ins must
+        not decide anything (user-list-controls D1).
+        """
+        result = await self._session.execute(select(User).where(and_(*_conditions(filters))))
         return list(result.scalars())
-
-    async def count(self, filters: UserFilters) -> int:
-        """Return how many accounts match ``filters``."""
-        result = await self._session.execute(
-            select(func.count()).select_from(User).where(and_(*_conditions(filters)))
-        )
-        return int(result.scalar_one())
 
     async def get(self, user_id: uuid.UUID, *, fresh: bool = False) -> User | None:
         """Return the account, deleted (anonymised) or not; ``None`` if there is none.

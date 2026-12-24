@@ -323,14 +323,14 @@ async def test_fifty_per_page_shows_up_to_fifty_with_the_filters_kept(
     )
 
 
-async def test_the_newest_account_comes_first_and_equal_times_break_on_the_id(
+async def test_the_newest_account_comes_first_and_equal_times_go_by_what_is_seen(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """[06-01-S16] The newest account comes first; paging neither repeats nor skips."""
     browser, me = await admin(client, account_db)
     await set_user(account_db, me.id, created_at=datetime(2026, 1, 1, tzinfo=UTC))
     users = await add_accounts(account_db, 3, prefix="u")
-    twins = [await add_user(account_db, email=f"twin{n}@example.com") for n in range(2)]
+    twins = [await add_user(account_db, email=f"twin{n}@example.com") for n in (2, 1)]
     same = datetime(2026, 12, 1, tzinfo=UTC)
     for twin in twins:
         await set_user(account_db, twin.id, created_at=same)
@@ -340,8 +340,11 @@ async def test_the_newest_account_comes_first_and_equal_times_break_on_the_id(
         for offset in (0, 2, 4)
     ]
 
-    twin_order = [t.email for t in sorted(twins, key=lambda t: t.id.hex, reverse=True)]
-    expected = twin_order + [u.email for u in reversed(users)] + ["admin@example.com"]
+    expected = (
+        ["twin1@example.com", "twin2@example.com"]
+        + [u.email for u in reversed(users)]
+        + ["admin@example.com"]
+    )
     assert [email for page in pages for email in _emails(page)] == expected
 
 
