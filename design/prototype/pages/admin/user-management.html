@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/audit-drawer.css" />
+  <link rel="stylesheet" href="../shared/list-controls.css" />
   <script src="../../assets/theme-fouc.js"></script>
   <style>
     :root {
@@ -55,12 +56,9 @@
     /* Layout only; the look comes from pages/shared/button.css */
     .btn-primary, .btn-ghost { display: inline-flex; align-items: center; gap: 6px; }
 
-    /* ── Filter Bar ─────────────────────────────────────────────── */
-    .filter-bar {
-      display: flex; flex-wrap: wrap; gap: var(--space-sm);
-      align-items: center; margin-bottom: var(--space-lg);
-    }
-    .search-wrap { position: relative; flex: 1; min-width: 220px; max-width: 360px; }
+    /* ── Search box ─────────────────────────────────────────────── */
+    /* The toolbar, the filter buttons and the sorting are in ../shared/list-controls.css (#1368). */
+    .search-wrap { position: relative; }
     .search-icon {
       position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
       width: 15px; height: 15px; color: var(--color-ink-muted); pointer-events: none;
@@ -73,14 +71,6 @@
     }
     .search-input::placeholder { color: var(--color-ink-muted); }
     .search-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
-    .filter-select {
-      padding: 9px 32px 9px 12px; border: 1px solid var(--color-border-control);
-      border-radius: var(--radius-md); font-size: 14px; color: var(--color-ink);
-      background: var(--color-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235E6B7F' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 10px center;
-      appearance: none; -webkit-appearance: none; outline: none;
-      transition: border-color 150ms; cursor: pointer;
-    }
-    .filter-select:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
 
     /* ── Table ──────────────────────────────────────────────────── */
     .table-container {
@@ -89,9 +79,22 @@
       min-width: 0; display: flex; flex-direction: column;
     }
     .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; text-align: left; border-collapse: collapse; font-size: 14px; white-space: nowrap; min-width: 640px; }
+    table {
+      width: 100%;
+      min-width: 640px;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+      white-space: nowrap;
+    }
     thead tr { background: var(--color-slate-50); }
-    th { padding: 12px 20px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-ink-muted); border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+    /* The size and the sort buttons of the head are in ../shared/list-controls.css. */
+    th {
+      padding: 12px 20px;
+      font-weight: 600;
+      color: var(--color-ink-muted);
+      border-bottom: 1px solid var(--color-border);
+    }
     tbody tr { border-bottom: 1px solid var(--color-border-muted); transition: background var(--dur-fast); }
     tbody tr:last-child { border-bottom: none; }
     tbody tr:hover { background: var(--color-slate-50); }
@@ -168,7 +171,6 @@
     .form-select:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent); }
     /* Chevron stroke = --color-ink-muted in each theme. A data-URI SVG cannot read var(),
        and a <select> has no pseudo-element to mask, so dark gets its own URI (#438). */
-    html[data-theme="dark"] .filter-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); }
     html[data-theme="dark"] .page-size-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); }
     html[data-theme="dark"] .form-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); }
     .form-hint { margin-top: 5px; font-size: 12px; color: var(--color-text-soft); }
@@ -230,8 +232,6 @@
     @media (max-width: 767px) {
       .layout { padding: var(--space-md); }
       .page-header { flex-direction: column; }
-      .filter-bar { flex-direction: column; align-items: stretch; }
-      .search-wrap { max-width: 100%; }
       .td-actions { flex-wrap: wrap; }
     }
 
@@ -288,29 +288,24 @@
         <a id="tabReports" class="admin-tab" href="report-management.html" role="tab" aria-selected="false">回報管理</a>
       </div>
 
-      <!-- Filter Bar -->
-      <div class="filter-bar">
+      <!-- Filter Bar：篩選按鈕、清除篩選、搜尋框、新增使用者（規格 06-01 §帳號列表 第 14 條）；
+           篩選按鈕與手機的排序按鈕由 shared/list-controls.js 畫 -->
+      <div class="list-tools">
+        <div id="roleFilter"></div>
+        <div id="statusFilter"></div>
+        <div id="sortMenu"></div>
+        <button class="clear-filters" type="button" id="toolbarClearBtn" onclick="clearFilters()" hidden>清除篩選</button>
         <div class="search-wrap">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
           </svg>
           <input
             type="search" id="searchInput" class="search-input"
-            placeholder="搜尋姓名或電子郵件…"
+            placeholder="搜尋姓名或 Email…"
             aria-label="搜尋使用者"
           />
         </div>
-        <select class="filter-select" id="roleFilter" aria-label="角色篩選">
-          <option value=""           id="roleFilterAll">全部角色</option>
-          <option value="user"       id="roleFilterUser">user</option>
-          <option value="super_admin" id="roleFilterAdmin">super_admin</option>
-        </select>
-        <select class="filter-select" id="statusFilter" aria-label="狀態篩選">
-          <option value=""         id="statusFilterAll">全部狀態</option>
-          <option value="active"   id="statusFilterActive">啟用</option>
-          <option value="disabled" id="statusFilterDisabled">停用</option>
-        </select>
-        <button class="btn-primary" id="addUserBtn" onclick="openAddModal()" style="margin-left:auto;">
+        <button class="btn-primary" id="addUserBtn" onclick="openAddModal()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
             <circle cx="9" cy="7" r="4"/>
@@ -324,7 +319,7 @@
       <!-- User Table -->
       <div class="table-container" id="userTableWrap">
         <div class="table-scroll">
-          <table role="table" aria-label="使用者列表">
+          <table role="table" id="userTable" aria-label="使用者列表">
             <thead>
               <tr>
                 <th scope="col" id="colName">姓名</th>
@@ -645,6 +640,7 @@
   <script src="../../assets/theme.js"></script>
   <script src="../../assets/analytics.js"></script>
   <script src="../shared/modal-focus.js"></script>
+  <script src="../shared/list-controls.js"></script>
   <script src="../shared/audit-drawer.js" data-title="異動紀錄" data-empty-text="尚無異動紀錄" data-close-label="關閉"></script>
   <script>
     /* ── i18n ──────────────────────────────────────────────────── */
@@ -656,11 +652,10 @@
         tabRoles:              '角色設定',
         tabReports:            '回報管理',
         addUserBtnLabel:       '新增使用者',
-        searchPlaceholder:     '搜尋姓名或電子郵件…',
-        roleFilterAll:         '全部角色',
-        statusFilterAll:       '全部狀態',
-        statusFilterActive:    '啟用',
-        statusFilterDisabled:  '停用',
+        searchPlaceholder:     '搜尋姓名或 Email…',
+        roleNames:             { user: '平台成員', super_admin: '系統管理員' },
+        statusBadgeDeleted:    '已刪除',
+        deletedUser:           '已刪除的使用者 #',
         colName:               '姓名',
         colEmail:              '電子郵件',
         colRole:               '系統角色',
@@ -671,6 +666,7 @@
         emptyTitle:            '找不到符合條件的使用者',
         emptyDesc:             '請嘗試清除篩選條件或使用不同的關鍵字',
         clearFiltersBtn:       '清除篩選',
+        toolbarClearBtn:       '清除篩選',
         addModalTitle:         '新增使用者',
         addNameLabel:          '姓名',
         addEmailLabel:         '電子郵件',
@@ -732,10 +728,9 @@
         tabReports:            'Report Management',
         addUserBtnLabel:       'Add User',
         searchPlaceholder:     'Search by name or email…',
-        roleFilterAll:         'All Roles',
-        statusFilterAll:       'All Statuses',
-        statusFilterActive:    'Active',
-        statusFilterDisabled:  'Disabled',
+        roleNames:             { user: 'Platform Member', super_admin: 'System Admin' },
+        statusBadgeDeleted:    'Deleted',
+        deletedUser:           'Deleted user #',
         colName:               'Name',
         colEmail:              'Email',
         colRole:               'System Role',
@@ -746,6 +741,7 @@
         emptyTitle:            'No users found',
         emptyDesc:             'Try clearing filters or using different keywords',
         clearFiltersBtn:       'Clear Filters',
+        toolbarClearBtn:       'Clear Filters',
         addModalTitle:         'Add User',
         addNameLabel:          'Name',
         addEmailLabel:         'Email',
@@ -809,8 +805,6 @@
       closeAria: '關閉',
       toastCloseAria: '關閉通知',
       searchAria: '搜尋使用者',
-      roleFilterAria: '角色篩選',
-      statusFilterAria: '狀態篩選',
       usersTableAria: '使用者列表',
       pageSizeOption: (n) => n + ' 筆/頁',
     });
@@ -822,8 +816,6 @@
       closeAria: 'Close',
       toastCloseAria: 'Close notification',
       searchAria: 'Search users',
-      roleFilterAria: 'Filter by role',
-      statusFilterAria: 'Filter by status',
       usersTableAria: 'Users',
       pageSizeOption: (n) => n + ' / page',
     });
@@ -846,9 +838,8 @@
       const ids = [
         'pageTitle','pageSubtitle',
         'tabUsers','tabRoles','tabReports','addUserBtnLabel',
-        'roleFilterAll','statusFilterAll','statusFilterActive','statusFilterDisabled',
         'colName','colEmail','colRole','colStatus','colCreatedAt','colActions',
-        'paginationInfo','emptyTitle','emptyDesc','clearFiltersBtn',
+        'paginationInfo','emptyTitle','emptyDesc','clearFiltersBtn','toolbarClearBtn',
         'addModalTitle','addNameLabel','addEmailLabel','addEmailHint',
         'addRoleLabel','addRoleHint',
         'addCancelBtn','addSaveBtnLabel',
@@ -868,8 +859,6 @@
       document.querySelectorAll('.modal-close').forEach(b => b.setAttribute('aria-label', t.closeAria));
       document.getElementById('toastClose').setAttribute('aria-label', t.toastCloseAria);
       document.getElementById('searchInput').setAttribute('aria-label', t.searchAria);
-      document.getElementById('roleFilter').setAttribute('aria-label', t.roleFilterAria);
-      document.getElementById('statusFilter').setAttribute('aria-label', t.statusFilterAria);
       document.querySelector('table[role="table"]').setAttribute('aria-label', t.usersTableAria);
       Array.from(pageSizeSelectEl.options).forEach(o => { o.textContent = t.pageSizeOption(o.value); });
 
@@ -902,7 +891,7 @@
         document.getElementById('auditDrawerTitle').textContent = t.auditDrawerTitle;
         const auditUser = sampleUsers.find(u => u.id === auditUserId);
         document.getElementById('auditDrawerSubtitle').textContent =
-          t.auditDrawerSubtitlePrefix + (auditUser ? auditUser.name : '');
+          t.auditDrawerSubtitlePrefix + (auditUser ? displayName(auditUser) : '');
         document.getElementById('auditDrawerCloseBtn').setAttribute('aria-label', t.auditDrawerCloseBtn);
         renderAuditLog(auditUserId);
       }
@@ -919,7 +908,25 @@
       { id: 'u-005', name: 'Rachel Su',   email: 'rachel.su@labelsuite.io', role: 'user',        status: 'active',   createdAt: '2026-03-01', passwordSet: false },
       // Mail to this address fails, to demo the resend error (see MAIL_FAILURE_DOMAIN)
       { id: 'u-006', name: 'Kevin Chen',  email: 'kevin.chen@mail-fail.test', role: 'user',      status: 'active',   createdAt: '2026-03-05', passwordSet: false },
+      // 已刪除的帳號沒有姓名與電子郵件，只有短碼；只在狀態選「已刪除」時列出（規格 06-01 §帳號列表 第 3、13 條）
+      { id: 'u-007', name: null, email: null, code: 'K7M2QX',   role: 'user',        status: 'deleted',  createdAt: '2026-01-20', passwordSet: true },
     ];
+    /* 原型專用（`sim_many=1`）：多 24 個啟用的帳號與 24 個已刪除的帳號，用來看換頁與中文筆劃的順序；只在這一頁的記憶體。 */
+    const simulateManyUsers = new URLSearchParams(window.location.search).get('sim_many') === '1';
+    if (simulateManyUsers) {
+      const surnames = ['陳思妤', 'amy', '丁語彤', '林佳蓉', 'bob', '王柏翰', '黃冠廷', '張雅筑', '吳承恩', '2026 測試', '何', 'Zoe'];
+      for (let i = 0; i < 48; i += 1) {
+        const deleted = i >= 24;
+        const number = String(i + 1).padStart(2, '0');
+        sampleUsers.push({
+          id: 's-' + number, name: deleted ? null : surnames[i % 12] + (i >= 12 ? ' ' + number : ''),
+          email: deleted ? null : (i % 2 ? 'User' : 'user') + number + '@example.com', code: 'DEMO' + number,
+          role: i % 5 ? 'user' : 'super_admin', status: deleted ? 'deleted' : 'active',
+          createdAt: '2026-04-' + String(1 + i % 28).padStart(2, '0'), passwordSet: true,
+        });
+      }
+    }
+    function displayName(user) { return user.name === null ? i18n[lang].deletedUser + user.code : user.name; }
 
     /* ── Sample audit log data ─────────────────────────────────── */
     const sampleAuditLogs = {
@@ -957,9 +964,38 @@
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
     }
 
-    /* ── URL state (UXC-11): q / role / status / limit / page ── */
+    /* ── Filters and sorting（規格 03-01 §篩選按鈕、§表頭排序；06-01 §帳號列表 第 12 條）── */
+    const ListControls = window.LabelSuiteListControls;
+    const SORT_COLUMNS = [
+      { key: 'name',       th: 'colName',      kind: 'name', label: () => i18n[lang].colName,      value: user => user.name },
+      { key: 'email',      th: 'colEmail',     kind: 'text', label: () => i18n[lang].colEmail,     value: user => user.email },
+      { key: 'created_at', th: 'colCreatedAt', kind: 'date', label: () => i18n[lang].colCreatedAt, value: user => user.createdAt },
+    ];
+    const DEFAULT_SORT = { key: 'created_at', dir: 'desc' };
+    const listState = { role: '', status: '', sort: DEFAULT_SORT };
+    const setListValue = key => value => { listState[key] = value; currentPage = 1; renderUsers(); };
+    const listControls = [
+      ListControls.filter(document.getElementById('roleFilter'), {
+        label: () => i18n[lang].colRole, lang: () => lang, get: () => listState.role, set: setListValue('role'),
+        options: () => VALID_URL_ROLES.map(value => ({ value, label: i18n[lang].roleNames[value] })),
+      }),
+      ListControls.filter(document.getElementById('statusFilter'), {
+        label: () => i18n[lang].colStatus, lang: () => lang, get: () => listState.status, set: setListValue('status'),
+        options: () => VALID_URL_STATUSES.map(value => ({ value, label: statusName(value) })),
+      }),
+      ListControls.sorting({
+        columns: SORT_COLUMNS, lang: () => lang, get: () => listState.sort, set: setListValue('sort'),
+        host: document.getElementById('sortMenu'), table: document.getElementById('userTable'),
+      }),
+    ];
+    function statusName(status) {
+      const t = i18n[lang];
+      return { active: t.statusBadgeActive, disabled: t.statusBadgeDisabled, deleted: t.statusBadgeDeleted }[status];
+    }
+
+    /* ── URL state (UXC-11): q / role / status / sort / limit / page ── */
     const VALID_URL_ROLES = ['user', 'super_admin'];
-    const VALID_URL_STATUSES = ['active', 'disabled'];
+    const VALID_URL_STATUSES = ['active', 'disabled', 'deleted'];
     const VALID_URL_LIMITS = [20, 50, 100];
 
     function applyListStateFromUrl() {
@@ -967,9 +1003,11 @@
       const q = (params.get('q') || '').trim();
       if (q) document.getElementById('searchInput').value = q;
       const role = params.get('role') || '';
-      if (VALID_URL_ROLES.includes(role)) document.getElementById('roleFilter').value = role;
+      if (VALID_URL_ROLES.includes(role)) listState.role = role;
       const status = params.get('status') || '';
-      if (VALID_URL_STATUSES.includes(status)) document.getElementById('statusFilter').value = status;
+      if (VALID_URL_STATUSES.includes(status)) listState.status = status;
+      /* 無效的排序用預設，syncUrlToListState() 把它從網址拿掉。 */
+      listState.sort = ListControls.readSort(params.get('sort'), SORT_COLUMNS, DEFAULT_SORT);
       const limit = parseInt(params.get('limit') || '', 10);
       if (VALID_URL_LIMITS.includes(limit)) {
         pageSize = limit;
@@ -990,10 +1028,11 @@
       const params = new URLSearchParams();
       const keyword = document.getElementById('searchInput').value.trim();
       if (keyword) params.set('q', keyword);
-      const role = document.getElementById('roleFilter').value;
-      if (role) params.set('role', role);
-      const status = document.getElementById('statusFilter').value;
-      if (status) params.set('status', status);
+      if (listState.role) params.set('role', listState.role);
+      if (listState.status) params.set('status', listState.status);
+      const sort = ListControls.writeSort(listState.sort);
+      if (sort !== ListControls.writeSort(DEFAULT_SORT)) params.set('sort', sort);
+      if (simulateManyUsers) params.set('sim_many', '1');
       if (pageSize !== 20) params.set('limit', String(pageSize));
       if (currentPage > 1) params.set('page', String(currentPage));
       const query = params.toString();
@@ -1002,19 +1041,17 @@
 
     function getFilteredUsers() {
       const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
-      const role = document.getElementById('roleFilter').value;
-      const status = document.getElementById('statusFilter').value;
+      const { role, status, sort } = listState;
+      const column = SORT_COLUMNS.find(item => item.key === sort.key);
 
-      return sampleUsers
-        .filter(user => {
-          const matchesKeyword = !keyword ||
-            user.name.toLowerCase().includes(keyword) ||
-            user.email.toLowerCase().includes(keyword);
-          const matchesRole = !role || user.role === role;
-          const matchesStatus = !status || user.status === status;
-          return matchesKeyword && matchesRole && matchesStatus;
-        })
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const users = sampleUsers.filter(user => {
+        const matchesKeyword = !keyword || (user.name !== null &&
+          (user.name.toLowerCase().includes(keyword) || user.email.toLowerCase().includes(keyword)));
+        /* 沒選狀態時只列啟用與停用（規格 06-01 §帳號列表 第 3 條、Q15）。 */
+        const matchesStatus = status ? user.status === status : user.status !== 'deleted';
+        return matchesKeyword && matchesStatus && (!role || user.role === role);
+      });
+      return ListControls.sortRows(users, { kind: column.kind, dir: sort.dir, value: column.value, tie: (a, b) => (a.id < b.id ? -1 : 1) });
     }
 
     function makeCell(text, className) {
@@ -1040,23 +1077,23 @@
 
         const nameCell = document.createElement('td');
         const nameStrong = document.createElement('strong');
-        nameStrong.textContent = user.name;
+        nameStrong.textContent = displayName(user);
         nameCell.appendChild(nameStrong);
         row.appendChild(nameCell);
 
-        row.appendChild(makeCell(user.email, 'td-muted'));
+        row.appendChild(makeCell(user.email === null ? '—' : user.email, 'td-muted'));
 
         const roleCell = document.createElement('td');
         const roleBadge = document.createElement('span');
         roleBadge.className = 'badge ' + (user.role === 'super_admin' ? 'badge-admin' : 'badge-user');
-        roleBadge.textContent = user.role;
+        roleBadge.textContent = t.roleNames[user.role];
         roleCell.appendChild(roleBadge);
         row.appendChild(roleCell);
 
         const statusCell = document.createElement('td');
         const statusBadge = document.createElement('span');
         statusBadge.className = 'badge ' + (user.status === 'active' ? 'badge-active' : 'badge-disabled');
-        statusBadge.textContent = user.status === 'active' ? t.statusBadgeActive : t.statusBadgeDisabled;
+        statusBadge.textContent = statusName(user.status);
         statusCell.appendChild(statusBadge);
         row.appendChild(statusCell);
 
@@ -1074,7 +1111,7 @@
         editText.className = 'edit-btn-text';
         editText.textContent = t.editBtnText;
         editBtn.appendChild(editText);
-        actions.appendChild(editBtn);
+        if (user.status !== 'deleted') actions.appendChild(editBtn); /* 已刪除的帳號只剩「查看異動紀錄」 */
 
         const logBtn = document.createElement('button');
         logBtn.className = 'mini-btn mini-btn-log mini-btn-icon';
@@ -1126,7 +1163,7 @@
           disableText.textContent = t.disableBtnText;
           disableBtn.appendChild(disableText);
           actions.appendChild(disableBtn);
-        } else {
+        } else if (user.status === 'disabled') {
           const enableBtn = document.createElement('button');
           enableBtn.className = 'mini-btn mini-btn-success';
           enableBtn.type = 'button';
@@ -1150,6 +1187,9 @@
           ? `共 ${filteredUsers.length} 筆 · 第 ${currentPage} / ${totalPages} 頁`
           : `${filteredUsers.length} records · Page ${currentPage} / ${totalPages}`;
       renderPagination(totalPages);
+      const keyword = document.getElementById('searchInput').value.trim();
+      document.getElementById('toolbarClearBtn').hidden = !(keyword || listState.role || listState.status);
+      listControls.forEach(control => control.render());
       syncUrlToListState();
     }
 
@@ -1281,7 +1321,7 @@
         showToast('error', t.toastMissingRequired, '');
         return;
       }
-      if (sampleUsers.some(user => user.email.toLowerCase() === email)) {
+      if (sampleUsers.some(user => user.email !== null && user.email.toLowerCase() === email)) {
         showToast('error', t.toastDuplicateEmail, email);
         return;
       }
@@ -1318,7 +1358,7 @@
         showToast('error', t.toastMissingRequired, '');
         return;
       }
-      if (sampleUsers.some(item => item.id !== user.id && item.email.toLowerCase() === email)) {
+      if (sampleUsers.some(item => item.id !== user.id && item.email !== null && item.email.toLowerCase() === email)) {
         showToast('error', t.toastDuplicateEmail, email);
         return;
       }
@@ -1376,10 +1416,11 @@
 
     function clearFilters() {
       document.getElementById('searchInput').value   = '';
-      document.getElementById('roleFilter').value    = '';
-      document.getElementById('statusFilter').value  = '';
+      listState.role = '';
+      listState.status = '';
       currentPage = 1;
       renderUsers();
+      document.getElementById('searchInput').focus();
     }
 
     /* ── Audit Drawer ──────────────────────────────────────────── */
@@ -1389,7 +1430,7 @@
       const user = sampleUsers.find(u => u.id === userId);
       document.getElementById('auditDrawerTitle').textContent = t.auditDrawerTitle;
       document.getElementById('auditDrawerSubtitle').textContent =
-        t.auditDrawerSubtitlePrefix + (user ? user.name : '');
+        t.auditDrawerSubtitlePrefix + (user ? displayName(user) : '');
       document.getElementById('auditDrawerCloseBtn').setAttribute('aria-label', t.auditDrawerCloseBtn);
       renderAuditLog(userId);
       window.LabelSuiteAuditDrawer.open({ trigger: triggerEl });
@@ -1500,14 +1541,6 @@
         () => handleLangToggle('mobile'));
     });
     document.getElementById('searchInput').addEventListener('input', () => {
-      currentPage = 1;
-      renderUsers();
-    });
-    document.getElementById('roleFilter').addEventListener('change', () => {
-      currentPage = 1;
-      renderUsers();
-    });
-    document.getElementById('statusFilter').addEventListener('change', () => {
       currentPage = 1;
       renderUsers();
     });

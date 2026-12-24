@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/metric.css" />
   <script src="../../assets/theme-fouc.js"></script>
-  <link rel="stylesheet" href="task-config.css"><link rel="stylesheet" href="task-detail.dataset.css">
+  <link rel="stylesheet" href="task-config.css"><link rel="stylesheet" href="task-detail.dataset.css"><link rel="stylesheet" href="task-detail.next-step.css"><link rel="stylesheet" href="../shared/list-controls.css">
   <style>
     :root {
       --navbar-mobile-height: 84px;
@@ -2030,7 +2030,7 @@
 <div id="sharedSidebarMount"></div>
 <script src="../shared/sidebar.js"></script>
 <script src="../shared/date-range-picker.js"></script>
-<script src="../shared/modal-focus.js"></script>
+<script src="../shared/modal-focus.js"></script><script src="../shared/list-controls.js"></script>
 <script src="../shared/span-tagging-export.js"></script>
 <script>
   window.LabelSuiteSharedSidebar.mountSidebar({
@@ -2317,7 +2317,7 @@
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
-<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script>
+<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -2644,7 +2644,7 @@
       toastPublishBlocked: '抽樣設定不合法，無法發布。',
       toastPublishBlockedMembers: '啟用中成員人數不足，無法發布：',
       memberGapAnnotatorTpl: '標記員還差 {count} 位',
-      memberGapReviewerTpl: '審核員還差 {count} 位',
+      memberGapReviewerTpl: '審核員還差 {count} 位', reviewersUnselectedTpl: '已有 {count} 位審核員，但還沒在審核設定勾選', reviewersRejoinNote: '。任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。', goToBasic: '前往基本資料', goToSampling: '前往抽樣設定', goToMembers: '前往成員管理', goToReview: '前往審核設定', goToProgress: '前往標記進度',
       memberGapAssignableReviewer: '至少需 1 位未被指定為仲裁者的啟用中審核員',
       memberGapJoiner: '、',
       publishBlockJoiner: '；',
@@ -2716,7 +2716,7 @@
       memberInviteTitle: '電子郵件邀請',
       memberInviteSubtitle: '填寫對方電子郵件並指定任務角色後，寄送邀請加入任務。',
       memberInvitePlaceholder: '輸入邀請電子郵件',
-      thMemberName: '姓名',
+      thMemberName: '姓名', deletedMemberTpl: '已刪除的使用者 #{code}',
       thMemberEmail: '電子郵件',
       thMemberTaskRole: '任務角色',
       thMemberReviewLoad: '審核負荷',
@@ -3410,7 +3410,7 @@
       toastPublishBlocked: 'Cannot publish due to invalid sampling setting.',
       toastPublishBlockedMembers: 'Not enough active members to publish: ',
       memberGapAnnotatorTpl: 'annotators need {count} more',
-      memberGapReviewerTpl: 'reviewers need {count} more',
+      memberGapReviewerTpl: 'reviewers need {count} more', reviewersUnselectedTpl: '{count} reviewer(s) joined, but none selected in Review Settings yet', reviewersRejoinNote: '. The reviewers in this task weren\'t selected earlier. Remove them and add them again to put them on the review roster.', goToBasic: 'Go to Task basics', goToSampling: 'Go to Sampling settings', goToMembers: 'Go to Member Management', goToReview: 'Go to Review Settings', goToProgress: 'Go to Annotation progress',
       memberGapAssignableReviewer: 'at least 1 active reviewer must not be designated as an arbiter',
       memberGapJoiner: '; ',
       publishBlockJoiner: '; ',
@@ -3481,7 +3481,7 @@
       memberInviteTitle: 'Email invite',
       memberInviteSubtitle: 'Send an invitation email after assigning the task role.',
       memberInvitePlaceholder: 'Enter invitation email',
-      thMemberName: 'Name',
+      thMemberName: 'Name', deletedMemberTpl: 'Deleted user #{code}',
       thMemberEmail: 'Email',
       thMemberTaskRole: 'Task role',
       thMemberReviewLoad: 'Review load',
@@ -4087,7 +4087,7 @@
     reviewDirty: false,
     reviewDraft: null,
     memberPage: 1,
-    memberPageSize: 20,
+    memberPageSize: 20, memberSort: 'joined_at.asc',
     arStage: 'all',
     arStatus: 'all',
     arPage: 1,
@@ -5356,6 +5356,7 @@ function interpolate(template, payload) {
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
     addDemoInvites();
+    addDemoMembers();
     if (listEntry) {
       TASK_DATA.taskNameZh = listEntry.nameZh;
       TASK_DATA.taskNameEn = listEntry.nameEn;
@@ -5623,6 +5624,7 @@ function interpolate(template, payload) {
     /* §網址與畫面狀態同步 第 1 條（Q61，#763 第 27 條）：每頁筆數也寫進網址，
        和任務列表的 `limit` 一致；一頁有三份清單，所以各帶自己分頁的字首。 */
     { param: 'ar_limit', field: 'arPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
+    { param: 'mm_sort', field: 'memberSort', type: 'enum', values: getMemberSortValues, def: constantDefault('joined_at.asc') },
     { param: 'mm_page', field: 'memberPage', type: 'page', values: null, def: constantDefault(1) },
     { param: 'mm_limit', field: 'memberPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'wl_from', field: 'workLogDateFrom', type: 'date', values: null, def: constantDefault('') },
@@ -5800,7 +5802,7 @@ function interpolate(template, payload) {
     TASK_FORBIDDEN = params.get('sim_403') === '1';
     if (TASK_FORBIDDEN) return;
     applySamplingDefaultsToTaskData();
-    applyIaaCase(params.get('sim_iaa'));
+    applyIaaCase(params.get('sim_iaa')); applyNextStepDemo(params);
     if (urlStatus && STATUS_ORDER.indexOf(urlStatus) >= 0) TASK_DATA.status = urlStatus;
     normalizeTaskRunState();
     TASK_DATA.officialStartedHere = readPersistedTaskRecord(TASK_DATA.taskId).officialStartedHere === getCurrentTrialCycle();
@@ -7450,12 +7452,12 @@ function interpolate(template, payload) {
     return groups.map(function(group) {
       return '<div class="next-step-group" data-group="' + group.key + '"><p class="next-step-group-title">' + escapeHtml(group.title) + '</p><ul>' +
         group.rows.map(function(row) {
-          return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '"' + (row.id ? ' id="' + row.id + '"' : '') + '>' +
+          return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '">' +
             '<span class="next-step-cond-icon" aria-hidden="true">' + iconGlyphs[row.status] + '</span>' +
             /* 概覽第 16 條（#763 第 3 條）：三種圖示旁都有看得見的文字，不只給讀屏軟體。 */
-            '<span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' +
+            '<span class="next-step-cond-text"' + (row.id ? ' id="' + row.id + '"' : '') + '><span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' + /* 按鈕的停用原因指到這一段，不含連結名稱（第 7 條） */
             '<span class="next-step-cond-label">' + escapeHtml(row.label) + '</span> ' +
-            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span> ' + row.extraHtml + '</li>';
+            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span></span> ' + row.extraHtml + '</li>';
         }).join('') + '</ul></div>';
     }).join('');
   }
@@ -7492,7 +7494,7 @@ function interpolate(template, payload) {
     return COMPLETION_ROW_DEFS.filter(function(def) { return trial ? !def.officialOnly : !def.trialOnly; }).map(function(def) {
       var blocker = blockers.filter(function(item) { return item.code === def.code; })[0];
       return blocker
-        ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial))
+        ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial), '', completionLinkHtml(def.key))
         : nextStepRow(def.key, 'met', t(def.labelKey), t('nextStepValueDone'));
     });
   }
@@ -7502,9 +7504,9 @@ function interpolate(template, payload) {
     var gaps = getMembershipGaps();
     return [
       nextStepRow('annotators', gaps.annotators.length ? 'unmet' : 'met', interpolate(t('nextStepCondAnnotatorsTpl'), { count: TASK_DATA.minAnnotators }),
-        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length })),
+        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length }), '', gaps.annotators.length ? nextStepLinkHtml('members') : ''),
       nextStepRow('reviewers', gaps.reviewers.length ? 'unmet' : 'met', t('nextStepCondReviewers'),
-        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getEffectiveReviewerIds(TASK_DATA.reviewerIds).length }))
+        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getAbleReviewerIds(TASK_DATA.reviewerIds).length }), '', gaps.reviewers.length ? reviewerLinkHtml() : '')
     ];
   }
 
@@ -7598,7 +7600,7 @@ function interpolate(template, payload) {
       var draftPoolKey = getPublishPoolBlockKey('dry');
       groups = [nextStepGroup('required', [
         draftPoolKey
-          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason')
+          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason', draftPoolLinkHtml(draftPoolKey))
           : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) }))
       ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t(isSingleAnnotatorDraft() ? 'singleAnnotatorNote' : 'nextStepIaaLaterValue'))])];
       /* Q29: the same count as every other label and as publishDryRun(), so a
@@ -9633,7 +9635,64 @@ function interpolate(template, payload) {
   /* 還沒接受邀請的人一律顯示受邀的 Email，有沒有平台帳號都一樣：顯示姓名就等於說那個 Email 有帳號
      （§成員管理 第 29 條，Q116）。接受之後才是姓名。 */
   function getMemberDisplayName(member) {
+    /* 帳號已刪除的人沒有姓名，只剩短碼（規格 06-01 §帳號列表）。 */
+    if (member.accountStatus === 'deleted') return interpolate(t('deletedMemberTpl'), { code: member.accountCode || 'K7M2QX' });
     return member.status === 'invited' ? member.email : member.name;
+  }
+
+  /* 成員清單的排序（規格 03-03 §成員管理 第 32、33 條；共用規則 03-01 §表頭排序）。只改變畫面：
+     TASK_MEMBERS 的順序不動，輪流分派用的仍是它。 */
+  var MEMBER_SORT_COLUMNS = [
+    /* 還沒接受邀請的人用那一列顯示的 Email，從順序也看不出它有沒有帳號；帳號已刪除算沒有值。 */
+    { key: 'name', th: 'thMemberName', kind: 'name', label: function() { return t('thMemberName'); },
+      value: function(member) { return member.accountStatus === 'deleted' ? null : getMemberDisplayName(member); } },
+    { key: 'review_load', th: 'thMemberReviewLoad', kind: 'number', label: function() { return t('thMemberReviewLoad'); },
+      value: function(member) { return member.taskRole === 'reviewer' ? getReviewWorkload(member.id).pending : null; } },
+    { key: 'joined_at', th: 'thMemberJoinedAt', kind: 'date', label: function() { return t('thMemberJoinedAt'); },
+      value: function(member) { return member.joinedAt || null; } },
+    { key: 'last_active', th: 'thMemberLastActive', kind: 'date', label: function() { return t('thMemberLastActive'); },
+      value: function(member) { return member.lastActive && member.lastActive !== '-' ? member.lastActive : null; } }
+  ];
+  var memberSorting = null;
+
+  function getMemberSortValues() {
+    return MEMBER_SORT_COLUMNS.reduce(function(all, column) { return all.concat(column.key + '.asc', column.key + '.desc'); }, []);
+  }
+
+  /* 分頁的內容載入之後才有表頭可以畫，所以第一次重畫清單時才建立。 */
+  function renderMemberSorting() {
+    if (!memberSorting) {
+      memberSorting = window.LabelSuiteListControls.sorting({
+        columns: MEMBER_SORT_COLUMNS,
+        host: document.getElementById('memberSortMenu'),
+        table: document.getElementById('memberListTable'),
+        lang: function() { return state.lang; },
+        get: function() { return window.LabelSuiteListControls.readSort(state.memberSort, MEMBER_SORT_COLUMNS); },
+        set: function(sort) {
+          state.memberSort = window.LabelSuiteListControls.writeSort(sort);
+          state.memberPage = 1;
+          renderMemberManagement();
+        }
+      });
+    }
+    memberSorting.render();
+  }
+
+  /* 原型專用，只在這一頁：`sim_deleted_member=1` 多一位帳號已刪除的標記員；
+     `sim_many_members=1` 多 24 位標記員，用來看換頁與中文筆劃的順序。 */
+  function addDemoMembers() {
+    var params = new URLSearchParams(window.location.search);
+    TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return !member.isExtra; });
+    if (params.get('sim_deleted_member') === '1') {
+      TASK_MEMBERS.push({ id: 'user_deleted', name: '', email: '—', taskRole: 'annotator', status: 'disabled', joinedAt: '2026-04-20 10:17', lastActive: '2026-04-20 15:02', accountStatus: 'deleted', isExtra: true });
+    }
+    if (params.get('sim_many_members') !== '1') return;
+    var names = ['丁語彤', '陳艾美', '王柏翰', 'amy', '林佳蓉', 'Bob', '黃冠廷', '2026 測試'];
+    for (var i = 0; i < 24; i++) {
+      var number = String(i + 1).padStart(2, '0');
+      TASK_MEMBERS.push({ id: 'user_extra_' + number, name: names[i % 8] + (i >= 8 ? ' ' + number : ''), email: 'extra' + number + '@labelsuite.io',
+        taskRole: 'annotator', status: 'active', joinedAt: '2026-04-21 08:' + number, lastActive: i % 6 ? '2026-04-21 09:' + number : '', isExtra: true });
+    }
   }
 
   function buildResendButton(member, index) {
@@ -9955,13 +10014,17 @@ function interpolate(template, payload) {
     if (state.memberPage > totalPages) state.memberPage = 1;
 
     var startIndex = (state.memberPage - 1) * state.memberPageSize;
-    /* 畫面 6：專案負責人固定在第一列，其餘照加入順序。 */
-    var pageMembers = TASK_MEMBERS.map(function(member, index) {
+    /* 專案負責人固定在最前面，不論依哪一欄、哪個方向；比出來相同的列照加入清單的先後。 */
+    var sort = window.LabelSuiteListControls.readSort(state.memberSort, MEMBER_SORT_COLUMNS);
+    var sortColumn = MEMBER_SORT_COLUMNS.filter(function(column) { return column.key === sort.key; })[0];
+    var pageMembers = window.LabelSuiteListControls.sortRows(TASK_MEMBERS.map(function(member, index) {
       return { member: member, index: index };
-    }).sort(function(a, b) {
-      var aLeader = a.member.taskRole === 'project_leader' ? 0 : 1;
-      var bLeader = b.member.taskRole === 'project_leader' ? 0 : 1;
-      return aLeader - bLeader || a.index - b.index;
+    }), {
+      kind: sortColumn.kind,
+      dir: sort.dir,
+      value: function(item) { return sortColumn.value(item.member); },
+      tie: function(a, b) { return a.index - b.index; },
+      first: function(item) { return item.member.taskRole === 'project_leader'; }
     }).slice(startIndex, startIndex + state.memberPageSize);
 
     pageMembers.forEach(function(item) {
@@ -9976,7 +10039,7 @@ function interpolate(template, payload) {
       }
 
       tr.appendChild(tdWithClass(getMemberDisplayName(member), 'member-name'));
-      tr.appendChild(tdWithClass(member.email, 'member-email'));
+      tr.appendChild(tdWithClass(member.accountStatus === 'deleted' ? '—' : member.email, 'member-email'));
 
       var tdRole = document.createElement('td');
       var roleBadge = document.createElement('span');
@@ -10051,6 +10114,7 @@ function interpolate(template, payload) {
     });
 
     renderMemberPagination(total);
+    renderMemberSorting();
   }
 
   function renderMemberPagination(total) {
@@ -11061,10 +11125,10 @@ function interpolate(template, payload) {
     if (annotatorGap > 0) {
       gaps.annotators.push(interpolate(t('memberGapAnnotatorTpl'), { count: annotatorGap }));
     }
-    var activeReviewerIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
+    var activeReviewerIds = getAbleReviewerIds(TASK_DATA.reviewerIds || []);
     var reviewerGap = 1 - activeReviewerIds.length;
     if (reviewerGap > 0) {
-      gaps.reviewers.push(interpolate(t('memberGapReviewerTpl'), { count: reviewerGap }));
+      gaps.reviewers.push(describeReviewerGap(reviewerGap));
     } else {
       var activeArbiterIds = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
       var hasAssignableReviewer = activeReviewerIds.some(function(reviewerId) {
