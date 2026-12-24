@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ManagedUserData } from "@/api/generated/label-suite.schemas";
 import { Badge } from "@/components/ui/badge";
+import { SortableHead } from "@/components/list-controls/sortable-head";
 import {
   DataTable,
   DataTableBody,
@@ -31,7 +32,8 @@ export interface UserTableProps extends RowHandlers {
 
 /**
  * The account table (user-management ui-design §元件樹 UserTable; spec 06-01
- * §帳號列表, §資料欄位): name, Email, system role, status, creation date in
+ * §帳號列表, §資料欄位): the name, the Email and the creation date sort the
+ * list from their heads. The columns are name, Email, system role, status, creation date in
  * the device's time zone, and the row actions. Roles and statuses are screen
  * words, never the API values (E-6). 「信未寄出」 follows the backend's
  * `setupMailUnsent` alone; the page never works the condition out itself.
@@ -41,12 +43,16 @@ export function UserTable({ users, busy, pending, ...handlers }: UserTableProps)
   const { t } = useTranslation("admin");
 
   return (
-    <DataTable label={t("table.label")} busy={busy}>
+    // The head row has the tint here, so its cells have none (user-list-controls design D7).
+    <DataTable label={t("table.label")} busy={busy} sortable className="[&_th]:bg-transparent">
       <DataTableHeader>
         <DataTableRow>
-          {USER_COLUMNS.map((column) => (
-            <DataTableHead key={column}>{t(`table.${column}`)}</DataTableHead>
-          ))}
+          {USER_COLUMNS.map((column) => {
+            if (column === "name" || column === "email")
+              return <SortableHead key={column} column={column} />;
+            if (column === "createdAt") return <SortableHead key={column} column="created_at" />;
+            return <DataTableHead key={column}>{t(`table.${column}`)}</DataTableHead>;
+          })}
         </DataTableRow>
       </DataTableHeader>
       <DataTableBody>

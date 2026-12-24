@@ -22,6 +22,7 @@ import {
 import { UserFormDialog } from "./user-form-dialog";
 import { UserListFilteredEmpty } from "./user-list-filtered-empty";
 import { UserListLoadError } from "./user-list-load-error";
+import { UserListSorting } from "./user-list-sorting";
 import { UserListToolbar } from "./user-list-toolbar";
 import type { RowHandlers } from "./user-row-actions";
 import { UserTable } from "./user-table";
@@ -159,28 +160,30 @@ export function UserManagementView(props: UserManagementViewProps) {
 
   return (
     <>
-      <UserListToolbar
-        text={control.text}
-        role={control.params.role}
-        status={control.params.status}
-        onTextChange={control.setText}
-        composition={control.composition}
-        onRoleChange={control.setRole}
-        onStatusChange={control.setStatus}
-        showClear={control.hasFilters}
-        onClear={clearFilters}
-        searchRef={searchRef}
-        onAdd={() => {
-          open({ kind: "create" });
-        }}
-      />
-      <UserListArea
-        list={list}
-        control={control}
-        actions={actions}
-        handlers={handlers}
-        onClear={clearFilters}
-      />
+      <UserListSorting sort={control.params.sort} onSort={control.setSort}>
+        <UserListToolbar
+          text={control.text}
+          role={control.params.role}
+          status={control.params.status}
+          onTextChange={control.setText}
+          composition={control.composition}
+          onRoleChange={control.setRole}
+          onStatusChange={control.setStatus}
+          showClear={control.hasFilters}
+          onClear={clearFilters}
+          searchRef={searchRef}
+          onAdd={() => {
+            open({ kind: "create" });
+          }}
+        />
+        <UserListArea
+          list={list}
+          control={control}
+          actions={actions}
+          handlers={handlers}
+          onClear={clearFilters}
+        />
+      </UserListSorting>
       <UserOverlays
         overlay={overlay}
         actions={actions}

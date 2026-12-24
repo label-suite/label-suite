@@ -177,7 +177,7 @@ describe("the list", () => {
     expect(within(rowOf("Jason Huang")).getByText("停用")).toBeInTheDocument();
     expect(screen.queryByText("super_admin")).toBeNull();
     expect(screen.queryByText("inactive")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("共 5 筆");
+    expect(screen.getByText("共 5 筆", { selector: "[role='status']" })).toBeInTheDocument();
   });
 
   it("[06-01-S16] keeps the backend's newest-first order and asks for no other sort", async () => {
@@ -1044,7 +1044,7 @@ describe("loading and failure", () => {
 
     expect(screen.getByRole("searchbox", { name: "搜尋使用者" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "新增使用者" })).toBeEnabled();
-    expect(await screen.findByRole("status")).toHaveTextContent("載入中");
+    expect(await screen.findByText("載入中", { selector: "[role='status']" })).toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(5);
     expect(screen.getAllByRole("columnheader")).toHaveLength(6);
   });
