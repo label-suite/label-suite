@@ -20,7 +20,7 @@
 ## 1. 合併前置與資料庫（照順序）
 
 - [ ] 1.1 合進 `origin/main`，它要已經含 #1327、#769 與 #1295；還缺哪一個就停下回報，由主 session 決定要不要先疊在它的分支上。遷移接在**開工時 `main` 的 head** 之後，不管那時是哪一個；今天規劃的是 `f4b7d2c81e63`（#1295）。`cd backend && uv run alembic heads` 要恰好一個；有兩個就停下回報，不自己寫合併的遷移。驗證：`cd backend && uv run pytest tests/integration/test_migrations.py`、`pnpm check:er`、`pnpm check:specs` [@backend-developer]
-- [ ] 1.2 下限與預設拆開並改兩張表的檢查（D1～D3；sd §Migration）：`TK/models/tasks.py` 的 `MIN_ANNOTATORS_FLOOR` 改成 1、新增 `DEFAULT_MIN_ANNOTATORS = 2`，`TK/models/sample_snapshots.py` 的檢查用同一個下限，兩個欄位的說明改字；新的 revision 接在 1.1 的 head 之後，docstring 寫明 SQLite 為什麼只能這樣、升降級不動資料、什麼時候降不了。先寫失敗的 `BT/integration/test_single_annotator_migration.py`：spec「升級後可以存 1」含先開著的第二條連線、「升級與降級不動資料」「已經有 1 時停止降級」三種、「定義和預期不同時不改」；中途失敗後重跑成功。既有的測試只改值：`BT/unit/test_check_constraints_match_migrations.py`、`BT/integration/task/test_task_member_schema.py`（1 改成存得進、0 被擋）、`BT/integration/task/test_annotation_work_schema.py`，以及釘住 head 的測試。驗證：以上與 `BT/integration/test_migrations.py`、`BT/unit/test_db_comments.py`、`BT/integration/test_db_comments_postgres.py` 兩輪；拿掉 `schema_version` 那一步時，第二條連線那一則要轉紅（試過、不提交）；「後端檢查」（等 1.1） [@dba]
+- [ ] 1.2 下限與預設拆開並改兩張表的檢查（D1～D3；sd §Migration）：`TK/models/tasks.py` 的 `MIN_ANNOTATORS_FLOOR` 改成 1、新增 `DEFAULT_MIN_ANNOTATORS = 2`，`TK/models/sample_snapshots.py` 的檢查用同一個下限，兩個欄位的說明改字；新的 revision 接在 1.1 的 head 之後，docstring 寫明 SQLite 為什麼只能這樣、升降級不動資料、什麼時候降不了。SQLite 的寫法以 #1295 的 `f4b7d2c81e63` 的 `_edit_definition` 與 `_prove` 為範本，含 `PRAGMA foreign_key_check`，兩個方向都跑。先寫失敗的 `BT/integration/test_single_annotator_migration.py`：spec「升級後可以存 1」含先開著的第二條連線、「升級與降級不動資料」「已經有 1 時停止降級」三種、「定義和預期不同時不改」「外鍵檢查有問題時整個回復」兩個方向（用關掉外鍵的連線先寫進一列壞的）；中途失敗後重跑成功。既有的測試只改值：`BT/unit/test_check_constraints_match_migrations.py`、`BT/integration/task/test_task_member_schema.py`（1 改成存得進、0 被擋）、`BT/integration/task/test_annotation_work_schema.py`，以及釘住 head 的測試。驗證：以上與 `BT/integration/test_migrations.py`、`BT/unit/test_db_comments.py`、`BT/integration/test_db_comments_postgres.py` 兩輪；拿掉 `schema_version` 那一步時，第二條連線那一則要轉紅（試過、不提交）；「後端檢查」（等 1.1） [@dba]
 - [ ] 1.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx`、`database-schema.er.json`、`data-field-inventory.mdx`：兩張表的檢查是大於等於 1、預設 2，加上 Alembic revision 與決策紀錄一列；表數與欄數不變。驗證：`pnpm check:er && pnpm check:specs`（等 1.2） [@dba]
 
 ## 2. 契約（照順序）
@@ -38,7 +38,7 @@
 
 ## 4. 前端（可和第 3 組平行）
 
-- [ ] 4.1 下限與字：`SM/sampling-form.ts` 的下限改成 1；兩種語言的 `I18N/*/taskDetail.json` 改錯誤的字、加 `settings.sampling.singleAnnotatorNote`（ui §畫面上的字）。先改 `SM/sampling-form.test.ts` 與 `SM/sampling-editor.test.tsx`、`SM/use-sampling-save.test.tsx`：`[03-03-S130]` 空白、0、1.5、1 四種，中英文；「幾個欄位一起錯時全部顯示」改用 0。驗證：三個檔；`git grep -n ">= 2" -- frontend/src/lib/i18n` 沒有輸出；「前端檢查」（等 2.2） [@frontend-developer]
+- [ ] 4.1 下限與字：`SM/sampling-form.ts` 的下限改成 1，它與 `SM/sampling-editor.tsx` 說明裡的「2 or more」「below 2」一起改；兩種語言的 `I18N/*/taskDetail.json` 改錯誤的字、加 `settings.sampling.singleAnnotatorNote`（ui §畫面上的字）。先改 `SM/sampling-form.test.ts` 與 `SM/sampling-editor.test.tsx`、`SM/use-sampling-save.test.tsx`：`[03-03-S130]` 空白、0、1.5、1 四種，中英文；「幾個欄位一起錯時全部顯示」改用 0。驗證：三個檔；`git grep -n ">= 2" -- frontend/src/lib/i18n` 沒有輸出；「前端檢查」（等 2.2） [@frontend-developer]
 - [ ] 4.2 抽樣設定的說明：新增 `SM/single-annotator-note.tsx`，用在 `SM/sampling-editor.tsx` 與 `SM/sampling-view.tsx`（D5；ui §什麼時候出現、§焦點、鍵盤與聽到的內容）。先寫 `SM/single-annotator-note.test.tsx` 與改 `SM/sampling-view.test.tsx`：`[03-03-S449]` 中英文，出現與收起、`role="status"` 一直都在、`aria-describedby` 指到現在有字的那一句、輸入框沒有 `aria-invalid`；前後有空白的 1 也算；`[03-03-S450]` 三種，中英文；只有自由文字的任務也有說明；和錯誤不同時出現。驗證：三個檔；「前端檢查」（等 4.1） [@frontend-developer]
 - [ ] 4.3 「提醒」那一列：`OV/next-step-conditions.ts` 的草稿、`OV/agreement-text.ts` 的無法判定，在 `singleAnnotator` 為真時換成說明（D4）；平台沒有給時當成假。先改 `OV/next-step-conditions.test.ts` 與 `OV/agreement-text.test.ts`：`[03-03-S451]` 三種、`[03-03-S452]` 四種的提醒列、`[03-03-S458]` 兩種、`[03-03-S465]` 的 1 位那一種沒有連結；中英文；列名不變；推進按鈕不因此停用；最少標記者數 2 與 3 的字和以前相同（`[03-03-S457]`）。驗證：兩個檔與 `OV/next-step-card.test.tsx`；「前端檢查」（等 4.1） [@frontend-developer]
 
@@ -46,16 +46,16 @@
 
 - [ ] 5.1 改既有的 E2E：`e2e/task-management/task-settings-sections.spec.ts` 的 `[03-03-S130]` 改成 0 被擋、1 存得起來；「一次儲存是全有或全無」改用 0。驗證：`cd e2e && pnpm exec playwright test task-management/task-settings-sections.spec.ts task-management/task-settings-thresholds.spec.ts`、`pnpm --filter e2e test:static`（等 3.5、4.3） [@frontend-developer]
 - [ ] 5.2 一個人的旅程：新增 `e2e/task-management/single-annotator.spec.ts`。`e2e/shared/trial-rounds.ts` 加「讓專案負責人自己也是標記員與審核員」的準備，成員資料照 `addTeam` 的做法。從畫面走：抽樣設定填 1、看到說明、儲存；發布 R1；在標記工作區把自己的每一筆送出；**由 `finishRound` 結束回合**，註解寫明等 #1229；概覽看到「無法計算」與提醒；開始正式標記，剩餘的每一筆都給他。390 寬、英文再看一次說明，沒有橫向捲動。不用固定的等待。驗證：該檔與 `task-management/trial-rounds.spec.ts`、`task-management/next-step-links.spec.ts`、`pnpm --filter e2e test:static`（等 5.1） [@frontend-developer]
-- [ ] 5.3 驗收紀錄：`scenario-ledger.json` 拿掉 03-03-S130、S449～S454、S456～S458、S465 的移交；S455 改成 partial、`issue` 是 1350，說明寫 (1) 與 (3) 的後端那一半已驗、(2) 等 #1350、(3) 從畫面走等 #1229。兩層以上都有測試的各寫明由哪一層負責（`owner`）與理由。驗證：`pnpm check:scenarios --page 03-03` 對這 12 條沒有任何一行；`node scripts/check-scenario-coverage.mjs --check-input` 通過（等 5.2） [@frontend-developer]
+- [ ] 5.3 驗收紀錄：`scenario-ledger.json` 拿掉 03-03-S130、S449～S454、S456～S458、S465 的移交；S455 改成 partial、`issue` 是 1350，說明寫 (1) 與 (3) 的後端那一半已驗、(2) 等 #1259、(3) 從畫面走等 #1229。兩層以上都有測試的各寫明由哪一層負責（`owner`）與理由。驗證：`pnpm check:scenarios --page 03-03` 對這 12 條沒有任何一行；`node scripts/check-scenario-coverage.mjs --check-input` 通過（等 5.2） [@frontend-developer]
 - [ ] 5.4 樣式比對：以真的 API 準備「[驗收] 一位標記員草稿」，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/single-annotator/style-map.json --frontend <網址>`，需要時校正前端的 selector。量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。驗證：結束碼 0，回報輸出與看過的項目（等 5.2） [@frontend-developer]
 - [ ] 5.5 文件：依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`（ui §常駐文件異動），寫法照 `openspec/config.yaml` 的四條。驗證：`pnpm check:specs` 與 `node scripts/check-component-reuse.mjs`（等 5.2） [@frontend-developer]
 
 ## 6. 整合檢查
 
-- [ ] 6.1 把 `origin/main` 合進分支：兩邊的內容都留，產生的檔案以 `pnpm api:sync` 重做；`alembic heads` 恰好一個，別的單先加了遷移時改接在它後面並重跑 1.2 的測試。跑「後端檢查」、「前端檢查」、`pnpm check:specs && pnpm check:er`、`pnpm exec openspec validate single-annotator --strict`；`git grep -nE "min_annotators >= 2|at least 2, and 2|需 >= 2" -- backend/app frontend/src docs/diagrams` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案；鎖定檔沒有因本單改變。完整的測試以 PR 的 CI 確認（等 5.3、5.4、5.5） [@frontend-developer]
+- [ ] 6.1 把 `origin/main` 合進分支：兩邊的內容都留，產生的檔案以 `pnpm api:sync` 重做；`alembic heads` 恰好一個，別的單先加了遷移時改接在它後面並重跑 1.2 的測試。跑「後端檢查」、「前端檢查」、`pnpm check:specs && pnpm check:er`、`pnpm exec openspec validate single-annotator --strict`；`git grep -nE "min_annotators >= 2|at least 2, and 2|需 >= 2|of 2 or more" -- backend/app frontend/src docs/diagrams` 沒有輸出；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案；鎖定檔沒有因本單改變。完整的測試以 PR 的 CI 確認（等 5.3、5.4、5.5） [@frontend-developer]
 
 ## Workflow follow-up
 
 - 第 1、3 組完成後審查後端那一半，第 4 組完成後審查前端那一半；第 5、6 組完成後再審一次，然後驗收。
-- 移交寫進對方的 issue：#1350 接 S455 的 (2)；#1229 接 S455 的 (3) 從畫面走的那一半，以及把 5.2 的 `finishRound` 換成真的送出審核。
+- 移交已寫進對方的 issue（2026-12-24），驗收後由 `ops` 補上 `acceptance.md` 的位置：#1259 接 S455 的 (2)；#1229 接 S455 的 (3) 從畫面走的那一半，以及把 5.2 的 `finishRound` 換成真的送出審核。
 - 歸檔時由 `ops` 改 `docs/specs/03-task-management/index.mdx` 的 03-03 那一列。
