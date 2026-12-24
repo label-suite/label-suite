@@ -53,7 +53,7 @@
 - 代價：發布與試算各多一次讀帳號。被擋的專案負責人只看到「審核員還差 1 位」，看不出是帳號的關係；這是刻意的，帳號狀態不是他該看到的
 - 標記員那一側不動：#1146 的裁定仍是帳號停用照樣算、照樣指派
 
-對應：sd §誰可以分派；spec `task-publication`、`task-members`。
+對應：sd §誰可以分派；spec `task-members`；`task-publication` 的條文由 #1414 帶。
 
 ### D4：最後鎖那一次執行，鎖成員資格用弱的那一種
 
@@ -123,13 +123,15 @@
 
 ### D10：修改別的規格時以前面的單的條文為底
 
-本單改的六個 capability，條文都取自本分支的 `openspec/specs/`：`annotation-submission`（#1317）與 `annotation-history`（#774）已經歸檔在裡面，`task-members`、`task-invitations` 是 #1310 之後的。#1312 也改「接受邀請」那一條，它先合併時以它的條文為底重寫一次，只留本單加的那一句與那個 Scenario（tasks 1.1、7.4）。#1258 也改 `task-members` 的同一條，由它接在本單後面改。
+本單改的五個 capability，條文都取自本分支的 `openspec/specs/`：`annotation-submission`（#1317）與 `annotation-history`（#774）已經歸檔在裡面，`task-members`、`task-invitations` 是 #1310 之後的。#1312 也改「接受邀請」那一條，它先合併時以它的條文為底重寫一次，只留本單加的那一句與那個 Scenario（tasks 1.1、7.4）。#1258 也改 `task-members` 的同一條，由它接在本單後面改。
 
 ### D11：接在 `_write` 裡面，commit 之後才通知
 
 第一次送出的條件是「這一次是送出，而且原本沒有紀錄或沒有 `submitted_at`」。`_write` 在 `_remember` 之後呼叫 `unit_submitted(slot.task_id, RunningRun(slot.run_id, question.run_type), slot.id)`，把分到的人放進 `_Kept`；commit 之後呼叫 `after_reviews_assigned`，位置在找下一筆之前，出錯只記 log。
 
 - `RunningRun` 不必從 `_lock_of` 傳出來：走到寫入時沒有任何鎖定原因，進行中的那一次執行就是名額所屬的那一次
+- 誰通知由 `ReviewAssignment.announce()` 做：它記得這一次分給了誰與哪一次執行，commit 之後由呼叫端叫一次，出錯只記 log。`reviewer_available` 與 `hand_over` 只回審核員，呼叫端不知道是哪一次執行，所以不由它們自己組
+- 停用與移除是由交接處理器分派的，`TaskMemberService` 不認識審核。所以 `MembershipLapseHandler.release` 可以回傳一件 commit 之後才做的事（`AfterCommit`），成員管理 commit 成功才呼叫；整筆退回時不會叫。沒選：處理器自己掛資料庫的 commit 事件，那樣從程式看不出誰會被叫
 - 沒選：接在 `after_all_submitted`。它在 commit 之後，而且可能不只叫一次，只能給通知用
 - `annotation_writes.py` 現在 383 行，上限 400，#1318 與 #1319 也改它。本單只在這裡加呼叫，判斷與查詢放 `review_assignment.py`；加完超過上限時把 `_remember` 移到自己的檔案，不提高上限
 - 成員異動那一側，`reviewer_available` 要在 `_row` 之前呼叫：回應的審核負荷就是從那裡讀的

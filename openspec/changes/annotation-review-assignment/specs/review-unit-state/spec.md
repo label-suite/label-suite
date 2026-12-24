@@ -109,4 +109,4 @@
 #### Scenario: 匯出的契約沒有差異
 
 - **WHEN** 重新匯出 OpenAPI 文件並重新產生前端的 API 程式
-- **THEN** 兩者和加入之前逐字相同
+- **THEN** 兩者和加入之前相同，只有 `reviewerShortfall` 的說明文字照新的條件改寫

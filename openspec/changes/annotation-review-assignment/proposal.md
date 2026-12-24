@@ -34,7 +34,6 @@
 `openspec/specs/` 已有的：
 
 - `task-members`：「停用或移除審核員會移出名冊而重新啟用恢復」拿掉「退回他的待審並重新分派不在本次」，離開草稿後重新加入的人改成自動排進名冊；「停用與移除在同一個動作裡交給作業與審核的後續處理」補上審核員那一側與真的數字；「加入成員只收審核員或標記員且不重複」加上排進名冊並接手；「審核指派」那一條的數字變成真的
-- `task-publication`：「發布當下的人數不夠就擋下」的審核員改成平台帳號也要啟用中
 - `task-invitations`：「接受邀請只認登入者目前的 Email 且不透露任務」加上審核員接受之後排進名冊並接手
 - `database-migration`：新增三張表的升版、補分、降版的條件
 
@@ -42,6 +41,8 @@
 - `annotation-history`（#774）：「缺少事實時給得最少」的審核員那一半改成真的關係：單位歸他，或他的帳號送出過審核。仲裁、裁定與例外仍當作不成立
 
 `annotation-results`、`annotation-progress`（#1258）的審核狀態與數字讀同一個來源。本單先做（Q7），由 #1258 直接接上，不必改。
+
+`task-publication` 不列：「發布當下的人數不夠就擋下」的審核員改成平台帳號也要啟用中，由 #1414（`next-step-links`）先做完，條文與測試都在那一單；本單只用它的 `service/ready_roster.py`。
 
 評估後不列：`task-lifecycle`、`task-overview`（條件與字面不變，只換數字的來源；概覽的審核員人數跟著 `task-publication`）、`task-settings`（名冊仍只能在草稿編輯）、`audit-log`（指派不寫稽核，03-03 §成員異動的稽核 第 5 條）、`annotation-answer-format`（不讀作答內容）。
 

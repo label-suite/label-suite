@@ -3764,8 +3764,8 @@ export interface TaskMembershipCreate {
  *     pending_reviews: The member's reviews not yet done.
  *     annotator_shortfall: The row is an active annotator, and fewer active annotators
  *         than the minimum would remain.
- *     reviewer_shortfall: The row is an active reviewer on the roster who does not
- *         arbitrate, and no such reviewer would remain.
+ *     reviewer_shortfall: The row is an active reviewer, and nobody else could be given a
+ *         review: on the roster, not arbitrating, active, and with an account that can be used.
  */
 export interface TaskMembershipImpactData {
   annotatorShortfall: boolean;

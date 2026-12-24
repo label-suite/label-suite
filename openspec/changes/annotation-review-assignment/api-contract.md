@@ -1,6 +1,6 @@
 # API Contract
 
-本次無 API 變更：沒有新增或修改端點，`openapi.json` 與前端產生的 client 不變。
+本次無 API 變更：沒有新增或修改端點、欄位或型別。`openapi.json` 與前端產生的 client 只差一段說明文字：`TaskMembershipImpactData` 的 `reviewer_shortfall` 改寫成「之後沒有別人可以分到審核」，照停用前警告的新條件。
 
 - 為什麼沒有：本單是六張單共用的底座。清單由 #776、工作區由 #1228、鎖定由 #1319、送出審核由 #1229、裁定由 #1259、仲裁由 #781 各自開端點，各自訂角色與遮蔽。
 - **同樣的欄位、真的數字**：`getTaskMemberOverview`、`getTaskMembershipImpact` 與成員異動的回應裡，審核負荷與未指派的審核筆數不再固定是 0。欄位、型別、誰看得到都不變。
