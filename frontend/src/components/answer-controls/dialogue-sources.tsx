@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -95,6 +96,38 @@ type TurnRefusal = "crossTurn" | "ambiguous";
 type Said = TurnRefusal | "nothing" | null;
 
 /**
+ * Hears of a drag that began in the dialogue and is let go outside it, such as
+ * on the row that saves: it is still the dialogue's own.
+ *
+ * @returns The dialogue's `mousedown` handler.
+ */
+function useLetGoOutside(
+  root: RefObject<HTMLElement | null>,
+  onLetGo: (container: HTMLElement) => void,
+) {
+  const began = useRef(false);
+  const letGo = useEffectEvent((target: EventTarget | null) => {
+    const container = root.current;
+    const isOwn = began.current;
+    began.current = false;
+    if (!isOwn || container === null) return;
+    if (!(target instanceof Node && container.contains(target))) onLetGo(container);
+  });
+  useEffect(() => {
+    const released = ({ target }: Event) => {
+      letGo(target);
+    };
+    document.addEventListener("mouseup", released);
+    return () => {
+      document.removeEventListener("mouseup", released);
+    };
+  }, []);
+  return () => {
+    began.current = true;
+  };
+}
+
+/**
  * Selecting in the turns with the mouse and the finger. A selection that leaves
  * its turn, or has no place that can be told, is refused here, before the
  * control hears of it.
@@ -157,10 +190,16 @@ function useTurnSelecting(props: DialogueSourcesProps, root: RefObject<HTMLDivEl
       },
     });
   };
+  const onMouseDown = useLetGoOutside(root, (container) => {
+    const place = placeSelected(container);
+    if (place === null) return;
+    window.getSelection()?.removeAllRanges();
+    take(place);
+  });
   const onView = () => {
     setSaid("nothing");
   };
-  return { said, onView, take, held, onMouseUp: readOnly ? undefined : onMouseUp };
+  return { said, onView, take, held, mouse: readOnly ? {} : { onMouseDown, onMouseUp } };
 }
 
 /** What each turn is drawn with now; one whose drawing is the same keeps it. */
@@ -201,7 +240,7 @@ export function DialogueSources(props: DialogueSourcesProps) {
   const root = useRef<HTMLDivElement>(null);
   const helpId = useId();
   const help = readOnly ? undefined : props.keyboardSelect;
-  const { said, onView, take, held, onMouseUp } = useTurnSelecting(props, root);
+  const { said, onView, take, held, mouse } = useTurnSelecting(props, root);
   const [isPlain, setIsPlain] = useState(false);
   const { stop, usesKeys, leave, focus } = useTurnStop(items, help !== undefined);
   const drawText = useDrawTurn({ leave, focus, take }, help === undefined ? undefined : helpId);
@@ -210,7 +249,7 @@ export function DialogueSources(props: DialogueSourcesProps) {
 
   return (
     // The cursor comes into sight above the sentence that lies over the dialogue.
-    <div ref={root} onMouseUp={onMouseUp} className="min-w-0 [&_[data-side]]:scroll-mb-16">
+    <div ref={root} {...mouse} className="min-w-0 [&_[data-side]]:scroll-mb-16">
       <DialogueThread
         look="full"
         turns={threadTurns(items)}

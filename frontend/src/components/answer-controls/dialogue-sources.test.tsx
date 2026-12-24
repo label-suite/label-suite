@@ -96,6 +96,46 @@ describe("DialogueSources", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("treats a drag that is let go outside the dialogue as one inside it", () => {
+    render(
+      <>
+        <Sources />
+        <p>儲存與送出</p>
+      </>,
+    );
+    const outside = screen.getByText("儲存與送出");
+    fireEvent.mouseDown(turnText(2));
+    dragAcross(turnText(2), 0, outside, 2);
+    expect(alerts()).toEqual([WORDS.crossTurn]);
+    expect(window.getSelection()?.rangeCount).toBe(0);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // A press that began elsewhere is not the dialogue's.
+    fireEvent.mouseDown(outside);
+    dragAcross(outside, 0, outside, 3);
+    expect(window.getSelection()?.toString()).toBe("儲存與");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("takes a range of one turn, too, when the mouse is let go beside the dialogue", () => {
+    render(
+      <>
+        <Sources />
+        <p>旁邊</p>
+      </>,
+    );
+    fireEvent.mouseDown(turnText(1));
+    const range = document.createRange();
+    const words = turnText(1).querySelector("span")?.firstChild;
+    if (words == null) throw new Error("no text");
+    range.setStart(words, 2);
+    range.setEnd(words, 4);
+    window.getSelection()?.addRange(range);
+    fireEvent.mouseUp(screen.getByText("旁邊"));
+    expect(onSelect.mock.calls).toEqual([[{ segment: 1, start: 2, end: 4 }]]);
+    expect(alerts()).toEqual([]);
+  });
+
   it("does not take an end at the beginning of the next turn for a crossing", () => {
     render(<Sources />);
     dragAcross(turnText(0), 3, within(rowOf(1)).getByTestId("dialogue-avatar"), 0);

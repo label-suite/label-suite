@@ -30,6 +30,7 @@ import {
   progressText,
   saveButton,
   saveState,
+  selectedText,
   selectionTray,
   standStill,
   touchInto,
@@ -156,6 +157,14 @@ for (const language of ["zh-TW", "en"] as const) {
     await page.setViewportSize(DESKTOP);
     await dragOver(turnText(block, 12), 0, 2);
     await expect(block.getByRole("alert")).toHaveCount(0);
+    // Let go on the row that saves, which is no part of the dialogue.
+    await toMiddle(turnText(block, 12));
+    await dragBetween(turnText(block, 12), 2, saveState(page), 2);
+    await expect(selectionTray(block).getByRole("alert")).toHaveText(CROSSES[language]);
+    expect(await selectedText(page)).toBe("");
+    await dragOver(turnText(block, 12), 0, 2);
+    await expect(block.getByRole("alert")).toHaveCount(0);
+
     await turnRow(block, 13).getByTestId("dialogue-speaker").dblclick();
     await expect(selectionTray(block).getByRole("alert")).toHaveText(CROSSES[language]);
     await expect(dialogueMarkRows(block)).toHaveCount(0);

@@ -48,11 +48,16 @@ function firstRow(root: HTMLElement, range: Range): Element | null {
   return first !== null && range.comparePoint(first, 0) === 0 ? first : null;
 }
 
-/** The browser's selection in the dialogue drawn in `root`. */
-export function turnSelectionIn(root: HTMLElement): TurnSelection {
-  const selection = window.getSelection();
-  if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) return null;
-  const range = selection.getRangeAt(0);
+/** Whether characters below the dialogue are selected too, as when a drag is let go there. */
+function goesOnBelow(root: HTMLElement, range: Range): boolean {
+  if (root.contains(range.endContainer)) return false;
+  const below = range.cloneRange();
+  below.setStartAfter(root);
+  return below.toString().trim() !== "";
+}
+
+/** What `range` has of the rows of `root`. */
+function inRows(root: HTMLElement, range: Range): TurnSelection {
   let found: TurnRange | null = null;
   // Two rows tell already: with the second one, its number at least is selected.
   for (
@@ -71,6 +76,15 @@ export function turnSelectionIn(root: HTMLElement): TurnSelection {
     found = { segment: Number(text.dataset.segment), start, end: start + textLength(said), said };
   }
   return found;
+}
+
+/** The browser's selection in the dialogue drawn in `root`. */
+export function turnSelectionIn(root: HTMLElement): TurnSelection {
+  const selection = window.getSelection();
+  if (selection === null || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  const found = inRows(root, range);
+  return found !== null && goesOnBelow(root, range) ? "crossing" : found;
 }
 
 /**

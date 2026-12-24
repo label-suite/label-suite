@@ -101,6 +101,17 @@ describe("turnSelectionIn", () => {
   });
 });
 
+describe("a selection that goes on after the last turn", () => {
+  it("crosses when it has characters below the dialogue, and not when it only ends there", () => {
+    const root = rowsOf("第一則", "第二則");
+    document.body.insertAdjacentHTML("beforeend", "<p id='below'>實體類型</p>");
+    select([text(1), 1], [nodeOf("#below"), 2]);
+    expect(turnSelectionIn(root)).toBe("crossing");
+    select([text(1), 1], [nodeOf("#below"), 0]);
+    expect(turnSelectionIn(root)).toEqual({ segment: 1, start: 1, end: 3, said: "二則" });
+  });
+});
+
 describe("placeIn", () => {
   const said = (range: { start: number; end: number }, words: string) => ({
     ...range,
