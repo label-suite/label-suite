@@ -286,12 +286,20 @@ export const AnnotationItemDataStatus = {
  *     sample_id: The text the item is shown by; one kind for the whole list.
  *     status: What the annotator has done with it.
  *     submitted_at: When it was submitted (UTC); ``None`` unless it was.
+ *     summary: The text it is summed up by, plain text of at most 1,000 characters, then "…";
+ *         the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.
+ *     last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for
+ *         an annotator. A text, because a reviewer's list will have others; ``None`` without any.
+ *     last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.
  */
 export interface AnnotationItemData {
   datasetItemId: string;
+  lastAction: string | null;
+  lastActivityAt: string | null;
   sampleId: string;
   status: AnnotationItemDataStatus;
   submittedAt: string | null;
+  summary: string;
 }
 
 export interface AnnotationItemDataPage {
@@ -4093,6 +4101,8 @@ export const TaskPublicationOptionDataKind = {
  *     revision_notes_required: Whether it needs revision notes.
  *     arbiter_missing: Whether the review roster has no active arbiter; a warning that
  *         never prevents publishing.
+ *     unselected_reviewer_count: How many reviewers could review but are not on the review
+ *         roster; it is no condition.
  *     can_publish: Whether every condition is met.
  *     conditions: Every condition in a fixed order, the met ones included.
  */
@@ -4103,6 +4113,7 @@ export interface TaskPublicationOptionData {
   itemCount: number | null;
   kind: TaskPublicationOptionDataKind;
   revisionNotesRequired: boolean;
+  unselectedReviewerCount: number;
 }
 
 export type TaskRoundAgreementDataResult = typeof TaskRoundAgreementDataResult[keyof typeof TaskRoundAgreementDataResult];
@@ -4778,6 +4789,13 @@ export type ListAnnotationItemsParams = {
   runType: ListAnnotationItemsRunType;
   /** Keep one completion status. */
   status?: ListAnnotationItemsStatus;
+  /** Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search. */
+  search?: string | null;
+  /**
+   * The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.
+   * @maxLength 64
+   */
+  timeZone?: string | null;
   /**
    * Page size.
    * @minimum 1

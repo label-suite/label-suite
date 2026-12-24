@@ -48,14 +48,22 @@ const TOTALS = {
   worked: { "": MINE, submitted: MINE * 0.4, saved: MINE * 0.1, pending: MINE * 0.5 },
 };
 
+/** What is searched for: annotation_volume.py names the items ITEM-1 to ITEM-200000. */
+const SEARCHES = [
+  { name: "that finds all", search: "MADE-up", found: MINE, pages: [false, true] },
+  { name: "that finds one", search: "item-200000", found: 1, pages: [false] },
+  { name: "that finds nothing", search: "nobody wrote this", found: 0, pages: [false] },
+];
+
 /** The reads of one task: the first of a new process, the card, and the ends of each list. */
 function readsOfOneTask(runType, state) {
   const path = (task, part) => `/api/v1/tasks/${task}/acting-roles/annotator/${part}`;
-  const list = (name, status, last, fresh = false) => {
-    const total = TOTALS[state][status];
+  const list = (name, status, last, fresh = false, { search, found } = {}) => {
+    const total = found ?? TOTALS[state][status];
     const offset = last ? Math.max(total - PAGE, 0) : 0;
     const filter = status === "" ? "" : `&status=${status}`;
-    const query = `runType=${runType}&limit=${PAGE}&offset=${offset}${filter}`;
+    const typed = search ? `&search=${encodeURIComponent(search)}&timeZone=Asia%2FTaipei` : "";
+    const query = `runType=${runType}&limit=${PAGE}&offset=${offset}${filter}${typed}`;
     return { name, fresh, total, url: ([task]) => `${path(task, "annotation-items")}?${query}` };
   };
   const card = { url: ([task]) => `${path(task, "annotation-task")}?runType=${runType}` };
@@ -66,6 +74,11 @@ function readsOfOneTask(runType, state) {
     ...Object.keys(TOTALS[state]).flatMap((status) =>
       [false, true].map((last) =>
         list(`${last ? "last" : "first"} page, ${status || "no filter"}`, status, last),
+      ),
+    ),
+    ...SEARCHES.flatMap(({ name, pages, ...what }) =>
+      pages.map((last) =>
+        list(`${last ? "last" : "first"} page, search ${name}`, "", last, false, what),
       ),
     ),
   ];
@@ -129,6 +142,12 @@ function readsOfLargeContents() {
     question("2,097,152 indented bytes", 2),
     page("1 MB of text each", 3),
     page("1 MB of numbers each", 3 + QUEUE_PAGE),
+    {
+      name: "list page of 100, 1 MB each",
+      total: 3 + 2 * QUEUE_PAGE,
+      url: ([task]) =>
+        `/api/v1/tasks/${task}/acting-roles/annotator/annotation-items?runType=dry_run&limit=${PAGE}&offset=3`,
+    },
   ];
 }
 

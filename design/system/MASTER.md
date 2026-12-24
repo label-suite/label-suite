@@ -87,7 +87,7 @@
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
 | [state-panel.md](components/state-panel.md) | `features/auth/state-panel.tsx` | 無 |
-| [status-pill.md](components/status-pill.md) | `features/annotation/annotation-list/completion-status-pill.tsx` | 無 |
+| [status-pill.md](components/status-pill.md) | `components/ui/status-pill.tsx` | `#status-pill` |
 | [step-indicator.md](components/step-indicator.md) | 未實作 | 無 |
 | [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
 | [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |

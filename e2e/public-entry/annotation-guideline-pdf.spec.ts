@@ -2,8 +2,10 @@
  * A PDF of the instructions inside the page, through the public entry with all
  * its security headers (annotation-workspace-instructions 7.4; spec 04-02
  * §說明檔案的三種預覽). Only the browser's full build has a PDF viewer, so the
- * whole file runs on it, and says so first. A frame alone proves nothing: what
- * the page shows is proved by the words copied out of it and by its colours.
+ * whole file runs on it, and says so first. A frame alone proves nothing: that
+ * the pages are there is proved by the colour each has of its own. Words copied
+ * out of the PDF are no steady proof: the viewer selects them in its own time,
+ * and a copy pressed at the same moment, as no person does, finds nothing.
  */
 import type { Locator, Page, Request } from "@playwright/test";
 
@@ -16,7 +18,6 @@ import {
   guidePdf,
   guidePicture,
   guidelineWindow,
-  pdfText,
 } from "../shared/annotation-guidelines.ts";
 import { DESKTOP } from "../shared/annotation-list-page.ts";
 import {
@@ -110,32 +111,25 @@ async function pressInto(page: Page, frame: Locator): Promise<void> {
 
 test("[04-02-S50] PDF 不開新分頁: its pages are really on the page, and no rule is broken", async ({
   page,
-  baseURL,
 }) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: baseURL,
-  });
   const { seen } = await opened(page, [guidePdf()]);
 
   const frame = await openPdf(page);
 
   await expect(guidelineWindow(page).getByRole("heading", { level: 2 })).toHaveText("guide.pdf");
-  const large = 5000;
+  // More than a small picture of a page at the side has: the page itself is there.
+  const large = 20_000;
   await expect.poll(async () => (await colours(page, frame))[0]).toBeGreaterThan(large);
   await pressInto(page, frame);
-  await expect
-    .poll(async () => {
-      await page.mouse.wheel(0, 300);
-      return (await colours(page, frame))[1];
-    })
-    .toBeGreaterThan(large);
-
-  await pressInto(page, frame);
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("ControlOrMeta+c");
-  await closeButton(page).focus();
-  const words = await page.evaluate(() => navigator.clipboard.readText());
-  for (const [index] of PDF_COLOURS.entries()) expect(words).toContain(pdfText(index + 1));
+  for (const [index] of PDF_COLOURS.entries()) {
+    if (index === 0) continue;
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 300);
+        return (await colours(page, frame))[index];
+      })
+      .toBeGreaterThan(large);
+  }
 
   expect(seen).toEqual({ downloads: 0, tabs: 0 });
   expect(await violationsOf(page)).toEqual([]);

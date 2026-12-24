@@ -11,9 +11,18 @@ import type { TestAccount } from "./accounts.ts";
 import type { Context, PublishedTask } from "./annotation-list-page.ts";
 import { READABLE } from "./annotation-workspace-page.ts";
 import { expect } from "./fixtures/index.ts";
-import { SINGLE_OUTPUT, apiOrigin, createConfiguredTask, type FilePart } from "./task-settings.ts";
+import {
+  SINGLE_OUTPUT,
+  apiOrigin,
+  createConfiguredTask,
+  csrfOf,
+  dataOf,
+  readSettings,
+  settingsApi,
+  type FilePart,
+} from "./task-settings.ts";
 import { runHelper } from "./tasks.ts";
-import { addTeam, publishRound } from "./trial-rounds.ts";
+import { addTeam, closeCycle, finishRound, publishRound } from "./trial-rounds.ts";
 
 /** The colours of the pages of {@link guidePdf}, as red, green and blue. */
 export const PDF_COLOURS = [
@@ -122,6 +131,49 @@ export async function guidedTask(
   return { task, team };
 }
 
+/**
+ * Ends the round, puts other files in the place of the annotators' and publishes
+ * the next round, which holds the new version of the instructions.
+ */
+export async function replaceGuidelineFiles(
+  leaderPage: Page,
+  taskId: string,
+  files: readonly FilePart[],
+): Promise<void> {
+  finishRound(taskId);
+  await closeCycle(leaderPage, taskId);
+  const settings = (await readSettings(leaderPage, taskId)) as {
+    revision: string;
+    guideline: { annotator: { text: string }; forceGuideline: boolean };
+  };
+  const { annotator, forceGuideline } = settings.guideline;
+  const form = new FormData();
+  form.append(
+    "payload",
+    JSON.stringify({
+      revision: settings.revision,
+      annotatorGuidelineText: annotator.text,
+      reviewerGuidelineText: "",
+      keptAnnotatorAttachments: [],
+      keptReviewerAttachments: [],
+      forceGuideline,
+    }),
+  );
+  for (const { name, mimeType, buffer } of files)
+    form.append(
+      "annotatorAttachments",
+      new File([new Uint8Array(buffer)], name, { type: mimeType }),
+    );
+  const saved = await leaderPage
+    .context()
+    .request.put(`${await apiOrigin(leaderPage)}${settingsApi(taskId, "task-guideline")}`, {
+      headers: { "X-CSRF-Token": await csrfOf(leaderPage) },
+      multipart: form,
+    });
+  await dataOf(saved);
+  await publishRound(leaderPage, taskId);
+}
+
 /** Takes the annotators' file at a place out of the storage; the platform still lists it. */
 export function loseGuidelineFile(taskId: string, index = 0): void {
   runHelper(["lose-guideline-file", "--task", taskId, "--index", String(index)]);
@@ -149,6 +201,24 @@ export async function readGuidelineFile(
     type: read.headers()["content-type"] ?? "",
     body: await read.body(),
   };
+}
+
+/**
+ * Notes from now on whether a window ever draws `text`, or any picture, however
+ * briefly; what it returns tells what was seen.
+ */
+export async function watchWindows(page: Page, text: string): Promise<() => Promise<string[]>> {
+  await page.evaluate((old) => {
+    const seen: string[] = [];
+    Object.assign(window, { seenInWindows: seen });
+    new MutationObserver(() => {
+      const shown = document.querySelector("[role=dialog]");
+      if (shown?.textContent?.includes(old) === true) seen.push(old);
+      if (shown?.querySelector("img") != null) seen.push("a picture");
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, text);
+  return () =>
+    page.evaluate(() => (window as unknown as { seenInWindows: string[] }).seenInWindows);
 }
 
 /** The rows of the files in `place`: the right column or the phone's drawer. */

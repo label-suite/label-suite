@@ -137,3 +137,44 @@ export function useGuidelineFile(
   }
   return isFetching || data === undefined ? { kind: "loading" } : data;
 }
+
+/**
+ * Follows a file that he opens. What he read before is kept, but whether it
+ * still holds only the frame knows: it is read again first, and nothing old is
+ * shown meanwhile. The file itself is not loaded again for that. One that was
+ * not read before asks for itself, and its answer says the same.
+ *
+ * @param guidelines What the workspace is open with.
+ * @param opened The file, and the version it was opened from.
+ */
+export function useOpenedGuidelineFile(
+  guidelines: OpenGuidelines,
+  opened: OpenedGuidelineFile,
+): GuidelineFileState {
+  const client = useQueryClient();
+  const { guidelineId, file } = opened;
+  const [standing, setStanding] = useState<"asked" | "holds" | "replaced">(() => {
+    const kept = client.getQueryData(guidelineFileKey(guidelines.scope, guidelineId, file.index));
+    return kept === undefined ? "holds" : "asked";
+  });
+  const isAsked = standing === "asked";
+  const latest = useRef(guidelines);
+  latest.current = guidelines;
+  useEffect(() => {
+    if (!isAsked) return;
+    let isCurrent = true;
+    void latest.current.recheck().then((now) => {
+      // Without the task the page goes, and this with it.
+      if (!isCurrent || !now.isSeen) return;
+      setStanding(now.isRead && now.guidelineId === guidelineId ? "holds" : "replaced");
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [isAsked, guidelineId]);
+
+  const state = useGuidelineFile(guidelines, opened);
+  if (isAsked) return { kind: "loading" };
+  if (standing === "holds") return state;
+  return { kind: "failed", isGone: true, retry: () => undefined, traceId: null };
+}

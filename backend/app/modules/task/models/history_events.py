@@ -62,6 +62,13 @@ class AnnotationHistoryEvent(Base):
         ),
         Index("ix_annotation_history_event_occurred_at", "occurred_at"),
         Index("ix_annotation_history_event_account_session_id", "account_session_id"),
+        # Finds what one member did with a slot without passing what others did (#1338).
+        Index(
+            "ix_annotation_history_event_assignment_actor_event_no",
+            "assignment_id",
+            "actor_membership_id",
+            "event_no",
+        ),
         ForeignKeyConstraint(
             ["task_id", "run_id", "assignment_id"],
             [

@@ -5,10 +5,12 @@ import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { MembersTab } from "./members/members-tab";
+import type { ConditionPlace } from "./overview/condition-list";
 import { OverviewSkeleton } from "./overview/overview-skeleton";
 import { OverviewTab } from "./overview/overview-tab";
 import { SettingsTab } from "./settings/settings-tab";
 import type { GuardLeave } from "./settings/use-section-editor";
+import type { SettingsSection } from "./settings/use-settings-section";
 import { TabNotAvailable } from "./tab-not-available";
 import { TabPanelFrame } from "./tab-panel-frame";
 import { TaskDetailHeader } from "./task-detail-header";
@@ -16,7 +18,7 @@ import { TaskDetailTabs, TaskDetailTabsSkeleton } from "./task-detail-tabs";
 import { TaskPageLoadError } from "./task-page-load-error";
 import type { TaskDetailState } from "./use-task-detail";
 import { MEMBER_MANAGEMENT_TAB, type TaskDetailTab } from "./use-task-detail-params";
-import { requestTabFocus, visibleTabs } from "./visible-tabs";
+import { isTabOpen, requestTabFocus, visibleTabs } from "./visible-tabs";
 
 /** Props of {@link TaskDetailView}. */
 export interface TaskDetailViewProps {
@@ -24,10 +26,10 @@ export interface TaskDetailViewProps {
   detail: TaskDetailState;
   /** The selected tab, tidied. */
   tab: TaskDetailTab;
-  /** Switches tabs in place. */
-  onSelectTab: (tab: TaskDetailTab) => void;
-  /** Each tab's address. */
-  tabHref: (tab: TaskDetailTab) => string;
+  /** Switches in place to a tab, and to a section of the settings tab at once. */
+  onSelectTab: (tab: TaskDetailTab, section?: SettingsSection) => void;
+  /** The address the same switch goes to. */
+  tabHref: (tab: TaskDetailTab, section?: SettingsSection) => string;
   /** The page's not-found or denied screen; drawn in place of the tabs and content. */
   blocked: React.ReactNode;
   /** The settings edit store's key for this workspace tab and task. */
@@ -40,10 +42,19 @@ export interface TaskDetailViewProps {
   notify: (notice: ToastNotice) => void;
 }
 
+/** The tab, and the section of the settings tab, a condition is dealt with in. */
+const PLACES: Record<ConditionPlace, readonly [tab: TaskDetailTab, section?: SettingsSection]> = {
+  basic: ["settings", "basic"],
+  sampling: ["settings", "sampling"],
+  review: ["settings", "review"],
+  members: [MEMBER_MANAGEMENT_TAB],
+  progress: ["annotation-progress"],
+};
+
 /** Props of {@link TabContent}. */
 interface TabContentProps extends Pick<
   TaskDetailViewProps,
-  "settingsKey" | "guardLeave" | "onAccessLoss" | "notify"
+  "tabHref" | "settingsKey" | "guardLeave" | "onAccessLoss" | "notify"
 > {
   /** The tab shown. */
   tab: TaskDetailTab;
@@ -51,8 +62,8 @@ interface TabContentProps extends Pick<
   task: TaskDetailData;
   /** Reads the whole page again. */
   retryAll: () => void;
-  /** Switches to member management through the leave guard. */
-  openMembers: () => void;
+  /** Goes to a tab, or a section of the settings tab, through the leave guard. */
+  goTo: TaskDetailViewProps["onSelectTab"];
 }
 
 /** The shown tab's content; the three tabs still to come say so in one sentence. */
@@ -60,12 +71,14 @@ function TabContent({
   tab,
   task,
   retryAll,
+  tabHref,
   settingsKey,
   guardLeave,
   onAccessLoss,
   notify,
-  openMembers,
+  goTo,
 }: TabContentProps) {
+  if (!isTabOpen(tab)) return <TabNotAvailable />;
   if (tab === "overview") {
     return (
       <OverviewTab
@@ -74,6 +87,12 @@ function TabContent({
         onRetry={retryAll}
         onAccessLoss={onAccessLoss}
         notify={notify}
+        travel={{
+          hrefFor: (to) => tabHref(...PLACES[to]),
+          onGo: (to) => {
+            goTo(...PLACES[to]);
+          },
+        }}
       />
     );
   }
@@ -86,16 +105,15 @@ function TabContent({
         onRetry={retryAll}
         onAccessLoss={onAccessLoss}
         notify={notify}
-        onOpenMembers={openMembers}
+        onOpenMembers={() => {
+          goTo(MEMBER_MANAGEMENT_TAB);
+        }}
       />
     );
   }
-  if (tab === MEMBER_MANAGEMENT_TAB) {
-    return (
-      <MembersTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} notify={notify} />
-    );
-  }
-  return <TabNotAvailable />;
+  // The one that is left: another tab with its content would not compile here.
+  tab satisfies typeof MEMBER_MANAGEMENT_TAB;
+  return <MembersTab task={task} onRetry={retryAll} onAccessLoss={onAccessLoss} notify={notify} />;
 }
 
 /**
@@ -174,14 +192,15 @@ export function TaskDetailView({
           tab={shown}
           task={task}
           retryAll={detail.retryAll}
+          tabHref={tabHref}
           settingsKey={settingsKey}
           guardLeave={guardLeave}
           onAccessLoss={onAccessLoss}
           notify={notify}
-          openMembers={() => {
+          goTo={(...place) => {
             guardLeave(() => {
-              requestTabFocus(tabHref(MEMBER_MANAGEMENT_TAB));
-              onSelectTab(MEMBER_MANAGEMENT_TAB);
+              requestTabFocus(tabHref(...place));
+              onSelectTab(...place);
             });
           }}
         />

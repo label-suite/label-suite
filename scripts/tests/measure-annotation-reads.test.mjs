@@ -168,6 +168,34 @@ describe("judge", () => {
     assert.equal(totals["last page, pending"], 200_000);
   });
 
+  test("a search is measured when it finds everything, one item and nothing", () => {
+    for (const name of ["official", "trial"])
+      for (const state of ["new", "worked"]) {
+        const found = CASES[name](state).filter((read) => read.name.includes("search"));
+        const urls = found.map(({ url }) => new URL(url(["T"]), "http://localhost").searchParams);
+
+        assert.deepEqual(
+          found.map(({ total }) => total),
+          [200_000, 200_000, 1, 0],
+        );
+        assert.deepEqual(
+          urls.map((query) => query.get("offset")),
+          ["0", "199900", "0", "0"],
+        );
+        for (const query of urls) {
+          assert.ok(query.get("search"));
+          assert.equal(query.get("timeZone"), "Asia/Taipei");
+        }
+      }
+  });
+
+  test("the longest page of the list is measured with the largest contents", () => {
+    const [page] = CASES.content("worked").filter((read) => read.name.startsWith("list page"));
+
+    assert.match(page.url(["T"]), /annotation-items\?.*limit=100/);
+    assert.equal(page.total, 103);
+  });
+
   test("the limit itself still passes", () => {
     assert.deepEqual(
       problems("production", (measured) => (measured.official[1].seconds = 5)),

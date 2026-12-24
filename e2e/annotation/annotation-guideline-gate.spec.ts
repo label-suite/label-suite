@@ -9,12 +9,15 @@ import type { Browser, Page } from "@playwright/test";
 
 import {
   backToList,
+  fileRow,
   gateBody,
   guideMarkdown,
   guidedTask,
   guidelineWindow,
   loseGuidelineFile,
+  replaceGuidelineFiles,
   startButton,
+  watchWindows,
 } from "../shared/annotation-guidelines.ts";
 import {
   DESKTOP,
@@ -203,6 +206,25 @@ test("[04-02-S65] 逐任務各自判定: one task confirmed, the other one still
   await expect(guidelineWindow(person.page)).toHaveCount(0);
   await person.page.goto(person.address);
   await expectPlace(person.page, 1, 3);
+  await expect(guidelineWindow(person.page)).toHaveCount(0);
+});
+
+test("換指引版本要重新確認: with the page open, the file she read before never opens in its old version", async ({
+  browser,
+  page,
+}) => {
+  const person = await asked(browser, page);
+  await startButton(person.page).click();
+  await expect(guidelineWindow(person.page)).toHaveCount(0);
+  await replaceGuidelineFiles(page, person.task.id, [guideMarkdown("CANARY 新的判準")]);
+  const seen = await watchWindows(person.page, "先讀完整句。");
+
+  await fileRow(person.page.getByTestId("ws-guideline-panel"), "guide.md").click();
+
+  await expect(guidelineWindow(person.page)).toHaveAccessibleName(TITLE);
+  await expect(gateBody(person.page)).toContainText("CANARY 新的判準");
+  expect(await seen()).toEqual([]);
+  await startButton(person.page).click();
   await expect(guidelineWindow(person.page)).toHaveCount(0);
 });
 

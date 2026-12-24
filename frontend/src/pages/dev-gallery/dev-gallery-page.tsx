@@ -40,6 +40,7 @@ import {
   StatesSection,
   SwitchSection,
 } from "./primitive-sections";
+import { StatusPillSection } from "./status-pill-section";
 import { TokenMappingSection } from "./token-mapping-section";
 import { SharedComponentSections } from "./trace-id-section";
 import {
@@ -210,6 +211,8 @@ export function DevGalleryPage() {
                 </Badge>
               ))}
             </GallerySection>
+
+            <StatusPillSection />
 
             <ChipSection />
           </div>

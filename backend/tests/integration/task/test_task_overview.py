@@ -24,7 +24,12 @@ from app.modules.task.service.dataset_sources import BoundDatasetSource
 from app.modules.task.statuses import TaskStatus
 from tests.support.browser import Browser
 from tests.support.dataset_source import ScriptedDatasetSource
-from tests.support.publications import ReadyTask, add_ready_task, overview_path
+from tests.support.publications import (
+    ReadyTask,
+    add_ready_task,
+    close_account,
+    overview_path,
+)
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import (
     add_official_run,
@@ -144,6 +149,7 @@ async def test_a_draft_lists_what_its_first_round_needs(
                 "itemCount": 20,
                 "revisionNotesRequired": False,
                 "arbiterMissing": True,
+                "unselectedReviewerCount": 0,
                 "canPublish": False,
                 "conditions": [
                     {"key": "annotators", "met": False, "required": 3, "actual": 2},
@@ -159,6 +165,38 @@ async def test_a_draft_lists_what_its_first_round_needs(
             }
         ],
     }
+
+
+async def test_an_arbiter_with_a_disabled_account_brings_no_warning_and_no_obstacle(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    task = await add_ready_task(client, account_db, reviewers=1, arbiters=1)
+    await close_account(account_db, task.reviewers[1])
+
+    (option,) = (await _read(task.leader, task.id))["publications"]
+
+    assert (option["arbiterMissing"], option["canPublish"]) == (False, True)
+    assert [c["actual"] for c in option["conditions"][1:3]] == [1, 1]
+
+
+async def test_both_publications_name_the_same_unselected_reviewers_to_the_leader_only(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 等待 IAA 確認的兩項人數相同; 沒有專案負責人角色的人拿不到人數 (the reviewer)."""
+    task = await add_ready_task(client, account_db, status=WAITING, reviewers=0, arbiters=0)
+    await _round(account_db, task)
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task.id, "reviewer"))
+
+    options = (await _read(task.leader, task.id))["publications"]
+    response = await reviewer.request("GET", overview_path(task.id))
+
+    assert [(o["kind"], o["unselectedReviewerCount"], o["canPublish"]) for o in options] == [
+        ("official_run", 1, False),
+        ("dry_run", 1, False),
+    ]
+    assert response.status_code == 200
+    assert response.json()["data"]["publications"] is None
+    assert "unselectedReviewerCount" not in response.text
 
 
 async def test_awaiting_confirmation_offers_the_official_run_and_the_next_round(
@@ -343,9 +381,9 @@ def _grant(task: ReadyTask) -> AccessGrant:
 @pytest.mark.parametrize(
     ("status", "reads"),
     [
-        ("draft", 7),
+        ("draft", 8),
         ("dry_run_in_progress", 5),
-        (WAITING, 6),
+        (WAITING, 7),
         ("official_run_in_progress", 5),
         ("completed", 4),
     ],

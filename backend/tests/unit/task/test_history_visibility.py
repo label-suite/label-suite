@@ -19,6 +19,7 @@ from app.modules.task.history_visibility import (
     ReviewStanding,
     UnitFacts,
     level_for,
+    sees_only_own,
 )
 
 HIDDEN, ROW, CONTENT, TIMED = HistoryLevel
@@ -275,3 +276,21 @@ def test_a_role_nobody_knows_gets_nothing() -> None:
 
     assert _level("system_admin", unit, SUBMITTED) is HIDDEN
     assert _level("annotator", _unit(MINE, revealed=True), _event("modified", "guest")) is HIDDEN
+
+
+@pytest.mark.parametrize("role", ["annotator", "reviewer", "project_leader"])
+@pytest.mark.parametrize("use", ["timeline", "activity"])
+def test_who_sees_only_his_own_never_sees_another_event(role: str, use: HistoryUse) -> None:
+    """The database leaves the others out before ``level_for`` is asked, so both must agree."""
+    others = (SUBMITTED, DRAFT, *OF_OTHER_ROLES)
+    units = [
+        _unit(base, revealed=revealed, run_type=run_type, standing=standing)
+        for base in (OPEN_ROUND, MINE)
+        for revealed in (False, True)
+        for run_type in ("dry_run", "official_run")
+        for standing in (ReviewStanding(), REVIEWS, ARBITRATES, ARBITRATED, RULES)
+    ]
+    sees_others = any(_level(role, unit, event, use) for unit in units for event in others)
+
+    assert sees_only_own(_viewer(role), use) is (role == "annotator" and use == "activity")
+    assert sees_others is not sees_only_own(_viewer(role), use)

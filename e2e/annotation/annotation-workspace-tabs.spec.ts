@@ -197,7 +197,7 @@ test("[07-01-S104] 在標記模組裡點標記作業保留目前的任務 ((2) �
   const item = itemAt(await readOwnItems(hers, { taskId: task.id }), 23);
   const address = listAddress({
     taskId: task.id,
-    more: `&annotator_id=${mine.id}&reviewer_id=${reviewer.id}&status=pending&q=%E5%AE%A2%E6%9C%8D&page=2`,
+    more: `&annotator_id=${mine.id}&reviewer_id=${reviewer.id}&status=pending&q=%E7%AF%84%E4%BE%8B&page=2`,
   });
   await openAnnotationList(hers, address);
   await expect(pageBar(hers).getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();

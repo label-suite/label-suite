@@ -185,7 +185,10 @@ describe("開與關", () => {
     expect(notice?.message).not.toContain("7b8c9d0e");
     expect(notice?.traceId).toMatch(/^7b8c9d0e/);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(row("a.png")).toHaveFocus();
+    // The window gives the focus back once it has gone.
+    await waitFor(() => {
+      expect(row("a.png")).toHaveFocus();
+    });
   });
 });
 
@@ -273,5 +276,131 @@ describe("開著的時候說明換了版本", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(notify).toHaveBeenCalledTimes(1);
     expect(filesOf(client)).toEqual([]);
+  });
+});
+
+describe("一份讀過的檔案再打開", () => {
+  const CASES = [
+    ["a picture", PICTURE, "a.png"],
+    ["Markdown", MARKDOWN, "b.md"],
+  ] as const;
+
+  /** Opens and closes the file once, so that it is kept; from then on notes whatever of it is drawn. */
+  async function readBefore(file: (typeof CASES)[number][1], name: string) {
+    const backend = backendWith(file);
+    const view = await openWorkspace();
+    await press(name);
+    await waitFor(() => {
+      expect(filesOf(view.client)).toEqual([["version-1", file.index]]);
+    });
+    await userEvent.keyboard("{Escape}");
+    const drawn: string[] = [];
+    const watch = new MutationObserver(() => {
+      const old = document.querySelector("[data-testid=guideline-markdown], [role=dialog] img");
+      if (old !== null) drawn.push(old.outerHTML);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return { ...view, backend, drawn };
+  }
+
+  it.each(CASES)(
+    "shows %s again without loading it, once the frame agrees",
+    async (_, file, name) => {
+      const { backend, quiet } = await readBefore(file, name);
+      const frames = backend.count("frame");
+      const release = backend.hold(({ part }) => part === "frame");
+
+      await press(name);
+      const shown = await dialog();
+      expect(shown.querySelector("[data-slot=skeleton]")).not.toBeNull();
+      expect(shown.querySelector("img, [data-testid=guideline-markdown]")).toBeNull();
+      release();
+      await quiet();
+
+      expect(shown.querySelector("img, [data-testid=guideline-markdown]")).not.toBeNull();
+      expect(backend.count("file")).toBe(1);
+      expect(backend.count("frame")).toBe(frames + 1);
+    },
+  );
+
+  it.each(CASES)(
+    "開檔案時發現說明換了版本: never draws %s of the old one, and says what an unread file says",
+    async (_, file, name) => {
+      const { backend, notify, client, drawn, quiet } = await readBefore(file, name);
+      backend.guidelineId = "version-2";
+      backend.guidelineFiles = [{ ...file, fileName: `new-${name}` }];
+
+      await press(name);
+      await waitFor(() => {
+        expect(notify).toHaveBeenCalled();
+      });
+      await quiet();
+
+      expect(drawn).toEqual([]);
+      expect(notify.mock.calls).toEqual([
+        [{ variant: "error", message: FAILED(name), traceId: null }],
+      ]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(row(`new-${name}`)).toBeVisible();
+      expect(backend.count("file")).toBe(1);
+      expect(filesOf(client)).toEqual([]);
+    },
+  );
+
+  it.each(CASES)("看著檔案時失去角色: never draws %s, and keeps nothing", async (_, file, name) => {
+    const { backend, notify, client, drawn, quiet } = await readBefore(file, name);
+    backend.access = "notFound";
+
+    await press(name);
+    await waitFor(() => {
+      expect(screen.getByTestId("screen")).toHaveTextContent("notFound");
+    });
+    await quiet();
+
+    expect(drawn).toEqual([]);
+    expect(notify).not.toHaveBeenCalled();
+    expect(filesOf(client)).toEqual([]);
+  });
+
+  it("asks for a kept file also when it takes the place of one that is open", async () => {
+    const backend = backendWith(PICTURE, MARKDOWN);
+    const { client, quiet } = await openWorkspace();
+    await press("b.md");
+    await screen.findByText("CANARY-檔案 2");
+    await userEvent.keyboard("{Escape}");
+    await press("a.png");
+    await screen.findByRole("img", { name: "a.png" });
+    await quiet();
+    const release = backend.hold(({ part }) => part === "frame");
+    const frames = backend.count("frame");
+
+    // Nobody can press a row behind the window; a script can.
+    fireEvent.click(screen.getByText("b.md"));
+
+    expect(screen.queryByText("CANARY-檔案 2")).toBeNull();
+    await waitFor(() => {
+      expect(backend.count("frame")).toBe(frames + 1);
+    });
+    expect(screen.queryByText("CANARY-檔案 2")).toBeNull();
+    release();
+    expect(await screen.findByText("CANARY-檔案 2")).toBeVisible();
+    expect(filesOf(client)).toHaveLength(2);
+  });
+
+  it("does not show it when nobody can say whether it still holds, and tries again", async () => {
+    const { backend, notify, drawn, quiet } = await readBefore(MARKDOWN, "b.md");
+    backend.trouble.set("frame", "offline");
+    await press("b.md");
+    await waitFor(() => {
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+    expect(drawn).toEqual([]);
+
+    backend.trouble.clear();
+    await press("b.md");
+    await quiet();
+
+    expect(await screen.findByRole("region", { name: "b.md" })).toHaveTextContent("CANARY-檔案 2");
+    expect(backend.count("file")).toBe(1);
   });
 });

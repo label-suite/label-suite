@@ -30,30 +30,26 @@ import { isPlainObject, type RecordSourceCandidate, type SourcePath } from "./re
 import {
   CELL_RAW_MAX,
   CELL_TEXT_MAX,
-  CHOSEN_TITLE_MAX,
   KEY_NAME_MAX,
   REF_MAX,
   SHAPE_ROWS,
   TABLE_ROWS,
   TITLE_ROWS,
-  TITLE_TEXT_MAX,
   TURN_KEYS_MAX,
   type CellSummary,
-  type ChosenTitle,
   type PreviewCell,
   type ShapeRow,
   type TableRow,
-  type TitleCell,
-  type TitleRow,
   type TurnKeyFlags,
   type TurnShape,
 } from "./record-views";
 import { isFirstRecord } from "./first-record-check";
 import { readPrefillSummary } from "./prefill-check";
 import type { PrefillFileSummary } from "./prefill-scan";
-import { MAX_COLUMNS, count, exact, finite, list, pair, text } from "./message-guards";
+import { MAX_COLUMNS, MAX_NAME, count, exact, finite, list, pair, text } from "./message-guards";
 import type { SplitCheckResult } from "./split-check";
 import { SUMMARY_BUDGET, summaryWeight } from "./summary-budget";
+import { isTitleRow } from "./title-row-check";
 
 export type { DatasetWorkerRequest } from "./worker-requests";
 
@@ -68,10 +64,8 @@ export type DatasetWorkerMessage =
 
 /** How many record sources a summary may list (the Worker keeps the best ones). */
 export const MAX_CANDIDATES = MAX_SOURCE_CANDIDATES;
-/** How many columns a summary may describe; a wider dataset is unreadable. */
-export { MAX_COLUMNS };
-/** How many characters a column name or a path step may have. */
-export const MAX_NAME = 1_000;
+/** How many columns a summary may describe (a wider dataset is unreadable), and how long a name may be. */
+export { MAX_COLUMNS, MAX_NAME };
 /** How many steps a record source's path may have. */
 const MAX_PATH = 16;
 
@@ -145,40 +139,6 @@ function isCell(value: unknown): value is PreviewCell {
 function isTableRow(value: unknown): value is TableRow {
   return list(value, MAX_COLUMNS, (entry): entry is [string, PreviewCell] =>
     pair(entry, MAX_NAME, isCell),
-  );
-}
-
-function isChosen(value: unknown): value is ChosenTitle {
-  if (exact(value, ["kind"])) return value.kind === "blank";
-  return (
-    exact(value, ["kind", "text"]) &&
-    value.kind === "text" &&
-    text(value.text, CHOSEN_TITLE_MAX * 2)
-  );
-}
-
-function isTitleText(value: unknown): value is string {
-  return text(value, TITLE_TEXT_MAX);
-}
-
-function isTitleCell(value: unknown): value is TitleCell {
-  return (
-    exact(value, ["chosen", "text", "turns"]) &&
-    isChosen(value.chosen) &&
-    isTitleText(value.text) &&
-    list(value.turns, TURN_KEYS_MAX, (entry): entry is [string, string] =>
-      pair(entry, KEY_NAME_MAX, isTitleText),
-    )
-  );
-}
-
-function isTitleRow(value: unknown): value is TitleRow {
-  return (
-    exact(value, ["id", "cells"]) &&
-    (value.id === null || isTitleText(value.id)) &&
-    list(value.cells, MAX_COLUMNS, (entry): entry is [string, TitleCell] =>
-      pair(entry, MAX_NAME, isTitleCell),
-    )
   );
 }
 

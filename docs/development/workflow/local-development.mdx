@@ -125,8 +125,8 @@ Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維
 1. 備份資料庫、`.env` 與 `label-suite-uploads`，指令見下方。
 2. 產生至少 32 字元的 `DATASET_DIGEST_KEY`，寫進 `.env`，並把更新後的 `.env` 再存進備份。之後不要更換。
 3. 確認磁碟還有空間：每個接近上限的資料集永久約 900 MB（來源檔加資料庫），匯入時暫存約 1.2 GB。每次更換草稿的來源檔，保留的紀錄會再存一份，舊版本不刪，所以磁碟只增不減；Lite 層更換期間另外要留一份新版本大小的空間，完成後釋出。
-4. 前面另有代理的，把建立任務那個路徑（`/api/v1/tasks`）的上限放寬到 1,010 MB，更換來源檔的路徑（`/api/v1/tasks/<任務 ID>/task-dataset`）放寬到 610 MB；兩個都不要先把請求存成檔案再轉送，等待至少 300 秒。用外部 PostgreSQL 的，自己設 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`，讓寫入失敗時資料庫的紀錄不帶被拒絕的內容。
-5. 更新映像並重啟。前端映像要一起更新，因為入口的上限在前端映像裡，而且前後端的三個端點要相符，見 [§前後端一起更新](#前後端一起更新)。
+4. 前面另有代理的，把建立任務那個路徑（`/api/v1/tasks`）的上限放寬到 1,010 MB，更換來源檔的路徑（`/api/v1/tasks/<任務 ID>/task-dataset`）放寬到 610 MB；兩個都不要先把請求存成檔案再轉送，等待至少 300 秒。發布的路徑（`/api/v1/tasks/<任務 ID>/task-publications`）也要等待至少 300 秒，因為資料多時要先整理搜尋文字。用外部 PostgreSQL 的，自己設 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`，讓寫入失敗時資料庫的紀錄不帶被拒絕的內容。
+5. 更新映像並重啟。前端映像要一起更新，因為入口的上限在前端映像裡，而且前後端的三個端點要相符，見 [§前後端一起更新](#前後端一起更新)。已發布的資料多時，先單獨跑一次 `migrate` 再啟動，見 [§補齊標記清單的搜尋文字](#補齊標記清單的搜尋文字)。
 
 Lite 層不必做第 2、4 步。
 
@@ -167,6 +167,35 @@ docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout
 ```
 
 更換過來源檔的任務照常可讀、可發布；更換與欄位分類的畫面沒有了，從畫面建立的任務又沒有資料集。
+
+### 補齊標記清單的搜尋文字
+
+標記清單的搜尋比對的是事先整理好的文字；升級前就發布的任務沒有這份文字，由 `migrate` 容器在升版之後、後端啟動之前補齊。
+每 400 MB 的資料約要一到兩分鐘，有好幾個大資料集時會超過 `--wait-timeout 300`，所以先單獨跑，做完再啟動（正式層每一行都加 `-f docker-compose.prod.yml`）：
+
+```bash
+docker compose down                  # 先停舊的服務
+docker compose build                 # 不能省：run 不會重建映像，會拿舊的映像去跑
+docker compose run --rm migrate      # 升版並補齊，不受 --wait-timeout 限制
+docker compose up -d --wait --wait-timeout 300
+```
+
+每補好一份設定版本印一行 `searchTexts=<設定版本 ID> items=<筆數>`，沒有缺的就不印。
+
+| 情況 | 怎麼做 |
+| :--- | :--- |
+| 中途斷了 | 再跑一次 `docker compose run --rm migrate`，會從缺的接著補 |
+| 部署沒有 `migrate` 容器 | 在 `backend/` 先跑 `uv run alembic upgrade head`，再跑 `uv run python -m app.scripts.fill_search_texts`，然後才啟動後端；在映像裡跑時不加 `uv run` |
+| 忘了補齊 | 清單照常打得開，但 ID 那一欄先顯示列號，搜尋升級前發布的任務也一律失敗（`500`）；補齊之後兩者都恢復。補跑 `docker compose exec backend python -m app.scripts.fill_search_texts`，服務不必停 |
+| 印出 `searchTexts=<設定版本 ID> excType=…` | 那一個設定版本的資料讀不出來，其他的照樣補完，服務也照常啟動；只有那個任務不能搜尋，請回報維護者 |
+| 印出 `the database failed, excType=…`，結束碼是 `1` | 資料庫連不上或寫不進去，後端不會啟動。先讓資料庫恢復，再跑一次 `docker compose run --rm migrate` |
+
+是不是忘了補齊，看後端的紀錄有沒有這一行，結尾就是要跑的指令：
+
+```bash
+docker compose logs backend | grep searchTexts=missing
+# … level=ERROR logger=app.modules.task.search_texts … msg=searchTexts=missing configVersion=<設定版本 ID> items=<缺的筆數> run=python -m app.scripts.fill_search_texts
+```
 
 ### 備份指令
 

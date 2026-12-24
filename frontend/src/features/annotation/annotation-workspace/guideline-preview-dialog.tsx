@@ -12,7 +12,7 @@ import { MarkdownDocument } from "../markdown/markdown-document";
 import { GUIDELINE_BOX } from "./dimensions";
 import type { GuidelineFileKind } from "./guideline-files-context";
 import {
-  useGuidelineFile,
+  useOpenedGuidelineFile,
   type GuidelineFileState,
   type OpenedGuidelineFile,
 } from "./use-guideline-file";
@@ -125,7 +125,7 @@ function Content({ state, name }: { state: GuidelineFileState; name: string }): 
 export function GuidelinePreviewDialog(props: GuidelinePreviewDialogProps) {
   const { guidelines, opened, kind, row, list, onOutdated, onClose, onFailed } = props;
   const { t } = useTranslation("annotationWorkspace");
-  const state = useGuidelineFile(guidelines, opened);
+  const state = useOpenedGuidelineFile(guidelines, opened);
   const name = opened.file.fileName;
   // Kept from the opening: a list that has gone no longer knows where it was.
   const [place] = useState(() => list?.parentElement ?? null);

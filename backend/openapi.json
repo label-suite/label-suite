@@ -331,12 +331,35 @@
       },
       "AnnotationItemData": {
         "additionalProperties": false,
-        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.",
+        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.\n    summary: The text it is summed up by, plain text of at most 1,000 characters, then \"…\";\n        the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.\n    last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for\n        an annotator. A text, because a reviewer's list will have others; ``None`` without any.\n    last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.",
         "properties": {
           "datasetItemId": {
             "format": "uuid",
             "title": "Datasetitemid",
             "type": "string"
+          },
+          "lastAction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastaction"
+          },
+          "lastActivityAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastactivityat"
           },
           "sampleId": {
             "title": "Sampleid",
@@ -362,13 +385,20 @@
               }
             ],
             "title": "Submittedat"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
           }
         },
         "required": [
           "datasetItemId",
           "sampleId",
           "status",
-          "submittedAt"
+          "submittedAt",
+          "summary",
+          "lastAction",
+          "lastActivityAt"
         ],
         "title": "AnnotationItemData",
         "type": "object"
@@ -9286,7 +9316,7 @@
       },
       "TaskPublicationOptionData": {
         "additionalProperties": false,
-        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
         "properties": {
           "arbiterMissing": {
             "title": "Arbitermissing",
@@ -9325,6 +9355,10 @@
           "revisionNotesRequired": {
             "title": "Revisionnotesrequired",
             "type": "boolean"
+          },
+          "unselectedReviewerCount": {
+            "title": "Unselectedreviewercount",
+            "type": "integer"
           }
         },
         "required": [
@@ -9332,6 +9366,7 @@
           "itemCount",
           "revisionNotesRequired",
           "arbiterMissing",
+          "unselectedReviewerCount",
           "canPublish",
           "conditions"
         ],
@@ -15463,7 +15498,7 @@
     },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items": {
       "get": {
-        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found.",
+        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found. A search looks at all of the caller's items: at\nthe ID or the position, the status in the request's language, the time of completion on the\ndevice's clock, the summary and every input column. It must hold together with the status and\nchanges nothing of the order.",
         "operationId": "listAnnotationItems",
         "parameters": [
           {
@@ -15532,6 +15567,44 @@
             }
           },
           {
+            "description": "Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search.",
+              "title": "Search"
+            }
+          },
+          {
+            "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+            "in": "query",
+            "name": "timeZone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+              "maxLength": 64,
+              "title": "Timezone"
+            }
+          },
+          {
             "description": "Page size.",
             "in": "query",
             "name": "limit",
@@ -15572,6 +15645,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
                 "schema": {
                   "type": "string"
                 }

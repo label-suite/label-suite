@@ -151,6 +151,7 @@ export function TaskListView({ model, notify, notice }: TaskListViewProps) {
         showClear={params.showClear}
         canCreateTask={model.canCreateTask}
         onTextChange={params.setText}
+        composition={params.composition}
         onOutputTypeChange={params.setOutputType}
         onRunStageChange={params.setRunStage}
         onStatusChange={params.setStatus}

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ANNOTATION_WORKSPACE_PATH,
+  ANNOTATOR_STATUSES,
   annotatorStatusFilter,
   listHref,
   listHrefFromWorkspace,
@@ -85,6 +86,16 @@ describe("readListAddress, one row of 網址參數 each", () => {
   it("q: trimmed, none when only blanks", () => {
     expect(read(`task_id=${TASK}&q=%20%20客服%20`).view.q).toBe("客服");
     expect(read(`task_id=${TASK}&q=%20%20`).view.q).toBe("");
+  });
+
+  it("q: longer than 200 characters after the blanks are taken off counts as none", () => {
+    const at = (q: string) => read(`task_id=${TASK}&q=${encodeURIComponent(q)}`).view.q;
+    expect(at("字".repeat(200))).toBe("字".repeat(200));
+    expect(at(` ${"字".repeat(200)} `)).toBe("字".repeat(200));
+    expect(at("字".repeat(201))).toBe("");
+    // A character outside the first plane is one character, as the platform counts it.
+    expect(at("😀".repeat(200))).toBe("😀".repeat(200));
+    expect(at("😀".repeat(201))).toBe("");
   });
 
   it("limit and page: 20, 50 or 100 and 1-based, defaults for anything else", () => {
@@ -170,6 +181,29 @@ describe("tidyListSearch", () => {
       `extra=1&task_id=${TASK}&task_type=x&role=annotator&run_type=dry_run`,
     );
     expect(tidyListSearch(once).toString()).toBe(once.toString());
+  });
+});
+
+describe("writeListSearch", () => {
+  it("writes the status and the search with the page, and drops a q that is too long", () => {
+    const search = new URLSearchParams(
+      `task_id=${TASK}&role=annotator&run_type=dry_run&q=${"a".repeat(201)}&limit=50&page=3`,
+    );
+    const base = `task_id=${TASK}&role=annotator&run_type=dry_run`;
+    expect(tidyListSearch(search).toString()).toBe(`${base}&limit=50&page=3`);
+    expect(writeListSearch(search, { status: "saved", q: "x", page: 1 }).toString()).toBe(
+      `${base}&limit=50&status=saved&q=x`,
+    );
+    const both = writeListSearch(search, { status: "saved", q: "x" });
+    expect(writeListSearch(both, { status: null, q: "", page: 1 }).toString()).toBe(
+      `${base}&limit=50`,
+    );
+  });
+});
+
+describe("the annotator's statuses", () => {
+  it("lists the three in the order the filter shows them", () => {
+    expect(ANNOTATOR_STATUSES).toEqual(["submitted", "saved", "pending"]);
   });
 });
 
