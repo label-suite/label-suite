@@ -62,6 +62,10 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
     ),
     DailyJob(name="fail_overdue_iaa_jobs", task="app.modules.task.tasks.fail_overdue_iaa_jobs"),
     DailyJob(
+        name="requeue_stand_in_iaa_rounds",
+        task="app.modules.task.tasks.requeue_stand_in_iaa_rounds",
+    ),
+    DailyJob(
         name="sweep_orphan_dataset_files",
         task="app.modules.dataset.tasks.sweep_orphan_dataset_files",
     ),

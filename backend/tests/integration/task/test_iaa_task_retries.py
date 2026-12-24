@@ -140,7 +140,7 @@ async def test_without_a_calculator_or_the_stand_in_the_round_fails_at_once(
     worker: LabelSuiteCelery, account_db: AsyncSession
 ) -> None:
     """Scenario: 沒有可用的算法時記為算失敗; the shipped selector, nothing replaced."""
-    case, job_id = await _queued(account_db)
+    case, job_id = await _queued(account_db, "probe_output")
 
     with retry_delays() as delays:
         run_task(worker, job_id)

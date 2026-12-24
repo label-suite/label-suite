@@ -2,7 +2,7 @@
 
 ``output_types.json`` lists every output type in order: its ``key``, its tag ``group`` and
 its name in each supported language, its ``iaa_metric``, and optionally the
-``iaa_calculator`` that computes its trial-round IAA (``iaa_calculators.py``). It is the one
+``iaa_calculator`` that computes its trial-round IAA (``service/iaa_registry.py``). It is the one
 source of the list, its order and its names; no code branches on a single output type (Hard
 Rule 5). The file is read and validated when this module is imported, so a broken catalog
 stops the service from starting instead of failing on a request.
@@ -240,7 +240,7 @@ class OutputTypeCatalog:
         """Return the name of the implementation that computes the IAA of ``key``.
 
         ``None`` when the catalog names none, or when ``key`` is not in the catalog. Whether
-        the name has an implementation is checked by ``iaa_calculators.py``.
+        the name has an implementation is checked by ``service/iaa_registry.py``.
         """
         output_type = self._by_key.get(key)
         return None if output_type is None else output_type.iaa_calculator
