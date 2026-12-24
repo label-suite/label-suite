@@ -4,7 +4,8 @@
 // over: 5 s on PostgreSQL and 10 s on SQLite for any single answer. A question whose answers start
 // with 1 MiB of the dataset follows design D8 of annotation-answering. The case "submit" measures
 // one write: finding the next item of 200,000 when only the last one is left may take 2 s
-// (annotation-submission D6).
+// (annotation-submission D6). The case "dialogue" reads and submits items of 500 and of 20,000 turns
+// (dialogue-answering D5), each three times: the middle one counts, the longest is printed as well.
 //
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.yml
 //   node scripts/measure-annotation-reads.mjs --compose docker-compose.prod.yml
@@ -165,6 +166,58 @@ function partsOfASubmission() {
   ]);
 }
 
+/** The most seconds to read a dialogue, or to submit its marks, by its turns, on either tier. */
+export const DIALOGUE_LIMITS = { 500: 0.3, 20_000: 2 };
+/** How many marks an answer to a dialogue has: one in every fourth turn. */
+export const MARKS = { 500: 125, 20_000: 5_000 };
+const ONE_MIB_OF_TURNS = 524_277;
+
+/**
+ * Marks in a dialogue of `dialogue_contents` in large_contents.py, whose turns begin with their own
+ * number. Each round has another label, or the platform would find the same answer stored.
+ */
+export function marksOf(turns, round) {
+  const label = ["PER", "LOC"][round % 2];
+  return Array.from({ length: turns / 4 }, (_, index) => {
+    const utterance = 4 * index + 1;
+    const text = `t${String(utterance).padStart(5, "0")}`;
+    return { label, text, start: 0, end: text.length, utterance };
+  });
+}
+
+/** Dialogues: the submission of each comes first, so that the question is read with its marks. */
+function partsOfDialogues(state) {
+  const path = ([task, ...items], index) => workspace(task, `-items/${items[index]}`);
+  const question = (name, index, expected) => ({
+    name: `question, ${name}`,
+    times: TIMES,
+    ...expected,
+    url: (made) => `${path(made, index)}?runType=dry_run`,
+  });
+  const both = [500, 20_000].flatMap((turns, index) => [
+    {
+      name: `submission, ${turns.toLocaleString("en")} turns`,
+      times: TIMES,
+      limit: DIALOGUE_LIMITS[turns],
+      url: (made) => `${path(made, index)}?runType=dry_run`,
+      send: (round) => marksOf(turns, state === "worked" ? round + 1 : round),
+    },
+    question(`${turns.toLocaleString("en")} turns`, index, {
+      limit: DIALOGUE_LIMITS[turns],
+      turns,
+      marks: MARKS[turns],
+      least: 60 * turns,
+      most: LARGE.most,
+    }),
+  ]);
+  return [
+    ...both,
+    question("no turn with a text", 2, { turns: 0, least: 1, most: 2_048 }),
+    // Spec: everything is given and no time is promised, so this one is only noted.
+    question("one turn with a text", 3, { turns: ONE_MIB_OF_TURNS, limit: Infinity }),
+  ];
+}
+
 /** Every case with its reads in a state; the amounts of data are in volume_cases.py. */
 export const CASES = {
   official: (state) => readsOfOneTask("official_run", state),
@@ -182,13 +235,14 @@ export const CASES = {
   prefill: () => readsOfAPrefill(),
   "prefill-shown": () => readsOfAPrefill(SHOWN, { total: 0, shown: 0 }),
   submit: () => partsOfASubmission(),
+  dialogue: (state) => partsOfDialogues(state),
 };
 
 /**
  * Every limit the measurements break; a read that is missing counts as broken.
  *
  * @param {"lite" | "production"} tier
- * @param {Record<string, {state: string, name: string, status: number, seconds: number, total?: number, submitted?: number, bytes: number}[]>} measured
+ * @param {Record<string, {state: string, name: string, status: number, seconds: number, total?: number, submitted?: number, turns?: number, marks?: number, bytes: number}[]>} measured
  *   what was read, by case
  * @param {string[]} [cases] the cases that had to be measured
  * @returns {string[]} one line per problem, naming the case and the read; empty when all is well
@@ -210,6 +264,10 @@ export function judge(tier, measured, cases = Object.keys(CASES)) {
           return [`${what}: ${read.submitted} submitted, expected ${expected.submitted}`];
         if (read.shown !== expected.shown)
           return [`${what}: ${read.shown} triples shown, expected ${expected.shown}`];
+        if (read.turns !== expected.turns)
+          return [`${what}: ${read.turns} turns, expected ${expected.turns}`];
+        if (expected.marks !== undefined && read.marks !== expected.marks)
+          return [`${what}: ${read.marks} marks, expected ${expected.marks}`];
         const { least, most } = expected;
         if (most !== undefined && !(read.bytes >= least && read.bytes <= most))
           return [`${what}: ${read.bytes} bytes, expected ${least} to ${most}`];
@@ -279,6 +337,45 @@ export function triplesOf({ fields = [], prefills = [] }) {
   };
 }
 
+/** How many turns a question has and how many marks its stored answer; each only when it can. */
+function turnsOf({ fields = [], answer }) {
+  const talk = fields.find(({ turns }) => Array.isArray(turns));
+  if (talk === undefined) return {};
+  return { turns: talk.turns.length, marks: answer.outputs?.[0].value?.spans?.length ?? 0 };
+}
+
+/** The middle of some rounds by their seconds, with the longest; one that failed is the result. */
+export function ofRounds(rounds) {
+  const failed = rounds.find(({ status }) => status !== 200);
+  if (failed !== undefined) return failed;
+  const sorted = rounds.toSorted((one, other) => one.seconds - other.seconds);
+  return { ...sorted[(sorted.length - 1) / 2], longest: sorted.at(-1).seconds };
+}
+
+/** Submits marks to the item at `url` and returns the status and the seconds of that alone. */
+async function sendOnce(stack, headers, url, spans) {
+  const all = { ...headers, "Content-Type": "application/json", Connection: "close" };
+  const read = await fetch(`${stack.base}${url}`, { headers: all });
+  const { data } = await read.json();
+  const body = JSON.stringify({
+    revision: data.answer.revision,
+    startedAt: new Date().toISOString(),
+    leadTimeMs: 0,
+    outputs: [
+      { outputType: "sequence_tagging", value: { spans }, bypassed: false, bypassReason: "" },
+    ],
+  });
+  const started = performance.now();
+  const response = await fetch(`${stack.base}${url.replace("?", "/annotation-submission?")}`, {
+    method: "PUT",
+    headers: all,
+    body,
+  });
+  await response.arrayBuffer();
+  const seconds = (performance.now() - started) / 1_000;
+  return { status: response.status, seconds };
+}
+
 async function readOnce(stack, headers, url) {
   const started = performance.now();
   // A kept connection would lead to the stack of the case before, which is gone.
@@ -294,6 +391,7 @@ async function readOnce(stack, headers, url) {
     seconds,
     total: data.total ?? data.itemCount,
     ...triplesOf(data),
+    ...turnsOf(data),
     submitted: data.submittedCount,
     bytes: Buffer.byteLength(body),
   };
@@ -327,18 +425,25 @@ function submitOnce(stack) {
 /** Does every read of a case in one state and adds the results to `reads`. */
 async function readAll(stack, name, headers, tasks, reads, state) {
   let parts;
-  for (const { name: read, fresh, url, probe } of CASES[name](state)) {
+  for (const { name: read, fresh, url, probe, times = 1, send } of CASES[name](state)) {
     if (fresh) restart(stack);
     const load1 = loadavg()[0];
     stack.resetMemory();
     if (probe === "next item") parts = submitOnce(stack);
-    const found = probe
-      ? { status: 200, seconds: parts[probe] }
-      : await readOnce(stack, headers, url(tasks));
+    const rounds = [];
+    for (let round = 0; round < times && !probe; round += 1)
+      rounds.push(
+        send
+          ? await sendOnce(stack, headers, url(tasks), send(round))
+          : await readOnce(stack, headers, url(tasks)),
+      );
+    const found = probe ? { status: 200, seconds: parts[probe] } : ofRounds(rounds);
     reads.push({ state, name: read, ...found });
     const memory = stack.memoryMb().toFixed(0);
-    const { status, seconds, total, bytes } = reads.at(-1);
-    const cells = [name, state, read, status, total ?? "-", bytes ?? "-", seconds.toFixed(2)];
+    const { status, seconds, longest, total, turns, bytes } = reads.at(-1);
+    const time =
+      times > 1 ? `${seconds.toFixed(2)} (longest ${longest?.toFixed(2)})` : seconds.toFixed(2);
+    const cells = [name, state, read, status, total ?? turns ?? "-", bytes ?? "-", time];
     console.log(`| ${[...cells, memory, load1.toFixed(1)].join(" | ")} |`);
   }
 }
