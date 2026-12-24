@@ -653,7 +653,7 @@ import PluginView from '@/components/PluginView.astro';
 | | `moved{}` | 從可公開搬走的每一欄各一個摘要，所以搬動時不必重讀既有的受保護內容 |
 | `missing_answer_rows` | — | 正整數清單，由小到大 |
 | `public_column_facts` | `{欄位名}` | 這個檔案每一個可公開的欄位一項，和 `classification_manifest.public[]` 恰好相同；沒有紀錄的檔案是空物件。欄位從可公開改成受保護時，同一個交易拿掉那一項 |
-| | `{欄位名}.shape` | 整欄的形狀：`label`、`number`、`label_list`、`label_paths`、`number_map`、`spans`、`triples`、`mixed_lists`（一層清單與路徑混用）、`other`（其他或混用）、`empty`（沒有任何值，或有值的都是空清單；空清單不算形狀） |
+| | `{欄位名}.shape` | 整欄的形狀：`label`、`number`、`label_list`、`label_paths`、`number_map`、`spans`、`unplaced_spans`（規劃中：實體的清單，至少有一個只有標籤與文字、沒有位置）、`triples`、`mixed_lists`（一層清單與路徑混用）、`other`（其他或混用）、`empty`（沒有任何值，或有值的都是空清單；空清單不算形狀） |
 | | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條，但空清單 `[]` 算有值（只用來判斷預填，不影響輸入與背景參考的缺值） |
 | | `{欄位名}.sound` | 標籤清單與路徑裡沒有不是字串的段，也沒有空的路徑；其他形狀一律為真 |
 | | `{欄位名}.objects` | 有任何一筆的值是含物件的清單，用來認出「輸入是物件陣列」 |
@@ -1359,7 +1359,7 @@ import PluginView from '@/components/PluginView.astro';
 | `label` | 字串 | 範圍：一定有（標籤或實體類型）。主體與客體：知道實體類型時才有，存的時候抄自那個實體，只供顯示、不進合併鍵。關係觸發詞：沒有 | 同上第 7、9 條；[03-03 §標記結果](../../specs/03-task-management/03-task-detail.mdx#標記結果) 第 19 條 |
 | `start`、`end` | 整數，`0 <= start < end` | 兩個一起有或一起沒有。序列標註一定有；實體與三元組的三個部分，來源帶了位置才有，**不得用文字回推** | [04-02 §關係識別](../../specs/04-annotation/02-annotation-workspace.mdx#關係識別) 第 13–15 條 |
 | `segment` | 整數，從 0 起算 | 輸入是項目對，**而且有位置**時一定有；其他情況沒有 | [04-02 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置) 第 1、6 條 |
-| `utterance` | 整數，從 1 起算 | 輸入是對話串時一定有，**有沒有位置都要**；其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
+| `utterance` | 整數，從 1 起算 | （規劃中）輸入是對話串，而且有位置時一定有；沒有位置時，來源記了才有。其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
 
 - 三元組的 `type` 是選填的關係類型，沒指定就不放
 - `utterance` 記這一則在那筆資料裡排第幾則，不記發言編號：發言編號是資料集給的，可能重複，兩則就分不開。畫面與匯出要發言編號時，由凍結的資料換回來
@@ -1782,6 +1782,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後校正）：`answer_payload` 的 `utterance` 在沒有位置時，來源記了才有，理由是猜一則會記錯；`public_column_facts` 的 `shape` 加 `unplaced_spans`，以前匯入的不補算；沒有 migration，表、欄、索引與限制都不變 | 輸入是對話串時，有沒有位置都一定要有 `utterance` | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | `annotation_record` 由存草稿與送出寫入，已依實作校正：`version`、`saved_at`、`submitted_at` 誰更新、`answer_payload` 的形狀與 `task_membership.updated_at` 只記狀態改變都和規劃相同；停用與移除成員在鎖住那一列之後才讀時鐘；沒有 migration，表、欄、索引與限制都不變 | 這幾欄的「規劃」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；`config_payload` 的 `prefill_fields{}` 也已落地：每一條寫新設定版本的路原樣帶過去；表、欄、索引與單欄 FK 的數目不變 | 兩者的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | 因期限到而結束的 `account_refresh_token` 過 30 天再清除，不論有沒有 `revoked_at`，表、欄與 ER 都不變；理由是查得到憑證，延續才回得出登入已過期 | 過 1 天再清除，有 `revoked_at` 的一律當天清除 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |

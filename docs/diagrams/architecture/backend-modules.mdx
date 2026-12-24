@@ -4230,6 +4230,25 @@ classDiagram
   item_texts --> column_facts
 ```
 
+#### 對話串上的作答（規劃中）
+
+輸入是一則一則的發言時，題目給每一則的文字，位置記第幾則與那一則裡的起訖。本節是規劃，還沒有程式；落地前，要圈選的輸出類型在對話串上一律拒絕。
+
+- **四種格式**：輸入欄位的 `format` 是 `text`、`json`、`turns` 或 `raw_turns`，由 `item_fields` 依設定與那一筆的值判斷，寫入的檢查與瀏覽器都看它。`turns` 是設定了對話串欄位而且值是不空的清單；`raw_turns` 是沒有設定、清單裡卻有物件或清單，只能讀。
+- **每一則**：只有文字、發言者、編號與回應的編號四個值，每個元素一則，不略過也不截斷。編號沒有值時用第幾則；回應的對象由平台判斷，找不到另一則或等於自己的編號就是空值。沒有點名的子欄位沒有地方可以放，也不說有。
+- **預填的所屬發言**：資料檔寫的是編號，平台換成第幾則；重複、找不到都是空值，不回送原字。沒有位置的實體整欄記成 `unplaced_spans`，只有宣告的欄位、設定了對話串，而且那一種的作答規則允許沒有位置時才拿來預填。平台不找位置，由瀏覽器找恰好出現一次的地方。
+- **檢查**：有起訖就要有第幾則，對照那一則的文字；相交只在同一則裡比；沒有起訖的照存、不修正。`raw_turns` 上有標記是 `not_markable`，勾無法判定則照收。
+- **共用案例**：`tests/contracts/` 的 `item_turn_cases.json`、`dialogue_prefill_cases.json` 與既有的 `answer_check_cases.json`、`answer_value_cases.json`，平台與瀏覽器跑同一份。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 純函式 | `item_turns.py` | 值變成每一則；編號對到第幾則，重複的不算 |
+| 純函式 | `item_fields.py` | 選格式，放進每一則 |
+| 純函式 | `answer_check.py` | `answered_item` 從題目欄位得到每一段文字與位置怎麼記；`check_answer` 對照它 |
+| 純函式 | `prefill_sources.py` | 沒有位置的實體什麼時候可以預填 |
+| Service | `service/item_texts.py` | `prefills_of` 把編號換成第幾則 |
+| `dataset` 的純函式 | `dataset/column_facts.py` | 認得沒有位置的實體，帶出文字與所屬發言 |
+
 ### 04-02 說明檔案與先讀說明（規劃中）
 
 標記員在標記工作區打開說明檔案，並在任務要求時先確認讀過說明。本節是規劃，還沒有程式。
@@ -5945,6 +5964,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後依程式校正）：是不是對話串只由平台判斷一次並寫在題目的格式，理由是兩邊各自猜會得到不同答案；不加端點、表或 `ignore_imports`（[§對話串上的作答（規劃中）](#對話串上的作答規劃中)） | 瀏覽器自己解 JSON 判斷；對話串上不能圈選 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | 儲存草稿、送出與讀回已落地並依實作校正：步驟與鎖的順序和規劃相同；寫入另立 `repository/annotation_writes.py`，讀登錄的欄位另立 `answer_settings.py`，讀回只經 `own_answer.py`；外框多 `answerRules`，理由是瀏覽器不能以欄位的種類猜哪一個設定算數；停用與移除成員改成鎖住那一列之後才讀時鐘（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 同日前的規劃列與「規劃中」；停用與移除在上鎖之前讀時鐘 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
