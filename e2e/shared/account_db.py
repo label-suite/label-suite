@@ -37,6 +37,7 @@ from app.core.email_identity import normalize_email
 from app.core.passwords import PasswordHasher
 from app.core.tokens import hash_token, new_opaque_token
 from app.modules.account.models import AccountPasswordToken, AccountSession, User
+from app.modules.account.service import new_deletion_code
 
 _LIFETIMES = {"reset": timedelta(minutes=30), "invite": timedelta(hours=24)}
 """Each link purpose's lifetime (spec 01-03; data dictionary ``account_password_token``)."""
@@ -74,6 +75,12 @@ async def _set(db: AsyncSession, args: argparse.Namespace) -> object:
         values["is_active"] = args.active == "true"
     if args.role is not None:
         values["role"] = args.role
+    if args.deleted:
+        values |= {
+            "is_active": False,
+            "anonymized_at": datetime.now(UTC),
+            "anonymized_code": new_deletion_code(),
+        }
     if args.bump_credential_version:
         values["credential_version"] = User.credential_version + 1
     await db.execute(update(User).where(User.id == user_id).values(**values))
@@ -243,6 +250,7 @@ def _parser() -> argparse.ArgumentParser:
     change.add_argument("--email", required=True)
     change.add_argument("--active", choices=["true", "false"])
     change.add_argument("--role", choices=["user", "super_admin"])
+    change.add_argument("--deleted", action="store_true", help="anonymize it, as deleting does")
     change.add_argument("--bump-credential-version", action="store_true")
     change.add_argument("--revoke-sessions", action="store_true")
     change.set_defaults(run=_set)

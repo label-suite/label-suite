@@ -30,6 +30,7 @@ import io
 import logging
 import os
 import secrets
+import tempfile
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import ExitStack
 from pathlib import Path
@@ -208,16 +209,25 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 
 
-def alembic_config(connection: Connection | None = None) -> Config:
+_EMPTY_STORAGE = tempfile.TemporaryDirectory(prefix="label-suite-no-uploads-")
+"""A private storage root without a file, removed when the process ends."""
+
+
+def alembic_config(
+    connection: Connection | None = None, *, upload_storage_root: Path | None = None
+) -> Config:
     """Return an Alembic config for ``backend/alembic.ini``.
 
     Args:
         connection: When given, ``env.py`` migrates over this connection instead
             of building its own engine from ``DatabaseSettings``.
+        upload_storage_root: The storage the downgrade of the export tables looks at; an empty
+            one when omitted, never the developer's.
     """
     config = Config(ALEMBIC_INI)
     # Keep pytest's logging intact; env.py would otherwise apply alembic.ini's loggers.
     config.attributes["configure_logging"] = False
+    config.attributes["upload_storage_root"] = upload_storage_root or Path(_EMPTY_STORAGE.name)
     if connection is not None:
         config.attributes["connection"] = connection
     return config

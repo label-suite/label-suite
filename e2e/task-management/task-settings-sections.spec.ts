@@ -16,6 +16,9 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expectStyleInBothThemes, taskWithOutputs } from "../shared/agreement-thresholds.ts";
+import { signedInPerson } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
+import { createAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { detailTab } from "../shared/task-detail-page.ts";
@@ -27,7 +30,15 @@ import {
   member,
   toast,
 } from "../shared/task-list-page.ts";
-import { card, openMembers, assignmentTable } from "../shared/task-members.ts";
+import {
+  assignmentTable,
+  card,
+  confirmDialog,
+  openMembers,
+  rowButton,
+  search,
+  searchRow,
+} from "../shared/task-members.ts";
 import {
   SECTIONS,
   SINGLE_OUTPUT,
@@ -57,6 +68,7 @@ import {
   finishRound,
   publishRound,
   setPool,
+  setSampling,
 } from "../shared/trial-rounds.ts";
 
 const SAVED_GUIDELINE = "標記說明已更新";
@@ -823,9 +835,7 @@ test.describe("審核設定", () => {
     await expect(sectionCard(page).getByRole("switch")).toHaveCount(0);
   });
 
-  test("[03-03-S187] 改了審核員名冊負荷即時反映 (this change's half: the arbiter label in review assignment follows the saved roster at once; the load distribution waits for #780)", async ({
-    page,
-  }) => {
+  test("改了仲裁者，審核指派的標籤即時反映", async ({ page }) => {
     const task = await leaderWith(page);
     const { first, second } = twoReviewers(task);
     await openMembers(page, task);
@@ -848,5 +858,61 @@ test.describe("審核設定", () => {
 
     await expect(arbiterRows()).toHaveCount(1);
     await expect(arbiterRows()).toContainText(second);
+  });
+
+  test("[03-03-S187] 改了審核員名冊負荷即時反映", async ({ page, browser }) => {
+    test.slow();
+    const task = await leaderWith(page);
+    const { first, second } = twoReviewers(task);
+    const annotators = [member("名冊標記員甲"), member("名冊標記員乙")];
+    for (const each of annotators) {
+      setTaskMember(task.id, each, { role: "annotator", status: "active" });
+    }
+    const loadOf = (name: string) =>
+      assignmentTable(page).locator("tbody tr").filter({ hasText: name }).getByRole("cell");
+    const unassigned = (count: number) =>
+      card(page, "審核指派").getByText(`未指派 ${String(count)} 筆`, { exact: true });
+    const choose = async (chosen: string, other: string) => {
+      await detailTab(page, "設定").click();
+      await chooseSection(page, "審核設定");
+      await startEdit(page, "審核設定");
+      await tickList(page, "審核員").getByRole("checkbox", { name: chosen }).check();
+      await tickList(page, "審核員").getByRole("checkbox", { name: other }).uncheck();
+      await cardButton(page, "儲存").click();
+      await expect(toast(page).filter({ hasText: SAVED_REVIEW }).first()).toBeVisible();
+      await expect(editButton(page, "審核設定")).toBeVisible();
+      await detailTab(page, "成員管理").click();
+    };
+    const [annotator] = annotators;
+    if (annotator === undefined) throw new Error("the task has no annotator");
+
+    // The roster can only change while nothing is submitted.
+    await openMembers(page, task);
+    await choose(first, second);
+    await expect(loadOf(first)).toHaveText([first, "0", "0", "0"]);
+    await choose(second, first);
+    await setSampling(page, task.id, { samplingValue: 4 });
+    await publishRound(page, task.id);
+    const { page: desk } = await signedInPerson(browser, annotator);
+    await doWork(desk, { taskId: task.id }, 2);
+
+    // Back in member management, without reloading the browser.
+    await detailTab(page, "概覽").click();
+    await detailTab(page, "成員管理").click();
+    await expect(loadOf(second)).toHaveText([second, "2", "2", "0"]);
+    await expect(loadOf(first)).toHaveText([first, "0", "0", "0"]);
+    await expect(unassigned(0)).toBeVisible();
+
+    await rowButton(page, "停用", second, "審核員").click();
+    await confirmDialog(page).getByRole("button", { name: "停用", exact: true }).click();
+    await expect(unassigned(2)).toBeVisible();
+    const third = createAccount({ name: `審核丙 ${task.id.slice(0, 4)}` });
+    await search(page, third.email, "審核員");
+    await searchRow(page, third.name)
+      .getByRole("button", { name: `以審核員加入${third.name}`, exact: true })
+      .click();
+    await expect(loadOf(third.name)).toHaveText([third.name, "2", "2", "0"]);
+    await expect(loadOf(first)).toHaveText([first, "0", "0", "0"]);
+    await expect(unassigned(0)).toBeVisible();
   });
 });

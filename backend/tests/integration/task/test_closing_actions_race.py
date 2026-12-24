@@ -44,6 +44,7 @@ from tests.support.closing import (
 )
 from tests.support.iaa import worker_app
 from tests.support.mail import PublishSpy
+from tests.support.review_units import pending_unit
 from tests.support.task_lock import WAIT_SECONDS, held_task, start_waiting, touch
 from tests.support.task_members import json_request, status_path
 
@@ -281,6 +282,8 @@ async def _submission(db: AsyncSession, task: RunningTask, slot: int) -> None:
             submitted_at=WHEN,
         )
     )
+    db.add(pending_unit(await db.get_one(TaskAnnotationAssignment, task.slots[slot])))
+    await db.flush()
 
 
 @two_writers
@@ -317,7 +320,7 @@ async def test_a_submission_and_a_closing_action_never_wait_for_each_other(
         assert (state.status, state.jobs) == ("dry_run_in_progress", ())
 
 
-class ReviewsWithASubmissionBetween:
+class ReviewsWithASubmissionBetween(FixedReviews):
     """Counts the reviews still open, with the last submission committed between two reads.
 
     The submission lands after whichever of the two reads comes first, the slots or the

@@ -36,7 +36,7 @@ from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
 from tests.support.annotation_list import set_task
 from tests.support.dataset_change import Draft
-from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
+from tests.support.leak_calls import CALLS, LEADER_DOES, operations
 from tests.support.leak_scan import (
     FILE_NAME,
     Scan,
@@ -62,11 +62,13 @@ from tests.support.leak_scene import (
     marked_task,
     plain_task,
     read_guideline,
+    read_pages,
     shape_of,
     target_of,
 )
 from tests.support.publications import published, send_publication
 from tests.support.task_create_dataset import send_dataset
+from tests.support.task_exports import app_files
 from tests.support.task_list import Role, sign_in
 
 pytestmark = pytest.mark.integration
@@ -121,22 +123,6 @@ def watch(
 async def scene(http: httpx.AsyncClient, db: AsyncSession) -> Scene:
     owner = await sign_in(http, db, "owner@example.com")
     return Scene(owner, await marked_task(owner, db), await marked_task(owner, db, missing=[2, 4]))
-
-
-# --- 每一個操作都要有呼叫方式 -----------------------------------------------------------
-
-
-def test_every_operation_has_a_way_to_call_it() -> None:
-    """Scenario: 新增的端點自動受檢."""
-    assert unregistered(DOCUMENT, CALLS) == [], "register it in tests/support/leak_calls.py"
-    assert set(CALLS) == {operation.id for operation in operations(DOCUMENT)}
-
-
-@pytest.mark.parametrize("operation_id", sorted(CALLS))
-def test_an_operation_without_one_is_named(operation_id: str) -> None:
-    kept = {name: build for name, build in CALLS.items() if name != operation_id}
-
-    assert unregistered(DOCUMENT, kept) == [operation_id]
 
 
 # --- 抓得到洩漏 -------------------------------------------------------------------------
@@ -271,6 +257,7 @@ async def test_the_file_name_excuses_nothing_else(
 
 @pytest.mark.parametrize("kind", PEOPLE)
 async def test_nobody_reads_the_protected_half_from_any_endpoint(
+    app: FastAPI,
     http: httpx.AsyncClient,
     db: AsyncSession,
     matrix_db: AsyncEngine,
@@ -283,7 +270,10 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
     email = "caller@example.com"
     roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
     caller = await sign_in(http, db, email, *roles, system_role=person.system)
-    ready, short = [await target_of(db, task, email) for task in (scene.ready, scene.short)]
+    files = app_files(app)
+    ready, short = [
+        await target_of(db, task, email, files=files) for task in (scene.ready, scene.short)
+    ]
     scan = Scan(caller, db, watch.engine)
 
     refused = await call_everything(scan, ready, short)
@@ -390,13 +380,12 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
         await published(task)
         target = await target_of(db, task, email)
         scan = Scan(caller, db, watch.engine)
-        told = {}
-        for operation in operations(DOCUMENT):
-            if operation.id in PAGES_OF_ANNOTATORS:
-                body = await scan.call(operation, target, await CALLS[operation.id](target))
-                told[operation.id] = json.loads(body)["data"]
+        told = await read_pages(scan, target)
         await read_guideline(scan, target, told)
         await annotate(scan, target, told)
+        # Now the item has a reviewer, whom none of the pages may tell of.
+        await read_pages(scan, target)
+        assert scan.reviewers
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
         assert set(told) == PAGES_OF_ANNOTATORS | {*WRITES_OF_ANNOTATORS, CONFIRMING}

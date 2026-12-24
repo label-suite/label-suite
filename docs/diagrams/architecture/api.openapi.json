@@ -8492,7 +8492,7 @@
       },
       "TaskMembershipImpactData": {
         "additionalProperties": false,
-        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer on the roster who does not\n        arbitrate, and no such reviewer would remain.",
+        "description": "What disabling or removing one membership would leave behind; nothing is written.\n\nAttributes:\n    open_annotations: The member's annotation items not yet submitted.\n    pending_reviews: The member's reviews not yet done.\n    annotator_shortfall: The row is an active annotator, and fewer active annotators\n        than the minimum would remain.\n    reviewer_shortfall: The row is an active reviewer, and nobody else could be given a\n        review: on the roster, not arbitrating, active, and with an account that can be used.",
         "properties": {
           "annotatorShortfall": {
             "title": "Annotatorshortfall",
@@ -17815,6 +17815,156 @@
           }
         },
         "summary": "Get Task Dataset Lineage",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-export-files/{exportId}": {
+      "get": {
+        "description": "Download the file of one export, exactly as it was exported.\n\nOnly project leaders whose role may export the data may download, whoever exported it, and\nthis is checked again at every download and once more before the first byte. The file never\nchanges: filters and later work have no effect on it. It can be downloaded for 30 days.\nAfter that, and when the export was revoked, its source was deleted, it is not finished, it\nfailed or the file does not pass verification, the answer is a conflict with a code of its\nown. An export that does not exist, is of another task or is a year old is not found.",
+        "operationId": "getTaskExportFile",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The export.",
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "description": "The export.",
+              "title": "Exportid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Export File",
         "tags": [
           "task"
         ]

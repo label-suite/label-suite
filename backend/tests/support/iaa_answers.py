@@ -39,6 +39,7 @@ from tests.support.bound_dataset import write_dataset
 from tests.support.frozen_settings import default_fragments
 from tests.support.iaa import RoundCase, RoundState, add_iaa_task, add_job, round_state
 from tests.support.large_records import WHEN
+from tests.support.review_units import pending_unit
 from tests.support.trial_rounds import add_trial_round
 
 __all__ = [
@@ -282,6 +283,8 @@ async def _answer(
         abandoned_at=at if sent.status == "abandoned" else None,
     )
     db.add(record)
+    if sent.status == "submitted":
+        db.add(pending_unit(slot))
     if sent.excluded:
         task = await db.get_one(Task, found.case.task_id)
         db.add(
