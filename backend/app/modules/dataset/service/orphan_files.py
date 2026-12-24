@@ -109,7 +109,9 @@ class OrphanFileService:
     def _object_keys(self, batches: Collection[StaleUploadBatch]) -> Collection[str]:
         owners = {_dataset_id(batch.owner_key) for batch in batches}
         try:
-            return self._references.object_keys({owner for owner in owners if owner is not None})
+            return self._references.object_keys(
+                {owner for owner in owners if owner is not None}, {each.batch for each in batches}
+            )
         finally:
             self._db.rollback()
 

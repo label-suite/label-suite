@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -226,39 +227,43 @@ async def _two_runs(
             return [await first, await second]
 
 
-@pytest.mark.parametrize(
-    "stop_after",
-    [
-        "UPDATE task_export SET completed_at",
-        "UPDATE task_export SET artifact_ref",
-        "DELETE FROM task_export",
-    ],
-)
+@pytest.mark.parametrize("step", ["overdue", "files", "records"])
 async def test_two_runs_at_once_end_as_one(
     audit_db: AsyncSession,
     migrated_engine: AsyncEngine,
     task: ExportTask,
     worker: WorkerDatabase,
     root: Path,
-    stop_after: str,
+    step: str,
 ) -> None:
-    """Scenario: 兩個清理同時跑: overlapping in each of the steps that change records."""
-    db, files, now = audit_db, ExportFileStore(root), utc_now()
-    expired = [await add_export(db, task, files, at=now - MONTH) for _ in range(3)]
-    overdue = [await add_export(db, task, at=now - timedelta(hours=1)) for _ in range(3)]
-    for _ in range(3):
-        await add_export(db, task, at=now - YEAR, failure_code="too_large")
+    """Scenario: 兩個清理同時跑: overlapping in each of the steps that change records.
+
+    There is one export for the step at hand and nothing else, so that after the overlap nothing
+    is left on which the two could meet by chance.
+    """
+    now = utc_now()
+    if step == "overdue":
+        export_id = await add_export(audit_db, task, at=now - timedelta(hours=1))
+        stop_after = "UPDATE task_export SET completed_at"
+    elif step == "files":
+        export_id = await add_export(audit_db, task, ExportFileStore(root), at=now - MONTH)
+        stop_after = "UPDATE task_export SET artifact_ref"
+    else:
+        export_id = await add_export(audit_db, task, at=now - YEAR, failure_code="too_large")
+        stop_after = "DELETE FROM task_export"
 
     outcomes = await _two_runs(migrated_engine, worker, root, stop_after)
 
-    done = [(each.overdue, each.files, each.records) for each in outcomes]
-    assert [sum(counts) for counts in zip(*done, strict=True)] == [3, 3, 3]
-    assert all((each.failed, each.complete, each.error) == (0, True, None) for each in outcomes)
-    rows = {each: await record(db, each) for each in await exports(db)}
-    assert set(rows) == {*expired, *overdue}
-    assert all(rows[each]["artifact_ref"] is None for each in expired)
-    assert {rows[each]["failure_code"] for each in overdue} == {"overdue"}
+    assert outcomes == [replace(NOTHING, **{step: 1}), NOTHING]
     assert stored(root) == []
+    if step == "records":
+        assert await exports(audit_db) == []
+    else:
+        row = await record(audit_db, export_id)
+        assert (row["failure_code"], row["artifact_ref"]) == (
+            "overdue" if step == "overdue" else None,
+            None,
+        )
     assert _clean(worker, root) == NOTHING
 
 

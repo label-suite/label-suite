@@ -5131,7 +5131,7 @@ sequenceDiagram
 | Repository | `repository/column_facts.py` | 只選整欄的事實與筆數，只讀已定版的版本 |
 | Repository | `repository/answer_gaps.py` | 唯一選缺答案筆數與行序的查詢 |
 | Repository | `repository/public_items.py`、`repository/public_columns.py` | 項目可公開那一半的原文；有沒有一筆沒有值（`public` 名單由 `public_contents.py` 的 `batches` 讀，兩張單共用） |
-| Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
+| Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session），看全部版本，但只讀手上那幾批的、每個一次 |
 | Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
 | 純函式 | `column_profiles.py` | 每一欄的型別、缺值、其中有幾筆是空清單，與前 3 筆缺值的位置（各自說是不是空清單）；一筆紀錄的對話串形狀，沒有任何值 |

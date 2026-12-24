@@ -699,7 +699,7 @@ stateDiagram-v2
 | §每日排程           | 修改 | 加 `clean_up_task_exports` 一列（規劃中）                             |
 | §決策紀錄           | 新增 | 一列                                                                  |
 
-實作時另由 `technical-writer` 在 `docs/development/architecture.mdx` §部署與維運 與 `local-development.mdx` 寫明：匯出檔放在 uploads volume、不在備份裡，還原後下載會得到「檔案驗證未通過」；空間要留 30 天內全部匯出檔的大小，每檔最多 1 GB。
+實作時另由 `technical-writer` 在 `docs/development/architecture.mdx` §部署與維運 與 `local-development.mdx` 寫明：匯出檔放在 uploads volume。每日自動的 `pg_dump` 沒有這些檔案，只用它還原時，下載會得到「檔案驗證未通過」；升級前的完整備份含 uploads volume，有這些檔案；空間要留 30 天內全部匯出檔的大小，每檔最多 1 GB。
 
 ## 資料模型異動
 
