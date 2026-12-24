@@ -15,7 +15,7 @@ import type {
 
 import { reminderTexts } from "./agreement-text";
 import { completionConditions } from "./completion-conditions";
-import type { ConditionGroup, ConditionItem } from "./condition-list";
+import type { ConditionGroup, ConditionItem, ConditionPlace } from "./condition-list";
 import { conditionItem, gap, type Translate } from "./condition-rows";
 import { actionButtonId, conditionRowId } from "./next-step-ids";
 import type { OverviewText } from "./overview-model";
@@ -83,6 +83,12 @@ export function reviewerGap(option: TaskPublicationOptionData): OverviewText | n
   return null;
 }
 
+/** Where a draft's pool is dealt with: the dataset in the basics, the sample count in the sampling. */
+function draftPoolPlace(option: TaskPublicationOptionData): ConditionPlace {
+  const { key } = poolGap(option, true) ?? {};
+  return key === gap("draftPool").key ? "sampling" : "basic";
+}
+
 /** The row of the option's pool, saying how many items stay for the official run. */
 function poolRow(
   t: Translate,
@@ -100,11 +106,38 @@ function poolRow(
     label: { key: `overview.conditions.labels.${labelKey}` },
     unmet: poolGap(option, draft),
     met: { key: "overview.conditions.values.itemsLeft", values: { count } },
+    place: draft ? draftPoolPlace(option) : null,
   });
 }
 
+/**
+ * What the card says of the reviewers and where to go (next-step-links design
+ * D6). With nobody on the roster it also tells of the people who could review
+ * and are not selected; {@link reviewerGap} stays what a refusal's notice says.
+ * After the draft the roster cannot be edited, so it is the members' then.
+ */
+function reviewerAdvice(
+  t: Translate,
+  option: TaskPublicationOptionData,
+  draft: boolean,
+): { unmet: OverviewText | null; place: ConditionPlace } {
+  const unmet = reviewerGap(option);
+  const nobody = conditionOf(option, "reviewers")?.met === false;
+  const { unselectedReviewerCount: count } = option;
+  if (unmet === null || !nobody) return { unmet, place: draft ? "review" : "members" };
+  // Written so that an older platform, which does not say how many, adds nothing.
+  if (!(count > 0)) return { unmet, place: "members" };
+  if (draft) return { unmet: gap("reviewersUnselected", { count }), place: "review" };
+  const missed = t(unmet.key, { ...unmet.values });
+  return { unmet: gap("reviewersNotOnRoster", { gap: missed }), place: "members" };
+}
+
 /** The two rows of the people every publication needs. */
-function peopleRows(t: Translate, option: TaskPublicationOptionData): ConditionItem[] {
+function peopleRows(
+  t: Translate,
+  option: TaskPublicationOptionData,
+  draft: boolean,
+): ConditionItem[] {
   const members = (key: "annotators" | "reviewers"): OverviewText => ({
     key: "overview.conditions.values.members",
     values: { count: conditionOf(option, key)?.actual ?? 0 },
@@ -116,11 +149,12 @@ function peopleRows(t: Translate, option: TaskPublicationOptionData): ConditionI
       label: { key: "overview.conditions.labels.annotators", values: { count: minimum } },
       unmet: annotatorGap(option),
       met: members("annotators"),
+      place: "members",
     }),
     conditionItem(t, {
       name: "reviewers",
       label: { key: "overview.conditions.labels.reviewers" },
-      unmet: reviewerGap(option),
+      ...reviewerAdvice(t, option, draft),
       met: members("reviewers"),
     }),
   ];
@@ -133,7 +167,7 @@ function draftGroups(overview: TaskOverviewData, t: Translate): ConditionGroup[]
     {
       key: "thisAction",
       title: t("overview.conditions.groups.thisAction"),
-      items: [poolRow(t, "pool", "officialPool", option, true), ...peopleRows(t, option)],
+      items: [poolRow(t, "pool", "officialPool", option, true), ...peopleRows(t, option, true)],
     },
     {
       key: "reminder",
@@ -191,7 +225,7 @@ function waitingGroups(overview: TaskOverviewData, t: Translate): ConditionGroup
     {
       key: "both",
       title: t("overview.conditions.groups.both"),
-      items: [...iaaRows(t, either, overview), ...peopleRows(t, either)],
+      items: [...iaaRows(t, either, overview), ...peopleRows(t, either, false)],
     },
   ];
   if (official !== null) {
@@ -211,9 +245,18 @@ function waitingGroups(overview: TaskOverviewData, t: Translate): ConditionGroup
   return [...groups, ...reminderGroup(overview, t)];
 }
 
-/** The condition groups for the overview's status, in order; none for a caller who may only read. */
-export function nextStepConditions(overview: TaskOverviewData, t: Translate): ConditionGroup[] {
+/**
+ * The condition groups for the overview's status, in order; none for a caller
+ * who may only read.
+ *
+ * @param progressOpen As in {@link completionConditions}.
+ */
+export function nextStepConditions(
+  overview: TaskOverviewData,
+  t: Translate,
+  progressOpen = false,
+): ConditionGroup[] {
   if (overview.status === "draft") return draftGroups(overview, t);
   if (overview.status === "waiting_iaa_confirmation") return waitingGroups(overview, t);
-  return completionConditions(overview, t);
+  return completionConditions(overview, t, progressOpen);
 }
