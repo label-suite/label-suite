@@ -1,0 +1,137 @@
+{
+  "views": [
+    {
+      "name": "task list, nothing filtered",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html"
+      },
+      "frontend": {
+        "url": "/task-management/task-list"
+      },
+      "elements": [
+        {
+          "name": "filter button, nothing chosen",
+          "prototype": "#statusFilter .filter-btn",
+          "frontend": "role=search >> [data-slot=filter-trigger] >> nth=2"
+        },
+        {
+          "name": "search box",
+          "prototype": "#searchInput",
+          "frontend": "role=search >> input[type=search]"
+        },
+        {
+          "name": "head of a plain column",
+          "prototype": "#thStatus",
+          "frontend": "main >> th >> nth=3"
+        },
+        {
+          "name": "head of a sortable column",
+          "prototype": "#thTaskName",
+          "frontend": "main >> th >> nth=0"
+        },
+        {
+          "name": "sort button of a head",
+          "prototype": "#thTaskName .sort-btn",
+          "frontend": "main >> th >> nth=0 >> button"
+        },
+        {
+          "name": "sort button of the head sorted by",
+          "prototype": "#thUpdatedAt .sort-btn",
+          "frontend": "main >> th[aria-sort] >> button"
+        }
+      ]
+    },
+    {
+      "name": "task list, a status chosen",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?status=draft"
+      },
+      "frontend": {
+        "url": "/task-management/task-list?status=draft"
+      },
+      "elements": [
+        {
+          "name": "filter button, chosen",
+          "prototype": "#statusFilter .filter-btn",
+          "frontend": "role=search >> [data-slot=filter-trigger] >> nth=2"
+        },
+        {
+          "name": "clear all button",
+          "prototype": "#clearFiltersBtn",
+          "frontend": "role=search >> [data-slot=list-toolbar-clear]"
+        }
+      ]
+    },
+    {
+      "name": "task list, the status panel",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?status=draft",
+        "steps": [
+          {
+            "click": "#statusFilter .filter-btn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list?status=draft",
+        "steps": [
+          {
+            "click": "role=search >> [data-slot=filter-trigger] >> nth=2"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "filter panel",
+          "prototype": "#statusFilter .filter-panel",
+          "frontend": "[data-slot=popover-content]"
+        },
+        {
+          "name": "option, chosen",
+          "prototype": "#statusFilter [aria-selected=true]",
+          "frontend": "[data-slot=popover-content] [aria-selected=true]"
+        },
+        {
+          "name": "option, not chosen",
+          "prototype": "#statusFilter [role=option] >> nth=2",
+          "frontend": "[data-slot=popover-content] [role=option] >> nth=2"
+        }
+      ]
+    },
+    {
+      "name": "task list on a phone",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-list.html?status=draft"
+      },
+      "frontend": {
+        "url": "/task-management/task-list?status=draft"
+      },
+      "elements": [
+        {
+          "name": "search box on a phone",
+          "prototype": "#searchInput",
+          "frontend": "role=search >> input[type=search]"
+        },
+        {
+          "name": "filter button, chosen, on a phone",
+          "prototype": "#statusFilter .filter-btn",
+          "frontend": "role=search >> [data-slot=filter-trigger] >> nth=2"
+        },
+        {
+          "name": "sort button on a phone",
+          "prototype": "#sortMenu .filter-btn",
+          "frontend": "role=search >> [data-slot=sort-menu-trigger]"
+        },
+        {
+          "name": "clear all button on a phone",
+          "prototype": "#clearFiltersBtn",
+          "frontend": "role=search >> [data-slot=list-toolbar-clear]"
+        }
+      ]
+    }
+  ]
+}
