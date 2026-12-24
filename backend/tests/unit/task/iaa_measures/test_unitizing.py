@@ -9,6 +9,7 @@ whose annotations cover 38.33% of the text while the printed ones cover 13.3%.
 """
 
 import random
+import tracemalloc
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from fractions import Fraction
@@ -233,8 +234,9 @@ def test_twice_the_spans_take_twice_the_steps() -> None:
     assert 0 < steps[1] <= 2.2 * steps[0]
 
 
-def test_a_pair_is_one_cell_and_one_too_many_ends_it() -> None:
-    fits, breaks = UnitizingAlpha(limit=3), UnitizingAlpha(limit=2)
+def test_a_pair_and_each_of_its_labels_is_a_cell_and_one_too_many_ends_it() -> None:
+    """Three pairs, and for each what nobody marked and the one label."""
+    fits, breaks = UnitizingAlpha(limit=6), UnitizingAlpha(limit=5)
     fits.add(*SAME)
     fits.add(*SAME)
 
@@ -242,3 +244,29 @@ def test_a_pair_is_one_cell_and_one_too_many_ends_it() -> None:
         breaks.add(*SAME)
 
     assert caught.value.reason == "too_many_pairs"
+
+
+def test_a_label_of_a_later_text_is_a_cell_as_well() -> None:
+    measure = UnitizingAlpha(limit=3)
+    measure.add(10, {0: [(0, 4, "P")], 1: []})
+    measure.add(10, {0: [], 1: [(0, 4, "Q")]})
+
+    with pytest.raises(PermanentIaaError):
+        measure.add(10, {0: [(0, 4, "R")], 1: []})
+
+
+def test_many_labels_are_refused_before_they_fill_the_memory() -> None:
+    """273 annotators and 500 labels: 37,128 pairs, but 18.6 million lengths to keep."""
+    spans = [(n, n + 1, f"L{n}") for n in range(500)]
+    measure = UnitizingAlpha()
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(PermanentIaaError) as caught:
+            measure.add(500, dict.fromkeys(range(273), spans))
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert caught.value.reason == "too_many_pairs"
+    assert peak < 200 * 1024 * 1024

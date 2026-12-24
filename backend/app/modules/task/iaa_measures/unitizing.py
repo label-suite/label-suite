@@ -19,6 +19,7 @@ from fractions import Fraction
 from app.modules.task.iaa_measures.summary import (
     MAX_CELLS,
     Annotator,
+    Budget,
     Cells,
     MeasureResult,
     pairs_of,
@@ -125,13 +126,15 @@ class UnitizingAlpha:
     """Adds up the spans of each annotator, text by text.
 
     Args:
-        limit: The most cells; one per pair of annotators.
+        limit: The most cells: for each pair of annotators one for what is not marked and one
+            for each label either of them used.
     """
 
     def __init__(self, *, limit: int = MAX_CELLS) -> None:
         self._sums = _Sums()
         self._agreeing: defaultdict[int, int] = defaultdict(int)
-        self._pairs = Cells[tuple[Annotator, Annotator], _Sums](_Sums, limit)
+        self._budget = Budget(limit)
+        self._pairs = Cells[tuple[Annotator, Annotator], _Sums](_Sums, self._budget)
 
     def add(self, length: int, answers: Mapping[Annotator, Sequence[_Span]]) -> None:
         """Add one text; an item of a pair has two, and they never overlap.
@@ -144,7 +147,7 @@ class UnitizingAlpha:
                 nothing.
 
         Raises:
-            PermanentIaaError: There are more pairs of annotators than ``limit``.
+            PermanentIaaError: There are more cells than ``limit``.
         """
         if len(answers) < 2:
             return
@@ -156,8 +159,12 @@ class UnitizingAlpha:
             self._agreeing[len(own)] += agreeing
             pair = self._pairs[key]
             pair.agreeing += agreeing
-            pair.add(length, left)
-            pair.add(length, right)
+            for each in (left, right):
+                for label in each.by_label:
+                    if label not in pair.by_label:
+                        self._budget.take()
+                        pair.by_label[label] = 0
+                pair.add(length, each)
 
     def result(self) -> MeasureResult:
         """Return the measure of everything added."""

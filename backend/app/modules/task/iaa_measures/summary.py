@@ -20,6 +20,7 @@ __all__ = [
     "RARE_LABEL",
     "TOO_MANY_PAIRS",
     "Annotator",
+    "Budget",
     "Cells",
     "MeasureResult",
     "Reason",
@@ -64,27 +65,47 @@ _DIGITS = 50
 """Enough that nothing before the twelfth place depends on them."""
 
 
+class Budget:
+    """How many more counts of pairs there may be.
+
+    Args:
+        limit: The most there may be.
+    """
+
+    def __init__(self, limit: int) -> None:
+        self._left = limit
+
+    def take(self) -> None:
+        """Take one.
+
+        Raises:
+            PermanentIaaError: There is none left; the error holds nothing but its code.
+        """
+        if self._left <= 0:
+            raise PermanentIaaError(TOO_MANY_PAIRS)
+        self._left -= 1
+
+
 class Cells[Key: Hashable, Cell](dict[Key, Cell]):
     """The counts of pairs of annotators; a new one is made when it is first asked for.
 
     Args:
         make: Makes an empty cell.
-        limit: The most cells there may be.
+        limit: The most cells there may be, or what they share with other counts.
     """
 
-    def __init__(self, make: Callable[[], Cell], limit: int = MAX_CELLS) -> None:
+    def __init__(self, make: Callable[[], Cell], limit: int | Budget = MAX_CELLS) -> None:
         super().__init__()
         self._make = make
-        self._limit = limit
+        self._budget = Budget(limit) if isinstance(limit, int) else limit
 
     def __missing__(self, key: Key) -> Cell:
         """Add a cell.
 
         Raises:
-            PermanentIaaError: It would be one too many; the error holds nothing but its code.
+            PermanentIaaError: It would be one too many.
         """
-        if len(self) >= self._limit:
-            raise PermanentIaaError(TOO_MANY_PAIRS)
+        self._budget.take()
         cell = self[key] = self._make()
         return cell
 
