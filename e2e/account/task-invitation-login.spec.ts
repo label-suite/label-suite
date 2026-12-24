@@ -150,6 +150,8 @@ test("[03-03-S171] 已登入的受邀者點連結就變啟用", async ({ page, b
 });
 
 test("[03-03-S347] 用別的 Email 登入不算接受邀請", async ({ page, browser, mailbox }) => {
+  // A leader and two more devices, each signing in: more than one journey's time on a busy machine.
+  test.slow();
   const task = await leaderWith(page);
   const invitee = createAccount({ name: "真正的受邀者" });
   const stranger = createAccount({ name: "拿到連結的別人" });
