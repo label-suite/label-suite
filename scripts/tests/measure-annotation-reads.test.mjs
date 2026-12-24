@@ -11,8 +11,13 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CASES, LIMITS, STATES, judge, report } from "../measure-annotation-reads.mjs";
+import { CASES, LIMITS, STATES, judge, report, triplesOf } from "../measure-annotation-reads.mjs";
 
+/** The amounts of data the loader knows, as Python writes them. */
+const AMOUNTS = readFileSync(
+  new URL("../../backend/tests/support/volume_cases.py", import.meta.url),
+  "utf8",
+);
 const SCRIPT = fileURLToPath(new URL("../measure-annotation-reads.mjs", import.meta.url));
 
 /** Measurements that keep every limit; `change` may break one. */
@@ -28,6 +33,7 @@ function problems(tier, change) {
           seconds: 1,
           total: read.total,
           submitted: read.submitted,
+          shown: read.shown,
           bytes: read.least ?? 1,
         })),
       ),
@@ -135,6 +141,41 @@ describe("judge", () => {
     ]);
   });
 
+  test("a prefill of 1 MiB has a size of its own and all of its triples", () => {
+    for (const name of ["prefill-small", "prefill"]) {
+      const at = CASES[name]("worked").findIndex(
+        (read) => read.name === "question, 1 MiB of triples",
+      );
+      const with_ = (change) =>
+        problems("lite", (measured) => Object.assign(measured[name][at], change));
+      const what = `${name} (worked), question, 1 MiB of triples`;
+
+      assert.equal(CASES[name]("worked")[at].total, 38_834);
+      assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 }), []);
+      assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 + 1 }), [
+        `${what}: 10485761 bytes, expected 5000000 to 10485760`,
+      ]);
+      assert.deepEqual(with_({ total: 38_833 }), [`${what}: 38833 rows, expected 38834`]);
+    }
+  });
+
+  test("the largest question shows its triples and starts with them", () => {
+    const [question] = CASES["prefill-shown"]("worked");
+    const with_ = (change) =>
+      problems("lite", (measured) => Object.assign(measured["prefill-shown"][0], change));
+
+    assert.equal(question.total, 38_834);
+    assert.equal(question.shown, 38_834);
+    assert.deepEqual(with_({ bytes: 10 * 1024 * 1024 }), []);
+    const what = `prefill-shown (worked), ${question.name}`;
+    assert.deepEqual(with_({ shown: 38_833 }), [`${what}: 38833 triples shown, expected 38834`]);
+    assert.deepEqual(with_({ total: 38_833 }), [`${what}: 38833 rows, expected 38834`]);
+    // A smaller answer has the triples only once.
+    assert.deepEqual(with_({ bytes: 5_204_117 }), [
+      `prefill-shown (worked), ${question.name}: 5204117 bytes, expected 7000000 to 10485760`,
+    ]);
+  });
+
   test("the frame has to count what the annotator submitted", () => {
     const frame = CASES["own-trial"]("worked").findIndex(({ name }) => name === "frame");
 
@@ -164,14 +205,32 @@ describe("judge", () => {
   });
 });
 
+test("only whole triples count, those of the question and those it starts with", () => {
+  const part = { text: "", position: null };
+  const given = { first: part, relation: part, second: part, relationType: null };
+  const written = { e1: "", rel: "", e2: "" };
+  const question = (value, text) => ({
+    fields: [
+      { role: "input", text: "t" },
+      { role: "evidence", text: JSON.stringify(text, null, 2) },
+    ],
+    prefills: [{ value: { shape: "triples", value } }],
+  });
+
+  assert.deepEqual(triplesOf(question([given, given], [written])), { total: 2, shown: 1 });
+  assert.deepEqual(triplesOf(question([given, { ...given, second: null }], [written, {}])), {
+    total: 1,
+    shown: 1,
+  });
+  assert.deepEqual(triplesOf(question([], [])), { total: 0, shown: 0 });
+  assert.deepEqual(triplesOf({ fields: [{ role: "input", text: "t" }], prefills: [] }), {});
+  assert.deepEqual(triplesOf({ items: [] }), {});
+});
+
 describe("the cases", () => {
   test("each amount of data is one the loader knows", () => {
-    const loader = readFileSync(
-      new URL("../../backend/tests/support/annotation_volume.py", import.meta.url),
-      "utf8",
-    );
     for (const name of Object.keys(CASES))
-      assert.match(loader, new RegExp(`^    "${name}": Case`, "m"));
+      assert.match(AMOUNTS, new RegExp(`^    "${name}": Case`, "m"));
   });
 
   test("both ends of the list are read, with and without a filter", () => {
@@ -190,15 +249,11 @@ describe("the cases", () => {
 
 describe("the cases of the workspace", () => {
   test("the annotator has 2,000 items in runs of 200,000 and 600,000 assignments", () => {
-    const loader = readFileSync(
-      new URL("../../backend/tests/support/annotation_volume.py", import.meta.url),
-      "utf8",
-    );
     assert.match(
-      loader,
+      AMOUNTS,
       /"own-official": Case\(tasks=1, items=200_000, per_item=1, official=True, mine=2_000\)/,
     );
-    assert.match(loader, /"own-trial": Case\(tasks=1, items=200_000, per_item=3, mine=2_000\)/);
+    assert.match(AMOUNTS, /"own-trial": Case\(tasks=1, items=200_000, per_item=3, mine=2_000\)/);
     for (const name of ["own-official", "own-trial"])
       for (const [state, submitted] of [
         ["new", 0],
@@ -210,6 +265,24 @@ describe("the cases of the workspace", () => {
         assert.equal(reads["first page"].total, 2_000);
         assert.equal(reads.question.total, undefined);
       }
+  });
+
+  test("the largest prefill is one item among 10 and one among 200,000", () => {
+    for (const [name, items] of [
+      ["prefill-small", "10"],
+      ["prefill", "200_000"],
+    ]) {
+      const amount = `"${name}": Case(tasks=1, items=${items}, per_item=1, prefilled=True)`;
+      assert.ok(AMOUNTS.includes(amount), amount);
+      const [large, empty] = CASES[name]("worked").map(({ url }) => url(["T", "A", "B", "C"]));
+      assert.ok(large.endsWith("/annotation-workspace-items/A?runType=dry_run"), large);
+      assert.ok(empty.endsWith("/annotation-workspace-items/B?runType=dry_run"), empty);
+    }
+  });
+
+  test("the column of the largest question is shown and declared as its source", () => {
+    const amount = "Case(tasks=1, items=10, per_item=1, prefilled=True, shown=True)";
+    assert.ok(AMOUNTS.includes(`"prefill-shown": ${amount}`));
   });
 
   test("each of the three reads is asked for, at both ends of the left column", () => {

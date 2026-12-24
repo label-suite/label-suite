@@ -5,10 +5,12 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.modules.dataset.service import NumberText
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
+from app.modules.task.output_settings_parts import default_settings
 from app.modules.task.schemas import FieldRole
 from app.modules.task.task_settings_rules import StoredSettings
 
-__all__ = ["THREAD", "as_stored", "settings_of"]
+__all__ = ["THREAD", "as_stored", "default_fragments", "settings_of"]
 
 THREAD: Mapping[str, str | None] = {
     "column": "talk",
@@ -40,6 +42,15 @@ def settings_of(
     return StoredSettings.from_payload(
         name="", sampling_value=0, payload=payload, agreement_overrides={}, reset_setting_keys=()
     )
+
+
+def default_fragments(*output_types: str) -> dict[str, Any]:
+    """Return ``output_configs`` with the declared defaults of these output types, in English."""
+    common = OUTPUT_SETTINGS_CATALOG.common_fields()
+    return {
+        key: default_settings(OUTPUT_SETTINGS_CATALOG.declaration(key), common, "en")
+        for key in output_types
+    }
 
 
 def as_stored(text: str) -> Any:

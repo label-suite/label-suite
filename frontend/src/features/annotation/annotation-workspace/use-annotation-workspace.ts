@@ -190,7 +190,14 @@ export function useAnnotationWorkspace(): AnnotationWorkspaceModel {
   const ports = usePorts(scope, stage, change, frame.refetch, item.refetch, replace);
   const reach = useReach(frame.data, pages, change);
   const retries = useRetries(stage, change, { frame, item, pages });
-  const queue = foldQueue({ stage, answer: frame.data, pages, retry: retries.queue, reach });
+  const queue = foldQueue({
+    stage,
+    answer: frame.data,
+    pages,
+    frameFailed: frame.isError && !frame.isFetching,
+    retry: retries.queue,
+    reach,
+  });
   const standing = queue.kind === "rows" ? standingOf(queue.rows, current) : null;
   useWorkspaceEvents(
     { scope, sample: current, stage, ports, frame, item, pages, standing, refusal },

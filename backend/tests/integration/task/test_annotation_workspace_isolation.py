@@ -10,7 +10,6 @@ before it compares. The last tests mark everything that is not for an annotator 
 import io
 import json
 import logging
-import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -43,7 +42,6 @@ from tests.support.annotation_workspace import (
 from tests.support.annotation_world import (
     RECORDS,
     SPARE,
-    STAGES,
     World,
     annotation_world,
     by_split,
@@ -54,51 +52,13 @@ from tests.support.frozen_settings import settings_of
 from tests.support.leak_scan import found_in, marked_file, said, secrets_of
 from tests.support.task_list import Role, set_task_cell, sign_in
 from tests.support.trial_rounds import SEED, RoundRow, add_trial_round
+from tests.support.workspace_answers import PAGE, Answers, workspace_answers
 
 pytestmark = pytest.mark.integration
 
 LOCALES = ("zh-TW", "en")
-PAGE = 5
 CONFIG = {"field_role_map": {"text": "input", "id": "evidence"}}
 ANNOTATORS = ("annotator", "leader who annotates")
-UNKNOWN = uuid.UUID(int=1279)
-
-type Told = dict[str, str]
-
-
-def _plain(response: httpx.Response, task_id: uuid.UUID) -> str:
-    """Return all a response says, with the task, the time and the trace made the same."""
-    body = response.json()
-    text = said(response)
-    for value in (str(task_id), body["timestamp"], body["traceId"]):
-        text = text.replace(value, "-")
-    return text
-
-
-async def _told(world: World, person: str) -> Told:
-    """Return everything the workspace answers a person, by what was asked, refusals too."""
-    items = await world.drawn()
-    asked: list[tuple[str, dict[str, Any]]] = []
-    for stage in STAGES:
-        asked.append((FRAME, {"runType": stage}))
-        asked += [(FRAME, {"runType": stage, "datasetItemId": item}) for item in items]
-        asked += [
-            (QUEUE, {"runType": stage, "limit": PAGE, "offset": offset})
-            for offset in range(0, RECORDS + PAGE, PAGE)
-        ]
-        asked += [(f"{QUEUE}/{item}", {"runType": stage}) for item in [*items, str(UNKNOWN)]]
-    asked += [(FRAME, {}), (QUEUE, {"runType": "dry_run", "limit": 0}), (f"{QUEUE}/{items[0]}", {})]
-    told = {}
-    for locale in LOCALES:
-        for part, params in asked:
-            response = await world.people[person].request(
-                "GET",
-                part_path(world.task_id, part),
-                params=params,
-                headers={"Accept-Language": locale},
-            )
-            told[f"{locale} {part} {params}"] = _plain(response, world.task_id)
-    return told
 
 
 async def _queue(world: World) -> list[dict[str, Any]]:
@@ -133,17 +93,19 @@ async def test_a_task_with_a_test_set_reads_like_one_without(
         app, migrated_engine, world_records(with_test_set=False), config=CONFIG
     )
     async with without as plain:
-        usual = {person: await _told(plain, person) for person in ANNOTATORS}
+        usual = {person: await workspace_answers(plain, person) for person in ANNOTATORS}
         usual_rows = await _queue(plain)
         assert await plain.test_items() == set()
     with_one = annotation_world(
         app, migrated_engine, world_records(with_test_set=True), config=CONFIG
     )
     async with with_one as marked:
-        told = {person: await _told(marked, person) for person in ANNOTATORS}
+        told = {person: await workspace_answers(marked, person) for person in ANNOTATORS}
         rows, drawn, tests = await _queue(marked), await marked.drawn(), await marked.test_items()
         await _leads_no_more(marked)
-        assert await _told(marked, "leader who annotates") == told["leader who annotates"]
+        assert (
+            await workspace_answers(marked, "leader who annotates") == told["leader who annotates"]
+        )
 
     assert told == usual
     assert told["leader who annotates"] == told["annotator"]
@@ -174,7 +136,7 @@ async def _leads_no_more(world: World) -> None:
     await world.db.commit()
 
 
-def _with_one_more_key(told: Told, tests: set[str]) -> Told:
+def _with_one_more_key(told: Answers, tests: set[str]) -> Answers:
     """Return the answers as they would be if only a test item's question had another key."""
     return {
         name: text.replace('"fields":', '"note":null,"fields":')

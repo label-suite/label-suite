@@ -6,7 +6,7 @@ import leaves nothing behind. Everything here blocks, so a service runs it in a 
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
 from types import TracebackType
@@ -21,6 +21,7 @@ from app.modules.dataset.classification import (
     RecordSplitter,
     check_columns,
 )
+from app.modules.dataset.column_facts import ColumnFacts, ColumnFactsScan
 from app.modules.dataset.digests import ContentDigester, columns_digest
 from app.modules.dataset.errors import DatasetImportRefusedError
 from app.modules.dataset.import_plan import FilePlan, ImportPlan, KeptFiles, UploadedFile
@@ -66,6 +67,7 @@ class PreparedFile:
         content_digests: What ``content_digests`` stores.
         missing_answer_count: Test records without an answer.
         missing_answer_rows: The rows of the first of them.
+        column_facts: What all of its records have in each public column.
         spool: The split records in row order.
     """
 
@@ -75,6 +77,7 @@ class PreparedFile:
     content_digests: dict[str, str] = field(repr=False)
     missing_answer_count: int = field(repr=False)
     missing_answer_rows: tuple[int, ...] = field(repr=False)
+    column_facts: Mapping[str, ColumnFacts] = field(repr=False)
     spool: RowSpool = field(repr=False)
 
 
@@ -157,6 +160,7 @@ class _FileReading:
         self._whole = whole
         self._key = key
         self._digester = ContentDigester(key)
+        self._facts = ColumnFactsScan(plan.classification.public)
         self._codes: Counter[str] = Counter()
         self._missing_rows: list[int] = []
         self._missing = 0
@@ -195,7 +199,7 @@ class _FileReading:
         if isinstance(parts, DatasetProblem):
             self._add(parts)
         else:
-            self._keep(parts)
+            self._keep(record, parts)
 
     def _look_inside(self, record: SourceRecord) -> None:
         """Note which of the needed fields the objects in the record's list have."""
@@ -221,13 +225,14 @@ class _FileReading:
         if self._codes[problem.code] <= MAX_PROBLEMS_PER_CODE:
             self.problems.append(problem)
 
-    def _keep(self, parts: ItemParts) -> None:
+    def _keep(self, record: SourceRecord, parts: ItemParts) -> None:
         if self.problems:
             return  # the import is refused already; only its problems are still of use
         if parts.missing_answer:
             self._missing += 1
             if self._missing <= MAX_MISSING_ANSWER_ROWS:
                 self._missing_rows.append(parts.row_no)
+        self._facts.add(record.names, record.values)
         self._digester.add(parts)
         self.spool.add(parts)
 
@@ -261,6 +266,7 @@ class _FileReading:
             },
             missing_answer_count=self._missing,
             missing_answer_rows=tuple(self._missing_rows),
+            column_facts=self._facts.result(),
             spool=self.spool,
         )
 
