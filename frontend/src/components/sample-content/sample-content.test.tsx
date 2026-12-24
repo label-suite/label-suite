@@ -69,12 +69,21 @@ describe("SampleContent", () => {
       <SampleContent content={{ kind: "text", text: "a" }} testId="content" />,
     );
     const framed = screen.getByTestId("content");
-    expect(framed).toHaveClass("border", "bg-card", "px-4", "py-3.5", "min-h-10");
+    expect(framed).toHaveClass(
+      "border",
+      "rounded-(--radius-md)",
+      "bg-card",
+      "px-4",
+      "py-3.5",
+      "min-h-10",
+    );
 
     rerender(
       <SampleContent framed={false} content={{ kind: "text", text: "a" }} testId="content" />,
     );
-    expect(plainClasses(screen.getByTestId("content"), /^(border|bg-|p[xy]?-|min-h-)/)).toEqual([]);
+    expect(
+      plainClasses(screen.getByTestId("content"), /^(border|rounded|bg-|p[xy]?-|min-h-)/),
+    ).toEqual([]);
   });
 
   it("draws an empty value without a note as an empty block, and a left out one with its note", () => {

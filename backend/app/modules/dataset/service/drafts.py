@@ -234,8 +234,11 @@ class DatasetDraftService:
             "public": public,
             "moved": {**batch.content_digests.get("moved", {}), column: moved},
         }
+        facts = batch.public_column_facts
+        if facts is not None:
+            facts = {name: each for name, each in facts.items() if name != column}
         await DatasetDraftRepository(db).set_classification(
-            batch.batch_id, write_manifest(manifest), digests
+            batch.batch_id, write_manifest(manifest), digests, facts
         )
 
     async def _move(self, db: AsyncSession, batch: SealingBatchRow, column: str) -> tuple[str, str]:

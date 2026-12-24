@@ -33,10 +33,10 @@ LEFTOVER = f"_alembic_tmp_{TABLE}"
 
 @pytest.fixture
 async def lite_engine(tmp_path: Path) -> AsyncIterator[AsyncEngine]:
-    """Yield a SQLite file at head that holds two paired events."""
+    """Yield a SQLite file at the history revision that holds two paired events."""
     engine = create_engine(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "own.db"))
     try:
-        await run_alembic(engine, "upgrade", "head")
+        await run_alembic(engine, "upgrade", HISTORY_REVISION)
         chain = await write_chain(engine, "history-resume@example.test", dataset=True)
         second = history_row(
             chain.scope,

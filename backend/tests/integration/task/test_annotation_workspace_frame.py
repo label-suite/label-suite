@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.modules.account.models import User
+from app.modules.task.models import TaskRunCycle
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import (
@@ -37,6 +38,7 @@ from tests.support.annotation_workspace import (
     hand_over,
     save_guideline,
 )
+from tests.support.frozen_settings import default_fragments
 from tests.support.trial_rounds import add_official_run, add_trial_round, close_current_cycle
 
 pytestmark = pytest.mark.integration
@@ -64,12 +66,27 @@ async def test_the_frame_has_the_listed_fields_and_counts_only_ones_own(
     assert data == {
         "taskName": "Publication task",
         "outputTypes": data["outputTypes"],
+        "itemNames": [],
         "itemCount": 10,
         "submittedCount": 4,
         "guidelineText": "先讀完。\n再判斷。",
         "currentItem": {"datasetItemId": str(third), "position": 3},
     }
-    assert [set(each) for each in data["outputTypes"]] == [{"key", "name", "group"}]
+    assert [set(each) for each in data["outputTypes"]] == [
+        {
+            "key",
+            "name",
+            "group",
+            "preview",
+            "showsPreviewTitle",
+            "rendersInput",
+            "rendersEvidence",
+            "entitySource",
+            "allowsBypass",
+            "fields",
+            "settings",
+        }
+    ]
     assert response.headers["Cache-Control"] == "private, no-store"
     assert "Accept-Language" in response.headers["Vary"]
     assert "ETag" not in response.headers
@@ -91,6 +108,80 @@ async def test_output_types_are_named_in_the_language_and_may_be_none(
 
     await set_config(account_db, mine.task.id, outputs=[])
     assert (await mine.frame())["outputTypes"] == []
+
+
+async def test_each_output_type_has_its_declared_settings_and_no_other(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 每一種輸出類型只給登錄的設定."""
+    keys = ("single_label", "single_dimension", "sequence_tagging")
+    mine = await add_workspace(client, account_db, outputs=keys)
+    configs = default_fragments(*keys)
+    configs["single_label"]["CANARY-key"] = "CANARY-value"
+    configs["single_label"]["allow_bypass"] = False
+    configs["sequence_tagging"]["allow_bypass"] = False
+    labels = configs["single_label"]["label_options"]
+    await set_config(account_db, mine.task.id, output_configs=configs)
+    await add_trial_round(account_db, mine.task.id, holders=[mine.member])
+
+    frame = await mine.frame()
+
+    label, dimension, tagging = frame["outputTypes"]
+    assert [each["key"] for each in frame["outputTypes"]] == list(keys)
+    assert label["fields"] == [
+        {"key": "label_options", "kind": "label_list", "dimensionKeys": None}
+    ]
+    assert label["settings"] == {"label_options": labels}
+    assert (label["preview"], label["entitySource"]) == ("single_choice", None)
+    assert dimension["fields"][0]["dimensionKeys"] == {
+        "name": "dimension_name",
+        "min": "min",
+        "max": "max",
+        "step": "step",
+    }
+    assert set(dimension["settings"]) == {"dimension_name", "min", "max", "step"}
+    assert (tagging["showsPreviewTitle"], tagging["rendersInput"]) == (False, True)
+    assert [each["allowsBypass"] for each in frame["outputTypes"]] == [False, True, True]
+    assert frame["itemNames"] == []
+
+
+async def test_a_pair_has_two_names_and_an_empty_one_stays_empty(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    mine = await add_workspace(client, account_db)
+    await set_config(account_db, mine.task.id, input_type="item_pair", item_names=["前提", ""])
+    await add_trial_round(account_db, mine.task.id, holders=[mine.member])
+
+    assert (await mine.frame())["itemNames"] == ["前提", ""]
+
+
+async def test_incomplete_settings_leave_no_output_type_and_tell_only_the_log(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    app: FastAPI,
+    capture_logs: Callable[[Settings], io.StringIO],
+) -> None:
+    """[04-02-S05] Scenario: 設定不完整時的外框."""
+    keys = ("single_label", "free_text")
+    mine = await add_workspace(client, account_db, outputs=keys)
+    configs = default_fragments(*keys)
+    configs["single_label"]["label_options"] = [{"name": "CANARY-label"}]
+    del configs["free_text"]["input_instruction"]
+    await set_config(account_db, mine.task.id, output_configs=configs)
+    run = await add_trial_round(account_db, mine.task.id, holders=[mine.member])
+    log = capture_logs(app.state.settings)
+
+    response = await mine.ask(FRAME)
+
+    data = ok_data(response)
+    assert data["outputTypes"] == []
+    assert (data["itemCount"], data["currentItem"]["position"]) == (1, 1)
+    assert not any(word in response.text for word in ("free_text", "missing", "instruction"))
+    [told] = [line for line in log.getvalue().splitlines() if "settings incomplete" in line]
+    cycle = await account_db.get_one(TaskRunCycle, run.cycle_id)
+    assert str(cycle.config_version_id) in told
+    assert "outputType=free_text reason=missing_setting" in told
+    assert "CANARY" not in log.getvalue()
 
 
 async def test_what_is_marked_is_not_in_the_frame(
@@ -123,6 +214,8 @@ async def test_what_is_marked_is_not_in_the_frame(
         dataset_record_count=RECORDS,
         list_title="CANARY-TITLE",
         something_new={"CANARY-SETTING": "CANARY-SETTING"},
+        prefill_fields={"entity_recognition": "CANARY-DECLARED"},
+        categories=["CANARY-CATEGORY"],
     )
     await set_task(db, mine.task.id, target_agreement_overrides={"single_label": 0.7341})
     run = await add_trial_round(
@@ -191,6 +284,7 @@ async def test_without_any_item_everything_is_empty(
     nothing = {
         "taskName": "Publication task",
         "outputTypes": (await mine.frame())["outputTypes"],
+        "itemNames": [],
         "itemCount": 0,
         "submittedCount": 0,
         "guidelineText": "",

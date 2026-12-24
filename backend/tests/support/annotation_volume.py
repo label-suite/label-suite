@@ -30,8 +30,6 @@ from app.core.config import DatabaseSettings
 from app.core.db import create_engine
 from app.modules.account.models import User
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
-from app.modules.dataset.reading_rules import MAX_NESTING, MAX_RECORD_BYTES
-from app.modules.task.item_fields import INDENTED_JSON_MAX_BYTES
 from app.modules.task.models import (
     AnnotationRecord,
     Task,
@@ -41,18 +39,24 @@ from app.modules.task.models import (
 )
 from tests.factories.accounts import add_user
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership, add_task
+from tests.support.frozen_settings import default_fragments
+from tests.support.large_contents import (
+    LINKS,
+    RELATIONS,
+    facts_of,
+    large_contents,
+    triples_content,
+)
 from tests.support.public_items import store_public_text
 from tests.support.trial_rounds import add_official_run, add_trial_round
+from tests.support.volume_cases import CASES, Case
 
 __all__ = [
-    "CASES",
-    "Case",
     "LargeTask",
     "add_large_records",
     "add_large_run",
     "add_large_task",
     "is_own",
-    "large_contents",
 ]
 
 WHEN = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
@@ -128,9 +132,14 @@ async def _write(db: AsyncSession, model: Any, rows: Iterator[dict[str, Any]]) -
 
 
 async def _dataset(
-    db: AsyncSession, user_id: uuid.UUID, items: Sequence[uuid.UUID], contents: Iterable[str]
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    items: Sequence[uuid.UUID],
+    contents: Iterable[str],
+    columns: Sequence[str],
 ) -> uuid.UUID:
-    """Write one sealed version of one file with these items."""
+    """Write one sealed version of one file with these items and public columns."""
+    more: dict[str, Any] = {name: [] for name in columns if name == LINKS}
     dataset_id, version_id, batch_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     await db.execute(
         insert(Dataset).values(id=dataset_id, created_by_user_id=user_id, created_at=WHEN)
@@ -160,7 +169,7 @@ async def _dataset(
             item_count=len(items),
             classification_manifest={
                 "manifest_version": 1,
-                "public": ["id", "text"],
+                "public": list(columns),
                 "answer": [],
                 "split": None,
                 "other": [],
@@ -173,6 +182,7 @@ async def _dataset(
             reviewed_at=WHEN,
             missing_answer_count=0,
             missing_answer_rows=[],
+            public_column_facts=facts_of(columns),
             created_at=WHEN,
         )
     )
@@ -184,7 +194,7 @@ async def _dataset(
                 "id": item,
                 "dataset_import_batch_id": batch_id,
                 "source_row_no": row,
-                "public_payload": {"id": f"ITEM-{row}", "text": "made-up text " * 20},
+                "public_payload": {"id": f"ITEM-{row}", "text": "made-up text " * 20, **more},
                 "created_at": WHEN,
             }
             for row, item in enumerate(items, start=1)
@@ -200,34 +210,14 @@ async def _dataset(
     return version_id
 
 
-def large_contents() -> Iterator[str]:
-    """Yield the public halves of the case ``content``, each one a record the import still takes.
-
-    A text and a list of 100 levels of 1 MiB; a list whose indented text is exactly as long as
-    an item's may be; fifty texts and fifty lists of numbers of 1 MiB.
-    """
-
-    def text() -> str:
-        room = MAX_RECORD_BYTES - len('{"text":""}')
-        return '{"text":"' + "字" * (room // 3) + '"}'
-
-    def numbers(levels: int) -> str:
-        room = MAX_RECORD_BYTES - len('{"text":}') - 2 * levels
-        inside = ",".join(["1"] * ((room + 1) // 2))
-        return '{"text":' + "[" * levels + inside + "]" * levels + "}"
-
-    yield text()
-    yield numbers(MAX_NESTING - 1)
-    # Every element takes five bytes: a line break, two spaces, the digit and a comma.
-    yield '{"text":[' + ",".join(["1"] * ((INDENTED_JSON_MAX_BYTES - 2) // 5)) + "]}"
-    for _ in range(50):
-        yield text()
-    for _ in range(50):
-        yield numbers(1)
-
-
 async def add_large_task(
-    db: AsyncSession, user_id: uuid.UUID, *, items: int, contents: Iterable[str] = ()
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    items: int,
+    contents: Iterable[str] = (),
+    prefilled: bool = False,
+    shown: bool = False,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
 
@@ -236,17 +226,28 @@ async def add_large_task(
         user_id: The annotator.
         items: How many items it has.
         contents: The public halves of the first ones, as JSON; a short text for the others.
+        prefilled: Whether every item has a list of triples its answers start with.
+        shown: Whether those are a reference in the question and a declared source.
     """
+    roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
+    outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
     task = await add_task(
         db,
         created_by=user_id,
         name="Large task",
         status="dry_run_in_progress",
-        config={**DEFAULT_CONFIG, "field_role_map": {"text": "input"}},
+        config={
+            **DEFAULT_CONFIG,
+            "outputs": outputs,
+            "output_configs": default_fragments(*outputs),
+            "field_role_map": roles,
+            **({"prefill_fields": {RELATIONS: LINKS}} if shown else {}),
+        },
     )
     member = await add_membership(db, task_id=task.id, user_id=user_id)
     ids = [uuid.uuid4() for _ in range(items)]
-    version_id = await _dataset(db, user_id, ids, contents)
+    columns = ["id", "text", *([LINKS] if prefilled else [])]
+    version_id = await _dataset(db, user_id, ids, contents, columns)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
     return LargeTask(task.id, member.id, ids)
@@ -376,38 +377,6 @@ async def add_large_records(db: AsyncSession, run_id: uuid.UUID) -> None:
     await db.commit()
 
 
-@dataclass(frozen=True)
-class Case:
-    """One amount of data to measure (system-design §資料量).
-
-    Attributes:
-        tasks: How many tasks there are.
-        items: How many items each has.
-        per_item: How many annotators share each item; the measured one is always among them.
-        official: Whether the stage is the official run.
-        mine: How many of the items the measured annotator holds; ``None`` for all of them.
-        large: Whether the items have the largest contents, see ``large_contents``.
-    """
-
-    tasks: int
-    items: int
-    per_item: int
-    official: bool = False
-    mine: int | None = None
-    large: bool = False
-
-
-CASES = {
-    "official": Case(tasks=1, items=200_000, per_item=1, official=True),
-    "trial": Case(tasks=1, items=200_000, per_item=3),
-    "tasks": Case(tasks=100, items=2_000, per_item=3),
-    "own-official": Case(tasks=1, items=200_000, per_item=1, official=True, mine=2_000),
-    "own-trial": Case(tasks=1, items=200_000, per_item=3, mine=2_000),
-    "content": Case(tasks=1, items=103, per_item=1, large=True),
-}
-"""The names are the ones ``scripts/measure-annotation-reads.mjs`` asks for."""
-
-
 async def _load(case: Case | None, email: str) -> list[str]:
     """Write a case for the account with ``email``, or the records of what is there already."""
     engine = create_engine(DatabaseSettings())
@@ -425,8 +394,17 @@ async def _load(case: Case | None, email: str) -> list[str]:
             ]
             made: list[str] = []
             for _ in range(case.tasks):
-                contents = large_contents() if case.large else ()
-                task = await add_large_task(db, user_id, items=case.items, contents=contents)
+                contents: Iterable[str] = large_contents() if case.large else ()
+                if case.prefilled:
+                    contents = (triples_content(),)
+                task = await add_large_task(
+                    db,
+                    user_id,
+                    items=case.items,
+                    contents=contents,
+                    prefilled=case.prefilled,
+                    shown=case.shown,
+                )
                 await add_large_run(
                     db,
                     task,
@@ -440,7 +418,7 @@ async def _load(case: Case | None, email: str) -> list[str]:
                 if case.mine is not None:
                     own = [item for place, item in enumerate(task.items) if is_own(place)]
                     made.append(str(own[-1]))
-                if case.large:
+                if case.large or case.prefilled:
                     made += [str(item) for item in task.items[:3]]
             return made
     finally:
