@@ -17,6 +17,7 @@ import { rememberSession } from "@/api/session-watch";
 import {
   getGetAnnotationTaskQueryKey,
   getGetCurrentProfileQueryKey,
+  getGetCurrentSessionQueryKey,
   getGetDashboardEntryAccessQueryKey,
   getGetRoleMatrixQueryKey,
   getGetTaskCreationOptionsQueryKey,
@@ -359,6 +360,7 @@ describe("a failure of an earlier sign-in that arrives late", () => {
     await waitFor(() => {
       expect(late).toBe(1);
     });
+    const write = client.getMutationCache().getAll().at(-1);
     endSignIn([taskUrl()]);
     await readAgain(getGetTaskQueryKey(TASK_ID));
     await expectSignInPage(INVALID);
@@ -373,9 +375,11 @@ describe("a failure of an earlier sign-in that arrives late", () => {
       }),
     );
     release();
-    await settle();
 
-    // The late refusal did arrive.
+    // The late refusal did arrive, and has been handed over: whoever is to be asked is asked before that.
+    await waitFor(() => {
+      expect(write?.state.status).toBe("error");
+    });
     expect(renewals).toBe(1);
     expect(asked).toBe(0);
     expect(currentPath()).not.toBe(LOGIN);
@@ -383,8 +387,14 @@ describe("a failure of an earlier sign-in that arrives late", () => {
   });
 });
 
-/** Signs in through the form and waits for the landing page. */
+/**
+ * Signs in through the form and waits for the landing page, and for the two
+ * questions who is signed in that belong to it: the sign-in's own, and the one
+ * the shell asks when it arrives on a page. The second goes out only after the
+ * page is drawn.
+ */
 async function signInAgain(user: UserEvent): Promise<void> {
+  const before = asked;
   newSession();
   sessionAnswers(() => signedIn());
   server.use(http.post(SESSIONS_URL, () => sessionCreatedResponse(SPEC_MEMBER)));
@@ -392,6 +402,10 @@ async function signInAgain(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText("密碼", { selector: "input" }), "Password123");
   await user.click(screen.getByRole("button", { name: "登入" }));
   await screen.findByRole("heading", { level: 1, name: "儀表板" });
+  await waitFor(() => {
+    expect(asked).toBe(before + 2);
+    expect(client.isFetching({ queryKey: getGetCurrentSessionQueryKey() })).toBe(0);
+  });
 }
 
 describe("a renewal that keeps conflicting", () => {
