@@ -18,8 +18,8 @@ behind while the database names the revision before. The upgrade drops it first,
 likewise; the table can only hold derived texts. The downgrade takes what is already gone. Its
 raw DML (backend-agent-rules B5, exception 3) matches no row and only makes the SQLite driver
 open the transaction, as ``c6f2a9d41b73`` does, so that the table comes back when a revision
-below refuses to step down. Both directions can be repeated. The revision depends on its parent only through the referenced
-tables, so it can be re-parented.
+below refuses to step down. Both directions can be repeated. The revision depends on its parent
+only through the referenced tables, so it can be re-parented.
 
 Data loss: none. The downgrade drops derived texts, which the command makes again.
 
