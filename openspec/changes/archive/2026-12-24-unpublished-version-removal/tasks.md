@@ -80,14 +80,14 @@
 
 - [x] 6.1 新的 `BT/integration/task/test_replaced_version_leaks.py`（`test_dataset_leak_scan.py` 已到 400 行上限），有刪除成功、刪檔案失敗、每日補刪三段，掃執行紀錄、稽核、背景訊息、暫存目錄、每一張表與上傳目錄，並以標記員、審核員、專案負責人各呼叫契約的每一個操作：「刪除舊版本的紀錄沒有內容」「刪除之後平台上找不到舊版本的內容」「沒有刪除的入口」；`BT/integration/task/test_task_dataset_update_leaks.py` 的稽核筆數改成定版一筆、刪除另一筆。驗證：兩輪通過；先讓失敗的紀錄多印一次檔名，測試要抓到 [@backend-developer]
 - [x] 6.2 以真的程式量刪除：`scripts/measure-dataset-import.mjs` 加一種 `removal`（2 顆 CPU、1 GB 的背景工作，200,000 筆、接近 400 MB、已有 100,000 筆回合項目，被刪的版本另有 200,000 則搜尋文字），`scripts/tests/measure-dataset-import.test.mjs` 先加超過上限要失敗的判斷。驗證：`node --test scripts/tests/measure-dataset-import.test.mjs` 通過；兩種編排各跑一次結束碼 0，Lite 層不超過 50 秒、正式層不超過 60 秒，期間的讀取都是 `200`，數字留給 `acceptance.md` [@backend-developer]
-- [ ] 6.3 `critical-coverage.json` 的「答案隔離」加四個檔案（D9）。`scenario-ledger.json` 拿掉 S40、S41、S42、S72 到 S76、S78 九列。驗證：以兩輪的覆蓋率跑 `scripts/check-critical-coverage.mjs`，這一項分支達 90%；`pnpm check:scenarios --page 05-03` 這九個編號都有測試，沒有 `EXEMPT_WITH_TESTS`、`UNMATCHED` 或 `MALFORMED` [@backend-developer]
+- [ ] 6.3 `critical-coverage.json` 的「答案隔離」加四個檔案（D9）。`scenario-ledger.json` 拿掉 S40、S41、S42、S72 到 S76、S78 九列。驗證：以兩輪的覆蓋率跑 `scripts/check-critical-coverage.mjs`，這一項分支達 90%；`pnpm check:scenarios --page 05-03` 這九個編號都有測試，沒有 `EXEMPT_WITH_TESTS`、`UNMATCHED` 或 `MALFORMED`（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
 - [x] 6.4 `CHANGELOG.md`（英文）：換檔會刪掉沒有用過的舊版本；升級前先備份資料庫與上傳檔案；升級後第一次每日清理會刪掉以前留下來的，不能復原；刪掉第一個版本之後不能降版；備份與資料庫檔案騰出來的空間（sd §資料庫檔案裡騰出來的空間）。同時改掉既有那一句「deletes no earlier version, so the disk only fills up」。驗證：五件事都在，`git grep -n "deletes no earlier version" -- CHANGELOG.md` 沒有輸出，prettier 通過 [@backend-developer]
 - [x] 6.5 群組檢查：「後端檢查」通過，`pnpm test:scripts` 通過，「契約核對」零差異 [@backend-developer]
 
 ## 7. 整體檢查
 
-- [ ] 7.1 併入最新的 `origin/main`（實際併入 `origin/feat/export-files`，內含 `main`、#1327 與 #769；完整的兩輪交給 CI），再依序執行並回報摘要：`uv run alembic heads` 只有一個；後端兩輪全部；「後端檢查」；「契約核對」；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm exec openspec validate unpublished-version-removal --strict`；再比對一次 `backend-code-boundaries` 的條數與 `backend/pyproject.toml` 相同；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`frontend/` [@backend-developer]
-- [ ] 7.2 `pnpm --filter e2e exec playwright test task-management`：背景工作在行程內執行時，既有的換檔旅程仍通過。驗證：貼出通過的數目，沒有失敗 [@backend-developer]
+- [ ] 7.1 併入最新的 `origin/main`（實際併入 `origin/feat/export-files`，內含 `main`、#1327 與 #769；完整的兩輪交給 CI），再依序執行並回報摘要：`uv run alembic heads` 只有一個；後端兩輪全部；「後端檢查」；「契約核對」；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm exec openspec validate unpublished-version-removal --strict`；再比對一次 `backend-code-boundaries` 的條數與 `backend/pyproject.toml` 相同；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`frontend/`（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
+- [ ] 7.2 `pnpm --filter e2e exec playwright test task-management`：背景工作在行程內執行時，既有的換檔旅程仍通過。驗證：貼出通過的數目，沒有失敗（留著：由主 session 在合併前以 pull request 的 CI 確認） [@backend-developer]
 
 ## 編號對照
 
