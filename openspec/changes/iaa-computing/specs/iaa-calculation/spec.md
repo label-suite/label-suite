@@ -44,6 +44,27 @@
 - **WHEN** 不設 `IAA_STAND_IN_ENABLED`，分別計算兩個回合：一個的設定有登記了指標卻沒有指名算法的輸出類型，一個有平台名單上沒有的輸出類型
 - **THEN** 兩個回合都是算失敗，工作的失敗代碼為 `calculator_unavailable`，沒有結果，也沒有排入任何重試
 
+### Requirement: 真佇列與行程內執行的結果相同
+
+背景工作經佇列執行，或在後端行程內執行（`CELERY_TASK_ALWAYS_EAGER=true`）時，計算的最後狀態與結果 SHALL 相同；SQLite 與 PostgreSQL 上的行為 SHALL 相同。行程內執行時，送出回報之前計算 SHALL 已結束。
+
+來源：ADR-003 D7、D8；testing-agent-rules T4；clarification §交給後續產出；issue #1419 規劃審閱。
+
+#### Scenario: 經真的佇列算完
+
+- **WHEN** 在真的 Redis 上送出計算，由真的 worker 從 `scoring` 佇列取走執行
+- **THEN** 工作是完成、回合是算完、結果存在
+
+#### Scenario: 真正的算法經真的佇列算完
+
+- **WHEN** 替身關著，回合有單一標籤與自由文字，三位標記員已提交作答，單一標籤的主指標已知是 `0.5625`；在真的 Redis 上送出計算，由真的 worker 從 `scoring` 佇列取走執行
+- **THEN** 工作是完成、回合是算完，結果只有單一標籤一筆，數值是 `0.5625`、`std` 是 `0.57735026919`，算法識別不是 `stand-in/1`
+
+#### Scenario: 行程內執行時送出後就有結果
+
+- **WHEN** 以 `CELERY_TASK_ALWAYS_EAGER=true` 與打開的替身，在 SQLite 上排入、確認並送出
+- **THEN** 送出回報「已排入」時回合已是算完，沒有連線佇列服務
+
 ## ADDED Requirements
 
 ### Requirement: 替身算過的回合換成真正的結果
