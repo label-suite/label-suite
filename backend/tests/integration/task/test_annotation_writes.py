@@ -32,7 +32,6 @@ from tests.support.annotation_writes import (
     served_at,
     stored,
 )
-from tests.support.leak_scan import sent_statements
 from tests.support.task_list import user_id_of
 
 pytestmark = pytest.mark.integration
@@ -389,48 +388,6 @@ async def test_an_answer_needs_only_the_one_row_of_its_author(
     assert await account_db.scalar(
         select(TaskMembership.id).where(TaskMembership.id == desk.mine.member)
     )
-
-
-async def test_no_write_locks_the_task(
-    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
-) -> None:
-    """Annotators of one task would wait for each other."""
-    desk = await add_desk(client, account_db)
-
-    with sent_statements(app.state.engine.sync_engine) as sent:
-        await desk.wrote("draft", label())
-        await desk.wrote("submission", label())
-
-    statements = [" ".join(statement.split()) for statement in sent]
-    locking = [each for each in statements if "FOR UPDATE" in each or "FOR NO KEY" in each]
-    assert not [each for each in statements if each.startswith("UPDATE task ")]
-    assert not [each for each in locking if "FROM task " in each or "FROM task_run" in each]
-    if account_db.get_bind().dialect.name != "sqlite":
-        assert locking
-
-
-async def test_the_next_item_is_looked_for_after_the_commit(
-    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
-) -> None:
-    """It can take a second in a long list, and nobody else may have to wait for it (D6)."""
-    desk = await add_desk(client, account_db, texts=["one", "two"])
-    engine, commits = app.state.engine.sync_engine, []
-
-    with sent_statements(engine) as sent:
-
-        def commit(_conn: object) -> None:
-            commits.append(len(sent))
-
-        event.listen(engine, "commit", commit)
-        try:
-            await desk.wrote("submission", label())
-        finally:
-            event.remove(engine, "commit", commit)
-
-    [written] = [n for n, each in enumerate(sent) if "INSERT INTO annotation_history_event" in each]
-    searches = [n for n, each in enumerate(sent) if "ORDER BY task_run_item.list_position" in each]
-    assert searches
-    assert any(written < commit_at <= min(searches) for commit_at in commits)
 
 
 async def test_the_last_first_submission_is_told(

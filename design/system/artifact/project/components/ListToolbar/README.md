@@ -1,5 +1,7 @@
 清單頁表格上方的搜尋與篩選列：`.toolbar` 裡放 `.filter-select` 下拉、`.clear-btn` 清除篩選，以及帶內嵌圖示的 `.search-wrap` 搜尋框。
 
+> 這裡的樣本是原生下拉那一種。任務列表與使用者管理已改用篩選按鈕（原型的 `list-controls.css`，#1368），新的清單用篩選按鈕；樣本在原型的 `components-showcase.html` List Filter。
+
 ## 何時使用
 
 - 任務清單、標記清單、資料集分析清單這類「表格＋分頁」的頁面頂端，用來縮小清單範圍。

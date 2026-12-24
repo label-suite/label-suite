@@ -24,7 +24,7 @@
 ## 共用契約
 
 - envelope、cookie 身分、`Cache-Control: private, no-store` 沿用現況。寫入帶 CSRF 標頭。沒有 `Idempotency-Key`：重送以內容判斷。
-- 語言照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。畫面只看 `code`，用自己語言檔的字。
+- 語言照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。畫面只看 `code`，用自己語言檔的字。
 - 使用者寫的字原樣存、原樣回，畫面一律當純文字。
 - 位置的單位是 **Unicode 碼位**，`end` 不含在內。
 

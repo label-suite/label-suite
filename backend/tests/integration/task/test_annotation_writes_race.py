@@ -2,7 +2,8 @@
 annotation-submission; design D2, D3).
 
 On PostgreSQL every pair is two real connections, each order made by stopping the first one inside
-its transaction. What takes an item away is in ``test_annotation_writes_race_items.py``.
+its transaction. What takes an item away is in ``test_annotation_writes_race_items.py``. The locks
+themselves, and what is asked before and after them, are read from the statements of one write.
 """
 
 import asyncio
@@ -13,14 +14,16 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import insert, select
+from sqlalchemy import event, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
 from app.modules.task.models import TaskMembership, TaskReviewerRosterMember
 from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ok_data
-from tests.support.annotation_writes import ACTIONS, Action, Desk, add_desk, label
+from tests.support.annotation_writes import ACTIONS, Action, Desk, add_desk, label, served_at
+from tests.support.leak_scan import sent_statements
 from tests.support.overlap import in_order
 from tests.support.task_authz import assert_status
 from tests.support.task_list import user_id_of
@@ -45,6 +48,78 @@ def engine(app: FastAPI, client: httpx.AsyncClient) -> AsyncEngine:
 
 async def _actions(desk: Desk) -> list[str]:
     return [event.action for event in await desk.events()]
+
+
+# --- 鎖了什麼、依什麼順序 ---------------------------------------------------------------
+
+
+async def test_no_write_locks_the_task(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Annotators of one task would wait for each other."""
+    desk = await add_desk(client, account_db)
+
+    with sent_statements(app.state.engine.sync_engine) as sent:
+        await desk.wrote("draft", label())
+        await desk.wrote("submission", label())
+
+    statements = [" ".join(statement.split()) for statement in sent]
+    locking = [each for each in statements if "FOR UPDATE" in each or "FOR NO KEY" in each]
+    assert not [each for each in statements if each.startswith("UPDATE task ")]
+    assert not [each for each in locking if "FROM task " in each or "FROM task_run" in each]
+    if account_db.get_bind().dialect.name != "sqlite":
+        assert locking
+
+
+async def test_a_write_locks_the_other_roles_then_reads_the_clock_then_locks_the_slot(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The order of design D2 and D3, which whoever locks the same rows has to keep as well.
+
+    A role that ended while the write waited for it would else be dated after the answer.
+    """
+    desk = await add_desk(client, account_db)
+    read_at: list[int] = []
+
+    with sent_statements(app.state.engine.sync_engine) as sent:
+
+        def clock() -> datetime:
+            read_at.append(len(sent))
+            return utc_now()
+
+        with served_at(app, clock):
+            await desk.wrote("submission", label())
+
+    [touched] = [n for n, each in enumerate(sent) if each.startswith("UPDATE task_membership ")]
+    after = list(enumerate(sent))[touched + 1 :]
+    [roles] = [n for n, each in after if each.startswith("SELECT task_membership.membership_st")]
+    slot = min(n for n, each in after if each.startswith("SELECT task_annotation_assignment.id"))
+    # A reading at ``n`` came after the first ``n`` statements.
+    assert roles < read_at[-1] <= slot
+
+
+async def test_the_next_item_is_looked_for_after_the_commit(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """It can take a second in a long list, and nobody else may have to wait for it (D6)."""
+    desk = await add_desk(client, account_db, texts=["one", "two"])
+    engine, commits = app.state.engine.sync_engine, []
+
+    with sent_statements(engine) as sent:
+
+        def commit(_conn: object) -> None:
+            commits.append(len(sent))
+
+        event.listen(engine, "commit", commit)
+        try:
+            await desk.wrote("submission", label())
+        finally:
+            event.remove(engine, "commit", commit)
+
+    [written] = [n for n, each in enumerate(sent) if "INSERT INTO annotation_history_event" in each]
+    searches = [n for n, each in enumerate(sent) if "ORDER BY task_run_item.list_position" in each]
+    assert searches
+    assert any(written < commit_at <= min(searches) for commit_at in commits)
 
 
 # --- 同一個人的兩個分頁 -----------------------------------------------------------------
@@ -289,6 +364,41 @@ async def test_a_role_that_ends_before_the_submission_leaves_it_open(
     [record] = await desk.records()
     assert record.submitted_at is not None
     assert await _changed_at(account_db, reviewer) < record.submitted_at
+    assert (await desk.wrote("submission", label("neutral")))["status"] == "submitted"
+
+
+@pytest.mark.parametrize("how", ["disabled", "removed"])
+async def test_a_submission_that_waits_for_a_role_to_end_is_dated_after_it(
+    client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine, how: str
+) -> None:
+    """Scenario: 停用角色與送出同時發生: the submission began first, but the role was locked.
+
+    The role is locked and ended on a connection of its own, because an end that is stopped has
+    read its clock already. SQLite has no lock of a row to wait for, so there it ends first.
+    """
+    desk = await add_desk(client, account_db)
+    reviewer = await _role(desk)
+    row = TaskMembership.id == reviewer
+
+    async with engine.connect() as ending:
+        sending = None
+        if engine.dialect.name != "sqlite":
+            await ending.execute(
+                select(TaskMembership.id).where(row).with_for_update(key_share=True)
+            )
+            sending = asyncio.create_task(desk.send("submission", label()))
+            await until_one_waits(engine)
+        now = utc_now()
+        await ending.execute(
+            update(TaskMembership).where(row).values(membership_status=how, updated_at=now)
+        )
+        await ending.commit()
+    sent = await asyncio.wait_for(sending or desk.send("submission", label()), WAIT_SECONDS)
+
+    assert sent.status_code == 200, sent.text
+    [record] = await desk.records()
+    assert record.submitted_at is not None
+    assert record.submitted_at > now
     assert (await desk.wrote("submission", label("neutral")))["status"] == "submitted"
 
 
