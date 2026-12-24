@@ -154,6 +154,9 @@ test("[03-03-S466] 審核員看不到前往連結", async ({ page, browser }) =>
   const reviewer = member("只有審核員角色");
   const draft = await draftWith(page, [reviewer]);
   await unselect(page, draft);
+  // The same task has the list and the link for its leader.
+  await openDetail(page, draft.task.id, draft.task.name);
+  await expect(linkIn(reviewersRow(page))).toHaveText("前往審核設定");
   const { page: own } = await signedInDevice(browser, reviewer, { viewport: DESKTOP });
 
   await openDetail(own, draft.task.id, draft.task.name);
@@ -325,7 +328,10 @@ test("[03-03-S470] 手機上連結換到下一行: after the value on a desktop,
       const narrow = await placesOf(row);
       expect(narrow.link.y).toBeGreaterThanOrEqual(narrow.value.bottom - 1);
       expect(Math.abs(narrow.link.x - narrow.status.x)).toBeLessThanOrEqual(4);
-      expect(Math.abs(narrow.link.height - 35)).toBeLessThanOrEqual(2);
+      // The prototype's line height is 1.8 in Chinese (35.4px) and 1.6 in English (32.8px);
+      // the page has 1.8 in both, so in English the link is only never lower than there.
+      if (language === "en") expect(narrow.link.height).toBeGreaterThanOrEqual(32.5);
+      else expect(Math.abs(narrow.link.height - 35)).toBeLessThanOrEqual(2);
       await expectNoSideScroll(page);
     }).toPass({ timeout: 5_000 });
   }
