@@ -88,7 +88,7 @@
 - [x] 6.5 在各則裡圈選：`AC/source-text.ts`（第幾則、編號、發言者）、`AC/span-sources.tsx`、新增 `AC/dialogue-sources.tsx`、`AC/selection-tray.tsx`；對照反白與文字的純函式 `AC/turn-selection.ts`。先寫失敗的同名測試：`[04-02-S460]`、跨發言、選到名字或編號、尾端落在下一則開頭、只選到「沒有內容」、一則文字都沒有時只有一句而且沒有按鈕、只重畫有改變的發言（500 則，數每一則畫了幾次）、一次只有一句。驗證：vitest `src/components/answer-controls`；「前端檢查」（等 6.4；D2、D9） [@frontend-developer]
 - [x] 6.6 鍵盤與手指：`AC/use-span-cursor.ts`、`AC/finger-selection.ts`、`dialogue-sources.tsx`。先寫失敗的同名測試：同一時間只有一則的 `tabindex` 是 0、上下鍵跳過沒有文字的發言、按住 `Shift` 停在邊界、換則時取消還沒完成的選取、「手指調整到另一則」。驗證：同 6.5；既有的 `span-keyboard.test.tsx`、`span-touch.test.tsx` 斷言不改（等 6.5） [@frontend-developer]
 - [x] 6.7 兩種顯示與數量：`dialogue-sources.tsx` 的兩個按鈕、新增 `AC/mark-notes.tsx`、`AC/marked-span-list.tsx` 沒有位置的列、位置寫成 `#編號`。先寫失敗的同名測試：純文字時不畫而照樣能圈選、有名稱的一組按鈕、只重畫有標記的那幾則、沒有位置時沒有空括號、編號重複時各記第幾則、「兩種數量分開寫」。驗證：同 6.5（等 6.6） [@frontend-developer]
-- [ ] 6.8 四個控制項接上：`AC/sequence-control.tsx`、`entity-control.tsx`、`relation-control.tsx`、`entity-relation-control.tsx`、`relation-builder.tsx`；`readOnly` 時沒有游標、提示與刪除，顯示按鈕照常。先寫失敗的同名測試：「對話串上刪除實體只帶走同一則的三元組」、沒有起訖的實體不能填進 `E1`、只能看時的樣子；新增任務與一般文字的斷言不改。驗證：vitest `src/components/answer-controls src/features/task-management src/features/annotation/annotation-workspace`；「前端檢查」（等 6.7） [@frontend-developer]
+- [x] 6.8 四個控制項接上：`AC/sequence-control.tsx`、`entity-control.tsx`、`relation-control.tsx`、`entity-relation-control.tsx`、`relation-builder.tsx`；`readOnly` 時沒有游標、提示與刪除，顯示按鈕照常。先寫失敗的同名測試：「對話串上刪除實體只帶走同一則的三元組」、沒有起訖的實體不能填進 `E1`、只能看時的樣子；新增任務與一般文字的斷言不改。驗證：vitest `src/components/answer-controls src/features/task-management src/features/annotation/annotation-workspace`；「前端檢查」（等 6.7） [@frontend-developer]
 
 ## 7. 前端乙：讀與寫的規則（可平行：和 5、6）
 

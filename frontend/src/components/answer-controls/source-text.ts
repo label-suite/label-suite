@@ -99,3 +99,9 @@ export function threadTurns(items: readonly SourceItem[]): ThreadTurn[] {
     text: source.kind === "text" ? source.text : "",
   }));
 }
+
+/** The numbers of a dialogue's turns, in order; undefined for any other texts. */
+export function turnNumbersOf(items: readonly SourceItem[]): readonly string[] | undefined {
+  if (items[0]?.turn === undefined) return undefined;
+  return items.map(({ turn }) => turn?.number ?? "");
+}
