@@ -4,14 +4,14 @@ description: '資料集分析模組的入口頁：列出自己有分析權限的
 category: '規格書'
 tags: [規格書, 資料集, 已定案]
 createdAt: '2026-11-05'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 05-01 分析列表
 
-:badge[已定案]{variant="success"} :badge[變更 #1268]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1268"} :badge[資料集]{variant="neutral"} :badge[32 條舊編號全數對應]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #1367]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1367"} :badge[資料集]{variant="neutral"} :badge[32 條舊編號全數對應]{variant="success"}
 
 > 來源：舊 repo `specs/dataset/016-dataset-analysis-list/spec.md`（**32 條**），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/dataset/dataset-analysis-list.html`
@@ -22,7 +22,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 **32 條舊編號全數對應**，見[§附錄：舊編號對照](#附錄舊編號對照)；`pnpm check:specs` 會驗證零缺漏。
 
-**這一頁已定案**：沒有待釐清的項目，決議見[§已確認決議](#已確認決議) Q1–Q10。
+**這一頁已定案**：沒有待釐清的項目，決議見[§已確認決議](#已確認決議) Q1–Q11。
 :::
 
 ## 目標
@@ -132,7 +132,7 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | :--- | :--- | :--- |
 | 1 | `任務名稱` | 只有一個，切換語言時不變（[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q34） |
 | 2 | `輸出類型`（英文 `Output Types`） | 依設定的順序**逐一**顯示標籤，見[§輸出類型標籤](#輸出類型標籤) |
-| 3 | `完成率` | 百分比，顯示到小數一位，例如 `89.0%`<mark>；還有沒送出的，最多 `99.9%`（[規格 04-01 §任務資訊卡](../04-annotation/01-annotation-list.mdx#任務資訊卡)第 18 條）</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>，另有進度條；它是**上游算好的摘要**，這一頁不自己算 |
+| 3 | `完成率` | 百分比，顯示到小數一位，例如 `89.0%`；還有沒送出的，最多 `99.9%`（[規格 04-01 §任務資訊卡](../04-annotation/01-annotation-list.mdx#任務資訊卡)第 18 條），另有進度條；它是**上游算好的摘要**，這一頁不自己算 |
 | 4 | `IAA 狀態` | 徽章，五種狀態之一，見[§IAA 狀態徽章](#iaa-狀態徽章) |
 
 3. 完成率與 IAA 狀態都是**上游算好的摘要**：這一頁**讀它們來顯示，但不得自行推導或計算**
@@ -166,7 +166,7 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 4. 第 3 條最後一列是硬規則：那種任務的徽章**必須顯示「不適用」**，**不得顯示通過、未通過、計算中、尚未開始，也不得留空白**
 5. 不計入達標分母的是**兩個集合**，由[規格 05-02 §已確認決議](./02-analysis-detail.mdx#已確認決議) Q12 定案：**自由文字**（永久沒有自動指標）與**序列標註**（算得出數值、但平台還沒訂門檻）。所以只有自由文字、只有序列標註、或兩者兼有的任務，徽章都是「不適用」
 6. 這一頁**只引用**第 5 條的結論，**不自己定義**那兩個集合；兩者的語意不同（見[規格 05-02](./02-analysis-detail.mdx#自由文字永久沒有自動指標)），但對這一頁的徽章而言效果相同
-7. 篩選器的選項是 `全部 IAA 狀態` 加上那五種
+7. 篩選器的選項是那五種<mark>；按鈕照[規格 03-01 §篩選按鈕](../03-task-management/01-task-list.mdx#篩選按鈕)，還沒選時寫「IAA 狀態」（英文 `IAA Status`），沒有「全部」這個選項（[§已確認決議](#已確認決議) Q11）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 
 ### 找到要分析的任務
 
@@ -185,11 +185,11 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 
 3. 輸入之後要在 **300 毫秒內**把關鍵字同步到網址
 4. 搜尋框的提示文字是 `搜尋`，輔助說明（給輔助科技讀的）是 `搜尋任務名稱、輸出類型與 IAA 狀態`
-5. 篩選列上另有 **`清除篩選`**（英文 `Clear Filters`），**只要套了任何一個條件就出現**——不是只在「篩選後沒有結果」那個畫面才有
+5. 篩選列上另有 **`清除篩選`**（英文 `Clear Filters`），**只要套了任何一個條件就出現**<mark>（排序不算條件，清除之後也不變）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>——不是只在「篩選後沒有結果」那個畫面才有
 
 #### 輸出類型篩選
 
-1. 篩選選項是 `全部輸出類型` **加上恰好 8 個**輸出類型，**由任務設定的輸出類型清單提供**
+1. 篩選選項是**恰好 8 個**輸出類型，**由任務設定的輸出類型清單提供**<mark>；按鈕照[規格 03-01 §篩選按鈕](../03-task-management/01-task-list.mdx#篩選按鈕)，還沒選時寫「輸出類型」（英文 `Output Types`），沒有「全部」這個選項（[§已確認決議](#已確認決議) Q11）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 2. 選項的**值與顯示文案分離**：值是原始鍵名，顯示的是中文名
 3. 比對採**「含有」語意**：只要任務的輸出類型**任一個**等於所選的那一個就命中
 4. 第 3 條是這一節的重點——**不得只比第一個，也不得要求整組完全相等**。否則複合任務會在單選式篩選裡整批消失
@@ -201,20 +201,22 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 3. 每頁筆數**預設 20**，可切換 **20、50、100**
 4. 每頁筆數的選項顯示成「〈數字〉 筆/頁」
 5. 頁次從 1 起算，**預設第 1 頁**
+6. <mark>**任務名稱與完成率**可以從表頭排序，規則照[規格 03-01 §表頭排序](../03-task-management/01-task-list.mdx#表頭排序)；預設是任務名稱由小到大（[§已確認決議](#已確認決議) Q11）。完成率照**上游算好的那個摘要**排，這一頁不另外計算；IAA 狀態不能排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 
 #### 查詢條件保留在網址
 
-1. 網址**只允許這五個查詢條件**：關鍵字、輸出類型、IAA 狀態、每頁筆數、頁次（[§已確認決議](#已確認決議) Q10）
+1. 網址**只允許這<mark>六</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>個查詢條件**：關鍵字、輸出類型、IAA 狀態、<mark>排序、</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>每頁筆數、頁次（[§已確認決議](#已確認決議) Q10<mark>、Q11</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>）
 2. **不支援的、或歷史留下的未知查詢條件，必須移除**
-3. 這五個條件要在**重新整理、切換分頁、以及返回這一頁**時還原
+3. 這<mark>六</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>個條件要在**重新整理、切換分頁、以及返回這一頁**時還原
 4. **預設值可以省略**，不必寫進網址
-5. **搜尋、輸出類型或 IAA 狀態改變時，回到第 1 頁**；**每頁筆數改變時也回到第 1 頁**
+5. **搜尋、輸出類型、IAA 狀態<mark>或排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>改變時，回到第 1 頁**；**每頁筆數改變時也回到第 1 頁**
 6. 第 5 條的理由很實際：不重設的話，使用者會停在一個新結果集裡不存在的頁數上，看到的是空白
 7. 無效的值要**回退**並**用正規化後的條件更新網址**：
 
 | 情況 | 怎麼回退 |
 | :--- | :--- |
 | 輸出類型、IAA 狀態不是認得的值 | 回退成**無篩選** |
+| <mark>排序不是任務名稱或完成率，或方向不對</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 回退成**任務名稱由小到大** |
 | 每頁筆數不是合法值 | 回退成**預設值** |
 | 頁次**無效**（不是正整數，例如 0、負數、小數或不是數字），或**超過最後一頁** | 回到**第 1 頁**；整理網址不新增瀏覽紀錄，做法同[規格 06-01 §帳號列表](../06-admin/01-user-management.mdx#帳號列表)第 8、9 條 |
 
@@ -282,11 +284,12 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | 任務代號 | 文字 | 是 | 點列時用它導向詳情 | 不直接顯示 |
 | 任務名稱 | 文字 | 是 | 只有一個，切換語言時不變；搜尋的比對範圍之一 | 第一欄 |
 | 輸出類型 | 清單 | 是 | **依設定的原順序**各自一個唯讀標籤；篩選採「含有」語意 | 第二欄的多個標籤 |
-| 完成率 | 百分比 | 是 | 顯示到小數一位<mark>，還有沒送出的，最多 `99.9%`</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup>；**上游算好的摘要**，列表不得推導或計算；這一欄是**任務層級的整體**完成率，與規格 04-01、02-01 同一份來源但不同聚合 | 第三欄的數字與進度條 |
+| 完成率 | 百分比 | 是 | 顯示到小數一位，還有沒送出的，最多 `99.9%`；**上游算好的摘要**，列表不得推導或計算；這一欄是**任務層級的整體**完成率，與規格 04-01、02-01 同一份來源但不同聚合 | 第三欄的數字與進度條 |
 | IAA 狀態 | 單選：通過、計算中、未通過、尚未開始、不適用 | 是 | 只顯示摘要狀態，**不顯示原始數值**；輸出類型全為 IAA 排除類型時**必須是「不適用」** | 第四欄的徽章 |
 | 關鍵字 | 文字 | 否 | 不分大小寫的「包含」；輸入後 **300 毫秒內**同步網址 | 搜尋框 |
-| 輸出類型篩選 | 單選：全部，或 8 種之一 | 否 | 值是原始鍵名、顯示是中文名；無效值回退成無篩選 | 篩選器 |
-| IAA 狀態篩選 | 單選：全部，或 5 種之一 | 否 | 同上 | 篩選器 |
+| 輸出類型篩選 | 單選：8 種之一<mark>，或沒有選</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 否 | 值是原始鍵名、顯示是中文名；無效值回退成無篩選 | 篩選器 |
+| IAA 狀態篩選 | 單選：5 種之一<mark>，或沒有選</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 否 | 同上 | 篩選器 |
+| <mark>排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 欄位（任務名稱或完成率）與方向 | 否 | 預設任務名稱由小到大；無效值回退成預設 | 表頭的箭頭，手機的排序按鈕 |
 | 每頁筆數 | 整數 | 否 | 預設 20，可選 20／50／100；改變時回到第 1 頁 | 分頁列 |
 | 頁次 | 整數 | 否 | 從 1 起算，預設 1；無效或超過最後一頁時回到第 1 頁 | 分頁列 |
 | 總筆數 | 整數 | 是 | 篩選後的筆數 | 分頁列的「共 N 筆」 |
@@ -314,11 +317,11 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | 選項與文案的來源 | **由任務設定的輸出類型清單提供**；**不得寫死任務名稱或固定組合** |
 | 搜尋 | 比對任務名稱、每個輸出類型的**原始鍵名與目前語言文案**、IAA 狀態 |
 | 搜尋輸入 | **300 毫秒內**同步到網址 |
-| 網址的查詢條件 | **只允許那五個**；不支援或未知的**必須移除** |
-| 搜尋、輸出類型或 IAA 狀態改變 | **回到第 1 頁** |
+| 網址的查詢條件 | **只允許那<mark>六</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>個**；不支援或未知的**必須移除** |
+| 搜尋、輸出類型、IAA 狀態<mark>或排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>改變 | **回到第 1 頁** |
 | 每頁筆數改變 | **回到第 1 頁** |
 | 輸出類型或 IAA 狀態是認不得的值 | 回退成**無篩選**，並用正規化後的條件更新網址 |
-| 每頁筆數不合法 | 回退成**預設值**，並正規化網址 |
+| 每頁筆數<mark>或排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>不合法 | 回退成**預設值**，並正規化網址 |
 | 頁次無效，或超過最後一頁 | 回到**第 1 頁**並整理網址；**不得**停在最後一頁，也不得報錯 |
 | IAA 徽章 | **只顯示摘要狀態**，**不顯示原始數值**；列表**不得自己重算** |
 | 任務的輸出類型全是 IAA 排除類型 | 徽章**必須是「不適用」**；**不得**顯示通過、未通過、計算中、尚未開始，也**不得留空白** |
@@ -346,6 +349,7 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | 搜尋到第 3 頁之後改了關鍵字 | 回到第 1 頁，不會停在空白頁 |
 | 把每頁筆數從 20 改成 100 | 回到第 1 頁 |
 | 網址帶了一個這一頁不認得的查詢條件 | 它被移除，網址被正規化 |
+| <mark>好幾個任務的完成率相同，依完成率排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 那幾個任務順序固定，換頁不會重複也不會漏掉 |
 | 網址帶的頁次是 0、負數、不是數字，或超過最後一頁 | 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯 |
 | 重新整理 | 篩選、搜尋、每頁筆數與頁碼都還在 |
 | 從分析詳情返回這一頁 | 同上 |
@@ -364,7 +368,7 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | 05-01-S08 | 三個標籤的任務 | 某任務有三個輸出類型 | 查看它的輸出類型欄 | 三個標籤都在，各有可見文字 |
 | 05-01-S09 | 篩選採「含有」語意 | 同上那個複合任務 | 用「關係識別」篩選 | 它出現在結果裡 |
 | 05-01-S10 | 複合任務不會被篩掉 | 同上 | 改用「實體辨識」篩選 | 它**還是**出現 |
-| 05-01-S11 | 篩選選項恰好九個 | 開啟列表 | 查看輸出類型篩選器 | 「全部輸出類型」加上恰好 8 個輸出類型 |
+| 05-01-S11 | 輸出類型篩選恰好八個選項 | 開啟列表 | 查看輸出類型篩選器 | <mark>恰好 8 個輸出類型，沒有「全部輸出類型」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 | 05-01-S12 | 原始鍵名與中文名同結果 | 某任務有實體辨識 | 分別搜尋 `entity_recognition` 與「實體辨識」 | 兩次得到同一批任務 |
 | 05-01-S13 | 搜尋比對 IAA 狀態 | 某任務的 IAA 狀態是通過 | 搜尋「通過」 | 找得到它 |
 | 05-01-S14 | 搜尋同步網址 | 使用者在搜尋框輸入文字 | 停手等一下 | 網址帶上那個關鍵字 |
@@ -378,9 +382,9 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | 05-01-S22 | 未知查詢條件被移除 | 網址帶了一個這一頁不認得的參數 | 開啟列表 | 那個參數從網址消失 |
 | 05-01-S23 | 無效篩選值回退 | 網址的輸出類型是一個認不得的字 | 開啟列表 | 以無篩選顯示，網址被正規化 |
 | 05-01-S24 | 頁次無效或超過最後一頁時回到第一頁 | 列表有 35 筆、每頁 20 筆，共 2 頁；網址的頁次分兩種：(1) 0；(2) 9 | 開啟列表 | 兩種都顯示第 1 頁，網址整理成第 1 頁的樣子，頁面不報錯 |
-| 05-01-S25 | 重新整理還原條件 | 使用者套了輸出類型與 IAA 狀態兩個篩選、搜尋了關鍵字、改了每頁筆數，在第 2 頁 | 重新整理 | 五個條件都還在 |
-| 05-01-S26 | 從詳情返回還原條件 | 同上 | 點進某個任務再返回 | 五個條件都還在 |
-| 05-01-S27 | 預設值不寫進網址 | 使用者剛進來、什麼都沒改 | 查看網址 | 沒有每頁筆數與頁次的參數 |
+| 05-01-S25 | 重新整理還原條件 | 使用者套了輸出類型與 IAA 狀態兩個篩選、搜尋了關鍵字、<mark>依完成率排序、</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>改了每頁筆數，在第 2 頁 | 重新整理 | <mark>六</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>個條件都還在 |
+| 05-01-S26 | 從詳情返回還原條件 | 同上 | 點進某個任務再返回 | <mark>六</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>個條件都還在 |
+| 05-01-S27 | 預設值不寫進網址 | 使用者剛進來、什麼都沒改 | 查看網址 | 沒有<mark>排序、</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>每頁筆數與頁次的參數 |
 | 05-01-S28 | 空狀態保留表頭 | 使用者不是任何任務的專案負責人 | 開啟列表 | 表頭還在，下面是「尚無可分析的任務」 |
 | 05-01-S29 | 空結果保留表頭與清除 | 列表有資料，套了一個篩不到的條件 | 查看列表 | 表頭還在，顯示「找不到符合條件的分析任務」與「清除篩選」 |
 | 05-01-S30 | 錯誤保留表頭與重試 | 列表載入失敗 | 查看列表 | 表頭還在，顯示「資料集分析載入失敗」與「重試」 |
@@ -399,11 +403,18 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 | 05-01-S44 | 審核員的任務不出現在列表 | 使用者在任務 A 是專案負責人、在任務 B 是審核員 | 開啟列表 | 只有任務 A，任務 B 不在列表上 |
 | 05-01-S47 | 還沒有人送出時完成率是零 | 某任務已發布試標，還沒有任何標記員送出標記 | 查看那一列的完成率 | 顯示 `0.0%`，不是 `—`，也沒有留空白 |
 | 05-01-S48 | 標題與按鈕的中英文 | 使用者是某個任務的專案負責人，已套用一個篩選；介面分兩種：(1) 中文；(2) 英文 | 查看分析列表 | 頁面標題、第二欄標題與清除按鈕依序是：(1) `資料集分析`、`輸出類型`、`清除篩選`；(2) `Dataset Analysis`、`Output Types`、`Clear Filters` |
-| 05-01-S49 | 完成率顯示到小數一位 | 某任務整體的完成率<mark>分兩種：(1) 89%；(2) 應送出 3,000 筆、已送出 2,999 筆</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> | 查看那一列的完成率 | <mark>(1)</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> 顯示 `89.0%`<mark>；(2) 顯示 `99.9%`，不是 `100.0%`</mark><sup>[#1268](https://github.com/label-suite/label-suite/issues/1268)</sup> |
+| 05-01-S49 | 完成率顯示到小數一位 | 某任務整體的完成率分兩種：(1) 89%；(2) 應送出 3,000 筆、已送出 2,999 筆 | 查看那一列的完成率 | (1) 顯示 `89.0%`；(2) 顯示 `99.9%`，不是 `100.0%` |
+| 05-01-S50 | 分析列表的篩選按鈕 | <mark>專案負責人剛進入分析列表，沒有套用任何條件；介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看篩選列</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>兩顆篩選按鈕中文是「輸出類型」「IAA 狀態」，英文是 `Output Types`、`IAA Status`；都沒有 ×，沒有「全部輸出類型」與「全部 IAA 狀態」，也沒有「清除篩選」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 05-01-S51 | 分析列表點表頭換排序 | <mark>專案負責人在第 2 頁，已套用一個篩選；分兩種：(1) 目前是預設排序；(2) 目前依完成率低到高</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>點「完成率」表頭</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 完成率低到高；(2) 完成率高到低。兩種都回到第 1 頁，篩選不變</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 05-01-S52 | 分析列表的預設順序 | <mark>專案負責人的五個任務叫「陳述分類」「Alpha」「丁類標記」「2026 評估」「林業問答」，網址上沒有排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>開啟列表</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>順序是 2026 評估、Alpha、丁類標記、林業問答、陳述分類</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 05-01-S53 | 分析列表同分時順序固定 | <mark>有 25 個任務的完成率都是 `50.0%`，每頁 20 筆，依完成率排序，停在第 1 頁</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>換到第 2 頁</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>是另外 5 個任務，沒有一個在第 1 頁出現過</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 05-01-S54 | 分析列表網址上的排序無效 | <mark>網址上的排序分兩種：(1) 是「IAA 狀態」，那一欄不能排序；(2) 欄位是完成率，方向不對</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>開啟列表</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>兩種都依任務名稱由小到大，網址被正規化，頁面不報錯</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 05-01-S55 | 分析列表在手機的排序按鈕 | <mark>專案負責人在手機，目前是預設排序；介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>展開排序按鈕</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>按鈕中文是「任務名稱：筆劃少到多」，英文是 `Task Name: fewest strokes first`，只聽文字時是「排序，任務名稱：筆劃少到多」與 `Sort, Task Name: fewest strokes first`。選項由上而下有四個，中文是「任務名稱：筆劃少到多」「任務名稱：筆劃多到少」「完成率：低到高」「完成率：高到低」，英文是 `Task Name: fewest strokes first`、`Task Name: most strokes first`、`Completion: low to high`、`Completion: high to low`；目前那一個有打勾</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 05-01-S56 | 分析列表聽得到排序 | <mark>目前依別的欄位或方向排序，換成下面四種之一：(1) 任務名稱：筆劃少到多；(2) 任務名稱：筆劃多到少；(3) 完成率：低到高；(4) 完成率：高到低。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>中文聽到 (1)「已依任務名稱排序：筆劃少到多」、(2)「已依任務名稱排序：筆劃多到少」、(3)「已依完成率排序：低到高」、(4)「已依完成率排序：高到低」；英文聽到 (1) `Sorted by Task Name: fewest strokes first`、(2) `Sorted by Task Name: most strokes first`、(3) `Sorted by Completion: low to high`、(4) `Sorted by Completion: high to low`</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** Q7 由維護者 2026-12-21 照擬定定案。題號**只增不重排**，所以後續若有新題目從 Q11 起算。
+**目前沒有待釐清的項目。** Q7 由維護者 2026-12-21 照擬定定案。題號**只增不重排**，所以後續若有新題目從 Q12 起算。
 
 ## 已確認決議
 
@@ -499,10 +510,21 @@ import Spec0501AnalysisListFlow from '@notes/components/spec-05-01-analysis-list
 - **來源**：[Issue #1257](https://github.com/label-suite/label-suite/issues/1257)
 - **影響**：[§分頁](#分頁)第 5 條、[§查詢條件保留在網址](#查詢條件保留在網址)、[§資料欄位](#資料欄位)、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、`05-01-S24`、`05-01-S27`
 
+### Q11. 分析列表的篩選與排序怎麼做？（已定案，做法由維護者裁定 2026-12-23，欄位與預設由主 session 依授權裁定 2026-12-24，維護者可覆核，**補充 Q10**）
+
+- **結論**：篩選用共用的按鈕，沒有「全部」選項；任務名稱與完成率可以從表頭排序，預設任務名稱由小到大；網址允許的查詢條件多一個「排序」，共六個
+- **依據**：
+  - 樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）；欄位照 #1367 的建議表，由主 session 2026-12-24 依維護者的授權裁定，維護者可覆核
+  - 這一頁原本沒有寫順序。任務名稱不會因為別人在標記而變動，換頁時最穩定；要找進度落後的，點完成率就好
+  - 完成率本來就看得到，照上游的摘要排，不必讀任何標記內容，也不會透露測試集
+- **來源**：[Issue #1367](https://github.com/label-suite/label-suite/issues/1367)
+- **影響**：[§IAA 狀態徽章](#iaa-狀態徽章)第 7 條、[§輸出類型篩選](#輸出類型篩選)第 1 條、[§分頁](#分頁)第 6 條、[§查詢條件保留在網址](#查詢條件保留在網址)、[§資料欄位](#資料欄位)、[§卡控機制](#卡控機制)、[§邊界情況（Edge Case）](#邊界情況edge-case)、`05-01-S11`、`05-01-S25`～`05-01-S27`、`05-01-S50`～`05-01-S56`
+
 ## 變更紀錄
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
+| [#1367](https://github.com/label-suite/label-suite/issues/1367) | 2026-12-24 | 變更章節：頁首、§規格 › IAA 狀態徽章 第 7 條、搜尋 第 5 條、輸出類型篩選 第 1 條、分頁 新增第 6 條、查詢條件保留在網址 第 1、3、5、7 條、§資料欄位、§卡控機制、§邊界情況、§驗收標準（改寫 `05-01-S11`、`05-01-S25`、`05-01-S26`、`05-01-S27`；`05-01-S11` 的名稱由「篩選選項恰好九個」改成「輸出類型篩選恰好八個選項」；新增 `05-01-S50`～`05-01-S56`）、§待釐清、§已確認決議（**新增 Q11**）；清掉上一輪（#1268）的變更標示。原本篩選的第一個選項是「全部輸出類型」「全部 IAA 狀態」，沒有排序，網址只允許五個條件；改為共用的篩選按鈕，任務名稱與完成率可以排序，網址多一個排序 |
 | [#1268](https://github.com/label-suite/label-suite/issues/1268) | 2026-12-23 | 變更章節：頁首、§規格 › 任務列表的欄位（表格的完成率一列）、§資料欄位（完成率）、§驗收標準（改寫 `05-01-S49`）。原本照四捨五入，差幾筆沒送出也可能寫成 `100.0%`；改成還有沒送出的最多寫 `99.9%`。**本頁無新決議**，依[規格 04-01 §已確認決議](../04-annotation/01-annotation-list.mdx#已確認決議) Q46（主 session 依授權裁定 2026-12-23）。#1267 那一輪的標示清掉、文字保留 |
 | [#1267](https://github.com/label-suite/label-suite/issues/1267) | 2026-12-23 | 變更章節：頁首、§規格 › 任務列表的欄位（表格的任務名稱一列）、§資料欄位（任務名稱與條列）、§驗收標準（改寫 `05-01-S39` 的 Then）。原本寫任務名稱跟著語言切換；改成只有一個名稱，切換語言時不變。**無新決議**，依[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q34（維護者裁定 2026-12-10）。#1257 那一輪的標示清掉、文字保留 |
 | [#1257](https://github.com/label-suite/label-suite/issues/1257) | 2026-12-23 | 變更章節：頁首、§規格 › 模組入口 第 2 條、任務列表的欄位 第 2 條、搜尋 第 5 條、分頁 第 5 條、查詢條件保留在網址 第 1、5、7 條、四種互斥的頁面狀態 第 1 條、§資料欄位、§卡控機制、§邊界情況、§驗收標準（改寫 `05-01-S24`、`05-01-S25`、`05-01-S27`、`05-01-S32`；`05-01-S24` 的名稱由「位移超範圍正規化」改成「頁次無效或超過最後一頁時回到第一頁」；新增 `05-01-S48`、`05-01-S49`）、§待釐清、§已確認決議（新增 **Q9**、**Q10**，主 session 依授權裁定）。原本網址記位移，超出範圍時停在最後一頁；改成記頁次，無效或超過最後一頁都回到第 1 頁。原本一列資料不合規則時，沒有寫是那一列還是整張列表錯；改成整張列表進錯誤狀態。`05-01-S25` 的「四個條件」與[§查詢條件保留在網址](#查詢條件保留在網址)第 1 條的五個不符，改成五個。補上頁面標題、`Output Types`、`Clear Filters` 與完成率一位小數（字面採用 #738 對照原型時定的，主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）。#1251 那一輪的標示清掉、文字保留 |

@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 03-03 任務詳情
 
-:badge[已定案]{variant="success"} :badge[變更 #1366]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1366"} :badge[任務管理]{variant="neutral"} :badge[四階段已寫完]{variant="success"}
+:badge[已定案]{variant="success"} :badge[變更 #1367]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1367"} :badge[任務管理]{variant="neutral"} :badge[四階段已寫完]{variant="success"}
 
 > 來源：舊 repo `specs/task-management/014-task-detail/spec.md`（326 條），釘在 `singyichen/label-suite@faf83356`
 > 參考畫面：`design/prototype/pages/task-management/task-detail.html` 與 `task-detail.panels/` 底下六個面板
@@ -578,13 +578,13 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 29. 還沒接受邀請的人還沒有帳號資料時，姓名欄顯示受邀的 Email；**只有用受邀的那個 Email 登入才算接受邀請**，而且要照第 11 條點了信裡的連結，沒有點連結、只是登入不算；用別的帳號登入不改變邀請狀態（[§已確認決議](#已確認決議) Q76）。受邀的 Email 已經有平台帳號時也一樣：**接受之前**那一列只有受邀的 Email、角色、狀態與時間，不顯示姓名，也不透露那個 Email 有沒有帳號（[§已確認決議](#已確認決議) Q116）
 30. 這個部署沒有設定寄信服務時，「電子郵件邀請」**停用**並用看得見的文字說明原因；「重寄邀請」也停用，那一列寫「這個平台沒有設定寄信服務，無法重寄邀請。」（英文 `This platform has no mail service set up, so invitations cannot be resent.`）；「搜尋平台成員」照常可用（[§已確認決議](#已確認決議) Q77）
 31. 清單上的專案負責人：**最後一位啟用中的專案負責人不能停用也不能移除**，兩顆按鈕看得到但不可用並說明原因（[§已確認決議](#已確認決議) Q75）
-32. <mark>**姓名、審核負荷、加入時間、最後活動**可以從表頭排序，規則、手機的排序按鈕與畫面上的字都照[規格 03-01 §表頭排序](./01-task-list.mdx#表頭排序)（[§已確認決議](#已確認決議) Q126）。這張清單沒有篩選，而且：</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-    - <mark>**專案負責人固定在最前面**，不論依哪一欄、哪個方向排序；預設是加入時間舊到新</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-    - <mark>審核負荷依**待審筆數**排序；顯示 `—` 的列算沒有值</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-    - <mark>還沒接受邀請的人，依姓名排序時用**那一列顯示的 Email**，不用帳號的姓名：從順序也看不出那個 Email 有沒有帳號（Q116）</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-    - <mark>帳號已刪除的成員沒有姓名，依姓名排序時算沒有值</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-    - <mark>排序寫進網址，照[§網址與畫面狀態同步](#網址與畫面狀態同步)（[§已確認決議](#已確認決議) Q127）</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-33. <mark>換排序只改變畫面。清單的**固定順序**是專案負責人在最前面，其他人依加入時間由舊到新；正式標記的輪流分派用的是它（[§試標回合與修訂紀錄](#試標回合與修訂紀錄)第 17 條）</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+32. **姓名、審核負荷、加入時間、最後活動**可以從表頭排序，規則、手機的排序按鈕與畫面上的字都照[規格 03-01 §表頭排序](./01-task-list.mdx#表頭排序)（[§已確認決議](#已確認決議) Q126）。這張清單沒有篩選，而且：
+    - **專案負責人固定在最前面**，不論依哪一欄、哪個方向排序；預設是加入時間舊到新
+    - 審核負荷依**待審筆數**排序；顯示 `—` 的列算沒有值
+    - 還沒接受邀請的人，依姓名排序時用**那一列顯示的 Email**，不用帳號的姓名：從順序也看不出那個 Email 有沒有帳號（Q116）
+    - 帳號已刪除的成員沒有姓名，依姓名排序時算沒有值
+    - 排序寫進網址，照[§網址與畫面狀態同步](#網址與畫面狀態同步)（[§已確認決議](#已確認決議) Q127）
+33. 換排序只改變畫面。清單的**固定順序**是專案負責人在最前面，其他人依加入時間由舊到新；正式標記的輪流分派用的是它（[§試標回合與修訂紀錄](#試標回合與修訂紀錄)第 17 條）
 
 - 第 2 與第 4 條是**隱私限制**，不是效能考量：一份可以隨意翻的全平台名單，等於讓任何一個任務的負責人把整個組織的成員清單抄走
 - 第 8 條那條「只排除同一個角色」很容易看錯：同一個人在同一個任務**可以同時是審核員和標記員**，兩個角色各自是一列，停用或移除只作用在被選到的那一列
@@ -773,7 +773,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 14. 沒通過檢查 → **擋下建立**並逐欄列出缺哪一項；被擋時任務狀態**維持等待 IAA 確認**
 15. 「開始正式標記」建立正式標記清單時，筆數是**資料集總筆數扣掉這一輪全部已發布試標的實際筆數**，而且必須大於 0
 16. 一個任務一生**最多一筆正式標記清單**，不會因為換了一輪就能再發一次
-17. 正式標記清單建立時**同時輪流分派**：每一筆樣本**恰好指派給一位**啟用中的標記員，依成員清單的固定順序輪流發<mark>（[§成員管理](#成員管理)第 33 條，不隨畫面上的排序改變）</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+17. 正式標記清單建立時**同時輪流分派**：每一筆樣本**恰好指派給一位**啟用中的標記員，依成員清單的固定順序輪流發（[§成員管理](#成員管理)第 33 條，不隨畫面上的排序改變）
 18. 筆數除不盡時，**任兩位標記員的分派筆數差距不得超過 1**
 19. 「最少標記者數」只管**試標回合要幾個人重疊標**與**發布前的人數檢查**，不改變正式標記「一筆一個人」這件事；它是 1 時，試標也是一筆一個人，兩個檢查與流程都不變：照樣要先完成至少一個試標回合才能開始正式標記，也照樣要有至少 1 位審核員
 20. 發布之後的成員異動**不會自動重算既有的指派**，改由[§移除與停用的後果](#移除與停用的後果)處理
@@ -843,7 +843,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 7. 再下面是**「審核定稿狀態」**四項：已定稿「N / 總數」、爭議中、待仲裁、最終例外待處置
 8. 第 7 條是**額外的讀數**；[§試標完成條件](#試標完成條件)第 6、7 條那份「逐項列出未滿足條件與剩餘數」的清單在[§概覽](#概覽)的「下一步」卡片，不是這裡
 9. 成員進度表的欄位依序是：成員姓名、角色、已完成數、待完成數、總數量、平均速度、個人進度條、最後提交時間、**品質旗標**、操作
-10. 預設**依已完成數由多到少**排，可以改成依速度或依最後提交排
+10. 預設**依已完成數由多到少**排<mark>；**已完成數、待完成數、平均速度、最後提交時間**可以從表頭排序，規則照[規格 03-01 §表頭排序](./01-task-list.mdx#表頭排序)（[§已確認決議](#已確認決議) Q128）。最後提交時間在畫面上寫「最後送出時間」（英文 `Last submitted`）。平均速度算不出來（「未知」）或還沒有人送出的列排最後；單位不同的速度不放在一起比：標記員的列在前、審核員的列在後，各自照速度排，審核員看的是審核速度</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 11. 品質旗標這一欄顯示的是 :ref[風險等級]{id="term.annotator-risk-level"}，**和[規格 05-02](../05-dataset/02-analysis-detail.mdx#標記員風險評估三個等級與一個資料不足) 的「風險等級」是同一個訊號**：值是 `正常`、`觀察`、`高風險` 三個之一
 12. 那位成員**已完成樣本數不足**時這一欄顯示 `資料不足`，**不得**顯示預設的 `正常`
 13. **判定規則整套都在[規格 05-02](../05-dataset/02-analysis-detail.mdx#標記員風險評估三個等級與一個資料不足)**（三條升級條件、各自的門檻、樣本數下限），這一頁**只顯示結果**、不另定規則（[§已確認決議](#已確認決議) Q30）
@@ -948,14 +948,14 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 這個分頁讓:ref[專案負責人]{id="term.project-leader"}與:ref[審核員]{id="term.reviewer"}逐筆看標記員交了什麼、審核員怎麼判，**全部唯讀**。
 
-1. 最上面是篩選列，五個維度：**標記階段**（:ref[試標]{id="term.dry-run"}／:ref[正式標記]{id="term.official-run"}）、**提交狀態**（全部／已提交／草稿／待處理）、**標記員**（可多選）、**審核員**、**審核狀態**
-2. 審核員的選項是「全部」加上**審核歷程裡出現過的具名審核員與:ref[仲裁者]{id="term.arbiter"}**，重複的去掉
-3. 審核狀態的選項是「全部」加上三個狀態，而且**由那組狀態推導出來，不在選單裡寫死**
+1. 最上面是篩選列，五個維度：**標記階段**（:ref[試標]{id="term.dry-run"}／:ref[正式標記]{id="term.official-run"}）、**提交狀態**（已提交／草稿／待處理）、**標記員**（可多選）、**審核員**、**審核狀態**<mark>。都用[規格 03-01 §篩選按鈕](./01-task-list.mdx#篩選按鈕)那種按鈕，沒有「全部」這個選項（[§已確認決議](#已確認決議) Q128）；還沒選時依序寫「標記階段」「送出狀態」「標記員」「審核員」「審核狀態」（英文 `Annotation stage`、`Submission status`、`Annotator`、`Reviewer`、`Review status`）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+2. 審核員的選項是**審核歷程裡出現過的具名審核員與:ref[仲裁者]{id="term.arbiter"}**，重複的去掉
+3. 審核狀態的選項是三個狀態，而且**由那組狀態推導出來，不在選單裡寫死**
 4. 選了某位審核員 → 只留下「任一標記員條目曾由他審核或仲裁」的樣本
 5. 選了某個審核狀態 → 只留下「任一標記員條目的審核狀態相符」的樣本
 6. 五個維度之間是**而且**的關係，一起套用
 7. 專案負責人與審核員**都能用全部五個維度**
-8. 標記員那個多選的觸發按鈕，外觀要和同一列相鄰的選單**完全一致**（框線、圓角、內距、字級、行高、底色與陰影），但保留自己的箭頭圖示以表示它是多選
+8. <mark>標記員那個多選，按鈕外觀和同一列的其他按鈕**完全一致**；選了之後寫什麼，照[規格 03-01 §篩選按鈕](./01-task-list.mdx#篩選按鈕)的多選</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 9. 中間是「標記結果表」，標題固定就是這五個字
 10. 它是**可展開的兩層表**：父列一個樣本，展開後**每位標記員各一子列**
 11. 父列欄位依序是：樣本 ID、完成狀態（待處理／草稿／已提交）、完成時間、標記階段、文本摘要（單行截斷）、標記分布統計
@@ -987,6 +987,10 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 37. 那幾筆的其他欄位照常顯示：樣本 ID、完成狀態、文本摘要、標記員姓名、提交時間與審核狀態；他自己的標記值也看得到，但不依第 18 條著色，因為顏色是拿全體的答案算的
 38. 他一送出那一筆，其他人的答案就看得到；沒有指派給他的那幾筆，一直都看得到
 39. 第 35 條只影響他看到的內容：完成數、進度、IAA 與品質旗標照算照顯示；匯出檔的內容不變（[§匯出](#匯出)）。篩選照常可用，只有**審核員**那一個例外（[§已確認決議](#已確認決議) Q110）：選項與結果都只看他看得到的審核歷程，歷程對他隱藏的那幾筆不列出來
+40. <mark>**樣本 ID 與完成時間**可以從表頭排序，規則照[規格 03-01 §表頭排序](./01-task-list.mdx#表頭排序)；預設是完成時間新到舊，還沒完成的樣本排最後（[§已確認決議](#已確認決議) Q128）。其他欄不能排序：標記分布統計與標記值是拿答案算的，排序會讓還沒送出的人看出別人的答案（第 35 條）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+41. <mark>樣本 ID 排的是**畫面上顯示的那一個**：顯示列號時就照列號，不用受保護的 `id`。整個都是數字的照大小排在前面，2 在 10 之前；其他的照名稱的規則</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+42. <mark>這兩欄都是使用者本來就看得到的值，測試集的那幾筆在這兩欄沒有任何不同，所以排序看不出哪幾筆屬於測試集</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+43. <mark>排序不影響匯出：匯出只套用篩選（[§匯出](#匯出)第 51 條）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 
 - 第 20 與第 26 條是刻意重複強調的：這一頁是**看**結果的地方，審核與仲裁的動作在[規格 04-02 標記工作區](../04-annotation/02-annotation-workspace.mdx)
 - 第 19 條那條禁止有實際理由：關係標記的價值在「誰對誰、什麼關係」，壓成「3 個關係」之後就看不出標記員之間差在哪
@@ -1061,7 +1065,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 ### 工時紀錄
 
-1. 上方是篩選列：**日期區間、任務階段**，專案負責人另有**成員**
+1. 上方是篩選列：**日期區間、任務階段**，專案負責人另有**成員**<mark>。都用[規格 03-01 §篩選按鈕](./01-task-list.mdx#篩選按鈕)那種按鈕，沒有「全部」這個選項（[§已確認決議](#已確認決議) Q129）；還沒選時依序寫「日期區間」「任務階段」「成員」（英文 `Date range`、`Run stage`、`Member`）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 2. 日期區間是**一個**區間選擇器，不是兩個獨立的日期欄位
 3. 下方是「工時明細表」，欄位依序為日期、成員、角色、登入／登出時間、上線時長、工作時長、標記筆數、審核筆數、仲裁筆數、平均速度、標記階段
 4. 完成筆數**拆成三欄**：標記筆數、審核筆數、仲裁筆數；同一筆標記改過再送出一次，**不多算一筆**，算在第一次送出的那一天（[規格 04-02 §儲存草稿與提交](../04-annotation/02-annotation-workspace.mdx#儲存草稿與提交)第 8 條）；**這一列沒有的那一種顯示 `—`**——第 9 條依工作種類分列，所以每一列只會有一欄有值：標記員的列只有標記筆數，審核員的列是審核筆數或仲裁筆數其中一種（[§已確認決議](#已確認決議) Q3 與 Q49）
@@ -1081,13 +1085,14 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 **日期區間選擇器**
 
 17. 在同一個日曆介面裡框選起訖日；已選範圍**即時高亮**，起訖日與中間的日期看得出差別
-18. 控制項顯示已選的範圍（格式 `YYYY-MM-DD ～ YYYY-MM-DD`）；還沒選時顯示提示文字
+18. 控制項顯示已選的範圍（格式 `YYYY-MM-DD ～ YYYY-MM-DD`）；還沒選時<mark>寫「日期區間」。中英文照[規格 03-01 §篩選按鈕](./01-task-list.mdx#篩選按鈕)的日期區間</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 19. **只點了起點、還沒點終點 → 不套用**：明細表與匯總維持套用前的結果
 20. 使用者**先點了較晚的日期也可以**：系統把順序正規化成有效的區間，不會因為點選順序產生無效的篩選
 21. 選好之後**含起日與訖日**；可以清除回到沒有區間
 22. 網址上只帶了起日或只帶了訖日時 → **保留原本的篩選語意**，在控制項裡呈現成一個開放式的區間（例如「2026-10-01 ～ 不限」）
 23. 鍵盤也操作得完：方向鍵移動焦點的日期、Enter 或空白鍵選取、Esc 關閉並**捨棄還沒完成的選取**，而且焦點回到觸發它的控制項
 24. 工時的資料**不得夾帶別人的登入狀態、私有答案或:ref[標準答案]{id="term.ground-truth"}**——這一頁顯示的是時間與筆數，不是標記內容
+25. <mark>**日期、成員、工作時長**可以從表頭排序，規則照[規格 03-01 §表頭排序](./01-task-list.mdx#表頭排序)；預設是日期新到舊（[§已確認決議](#已確認決議) Q129）。工作時長「未知」的列算沒有值，不論哪個方向都排最後，**不得為了排序補一個推估的數字**；匯總卡與異常提醒不隨排序改變。審核員只看得到自己，所以「成員」對他不能排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 
 - 審核員的工時紀錄**只看得到自己的資料**，而且**沒有成員那個篩選**
 - 第 5 條與第 7 條合起來是這一節的原則：**寧可顯示「未知」，也不要用不可信的時長算出一個看起來精確的數字**
@@ -1101,10 +1106,10 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 3. 使用者把網址貼給同事 → 對方看到同樣的分頁與篩選（看得到什麼仍依他自己的角色）
 4. **調整篩選不產生瀏覽歷史**：連點五次篩選之後，不留下任何瀏覽歷史；按一次上一頁不會逐一退回前五個篩選狀態，不會切換到別的頁籤，頁籤數也不變；**切換六個分頁會留下瀏覽歷史**，按上一頁回到前一個分頁（[§已確認決議](#已確認決議) Q60；另一個頁籤正停在那個狀態時留在原地，見[規格 07-02 §切換頁籤與狀態還原](../07-shared/02-workspace-tabs.mdx#切換頁籤與狀態還原)第 7 條）
 5. **處於預設值的狀態不出現在網址上**，讓沒有操作過的頁面保持乾淨的網址；原本就在網址上的任務識別等參數照樣保留
-6. 網址上**任何**無效的值（分頁名、頁碼、篩選值<mark>、排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>）→ **安靜地退回那一項的預設值並照樣把畫面畫出來**，不顯示空白、不報錯、也不中斷載入<mark>；無效的排序同時從網址拿掉</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+6. 網址上**任何**無效的值（分頁名、頁碼、篩選值、排序）→ **安靜地退回那一項的預設值並照樣把畫面畫出來**，不顯示空白、不報錯、也不中斷載入；無效的排序同時從網址拿掉
 7. 頁碼必須是正整數而且不超過那份清單的總頁數；超出就退回預設
 8. 審核員拿到一個指向成員管理的網址 → 導回概覽，**而且網址改寫掉那一段與它的頁碼**
-9. 用人員篩選時，網址只放成員的識別碼，**不放 Email 或姓名**（[§已確認決議](#已確認決議) Q61）<mark>；排序只放哪一欄與哪個方向</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+9. 用人員篩選時，網址只放成員的識別碼，**不放 Email 或姓名**（[§已確認決議](#已確認決議) Q61）；排序只放哪一欄與哪個方向
 10. 工作頁籤的階段小標依「標記進度」選的階段；使用者選過階段就把它寫進網址，沒選過時小標是「詳情」，見[規格 07-02 §頁籤的標題](../07-shared/02-workspace-tabs.mdx#頁籤的標題)（[§已確認決議](#已確認決議) Q62）
 
 :::warning{title="網址只承載「我在看哪裡」，不承載內容"}
@@ -1113,7 +1118,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 這是 `AGENTS.md` 測試集保護在這一頁的落地：:ref[標準答案]{id="term.ground-truth"} 與別人的標記內容都不會因為一個可分享的網址而外流。
 :::
 
-- 各分頁的參數**各自獨立**（標記進度的排序不會影響標記結果的篩選）
+- 各分頁的參數**各自獨立**（標記進度的排序不會影響標記結果的篩選<mark>與排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>）
 - 這一節定通則，適用於每一個分頁；設定分頁另外同步目前的區塊，見[§設定分頁的區塊導覽與編輯](#設定分頁的區塊導覽與編輯)第 6–8 條
 
 ### 載入中、空的與載入失敗
@@ -1266,8 +1271,8 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 停用或移除之後沒有未被指定為仲裁者的啟用中審核員 | 操作本身**不擋**，但二次確認視窗要先警告 |
 | 部署沒有設定寄信服務而要用電子郵件邀請 | 邀請入口與「重寄邀請」停用並說明原因；搜尋加入照常可用 |
 | 用不是受邀 Email 的帳號登入 | 不算接受邀請，那一筆邀請的狀態不變；連結仍有效時沒有任何通知 |
-| 受邀者接受之前，專案負責人想從成員清單知道那個 Email 有沒有帳號 | 看不出來：有沒有帳號，那一列都一樣<mark>，依姓名排序時的位置也一樣</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| <mark>成員清單換了排序之後開始正式標記</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 分派照固定順序，和畫面上的排序無關 |
+| 受邀者接受之前，專案負責人想從成員清單知道那個 Email 有沒有帳號 | 看不出來：有沒有帳號，那一列都一樣，依姓名排序時的位置也一樣 |
+| 成員清單換了排序之後開始正式標記 | 分派照固定順序，和畫面上的排序無關 |
 | 停用之後啟用中的標記員少於最少標記者數 | 停用本身**不擋**，但二次確認視窗要加註之後發布會被擋 |
 | 接手的人想看前一位成員留下的草稿 | 不允許——舊草稿在同一個動作裡作廢，他從空白開始 |
 | 想在審核指派區塊手動指派或分派 | 不提供任何按鈕——審核指派一律由系統自動做 |
@@ -1311,6 +1316,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 抽樣要讀樣本的私有欄位、標準答案或訓練／測試歸屬 | 不允許 |
 | 樣本清單或它的對帳紀錄裡出現標準答案、訓練／測試歸屬或受限的來源參照 | 不允許 |
 | 從私有欄位推導出「這一筆是測試集」放進清單 | 不允許 |
+| <mark>標記結果要依看不到的值排序，例如受保護的 `id`、來源檔的順序或別人的答案</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 不允許；只能依樣本 ID 與完成時間，同分時也只看畫面上看得到的內容 |
 | 審核員要匯出標記結果 | **不提供**——PRD §權限矩陣只給專案負責人 |
 | 任務還沒「已完成」就要匯出 | **不開放**（PRD）；停用兩顆匯出按鈕並說明原因，不隱藏整區 |
 | 重新下載時套用目前畫面上的篩選條件 | 不允許——交付的是當初那一個檔案 |
@@ -1348,6 +1354,8 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 同一個人既是專案負責人又是審核員 | 看得到六個分頁而且能操作（取兩個角色的聯集） |
 | 專案負責人自己也是標記員，某一筆他只存了草稿 | 標記結果看得到他自己的草稿，看不到其他人的答案；送出之後就看得到 |
 | 他還沒送出的那一筆改派給別人 | 那一筆不再是指派給他的，其他人的答案看得到 |
+| <mark>標記結果依完成時間排序，有些樣本還沒完成</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 那幾筆不論哪個方向都排最後 |
+| <mark>成員進度依平均速度排序，還沒有工時紀錄</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 每一列都是「未知」，順序固定，不會每次重新整理都不同 |
 | 專案負責人被移出這個任務之後重新整理 | 依他當下的角色重新判定；沒有角色就顯示找不到任務 |
 | 任務存在、但這個人的權限被撤銷 | 這一頁已經開著時，留在本頁顯示無權限面板，上面有任務編號與回任務列表的連結；整個被移出或停用的人看到的是找不到任務 |
 | 審核員把帶著成員管理與頁碼的網址貼給專案負責人 | 專案負責人看得到那一頁與那個頁碼 |
@@ -1388,9 +1396,9 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 搜尋框還空著 | 搜尋結果區是空的，不是一份全平台名單 |
 | 搜尋一個已經是本任務審核員的人、這次要加成標記員 | 他**仍然出現**在候選結果裡；加完之後才從標記員的候選消失 |
 | 同一個人在這個任務既是審核員又是標記員 | 成員清單**兩列**，各自有自己的狀態與操作 |
-| <mark>成員清單依最後活動排序，有人還沒有任何活動</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 那幾列不論哪個方向都排最後；專案負責人仍在最前面 |
-| <mark>受邀的 Email 已經有平台帳號，成員清單依姓名排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 那一列用顯示的 Email 排，位置和沒有帳號時相同，看不出有沒有帳號 |
-| <mark>成員清單換了排序，之後開始正式標記</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 照固定順序輪流分派，和沒有換排序時相同 |
+| 成員清單依最後活動排序，有人還沒有任何活動 | 那幾列不論哪個方向都排最後；專案負責人仍在最前面 |
+| 受邀的 Email 已經有平台帳號，成員清單依姓名排序 | 那一列用顯示的 Email 排，位置和沒有帳號時相同，看不出有沒有帳號 |
+| 成員清單換了排序，之後開始正式標記 | 照固定順序輪流分派，和沒有換排序時相同 |
 | 停用他的標記員那一列 | 只有那一列變停用；他的審核員那一列不受影響 |
 | 邀請寄出但對方一直沒接受 | 滿 7 天之前是「邀請中」，之後是「邀請已過期」；兩種都可以重寄邀請或移除 |
 | 受邀者的瀏覽器開著第一封信的連結時，專案負責人重寄了 | 他在那個畫面登入不會加入任務；進入儀表板後看到「邀請已失效，請聯絡專案負責人重寄。」，要點新的那一封 |
@@ -1687,7 +1695,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S242 | 強制顯示的開關在等待 IAA 確認時有說明 | 任務在等待 IAA 確認，專案負責人開啟標記說明區塊 | 查看「開始標記前強制顯示」 | 開關停用，旁邊有一句說明講它為什麼只能在草稿改 |
 | 03-03-S243 | 成員進度表欄位 | 專案負責人在標記進度 | 查看成員進度表表頭 | 依序是成員姓名、角色、已完成數、待完成數、總數量、平均速度、個人進度條、最後提交時間、品質旗標、操作 |
 | 03-03-S244 | 成員進度表預設排序 | 同上 | 查看列的順序 | 依已完成數由多到少 |
-| 03-03-S245 | 成員進度表可改排序 | 同上 | 把排序改成依速度 | 列的順序跟著改 |
+| 03-03-S245 | 成員進度表可改排序 | <mark>專案負責人在標記進度；四位成員的平均速度是：標記員甲每小時 20 件、標記員乙每小時 12 件、標記員丙「未知」、審核員丁每小時 5 個審核單位</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>點「平均速度」表頭</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>順序是乙、甲、丁、丙</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 | 03-03-S246 | 查看細項在表格下方展開 | 同上 | 按某一列的「查看細項」 | 在成員進度表下方展開那位成員的標記細項，標題是他的姓名 |
 | 03-03-S247 | 品質旗標用 05-02 的三個值 | 某成員已完成的樣本數足夠評估 | 查看他那一列的品質旗標 | 顯示 `正常`、`觀察`、`高風險` 其中一個，和[規格 05-02](../05-dataset/02-analysis-detail.mdx#標記員風險評估三個等級與一個資料不足)算出的風險等級一致 |
 | 03-03-S248 | 樣本數不足不顯示正常 | 某成員已完成的樣本數不足評估 | 查看他那一列的品質旗標 | 顯示 `資料不足`，不是 `正常` |
@@ -1741,7 +1749,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S296 | 沒填理由仍可送出 | 專案負責人選了「兩者皆非」但理由空白 | 按「確認裁定」 | 按鈕可按、送出成功，理由以空白寫入紀錄 |
 | 03-03-S297 | 負責人裁定可辨識 | 任務沒有啟用中的仲裁者，某爭議由專案負責人裁定定案 | 查看畫面與匯出 | 兩邊都標明定案來源是「負責人裁定（無指定仲裁者）」 |
 | 03-03-S298 | 篩選列五個維度 | 專案負責人在標記結果 | 查看篩選列 | 依序是標記階段、提交狀態、標記員、審核員、審核狀態 |
-| 03-03-S299 | 審核員篩選的選項來源 | 某任務的審核歷程出現過兩位審核員與一位仲裁者 | 展開審核員篩選 | 「全部」加上那三個人，重複的已去除 |
+| 03-03-S299 | 審核員篩選的選項來源 | 某任務的審核歷程出現過兩位審核員與一位仲裁者 | 展開審核員篩選 | <mark>只有那三個人，重複的已去除，沒有「全部」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 | 03-03-S300 | 選了審核員只留相關樣本 | 同上 | 選其中一位審核員 | 只留下任一標記員條目曾由他審核或仲裁的樣本 |
 | 03-03-S301 | 標記結果表是兩層 | 專案負責人在標記結果 | 展開一個樣本 | 父列是樣本摘要，展開後每位標記員各一列 |
 | 03-03-S302 | 標記階段獨立成欄 | 同上 | 查看父列欄位 | 標記階段自己一欄並用徽章顯示，沒有被塞進文本摘要欄 |
@@ -1896,23 +1904,46 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S468 | 停用的原因不含連結名稱 | 草稿任務，有 1 位啟用中的審核員但沒有勾選，其他條件都滿足 | 用螢幕閱讀器讀「新增試標回合 R1」 | 聽得到按鈕停用，原因是審核員那一列的條件與目前值，沒有「前往審核設定」 |
 | 03-03-S469 | 勾選之後條件就滿足 | 草稿任務，有 1 位啟用中的審核員但沒有勾選，其他條件都滿足；專案負責人從卡片的連結到了審核設定，已勾選那一位並儲存 | 回到概覽 | 審核員那一列是已滿足、沒有連結，「新增試標回合 R1」可以按 |
 | 03-03-S470 | 手機上連結換到下一行 | 草稿任務沒有審核員；螢幕寬度分兩種：(1) 桌面；(2) 手機 | 專案負責人查看審核員那一列 | (1) 連結接在目前值後面；(2) 連結在目前值的下一行，頁面沒有橫向捲動 |
-| 03-03-S471 | 成員清單點表頭換排序 | <mark>專案負責人在成員清單的第 2 頁，每頁 20 筆，目前是預設排序；分四種，各點一次表頭</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 點「姓名」；(2) 點「審核負荷」；(3) 點「加入時間」；(4) 點「最後活動」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>除了專案負責人，(1) 姓名由小到大；(2) 待審筆數少到多；(3) 加入時間新到舊；(4) 最後活動新到舊。四種都回到第 1 頁，每頁仍是 20 筆</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S472 | 專案負責人固定在最前面 | <mark>成員清單有專案負責人「陳艾美」、標記員「丁語彤」與「王柏翰」；分兩種：(1) 依姓名由小到大；(2) 依姓名由大到小</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>查看成員清單</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 陳艾美、丁語彤、王柏翰；(2) 陳艾美、王柏翰、丁語彤</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S473 | 排序看不出邀請的 Email 有沒有帳號 | <mark>成員清單有標記員「Bob」「丁語彤」與一位「邀請中」的 `amy@example.com`；那個 Email 分兩種：(1) 沒有平台帳號；(2) 有平台帳號，姓名是「陳艾美」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>依姓名由小到大排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>兩種的順序相同：`amy@example.com`、Bob、丁語彤；頁面收到的資料沒有「陳艾美」，也沒有這個 Email 有沒有帳號</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S474 | 審核負荷依待審筆數排序 | <mark>成員清單有三位審核員，審核負荷是：甲「40 筆 · 12 待審」、乙「38 筆 · 5 待審」、丙「6 筆 · 6 待審」，另有一位標記員</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>依審核負荷由多到少排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>除了專案負責人，順序是甲、丙、乙，最後是標記員</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S475 | 沒有值的成員排最後 | <mark>除了專案負責人，成員清單有一位沒有最後活動的標記員、一位帳號已刪除的標記員，與兩位有姓名、有最後活動的標記員；分四種：(1) 依最後活動新到舊；(2) 依最後活動舊到新；(3) 依姓名由小到大；(4) 依姓名由大到小</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>查看成員清單</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1)、(2) 沒有最後活動的那一位在最後；(3)、(4) 帳號已刪除的那一位在最後</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S476 | 換排序不改變輪流分派 | <mark>三位啟用中的標記員依加入的先後是「陳艾美」「丁語彤」「王柏翰」，正式標記共 4 筆；專案負責人把成員清單改成依姓名由小到大</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>開始正式標記</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>第 1 到第 4 筆依序分派給陳艾美、丁語彤、王柏翰、陳艾美，和沒有改排序時相同</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S477 | 成員清單的排序寫進網址 | <mark>專案負責人在成員管理依姓名由大到小排序，停在第 2 頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>重新整理頁面</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>仍是第 2 頁、依姓名由大到小，列出同一批人；網址上沒有任何人的姓名或 Email</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S478 | 成員清單的預設排序不寫進網址 | <mark>專案負責人在手機的成員管理，成員清單依姓名由小到大排序，停在第 1 頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>在排序選單選「加入時間：舊到新」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>依加入時間舊到新，網址上沒有排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S479 | 成員清單網址上的排序無效 | <mark>網址指向成員管理，上面的排序分兩種：(1) 是「狀態」，那一欄不能排序；(2) 欄位是姓名，方向不對</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>用那個網址進入</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>兩種都依加入時間舊到新，無效的排序已經從網址拿掉，頁面不報錯</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S480 | 成員清單換排序不留瀏覽紀錄 | <mark>專案負責人從概覽切到成員管理，在成員清單換了兩次排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按瀏覽器的上一頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>回到同一個任務的概覽，沒有退回前一個排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S481 | 手機上成員清單的排序按鈕 | <mark>專案負責人在手機的成員管理，目前是預設排序；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>展開排序按鈕</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按鈕中文是「加入時間：舊到新」，英文是 `Joined at: oldest first`，只聽文字時是「排序，加入時間：舊到新」與 `Sort, Joined at: oldest first`。選項由上而下有八個，中文是「姓名：筆劃少到多」「姓名：筆劃多到少」「審核負荷：少到多」「審核負荷：多到少」「加入時間：新到舊」「加入時間：舊到新」「最後活動：新到舊」「最後活動：舊到新」，英文是 `Name: fewest strokes first`、`Name: most strokes first`、`Review load: low to high`、`Review load: high to low`、`Joined at: newest first`、`Joined at: oldest first`、`Last active: newest first`、`Last active: oldest first`；目前那一個有打勾</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S482 | 成員清單聽得到排序 | <mark>目前依別的欄位排序，換成下面八種之一：(1) 姓名：筆劃少到多；(2) 姓名：筆劃多到少；(3) 審核負荷：少到多；(4) 審核負荷：多到少；(5) 加入時間：新到舊；(6) 加入時間：舊到新；(7) 最後活動：新到舊；(8) 最後活動：舊到新。每一種的介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>中文聽到 (1)「已依姓名排序：筆劃少到多」、(2)「已依姓名排序：筆劃多到少」、(3)「已依審核負荷排序：少到多」、(4)「已依審核負荷排序：多到少」、(5)「已依加入時間排序：新到舊」、(6)「已依加入時間排序：舊到新」、(7)「已依最後活動排序：新到舊」、(8)「已依最後活動排序：舊到新」；英文聽到 (1) `Sorted by Name: fewest strokes first`、(2) `Sorted by Name: most strokes first`、(3) `Sorted by Review load: low to high`、(4) `Sorted by Review load: high to low`、(5) `Sorted by Joined at: newest first`、(6) `Sorted by Joined at: oldest first`、(7) `Sorted by Last active: newest first`、(8) `Sorted by Last active: oldest first`。再聽表頭，那一欄說出目前是由小到大還是由大到小，別的欄位不說方向</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-03-S483 | 數值相同的成員換頁不重複也不漏掉 | <mark>成員清單有一位專案負責人與 24 位審核員，審核員的待審筆數都是 3；每頁 20 筆，依審核負荷由多到少排序，停在第 1 頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>換到第 2 頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>是另外 5 位審核員，沒有一位在第 1 頁出現過，兩頁合起來 25 列都在</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 03-03-S471 | 成員清單點表頭換排序 | 專案負責人在成員清單的第 2 頁，每頁 20 筆，目前是預設排序；分四種，各點一次表頭 | (1) 點「姓名」；(2) 點「審核負荷」；(3) 點「加入時間」；(4) 點「最後活動」 | 除了專案負責人，(1) 姓名由小到大；(2) 待審筆數少到多；(3) 加入時間新到舊；(4) 最後活動新到舊。四種都回到第 1 頁，每頁仍是 20 筆 |
+| 03-03-S472 | 專案負責人固定在最前面 | 成員清單有專案負責人「陳艾美」、標記員「丁語彤」與「王柏翰」；分兩種：(1) 依姓名由小到大；(2) 依姓名由大到小 | 查看成員清單 | (1) 陳艾美、丁語彤、王柏翰；(2) 陳艾美、王柏翰、丁語彤 |
+| 03-03-S473 | 排序看不出邀請的 Email 有沒有帳號 | 成員清單有標記員「Bob」「丁語彤」與一位「邀請中」的 `amy@example.com`；那個 Email 分兩種：(1) 沒有平台帳號；(2) 有平台帳號，姓名是「陳艾美」 | 依姓名由小到大排序 | 兩種的順序相同：`amy@example.com`、Bob、丁語彤；頁面收到的資料沒有「陳艾美」，也沒有這個 Email 有沒有帳號 |
+| 03-03-S474 | 審核負荷依待審筆數排序 | 成員清單有三位審核員，審核負荷是：甲「40 筆 · 12 待審」、乙「38 筆 · 5 待審」、丙「6 筆 · 6 待審」，另有一位標記員 | 依審核負荷由多到少排序 | 除了專案負責人，順序是甲、丙、乙，最後是標記員 |
+| 03-03-S475 | 沒有值的成員排最後 | 除了專案負責人，成員清單有一位沒有最後活動的標記員、一位帳號已刪除的標記員，與兩位有姓名、有最後活動的標記員；分四種：(1) 依最後活動新到舊；(2) 依最後活動舊到新；(3) 依姓名由小到大；(4) 依姓名由大到小 | 查看成員清單 | (1)、(2) 沒有最後活動的那一位在最後；(3)、(4) 帳號已刪除的那一位在最後 |
+| 03-03-S476 | 換排序不改變輪流分派 | 三位啟用中的標記員依加入的先後是「陳艾美」「丁語彤」「王柏翰」，正式標記共 4 筆；專案負責人把成員清單改成依姓名由小到大 | 開始正式標記 | 第 1 到第 4 筆依序分派給陳艾美、丁語彤、王柏翰、陳艾美，和沒有改排序時相同 |
+| 03-03-S477 | 成員清單的排序寫進網址 | 專案負責人在成員管理依姓名由大到小排序，停在第 2 頁 | 重新整理頁面 | 仍是第 2 頁、依姓名由大到小，列出同一批人；網址上沒有任何人的姓名或 Email |
+| 03-03-S478 | 成員清單的預設排序不寫進網址 | 專案負責人在手機的成員管理，成員清單依姓名由小到大排序，停在第 1 頁 | 在排序選單選「加入時間：舊到新」 | 依加入時間舊到新，網址上沒有排序 |
+| 03-03-S479 | 成員清單網址上的排序無效 | 網址指向成員管理，上面的排序分兩種：(1) 是「狀態」，那一欄不能排序；(2) 欄位是姓名，方向不對 | 用那個網址進入 | 兩種都依加入時間舊到新，無效的排序已經從網址拿掉，頁面不報錯 |
+| 03-03-S480 | 成員清單換排序不留瀏覽紀錄 | 專案負責人從概覽切到成員管理，在成員清單換了兩次排序 | 按瀏覽器的上一頁 | 回到同一個任務的概覽，沒有退回前一個排序 |
+| 03-03-S481 | 手機上成員清單的排序按鈕 | 專案負責人在手機的成員管理，目前是預設排序；介面語言分中文與英文 | 展開排序按鈕 | 按鈕中文是「加入時間：舊到新」，英文是 `Joined at: oldest first`，只聽文字時是「排序，加入時間：舊到新」與 `Sort, Joined at: oldest first`。選項由上而下有八個，中文是「姓名：筆劃少到多」「姓名：筆劃多到少」「審核負荷：少到多」「審核負荷：多到少」「加入時間：新到舊」「加入時間：舊到新」「最後活動：新到舊」「最後活動：舊到新」，英文是 `Name: fewest strokes first`、`Name: most strokes first`、`Review load: low to high`、`Review load: high to low`、`Joined at: newest first`、`Joined at: oldest first`、`Last active: newest first`、`Last active: oldest first`；目前那一個有打勾 |
+| 03-03-S482 | 成員清單聽得到排序 | 目前依別的欄位排序，換成下面八種之一：(1) 姓名：筆劃少到多；(2) 姓名：筆劃多到少；(3) 審核負荷：少到多；(4) 審核負荷：多到少；(5) 加入時間：新到舊；(6) 加入時間：舊到新；(7) 最後活動：新到舊；(8) 最後活動：舊到新。每一種的介面語言分中文與英文 | 不看畫面、只聽文字，從排序的選單選那一種 | 中文聽到 (1)「已依姓名排序：筆劃少到多」、(2)「已依姓名排序：筆劃多到少」、(3)「已依審核負荷排序：少到多」、(4)「已依審核負荷排序：多到少」、(5)「已依加入時間排序：新到舊」、(6)「已依加入時間排序：舊到新」、(7)「已依最後活動排序：新到舊」、(8)「已依最後活動排序：舊到新」；英文聽到 (1) `Sorted by Name: fewest strokes first`、(2) `Sorted by Name: most strokes first`、(3) `Sorted by Review load: low to high`、(4) `Sorted by Review load: high to low`、(5) `Sorted by Joined at: newest first`、(6) `Sorted by Joined at: oldest first`、(7) `Sorted by Last active: newest first`、(8) `Sorted by Last active: oldest first`。再聽表頭，那一欄說出目前是由小到大還是由大到小，別的欄位不說方向 |
+| 03-03-S483 | 數值相同的成員換頁不重複也不漏掉 | 成員清單有一位專案負責人與 24 位審核員，審核員的待審筆數都是 3；每頁 20 筆，依審核負荷由多到少排序，停在第 1 頁 | 換到第 2 頁 | 是另外 5 位審核員，沒有一位在第 1 頁出現過，兩頁合起來 25 列都在 |
+| 03-03-S484 | 標記結果的篩選按鈕 | <mark>專案負責人在標記結果，沒有套用篩選；介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看篩選列</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>由左至右五顆按鈕，中文是「標記階段」「送出狀態」「標記員」「審核員」「審核狀態」，英文是 `Annotation stage`、`Submission status`、`Annotator`、`Reviewer`、`Review status`；都沒有 ×，沒有「全部」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S485 | 標記員多選之後按鈕寫什麼 | <mark>標記員篩選的選項依序是丁語彤、林佳蓉、王柏翰；分三種：(1) 選了林佳蓉；(2) 先選王柏翰、再選丁語彤；(3) 三位都選了。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看那顆按鈕</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>畫面上中文是 (1)「林佳蓉」；(2)「丁語彤 等 2 人」；(3)「丁語彤 等 3 人」，英文是 (1) `林佳蓉`；(2) `丁語彤 and 1 more`；(3) `丁語彤 and 2 more`。只聽文字時前面多了欄位，例如 (2) 是「標記員：丁語彤 等 2 人」與 `Annotator: 丁語彤 and 1 more`</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S486 | 多選勾選時選單不收合 | <mark>專案負責人在標記結果的第 2 頁，標記員篩選已選一位、選單開著</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>再勾一位</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>結果馬上包含兩位標過的樣本並回到第 1 頁，選單仍然開著、兩位都有打勾</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S487 | 成員進度點表頭換排序 | <mark>專案負責人在標記進度，目前是預設排序；分三種，各點一次表頭</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 點「已完成數」；(2) 點「待完成數」；(3) 點「最後送出時間」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 已完成數少到多；(2) 待完成數少到多；(3) 最後送出時間新到舊，還沒有送出過的成員排最後</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S488 | 標記結果的預設順序與換排序 | <mark>標記結果有 25 個樣本，其中 3 個還沒完成，每頁 20 筆；分三種：(1) 剛進入；(2) 在第 2 頁，目前是預設排序；(3) 在第 1 頁，目前是預設排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 查看列的順序；(2) 點「樣本 ID」；(3) 點「完成時間」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 完成時間新到舊，沒完成的 3 個在最後；(2) 樣本 ID 小到大，回到第 1 頁；(3) 完成時間舊到新，沒完成的 3 個仍在最後</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S489 | 樣本 ID 的數字照大小排 | <mark>分兩種：(1) 清單顯示 `id`，四個樣本是 `10`、`2`、`b1`、`A3`；(2) 清單顯示列號，有 12 個樣本</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>依樣本 ID 由小到大排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 2、10、A3、b1；(2) 1 到 12，2 在 10 前面</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S490 | 排序看不出測試集 | <mark>兩個任務的資料、標記與送出時間完全相同，只有哪幾筆屬於測試集不同；`id` 是受保護的欄位，清單顯示列號，有幾個樣本的完成時間相同。分四種：(1) 樣本 ID 小到大；(2) 樣本 ID 大到小；(3) 完成時間新到舊；(4) 完成時間舊到新</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>專案負責人在兩個任務各依那一種排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>四種的順序兩個任務都完全相同，完成時間相同的那幾個也是；頁面收到的資料與網址沒有受保護的 `id`，也沒有哪幾筆屬於測試集</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S491 | 標記結果不能依答案排序 | <mark>使用者是專案負責人，也是標記員，有指派給他、還沒送出的樣本</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看標記結果的表頭</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>只有「樣本 ID」與「完成時間」可以點；標記分布統計、送出狀態、標記階段與文本摘要只有文字</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S492 | 標記進度與標記結果在手機的排序按鈕 | <mark>專案負責人在手機，目前是預設排序；分兩種：(1) 成員進度表；(2) 標記結果。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>展開排序按鈕</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 按鈕中文是「已完成數：多到少」，英文是 `Completed: high to low`，只聽文字時是「排序，已完成數：多到少」與 `Sort, Completed: high to low`。選項由上而下有八個，中文是「已完成數：少到多」「已完成數：多到少」「待完成數：少到多」「待完成數：多到少」「平均速度：低到高」「平均速度：高到低」「最後送出時間：新到舊」「最後送出時間：舊到新」，英文是 `Completed: low to high`、`Completed: high to low`、`Pending: low to high`、`Pending: high to low`、`Average speed: low to high`、`Average speed: high to low`、`Last submitted: newest first`、`Last submitted: oldest first`；目前那一個有打勾。(2) 按鈕中文是「完成時間：新到舊」，英文是 `Completed at: newest first`，只聽文字時是「排序，完成時間：新到舊」與 `Sort, Completed at: newest first`。選項由上而下有四個，中文是「樣本 ID：小到大」「樣本 ID：大到小」「完成時間：新到舊」「完成時間：舊到新」，英文是 `Sample ID: low to high`、`Sample ID: high to low`、`Completed at: newest first`、`Completed at: oldest first`；目前那一個有打勾</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S493 | 標記進度與標記結果聽得到排序 | <mark>分兩張表。(甲) 成員進度，目前依別的欄位或方向排序，換成下面八種之一：(1) 已完成數：少到多；(2) 已完成數：多到少；(3) 待完成數：少到多；(4) 待完成數：多到少；(5) 平均速度：低到高；(6) 平均速度：高到低；(7) 最後送出時間：新到舊；(8) 最後送出時間：舊到新。(乙) 標記結果，目前依別的欄位或方向排序，換成下面四種之一：(1) 樣本 ID：小到大；(2) 樣本 ID：大到小；(3) 完成時間：新到舊；(4) 完成時間：舊到新。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(甲) 中文聽到 (1)「已依已完成數排序：少到多」、(2)「已依已完成數排序：多到少」、(3)「已依待完成數排序：少到多」、(4)「已依待完成數排序：多到少」、(5)「已依平均速度排序：低到高」、(6)「已依平均速度排序：高到低」、(7)「已依最後送出時間排序：新到舊」、(8)「已依最後送出時間排序：舊到新」；英文聽到 (1) `Sorted by Completed: low to high`、(2) `Sorted by Completed: high to low`、(3) `Sorted by Pending: low to high`、(4) `Sorted by Pending: high to low`、(5) `Sorted by Average speed: low to high`、(6) `Sorted by Average speed: high to low`、(7) `Sorted by Last submitted: newest first`、(8) `Sorted by Last submitted: oldest first`。(乙) 中文聽到 (1)「已依樣本 ID 排序：小到大」、(2)「已依樣本 ID 排序：大到小」、(3)「已依完成時間排序：新到舊」、(4)「已依完成時間排序：舊到新」；英文聽到 (1) `Sorted by Sample ID: low to high`、(2) `Sorted by Sample ID: high to low`、(3) `Sorted by Completed at: newest first`、(4) `Sorted by Completed at: oldest first`</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S494 | 標記進度與標記結果還原排序 | <mark>分兩種：(1) 成員進度依待完成數多到少；(2) 標記結果依樣本 ID 大到小，在第 2 頁</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>重新整理頁面</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>兩種都停在同一個分頁、同一個排序，(2) 仍是第 2 頁的同一批樣本</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S495 | 標記進度與標記結果網址上的排序無效 | <mark>分兩種：(1) 標記進度的網址寫依「總數量」排序；(2) 標記結果的網址寫依「標記分布統計」排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>用那個網址進入</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 依已完成數多到少；(2) 依完成時間新到舊；無效的排序已經從網址拿掉，頁面不報錯</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S496 | 工時紀錄的篩選按鈕 | <mark>沒有套用篩選；使用者分兩種：(1) 專案負責人；(2) 審核員。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看工時紀錄的篩選列</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 中文是「日期區間」「任務階段」「成員」，英文是 `Date range`、`Run stage`、`Member`；(2) 只有前兩顆。都沒有 ×，沒有「全部」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S497 | 日期區間選了之後按鈕寫什麼 | <mark>工時紀錄的日期區間分三種：(1) 2026-12-07 到 2026-12-16；(2) 網址只帶起日 2026-12-07；(3) 網址只帶訖日 2026-12-16。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看那顆按鈕</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>畫面上中文是 (1)「2026-12-07 ～ 2026-12-16」；(2)「2026-12-07 ～ 不限」；(3)「不限 ～ 2026-12-16」，英文是 (1) `2026-12-07 to 2026-12-16`；(2) `From 2026-12-07`；(3) `Until 2026-12-16`。只聽文字時前面多了「日期區間：」與 `Date range: `</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S498 | 清掉日期區間 | <mark>工時紀錄在第 2 頁，已選日期區間與任務階段</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>按日期區間那顆按鈕的 ×</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>按鈕回到「日期區間」，任務階段不變，列表與匯總卡都不再限日期，回到第 1 頁</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S499 | 工時紀錄點表頭換排序 | <mark>專案負責人在工時紀錄的第 2 頁，目前是預設排序；分三種，各點一次表頭</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 點「日期」；(2) 點「成員」；(3) 點「工作時長」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 日期舊到新；(2) 成員依名稱由小到大；(3) 工作時長短到長。三種都回到第 1 頁，篩選不變</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S500 | 未知的工作時長排最後 | <mark>工時紀錄有三列，工作時長是 1 小時、3 小時與「未知」；分兩種：(1) 短到長；(2) 長到短</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>依工作時長那個方向排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 1 小時、3 小時、未知；(2) 3 小時、1 小時、未知；那一格仍寫「未知」，沒有推估的數字</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S501 | 換排序不改變匯總與提醒 | <mark>專案負責人在工時紀錄，結果有三頁，有一則異常提醒</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>依工作時長排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>四張匯總卡與異常提醒都沒有變</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S502 | 審核員的工時不能依成員排序 | <mark>使用者在任務裡只有審核員的角色</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>查看工時明細表的表頭</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>「日期」與「工作時長」可以點，「成員」只有文字</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S503 | 工時紀錄在手機的排序按鈕 | <mark>專案負責人在手機的工時紀錄，目前是預設排序；介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>展開排序按鈕</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>按鈕中文是「日期：新到舊」，英文是 `Date: newest first`，只聽文字時是「排序，日期：新到舊」與 `Sort, Date: newest first`。選項由上而下有六個，中文是「日期：新到舊」「日期：舊到新」「成員：筆劃少到多」「成員：筆劃多到少」「工作時長：短到長」「工作時長：長到短」，英文是 `Date: newest first`、`Date: oldest first`、`Member: fewest strokes first`、`Member: most strokes first`、`Duration: shortest first`、`Duration: longest first`；目前那一個有打勾</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S504 | 工時紀錄聽得到排序 | <mark>目前依別的欄位或方向排序，換成下面六種之一：(1) 日期：新到舊；(2) 日期：舊到新；(3) 成員：筆劃少到多；(4) 成員：筆劃多到少；(5) 工作時長：短到長；(6) 工作時長：長到短。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>中文聽到 (1)「已依日期排序：新到舊」、(2)「已依日期排序：舊到新」、(3)「已依成員排序：筆劃少到多」、(4)「已依成員排序：筆劃多到少」、(5)「已依工作時長排序：短到長」、(6)「已依工作時長排序：長到短」；英文聽到 (1) `Sorted by Date: newest first`、(2) `Sorted by Date: oldest first`、(3) `Sorted by Member: fewest strokes first`、(4) `Sorted by Member: most strokes first`、(5) `Sorted by Duration: shortest first`、(6) `Sorted by Duration: longest first`</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S505 | 工時紀錄還原排序 | <mark>專案負責人在工時紀錄依工作時長長到短排序，在第 2 頁</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>重新整理頁面</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>仍是第 2 頁、工作時長長到短，列出同一批紀錄；網址上沒有任何人的姓名或 Email</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 03-03-S506 | 工時紀錄網址上的排序無效 | <mark>工時紀錄的網址寫依「上線時長」排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>用那個網址進入</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>依日期新到舊，無效的排序已經從網址拿掉，頁面不報錯</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 
 ## 待釐清
 
-**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q128 起算。
+**沒有未決問題**，全部題目都在[§已確認決議](#已確認決議)。題號**只增不重排**：Q50、Q51 已於 2026-11-24 由維護者裁定；Q52–Q54 也已於 2026-11-24、Q55–Q79 已於 2026-12-16 由維護者裁定；Q80 起的裁定日期寫在各題標題，後續從 Q130 起算。
 
 ## 已確認決議
 
@@ -3097,10 +3128,34 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 依據：主 session 2026-12-24，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1366](https://github.com/label-suite/label-suite/issues/1366)
 
+### Q128. 標記進度與標記結果的篩選與排序怎麼做？（已定案，做法由維護者裁定 2026-12-23，欄位與預設由主 session 依授權裁定 2026-12-24，維護者可覆核）
+
+- [x] 篩選用共用的按鈕；成員進度依已完成數、待完成數、平均速度、最後提交時間排，標記結果依樣本 ID、完成時間排
+- [ ] 標記結果也能依標記分布統計或標記值排
+
+> 理由：預設順序：成員進度沿用這一頁原本就寫的已完成數多到少；標記結果原本沒有寫，用完成時間新到舊，先看到剛交的。
+> 測試集：樣本 ID 與完成時間都是畫面上看得到的值，測試集的那幾筆沒有任何不同，所以安全。`id` 受保護時清單顯示列號，排序也只能用列號；同分的列不用來源檔的順序，否則就看得出哪幾筆是一起放進來的測試集。
+> 標記分布統計與標記值不能排：還沒送出的人看不到別人的答案，排序會透露（Q102）。
+> 單位不同的速度不放在一起比，是照工時紀錄第 11 條的同一個道理。
+> 落地位置：[§標記進度](#標記進度)第 10 條、[§標記結果](#標記結果)第 1 到 3、8、40 到 43 條、[§卡控機制](#卡控機制)、[§邊界情況](#邊界情況edge-case)、03-03-S245、S299、S484～S495。
+> 依據：樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）；欄位照 #1367 的建議表，由主 session 2026-12-24 依維護者的授權裁定，維護者可覆核
+> 來源：[Issue #1367](https://github.com/label-suite/label-suite/issues/1367)
+
+### Q129. 工時紀錄的篩選與排序怎麼做？（已定案，做法由維護者裁定 2026-12-23，欄位與預設由主 session 依授權裁定 2026-12-24，維護者可覆核）
+
+- [x] 篩選用共用的按鈕；依日期、成員、工作時長排，預設日期新到舊
+- [ ] 「未知」當成 0 來排
+
+> 理由：這一頁原本沒有寫順序，最近的工作最常被查。「未知」是算不出來，不是 0，排在最前面或中間都會誤導（Q3、Q16）。
+> 落地位置：[§工時紀錄](#工時紀錄)第 1、18、25 條、03-03-S496～S506。
+> 依據：樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）；欄位照 #1367 的建議表，由主 session 2026-12-24 依維護者的授權裁定，維護者可覆核
+> 來源：[Issue #1367](https://github.com/label-suite/label-suite/issues/1367)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1367](https://github.com/label-suite/label-suite/issues/1367) | 2026-12-24 | 頁首、§規格 › 標記進度（第 10 條）、標記結果（第 1、2、3、8 條，新增第 40 到 43 條）、工時紀錄（第 1、18 條，新增第 25 條）、網址與畫面狀態同步、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S245`、`03-03-S299`，新增 `03-03-S484`～`03-03-S506`）、§待釐清、§已確認決議；清掉上一輪（#1366）的變更標示 | 篩選有「全部」這個選項；標記結果與工時紀錄沒有寫順序，也沒有排序 | 篩選用共用的按鈕；三張表各有可以排序的欄位與預設；標記結果只能依看得到的值排序 | **新增 Q128、Q129**（做法由維護者裁定 2026-12-23，欄位與預設主 session 依授權裁定 2026-12-24） |
 | [#1366](https://github.com/label-suite/label-suite/issues/1366) | 2026-12-24 | 頁首、§規格 › 成員管理（新增第 32、33 條）、試標回合與修訂紀錄（第 17 條）、網址與畫面狀態同步（第 6、9 條）、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S471`～`03-03-S483`）、§待釐清、§已確認決議；清掉上一輪（#1412）的變更標示 | 成員清單只有固定的順序 | 四個欄位可以從表頭排序，專案負責人固定最前；排序寫進網址；輪流分派仍用固定順序 | **新增 Q126**（維護者裁定 2026-12-23）、**Q127**（主 session 依授權裁定 2026-12-24） |
 | [#1412](https://github.com/label-suite/label-suite/issues/1412) | 2026-12-24 | 頁首、§規格 › 概覽（第 15 條）、**新增「未滿足的條件帶你去處理」**、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S459`～`03-03-S470`）、§待釐清、§已確認決議；清掉上一輪（#1404）的變更標示 | 條件清單只寫沒滿足，不說去哪裡處理；審核員已加入但沒勾選時只說還差幾位 | 能到別頁處理的那一列有連結；審核員沒勾選時寫出有幾位，離開草稿之後說明要移除後重新加入 | **新增 Q125**（維護者裁定 2026-12-24） |
 | [#1407](https://github.com/label-suite/label-suite/issues/1407) | 2026-12-24 | §規格 › 網址與畫面狀態同步（第 4 條）、§驗收標準（`03-03-S332` 寫明前提） | 「按上一頁回到前一個分頁」沒有寫另一個頁籤正停在那個狀態時的例外 | 指到規格 07-02 的例外：留在原地；這一頁的規則不變，不加變更標示 | 無新決議；依[規格 07-02 §已確認決議](../07-shared/02-workspace-tabs.mdx#已確認決議) Q26 |
