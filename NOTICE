@@ -28,3 +28,27 @@ This product bundles the following third-party components:
   plugins/openapi-renderer.
   Vendored at .notecraft/plugins/openapi-renderer/, whose LICENSE.md
   carries the full MIT license text.
+
+---
+
+The stroke counts of Han characters that lists are sorted by come from two
+sources. scripts/build-han-strokes.py joins them into
+backend/app/core/data/han_strokes.tsv: it keeps only the number of strokes of
+each character, uses the first source where it has one, and is a modified
+version of both.
+
+  CNS11643 stroke counts
+  數位發展部 2026 CNS11643中文標準交換碼全字庫 20261028
+  此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+  政府資料開放授權條款：https://data.gov.tw/license
+  Source: https://data.cns11643.gov.tw/opendata/Properties.zip and
+  https://data.cns11643.gov.tw/opendata/MapingTables.zip
+
+  Unihan stroke counts
+  Unihan Database, version 17.0.0
+  Copyright © 1991-2026 Unicode, Inc.
+  Licensed under the Unicode License v3.
+  https://www.unicode.org/license.txt
+  Source: https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip
+  The full license text is in
+  backend/app/core/data/HAN_STROKES_LICENSES.txt.
