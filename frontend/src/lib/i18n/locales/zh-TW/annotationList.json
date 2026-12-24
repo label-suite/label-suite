@@ -56,12 +56,25 @@
     "title": "標記清單載入失敗",
     "description": "請重試，或稍後再回到這一頁。"
   },
+  "toolbar": {
+    "label": "標記清單搜尋與篩選",
+    "statusFilter": "依完成狀態篩選",
+    "allStatuses": "全部完成狀態",
+    "search": "搜尋 ID、完成狀態、完成時間與資料內容",
+    "searchPlaceholder": "搜尋"
+  },
+  "found": {
+    "many": "找到 {{n}} 筆",
+    "one": "找到 {{n}} 筆"
+  },
   "table": {
     "label": "標記清單",
     "columns": {
       "id": "ID",
       "status": "完成狀態",
       "completedAt": "完成時間",
+      "summary": "文本摘要",
+      "activity": "處理狀況",
       "actions": "操作"
     },
     "statuses": {

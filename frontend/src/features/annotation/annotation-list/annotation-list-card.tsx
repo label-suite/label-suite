@@ -74,7 +74,7 @@ function ReviewerBlock({
 
 /**
  * The card holding the list (annotation-list-shell ui-design §清單, §畫面狀態):
- * for an annotator the four headers always, and under them bars (with one
+ * for an annotator the six headers always, and under them bars (with one
  * 「載入中」), the rows with the page bar, an empty view or the load error;
  * for a reviewer only the empty words, or the notice of 「快速審核」. A failed
  * read is never written as zero rows or as nothing to show.
@@ -95,10 +95,6 @@ export function AnnotationListCard({
   useListCardFocus(area, root);
   const request = useRequestListFocus(LIST_FOCUS_KEY);
   const where = useFocusDestinations(keyword);
-  const clearWithFocus = () => {
-    request(TABLE_TARGET, { to: where.cleared() });
-    onClearFilters();
-  };
 
   return (
     <Card ref={root} className="min-w-0 gap-0 overflow-hidden py-0 shadow-none">
@@ -120,7 +116,7 @@ export function AnnotationListCard({
               : null}
           </AnnotationTable>
           {area.kind === "empty" ? (
-            <AnnotationListEmpty filtered={area.filtered} onClear={clearWithFocus} />
+            <AnnotationListEmpty filtered={area.filtered} onClear={onClearFilters} />
           ) : null}
           {area.kind === "error" ? (
             <AnnotationLoadError

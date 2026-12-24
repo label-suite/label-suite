@@ -99,7 +99,10 @@ describe("原來是空的時換條件顯示載入中", () => {
       }),
     );
     renderAnnotationList({ url: `${DRY}&status=pending` });
-    await userEvent.click(await screen.findByRole("button", { name: "清除篩選" }));
+    await screen.findAllByText("找不到符合條件的資料。");
+    const [clear] = screen.getAllByRole("button", { name: "清除篩選" });
+    if (clear === undefined) throw new Error("no way to clear");
+    await userEvent.click(clear);
 
     expect(screen.getByText("載入中")).toBeVisible();
     expect(screen.queryByText("找不到符合條件的資料。")).toBeNull();
