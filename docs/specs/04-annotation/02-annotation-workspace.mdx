@@ -586,7 +586,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 11. 第 10 條的提示**只能定位為操作手感說明，不得呈現為資料品質警告**
 12. **吸附能力的差異不影響資料可比性**：同一個任務的不同標記員可能在能力不同的環境作業，而吸附不進入資料，所以降級那一位產出的範圍與其他人**完全相容**——系統**必須照常把他的答案納入一致性、共識與差異比對**，**不得標記為可疑、降權或排除**，也**不得事後對他的邊界做任何「對齊詞界」的修正**
 13. 畫面上**不存在**把原始文本預先切成一格一格、讓人逐格點選的版面，**不存在**任何帶 `B-`／`I-`／`E-`／`S-` 前綴的標籤鈕，也**不存在**「標記方案」相關的呈現
-14. 提交前要驗證標記員的作答與已存的草稿裡的每一筆範圍：**起點大於等於終點**、**起點小於 0**、**終點超出原始文本長度**（配對任務是它所在那一段的長度，記的段落不存在也是錯誤，見[§項目對任務的位置](#項目對任務的位置)<mark>；對話串是它所屬那一則發言的長度</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>）都是錯誤，要**阻擋提交並顯示可定位的錯誤**；預填的位置不合法時不走這一條，見[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)第 9 條
+14. 提交前要驗證標記員的作答與已存的草稿裡的每一筆範圍：**起點大於等於終點**、**起點小於 0**、**終點超出原始文本長度**（配對任務是它所在那一段的長度，記的段落不存在也是錯誤，見[§項目對任務的位置](#項目對任務的位置)<mark>；對話串是它所屬那一則發言的長度，記的發言不存在也是錯誤</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>）都是錯誤，要**阻擋提交並顯示可定位的錯誤**；預填的位置不合法時不走這一條，見[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)第 9 條
 15. **沒有標任何範圍又沒宣告「無法判定」時阻擋提交**；建立任一筆之後這個阻擋就解除
 16. **用鍵盤也能圈選**（[§已確認決議](#已確認決議) Q71）：原始文本可以用鍵盤聚焦；方向鍵移動、按住 `Shift` 加方向鍵選取、`Enter` 完成圈選、`Esc` 取消。完成之後和放開滑鼠相同，吸附、相交與段落的規則都一樣。焦點在原始文本時顯示說明 `用方向鍵移動，按住 Shift 選取，按 Enter 完成，按 Esc 取消。`（英文 `Move with the arrow keys, hold Shift to select, press Enter to finish or Esc to cancel.`）。`Alt` 加左右方向鍵仍然是上一筆、下一筆。<mark>對話串怎麼用鍵盤走，見[§對話串資料的整合預覽](#對話串資料的整合預覽)第 23 條</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
 17. **用手指圈選**（同 Q71）：選取停住 0.8 秒沒有改變就算選好，之後和放開滑鼠相同；手指還在畫面上不算停住，放開之後才從頭計時；還在調整就重新計時。0.8 秒內按下標籤類型、實體類型或建構器的按鈕 → 立刻用當下的選取。選好之後反白還在，**再調整同一段反白，換掉剛才那一筆，不另外新增**（[§已確認決議](#已確認決議) Q100）：
@@ -685,14 +685,15 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | :--- | :--- |
 | 頭像 | 圓形，取**發言者文字的第一個字元**；沒有發言者欄位、或該則的發言者是空的，就**不顯示頭像** |
 | 標頭行 | 依序顯示**發言者**與 `#` 加**發言編號** |
-| 發言文字 | **另起一行**，而且**保留換行** |
+| 發言文字 | **另起一行**，而且**保留換行**；<mark>沒有文字的那一則照樣佔一列，寫 `沒有內容`，沒有字可以圈</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 
-3. 頭像底色**由發言者文字決定**（同一位發言者永遠同一個顏色），**不得依發言者名稱寫死顏色**。<mark>顏色**只看名字**，換到另一筆也不變；人很多時，不同名字的顏色可能相近，名字一直寫在旁邊（[§已確認決議](#已確認決議) Q106）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
+3. 頭像底色**由發言者文字決定**（同一位發言者永遠同一個顏色），**不得依發言者名稱寫死顏色**。<mark>顏色**只看名字**，換到另一筆也不變；人很多時，不同名字的顏色可能相同或相近，名字一直寫在旁邊（[§已確認決議](#已確認決議) Q106）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
 4. **所有發言都可以標記，不得截斷**
 5. 發言編號取設定指向的那個子欄位的值；**沒設定<mark>、或那一則沒有值，</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>就用該則的位置編號**（從 1 起算）
 6. 在對話串裡標的實體<mark>與序列標註的範圍</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>，記下**它屬於哪一則發言**<mark>（記第幾則，從 1 起算，不記發言編號，因為編號可能重複）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>，以及**在那一則發言文字裡的起訖**（同樣是終點本身不算在內）
 7. 三元組除了主體、關係觸發詞與客體的起訖，還要記下**這三個各自屬於哪一則發言**
 8. **反白跨到兩則發言要被拒絕**：顯示提示，且**不新增實體<mark>、序列標註的範圍，</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>也不新增關係選取**。跨發言的關聯**要用關係識別表達**
+   - <mark>**連點三下選的是整則發言**：只新增一筆，不算跨發言</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
 9. <mark>回覆縮排：任務設定了**回覆欄位** → 拿該則的回覆值和畫面上的發言編號（第 5 條）比對。比的是**編號的文字**，所以 `1` 與 `"1"` 相同（[§已確認決議](#已確認決議) Q104）：</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
    - <mark>等於**它自己**的編號 → 不縮排，**即使別則也叫這個編號**</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
    - <mark>不等於自己的，而另有**一則以上**符合 → 該則**縮排一層**，並顯示「跨發言 · 回應 #〈編號〉」標記；有幾則符合都一樣</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
@@ -711,7 +712,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | :--- | :--- |
 | 實體已經帶著所屬發言與起訖 | **照座標定位** |
 | 沒帶<mark>起訖</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>，而它的文字在整份對話的發言裡**恰好出現一次** | 定位到那個位置 |
-| 沒帶<mark>起訖</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>，而文字**出現多次或找不到** | **不得猜**（**不得取第一次出現的位置**）；那個實體**不標示**，並顯示「無法定位」的提示與**數量**。<mark>它仍然是答案的一部分：**留在已標記實體列表裡，可以刪除，也照樣存草稿與送出**；資料寫了它屬於哪一則就保留那一則，沒寫就沒有所屬發言（[§已確認決議](#已確認決議) Q101）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 沒帶<mark>起訖</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>，而文字**出現多次或找不到** | **不得猜**（**不得取第一次出現的位置**）；那個實體**不標示**，並顯示「無法定位」的提示與**數量**。<mark>它仍然是答案的一部分：**留在已標記實體列表裡，可以刪除，也照樣存草稿與送出**；資料寫了它屬於哪一則就保留那一則，沒寫就沒有所屬發言。定位不到的兩個實體，類型、文字與所屬發言都相同（或都沒有所屬發言）時**算同一個**，只留一筆，數量也只算 1（[§已確認決議](#已確認決議) Q101）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | <mark>帶了起訖，沒有所屬發言</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 不帶入，見[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)第 17 條 |
 
 14. **重疊的實體不得默默略過**：同一則發言裡區間重疊的實體，後面那個**不標示**，但**儲存的內容不變**，而且畫面要**顯示因重疊而未標示的數量**<mark>（[§已確認決議](#已確認決議) Q105）：</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
@@ -720,7 +721,7 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
    - <mark>擋住它的那一個刪除之後，它就畫出來</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
 15. **反白歧義**：反白的位置與發言文字對不上，而且那段選取文字在該則發言裡出現多次或找不到時，**不得取第一次出現的位置**，要顯示**專屬的歧義提示**；只有在該則發言裡恰好出現一次時才以那個唯一位置記錄
 16. 第 15 條的提示**不得顯示沒被替換掉的佔位符號**
-17. 輸入是物件陣列但**沒有設定對話串欄位**時：整合預覽要以**可摺疊、等寬字**呈現該欄位的原始內容，**不得出現 `[object Object]`**。那個摺疊區塊的標題**維持畫面現況**（`原始 JSON（尚未設定對話串欄位）`），見[§已確認決議](#已確認決議) Q10。<mark>原始內容**只能讀**：序列標註、實體辨識與關係識別的標記區塊不能圈選，各寫 `還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。`（英文 `Dialogue fields are not set up yet, so you cannot mark anything here. Select "Unable to determine (Bypass)", explain why in the reason, and tell the project leader.`）；整合模式是一塊，只寫一次。其他輸出類型照常作答（[§已確認決議](#已確認決議) Q103）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
+17. 輸入是物件陣列但**沒有設定對話串欄位**時：整合預覽要以**可摺疊、等寬字**呈現該欄位的原始內容，**不得出現 `[object Object]`**。那個摺疊區塊的標題**維持畫面現況**（`原始 JSON（尚未設定對話串欄位）`），見[§已確認決議](#已確認決議) Q10。<mark>原始內容**只能讀**：序列標註、實體辨識與關係識別的標記區塊不能圈選，各在原始內容上方寫 `還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。`（英文 `The dialogue fields are not set, so you can't mark anything here. Select "Unable to determine (Bypass)", say so in the reason, and tell the project leader.`）；整合模式是一塊，只寫一次。這幾種的預填**不帶入，也不另外說明**；其他輸出類型照常預填、照常作答（[§已確認決議](#已確認決議) Q103）</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
 18. 對話串與原始內容的呈現**只渲染用途是輸入的欄位**；用途是**輸出或背景參考**的欄位**不得因為這條路徑外露**
 19. 輸入是物件陣列時，整合預覽**不得用「用途是輸出」的欄位內容預填實體或三元組**<mark>；序列標註不在此限，照常由輸出欄位預填</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup>
 20. 輸入**不是**物件陣列的任務，既有的「由輸出欄位解析預填」行為**不變**；任務設定對那一類（實體或三元組）另外宣告了預填欄位時，**只看宣告的欄位，不看輸出欄位**，宣告的欄位沒通過守門就不預填，也不改用輸出欄位（[§已確認決議](#已確認決議) Q48）
@@ -760,8 +761,10 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | 有實體因重疊而未標示 | `有 {n} 個標記與同一發言內的其他標記重疊，未標示` |
 | 回覆標記 | `跨發言 · 回應 #{n}` |
 | 兩個顯示切換按鈕 | `顯示已標實體`、`純文字` |
+| <mark>同上，這一組按鈕的名稱，只給螢幕閱讀器</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `對話串的顯示方式`（英文 `How the dialogue is shown`） |
+| <mark>對話串的某一則沒有文字，寫在文字的位置</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `沒有內容`（英文 `No content`） |
 | 沒設定對話串欄位時的摺疊區塊標題 | `原始 JSON（尚未設定對話串欄位）`——**維持畫面現況**。本頁只引用這個字面，不是規格自己的用語 |
-| <mark>同上，要圈選的標記區塊</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。`（英文 `Dialogue fields are not set up yet, so you cannot mark anything here. Select "Unable to determine (Bypass)", explain why in the reason, and tell the project leader.`） |
+| <mark>同上，要圈選的標記區塊</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。`（英文 `The dialogue fields are not set, so you can't mark anything here. Select "Unable to determine (Bypass)", say so in the reason, and tell the project leader.`） |
 | 四個區塊標題 | 中文介面顯示 `實體類型`、`已標記實體`、`關係類型`、`已建立的三元組` |
 | 背景參考卡標題 | `背景參考 (Evidence)` |
 | 整合預覽與原始文本的標題 | `整合預覽`、`原始文本` |
@@ -775,11 +778,12 @@ import Spec0402AnnotationWorkspaceFlow from '@notes/components/spec-04-02-annota
 | 配對任務，送出前驗證到某一筆範圍超出它所在的那一段 | `第 {i} 筆〈{label}〉的位置超出〈{段落小標}〉的文字範圍，請刪除後重標` |
 | 配對任務，送出前驗證到某一筆範圍記的段落不存在 | `第 {i} 筆〈{label}〉記的段落不存在，請刪除後重標` |
 | <mark>對話串，送出前驗證到某一筆範圍超出它所屬的那一則；`{n}` 是發言編號</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `第 {i} 筆〈{label}〉的位置超出〈#{n}〉的文字範圍，請刪除後重標`（英文 `Item {i} “{label}” falls outside the text of “#{n}”. Delete it and mark it again.`） |
+| <mark>對話串，送出前驗證到某一筆範圍記的發言不存在</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `第 {i} 筆〈{label}〉記的發言不存在，請刪除後重標`（英文 `Item {i} “{label}” refers to a turn that does not exist. Delete it and mark it again.`） |
 | 預填的分數超出設定的範圍 | `預填的分數 {v} 不在 {min}–{max} 內，請重新評分` |
 | 預填的位置超出原始文本 | `預標記（{s}–{e}）超出原始文本範圍，未帶入` |
 | 同上，配對任務：多寫是哪一段的名稱 | `「{name}」的預標記（{s}–{e}）超出原始文本範圍，未帶入`（英文 `Pre-annotation ({s}–{e}) in "{name}" falls outside the text and was not loaded.`） |
 | <mark>同上，對話串：多寫是哪一則，`{n}` 是發言編號</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `「#{n}」的預標記（{s}–{e}）超出原始文本範圍，未帶入`（英文 `Pre-annotation ({s}–{e}) in "#{n}" falls outside the text and was not loaded.`） |
-| <mark>對話串，預填帶了位置而沒有所屬發言</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `預標記（{s}–{e}）沒有記是哪一則發言，未帶入`（英文 `Pre-annotation ({s}–{e}) does not say which turn it belongs to and was not loaded.`） |
+| <mark>對話串，預填帶了位置而沒有所屬發言</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | `預標記 offset ({start}, {end}) 沒有記是哪一則發言，已略過該筆。`（英文 `Pre-annotation offset ({start}, {end}) does not say which turn it belongs to and was skipped.`） |
 | 預填的內容和任務設定不符 | `有 {n} 個預標記和任務設定不符，未帶入`（英文 `Pre-annotations that do not match the task settings and were not loaded: {n}`） |
 | 只有關係識別，而這筆資料沒有任何既有實體 | `這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。`（英文 `This item has no entities to connect. Select "Unable to determine (Bypass)".`） |
 | 要新增的三元組已經在清單裡，或改類型會和另一筆相同 | `這一筆已經在清單裡`（英文 `This triple is already in the list`） |
@@ -2518,7 +2522,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 對話串沒有設定發言編號欄位<mark>，或設定了但某一則沒有值</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 用位置編號，從 1 起算 |
 | <mark>對話串有好幾則叫同一個編號</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 回覆這個編號的那一則照樣縮排一層；自己也叫這個編號的那一則不縮排 |
 | <mark>對話串任務允許重疊，擋住別人的那個實體被刪除</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 原本沒有畫的那一個畫出來，未標示的數量跟著減少 |
-| <mark>對話串有很多位發言者</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 顏色可能相近，名字一直看得到 |
+| <mark>對話串有很多位發言者</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 顏色可能相同或相近，名字一直看得到 |
 | <mark>在「純文字」時換到另一筆</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | 新的一筆停在「顯示已標實體」 |
 | 對話串某則的回覆值指向自己 | 不縮排、不顯示回應標記 |
 | 切到「純文字」模式 | 標示不畫了，但**已記錄的實體資料不變**，而且**還是可以反白標記** |
@@ -3024,10 +3028,10 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S440 | 定位不到的實體照樣存 | <mark>對話串任務有實體辨識，宣告的預填欄位帶入兩個沒有起訖的實體，兩個的文字在對話裡各出現三次：「台北」寫了屬於第 2 則，「高雄」沒有寫</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>不做任何修改，按「儲存草稿」</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>存得進去，兩個都還在已標記實體列表。記下的「台北」屬於第 2 則、沒有起訖；「高雄」沒有所屬發言，也沒有起訖</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S441 | 定位不到的實體可以刪 | <mark>對話串任務有實體辨識，已標記實體列表裡有一個定位不到的實體，畫面顯示 `有 1 個標記無法定位到單一發言位置，未標示`</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>在列表刪除它</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>列表裡沒有它，那一句也不見了</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S442 | 只有序列標註的對話串照樣標 | <mark>任務只有序列標註，設定了對話串欄位；第 2 則已有一筆從 0 到 2 的範圍。分三種，各做一個操作</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>(1) 在第 3 則圈出 0 到 2，點同一個標籤類型；(2) 在第 2 則圈出 1 到 3，點標籤類型；(3) 反白從第 2 則延伸到第 3 則</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>(1) 新增一筆，屬於第 3 則、從 0 到 2；(2) 看到 `新圈選的範圍與既有標記相交：{list}，請重新圈選`，沒有新增；(3) 看到 `無法跨發言標記，請在同一則發言內選取`，沒有新增</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
-| 04-02-S443 | 對話串的序列標註由輸出欄位預填 | <mark>任務只有序列標註，設定了對話串欄位與發言編號欄位，編號依序是 1、2、3；用途是輸出的欄位整份資料集都有值。這一筆的第 2 則有 20 個字，預標記有三筆：(1) 屬於 2，從 0 到 2；(2) 屬於 2，從 18 到 25；(3) 從 3 到 5，沒有寫屬於哪一則。介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>開啟那一筆</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>只有 (1) 帶入，畫在第 2 則。錯誤清單有兩句，中文是 `「#2」的預標記（18–25）超出原始文本範圍，未帶入` 與 `預標記（3–5）沒有記是哪一則發言，未帶入`，英文是 `Pre-annotation (18–25) in "#2" falls outside the text and was not loaded.` 與 `Pre-annotation (3–5) does not say which turn it belongs to and was not loaded.`；「送出標記」沒有被擋</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S443 | 對話串的序列標註由輸出欄位預填 | <mark>任務只有序列標註，設定了對話串欄位與發言編號欄位，編號依序是 1、2、3；用途是輸出的欄位整份資料集都有值。這一筆的第 2 則有 20 個字，預標記有三筆：(1) 屬於 2，從 0 到 2；(2) 屬於 2，從 18 到 25；(3) 從 3 到 5，沒有寫屬於哪一則。介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>開啟那一筆</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>只有 (1) 帶入，畫在第 2 則。錯誤清單有兩句，中文是 `「#2」的預標記（18–25）超出原始文本範圍，未帶入` 與 `預標記 offset (3, 5) 沒有記是哪一則發言，已略過該筆。`，英文是 `Pre-annotation (18–25) in "#2" falls outside the text and was not loaded.` 與 `Pre-annotation offset (3, 5) does not say which turn it belongs to and was skipped.`；「送出標記」沒有被擋</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S444 | 對話串的實體有起訖沒有所屬發言時不帶入 | <mark>對話串任務同時有實體辨識與關係識別，宣告的預填欄位帶入：(1) 一個有起訖、沒有寫屬於哪一則的實體，它的文字在整份對話恰好出現一次；(2) 一筆三元組，只有客體有起訖而沒有寫屬於哪一則</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>開啟那一筆</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>兩筆都沒有帶入，沒有用文字去找位置；錯誤清單各有一句「沒有記是哪一則發言」，寫出那一筆的起訖</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S445 | 對話串的範圍超出那一則時擋下提交 | <mark>任務有序列標註，設定了對話串欄位；已存的草稿裡第 1 筆範圍屬於編號 3 的那一則，標籤是「人名」、終點超過那一則的長度。介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>按「送出標記」</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>被擋下，中文是 `第 1 筆〈人名〉的位置超出〈#3〉的文字範圍，請刪除後重標`，英文是 `Item 1 “人名” falls outside the text of “#3”. Delete it and mark it again.`</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
-| 04-02-S446 | 沒設定對話串欄位就不能標 | <mark>輸入是物件陣列、沒有設定對話串欄位；輸出類型分四種：(1) 序列標註；(2) 實體辨識；(3) 關係識別；(4) 實體辨識與關係識別。每一種的介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>在原始內容上反白一段文字</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>四種都沒有新增任何東西。標記區塊有一句說明，(4) 也只有一句，中文是 `還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。`，英文是 `Dialogue fields are not set up yet, so you cannot mark anything here. Select "Unable to determine (Bypass)", explain why in the reason, and tell the project leader.`；「無法判定」的勾選項可以操作</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S446 | 沒設定對話串欄位就不能標 | <mark>輸入是物件陣列、沒有設定對話串欄位；輸出類型分四種：(1) 序列標註；(2) 實體辨識；(3) 關係識別；(4) 實體辨識與關係識別。每一種的介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>在原始內容上反白一段文字</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>四種都沒有新增任何東西。標記區塊有一句說明，(4) 也只有一句，中文是 `還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。`，英文是 `The dialogue fields are not set, so you can't mark anything here. Select "Unable to determine (Bypass)", say so in the reason, and tell the project leader.`；「無法判定」的勾選項可以操作</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S447 | 沒設定對話串欄位時用無法判定送出 | <mark>輸入是物件陣列、沒有設定對話串欄位，任務只有序列標註；標記員已勾「無法判定」並填了理由</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>按「送出標記」</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>送得出去</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S448 | 回覆對象照編號的文字認 | <mark>對話串任務設定了回覆欄位，看的是第 3 則。分四種：(1) 它的編號是 2、回覆值是 2，第 2 則的編號也是 2；(2) 它的編號是 3、回覆值是 1，第 1、2 則的編號都是 1；(3) 第 1 則的編號是數字 1，它的回覆值是文字 `"1"`；(4) 它的回覆值是 1，第 1 則的回覆值是 3，編號依序是 1、2、3</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>查看第 3 則</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>(1) 沒有縮排、沒有回應標記；(2) 到 (4) 縮排一層，顯示 `跨發言 · 回應 #1`</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S449 | 重疊時畫哪一個 | <mark>對話串任務有實體辨識、開啟了「允許重疊標記」；同一則發言裡的實體依清單的順序分三種：(1) 5 到 8、3 到 6；(2) 3 到 6、3 到 8；(3) 0 到 4、3 到 7、6 到 9</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>開啟整合預覽</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>(1) 畫出 3 到 6，5 到 8 沒有畫；(2) 畫出 3 到 6，3 到 8 沒有畫；(3) 畫出 0 到 4 與 6 到 9，3 到 7 沒有畫。三種都顯示 `有 1 個標記與同一發言內的其他標記重疊，未標示`，列表裡的實體都在</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
@@ -3042,6 +3046,12 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 | 04-02-S458 | 三元組的三個部分各記所屬發言 | <mark>對話串任務同時有實體辨識與關係識別；第 1 則與第 3 則各有一個實體，三格草稿依序是第 1 則的實體、第 2 則的一段文字、第 3 則的實體</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>按「新增」</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>新增一筆三元組，主體、關係觸發詞與客體依序屬於第 1、2、3 則，起訖各從自己那一則的開頭算</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S459 | 不從文字推測回覆對象 | <mark>對話串任務設定了回覆欄位；第 2 則的回覆值是空的，文字含 `@王小明`，第 1 則的發言者是王小明</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>查看第 2 則</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>沒有縮排、沒有回應標記</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 | 04-02-S460 | 反白歧義不取第一次出現 | <mark>對話串任務有實體辨識，已選定實體類型；反白的位置與第 2 則的文字對不上，選取的文字在第 2 則裡分三種：(1) 出現兩次；(2) 找不到；(3) 恰好出現一次</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>完成圈選</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>(1)、(2) 顯示 `選取的文字在這則發言中出現多次，無法判定位置，請改選更長的片段`，沒有新增；(3) 新增一個實體，位置是出現的那一次</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S461 | 定位不到的相同實體算一個 | <mark>對話串任務有實體辨識，宣告的預填欄位帶入兩個沒有起訖、也沒有寫所屬發言的實體，類型都是「地點」、文字都是「台北」；「台北」在對話裡出現三次</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>開啟那一筆</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>已標記實體列表只有一個「台北」，畫面顯示 `有 1 個標記無法定位到單一發言位置，未標示`</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S462 | 對話串記的發言不存在時擋下提交 | <mark>任務有序列標註，設定了對話串欄位，這一筆有三則發言；已存的草稿裡第 1 筆範圍屬於第 9 則，標籤是「人名」。介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>按「送出標記」</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>被擋下，中文是 `第 1 筆〈人名〉記的發言不存在，請刪除後重標`，英文是 `Item 1 “人名” refers to a turn that does not exist. Delete it and mark it again.`</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S463 | 連點三下選整則發言 | <mark>對話串任務有實體辨識，已選定實體類型，還沒有任何實體</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>在第 2 則的文字上連點三下</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>恰好新增一個實體，範圍是第 2 則的全部文字；沒有跨發言的提示</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S464 | 沒有文字的發言寫沒有內容 | <mark>對話串任務有序列標註，三則發言裡第 2 則沒有文字；介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>查看第 2 則</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>它佔一列，標頭行是 `#2`，文字的位置中文是 `沒有內容`，英文是 `No content`；第 3 則仍是 `#3`</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S465 | 顯示按鈕那一組有名稱 | <mark>對話串任務有序列標註；介面語言分中文與英文</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>以螢幕閱讀器走到兩個顯示按鈕</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>這一組的名稱中文是 `對話串的顯示方式`，英文是 `How the dialogue is shown`；畫面上看不到這個名稱</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
+| 04-02-S466 | 沒設定對話串欄位就不帶入標記 | <mark>輸入是物件陣列、沒有設定對話串欄位，任務有序列標註與單選標籤；用途是輸出的兩個欄位整份資料集都有值，這一筆各有一筆範圍與一個標籤</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>開啟那一筆</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> | <mark>單選標籤已預選；序列標註的已標記清單是空的，錯誤清單沒有任何句子</mark><sup>[#1403](https://github.com/label-suite/label-suite/issues/1403)</sup> |
 
 ## 待釐清
 
@@ -4048,8 +4058,8 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 - [x] 算：留在清單裡，可以刪除，也存得進去；資料寫了屬於哪一則就保留，沒寫就沒有
 - [ ] 不帶入，只寫個數
 
-> 理由：規格只說不標示，沒有說不要它；不帶入會讓一筆資料不見。
-> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 13 條、[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 8 條、[§標記員的作答](#標記員的作答)兩列、[§卡控機制](#卡控機制)、04-02-S440、S441。
+> 理由：規格只說不標示，沒有說不要它；不帶入會讓一筆資料不見。定位不到的兩個實體，類型、文字與所屬發言都相同時分不出差別，算同一個；和「是不是同一筆」的合併鍵相同（Q39）。
+> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 13 條、[§差異比對：審核員到底改了什麼](#差異比對審核員到底改了什麼)第 8 條、[§標記員的作答](#標記員的作答)兩列、[§卡控機制](#卡控機制)、04-02-S440、S441、S461。
 > 依據：主 session 2026-12-24，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1403](https://github.com/label-suite/label-suite/issues/1403)；[#1318](https://github.com/label-suite/label-suite/issues/1318) 的分析第 1 題
 
@@ -4059,8 +4069,9 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 - [ ] 對話串上只做實體與關係
 
 > 理由：只做實體與關係，只有序列標註的對話串任務就交不出去。沒有寫是哪一則，猜了會標錯地方；和配對任務沒有記段落的處理相同（[規格 03-02](../03-task-management/02-task-new.mdx#已確認決議) Q28）。實體與三元組也照這一條，不因為文字恰好只出現一次就改用文字去找。
+> 連點三下時，瀏覽器會把反白的尾端放到下一則的開頭；沒有選到下一則的字，就不算跨發言。
 > 「沒有所屬發言」包含資料檔寫的編號重複或找不到（[規格 03-02](../03-task-management/02-task-new.mdx#已確認決議) Q56）。超出那一則的句子沿用配對任務的，名稱寫 `#` 加發言編號。
-> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)開頭與第 6、8、13、19 條、[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)第 9 到 11、17 條、[§序列標註](#序列標註)第 1、6、14 條、[§畫面上的字面](#畫面上的字面)三列、[§卡控機制](#卡控機制)、04-02-S442～S445。
+> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)開頭與第 6、8、13、19 條、[§預填：兩道方向相反的守門](#預填兩道方向相反的守門)第 9 到 11、17 條、[§序列標註](#序列標註)第 1、6、14 條、[§畫面上的字面](#畫面上的字面)四列、[§卡控機制](#卡控機制)、04-02-S442～S445、S462、S463。
 > 依據：主 session 2026-12-24，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1403](https://github.com/label-suite/label-suite/issues/1403)；[#1318](https://github.com/label-suite/label-suite/issues/1318) 的分析第 3 題
 
@@ -4070,8 +4081,8 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 - [ ] 在原始內容上照樣標
 - [ ] 不給出口，整筆送不出去
 
-> 理由：在原始內容上標到的是引號與括號的位置，之後設定了對話串就全部作廢；沒有出口，整個回合會卡住。
-> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 17 條、[§畫面上的字面](#畫面上的字面)、[§卡控機制](#卡控機制)、04-02-S446、S447。
+> 理由：在原始內容上標到的是引號與括號的位置，之後設定了對話串就全部作廢；沒有出口，整個回合會卡住。預填帶進來也看不到、改不了，所以不帶入。
+> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 17 條、[§畫面上的字面](#畫面上的字面)、[§卡控機制](#卡控機制)、04-02-S446、S447、S466。
 > 依據：主 session 2026-12-24，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1403](https://github.com/label-suite/label-suite/issues/1403)；[#1318](https://github.com/label-suite/label-suite/issues/1318) 的分析第 4 題
 
@@ -4081,8 +4092,8 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 - [ ] 編號重複時一律不縮排
 
 > 理由：標記員看到的就是編號的文字；「等於自己」先看，「等於另一則」與「等於自己」才不會同時成立。
-> 撰寫時補上的（同一授權，維護者可覆核）：設定了編號欄位、但某一則沒有值時，那一則也用第幾則，和沒有設定時相同。
-> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 5、9、10 條、[§卡控機制](#卡控機制)、[§邊界情況](#邊界情況edge-case)、04-02-S448、S457。
+> 撰寫時補上的（同一授權，維護者可覆核）：設定了編號欄位、但某一則沒有值時，那一則也用第幾則，和沒有設定時相同；沒有文字的那一則照樣佔一列，後面每一則的順序才不會變。
+> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 2、5、9、10 條、[§卡控機制](#卡控機制)、[§邊界情況](#邊界情況edge-case)、04-02-S448、S457、S464。
 > 依據：主 session 2026-12-24，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1403](https://github.com/label-suite/label-suite/issues/1403)；[#1318](https://github.com/label-suite/label-suite/issues/1318) 的分析第 5 題
 
@@ -4099,7 +4110,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 
 ### Q106. 發言者很多時，顏色一定不同嗎？（已定案，主 session 依維護者 2026-12-22 的授權裁定，2026-12-24，維護者可覆核）
 
-- [x] 不一定：顏色只由名字決定，人很多時可能相近
+- [x] 不一定：顏色只由名字決定，人很多時可能相同或相近
 - [ ] 每一筆依出現的順序發顏色
 
 > 理由：依順序發顏色，同一個人在另一筆會換顏色；名字一直寫在旁邊，不靠顏色也認得出來。
@@ -4123,7 +4134,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 - [ ] 每個對話串都有，換筆之後維持上一次的選擇
 
 > 理由：題目卡上沒有東西可畫；換筆之後還停在「純文字」，會讓人以為標記不見了。
-> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 12 條、[§邊界情況](#邊界情況edge-case)、04-02-S453～S456。
+> 落地位置：[§對話串資料的整合預覽](#對話串資料的整合預覽)第 12 條、[§邊界情況](#邊界情況edge-case)、04-02-S453～S456、S465。
 > 依據：主 session 2026-12-24，依維護者 2026-12-22 的授權裁定，維護者可覆核
 > 來源：[Issue #1403](https://github.com/label-suite/label-suite/issues/1403)；[#1318](https://github.com/label-suite/label-suite/issues/1318) 的分析第 10 題
 
@@ -4131,7 +4142,7 @@ import Spec0402ReviewUnitState from '@notes/components/spec-04-02-review-unit-st
 
 | 版本 | 日期 | 變更 |
 | :--- | :--- | :--- |
-| [#1403](https://github.com/label-suite/label-suite/issues/1403) | 2026-12-24 | **新增 Q101～Q108**（主 session 依維護者 2026-12-22 的授權裁定，2026-12-24，維護者可覆核）。變更章節：頁首、§規格（序列標註 第 1、6、14、16 條、實體辨識 第 6 條、整合模式 第 9、10 條、對話串資料的整合預覽 開頭與第 3、5、6、8、9、12、13、14、17、19 條，新增第 23 條、畫面上的字面、預填 第 9、10、11 條與新增第 17 條、差異比對 第 8 條、爭議項是推導出來的 第 10 條）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準（`04-02-S121`、`04-02-S129` 寫明前提，新增 `04-02-S440`～`04-02-S460`；`04-02-S432`～`04-02-S439` 跳過不用，因為規格 03-03 已經提到其中兩個號碼）、§待釐清、§已確認決議；清掉上一輪（#1382）的變更標示。原本：對話串只寫實體與三元組；定位不到的實體算不算答案、沒設定對話串欄位能不能標、編號重複時怎麼縮排、重疊時不畫哪一個、鍵盤怎麼走、顯示按鈕放在哪裡都沒有寫。改為：序列標註也照同一套；其餘各有定義與字面 |
+| [#1403](https://github.com/label-suite/label-suite/issues/1403) | 2026-12-24 | **新增 Q101～Q108**（主 session 依維護者 2026-12-22 的授權裁定，2026-12-24，維護者可覆核）。變更章節：頁首、§規格（序列標註 第 1、6、14、16 條、實體辨識 第 6 條、整合模式 第 9、10 條、對話串資料的整合預覽 開頭與第 2、3、5、6、8、9、12、13、14、17、19 條，新增第 23 條、畫面上的字面、預填 第 9、10、11 條與新增第 17 條、差異比對 第 8 條、爭議項是推導出來的 第 10 條）、§資料欄位、§卡控機制、§邊界情況（Edge Case）、§驗收標準（`04-02-S121`、`04-02-S129` 寫明前提，新增 `04-02-S440`～`04-02-S466`；`04-02-S432`～`04-02-S439` 跳過不用，因為規格 03-03 已經提到其中兩個號碼）、§待釐清、§已確認決議；清掉上一輪（#1382）的變更標示。原本：對話串只寫實體與三元組；定位不到的實體算不算答案、沒設定對話串欄位能不能標、編號重複時怎麼縮排、重疊時不畫哪一個、鍵盤怎麼走、顯示按鈕放在哪裡都沒有寫。改為：序列標註也照同一套；其餘各有定義與字面 |
 | [#1382](https://github.com/label-suite/label-suite/issues/1382) | 2026-12-23 | **新增 Q100**（主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）。變更章節：頁首、§規格（序列標註 第 17 條）、§邊界情況（Edge Case）、§驗收標準（改寫 `04-02-S95`、`04-02-S104`、`04-02-S318`）、§待釐清、§已確認決議（Q71 補註）；清掉上一輪（#1352）的變更標示。原本：手指選字停住 0.8 秒就是一筆，標錯了刪除它。改為：手指放開才開始計時；選好之後再調整同一段反白，換掉剛才那一筆 |
 | [#1352](https://github.com/label-suite/label-suite/issues/1352) | 2026-12-23 | **新增 Q94、Q95**（維護者裁定 2026-12-23）、**Q96～Q99**（主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）。變更章節：頁首、§規格（還沒儲存的內容 第 7 條、作答被鎖住的兩種情況 第 1、2、4、8 條與新增第 17 條、審核員送出被擋時 第 1、3、4 條與新增第 10 條、送出前的後果提示〔原第 12、13 條改為第 11、12 條，補上漏掉的編號〕、審核員送出之後往哪 第 1 條與新增第 14 條、定稿結果卡 第 8、9 條、爭議項是推導出來的 第 3 條）、§卡控機制、§邊界情況（Edge Case）、§驗收標準（改寫 `04-02-S148`、`04-02-S150`、`04-02-S154`、`04-02-S175`、`04-02-S329`、`04-02-S368`，新增 `04-02-S430`、`04-02-S431`）、§待釐清、§已確認決議；清掉上一輪（#1340）的變更標示。原本：鎖住時請標記員聯絡審核員；改到一半被鎖住只寫不會寫入；只擋「修正」而答案是空的；沒有寫另一個視窗已經送出時怎樣；負責人裁定沒有自己的定稿依據。改為：請他聯絡專案負責人；換回先前送出的那一份並說明；「通過」而答案是空的、「修正」而沒有改過也擋；不寫入並換成現在的樣子；負責人裁定有自己的依據 |
 | [#1340](https://github.com/label-suite/label-suite/issues/1340) | 2026-12-23 | **新增 Q91**（維護者裁定 2026-12-23）、**Q93**（三項維護者裁定 2026-12-23，其餘同 Q92）、**Q92**（主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）。變更章節：頁首、§業務流程 › 審核與仲裁（標記員什麼時候看得到回饋）、§規格（六個互斥分支 第 1 條、左欄分組 第 17 條、脈絡橫幅 第 7 條、審核決策說明 第 2 條、審核卡 第 1、8、9 條、刻意完全不渲染的六樣東西 第 1、2 條、逐輸出類型的直接修正入口 新增第 7 條、實體辨識與關係識別合併成一列 第 4 條、「無法判定」 第 6 條、決策草稿 第 8、10 條、修正與無法裁決要附理由 第 7 條與新增第 9 條、仲裁版面 新增第 18 條、例外處置畫面的外殼 第 4 條、審核指派 第 9 條）、§資料欄位、§卡控機制、§驗收標準（改寫 `04-02-S200`、`04-02-S202`～`04-02-S204`、`04-02-S211`、`04-02-S213`、`04-02-S240`、`04-02-S332`、`04-02-S409`、`04-02-S417`，新增 `04-02-S428`、`04-02-S429`）、§待釐清、§已確認決議；清掉上一輪（#1326）的變更標示。改名：`04-02-S203` 由「六樣東西都不渲染」改成「不該有的六樣東西都沒有」。原本：理由欄沒有說標記員之後看得到；審核卡兩個階段完全相同；沒有寫重新加入的審核員能不能改判。改為：試標時各理由欄下方都說明；審核卡只差那一行；不能改判也不能仲裁 |
