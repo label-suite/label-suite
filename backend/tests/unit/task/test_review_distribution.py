@@ -59,7 +59,7 @@ def test_each_stage_has_one_granularity() -> None:
 def test_a_new_unit_goes_to_whoever_has_the_least(
     load: dict[uuid.UUID, int], expected: uuid.UUID
 ) -> None:
-    """[04-02-S421]'s three boards, as arithmetic."""
+    """The three boards of 04-02-S421, as arithmetic."""
     unit = _unit(1)
 
     assert distribute([unit], THREE, load, {}, by="unit") == {unit.assignment_id: expected}

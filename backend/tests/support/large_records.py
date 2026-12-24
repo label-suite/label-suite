@@ -12,7 +12,12 @@ from typing import Any
 from sqlalchemy import and_, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment, TaskRunItem
+from app.modules.task.models import (
+    AnnotationRecord,
+    AnnotationReviewUnit,
+    TaskAnnotationAssignment,
+    TaskRunItem,
+)
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.support.annotation_work import made_up
 
@@ -58,7 +63,7 @@ async def add_large_records(
     run_id: uuid.UUID,
     done: Callable[[int], AnnotationRecordStatus | None] = _ten,
 ) -> None:
-    """Let everybody work on a run nobody touched yet, and commit.
+    """Let everybody work on a run nobody touched yet, and commit; nobody has the reviews.
 
     Args:
         db: The session; committed.
@@ -100,6 +105,21 @@ async def add_large_records(
                 "submitted_at": WHEN if status == "submitted" else None,
             }
             for slot, task_id, holder, _, status in touched
+        ),
+    )
+    await write_rows(
+        db,
+        AnnotationReviewUnit,
+        (
+            {
+                "assignment_id": slot,
+                "task_id": task_id,
+                "run_id": run_id,
+                "reviewer_membership_id": None,
+                "review_version": 0,
+            }
+            for slot, task_id, _, _, status in touched
+            if status == "submitted"
         ),
     )
     await db.commit()
