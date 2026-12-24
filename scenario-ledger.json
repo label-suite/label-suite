@@ -3138,6 +3138,12 @@
       "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
     },
     {
+      "id": "05-02-S222",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1404); no test yet. #784 builds the IAA calculation and its reasons."
+    },
+    {
       "id": "02-01-S113",
       "status": "moved",
       "issue": 741,
@@ -4253,6 +4259,72 @@
       "status": "moved",
       "issue": 1260,
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
+    },
+    {
+      "id": "03-03-S130",
+      "status": "partial",
+      "issue": 1406,
+      "note": "Rewritten by a spec change (#1404): 1 can be stored now, and the message says >= 1. Today's test still proves the lower limit of 2. #1406 changes the limit and the test."
+    },
+    {
+      "id": "03-03-S449",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S450",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S451",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S452",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S453",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S454",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S455",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S456",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S457",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S458",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
     },
     {
       "id": "04-02-S148",
