@@ -4574,6 +4574,78 @@
       "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
     },
     {
+      "id": "03-03-S459",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S460",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S461",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S462",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S463",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S464",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S465",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S466",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S467",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S468",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S469",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S470",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
       "id": "04-02-S148",
       "status": "moved",
       "issue": 1319,
