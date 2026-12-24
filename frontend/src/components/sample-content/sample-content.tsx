@@ -38,8 +38,8 @@ export interface SampleContentProps {
 }
 
 const TEXT =
-  "rounded-(--radius-md) text-(length:--text-caption) leading-(--leading-body) whitespace-pre-wrap text-foreground";
-const FRAME = "min-h-10 border border-border bg-card px-4 py-3.5 break-words";
+  "text-(length:--text-caption) leading-(--leading-body) whitespace-pre-wrap text-foreground";
+const FRAME = "min-h-10 rounded-(--radius-md) border border-border bg-card px-4 py-3.5 break-words";
 /** Without a frame a line may break anywhere, so the card never scrolls sideways. */
 const BARE = "[overflow-wrap:anywhere]";
 

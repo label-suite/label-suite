@@ -9,6 +9,7 @@ Nothing here knows how many items a stage has, who else works on it or that a te
 """
 
 import asyncio
+import logging
 import uuid
 from collections.abc import Mapping
 from typing import Annotated
@@ -21,11 +22,13 @@ from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.core.schemas import PaginatedResponse
-from app.modules.task.item_fields import content_columns, item_fields
+from app.modules.task.item_fields import item_fields
 from app.modules.task.item_summary import ItemSummary
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
     AnnotationTaskRepository,
+    AnnotationTaskRow,
     AnnotationWorkspaceRepository,
     AnnotatorShareRepository,
     ShareItemRow,
@@ -35,19 +38,38 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceData,
     AnnotationWorkspaceItemContentData,
     AnnotationWorkspaceItemData,
+    AnnotationWorkspaceOutputTypeData,
+    AnnotationWorkspacePrefillData,
+    AnnotationWorkspaceSettingData,
     ItemFieldData,
+    TaskDimensionKeys,
 )
 from app.modules.task.service.annotation_tasks import (
     STATUS_OF,
     find_granted_task,
     frozen_settings,
-    output_types_of,
 )
 from app.modules.task.service.annotator_work import AnnotatorWorkReader, ShareKey
-from app.modules.task.service.item_texts import ItemTextReader
+from app.modules.task.service.item_texts import (
+    AnsweringContent,
+    ItemTextReader,
+    StoredPrefillError,
+    prefills_of,
+)
 from app.modules.task.work_states import RunType
+from app.modules.task.workspace_settings import (
+    WorkspaceCatalog,
+    WorkspaceOutput,
+    workspace_outputs,
+)
 
-__all__ = ["AnnotationWorkspaceService", "get_annotation_workspace_service"]
+__all__ = [
+    "AnnotationWorkspaceService",
+    "get_annotation_workspace_service",
+    "get_output_settings_catalog",
+]
+
+_log = logging.getLogger(__name__)
 
 
 def _as_id(value: str) -> uuid.UUID | None:
@@ -58,17 +80,37 @@ def _as_id(value: str) -> uuid.UUID | None:
         return None
 
 
+def _question(item_id: uuid.UUID, content: AnsweringContent) -> AnnotationWorkspaceItemContentData:
+    """Turn what was read of an item into the response; it takes a while for a large one."""
+    return AnnotationWorkspaceItemContentData(
+        dataset_item_id=item_id,
+        fields=[
+            ItemFieldData(name=each.name, role=each.role, format=each.format, text=each.text)
+            for each in item_fields(content.columns, content.values)
+        ],
+        prefills=[
+            AnnotationWorkspacePrefillData.model_validate(
+                {
+                    "output_type": each.output_type,
+                    "value": {"shape": each.shape, "value": each.value},
+                }
+            )
+            for each in prefills_of(content)
+        ],
+    )
+
+
 class AnnotationWorkspaceService:
     """Answers for one granted annotator; reads only.
 
     Args:
         db: The request's session; only read.
-        catalog: The platform's output types, for their names and colour groups.
+        catalog: The platform's output types and what each one declares.
         clock: The current time.
     """
 
     def __init__(
-        self, db: AsyncSession, *, catalog: OutputTypeCatalog, clock: Clock = utc_now
+        self, db: AsyncSession, *, catalog: WorkspaceCatalog, clock: Clock = utc_now
     ) -> None:
         self._db = db
         self._catalog = catalog
@@ -111,7 +153,8 @@ class AnnotationWorkspaceService:
                     guideline = await self._workspace.annotator_guideline(run_id)
         return AnnotationWorkspaceData(
             task_name=row.name,
-            output_types=output_types_of(row, self._catalog, locale),
+            output_types=self._output_types(row, locale),
+            item_names=frozen_settings(row).item_names,
             item_count=items,
             submitted_count=submitted,
             guideline_text=guideline,
@@ -181,6 +224,7 @@ class AnnotationWorkspaceService:
         Raises:
             NotFoundError: The task or the role cannot be seen any more, or the item is not in
                 the caller's share now; the two are never told apart.
+            RuntimeError: The item's stored content is broken; the message names none of it.
             ValueError: The grant names no task or no acting role.
             Exception: Whatever a read raises, unchanged.
         """
@@ -192,15 +236,68 @@ class AnnotationWorkspaceService:
                 raise NotFoundError
             if not await self._shares.holds(ShareKey(row.membership_id, run_id), wanted):
                 raise NotFoundError
-            columns = content_columns(frozen_settings(row))
-            values = await self._texts.content(columns, wanted)
-        fields = await asyncio.to_thread(item_fields, columns, values)
-        return AnnotationWorkspaceItemContentData(
-            dataset_item_id=wanted,
+            config = frozen_settings(row)
+            is_complete = workspace_outputs(config, self._catalog).problem is None
+            content = await self._texts.answering(
+                config,
+                row.dataset_version_id,
+                wanted,
+                self._catalog.declarations() if is_complete else {},
+            )
+        try:
+            return await asyncio.to_thread(_question, wanted, content)
+        except StoredPrefillError:
+            _log.error(
+                "stored content differs from its import: task=%s datasetVersion=%s",
+                row.task_id,
+                row.dataset_version_id,
+            )
+            raise RuntimeError("stored content differs from its import") from None
+
+    def _output_types(
+        self, row: AnnotationTaskRow, locale: str
+    ) -> list[AnnotationWorkspaceOutputTypeData]:
+        """Return the output types with their settings, or none when any cannot be answered.
+
+        What is missing goes to the log for the platform's administrators. The annotator only
+        sees that there is nothing to answer.
+        """
+        found = workspace_outputs(frozen_settings(row), self._catalog)
+        if found.problem is not None:
+            _log.warning(
+                "workspace settings incomplete: configVersion=%s outputType=%s reason=%s",
+                row.config_version_id,
+                found.problem.output_type,
+                found.problem.reason,
+            )
+        return [self._output_type(each, locale) for each in found.outputs]
+
+    def _output_type(
+        self, output: WorkspaceOutput, locale: str
+    ) -> AnnotationWorkspaceOutputTypeData:
+        entry = output.entry
+        named = self._catalog.types.option(entry.key, locale)
+        return AnnotationWorkspaceOutputTypeData(
+            key=named.key,
+            name=named.name,
+            group=named.group,
+            preview=entry.preview,
+            shows_preview_title=entry.shows_preview_title,
+            renders_input=entry.renders_input,
+            renders_evidence=entry.renders_evidence,
+            entity_source=None if entry.entity_source is None else entry.entity_source.output_type,
+            allows_bypass=output.allows_bypass,
             fields=[
-                ItemFieldData(name=each.name, role=each.role, format=each.format, text=each.text)
-                for each in fields
+                AnnotationWorkspaceSettingData(
+                    key=field.key,
+                    kind=field.kind,
+                    dimension_keys=None
+                    if field.kind != "dimension"
+                    else TaskDimensionKeys(**field.constraints["dimensionKeys"]),
+                )
+                for field in entry.fields
             ],
+            settings=dict(output.settings),
         )
 
     async def _current(
@@ -214,9 +311,15 @@ class AnnotationWorkspaceService:
         return AnnotationWorkspaceCurrentItemData(dataset_item_id=item_id, position=position)
 
 
+def get_output_settings_catalog() -> OutputSettingsCatalog:
+    """FastAPI dependency: what the platform's output types declare."""
+    return OUTPUT_SETTINGS_CATALOG
+
+
 def get_annotation_workspace_service(
     db: Annotated[AsyncSession, Depends(get_db)],
-    catalog: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
+    types: Annotated[OutputTypeCatalog, Depends(get_output_type_catalog)],
+    settings: Annotated[OutputSettingsCatalog, Depends(get_output_settings_catalog)],
 ) -> AnnotationWorkspaceService:
     """FastAPI dependency: an ``AnnotationWorkspaceService`` over the request's session."""
-    return AnnotationWorkspaceService(db, catalog=catalog)
+    return AnnotationWorkspaceService(db, catalog=WorkspaceCatalog(types, settings))

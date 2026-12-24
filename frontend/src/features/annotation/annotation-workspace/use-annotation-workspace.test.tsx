@@ -842,6 +842,131 @@ describe("切換語言", () => {
   });
 });
 
+describe("已經畫出來的題目，讀取失敗時留著", () => {
+  /** Waits until every read is over and nothing more of the page changed. */
+  async function expectKept(view: RenderedWorkspaceHook, n: number): Promise<void> {
+    await quiet(view);
+    expect(question()).toHaveTextContent(new RegExp(`^CANARY-題目 ${String(n)}$`));
+    expect(screen.queryByText(/整頁失敗/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "重試題目" })).toBeNull();
+  }
+
+  it("after a change of language whose reads fail, and reads the new words at the next move", async () => {
+    const backend = workspaceBackend(10);
+    const view = await opened(backend, 3);
+    await quiet(view);
+    backend.trouble.set("frame", "broken");
+
+    await act(() => changeInterfaceLanguage("en"));
+    await waitFor(() => {
+      expect(backend.count("frame")).toBe(2);
+    });
+
+    await expectKept(view, 3);
+    backend.trouble.clear();
+    await press("下一筆");
+    await screen.findByText("CANARY-題目 4");
+    await waitFor(() => {
+      expect(backend.count("frame")).toBe(3);
+    });
+    await expectKept(view, 4);
+  });
+
+  it("when its own read fails after it was read ahead", async () => {
+    const backend = workspaceBackend(10);
+    const view = await opened(backend, 1);
+    await waitFor(() => {
+      expect(cached(view)).toContain("CANARY-題目 2");
+    });
+    await quiet(view);
+    backend.trouble.set(idOf(2), "broken");
+
+    await press("下一筆");
+    await waitFor(() => {
+      expect(backend.count("item", idOf(2))).toBe(2);
+    });
+
+    await expectKept(view, 2);
+  });
+
+  it.each(["frame", "item"] as const)(
+    "when the %s of the open item fails in the background",
+    async (part) => {
+      const backend = workspaceBackend(10);
+      const view = await opened(backend, 1);
+      await quiet(view);
+      const before = backend.count(part);
+      backend.trouble.set(part, "broken");
+
+      await act(async () => {
+        await view.client.refetchQueries({ predicate: ({ queryKey }) => queryKey.includes(part) });
+      });
+
+      expect(backend.count(part)).toBeGreaterThan(before);
+      await expectKept(view, 1);
+    },
+  );
+
+  it.each([
+    ["denied", "denied"],
+    ["notFound", "notFound"],
+  ] as const)(
+    "but not when the new language's frame answers that it is %s",
+    async (trouble, kind) => {
+      const backend = workspaceBackend(10);
+      const view = await opened(backend, 3);
+      await quiet(view);
+      backend.access = trouble;
+
+      await act(() => changeInterfaceLanguage("en"));
+
+      expect(await screen.findByText(kind)).toBeVisible();
+      await quiet(view);
+      expect(document.body.textContent).not.toContain("CANARY");
+      expect(cached(view)).not.toContain("CANARY");
+    },
+  );
+
+  it.each([
+    ["denied", "denied"],
+    ["notFound", "notFound"],
+  ] as const)("nor when the item read ahead turns out to be %s", async (trouble, kind) => {
+    const backend = workspaceBackend(10);
+    const view = await opened(backend, 1);
+    await waitFor(() => {
+      expect(cached(view)).toContain("CANARY-題目 2");
+    });
+    await quiet(view);
+    backend.access = trouble;
+
+    await press("下一筆");
+
+    expect(await screen.findByText(kind)).toBeVisible();
+    await quiet(view);
+    expect(document.body.textContent).not.toContain("CANARY");
+  });
+
+  it("offers Retry for the left column when the frame it waits for fails", async () => {
+    const backend = workspaceBackend(3);
+    const view = await opened(backend, 1);
+    await quiet(view);
+    backend.trouble.set("queue", "notFound");
+    backend.trouble.set("frame", "broken");
+
+    await act(async () => {
+      await view.client.refetchQueries({ predicate: ({ queryKey }) => queryKey.includes("queue") });
+    });
+
+    expect(await screen.findByRole("button", { name: "重試左欄" })).toBeVisible();
+    await expectKept(view, 1);
+    backend.trouble.clear();
+    await press("重試左欄");
+    await waitFor(() => {
+      expect(rows()).toHaveLength(3);
+    });
+  });
+});
+
 describe("輸出類型", () => {
   it("is not replaced by anything when there is none, and moving on still works", async () => {
     const backend = workspaceBackend(3);

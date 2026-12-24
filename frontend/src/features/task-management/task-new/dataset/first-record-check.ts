@@ -3,7 +3,8 @@
  * (task-new-output-settings design D4): null, or exactly one cell per column,
  * every string within its cap and the whole within `FIRST_RECORD_BUDGET`.
  */
-import { textLength } from "../label-config/text-positions";
+import { textLength } from "@/components/answer-controls/text-positions";
+
 import { MAX_COLUMNS, count, exact, list, text } from "./message-guards";
 import {
   KEY_NAME_MAX,

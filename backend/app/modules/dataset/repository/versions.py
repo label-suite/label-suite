@@ -48,6 +48,7 @@ class SealingBatchRow:
     content_digests: Mapping[str, Any] = field(repr=False)
     review_outcome: str = field(repr=False)
     review_basis: str = field(repr=False)
+    public_column_facts: Mapping[str, Any] | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -126,6 +127,7 @@ class DatasetVersionRepository:
                 DatasetImportBatch.content_digests,
                 DatasetImportBatch.review_outcome,
                 DatasetImportBatch.review_basis,
+                DatasetImportBatch.public_column_facts,
             )
             .where(DatasetImportBatch.dataset_version_id == version_id)
             .order_by(DatasetImportBatch.source_ordinal)

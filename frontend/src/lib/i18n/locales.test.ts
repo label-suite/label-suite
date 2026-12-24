@@ -6,6 +6,7 @@ const NAMESPACES = [
   "admin",
   "annotationList",
   "annotationWorkspace",
+  "answerControls",
   "appShell",
   "auth",
   "common",

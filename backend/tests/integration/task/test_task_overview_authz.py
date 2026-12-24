@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from tests.factories.tasks import add_task
 from tests.support.browser import Browser
 from tests.support.publications import overview_path
+from tests.support.random_text import without_random
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
 from tests.support.trial_rounds import add_result, add_trial_round
@@ -45,8 +46,9 @@ async def _read(browser: Browser, task_id: uuid.UUID | str) -> httpx.Response:
 def _refusal(response: httpx.Response, status: int, code: str) -> dict[str, Any]:
     """Assert a refusal that says nothing about the task; return what two may share."""
     body = assert_status(response, status, code)
+    text = without_random(response.text)
     for word in WORDS:
-        assert word not in response.text
+        assert word not in text
     return {key: value for key, value in body.items() if key not in {"traceId", "timestamp"}}
 
 

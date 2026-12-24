@@ -1,10 +1,10 @@
 """Raw rows of the five dataset tables, for the schema, trigger and migration tests.
 
-The rows are written with Core ``insert`` so nothing in the application stands between the
-write and the constraint or trigger under test; every other test prepares its datasets with
-a real import (dataset-import design D6). Each ``*_row`` function returns a complete, valid
-row that a test overrides key by key to make it invalid. The content is made up. The file has
-no ``test_`` prefix, so pytest does not collect it.
+The rows are written with ``write_rows``, so nothing in the application stands between the write
+and the constraint or trigger under test, and they fit every revision that has the tables. Every
+other test prepares its datasets with a real import (dataset-import design D6). Each ``*_row``
+function returns a complete, valid row that a test overrides key by key to make it invalid. The
+content is made up. The file has no ``test_`` prefix, so pytest does not collect it.
 """
 
 import uuid
@@ -12,13 +12,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import insert, select, update
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, async_sessionmaker
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.core.db import Base
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
 from app.modules.dataset.models.private_items import DatasetItemPrivate
-from tests.factories.accounts import add_user
+from tests.integration.revision_rows import write_rows
 
 WHEN = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 DIGEST = "0" * 64
@@ -119,8 +119,22 @@ class DatasetRows:
 
 async def write_user(engine: AsyncEngine, email: str) -> uuid.UUID:
     """Write and commit one account."""
-    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
-        return (await add_user(db, email=email, plain=None)).id
+    user_id = uuid.uuid4()
+    user = {
+        "id": user_id,
+        "email": email,
+        "name": "王小明",
+        "contact_info": "",
+        "role": "user",
+        "is_active": True,
+        "credential_version": 0,
+        "is_seeder": False,
+        "created_at": WHEN,
+        "updated_at": WHEN,
+    }
+    async with engine.begin() as conn:
+        await write_rows(conn, "users", [user])
+    return user_id
 
 
 async def write_version(
@@ -136,16 +150,16 @@ async def write_version(
         if dataset_id is None:
             dataset = dataset_row(user_id)
             dataset_id = dataset["id"]
-            await conn.execute(insert(Dataset), [dataset])
+            await write_rows(conn, "dataset", [dataset])
         assert dataset_id is not None
         version = version_row(dataset_id, **overrides)
         batch = batch_row(version["id"], user_id)
         item = item_row(batch["id"])
         bare = item_row(batch["id"], source_row_no=2)
-        await conn.execute(insert(DatasetVersion), [version])
-        await conn.execute(insert(DatasetImportBatch), [batch])
-        await conn.execute(insert(DatasetItem), [item, bare])
-        await conn.execute(insert(DatasetItemPrivate), [private_row(item["id"])])
+        await write_rows(conn, "dataset_version", [version])
+        await write_rows(conn, "dataset_import_batch", [batch])
+        await write_rows(conn, "dataset_item", [item, bare])
+        await write_rows(conn, "dataset_item_private", [private_row(item["id"])])
         if sealed:
             await seal(conn, version["id"])
     return DatasetRows(user_id, dataset_id, version["id"], batch["id"], item["id"], bare["id"])

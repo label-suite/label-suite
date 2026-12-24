@@ -45,6 +45,38 @@ type ItemAnswer = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>;
 
 let answers = 0;
 
+/** What a read of the workspace says of itself. */
+interface Reading<Data> {
+  data: Data | undefined;
+  error: unknown;
+  isError: boolean;
+  isFetching: boolean;
+  isPlaceholderData: boolean;
+  dataUpdatedAt: number;
+  refetch: () => Promise<unknown>;
+}
+
+/**
+ * The read, which keeps the copy that stood in for it when it fails
+ * (annotation-answering design D12): the query library drops that copy with
+ * the error, and what the annotator is answering would go with it. The read
+ * still says that it failed. The copy comes out of the cache, so one that had
+ * to go with the role is not there any more.
+ */
+function keepingStandIn<Data>(read: Reading<Data>, standIn: () => Data | undefined): Reading<Data> {
+  const { data, error, isError, isFetching, isPlaceholderData, dataUpdatedAt, refetch } = read;
+  const kept = isError && data === undefined ? standIn() : undefined;
+  return {
+    data: data ?? kept,
+    error,
+    isError,
+    isFetching,
+    isPlaceholderData: isPlaceholderData || kept !== undefined,
+    dataUpdatedAt,
+    refetch,
+  };
+}
+
 /** What every read needs to know. */
 export interface ReadOptions {
   /** The task, the role and the stage. */
@@ -65,7 +97,8 @@ export interface ReadOptions {
 export function useFrameRead({ scope, language, enabled }: ReadOptions, sampleNow: () => string) {
   const client = useQueryClient();
   const queryKey = frameKey(scope, language);
-  return useQuery<FrameAnswer>({
+  const standIn = () => client.getQueryData<FrameAnswer>(otherLanguageKey(client, queryKey));
+  const read = useQuery<FrameAnswer>({
     queryKey,
     queryFn: async ({ signal }) => {
       const asked = sampleNow();
@@ -83,8 +116,9 @@ export function useFrameRead({ scope, language, enabled }: ReadOptions, sampleNo
     },
     enabled,
     ...READ_ON_MOUNT,
-    placeholderData: () => client.getQueryData<FrameAnswer>(otherLanguageKey(client, queryKey)),
+    placeholderData: standIn,
   });
+  return keepingStandIn(read, standIn);
 }
 
 /** The newest frame in the cache, in any language, so what is already there is not taken for news. */
@@ -152,7 +186,8 @@ function readItem(client: QueryClient, scope: WorkspaceScope, id: string, signal
 /** The item of the address. What was read ahead is drawn first and read again all the same. */
 export function useItemRead({ scope, enabled }: ReadOptions, sample: string) {
   const client = useQueryClient();
-  return useGetAnnotationWorkspaceItem(
+  const standIn = () => client.getQueryData<ItemAnswer>(aheadKey(scope, sample));
+  const read = useGetAnnotationWorkspaceItem(
     scope.taskId,
     ROLE,
     sample,
@@ -163,10 +198,11 @@ export function useItemRead({ scope, enabled }: ReadOptions, sample: string) {
         queryFn: ({ signal }) => readItem(client, scope, sample, signal),
         enabled,
         ...READ_ON_MOUNT,
-        placeholderData: () => client.getQueryData<ItemAnswer>(aheadKey(scope, sample)),
+        placeholderData: standIn,
       },
     },
   );
+  return keepingStandIn(read, standIn);
 }
 
 /**

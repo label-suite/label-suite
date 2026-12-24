@@ -6,8 +6,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
+
 import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
-import type { TreeNode } from "../settings/taxonomy-tree-model";
 import { LabelPreviewPanel } from "./label-preview-panel";
 
 const RECORD = previewRecord({ text: "原文內容" }, { text: "input" });

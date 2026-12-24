@@ -5,12 +5,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { SpanText } from "@/components/answer-controls/span-text";
 import { plainClasses } from "@/test/plain-classes";
 
 import { chosenOf, previewRecord } from "../label-config.test-helper";
 import { LabelPreviewPanel } from "./label-preview-panel";
 import { dragSelect } from "./span-previews.test-helper";
-import { SpanText } from "./span-text";
 
 const TEXT = "吸菸導致肺癌";
 const RECORD = previewRecord({ text: TEXT }, { text: "input" });
