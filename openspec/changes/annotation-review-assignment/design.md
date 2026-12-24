@@ -4,8 +4,8 @@
 
 動機見 `proposal.md` §Why。元件、類別圖、時序圖、鎖的順序、資料表與測試表在 `system-design.md`（下稱 sd），給後面的單的介面在 `api-contract.md`；本文只記決策、沒選的做法與代價。「Qn」「Pn」指 `clarification.md`。
 
-- 本單接在 #1317 與 #774 之後，兩張都還是規劃；它們做完改了名稱，以做完的為準（tasks 1.1 核對）
-- #1317 在寫完歷程與找下一筆之間留了位置，成員資格的鎖已經用不擋外鍵檢查的那一種（P4）
+- #1317、#774、#778、#773 的程式都在本分支，#1310 的成員稽核也在；本文 2026-12-24 照程式對過（P6）
+- #1317 的 `AnnotationWriteService._write` 在同一個交易裡寫紀錄、寫歷程、commit；找下一筆與 `after_all_submitted` 都在 commit 之後。所以分派接在 `_remember` 之後、`commit` 之前（D11）。成員資格的鎖已經是不擋外鍵檢查的那一種
 - `REVIEW_PROGRESS`、`TASK_WORKLOAD`、`MEMBERSHIP_LAPSE_HANDLERS`、`REVIEW_STANDINGS` 是前面的單為這一刻留的接點
 - 送出審核（#1229）還沒有，所以「送出過審核」的情境都以準備好的紀錄驗
 
@@ -123,11 +123,22 @@
 
 ### D10：修改別的規格時以前面的單的條文為底
 
-`annotation-submission`（#1317）與 `annotation-history`（#774）還沒進主規格，本單的 MODIFIED 取自它們分支上的條文；`openspec validate` 會提示現在還不能歸檔，這是預期的。兩張歸檔之後逐字重對一次（tasks 1.1、7.4）。`task-members`、`task-invitations`、`task-publication` 取自 `main`；#1258 也改 `task-members` 的同一條，由它接在本單後面改。
+本單改的六個 capability，條文都取自本分支的 `openspec/specs/`：`annotation-submission`（#1317）與 `annotation-history`（#774）已經歸檔在裡面，`task-members`、`task-invitations` 是 #1310 之後的。#1312 也改「接受邀請」那一條，它先合併時以它的條文為底重寫一次，只留本單加的那一句與那個 Scenario（tasks 1.1、7.4）。#1258 也改 `task-members` 的同一條，由它接在本單後面改。
+
+### D11：接在 `_write` 裡面，commit 之後才通知
+
+第一次送出的條件是「這一次是送出，而且原本沒有紀錄或沒有 `submitted_at`」。`_write` 在 `_remember` 之後呼叫 `unit_submitted(slot.task_id, RunningRun(slot.run_id, question.run_type), slot.id)`，把分到的人放進 `_Kept`；commit 之後呼叫 `after_reviews_assigned`，位置在找下一筆之前，出錯只記 log。
+
+- `RunningRun` 不必從 `_lock_of` 傳出來：走到寫入時沒有任何鎖定原因，進行中的那一次執行就是名額所屬的那一次
+- 沒選：接在 `after_all_submitted`。它在 commit 之後，而且可能不只叫一次，只能給通知用
+- `annotation_writes.py` 現在 383 行，上限 400，#1318 與 #1319 也改它。本單只在這裡加呼叫，判斷與查詢放 `review_assignment.py`；加完超過上限時把 `_remember` 移到自己的檔案，不提高上限
+- 成員異動那一側，`reviewer_available` 要在 `_row` 之前呼叫：回應的審核負荷就是從那裡讀的
+
+對應：sd §每一個時機。
 
 ## Risks / Trade-offs
 
-- [#1317 實作時步驟改了位置，單位沒有和送出一起成立] → 第一個 task 核對；「分派出錯時送出不成立」會抓到
+- [#1317 實作時步驟改了位置，單位沒有和送出一起成立] → 已照程式對過（D11）；「分派出錯時送出不成立」會抓到
 - [很多人同時送出時排隊變長] → 量測超過 100 毫秒就停下回報，不自己加快取
 - [準備資料直接寫已送出的紀錄而沒有單位] → 共用的準備函式改在同一個 task；完成檢查會丟錯，漏掉的看得到
 - [送出過審核的情境只用準備資料驗] → 03-03-S174、S326、04-02-S367、S425 留給 #1229，以真的送出再驗
@@ -141,11 +152,15 @@
 
 ## 合併順序
 
-| 單                        | 重疊                                             | 先後         | 要做什麼                                  |
-| :------------------------ | :----------------------------------------------- | :----------- | :---------------------------------------- |
-| #1317、#774、#773         | 送出的步驟、歷程的審核事實、清資料的共用函式     | 它們先       | 開工前併入，逐項核對                      |
-| #1340                     | 規格 03-03、04-02 各補一條（Q4、Q9）             | 它先         | 條文和 specs 不同時以規格頁為準，停下回報 |
-| #1258                     | `REVIEW_PROGRESS`、`task-members` 的同一條、字典 | 本單先（Q7） | 它接 `unit_state`                         |
-| #776、#1228、#1319、#1229 | 用本單的介面                                     | 本單先       | —                                         |
+| 單                        | 重疊                                                                                          | 先後                     | 要做什麼                                              |
+| :------------------------ | :-------------------------------------------------------------------------------------------- | :----------------------- | :---------------------------------------------------- |
+| #1317、#774、#778、#773   | 送出的步驟、歷程的審核事實、清資料的共用函式                                                  | 它們先                   | 都在本分支；#1317 還沒進 `main`，等它合併再開工       |
+| #1312                     | 接受邀請的那一條條文與程式（移到 `service/invitation_acceptance.py`）、遷移                   | 它先                     | 接在它的 `_join` 裡；重寫 `task-invitations` 的那一條 |
+| #1338                     | 遷移、字典與 ER、`models/__init__.py`、清資料的名單、`leak_scan.py`、`critical-coverage.json` | 先合併的先               | 沒有共用的規則檔；後合併的重接 head                   |
+| #1280                     | 遷移、字典與 ER、`models/__init__.py`、`leak_scan.py`、`critical-coverage.json`、`task_db.py` | 先合併的先               | 同上                                                  |
+| #1318、#1319              | 都改 `service/annotation_writes.py`                                                           | 不同時做；#1319 在本單後 | 後做的併入前一個，看行數上限                          |
+| #1340                     | 規格 03-03 Q114、04-02 Q92（Q4、Q9）                                                          | 已合併                   | 條文和 specs 相符                                     |
+| #1258                     | `REVIEW_PROGRESS`、`task-members` 的同一條、字典                                              | 本單先（Q7）             | 它接 `unit_state`                                     |
+| #776、#1228、#1319、#1229 | 用本單的介面                                                                                  | 本單先                   | —                                                     |
 
-遷移接開工時 `main` 唯一的 head；最後併入 `main` 時若有新的，改接它並重跑遷移測試。
+遷移接開工時 `origin/main` 唯一的 head，以 `cd backend && uv run alembic heads` 找，不照本文的編號。現在本分支是 `c6f2a9d41b73`（#778）；#1312 的 `c3f1a9d07e52` 與 #1338 的 `d1a7c4e90b35` 都接在它後面，#1280 還會有一個。合併前有新的，就把本單的 `down_revision` 改接它並重跑遷移測試，不寫 merge revision。

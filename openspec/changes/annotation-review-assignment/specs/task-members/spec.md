@@ -4,9 +4,9 @@
 
 ### Requirement: 加入成員只收審核員或標記員且不重複
 
-`POST /api/v1/tasks/{taskId}/task-memberships` SHALL 以 `userId` 與 `taskRole`（只收 `reviewer`、`annotator`；`project_leader` 與其他值 `422`）加入一列狀態為啟用的成員資格，回 `201` 與那一列（形狀同成員清單的一列）；同一個 Email、同一個角色還沒接受的邀請在同一個動作裡結清。帳號不存在、已刪除或停用 SHALL 回 `409 TASK_MEMBER_ACCOUNT_UNAVAILABLE`；他已在這個任務持有這個角色（未移除）SHALL 回 `409 TASK_MEMBER_DUPLICATE`；兩者都 MUST NOT 寫入。加入會讓任務的 `revision` 前進。任務離開草稿之後加入的審核員 SHALL 在同一個動作裡排進審核員名冊並接手沒有人接手的審核，規則見 `review-assignment`；任務是草稿時不排。
+`POST /api/v1/tasks/{taskId}/task-memberships` SHALL 以 `userId` 與 `taskRole`（只收 `reviewer`、`annotator`；`project_leader` 與其他值 `422`）加入一列狀態為啟用的成員資格，回 `201` 與那一列（形狀同成員清單的一列）；同一個 Email、同一個角色還沒接受的邀請在同一個動作裡結清。帳號不存在、已刪除或停用 SHALL 回 `409 TASK_MEMBER_ACCOUNT_UNAVAILABLE`；他已在這個任務持有這個角色（未移除）SHALL 回 `409 TASK_MEMBER_DUPLICATE`；兩者都 MUST NOT 寫入。加入會讓任務的 `revision` 前進。新增了成員資格那一列時 SHALL 在同一個交易寫一筆 `member.added`（見「成員異動各寫一筆稽核事件」）；被拒絕的加入與結清邀請 MUST NOT 另寫事件。任務離開草稿之後加入的審核員 SHALL 在同一個動作裡排進審核員名冊並接手沒有人接手的審核，規則見 `review-assignment`；任務是草稿時不排。排進名冊與接手 MUST NOT 另寫事件。
 
-來源：規格 03-03 §成員管理 第 5–8 條、§邊界情況「搜尋一個已經是本任務審核員的人、這次要加成標記員」；Scenario 03-03-S164、S165；api-contract §createTaskMembership；clarification Q6。本次修改來源：規格 03-03 §審核設定 第 17 條；issue #1327。
+來源：規格 03-03 §成員管理 第 5–8 條、§邊界情況「搜尋一個已經是本任務審核員的人、這次要加成標記員」；Scenario 03-03-S164、S165；api-contract §createTaskMembership；規格 03-03 §成員異動的稽核；clarification Q6。本次修改來源：規格 03-03 §審核設定 第 17 條；issue #1327。
 
 #### Scenario: 加入後成員清單更新
 

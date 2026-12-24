@@ -1,8 +1,8 @@
 # System Design
 
-本文件是 change `annotation-review-assignment`（issue #1327）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，用詞也照它。它的五題都已決定，全部照建議；決議與後來發現的問題在 `clarification.md`，本文以 Qn 指它。這是預先規劃，還沒有程式。
+本文件是 change `annotation-review-assignment`（issue #1327）的後端設計，脈絡基準是同目錄的 `system-analysis.md`，用詞也照它。它的五題都已決定，全部照建議；決議與後來發現的問題在 `clarification.md`，本文以 Qn 指它。本單還沒有程式。
 
-沒有畫面，也沒有新的端點。本單接在 #774 與 #1317 之後；它們實作後改了名稱就跟著改。
+沒有畫面，也沒有新的端點。本單接在 #774 與 #1317 之後；兩張都做完了，2026-12-24 照程式對過。
 
 ## 決定
 
@@ -11,7 +11,7 @@
 | R1  | 一個審核單位**一列** `annotation_review_unit`，第一次送出時新增；指派、送出過幾次審核、有沒有定稿都在這一列。它取代字典裡的 `annotation_review_submission` | 在名額上加欄位；或指派與提交各一張表     | 名額要重建整張表（SQLite 加不了複合外鍵），鎖也會混在一起。兩張表則每次問狀態都要合起來看。代價是字典的一張表改名、換意思 |
 | R2  | 所有會動的時機都做**同一件事**：`distribute`，把這一次執行裡沒有人接手的單位全部分出去                                                                     | 送出、停用、加入各寫一套                 | 每次送出多查一次「還有沒有別的沒人接手」。換到漏掉的下一次就補上                                                          |
 | R3  | 分派時鎖**那一次執行**（`task_run` 一列），而且是交易裡最後拿的鎖                                                                                          | 鎖任務；不鎖、靠重試；鎖每位審核員       | 同一個任務的送出在最後幾毫秒排隊，別的任務不受影響。見[§同時發生](#同時發生)                                              |
-| R4  | 鎖**成員資格**的列鎖一律用 `FOR NO KEY UPDATE`，包含 #1317 鎖自己其他角色的那一步；`task_run` 也用這一種                                                   | `FOR UPDATE`                             | 要改 #1317 一個字。不改會死結，見同一節                                                                                   |
+| R4  | 鎖**成員資格**的列鎖一律用 `FOR NO KEY UPDATE`，包含 #1317 鎖自己其他角色的那一步；`task_run` 也用這一種                                                   | `FOR UPDATE`                             | #1317 已經這樣做（`other_roles`、`lock_member`）。改回去會死結，見同一節                                                  |
 | R5  | 定稿記成 `settled_at`，**在造成它的那個動作裡寫一次**；狀態由這一列推出來，全平台只有一段運算式                                                            | 每次從決策、票與收尾重新算；或另存狀態欄 | 「存」了一個判斷的結果，靠契約測試守住它和證據一致。換到二十萬筆能直接篩，#781 接上時讀的一方都不必改                     |
 | R6  | 審核的修訂與決策草稿的表在本單建；**逐輸出決策 `annotation_review_decision` 不建**                                                                         | 六張都建；或只建單位一張                 | 逐輸出的決策要從最新一份修訂讀。它本來就只是那一份的投影，現在沒有人需要在資料庫裡篩它                                    |
 | R7  | 上線前的單位由**遷移**補分，不留一個只跑一次的程式                                                                                                         | 開機時跑；每日工作                       | 遷移裡有一小段分法。那時每個人手上都是 0，所以就是照名冊輪流，不必抄 `distribute`                                         |
@@ -20,24 +20,24 @@
 
 都在 `backend/app/modules/task/`。
 
-| 層         | 檔案                                                                | 狀態 | 做什麼                                                                                                                                   |
-| :--------- | :------------------------------------------------------------------ | :--- | :--------------------------------------------------------------------------------------------------------------------------------------- |
-| 純函式     | `review_distribution.py`                                            | 新增 | `distribute`：誰最少、同一筆給同一位；標記階段對到粒度的一張表                                                                           |
-| Service    | `service/review_assignment.py`                                      | 新增 | `ReviewAssignment`：單位成立、有人可以分派了；`ReviewerWorkRelease`：交接處理器；`after_reviews_assigned`：#740 的接點，現在只記一行 log |
-| Service    | `service/review_progress.py`                                        | 新增 | `RecordedReviews`：`REVIEW_PROGRESS` 的真的實作                                                                                          |
-| Service    | `service/review_facts.py`                                           | 新增 | 給後面的單的讀取，見 `api-contract.md`                                                                                                   |
-| Repository | `repository/review_units.py`                                        | 新增 | 單位的查詢與寫入；狀態的運算式 `unit_state`；列舉 `review_units`                                                                         |
-| Repository | `repository/review_drafts.py`                                       | 新增 | 只有 `invalidate`；讀寫由 #1228 加在這裡                                                                                                 |
-| Repository | `repository/rosters.py`                                             | 修改 | `append`：排到名冊最後                                                                                                                   |
-| Service    | `service/member_lapse.py`                                           | 修改 | 登錄 `ReviewerWorkRelease`                                                                                                               |
-| Service    | `service/members.py`、`service/member_invitations.py`               | 修改 | 加入、啟用、接受邀請之後呼叫 `reviewer_available`，在同一個交易裡、commit 之前                                                           |
-| Service    | `service/annotation_writes.py`（#1317）                             | 修改 | 第一次送出多一步；第 5a 步的鎖改弱                                                                                                       |
-| Service    | `service/ready_roster.py`                                           | 新增 | `ready_roster`、`assignable`：誰現在能接審核工作                                                                                         |
-| Service    | `service/publication_facts.py`、`service/member_reads.py`           | 修改 | 審核員人數與 `reviewer_shortfall` 改用 `ready_roster`                                                                                    |
-| Service    | `service/workload.py`                                               | 修改 | 待審、已完成、未指派三個數換成真的                                                                                                       |
-| Service    | `service/run_progress_reader.py`                                    | 修改 | `REVIEW_PROGRESS` 指向 `RecordedReviews`，刪掉 `SubmittedAwaitReview`                                                                    |
-| Service    | `service/history_reader.py`（#774）                                 | 修改 | `REVIEW_STANDINGS` 接上 `reviews` 那一項                                                                                                 |
-| Models     | `models/review_units.py`、`review_drafts.py`、`review_revisions.py` | 新增 | 三張表                                                                                                                                   |
+| 層         | 檔案                                                                                                                  | 狀態 | 做什麼                                                                                                                                   |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| 純函式     | `review_distribution.py`                                                                                              | 新增 | `distribute`：誰最少、同一筆給同一位；標記階段對到粒度的一張表                                                                           |
+| Service    | `service/review_assignment.py`                                                                                        | 新增 | `ReviewAssignment`：單位成立、有人可以分派了；`ReviewerWorkRelease`：交接處理器；`after_reviews_assigned`：#740 的接點，現在只記一行 log |
+| Service    | `service/review_progress.py`                                                                                          | 新增 | `RecordedReviews`：`REVIEW_PROGRESS` 的真的實作                                                                                          |
+| Service    | `service/review_facts.py`                                                                                             | 新增 | 給後面的單的讀取，見 `api-contract.md`                                                                                                   |
+| Repository | `repository/review_units.py`                                                                                          | 新增 | 單位的查詢與寫入；狀態的運算式 `unit_state`；列舉 `review_units`                                                                         |
+| Repository | `repository/review_drafts.py`                                                                                         | 新增 | 只有 `invalidate`；讀寫由 #1228 加在這裡                                                                                                 |
+| Repository | `repository/rosters.py`                                                                                               | 修改 | `append`：排到名冊最後                                                                                                                   |
+| Service    | `service/member_lapse.py`                                                                                             | 修改 | 登錄 `ReviewerWorkRelease`                                                                                                               |
+| Service    | `service/members.py`、`service/member_invitations.py`（#1312 合併後是 `service/invitation_acceptance.py` 的 `_join`） | 修改 | 加入、啟用、接受邀請之後呼叫 `reviewer_available`，在同一個交易裡、讀回那一列與 commit 之前                                              |
+| Service    | `service/annotation_writes.py`（#1317）                                                                               | 修改 | `_write` 在 `_remember` 之後、commit 之前多一步；commit 之後呼叫 `after_reviews_assigned`                                                |
+| Service    | `service/ready_roster.py`                                                                                             | 新增 | `ready_roster`、`assignable`：誰現在能接審核工作                                                                                         |
+| Service    | `service/publication_facts.py`、`service/member_reads.py`                                                             | 修改 | 審核員人數與 `reviewer_shortfall` 改用 `ready_roster`                                                                                    |
+| Service    | `service/workload.py`                                                                                                 | 修改 | 待審、已完成、未指派三個數換成真的                                                                                                       |
+| Service    | `service/run_progress_reader.py`                                                                                      | 修改 | `REVIEW_PROGRESS` 指向 `RecordedReviews`，刪掉 `SubmittedAwaitReview`                                                                    |
+| Service    | `service/history_reader.py`（#774）                                                                                   | 修改 | `REVIEW_STANDINGS` 換成 `review_facts.py` 的實作，只回 `reviews`；只能換這裡，`HistoryReader(standings=…)` 有 lint 擋                    |
+| Models     | `models/review_units.py`、`review_drafts.py`、`review_revisions.py`                                                   | 新增 | 三張表                                                                                                                                   |
 
 **沿用**：`MEMBERSHIP_LAPSE_HANDLERS`、`lock_task`、`running_run`、`member_directory.accounts`（平台帳號是不是啟用中，`task` → `account` 已有的那一條）、#774 的觸發器寫法與 `triggers_lifted`。**搜過**：`main` 沒有任何讀寫審核資料的程式；`TASK_WORKLOAD`、`REVIEW_PROGRESS` 是為這一刻留的接點。`app/core/` 不改，不加 `ignore_imports`。
 
@@ -212,21 +212,23 @@ classDiagram
 
 ### 每一個時機
 
-| 時機                                 | 做什麼                                                                        | 在哪裡                            |
-| :----------------------------------- | :---------------------------------------------------------------------------- | :-------------------------------- |
-| 第一次送出                           | `unit_submitted`：鎖執行、新增那一列、`distribute`                            | #1317 第 13 步之後、commit 之前   |
-| 改過再送、存草稿、同內容重送         | 不呼叫                                                                        | —                                 |
-| 停用、移除審核員                     | `hand_over`：鎖執行；他待審的改成沒有人接手；那些單位的草稿失效；`distribute` | 交接處理器，成員異動的交易裡      |
-| 重新啟用審核員                       | `distribute`。原本是仲裁者時他不在可分派的人裡，自然不接手                    | `TaskMemberService.set_status`    |
-| 加入審核員、接受邀請，任務已離開草稿 | 排到名冊最後、不是仲裁者，再 `distribute`                                     | `TaskMemberService.add`、`accept` |
-| 同上，任務是草稿                     | 不做任何事                                                                    | 同上                              |
-| 停用、移除、啟用標記員或專案負責人   | 不做任何事                                                                    | —                                 |
-| 退回草稿、開下一回合、開始正式標記   | 不做任何事：舊執行的單位不再有人動，新的執行從 0 開始                         | —                                 |
-| 排除一筆標記作業                     | 不做任何事                                                                    | —                                 |
+| 時機                                 | 做什麼                                                                        | 在哪裡                                  |
+| :----------------------------------- | :---------------------------------------------------------------------------- | :-------------------------------------- |
+| 第一次送出                           | `unit_submitted`：鎖執行、新增那一列、`distribute`                            | `_write`：`_remember` 之後、commit 之前 |
+| 改過再送、存草稿、同內容重送         | 不呼叫                                                                        | —                                       |
+| 停用、移除審核員                     | `hand_over`：鎖執行；他待審的改成沒有人接手；那些單位的草稿失效；`distribute` | 交接處理器，成員異動的交易裡            |
+| 重新啟用審核員                       | `distribute`。原本是仲裁者時他不在可分派的人裡，自然不接手                    | `TaskMemberService.set_status`          |
+| 加入審核員、接受邀請，任務已離開草稿 | 排到名冊最後、不是仲裁者，再 `distribute`                                     | `TaskMemberService.add`、`accept`       |
+| 同上，任務是草稿                     | 不做任何事                                                                    | 同上                                    |
+| 停用、移除、啟用標記員或專案負責人   | 不做任何事                                                                    | —                                       |
+| 退回草稿、開下一回合、開始正式標記   | 不做任何事：舊執行的單位不再有人動，新的執行從 0 開始                         | —                                       |
+| 排除一筆標記作業                     | 不做任何事                                                                    | —                                       |
 
 - 要分的永遠是**正在進行的那一次執行**（`running_run`）。沒有執行在進行時，加入的人只排進名冊。
 - 一位審核員送出過審核的單位不會被 `hand_over` 動到：條件是 `review_version = 0`。
-- 不寫歷程，也不寫稽核。
+- 不寫歷程，也不寫稽核；成員異動自己的稽核（#1310）照舊，同一個交易。
+- 不寫成員資格那一列。之後真的要更新它的人，要照 `touch_membership` 把 `updated_at` 寫回原值：送出能不能再改是看它。
+- 不看單位是誰標的：審核員就是標記這一筆的人時照樣分給他（規格 04-02 §審核指派 第 12 條）。一個人兼三種角色時，鎖都在他自己的同一個交易裡。
 
 ## 同時發生
 
@@ -245,7 +247,7 @@ classDiagram
 | 送出審核（#1229）      | 任務 → 自己的成員資格 → 名額 → 單位。不必鎖執行：它不分派。成員資格同樣用 `FOR NO KEY UPDATE` |
 | 存決策草稿（#1228）    | 單位 → 草稿。不鎖成員資格：鎖到單位之後才確認仍歸自己                                         |
 
-**為什麼要用弱的鎖（R4）**：把單位指給審核員乙時，外鍵會在乙的成員資格上拿 `FOR KEY SHARE`。#1317 第 5a 步現在規劃的是 `FOR UPDATE`，兩者互斥。乙自己也是標記員、剛好同時送出時：乙拿著自己的審核員那一列在等執行的鎖，另一個人拿著執行的鎖在等乙那一列，就死結了。`FOR NO KEY UPDATE`（SQLAlchemy 的 `with_for_update(key_share=True)`）和 `KEY SHARE` 不互斥，而對 #1317 要擋的「同時停用」仍然有效，因為停用是一般的 `UPDATE`。`lock_member` 同理。名額的鎖不必改：分派只改單位的審核員那一欄，不會檢查別人名額的外鍵。SQLite 沒有列鎖，整筆寫入本來就排隊。
+**為什麼要用弱的鎖（R4）**：把單位指給審核員乙時，外鍵會在乙的成員資格上拿 `FOR KEY SHARE`。如果 #1317 鎖自己其他角色的那一步（`other_roles`）用 `FOR UPDATE`，兩者互斥。乙自己也是標記員、剛好同時送出時：乙拿著自己的審核員那一列在等執行的鎖，另一個人拿著執行的鎖在等乙那一列，就死結了。`FOR NO KEY UPDATE`（SQLAlchemy 的 `with_for_update(key_share=True)`）和 `KEY SHARE` 不互斥，而對 #1317 要擋的「同時停用」仍然有效，因為停用是一般的 `UPDATE`。`lock_member` 同理。名額的鎖不必改：分派只改單位的審核員那一欄，不會檢查別人名額的外鍵。SQLite 沒有列鎖，整筆寫入本來就排隊。
 
 **拿著單位的鎖時，不得寫入指向名額的外鍵**。新增一列時，外鍵檢查要拿被指的那一列的 `KEY SHARE`；送出審核拿著名額的 `FOR UPDATE` 在等單位，草稿若指向名額，就會拿著單位在等名額，兩邊互等。所以草稿和修訂一樣指向單位。之後要在鎖住單位之後新增的表（仲裁票、例外收尾），也要先鎖名額，或者指向單位。
 
@@ -420,7 +422,7 @@ sequenceDiagram
 | `annotation_review_decision`            | 只改字典                                        | `review_submission_id` 換成 `assignment_id`，外鍵改指單位；標明需要時才建                                                 | —                                               | —                                | —                            |
 | `task_reviewer_roster_member`           | 資料                                            | 上線時補排後來加入的人                                                                                                    | —                                               | 降版不還原：分不出來，留著也無害 | 無                           |
 
-一個 revision，接在 #774 的後面；中間有別的就接當時的 head。
+一個 revision，接開工時 `alembic heads` 印出的唯一 head；現在是 #778 的 `c6f2a9d41b73`，#1312、#1338、#1280 都還會加（`design.md` §合併順序）。
 
 **升版**：建三張表、索引、觸發器，然後補資料，影響的列數最多是全部已送出的紀錄：
 
@@ -481,7 +483,7 @@ sequenceDiagram
 | 節                              | 異動 | 摘要                                         |
 | :------------------------------ | :--- | :------------------------------------------- |
 | §審核的指派與單位狀態（規劃中） | 新增 | 規則、分層、類別圖、送出的時序圖             |
-| §47 張表的歸屬                  | 修改 | 表名換成 `annotation_review_unit`            |
+| §49 張表的歸屬                  | 修改 | 表名換成 `annotation_review_unit`            |
 | §已知限制「標記作業的鎖順序」   | 修改 | 多兩層；成員資格的列鎖用不擋外鍵檢查的那一種 |
 | §決策紀錄                       | 新增 | 一列                                         |
 
@@ -495,7 +497,7 @@ sequenceDiagram
 
 | 單        | 要改什麼                                                                                                                                            |
 | :-------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **#1317** | 已照改：第 5a 步與 `lock_member` 是 `FOR NO KEY UPDATE`，並在第 12、13 步之間留了位置。`unit_submitted` 就接在那裡                                  |
+| **#1317** | 不必再改：鎖是 `FOR NO KEY UPDATE`；找下一筆在 commit 之後，`unit_submitted` 接在 `_remember` 與 `commit` 之間                                      |
 | #1229     | 停用、移除的動作不再由它登錄；改判要比成員資格仍是歸他的那一份，重新加入的人不能改判（Q9）；它寫修訂、`review_version`、`reviewed_at`、`settled_at` |
 | #1228     | 草稿表已經有了，答案的指紋記在每一個決策裡（P5）。讀寫加在 `repository/review_drafts.py`；存之前先鎖單位再確認仍歸自己                              |
 | #1258     | `unit_state` 用本單的運算式；它的 `arbitration_items` 照舊由它加，本單的實作回 0                                                                    |
