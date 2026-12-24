@@ -66,6 +66,7 @@
   "task.publication_conflict": "This request doesn't match the one sent earlier, so nothing was published again. Reload to check.",
   "task.closure_invalid": "Some checks didn't pass, so the task wasn't changed.",
   "task.lifecycle_state_changed": "This task just changed, so nothing was done. Reload and try again.",
+  "task.export_conflict": "This request doesn't match the one sent earlier, so nothing was exported again. Reload to check.",
   "annotation.invalid": "Some answers are missing or don't fit this task, so nothing was saved.",
   "annotation.version_conflict": "This item was updated in another window, so your input wasn't saved.",
   "annotation.round_closed": "This round has ended. You can no longer change or submit.",

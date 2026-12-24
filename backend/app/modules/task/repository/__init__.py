@@ -27,6 +27,16 @@ from app.modules.task.repository.annotator_share import (
     ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.exports import (
+    AsyncTaskExportRepository,
+    ExportFileValues,
+    ExportRow,
+    ExportValues,
+    TaskExportRepository,
+    export_is_listed,
+    export_is_revoked,
+    export_is_visible,
+)
 from app.modules.task.repository.guideline_confirmations import GuidelineConfirmationRepository
 from app.modules.task.repository.iaa_jobs import (
     AsyncIaaJobRepository,
@@ -104,6 +114,14 @@ __all__ = [
     "RunPosition",
     "ShareItemRow",
     "AsyncIaaJobRepository",
+    "AsyncTaskExportRepository",
+    "ExportFileValues",
+    "ExportRow",
+    "ExportValues",
+    "TaskExportRepository",
+    "export_is_listed",
+    "export_is_revoked",
+    "export_is_visible",
     "CurrentCycle",
     "CycleRow",
     "CycleValues",

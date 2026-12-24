@@ -61,6 +61,9 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.export_storing import TaskExportStoreError
+from app.modules.task.service.export_worker import TaskExportWorkerService
+from app.modules.task.service.exports import TaskExportService
 from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_update import (
     TaskGuidelineUpdateService,
@@ -135,6 +138,9 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "TaskExportService",
+    "TaskExportStoreError",
+    "TaskExportWorkerService",
     "AnnotationWriteService",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",

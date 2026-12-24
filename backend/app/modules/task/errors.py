@@ -245,6 +245,14 @@ class TaskLifecycleStateChangedError(AppError):
     message_key = "task.lifecycle_state_changed"
 
 
+class TaskExportConflictError(AppError):
+    """``409``: the retry key was used before with other content; nothing was exported again."""
+
+    status_code = 409
+    code = "TASK_EXPORT_CONFLICT"
+    message_key = "task.export_conflict"
+
+
 class AnnotationInvalidError(AppError):
     """``400``: the answer does not fit the settings or the item, or is not complete.
 

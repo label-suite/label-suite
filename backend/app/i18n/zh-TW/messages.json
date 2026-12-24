@@ -66,6 +66,7 @@
   "task.publication_conflict": "這次送出的內容和先前的不同，沒有再發布一次。請重新載入後確認。",
   "task.closure_invalid": "檢查沒有通過，任務沒有變動。",
   "task.lifecycle_state_changed": "這個任務剛剛有變動，這次沒有執行。請重新載入後再試一次。",
+  "task.export_conflict": "這次送出的內容和先前的不同，沒有再匯出一次。請重新載入後確認。",
   "annotation.invalid": "有作答還沒完成或不符合任務設定，這次沒有存入。",
   "annotation.version_conflict": "這一筆已經在別的視窗更新，這次的內容沒有存入。",
   "annotation.round_closed": "這一回合已經結束，不能再修改或送出。",
