@@ -27,6 +27,11 @@ from app.modules.task.repository.annotator_share import (
     ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.iaa_answers import (
+    IaaAnswerPage,
+    IaaAnswerRepository,
+    IaaAnswerRow,
+)
 from app.modules.task.repository.iaa_jobs import (
     AsyncIaaJobRepository,
     IaaJobContext,
@@ -112,6 +117,9 @@ __all__ = [
     "RunValues",
     "SlotCounts",
     "ISOLATION_CHANGED",
+    "IaaAnswerPage",
+    "IaaAnswerRepository",
+    "IaaAnswerRow",
     "IaaJobContext",
     "IaaJobRepository",
     "IaaJobValues",
