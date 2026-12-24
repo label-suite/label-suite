@@ -41,7 +41,7 @@ function serveByKeyword(): void {
 }
 
 describe("清除篩選後的焦點", () => {
-  it("goes to the table from the toolbar's button, which goes away", async () => {
+  it("goes to the search box from the toolbar's button, which goes away", async () => {
     serveByKeyword();
     const user = userEvent.setup();
     const view = renderTaskList({ url: `${LIST_PATH}?keyword=情緒&status=draft` });
@@ -52,12 +52,12 @@ describe("清除篩選後的焦點", () => {
 
     expect(await screen.findByText("新聞實體標註")).toBeVisible();
     expect(view.location()).toBe(LIST_PATH);
-    expect(screen.getByRole("searchbox")).toHaveValue("");
     expect(screen.queryByRole("button", { name: "清除篩選" })).toBeNull();
-    expect(screen.getByRole("region", { name: "任務列表" })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
   });
 
-  it("goes to the table from the empty result's button too", async () => {
+  it("goes to the search box from the empty result's button too", async () => {
     serveByKeyword();
     const user = userEvent.setup();
     renderTaskList({ url: `${LIST_PATH}?keyword=沒有` });
@@ -70,7 +70,8 @@ describe("清除篩選後的焦點", () => {
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "清除所有篩選" })).toBeNull();
     });
-    expect(screen.getByRole("region", { name: "任務列表" })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
   });
 });
 

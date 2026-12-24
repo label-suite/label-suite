@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
@@ -44,6 +45,8 @@ export interface TaskListToolbarProps {
   onStatusChange: (status: TaskStatus | null) => void;
   /** Clears the keyword and the three filters. */
   onClear: () => void;
+  /** The search box, where the focus goes after clearing. */
+  searchRef: Ref<HTMLInputElement>;
 }
 
 /**
@@ -71,6 +74,7 @@ export function TaskListToolbar(props: TaskListToolbarProps) {
         <ListToolbarClear onClick={props.onClear}>{t("toolbar.clearFilters")}</ListToolbarClear>
       ) : null}
       <ListToolbarSearch
+        ref={props.searchRef}
         aria-label={t("toolbar.search")}
         placeholder={t("toolbar.searchPlaceholder")}
         maxLength={KEYWORD_MAX_LENGTH}

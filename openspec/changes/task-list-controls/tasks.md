@@ -34,7 +34,7 @@
 
 - [x] 3.1 `TL/use-task-list-params.ts` 加 `sort` 與 `setSort`，`toListTasksParams` 只在不是預設時送出（D5；sd §前端）。先改 `TL/use-task-list-params.test.tsx`：`[03-01-S94]` 三種無效的值，整理完才讀列表；`[03-01-S93]` 從網址還原；`[03-01-S73]` 加上換一次排序；`[03-01-S66]` 切換語言留著 `sort`；換排序回到第 1 頁、帶上搜尋框還沒套用的字、其他條件與每頁筆數不變；`clearFilters` 不碰 `sort`；`showClear` 不看 `sort`；選回預設時網址沒有 `sort`。驗證：該檔；「前端檢查」（等 1.2） [@frontend-developer]
 - [x] 3.2 三顆篩選按鈕：`TL/task-list-filters.tsx` 換成三個 `SingleFilter`；`TL/task-list-toolbar.tsx` 改用 `layout="filters"` 與 `ListToolbarClear`，照 ui §元件樹 的順序與「要一起改掉的舊寫法」；刪掉兩種語言 `taskList.json` 的六個字。先改 `TL/task-list-toolbar.test.tsx`：`[03-01-S46]`；`[03-01-S82]` 中英文；`[03-01-S83]`；`[03-01-S84]`；`[03-01-S85]` 四種按鍵一則參數化測試；`[03-01-S86]` 中英文；「狀態篩選列出五個狀態」與輸出類型依名單順序；「輸出類型的名單還沒回來」。用到舊下拉的 `TL/task-list-conditions.test.tsx`、`frontend/src/app/task-list-page.test.tsx`、`frontend/src/app/task-list-page.blocked.test.tsx`、`frontend/src/app/app-shell-layout.history-owner.test.tsx` 一起改操作方式，要驗的事不變。驗證：上述檔案；`git grep -nE "依(輸出類型|標記階段|狀態)篩選" -- frontend/src` 沒有輸出；「前端檢查」（等 3.1） [@frontend-developer]
-- [ ] 3.3 清除後焦點到搜尋框：`TL/task-list-view.tsx`（D6）。先改 `TL/task-list-conditions.test.tsx`：「清除篩選後的焦點」工具列與空狀態兩顆各一次，框是空的；刪除任務之後的焦點那幾則不改也通過。驗證：該檔與 `TL/task-delete.test.tsx`；「前端檢查」（等 3.2） [@frontend-developer]
+- [x] 3.3 清除後焦點到搜尋框：`TL/task-list-view.tsx`（D6）。先改 `TL/task-list-conditions.test.tsx`：「清除篩選後的焦點」工具列與空狀態兩顆各一次，框是空的；刪除任務之後的焦點那幾則不改也通過。驗證：該檔與 `TL/task-delete.test.tsx`；「前端檢查」（等 3.2） [@frontend-developer]
 
 ## 4. 前端：排序（可和第 2 組平行）
 
