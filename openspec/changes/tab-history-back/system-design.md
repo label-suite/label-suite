@@ -60,7 +60,7 @@ export function markEntry(location: Location, tabId: string): void;
 
 1. `stopImmediatePropagation()`，路由完全不知道有這次上一頁
 2. 用 `history.replaceState` 把這一筆改成作用中頁籤的網址，`tabId` 改成它，`usr` 清成 null，其餘欄位（含 `idx`）照舊
-3. 接下來三個畫面更新都把捲動放回去：瀏覽器在 `popstate` 之後才另外把那一筆的位置放回來，通常在下一個畫面更新之前，頁面忙的時候會晚一步。位置取外殼自己記的 `liveScrollY`，在 `popstate` 當下先讀出來；不讀 `window.scrollY`，因為瀏覽器可能已經捲到那一筆以前的位置
+3. 下一個畫面更新時把捲動放回去。位置取外殼自己記的 `liveScrollY`，在 `popstate` 當下先讀出來；不讀 `window.scrollY`，因為瀏覽器可能已經捲到那一筆以前的位置
 
 **第 2 步丟錯時**（WebKit 短時間內改寫太多次會拒絕）：事件照樣停住，頁面不動，沒存的內容都在；只有網址列是那一筆的，下一次導頁就會換掉。不重試，也不改交給路由處理：它導回時也要改寫同一筆，會一樣被拒絕，頁面反而畫不出來。
 

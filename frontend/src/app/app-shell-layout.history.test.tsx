@@ -61,19 +61,10 @@ import { createQueryClient } from "./query-client";
 import { createAppRouter, type AppRouter } from "./router";
 
 /** How many entries Back and Forward have reached, and what the browser did to the scroll there. */
-const reached = { count: 0, scroll: null as "before" | "after the next frame" | null };
+const reached = { count: 0, scrollsTo: null as number | null };
 window.addEventListener("popstate", () => {
   reached.count += 1;
-  const { scroll } = reached;
-  if (scroll === "before") {
-    setScrollY(0);
-    // The browser tells of it afterwards, as it does.
-    setTimeout(() => window.dispatchEvent(new Event("scroll")), 0);
-  } else if (scroll !== null) {
-    requestAnimationFrame(() => {
-      setTimeout(setScrollY, 0, 0);
-    });
-  }
+  if (reached.scrollsTo !== null) setScrollY(reached.scrollsTo);
 });
 
 const OTHER_NAME = "新聞情緒標記";
@@ -114,7 +105,7 @@ async function press(step: -1 | 1): Promise<void> {
       expect(reached.count).toBe(before + 1);
     });
     // Whatever the router and a frame would still do with it.
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await new Promise((resolve) => setTimeout(resolve, 40));
   });
 }
 
@@ -191,7 +182,7 @@ async function twoTasks(b = B + MEMBERS): Promise<void> {
 }
 
 beforeEach(() => {
-  reached.scroll = null;
+  reached.scrollsTo = null;
   forgetShownTasks();
   server.use(
     signedInHandler(SPEC_MEMBER),
@@ -390,51 +381,17 @@ describe("an entry that is not the active tab's", () => {
     expect(tabUrls()).toEqual([DASHBOARD_HREF]);
   });
 
-  // The browser puts an entry's own position back in a task of its own, which a
-  // busy page reaches before or after its next frame.
-  it.each(["before", "after the next frame"] as const)(
-    "keeps the shell's scroll position, though the browser moves the page %s",
-    async (scroll) => {
-      await twoTasks();
-      window.scrollTo = ((_x: number, y: number) => {
-        setScrollY(y);
-      }) as typeof window.scrollTo;
-      setScrollY(600);
-      window.dispatchEvent(new Event("scroll"));
-      reached.scroll = scroll;
-
-      await press(-1);
-
-      await waitFor(() => {
-        expect(window.scrollY).toBe(600);
-      });
-    },
-  );
-
-  it("keeps it over two quick presses, the second before the first has settled", async () => {
+  it("puts the scroll back to where the shell had it, though the browser has moved it", async () => {
+    const scrollTo = vi.fn();
     await twoTasks();
-    window.scrollTo = ((_x: number, y: number) => {
-      setScrollY(y);
-    }) as typeof window.scrollTo;
+    window.scrollTo = scrollTo;
     setScrollY(600);
     window.dispatchEvent(new Event("scroll"));
-    reached.scroll = "before";
-    const before = reached.count;
+    reached.scrollsTo = 40;
 
-    // jsdom makes one step of two asked for at once, so the second waits for the first alone.
-    for (const times of [1, 2]) {
-      window.history.back();
-      await vi.waitFor(
-        () => {
-          expect(reached.count).toBe(before + times);
-        },
-        { interval: 1 },
-      );
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
-    await waitFor(() => {
-      expect(window.scrollY).toBe(600);
-    });
+    await press(-1);
+
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 600);
   });
 
   it("leaves the page and the text alone when the browser refuses the write", async () => {

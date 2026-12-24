@@ -57,47 +57,11 @@ function isCurrentEntry(location: Location): boolean {
   return watching && key === location.key && currentUrl() === location.pathname + location.search;
 }
 
-/** How many frames {@link holdScroll} looks at; one is not enough on a busy page. */
-const HELD_FRAMES = 3;
-
-/** The position being held and the frames left; a second press must not take the browser's for the page's. */
-let held: { y: number; frames: number; tabId: string } | null = null;
-
-/** Looks at the position once a frame until the hold is over. */
-function keepHolding(): void {
-  requestAnimationFrame(() => {
-    if (held === null) return;
-    // Another tab came on screen meanwhile: its position is the shell's business.
-    if (getWorkspaceTabsSnapshot().state.activeId !== held.tabId) {
-      held = null;
-      return;
-    }
-    if (window.scrollY !== held.y) window.scrollTo(0, held.y);
-    held.frames -= 1;
-    if (held.frames > 0) keepHolding();
-    else held = null;
-  });
-}
-
-/**
- * Keeps the page at `y`. After telling of an entry, the browser puts back the
- * position that entry was left at, in a task of its own: mostly before the
- * next frame, sometimes just after it.
- */
-function holdScroll(y: number, tabId: string): void {
-  if (held?.tabId === tabId) {
-    held.frames = HELD_FRAMES;
-    return;
-  }
-  const looking = held !== null;
-  held = { y, frames: HELD_FRAMES, tabId };
-  if (!looking) keepHolding();
-}
-
 /**
  * Back or Forward arrived at an entry. One the active tab may not go to never
  * reaches the router: the entry becomes the active tab's own address, and the
- * page, its focus, its scroll position and everything typed stay as they are.
+ * page, its focus and everything typed stay as they are. The browser may have
+ * scrolled to where the entry was left, so the shell's position is put back.
  */
 function onPopState(event: PopStateEvent): void {
   if (guard === null) return;
@@ -108,7 +72,7 @@ function onPopState(event: PopStateEvent): void {
   if (ownsEntry(state, currentUrl(), currentOwner())) return;
 
   event.stopImmediatePropagation();
-  holdScroll(liveScrollY.current, active.id);
+  const y = liveScrollY.current;
   try {
     const entry = { ...currentState(), usr: null, [TAB_ID]: active.id };
     window.history.replaceState(entry, "", active.url);
@@ -116,6 +80,9 @@ function onPopState(event: PopStateEvent): void {
     // Refused: only the address bar is the entry's until the next navigation. The
     // router would be refused too, and could then not draw the page at all.
   }
+  requestAnimationFrame(() => {
+    window.scrollTo(0, y);
+  });
 }
 
 /**
