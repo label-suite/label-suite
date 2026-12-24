@@ -4,6 +4,7 @@ Spec dataset-version "刪除要嘛全部完成，要嘛版本仍是已定版". T
 their own boundary; nothing of the application is replaced.
 """
 
+import logging
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,14 +12,18 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import Engine, event
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.upload_storage import UploadStorageError
+from app.core.worker_db import WorkerDatabase
 from app.modules.dataset.service import DatasetContentLeftError
+from app.modules.task.service import REMOVAL_LOGGER_NAME
 from tests.factories.datasets import CANARIES
-from tests.support.dataset_change import Draft, create_draft, dataset_files
+from tests.support.dataset_change import Draft, Parts, create_draft, dataset_files
+from tests.support.mail import PublishSpy
 from tests.support.task_create_dataset import canary_request, plain_file
 from tests.support.task_list import sign_in, stored_task
 from tests.support.version_removal import (
@@ -26,7 +31,9 @@ from tests.support.version_removal import (
     Version,
     below,
     deletions,
+    jobs_run_here,
     removals,
+    run_daily,
     version_row_of,
     versions_of,
 )
@@ -169,3 +176,104 @@ async def test_a_forgotten_row_undoes_the_removal(
     assert await _everything(audit_db, old) == before
     assert dataset_files(tmp_path / "uploads") == files
     await _finishes(audit_db, worker, draft, old)
+
+
+# --- 換檔不受影響 -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("trouble", ["the queue does not take it", "the deletion fails"])
+async def test_the_change_succeeds_whatever_becomes_of_the_old_version(
+    audit_client: httpx.AsyncClient,
+    app: FastAPI,
+    audit_db: AsyncSession,
+    worker: Removals,
+    caplog: pytest.LogCaptureFixture,
+    trouble: str,
+) -> None:
+    """Scenario: 舊版本刪不掉時換檔照樣成功; the harness has no queue."""
+    leader = await sign_in(audit_client, audit_db, "leader@example.com")
+    draft = await create_draft(leader, [plain_file()])
+    usual = await create_draft(leader, [plain_file()])
+    with jobs_run_here(app):
+        succeeded = await usual.replace([], [plain_file(2)])
+    [old] = await versions_of(audit_db, draft.id)
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+
+    if trouble == "the deletion fails":
+        with jobs_run_here(app), _refused(app.state.celery_app.worker_database):
+            response = await draft.replace([], [plain_file(2)])
+    else:
+        response = await draft.replace([], [plain_file(2)])
+
+    assert (response.status_code, succeeded.status_code) == (200, 200), response.text
+    assert response.json()["data"].keys() == succeeded.json()["data"].keys()
+    [line] = [each.getMessage() for each in caplog.records if each.name == REMOVAL_LOGGER_NAME]
+    outcome = {
+        "the queue does not take it": "outcome=queue_unavailable excType=",
+        "the deletion fails": "outcome=failed reason=database excType=sqlalchemy.exc.",
+    }[trouble]
+    assert line.startswith(f"datasetRemoval version={old.id} {outcome}")
+    assert "\n" not in line
+    states = [each.state for each in await versions_of(audit_db, draft.id)]
+    assert states == ["sealed", "sealed"]
+    await _finishes(audit_db, worker, draft, old)
+
+
+@contextmanager
+def _refused(database: WorkerDatabase) -> Iterator[None]:
+    """Refuse every deletion from a dataset table that is sent through a worker's database."""
+
+    def refuse(_c: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        if statement.startswith("DELETE FROM dataset"):
+            raise OperationalError("made up", {}, Exception("made up"))
+
+    with database.session():  # The engine is built with the first session.
+        engine = database.engine
+    assert engine is not None
+    event.listen(engine, "before_cursor_execute", refuse)
+    try:
+        yield
+    finally:
+        event.remove(engine, "before_cursor_execute", refuse)
+
+
+async def test_a_change_that_fails_deletes_nothing(
+    audit_client: httpx.AsyncClient,
+    app: FastAPI,
+    audit_db: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Scenario: 換檔失敗時不刪舊版本: refused, failed at a write, and lost at the commit."""
+    spy = PublishSpy().install(monkeypatch)
+    leader = await sign_in(audit_client, audit_db, "leader@example.com")
+    draft = await create_draft(leader, [plain_file()])
+    [first] = await versions_of(audit_db, draft.id)
+    before = await version_row_of(audit_db, first.id), await below(audit_db, first.id)
+
+    refused = await draft.replace([], [plain_file(2)], fieldRoles={"nothing": "input"})
+    with write_faults(app.state.engine.sync_engine) as faults:
+        faults.arm(3)
+        failed = await draft.replace([], [plain_file(2)])
+        faults.arm(None)
+        revision, parts = await draft.request([], [plain_file(2)])
+        lost = await _lose_the_commit(draft, revision, parts, monkeypatch)
+    await run_daily(app)
+
+    assert [each.status_code for each in (refused, failed, lost)] == [400, 500, 500]
+    assert spy.calls == []
+    assert (await stored_task(audit_db, draft.id)).dataset_version_id == first.id
+    assert (await version_row_of(audit_db, first.id), await below(audit_db, first.id)) == before
+
+
+async def _lose_the_commit(
+    draft: Draft, revision: str, parts: Parts, patched: pytest.MonkeyPatch
+) -> httpx.Response:
+    """Send the change and lose the connection at its commit, which the database never saw."""
+
+    async def lost(_: AsyncSession) -> None:
+        raise OperationalError("made up", {}, Exception("made up"), connection_invalidated=True)
+
+    with patched.context() as only_here:
+        only_here.setattr(AsyncSession, "commit", lost)
+        return await draft.send(revision, parts)

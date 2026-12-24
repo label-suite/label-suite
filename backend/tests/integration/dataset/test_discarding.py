@@ -37,7 +37,7 @@ from tests.support.dataset_drafts import (
     seal_draft,
 )
 from tests.support.task_create import stored_files
-from tests.support.version_removal import removals
+from tests.support.version_removal import NOTHING_TO_REMOVE, removals
 
 pytestmark = pytest.mark.integration
 
@@ -152,6 +152,7 @@ async def test_a_sealed_version_and_its_files_cannot_be_deleted(
         await db.rollback()
     with removals(root.parent) as worker:
         assert (await worker.remove(base.version_id)).result == "kept"
+        assert await worker.sweep() == NOTHING_TO_REMOVE
 
     assert await read_rows(audited_engine) == before
     assert set(stored_files(root)) == files
@@ -175,6 +176,7 @@ async def test_a_version_that_was_used_or_is_in_use_stays(
         await db.rollback()
         with removals(root.parent) as worker:
             assert (await worker.remove(version_id)).result == "kept"
+            assert await worker.sweep() == NOTHING_TO_REMOVE
 
     assert await read_rows(audited_engine) == before
 

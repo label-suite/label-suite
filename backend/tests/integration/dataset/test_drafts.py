@@ -37,7 +37,7 @@ from tests.support.dataset_drafts import (
 )
 from tests.support.datasets import statements
 from tests.support.task_create import stored_files
-from tests.support.version_removal import removals
+from tests.support.version_removal import NOTHING_TO_REMOVE, removals
 
 pytestmark = pytest.mark.integration
 
@@ -74,6 +74,7 @@ async def test_a_successor_has_its_own_complete_rows(
     await bind(db, task.id, version_id)
     with removals(root.parent) as worker:
         assert (await worker.remove(base.version_id)).result == "kept"
+        assert await worker.sweep() == NOTHING_TO_REMOVE
     assert await stored_items(db, base.version_id) == before
     rows_after = await read_rows(audited_engine)
     assert all(rows_before[table] <= rows_after[table] for table in rows_before)

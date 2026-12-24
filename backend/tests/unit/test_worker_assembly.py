@@ -34,17 +34,19 @@ DAILY_NAMES = (
     "fail_overdue_iaa_jobs",
     "sweep_orphan_dataset_files",
     "purge_unused_search_texts",
+    "remove_replaced_datasets",
 )
 """The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge,
-the clean-up of overdue IAA jobs, the sweep of unused dataset files and the deletion of unused
-search texts."""
+the clean-up of overdue IAA jobs, the sweep of unused dataset files, the deletion of unused search
+texts and that of what replaced dataset versions held."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-4]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-5]),
     "app.scheduler.tasks.purge_audit_personal_data",
     "app.modules.task.tasks.fail_overdue_iaa_jobs",
     "app.modules.dataset.tasks.sweep_orphan_dataset_files",
     "app.modules.task.tasks.purge_unused_search_texts",
+    "app.modules.task.tasks.remove_replaced_datasets",
 )
 _SCRUBBED = (
     "CORS_ALLOWED_ORIGINS",

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,6 +35,7 @@ from tests.support.version_removal import (
     Removals,
     below,
     deletions,
+    jobs_run_here,
     removals,
     version_row_of,
     versions_of,
@@ -75,21 +77,19 @@ async def _use(db: AsyncSession, draft: Draft, *, closed: bool = True) -> None:
 
 
 async def test_an_unused_version_loses_its_content(
-    leader: Browser, audit_db: AsyncSession, worker: Removals, tmp_path: Path
+    leader: Browser, app: FastAPI, audit_db: AsyncSession, tmp_path: Path
 ) -> None:
-    """[05-03-S72] Scenario: 換檔時刪掉沒有回合用過的舊版本."""
+    """[05-03-S72] Scenario: 換檔時刪掉沒有回合用過的舊版本: the change itself sends the job."""
     files, roles = canary_request(3)
     draft = await create_draft(leader, files, fieldRoles=roles)
     old_files = dataset_files(tmp_path / "uploads")
     [first] = await versions_of(audit_db, draft.id)
     assert await below(audit_db, first.id) == Below(1, 3, 3, 0)
     assert len(old_files) == 2  # the source file and the supporting document
-    await _saved(draft.replace([], [_named("next.json", 5)], fieldRoles={"text": "input"}))
-    new_files = dataset_files(tmp_path / "uploads") - old_files
 
-    outcome = await worker.remove(first.id)
+    with jobs_run_here(app):
+        await _saved(draft.replace([], [_named("next.json", 5)], fieldRoles={"text": "input"}))
 
-    assert (outcome.result, outcome.files) == (DELETED, 2)
     versions = await versions_of(audit_db, draft.id)
     assert [(each.version_no, each.state) for each in versions] == [
         (1, "content_deleted"),
@@ -98,7 +98,8 @@ async def test_an_unused_version_loses_its_content(
     assert (await stored_task(audit_db, draft.id)).dataset_version_id == versions[1].id
     assert (await below(audit_db, first.id)).is_empty
     assert await below(audit_db, versions[1].id) == Below(1, 5, 5, 0)
-    assert dataset_files(tmp_path / "uploads") == new_files != set()
+    [new_file] = dataset_files(tmp_path / "uploads")
+    assert new_file not in old_files
 
 
 async def test_only_the_version_a_round_used_stays(

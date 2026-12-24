@@ -56,6 +56,17 @@ from app.modules.task.service.dataset_reading import (
     TaskDatasetReadingService,
     get_task_dataset_reading_service,
 )
+from app.modules.task.service.dataset_removal import (
+    REMOVAL_ERRORS,
+    REMOVAL_LOGGER_NAME,
+    REMOVE_REPLACED_DATASET_TASK,
+    DatasetRemovalSender,
+    DatasetRemovalService,
+    RemovalOutcome,
+    RemovalResult,
+    RemovalSweepOutcome,
+    removal_reason,
+)
 from app.modules.task.service.dataset_update import (
     TaskDatasetUpdateService,
     get_task_dataset_update_service,
@@ -162,6 +173,15 @@ __all__ = [
     "GuidelineFileOpener",
     "IaaComputationService",
     "IaaDispatchStatus",
+    "REMOVAL_ERRORS",
+    "REMOVAL_LOGGER_NAME",
+    "REMOVE_REPLACED_DATASET_TASK",
+    "DatasetRemovalSender",
+    "DatasetRemovalService",
+    "RemovalOutcome",
+    "RemovalResult",
+    "RemovalSweepOutcome",
+    "removal_reason",
     "IaaOverdueOutcome",
     "IaaOverdueService",
     "IaaRunOutcome",

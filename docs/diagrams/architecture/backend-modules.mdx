@@ -139,7 +139,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | # | 呼叫端 → 被呼叫端 | 用途 |
 | ---: | :--- | :--- |
 | 1 | `task` → `account` | 顯示使用者姓名與頭像（`task` 側指向 `users` 的 FK、標記歷程的真實操作者）；03-03 成員管理的搜尋平台成員、成員清單的姓名與 Email、以 Email 判斷邀請是否重複與受邀者是否用受邀的 Email 登入（`account` 的 `search_member_accounts`、`member_accounts`、`member_account_by_email`，見 [§03-03 成員管理](#03-03-成員管理)）；寄「你被分配標記／審核清單」前讀通知開關（[07-04](../../specs/07-shared/04-notification-events.mdx) 事件 5、6） |
-| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊、編輯時讀可公開的內容、換資料集，以及儲存基本資料時檢查欄位，加上 04-01 樣本編號的 `item_texts.py`（共八條 `ignore_imports`，見 [§dataset](#dataset) 與 [§03-03 換資料集](#03-03-換資料集)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
+| 2 | `task` → `dataset` | 綁定已定版的資料集快照；抽樣讀項目的識別碼與筆數（經 `task` 的 `DatasetItemSource`，不讀內容，見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)）；03-02 建任務時匯入、定版並綁定資料集，03-03 讀來源與版本資訊、編輯時讀可公開的內容、換資料集，以及儲存基本資料時檢查欄位，加上 04-01 樣本編號的 `item_texts.py`，換檔後刪掉舊版本、版本不見時重讀的 `dataset_removal.py` 與 `dataset_rereading.py`（共十條 `ignore_imports`，見 [§dataset](#dataset) 與 [§03-03 換資料集](#03-03-換資料集)）；評分 worker 經 `dataset` 的 `scoring_access` 讀受保護紀錄；04-01 工作區與清單顯示公開項目 |
 | 3 | `dataset` → `task` | 05-01 列出可分析的任務；05-02 驗成員資格、讀試標 IAA 結果、用指派與排除算統計、即時計算標記與審核結果 |
 | 4 | `dataset` → `account` | 05-03 顯示資料集的建立者 |
 | 5 | `dashboard` → `task` | 02-01 的任務角色摘要、任務列欄位、「快速繼續」與「快速審核」、審核覆蓋率與審核單位計數 |
@@ -3711,8 +3711,8 @@ sequenceDiagram
 - **`bulk_write` 只在沒有保留任何檔案時用**：它把復原日誌放在記憶體，只給一句寫一列的敘述用；複製保留的檔案是一句寫整份，所以那時整個交易都不用。
 - **欄位的順序**另存成 `config_payload.field_order[]`，取自第一個有紀錄的檔案的可公開清單，因為 PostgreSQL 的 `jsonb` 不保存鍵的順序。建立任務與基本資料的儲存都寫，標記設定的儲存原樣帶過去；不帶資料集建立時照請求的順序；`StoredSettings.field_roles` 依它排，`getTaskSettingsDetail` 以 `fieldOrder` 給畫面。沒有這個鍵的舊版本照物件的順序，不補寫。
 - **不改資料表**：後繼版本、來源檔大小與綁定欄都是既有的。
-- **成功之後刪掉舊版本（規劃中）**：commit 之後由 `DatasetRemovalSender` 把舊版本的識別碼送進 `default` 佇列，送不出去只記一行，不影響回應。`tasks.py` 的 `remove_replaced_dataset` 與每日的 `remove_replaced_datasets` 都呼叫 `service/dataset_removal.py` 的 `DatasetRemovalService`，由它擁有交易；`repository/dataset_usage.py` 給出任務與發布週期正在用哪些版本。內容的刪除見 [§dataset](#dataset)。
-- **讀到一半被換掉（規劃中）**：只讀的請求經 `service/dataset_rereading.py` 的 `reread_when_replaced`，從任務現在綁的版本整個重讀；儲存與試算照「內容已經被更新」拒絕。`BoundDatasetSource.binding` 沒有被指定版本、又遇到不是已定版的版本時，也重看一次任務綁誰。
+- **成功之後刪掉舊版本**：commit 之後由 `DatasetRemovalSender` 把舊版本的識別碼送進 `default` 佇列，送不出去只記一行，不影響回應。`tasks.py` 的 `remove_replaced_dataset` 與每日的 `remove_replaced_datasets` 都呼叫 `service/dataset_removal.py` 的 `DatasetRemovalService`，由它擁有交易；`repository/dataset_usage.py` 給出任務與發布週期正在用哪些版本。內容的刪除見 [§dataset](#dataset)。
+- **讀到一半被換掉**：只讀的請求經 `service/dataset_rereading.py` 的 `reread_when_replaced`，從任務現在綁的版本整個重讀；儲存與試算照「內容已經被更新」拒絕。`BoundDatasetSource.binding` 沒有被指定版本、又遇到不是已定版的版本時，也重看一次任務綁誰。同一個版本連續兩次不見是程式的錯，直接丟出去，不會一直重讀。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -4177,6 +4177,7 @@ sequenceDiagram
 - **發布之前備妥**：`task_item_search_text` 以設定版本加資料為鍵。發布鎖住任務、檢查條件、抽選之後，寫入第一列之前由 `SearchTextWriter.require` 看這一版有字的是不是恰好這些資料；不是就退回、放開鎖，`fill` 分批補齊、各自提交，再從頭走一次，至多三次，之後回 `409 TASK_PUBLICATION_STATE_CHANGED`。重送與被擋下的不會走到這一步，回應與 log 都不提。
 - **一個版本只對一個資料集**：換檔案一定產生新的設定版本，設定沒有變也一樣。比的是資料的識別碼而不是筆數，因為舊的程式會留下同一個版本、另一個檔案的字；`fill` 先刪掉不屬於這個資料集版本的，再補缺的。刪除時持有發布用的同一個鎖（`lock_if_current`），而且任務這時用的仍是這個資料集版本才刪，所以從舊資料開始的補齊刪不掉發布剛確認過的字。
 - **補齊**：`fill` 照資料的順序，每 20 筆讀一次還沒有字的，解開與取字都在另一個執行緒，同一個行程的其他請求照樣有回應；滿 500 筆或八百萬個字元寫一批。隨時可以中斷，再跑一次只讀缺的；兩個人同時補時，別人剛寫好的那幾列留著。
+- **備妥時檔案被換掉**：`fill` 整個包在 `whole_version` 裡；草稿的檔案換了、舊版本的內容也刪了的時候，`until_prepared` 當成設定改過，從頭再試，次數用完照樣回既有的 `409`。
 - **既有的與沒有人用的**：`app/scripts/fill_search_texts.py` 補任務目前那一輪凍結的版本，由 `migrate` 容器在升版之後跑；每日工作 `purge_unused_search_texts` 刪掉不是目前那一輪、也不是任務現在設定的版本，以及已封存任務的。
 - **搜尋**：`SearchTextRepository.candidates` 一句從自己受派的名額出發，比對每一筆的字、完成狀態與列號，同一趟也得到哪幾筆還沒有備妥；SQLite 先由主鍵取得那幾列的位置，再照存放的順序讀字，自己的份很大時快好幾倍。完成狀態的字與依裝置時區寫的完成時間、筆數與切頁由純函式 `search_rules.py` 決定，兩種資料庫結果相同；這一頁的列再由 `AnnotatorShareRepository.rows_of` 讀。順序永遠是清單的位置。時區的名稱取自 `tzdata` 套件，所以瀏覽器回報的舊名在每一個平台都認得。
 - **時間不說出別人有多少**：清單、筆數、篩選與搜尋都以 `own_slots()` 從受派者的索引開始，位置與字逐筆查，不經過整次執行或整份資料，所以花的時間只隨自己那一份變。會被拿去走遍整次執行的那一欄以函式比較，PostgreSQL 沒有或只有舊的統計資料時也選不到那個索引。`tests/integration/task/test_annotation_item_volume.py` 在三種統計資料之下、每次清掉行程記得的答案，比對別人筆數不同時每一句看過的列數。
@@ -4986,8 +4987,8 @@ sequenceDiagram
 - **摘要**：以 `DATASET_DIGEST_KEY` 計算 HMAC-SHA-256。讀得到的兩種（版本、來源）各自再加一段隨機值，隨機值不進任何回應、log 與稽核，所以不能拿平台逐一試答案；內容相同的兩個版本，摘要不同。每一批分可公開、答案與切分、其他三個內容摘要，另有一個全部欄位名稱的摘要（不加密鑰，換過密鑰之後保留的批次仍能定版），定版靠它發現分類清單少了欄位；版本摘要由各批的摘要與分類算出，所以定版不必重讀答案。
 - **定版**：條件式 `UPDATE` 鎖住草稿 → 核對分類、審查、摘要、行序與筆數 → 寫摘要、時間、狀態與一筆 `dataset_version.sealed`。已經定版的再定版一次，回同樣的結果、不多一筆紀錄。改分類、加檔案與丟棄草稿的第一句也是同一個條件式 `UPDATE`，和定版同時發生時只有一邊成功。定版後的更新、刪除、新增、搬進與搬出由資料庫的觸發器擋。
 - **後繼版本**：先鎖 `dataset` 那一列，再用 `INSERT … SELECT` 複製保留的批次，值不經過程式；每個項目有新的識別碼，來源摘要與隨機值跟著複製。改分類只收「可公開改成其他受保護」：讀出公開的部分、拿掉那一欄，再以一句 `UPDATE` 把它接在既有的受保護文字前面，既有的值不讀。丟棄草稿時回傳沒有其他版本用到的檔案，由呼叫端 commit 之後刪。
-- **換掉而且沒有用過的版本（規劃中）**：任務換檔成功之後，沒有任何發布週期指著、也沒有任務綁著的舊版本，內容整個刪掉，版本那一列留著，狀態是 `content_deleted`。順序是：鎖資料集 → 查一次能不能刪 → 改狀態、依序刪受保護紀錄、項目與批次 → 確認底下一列都不剩 → 寫一筆 `dataset_version.content_deleted` → 刪沒有別的版本用到的檔案 → commit。任何一步失敗都退回已定版，隔天重做。觸發器只放行這一種改變，並自己再查一次同樣的條件：已經被換掉、沒有人用；沒有關掉保護的開關。
-- **讀完再確認（規劃中）**：可能讀到草稿任務綁著的版本的公開函式都包在 `whole_version` 裡，只讀回合凍結版本的不包，兩份名單由 `tests/lint/test_dataset_version_readers.py` 核對，讀完時版本不是已定版就丟 `DatasetVersionGoneError`，不交出讀到一半的內容。
+- **換掉而且沒有用過的版本**：任務換檔成功之後，沒有任何發布週期指著、也沒有任務綁著的舊版本，內容整個刪掉，版本那一列留著，狀態是 `content_deleted`。順序是：鎖資料集 → 查一次能不能刪 → 改狀態、依序刪受保護紀錄、項目與批次 → 確認底下一列都不剩 → 寫一筆 `dataset_version.content_deleted` → 刪沒有別的版本用到的檔案 → commit。清單搜尋用的文字跟著項目由外鍵連帶刪除，是唯一靠連帶刪除的一處；它不會讓版本留著。任何一步失敗都退回已定版，隔天重做。觸發器只放行這一種改變，並自己再查一次同樣的條件：已經被換掉、沒有人用；沒有關掉保護的開關。
+- **讀完再確認**：可能讀到草稿任務綁著的版本的公開函式都包在 `whole_version` 裡，只讀回合凍結版本的不包，不包的列在 `READS_FROZEN_VERSIONS` 並寫明理由，`tests/lint/test_dataset_version_readers.py` 核對；讀完或讀取失敗時，版本的內容已經刪除就丟 `DatasetVersionGoneError`，不交出讀到一半的內容。
 - **零筆的檔案**：收成空批次，仍要有審查；沒有欄位可以核對，不查用途與分類是否涵蓋。筆數上限只數物件。
 - **不認得輸出類型**：只看欄位的分類與用途，不看任務要產出什麼。
 - **整欄的事實**：讀檔時順便記下每個可公開欄位的形狀與是不是每一筆都有值，存在批次的 `public_column_facts`；後繼版本保留的檔案一起複製，欄位改成受保護時拿掉那一項，定版時確認它和可公開的清單相同。只有形狀與三個是非，沒有任何值，也沒有受保護欄位的名稱。之前匯入的檔案是空值，不補算。用法見 [§作答的設定與預填](#作答的設定與預填)。
@@ -5005,8 +5006,8 @@ sequenceDiagram
 | Service | `service/column_facts.py` | 給 `task` 用：`version_column_facts` 把一個已定版版本的整欄事實合起來，有檔案沒算過就是空的；`read_prefill` 把一個值整理成它的形狀 |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
-| Service（規劃中） | `service/replaced_versions.py` | `ReplacedVersionService`：`candidates` 列出可以刪內容的版本，`delete_content` 改狀態、刪列、寫稽核並回要刪的檔案；不 commit。誰還在用由呼叫端以 `VersionUsage` 的兩個查詢交進來 |
-| Service（規劃中） | `service/whole_version.py` | `whole_version`：讀完內容之後確認版本仍是已定版 |
+| Service | `service/replaced_versions.py` | `ReplacedVersionService`：`candidates` 列出可以刪內容的版本，`delete_content` 改狀態、刪列、寫稽核並回要刪的檔案；不 commit。誰還在用由呼叫端以 `VersionUsage` 的兩個查詢交進來 |
+| Service | `service/whole_version.py` | `whole_version`：讀完內容之後、或讀取失敗時，確認版本的內容還在；`READS_FROZEN_VERSIONS` 列出不必這樣讀的函式與理由 |
 | Service | `service/orphan_files.py` | `OrphanFileService.sweep`：兩個命名空間依序列出 24 小時沒改過的整批，沒有批次用到就刪；一次最多刪 1,000 批、240 秒，只回批數 |
 | Repository | `repository/imports.py`、`repository/versions.py`、`repository/drafts.py` | 寫入；定版要的事實；後繼版本的複製與草稿的改動；都不碰受保護紀錄 |
 | Repository | `repository/public_contents.py`、`repository/json_text.py` | 唯一選檔名與大小的查詢；有紀錄的檔案各自可公開的欄位；公開內容的分頁讀取（改分類也用它）；JSON 欄的原文進出，與只取一個鍵的 `json_member_as_text` |
@@ -5014,19 +5015,19 @@ sequenceDiagram
 | Repository | `repository/answer_gaps.py` | 唯一選缺答案筆數與行序的查詢 |
 | Repository | `repository/public_items.py`、`repository/public_columns.py` | 項目可公開那一半的原文；有沒有一筆沒有值（`public` 名單由 `public_contents.py` 的 `batches` 讀，兩張單共用） |
 | Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
-| Repository（規劃中） | `repository/replaced_versions.py` | 選版本的唯一查詢、檔案參照、改狀態、刪項目與批次（worker 的同步 session） |
-| Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`ProtectedItemReader` 只給 `scoring_access.py` |
+| Repository | `repository/replaced_versions.py` | 選版本的唯一查詢、檔案參照、改狀態、刪項目與批次（worker 的同步 session） |
+| Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`PrivateItemEraser` 給背景刪掉一個版本的受保護紀錄，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
 | 純函式 | `column_profiles.py` | 每一欄的型別、缺值、其中有幾筆是空清單，與前 3 筆缺值的位置（各自說是不是空清單）；一筆紀錄的對話串形狀，沒有任何值 |
 | 純函式 | `column_facts.py` | 一個值的形狀（和新增任務相同）、`ColumnFactsScan` 逐筆累計、`merge_facts` 合併多個檔案 |
 | 純函式 | `reading_rules.py`、`classification.py`、`manifest.py`、`digests.py` | 上限、空白、缺值與切分寫法；分類與審查的檢查、把一筆拆成四份；分類清單的存法；摘要 |
 | 匯入 | `import_plan.py`、`prepared_import.py` | 呼叫端交來的宣告，`KeptFiles` 是新檔案要接上的已匯入檔案，上限、欄位比對與對話串子欄位都從它開始算（`check_totals`）；讀完全部檔案、收集問題、等著寫入的結果 |
 | 檔案 | `row_spool.py`、`stored_files.py` | 不具名暫存檔，讀檔與寫入之間的緩衝；來源檔與證明文件的兩個命名空間 |
-| 例外 | `errors.py` | `DatasetImportRefusedError`、`DatasetNotSealableError`、`DatasetDraftError`；都不是 `AppError`，由呼叫端轉成自己的回應 |
+| 例外 | `errors.py` | `DatasetImportRefusedError`、`DatasetNotSealableError`、`DatasetDraftError`、`DatasetContentLeftError`、`DatasetVersionGoneError`；都不是 `AppError`，由呼叫端轉成自己的回應 |
 | Models | `models/` | 五張表；受保護的那一個不從套件轉出 |
 | Tasks | `tasks.py` | `sweep_orphan_dataset_files`；log 只有 `datasetFileSweep seen= deleted= failed= complete=` |
 
-`task` 對它的呼叫列在 independence 契約的 `ignore_imports`：`service.task_create`、`service.dataset_lineage`、`service.dataset_sources`、`service.dataset_reading`、`service.dataset_import_plan`、`service.dataset_update`、`service.settings_update`、`service.item_texts` → `app.modules.dataset.service`。另有兩條匯入契約：只有 `repository/private_items.py` 能 import 受保護的 model；沒有任何模組能 import `scoring_access`，第一個計分工作登記自己時才把它加進 `allowed_importers`。
+`task` 對它的呼叫列在 independence 契約的 `ignore_imports`：`service.task_create`、`service.dataset_lineage`、`service.dataset_sources`、`service.dataset_reading`、`service.dataset_import_plan`、`service.dataset_update`、`service.settings_update`、`service.item_texts`、`service.dataset_removal`、`service.dataset_rereading` → `app.modules.dataset.service`。另有兩條匯入契約：只有 `repository/private_items.py` 能 import 受保護的 model；沒有任何模組能 import `scoring_access`，第一個計分工作登記自己時才把它加進 `allowed_importers`。
 
 ```mermaid
 classDiagram
@@ -5970,8 +5971,8 @@ flowchart TD
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`：刪掉超過 24 小時沒有批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
-| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`，`DAILY_JOBS` 的最後一列：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
-| 業務的每日工作（規劃中） | `app/modules/task/tasks.py` | `task` 的 `remove_replaced_datasets`：補刪換掉而且沒有回合用過的資料集版本的內容，從隨機的識別碼開始繞一圈，每個版本一個交易，超過 170 秒就停、隔天接著做，時間上限用預設 270／300 秒；見 [§03-03 換資料集](#03-03-換資料集) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `remove_replaced_datasets`，`DAILY_JOBS` 的最後一列：補刪換掉而且沒有回合用過的資料集版本的內容，從隨機的識別碼開始繞一圈，每個版本一個交易，超過 170 秒就停、隔天接著做，時間上限用預設 270／300 秒；log 只有 `datasetRemovalSweep deleted= kept= failed= complete=`，有失敗時是 `WARNING`；見 [§03-03 換資料集](#03-03-換資料集) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -6190,6 +6191,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 換檔後刪掉沒有用過的舊版本已落地並依實作校正：分層與規劃相同；草稿另記匯入的人；搜尋用的字隨項目由資料庫一起刪；備妥搜尋的字也包在 `whole_version` 裡，版本不見當成設定改過（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)、[§每日排程](#每日排程)） | 2026-12-23 的規劃列與「規劃中」 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 標記清單的搜尋與處理狀況已落地並依實作校正：分層與規劃相同；兩個人同時備妥時靠資料庫略過已經有的列，不退回重看；備妥也以字數分批，因為一筆可以到 1 MB；這一頁的列直接取自搜尋時讀過的那幾列；換檔案一定產生新的設定版本，否則同樣筆數的新檔案會被當成已經備妥（[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)） | 2026-12-23 的規劃列與規劃中的小節；設定沒有變的換檔沿用原本的設定版本 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 「能審核的人」收在 `service/ready_roster.py`，概覽與發布共用：審核員另要平台帳號可用，標記員與沒有仲裁者的提醒不看帳號；概覽多給能審核但沒有勾選的人數。理由是帳號不能用的人沒辦法審核，而兩邊各算一次會不一致（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 三種人數都只看任務的成員狀態 | [#1414](https://github.com/label-suite/label-suite/issues/1414)、規格 03-03 §試標回合與修訂紀錄 第 24 條 |

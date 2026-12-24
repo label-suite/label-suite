@@ -5,44 +5,61 @@ looks at what is there of a version: its rows, its files and what the audit log 
 """
 
 import asyncio
+import os
+import subprocess
+import sys
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any
 
+from fastapi import FastAPI
 from sqlalchemy import Engine, event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditEvent
+from app.core.clock import MonotonicClock
 from app.core.db import create_sync_engine
 from app.core.upload_storage import UploadStorage
 from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
 from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.task.models import Task, TaskItemSearchText
-from app.modules.task.service.dataset_removal import DatasetRemovalService, RemovalOutcome
-from tests.conftest import make_test_database_settings
+from app.modules.task.service.dataset_removal import (
+    DatasetRemovalService,
+    RemovalOutcome,
+    RemovalSweepOutcome,
+)
+from tests.conftest import BACKEND_DIR, make_test_database_settings
 
 __all__ = [
     "DELETED_AT",
+    "NOTHING_TO_REMOVE",
     "Below",
     "Removals",
     "Stopped",
     "Version",
     "below",
     "deletions",
+    "jobs_run_here",
     "removals",
+    "run_daily",
     "stopped",
+    "undeletable",
     "version_row_of",
     "versions_of",
 ]
 
 DELETED_AT = datetime(2026, 12, 25, 3, 0, tzinfo=UTC)
 """The time of a deletion in tests."""
+NOTHING_TO_REMOVE = RemovalSweepOutcome(deleted=0, kept=0, failed=0, complete=True)
+"""What the daily run says when no version may lose its content."""
 WAIT_SECONDS = 50.0
 
 
@@ -76,12 +93,21 @@ class Removals:
         """Delete the content of a version as the job after a change of the files does."""
         return await self.run(lambda service: service.remove(version_id))
 
-    async def run[T](self, work: Callable[[DatasetRemovalService], T]) -> T:
+    async def sweep(self) -> RemovalSweepOutcome:
+        """Go through every version that may lose its content, as the daily job does."""
+        return await self.run(lambda service: service.sweep(uuid.UUID(int=0)))
+
+    async def run[T](
+        self, work: Callable[[DatasetRemovalService], T], *, timer: MonotonicClock = time.monotonic
+    ) -> T:
         """Do something with the service, in a thread and a session of its own."""
 
         def in_session() -> T:
             with Session(self.engine, expire_on_commit=False) as db:
-                return work(DatasetRemovalService(db, self._storage, clock=lambda: DELETED_AT))
+                service = DatasetRemovalService(
+                    db, self._storage, clock=lambda: DELETED_AT, timer=timer
+                )
+                return work(service)
 
         return await asyncio.to_thread(in_session)
 
@@ -94,6 +120,43 @@ def removals(tmp_path: Path) -> Iterator[Removals]:
         yield Removals(engine, tmp_path / "uploads")
     finally:
         engine.dispose()
+
+
+@contextmanager
+def jobs_run_here(app: FastAPI) -> Iterator[None]:
+    """Run what the app sends to the queue in its own process, as the smallest deployment does."""
+    app.state.celery_app.conf.task_always_eager = True
+    try:
+        yield
+    finally:
+        app.state.celery_app.conf.task_always_eager = False
+
+
+@cache
+def _daily_task() -> str:
+    """Return the task beat runs every day, as the worker is assembled.
+
+    ``app.worker`` reads the environment and listens to every task of its process, so it is
+    imported in another one.
+    """
+    kept = {name: os.environ[name] for name in ("PATH", "HOME") if name in os.environ}
+    script = "from app.worker import DAILY_JOBS; print(*(f'{j.name}={j.task}' for j in DAILY_JOBS))"
+    found = subprocess.run(  # noqa: S603 - our own interpreter and a fixed script
+        [sys.executable, "-c", script],
+        env=kept,
+        cwd=BACKEND_DIR,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    jobs = dict(each.split("=") for each in found.stdout.split())
+    return jobs["remove_replaced_datasets"]
+
+
+async def run_daily(app: FastAPI) -> None:
+    """Run the daily job that deletes what is left, found the way beat finds it."""
+    task = app.state.celery_app.tasks[_daily_task()]
+    (await asyncio.to_thread(task.apply)).get()
 
 
 async def below(db: AsyncSession, version_id: uuid.UUID) -> Below:
@@ -212,3 +275,20 @@ def stopped(engine: Engine, start: str) -> Iterator[Stopped]:
     finally:
         stop.go_on.set()
         event.remove(engine, "before_cursor_execute", stop.statement)
+
+
+@contextmanager
+def undeletable(root: Path, files: set[Path]) -> Iterator[None]:
+    """Make the storage refuse these files: it does not go through a link."""
+    moved = []
+    for file in files:
+        directory, elsewhere = file.parent, root / uuid.uuid4().hex
+        directory.rename(elsewhere)
+        directory.symlink_to(elsewhere, target_is_directory=True)
+        moved.append((directory, elsewhere))
+    try:
+        yield
+    finally:
+        for directory, elsewhere in moved:
+            directory.unlink()
+            elsewhere.rename(directory)
