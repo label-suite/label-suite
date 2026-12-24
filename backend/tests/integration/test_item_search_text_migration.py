@@ -128,6 +128,11 @@ def _row(config_version_id: uuid.UUID, item_id: uuid.UUID, **overrides: Any) -> 
     } | overrides
 
 
+HISTORY = "annotation_history_event"
+OWN_EVENTS = "ix_annotation_history_event_assignment_actor_event_no"
+"""The one thing the revision adds to a table that was there."""
+
+
 async def _write(engine: AsyncEngine, *rows: dict[str, Any]) -> None:
     async with engine.begin() as conn:
         await write_rows(conn, TABLE, rows)
@@ -156,6 +161,7 @@ async def test_the_head_has_an_empty_table_and_nothing_else_changes(
         assert [name for name, _, nullable in columns if nullable] == COLUMNS[4:]
         assert names == NAMES
         assert after_rows.pop(TABLE) == set()
+        after_shapes[HISTORY][1].remove(OWN_EVENTS)
         assert (after_shapes, after_rows, version) == (shapes, rows, REVISION)
 
         await run_alembic(head_engine, "downgrade", BEFORE)
@@ -179,7 +185,7 @@ async def test_the_text_is_lost_on_the_way_down_and_nothing_else_is(
 
 
 async def test_an_interrupted_upgrade_can_be_run_again(lite_engine: AsyncEngine) -> None:
-    """Scenario: 升降版中斷後可以重跑: the table is there, the database names the one before."""
+    """Scenario: 升降版中斷後可以重跑: everything is there, the database names the one before."""
     finished = await _state(lite_engine)
     async with lite_engine.begin() as conn:
         await conn.execute(text("UPDATE alembic_version SET version_num = :r"), {"r": BEFORE})

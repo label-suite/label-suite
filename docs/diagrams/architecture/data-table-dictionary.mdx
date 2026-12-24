@@ -1594,7 +1594,7 @@ import PluginView from '@/components/PluginView.astro';
 | `id` | 事件主鍵 | `uuid` | NOT NULL | **PK** | — |
 | `task_id` `run_id` `assignment_id` | 三欄審核單位鍵 | `uuid` ×3 | NOT NULL | **複合 FK** 同上 | — |
 | `event_no` | 單位內單調序號 | `integer` | NOT NULL | **唯一 `(run_id, assignment_id, event_no)`**；CHECK `>= 1` | [04-01](../../specs/04-annotation/01-annotation-list.mdx#資料欄位)：「最後活動時間」**同時戳時取最後寫入的那一筆**——所以需要時戳以外的排序 |
-| `actor_membership_id` | 當次真實操作者 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`** | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**真實身分**，不得用「目前這位」之類的字面值 |
+| `actor_membership_id` | 當次真實操作者 | `uuid` | NOT NULL | **複合 FK → `task_membership(task_id, id)`**；索引 `ix_annotation_history_event_assignment_actor_event_no`（作業、操作者、序號，Alembic revision `d1a7c4e90b35`），標記員的清單只讀自己的事件，不經過別人的 | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**真實身分**，不得用「目前這位」之類的字面值 |
 | `actor_task_role` | 當次角色快照 | `varchar(24)` | NOT NULL | — | 同上。**快照而非即時 JOIN**，角色事後改了歷程要留當時的 |
 | `account_session_id` | 可驗證的登入狀態 | `uuid` | **可空** | **FK → `account_session.id`，RESTRICT**；索引 `ix_annotation_history_event_account_session_id` | **不得由操作者或時間猜測補值**；每日清除登入紀錄時靠這個索引查有沒有被引用 |
 | `action` | 動作 | `varchar(24)` | NOT NULL | CHECK 限八值：`draft_saved`、`submitted`、`modified`、`accepted`、`bypassed`、`adjudicated`、`exception_resolved`、`excluded` | [04-02](../../specs/04-annotation/02-annotation-workspace.mdx#資料欄位)：**不得是自由字串**；集合外的舊值**原樣顯示英文原值**（有兩個例外仍顯示中文標籤） |
@@ -1830,7 +1830,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | 清單搜尋用的文字已落地並依實作校正：`task_item_search_text` 以 Alembic revision `d1a7c4e90b35`（接在 `c3f1a9d07e52` 之後）只建這一張空表，不改既有表、不寫資料；複合主鍵改成資料在前、設定版本在後，因為刪除資料集的項目時每一筆都要由外鍵找到它的字；降版只刪推導的字；加 `named_by_id`，清單的請求才不必看過別人的資料；表與單欄 FK 的數目不變 | 規劃標記；複合主鍵以設定版本在前；欄 438 → 439 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
+| 2026-12-24 | 清單搜尋用的文字已落地並依實作校正：`task_item_search_text` 以 Alembic revision `d1a7c4e90b35`（接在 `c3f1a9d07e52` 之後）只建這一張空表，不寫資料；複合主鍵改成資料在前、設定版本在後，因為刪除資料集的項目時每一筆都要由外鍵找到它的字；降版只刪推導的字；加 `named_by_id`，清單的請求才不必看過別人的資料；同一個 revision 在 `annotation_history_event` 加一個索引，最後動作只讀自己的事件，花的時間才不隨別人的動作變；表與單欄 FK 的數目不變 | 規劃標記；複合主鍵以設定版本在前；欄 438 → 439 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 邀請 7 天有效與重寄，以 Alembic revision `c3f1a9d07e52` 落地：`task_member_invitation` 加可空的 `resent_at`，期限由寄出時間推出；新增 `task_member_invitation_trace` 四欄，記不再有效的連結，不含個資、不清理；理由是舊連結要分得出「已在任務裡」與「已失效」 | 整列不可變、沒有期限、連結用過就沒有紀錄；表 49 → 50、欄 428 → 433、單欄 FK 52 → 53；`task` 組 8 → 9 張；已落地 37 → 38 張 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
 | 2026-12-24 | `annotation_record` 由存草稿與送出寫入，已依實作校正：`version`、`saved_at`、`submitted_at` 誰更新、`answer_payload` 的形狀與 `task_membership.updated_at` 只記狀態改變都和規劃相同；停用與移除成員在鎖住那一列之後才讀時鐘；沒有 migration，表、欄、索引與限制都不變 | 這幾欄的「規劃」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；`config_payload` 的 `prefill_fields{}` 也已落地：每一條寫新設定版本的路原樣帶過去；表、欄、索引與單欄 FK 的數目不變 | 兩者的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |

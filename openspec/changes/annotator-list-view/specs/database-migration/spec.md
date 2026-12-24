@@ -4,14 +4,14 @@
 
 ### Requirement: 標記清單搜尋用的字可升可降
 
-升級 SHALL 建立空的 `task_item_search_text`，MUST NOT 寫入資料或改變既有的表；降級 SHALL 只刪除這張表。在 SQLite 上中斷之後再執行一次 SHALL 完成。兩種資料庫的欄位、約束名稱與結果 SHALL 相同。
+升級 SHALL 建立空的 `task_item_search_text`，並在 `annotation_history_event` 加一個以作業、操作者、序號排的索引；除此之外 MUST NOT 寫入資料或改變既有的表。降級 SHALL 只刪除這張表與這個索引。在 SQLite 上中斷之後再執行一次 SHALL 完成。兩種資料庫的欄位、約束名稱與結果 SHALL 相同。
 
 來源：`system-design.md` §資料模型異動；clarification Q8、P1；backend-agent-rules B6、B7。
 
 #### Scenario: 升到最新後有一張空的搜尋文字表
 
 - **WHEN** 資料庫已有每一種狀態的任務與執行，升到最新，降回前一版，再升一次
-- **THEN** 升級後多一張空表，降級後少這張表，其他表的列都沒有變
+- **THEN** 升級後多一張空表與一個索引，降級後兩者都不在，其他表的欄位與列都沒有變
 
 #### Scenario: 升降版中斷後可以重跑
 

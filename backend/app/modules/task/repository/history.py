@@ -283,7 +283,11 @@ class HistoryRepository:
         slot, event = TaskAnnotationAssignment, AnnotationHistoryEvent
         of_slot = and_(event.run_id == slot.task_run_id, event.assignment_id == slot.id)
         if actor_membership_id is not None:
-            of_slot = and_(of_slot, event.actor_membership_id == actor_membership_id)
+            # A slot has one run. Naming it here would offer the index of the run's slots, which
+            # goes through everybody's events.
+            of_slot = and_(
+                event.assignment_id == slot.id, event.actor_membership_id == actor_membership_id
+            )
         # Slot by slot: a list of slots would let PostgreSQL go through the events of the whole
         # run while its statistics are old. The outer joins keep it from starting elsewhere.
         rows = await self._session.execute(

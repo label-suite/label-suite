@@ -378,9 +378,10 @@ sequenceDiagram
 - 字典：`docs/diagrams/architecture/data-table-dictionary.mdx`
 - ER：`docs/diagrams/architecture/database-schema.er.json`
 
-| 表                      | 異動 | 欄位／索引                                                                                                                                 | 波及的表                              | Alembic migration 可逆                 | SQLite 與 PostgreSQL 的差異                           |
-| :---------------------- | :--- | :----------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ | :------------------------------------- | :---------------------------------------------------- |
-| `task_item_search_text` | 新增 | 六欄；複合主鍵 `(dataset_item_id, config_version_id)`；兩個單欄外鍵，都是 CASCADE；索引 `(config_version_id, dataset_item_id)`；一條 CHECK | `task_config_version`、`dataset_item` | 可以：刪表。沒有遺失，補齊的指令會重算 | 型別都是 `text`；`U+0000` 已換掉，PostgreSQL 才收得下 |
+| 表                         | 異動   | 欄位／索引                                                                                                                                 | 波及的表                              | Alembic migration 可逆                 | SQLite 與 PostgreSQL 的差異                           |
+| :------------------------- | :----- | :----------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ | :------------------------------------- | :---------------------------------------------------- |
+| `task_item_search_text`    | 新增   | 六欄；複合主鍵 `(dataset_item_id, config_version_id)`；兩個單欄外鍵，都是 CASCADE；索引 `(config_version_id, dataset_item_id)`；一條 CHECK | `task_config_version`、`dataset_item` | 可以：刪表。沒有遺失，補齊的指令會重算 | 型別都是 `text`；`U+0000` 已換掉，PostgreSQL 才收得下 |
+| `annotation_history_event` | 加索引 | `(assignment_id, actor_membership_id, event_no)`，最後動作只讀自己的事件（第三次審查；主 session 同意）                                    | —                                     | 可以：刪索引                           | 無                                                    |
 
 - 接在當時的 head 之後。只建空的表，不寫資料；SQLite 的升版開頭先刪掉中斷時留下的同名表，降版用 `IF EXISTS`
 - 既有的由 `python -m app.scripts.fill_search_texts` 補：任務目前指著的那一輪（含已完成的任務）凍結的版本。先前關閉的那幾輪沒有畫面打得開，不補

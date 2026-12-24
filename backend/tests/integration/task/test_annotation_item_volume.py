@@ -4,6 +4,7 @@
 """
 
 import re
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -11,15 +12,21 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import Engine, event
+from sqlalchemy import Engine, event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.dataset.service.public_columns import ANSWERS
-from app.modules.task.models import Task
+from app.modules.task.models import (
+    AnnotationHistoryEvent,
+    Task,
+    TaskAnnotationAssignment,
+)
 from app.modules.task.repository.search_texts import SearchTextRepository
 from tests.factories.accounts import add_user
+from tests.factories.tasks import add_membership
 from tests.support.annotation_list import ITEMS, TASK, acting_path, ok_data
-from tests.support.annotation_volume import add_large_run, add_large_task
+from tests.support.annotation_volume import LargeTask, add_large_run, add_large_task
+from tests.support.large_records import WHEN, write_rows
 from tests.support.leak_scan import sent_statements
 from tests.support.task_list import sign_in, user_id_of
 
@@ -92,6 +99,7 @@ WALKS = re.compile(
     rf"^SCAN (?:{'|'.join(GROWS)})\b"
     rf"|^SEARCH (?:{'|'.join(GROWS)})\b.*"
     r"\((?:task_run_id|run_id|config_version_id|dataset_import_batch_id|task_id)=\?\)"
+    r"|^SEARCH annotation_history_event\b(?!.*\bactor_membership_id=\?)"
 )
 """A plan line of SQLite that goes through what others hold too."""
 
@@ -138,6 +146,40 @@ ASKED: list[tuple[str, dict[str, str]]] = [
 ]
 
 
+async def _hide_events(db: AsyncSession, task: LargeTask, count: int) -> None:
+    """Let somebody else have done ``count`` things with every item the caller holds."""
+    former = await add_user(db, email=f"{uuid.uuid4().hex}@example.com", plain=None)
+    member = await add_membership(db, task_id=task.task_id, user_id=former.id)
+    slot = TaskAnnotationAssignment
+    own = (
+        await db.execute(
+            select(slot.id, slot.task_run_id).where(slot.assignee_membership_id == task.member_id)
+        )
+    ).all()
+    assert len(own) == 20
+    await write_rows(
+        db,
+        AnnotationHistoryEvent,
+        (
+            {
+                "id": uuid.uuid4(),
+                "task_id": task.task_id,
+                "run_id": run_id,
+                "assignment_id": slot_id,
+                "event_no": 100 + number,
+                "actor_membership_id": member.id,
+                "actor_task_role": "annotator",
+                "action": "draft_saved",
+                "reason": "",
+                "occurred_at": WHEN,
+            }
+            for slot_id, run_id in own
+            for number in range(count)
+        ),
+    )
+    await db.commit()
+
+
 @pytest.mark.parametrize("statistics", ["missing", "outdated", "collected"])
 async def test_the_work_does_not_tell_how_much_others_have(
     client: httpx.AsyncClient,
@@ -148,16 +190,18 @@ async def test_the_work_does_not_tell_how_much_others_have(
 ) -> None:
     """The caller holds 20 items of a run of 2,000 and of one of 6,000: every read of the list
     and of its numbers visits as many rows, so its time says nothing about the others, who have
-    worked on their items as well. Every statement counts, also those of a new process."""
+    worked on their items as well. On his own items a former annotator did 2 things each or 60,
+    which are visited no more than counted. Every statement counts, also those of a new process."""
     caller = await sign_in(client, account_db, CALLER)
     user_id = await user_id_of(account_db, CALLER)
     others = [
         (await add_user(account_db, email=f"{n}@example.com", plain=None)).id for n in range(2)
     ]
     tasks = []
-    for items in (2_000, 6_000):
+    for items, hidden in ((2_000, 2), (6_000, 60)):
         task = await add_large_task(account_db, user_id, items=items)
         await add_large_run(account_db, task, per_item=2, others=others, mine=20)
+        await _hide_events(account_db, task, hidden)
         if statistics == "outdated" and not tasks:
             await _statistics(migrated_engine, collected=True)
         tasks.append(task.task_id)
