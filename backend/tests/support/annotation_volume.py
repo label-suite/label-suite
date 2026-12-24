@@ -61,6 +61,7 @@ __all__ = [
 _DIGEST = "0" * 64
 _EVERY = 100
 """How many items there are to each one of a share of its own."""
+_TEXT = "made-up text " * 20
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ async def _dataset(
     items: Sequence[uuid.UUID],
     contents: Iterable[str],
     columns: Sequence[str],
+    text: str = _TEXT,
 ) -> uuid.UUID:
     """Write one sealed version of one file with these items and public columns."""
     more: dict[str, Any] = {name: [] for name in columns if name == LINKS}
@@ -172,7 +174,7 @@ async def _dataset(
                 "id": item,
                 "dataset_import_batch_id": batch_id,
                 "source_row_no": row,
-                "public_payload": {"id": f"ITEM-{row}", "text": "made-up text " * 20, **more},
+                "public_payload": {"id": f"ITEM-{row}", "text": text, **more},
                 "created_at": WHEN,
             }
             for row, item in enumerate(items, start=1)
@@ -196,6 +198,7 @@ async def add_large_task(
     contents: Iterable[str] = (),
     prefilled: bool = False,
     shown: bool = False,
+    text: str = _TEXT,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
 
@@ -206,6 +209,7 @@ async def add_large_task(
         contents: The public halves of the first ones, as JSON; a short text for the others.
         prefilled: Whether every item has a list of triples its answers start with.
         shown: Whether those are a reference in the question and a declared source.
+        text: The text of every item that ``contents`` does not give.
     """
     roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
     outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
@@ -225,7 +229,7 @@ async def add_large_task(
     member = await add_membership(db, task_id=task.id, user_id=user_id)
     ids = [uuid.uuid4() for _ in range(items)]
     columns = ["id", "text", *([LINKS] if prefilled else [])]
-    version_id = await _dataset(db, user_id, ids, contents, columns)
+    version_id = await _dataset(db, user_id, ids, contents, columns, text)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
     return LargeTask(task.id, member.id, ids)
