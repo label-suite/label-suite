@@ -3,18 +3,20 @@
  * real backend (change tab-history-back; #1396; spec workspace-tabs 「上一頁與
  * 下一頁只走自己頁籤的紀錄」, 「不屬於自己頁籤的紀錄留在原地」); the annotator's
  * pages are in tab-history-annotation.spec.ts. A journey moves between the tabs
- * inside the app, never by a page load: only there does the browser keep one
- * document. Nothing here is particular to one browser engine.
+ * inside the app, not by a page load: only there does the browser keep one
+ * document. The journey of a typed address is about the page load itself. Nothing here is particular to one browser engine.
  */
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../shared/fixtures/index.ts";
-import { signIn } from "../shared/fixtures/roles.ts";
-import { press } from "../shared/tab-history.ts";
+import { LANDING_PATH, SIGN_IN_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
+import { registerCard } from "../shared/registration.ts";
+import { entry, press } from "../shared/tab-history.ts";
 import { detailTab, detailUrl, title, type DetailTabName } from "../shared/task-detail-page.ts";
 import {
   DESKTOP,
   activeIndex,
+  admin,
   closeTabAt,
   listHeading,
   mainNav,
@@ -30,6 +32,7 @@ import type { TestTask } from "../shared/tasks.ts";
 test.describe.configure({ timeout: 180_000 });
 
 const WORK_LOG_TAB = "&tab=work-log";
+const USERS = "/admin/user-management";
 const SWITCHED = "已切換至既有頁籤";
 
 /** Two tasks led by the signed-in person, each in a tab of its own. */
@@ -95,7 +98,7 @@ async function visitFirst(page: Page, { first, second }: TwoTasks): Promise<void
   await expect(inviteField(page)).toBeVisible();
 }
 
-test("同種兩個頁籤按上一頁: its own step first, then nothing changes any more", async ({
+test("[07-02-S25] 同種兩個頁籤按上一頁: its own step first, then nothing changes any more", async ({
   page,
 }) => {
   const tasks = await twoTasks(page);
@@ -120,7 +123,9 @@ test("同種兩個頁籤按上一頁: its own step first, then nothing changes a
   await expect(page).toHaveURL(detailUrl(tasks.first.id, WORK_LOG_TAB));
 });
 
-test("別的頁籤的紀錄不動到打到一半的字, and 下一頁也是同一條規則", async ({ page }) => {
+test("[07-02-S89] 別的頁籤的紀錄不動到打到一半的字, and 下一頁也是同一條規則: two task details", async ({
+  page,
+}) => {
   const tasks = await twoTasks(page);
   await visitFirst(page, tasks);
   await inviteField(page).click();
@@ -155,7 +160,7 @@ test("別的頁籤的紀錄不動到打到一半的字, and 下一頁也是同�
   await expect(inviteField(page)).toHaveValue("someone@example.com");
 });
 
-test("同一個任務的兩個頁籤: neither moves", async ({ page }) => {
+test("[07-02-S90] 同一個任務的兩個頁籤: neither moves", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("同一個任務的負責人"));
   const task = await createConfiguredTask(page, SINGLE_OUTPUT);
@@ -182,7 +187,7 @@ test("同一個任務的兩個頁籤: neither moves", async ({ page }) => {
   await expect(page).toHaveURL(detailUrl(task.id, "&tab=settings"));
 });
 
-test("已關閉的頁籤不會回來", async ({ page }) => {
+test("[07-02-S91] 已關閉的頁籤不會回來", async ({ page }) => {
   const tasks = await twoTasks(page);
   await visitFirst(page, tasks);
   await closeTabAt(page, FIRST);
@@ -196,7 +201,7 @@ test("已關閉的頁籤不會回來", async ({ page }) => {
   expect(await tabTitles(page)).toEqual(strip);
 });
 
-test("重新整理之後按上一頁", async ({ page }) => {
+test("[07-02-S95] 重新整理之後按上一頁", async ({ page }) => {
   const tasks = await twoTasks(page);
   await visitFirst(page, tasks);
   await page.reload();
@@ -205,4 +210,97 @@ test("重新整理之後按上一頁", async ({ page }) => {
   await press(page, "back");
 
   await expectOnSecond(page, tasks);
+});
+
+test("[07-02-S92] 下一頁也留在同一個頁籤: the entry ahead is the other task's", async ({
+  page,
+}) => {
+  const tasks = await twoTasks(page);
+  await tabs(page).nth(FIRST).click();
+  await expect(title(page)).toHaveText(tasks.first.name);
+  await chooseInner(page, "標記進度");
+  await press(page, "back");
+  await expect(page).toHaveURL(detailUrl(tasks.first.id, WORK_LOG_TAB));
+  await tabs(page).nth(SECOND).click();
+  await inviteField(page).pressSequentially("some");
+
+  await press(page, "forward");
+
+  await expectOnSecond(page, tasks);
+  await expect(inviteField(page)).toHaveValue("some");
+  await tabs(page).nth(FIRST).click();
+  await expect(page).toHaveURL(detailUrl(tasks.first.id, WORK_LOG_TAB));
+});
+
+test("[07-02-S93] 別種頁面的紀錄也不離開頁籤: the task list, and 登入前看過的頁面", async ({
+  page,
+}) => {
+  const person = member("先看過註冊頁的負責人");
+  await page.setViewportSize(DESKTOP);
+  await page.goto(SIGN_IN_PATH);
+  await page.getByRole("link", { name: "前往註冊" }).click();
+  await registerCard(page).getByRole("link", { name: "返回登入" }).click();
+  await page.getByLabel("電子郵件").fill(person.email);
+  await page.getByLabel("密碼", { exact: true }).fill(person.passphrase);
+  await page.getByRole("button", { name: "登入", exact: true }).click();
+  await expect(page).toHaveURL(pathIs(LANDING_PATH));
+  const task = await createConfiguredTask(page, SINGLE_OUTPUT);
+  await openFromList(page, task);
+  const strip = ["儀表板", "任務列表", `詳情 ${task.name}`];
+  await expect.poll(() => tabTitles(page)).toEqual(strip);
+  const { idx } = await entry(page);
+
+  // The task list, the dashboard, the register page and the sign-in page: one press each.
+  for (let place = idx; place > 0; place -= 1) {
+    await press(page, "back");
+    await expect(page).toHaveURL(detailUrl(task.id));
+    await expect(title(page)).toHaveText(task.name);
+    await expect(registerCard(page)).toHaveCount(0);
+    expect(await tabTitles(page)).toEqual(strip);
+    expect(await activeIndex(page)).toBe(SECOND);
+  }
+  expect(idx).toBeGreaterThanOrEqual(4);
+});
+
+test("[07-02-S94] 輸入網址之後按上一頁", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, admin("輸入網址的管理員"));
+  await expect.poll(() => tabTitles(page)).toEqual(["儀表板"]);
+  await page.goto(USERS);
+  await expect.poll(() => tabTitles(page)).toEqual(["儀表板", "使用者管理"]);
+
+  await page.goBack();
+
+  await expect(page).toHaveURL(pathIs(LANDING_PATH));
+  await expect(page.getByRole("heading", { level: 1, name: "儀表板" })).toBeVisible();
+  expect(await tabTitles(page)).toEqual(["儀表板", "使用者管理"]);
+  expect(await activeIndex(page)).toBe(0);
+  await tabs(page).nth(1).click();
+  await expect(page).toHaveURL(pathIs(USERS));
+});
+
+test("[07-02-S96] 自己的上一個狀態開在另一個頁籤: stays, without a jump", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await signIn(page, member("同一個概覽的負責人"));
+  const task = await createConfiguredTask(page, SINGLE_OUTPUT);
+  await openFromList(page, task);
+  await chooseInner(page, "工時紀錄");
+  await openFromList(page, task);
+  await expect(page).toHaveURL(detailUrl(task.id));
+  const strip = ["儀表板", "任務列表", `詳情 ${task.name}`, `詳情 ${task.name}`];
+  await expect.poll(() => tabTitles(page)).toEqual(strip);
+  await tabs(page).nth(FIRST).click();
+  await expect(page).toHaveURL(detailUrl(task.id, WORK_LOG_TAB));
+
+  // The task list, its own work log, and its own overview, where the other tab is.
+  for (let times = 0; times < 3; times += 1) {
+    await press(page, "back");
+    await expect(page).toHaveURL(detailUrl(task.id, WORK_LOG_TAB));
+    await expect(detailTab(page, "工時紀錄")).toHaveAttribute("aria-selected", "true");
+    expect(await tabTitles(page)).toEqual(strip);
+    expect(await activeIndex(page)).toBe(FIRST);
+  }
+  await expect(page.getByText(SWITCHED)).toHaveCount(0);
+  await tabs(page).nth(SECOND).click();
+  await expect(page).toHaveURL(detailUrl(task.id));
 });

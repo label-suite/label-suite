@@ -105,7 +105,7 @@ async function twoWorkspaces(browser: Browser, leaderPage: Page): Promise<TwoWor
   return { page, account, ...titles };
 }
 
-test("沒送出的作答留著, and the tab still asks before it closes", async ({
+test("[07-02-S89] 沒送出的作答留著, two workspaces, and the tab still asks before it closes", async ({
   browser,
   page: leader,
 }) => {
@@ -128,6 +128,25 @@ test("沒送出的作答留著, and the tab still asks before it closes", async 
   await keepButton(page).click();
   await expect(answerBox(page)).toHaveValue(TYPED);
   await closeTab(page, second);
+  await discardButton(page).click();
+  await expect.poll(() => tabTitles(page)).toEqual(strip.filter((each) => each !== second));
+});
+
+test("關閉的確認開著時帶回別的頁籤: the question stays, and its answer still closes", async ({
+  browser,
+  page: leader,
+}) => {
+  const { page, second } = await twoWorkspaces(browser, leader);
+  const strip = await tabTitles(page);
+  await answerBox(page).fill(TYPED);
+  await expect(saveState(page)).toHaveText(CHANGED);
+  await closeTab(page, second);
+  await expect(unsavedDialog(page)).toBeVisible();
+
+  await press(page, "back");
+
+  await expect(unsavedDialog(page)).toBeVisible();
+  expect(await tabTitles(page)).toEqual(strip);
   await discardButton(page).click();
   await expect.poll(() => tabTitles(page)).toEqual(strip.filter((each) => each !== second));
 });
