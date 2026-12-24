@@ -1,4 +1,4 @@
-import { Suspense, lazy, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,11 +8,24 @@ import { PlainOnError } from "./plain-on-error";
 /** Above this size the page would stand still while it formats, so the file stays text. */
 const LARGEST_FORMATTED = 1_048_576;
 
-/** The parser is large and few pages need it, so it is loaded with the first file. */
-const FormattedMarkdown = lazy(async () => {
-  const { FormattedMarkdown: component } = await import("./formatted-markdown");
-  return { default: component };
-});
+/**
+ * The parser is large and few pages need it, so it is loaded with the first
+ * file. React keeps a part that did not arrive as failed for good, so a failure
+ * puts a new one in its place, which the next file that is opened asks for.
+ */
+function loadFormatter() {
+  return lazy(async () => {
+    try {
+      const { FormattedMarkdown } = await import("./formatted-markdown");
+      return { default: FormattedMarkdown };
+    } catch (error: unknown) {
+      formatter = loadFormatter();
+      throw error;
+    }
+  });
+}
+
+let formatter = loadFormatter();
 
 /** Props of {@link MarkdownDocument}. */
 export interface MarkdownDocumentProps {
@@ -31,6 +44,8 @@ export interface MarkdownDocumentProps {
  */
 export function MarkdownDocument({ text, size, topLevel }: MarkdownDocumentProps): ReactNode {
   const { t } = useTranslation("annotationWorkspace");
+  // The same one as long as this file is shown.
+  const [FormattedMarkdown] = useState(() => formatter);
   if (text.trim() === "") return <p>{t("question.empty")}</p>;
   const plain = <div className="[overflow-wrap:anywhere] whitespace-pre-wrap">{text}</div>;
   if (size > LARGEST_FORMATTED) return plain;

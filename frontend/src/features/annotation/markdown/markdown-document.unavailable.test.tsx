@@ -4,13 +4,18 @@ import { expect, it, vi } from "vitest";
 
 import { MarkdownDocument } from "./markdown-document";
 
-vi.mock("./formatted-markdown", () => {
-  throw new Error("the part did not arrive");
-});
+const network = vi.hoisted(() => ({ isDown: true }));
 
-it("不能排版時仍讀得到全文: without the formatter every file is shown as text", async () => {
+vi.mock("./formatted-markdown", () => ({
+  get FormattedMarkdown() {
+    if (network.isDown) throw new Error("the part did not arrive");
+    return ({ text }: { text: string }) => <p>{`formatted ${text}`}</p>;
+  },
+}));
+
+it("不能排版時仍讀得到全文: without the formatter every file is text, until it arrives", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  render(
+  const { unmount } = render(
     <>
       <MarkdownDocument text={"# 甲\n第二行"} size={16} topLevel={3} />
       <MarkdownDocument text="# 乙" size={5} topLevel={3} />
@@ -19,5 +24,11 @@ it("不能排版時仍讀得到全文: without the formatter every file is shown
 
   expect(await screen.findByText(/^# 甲\s第二行$/)).toHaveClass("whitespace-pre-wrap");
   expect(await screen.findByText("# 乙")).toBeVisible();
-  expect(screen.queryByRole("heading")).toBeNull();
+  expect(screen.queryByText(/^formatted/)).toBeNull();
+
+  unmount();
+  network.isDown = false;
+  render(<MarkdownDocument text="# 乙" size={5} topLevel={3} />);
+
+  expect(await screen.findByText("formatted # 乙")).toBeVisible();
 });
