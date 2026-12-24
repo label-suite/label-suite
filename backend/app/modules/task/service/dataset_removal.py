@@ -62,8 +62,8 @@ REMOVAL_ERRORS = (
 )
 """What a deletion may fail with; the version stays and the next day's run tries again."""
 
-_RECORDS_AT_ONCE = 10_000
-"""How many records' search texts go in one transaction."""
+_TEXTS_AT_ONCE = 10_000
+"""How many search texts go in one transaction; a record has one for each settings version."""
 
 _PAUSE_SECONDS = 0.12
 """How long the lock is free after each: whoever waits for SQLite asks every 0.1 seconds."""
@@ -188,14 +188,13 @@ class DatasetRemovalService:
 
         One that is prepared meanwhile goes with its item, through the foreign key.
         """
-        parts = self._versions.items_in_parts(version_id, _RECORDS_AT_ONCE)
+        parts = self._versions.items_in_parts(version_id, _TEXTS_AT_ONCE)
         self._db.rollback()
         for items in parts:
-            if self._texts.delete_of(items):
+            while self._texts.delete_of(items, _TEXTS_AT_ONCE):
                 self._db.commit()
                 time.sleep(_PAUSE_SECONDS)
-            else:
-                self._db.rollback()
+            self._db.rollback()
 
     def sweep(self, start: uuid.UUID) -> RemovalSweepOutcome:
         """Delete the content of every version that was left, once round from ``start``.

@@ -6,20 +6,26 @@ from the content and can be made again, which is why a version may be without th
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import Engine, event
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.task.models import TaskConfigVersion
 from app.modules.task.service import dataset_removal
+from app.modules.task.service.search_texts import SearchTextWriter
 from tests.support.dataset_change import Draft, create_draft
 from tests.support.publications import ReadyTask, add_team, published
-from tests.support.search_texts import prepare_search_texts
+from tests.support.search_texts import prepare_search_texts, source_of
 from tests.support.task_create_dataset import plain_file
-from tests.support.task_list import sign_in
+from tests.support.task_list import sign_in, stored_task
 from tests.support.task_settings import basic_info_path
 from tests.support.trial_rounds import close_current_cycle
 from tests.support.version_removal import (
@@ -45,8 +51,8 @@ FULL = Below(batches=1, items=5, protected=5, texts=5)
 async def worker(
     audit_db: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Removals]:
-    """Yield the deletions of a worker that takes the texts of two records at a time."""
-    monkeypatch.setattr(dataset_removal, "_RECORDS_AT_ONCE", 2)
+    """Yield the deletions of a worker that takes two texts at a time."""
+    monkeypatch.setattr(dataset_removal, "_TEXTS_AT_ONCE", 2)
     with removals(tmp_path) as running:
         yield running
 
@@ -112,6 +118,56 @@ async def test_others_write_between_two_parts(
     assert saved.status_code == 200, saved.text
     assert outcome.result == "deleted"
     assert (await below(audit_db, old.id)).is_empty
+
+
+async def test_a_part_is_a_number_of_texts_and_not_of_records(
+    draft: Draft, audit_db: AsyncSession, worker: Removals
+) -> None:
+    """Every settings version has a text of its own for a record, and all of them take time."""
+    [first] = await versions_of(audit_db, draft.id)
+    task = await stored_task(audit_db, draft.id)
+    now = await audit_db.get_one(TaskConfigVersion, task.current_config_version_id)
+    for number in (2, 3):
+        other = TaskConfigVersion(
+            id=uuid.uuid4(),
+            task_id=draft.id,
+            version_no=now.version_no + number,
+            config_payload=now.config_payload,
+            content_digest=str(number) * 64,
+        )
+        audit_db.add(other)
+        await audit_db.commit()
+        await SearchTextWriter(audit_db).fill(await source_of(audit_db, other.id, first.id))
+    assert (await draft.replace([], [plain_file(3)])).status_code == 200
+    assert (await below(audit_db, first.id)).texts == 15
+
+    with _deleted_texts(worker.engine) as parts:
+        assert (await worker.remove(first.id)).result == "deleted"
+
+    assert sum(parts) == 15
+    assert max(parts) == 2
+    assert (await below(audit_db, first.id)).is_empty
+
+
+@contextmanager
+def _deleted_texts(engine: Engine) -> Iterator[list[int]]:
+    """Collect how many texts each transaction deletes."""
+    parts: list[int] = [0]
+
+    def deleted(_conn: Any, cursor: Any, statement: str, *_: Any) -> None:
+        if statement.startswith(TEXTS):
+            parts[-1] += cursor.rowcount
+
+    def committed(_conn: Any) -> None:
+        parts.append(0)
+
+    event.listen(engine, "after_cursor_execute", deleted)
+    event.listen(engine, "commit", committed)
+    try:
+        yield parts
+    finally:
+        event.remove(engine, "after_cursor_execute", deleted)
+        event.remove(engine, "commit", committed)
 
 
 async def test_a_failure_after_the_texts_leaves_the_version_sealed(

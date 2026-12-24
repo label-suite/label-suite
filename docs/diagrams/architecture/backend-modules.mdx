@@ -3711,7 +3711,7 @@ sequenceDiagram
 - **`bulk_write` 只在沒有保留任何檔案時用**：它把復原日誌放在記憶體，只給一句寫一列的敘述用；複製保留的檔案是一句寫整份，所以那時整個交易都不用。
 - **欄位的順序**另存成 `config_payload.field_order[]`，取自第一個有紀錄的檔案的可公開清單，因為 PostgreSQL 的 `jsonb` 不保存鍵的順序。建立任務與基本資料的儲存都寫，標記設定的儲存原樣帶過去；不帶資料集建立時照請求的順序；`StoredSettings.field_roles` 依它排，`getTaskSettingsDetail` 以 `fieldOrder` 給畫面。沒有這個鍵的舊版本照物件的順序，不補寫。
 - **不改資料表**：後繼版本、來源檔大小與綁定欄都是既有的。
-- **成功之後刪掉舊版本**：commit 之後由 `DatasetRemovalSender` 把舊版本的識別碼送進 `default` 佇列，送不出去只記一行，不影響回應。`tasks.py` 的 `remove_replaced_dataset` 與每日的 `remove_replaced_datasets` 都呼叫 `service/dataset_removal.py` 的 `DatasetRemovalService`，由它擁有交易；`repository/dataset_usage.py` 給出任務與發布週期正在用哪些版本。版本確定可以刪之後，先把它的搜尋文字每 10,000 筆一批刪掉並各自提交，兩批之間放開鎖，其餘的在一個交易裡；理由是全部放在一起會佔住 SQLite 的寫入鎖太久。內容的刪除見 [§dataset](#dataset)。
+- **成功之後刪掉舊版本**：commit 之後由 `DatasetRemovalSender` 把舊版本的識別碼送進 `default` 佇列，送不出去只記一行，不影響回應。`tasks.py` 的 `remove_replaced_dataset` 與每日的 `remove_replaced_datasets` 都呼叫 `service/dataset_removal.py` 的 `DatasetRemovalService`，由它擁有交易；`repository/dataset_usage.py` 給出任務與發布週期正在用哪些版本。版本確定可以刪之後，先把它的搜尋文字每 10,000 則一批刪掉並各自提交，兩批之間放開鎖，其餘的在一個交易裡；理由是全部放在一起會佔住 SQLite 的寫入鎖太久。內容的刪除見 [§dataset](#dataset)。
 - **讀到一半被換掉**：只讀的請求經 `service/dataset_rereading.py` 的 `reread_when_replaced`，從任務現在綁的版本整個重讀；儲存與試算照「內容已經被更新」拒絕。`BoundDatasetSource.binding` 沒有被指定版本、又遇到不是已定版的版本時，也重看一次任務綁誰。同一個版本連續兩次不見是程式的錯，直接丟出去，不會一直重讀。
 
 | 層 | 檔案 | 做什麼 |
