@@ -194,6 +194,13 @@
         "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
         "done": "已完成"
       },
+      "links": {
+        "basic": "前往基本資料",
+        "sampling": "前往抽樣設定",
+        "review": "前往審核設定",
+        "members": "前往成員管理",
+        "progress": "前往標記進度"
+      },
       "gaps": {
         "noDataset": "這個任務還沒有資料集",
         "datasetNotReady": "資料集還沒有準備好，暫時不能發布",
@@ -202,6 +209,8 @@
         "officialPool": "正式標記池剩餘 0 筆，無法開始正式標記",
         "annotators": "標記員還差 {{count, number}} 位",
         "reviewers": "審核員還差 {{count, number}} 位",
+        "reviewersUnselected": "已有 {{count, number}} 位審核員，但還沒在審核設定勾選",
+        "reviewersNotOnRoster": "{{gap}}。任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。",
         "nonArbiterReviewers": "至少需 1 位未被指定為仲裁者的啟用中審核員",
         "iaaPending": "IAA 計算中，完成後才能繼續",
         "iaaFailed": "IAA 計算失敗，請重試計算",
@@ -572,7 +581,8 @@
     "statuses": {
       "active": "啟用",
       "disabled": "停用",
-      "invited": "邀請中"
+      "invited": "邀請中",
+      "invitation_expired": "邀請已過期"
     },
     "list": {
       "title": "目前成員清單",
@@ -597,7 +607,10 @@
       "removeLabel": "移除{{name}}（{{role}}）",
       "disableLabel": "停用{{name}}（{{role}}）",
       "enableLabel": "啟用{{name}}（{{role}}）",
-      "lastLeader": "最後一位專案負責人不能停用或移除"
+      "resend": "重寄邀請",
+      "resendLabel": "重寄邀請給{{name}}（{{role}}）",
+      "lastLeader": "最後一位專案負責人不能停用或移除",
+      "resendUnavailable": "這個平台沒有設定寄信服務，無法重寄邀請。"
     },
     "pagination": {
       "label": "成員清單分頁",
@@ -623,6 +636,11 @@
       "annotatorShortfallRemove": "移除後啟用中的標記員少於 {{min}} 位，之後發布會被擋下。",
       "reviewerShortfallDisable": "停用後沒有人能收新的審核工作，之後發布會被擋下。",
       "reviewerShortfallRemove": "移除後沒有人能收新的審核工作，之後發布會被擋下。",
+      "invitation": "要移除寄給 {{email}} 的{{role}}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。",
+      "invitationRole": {
+        "annotator": "標記員",
+        "reviewer": "審核員"
+      },
       "cancel": "取消",
       "disable": "停用",
       "remove": "移除"
@@ -630,6 +648,7 @@
     "notices": {
       "updated": "成員設定已更新",
       "invited": "邀請已寄出，等待對方接受後加入任務",
+      "resent": "邀請已重寄，先前的連結已失效",
       "addFailed": "加入失敗，請稍後再試。",
       "duplicate": "他已經是這個任務的{{role}}，清單已更新。",
       "changed": "這位成員的狀態已經改變，清單已更新。",

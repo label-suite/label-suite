@@ -1,39 +1,56 @@
 /**
- * Where the step-two blocker points (ui-design §什麼時候才能離開第二步): the
- * control at the first problem's path gets `aria-invalid` and
- * `aria-describedby` to the blocker line. A list's own path (an empty list)
- * has no control, so its group and add button only get the description.
+ * How a settings field tells its own problem (spec 03-02 Q34; ui-design
+ * §欄位與訊息): the control at a problem's path gets `aria-invalid`, and
+ * `aria-describedby` to the sentence below it, never to the line below the
+ * panels, so a reason is read once. A list's own path (an empty list) has no
+ * control, so its group and add button only get the description.
  */
 import type { SettingsPath, SettingsProblem } from "../validate-label-config";
 
-/** What a settings field needs to point at the blocker. */
-export interface FieldProblem {
-  /** The first problem of the step, when it belongs to this output type. */
-  problem: SettingsProblem | null;
-  /** The blocker line's id. */
+/** The settings' problems, as the hosts pass them to the panels. */
+export interface PanelProblems {
+  /** The problem the line below the panels tells; its panel's title points at that line. */
+  first: SettingsProblem | null;
+  /** Every problem; each is told under its own field. */
+  all: readonly SettingsProblem[];
+  /** The id of the line below the panels. */
   blockerId: string;
 }
 
-function samePath(a: SettingsPath, b: SettingsPath): boolean {
+/** The sentence of the first problem at a path of one output type's settings; null without one. */
+export type MessageAt = (path: SettingsPath) => string | null;
+
+/** The data-testid of every field's own message. */
+export const FIELD_ERROR_TEST_ID = "settings-field-error";
+
+/** True for the same steps in the same order. */
+export function samePath(a: SettingsPath, b: SettingsPath): boolean {
   return a.length === b.length && a.every((step, index) => step === b[index]);
 }
 
-/** `aria-invalid` and `aria-describedby` for the control at `path`. */
-export function invalidProps(
-  { problem, blockerId }: FieldProblem,
-  path: SettingsPath,
-): { "aria-invalid"?: true; "aria-describedby"?: string } {
-  if (problem === null || !samePath(problem.path, path)) return {};
-  return { "aria-invalid": true, "aria-describedby": blockerId };
+/** The id of the message below the control `id`. */
+export function errorIdOf(id: string): string {
+  return `${id}-error`;
 }
 
-/** `aria-describedby` for a group whose own path (not a control's) has the problem. */
+/** `aria-describedby` for the control or group `id`: its `other` description, then its message. */
 export function describedProps(
-  { problem, blockerId }: FieldProblem,
-  path: SettingsPath,
+  id: string,
+  message: string | null,
+  other: string | null = null,
 ): { "aria-describedby"?: string } {
-  if (problem === null || !samePath(problem.path, path)) return {};
-  return { "aria-describedby": blockerId };
+  const ids = [other, message === null ? null : errorIdOf(id)].filter((each) => each !== null);
+  return ids.length === 0 ? {} : { "aria-describedby": ids.join(" ") };
+}
+
+/** `describedProps`, and `aria-invalid` when the control has a message. */
+export function invalidProps(
+  id: string,
+  message: string | null,
+  other: string | null = null,
+): { "aria-invalid"?: true; "aria-describedby"?: string } {
+  const described = describedProps(id, message, other);
+  return message === null ? described : { "aria-invalid": true, ...described };
 }
 
 /** Props every settings field editor takes (design D2). */
@@ -46,8 +63,8 @@ export interface FieldEditorProps<Field> {
   settings: Readonly<Record<string, unknown>>;
   /** Sets one key of the settings. */
   onChange: (key: string, value: unknown) => void;
-  /** Where the blocker points. */
-  blocker: FieldProblem;
+  /** What is wrong with each part of the field. */
+  messageAt: MessageAt;
 }
 
 /** The number typed, or null for an empty box. */

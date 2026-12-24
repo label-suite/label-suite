@@ -53,11 +53,11 @@ export interface FieldPreviewProps {
   notes?: ReactNode;
 }
 
-/** The confirmed dialogue column and text field, which titles items in auto. */
+/** The confirmed dialogue column with its text and speaker fields, which titles items. */
 function titleDialogue({ dialogue }: DatasetDraft): ListTitleDialogue | null {
   const { column, declined, mapping } = dialogue;
   return column !== null && !declined && mapping.text !== null
-    ? { column, text: mapping.text }
+    ? { column, text: mapping.text, speaker: mapping.speaker }
     : null;
 }
 

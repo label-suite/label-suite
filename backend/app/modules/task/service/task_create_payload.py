@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.core.upload_storage import StoredUpload
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     TaskCreateAttachment,
@@ -78,6 +79,7 @@ def build_config_payload(
     dataset_record_count: int,
     field_order: Sequence[str] | None,
     config_file_name: str | None = None,
+    prefill_fields: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return one configuration version in the shape of ``config_payload``.
 
@@ -96,15 +98,17 @@ def build_config_payload(
             a column with one that it lacks comes last. ``None`` stores no order, for a
             configuration that never had one.
         config_file_name: The uploaded configuration file's name; written only when given.
+        prefill_fields: The declared prefill columns as stored; written only when there are any.
 
     Returns:
         ``categories``, ``input_type``, ``item_names`` (only when ``config`` has them),
-        ``outputs`` (keys in order), ``output_configs`` (fragment by key),
+        ``outputs`` (keys in order), ``output_configs`` (fragment by key, with the switches
+        that cannot be turned off on whatever ``config`` says),
         ``field_role_map``, ``list_title``, ``thread_field_map``, ``row_source``,
-        ``dataset_record_count`` and, when given, ``config_file_name`` and ``field_order``:
-        exactly the keys of ``field_role_map``, as a list because an object loses its order in
-        PostgreSQL's ``jsonb``. A deep copy: no
-        argument is changed or shared.
+        ``dataset_record_count`` and, when given, ``config_file_name``, ``prefill_fields`` and
+        ``field_order``: exactly the keys of ``field_role_map``, as a list because an object
+        loses its order in PostgreSQL's ``jsonb``. A deep copy: no argument is changed or
+        shared.
     """
     outputs: list[Mapping[str, Any]] = list(config["outputs"])
     used = {name: role for name, role in field_roles.items() if role != "unused"}
@@ -113,7 +117,9 @@ def build_config_payload(
         stored["item_names"] = list(config["item_names"])
     stored.update(
         outputs=[str(item["type"]) for item in outputs],
-        output_configs={str(item["type"]): item["config"] for item in outputs},
+        output_configs=OUTPUT_SETTINGS_CATALOG.keep_always_on(
+            {str(item["type"]): item["config"] for item in outputs}
+        ),
         field_role_map=used,
         list_title=list_title,
         thread_field_map=None if thread_field_map is None else dict(thread_field_map),
@@ -125,6 +131,8 @@ def build_config_payload(
         stored["field_order"] = [*ordered, *(name for name in used if name not in ordered)]
     if config_file_name is not None:
         stored["config_file_name"] = config_file_name
+    if prefill_fields:
+        stored["prefill_fields"] = dict(prefill_fields)
     return copy.deepcopy(stored)
 
 

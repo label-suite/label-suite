@@ -4,18 +4,26 @@
 sends every operation of ``leak_calls.CALLS`` to it as one ``Person``.
 """
 
+import io
 import json
+import os
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
+from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
+from app.modules.dataset.stored_files import SOURCE_NAMESPACE
+from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
 from tests.factories.accounts import add_user
-from tests.factories.datasets import CANARIES
+from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
 from tests.support.browser import Browser
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan, marked_file
@@ -26,15 +34,24 @@ from tests.support.task_list import user_id_of
 from tests.support.task_members import add_invitation
 
 __all__ = [
+    "CONFIRMING",
     "DOCUMENT",
+    "PAGES_OF_ANNOTATORS",
     "PEOPLE",
+    "PREFILLED",
     "ROLES",
     "Person",
     "Scene",
+    "WRITES_OF_ANNOTATORS",
+    "annotate",
     "call_everything",
+    "leave_an_orphan",
     "marked_task",
+    "plain_task",
+    "read_guideline",
     "shape_of",
     "target_of",
+    "with_prefill",
 ]
 
 DOCUMENT: dict[str, Any] = json.loads(
@@ -82,12 +99,47 @@ PEOPLE = {
 """Every kind of caller the scan is run as."""
 
 
-async def marked_task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
+PREFILLED = "mood"
+"""A public column the answers of a marked task may start with."""
+
+
+def with_prefill(file: SourceFile) -> SourceFile:
+    """Return the file with the column ``PREFILLED``, which has a value in every record."""
+    records = [{**record, PREFILLED: "positive"} for record in json.loads(file.content)]
+    public = (*file.classification.public, PREFILLED)
+    return replace(
+        file,
+        content=json.dumps(records).encode(),
+        classification=replace(file.classification, public=public),
+    )
+
+
+async def marked_task(
+    owner: Browser, db: AsyncSession, missing: Sequence[int] = (), *, prefilled: bool = False
+) -> ReadyTask:
     """Create a task with its dataset, two annotators and a spare one, and a review roster."""
+    file = marked_file(5, missing)
     created = await send_dataset(
-        owner, [marked_file(5, missing)], fieldRoles=ROLES, attachments=[_ATTACHMENT]
+        owner,
+        [with_prefill(file) if prefilled else file],
+        fieldRoles={**ROLES, PREFILLED: "output"} if prefilled else ROLES,
+        attachments=[_ATTACHMENT],
     )
     assert created.status_code == 201, created.text
+    task_id = uuid.UUID(created.json()["data"]["taskId"])
+    team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
+    return ReadyTask(task_id, owner, team, roster)
+
+
+async def plain_task(owner: Browser, db: AsyncSession) -> ReadyTask:
+    """Create a task like a marked one with a prefill, but with public columns only."""
+    file = with_prefill(source_file([{"text": "a"}, {"text": "b"}], public=["text"]))
+    created = await send_dataset(
+        owner,
+        [file],
+        fieldRoles={"text": "input", PREFILLED: "output"},
+        attachments=[_ATTACHMENT],
+    )
     task_id = uuid.UUID(created.json()["data"]["taskId"])
     team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
     return ReadyTask(task_id, owner, team, roster)
@@ -98,6 +150,22 @@ def shape_of(value: Any) -> Any:
     if isinstance(value, dict):
         return {name: shape_of(child) for name, child in value.items()}
     return [shape_of(child) for child in value[:1]] if isinstance(value, list) else None
+
+
+async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID:
+    """Return an item assigned to the caller, or else the first one of the task's dataset."""
+    slot, member = TaskAnnotationAssignment, TaskMembership
+    own = await db.scalar(
+        select(slot.dataset_item_id)
+        .join(member, member.id == slot.assignee_membership_id)
+        .where(member.task_id == task_id, member.user_id == user_id)
+        .limit(1)
+    )
+    if own is not None:
+        return own
+    version = (await db.get_one(Task, task_id, populate_existing=True)).dataset_version_id
+    assert version is not None
+    return (await stored_items(db, version))[0].item_id
 
 
 async def target_of(
@@ -118,6 +186,7 @@ async def target_of(
         member=task.annotators[2],
         invitation=pending.id,
         spare=spare.id,
+        item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
     )
 
 
@@ -151,3 +220,56 @@ async def call_everything(scan: Scan, ready: Target, short: Target) -> str:
     for operation in writes[last:]:
         await scan.call(operation, ready, await CALLS[operation.id](ready))
     return refused
+
+
+PAGES_OF_ANNOTATORS = {
+    "listAnnotationTasks",
+    "getAnnotationTask",
+    "listAnnotationItems",
+    "getAnnotationWorkspace",
+    "listAnnotationWorkspaceItems",
+    "getAnnotationWorkspaceItem",
+}
+"""What an assigned annotator reads."""
+WRITES_OF_ANNOTATORS = ("updateAnnotationDraft", "updateAnnotationSubmission")
+
+CONFIRMING = "updateAnnotationGuidelineConfirmation"
+"""What they send once they have read the instructions."""
+
+
+async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:
+    """Save and submit the item with the revision and a label the reads have told."""
+    [output_type] = told["getAnnotationWorkspace"]["outputTypes"]
+    answer = {"paths": [[output_type["settings"]["label_options"][0]["name"]]]}
+    revision = told["getAnnotationWorkspaceItem"]["answer"]["revision"]
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    for name in WRITES_OF_ANNOTATORS:
+        request = await CALLS[name](target)
+        request["json"]["revision"] = revision
+        request["json"]["outputs"][0]["value"] = answer
+        told[name] = json.loads(await scan.call(known[name], target, request))["data"]
+        revision = told[name]["revision"]
+
+
+async def read_guideline(scan: Scan, target: Target, told: dict[str, Any]) -> None:
+    """Open the file of the instructions and confirm having read them; both have to succeed."""
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    pinned = told["getAnnotationWorkspace"]["guidelineId"]
+    opened = {"params": {"runType": "dry_run", "guidelineId": pinned}}
+    file = await scan.call(known["getAnnotationGuidelineFile"], target, opened)
+    assert file.encode() == PDF
+    assert told["getAnnotationWorkspace"]["guidelineConfirmationRequired"] is True
+    read = {"json": {"runType": "dry_run", "guidelineId": pinned}}
+    told[CONFIRMING] = json.loads(await scan.call(known[CONFIRMING], target, read))["data"]
+
+
+def leave_an_orphan(root: Path) -> None:
+    """Store a marked file no batch refers to, and age every stored file by a day and an hour."""
+    batch = UploadStorage(root).begin(UploadScope(SOURCE_NAMESPACE, uuid.uuid4().hex))
+    anything = UploadPolicy(4096, {".json": "application/json"}, lambda _stream, _type: True)
+    batch.stage(io.BytesIO(marked_file().content), marked_file().name, anything)
+    batch.publish()
+    moment = (utc_now() - timedelta(hours=25)).timestamp()
+    namespace = root / SOURCE_NAMESPACE
+    for path in (*sorted(namespace.rglob("*"), reverse=True), namespace):
+        os.utime(path, (moment, moment))

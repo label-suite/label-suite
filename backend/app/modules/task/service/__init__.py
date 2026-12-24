@@ -5,13 +5,27 @@ import-linter still treats ``app.modules.task.service`` as one layer. Callers im
 here, not from the submodules.
 """
 
+from app.modules.task.service.annotation_guideline import (
+    AnnotationGuidelineService,
+    get_annotation_guideline_service,
+)
 from app.modules.task.service.annotation_items import (
     AnnotationItemService,
+    ItemQuery,
+    Search,
     get_annotation_item_service,
 )
 from app.modules.task.service.annotation_tasks import (
     AnnotationTaskService,
     get_annotation_task_service,
+)
+from app.modules.task.service.annotation_workspace import (
+    AnnotationWorkspaceService,
+    get_annotation_workspace_service,
+)
+from app.modules.task.service.annotation_writes import (
+    AnnotationWriteService,
+    get_annotation_write_service,
 )
 from app.modules.task.service.annotator_work import (
     AnnotatorWork,
@@ -47,15 +61,28 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_update import (
-    GuidelineAttachmentFile,
     TaskGuidelineUpdateService,
     build_task_guideline_update_service,
     get_task_guideline_update_service,
 )
+from app.modules.task.service.history_reader import (
+    MAX_ACTIVITY_UNITS,
+    REVIEW_STANDINGS,
+    HistoryReader,
+    NoReviewStandings,
+    ReviewStandingSource,
+)
+from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
+from app.modules.task.service.invitation_acceptance import (
+    AcceptOutcome,
+    TaskInvitationAcceptanceService,
+    get_task_invitation_acceptance_service,
+)
 from app.modules.task.service.lifecycle import (
     TaskLifecycleService,
     get_task_lifecycle_service,
@@ -89,6 +116,7 @@ from app.modules.task.service.run_progress_reader import (
     RunProgressReader,
 )
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
+from app.modules.task.service.search_texts import PublishedSearchTexts, UnusedSearchTexts
 from app.modules.task.service.section_update import (
     TaskSectionUpdateService,
     build_task_section_update_service,
@@ -107,6 +135,7 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "AnnotationWriteService",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
     "TaskDatasetReadingService",
@@ -119,14 +148,18 @@ __all__ = [
     "TASK_GUIDELINE_WRITABLE",
     "TASK_LEADER_ONLY",
     "TASK_PUBLISHED",
+    "AcceptOutcome",
     "AnnotationItemService",
     "AnnotationTaskService",
+    "AnnotationGuidelineService",
+    "AnnotationWorkspaceService",
     "AnnotatorWork",
     "AnnotatorWorkReader",
     "ShareKey",
     "WorkStats",
     "ClosingActionRunner",
     "GuidelineAttachmentFile",
+    "GuidelineFileOpener",
     "IaaComputationService",
     "IaaDispatchStatus",
     "IaaOverdueOutcome",
@@ -134,7 +167,9 @@ __all__ = [
     "IaaRunOutcome",
     "IaaScheduleService",
     "KeywordMatch",
+    "ItemQuery",
     "PublicationOutcome",
+    "PublishedSearchTexts",
     "ReviewProgressReader",
     "RunProgressReader",
     "RunStateError",
@@ -144,6 +179,7 @@ __all__ = [
     "TaskCreationService",
     "TaskDetailService",
     "TaskGuidelineUpdateService",
+    "TaskInvitationAcceptanceService",
     "TaskLeaderCondition",
     "TaskLifecycleService",
     "TaskListService",
@@ -164,14 +200,18 @@ __all__ = [
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
+    "get_annotation_guideline_service",
     "get_annotation_item_service",
     "get_annotation_task_service",
+    "get_annotation_workspace_service",
+    "get_annotation_write_service",
     "get_closing_action_runner",
     "get_task_archive_service",
     "get_task_create_service",
     "get_task_creation_service",
     "get_task_detail_service",
     "get_task_guideline_update_service",
+    "get_task_invitation_acceptance_service",
     "get_task_overview_service",
     "get_task_publication_service",
     "get_task_role_summary_service",
@@ -182,4 +222,12 @@ __all__ = [
     "get_task_member_service",
     "get_task_settings_service",
     "get_task_settings_update_service",
+    "record_history",
+    "MAX_ACTIVITY_UNITS",
+    "REVIEW_STANDINGS",
+    "HistoryReader",
+    "NoReviewStandings",
+    "ReviewStandingSource",
+    "Search",
+    "UnusedSearchTexts",
 ]

@@ -87,7 +87,7 @@
 | [skeleton.md](components/skeleton.md) | `components/ui/skeleton.tsx` | `#states` |
 | [spinner.md](components/spinner.md) | `components/ui/button.tsx`（`loading`） | `#button` |
 | [state-panel.md](components/state-panel.md) | `features/auth/state-panel.tsx` | 無 |
-| [status-pill.md](components/status-pill.md) | `features/annotation/annotation-list/completion-status-pill.tsx` | 無 |
+| [status-pill.md](components/status-pill.md) | `components/ui/status-pill.tsx` | `#status-pill` |
 | [step-indicator.md](components/step-indicator.md) | 未實作 | 無 |
 | [theme-toggle.md](components/theme-toggle.md) | `components/theme-toggle.tsx` | 無 |
 | [toast.md](components/toast.md) | `components/ui/toast.tsx` | `#toast` |
@@ -98,7 +98,7 @@
 
 ### 正典區塊定義的（20）
 
-來源是 `design/prototype/components-showcase.html:141`–`:981` 的「MASTER.md canonical component CSS」。
+來源是 `design/prototype/components-showcase.html:142`–`:982` 的「MASTER.md canonical component CSS」。
 
 | 元件 | 正典章節 | b1 | b2 | b3 | b4 | 狀態 |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
@@ -121,19 +121,19 @@
 | [Metric KPI Tile](components/metric.md) | §Metric KPI Tile | 1 | 2 | 0 | 1 | ✅ b1 完成 |
 | [State Panel](components/state-panel.md) | §State Panel | 5 | 0 | 0 | 0 | ✅ b1 完成 |
 | [Avatar](components/avatar.md) | §Avatar | 2 | 0 | 0 | 0 | ✅ b1 完成 |
-| [Date Range Picker](components/date-range-picker.md) | 無（`shared/` 自己是來源） | 1 | 1 | 0 | 0 | ✅ b1 完成 |
+| [Date Range Picker](components/date-range-picker.md) | 無（`shared/` 自己是來源） | 1 | 0 | 0 | 0 | ✅ b1 完成；#1432 起沒有產品頁面使用 |
 
 ### 共用 CSS 定義、但沒有進正典區塊的（5）
 
-這五個在 `components-showcase.html` 上**看不到**，b1 沒有使用畫面（[`design-gaps.md`](design-gaps.md) G-21）；b2 補上了樣本。
+前三個在 `components-showcase.html` 上**看不到**，b1 沒有使用畫面（[`design-gaps.md`](design-gaps.md) G-21）；b2 補上了樣本。List Toolbar 的篩選按鈕與 Data Table 的排序表頭從 #1368 起在 showcase 有樣本（`#comp-listfilter`，`components-showcase.html:1410`；`#comp-sorthead`，`components-showcase.html:1463`）。
 
 | 元件 | 來源 | b1 | b2 | b3 | b4 | 狀態 |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
 | [Empty State](components/empty-state.md) | `shared/empty-state.css`（經 `sidebar.css` 的 `@import` 散佈） | 0 | 6 | 2 | 2 | ✅ b2 補上樣本 |
 | [Desktop Content Tabs](components/content-tabs.md) | `shared/content-tabs.css` | 0 | 3 | 1 | 1 | ✅ b2 補上樣本 |
 | [Modal](components/modal.md) | `shared/modal.css` ＋ `shared/modal-focus.js` | 0 | 5 | 2 | 0 | ✅ b2 補上樣本 |
-| [List Toolbar](components/list-toolbar.md) | `shared/list-page.css:1`–`:47` | 0 | 2 | 1 | 1 | ✅ b2 補上樣本 |
-| [Data Table](components/data-table.md) | `shared/list-page.css:49`–`:72` | 0 | 4 | 1 | 2 | ✅ b2 補上樣本 |
+| [List Toolbar](components/list-toolbar.md) | `shared/list-controls.css` ＋ `shared/list-controls.js`（篩選按鈕，#1368）；`shared/list-page.css:1`–`:47`（原生下拉） | 1 | 3 | 1 | 1 | ✅ b2 補上樣本 |
+| [Data Table](components/data-table.md) | `shared/list-page.css:49`–`:72`；排序在 `shared/list-controls.css:66`–`:72` ＋ `shared/list-controls.js`（#1368） | 1 | 4 | 1 | 2 | ✅ b2 補上樣本 |
 
 ### 外殼與帳號頁自己長出來的（9）
 
@@ -217,8 +217,8 @@ token 與元件規格各有一個來源，改動的人和改完要重驗的地�
 ### b3 接手時要先讀的
 
 1. G-01、G-03、G-28、G-33、G-34 已有裁定，不要重開；G-37～G-45 的待決問題等維護者。
-2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:887`、`:3751`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2425`、`:2478`，`annotation-list.html:2197`）。
-3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4804`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
+2. [`ux-conventions.md`](ux-conventions.md) 的 UXC-04、05 證據在 `annotation-workspace.config.js:911`、`:3806`；UXC-03、UXC-09 還有 b3 的引用要核對（`:2463`、`:2533`，`annotation-list.html:2197`）。
+3. [Tooltip](components/tooltip.md) 的第二處（`annotation-workspace.config.js:4868`）、Toast 與 Skeleton 在 b3 的那幾份（G-10）、`annotation-workspace` 沒有定義側欄的兩個窄視窗 token（G-24）。
 4. **別批的使用關係要保留**（鐵律 5）。
 
 ### b3 的成果

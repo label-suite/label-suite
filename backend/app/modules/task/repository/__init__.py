@@ -15,12 +15,19 @@ from app.modules.task.repository.annotation_work import (
     AnnotationRecordRow,
     AnnotationWorkRepository,
 )
+from app.modules.task.repository.annotation_workspace import AnnotationWorkspaceRepository
+from app.modules.task.repository.annotation_writes import (
+    AnnotationWriteRepository,
+    LockedSlot,
+    RecordValues,
+)
 from app.modules.task.repository.annotator_share import (
     AnnotatorShareRepository,
     RunPosition,
     ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.guideline_confirmations import GuidelineConfirmationRepository
 from app.modules.task.repository.iaa_jobs import (
     AsyncIaaJobRepository,
     IaaJobContext,
@@ -88,7 +95,12 @@ __all__ = [
     "AnnotationTaskRepository",
     "AnnotationTaskRow",
     "AnnotationWorkRepository",
+    "AnnotationWriteRepository",
+    "LockedSlot",
+    "RecordValues",
+    "AnnotationWorkspaceRepository",
     "AnnotatorShareRepository",
+    "GuidelineConfirmationRepository",
     "RunPosition",
     "ShareItemRow",
     "AsyncIaaJobRepository",

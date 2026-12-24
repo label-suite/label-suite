@@ -6,18 +6,21 @@
  */
 import { flushSync } from "react-dom";
 
+import { pruneUnsavedAnswers } from "@/features/annotation";
 import {
   clearWorkspaceTabs,
   dismissToast,
   getWorkspaceTabsSnapshot,
   type WorkspaceTab,
 } from "@/features/app-shell";
+import { dropTaskInvitation } from "@/features/auth";
 import {
   clearTaskNewDraft,
   hasUnsentTaskNew,
   isTaskNewSent,
   pruneUnsavedWork,
 } from "@/features/task-management";
+import { clearListFocus } from "@/lib/list-focus";
 import { hasUnsentContent } from "@/lib/unsent-content";
 
 /** Whether `tabs`, New Task or a form on the page hold something the previous account had not sent. */
@@ -34,7 +37,11 @@ export function dropPreviousAccount(): boolean {
   dismissToast();
   clearWorkspaceTabs();
   pruneUnsavedWork([]);
+  pruneUnsavedAnswers([]);
   clearTaskNewDraft();
+  clearListFocus();
+  // An invitation link the previous account opened is not the new one's to use.
+  dropTaskInvitation();
   return dropped;
 }
 

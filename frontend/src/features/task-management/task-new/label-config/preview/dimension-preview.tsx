@@ -1,105 +1,78 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ColorDot } from "@/components/ui/color-dot";
+import { dimensionSettings } from "@/components/answer-controls/answer-settings";
+import { usableRange } from "@/components/answer-controls/dimension-range";
+import { ScoreControl, type ScoreDimension } from "@/components/answer-controls/score-control";
 import { EmptyCompact } from "@/components/ui/empty";
 
-import { regressionColor } from "../entity-palette";
 import type { OutputPreviewProps } from "./output-preview-props";
 import { prefilledNumbers } from "./prefill-values";
-import { RegressionSlider } from "./regression-slider";
 
-/** One dimension as the preview reads it. */
-interface Dimension {
-  /** Its name; "" when unnamed. */
-  name: unknown;
-  /** Its lower bound. */
-  min: unknown;
-  /** Its upper bound. */
-  max: unknown;
-  /** Its step. */
-  step: unknown;
+/** One dimension's trial value and the range it was given in. */
+interface Trial {
+  /** The range as text; null while no slider can be drawn. */
+  range: string | null;
+  /** The value; null in the middle. */
+  value: number | null;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** The dimensions of a `dimension` field (four flat keys) or a `dimension_list` field. */
-function dimensionsOf(props: OutputPreviewProps): Dimension[] {
-  const { settings, declaration } = props.type;
-  return declaration.fields.flatMap((field): Dimension[] => {
-    if (field.kind === "dimension") {
-      const keys = field.dimensionKeys;
-      return [
-        {
-          name: settings[keys.name],
-          min: settings[keys.min],
-          max: settings[keys.max],
-          step: settings[keys.step],
-        },
-      ];
-    }
-    if (field.kind !== "dimension_list") return [];
-    const list = settings[field.key];
-    return Array.isArray(list)
-      ? list
-          .filter(isRecord)
-          .map((item) => ({ name: item.name, min: item.min, max: item.max, step: item.step }))
-      : [];
-  });
-}
-
-function isNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
+/**
+ * The trial values, one for each dimension: a dimension whose range changes
+ * starts again, at its prefilled value or in the middle.
+ */
+function useTrials(
+  dimensions: readonly ScoreDimension[],
+  startOf: (dimension: ScoreDimension) => number | null,
+) {
+  const next = (held: readonly Trial[]): Trial[] =>
+    dimensions.map((dimension, index) => {
+      const bounds = usableRange(dimension);
+      const range = bounds === null ? null : `${String(bounds.min)}-${String(bounds.max)}`;
+      const known = held[index];
+      if (known?.range === range) return known;
+      const start = startOf(dimension);
+      const value =
+        bounds === null || start === null
+          ? null
+          : Math.min(bounds.max, Math.max(bounds.min, start));
+      return { range, value };
+    });
+  const [held, setHeld] = useState(() => next([]));
+  const trials = next(held);
+  if (trials.length !== held.length || trials.some((trial, i) => trial !== held[i])) {
+    setHeld(trials);
+  }
+  return {
+    values: trials.map((trial) => trial.value),
+    onChange: (index: number, value: number) => {
+      setHeld((current) => current.map((trial, i) => (i === index ? { ...trial, value } : trial)));
+    },
+  };
 }
 
 /**
  * The single and multi dimension previews (ui-design §八種預覽互動「單維度」
- * 「多維度」): per dimension its name after a dot in its data colour, then the
- * slider row. Colour only helps: names, values and bounds are all text. No
- * dimension at all shows 「請先新增維度」, never a blank (S146). A slider
- * starts at the prefilled value: the one number, or the value under its
- * dimension's name (S133).
+ * 「多維度」). No dimension at all shows 「請先新增維度」, never a blank (S146).
+ * A slider starts at the prefilled value: the one number, or the value under
+ * its dimension's name (S133).
  */
 export function DimensionPreview(props: OutputPreviewProps) {
   const { t } = useTranslation("taskNew");
-  const dimensions = dimensionsOf(props);
   const prefilled = prefilledNumbers(props.prefill?.value);
+  const dimensions = dimensionSettings(props.type.declaration.fields, props.type.settings).map(
+    ({ name, ...range }): ScoreDimension => ({
+      ...range,
+      name:
+        typeof name === "string" && name.trim() !== "" ? name : t("labelConfig.preview.unnamed"),
+    }),
+  );
+  const trials = useTrials(
+    dimensions,
+    ({ name }) => prefilled.single ?? prefilled.byName.get(name) ?? null,
+  );
   if (dimensions.length === 0)
     return <EmptyCompact>{t("labelConfig.preview.noDimensions")}</EmptyCompact>;
 
-  return (
-    <div data-testid="multi-dim-control" className="flex flex-col gap-(--space-md)">
-      {dimensions.map((dimension, index) => {
-        const name =
-          typeof dimension.name === "string" && dimension.name.trim() !== ""
-            ? dimension.name
-            : t("labelConfig.preview.unnamed");
-        const { min, max, step } = dimension;
-        const usable = isNumber(min) && isNumber(max) && isNumber(step) && min < max && step > 0;
-        return (
-          <div key={index} className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-1.75 text-(length:--text-meta) leading-(--leading-body-zh) font-semibold text-foreground">
-              <ColorDot
-                color={regressionColor(index)}
-                className="size-2.25 rounded-full border-0"
-              />
-              {name}
-            </span>
-            {usable ? (
-              <RegressionSlider
-                key={`${String(min)}-${String(max)}`}
-                name={name}
-                min={min}
-                max={max}
-                step={step}
-                color={regressionColor(index)}
-                initial={prefilled.single ?? prefilled.byName.get(name) ?? null}
-              />
-            ) : null}
-          </div>
-        );
-      })}
-    </div>
-  );
+  return <ScoreControl dimensions={dimensions} values={trials.values} onChange={trials.onChange} />;
 }

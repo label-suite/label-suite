@@ -3,10 +3,10 @@
  * §資料來源, §儲存的狀態; api-contract §介面文字的來源). It wraps the generated
  * hooks only; the app-wide defaults for retries, focus and reconnect stay.
  *
- * - The settings are read when the settings tab is entered and again when the
- *   page comes back to it; a section switch remounts the page too, but does not
- *   read again (`markSectionSwitch`). The options carry the interface language
- *   in their key, keeping the last names while a new language is read.
+ * - The settings are read when the settings tab is entered and again each time
+ *   the page comes back to it; a section switch keeps the tab on screen and
+ *   reads nothing. The options carry the interface language in their key,
+ *   keeping the last names while a new language is read.
  * - A read refused with `403 PERMISSION_DENIED` or `404 NOT_FOUND` is a lost
  *   permission for the page to handle; any other failure is this tab's own.
  * - A save writes the answer into the settings cache and invalidates the task
@@ -48,7 +48,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import { sessionSignal } from "@/lib/session-signal";
 
-import { recheckSession } from "../overview/read-together";
+import { isSignedOut } from "../overview/read-together";
 import type { SaveOutcome } from "./settings-edit-store";
 
 /** A settings save's answer as the client hands it over. */
@@ -174,14 +174,6 @@ export function saveFailureEffect(failure: SaveFailure): SaveFailureEffect {
   }
 }
 
-/** The tasks whose next mount follows a section switch and must not read again. */
-const switchingSection = new Set<string>();
-
-/** Tells the next mount for `taskId` that it follows a section switch (no read again). */
-export function markSectionSwitch(taskId: string): void {
-  switchingSection.add(taskId);
-}
-
 /** The task's address segment, one path segment whatever the URL held. */
 function pathIdOf(taskId: string): string {
   return encodeURIComponent(taskId);
@@ -217,9 +209,8 @@ export function useTaskSettings(taskId: string): TaskSettingsRead {
   useEffect(() => {
     if (decided.current) return;
     decided.current = true;
-    const afterSectionSwitch = switchingSection.delete(taskId);
-    if (!afterSectionSwitch && hasData) void refetch();
-  }, [taskId, hasData, refetch]);
+    if (hasData) void refetch();
+  }, [hasData, refetch]);
 
   const detailData = detail.data?.data ?? null;
   const optionsData = options.data?.data ?? null;
@@ -318,7 +309,7 @@ export async function settleSettings<T, R>(
     const answer = await run();
     return session.aborted ? SIGNED_OUT : { ok: true, data: pick(answer) };
   } catch (error) {
-    if (isAuthError(error) && !(await recheckSession(client))) return SIGNED_OUT;
+    if (isAuthError(error) && isSignedOut(client)) return SIGNED_OUT;
     if (session.aborted) return SIGNED_OUT;
     return { ok: false, failure: classifySaveError(error) };
   }

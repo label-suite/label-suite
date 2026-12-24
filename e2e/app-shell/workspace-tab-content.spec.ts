@@ -212,10 +212,11 @@ test.describe("the address of the item workspace", () => {
     await expectSection(page, false);
     await expectTitles(page, ["儀表板", LIST, ANNOTATE, OTHER]);
 
-    // The way back is judged only after the address has changed, so wait for that change.
-    const wentBack = page.waitForURL(urlIs(itemPath(2)));
+    // The entry is the other task's: the address never changes, so wait for the browser to stand there.
+    const place = () => page.evaluate(() => (history.state as { idx: number }).idx);
+    const before = await place();
     await page.goBack();
-    await wentBack;
+    await expect.poll(place).toBe(before - 1);
 
     await expectItem(page, 1, itemPath(1, "T-1002"));
     await expectActive(page, OTHER);

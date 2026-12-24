@@ -61,7 +61,7 @@ export function LabelSettingsSection() {
           access={editAccess(task.viewer, task.status, "labeling")}
           editing={edit !== null}
           saving={labels.saving}
-          canSave={edit?.outcome !== "conflict"}
+          canSave={edit === null || (edit.outcome !== "conflict" && labels.canSave(edit))}
           onEdit={start}
           onCancel={() => {
             editor.cancel(guardLeave);

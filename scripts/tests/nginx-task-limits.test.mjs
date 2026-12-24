@@ -3,7 +3,8 @@
 //
 // Every path of backend/openapi.json is matched against the locations the way nginx does it: an
 // exact one first, then the first regular expression, else what is around them. A path that is
-// widened without being listed here fails, and so does a listed one that lost its limit (#1200).
+// widened without being listed here fails, and so does a listed one that lost its limit (#1200);
+// the same holds for the paths that may take longer to answer (#1338).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -43,6 +44,7 @@ function directivesOf(path) {
 }
 
 const TASK = "/api/v1/tasks/{taskId}";
+const ITEM = `${TASK}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}`;
 /** Every path that may send more than nginx's own 1 MB. */
 const WIDENED = {
   "/api/v1/current-profile-avatar": "6m",
@@ -61,6 +63,8 @@ const WIDENED = {
   [`${TASK}/task-member-invitations`]: "3m",
   [`${TASK}/task-member-invitations/{invitationId}`]: "3m",
   "/api/v1/task-invitation-acceptances": "3m",
+  [`${ITEM}/annotation-draft`]: "6m",
+  [`${ITEM}/annotation-submission`]: "6m",
 };
 
 test("only the listed paths may send more than usual, each up to its own limit", () => {
@@ -82,6 +86,39 @@ test("replacing the source files streams, and each side waits five minutes", () 
   });
 });
 
+/** Every path the entry waits five minutes for; the others get nginx's own minute. */
+const PATIENT = [
+  "/api/v1/tasks",
+  `${TASK}/task-dataset`,
+  `${TASK}/task-guideline`,
+  `${TASK}/task-publications`,
+];
+
+test("only the listed paths may take five minutes to answer", () => {
+  const paths = Object.keys(JSON.parse(read("backend/openapi.json")).paths);
+  const patient = paths
+    .map((path) => [path, directivesOf(path).proxy_read_timeout])
+    .filter(([, timeout]) => timeout !== undefined)
+    .sort(([one], [other]) => (one < other ? -1 : 1));
+  assert.deepEqual(
+    patient,
+    PATIENT.map((path) => [path, "300s"]),
+  );
+});
+
+test("publishing waits five minutes in a location of its own, and nothing else changes", () => {
+  const path = "/api/v1/tasks/0b9d/task-publications";
+  // nginx applies the first expression that matches, so a second one would never count.
+  const matching = LOCATIONS.filter(
+    ({ kind, pattern }) => kind === "~" && new RegExp(pattern).test(path),
+  );
+  assert.equal(matching.length, 1);
+  assert.deepEqual(directivesOf(path), {
+    proxy_read_timeout: "300s",
+    proxy_pass: "http://backend:8000",
+  });
+});
+
 test("a path that only looks like it keeps the usual limit", () => {
   for (const path of [
     "/api/v1/tasks/0b9d/task-dataset/",
@@ -90,7 +127,8 @@ test("a path that only looks like it keeps the usual limit", () => {
     "/api/v1/tasks/0b9d/more/task-dataset",
     "/api/v1/tasks/task-dataset",
     "/api/v1/tasks/0b9d/task-label-preview",
-    "/api/v1/tasks/0b9d/task-publications",
+    "/api/v1/tasks/0b9d/task-publications/",
+    "/api/v1/tasks/0b9d/task-publication-checks",
   ])
     assert.deepEqual(directivesOf(path), {}, path);
 });

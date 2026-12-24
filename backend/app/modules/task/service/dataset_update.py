@@ -17,6 +17,7 @@ daily sweep deletes them if nothing refers to them.
 
 import uuid
 from contextlib import nullcontext
+from dataclasses import replace
 from typing import Annotated, Any
 
 from anyio import CapacityLimiter, to_thread
@@ -285,13 +286,17 @@ class TaskDatasetUpdateService:
         """
         row, principal = change.row, grant.principal
         payload, resets = self._after(change, form.fields, prepared)
-        values = new_values(row, form.fields.name, payload, resets)
+        # Always a version of its own, also when the settings stay the same: what a list is
+        # searched by is stored under the version, so one never stands for two datasets.
+        values = replace(
+            new_values(row, form.fields.name, payload, resets), config_version_id=uuid.uuid4()
+        )
         now = self._clock()
         await self._writer.update_task(grant, row, values, now)
         await self._still_allowed(grant, row.id)
         await self._writer.add_version(row, values, payload, now)
         actor = AuditActor.user(principal.user_id, principal.role)
-        version = await self._datasets.replace(
+        version = await self._datasets.replace_files(
             self._db,
             change.kept,
             prepared,
@@ -325,6 +330,7 @@ class TaskDatasetUpdateService:
             dataset_record_count=count,
             field_order=order,
             config_file_name=change.stored.config_file_name,
+            prefill_fields=change.stored.prefill_fields,
         )
         resets = plan_resets(
             change.stored, selection_of(fields), self._options, self._catalog, count

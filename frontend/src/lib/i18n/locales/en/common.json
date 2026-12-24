@@ -34,5 +34,37 @@
     "title": "No reviews waiting for you in this task",
     "description": "You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate.",
     "announcement": "No reviews waiting for you in this task. You've finished all review work in this task. Items will appear here when there are new submissions or when you become eligible to arbitrate."
+  },
+  "annotation": {
+    "loading": "Loading",
+    "retry": "Retry",
+    "breadcrumb": {
+      "label": "Breadcrumb",
+      "annotator": "Annotate",
+      "reviewer": "Review",
+      "current": "{{task}} ({{stage}})"
+    },
+    "notFound": {
+      "title": "Task not found",
+      "description": "Task <identifier/> does not exist. Please check the URL or return to the dashboard to pick another task.",
+      "back": "Back to dashboard"
+    },
+    "status": {
+      "submitted": "Submitted",
+      "saved": "Saved"
+    },
+    "historyActions": {
+      "draft_saved": "Draft saved",
+      "submitted": "Submitted",
+      "modified": "Modified in review",
+      "accepted": "Approved in review",
+      "adjudicated": "Settled by arbitration",
+      "exception_resolved": "Closed as exception",
+      "excluded": "Excluded",
+      "rejected": "Returned in review"
+    },
+    "reviewDecisions": {
+      "bypassed": "Cannot adjudicate"
+    }
   }
 }

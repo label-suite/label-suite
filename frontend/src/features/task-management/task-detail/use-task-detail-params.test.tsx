@@ -163,6 +163,20 @@ describe("useTaskDetailParams", () => {
     expect(view.onReviewerRedirect).toHaveBeenCalledOnce();
   });
 
+  it("再次到達成員管理時再通知: one notice for each arrival, on the same page", () => {
+    const url = `${DETAIL}?task_id=T&tab=member-management`;
+    const view = renderAt(url, REVIEWER);
+    expect(view.onReviewerRedirect).toHaveBeenCalledOnce();
+
+    act(() => {
+      view.result.current.selectTab("member-management");
+    });
+
+    expect(view.location()).toBe(`${DETAIL}?task_id=T`);
+    expect(view.result.current.tab).toBe("overview");
+    expect(view.onReviewerRedirect).toHaveBeenCalledTimes(2);
+  });
+
   it("審核員的網址給專案負責人看得到", () => {
     const url = `${DETAIL}?task_id=T&tab=member-management&mm_page=2`;
     const view = renderAt(url, LEADER);
@@ -206,6 +220,41 @@ describe("useTaskDetailParams", () => {
       `${DETAIL}?task_id=T&tab=work-log&ap_stage=r2`,
     );
     expect(view.result.current.tabHref("overview")).toBe(`${DETAIL}?task_id=T&ap_stage=r2`);
+  });
+
+  it.each([
+    ["settings", "basic", "&tab=settings"],
+    ["settings", "sampling", "&tab=settings&section=sampling"],
+    ["settings", "review", "&tab=settings&section=review"],
+    ["member-management", undefined, "&tab=member-management"],
+  ] as const)(
+    "一次切到分頁與區塊: %s and %s are one new history entry, and one address",
+    (tab, section, added) => {
+      const from = `${DETAIL}?task_id=T&ap_stage=r2&wl_from=2026-12-01`;
+      const view = renderAt(from);
+      expect(view.result.current.tabHref(tab, section)).toBe(from + added);
+
+      act(() => {
+        view.result.current.selectTab(tab, section);
+      });
+
+      expect(view.result.current.tab).toBe(tab);
+      expect(view.navigation()).toBe("PUSH");
+      expect(view.entries).toEqual([from, from + added]);
+      // What the tab row waits for before it takes the focus.
+      expect(view.result.current.tabHref(tab)).toBe(from + added);
+    },
+  );
+
+  it("takes the section already in the address away for the default one, and only then", () => {
+    const view = renderAt(`${DETAIL}?task_id=T&tab=settings&section=review`);
+
+    expect(view.result.current.tabHref("settings", "basic")).toBe(
+      `${DETAIL}?task_id=T&tab=settings`,
+    );
+    expect(view.result.current.tabHref("settings")).toBe(
+      `${DETAIL}?task_id=T&tab=settings&section=review`,
+    );
   });
 
   it("網址只有座標: selecting each tab writes only task_id and tab", () => {

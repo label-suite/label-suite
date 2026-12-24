@@ -66,7 +66,7 @@ export function countText(task: CountSource, t: TFunction<"annotationList">): st
     return null;
   }
   if (task.runType === "dry_run") {
-    return t("summary.trial", {
+    return t(itemCount === 1 ? "summary.trialOne" : "summary.trial", {
       cycle: task.cycleNo ?? 1,
       round: task.roundNo ?? 1,
       count: itemCount,

@@ -13,23 +13,23 @@
  * The search box's text is the current keyword (#952): it is held here, so
  * every other change (role, status, page size, page, clearing the filters)
  * writes the text the box shows, even while that text still waits for its
- * pause; the URL's `q` is the result of applying it, never its source.
+ * pause; the URL's `q` is the result of applying it, never its source. The
+ * box itself is `@/lib/use-keyword-box`, shared with the task list.
  */
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
+import { SEARCH_DELAY_MS, useKeywordBox, type KeywordComposition } from "@/lib/use-keyword-box";
 import {
   readPageParams,
   usePageParams,
   type PageParams,
-  type PageParamsControl,
   type PageSize,
   type RewriteOwnParams,
 } from "@/lib/use-page-params";
 
-/** How long typed text waits after the last keystroke before it is applied. */
-export const SEARCH_DELAY_MS = 300;
+export { SEARCH_DELAY_MS };
 
 /** The parsed list parameters. */
 export interface UserListParams extends PageParams {
@@ -107,6 +107,8 @@ export interface UserListParamsControl {
   text: string;
   /** Takes what the box shows; applied, trimmed and from the first page, after {@link SEARCH_DELAY_MS}. */
   setText: (text: string) => void;
+  /** The input method's events for the box; a word still being chosen is not written. */
+  composition: KeywordComposition;
   /** Sets the role filter, with the box's text as the keyword, and goes back to the first page. */
   setRole: (role: ManagedUserDataRole | null) => void;
   /** Sets the status filter, with the box's text as the keyword, and goes back to the first page. */
@@ -122,68 +124,29 @@ export interface UserListParamsControl {
 /** The setters that change the list's own parameters. */
 type FilterSetters = Pick<UserListParamsControl, "setRole" | "setStatus" | "clearFilters">;
 
-/** The filter setters: each writes the box's `keyword` with its change, from the first page. */
+/** The filter setters: each goes through `write`, from the first page. */
 function useFilterSetters(
-  update: PageParamsControl["update"],
-  keyword: string,
+  write: (change: Partial<UserListFilters>, pages: Partial<PageParams>) => void,
   setText: (text: string) => void,
 ): FilterSetters {
   return {
     setRole: useCallback(
       (role) => {
-        update(changeFilters({ q: keyword, role }), { page: 1 });
+        write({ role }, { page: 1 });
       },
-      [update, keyword],
+      [write],
     ),
     setStatus: useCallback(
       (status) => {
-        update(changeFilters({ q: keyword, status }), { page: 1 });
+        write({ status }, { page: 1 });
       },
-      [update, keyword],
+      [write],
     ),
     clearFilters: useCallback(() => {
       setText("");
-      update(changeFilters({ q: "", role: null, status: null }), { page: 1 });
-    }, [update, setText]),
+      write({ q: "", role: null, status: null }, { page: 1 });
+    }, [write, setText]),
   };
-}
-
-/** Holds the search box's text; trimmed, it is the current keyword. */
-function useKeywordText(q: string) {
-  const [text, setText] = useState(q);
-  const [seenQuery, setSeenQuery] = useState(q);
-  const keyword = text.trim();
-
-  // A keyword changed from outside (going back) replaces the box's text. Only
-  // a real change of the URL's `q` since the last render counts, so the
-  // hook's own writes, which carry the box's text, never send it back
-  // (React's "adjust state on a prop change" pattern, without an effect).
-  if (q !== seenQuery) {
-    setSeenQuery(q);
-    if (q !== keyword) setText(q);
-  }
-  return { text, setText, keyword };
-}
-
-/** Applies the typed `keyword` through `apply` once it has paused for {@link SEARCH_DELAY_MS}. */
-function useApplyKeywordAfterPause(
-  keyword: string,
-  q: string,
-  apply: (keyword: string) => void,
-): void {
-  // Not a dependency of the pause below: a new `apply` after any write must
-  // not restart a pause that is already running.
-  const applyKeyword = useEffectEvent(apply);
-
-  useEffect(() => {
-    if (keyword === q) return;
-    const timer = window.setTimeout(() => {
-      applyKeyword(keyword);
-    }, SEARCH_DELAY_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [keyword, q]);
 }
 
 /**
@@ -194,13 +157,24 @@ export function useUserListParams(): UserListParamsControl {
   // Read only: the shared hook makes every write.
   const [search] = useSearchParams();
   const params = useMemo(() => readUserListParams(search), [search]);
-  const box = useKeywordText(params.q);
-  const writeOwn = useMemo(() => changeFilters({ q: box.keyword }), [box.keyword]);
-  const { setPage, setLimit, update } = usePageParams({ tidyOwn: tidyFilters, writeOwn });
-  useApplyKeywordAfterPause(box.keyword, params.q, (applied) => {
-    update(changeFilters({ q: applied }), { page: 1 });
+  const { update } = usePageParams({ tidyOwn: tidyFilters });
+  const box = useKeywordBox({
+    applied: params.q,
+    apply: (q) => {
+      update(changeFilters({ q }), { page: 1 });
+    },
   });
-  const setters = useFilterSetters(update, box.keyword, box.setText);
+  const { keyword, noteWrite } = box;
+
+  /** Writes one change, the box's text as the keyword unless it sets one. */
+  const write = useCallback(
+    (change: Partial<UserListFilters>, pages: Partial<PageParams>) => {
+      noteWrite(change.q);
+      update(changeFilters({ q: keyword, ...change }), pages);
+    },
+    [update, keyword, noteWrite],
+  );
+  const setters = useFilterSetters(write, box.setText);
 
   return {
     params,
@@ -208,8 +182,19 @@ export function useUserListParams(): UserListParamsControl {
     hasFilters: params.q !== "" || params.role !== null || params.status !== null,
     text: box.text,
     setText: box.setText,
-    setPage,
-    setLimit,
+    composition: box.composition,
+    setPage: useCallback(
+      (page: number) => {
+        write({}, { page: Math.max(1, page) });
+      },
+      [write],
+    ),
+    setLimit: useCallback(
+      (limit: PageSize) => {
+        write({}, { limit, page: 1 });
+      },
+      [write],
+    ),
     ...setters,
   };
 }

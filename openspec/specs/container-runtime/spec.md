@@ -68,7 +68,7 @@
 
 ### Requirement: 遷移先於後端完成
 
-兩層編排 SHALL 在後端啟動前以一次性服務把資料庫遷移到最新版本；遷移失敗時後端 MUST NOT 啟動，`docker compose up --wait` MUST 以非 0 結束，錯誤只出現在遷移服務的 log。
+兩層編排 SHALL 在後端啟動前以一次性服務把資料庫遷移到最新版本，成功後在同一個服務補齊標記清單搜尋用的字；沒有要補的時候 MUST NOT 改動任何資料。補齊時資料庫連不上或寫不進去視同遷移失敗；單一任務的資料有問題 MUST NOT 擋住後端啟動。遷移失敗時後端 MUST NOT 啟動，`docker compose up --wait` MUST 以非 0 結束，錯誤只出現在遷移服務的 log。
 
 來源：backend-agent-rules B6；ADR-008 D2；system-design D1。
 
@@ -76,6 +76,11 @@
 
 - **WHEN** 以讓遷移無法完成的資料庫設定執行 `docker compose up --wait --wait-timeout 300`，遷移服務以非 0 結束
 - **THEN** 指令以非 0 結束，後端容器沒有進入 running 狀態，遷移服務的 log 含遷移失敗的訊息
+
+#### Scenario: 升版之後接著補齊搜尋的字
+
+- **WHEN** 以上一版的資料庫（有一個試標中的任務、沒有搜尋用的字）啟動，之後不改任何東西再啟動一次；兩層各一次
+- **THEN** 第一次後端啟動時那個任務已經搜得到；第二次遷移服務以 0 結束、沒有寫入任何一列
 
 ### Requirement: 後端缺必要設定時編排啟動失敗
 
@@ -516,3 +521,19 @@ Lite 層的 `worker` SHALL 掛載後端存放資料庫檔的同一個具名 volu
 
 - **WHEN** 對換資料集送出 611 MB，對影響試算、儲存基本資料與儲存標記說明各送出比它原本的入口上限大 1 MB 的內容
 - **THEN** 都由入口回 `413`；建立任務的上限仍是 1,010 MB
+
+### Requirement: 儲存與送出作答的入口收得下上限內的內容
+
+前端服務對存草稿與送出兩個路徑 SHALL 收下至多 6 MB 的請求內容，讓 5 MiB 的上限由平台回答；更大的由入口回 `413`。其他路徑的上限 MUST NOT 因此放寬。
+
+來源：`system-design.md` §大小；ADR-008 D1；`AGENTS.md` Hard Rule 9。
+
+#### Scenario: 接近上限的作答通過入口
+
+- **WHEN** 從公開入口對兩個路徑各送 4.9 MiB 與 5.5 MB 的內容
+- **THEN** 前者由平台照一般的檢查回答；後者是平台的 `413 ANNOTATION_REQUEST_TOO_LARGE`，不是入口的網頁
+
+#### Scenario: 讀題目與其他路徑沒有放寬
+
+- **WHEN** 對兩個路徑送 7 MB，對同一筆的讀取路徑與任意一個只收 JSON 的端點各送出比它原本的入口上限大 1 MB 的內容
+- **THEN** 都由入口回 `413`

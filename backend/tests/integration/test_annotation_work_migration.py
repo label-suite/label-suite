@@ -27,7 +27,7 @@ from app.modules.task.models import Task, TaskConfigVersion, TaskGuidelineVersio
 from tests.conftest import alembic_config, run_alembic
 from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, write_chain
 from tests.integration.conftest import clear_accounts
-from tests.integration.dataset_rows import DATASET_TABLES
+from tests.support.protected_tables import empty_history
 
 pytestmark = pytest.mark.integration
 
@@ -38,7 +38,6 @@ TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
-EXCLUSION_TABLE = "task_annotation_exclusion"
 
 
 def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_the_head() -> None:
@@ -59,6 +58,7 @@ def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_
 @pytest.fixture
 async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
+    await empty_history(db_engine)
     await run_alembic(db_engine, "downgrade", "base")
     await run_alembic(db_engine, "upgrade", "head")
     try:
@@ -89,6 +89,8 @@ async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restore
     The rows are written one revision below the dataset tables, which do not step down while a
     dataset exists.
     """
+    async with work_engine.connect() as conn:
+        at_head = await conn.run_sync(_table_names)
     await run_alembic(work_engine, "downgrade", CURRENT_CYCLE_REVISION)
     chain = await write_chain(work_engine, "annotation-work-migration@example.test")
     async with work_engine.connect() as conn:
@@ -136,5 +138,5 @@ async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restore
     assert ANNOTATION_WORK_TABLES <= before
     assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE}
     assert kept == (1, 1, 1, 1, 1)
-    assert again == before | DATASET_TABLES | {EXCLUSION_TABLE}
+    assert again == at_head
     assert counts_again == dict.fromkeys(ANNOTATION_WORK_TABLES, 0)

@@ -172,6 +172,32 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/annotation-tasks"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-task"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items"): [
+        "task"
+    ],
+    (
+        "GET",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
+        "/annotation-draft",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
+        "/annotation-submission",
+    ): ["task"],
+    (
+        "GET",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation",
+    ): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-label-preview"): ["task"],
@@ -199,6 +225,10 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/tasks/{taskId}/task-membership-impacts/{membershipId}"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-member-invitations"): ["task"],
     ("DELETE", "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}"): ["task"],
+    (
+        "POST",
+        "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails",
+    ): ["task"],
     ("POST", "/api/v1/task-invitation-acceptances"): ["task"],
     ("GET", "/api/v1/task-role-summary"): ["task"],
     ("PUT", "/api/v1/tasks/{taskId}/task-basic-info"): ["task"],

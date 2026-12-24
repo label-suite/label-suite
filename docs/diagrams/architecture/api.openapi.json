@@ -271,14 +271,95 @@
         "title": "AccountStatusUpdateRequest",
         "type": "object"
       },
+      "AnnotationAnswerData": {
+        "additionalProperties": false,
+        "description": "The annotator's own answer to an item.\n\nAttributes:\n    revision: What to send with the next write; there is one before the first answer too.\n    status: What the annotator has done with the item.\n    saved_at: When the answer was last written; ``None`` before the first time.\n    outputs: The answer as stored, in the settings' order; ``None`` before the first time.\n    changeable_after_submission: Whether the annotator can change it once it is submitted.\n        Only the annotator's own roles in the task decide.",
+        "properties": {
+          "changeableAfterSubmission": {
+            "title": "Changeableaftersubmission",
+            "type": "boolean"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AnnotationOutputData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "savedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savedat"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "saved",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "status",
+          "savedAt",
+          "outputs",
+          "changeableAfterSubmission"
+        ],
+        "title": "AnnotationAnswerData",
+        "type": "object"
+      },
       "AnnotationItemData": {
         "additionalProperties": false,
-        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.",
+        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.\n    summary: The text it is summed up by, plain text of at most 1,000 characters, then \"…\";\n        the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.\n    last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for\n        an annotator. A text, because a reviewer's list will have others; ``None`` without any.\n    last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.",
         "properties": {
           "datasetItemId": {
             "format": "uuid",
             "title": "Datasetitemid",
             "type": "string"
+          },
+          "lastAction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastaction"
+          },
+          "lastActivityAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastactivityat"
           },
           "sampleId": {
             "title": "Sampleid",
@@ -304,13 +385,20 @@
               }
             ],
             "title": "Submittedat"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
           }
         },
         "required": [
           "datasetItemId",
           "sampleId",
           "status",
-          "submittedAt"
+          "submittedAt",
+          "summary",
+          "lastAction",
+          "lastActivityAt"
         ],
         "title": "AnnotationItemData",
         "type": "object"
@@ -415,6 +503,137 @@
           "traceId"
         ],
         "title": "AnnotationItemDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationOutputData": {
+        "additionalProperties": false,
+        "description": "The answer to one output type; all four keys are always there.\n\nAttributes:\n    output_type: The ``key`` of an output type of the frame.\n    value: The answer; ``null`` when it was bypassed or not begun.\n    bypassed: Whether it is \"unable to determine\".\n    bypass_reason: Why; an empty text when it was not bypassed.",
+        "properties": {
+          "bypassReason": {
+            "title": "Bypassreason",
+            "type": "string"
+          },
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "value",
+          "bypassed",
+          "bypassReason"
+        ],
+        "title": "AnnotationOutputData",
+        "type": "object"
+      },
+      "AnnotationSubmissionData": {
+        "additionalProperties": false,
+        "description": "What is stored after a submission, and where to go on.\n\nAttributes:\n    next_item_id: The annotator's next item that is not submitted, going on from the start\n        after the last; ``None`` when all are.",
+        "properties": {
+          "nextItemId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextitemid"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "title": "Savedat",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "saved",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "savedAt",
+          "revision",
+          "nextItemId"
+        ],
+        "title": "AnnotationSubmissionData",
+        "type": "object"
+      },
+      "AnnotationSubmissionDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationSubmissionData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationSubmissionDataResponse",
         "type": "object"
       },
       "AnnotationTaskData": {
@@ -763,10 +982,1000 @@
         "title": "AnnotationWorkStatsData",
         "type": "object"
       },
+      "AnnotationWorkspaceAnswerRulesData": {
+        "additionalProperties": false,
+        "description": "What the answer to an output type is judged by, as registered for it.\n\nEach ``*_setting`` is the key of one of ``fields``; no other field of the same kind counts.\n\nAttributes:\n    max_paths: The most labels one answer may have; ``None`` when ``selection_setting`` or\n        nothing limits them.\n    positions_required: Whether every marked piece of the text needs its place.\n    overlap_setting: The switch that lets marked pieces overlap; ``None`` when they never\n        may.\n    label_setting: The labels, or the types of a relation, to choose from; ``None`` when\n        there are none.\n    length_setting: The most characters of a text; ``None`` when there is no limit.\n    selection_setting: The most labels one answer may have, 0 for any number; ``None``\n        when no setting limits them.",
+        "properties": {
+          "labelSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labelsetting"
+          },
+          "lengthSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lengthsetting"
+          },
+          "maxPaths": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxpaths"
+          },
+          "overlapSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlapsetting"
+          },
+          "positionsRequired": {
+            "title": "Positionsrequired",
+            "type": "boolean"
+          },
+          "selectionSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectionsetting"
+          }
+        },
+        "required": [
+          "maxPaths",
+          "positionsRequired",
+          "overlapSetting",
+          "labelSetting",
+          "lengthSetting",
+          "selectionSetting"
+        ],
+        "title": "AnnotationWorkspaceAnswerRulesData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceCurrentItemData": {
+        "additionalProperties": false,
+        "description": "The item to open.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    position: Its place among the annotator's own items, from 1.",
+        "properties": {
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "position"
+        ],
+        "title": "AnnotationWorkspaceCurrentItemData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceData": {
+        "additionalProperties": false,
+        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete, whatever is missing.\n    item_names: The names of a pair's two inputs, an empty one for the column's own name;\n        no entry when the input is no pair.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.\n    guideline_id: Which version the instructions are; sent back when a file is opened or the\n        reading is confirmed. ``None`` when the annotator has no item.\n    guideline_files: The files that belong to the instructions, in upload order.\n    guideline_confirmation_required: Whether the annotator has to confirm having read this\n        version before starting; nothing says why not.",
+        "properties": {
+          "currentItem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationWorkspaceCurrentItemData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guidelineConfirmationRequired": {
+            "title": "Guidelineconfirmationrequired",
+            "type": "boolean"
+          },
+          "guidelineFiles": {
+            "items": {
+              "$ref": "#/components/schemas/GuidelineFileData"
+            },
+            "title": "Guidelinefiles",
+            "type": "array"
+          },
+          "guidelineId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidelineid"
+          },
+          "guidelineText": {
+            "title": "Guidelinetext",
+            "type": "string"
+          },
+          "itemCount": {
+            "minimum": 0.0,
+            "title": "Itemcount",
+            "type": "integer"
+          },
+          "itemNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Itemnames",
+            "type": "array"
+          },
+          "outputTypes": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceOutputTypeData"
+            },
+            "title": "Outputtypes",
+            "type": "array"
+          },
+          "submittedCount": {
+            "minimum": 0.0,
+            "title": "Submittedcount",
+            "type": "integer"
+          },
+          "taskName": {
+            "title": "Taskname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskName",
+          "outputTypes",
+          "itemNames",
+          "itemCount",
+          "submittedCount",
+          "guidelineText",
+          "currentItem",
+          "guidelineId",
+          "guidelineFiles",
+          "guidelineConfirmationRequired"
+        ],
+        "title": "AnnotationWorkspaceData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationWorkspaceData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationWorkspaceDataResponse",
+        "type": "object"
+      },
+      "AnnotationWorkspaceItemContentData": {
+        "additionalProperties": false,
+        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.\n    prefills: What the answers start with, one entry per output type that is prefilled, in\n        the task's order: the same output types for every item of the run. One without a\n        prefill is just not there.\n    answer: The annotator's own answer so far. Once it has any ``outputs``, they are what\n        to go on with and no prefill is.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AnnotationAnswerData"
+          },
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ItemFieldData"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "prefills": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspacePrefillData"
+            },
+            "title": "Prefills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "fields",
+          "prefills",
+          "answer"
+        ],
+        "title": "AnnotationWorkspaceItemContentData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceItemContentDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationWorkspaceItemContentData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationWorkspaceItemContentDataResponse",
+        "type": "object"
+      },
+      "AnnotationWorkspaceItemData": {
+        "additionalProperties": false,
+        "description": "One of the annotator's own items in the left column.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    position: Its place among the annotator's own items, from 1.\n    status: What the annotator has done with it.\n    summary: What it is about, at most 1,000 characters and then \"…\"; ``None`` when there is\n        no text to show.\n    turn_count: How many turns the thread has the summary comes from, else ``None``.\n    speaker_count: How many people speak in that thread, else ``None``.",
+        "properties": {
+          "datasetItemId": {
+            "format": "uuid",
+            "title": "Datasetitemid",
+            "type": "string"
+          },
+          "position": {
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "speakerCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speakercount"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "saved",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "turnCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turncount"
+          }
+        },
+        "required": [
+          "datasetItemId",
+          "position",
+          "status",
+          "summary",
+          "turnCount",
+          "speakerCount"
+        ],
+        "title": "AnnotationWorkspaceItemData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceItemDataPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "Whether another page follows: ``offset + limit < total``.",
+            "readOnly": true,
+            "title": "Hasmore",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceItemData"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "nextOffset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``offset + limit`` when ``has_more``, otherwise ``None``.",
+            "readOnly": true,
+            "title": "Nextoffset"
+          },
+          "offset": {
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "``ceil(total / limit)``; ``0`` when ``total`` is ``0``.",
+            "readOnly": true,
+            "title": "Totalpages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "hasMore",
+          "totalPages",
+          "nextOffset"
+        ],
+        "title": "AnnotationWorkspaceItemDataPage",
+        "type": "object"
+      },
+      "AnnotationWorkspaceItemDataPageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationWorkspaceItemDataPage"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationWorkspaceItemDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationWorkspaceOutputTypeData": {
+        "additionalProperties": false,
+        "description": "One output type with what is needed to answer it.\n\nAttributes:\n    preview: The interaction; the page picks a control by it and by nothing else.\n    shows_preview_title: Whether its name is shown above it.\n    renders_input: Whether it shows the question itself.\n    renders_evidence: Whether it shows the reference itself.\n    entity_source: The output type its entities can come from, or ``None``.\n    allows_bypass: Whether it can be answered with \"unable to determine\".\n    fields: Its declared settings fields, without the one behind ``allows_bypass``.\n    settings: The frozen values by the keys of ``fields``; an optional one may be missing.\n    answer_rules: What an answer is judged by.",
+        "properties": {
+          "allowsBypass": {
+            "title": "Allowsbypass",
+            "type": "boolean"
+          },
+          "answerRules": {
+            "$ref": "#/components/schemas/AnnotationWorkspaceAnswerRulesData"
+          },
+          "entitySource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entitysource"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceSettingData"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preview": {
+            "enum": [
+              "span_tagging",
+              "entity_spans",
+              "relation_triples",
+              "single_choice",
+              "tree_choice",
+              "slider",
+              "slider_list",
+              "free_text"
+            ],
+            "title": "Preview",
+            "type": "string"
+          },
+          "rendersEvidence": {
+            "title": "Rendersevidence",
+            "type": "boolean"
+          },
+          "rendersInput": {
+            "title": "Rendersinput",
+            "type": "boolean"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          },
+          "showsPreviewTitle": {
+            "title": "Showspreviewtitle",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "group",
+          "preview",
+          "showsPreviewTitle",
+          "rendersInput",
+          "rendersEvidence",
+          "entitySource",
+          "allowsBypass",
+          "fields",
+          "settings",
+          "answerRules"
+        ],
+        "title": "AnnotationWorkspaceOutputTypeData",
+        "type": "object"
+      },
+      "AnnotationWorkspacePrefillData": {
+        "additionalProperties": false,
+        "description": "What one output type's answer starts with.\n\nAttributes:\n    output_type: The ``key`` of an output type of the frame.\n    value: The content.",
+        "properties": {
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "value": {
+            "discriminator": {
+              "mapping": {
+                "empty": "#/components/schemas/EmptyPrefill",
+                "label": "#/components/schemas/LabelPrefill",
+                "label_list": "#/components/schemas/LabelListPrefill",
+                "label_paths": "#/components/schemas/LabelPathsPrefill",
+                "number": "#/components/schemas/NumberPrefill",
+                "number_map": "#/components/schemas/NumberMapPrefill",
+                "spans": "#/components/schemas/SpansPrefill",
+                "triples": "#/components/schemas/TriplesPrefill"
+              },
+              "propertyName": "shape"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LabelPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/NumberPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/LabelListPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/LabelPathsPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/NumberMapPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/SpansPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/TriplesPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/EmptyPrefill"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "value"
+        ],
+        "title": "AnnotationWorkspacePrefillData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceSettingData": {
+        "additionalProperties": false,
+        "description": "One settings field an output type declares.\n\nAttributes:\n    key: The key of its value in ``settings``.\n    kind: What the value is; the page reads it by this.\n    dimension_keys: For one ``dimension``, the four keys its parts have in ``settings``.",
+        "properties": {
+          "dimensionKeys": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskDimensionKeys"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "label_list",
+              "label_tree",
+              "tag_list",
+              "choice",
+              "boolean",
+              "number",
+              "text",
+              "dimension",
+              "dimension_list"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "dimensionKeys"
+        ],
+        "title": "AnnotationWorkspaceSettingData",
+        "type": "object"
+      },
+      "AnnotationWriteData": {
+        "additionalProperties": false,
+        "description": "What is stored after a write; the same when the content was stored already.\n\nAttributes:\n    status: Whether it is a draft or submitted.\n    saved_at: When it was last written.\n    revision: What to send with the next write.",
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "title": "Savedat",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "saved",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "savedAt",
+          "revision"
+        ],
+        "title": "AnnotationWriteData",
+        "type": "object"
+      },
+      "AnnotationWriteDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationWriteData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationWriteDataResponse",
+        "type": "object"
+      },
+      "AnnotationWriteRequest": {
+        "additionalProperties": false,
+        "description": "An annotator's whole answer to one item, to be saved or submitted.\n\nAttributes:\n    revision: The ``revision`` the item was read with, or the last write gave.\n    started_at: When the item was opened, by the platform's clock; the same for every write\n        until it is opened again.\n    lead_time_ms: How long the page was visible since then; ``null`` when it was not\n        measured. A number that cannot be right counts as not measured.\n    outputs: One entry per output type of the frame, in its order.",
+        "properties": {
+          "leadTimeMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leadtimems"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationOutputData"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 128,
+            "title": "Revision",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "startedAt",
+          "leadTimeMs",
+          "outputs"
+        ],
+        "title": "AnnotationWriteRequest",
+        "type": "object"
+      },
+      "AnswerLabelsData": {
+        "additionalProperties": false,
+        "description": "The chosen labels, each as its path from the root.",
+        "properties": {
+          "paths": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "title": "AnswerLabelsData",
+        "type": "object"
+      },
+      "AnswerMarkData": {
+        "additionalProperties": false,
+        "description": "A piece of the text, as a part of a relation.\n\nAttributes:\n    text: Its words.\n    label: Its entity type; absent when it is not known.\n    start: Its first character, counted in Unicode code points; absent without a place.\n    end: One past its last character; there exactly when ``start`` is.\n    segment: Which text of a pair it is in, from 0; only for a pair and with a place.\n    utterance: Which turn of a conversation it is in, from 1; only for a conversation, in\n        which nothing can be marked yet.",
+        "properties": {
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "segment": {
+            "minimum": 0.0,
+            "title": "Segment",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "utterance": {
+            "minimum": 1.0,
+            "title": "Utterance",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnswerMarkData",
+        "type": "object"
+      },
+      "AnswerRelationData": {
+        "additionalProperties": false,
+        "description": "One relation; ``type`` is absent when none was chosen.",
+        "properties": {
+          "object": {
+            "$ref": "#/components/schemas/AnswerMarkData"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/AnswerMarkData"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AnswerMarkData"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "relation",
+          "object"
+        ],
+        "title": "AnswerRelationData",
+        "type": "object"
+      },
+      "AnswerRelationsData": {
+        "additionalProperties": false,
+        "description": "The relations.",
+        "properties": {
+          "triples": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerRelationData"
+            },
+            "title": "Triples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "triples"
+        ],
+        "title": "AnswerRelationsData",
+        "type": "object"
+      },
+      "AnswerScoreData": {
+        "additionalProperties": false,
+        "description": "The score of one dimension.",
+        "properties": {
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dimension",
+          "value"
+        ],
+        "title": "AnswerScoreData",
+        "type": "object"
+      },
+      "AnswerScoresData": {
+        "additionalProperties": false,
+        "description": "The scores that were given, at least one.",
+        "properties": {
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerScoreData"
+            },
+            "minItems": 1,
+            "title": "Scores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scores"
+        ],
+        "title": "AnswerScoresData",
+        "type": "object"
+      },
+      "AnswerSpanData": {
+        "additionalProperties": false,
+        "description": "A marked piece of the text that is an answer of its own.\n\nAttributes:\n    label: Its label or entity type.",
+        "properties": {
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "segment": {
+            "minimum": 0.0,
+            "title": "Segment",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "utterance": {
+            "minimum": 1.0,
+            "title": "Utterance",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "label"
+        ],
+        "title": "AnswerSpanData",
+        "type": "object"
+      },
+      "AnswerSpansData": {
+        "additionalProperties": false,
+        "description": "The marked pieces of the text.",
+        "properties": {
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSpanData"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "spans"
+        ],
+        "title": "AnswerSpansData",
+        "type": "object"
+      },
+      "AnswerTextData": {
+        "additionalProperties": false,
+        "description": "A free text.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnswerTextData",
+        "type": "object"
+      },
       "BooleanField": {
         "additionalProperties": false,
         "description": "A switch.",
         "properties": {
+          "alwaysOn": {
+            "title": "Alwayson",
+            "type": "boolean"
+          },
           "default": {
             "title": "Default",
             "type": "boolean"
@@ -806,7 +2015,8 @@
           "label",
           "required",
           "hint",
-          "default"
+          "default",
+          "alwaysOn"
         ],
         "title": "BooleanField",
         "type": "object"
@@ -1149,6 +2359,29 @@
         "title": "EmailChangeVerificationRequest",
         "type": "object"
       },
+      "EmptyPrefill": {
+        "additionalProperties": false,
+        "description": "The item was looked at and there is nothing; the same whatever the output type takes.",
+        "properties": {
+          "shape": {
+            "const": "empty",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {},
+            "maxItems": 0,
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "EmptyPrefill",
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "description": "One item-level error of a ``422`` response or a ``400`` application-rule error.\n\nAttributes:\n    location: ``body``, ``query``, ``path``, ``header`` or ``cookie``.\n    field: Dot-joined camelCase field path; ``\"\"`` for the whole location.\n    code: The Pydantic error type, e.g. ``missing``, or the endpoint's rule code.\n    message: The Pydantic or rule message (English, not localised).",
@@ -1399,6 +2632,120 @@
         "title": "GoogleSessionRequest",
         "type": "object"
       },
+      "GuidelineConfirmationData": {
+        "additionalProperties": false,
+        "description": "What holds after a confirmation.\n\nAttributes:\n    guideline_confirmation_required: Always false; the same field as in the workspace.",
+        "properties": {
+          "guidelineConfirmationRequired": {
+            "const": false,
+            "title": "Guidelineconfirmationrequired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "guidelineConfirmationRequired"
+        ],
+        "title": "GuidelineConfirmationData",
+        "type": "object"
+      },
+      "GuidelineConfirmationDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/GuidelineConfirmationData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "GuidelineConfirmationDataResponse",
+        "type": "object"
+      },
+      "GuidelineConfirmationUpdate": {
+        "additionalProperties": false,
+        "description": "What an annotator has read.\n\nAttributes:\n    run_type: The annotation stage.\n    guideline_id: The version the page showed; it must still be the one of the stage.",
+        "properties": {
+          "guidelineId": {
+            "format": "uuid",
+            "title": "Guidelineid",
+            "type": "string"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runType",
+          "guidelineId"
+        ],
+        "title": "GuidelineConfirmationUpdate",
+        "type": "object"
+      },
+      "GuidelineFileData": {
+        "additionalProperties": false,
+        "description": "One file of the instructions for annotators.\n\nAttributes:\n    index: Its place in the group, from 0; it is opened by that.\n    file_name: The original file name, only to be shown.\n    media_type: What it is served as; decides how it is shown. The last one stands for a\n        type that cannot be shown.",
+        "properties": {
+          "fileName": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "mediaType": {
+            "enum": [
+              "application/pdf",
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "text/markdown",
+              "application/octet-stream"
+            ],
+            "title": "Mediatype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "fileName",
+          "mediaType"
+        ],
+        "title": "GuidelineFileData",
+        "type": "object"
+      },
       "HealthData": {
         "additionalProperties": false,
         "description": "The health payload: exactly ``status`` and ``database``, no deployment details.\n\nAttributes:\n    status: The service can handle requests.\n    database: One query against the database succeeded.",
@@ -1464,6 +2811,44 @@
         "title": "HealthStatus",
         "type": "string"
       },
+      "ItemFieldData": {
+        "additionalProperties": false,
+        "description": "One field of a question.\n\nAttributes:\n    name: The column of the dataset.\n    role: Whether it is the input or a reference.\n    format: ``json`` for a list or an object, else ``text``.\n    text: The whole value to show as plain text; empty without a value.",
+        "properties": {
+          "format": {
+            "enum": [
+              "text",
+              "json"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "input",
+              "evidence"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "format",
+          "text"
+        ],
+        "title": "ItemFieldData",
+        "type": "object"
+      },
       "LabelListField": {
         "additionalProperties": false,
         "description": "A list of named, coloured labels; ``add_label`` names its add button.",
@@ -1518,6 +2903,78 @@
           "default"
         ],
         "title": "LabelListField",
+        "type": "object"
+      },
+      "LabelListPrefill": {
+        "additionalProperties": false,
+        "description": "Labels of one level.",
+        "properties": {
+          "shape": {
+            "const": "label_list",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "LabelListPrefill",
+        "type": "object"
+      },
+      "LabelPathsPrefill": {
+        "additionalProperties": false,
+        "description": "Labels as whole paths from the root.",
+        "properties": {
+          "shape": {
+            "const": "label_paths",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "LabelPathsPrefill",
+        "type": "object"
+      },
+      "LabelPrefill": {
+        "additionalProperties": false,
+        "description": "One label, or a free text.",
+        "properties": {
+          "shape": {
+            "const": "label",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "LabelPrefill",
         "type": "object"
       },
       "LabelTreeField": {
@@ -2091,6 +3548,51 @@
         "title": "NumberField",
         "type": "object"
       },
+      "NumberMapPrefill": {
+        "additionalProperties": false,
+        "description": "One score per dimension.",
+        "properties": {
+          "shape": {
+            "const": "number_map",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillScoreData"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "NumberMapPrefill",
+        "type": "object"
+      },
+      "NumberPrefill": {
+        "additionalProperties": false,
+        "description": "One score, neither rounded nor moved into the range.",
+        "properties": {
+          "shape": {
+            "const": "number",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "NumberPrefill",
+        "type": "object"
+      },
       "OutputTypeOption": {
         "additionalProperties": false,
         "description": "One output type of the platform's output-type catalog, named in one language.\n\nAttributes:\n    key: The stable key, lower-case letters and underscores only.\n    name: The display name in the request's language.\n    group: The tag colour group; colour is only a hint, the tag also has text.",
@@ -2534,6 +4036,84 @@
         "title": "PermissionKeyData",
         "type": "object"
       },
+      "PrefillPartData": {
+        "additionalProperties": false,
+        "description": "One part of a relation; never searched for in the text when it has no position.",
+        "properties": {
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrefillPositionData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "position"
+        ],
+        "title": "PrefillPartData",
+        "type": "object"
+      },
+      "PrefillPositionData": {
+        "additionalProperties": false,
+        "description": "Where a piece of text is, as the dataset wrote it; it may be anywhere, also reversed.\n\nAttributes:\n    segment: Which input it is in, from 0; ``None`` when the dataset does not say, and -1\n        for something that is no index and so cannot exist.\n    start: The character it starts at, in Unicode code points.\n    end: The character after the last one.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "segment",
+          "start",
+          "end"
+        ],
+        "title": "PrefillPositionData",
+        "type": "object"
+      },
+      "PrefillScoreData": {
+        "additionalProperties": false,
+        "description": "The number of one dimension.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "PrefillScoreData",
+        "type": "object"
+      },
       "PrefillShape": {
         "enum": [
           "label",
@@ -2546,6 +4126,77 @@
           "text"
         ],
         "type": "string"
+      },
+      "PrefillSpanData": {
+        "additionalProperties": false,
+        "description": "A marked piece of text with its label.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "segment",
+          "start",
+          "end",
+          "label"
+        ],
+        "title": "PrefillSpanData",
+        "type": "object"
+      },
+      "PrefillTripleData": {
+        "additionalProperties": false,
+        "description": "Two pieces of text, the words between them and, when given, the kind of relation.",
+        "properties": {
+          "first": {
+            "$ref": "#/components/schemas/PrefillPartData"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/PrefillPartData"
+          },
+          "relationType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationtype"
+          },
+          "second": {
+            "$ref": "#/components/schemas/PrefillPartData"
+          }
+        },
+        "required": [
+          "first",
+          "relation",
+          "second",
+          "relationType"
+        ],
+        "title": "PrefillTripleData",
+        "type": "object"
       },
       "ProfileData": {
         "additionalProperties": false,
@@ -3383,6 +5034,30 @@
           "avatarUrl"
         ],
         "title": "SessionUserData",
+        "type": "object"
+      },
+      "SpansPrefill": {
+        "additionalProperties": false,
+        "description": "Marked pieces of the text.",
+        "properties": {
+          "shape": {
+            "const": "spans",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillSpanData"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "SpansPrefill",
         "type": "object"
       },
       "TagListField": {
@@ -4528,8 +6203,12 @@
       },
       "TaskDatasetColumnData": {
         "additionalProperties": false,
-        "description": "One column that every source file with records has as a public one.\n\nAttributes:\n    name: Its name.\n    types: The kinds of value found in all records; several mean mixed, none means that\n        every value is missing.\n    present_count: How many records have a value in it.\n    missing_count: How many do not.\n    missing_records: The first of those, at most 3.",
+        "description": "One column that every source file with records has as a public one.\n\nAttributes:\n    name: Its name.\n    types: The kinds of value found in all records; several mean mixed, none means that\n        every value is missing.\n    present_count: How many records have a value in it.\n    missing_count: How many do not.\n    empty_list_count: How many of those have an empty list, which counts as a value when\n        the column is used as output.\n    missing_records: The first of those, at most 3.",
         "properties": {
+          "emptyListCount": {
+            "title": "Emptylistcount",
+            "type": "integer"
+          },
           "missingCount": {
             "title": "Missingcount",
             "type": "integer"
@@ -4569,6 +6248,7 @@
           "types",
           "presentCount",
           "missingCount",
+          "emptyListCount",
           "missingRecords"
         ],
         "title": "TaskDatasetColumnData",
@@ -4932,8 +6612,12 @@
       },
       "TaskDatasetMissingRecordData": {
         "additionalProperties": false,
-        "description": "One record without a value in a column.\n\nAttributes:\n    source_ordinal: The source order of its file, from 1.\n    row_no: Its position in that file, from 1.\n    record_id: Its ``id``, when that column is public and holds a text or a number; at\n        most 200 characters.",
+        "description": "One record without a value in a column.\n\nAttributes:\n    source_ordinal: The source order of its file, from 1.\n    row_no: Its position in that file, from 1.\n    record_id: Its ``id``, when that column is public and holds a text or a number; at\n        most 200 characters.\n    is_empty_list: Whether its value is an empty list.",
         "properties": {
+          "isEmptyList": {
+            "title": "Isemptylist",
+            "type": "boolean"
+          },
           "recordId": {
             "anyOf": [
               {
@@ -4957,7 +6641,8 @@
         "required": [
           "sourceOrdinal",
           "rowNo",
-          "recordId"
+          "recordId",
+          "isEmptyList"
         ],
         "title": "TaskDatasetMissingRecordData",
         "type": "object"
@@ -5785,15 +7470,20 @@
       },
       "TaskInvitationAcceptanceData": {
         "additionalProperties": false,
-        "description": "Whether the invitation was accepted; never which task.\n\nAttributes:\n    accepted: The caller's current Email was invited and the task is open.",
+        "description": "What came of an invitation's link; never which task, or why it no longer works.\n\nAttributes:\n    accepted: The link works and the caller's current Email was invited.\n    link_invalid: The link no longer works and the caller does not hold its role in its\n        task. Never true together with ``accepted``; when both are false there is nothing to\n        say, which does not tell \"already in the task\" from \"someone else's link\".",
         "properties": {
           "accepted": {
             "title": "Accepted",
             "type": "boolean"
+          },
+          "linkInvalid": {
+            "title": "Linkinvalid",
+            "type": "boolean"
           }
         },
         "required": [
-          "accepted"
+          "accepted",
+          "linkInvalid"
         ],
         "title": "TaskInvitationAcceptanceData",
         "type": "object"
@@ -6284,7 +7974,7 @@
       },
       "TaskMemberData": {
         "additionalProperties": false,
-        "description": "One row of the member list: a membership or a pending invitation.\n\nAttributes:\n    kind: ``membership`` or ``invitation``.\n    id: The membership's or the invitation's ID.\n    name: The account's name now; ``None`` for an invitation or a deleted account.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    email: The account's or the invited Email; ``None`` for a deleted account.\n    task_role: The task role.\n    status: ``active``, ``disabled`` or ``invited``.\n    review_load: A reviewer's load; ``None`` for every other row.\n    joined_at: When the membership began, or when the invitation was sent (UTC).\n    last_activity_at: When the member last worked in the task; ``None`` before.\n    last_active_leader: Whether this is the task's last active project leader.",
+        "description": "One row of the member list: a membership or a pending invitation.\n\nAttributes:\n    kind: ``membership`` or ``invitation``.\n    id: The membership's or the invitation's ID.\n    name: The account's name now; ``None`` for an invitation or a deleted account.\n    deleted_code: The deleted account's code; ``None`` otherwise.\n    email: The account's or the invited Email; ``None`` for a deleted account.\n    task_role: The task role.\n    status: ``active`` or ``disabled``; ``invited`` or ``invitation_expired`` for an\n        invitation, judged when the platform reads it.\n    review_load: A reviewer's load; ``None`` for every other row.\n    joined_at: When the membership began, or when the invitation was first sent (UTC).\n    last_activity_at: When the member last worked in the task; ``None`` before.\n    last_active_leader: Whether this is the task's last active project leader.",
         "properties": {
           "deletedCode": {
             "anyOf": [
@@ -6367,7 +8057,8 @@
             "enum": [
               "active",
               "disabled",
-              "invited"
+              "invited",
+              "invitation_expired"
             ],
             "title": "Status",
             "type": "string"
@@ -7512,7 +9203,7 @@
       },
       "TaskPublicationOptionData": {
         "additionalProperties": false,
-        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
         "properties": {
           "arbiterMissing": {
             "title": "Arbitermissing",
@@ -7551,6 +9242,10 @@
           "revisionNotesRequired": {
             "title": "Revisionnotesrequired",
             "type": "boolean"
+          },
+          "unselectedReviewerCount": {
+            "title": "Unselectedreviewercount",
+            "type": "integer"
           }
         },
         "required": [
@@ -7558,6 +9253,7 @@
           "itemCount",
           "revisionNotesRequired",
           "arbiterMissing",
+          "unselectedReviewerCount",
           "canPublish",
           "conditions"
         ],
@@ -8676,6 +10372,30 @@
           "default"
         ],
         "title": "TextField",
+        "type": "object"
+      },
+      "TriplesPrefill": {
+        "additionalProperties": false,
+        "description": "Relations between pieces of the text.",
+        "properties": {
+          "shape": {
+            "const": "triples",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillTripleData"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "TriplesPrefill",
         "type": "object"
       },
       "UpdatedUserData": {
@@ -12292,7 +14012,7 @@
     },
     "/api/v1/task-invitation-acceptances": {
       "post": {
-        "description": "Accept a task invitation with the code from the mail's link.\n\nIt is accepted only when the signed-in account's current Email is the invited one and\nthe task is still open; the account then joins the task with the invited role. Either\nway the answer is only whether it was accepted, never which task.",
+        "description": "Accept a task invitation with the code from the mail's link.\n\nIt is accepted only when the signed-in account's current Email is the invited one and\nthe link still works: last sent less than 7 days ago, not replaced by a newer one, not\ntaken back, and the task still open. The account then joins the task with the invited role.\n`linkInvalid` is true when the link no longer works and the account does not hold that role\nin the task. When both are false there is nothing to say. The answer never names the task or\nthe reason.",
         "operationId": "createTaskInvitationAcceptance",
         "requestBody": {
           "content": {
@@ -13341,9 +15061,331 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation": {
+      "put": {
+        "description": "Record that the caller has read the instructions of the round they work in.\n\nIt counts for the account and this version, so it is not asked again on another device or in\nanother round with the same version. Sending it again changes nothing, and when no\nconfirmation is asked for nothing is recorded. A version that is not the current one of the\nstage, and a task that cannot be seen, are reported as not found. Whether somebody has\nconfirmed never keeps them from reading or answering an item.",
+        "operationId": "updateAnnotationGuidelineConfirmation",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidelineConfirmationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidelineConfirmationDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Annotation Guideline Confirmation",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}": {
+      "get": {
+        "description": "Return one file of the instructions for annotators, as it was uploaded.\n\nThe files are those of the version the caller's round or official run was published with. The\nversion sent has to be that one: after a change of the round nothing of another version is\nreturned in its place. A PDF may be shown inside a page; every other type is a download, and\na type that is not supported is sent as plain bytes. A file that does not exist, one the\ncaller may not read and a task that cannot be seen are all reported as not found.",
+        "operationId": "getAnnotationGuidelineFile",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file's place in the list, from 0.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "description": "The file's place in the list, from 0.",
+              "title": "Index",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version the workspace was opened with.",
+            "in": "query",
+            "name": "guidelineId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Annotation Guideline File",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items": {
       "get": {
-        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found.",
+        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found. A search looks at all of the caller's items: at\nthe ID or the position, the status in the request's language, the time of completion on the\ndevice's clock, the summary and every input column. It must hold together with the status and\nchanges nothing of the order.",
         "operationId": "listAnnotationItems",
         "parameters": [
           {
@@ -13412,6 +15454,44 @@
             }
           },
           {
+            "description": "Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search.",
+              "title": "Search"
+            }
+          },
+          {
+            "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+            "in": "query",
+            "name": "timeZone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+              "maxLength": 64,
+              "title": "Timezone"
+            }
+          },
+          {
             "description": "Page size.",
             "in": "query",
             "name": "limit",
@@ -13452,6 +15532,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
                 "schema": {
                   "type": "string"
                 }
@@ -13680,6 +15766,881 @@
           }
         },
         "summary": "Get Annotation Task",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace": {
+      "get": {
+        "description": "Return the frame of the workspace: the caller's own progress, instructions and item.\n\nThe item to open is the one asked for when it is the caller's own, otherwise the first of\nthe caller's items; nothing says that it was replaced. Without any item the counts are 0,\nthe instructions are empty and there is no item to open. Each output type comes with the\nsettings needed to answer it; when any of them is incomplete there is no output type at all,\nand nothing says what is missing. The names of the output types follow the request's\nlanguage. A task that cannot be seen is reported as not found.",
+        "operationId": "getAnnotationWorkspace",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item to open; any value is accepted.",
+            "in": "query",
+            "name": "datasetItemId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The item to open; any value is accepted.",
+              "title": "Datasetitemid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationWorkspaceDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Annotation Workspace",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items": {
+      "get": {
+        "description": "List the caller's own items with a summary, in the stage's list order.\n\nThe position counts the caller's own items from 1. There is no filter and no other order.\nCounts in a summary follow the request's language. A task that cannot be seen is reported as\nnot found.",
+        "operationId": "listAnnotationWorkspaceItems",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Page size.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Page size.",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Rows to skip.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationWorkspaceItemDataPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Annotation Workspace Items",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}": {
+      "get": {
+        "description": "Return one of the caller's own items in full, with the caller's own answer to it.\n\nEvery item of a run has the same inputs and references in the same order, as text; one\nwithout a value is empty. The prefills are the dataset's own values and are for the same\noutput types in every item of a run; nothing says why an output type has none. The answer is\nwhat the caller wrote last, as it is stored, with the revision the next write has to send;\nbefore the first one it has no content but a revision. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
+        "operationId": "getAnnotationWorkspaceItem",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item's ID.",
+            "in": "path",
+            "name": "datasetItemId",
+            "required": true,
+            "schema": {
+              "description": "The item's ID.",
+              "title": "Datasetitemid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationWorkspaceItemContentDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Annotation Workspace Item",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-draft": {
+      "put": {
+        "description": "Save the caller's whole answer to one of their own items as a draft.\n\nIt takes the place of what was saved before and need not be complete, but everything in it\nhas to fit the task's settings and the item. The same content again changes nothing and\nreturns what is stored. An answer that was submitted cannot be saved as a draft any more. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
+        "operationId": "updateAnnotationDraft",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item's ID.",
+            "in": "path",
+            "name": "datasetItemId",
+            "required": true,
+            "schema": {
+              "description": "The item's ID.",
+              "title": "Datasetitemid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationWriteDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Annotation Draft",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-submission": {
+      "put": {
+        "description": "Submit the caller's whole answer to one of their own items.\n\nEvery output type needs an answer, or \"unable to determine\" with a reason; everything that\nis missing or does not fit is reported at once. The same content again changes nothing. A\nsubmitted answer can be changed and submitted again, except by somebody who also reviews or\nleads the task. The result names the caller's next item that is not submitted yet. An item\nthat is not the caller's own in this stage and a task that cannot be seen are both reported\nas not found.",
+        "operationId": "updateAnnotationSubmission",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item's ID.",
+            "in": "path",
+            "name": "datasetItemId",
+            "required": true,
+            "schema": {
+              "description": "The item's ID.",
+              "title": "Datasetitemid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationSubmissionDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Annotation Submission",
         "tags": [
           "task"
         ]
@@ -15822,6 +18783,151 @@
           }
         },
         "summary": "Delete Task Member Invitation",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails": {
+      "post": {
+        "description": "Send an invitation of a task again, to the same Email with a new link.\n\nOnly callers who may manage the task's members may send it, and only where the platform can\nsend mail. It takes no body. The new link is valid for 7 days and every earlier one stops\nworking at once; when the mail does not go out, nothing changes. An invitation already\naccepted or removed is reported as not found. The link is never in the response. May take\nup to about 10 seconds.",
+        "operationId": "createTaskMemberInvitationMail",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The invitation ID.",
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "description": "The invitation ID.",
+              "title": "Invitationid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMemberDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Task Member Invitation Mail",
         "tags": [
           "task"
         ]

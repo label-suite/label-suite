@@ -9,15 +9,22 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { releaseAnnotationListCaches } from "@/features/annotation";
+import {
+  releaseAnnotationListCaches,
+  releaseAnnotationWorkspaceCaches,
+} from "@/features/annotation";
 import { getWorkspaceTabsSnapshot, subscribeWorkspaceTabs } from "@/features/app-shell";
 import { releaseTaskListCaches } from "@/features/task-management";
 
 /** Drops the reads of one page kind that no open tab, given by URL, still holds. */
 type CacheRelease = (client: QueryClient, openUrls: readonly string[]) => void;
 
-/** The pages whose reads live until their tab closes (task-list ui-design §讀取設定與快取; annotation-list-shell ui-design §資料來源). */
-const RELEASES: readonly CacheRelease[] = [releaseTaskListCaches, releaseAnnotationListCaches];
+/** The pages whose reads live until their tab closes (task-list ui-design §讀取設定與快取; annotation-list-shell and annotation-workspace-open ui-design §資料來源). */
+const RELEASES: readonly CacheRelease[] = [
+  releaseTaskListCaches,
+  releaseAnnotationListCaches,
+  releaseAnnotationWorkspaceCaches,
+];
 
 /** Runs every release whenever the set of open tab URLs changes. */
 export function useTabCacheRelease(): void {

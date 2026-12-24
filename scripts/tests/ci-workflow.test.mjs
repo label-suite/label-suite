@@ -983,14 +983,16 @@ describe("C8: the e2e checks that run once", () => {
 describe("C8: the e2e parts (issue #1165)", () => {
   const JOURNEYS = /\bpnpm --filter e2e test \$\{\{ matrix\.select \}\}/;
 
-  test("are four shards of the chromium project and one part with the matrix projects", () => {
+  test("are six shards of the chromium project and one part with the matrix projects", () => {
     // --shard splits only the projects named on the command line, so each shard names chromium
     // alone. matrix-corrupt is the last of the chained matrix projects and pulls in the others.
     assert.deepEqual(job("e2e-parts").strategy.matrix.include, [
-      { part: 1, select: "--project=chromium --shard=1/4" },
-      { part: 2, select: "--project=chromium --shard=2/4" },
-      { part: 3, select: "--project=chromium --shard=3/4" },
-      { part: 4, select: "--project=chromium --shard=4/4" },
+      { part: 1, select: "--project=chromium --shard=1/6" },
+      { part: 2, select: "--project=chromium --shard=2/6" },
+      { part: 3, select: "--project=chromium --shard=3/6" },
+      { part: 4, select: "--project=chromium --shard=4/6" },
+      { part: 5, select: "--project=chromium --shard=5/6" },
+      { part: 6, select: "--project=chromium --shard=6/6" },
       { part: "matrix", select: "--project=matrix-corrupt", without_chromium: "true" },
     ]);
   });
@@ -1288,6 +1290,15 @@ describe("C7: changes and compose", () => {
     assert.equal(restart.length, 1, "exactly one restart check");
     assert.ok(indexes(HEADERS)[0] < restart[0] && restart[0] < indexes(LITE_STOP)[0]);
     assert.equal("env" in stepsOf()[restart[0]], false, "Lite runs with .env only");
+  });
+
+  test("the real image is asked for the old time zone names while Lite is up", () => {
+    const zones = indexes(/search_rules import known_zone/);
+    assert.equal(zones.length, 1);
+    assert.ok(indexes(LITE_UP)[0] < zones[0] && zones[0] < indexes(LITE_STOP)[0]);
+    assert.match(stepsOf()[zones[0]].run, /^docker compose exec -T backend python - <</);
+    const names = stepsOf()[zones[0]].run.match(/"[A-Z]\w+\/\w+"/g);
+    assert.equal(names.length, 6);
   });
 
   test("the browser check runs once, on the production tier between its up and its backend stop", () => {
@@ -1669,6 +1680,8 @@ describe("the deployment settings of datasets", () => {
       "~ ^/api/v1/tasks/[^/]+/task-dataset$": "610m",
       "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-dataset-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
         "3m",
+      "~ ^/api/v1/tasks/[^/]+/acting-roles/[^/]+/annotation-workspace-items/[^/]+/annotation-(draft|submission)$":
+        "6m",
       "= /api/v1/task-invitation-acceptances": "3m",
     });
   });

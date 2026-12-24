@@ -5,7 +5,6 @@
  * reading. The area is given; folding the reads into it is 8.4's business.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect, useState } from "react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router";
@@ -79,7 +78,7 @@ function rows(
 }
 
 describe("標記員的清單", () => {
-  it("清單沒有排序控制項、沒有標記者欄: four columns in a fixed order", () => {
+  it("清單沒有排序控制項: six columns in a fixed order", () => {
     renderCard(rows([itemData()]));
 
     const table = screen.getByRole("table", { name: "標記清單" });
@@ -87,7 +86,7 @@ describe("標記員的清單", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((head) => head.textContent),
-    ).toEqual(["ID", "完成狀態", "完成時間", "操作"]);
+    ).toEqual(["ID", "完成狀態", "完成時間", "文本摘要", "處理狀況", "操作"]);
     expect(within(table).queryByRole("button", { name: /排序|sort/i })).toBeNull();
   });
 
@@ -188,7 +187,7 @@ describe("三種狀態", () => {
     renderCard({ kind: "skeleton" });
 
     expect(screen.getByText("載入中")).toHaveAttribute("role", "status");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
     expect(screen.queryByText("目前尚無資料。")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "分頁" })).toBeNull();
     expect(document.querySelectorAll("tbody tr")).toHaveLength(5);
@@ -200,7 +199,7 @@ describe("三種狀態", () => {
     expect(screen.getByText("目前尚無資料。")).toBeVisible();
     expect(screen.queryByText("找不到符合條件的資料。")).toBeNull();
     expect(screen.queryByRole("button", { name: "清除篩選" })).toBeNull();
-    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
     expect(screen.queryByRole("navigation", { name: "分頁" })).toBeNull();
   });
 
@@ -235,7 +234,7 @@ describe("三種狀態", () => {
 
     expect(screen.getByText("標記清單載入失敗")).toBeVisible();
     expect(screen.queryByText("目前尚無資料。")).toBeNull();
-    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
     await user.click(screen.getByRole("button", { name: "重試" }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -285,7 +284,7 @@ describe("審核員的清單", () => {
   });
 });
 
-describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () => {
+describe("換頁後的焦點，頁面在網址變動時留著", () => {
   /** The card with its page in the address, as the page has it. */
   function PagedCard() {
     const [search] = useSearchParams();
@@ -307,25 +306,10 @@ describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () =
     );
   }
 
-  /** Takes the page down for a moment and puts it up again whenever the address changes, as the tabs do. */
-  function Tabs() {
-    const { search } = useLocation();
-    return <Remounted key={search} />;
-  }
-  function Remounted() {
-    const [up, setUp] = useState(false);
-    useEffect(() => {
-      queueMicrotask(() => {
-        setUp(true);
-      });
-    }, []);
-    return up ? <PagedCard /> : null;
-  }
-
-  it("keeps focus on the current page's button up to the disabled edge, and back again, through each unmount", async () => {
+  it("keeps focus on the current page's button up to the disabled edge, and back again", async () => {
     render(
       <MemoryRouter>
-        <Tabs />
+        <PagedCard />
       </MemoryRouter>,
     );
     const user = userEvent.setup();
@@ -354,7 +338,7 @@ describe("換頁後的焦點，頁面在網址變動時被拿下再放上", () =
 });
 
 describe("欄寬與骨架", () => {
-  it("lays the columns out by fixed widths, the same for the skeleton and the rows, with the ID at most 15rem", () => {
+  it("lays the columns out by fixed widths, the same for the skeleton and the rows, with the ID at 10rem", () => {
     const widths = (area: ListArea) => {
       const { container, unmount } = renderCard(area);
       const found = Array.from(container.querySelectorAll("th"), (head) =>
@@ -370,7 +354,9 @@ describe("欄寬與骨架", () => {
 
     expect(skeleton.fixed).toBe(true);
     expect(skeleton).toEqual(filled);
-    // 15rem is `w-60`: no share of a wide table widens the ID column.
-    expect(skeleton.found[0]).toEqual(["w-60"]);
+    // 10rem: the ID column leaves the room to the summary, however wide the table is.
+    expect(skeleton.found[0]).toEqual(["w-40"]);
+    // The summary has no width of its own: it takes what the others leave.
+    expect(skeleton.found[3]).toEqual([]);
   });
 });

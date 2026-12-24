@@ -59,12 +59,15 @@ services:
     # No ports: the database is reachable only inside the Compose network
     # (ADR-008 D1; system-design D6).
 
-  # One-off: brings the database to the latest revision before the API starts.
+  # One-off: brings the database to the latest revision before the API starts, then
+  # prepares the search texts of what was published before the platform made them
+  # (container-runtime spec). With nothing to prepare that is a few queries. A failed
+  # migration skips it and fails this container.
   # It reads database settings only - a migration never needs
   # CORS_ALLOWED_ORIGINS (system-design D1).
   migrate:
     <<: *backend-image
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && exec python -m app.scripts.fill_search_texts"]
     depends_on:
       db:
         condition: service_healthy

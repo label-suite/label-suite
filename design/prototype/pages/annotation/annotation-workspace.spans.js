@@ -521,7 +521,7 @@
         area.appendChild(parent);
       }
       parent.appendChild(block);
-      return { source: source, block: block };
+      return window.LabelSuiteWorkspaceAnswering.addKeyboard({ source: source, block: block }, parent, t('previewSourceTextTitle') + (source.name === null ? '' : ' ' + source.name), function (keyboard) { paintText(block, source, marks.filter(here), keyboard || (selection && here(selection) ? selection : null)); }, onSelect);
     });
     area.addEventListener('mouseup', function () {
       var found = selectedRange(blocks);
@@ -669,7 +669,7 @@
     });
 
     function select(found) {
-      var type = editable ? state.activeEntityType : null;
+      var type = editable && (selection.entityOnly || !window.LabelSuiteWorkspaceAnswering.isMarkedAgain(found, state.previewEntities)) ? state.activeEntityType : null;
       if (type) {
         if (addEntity(found, type)) found = null;
         else found.refused = true;
@@ -744,7 +744,7 @@
     var count = state.previewEntities.length;
     engineRenderDialogueInput(textEl, turns, allowEntityEditing, function () {
       var added = state.previewEntities[count];
-      if (added && !entitiesMayOverlap() && state.previewEntities.slice(0, count).some(function (other) { return intersects(other, added); })) {
+      if (added && window.LabelSuiteWorkspaceAnswering.isAnnotator()) state.relSel = null; if (added && window.LabelSuiteWorkspaceAnswering.isMarkedAgain(added, state.previewEntities.slice(0, count))) { state.previewEntities.pop(); state.relSel = spanSlot(added); } else if (added && !entitiesMayOverlap() && state.previewEntities.slice(0, count).some(function (other) { return intersects(other, added); })) {
         state.previewEntities.pop();
         state.relSel = Object.assign(spanSlot(added), { refused: true });
       }

@@ -101,13 +101,15 @@ export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES 
 /**
  * Global triggers the backend jobs also read. A change to one already runs the backend group, but
  * the pass record (scripts/ci-backend-inputs.mjs) must hash them too: the workflow that runs the
- * tests, the Node version the gate script runs on, the .gitignore ruff honours, and the two
- * scripts that decide the group and compute the hash.
+ * tests, the Node version the gate script runs on, the .gitignore ruff honours, the critical-path
+ * list a lint test compares with the program, and the two scripts that decide the group and
+ * compute the hash.
  */
 const BACKEND_GLOBAL_INPUTS = [
   ".github/workflows/ci.yml",
   ".nvmrc",
   ".gitignore",
+  "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
   "scripts/ci-backend-inputs.mjs",
 ];

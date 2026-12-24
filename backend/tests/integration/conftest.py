@@ -14,13 +14,12 @@ down and up again.
 """
 
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import cast
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import delete, exists, insert, inspect, select, text, update
+from sqlalchemy import delete, exists, insert, inspect, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditEvent
@@ -52,8 +51,11 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
+    TaskItemSearchText,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
@@ -64,6 +66,7 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 from tests.conftest import alembic_config, run_alembic
+from tests.support.protected_tables import delete_rows, triggers_lifted
 
 ACCOUNT_MODELS = (
     AccountAvatarOrphanScanCursor,
@@ -76,6 +79,7 @@ ACCOUNT_MODELS = (
     AccountSession,
 )
 TASK_MODELS = (
+    TaskItemSearchText,
     TaskTrialIaaResult,
     TaskAnnotationExclusion,
     AnnotationHistoryEvent,
@@ -88,10 +92,12 @@ TASK_MODELS = (
     TaskTrialRound,
     TaskRunCycle,
     TaskReviewerRosterMember,
+    TaskMemberInvitationTrace,
     TaskMemberInvitation,
     TaskMembership,
     TaskCreationRequest,
     TaskConfigVersion,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     Task,
 )
@@ -112,7 +118,7 @@ async def clear_accounts(engine: AsyncEngine) -> None:
         await _delete_audit_events(conn)
         for model in ACCOUNT_MODELS:
             await conn.execute(delete(model))
-        async with _triggers_lifted(conn, "users"):
+        async with triggers_lifted(conn, "users"):
             await conn.execute(delete(User))
 
 
@@ -121,7 +127,7 @@ async def _delete_audit_events(conn: AsyncConnection) -> None:
     table = AuditEvent.__tablename__
     present = await conn.run_sync(lambda sync: inspect(sync).has_table(table))
     if present and await conn.scalar(select(exists(AuditEvent.id))):
-        async with _triggers_lifted(conn, table):
+        async with triggers_lifted(conn, table):
             await conn.execute(delete(AuditEvent))
 
 
@@ -134,43 +140,14 @@ async def _delete_tasks_and_datasets(conn: AsyncConnection) -> None:
     A dataset version restricts deleting its parent row by row, so the lineage goes first.
     """
     present = await conn.run_sync(lambda sync: set(inspect(sync).get_table_names()))
-    for model in TASK_MODELS:
-        if model.__tablename__ in present:
-            await conn.execute(delete(model))
+    await delete_rows(conn, (model for model in TASK_MODELS if model.__tablename__ in present))
     if Dataset.__tablename__ not in present or not await conn.scalar(select(exists(Dataset.id))):
         return
-    async with _triggers_lifted(conn, *(model.__tablename__ for model in SEALED_MODELS)):
+    async with triggers_lifted(conn, *(model.__tablename__ for model in SEALED_MODELS)):
         await conn.execute(update(DatasetVersion).values(parent_version_id=None))
         for sealed_model in SEALED_MODELS:
             await conn.execute(delete(sealed_model))
     await conn.execute(delete(Dataset))
-
-
-@asynccontextmanager
-async def _triggers_lifted(conn: AsyncConnection, *tables: str) -> AsyncIterator[None]:
-    """Lift the triggers of ``tables`` for the block, inside the caller's transaction.
-
-    The Seeder triggers refuse to delete the Seeder row and the dataset triggers refuse to
-    delete a sealed version, by design, and the audit log refuses to lose a record. Test
-    cleanup is the one place that must do all of it, and
-    no application code can. The triggers are back before the transaction commits; a failure
-    rolls the whole step back, triggers included. PostgreSQL disables and re-enables them;
-    SQLite has no switch, so they are dropped and recreated from their stored DDL.
-    """
-    if conn.dialect.name == "postgresql":
-        for table in tables:
-            await conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
-        yield
-        for table in tables:
-            await conn.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))
-        return
-    stored = text("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = :t")
-    triggers = [row for table in tables for row in (await conn.execute(stored, {"t": table})).all()]
-    for name, _ in triggers:
-        await conn.execute(text(f'DROP TRIGGER "{name}"'))
-    yield
-    for _, ddl in triggers:
-        await conn.exec_driver_sql(ddl)
 
 
 CLOSED_LOCAL_PORT = 29871

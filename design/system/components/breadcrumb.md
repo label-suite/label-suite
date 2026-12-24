@@ -10,12 +10,12 @@
 
 | 部分 | 必填 | 依據 |
 | :--- | :--- | :--- |
-| `.breadcrumb` 容器 | 必填 | `components-showcase.html:640`、樣本 `:1239` |
-| `<a>` 上層連結 | 至少一個 | `components-showcase.html:648`、樣本 `:1240` |
-| `.breadcrumb-sep`（`›`，`aria-hidden="true"`） | 每兩節之間一個 | `components-showcase.html:654`、樣本 `:1241` |
-| 目前節點（`aria-current="page"`） | 必填 | 樣本 `components-showcase.html:1242` |
+| `.breadcrumb` 容器 | 必填 | `components-showcase.html:641`、樣本 `:1240` |
+| `<a>` 上層連結 | 至少一個 | `components-showcase.html:649`、樣本 `:1241` |
+| `.breadcrumb-sep`（`›`，`aria-hidden="true"`） | 每兩節之間一個 | `components-showcase.html:655`、樣本 `:1242` |
+| 目前節點（`aria-current="page"`） | 必填 | 樣本 `components-showcase.html:1243` |
 
-**最深兩層**（`components-showcase.html:1237` 的說明）。但同一份 showcase 的 Review Status Track 樣本就用了三層（`:1250`–`:1255`），而 `pages/annotation/annotation-list.html:57` 的註解稱自己用的是「compact form」→ `../design-gaps.md` G-13。
+**最深兩層**（`components-showcase.html:1238` 的說明）。但同一份 showcase 的 Review Status Track 樣本就用了三層（`:1251`–`:1256`），而 `pages/annotation/annotation-list.html:57` 的註解稱自己用的是「compact form」→ `../design-gaps.md` G-13。
 
 ## 變體
 
@@ -25,9 +25,9 @@
 
 | 狀態 | 有沒有 | 依據 |
 | :--- | :--- | :--- |
-| 預設 | 有 | `components-showcase.html:640` |
-| hover | 有，連結加底線 | `components-showcase.html:651` |
-| focus | **未觀察到** | 以 `:focus` 掃 `.breadcrumb` 的規則 `:639`–`:657`，0 命中 → `../design-gaps.md` G-05 |
+| 預設 | 有 | `components-showcase.html:641` |
+| hover | 有，連結加底線 | `components-showcase.html:652` |
+| focus | **未觀察到** | 以 `:focus` 掃 `.breadcrumb` 的規則 `:640`–`:658`，0 命中 → `../design-gaps.md` G-05 |
 | disabled／載入中／錯誤／空 | 不適用 | — |
 
 ## token
@@ -40,11 +40,11 @@
 
 ## 樣式出處
 
-`design/prototype/components-showcase.html:639`–`:657`。`pages/shared/` 沒有 breadcrumb 的 CSS 檔；使用它的四個 shipped 頁面各自在 `<style>` 裡複製一份。
+`design/prototype/components-showcase.html:640`–`:658`。`pages/shared/` 沒有 breadcrumb 的 CSS 檔；使用它的四個 shipped 頁面各自在 `<style>` 裡複製一份。
 
 ## 可重現樣本
 
-`components-showcase#state-default` → `#comp-breadcrumb`（`components-showcase.html:1235`）：兩層版。三層版在同頁的 `#comp-review-track`（`:1252`）。
+`components-showcase#state-default` → `#comp-breadcrumb`（`components-showcase.html:1236`）：兩層版。三層版在同頁的 `#comp-review-track`（`:1253`）。
 
 ## shadcn 對照
 
@@ -59,9 +59,9 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | 兩層與三層各一 |
-| `task-management/task-detail`（全部 `#tab-*`） | 本頁一行式的 `.breadcrumb`（`task-detail.html:50`–`:52`，markup `:2062`–`:2067`），兩層 |
+| `task-management/task-detail`（全部 `#tab-*`） | 本頁一行式的 `.breadcrumb`（`task-detail.html:49`–`:51`，markup `:2024`–`:2029`），兩層 |
 | `annotation/annotation-list`（`#state-default`、`#role-*`） | `#entryBreadcrumb`（`annotation-list.html:574`），最後一層 `aria-current="page"`（`:3009`） |
-| `annotation/annotation-workspace`（全部視圖） | `nav#entryBreadcrumb`（`annotation-workspace.html:1416`），第三層是樣本，`aria-current="page"`；一列放不下時只截斷第二層的任務名稱，`title` 是全文（`.breadcrumb-task`，`:78`）（`annotation-workspace.config.js:2012`） |
+| `annotation/annotation-workspace`（全部視圖） | `nav#entryBreadcrumb`（`annotation-workspace.html:1424`），第三層是樣本，`aria-current="page"`；一列放不下時只截斷第二層的任務名稱，`title` 是全文（`.breadcrumb-task`，`:78`）（`annotation-workspace.config.js:2050`） |
 | `dataset/dataset-analysis-detail`（全部視圖） | 本頁 `nav.breadcrumb`（`dataset-analysis-detail.html:286`–`:290`，樣式 `:39`–`:41`）：兩層「資料集分析 › 任務名稱」，分隔符 `aria-hidden`，目前頁是純文字 `<span>`、沒有 `aria-current` |
 
 b1 的帳號頁一個都沒用（它們是登出狀態的單層頁）。b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。

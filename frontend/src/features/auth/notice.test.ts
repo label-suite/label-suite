@@ -86,7 +86,23 @@ describe("noticeForSessionError", () => {
     [new ApiError({ kind: "invalidResponse", status: 200, message: "x" }), "unavailable"],
     [new Error("not an ApiError"), "unavailable"],
   ])("maps %s to %s", (error, notice) => {
-    expect(noticeForSessionError(error)).toBe(notice);
+    expect(noticeForSessionError(error, null)).toBe(notice);
+  });
+
+  it.each([
+    httpError(401, "AUTH_REQUIRED"),
+    httpError(409, "ACCOUNT_REFRESH_CONFLICT"),
+    httpError(503, "DATABASE_UNAVAILABLE"),
+    new ApiError({ kind: "network", message: "x" }),
+  ])("says why the sign-in ended when that is known already, whatever %s says", (error) => {
+    expect(noticeForSessionError(error, "ACCOUNT_SESSION_EXPIRED")).toBe("sessionExpired");
+    expect(noticeForSessionError(error, "ACCOUNT_SESSION_INVALID")).toBe("sessionInvalid");
+  });
+
+  it("goes by the reason the check hears itself", () => {
+    const error = httpError(401, "ACCOUNT_SESSION_EXPIRED");
+
+    expect(noticeForSessionError(error, "ACCOUNT_SESSION_INVALID")).toBe("sessionExpired");
   });
 });
 

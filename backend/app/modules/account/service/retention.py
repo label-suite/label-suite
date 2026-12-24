@@ -7,27 +7,25 @@ arithmetic in SQL. The cutoff is now minus 13 calendar months (``months_before``
 """
 
 import time
-import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Protocol
 
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, MonotonicClock, months_before, utc_now
+from app.core.cookies import ENDED_SESSION_GRACE
 from app.modules.account.repository.retention import RetentionRepository
 from app.modules.account.service.password_reset import PasswordResetPolicy
 from app.modules.account.service.registration import RegistrationPolicy
 from app.modules.account.service.session import SessionPolicy
+from app.modules.account.service.session_references import SessionReferenceChecker
 
 __all__ = [
     "AccountRetentionService",
-    "NoSessionReferences",
     "RetentionOutcome",
     "RetentionPolicy",
     "SessionCutoffs",
-    "SessionReferenceChecker",
     "TokenCutoffs",
 ]
 
@@ -65,12 +63,14 @@ class RetentionPolicy:
     """The retention rules (spec 01-05 §登入狀態紀錄的保留與到期清理, Q17, Q22).
 
     The session limits, the registration retention and the reset window come from
-    the policies that already own them, so no number is written twice.
+    the policies that already own them, and the token grace from the login cookies, so
+    no number is written twice.
 
     Attributes:
         session_retention_months: How many calendar months an ended session is kept.
         token_grace_after_natural_end: How long after a session's natural end its
-            refresh tokens are kept.
+            refresh tokens are kept; as long as the refresh cookie, or a refresh
+            would answer "invalid" instead of "expired".
         batch_size: How many rows one batch, one transaction, handles.
         time_budget: How long one run may keep starting batches.
         sessions: The session limits.
@@ -85,7 +85,7 @@ class RetentionPolicy:
     """
 
     session_retention_months: int = 13
-    token_grace_after_natural_end: timedelta = timedelta(days=1)
+    token_grace_after_natural_end: timedelta = ENDED_SESSION_GRACE
     batch_size: int = 500
     time_budget: timedelta = timedelta(seconds=240)
     sessions: SessionPolicy = field(default_factory=SessionPolicy)
@@ -150,22 +150,6 @@ class RetentionOutcome:
     complete: bool
 
 
-class SessionReferenceChecker(Protocol):
-    """Tells which login sessions annotation work still refers to (design D10)."""
-
-    def referenced(self, db: Session, session_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
-        """Return the IDs among ``session_ids`` that must keep their row."""
-        ...
-
-
-class NoSessionReferences:
-    """The default checker: no annotation work exists yet, so nothing is referenced."""
-
-    def referenced(self, db: Session, session_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
-        """Return an empty set."""
-        return set()
-
-
 class AccountRetentionService:
     """Runs the daily purges on the worker's sync session; one transaction per batch.
 
@@ -178,8 +162,6 @@ class AccountRetentionService:
     Args:
         db: The worker's sync session (``worker_session(self.app)``).
         policy: The retention rules; ``RetentionPolicy()`` when omitted.
-        references: Which sessions must keep their row; ``NoSessionReferences()`` when
-            omitted.
         clock: Where "now" comes from (B13); it sets every cutoff.
         timer: Monotonic seconds that measure the time budget, so a wall-clock jump
             neither ends a run early nor lets it run past its budget.
@@ -190,23 +172,25 @@ class AccountRetentionService:
         db: Session,
         *,
         policy: RetentionPolicy | None = None,
-        references: SessionReferenceChecker | None = None,
         clock: Clock = utc_now,
         timer: MonotonicClock = time.monotonic,
     ) -> None:
         self._db = db
         self._repository = RetentionRepository(db)
         self._policy = policy or RetentionPolicy()
-        self._references = references or NoSessionReferences()
         self._clock = clock
         self._timer = timer
 
-    def purge_login_sessions(self) -> RetentionOutcome:
+    def purge_login_sessions(self, references: SessionReferenceChecker) -> RetentionOutcome:
         """Delete ended sessions kept past the retention period, or clear their source.
 
         A due session that annotation work refers to keeps its row with ``source_info``
         cleared; every other due session is deleted with its refresh tokens. Nothing
         else on a session is ever written, so no session comes back to life.
+
+        Args:
+            references: Which sessions must keep their row. It is asked before anything of a
+                batch is deleted, so when it raises, that batch is left as it was.
 
         Side effects:
             Deletes and updates ``account_session`` and ``account_refresh_token`` rows,
@@ -225,7 +209,7 @@ class AccountRetentionService:
             )
             if not ids:
                 return 0, 0
-            kept = self._references.referenced(self._db, ids)
+            kept = references.referenced(self._db, ids)
             removed = self._repository.delete_sessions([i for i in ids if i not in kept])
             scrubbed = self._repository.scrub_source_info([i for i in ids if i in kept])
             return removed, scrubbed
@@ -235,8 +219,9 @@ class AccountRetentionService:
     def purge_refresh_tokens(self) -> RetentionOutcome:
         """Delete the refresh tokens of ended sessions; sessions themselves stay.
 
-        Tokens of a revoked session go at once; those of a session that ended naturally
-        go one day after its end. Tokens of active sessions are never touched.
+        Tokens of a session ended before its limit go at once; those of a session that
+        reached its limit, noticed or not, go ``token_grace_after_natural_end`` after its
+        natural end. Tokens of active sessions are never touched.
 
         Side effects:
             Deletes ``account_refresh_token`` rows, committing after each batch.

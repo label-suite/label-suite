@@ -43,7 +43,6 @@ import {
 } from "./settings-fixtures.test-helper";
 import {
   classifySaveError,
-  markSectionSwitch,
   useSaveTaskSettings,
   useTaskDataset,
   useTaskSettings,
@@ -102,7 +101,7 @@ describe("useTaskSettings", () => {
     expect(view.detail.requests()).toHaveLength(1);
   });
 
-  it("reads again on mount after a tab switch, but not after a section switch", async () => {
+  it("reads again on every mount, which only a tab switch causes", async () => {
     const detail = detailHandler(settingsData());
     server.use(detail.handler, settingsOptionsHandler().handler);
     const client = createQueryClient();
@@ -111,12 +110,6 @@ describe("useTaskSettings", () => {
       expect(first.result.current.status).toBe("ready");
     });
     first.unmount();
-
-    markSectionSwitch(TASK_ID);
-    const afterSection = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
-    expect(afterSection.result.current.status).toBe("ready");
-    afterSection.unmount();
-    expect(detail.requests()).toHaveLength(1);
 
     const afterTab = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
     await waitFor(() => {
@@ -466,14 +459,17 @@ describe("useSaveTaskSettings", () => {
     it.each([
       ["signedOut", "signedOut"],
       ["signedIn", "failed"],
-    ] as const)("at a save asks for the session again; %s reads as %s", async (kind, expected) => {
-      const { saves, askedAgain } = setup(kind);
+    ] as const)(
+      "at a save, by what the HTTP boundary has found out: %s reads as %s",
+      async (kind, expected) => {
+        const { saves, askedAgain } = setup(kind);
 
-      const outcome = await saves.saveBasicInfo(BASIC_BODY);
+        const outcome = await saves.saveBasicInfo(BASIC_BODY);
 
-      expect(askedAgain()).toBe(true);
-      expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
-    });
+        expect(askedAgain()).toBe(false);
+        expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
+      },
+    );
 
     it.each([
       ["signedOut", "signedOut"],
@@ -483,7 +479,7 @@ describe("useSaveTaskSettings", () => {
 
       const outcome = await saves.checkImpact(DRAFT);
 
-      expect(askedAgain()).toBe(true);
+      expect(askedAgain()).toBe(false);
       expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
     });
   });

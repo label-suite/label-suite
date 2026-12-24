@@ -69,9 +69,14 @@ export type TaskAddress = Omit<ListAddress, "taskId" | "entry"> & {
 
 const ROLES: readonly AnnotationRole[] = ["annotator", "reviewer"];
 const RUN_TYPES: readonly AnnotationRunType[] = ["dry_run", "official_run"];
-const ANNOTATOR_STATUSES: readonly AnnotatorStatus[] = ["submitted", "saved", "pending"];
+/** The annotator's completion states, in the order the filter lists them. */
+export const ANNOTATOR_STATUSES: readonly AnnotatorStatus[] = ["submitted", "saved", "pending"];
+/** The longest search, in characters (Unicode code points), without the blanks around it. */
+export const SEARCH_MAX_LENGTH = 200;
 const NOTICE: ListNotice = "no_actionable_review";
 const ENTRY_NAV = "nav";
+/** The parameter that names the item a workspace shows. */
+const SAMPLE_ID = "sample_id";
 
 function readRole(value: string | null): AnnotationRole {
   return ROLES.find((role) => role === value) ?? "annotator";
@@ -93,6 +98,12 @@ function readStatus(value: string | null, role: AnnotationRole): string | null {
   return ANNOTATOR_STATUSES.find((known) => known === status) ?? null;
 }
 
+/** The search, trimmed; one that is too long counts as none (spec 04-01-S224). */
+function readSearch(value: string | null): string {
+  const q = (value ?? "").trim();
+  return Array.from(q).length > SEARCH_MAX_LENGTH ? "" : q;
+}
+
 /**
  * Reads a list URL's query.
  *
@@ -111,10 +122,19 @@ export function readListAddress(search: URLSearchParams): ListAddress {
     reviewerId: nonEmpty(search.get("reviewer_id")),
     view: {
       status: readStatus(search.get("status"), role),
-      q: (search.get("q") ?? "").trim(),
+      q: readSearch(search.get("q")),
       ...readPageParams(search),
     },
   };
+}
+
+/**
+ * The item a workspace URL names (`datasetItemId`), or none.
+ *
+ * @param search The URL's query; not changed.
+ */
+export function readSample(search: URLSearchParams): string | null {
+  return nonEmpty(search.get(SAMPLE_ID));
 }
 
 /**
@@ -184,17 +204,37 @@ export function tidyListOwnForWrite(search: URLSearchParams): URLSearchParams {
 }
 
 /**
- * The query after a change of page or page size: the tidy form without the
- * notice, with the given page values written over the current ones.
+ * The rule that writes `change` over the status and the search the URL holds:
+ * the tidy form without the notice, defaults left out.
+ *
+ * @param change The status and the search to set.
+ */
+export function rewriteListOwn(
+  change: Partial<Pick<ListView, "status" | "q">>,
+): (search: URLSearchParams) => URLSearchParams {
+  return (search) => {
+    const next = tidyListOwnForWrite(search);
+    if (change.status !== undefined) setOrDelete(next, "status", change.status);
+    if (change.q !== undefined) setOrDelete(next, "q", change.q === "" ? null : change.q);
+    return next;
+  };
+}
+
+/**
+ * The query after a change of the view: {@link rewriteListOwn}, with the given
+ * page values written over the current ones.
  *
  * @param search The URL's query; not changed.
- * @param change The page and page size to change.
+ * @param change The status, the search, the page and the page size to change.
  */
 export function writeListSearch(
   search: URLSearchParams,
-  change: Partial<PageParams>,
+  { status, q, ...pages }: Partial<ListView>,
 ): URLSearchParams {
-  return writePageParams(tidyListOwnForWrite(search), { ...readPageParams(search), ...change });
+  return writePageParams(rewriteListOwn({ status, q })(search), {
+    ...readPageParams(search),
+    ...pages,
+  });
 }
 
 /**
@@ -227,7 +267,7 @@ export function annotatorStatusFilter(
 /** The parameters every link carries, after the task and the optional item. */
 function contextParams(address: TaskAddress, sampleId: string | null): URLSearchParams {
   const search = new URLSearchParams({ task_id: address.taskId });
-  if (sampleId !== null) search.set("sample_id", sampleId);
+  if (sampleId !== null) search.set(SAMPLE_ID, sampleId);
   search.set("role", address.role);
   search.set("run_type", address.runType);
   if (address.annotatorId !== null) search.set("annotator_id", address.annotatorId);
@@ -263,6 +303,34 @@ export function listHref(address: TaskAddress): string {
  */
 export function workspaceHref(address: TaskAddress, datasetItemId: string): string {
   return withQuery(ANNOTATION_WORKSPACE_PATH, contextParams(address, datasetItemId));
+}
+
+/**
+ * A workspace URL's query with the role and the stage written in full. Nothing
+ * else is judged or taken off: the workspace does not read the list's view
+ * states, it only carries them back.
+ *
+ * @param search The workspace URL's query; not changed.
+ */
+export function tidyWorkspaceSearch(search: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(search);
+  setOrDelete(next, "role", readRole(search.get("role")));
+  setOrDelete(next, "run_type", readRunType(search.get("run_type")));
+  return next;
+}
+
+/**
+ * A workspace URL's query with another item in it. Only the item changes: every
+ * other parameter keeps its value and its place, those this module does not
+ * know and those with the same name too, and nothing is filled in.
+ *
+ * @param search The workspace URL's query; not changed.
+ * @param datasetItemId The item to show (`datasetItemId`).
+ */
+export function replaceSample(search: URLSearchParams, datasetItemId: string): URLSearchParams {
+  const next = new URLSearchParams(search);
+  next.set(SAMPLE_ID, datasetItemId);
+  return next;
 }
 
 /**

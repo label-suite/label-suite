@@ -48,6 +48,7 @@ __all__ = [
     "SettingsSelection",
     "StoredSettings",
     "check_basic_info",
+    "check_composed_config",
     "check_config",
     "check_config_file_name",
     "check_label_config",
@@ -172,6 +173,16 @@ class StoredSettings:
         name = self.payload.get("config_file_name")
         return name if isinstance(name, str) else None
 
+    @property
+    def item_names(self) -> list[str]:
+        """The stored names of a pair's inputs, as written; none when the input is no pair."""
+        return list(self.payload.get("item_names") or [])
+
+    @property
+    def prefill_fields(self) -> dict[str, str]:
+        """The declared prefill column of each output type; no page shows or sets it."""
+        return dict(self.payload.get("prefill_fields") or {})
+
     def config(self) -> dict[str, Any]:
         """Return the stored whole configuration, as a fresh copy.
 
@@ -270,6 +281,26 @@ def check_config(
         CreateProblem(("config", *problem.path), problem.code)
         for problem in validate_task_config(document, chosen, rules.config)
     ]
+
+
+def check_composed_config(
+    document: Mapping[str, Any],
+    selection: SettingsSelection,
+    stored: StoredSettings,
+    rules: TaskCreateRules,
+) -> list[CreateProblem]:
+    """Check a configuration of ``compose_config``, except settings that are only carried over.
+
+    A draft may be older than a rule its settings break. Saving another section is not refused
+    for that: while the output types stay as stored, the problems of an output whose settings
+    are exactly the stored ones are left out. Other output types are checked with everything.
+    """
+    problems = check_config(document, selection, rules)
+    if selection.output_types != stored.selection.output_types:
+        return problems
+    pairs = zip(document["outputs"], stored.config()["outputs"], strict=True)
+    carried = {("config", "outputs", index) for index, (new, old) in enumerate(pairs) if new == old}
+    return [problem for problem in problems if problem.path[:3] not in carried]
 
 
 def config_file_name_of(value: str) -> str:

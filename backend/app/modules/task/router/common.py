@@ -2,28 +2,31 @@
 
 The error response reference, the ``Cache-Control`` and ``Vary`` header descriptions and
 their setter, the request's resolved language, the ``taskId`` path parameter, the
-``task.detail.view`` grant of the task-scoped reads, the grant of what somebody does as an
-annotator or as a reviewer, and the bounded JSON body reader of
-the writes with its ``openapi_extra`` request body, and the ``Idempotency-Key`` reader of the
-two creations that can be sent again.
+``task.detail.view`` grant of the task-scoped reads, the grants of what somebody does as an
+annotator or as a reviewer, the query parameters of the annotation pages, and the bounded JSON
+body reader of the writes with its ``openapi_extra`` request body, and the ``Idempotency-Key``
+reader of the two creations that can be sent again.
 """
 
+import asyncio
 import uuid
 from typing import Annotated, Any
 
-from fastapi import Depends, Path, Request, Response
+from fastapi import Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.authz_acting import require_acting_permission
+from app.core.errors import AppError
 from app.core.i18n import MessageCatalog
 from app.core.permissions import PermissionKey
 from app.core.schemas import ErrorResponse, RequestModel
 from app.modules.task.errors import TaskSettingsRequestTooLargeError
 from app.modules.task.multipart_form import bounded_chunks, declared_size
 from app.modules.task.request_body import validated_body
-from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
+from app.modules.task.schemas import MAX_ANNOTATION_PAGE, TASK_SETTINGS_REQUEST_MAX_BYTES
 from app.modules.task.service import TASK_PUBLISHED
+from app.modules.task.work_states import RunType
 
 __all__ = [
     "ACTING_GRANT",
@@ -32,9 +35,14 @@ __all__ = [
     "NO_STORE",
     "NO_STORE_HEADER",
     "VARY_HEADER",
+    "WORKSPACE_GRANT",
     "ActingGrant",
     "DetailGrant",
+    "Limit",
+    "Offset",
+    "RunTypeQuery",
     "TaskId",
+    "WorkspaceGrant",
     "headers",
     "idempotency_key",
     "json_body_schema",
@@ -60,6 +68,18 @@ ACTING_GRANT = require_acting_permission(
 """What an annotator or a reviewer does in a task: only the role in the path counts, with its own
 cell, and a task that was never published is not found. A project leader has no key here."""
 ActingGrant = Annotated[AccessGrant, Depends(ACTING_GRANT)]
+WORKSPACE_GRANT = require_acting_permission(
+    {"annotator": PermissionKey.ANNOTATION_ANNOTATE},
+    task_id_param="taskId",
+    acting_role_param="actingRole",
+    visible=TASK_PUBLISHED,
+)
+"""What an annotator does with the items of a task. Every other acting role is not found; #1228
+decides how a reviewer gets in."""
+WorkspaceGrant = Annotated[AccessGrant, Depends(WORKSPACE_GRANT)]
+RunTypeQuery = Annotated[RunType, Query(alias="runType", description="The annotation stage.")]
+Limit = Annotated[int, Query(ge=1, le=MAX_ANNOTATION_PAGE, description="Page size.")]
+Offset = Annotated[int, Query(ge=0, description="Rows to skip.")]
 TaskId = Annotated[uuid.UUID, Path(alias="taskId", description="The task ID.")]
 
 IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
@@ -119,20 +139,32 @@ def idempotency_key(request: Request) -> uuid.UUID:
     )
 
 
-async def read_json_body[M: RequestModel](request: Request, model: type[M]) -> M:
-    """Read at most ``TASK_SETTINGS_REQUEST_MAX_BYTES`` and validate them as ``model``.
+async def read_json_body[M: RequestModel](
+    request: Request,
+    model: type[M],
+    *,
+    limit: int = TASK_SETTINGS_REQUEST_MAX_BYTES,
+    too_large: type[AppError] = TaskSettingsRequestTooLargeError,
+) -> M:
+    """Read at most ``limit`` bytes and validate them as ``model``.
 
     Call it only after the route's grant has passed, so a caller without the cell never
-    learns anything from the body's checks.
+    learns anything from the body's checks. A large body takes a while to validate, so that
+    is not done on the event loop.
+
+    Args:
+        request: The request; its body has not been read yet.
+        model: The route's request model.
+        limit: The most bytes; the default is that of the task settings.
+        too_large: What to raise beyond ``limit``.
 
     Raises:
-        TaskSettingsRequestTooLargeError: The declared or read body is over the limit.
+        AppError: ``too_large``, when the declared or read body is over the limit.
         fastapi.exceptions.RequestValidationError: The body is not JSON or does not
             match ``model``; the problems name paths and codes, never the values sent.
     """
-    limit = TASK_SETTINGS_REQUEST_MAX_BYTES
-    declared_size(request, limit, too_large=TaskSettingsRequestTooLargeError)
+    declared_size(request, limit, too_large=too_large)
     body = bytearray()
-    async for chunk in bounded_chunks(request, limit, too_large=TaskSettingsRequestTooLargeError):
+    async for chunk in bounded_chunks(request, limit, too_large=too_large):
         body.extend(chunk)
-    return validated_body(model, bytes(body))
+    return await asyncio.to_thread(validated_body, model, bytes(body))

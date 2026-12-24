@@ -11,6 +11,8 @@ export type AbortSource = "caller" | "timeout";
 export interface ComposedSignal {
   /** Aborts when the caller aborts or the timeout elapses, keeping that reason. */
   signal: AbortSignal;
+  /** Aborts the signal for a purpose of one's own: no source has fired, so `reason` stays null. */
+  stop: () => void;
   /** Clears the timer and removes the caller listener; call it in `finally`. */
   cleanup: () => void;
   /** The source that aborted the signal, or null while it is still live. */
@@ -56,6 +58,9 @@ export function composeSignals(caller: AbortSignal | undefined, timeoutMs: numbe
 
   return {
     signal: controller.signal,
+    stop: () => {
+      controller.abort();
+    },
     cleanup: () => {
       clearTimeout(timer);
       caller?.removeEventListener("abort", onCallerAbort);

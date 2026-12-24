@@ -2,8 +2,8 @@
  * The annotation list, from the way in to the page bar, in a real browser against
  * the real backend (annotation-list-shell 9.2; spec 04-01 §進入標記模組, §任務資訊卡,
  * §分頁). A task is made the product's way and its first trial round published;
- * the annotator's own session reads the list. The workspace is #1279's, so a row's
- * and the quick entry's link are checked, not followed. Waits are web-first
+ * the annotator's own session reads the list. The quick entry's link is checked,
+ * not followed. Waits are web-first
  * assertions or expect.poll; there is no fixed sleep.
  */
 import { expect, test } from "../shared/fixtures/index.ts";
@@ -17,6 +17,7 @@ import {
   heading,
   infoCard,
   listAddress,
+  listRows,
   listTable,
   openAnnotationList,
   pageBar,
@@ -27,6 +28,8 @@ import {
   signedInPerson,
   trail,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
+import { currentRow, workspaceAddress } from "../shared/annotation-workspace-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { urlIs } from "../shared/workspace-tabs.ts";
 import { runHelper } from "../shared/tasks.ts";
@@ -58,10 +61,10 @@ test("[04-01-S02] 儀表板非快速區進來是清單: an address that names th
 }) => {
   const { team, task } = await publishedTask(page);
   // Work of the trial round, which the official run's numbers must not count.
-  submitWork(task.id, 2, { member: team.annotators[0]! });
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 2);
   finishRound(task.id);
   await startOfficialRun(page, task.id);
-  const person = await signedInPerson(browser, team.annotators[0]!);
   const official = { taskId: task.id, runType: "official_run" } as const;
   const own = await readItems(person.page, official, 20);
   expect(own.total).toBeGreaterThan(0);
@@ -80,7 +83,7 @@ test("[04-01-S02] 儀表板非快速區進來是清單: an address that names th
   await expect(listTable(person.page).getByRole("row")).toHaveCount(own.items.length + 1);
 });
 
-test("[04-01-S04] 清單上的快速繼續同行為: the link goes to the workspace on the item the backend names", async ({
+test("清單上的快速繼續同行為: the link goes to the workspace on the item the backend names", async ({
   browser,
   page,
 }) => {
@@ -184,8 +187,8 @@ test("[04-01-S19] 任務資訊卡的內容: the name, the summary, the tags, bot
   page,
 }) => {
   const { team, task } = await publishedTask(page);
-  submitWork(task.id, 4, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
   const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 4);
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 
@@ -203,7 +206,7 @@ test("[04-01-S19] 任務資訊卡的內容: the name, the summary, the tags, bot
   await expect(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
 });
 
-test("[04-01-S51] 返回時保留捲動位置: leaving the tab and coming back to the same address restores the scroll", async ({
+test("返回時保留捲動位置: leaving the tab and coming back to the same address restores the scroll", async ({
   browser,
   page,
 }) => {
@@ -373,13 +376,80 @@ test("清除篩選之後的焦點: the filter that finds nothing is cleared and 
     person.page,
     listAddress({ taskId: task.id, more: "&status=submitted" }),
   );
-  await expect(person.page.getByText("找不到符合條件的資料。")).toBeVisible();
+  const empty = person.page.locator("[data-slot=empty]");
+  await expect(empty.getByText("找不到符合條件的資料。")).toBeVisible();
 
-  await person.page.getByRole("button", { name: "清除篩選" }).press("Enter");
+  await empty.getByRole("button", { name: "清除篩選" }).press("Enter");
 
   await expect(listTable(person.page).locator("tbody tr")).toHaveCount(10);
   await expect(person.page).toHaveURL(urlIs(listAddress({ taskId: task.id })));
   await expect(person.page.getByRole("region", { name: "標記清單", exact: true })).toBeFocused();
+});
+
+test("最後動作是中文標籤, after really saving and submitting: a draft, then the same item submitted, the others empty", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const context = { taskId: task.id };
+  const { items } = await readItems(person.page, context);
+  const [first] = items;
+  if (first === undefined) throw new Error("she has no item");
+  const activity = (row: number) =>
+    listRows(person.page).nth(row).getByTestId("list-summary-last-action");
+  const time = () => listRows(person.page).first().getByTestId("list-summary-last-activity");
+
+  await doWork(person.page, context, 1, { items: [first.datasetItemId], status: "draft" });
+  await openAnnotationList(person.page, listAddress(context));
+  await expect(activity(0)).toHaveText("已存草稿");
+  await expect(time()).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  await expect(listRows(person.page).first()).toContainText("已儲存");
+
+  await doWork(person.page, context, 1, { items: [first.datasetItemId] });
+  await openAnnotationList(person.page, listAddress(context));
+  await expect(activity(0)).toHaveText("已送出");
+  await expect(listRows(person.page).getByTestId("list-summary-last-action")).toHaveCount(1);
+  await expect(listRows(person.page).nth(1).getByRole("cell").nth(4)).toBeEmpty();
+});
+
+test("[04-01-S61] 點資料列進工作區: a click on the row opens the workspace on that item, with the task, the stage and the role", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const { items } = await readItems(person.page, { taskId: task.id });
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  await listRows(person.page).nth(2).getByRole("cell").nth(2).click();
+
+  await expect(person.page).toHaveURL(
+    urlIs(workspaceAddress({ taskId: task.id }, items[2]!.datasetItemId)),
+  );
+  await expect(currentRow(person.page)).toHaveAttribute(
+    "data-dataset-item-id",
+    items[2]!.datasetItemId,
+  );
+});
+
+test("[04-01-S62] 點編輯進工作區: 「編輯」 of the row goes to the same place", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const { items } = await readItems(person.page, { taskId: task.id });
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  await listRows(person.page)
+    .nth(2)
+    .getByRole("link", { name: /^編輯 / })
+    .click();
+
+  await expect(person.page).toHaveURL(
+    urlIs(workspaceAddress({ taskId: task.id }, items[2]!.datasetItemId)),
+  );
 });
 
 test("重試之後的焦點: a retry that fails again stays on 「重試」, one that works goes to the table, or to the task's name", async ({
@@ -409,9 +479,19 @@ test("重試之後的焦點: a retry that fails again stays on 「重試」, one
     else await route.continue();
   });
 
+  // The list has failed that many times. A press before its answer is there joins the read
+  // under way, which was to fail, and nothing would be read again.
+  let failed = 0;
+  person.page.on("response", (response) => {
+    if (response.url().includes("/annotation-items") && response.status() === 500) failed += 1;
+  });
+  const listFailed = (times: number) => expect.poll(() => failed).toBe(times);
+
   await person.page.goto(listAddress({ taskId: task.id }));
+  await listFailed(1);
   // The card failed and the list too: the whole page has one 「重試」.
   await person.page.getByRole("button", { name: "重試" }).press("Enter");
+  await listFailed(2);
   // The card works now, the list still fails: only the list has 「重試」.
   await expect(infoCard(person.page).getByRole("heading", { level: 2 })).toBeVisible();
   const retry = person.page.getByRole("button", { name: "重試" });
@@ -419,6 +499,7 @@ test("重試之後的焦點: a retry that fails again stays on 「重試」, one
   // A retry that fails again: the error is taken down and put up again, and the focus is on 「重試」.
   const before = cards;
   await retry.press("Enter");
+  await listFailed(3);
   await expect(person.page.getByText("標記清單載入失敗")).toBeVisible();
   await expect(person.page.getByRole("button", { name: "重試" })).toBeFocused();
   expect(cards).toBeGreaterThanOrEqual(before);

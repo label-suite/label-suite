@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { TaskOutputSettings } from "@/api/generated/label-suite.schemas";
 
 import { OPTIONS_EN, OPTIONS_ZH } from "../task-new-fixtures.test-helper";
-import { defaultSettings, normalizeLoadedSettings } from "./output-config";
+import { defaultSettings, keepAlwaysOn, normalizeLoadedSettings } from "./output-config";
 import { validateLabelConfig } from "./validate-label-config";
 
 function declarationOf(key: string, options = OPTIONS_ZH): TaskOutputSettings {
@@ -136,5 +136,39 @@ describe("normalizeLoadedSettings", () => {
       max: 3,
       allow_bypass: true,
     });
+  });
+});
+
+describe("keepAlwaysOn", () => {
+  const ENTITIES = [{ name: "PER", color: "#6366F1" }];
+
+  it("turns a switch the platform keeps on back on, and nothing else", () => {
+    const settings = { entities: ENTITIES, allow_overlapping: false, allow_bypass: false };
+
+    expect(keepAlwaysOn(declarationOf("entity_recognition"), settings)).toEqual({
+      entities: ENTITIES,
+      allow_overlapping: false,
+      allow_bypass: true,
+    });
+    expect(settings.allow_bypass).toBe(false);
+  });
+
+  it.each([
+    ["already on", "entity_recognition", { allow_bypass: true }],
+    ["not written", "entity_recognition", { entities: ENTITIES }],
+    ["null, which the checker refuses", "entity_recognition", { allow_bypass: null }],
+    ["a text, which the checker refuses", "entity_recognition", { allow_bypass: "no" }],
+    ["a type that may turn it off", "single_label", { allow_bypass: false }],
+  ])("returns the same object when it is %s", (_name, key, settings) => {
+    expect(keepAlwaysOn(declarationOf(key), settings)).toBe(settings);
+  });
+
+  it("cleans up settings read in from elsewhere too", () => {
+    const loaded = { entities: ENTITIES, allow_bypass: false };
+
+    expect(normalizeLoadedSettings(declarationOf("sequence_tagging"), loaded).allow_bypass).toBe(
+      true,
+    );
+    expect(normalizeLoadedSettings(declarationOf("single_label"), loaded).allow_bypass).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.modules.dataset.service import NumberText, public_values
+from app.modules.dataset.service import NumberText, iter_public_values, public_values
 from app.modules.dataset.service.public_values import MAX_ITEMS
 from tests.factories.datasets import CANARIES, canary_file, import_draft, source_file, stored_items
 from tests.support.leak_scan import sent_statements
@@ -71,6 +71,60 @@ async def test_a_number_no_program_would_decode_is_read_too(
     found = await public_values(db, items, ["id"])
 
     assert found[items[0]] == {"id": "9" * 5000}
+
+
+@pytest.mark.parametrize("spelling", ["1e400", "-0"])
+async def test_a_number_that_decoding_would_change_keeps_its_spelling(
+    db: AsyncSession, root: Path, user_id: uuid.UUID, spelling: str
+) -> None:
+    """``1e400`` would become infinite and ``-0`` would lose its sign (#1279)."""
+    [item, *_] = await _items(
+        db, root, user_id, b'[{"id": 1, "deep": [1]}, {"id": 2, "deep": [2]}]', ["id", "deep"]
+    )
+    await store_public_text(db, item, f'{{"id": {spelling}, "deep": [{spelling}]}}')
+
+    found = await public_values(db, [item], ["id", "deep"])
+
+    assert found[item] == {"id": spelling, "deep": [spelling]}
+    assert isinstance(found[item]["id"], NumberText)
+
+
+async def test_the_spelling_is_only_read_for_items_that_need_it(
+    db: AsyncSession, root: Path, user_id: uuid.UUID
+) -> None:
+    """Keeping it takes ten times as long; without it a number is a float and never fails."""
+    items = await _items(db, root, user_id, b'[{"n": 1}, {"n": 2}]', ["n"])
+    await store_public_text(db, items[0], '{"n": [1.10, ' + "9" * 5000 + "]}")
+    await store_public_text(db, items[1], '{"n": 1.10}')
+
+    found = {
+        item: values
+        async for item, values in iter_public_values(
+            db, items, ["n"], spelled=lambda values: ["n"] if isinstance(values["n"], float) else []
+        )
+    }
+
+    assert found == {items[0]: {"n": [1.1, float("inf")]}, items[1]: {"n": "1.10"}}
+    assert isinstance(found[items[1]]["n"], NumberText)
+
+
+async def test_only_the_columns_that_need_it_keep_the_spelling(
+    db: AsyncSession, root: Path, user_id: uuid.UUID
+) -> None:
+    """A number as the name of an item must not make the numbers of a long list slow to read."""
+    [item, *_] = await _items(
+        db, root, user_id, b'[{"n": 1, "m": 1}, {"n": 2, "m": 2}]', ["n", "m"]
+    )
+    record = ' { "m" : [1.10, {"x": 2.50}] ,\n "\\u006e":0 , "n" : 1.10 , "other": [] } '
+    await store_public_text(db, item, record)
+
+    found = [
+        values
+        async for _, values in iter_public_values(db, [item], ["n", "m"], spelled=lambda _: ["n"])
+    ]
+
+    assert found == [{"n": "1.10", "m": [1.1, {"x": 2.5}]}]
+    assert isinstance(found[0]["n"], NumberText)
 
 
 async def test_awkward_text_in_another_column_does_not_matter(

@@ -3,7 +3,7 @@
  * access recheck (profile-permission-narrowing design D7; ui-design.md §畫面
  * 狀態 個人設定頁). Pure: the hook gathers the inputs, this decides.
  */
-import { isAccessLoss, traceIdOf } from "@/api/api-error";
+import { classifyRejection, traceIdOf } from "@/api/api-error";
 import type { NotificationPreferenceItem, ProfileData } from "@/api/generated/label-suite.schemas";
 import type { AccessOutcome } from "@/lib/use-access-loss";
 
@@ -107,6 +107,11 @@ export interface ProfileDataInputs {
   startedBlocked: boolean;
 }
 
+/** The read was refused for lack of access; a `401` is an ordinary failure by the time it is here. */
+function denied(read: ReadView<unknown>): boolean {
+  return classifyRejection(read.error) === "denied";
+}
+
 /** A read has answered, one way or the other, since this page mounted. */
 function settled(read: ReadView<unknown>): boolean {
   return read.isFetchedAfterMount && !read.isFetching;
@@ -117,7 +122,7 @@ function profileFailed({ profile, fresh }: ProfileDataInputs): boolean {
   return (
     profile.isError &&
     !profile.isFetching &&
-    !isAccessLoss(profile.error) &&
+    !denied(profile) &&
     (profile.data === undefined || (fresh && profile.isFetchedAfterMount))
   );
 }
@@ -125,7 +130,7 @@ function profileFailed({ profile, fresh }: ProfileDataInputs): boolean {
 /** A refused read, or a recheck under way. */
 function accessLost({ outcome, profile, preferences }: ProfileDataInputs): boolean {
   if (outcome === "checking") return true;
-  return outcome === "idle" && (isAccessLoss(profile.error) || isAccessLoss(preferences.error));
+  return outcome === "idle" && (denied(profile) || denied(preferences));
 }
 
 /** The states decided by the recheck and the tab's last screen alone. */
@@ -186,7 +191,7 @@ function preferencesState(
   if (read.data !== undefined) {
     return { status: "ready", events: read.data.data.events };
   }
-  if (read.isFetching || (outcome !== "allowed" && isAccessLoss(read.error))) {
+  if (read.isFetching || (outcome !== "allowed" && denied(read))) {
     return { status: "loading" };
   }
   return {

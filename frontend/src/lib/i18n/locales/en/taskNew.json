@@ -106,7 +106,8 @@
       "examples": "e.g. {{refs}}",
       "separator": ", ",
       "present": "All {{t, number}} rows present",
-      "coverage": "{{p, number}}/{{t, number}} rows pre-annotated"
+      "coverage": "{{p, number}}/{{t, number}} rows pre-annotated",
+      "notPrefilled": "Records without a value: {{n, number}}. This column will not be used to prefill answers."
     },
     "cell": {
       "array": "Array · {{n, number}} items",
@@ -118,7 +119,12 @@
       "firstItem": "{{column}} (first item text)",
       "reverted": "The selected field is no longer available; the list title was reset to auto.",
       "preview": "Labeling list preview",
-      "blank": "(empty)"
+      "blank": "(empty)",
+      "colon": ": ",
+      "items": "{{count}} items",
+      "itemsOne": "{{count}} item",
+      "fields": "{{count}} fields",
+      "fieldsOne": "{{count}} field"
     },
     "dialogue": {
       "title": "Dialogue fields ({{column}})",
@@ -276,6 +282,9 @@
     "help": "Help: {{field}}",
     "enabled": "Enabled",
     "disabled": "Disabled",
+    "bypassFixed": "Always allowed for this output type: a text may have nothing to mark, and annotators still need a way to submit.",
+    "bypassNotApplied": "\"Unable to determine (Bypass)\" is always allowed for {{types}}, so the setting that turns it off was not applied.",
+    "bypassTypeSeparator": ", ",
     "dimension": {
       "name": "Dimension name",
       "min": "Min value",
@@ -287,7 +296,6 @@
     },
     "preview": {
       "evidence": "Background reference (Evidence)",
-      "text": "Text",
       "sample": "This is a sample text. Apply annotations with the current settings.",
       "sequenceSample": "The chairman of TSMC attended the forum in Taipei today.",
       "freeTextSample": "This is sample text for the free-text response preview.",
@@ -297,39 +305,8 @@
       },
       "omitted": "This column is too large to preview",
       "moreTurns": "…{{count}} more turns not shown",
-      "labelTypes": "Label types",
-      "markedSpans": "Marked spans",
-      "overlap": "The new selection overlaps existing mark(s): {{list}}. Please reselect.",
-      "overlapItem": "{{label}} \"{{text}}\"",
-      "entityTypes": "Entity Type",
-      "entityList": "Entity List",
-      "delete": "Del",
-      "relationType": "Relation Type",
-      "relationHelp": "Select text above, then click in order: entity → E1/Arg1, trigger word → Relation, entity → E2/Arg2, then Add.",
-      "slotE1": "E1: {{value}}",
-      "slotRel": "Rel: {{value}}",
-      "slotE2": "E2: {{value}}",
-      "selection": "Selection: {{value}}",
-      "none": "(none)",
-      "empty": "—",
-      "stepE1": "E1/Arg1",
-      "stepRel": "Relation",
-      "stepE2": "E2/Arg2",
-      "undo": "Undo",
-      "add": "Add",
-      "selectFirst": "Select text first",
-      "triples": "{{name}}",
-      "noTriples": "(No triples yet — add above)",
-      "typeButton": "type",
-      "typeBadge": "type: {{type}}",
       "noDimensions": "Add dimensions first",
       "unnamed": "(unnamed)",
-      "valueInput": "{{name}} value input",
-      "answerPlaceholder": "Type your answer here…",
-      "count": "{{count}} / {{max}}",
-      "unifiedTitle": "Unified preview",
-      "notEntity": "Selection is not an existing entity — select a highlighted entity",
-      "notMarked": "That selection isn't a marked entity. Mark the entity above first.",
       "entityNotice": "{{name}} needs entities already in the dataset. To mark entities yourself, go back to Step 1 and also select {{source}}.",
       "prefillRejected": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped.",
       "prefillRejectedInItem": "Pre-annotation offset ({{start}}, {{end}}) in \"{{name}}\" falls outside the text and was skipped.",
@@ -341,6 +318,7 @@
       "tooLong": "\"{{field}}\" cannot exceed {{max}} characters",
       "minNotBelowMax": "The minimum of \"{{name}}\" must be less than its maximum.",
       "stepNotPositive": "The step of \"{{name}}\" must be greater than 0.",
+      "stepTooLarge": "The step of \"{{name}}\" cannot be greater than the difference between its maximum and minimum ({{range}}).",
       "tooFewItems": "{{name}} needs at least one dimension.",
       "prefix": "{{n}}. {{name}}: {{message}}",
       "prefillReading": "Filling in defaults from the dataset. Please wait.",
@@ -409,23 +387,6 @@
         "not_from_root": "path doesn't start at a root and matches no full path",
         "too_many_values": "has more than 500 distinct values"
       }
-    },
-    "selector": {
-      "trigger": "Choose labels",
-      "triggerCount": "{{count}} selected — choose labels",
-      "title": "Choose hierarchical labels",
-      "close": "Close label selector",
-      "search": "Search label names (matches parent categories too)",
-      "options": "Available labels",
-      "noMatch": "No matching labels.",
-      "remove": "Remove {{path}}",
-      "added": "Added {{name}}, {{count}} selected",
-      "removed": "Removed {{name}}, {{count}} selected",
-      "overLimit": "Max selections ({{max}}) exceeds the {{count}} selectable nodes; treated as unlimited."
-    },
-    "bypass": {
-      "label": "Unable to determine (Bypass)",
-      "prefixed": "{{name}}: Unable to determine (Bypass)"
     },
     "configTools": {
       "title": "Start from a template or upload a config file",

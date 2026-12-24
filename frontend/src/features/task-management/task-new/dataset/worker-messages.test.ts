@@ -15,6 +15,7 @@ import {
   PREVIEW_TURNS_MAX,
   PREVIEW_TURN_TEXT_MAX,
   REF_MAX,
+  TITLE_TEXT_MAX,
 } from "./record-views";
 import { PREFILL_ERRORS_MAX, scanPrefill, type PrefillFileSummary } from "./prefill-scan";
 import { SUMMARY_BUDGET, payloadWeight } from "./summary-budget";
@@ -89,6 +90,27 @@ describe("readWorkerMessage", () => {
     for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
   });
 
+  it.each([
+    ["at most as many as are missing", { missing: 2, emptyLists: 2 }, true],
+    ["more than are missing", { missing: 2, emptyLists: 3 }, false],
+    ["below 0", { missing: 2, emptyLists: -1 }, false],
+    ["left out", { missing: 2, emptyLists: undefined }, false],
+  ])("takes a column's empty lists when they are %s", (_name, counts, kept) => {
+    const { outcome, summary, source } = accepted();
+    const [field] = source.fields;
+    if (field === undefined) throw new Error("no field");
+    const column = Object.fromEntries(
+      Object.entries({ ...field[1], ...counts }).filter(([, value]) => value !== undefined),
+    );
+    const fields = [[field[0], column], ...source.fields.slice(1)];
+
+    const message = readWorkerMessage(
+      result({ ...outcome, summary: { ...summary, source: { ...source, fields } } }),
+    );
+
+    expect(message !== null).toBe(kept);
+  });
+
   it("refuses lists and strings over their caps", () => {
     const { outcome, summary, source } = accepted();
     const withSource = (patch: Record<string, unknown>) =>
@@ -144,6 +166,26 @@ describe("readWorkerMessage", () => {
     ).not.toBeNull();
   });
 
+  it.each([
+    ["有表情符號的短文字照樣讀得出來", "\u{1F600}好", 2, true],
+    ["a length below the text's characters", "\u{1F600}好", 1, false],
+  ])("measures a preview text in characters: %s", (_name, text, length, kept) => {
+    const { outcome, summary, source } = accepted();
+    const cells = [
+      { kind: "text", text, length, truncated: false },
+      ...(source.firstRecord?.cells.slice(1) ?? []),
+    ];
+
+    const message = readWorkerMessage(
+      result({
+        ...outcome,
+        summary: { ...summary, source: { ...source, firstRecord: { cells } } },
+      }),
+    );
+
+    expect(message !== null).toBe(kept);
+  });
+
   it("refuses a summary without firstRecord or with a first record of the wrong shape", () => {
     const { outcome, summary, source } = accepted();
     const withoutView = Object.fromEntries(
@@ -188,6 +230,34 @@ describe("readWorkerMessage", () => {
       ),
     ];
     for (const message of bent) expect(readWorkerMessage(message)).toBeNull();
+  });
+
+  it("refuses a list-title cell whose size or first turn has the wrong shape", () => {
+    const { outcome, summary, source } = accepted();
+    const [row] = source.titleRows;
+    const [column, cell] = row?.cells.find(([name]) => name === "turns") ?? [];
+    expect(cell).toMatchObject({
+      size: { kind: "turns", count: 1 },
+      turns: [["text", { first: "hi", always: true }]],
+    });
+    const withCell = (change: object) => {
+      const titleRows = [{ id: "a", cells: [[column, { ...cell, ...change }]] }];
+      return readWorkerMessage(
+        result({ ...outcome, summary: { ...summary, source: { ...source, titleRows } } }),
+      );
+    };
+    expect(withCell({})).not.toBeNull();
+    for (const change of [
+      { size: { kind: "words", count: 1 } },
+      { size: { kind: "items", count: 0 } },
+      { size: { kind: "items", count: 1, extra: 1 } },
+      { size: undefined },
+      { turns: [["text", "hi"]] },
+      { turns: [["text", { first: "x".repeat(TITLE_TEXT_MAX + 2), always: true }]] },
+      { turns: [["text", { first: "hi", always: 1 }]] },
+    ]) {
+      expect(withCell(change), JSON.stringify(change).slice(0, 80)).toBeNull();
+    }
   });
 
   it("refuses a summary over the total budget even when every list and string is within its cap", () => {

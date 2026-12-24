@@ -5,6 +5,7 @@
     "text is the file as UTF-8, base64 its raw bytes. rows are positions in the record list, from 1. The order of columns is not compared.",
     "browser is only given when the browser differs from expected: reads means only the platform refuses the file; refused means the browser refuses it, which for an expected error is the same answer.",
     "profile is given for every file the platform reads: types are the kinds of value of each column in all records, in the order string, number, boolean, array, object; shapes are the first 20 records as the detection of a conversation sees them, each column that is there and not null with null or, for a list of objects, its sub-fields and which of isText, isTurnId, isScalar and isFilled hold. Where only the browser keeps the file out (an empty list), it has nothing to compare.",
+    "profile.emptyLists is how many records have an empty list in a column, each of them also counted in missing; a column that is not named has none.",
     "All content is made up."
   ],
   "cases": [
@@ -223,6 +224,7 @@
       },
       "profile": {
         "types": { "id": ["number"], "text": ["string"], "note": ["number", "boolean"] },
+        "emptyLists": { "note": 1 },
         "shapes": [
           { "id": null, "text": null },
           { "id": null, "text": null },
@@ -448,6 +450,7 @@
       },
       "profile": {
         "types": { "a": ["number"], "b": ["array"] },
+        "emptyLists": { "b": 1 },
         "shapes": [{ "a": null, "b": null }, { "b": null }]
       }
     },
@@ -1415,6 +1418,7 @@
           "one": ["string", "object"],
           "gone": []
         },
+        "emptyLists": { "none": 1, "gone": 1 },
         "shapes": [
           {
             "turns": {
@@ -1432,6 +1436,78 @@
             "one": null
           },
           { "turns": {}, "mixed": null, "none": null, "list": null, "one": null, "gone": null }
+        ]
+      }
+    },
+    {
+      "name": "emptyLists",
+      "note": "Only a list without any element is one: not a list that holds an empty list or null.",
+      "text": "{\"id\":1,\"spans\":[],\"every\":[]}\n{\"id\":2,\"spans\":[ ],\"every\":[]}\n{\"id\":3,\"spans\":[[]],\"every\":[ ]}\n{\"id\":4,\"spans\":{},\"every\":[]}\n{\"id\":5,\"spans\":null,\"every\":[]}\n{\"id\":6,\"spans\":\"\",\"every\":[]}\n{\"id\":7,\"spans\":0,\"every\":[]}\n{\"id\":8,\"spans\":[null],\"every\":[]}\n{\"id\":9,\"every\":[]}\n",
+      "rowSource": [],
+      "expected": {
+        "count": 9,
+        "rows": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "columns": ["id", "spans", "every"],
+        "missing": {
+          "id": 0,
+          "spans": 6,
+          "every": 9
+        }
+      },
+      "profile": {
+        "types": {
+          "id": ["number"],
+          "spans": ["number", "array"],
+          "every": []
+        },
+        "emptyLists": {
+          "spans": 2,
+          "every": 9
+        },
+        "shapes": [
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "spans": null,
+            "every": null
+          },
+          {
+            "id": null,
+            "every": null
+          }
         ]
       }
     }

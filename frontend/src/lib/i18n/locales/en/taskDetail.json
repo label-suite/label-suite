@@ -194,6 +194,13 @@
         "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round",
         "done": "Done"
       },
+      "links": {
+        "basic": "Go to Task basics",
+        "sampling": "Go to Sampling settings",
+        "review": "Go to Review Settings",
+        "members": "Go to Member Management",
+        "progress": "Go to Annotation progress"
+      },
       "gaps": {
         "noDataset": "This task has no dataset yet",
         "datasetNotReady": "The dataset isn't ready, so nothing can be published yet",
@@ -202,6 +209,8 @@
         "officialPool": "The official pool has 0 items remaining, so the official run cannot start",
         "annotators": "annotators need {{count, number}} more",
         "reviewers": "reviewers need {{count, number}} more",
+        "reviewersUnselected": "{{count, number}} reviewer(s) joined, but none selected in Review Settings yet",
+        "reviewersNotOnRoster": "{{gap}}. The reviewers in this task weren't selected earlier. Remove them and add them again to put them on the review roster.",
         "nonArbiterReviewers": "at least 1 active reviewer must not be designated as an arbiter",
         "iaaPending": "IAA computation is in progress; you can continue once it finishes",
         "iaaFailed": "IAA computation failed. Please retry the computation",
@@ -572,7 +581,8 @@
     "statuses": {
       "active": "Active",
       "disabled": "Disabled",
-      "invited": "Invited"
+      "invited": "Invited",
+      "invitation_expired": "Invitation expired"
     },
     "list": {
       "title": "Current members",
@@ -597,7 +607,10 @@
       "removeLabel": "Remove {{name}} ({{role}})",
       "disableLabel": "Disable {{name}} ({{role}})",
       "enableLabel": "Enable {{name}} ({{role}})",
-      "lastLeader": "The last project leader cannot be disabled or removed"
+      "resend": "Resend invite",
+      "resendLabel": "Resend invite to {{name}} ({{role}})",
+      "lastLeader": "The last project leader cannot be disabled or removed",
+      "resendUnavailable": "This platform has no mail service set up, so invitations cannot be resent."
     },
     "pagination": {
       "label": "Member list pagination",
@@ -623,6 +636,11 @@
       "annotatorShortfallRemove": "After the removal, fewer than {{min}} annotators remain active, and publishing will be blocked.",
       "reviewerShortfallDisable": "After this, no one can receive new review work, and publishing will be blocked.",
       "reviewerShortfallRemove": "After this, no one can receive new review work, and publishing will be blocked.",
+      "invitation": "Remove the {{role}} invitation sent to {{email}}? The link in the email will no longer let them join this task.",
+      "invitationRole": {
+        "annotator": "annotator",
+        "reviewer": "reviewer"
+      },
       "cancel": "Cancel",
       "disable": "Disable",
       "remove": "Remove"
@@ -630,6 +648,7 @@
     "notices": {
       "updated": "Member setting updated",
       "invited": "Invitation sent. The member will join after accepting it",
+      "resent": "Invitation resent. The previous link no longer works",
       "addFailed": "Couldn't add the member. Please try again later.",
       "duplicate": "They are already a {{role}} in this task. The list has been refreshed.",
       "changed": "This member's status has changed. The list has been refreshed.",

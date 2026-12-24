@@ -16,7 +16,17 @@ import {
   clearWorkspaceTabs,
   getWorkspaceTabsSnapshot,
 } from "@/features/app-shell";
+import {
+  notFound as listNotFound,
+  taskHandler as listTaskHandler,
+} from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import {
+  idOf,
+  workspaceBackend,
+  workspaceUrl,
+} from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { getToastSnapshot } from "@/features/app-shell/toast-store";
+import { keptTaskInvitation } from "@/features/auth";
 import {
   createErrorResponse,
   createdResponse,
@@ -73,6 +83,9 @@ import {
   taskItem,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { clearInvalidInvitation, markInvalidInvitation } from "@/lib/invalid-invitation";
+import { peekListFocus, requestListFocusAt } from "@/lib/list-focus";
+import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_PASSWORD_URL,
@@ -161,6 +174,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setDraftPersistence(null);
   resetTaskNewDraft();
+  clearInvalidInvitation();
 });
 
 describe("the workspace tabs", () => {
@@ -799,6 +813,91 @@ describe("the forms of a page", () => {
     expect(await screen.findByRole("button", { name: "編輯" })).toBeInTheDocument();
     expect(notices()).toHaveLength(1);
     expect(saves).not.toHaveBeenCalled();
+  });
+});
+
+describe("the annotation workspace", () => {
+  it.each(["his own share", "nothing of the task"])(
+    "is read again for the other account, who may see %s",
+    async (sees) => {
+      const user = userEvent.setup();
+      const mine = workspaceBackend(3);
+      server.use(...mine.handlers);
+      openAt(workspaceUrl(1));
+      await screen.findByText("CANARY-題目 1");
+      await screen.findByText("CANARY-摘要 3");
+      requestListFocusAt("annotation", "row", LIST_PATH, { stay: true });
+
+      const his = workspaceBackend(3);
+      his.share = [2, 7];
+      his.taskName = "CANARY-任務乙";
+      his.fields = (n) => [
+        { name: "text", role: "input", format: "text", text: `乙的題目 ${String(n)}` },
+      ];
+      if (sees === "nothing of the task") {
+        his.access = "notFound";
+        // The workspace hands a task that is gone over to the list, which says so.
+        server.use(listTaskHandler(() => listNotFound()));
+      }
+      signInElsewhere(OTHER);
+      server.use(...his.handlers);
+      await user.click(screen.getByRole("button", { name: "下一筆" }));
+
+      const shown = sees === "his own share" ? "乙的題目 2" : "找不到這個任務";
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+      expect(screen.queryAllByText(/^CANARY-(題目|任務甲)/)).toEqual([]);
+      expect(tabNames()).toHaveLength(1);
+      expect(his.count("frame")).toBeGreaterThan(0);
+      expect(his.count("item", idOf(1))).toBeLessThanOrEqual(1);
+      expect(peekListFocus("annotation")).toBeNull();
+      expectNoNotice();
+    },
+  );
+});
+
+describe("an invitation link the previous account opened", () => {
+  it("is not handled for the other account, now or on the next page load", async () => {
+    const user = userEvent.setup();
+    const sent = vi.fn();
+    server.use(
+      http.post(`${TEST_API_BASE_URL}/api/v1/task-invitation-acceptances`, () => {
+        sent();
+        return HttpResponse.error();
+      }),
+    );
+    openAt("/account/login?taskInvitation=abc123");
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    expect(sent).toHaveBeenCalledOnce();
+    expect(keptTaskInvitation()).toEqual({ token: "abc123", accountId: SPEC_MEMBER.id });
+
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("link", { name: "任務管理" }));
+    await waitFor(() => {
+      expect(keptTaskInvitation()).toBeNull();
+    });
+    cleanup();
+    openAt(LIST_PATH);
+    await screen.findByRole("heading", { level: 1, name: "任務列表" });
+
+    expect(sent).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a link of the previous account that had stopped working", () => {
+  it("is not explained to the other account", async () => {
+    const user = userEvent.setup();
+    const router = openAt(LIST_PATH);
+    await screen.findByRole("heading", { level: 1, name: "任務列表" });
+    markInvalidInvitation();
+
+    signInElsewhere(OTHER);
+    await user.type(screen.getByRole("searchbox"), "任務");
+    await waitFor(() => {
+      expect(screen.getByText(OTHER.name)).toBeInTheDocument();
+    });
+    await go(router, DASHBOARD_PATH, "儀表板");
+
+    expect(getToastSnapshot()).toBeNull();
   });
 });
 

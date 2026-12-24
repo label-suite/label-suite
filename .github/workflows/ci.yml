@@ -1021,22 +1021,27 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    # The slowest part takes about 13 min on a slow runner, and runner speed
+    # Four parts took 21, 25, 21 and about 30 min on 2026-12-24, and more
+    # journeys are coming (#1353), so the journeys run in six parts. Runner speed
     # varies up to 1.83x (#1122). Installing Chromium takes 20 to 30 s and took
-    # 12.5 min on 2026-12-23 (#1353).
+    # 12.5 min on 2026-12-23.
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: 1
-            select: --project=chromium --shard=1/4
+            select: --project=chromium --shard=1/6
           - part: 2
-            select: --project=chromium --shard=2/4
+            select: --project=chromium --shard=2/6
           - part: 3
-            select: --project=chromium --shard=3/4
+            select: --project=chromium --shard=3/6
           - part: 4
-            select: --project=chromium --shard=4/4
+            select: --project=chromium --shard=4/6
+          - part: 5
+            select: --project=chromium --shard=5/6
+          - part: 6
+            select: --project=chromium --shard=6/6
           - part: matrix
             select: --project=matrix-corrupt
             without_chromium: "true"
@@ -1755,6 +1760,38 @@ jobs:
           assert (directory / ("c" * 32)).exists()
           PY
 
+      # Spec annotation-list-search "瀏覽器回報的舊時區名稱也認得": the slim image's own time
+      # zone data has no old names, so this only holds while the package is installed.
+      - name: Check that the image knows the old time zone names browsers report
+        run: |
+          docker compose exec -T backend python - <<'PY'
+          from app.modules.task.search_rules import known_zone
+
+          for name in (
+              "Asia/Calcutta",
+              "Asia/Saigon",
+              "Asia/Katmandu",
+              "Europe/Kiev",
+              "America/Buenos_Aires",
+              "US/Pacific",
+          ):
+              assert known_zone(name) is not None, name
+          PY
+
+      # Spec container-runtime "升版之後接著補齊搜尋的字": a task that was published before
+      # its search texts were prepared gets them from the migrate service, and a second
+      # start finds nothing to do. The rows are made up and made by the backend's tests.
+      - name: Check that the Lite migrate service fills the search texts
+        run: &fill-search-texts |
+          version=$(docker compose run --rm --no-deps -T \
+            --volume "$PWD/backend/tests:/seed/tests:ro" --env PYTHONPATH=/seed:/app \
+            migrate python -m tests.support.unprepared_task | tail -n 1)
+          first=$(docker compose run --rm --no-deps -T migrate)
+          second=$(docker compose run --rm --no-deps -T migrate)
+          printf 'version: %s\nfirst: %s\nsecond: %s\n' "$version" "$first" "$second"
+          grep -qxF "searchTexts=$version items=3" <<< "$first" || { echo "::error::the migrate service did not prepare the search texts"; exit 1; }
+          if grep -q searchTexts= <<< "$second"; then echo "::error::a second start prepared something again"; exit 1; fi
+
       - name: Check the Lite security headers
         run: scripts/check-security-headers.sh http://localhost:8080
 
@@ -1773,6 +1810,10 @@ jobs:
           echo "::add-mask::$password"
           docker compose cp e2e/shared/account_db.py backend:/tmp/avatar-member.py
           printf '%s\n' "$password" | docker compose exec -T backend python /tmp/avatar-member.py add --email "$email" --name "Avatar Member" > /dev/null
+          # A dry run needs two annotators; this one only has to be there (#1317).
+          annotator="annotator-$(openssl rand -hex 8)@example.test"
+          docker compose exec -T backend python /tmp/avatar-member.py add --no-local-password --email "$annotator" --name "Second Annotator" > /dev/null
+          echo "E2E_ANNOTATOR_EMAIL=$annotator" >> "$GITHUB_ENV"
           echo "E2E_AVATAR_EMAIL=$email" >> "$GITHUB_ENV"
           echo "E2E_AVATAR_PASSWORD=$password" >> "$GITHUB_ENV"
 
@@ -1983,6 +2024,14 @@ jobs:
               engine.dispose()
           assert (directory / ("c" * 32)).exists()
           PY
+
+      - name: Check that the production migrate service fills the search texts
+        env:
+          COMPOSE_FILE: docker-compose.prod.yml
+          AUTH_SECRET: ${{ env.GENERATED_AUTH_SECRET }}
+          DATASET_DIGEST_KEY: ${{ env.GENERATED_DATASET_DIGEST_KEY }}
+          POSTGRES_PASSWORD: ${{ env.GENERATED_POSTGRES_PASSWORD }}
+        run: *fill-search-texts
 
       # Two refused writes of made-up protected rows must leave errors but no content in
       # PostgreSQL's own log (dataset-import spec dataset-protected-content).
@@ -2231,6 +2280,7 @@ jobs:
             scripts/tests/nginx-task-limits.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs
@@ -2278,6 +2328,7 @@ jobs:
             scripts/tests/nginx-task-limits.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
+            scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
             scripts/tests/compare-prototype-styles.test.mjs \
             scripts/tests/sample-tasks.test.mjs

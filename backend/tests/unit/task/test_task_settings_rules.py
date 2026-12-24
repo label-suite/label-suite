@@ -9,15 +9,19 @@ and no problem has a column name in its path.
 ``check_config_file_name`` keeps only the last path segment of a file name.
 """
 
+import copy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
 from app.modules.task.schemas import FieldRole, TaskThreadFields
+from app.modules.task.task_create_rules import CreateProblem
 from app.modules.task.task_settings_rules import (
     SettingsSelection,
     check_basic_info,
+    check_composed_config,
+    check_config,
     check_config_file_name,
     check_label_config,
     config_file_name_of,
@@ -25,6 +29,7 @@ from app.modules.task.task_settings_rules import (
     revision_of,
     updated_at_of,
 )
+from tests.support.frozen_settings import settings_of
 from tests.support.task_create import config_for
 from tests.support.task_settings import RULES, stored_settings
 
@@ -200,6 +205,31 @@ def test_a_label_config_is_checked_against_the_stored_choice() -> None:
     assert (("config",), "wrong_type") in _label("not an object")
 
 
+def test_only_problems_of_settings_carried_over_unchanged_are_left_out() -> None:
+    chosen = ["single_dimension"]
+    config = config_for("single_item", chosen)
+    config["outputs"][0]["config"]["step"] = 7
+    old = stored_settings(categories=["regression"], outputTypes=chosen, config=config)
+    step = CreateProblem(("config", "outputs", 0, "config", "step"), "step_exceeds_range")
+    high = CreateProblem(("config", "outputs", 0, "config", "max"), "wrong_type")
+    names = CreateProblem(("config", "item_names"), "item_names_invalid")
+
+    assert check_config(config, old.selection, RULES) == [step]
+    assert check_composed_config(config, old.selection, old, RULES) == []
+
+    changed = copy.deepcopy(config)
+    changed["outputs"][0]["config"]["max"] = "6"
+    assert check_composed_config(changed, old.selection, old, RULES) == [high]
+    renamed = {**config, "item_names": ["A", "B"]}
+    assert check_composed_config(renamed, old.selection, old, RULES) == [names]
+
+    more = [*chosen, "free_text"]
+    wider = config_for("single_item", more)
+    wider["outputs"][0]["config"]["step"] = 7
+    selection = replace(old.selection, output_types=tuple(more))
+    assert check_composed_config(wider, selection, old, RULES) == [step]
+
+
 def test_a_label_config_reports_the_file_name_after_the_config() -> None:
     missing = {"input_type": "single_item", "outputs": []}
 
@@ -245,3 +275,23 @@ def test_a_bad_file_name_is_reported_without_echoing_it(sent: str, code: str) ->
 
 def test_a_file_name_of_255_characters_passes() -> None:
     assert check_config_file_name("dir/" + "x" * 255) == []
+
+
+@pytest.mark.parametrize(
+    ("order", "columns"),
+    [
+        (["2", "1", "review_text", "ref"], ["2", "1", "review_text", "ref"]),
+        (None, ["1", "2", "ref", "review_text"]),
+        (["ref"], ["ref", "1", "2", "review_text"]),
+        (["gone", "2"], ["2", "1", "ref", "review_text"]),
+    ],
+    ids=["declared", "older settings", "incomplete", "unknown column"],
+)
+def test_the_columns_follow_the_declared_order(order: list[str] | None, columns: list[str]) -> None:
+    """Scenario: 欄位的順序 (#1279); a column is never lost over the order."""
+    stored = settings_of(
+        {"1": "input", "2": "input", "ref": "evidence", "review_text": "input"}, order=order
+    )
+
+    assert list(stored.field_roles) == columns
+    assert stored.field_roles["ref"] == "evidence"

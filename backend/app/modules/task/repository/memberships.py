@@ -5,7 +5,8 @@ written: the row is ``active`` and its task is not archived. Task-scoped authori
 per-task cell report and the task list's scope all filter through it, so a removed
 membership or an archived task is invisible everywhere at once (task-layer-authz design
 D3). The member list reads one page of memberships and pending invitations together,
-project leaders first. Nothing here commits: the caller owns the transaction.
+project leaders first; whether an invitation has expired is worked out in that read, from the
+moment the caller gives. Nothing here commits: the caller owns the transaction.
 """
 
 import uuid
@@ -31,7 +32,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import UtcDateTime
 from app.core.permissions import TASK_ROLES, TaskRole
+from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.models import Task, TaskMemberInvitation, TaskMembership
+from app.modules.task.repository.invitations import LAST_SENT_AT
 
 __all__ = ["MemberPage", "MemberRow", "TaskMembershipRepository", "active_membership"]
 
@@ -46,8 +49,8 @@ class MemberRow:
         user_id: The member's account; ``None`` for an invitation.
         email: The invited Email; ``None`` for a membership.
         task_role: The task role.
-        status: The membership status, or ``invited``.
-        joined_at: When the membership began or the invitation was sent (UTC).
+        status: The membership status, or ``invited`` or ``invitation_expired``.
+        joined_at: When the membership began or the invitation was first sent (UTC).
         last_activity_at: When the member last worked in the task, or ``None``.
     """
 
@@ -101,7 +104,7 @@ def active_membership(user_id: uuid.UUID) -> ColumnElement[bool]:
 
 
 class TaskMembershipRepository:
-    """Reads ``task_membership``; never writes and never commits.
+    """Reads ``task_membership``, locking rows only on request; never writes and never commits.
 
     Args:
         session: The async session of the current request.
@@ -137,11 +140,19 @@ class TaskMembershipRepository:
         )
         return [(task_id, role) for task_id, role in result.tuples() if role in TASK_ROLES]
 
-    async def page_members(self, task_id: uuid.UUID, limit: int, offset: int) -> MemberPage:
+    async def page_members(
+        self, task_id: uuid.UUID, limit: int, offset: int, sent_after: datetime
+    ) -> MemberPage:
         """Return one page of the task's member list and its total size.
 
         Memberships that are not removed and pending invitations, in one ``UNION ALL``:
         project leaders first, then by when the row began, then by ID.
+
+        Args:
+            task_id: The task.
+            limit: The page size.
+            offset: The rows to skip.
+            sent_after: An invitation last sent at or before this moment has expired.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
@@ -162,7 +173,7 @@ class TaskMembershipRepository:
             cast(null(), Uuid),
             TaskMemberInvitation.email,
             TaskMemberInvitation.task_role,
-            literal("invited", String),
+            case((LAST_SENT_AT > sent_after, "invited"), else_="invitation_expired"),
             TaskMemberInvitation.created_at,
             cast(null(), UtcDateTime),
         ).where(TaskMemberInvitation.task_id == task_id)
@@ -225,6 +236,40 @@ class TaskMembershipRepository:
                 active_membership(user_id),
             )
         )
+
+    async def other_roles(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, *, for_update: bool
+    ) -> list[OtherRole]:
+        """Return the reviewer and project-leader roles the account has or had in the task.
+
+        Disabled and removed ones are included, an invitation is not.
+
+        Args:
+            task_id: The task.
+            user_id: The account.
+            for_update: Whether to lock the rows until the transaction ends, in the order of their
+                ids. The lock is ``FOR NO KEY UPDATE``: it holds back whoever disables or
+                removes a role, but not new rows whose foreign key points at the member. What
+                is returned is then what they hold once locked. SQLite has no row locks; there
+                the caller has written already and holds the write lock.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        statement = (
+            select(TaskMembership.membership_status, TaskMembership.updated_at)
+            .where(
+                TaskMembership.task_id == task_id,
+                TaskMembership.user_id == user_id,
+                TaskMembership.task_role != "annotator",
+                TaskMembership.membership_status != "invited",
+            )
+            .order_by(TaskMembership.id)
+        )
+        if for_update:
+            statement = statement.with_for_update(key_share=True)
+        rows = await self._session.execute(statement)
+        return [OtherRole(status, changed_at) for status, changed_at in rows]
 
     async def active_ids(self, task_id: uuid.UUID, task_role: TaskRole) -> tuple[uuid.UUID, ...]:
         """Return the task's active memberships of ``task_role``, in member-list order.

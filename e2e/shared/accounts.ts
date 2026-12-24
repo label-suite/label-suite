@@ -14,6 +14,8 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 
+import type { BrowserContext } from "@playwright/test";
+
 import { BACKEND_DIR, E2E_DIR, SQLITE_PATH } from "./run-paths.ts";
 
 /** The helper script, run with the backend's interpreter. */
@@ -59,17 +61,19 @@ export interface NewAccount {
   name?: string;
   /** The system role; defaults to user. */
   role?: "user" | "super_admin";
+  /** What the random Email starts with; the mail stub refuses `mail-fail-`. */
+  emailPrefix?: string;
 }
 
 /**
  * Creates an active account with a local password and a random Email.
  *
- * @param options The name and role.
+ * @param options The name, the role and how the Email starts.
  * @returns The account, with its random sign-in secret.
  */
 export function createAccount(options: NewAccount = {}): TestAccount {
   const tag = randomBytes(6).toString("hex");
-  const email = `member-${tag}@example.com`;
+  const email = `${options.emailPrefix ?? "member-"}${tag}@example.com`;
   const name = options.name ?? "王小明";
   const passphrase = `Aa1${randomBytes(12).toString("base64url")}`;
   const answer = runHelper(
@@ -131,6 +135,40 @@ export function ageSessions(email: string, startedDaysAgo: number, seenDaysAgo: 
     "--seen-days-ago",
     String(seenDaysAgo),
   ]);
+}
+
+/** Revokes every session of the account that is still active, as the platform does for a security event. */
+export function revokeSessions(email: string): void {
+  runHelper(["set", "--email", email, "--revoke-sessions"]);
+}
+
+/** The cookie that lasts as long as the sign-in itself. */
+const ACCESS_COOKIE = "__Host-ls_at";
+
+/**
+ * Lets the browser live through the time until its sign-in is over, and one
+ * minute more. Every cookie comes that much closer to the end the platform gave
+ * it; those that pass it are gone, as the browser would have dropped them.
+ * Which cookie is left is for the platform's answers to decide, not for this.
+ *
+ * It moves the browser's side only; `ageSessions` moves the platform's.
+ *
+ * @param context The signed-in browser context.
+ */
+export async function outliveSignIn(context: BrowserContext): Promise<void> {
+  const cookies = await context.cookies();
+  const access = cookies.find(({ name }) => name === ACCESS_COOKIE);
+  if (access === undefined) throw new Error("The browser holds no sign-in to outlive.");
+  const now = Date.now() / 1000;
+  const passed = access.expires - now + 60;
+  await context.clearCookies();
+  // Everything but the end goes back as it was read; -1 stands for a cookie without one.
+  const left = cookies
+    .map((cookie) =>
+      cookie.expires === -1 ? cookie : { ...cookie, expires: cookie.expires - passed },
+    )
+    .filter(({ expires }) => expires === -1 || expires > now);
+  await context.addCookies(left);
 }
 
 /** One session row as the helper reports it. */
