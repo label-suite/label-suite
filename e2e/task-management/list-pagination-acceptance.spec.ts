@@ -18,7 +18,7 @@ import { createAccount } from "../shared/accounts.ts";
 import { okEnvelope } from "../shared/api-stubs.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { LANDING_PATH, pathIs, signIn } from "../shared/fixtures/roles.ts";
-import { LIST_PATH, member, openList } from "../shared/task-list-page.ts";
+import { LIST_PATH, chooseFilter, member, openList } from "../shared/task-list-page.ts";
 import { memberPagination, membersHref } from "../shared/task-members.ts";
 import { createTask, createTasks, journeyTag, type TaskStatus } from "../shared/tasks.ts";
 
@@ -253,7 +253,7 @@ test("接連兩次更新都保留", async ({ page }) => {
   const before = await historyLength(page);
   writes.length = 0;
 
-  await page.getByRole("combobox", { name: "依狀態篩選" }).selectOption({ label: "草稿" });
+  await chooseFilter(page, "狀態", "草稿");
   await expect(page).toHaveURL(new RegExp(`${LIST_PATH}\\?status=draft$`));
   await bar(page).getByRole("button", { name: "2", exact: true }).click();
 

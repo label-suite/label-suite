@@ -17,8 +17,10 @@ import {
   PHONE,
   TABLET,
   activeIndex,
+  chooseFilter,
   closeTabAt,
   expectNoSideScroll,
+  filterButton,
   listHeading,
   listUrl,
   admin,
@@ -163,15 +165,17 @@ test.describe("opening and switching", () => {
       .click();
     await expect(listHeading(page)).toBeVisible();
     const panel = page.getByRole("tabpanel");
-    await panel.getByRole("combobox", { name: "依狀態篩選" }).selectOption("draft");
+    await chooseFilter(page, "狀態", "草稿");
+    await panel.getByRole("button", { name: "任務名稱" }).click();
+    await expect(page).toHaveURL(listUrl("?status=draft&sort=task_name.asc"));
     await panel.getByRole("button", { name: "下一頁" }).click();
-    await expect(page).toHaveURL(listUrl("?status=draft&page=2"));
+    await expect(page).toHaveURL(listUrl("?status=draft&sort=task_name.asc&page=2"));
 
     await page.goBack();
 
     await expect.poll(() => activeIndex(page)).toBe(1);
     await expect.poll(() => tabTitles(page)).toEqual(["儀表板", "任務列表"]);
-    await expect(page).toHaveURL(listUrl("?status=draft&page=2"));
+    await expect(page).toHaveURL(listUrl("?status=draft&sort=task_name.asc&page=2"));
   });
 });
 
@@ -201,7 +205,7 @@ test.describe("switching back restores the view", () => {
 
     await expect(page).toHaveURL(listUrl(`?keyword=${tag}&status=draft&page=2`));
     await expect(page.getByText("共 45 筆 · 第 2 / 3 頁")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "依狀態篩選" })).toHaveValue("draft");
+    await expect(filterButton(page, "狀態")).toHaveText("草稿");
     await expect(page.getByRole("searchbox")).toHaveValue(tag);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
   });

@@ -37,10 +37,13 @@ import {
   PHONE,
   activeIndex,
   boxOf,
+  chooseFilter,
+  chooseSort,
   closeTabAt,
   expectAboveBottomNav,
   expectNoOverlap,
   expectNoSideScroll,
+  filterButton,
   listHeading,
   listUrl,
   mainNav,
@@ -48,6 +51,7 @@ import {
   openList,
   openOverview,
   rowOf,
+  sortButton,
   tabBar,
   tabTitles,
   tabs,
@@ -175,22 +179,24 @@ test.describe("arriving from the task list and New Task", () => {
     const search = panel.getByRole("searchbox", { name: "搜尋任務名稱、輸出類型、標記階段與狀態" });
     await search.fill(tag);
     await expect(page).toHaveURL(listUrl(`?keyword=${tag}`));
-    for (const [name, value] of [
-      ["依輸出類型篩選", "single_label"],
-      ["依標記階段篩選", ""],
-      ["依狀態篩選", "draft"],
-    ] as const) {
-      await panel.getByRole("combobox", { name }).selectOption(value);
-    }
+    await chooseFilter(page, "輸出類型", "單一標籤");
+    await chooseFilter(page, "標記階段", "試標");
+    await panel.getByRole("button", { name: "清除標記階段篩選" }).click();
+    await chooseFilter(page, "狀態", "草稿");
+    await chooseSort(page, "任務名稱：筆劃多到少");
+    await expect(page).toHaveURL(
+      listUrl(`?keyword=${tag}&output_type=single_label&status=draft&sort=task_name.desc`),
+    );
     await panel.getByRole("button", { name: "下一頁" }).click();
     await expect(page.getByRole("navigation", { name: "分頁" }).getByText(/^共 \d+ 筆/)).toHaveText(
       "共 25 筆 · 第 2 / 2 頁",
     );
     const controls = [
       search,
-      panel.getByRole("combobox", { name: "依輸出類型篩選" }),
-      panel.getByRole("combobox", { name: "依標記階段篩選" }),
-      panel.getByRole("combobox", { name: "依狀態篩選" }),
+      filterButton(page, "輸出類型"),
+      filterButton(page, "標記階段"),
+      filterButton(page, "狀態"),
+      sortButton(page),
       panel.getByRole("link", { name: "新增任務" }),
     ];
     for (const control of controls) await expectAboveBottomNav(page, control);

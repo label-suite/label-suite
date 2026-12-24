@@ -59,6 +59,33 @@ export async function openList(page: Page, query = ""): Promise<void> {
   await expect(page.getByRole("status").filter({ hasText: "載入中" })).toHaveCount(0);
 }
 
+/** The list's filter named `label` (its column), whatever is chosen in it; the × has another name. */
+export function filterButton(page: Page, label: string): Locator {
+  return page
+    .getByRole("tabpanel")
+    .getByRole("search")
+    .getByRole("button", { name: new RegExp(`^${label}(：|: |$)`) });
+}
+
+/** Opens the filter `label` and chooses `option`, which closes it. */
+export async function chooseFilter(page: Page, label: string, option: string): Promise<void> {
+  await filterButton(page, label).click();
+  await page.getByRole("listbox").getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+/** The phone's sort button. */
+export function sortButton(page: Page): Locator {
+  return filterButton(page, "(排序，更新時間|排序，任務名稱|Sort, Updated|Sort, Task Name)");
+}
+
+/** Opens the phone's sort button and chooses `option`. */
+export async function chooseSort(page: Page, option: string): Promise<void> {
+  await sortButton(page).click();
+  await page.getByRole("listbox").getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
 /** The shell's one toast. */
 export function toast(page: Page): Locator {
   return page.locator("[data-slot='toast']");
