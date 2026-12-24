@@ -5,7 +5,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { SourceHighlight, SourceMark } from "./span-sources";
-import { NO_TURN_DRAWINGS, NO_TURN_MARKS, turnDrawings, turnMarks } from "./turn-marks";
+import {
+  NO_TURN_DRAWINGS,
+  NO_TURN_MARKS,
+  type TurnDrawings,
+  turnDrawings,
+  turnMarks,
+  type TurnStop,
+} from "./turn-marks";
 
 /** A mark in turn `segment`. */
 function mark(segment: number | null, start = 0, given: Partial<SourceMark> = {}): SourceMark {
@@ -70,7 +77,7 @@ describe("turnDrawings", () => {
     marks: readonly SourceMark[],
     highlight: SourceHighlight | null,
     before = NO_TURN_DRAWINGS,
-  ) => turnDrawings({ marks, highlight }, before);
+  ) => turnDrawings({ marks, highlight, stop: null }, before);
   const lit = (segment: number, end = 2): SourceHighlight => ({
     segment,
     start: 0,
@@ -98,5 +105,18 @@ describe("turnDrawings", () => {
     expect(after.get(1)).toEqual({ marks: [mark(1)], highlight: null });
     expect(after.get(2)?.highlight).toEqual(lit(2));
     expect(drawings([mark(0), mark(1), mark(2)], lit(2, 9), after).get(2)).not.toBe(after.get(2));
+  });
+
+  it("draws two turns again when Tab stops at another one, and one when the cursor comes in", () => {
+    const at = (turn: number, entry: TurnStop["entry"], before: TurnDrawings) =>
+      turnDrawings({ marks: [mark(0), mark(1)], highlight: null, stop: { turn, entry } }, before);
+    const first = at(0, null, NO_TURN_DRAWINGS);
+    expect(at(0, null, first)).toBe(first);
+    const entry = { key: "ArrowDown", x: 0 } as const;
+    const second = at(2, entry, first);
+    expect(second.get(0)).toEqual({ marks: [mark(0)], highlight: null });
+    expect(second.get(1)).toBe(first.get(1));
+    expect(second.get(2)?.stop?.entry).toBe(entry);
+    expect(at(2, null, second).get(2)).not.toBe(second.get(2));
   });
 });

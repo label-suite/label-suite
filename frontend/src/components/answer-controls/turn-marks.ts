@@ -3,6 +3,7 @@
  * D5). Looking through all marks for every turn takes seconds in a dialogue of
  * 20,000 turns, and a turn whose marks are the same array is not drawn again.
  */
+import type { CursorEntry } from "./use-span-cursor";
 import type { SourceHighlight, SourceMark } from "./span-sources";
 
 /** Each turn's marks by which turn it is, from 0; a turn without marks is not in it. */
@@ -50,12 +51,22 @@ export function turnMarks(marks: readonly SourceMark[], before: TurnMarks): Turn
   );
 }
 
+/** The turn Tab stops at. */
+export interface TurnStop {
+  /** Which turn it is. */
+  turn: number;
+  /** The cursor comes from the turn beside, and with it the focus; null when it does not. */
+  entry: CursorEntry | null;
+}
+
 /** What one turn is drawn with. */
 export interface TurnDrawing {
   /** Its marks. */
   marks: readonly SourceMark[];
   /** The selection in it; null for none. */
   highlight: SourceHighlight | null;
+  /** Tab stops at it; absent, at another turn or at none. */
+  stop?: TurnStop;
 }
 
 /** What each turn is drawn with, by which turn it is; a plain one is not in it. */
@@ -72,6 +83,8 @@ export interface DialogueDrawing {
   marks: readonly SourceMark[];
   /** The selection; null for none. */
   highlight: SourceHighlight | null;
+  /** The turn Tab stops at; null for none. */
+  stop: TurnStop | null;
 }
 
 function sameHighlight(a: SourceHighlight | null, b: SourceHighlight | null): boolean {
@@ -79,27 +92,41 @@ function sameHighlight(a: SourceHighlight | null, b: SourceHighlight | null): bo
   return a.start === b.start && a.end === b.end && a.tone === b.tone;
 }
 
+function sameStop(a: TurnStop | undefined, b: TurnStop | undefined): boolean {
+  return (a === undefined) === (b === undefined) && a?.entry === b?.entry;
+}
+
+function sameDrawing(a: TurnDrawing, b: TurnDrawing): boolean {
+  return (
+    sameMarks(a.marks, b.marks) &&
+    sameHighlight(a.highlight, b.highlight) &&
+    sameStop(a.stop, b.stop)
+  );
+}
+
 /**
  * What each turn is drawn with. A turn drawn as in `before` keeps that very
  * drawing, and when all are, `before` itself is given back.
  */
 export function turnDrawings(
-  { marks, highlight }: DialogueDrawing,
+  { marks, highlight, stop }: DialogueDrawing,
   before: TurnDrawings,
 ): TurnDrawings {
   const own = turnMarks(marks, new Map(Array.from(before, ([turn, each]) => [turn, each.marks])));
   const turns = new Set(own.keys());
   const lit = highlight?.segment ?? null;
   if (lit !== null) turns.add(lit);
+  if (stop !== null) turns.add(stop.turn);
   let changed = turns.size !== before.size;
   const now = new Map<number, TurnDrawing>();
   for (const turn of turns) {
-    const next = { marks: own.get(turn) ?? NO_MARKS, highlight: turn === lit ? highlight : null };
+    const next: TurnDrawing = {
+      marks: own.get(turn) ?? NO_MARKS,
+      highlight: turn === lit ? highlight : null,
+      ...(turn === stop?.turn ? { stop } : {}),
+    };
     const last = before.get(turn);
-    const isSame =
-      last !== undefined &&
-      sameMarks(last.marks, next.marks) &&
-      sameHighlight(last.highlight, next.highlight);
+    const isSame = last !== undefined && sameDrawing(last, next);
     if (!isSame) changed = true;
     now.set(turn, isSame ? last : next);
   }

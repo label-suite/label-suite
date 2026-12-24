@@ -8,6 +8,15 @@ export interface SelectionTrayProps {
   refusal: string | null;
   /** What is said when there is no such reason, such as that marks are in the way. */
   children?: ReactNode;
+  /** How to select with the keyboard, which each turn refers to; absent, it cannot. */
+  help?: {
+    /** The element's id. */
+    id: string;
+    /** The sentence. */
+    text: string;
+    /** The keyboard is used, so it is shown where nothing else is said. */
+    isUsed: boolean;
+  };
 }
 
 /**
@@ -17,7 +26,7 @@ export interface SelectionTrayProps {
  * to rest at the dialogue's end. It lies under the page's own bars; a page
  * with a bar at the bottom says how high it is in `--selection-tray-bottom`.
  */
-export function SelectionTray({ refusal, children = null }: SelectionTrayProps) {
+export function SelectionTray({ refusal, children = null, help }: SelectionTrayProps) {
   const said =
     refusal === null ? (
       children
@@ -26,13 +35,24 @@ export function SelectionTray({ refusal, children = null }: SelectionTrayProps) 
         <AlertDescription>{refusal}</AlertDescription>
       </Alert>
     );
-  if (said === null) return null;
+  if (said === null && help === undefined) return null;
+  const isHelpShown = said === null && help?.isUsed === true;
   return (
     <div
       data-testid="dialogue-selection-tray"
+      hidden={said === null && !isHelpShown}
       className="sticky bottom-(--selection-tray-bottom,var(--space-sm)) mt-(--space-sm) rounded-(--radius-md) bg-card leading-(--leading-body-zh)"
     >
       {said}
+      {help === undefined ? null : (
+        <p
+          id={help.id}
+          hidden={!isHelpShown}
+          className="rounded-(--radius-md) border border-border px-3 py-1.5 text-(length:--text-label) text-muted-foreground"
+        >
+          {help.text}
+        </p>
+      )}
     </div>
   );
 }

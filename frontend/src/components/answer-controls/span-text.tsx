@@ -2,8 +2,8 @@ import { useId, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { SPAN_TEXT } from "./finger-selection";
-import { SpanPieces, type TextHighlight, type TextMark } from "./span-pieces";
+import { SpanParagraph } from "./span-paragraph";
+import type { TextHighlight, TextMark } from "./span-pieces";
 import type { TextRange } from "./span-rules";
 import { useMouseSelection } from "./use-mouse-selection";
 import { useSpanCursor } from "./use-span-cursor";
@@ -31,8 +31,6 @@ export interface SpanTextProps {
   label?: string;
   /** Makes it a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
   keyboardSelect?: string;
-  /** It is a turn of a dialogue, which has the ground, and takes the mouse for all of them. */
-  inDialogue?: boolean;
 }
 
 /**
@@ -60,41 +58,21 @@ export function SpanText(props: SpanTextProps) {
   const onMouseUp = useMouseSelection({ text, element: ref, onSelect, drop: keyboard.drop });
 
   const paragraph = (
-    <p
-      ref={ref}
-      {...SPAN_TEXT}
-      data-testid={testId}
-      data-segment={segment ?? undefined}
-      {...(keyboardSelect === undefined
-        ? {}
-        : {
-            role: "textbox",
-            "aria-readonly": true,
-            "aria-multiline": true,
-            "aria-label": props.label,
-            "aria-describedby": help,
-            tabIndex: 0,
-          })}
-      {...keyboard.handlers}
+    <SpanParagraph
+      element={ref}
+      text={text}
+      marks={marks}
+      highlight={highlight}
+      held={held}
+      keyboard={keyboard}
+      textBox={
+        keyboardSelect === undefined ? undefined : { label: props.label, help, isStop: true }
+      }
+      segment={segment}
+      testId={testId}
       onMouseUp={onMouseUp}
-      className={cn(
-        props.inDialogue === true
-          ? "rounded-(--radius-sm) [overflow-wrap:anywhere] whitespace-pre-wrap"
-          : "rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground",
-        keyboardSelect !== undefined &&
-          "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
-      )}
-    >
-      <SpanPieces
-        text={text}
-        marks={marks}
-        highlight={
-          keyboard.selected === null ? highlight : { ...keyboard.selected, tone: "pending" }
-        }
-        held={held}
-        cursor={keyboard.cursor}
-      />
-    </p>
+      className="rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground focus-visible:outline-offset-2"
+    />
   );
   if (keyboardSelect === undefined) return paragraph;
   return (

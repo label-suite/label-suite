@@ -157,9 +157,11 @@ interface FullRowProps<Drawing>
  * Lets the browser skip the rows out of sight, which stay in the page to be
  * found, read out and scrolled to (design D5). Until it has seen a row it takes
  * it for one with a single line of text: the line with the name and that line,
- * to which the browser adds the row's own padding.
+ * to which the browser adds the row's own padding. A focus ring may stand out
+ * of the row a little; it would else be cut at the row's edge.
  */
-const SKIPPED_OUT_OF_SIGHT = "[content-visibility:auto] [contain-intrinsic-block-size:auto_2lh]";
+const SKIPPED_OUT_OF_SIGHT =
+  "[content-visibility:auto] [contain-intrinsic-block-size:auto_2lh] [overflow-clip-margin:4px]";
 
 /** One turn: the avatar, and beside it who speaks and what is said. */
 function Row<Drawing>(props: FullRowProps<Drawing>) {
