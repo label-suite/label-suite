@@ -56,19 +56,36 @@
     "title": "Couldn't load the annotation list",
     "description": "Retry, or come back to this page later."
   },
+  "toolbar": {
+    "label": "Annotation list search and filters",
+    "statusFilter": "Filter by status",
+    "allStatuses": "All statuses",
+    "search": "Search by ID, status, completion time or content",
+    "searchPlaceholder": "Search"
+  },
+  "found": {
+    "many": "{{n}} items found",
+    "one": "{{n}} item found"
+  },
   "table": {
     "label": "Annotation list",
     "columns": {
       "id": "ID",
       "status": "Status",
       "completedAt": "Completed At",
+      "summary": "Text Summary",
+      "activity": "Processing",
       "actions": "Actions"
     },
     "statuses": {
       "pending": "Pending"
     },
     "edit": "Edit",
-    "editName": "Edit {{id}}"
+    "editName": "Edit {{id}}",
+    "expand": "Show full text",
+    "expandName": "Show full text: {{id}}",
+    "collapse": "Collapse",
+    "collapseName": "Collapse: {{id}}"
   },
   "empty": {
     "none": "No data yet.",

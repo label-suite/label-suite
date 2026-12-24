@@ -58,6 +58,7 @@ def test_the_task_creation_revision_sits_on_the_ceiling_data_fix_under_the_membe
     None
 ):
     chain = {
+        "d1a7c4e90b35": "c3f1a9d07e52",
         "c3f1a9d07e52": "c6f2a9d41b73",
         "c6f2a9d41b73": "b4e8d1c60a27",
         "b4e8d1c60a27": "a7d3e5f1b208",

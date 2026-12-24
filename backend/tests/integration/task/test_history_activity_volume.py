@@ -23,6 +23,7 @@ from tests.factories.accounts import add_user
 from tests.support.annotation_volume import LargeTask, add_large_run, add_large_task
 from tests.support.history import AT, GivenStandings, Person, add_person
 from tests.support.history_reading import activity, timeline
+from tests.support.large_records import add_large_records
 
 pytestmark = pytest.mark.integration
 
@@ -38,7 +39,8 @@ async def _much_history(db: AsyncSession) -> tuple[LargeTask, Person]:
     """Write a run of two slots an item, every slot with several events, and a reviewer."""
     users = [(await add_user(db, email=f"volume-{n}@example.com", plain=None)).id for n in range(2)]
     task = await add_large_task(db, users[0], items=ITEMS)
-    run_id = await add_large_run(db, task, per_item=2, others=users[1:])
+    run_id = await add_large_run(db, task, per_item=2, others=users[1:], records=False)
+    await add_large_records(db, run_id, history=False)
     slots = (
         await db.execute(
             select(

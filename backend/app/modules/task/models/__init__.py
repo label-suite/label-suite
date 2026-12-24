@@ -1,13 +1,13 @@
 """ORM models of the ``task`` module's tables (data-table-dictionary §五, §六, §七).
 
-Eighteen tables land here, one file each. The ``task`` group: ``task`` (its first three
+Nineteen tables land here, one file each. The ``task`` group: ``task`` (its first three
 batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``task_membership``, ``task_reviewer_roster_member``, ``task_member_invitation`` and
 ``task_creation_request``. The annotation work: ``task_run_cycle``, ``task_trial_round``,
 ``task_sample_snapshot``, ``task_run``, ``task_run_item``, ``task_annotation_assignment``,
 ``submission``, ``annotation_record`` and ``annotation_history_event``. The IAA of a dry-run
 round: ``task_trial_iaa_result``. The irrevocable exclusion of a slot:
-``task_annotation_exclusion``.
+``task_annotation_exclusion``. What an item of a list is found by: ``task_item_search_text``.
 
 Columns, nullability and constraints follow the dictionary. The ``task`` group and the
 IAA result take their constraint names from ``NAMING_CONVENTION``; the annotation work names
@@ -29,6 +29,7 @@ from app.modules.task.models.invitations import (
     TaskMemberInvitation,
     TaskMemberInvitationTrace,
 )
+from app.modules.task.models.item_search_texts import TaskItemSearchText
 from app.modules.task.models.memberships import (
     MEMBERSHIP_STATUSES,
     MembershipStatus,
@@ -58,6 +59,7 @@ __all__ = [
     "TaskConfigVersion",
     "TaskCreationRequest",
     "TaskGuidelineVersion",
+    "TaskItemSearchText",
     "TaskMemberInvitation",
     "TaskMemberInvitationTrace",
     "TaskMembership",

@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import type { OutputTypeOption } from "@/api/generated/label-suite.schemas";
 import { Button } from "@/components/ui/button";
 import { ListToolbar, ListToolbarActions, ListToolbarSearch } from "@/components/ui/list-toolbar";
+import type { KeywordComposition } from "@/lib/use-keyword-box";
 import { TASK_NEW_HREF } from "@/lib/route-paths";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,8 @@ export interface TaskListToolbarProps {
   canCreateTask: boolean;
   /** Takes what the search box now shows. */
   onTextChange: (text: string) => void;
+  /** The input method's events of the search box. */
+  composition: KeywordComposition;
   /** Applies an output type filter. */
   onOutputTypeChange: (outputType: string | null) => void;
   /** Applies an annotation stage filter. */
@@ -84,6 +87,7 @@ export function TaskListToolbar(props: TaskListToolbarProps) {
         onChange={(event) => {
           props.onTextChange(event.target.value);
         }}
+        {...props.composition}
       />
       {props.canCreateTask ? (
         <ListToolbarActions className="max-[420px]:[&>a]:w-full">

@@ -25,7 +25,7 @@ import {
   ListTasksStatus,
   type ListTasksParams,
 } from "@/api/generated/label-suite.schemas";
-import { SEARCH_DELAY_MS, useKeywordBox } from "@/lib/use-keyword-box";
+import { SEARCH_DELAY_MS, useKeywordBox, type KeywordComposition } from "@/lib/use-keyword-box";
 import {
   readPageParams,
   tidyPageSearch,
@@ -209,6 +209,8 @@ export interface TaskListParamsControl {
   text: string;
   /** Takes what the box shows; written, trimmed and from the first page, after {@link SEARCH_DELAY_MS}. */
   setText: (text: string) => void;
+  /** The input method's events for the box; a word still being chosen is not written. */
+  composition: KeywordComposition;
   /** Sets the output type filter and goes back to the first page. */
   setOutputType: (outputType: string | null) => void;
   /** Sets the annotation stage filter and goes back to the first page. */
@@ -328,6 +330,7 @@ export function useTaskListParams({
     showClear: filtered || keyword !== "",
     text: box.text,
     setText: box.setText,
+    composition: box.composition,
     setPage: useCallback(
       (page: number) => {
         write({}, { page: Math.max(1, page) });

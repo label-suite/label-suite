@@ -6,7 +6,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SEARCH_DELAY_MS, useKeywordBox } from "./use-keyword-box";
+import { SEARCH_DELAY_MS, isWordAsTyped, useKeywordBox } from "./use-keyword-box";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -29,6 +29,27 @@ function boxAt(applied: string, maxLength?: number) {
     type: (text: string) => {
       act(() => {
         view.result.current.setText(text);
+      });
+    },
+    /** The input method opens its candidates. */
+    compose: () => {
+      act(() => {
+        view.result.current.composition.onCompositionStart();
+      });
+    },
+    /** The input method now has `word` open and the input holds `text`, in the browser's order. */
+    open: (word: string, text: string) => {
+      act(() => {
+        view.result.current.composition.onCompositionUpdate({ data: word });
+      });
+      act(() => {
+        view.result.current.setText(text);
+      });
+    },
+    /** The input method closes, leaving `text` in the input. */
+    settle: (text: string) => {
+      act(() => {
+        view.result.current.composition.onCompositionEnd({ currentTarget: { value: text } });
       });
     },
     note: (keyword?: string) => {
@@ -146,6 +167,13 @@ describe("useKeywordBox", () => {
     expect(free.box()).toMatchObject({ text: long, keyword: long });
   });
 
+  it("does not write a keyword of the address back shorter, as the page may count otherwise", () => {
+    const { apply, box, pause } = boxAt("😀".repeat(8), 10);
+    pause();
+    expect(box()).toMatchObject({ text: "😀".repeat(8), keyword: "😀".repeat(8) });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("never changes the text of an input method still composing", () => {
     const { apply, box, type, pause, arrive } = boxAt("");
     type("ㄒ");
@@ -159,5 +187,235 @@ describe("useKeywordBox", () => {
     expect(box().text).toBe("ㄒㄧㄣ");
     type("新");
     expect(box().text).toBe("新");
+  });
+});
+
+describe("useKeywordBox while an input method is choosing a word", () => {
+  it("選字超過停頓的時間也不套用: neither the open letters nor the pause that ran before them", () => {
+    const { apply, box, type, compose, pause } = boxAt("");
+    type("a");
+    compose();
+    type("aㄊ");
+    type("aㄊㄞ");
+    pause(SEARCH_DELAY_MS * 3);
+    expect(apply).not.toHaveBeenCalled();
+    expect(box()).toMatchObject({ text: "aㄊㄞ", keyword: "a" });
+  });
+
+  it("選定後才開始算停頓，只套用一次: whether the last input event comes before or after the end", () => {
+    const { apply, box, type, compose, settle, pause, arrive } = boxAt("");
+    compose();
+    type("ㄊㄞ");
+    pause();
+    type("台");
+    settle("台");
+    type("台");
+    pause(SEARCH_DELAY_MS - 1);
+    expect(apply).not.toHaveBeenCalled();
+    pause(1);
+    arrive("台");
+    pause();
+    expect(apply.mock.calls).toEqual([["台"]]);
+    expect(box().text).toBe("台");
+  });
+
+  it("選字中網址從外面變了不改框裡的字, and another condition then carries the keyword of the address", () => {
+    const { apply, box, type, compose, settle, pause, arrive } = boxAt("old");
+    compose();
+    type("oldㄒㄧ");
+    arrive("other");
+    expect(box()).toMatchObject({ text: "oldㄒㄧ", keyword: "other" });
+    settle("old新");
+    pause();
+    expect(apply.mock.calls).toEqual([["old新"]]);
+  });
+
+  it("does not bring back the text from before the word when the filters are cleared", () => {
+    const { box, type, compose, note, arrive } = boxAt("old");
+    compose();
+    type("oldㄒㄧ");
+    note("");
+    type("");
+    arrive("");
+    expect(box()).toMatchObject({ text: "", keyword: "" });
+  });
+
+  it("cuts the text to the limit once the word is chosen, not while it is being chosen", () => {
+    const { box, type, compose, settle } = boxAt("", 3);
+    type("abc");
+    compose();
+    type("abcㄒㄧ");
+    expect(box()).toMatchObject({ text: "abcㄒㄧ", keyword: "abc" });
+    settle("abc新");
+    expect(box()).toMatchObject({ text: "abc", keyword: "abc" });
+  });
+});
+
+describe("isWordAsTyped", () => {
+  it.each([
+    ["ㄊㄞ", false, "Bopomofo"],
+    ["ㄊㄞˊ", false, "Bopomofo with its tone"],
+    ["たい", false, "hiragana"],
+    ["タイ", false, "katakana"],
+    ["한", true, "a whole Korean syllable"],
+    ["한국", true, "whole Korean syllables"],
+    ["ㅎ", false, "a Korean letter"],
+    ["한ㄱ", false, "a syllable and a letter"],
+    ["日月", false, "Cangjie, Han characters"],
+    ["nihao", true, "Pinyin"],
+    ["ni好", false, "Pinyin chosen in part"],
+    ["apple", true, "an English word"],
+    ["apple-2", true, "with a digit and a mark"],
+    ["don't", true, "with an apostrophe"],
+    ["café", true, "an accented letter"],
+    ["cafe\u0301", true, "an accent of its own"],
+    ["", true, "nothing open"],
+  ])("%j is %s: %s", (word, expected) => {
+    expect(isWordAsTyped(word)).toBe(expected);
+  });
+});
+
+describe("useKeywordBox with a word that is open but already what it says", () => {
+  it("applies an English word that stays open after the pause, once for each pause", () => {
+    const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+    compose();
+    open("appl", "appl");
+    pause(SEARCH_DELAY_MS - 1);
+    open("apple", "apple");
+    pause(SEARCH_DELAY_MS - 1);
+    expect(apply).not.toHaveBeenCalled();
+    pause(1);
+    arrive("apple");
+    expect(box()).toMatchObject({ text: "apple", keyword: "apple" });
+    open("apples", "apples");
+    pause();
+    arrive("apples");
+    settle("apples");
+    pause();
+    expect(apply.mock.calls).toEqual([["apple"], ["apples"]]);
+  });
+
+  it("judges the open word, not the rest of the box", () => {
+    const { apply, compose, open, pause, arrive } = boxAt("台灣 ");
+    compose();
+    open("tea", "台灣 tea");
+    pause();
+    arrive("台灣 tea");
+    compose();
+    open("ㄊ", "台灣 teaㄊ");
+    pause(SEARCH_DELAY_MS * 3);
+    expect(apply.mock.calls).toEqual([["台灣 tea"]]);
+  });
+
+  it("waits again once the letters turn into characters, keeping what was applied", () => {
+    const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+    compose();
+    open("nihao", "nihao");
+    pause();
+    arrive("nihao");
+    open("你好", "你好");
+    pause(SEARCH_DELAY_MS * 3);
+    expect(box()).toMatchObject({ text: "你好", keyword: "nihao" });
+    settle("你好");
+    pause();
+    expect(apply.mock.calls).toEqual([["nihao"], ["你好"]]);
+  });
+
+  it("applies the rest when the open word is emptied, and nothing when a chosen word is opened again", () => {
+    const { apply, box, type, compose, open, settle, pause } = boxAt("台");
+    compose();
+    open("台", "台");
+    pause();
+    settle("台");
+    pause();
+    expect(apply).not.toHaveBeenCalled();
+    type("台a");
+    compose();
+    open("ㄊ", "台aㄊ");
+    pause();
+    expect(apply).not.toHaveBeenCalled();
+    open("", "台a");
+    pause();
+    expect(apply.mock.calls).toEqual([["台a"]]);
+    expect(box().text).toBe("台a");
+  });
+});
+
+describe("useKeywordBox with a word open while something else would change the text", () => {
+  /** An open `word` after "old ", and the address changed to "other" under it. */
+  function changedUnder(word: string) {
+    const view = boxAt("old");
+    view.type("old ");
+    view.compose();
+    view.open(word, `old ${word}`);
+    view.arrive("other");
+    view.pause(SEARCH_DELAY_MS * 3);
+    expect(view.box()).toMatchObject({ text: `old ${word}`, keyword: "other" });
+    expect(view.apply).not.toHaveBeenCalled();
+    return view;
+  }
+
+  describe.each([
+    ["the last change comes before the end", false],
+    ["the last change comes after the end", true],
+  ])("when %s", (_name, changeAfter) => {
+    it.each([
+      ["apple", "apple"],
+      ["apple", "apples"],
+      ["한", "한국"],
+      ["ㄊㄞ", "台"],
+    ])("keeps the text and applies it once when an open %s is chosen as %s", (word, chosen) => {
+      const { apply, box, type, settle, pause, arrive } = changedUnder(word);
+      const text = `old ${chosen}`;
+      if (!changeAfter) type(text);
+      settle(text);
+      if (changeAfter) type(text);
+      expect(box().text).toBe(text);
+      pause();
+      arrive(text);
+      pause();
+      expect(apply.mock.calls).toEqual([[text]]);
+      expect(box().text).toBe(text);
+    });
+
+    it.each(["apple", "한", "ㄊㄞ"])(
+      "keeps the rest of the text and applies it once when an open %s is given up",
+      (word) => {
+        const { apply, box, type, settle, pause, arrive } = changedUnder(word);
+        if (!changeAfter) type("old ");
+        settle("old ");
+        if (changeAfter) type("old ");
+        expect(box().text).toBe("old ");
+        pause();
+        arrive("old");
+        pause();
+        expect(apply.mock.calls).toEqual([["old"]]);
+        expect(box().text).toBe("old ");
+      },
+    );
+  });
+
+  it("leaves the text alone when the address changes to the very text that is open", () => {
+    const { apply, box, compose, open, settle, pause, arrive } = boxAt("");
+    compose();
+    open("apple", "apple");
+    arrive("apple");
+    settle("apple");
+    pause();
+    expect(box().text).toBe("apple");
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("does not cut an open English word at the limit, only the keyword and the chosen word", () => {
+    const { apply, box, type, compose, open, settle, pause } = boxAt("", 200);
+    const start = "x".repeat(197);
+    type(start);
+    compose();
+    open("apple", `${start}apple`);
+    expect(box().text).toBe(`${start}apple`);
+    pause();
+    expect(apply.mock.calls).toEqual([[`${start}app`]]);
+    settle(`${start}apple`);
+    expect(box().text).toBe(`${start}app`);
   });
 });

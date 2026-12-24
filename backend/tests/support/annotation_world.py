@@ -45,6 +45,7 @@ from tests.support.task_list import Role, sign_in, user_id_of
 __all__ = [
     "PEOPLE",
     "RECORDS",
+    "SEARCHES",
     "SPARE",
     "STAGES",
     "STATUSES",
@@ -60,6 +61,11 @@ SPARE = 3
 STAGES = ("dry_run", "official_run")
 STATUSES = (None, "submitted", "saved", "pending")
 STATES = (SENT, UNTOUCHED, DRAFT, UNTOUCHED, SENT)
+SEARCHES = (
+    *("公開的文字", "公開的文字 7", "ASP-00", "已送出", "2026-12"),
+    *("CANARY-ANSWER", "gold", "split", "test", "train", "nothing has this"),
+)
+"""What everybody looks for: what is there, the answers and the names around them, and nothing."""
 PEOPLE: Mapping[str, tuple[TaskRole, ...]] = {
     "annotator": ("annotator",),
     "reviewer": ("reviewer",),
@@ -102,8 +108,14 @@ class World:
                 for offset in range(0, RECORDS + 5, 5):
                     page = {**query, "limit": 5, "offset": offset}
                     asked.append((acting_path(self.task_id, role, ITEMS), page))
+        for status in STATUSES:
+            query = {"runType": "dry_run"} | ({} if status is None else {"status": status})
+            for typed in SEARCHES:
+                page = {**query, "search": typed, "timeZone": "Asia/Taipei", "limit": 5}
+                asked.append((acting_path(self.task_id, role, ITEMS), page))
         for path, params in asked:
-            response = await browser.request("GET", path, params=params)
+            headers = {"Accept-Language": "zh-TW"}
+            response = await browser.request("GET", path, params=params, headers=headers)
             ok_data(response)
             name = f"{path.rsplit('/', 1)[-1]} {params}"
             bodies[name] = masked(response, str(self.task_id))

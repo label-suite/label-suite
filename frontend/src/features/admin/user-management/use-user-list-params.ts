@@ -20,7 +20,7 @@ import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
-import { SEARCH_DELAY_MS, useKeywordBox } from "@/lib/use-keyword-box";
+import { SEARCH_DELAY_MS, useKeywordBox, type KeywordComposition } from "@/lib/use-keyword-box";
 import {
   readPageParams,
   usePageParams,
@@ -107,6 +107,8 @@ export interface UserListParamsControl {
   text: string;
   /** Takes what the box shows; applied, trimmed and from the first page, after {@link SEARCH_DELAY_MS}. */
   setText: (text: string) => void;
+  /** The input method's events for the box; a word still being chosen is not written. */
+  composition: KeywordComposition;
   /** Sets the role filter, with the box's text as the keyword, and goes back to the first page. */
   setRole: (role: ManagedUserDataRole | null) => void;
   /** Sets the status filter, with the box's text as the keyword, and goes back to the first page. */
@@ -180,6 +182,7 @@ export function useUserListParams(): UserListParamsControl {
     hasFilters: params.q !== "" || params.role !== null || params.status !== null,
     text: box.text,
     setText: box.setText,
+    composition: box.composition,
     setPage: useCallback(
       (page: number) => {
         write({}, { page: Math.max(1, page) });
