@@ -21,7 +21,7 @@
       row.setAttribute('role', 'button');
       row.dataset.sourceFile = task.sourceFile;
 
-      var taskName = state.lang === 'en' ? task.nameEn : task.nameZh;
+      var taskName = model.getTaskName(task);
       var outputLabels = task.outputTypes.map(model.getOutputTypeLabel);
       row.setAttribute(
         'aria-label',
@@ -61,8 +61,7 @@
       var completionLabelText = document.createElement('span');
       completionLabelText.textContent = t('completionLabel');
       var completionValue = document.createElement('strong');
-      /* 百分比一律小數一位（brand.md §標點與格式）。 */
-      completionValue.textContent = task.completionRate.toFixed(1) + '%';
+      completionValue.textContent = model.getCompletionText(task) + '%';
       completionLabel.appendChild(completionLabelText);
       completionLabel.appendChild(completionValue);
       completionSection.appendChild(completionLabel);
@@ -323,27 +322,13 @@
       tableMessage.classList.toggle('hidden', !tableMessage.firstChild);
       updatePagination(total, currentPage, totalPages);
       var clearFiltersButton = document.getElementById('clearFiltersBtn');
-      if (clearFiltersButton) {
-        clearFiltersButton.classList.toggle('hide-clear', !hasFilter);
-      }
+      if (clearFiltersButton) clearFiltersButton.hidden = !hasFilter;
+      options.drawListControls();
       options.syncUrl();
-    }
-
-    function replaceSelectOptions(select, optionItems, selectedValue) {
-      if (!select) return;
-      while (select.firstChild) select.removeChild(select.firstChild);
-      optionItems.forEach(function (optionData) {
-        var option = document.createElement('option');
-        option.value = optionData.value;
-        option.textContent = optionData.label;
-        option.selected = optionData.value === selectedValue;
-        select.appendChild(option);
-      });
     }
 
     return {
       render: render,
-      replaceSelectOptions: replaceSelectOptions,
       setTextContent: setTextContent,
     };
   }

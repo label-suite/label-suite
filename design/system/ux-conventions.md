@@ -58,7 +58,7 @@
 
 **b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:554`–`:576`），遵守。`annotation-list` 沒有 toast。
 
-**b4 核對**：`dataset/dataset-analysis-list` 照抄 `TOAST_DURATIONS`（`design/prototype/pages/dataset/dataset-analysis-list.js:25`），遵守。`dataset/dataset-analysis-detail` 原本有 toast 的 markup 與關閉鈕，卻沒有任何程式顯示它；#423 已刪掉，本頁不用 toast，不適用 → [`design-gaps.md`](design-gaps.md) G-55。
+**b4 核對**：`dataset/dataset-analysis-list` 照抄 `TOAST_DURATIONS`（`design/prototype/pages/dataset/dataset-analysis-list.js:27`），遵守。`dataset/dataset-analysis-detail` 原本有 toast 的 markup 與關閉鈕，卻沒有任何程式顯示它；#423 已刪掉，本頁不用 toast，不適用 → [`design-gaps.md`](design-gaps.md) G-55。
 
 這是 prototype 引用最多的一條 `UXC-07`：42 處裡獨佔 **20 處**，其中 4 處在 `components-showcase.html`（`:146`、`:404`、`:1152`、`:1616`），`:146` 甚至把它寫進正典 CSS 區塊的標頭。
 
@@ -85,7 +85,7 @@
 
 **b2 補上可重現的樣本**：`admin/user-management#state-filtered-empty`（`?q=`／`?status=`／`?role=`）與 `task-management/task-list#state-filtered-empty`（`?keyword=`／`?status=`／`?output_type=`／`?run_stage=`，規格 [`01-task-list.mdx` §查詢條件保留在網址](../../docs/specs/03-task-management/01-task-list.mdx)）。
 
-**b4 補上**：`dataset/dataset-analysis-list#state-filtered-empty`（`?keyword=`／`?iaa_status=`／`?output_type=`，由 `syncUrl` 只從狀態組網址，`design/prototype/pages/dataset/dataset-analysis-list.js:71`）。`dataset/dataset-analysis-detail` 的 `syncUrlState`（`dataset-analysis-detail.html:1923`）同樣只從狀態組網址（#155 Q4，維護者 2026-11-08），但它保存的是 `task_id` 與 `tab`，不是清單狀態。
+**b4 補上**：`dataset/dataset-analysis-list#state-filtered-empty`（`?keyword=`／`?iaa_status=`／`?output_type=`，由 `syncUrl` 只從狀態組網址，`design/prototype/pages/dataset/dataset-analysis-list.js:74`）。`dataset/dataset-analysis-detail` 的 `syncUrlState`（`dataset-analysis-detail.html:1923`）同樣只從狀態組網址（#155 Q4，維護者 2026-11-08），但它保存的是 `task_id` 與 `tab`，不是清單狀態。
 
 這條和 `docs/prototype/navigation.mdx` §網址參數 是同一件事的兩面：那一節是**宣告有哪些參數**，這一條是**為什麼要有**。
 
@@ -97,7 +97,7 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1117`；`cancelEdit` 在 `isDirty` 時先開它，`:1877`–`:1883`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:2169`）
+- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1117`；`cancelEdit` 在 `isDirty` 時先開它，`:1877`–`:1883`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:2131`）
 - [Alert Banner](components/alert-banner.md)：`admin/role-settings` 的 `.dirty-banner`（`role-settings.html:387`）在離開之前就先把「有未儲存的變更」說出來
 
 瀏覽器層：`role-settings.html:1859`–`:1863`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。
@@ -117,7 +117,7 @@
 
 **b3 核對**：`annotation/annotation-list` 遵守。`renderEmptyState`（`design/prototype/pages/annotation/annotation-list.html:2199`–`:2216`）用同一個 `empty-state-page` 容器，只依「本來有沒有資料」換文案（「找不到符合條件的資料。」／「目前尚無資料。」），只有前者加清除篩選。對應規格 [`04-annotation/01-annotation-list.mdx` §空的與找不到](../../docs/specs/04-annotation/01-annotation-list.mdx) 第 4–6 條。
 
-**b4 核對**：`dataset/dataset-analysis-list` 遵守。`createEmptyMessage(noResults)`（`design/prototype/pages/dataset/dataset-analysis-list.view.js:159`）把說明放在表頭下方、橫向捲動的表格之外（與 `annotation-list` 相同），依參數換文案（`dataset-analysis-list.i18n.js:40`–`:43`）；篩不到時的文案叫人「清除篩選」，清除鈕在工具列（`.clear-btn`，`dataset-analysis-list.html:297`），空狀態裡不另放。載入失敗另有錯誤說明（`createErrorMessage`，`dataset-analysis-list.view.js:178`），不顯示成空資料。`dataset/dataset-analysis-detail` 的兩種空（統計 `#statsEmpty`、品質 `#qualityEmpty`）是「還沒有資料」的空，沒有篩選，這一條不適用。
+**b4 核對**：`dataset/dataset-analysis-list` 遵守。`createEmptyMessage(noResults)`（`design/prototype/pages/dataset/dataset-analysis-list.view.js:158`）把說明放在表頭下方、橫向捲動的表格之外（與 `annotation-list` 相同），依參數換文案（`dataset-analysis-list.i18n.js:29`–`:32`）；篩不到時的文案叫人「清除篩選」，清除鈕在工具列（`.clear-filters`，`dataset-analysis-list.html:287`），空狀態裡不另放。載入失敗另有錯誤說明（`createErrorMessage`，`dataset-analysis-list.view.js:177`），不顯示成空資料。`dataset/dataset-analysis-detail` 的兩種空（統計 `#statsEmpty`、品質 `#qualityEmpty`）是「還沒有資料」的空，沒有篩選，這一條不適用。
 
 ## UXC-10：刪除分支要先確認
 

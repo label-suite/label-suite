@@ -12,7 +12,6 @@
   <link rel="stylesheet" href="../shared/sidebar.css" />
   <link rel="stylesheet" href="../shared/button.css" />
   <link rel="stylesheet" href="../shared/card.css" />
-  <link rel="stylesheet" href="../shared/date-range-picker.css" />
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/metric.css" />
@@ -420,20 +419,6 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-    .sort-row {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .sort-label {
-      font-size: 12px;
-      color: var(--color-ink-muted);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
     .sort-select {
       width: 200px;
       border: 1px solid var(--color-border-control);
@@ -546,12 +531,6 @@
     .phase-status-tag--pending { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
     .phase-iaa-text { margin-left: auto; font-size: 12px; color: var(--color-ink-muted); font-weight: 600; }
     .phase-meta { font-size: 13px; color: var(--color-text-soft); margin-top: 8px; }
-    .worklog-filter-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      align-items: end;
-    }
     .worklog-summary-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -862,12 +841,8 @@
     .toast-close:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; opacity: 1; }
 
     /* Annotation results panel */
-    .ar-filter-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-      align-items: end;
-    }
+    /* Filter buttons and sorting: ../shared/list-controls.css (#1432); the panel keeps its own padding. */
+    #arFilterTools, #workLogFilterTools { margin-bottom: 0; }
     .ar-summary-row { cursor: pointer; }
     .ar-summary-row td { vertical-align: middle; }
     .ar-expand-btn {
@@ -986,15 +961,6 @@
     .badge-ar-submitted { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
     .badge-ar-draft { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
     .badge-ar-pending { color: var(--color-ink-muted); background: var(--color-slate-50); border-color: var(--color-border); }
-    /* §標記結果 第 8 條: same box as the selects beside it, with its own icon. */
-    .ar-multi-select { position: relative; }
-    .ar-filter-grid .input-select { height: 44px; }
-    .ar-multi-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-right: 10px; background: var(--color-white); font-family: inherit; line-height: normal; text-align: left; cursor: pointer; }
-    html[data-theme="dark"] .ar-multi-trigger { background-image: none; }
-    .ar-multi-trigger-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ar-multi-trigger svg { flex-shrink: 0; color: var(--color-ink-muted); }
-    .ar-multi-menu { position: absolute; z-index: var(--z-dropdown, 50); top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; padding: 6px 12px; background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
-    .ar-multi-menu .settings-checkbox-row { display: flex; overflow-wrap: anywhere; }
     #arExportModal .modal { max-height: 100%; overflow-y: auto; }
     .ar-export-rounds { margin: 0 0 var(--space-md); padding: 0; border: 0; min-width: 0; }
     .ar-export-rounds legend { padding: 0; }
@@ -1068,10 +1034,7 @@
       .sampling-grid { grid-template-columns: 1fr; }
 .progress-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stage-split-grid { grid-template-columns: 1fr; }
-      .worklog-filter-grid { grid-template-columns: 1fr; }
       .worklog-summary-grid { grid-template-columns: 1fr; }
-      .ar-filter-grid { grid-template-columns: 1fr; }
-      .sort-row { justify-content: flex-start; }
       .table-wrap { margin: 0 -2px; }
       .annotator-detail-inner {
         padding-left: 20px;
@@ -2029,7 +1992,6 @@
 <body>
 <div id="sharedSidebarMount"></div>
 <script src="../shared/sidebar.js"></script>
-<script src="../shared/date-range-picker.js"></script>
 <script src="../shared/modal-focus.js"></script><script src="../shared/list-controls.js"></script>
 <script src="../shared/span-tagging-export.js"></script>
 <script>
@@ -2317,7 +2279,7 @@
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
-<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script>
+<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script><script src="task-detail.list-controls.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -2870,10 +2832,6 @@
       excludeAssignmentReasonRequired: '請填寫排除原因。',
       excludeAssignmentCancelBtn: '取消',
       memberProgressTitle: '成員進度表',
-      progressSortLabel: '排序',
-      progressSortCompleted: '依已完成數（高到低）',
-      progressSortSpeed: '依平均速度（高到低）',
-      progressSortSubmitted: '依最後送出（新到舊）',
       thProgressMemberName: '成員姓名',
       thProgressRole: '角色',
       thProgressCompleted: '已完成數',
@@ -2906,10 +2864,8 @@
       workLogDateRangeLabel: '日期區間',
       workLogStageLabel: '任務階段',
       workLogMemberLabel: '成員',
-      workLogStageAll: '全部',
       workLogStageDry: '試標',
       workLogStageOfficial: '正式標記',
-      workLogMemberAll: '全部成員',
       workLogTableTitle: '工時明細表',
       thWorkLogDate: '日期',
       thWorkLogMember: '成員',
@@ -2980,16 +2936,13 @@
       memberActionRemoveReviewerNoneLeft: '移除後沒有人能收新的審核工作，之後發布會被擋下。',
       arFilterTitle: '篩選',
       arStageFilterLabel: '標記階段',
-      arStageAll: '全部',
       arStageDry: '試標',
       arStageOfficial: '正式標記',
-      arStatusFilterLabel: '送出狀態',
-      arStatusAll: '全部',
+      arStatusFilterLabel: '完成狀態',
       arStatusSubmitted: '已送出',
       arStatusDraft: '草稿',
       arStatusPending: '待處理',
       arAnnotatorFilterLabel: '標記員',
-      arAnnotatorAll: '全部',
       arTableTitle: '標記結果表',
       thArSampleId: '樣本 ID',
       thArTextPreview: '文本摘要',
@@ -3005,9 +2958,7 @@
       arReviewDisputed: '爭議中',
       arReviewFinalized: '已定稿',
       arReviewerFilterLabel: '審核員',
-      arReviewerAll: '全部',
       arReviewStatusFilterLabel: '審核狀態',
-      arReviewStatusAll: '全部',
       arHistoryReviewerRole: '審核員',
       arHistoryArbiterRole: '仲裁',
       arHistoryAgree: '同意',
@@ -3623,16 +3574,12 @@
       excludeAssignmentReasonRequired: 'Enter the reason for exclusion.',
       excludeAssignmentCancelBtn: 'Cancel',
       memberProgressTitle: 'Member progress',
-      progressSortLabel: 'Sort by',
-      progressSortCompleted: 'Completed (high to low)',
-      progressSortSpeed: 'Average speed (high to low)',
-      progressSortSubmitted: 'Last submitted (new to old)',
       thProgressMemberName: 'Member',
       thProgressRole: 'Role',
       thProgressCompleted: 'Completed',
       thProgressPending: 'Pending',
       thProgressTotal: 'Total',
-      thProgressSpeed: 'Avg speed',
+      thProgressSpeed: 'Average speed',
       thProgressBar: 'Personal progress',
       thProgressLastSubmitted: 'Last submitted',
       thProgressQuality: 'Quality flag',
@@ -3659,10 +3606,8 @@
       workLogDateRangeLabel: 'Date range',
       workLogStageLabel: 'Run stage',
       workLogMemberLabel: 'Member',
-      workLogStageAll: 'All',
       workLogStageDry: 'Dry Run',
       workLogStageOfficial: 'Official Run',
-      workLogMemberAll: 'All members',
       workLogTableTitle: 'Work log details',
       thWorkLogDate: 'Date',
       thWorkLogMember: 'Member',
@@ -3732,17 +3677,14 @@
       memberActionRemoveReviewerAfter: 'Their other task roles are not affected.',
       memberActionRemoveReviewerNoneLeft: ' After this, no one can receive new review work, and publishing will be blocked.',
       arFilterTitle: 'Filters',
-      arStageFilterLabel: 'Annotation stage',
-      arStageAll: 'All',
+      arStageFilterLabel: 'Stage',
       arStageDry: 'Dry Run',
       arStageOfficial: 'Official Run',
-      arStatusFilterLabel: 'Submission status',
-      arStatusAll: 'All',
+      arStatusFilterLabel: 'Status',
       arStatusSubmitted: 'Submitted',
       arStatusDraft: 'Draft',
       arStatusPending: 'Pending',
       arAnnotatorFilterLabel: 'Annotator',
-      arAnnotatorAll: 'All',
       arTableTitle: 'Annotation results',
       thArSampleId: 'Sample ID',
       thArTextPreview: 'Text preview',
@@ -3753,14 +3695,12 @@
       thArAnnotator: 'Annotator',
       thArValue: 'Label value',
       thArSubmittedAt: 'Submitted at',
-      thArReviewStatus: 'Review',
+      thArReviewStatus: 'Review status',
       arReviewPending: 'Pending',
       arReviewDisputed: 'Disputed',
       arReviewFinalized: 'Finalized',
       arReviewerFilterLabel: 'Reviewer',
-      arReviewerAll: 'All',
       arReviewStatusFilterLabel: 'Review status',
-      arReviewStatusAll: 'All',
       arHistoryReviewerRole: 'Reviewer',
       arHistoryArbiterRole: 'Arbiter',
       arHistoryAgree: 'Agreed',
@@ -4048,7 +3988,6 @@
     ],
   };
   var WORK_LOG_ENTRIES = cloneData(DEFAULT_WORK_LOG_ENTRIES);
-  var workLogDateRangeHandle = null;
 
   var state = {
     lang: 'zh',
@@ -4058,9 +3997,10 @@
     activeRunControlTab: 'execution',
     progressStage: 'r2',
     progressStageChosen: false,
-    progressSort: 'completed_desc',
+    progressSort: DEFAULT_PROGRESS_SORT,
     workLogDateFrom: '',
     workLogDateTo: '',
+    workLogSort: DEFAULT_WORK_LOG_SORT,
     workLogStage: 'all',
     workLogMember: 'all',
     showSkeleton: true,
@@ -4088,6 +4028,7 @@
     reviewDraft: null,
     memberPage: 1,
     memberPageSize: 20, memberSort: 'joined_at.asc',
+    arSort: DEFAULT_RESULTS_SORT,
     arStage: 'all',
     arStatus: 'all',
     arPage: 1,
@@ -5357,6 +5298,7 @@ function interpolate(template, payload) {
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
     addDemoInvites();
     addDemoMembers();
+    addDemoWorkLog();
     if (listEntry) {
       TASK_DATA.taskNameZh = listEntry.nameZh;
       TASK_DATA.taskNameEn = listEntry.nameEn;
@@ -5597,8 +5539,7 @@ function interpolate(template, payload) {
     { param: 'ap_stage', field: 'progressStage', type: 'enum', chosenField: 'progressStageChosen',
       values: getProgressStageValues, def: getDefaultProgressStage },
     { param: 'ap_sort', field: 'progressSort', type: 'enum',
-      values: function() { return Object.keys(PROGRESS_SORT_COMPARATORS); },
-      def: function() { return DEFAULT_PROGRESS_SORT; } },
+      values: function() { return getSortValues(PROGRESS_SORT_COLUMNS); }, def: constantDefault(DEFAULT_PROGRESS_SORT) },
     /* D17（#1258）：打開的細項與未指派清單的頁碼。人只放識別碼，不放姓名（第 9 條）。
        排在 ap_stage 後面：認不認得這個人，看的是選中的回合。 */
     { param: 'ap_member', field: 'mdMember', type: 'enum', values: getProgressDetailMemberIds, def: constantDefault(null) },
@@ -5620,6 +5561,8 @@ function interpolate(template, payload) {
     { param: 'ar_review_status', field: 'arReviewStatus', type: 'enum',
       values: function() { return ['all'].concat(AR_REVIEW_STATUS_ORDER); },
       def: constantDefault('all') },
+    { param: 'ar_sort', field: 'arSort', type: 'enum',
+      values: function() { return getSortValues(RESULTS_SORT_COLUMNS); }, def: constantDefault(DEFAULT_RESULTS_SORT) },
     { param: 'ar_page', field: 'arPage', type: 'page', values: null, def: constantDefault(1) },
     /* §網址與畫面狀態同步 第 1 條（Q61，#763 第 27 條）：每頁筆數也寫進網址，
        和任務列表的 `limit` 一致；一頁有三份清單，所以各帶自己分頁的字首。 */
@@ -5635,6 +5578,8 @@ function interpolate(template, payload) {
     { param: 'wl_member', field: 'workLogMember', type: 'enum',
       values: function() { return collectViewStateValues(TASK_MEMBERS, 'id'); },
       def: constantDefault('all') },
+    { param: 'wl_sort', field: 'workLogSort', type: 'enum',
+      values: function() { return getSortValues(getWorkLogSortColumns()); }, def: constantDefault(DEFAULT_WORK_LOG_SORT) },
     { param: 'wl_page', field: 'wlPage', type: 'page', values: null, def: constantDefault(1) },
     { param: 'wl_limit', field: 'wlPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) }
   ];
@@ -6298,10 +6243,6 @@ function interpolate(template, payload) {
     setText('thUnassignedAssignTo', t('thUnassignedAssignTo'));
     setText('thUnassignedActions', t('thUnassignedActions'));
     setText('memberProgressTitle', t('memberProgressTitle'));
-    setText('progressSortLabel', t('progressSortLabel'));
-    setText('progressSortCompleted', t('progressSortCompleted'));
-    setText('progressSortSpeed', t('progressSortSpeed'));
-    setText('progressSortSubmitted', t('progressSortSubmitted'));
     setText('thProgressMemberName', t('thProgressMemberName'));
     setText('thProgressRole', t('thProgressRole'));
     setText('thProgressCompleted', t('thProgressCompleted'));
@@ -6323,11 +6264,6 @@ function interpolate(template, payload) {
     setText('progressEmptyTitle', t('progressEmptyTitle'));
     setText('progressBackToOverviewBtn', t('progressBackToOverviewBtn'));
     setText('arFilterTitle', t('arFilterTitle'));
-    setText('arStageFilterLabel', t('arStageFilterLabel'));
-    setText('arStatusFilterLabel', t('arStatusFilterLabel'));
-    setText('arAnnotatorFilterLabel', t('arAnnotatorFilterLabel'));
-    setText('arReviewerFilterLabel', t('arReviewerFilterLabel'));
-    setText('arReviewStatusFilterLabel', t('arReviewStatusFilterLabel'));
     setText('arTableTitle', t('arTableTitle'));
     setText('thArSampleId', t('thArSampleId'));
     setText('thArTextPreview', t('thArTextPreview'));
@@ -6356,10 +6292,6 @@ function interpolate(template, payload) {
     renderArSeqExportOptions();
     renderAnnotationResults();
     setText('workLogFilterTitle', t('workLogFilterTitle'));
-    setText('workLogDateRangeLabel', t('workLogDateRangeLabel'));
-    if (workLogDateRangeHandle) workLogDateRangeHandle.setLang(state.lang);
-    setText('workLogStageLabel', t('workLogStageLabel'));
-    setText('workLogMemberLabel', t('workLogMemberLabel'));
     setText('workLogTableTitle', t('workLogTableTitle'));
     setText('thWorkLogDate', t('thWorkLogDate'));
     setText('thWorkLogMember', t('thWorkLogMember'));
@@ -6399,13 +6331,6 @@ function interpolate(template, payload) {
       renderInlineDatasetPreview();
     }
 
-    var workLogStageSelect = document.getElementById('workLogStageSelect');
-    if (workLogStageSelect && workLogStageSelect.options.length >= 3) {
-      workLogStageSelect.options[0].textContent = t('workLogStageAll');
-      workLogStageSelect.options[1].textContent = t('workLogStageDry');
-      workLogStageSelect.options[2].textContent = t('workLogStageOfficial');
-      workLogStageSelect.value = state.workLogStage;
-    }
 
     applyPanelLoadErrorText();
     setText('backToDraftModalTitle', t('backToDraftModalTitle'));
@@ -10014,7 +9939,7 @@ function interpolate(template, payload) {
     if (state.memberPage > totalPages) state.memberPage = 1;
 
     var startIndex = (state.memberPage - 1) * state.memberPageSize;
-    /* 專案負責人固定在最前面，不論依哪一欄、哪個方向；比出來相同的列照加入清單的先後。 */
+    /* 專案負責人固定在最前面，不論依哪一欄、哪個方向；比出來相同的列先加入的在前，再依姓名、Email 與角色，都是看得到的內容。 */
     var sort = window.LabelSuiteListControls.readSort(state.memberSort, MEMBER_SORT_COLUMNS);
     var sortColumn = MEMBER_SORT_COLUMNS.filter(function(column) { return column.key === sort.key; })[0];
     var pageMembers = window.LabelSuiteListControls.sortRows(TASK_MEMBERS.map(function(member, index) {
@@ -10023,7 +9948,7 @@ function interpolate(template, payload) {
       kind: sortColumn.kind,
       dir: sort.dir,
       value: function(item) { return sortColumn.value(item.member); },
-      tie: function(a, b) { return a.index - b.index; },
+      tie: function(a, b) { return compareText(a.member.joinedAt || '', b.member.joinedAt || '') || window.LabelSuiteListControls.compareNames(getMemberDisplayName(a.member), getMemberDisplayName(b.member)) || compareText(a.member.email, b.member.email) || compareText(a.member.taskRole, b.member.taskRole); },
       first: function(item) { return item.member.taskRole === 'project_leader'; }
     }).slice(startIndex, startIndex + state.memberPageSize);
 
@@ -11281,28 +11206,6 @@ function interpolate(template, payload) {
     return speed > 0 ? speed.toFixed(1) + ' ' + t('progressSpeedUnit') : t('speedUnknown');
   }
 
-  /* One map, two readers: the comparator lookup below and URL_VIEW_STATE's
-     ap_sort validator (FR-019 (4)). Keeping the sort keys in a single
-     structure means a new sort option cannot be orderable here yet be
-     rejected as an illegal ?ap_sort= value. */
-  var DEFAULT_PROGRESS_SORT = 'completed_desc';
-  var PROGRESS_SORT_COMPARATORS = {
-    completed_desc: function(a, b) { return b.completed - a.completed; },
-    speed_desc: function(a, b) { return b.avgSpeed - a.avgSpeed; },
-    submitted_desc: function(a, b) { return (Date.parse(b.lastSubmitted) || 0) - (Date.parse(a.lastSubmitted) || 0); }
-  };
-
-  /* Rows without the figure sorted by go last: every reviewer (D10), and whoever
-     has not submitted yet. */
-  function getSortedProgressMembers(members) {
-    var compare = PROGRESS_SORT_COMPARATORS[state.progressSort] || PROGRESS_SORT_COMPARATORS[DEFAULT_PROGRESS_SORT];
-    var cloned = members.slice();
-    cloned.sort(function(a, b) {
-      return (a.role === 'reviewer') - (b.role === 'reviewer') || compare(a, b);
-    });
-    return cloned;
-  }
-
   /* Another round is other data: both lists go back to page 1, and the open
      detail stays only if that annotator is in the new round too. */
   function selectProgressStage(stageId) {
@@ -11425,11 +11328,7 @@ function interpolate(template, payload) {
   }
 
   function renderMemberProgressTable() {
-    var sortSelect = document.getElementById('memberProgressSort');
-    /* FR-019 (3): a restored ?ap_sort= must show up in the control, not just
-       in the row order -- this select was the only filter control the page
-       never pushed state back into. */
-    if (sortSelect) sortSelect.value = state.progressSort;
+    renderProgressControls();
     var tbody = document.getElementById('memberProgressTableBody');
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
 
@@ -12436,42 +12335,6 @@ function interpolate(template, payload) {
     return member ? member.email : null;
   }
 
-  function renderWorkLogMemberOptions() {
-    var memberWrap = document.getElementById('workLogMemberFilterWrap');
-    var memberSelect = document.getElementById('workLogMemberSelect');
-    if (!memberWrap || !memberSelect) return;
-
-    memberWrap.classList.toggle('hidden', state.taskRole !== 'project_leader');
-    if (state.taskRole !== 'project_leader') {
-      state.workLogMember = 'all';
-      return;
-    }
-
-    while (memberSelect.firstChild) memberSelect.removeChild(memberSelect.firstChild);
-
-    var defaultOpt = document.createElement('option');
-    defaultOpt.value = 'all';
-    defaultOpt.textContent = t('workLogMemberAll');
-    memberSelect.appendChild(defaultOpt);
-
-    var seenMemberIds = {};
-    TASK_MEMBERS.forEach(function(member) {
-      /* 一人兩個角色是兩列名冊（§成員管理 第 8 條），篩選只列一次這個人。 */
-      if (seenMemberIds[member.id]) return;
-      seenMemberIds[member.id] = true;
-      var opt = document.createElement('option');
-      opt.value = member.id;
-      opt.textContent = member.name;
-      memberSelect.appendChild(opt);
-    });
-
-    var hasSelected = TASK_MEMBERS.some(function(member) { return member.id === state.workLogMember; });
-    if (state.workLogMember !== 'all' && !hasSelected) {
-      state.workLogMember = 'all';
-    }
-    memberSelect.value = state.workLogMember;
-  }
-
   function renderWorkLogTable(entries) {
     var tbody = document.getElementById('workLogTableBody');
     while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
@@ -12669,25 +12532,8 @@ function interpolate(template, payload) {
 
   function renderWorkLog() {
     if (!panelReady('work-log')) return;
-    var workLogDateRangeValue = { from: state.workLogDateFrom || null, to: state.workLogDateTo || null };
-    if (!workLogDateRangeHandle) {
-      workLogDateRangeHandle = window.DateRangePicker.mount(document.getElementById('workLogDateRangeTrigger'), {
-        value: workLogDateRangeValue,
-        lang: state.lang,
-        onChange: function (range) {
-          state.workLogDateFrom = range.from || '';
-          state.workLogDateTo = range.to || '';
-          state.wlPage = 1;
-          renderWorkLog();
-          trackEvent('prototype_work_log_filter_changed', { filter: 'date_range' });
-        },
-      });
-    } else {
-      workLogDateRangeHandle.setValue(workLogDateRangeValue);
-    }
-    document.getElementById('workLogStageSelect').value = state.workLogStage;
-    renderWorkLogMemberOptions();
-    var entries = getFilteredWorkLogEntries();
+    renderWorkLogControls();
+    var entries = getSortedWorkLog(getFilteredWorkLogEntries());
     var startIndex = (state.wlPage - 1) * state.wlPageSize;
     var pageEntries = entries.slice(startIndex, startIndex + state.wlPageSize);
     renderWorkLogTable(pageEntries);
@@ -12783,7 +12629,9 @@ function interpolate(template, payload) {
     return TASK_RUNS.slice().sort(function(a, b) {
       return (a.stage === 'dry') - (b.stage === 'dry');
     }).reduce(function(all, run) {
-      return all.concat(run.samples.map(withOwnAssignment).filter(function(sample) {
+      return all.concat(run.samples.map(function(sample, index) {
+        return Object.assign({ rowNumber: index + 1 }, withOwnAssignment(sample));
+      }).filter(function(sample) {
         return !sample.annotations.length || sample.annotations.some(function(annotation) { return !annotation.excluded; });
       }).map(function(sample) {
         var annotations = sample.annotations.filter(function(annotation) { return !annotation.excluded && !annotation.unassigned; });
@@ -13280,7 +13128,7 @@ function interpolate(template, payload) {
      instead (`rounds`), so the stage select does not narrow it a second time. */
   function getArFilteredSamples(conditions) {
     var c = conditions || buildArConditionsFromState();
-    return (conditions ? getAnnotationResultsData() : getAnnotationResultsData().map(hideOthersAnswers)).filter(function(sample) {
+    return (conditions ? getAnnotationResultsData() : addDemoResults(getAnnotationResultsData()).map(hideOthersAnswers)).filter(function(sample) {
       if (c.rounds ? c.rounds.indexOf(getSampleRoundId(sample)) === -1
         : c.runStage !== 'all' && sample.stage !== c.runStage) return false;
       if (c.submissionStatus !== 'all' && sample.status !== c.submissionStatus) return false;
@@ -13322,42 +13170,6 @@ function interpolate(template, payload) {
     return list;
   }
 
-  function renderArReviewerSelect() {
-    var sel = document.getElementById('arReviewerSelect');
-    if (!sel) return;
-    var current = state.arReviewer;
-    while (sel.firstChild) sel.removeChild(sel.firstChild);
-    var allOpt = document.createElement('option');
-    allOpt.value = 'all';
-    allOpt.textContent = t('arReviewerAll');
-    sel.appendChild(allOpt);
-    getArReviewers().forEach(function(reviewerId) {
-      var opt = document.createElement('option');
-      opt.value = reviewerId;
-      opt.textContent = reviewerDisplayName(reviewerId);
-      sel.appendChild(opt);
-    });
-    sel.value = current;
-  }
-
-  function renderArReviewStatusSelect() {
-    var sel = document.getElementById('arReviewStatusSelect');
-    if (!sel) return;
-    var current = state.arReviewStatus;
-    while (sel.firstChild) sel.removeChild(sel.firstChild);
-    var allOpt = document.createElement('option');
-    allOpt.value = 'all';
-    allOpt.textContent = t('arReviewStatusAll');
-    sel.appendChild(allOpt);
-    AR_REVIEW_STATUS_ORDER.forEach(function(status) {
-      var opt = document.createElement('option');
-      opt.value = status;
-      opt.textContent = t(AR_REVIEW_STATUS_LABEL_KEYS[status]);
-      sel.appendChild(opt);
-    });
-    sel.value = current;
-  }
-
   function getArAnnotators() {
     var seen = {};
     var list = [];
@@ -13367,55 +13179,6 @@ function interpolate(template, payload) {
       });
     });
     return list;
-  }
-
-  /* §標記結果 第 1、8 條（#770 G7）：標記員可多選，一個都沒選就是「全部」。
-     選單開著時只更新勾選狀態，不重建，鍵盤焦點才不會跑掉。 */
-  function setArAnnotators(annotators) {
-    state.arAnnotator = annotators;
-    state.arPage = 1;
-    renderAnnotationResults();
-    trackEvent('prototype_ar_filter_changed', { filter: 'annotator', value: annotators.join(',') || 'all' });
-  }
-
-  function renderArAnnotatorSelect() {
-    var menu = document.getElementById('arAnnotatorMenu');
-    var text = document.getElementById('arAnnotatorTriggerText');
-    if (!menu || !text) return;
-    text.textContent = state.arAnnotator.join(state.lang === 'zh' ? '、' : ', ') || t('arAnnotatorAll');
-    var options = [''].concat(getArAnnotators());
-    var signature = state.lang + '|' + options.join('|');
-    if (menu.getAttribute('data-signature') !== signature) {
-      menu.setAttribute('data-signature', signature);
-      clearChildren(menu);
-      options.forEach(function(annotator) {
-        var row = document.createElement('label');
-        row.className = 'settings-checkbox-row';
-        var box = document.createElement('input');
-        box.type = 'checkbox';
-        box.value = annotator;
-        box.addEventListener('change', function() {
-          if (!annotator) { setArAnnotators([]); return; }
-          setArAnnotators(getArAnnotators().filter(function(name) {
-            return name === annotator ? box.checked : state.arAnnotator.indexOf(name) !== -1;
-          }));
-        });
-        row.appendChild(box);
-        row.appendChild(document.createTextNode(annotator || t('arAnnotatorAll')));
-        menu.appendChild(row);
-      });
-    }
-    menu.querySelectorAll('input').forEach(function(box) {
-      box.checked = box.value ? state.arAnnotator.indexOf(box.value) !== -1 : !state.arAnnotator.length;
-    });
-  }
-
-  function toggleArAnnotatorMenu(open) {
-    var menu = document.getElementById('arAnnotatorMenu');
-    var trigger = document.getElementById('arAnnotatorTrigger');
-    if (!menu || !trigger) return;
-    menu.classList.toggle('hidden', !open);
-    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   function buildArHistoryLine(lineClass, roleText, nameText, decisionText, timeText, outputKey) {
@@ -13520,7 +13283,7 @@ function interpolate(template, payload) {
       var expandBtn = document.createElement('button');
       expandBtn.className = 'ar-expand-btn' + (expanded ? ' expanded' : '');
       expandBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-      expandBtn.setAttribute('aria-label', interpolate(t(expanded ? 'arCollapseAriaTpl' : 'arExpandAriaTpl'), { item: sample.sampleId }));
+      expandBtn.setAttribute('aria-label', interpolate(t(expanded ? 'arCollapseAriaTpl' : 'arExpandAriaTpl'), { item: getResultSampleLabel(sample) }));
       expandBtn.type = 'button';
       var chevronSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       chevronSvg.setAttribute('viewBox', '0 0 24 24');
@@ -13546,7 +13309,7 @@ function interpolate(template, payload) {
 
       var tdId = document.createElement('td');
       tdId.className = 'ar-id-cell';
-      tdId.textContent = sample.sampleId;
+      tdId.textContent = getResultSampleLabel(sample);
       tr.appendChild(tdId);
 
       var tdStatus = document.createElement('td');
@@ -14652,30 +14415,9 @@ function interpolate(template, payload) {
     var arExportSection = document.getElementById('arExportSection');
     if (arExportSection) arExportSection.classList.toggle('hidden', !canExportResults());
     renderArExportStatusGate();
-    var arStageSelect = document.getElementById('arStageSelect');
-    var arStatusSelect = document.getElementById('arStatusSelect');
-    if (arStageSelect) arStageSelect.value = state.arStage;
-    if (arStatusSelect) arStatusSelect.value = state.arStatus;
+    renderResultsControls();
 
-    var arStageOpts = document.getElementById('arStageSelect');
-    if (arStageOpts && arStageOpts.options.length >= 3) {
-      arStageOpts.options[0].textContent = t('arStageAll');
-      arStageOpts.options[1].textContent = t('arStageDry');
-      arStageOpts.options[2].textContent = t('arStageOfficial');
-    }
-    var arStatusOpts = document.getElementById('arStatusSelect');
-    if (arStatusOpts && arStatusOpts.options.length >= 4) {
-      arStatusOpts.options[0].textContent = t('arStatusAll');
-      arStatusOpts.options[1].textContent = t('arStatusSubmitted');
-      arStatusOpts.options[2].textContent = t('arStatusDraft');
-      arStatusOpts.options[3].textContent = t('arStatusPending');
-    }
-
-    renderArAnnotatorSelect();
-    renderArReviewerSelect();
-    renderArReviewStatusSelect();
-
-    var samples = getArFilteredSamples();
+    var samples = getSortedResults(getArFilteredSamples());
     var tableSection = document.getElementById('arTableSection');
     var emptyState = document.getElementById('arEmptyState');
     var totalPages = Math.max(1, Math.ceil(samples.length / state.arPageSize));
@@ -15693,12 +15435,6 @@ function interpolate(template, payload) {
       });
     }
 
-on('memberProgressSort', 'change', function(e) {
-      state.progressSort = e.target.value;
-      renderAnnotationProgress();
-      trackEvent('prototype_progress_sort_changed', { sort_by: state.progressSort });
-    });
-
     on('memberDetailCloseBtn', 'click', function() {
       var viewBtn = document.querySelector('#memberProgressTableBody [data-member-id="' + state.mdMember + '"]');
       closeMemberAnnotationDetail();
@@ -15730,50 +15466,6 @@ on('memberProgressSort', 'change', function(e) {
       setTabByRole('overview');
       renderTabs();
       trackEvent('prototype_tab_switched', { tab: 'overview', source: 'work_log_empty_state_cta' });
-    });
-
-    on('arStageSelect', 'change', function(e) {
-      state.arStage = e.target.value || 'all';
-      state.arPage = 1;
-      renderAnnotationResults();
-      trackEvent('prototype_ar_filter_changed', { filter: 'stage', value: state.arStage });
-    });
-
-    on('arStatusSelect', 'change', function(e) {
-      state.arStatus = e.target.value || 'all';
-      state.arPage = 1;
-      renderAnnotationResults();
-      trackEvent('prototype_ar_filter_changed', { filter: 'status', value: state.arStatus });
-    });
-
-    on('arAnnotatorTrigger', 'click', function() {
-      toggleArAnnotatorMenu(document.getElementById('arAnnotatorMenu').classList.contains('hidden'));
-    });
-    on('arAnnotatorMulti', 'keydown', function(e) {
-      if (e.key !== 'Escape') return;
-      toggleArAnnotatorMenu(false);
-      document.getElementById('arAnnotatorTrigger').focus();
-    });
-    on('arAnnotatorMulti', 'focusout', function(e) {
-      if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) toggleArAnnotatorMenu(false);
-    });
-    document.addEventListener('click', function(e) {
-      var multi = document.getElementById('arAnnotatorMulti');
-      if (multi && !multi.contains(e.target)) toggleArAnnotatorMenu(false);
-    });
-
-    on('arReviewerSelect', 'change', function(e) {
-      state.arReviewer = e.target.value || 'all';
-      state.arPage = 1;
-      renderAnnotationResults();
-      trackEvent('prototype_ar_filter_changed', { filter: 'reviewer', value: state.arReviewer });
-    });
-
-    on('arReviewStatusSelect', 'change', function(e) {
-      state.arReviewStatus = e.target.value || 'all';
-      state.arPage = 1;
-      renderAnnotationResults();
-      trackEvent('prototype_ar_filter_changed', { filter: 'review_status', value: state.arReviewStatus });
     });
 
     on('arExportJsonBtn', 'click', function(e) { openArExportModal('json', e.currentTarget); });
@@ -15827,20 +15519,6 @@ on('memberProgressSort', 'change', function(e) {
       state.arExportPageSize = parseInt(e.target.value, 10) || 20;
       state.arExportPage = 1;
       renderArExportHistory();
-    });
-
-    on('workLogStageSelect', 'change', function(e) {
-      state.workLogStage = e.target.value || 'all';
-      state.wlPage = 1;
-      renderWorkLog();
-      trackEvent('prototype_work_log_filter_changed', { filter: 'run_stage', value: state.workLogStage });
-    });
-
-    on('workLogMemberSelect', 'change', function(e) {
-      state.workLogMember = e.target.value || 'all';
-      state.wlPage = 1;
-      renderWorkLog();
-      trackEvent('prototype_work_log_filter_changed', { filter: 'member', value: state.workLogMember });
     });
 
     var wlPrevPageBtn = document.getElementById('wlPrevPageBtn');

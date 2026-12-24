@@ -8,8 +8,8 @@
 
 清單頁上方那一列：搜尋、篩選、清除。目前有兩種寫法：
 
-- **篩選按鈕**（`design/prototype/pages/shared/list-controls.css`、`list-controls.js`，#1368）：`task-management/task-list`、`admin/user-management` 已改用；`task-management/task-detail` 的成員清單只用排序的部分。新的清單一律用這一種，見下一節。
-- **原生下拉**（`design/prototype/pages/shared/list-page.css`）：`annotation/annotation-list`、`dataset/dataset-analysis-list` 還在用；`admin/report-management` 與 `dashboard/dashboard` 是頁面自己的 `.filter-select`。這四頁外觀不變，由 #1367 逐頁開單改。
+- **篩選按鈕**（`design/prototype/pages/shared/list-controls.css`、`list-controls.js`，#1368）：`task-management/task-list`、`admin/user-management`、`dataset/dataset-analysis-list`（#1433）與 `task-management/task-detail` 的標記結果、工時紀錄（#1432）已改用；`task-management/task-detail` 的成員清單與成員進度表只用排序的部分。新的清單一律用這一種，見下一節。
+- **原生下拉**（`design/prototype/pages/shared/list-page.css`）：`annotation/annotation-list` 還在用；`admin/report-management` 與 `dashboard/dashboard` 是頁面自己的 `.filter-select`。這三頁外觀不變，由 #1367 逐頁開單改。
 
 ## 篩選按鈕
 
@@ -21,10 +21,10 @@
 | `.filter` ＞ `.filter-btn` | 還沒選時寫欄位名稱，沒有「全部」這個選項 | `list-controls.css:18`–`:24` |
 | `.filter.is-set` ＋ `.filter-remove` | 選了之後寫選到的值，右邊一顆 ×；讀出來是「狀態：試標中」 | `list-controls.css:29`–`:31` |
 | `.filter-panel` ＞ `.filter-option` | 單選面板；選了就套用並關閉 | `list-controls.css:39`–`:48` |
-| `.filter-check` | 多選面板的勾選框（只有樣式） | `list-controls.css:49`–`:51` |
-| `.filter-range` | 日期區間面板（只有樣式） | `list-controls.css:52`–`:62` |
+| `.filter-check` | 多選面板的勾選框；勾一個就套用、面板不關，按鈕寫「〈第一個值〉 等 N 人」（`filter()` 帶 `multi: true`） | `list-controls.css:49`–`:51` |
+| `.filter-range` | 日期區間面板；點了起日再點訖日才套用並關閉，先點較晚的也可以，只有一端時寫「～ 不限」（`dateRange()`） | `list-controls.css:52`–`:63` |
 | `.clear-filters` | 沒有關鍵字也沒有篩選時不顯示、不佔位；按了不動排序，焦點回到搜尋框 | `list-controls.css:13`–`:15` |
-| `.sort-menu` | 手機才有的排序按鈕，選項來自表頭可以排序的欄位，見 [Data Table](data-table.md) | `list-controls.css:74`–`:78` |
+| `.sort-menu` | 手機才有的排序按鈕，選項來自表頭可以排序的欄位，見 [Data Table](data-table.md) | `list-controls.css:75`–`:79` |
 
 | 狀態 | 外觀 |
 | :--- | :--- |
@@ -34,7 +34,7 @@
 | 已選 | `--color-primary` 外框、`--color-primary-soft-bg` 底、`--color-primary-strong` 字 |
 | 停用 | `--color-border` 外框、`--color-border-muted` 底，不能按 |
 
-鍵盤：Enter 或空白鍵打開，焦點在目前的值或第一個選項；上下鍵移動、到底回到頭；Enter 套用並回到按鈕；Esc 關閉、不改；Tab 關閉並往下走。五種狀態與三種面板的樣本在 `components-showcase.html:1410` 的 List Filter。
+鍵盤：Enter 或空白鍵打開，焦點在目前的值或第一個選項；上下鍵移動、到底回到頭；Enter 套用並回到按鈕；Esc 關閉、不改；Tab 關閉並往下走。多選用空白鍵或 Enter 勾選，焦點留在那個選項。日期面板用方向鍵移動一天或一週，Tab 走到換月的按鈕與日期，離開面板就關閉；沒點完就關閉的，起日不保留。五種狀態與三種面板的樣本在 `components-showcase.html:1410` 的 List Filter。
 
 以下各節寫的是**原生下拉**那一種。
 
@@ -105,8 +105,9 @@
 | `components-showcase#state-default` | 篩選按鈕的五種狀態與三種面板（`#comp-listfilter`，`components-showcase.html:1410`） |
 | `task-management/task-list`（`#state-default`、`#state-filtered-empty`） | 篩選按鈕：工具列 markup `.list-tools`（`task-list.html:304`–`:322`）；`list-page.css` 只剩搜尋框、表格與空狀態的 `.clear-btn` |
 | `admin/user-management#state-default` | 篩選按鈕：`.list-tools`（`user-management.html:293`），搜尋框的外觀是本頁自己的 `.search-wrap`（`user-management.html:61`），不是 `list-page.css` |
-| `task-management/task-detail#tab-member-management` | 只有手機的排序按鈕：`.list-tools--sort-only`（`member-management.html:60`），沒有篩選 |
+| `task-management/task-detail#tab-member-management`、`#tab-annotation-progress` | 只有手機的排序按鈕：`.list-tools--sort-only`（`member-management.html:60`、`annotation-progress.html:72`），沒有篩選 |
+| `task-management/task-detail#tab-annotation-results`、`#tab-work-log` | 篩選按鈕：`.list-tools`（`annotation-results.html:6`、`work-log.html:5`）；標記員是多選，日期區間是月曆；沒有「清除篩選」與搜尋框，規格沒有寫 |
 | `annotation/annotation-list`（`#state-default`、`#state-filtered-empty`） | `.toolbar role="search"`（`annotation-list.html:634`）：`.filter-select`、`.search-input`、`.clear-btn`；篩選狀態放網址（`?q=`、`?status=`，UXC-11，`:1364`） |
-| `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`） | `list-page.css` 的 `.toolbar role="search"`（`dataset-analysis-list.html:289`）：兩個 `.filter-select`（`:291`、`:294`）、`.clear-btn`（`:297`）、`.search-input`；篩選寫進網址（`syncUrl`，`dataset-analysis-list.js:71`） |
+| `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`） | 篩選按鈕：`.list-tools role="search"`（`dataset-analysis-list.html:283`），輸出類型與 IAA 狀態兩顆、手機的排序按鈕、`.clear-filters`（`:287`）與搜尋框；`list-page.css` 只剩搜尋框、表格、分頁與「重試」的 `.clear-btn`；篩選與排序寫進網址（`syncUrl`，`dataset-analysis-list.js:74`） |
 
 b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。表格與分頁的部分見 [Data Table](data-table.md) 與 [Pagination](pagination.md)。
