@@ -4567,6 +4567,12 @@
       "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
     },
     {
+      "id": "04-02-S125",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
       "id": "04-02-S129",
       "status": "moved",
       "issue": 1318,
@@ -4730,6 +4736,12 @@
     },
     {
       "id": "04-02-S466",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S467",
       "status": "moved",
       "issue": 1318,
       "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
