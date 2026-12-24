@@ -194,6 +194,13 @@
         "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
         "done": "已完成"
       },
+      "links": {
+        "basic": "前往基本資料",
+        "sampling": "前往抽樣設定",
+        "review": "前往審核設定",
+        "members": "前往成員管理",
+        "progress": "前往標記進度"
+      },
       "gaps": {
         "noDataset": "這個任務還沒有資料集",
         "datasetNotReady": "資料集還沒有準備好，暫時不能發布",
@@ -202,6 +209,8 @@
         "officialPool": "正式標記池剩餘 0 筆，無法開始正式標記",
         "annotators": "標記員還差 {{count, number}} 位",
         "reviewers": "審核員還差 {{count, number}} 位",
+        "reviewersUnselected": "已有 {{count, number}} 位審核員，但還沒在審核設定勾選",
+        "reviewersNotOnRoster": "{{gap}}。任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。",
         "nonArbiterReviewers": "至少需 1 位未被指定為仲裁者的啟用中審核員",
         "iaaPending": "IAA 計算中，完成後才能繼續",
         "iaaFailed": "IAA 計算失敗，請重試計算",

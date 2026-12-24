@@ -14,8 +14,11 @@ import {
   draftOption,
   draftOverview,
   computedRound,
+  enText,
   nextRoundOption,
   officialOption,
+  officialOverview,
+  officialProgress,
   outputData,
   OUTPUTS,
   roundData,
@@ -25,6 +28,7 @@ import {
   type ConditionChanges,
 } from "./overview-fixtures.test-helper";
 import { nextStepConditions } from "./next-step-conditions";
+import { overviewModel } from "./overview-model";
 
 /** The groups as [title, [status, label, value][]]. */
 function groups(overview: TaskOverviewData): [string, string[][]][] {
@@ -307,6 +311,203 @@ describe("nextStepConditions elsewhere", () => {
     ["a reviewer of a running round", runningOverview({ progress: null, publications: null })],
   ])("has no group for %s", (_name, overview) => {
     expect(groups(overview)).toEqual([]);
+  });
+});
+
+/** The rows not met as [value, the link's name, where it goes], in one language. */
+function linkedRows(overview: TaskOverviewData, t = zhText) {
+  return nextStepConditions(overview, t)
+    .flatMap((group) => group.items)
+    .filter((item) => item.status === "unmet")
+    .map((item) => [item.value, item.link?.label, item.link?.to]);
+}
+
+const NOBODY: ConditionChanges = {
+  reviewers: { met: false, actual: 0 },
+  nonArbiterReviewers: { met: false, actual: 0 },
+};
+const ONLY_ARBITERS: ConditionChanges = {
+  reviewers: { actual: 1 },
+  nonArbiterReviewers: { met: false, actual: 0 },
+};
+const ONE_ANNOTATOR_SHORT: ConditionChanges = { annotators: { met: false, actual: 2 } };
+
+/** A draft with `changes` and people who could review but are not selected. */
+function draftUnselected(changes: ConditionChanges, unselectedReviewerCount = 0) {
+  return draftOverview({ publications: [draftOption(changes, { unselectedReviewerCount })] });
+}
+
+/** The same of a waiting task, in both of its publications. */
+function waitingUnselected(changes: ConditionChanges, unselectedReviewerCount = 0) {
+  const more = { unselectedReviewerCount };
+  return waitingOverview({
+    publications: [officialOption(changes, more), nextRoundOption(changes, more)],
+  });
+}
+
+describe("where a condition that is not met can be dealt with", () => {
+  it.each<[string, ConditionChanges, string, string, string]>([
+    ["no dataset", NO_POOL, "前往基本資料", "Go to Task basics", "basic"],
+    [
+      "a dataset that is not ready",
+      { datasetReady: { met: false } },
+      "前往基本資料",
+      "Go to Task basics",
+      "basic",
+    ],
+    [
+      "too many samples a round",
+      { officialPoolAfterSampling: { met: false, required: 100, actual: 99 } },
+      "前往抽樣設定",
+      "Go to Sampling settings",
+      "sampling",
+    ],
+  ])("[03-03-S459] 資料集與抽樣的條件連到設定: %s", (_name, changes, zh, en, to) => {
+    const overview = draftWith(changes);
+
+    expect(linkedRows(overview)).toEqual([[expect.any(String), zh, to]]);
+    expect(linkedRows(overview, enText)).toEqual([[expect.any(String), en, to]]);
+  });
+
+  it.each<[string, TaskOverviewData, string[], string[]]>([
+    [
+      "one annotator is missing",
+      draftWith(ONE_ANNOTATOR_SHORT),
+      ["標記員還差 1 位", "前往成員管理", "members"],
+      ["annotators need 1 more", "Go to Member Management", "members"],
+    ],
+    [
+      "nobody can review",
+      draftUnselected(NOBODY),
+      ["審核員還差 1 位", "前往成員管理", "members"],
+      ["reviewers need 1 more", "Go to Member Management", "members"],
+    ],
+    [
+      "two could and are not selected",
+      draftUnselected(NOBODY, 2),
+      ["已有 2 位審核員，但還沒在審核設定勾選", "前往審核設定", "review"],
+      [
+        "2 reviewer(s) joined, but none selected in Review Settings yet",
+        "Go to Review Settings",
+        "review",
+      ],
+    ],
+    [
+      "the one selected is an arbiter, whoever else is there",
+      draftUnselected(ONLY_ARBITERS, 1),
+      ["至少需 1 位未被指定為仲裁者的啟用中審核員", "前往審核設定", "review"],
+      [
+        "at least 1 active reviewer must not be designated as an arbiter",
+        "Go to Review Settings",
+        "review",
+      ],
+    ],
+  ])("[03-03-S460] 草稿缺人時連到能處理的地方: %s", (_name, overview, zh, en) => {
+    expect(linkedRows(overview)).toEqual([zh]);
+    expect(linkedRows(overview, enText)).toEqual([en]);
+  });
+
+  it.each<[string, TaskOverviewData, string, string]>([
+    [
+      "one annotator is missing",
+      waitingUnselected(ONE_ANNOTATOR_SHORT),
+      "標記員還差 1 位",
+      "annotators need 1 more",
+    ],
+    ["nobody can review", waitingUnselected(NOBODY), "審核員還差 1 位", "reviewers need 1 more"],
+    [
+      "only arbiters are left, whoever else is there",
+      waitingUnselected(ONLY_ARBITERS, 1),
+      "至少需 1 位未被指定為仲裁者的啟用中審核員",
+      "at least 1 active reviewer must not be designated as an arbiter",
+    ],
+    [
+      "one who was never selected",
+      waitingUnselected(NOBODY, 1),
+      "審核員還差 1 位。任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。",
+      "reviewers need 1 more. The reviewers in this task weren't selected earlier. Remove them and add them again to put them on the review roster.",
+    ],
+  ])("[03-03-S462] 離開草稿之後缺人都連到成員管理: %s", (_name, overview, zh, en) => {
+    expect(linkedRows(overview)).toEqual([[zh, "前往成員管理", "members"]]);
+    expect(linkedRows(overview, enText)).toEqual([[en, "Go to Member Management", "members"]]);
+  });
+
+  it.each<[string, TaskOverviewData]>([
+    [
+      "the IAA is being computed",
+      bothWith({ iaaComputed: { met: false } }, { rounds: [roundData({ iaaStatus: "pending" })] }),
+    ],
+    [
+      "the IAA failed",
+      bothWith({ iaaComputed: { met: false } }, { rounds: [roundData({ iaaStatus: "failed" })] }),
+    ],
+    [
+      "too few items for another round",
+      waitingOverview({
+        publications: [
+          officialOption(),
+          nextRoundOption({ officialPoolAfterSampling: { met: false, required: 80, actual: 79 } }),
+        ],
+      }),
+    ],
+    [
+      "nothing left for the official run",
+      waitingOverview({
+        publications: [
+          officialOption({ officialPool: { met: false, actual: 0 } }),
+          nextRoundOption(),
+        ],
+      }),
+    ],
+    [
+      "the quality metrics are being computed",
+      officialOverview({
+        rounds: [roundData({ iaaStatus: "pending" })],
+        progress: officialProgress({}, false),
+      }),
+    ],
+  ])("[03-03-S464] 別頁處理不了的條件沒有連結: %s", (name, overview) => {
+    // The page the running conditions link to is there, and still nothing links to it here.
+    const unmet = nextStepConditions(overview, zhText, true)
+      .flatMap((group) => group.items)
+      .filter((item) => item.status === "unmet");
+
+    expect(unmet).toHaveLength(1);
+    expect(unmet[0]).not.toHaveProperty("link");
+    expect(unmet[0]?.action?.label).toBe(name === "the IAA failed" ? "重試計算" : undefined);
+    if (overview.status !== "waiting_iaa_confirmation") return;
+    const { nextStep } = overviewModel(overview);
+    const actions = nextStep.kind === "actions" ? nextStep.actions : [];
+    expect(actions.map((action) => zhText(action.labelKey, action.labelValues))).toContain(
+      "退回草稿",
+    );
+  });
+
+  it("[03-03-S465] 已滿足與提醒的列沒有連結", () => {
+    const overview = draftOverview({
+      publications: [
+        draftOption({ annotators: { required: 2, actual: 2 } }, { unselectedReviewerCount: 1 }),
+      ],
+    });
+    const items = nextStepConditions(overview, zhText).flatMap((group) => group.items);
+
+    expect(items.map((item) => item.status)).toEqual(["met", "met", "met", "reminder"]);
+    for (const item of items) expect(item).not.toHaveProperty("link");
+  });
+
+  it("says what it always said when an older platform does not tell how many", () => {
+    const option = draftOption(NOBODY);
+    Reflect.deleteProperty(option, "unselectedReviewerCount");
+
+    expect(linkedRows(draftOverview({ publications: [option] }))).toEqual([
+      ["審核員還差 1 位", "前往成員管理", "members"],
+    ]);
+  });
+
+  it("does not link the dataset of a task that has left the draft", () => {
+    const change = { datasetReady: { met: false } };
+
+    expect(linkedRows(bothWith(change)).map(([, link]) => link)).toEqual([undefined, undefined]);
   });
 });
 

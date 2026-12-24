@@ -9173,7 +9173,7 @@
       },
       "TaskPublicationOptionData": {
         "additionalProperties": false,
-        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
+        "description": "A publication the task's status allows now, with every condition it needs.\n\nAttributes:\n    kind: The next dry-run round, or the official run.\n    item_count: How many items it would hold; ``None`` when that is not known.\n    revision_notes_required: Whether it needs revision notes.\n    arbiter_missing: Whether the review roster has no active arbiter; a warning that\n        never prevents publishing.\n    unselected_reviewer_count: How many reviewers could review but are not on the review\n        roster; it is no condition.\n    can_publish: Whether every condition is met.\n    conditions: Every condition in a fixed order, the met ones included.",
         "properties": {
           "arbiterMissing": {
             "title": "Arbitermissing",
@@ -9212,6 +9212,10 @@
           "revisionNotesRequired": {
             "title": "Revisionnotesrequired",
             "type": "boolean"
+          },
+          "unselectedReviewerCount": {
+            "title": "Unselectedreviewercount",
+            "type": "integer"
           }
         },
         "required": [
@@ -9219,6 +9223,7 @@
           "itemCount",
           "revisionNotesRequired",
           "arbiterMissing",
+          "unselectedReviewerCount",
           "canPublish",
           "conditions"
         ],

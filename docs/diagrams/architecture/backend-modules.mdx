@@ -3847,7 +3847,8 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Router | `router/publications.py`、`router/overview.py` | 兩個端點；授權之後才讀 `Idempotency-Key` 與 body |
 | Service | `service/publication.py` | `TaskPublicationService`，擁有發布的交易 |
-| Service | `service/publication_facts.py`、`service/overview.py` | 條件需要的事實，人數只看任務的成員狀態、不看平台帳號；概覽的讀取，全部在一個 `read_snapshot` 裡，讀到一半有人發布、回合結束或退回草稿也不會混到兩個時間點；進行中的條件、每一輪怎麼結束與每回合的 IAA 見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案) |
+| Service | `service/publication_facts.py`、`service/overview.py` | 條件需要的事實，兩者共用一次讀取。標記員只看任務的成員狀態、不看平台帳號；審核員與仲裁者的人數另要平台帳號可用，並多算「能審核但沒有勾選」的人數給概覽，它不是條件；「有沒有仲裁者」的提醒只看任務的成員狀態。概覽的讀取，全部在一個 `read_snapshot` 裡，讀到一半有人發布、回合結束或退回草稿也不會混到兩個時間點；進行中的條件、每一輪怎麼結束與每回合的 IAA 見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案) |
+| Service | `service/ready_roster.py` | `ready_reviewers(db, rows)`：從 `ReviewRosterRepository.effective` 的結果，經 `member_directory` 留下平台帳號沒有停用或刪除的人；「誰能審核」只在這裡判斷。設定分頁的摘要仍用 `counts`，不看平台帳號 |
 | Service | `service/conditions.py` | 第 4 步的 `TASK_LEADER_ONLY`（`TaskLeaderCondition`），看第 3 步檢查過的角色，不讀資料庫 |
 | Service | `service/status_changes.py`、`service/publication_events.py` | 轉換狀態並寫一筆紀錄；發布後的接點 |
 | Service | `service/dataset_sources.py` | `BoundDatasetSource`：任務綁定的版本，或目前這一輪固定的版本；`total_item_count` 給任務詳情與設定用的總筆數；`answer_gap_problems` 只在發布因缺答案被擋時取位置與總筆數 |
@@ -3878,6 +3879,18 @@ classDiagram
     <<service>>
     +dataset(task_id UUID, cycle CurrentCycle | None) DatasetBinding | None
     +read(task TaskSettingsRow, cycle CurrentCycle | None) PublicationFacts
+  }
+  class ready_roster {
+    <<service 函式>>
+    +ready_reviewers(db AsyncSession, rows Sequence~RosterRow~) tuple~RosterRow~
+  }
+  class ReviewRosterRepository {
+    <<repository>>
+    +effective(task_id UUID) list~RosterRow~
+  }
+  class member_directory {
+    <<service 函式>>
+    +accounts(db AsyncSession, user_ids Collection~UUID~) Mapping~UUID, MemberAccount~
   }
   class StatusChangeWriter {
     <<service>>
@@ -3914,6 +3927,9 @@ classDiagram
   TaskOverviewService --> PublicationFactsReader
   TaskOverviewService --> TrialRoundRepository
   PublicationFactsReader --> DatasetItemSource
+  PublicationFactsReader --> ReviewRosterRepository
+  PublicationFactsReader --> ready_roster
+  ready_roster --> member_directory
 ```
 
 #### 新增回合才建立清單
@@ -6025,6 +6041,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
+| 2026-12-24 | 「能審核的人」收在 `service/ready_roster.py`，概覽與發布共用：審核員另要平台帳號可用，標記員與沒有仲裁者的提醒不看帳號；概覽多給能審核但沒有勾選的人數。理由是帳號不能用的人沒辦法審核，而兩邊各算一次會不一致（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 三種人數都只看任務的成員狀態 | [#1414](https://github.com/label-suite/label-suite/issues/1414)、規格 03-03 §試標回合與修訂紀錄 第 24 條 |
 | 2026-12-24 | 邀請 7 天有效、可以重寄，失效的連結會說明：期限在讀取與加入時算，沒有排程；重寄先寄後記，鎖內重讀邀請；不再有效的連結留在 `task_member_invitation_trace`；接受邀請多回 `linkInvalid`，搬到自己的 `service/invitation_acceptance.py`，因為它和寄信沒有共用的步驟（[§03-03 成員管理](#03-03-成員管理)） | 邀請沒有期限、不能重寄，接受失敗分不出原因；49 張表 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
 | 2026-12-24 | 儲存草稿、送出與讀回已落地並依實作校正：步驟與鎖的順序和規劃相同；寫入另立 `repository/annotation_writes.py`，讀登錄的欄位另立 `answer_settings.py`，讀回只經 `own_answer.py`；外框多 `answerRules`，理由是瀏覽器不能以欄位的種類猜哪一個設定算數；停用與移除成員改成鎖住那一列之後才讀時鐘（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 同日前的規劃列與「規劃中」；停用與移除在上鎖之前讀時鐘 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
