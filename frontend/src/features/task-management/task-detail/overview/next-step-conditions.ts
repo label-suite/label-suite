@@ -196,7 +196,6 @@ function iaaRows(
     name: "iaa",
     label: { key: "overview.conditions.labels.iaaComputed" },
     unmet: gap(failed ? "iaaFailed" : "iaaPending"),
-    met: { key: "overview.conditions.values.done" },
   });
   if (!failed) return [row];
   const action = { id: actionButtonId("iaa_retry"), label: t("overview.actions.retryIaa") };
