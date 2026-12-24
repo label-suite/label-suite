@@ -30,13 +30,13 @@
 - **頁籤的記號不變**：#1396 只在外殼裡寫；落到儀表板之後照舊由外殼寫上
 - **不帶原本的頁面**：沒登入被帶回登入頁時照舊不記原本要去哪裡（規格 01-01 Q7）
 
-### D3. 另外兩個守門先測再改
+### D3. 三個守門用同樣的修法
 
-`RequireAuthRoute` 與 `RequireSystemAdminRoute` 用同一種寫法，但只從程式推論。各先寫會重現的測試：紅了才加同樣的 `key`，綠的不動並在 PR 寫明（clarification T1）。
+`RequireAuthRoute` 與 `RequireSystemAdminRoute` 用同一種寫法，規劃時只從程式推論，所以先寫會重現的測試（clarification T1）。兩則在修補前都是全白，因此都加同樣的 `key`。
 
 ## Risks / Trade-offs
 
-- [測試沒有真的落在那個空檔，修補前就是綠的] → 測試在轉址的那一刻觸發上一頁，不靠等待；`PublicOnlyRoute` 那一則必須先紅，否則停下來回報。
+- [測試沒有真的落在那個空檔，修補前就是綠的] → 測試在轉址的那一刻觸發上一頁，不靠等待；三個守門的測試在修補前都失敗過。
 - [既有旅程看起來變穩，其實是運氣] → `task-invitation-expiry.spec.ts` 不改，另加一則專門觸發空檔的 E2E。
 
 ## Migration Plan
