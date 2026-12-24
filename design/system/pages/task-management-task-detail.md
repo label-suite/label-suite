@@ -59,6 +59,7 @@
 | 上傳中 | `?task_id=T011&task_role=project_leader&tab=settings&sim_new_files=1&sim_upload_wait=1`，分類與審查做完後儲存：標題列下方寫等待說明，桌面靠右、手機靠左，表單與「取消」不能操作 | `.dataset-upload-note` |
 | 還沒有資料集的草稿 | `?task_id=T011&task_role=project_leader&tab=settings&sim_no_dataset=1`，按「編輯」：上傳區上方一則提示；沒有選檔案就儲存，上傳區的框變錯誤色 | `.dsc-alert.is-info` |
 | 測試集缺答案，不能發布 | `?task_id=T001&task_role=project_leader&tab=overview&sim_missing_answers=60`，按「新增試標回合 R1」：「下一步」卡片的按鈕之下、條件清單之上列出前 50 筆；`annotator` 只寫總筆數 | `.dsc-alert.is-error` |
+| 只有 1 位標記員（#1405） | 抽樣設定：`?task_id=T001&task_role=project_leader&tab=settings&section=sampling&sim_min_annotators=1`，數字下方寫說明；按「編輯」，值是 1 時輸入框下方也有，改成別的就收起。「下一步」卡片的提醒列：草稿 `?task_id=T001&task_role=project_leader&sim_min_annotators=1&sim_annotators=1`，等待 IAA 確認 `?task_id=T019&task_role=project_leader&sim_min_annotators=1&sim_annotators=1&sim_iaa=one-annotator`（`isSingleAnnotatorRound`，`task-detail.config.js`） | 一般說明的 `.field-hint` |
 
 十一個 modal 都接了 `modal-focus.js`：`backToDraft`（`:6927`）、`settingsLeave`（`:9827`）、`publishConfirm`（`:7412`）、`saveImpact`（`:7999`）、`memberAction`（`:10481`）、`excludeAssignment`（`:11628`）、`arExport`（`:14306`）、`risk`（`:14691`）、`trialRoundRevision`（`:14744`），`taxonomyDelete` 與 `datasetPreview` 由 `task-config.engine.js:6216`、`:6143` 接上 → G-43。
 
