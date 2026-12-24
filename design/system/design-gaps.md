@@ -703,7 +703,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 **b3 核對**：`annotation-list` 自己定義了那兩個變數 `--navbar-mobile-height`／`--navbar-mobile-top-height`（`annotation-list.html:17`–`:19`）；`annotation-workspace` **沒有**（全檔 0 次），而 `sidebar.css:937`–`:946` 的窄視窗規則用到它們且沒有後備值。另外 `sidebar.css` 的規則寫在 `max-width: 768px`，工作區的抽屜斷點是 767px 以下（`annotation-workspace.html:1068` 起），差一個像素。#418 起 `sidebar.css` 也改成 `max-width: 767px`，這一個像素的落差已經沒有了。
 
-**b4 核對**：b4 兩頁都自己定義了那兩個變數（`dataset-analysis-list.html:22`、`dataset-analysis-detail.html:24`）。全站只剩 `annotation-workspace` 沒有。
+**b4 核對**：b4 兩頁都自己定義了那兩個變數（`dataset-analysis-list.html:23`、`dataset-analysis-detail.html:24`）。全站只剩 `annotation-workspace` 沒有。
 
 **#1286 核對**：`annotation-workspace` 也定義了 `--navbar-mobile-height` 與 `--navbar-mobile-top-height`（`annotation-workspace.html:24`–`:25`），登入後每一頁都有。在那之前 `body` 的上下內距沒有作用，麵包屑被品牌列蓋住、抽屜的把手被底部導覽蓋住。
 
