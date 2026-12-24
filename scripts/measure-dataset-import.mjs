@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // measure-dataset-import.mjs — measures large dataset imports against design D9 of dataset-import,
-// and the editing of a draft with a large dataset against tasks 4.8 and 12.2 of dataset-classify.
+// the editing of a draft with a large dataset against tasks 4.8 and 12.2 of dataset-classify, and
+// the deletion of a replaced version against task 6.2 of unpublished-version-removal.
 //
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.yml
 //   node scripts/measure-dataset-import.mjs --compose docker-compose.prod.yml
@@ -13,9 +14,10 @@
 // Run by hand, not in CI: one tier takes 10 to 30 minutes. It needs Docker, `pnpm install`, about
 // 1 GB in the temporary directory and 8 GB for Docker. For each case it starts the
 // given compose file under a project, a network, a port and images of its own, with the backend
-// limited to 2 CPUs and 1 GB, sends made-up files through the public entry as a signed-in user, and
+// and the worker limited to 2 CPUs and 1 GB each, sends made-up files through the public entry as a signed-in user, and
 // takes everything down again, volumes and files included. The backend runs with a stopwatch around
-// it (measure-dataset-import/timed_app.py), because the import logs nothing.
+// it (measure-dataset-import/timed_app.py), because the import logs nothing, and so does the worker
+// (timed_worker.py), because its line says only what became of a version.
 //
 // Exit codes: 0 every limit holds; 1 a limit is exceeded or a number is missing; 2 usage; 3 the
 // measuring itself failed.
@@ -51,6 +53,7 @@ export const CASES = [
   "editingSave",
   "readDuringImports",
   "createAndChange",
+  "removal",
 ];
 
 /**
@@ -67,6 +70,7 @@ export const LIMITS = {
   memoryMb: 256,
   memoryMbAtOnce: 400,
   readsAtOnce: 2,
+  removal: { records: 200_000, runItems: 100_000 },
   editing: { editingRead: 15, editingSave: 15, readDuringImports: 30 },
 };
 
@@ -77,6 +81,7 @@ const POLLED = {
   concurrent: ["health check"],
   append: ["task list", "health check"],
   createAndChange: ["task list", "health check"],
+  removal: ["task list", "health check"],
 };
 /** The roles of the edited task: its input, and the public column that becomes the input. */
 export const EDITED = { input: "text", unused: "title" };
@@ -201,6 +206,24 @@ function judgeCreateAndChange(tier, name, one, over) {
   return [...found, ...judgePolls(name, one.polls ?? [])];
 }
 
+/**
+ * The deletion of a replaced version. What it was measured with counts as well: with fewer rows
+ * the time says nothing.
+ */
+function judgeRemoval(tier, name, one, over) {
+  const { result, hold, before, after } = one;
+  const found = [];
+  if (result !== "deleted") found.push(`${name}: the version was ${result}, expected deleted`);
+  over(found, `${name}: writing`, hold, LIMITS.hold[tier], "s");
+  const { records, runItems } = LIMITS.removal;
+  for (const [what, wanted] of Object.entries({ items: records, texts: records, runItems }))
+    if (!(before?.[what] >= wanted))
+      found.push(`${name}: ${before?.[what]} ${what} before it, expected at least ${wanted}`);
+  if (after?.state !== "content_deleted" || after.items !== 0 || after.texts !== 0)
+    found.push(`${name}: ${after?.items} items and ${after?.texts} texts are left`);
+  return [...found, ...judgePolls(name, one.polls ?? [])];
+}
+
 /** The problems of the reads and saves of a person who edits a task, however many there were. */
 function judgeEditing(name, one, over) {
   const reads = one.reads ?? [];
@@ -247,6 +270,7 @@ export function judge(tier, measured, cases = CASES) {
       return [...judgeEditing(name, one, over), ...imports];
     }
     if (name === "createAndChange") return judgeCreateAndChange(tier, name, one, over);
+    if (name === "removal") return judgeRemoval(tier, name, one, over);
     const found = one.sends.flatMap((send) => judgeSend(tier, name, send, over));
     const expected = name === "concurrent" ? 3 : 1;
     if (one.sends.length !== expected)
@@ -413,6 +437,7 @@ const DATASETS = {
 // --- The measured stack ---------------------------------------------------------------------
 
 const RESULTS = "/tmp/measure-dataset-import.jsonl";
+const REMOVALS = "/tmp/measure-dataset-removal.jsonl";
 const TRIGGERED = [
   "dataset_version",
   "dataset_import_batch",
@@ -466,7 +491,14 @@ export class Stack {
     const override = `
 services:
   migrate: { image: "${backend}" }
-  worker: { image: "${backend}" }
+  worker:
+    image: "${backend}"
+    cpus: 2
+    mem_limit: 1g
+    memswap_limit: 1g
+    command: [celery, -A, timed_worker, worker, -Q, "default,scoring", --concurrency, "2"]
+    environment: { PYTHONPATH: "/measure:/app" }
+    volumes: [${JSON.stringify(`${join(ROOT, "scripts/measure-dataset-import")}:/measure:ro`)}]
   scheduler: { image: "${backend}" }
   backend:
     image: "${backend}"
@@ -557,6 +589,21 @@ networks:
   timings(keys) {
     const lines = this.backend(["cat", RESULTS]).trim().split("\n");
     return lines.map((line) => JSON.parse(line)).filter(({ key }) => keys.includes(key));
+  }
+
+  /** Runs `removal_rows.py` and returns the numbers it prints. */
+  removalRows(...args) {
+    const command = ["env", "PYTHONPATH=/app", "python", "/measure/removal_rows.py", ...args];
+    return JSON.parse(this.backend(command).trim().split("\n").at(-1));
+  }
+
+  /** What the worker's stopwatch noted for this version, or `undefined` before it is done. */
+  removalOf(version) {
+    const read = ["sh", "-c", `cat ${REMOVALS} 2>/dev/null || true`];
+    const lines = this.compose(["exec", "-T", "worker", ...read])
+      .split("\n")
+      .filter(Boolean);
+    return lines.map((line) => JSON.parse(line)).find((line) => line.version === version);
   }
 
   /** How many tasks, dataset versions and dataset files Lite holds; `undefined` in production. */
@@ -845,6 +892,52 @@ async function measureEditing(stack, dir, name) {
   });
 }
 
+// --- Deleting a replaced version --------------------------------------------------------------
+
+/** How long to wait for the worker: longer than its own time limit. */
+const REMOVAL_WAIT_MS = 330_000;
+
+/** One small file with `records` records, for the place of a large one or for a run. */
+const smallDataset = (records) => ({
+  files: [() => recordRows(0, records, records * 300, true)],
+  classification: WIDE,
+  input: "text",
+  records,
+});
+
+/**
+ * Replaces the files of a task with a dataset near the limits, whose search texts are prepared,
+ * while the platform has the items of a large run, and waits until the worker deleted them.
+ */
+async function measureRemoval(stack, dir) {
+  const [headers, reader] = [await stack.signIn(), await stack.signIn()];
+  const make = (label, dataset) =>
+    withFiles(dir, label, dataset, async (blobs) => {
+      const made = await create(stack, headers, label, dataset, blobs, randomUUID());
+      if (made.status !== 201) throw new Error(`creating ${label} answered ${made.status}`);
+      return { taskId: made.taskId, megabytes: megabytesOf(blobs) };
+    });
+  const { taskId, megabytes } = await make("base", recordsDataset(CONCURRENT_MB));
+  const other = await make("run", smallDataset(LIMITS.removal.runItems));
+  const before = stack.removalRows("prepare", taskId, other.taskId);
+  const path = `${stack.base}/api/v1/tasks/${taskId}`;
+  const small = smallDataset(2);
+  const stopPolls = startPolls(stack.base, reader, POLLED.removal);
+  const change = await withFiles(dir, "small", small, (blobs) =>
+    changeFiles(path, headers, [], small, blobs),
+  );
+  if (change.status !== 200) throw new Error(`changing the files answered ${change.status}`);
+  const deadline = performance.now() + REMOVAL_WAIT_MS;
+  let removal;
+  while (removal === undefined && performance.now() < deadline) {
+    await setTimeout(1_000);
+    removal = stack.removalOf(before.version);
+  }
+  const polls = await stopPolls();
+  const after = stack.removalRows("count", before.version);
+  return { result: "not tried", ...removal, change: change.total, before, after, polls, megabytes };
+}
+
 // --- The report -----------------------------------------------------------------------------
 
 const cell = (seconds) => (Number.isFinite(seconds) ? fixed(seconds) : "-");
@@ -858,6 +951,12 @@ function printCase(name, one) {
     const facts = [label, send.status, one.megabytes.toFixed(0), send.records ?? "-", ...numbers];
     console.log(`| ${[...facts, one.memoryMb.toFixed(0)].join(" | ")} |`);
     if (send.code) console.log(`  refused with ${send.code}`);
+  }
+  if (name === "removal") {
+    const { items, texts, runItems } = one.before;
+    console.log(
+      `  removal: ${one.result}, ${one.megabytes.toFixed(0)} MB, ${items} records, ${texts} search texts, ${runItems} run items; writing ${cell(one.hold)} s of ${cell(one.total)} s; the change answered after ${cell(one.change)} s`,
+    );
   }
   if (one.triggers)
     console.log(
@@ -874,6 +973,7 @@ function printCase(name, one) {
 }
 
 async function measureCase(stack, dir, name, concurrentMb) {
+  if (name === "removal") return measureRemoval(stack, dir);
   if (["append", "createAndChange"].includes(name) || name in LIMITS.editing)
     return measureEditing(stack, dir, name);
   if (name === "concurrent")

@@ -102,6 +102,17 @@ function good() {
         { what: "health check", status: 200, seconds: 0.1 },
       ],
     },
+    removal: {
+      result: "deleted",
+      hold: 13,
+      total: 14,
+      before: { items: 200_000, texts: 200_000, runItems: 100_000 },
+      after: { state: "content_deleted", items: 0, texts: 0 },
+      polls: [
+        { what: "task list", status: 200, seconds: 0.1 },
+        { what: "health check", status: 200, seconds: 0.1 },
+      ],
+    },
   };
 }
 
@@ -122,6 +133,7 @@ describe("judge", () => {
       memoryMb: 256,
       memoryMbAtOnce: 400,
       readsAtOnce: 2,
+      removal: { records: 200_000, runItems: 100_000 },
       editing: { editingRead: 15, editingSave: 15, readDuringImports: 30 },
     });
   });
@@ -338,6 +350,34 @@ describe("judge", () => {
       const poll = { what: "task list", status: 504, seconds: 60 };
       assert.match(problems(tier, (m) => m[name].polls.push(poll))[0], /task list answered 504/);
     }
+  });
+
+  test("the deletion of a version holds the lock no longer than an import may", () => {
+    for (const tier of ["lite", "production"]) {
+      const limit = LIMITS.hold[tier];
+      const said = (change) => problems(tier, (m) => Object.assign(m.removal, change));
+      assert.deepEqual(said({ hold: limit }), []);
+      assert.deepEqual(said({ hold: limit + 0.1 }), [
+        `removal: writing ${limit}.1 s, limit ${limit} s`,
+      ]);
+      assert.deepEqual(said({ hold: null }), ["removal: writing not measured"]);
+      assert.match(said({ result: "failed" })[0], /was failed, expected deleted/);
+      assert.match(said({ polls: [] })[0], /task list not measured/);
+      const poll = { what: "task list", status: 504, seconds: 60 };
+      assert.match(said({ polls: [...good().removal.polls, poll] })[0], /task list answered 504/);
+    }
+  });
+
+  test("a deletion of too little, or one that left something, is a problem", () => {
+    const said = (change) => problems("lite", (m) => change(m.removal));
+    for (const what of ["items", "texts", "runItems"]) {
+      assert.match(said((m) => (m.before[what] = 10))[0], new RegExp(`10 ${what} before it`));
+      assert.equal(said((m) => delete m.before[what]).length, 1);
+    }
+    assert.match(said((m) => (m.after.texts = 1))[0], /0 items and 1 texts are left/);
+    assert.match(said((m) => (m.after.items = 1))[0], /1 items and 0 texts are left/);
+    assert.match(said((m) => (m.after.state = "sealed"))[0], /are left/);
+    assert.equal(said((m) => delete m.after).length, 1);
   });
 
   // What was measured on 2026-12-23: SQLite has one writer, so the second import gave up.
