@@ -2,7 +2,7 @@
 
 後端多給一個數字，並把「能審核的人」收成一個地方判斷；前端照這些數字放連結。**不需要 migration**：要的資料都已經存在，全部是讀取。
 
-待決問題照 system-analysis 的建議定案（Q1～Q6），下面直接照寫。
+待決問題照 `clarification.md` 的決議。
 
 ## 分層與類別
 
@@ -28,7 +28,7 @@ classDiagram
   }
   class ready_roster {
     <<service 函式，新增>>
-    +ready_reviewers(db AsyncSession, task_id UUID) tuple~RosterRow~
+    +ready_reviewers(db AsyncSession, rows Sequence~RosterRow~) tuple~RosterRow~
   }
   class member_directory {
     <<service 函式，沿用>>
@@ -47,6 +47,7 @@ classDiagram
     <<純資料，修改>>
     +reviewers int
     +arbiters int
+    +arbiter_listed bool
     +unselected_reviewers int
   }
   class TaskPublicationOptionData {
@@ -62,7 +63,7 @@ classDiagram
   TaskPublicationService --> PublicationFactsReader
   PublicationFactsReader --> ready_roster
   PublicationFactsReader --> PublicationFacts
-  ready_roster --> ReviewRosterRepository : effective
+  PublicationFactsReader --> ReviewRosterRepository : effective
   ready_roster --> member_directory
   member_directory --> account_service
   TaskOverviewService --> TaskPublicationOptionData
@@ -71,22 +72,23 @@ classDiagram
 
 ### 能審核的人：只在一個地方判斷
 
-`backend/app/modules/task/service/ready_roster.py` 的 `ready_reviewers(db, task_id)`：任務裡啟用中的審核員（`ReviewRosterRepository.effective`，已勾選的在前、照名冊順序），留下平台帳號 `is_active` 的人。已刪除的帳號 `is_active` 一定是 `False`；查不到帳號的也不留。只讀，不 commit。
+`backend/app/modules/task/service/ready_roster.py` 的 `ready_reviewers(db, rows)`：收任務裡啟用中的審核員（`ReviewRosterRepository.effective` 的結果，已勾選的在前、照名冊順序），照原順序留下平台帳號 `is_active` 的人。已刪除的帳號 `is_active` 一定是 `False`；查不到帳號的也不留。只讀，不 commit。
 
-`PublicationFactsReader.read` 從這一份結果算三個數，不再呼叫 `counts`：
+`PublicationFactsReader.read` 讀一次 `effective`，不再呼叫 `counts`；前三項從 `ready_reviewers` 的結果算，最後一項從過濾帳號之前的那一份算：
 
-| 欄位                   | 怎麼算                             |
-| :--------------------- | :--------------------------------- |
-| `reviewers`            | `selected` 的人數                  |
-| `arbiters`             | `selected` 而且 `arbiter` 的人數   |
-| `unselected_reviewers` | 沒有 `selected` 的人數，就是 `{N}` |
+| 欄位                   | 怎麼算                                                           |
+| :--------------------- | :--------------------------------------------------------------- |
+| `reviewers`            | `selected` 的人數                                                |
+| `arbiters`             | `selected` 而且 `arbiter` 的人數；只用來算「不是仲裁者的審核員」 |
+| `unselected_reviewers` | 沒有 `selected` 的人數，就是 `{N}`                               |
+| `arbiter_listed`       | 過濾之前有沒有 `selected` 而且 `arbiter` 的人，不看平台帳號      |
 
 - **概覽與發布一起改**：兩邊都經過 `PublicationFactsReader.read`。`publication_checks.py` 的條件種類、順序、錯誤碼都不動；`unselected_reviewers` 只是事實，`conditions` 不讀它，所以按鈕能不能按、發布會不會被擋都不受它影響
-- **沒有仲裁者的提醒**：`arbiter_missing` 照舊是 `arbiters == 0`；帳號停用或刪除的仲裁者因此等於沒有。只提醒，不擋
+- **沒有仲裁者的提醒不變**（clarification Q4）：`arbiter_missing` 改讀 `not arbiter_listed`，意思和今天一樣，任務裡沒有啟用中的仲裁者才提醒，平台帳號是什麼狀態都不影響。不能沿用 `arbiters == 0`：`arbiters` 現在會扣掉帳號不能用的人
 - **標記員不變**：`annotator_ids` 照舊只看任務裡的成員狀態
 - **設定分頁的摘要不變**：`TaskSettingsService` 繼續用 `ReviewRosterRepository.counts`，說的是名冊上有誰，帳號停用的人仍算。它之後是 `counts` 唯一的呼叫者；不要把帳號條件加進 repository
 - **`reviewer_shortfall` 不改**：停用與移除成員的試算仍照現有的數法，由 #1327 換成同一個條件
-- **#1327 接手的方式**：它規劃的 `ready_roster(db, task_id)` 就是這裡的結果取 `selected`，加在同一個檔案；3.2 裡概覽與發布的那一半本單已做，不再另寫條件
+- **#1327 接手的方式**：它規劃的 `ready_roster(db, task_id)` 就是 `effective` 經過 `ready_reviewers` 再取 `selected`，加在同一個檔案；3.2 裡概覽與發布的那一半本單已做，不再另寫條件
 
 沿用 `task` 讀帳號的既定入口 `member_directory`，不新增 `ignore_imports`，不直接碰 `users`（ADR-003 D12）。搜過 `rosters`、`member_directory`、`member_reads`：沒有現成的「帳號也可用」條件。
 
@@ -134,11 +136,11 @@ sequenceDiagram
     Router->>S: get(grant, locale)
     Note over S,DB: read_snapshot
     S->>F: read(task, cycle)
-    F->>R: ready_reviewers(db, task_id)
-    R->>DB: 任務裡啟用中的審核員與名冊
+    F->>DB: 任務裡啟用中的審核員與名冊（effective）
+    F->>R: ready_reviewers(db, rows)
     R->>DB: 他們的平台帳號（member_directory）
     R-->>F: 帳號可用的人
-    F-->>S: reviewers、arbiters、unselected_reviewers
+    F-->>S: reviewers、arbiters、unselected_reviewers、arbiter_listed
     S-->>Router: publications[] 帶條件與 unselectedReviewerCount
     Router-->>Client: 200
   end
@@ -160,8 +162,9 @@ sequenceDiagram
   Router->>S: publish(grant, key, request)
   S->>DB: 鎖住任務，確認狀態與回合
   S->>F: read(task, cycle)
-  F->>R: ready_reviewers(db, task_id)
-  R->>DB: 啟用中的審核員與名冊，再讀平台帳號
+  F->>DB: 啟用中的審核員與名冊（effective）
+  F->>R: ready_reviewers(db, rows)
+  R->>DB: 他們的平台帳號
   R-->>F: 帳號可用的人
   F-->>S: 事實
   alt 剩下的人都是仲裁者，或沒有人
@@ -211,12 +214,12 @@ sequenceDiagram
 
 - 常駐文件：`docs/diagrams/architecture/backend-modules.mdx`
 
-這次派工只寫本 change 的兩份產出，所以常駐文件**還沒改**，要列進 `tasks.md`，在同一個 PR 改好。
+還沒改，由 `tasks.md` 2.2 在同一個 PR 改好。前端的 `frontend-routes.mdx` 見 `ui-design.md`。
 
-| 節                        | 異動                  | 摘要                                                                                                                       |
-| :------------------------ | :-------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| §03-03 發布試標與正式標記 | 分層表、Class Diagram | 加上 `service/ready_roster.py`；「人數只看任務的成員狀態、不看平台帳號」改成只有標記員如此，審核員與仲裁者另要平台帳號可用 |
-| §決策紀錄                 | 加一列                | 這次的依據與異動                                                                                                           |
+| 節                        | 異動                  | 摘要                                                                                                                                                       |
+| :------------------------ | :-------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §03-03 發布試標與正式標記 | 分層表、Class Diagram | 加上 `service/ready_roster.py`；「人數只看任務的成員狀態、不看平台帳號」改成只有標記員如此，審核員的兩項人數另要平台帳號可用；沒有仲裁者的提醒不看平台帳號 |
+| §決策紀錄                 | 加一列                | 這次的依據與異動                                                                                                                                           |
 
 `task-publication` 的既有需求寫「以當下的成員狀態檢查三件事」，要在本 change 的規格差異裡改。#1327 的規劃也改同一條，它動工前要以本單合併後的條文為底重寫。
 
