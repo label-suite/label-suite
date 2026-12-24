@@ -1004,6 +1004,35 @@ describe("deleted accounts (account-deletion ui-design §元件樹 UserTable, §
 });
 
 describe("loading and failure", () => {
+  it("draws the skeleton in the same table: its head is still there once the rows are", async () => {
+    let answer: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(USERS_URL, async () => {
+        await slow;
+        return HttpResponse.json(userPageBody(SAMPLE_ROWS));
+      }),
+    );
+    renderUserManagement();
+    expect(await screen.findByText("載入中")).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "使用者列表" });
+    const heads = screen.getAllByRole("columnheader");
+    expect(table).toHaveAttribute("aria-busy", "true");
+    expect(table.closest("div[aria-busy='true']")).not.toBeNull();
+    expect(within(table).getAllByRole("row")).toHaveLength(6);
+
+    answer();
+
+    await rows();
+    expect(screen.getAllByRole("columnheader")).toEqual(heads);
+    expect(heads.every((head) => head.isConnected)).toBe(true);
+    expect(table).not.toHaveAttribute("aria-busy");
+    expect(table.closest("[aria-busy]")).toBeNull();
+    expect(screen.queryByText("載入中")).toBeNull();
+  });
+
   it("draws the toolbar at once and a table skeleton until the first answer, with a status line", async () => {
     server.use(
       http.get(USERS_URL, async () => {

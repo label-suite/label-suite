@@ -25,7 +25,7 @@ import { UserListLoadError } from "./user-list-load-error";
 import { UserListToolbar } from "./user-list-toolbar";
 import type { RowHandlers } from "./user-row-actions";
 import { UserTable } from "./user-table";
-import { UserTableSkeleton } from "./user-table-skeleton";
+import { UserSkeletonFooter } from "./user-table-skeleton";
 
 /** The suffix every listAccountChanges key starts with, after the user id. */
 const ACCOUNT_CHANGES_SUFFIX = "/account-changes";
@@ -212,17 +212,10 @@ function UserListArea({ list, control, actions, handlers, onClear }: UserListAre
   const { t } = useTranslation("admin");
   const card = "overflow-hidden rounded-lg border border-border bg-card";
 
-  if (list.status === "loading") {
-    return (
-      <div className={card}>
-        <UserTableSkeleton />
-      </div>
-    );
-  }
   if (list.status === "error") {
     return <UserListLoadError traceId={list.traceId} onRetry={list.retry} />;
   }
-  if (list.users.length === 0) {
+  if (list.status === "ready" && list.users.length === 0) {
     return (
       <div className={card}>
         <p role="status" className="sr-only">
@@ -232,30 +225,41 @@ function UserListArea({ list, control, actions, handlers, onClear }: UserListAre
       </div>
     );
   }
+  // One table for the skeleton and the rows, so a head that was just pressed keeps the focus.
+  const ready = list.status === "ready" ? list : null;
   return (
-    <div className={card}>
+    <div className={card} aria-busy={ready === null ? true : undefined}>
       <p role="status" className="sr-only">
-        {t("table.count", { total: list.total })}
+        {ready === null ? t("state.loading") : t("table.count", { total: ready.total })}
       </p>
-      <UserTable users={list.users} busy={list.busy} pending={actions.pending} {...handlers} />
-      <ListPagination
-        total={list.total}
-        page={control.page}
-        pageCount={list.pageCount}
-        limit={control.params.limit}
-        onPageChange={control.setPage}
-        onLimitChange={control.setLimit}
-        labels={{
-          navigation: t("pagination.label"),
-          previous: t("pagination.previous"),
-          next: t("pagination.next"),
-          pageSize: t("pagination.pageSize"),
-        }}
-        formatInfo={({ total, page, pageCount }) =>
-          t("pagination.info", { total, page, pages: pageCount })
-        }
-        formatPageSizeOption={(size) => t("pagination.pageSizeOption", { size })}
+      <UserTable
+        users={ready?.users ?? null}
+        busy={ready?.busy ?? true}
+        pending={actions.pending}
+        {...handlers}
       />
+      {ready === null ? (
+        <UserSkeletonFooter />
+      ) : (
+        <ListPagination
+          total={ready.total}
+          page={control.page}
+          pageCount={ready.pageCount}
+          limit={control.params.limit}
+          onPageChange={control.setPage}
+          onLimitChange={control.setLimit}
+          labels={{
+            navigation: t("pagination.label"),
+            previous: t("pagination.previous"),
+            next: t("pagination.next"),
+            pageSize: t("pagination.pageSize"),
+          }}
+          formatInfo={({ total, page, pageCount }) =>
+            t("pagination.info", { total, page, pages: pageCount })
+          }
+          formatPageSizeOption={(size) => t("pagination.pageSizeOption", { size })}
+        />
+      )}
     </div>
   );
 }

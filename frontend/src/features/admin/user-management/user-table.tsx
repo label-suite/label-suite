@@ -17,12 +17,13 @@ import { accountLabel } from "../deleted-user-label";
 import type { PendingRow } from "./use-user-actions";
 import { USER_COLUMNS } from "./user-columns";
 import { UserRowActions, type RowHandlers } from "./user-row-actions";
+import { UserSkeletonRows } from "./user-table-skeleton";
 
 /** Props of {@link UserTable}. */
 export interface UserTableProps extends RowHandlers {
-  /** This page's accounts, newest first. */
-  users: readonly ManagedUserData[];
-  /** A newer read is on the way; the rows shown are the previous answer. */
+  /** This page's accounts, or null for the skeleton rows. */
+  users: readonly ManagedUserData[] | null;
+  /** A read is on the way; the rows shown are the previous answer or the skeleton. */
   busy: boolean;
   /** The row action in flight, or null. */
   pending: PendingRow | null;
@@ -49,9 +50,11 @@ export function UserTable({ users, busy, pending, ...handlers }: UserTableProps)
         </DataTableRow>
       </DataTableHeader>
       <DataTableBody>
-        {users.map((user) => (
-          <UserRow key={user.id} user={user} pending={pending} {...handlers} />
-        ))}
+        {users === null ? (
+          <UserSkeletonRows />
+        ) : (
+          users.map((user) => <UserRow key={user.id} user={user} pending={pending} {...handlers} />)
+        )}
       </DataTableBody>
     </DataTable>
   );
