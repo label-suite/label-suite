@@ -17,6 +17,7 @@ import type { DialogSize } from "@/components/ui/dialog";
 import type { SeparatorOrientation } from "@/components/ui/separator";
 import type { SheetSide } from "@/components/ui/sheet";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
+import type { StatusPillTone } from "@/components/ui/status-pill";
 import type { ToastVariant } from "@/components/ui/toast";
 
 /** How the gallery shows one declared value. */
@@ -183,6 +184,20 @@ export const variantCatalog = {
       official: {},
     } satisfies Record<BadgeVariant, Demo>,
   },
+  statusPill: {
+    tone: {
+      success: {},
+      warning: {},
+      error: {},
+      info: {},
+      cta: {},
+      primary: {},
+      official: {},
+      neutral: {},
+      muted: {},
+      ink: {},
+    } satisfies Record<StatusPillTone, Demo>,
+  },
   chip: {
     selection: { single: {}, multiple: {} } satisfies Record<ChipSelection, Demo>,
   },
@@ -271,8 +286,8 @@ export function galleryItem(component: string, axis: string, value: string): str
 }
 
 /**
- * The twenty-seven sections, in page order; ids are the anchors the nav links
- * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics
+ * The twenty-eight sections, in page order; ids are the anchors the nav links
+ * to. Status Pill follows Badge (annotator-list-view), Chip follows it and Progress follows Skeleton · Empty (task-new-basics
  * D8); Color Dot follows Chip, Accordion follows Separator and Tooltip follows
  * Toast (task-new-output-settings D7); Breadcrumb sits between Sheet and
  * Content Tabs (task-detail-overview D9).
@@ -283,6 +298,7 @@ export const gallerySections = [
   "label",
   "switch",
   "badge",
+  "status-pill",
   "chip",
   "color-dot",
   "alert",

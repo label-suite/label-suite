@@ -29,7 +29,8 @@ const PALETTE_CLASS =
  * popover and toast (workspace-tabs D11), switch (profile-settings P-D8), and
  * content-tabs, data-table, list-toolbar, pagination and sheet (user-management D11),
  * chip and progress (task-new-basics D8), and accordion, color-dot, tooltip and
- * textarea (task-new-output-settings D7), and breadcrumb (task-detail-overview D9).
+ * textarea (task-new-output-settings D7), breadcrumb (task-detail-overview D9),
+ * and status-pill (annotator-list-view ui-design §元件樹).
  */
 const PRIMITIVES = [
   "./accordion.tsx",
@@ -54,6 +55,7 @@ const PRIMITIVES = [
   "./separator.tsx",
   "./sheet.tsx",
   "./skeleton.tsx",
+  "./status-pill.tsx",
   "./switch.tsx",
   "./textarea.tsx",
   "./toast.tsx",
@@ -65,7 +67,7 @@ describe("components/ui uses only semantic variables", () => {
     .filter((path) => !path.endsWith(".test.tsx"))
     .sort();
 
-  it("holds exactly the twenty-six primitives", () => {
+  it("holds exactly the twenty-seven primitives", () => {
     expect(primitives).toEqual(PRIMITIVES);
   });
 

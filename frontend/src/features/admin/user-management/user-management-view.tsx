@@ -100,14 +100,13 @@ export function UserManagementView(props: UserManagementViewProps) {
     onAccessLost: access.report,
     onPageChange: setPage,
   });
-  const goToFirstPage = useCallback(() => {
-    setPage(1);
-  }, [setPage]);
   const actions = useUserActions({
     notify: props.notify,
     onSignedOut: props.onSignedOut,
     onAccessLost: access.report,
-    onCreated: goToFirstPage,
+    onCreated: useCallback(() => {
+      setPage(1);
+    }, [setPage]),
   });
   const deleteFocus = useDeleteFocus(list);
   const armClearFocus = useClearFocus(list);
@@ -143,6 +142,7 @@ export function UserManagementView(props: UserManagementViewProps) {
         role={control.params.role}
         status={control.params.status}
         onTextChange={control.setText}
+        composition={control.composition}
         onRoleChange={control.setRole}
         onStatusChange={control.setStatus}
         onAdd={() => {

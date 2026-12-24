@@ -333,3 +333,28 @@ describe("語言切換", () => {
     expect(lastQuery(list).get("status")).toBe("draft");
   });
 });
+
+describe("輸入法選字", () => {
+  it("the box tells when a word is being chosen: its letters are no keyword until it is", async () => {
+    const user = userEvent.setup();
+    const list = serveList();
+    renderTaskList();
+    await screen.findByRole("link", { name: "任務 1" });
+    const box = screen.getByRole("searchbox");
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    });
+    await user.type(box, "台");
+    expect(box).toHaveValue("台");
+    expect(screen.queryByRole("button", { name: "清除篩選" })).toBeNull();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    });
+    expect(screen.getByRole("button", { name: "清除篩選" })).toBeVisible();
+    await waitFor(() => {
+      expect(lastQuery(list).get("keyword")).toBe("台");
+    });
+  });
+});

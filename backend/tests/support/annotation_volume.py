@@ -48,6 +48,7 @@ from tests.support.large_contents import (
 )
 from tests.support.large_records import WHEN, add_large_records, all_but, write_rows
 from tests.support.public_items import store_public_text
+from tests.support.search_texts import prepare_search_texts
 from tests.support.trial_rounds import add_official_run, add_trial_round
 from tests.support.volume_cases import CASES, Case
 
@@ -78,12 +79,12 @@ class LargeTask:
     items: Sequence[uuid.UUID]
 
 
-def is_own(place: int) -> bool:
-    """Whether a share of one in a hundred has the item at ``place``, from 0.
+def is_own(place: int, every: int = _EVERY) -> bool:
+    """Whether a share of one in ``every`` has the item at ``place``, from 0.
 
-    Which one of each hundred moves on, so that the share is worked on like the whole run.
+    Which one of each ``every`` moves on, so that the share is worked on like the whole run.
     """
-    return place % _EVERY == place // _EVERY % 10
+    return place % every == place // every % 10
 
 
 @dataclass(frozen=True)
@@ -98,11 +99,12 @@ class _Slots:
     holders: Sequence[uuid.UUID]
     stand_in: uuid.UUID | None = None
     """Who holds the first slot of the items that ``is_own`` leaves out; ``None`` for nobody."""
+    every: int = _EVERY
 
     def __iter__(self) -> Iterator[tuple[uuid.UUID, uuid.UUID, int, uuid.UUID]]:
         for place, item in enumerate(self.items):
             first = self.holders[0]
-            if self.stand_in is not None and not is_own(place):
+            if self.stand_in is not None and not is_own(place, self.every):
                 first = self.stand_in
             for number, holder in enumerate((first, *self.holders[1:]), start=1):
                 digest = hashlib.sha256(self.run_id.bytes + item.bytes + bytes([number])).digest()
@@ -196,6 +198,7 @@ async def add_large_task(
     contents: Iterable[str] = (),
     prefilled: bool = False,
     shown: bool = False,
+    searchable: bool = True,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
 
@@ -206,6 +209,7 @@ async def add_large_task(
         contents: The public halves of the first ones, as JSON; a short text for the others.
         prefilled: Whether every item has a list of triples its answers start with.
         shown: Whether those are a reference in the question and a declared source.
+        searchable: Whether its search texts are prepared, as publishing does.
     """
     roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
     outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
@@ -228,6 +232,8 @@ async def add_large_task(
     version_id = await _dataset(db, user_id, ids, contents, columns)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
+    if searchable:
+        await prepare_search_texts(db, task.id)
     return LargeTask(task.id, member.id, ids)
 
 
@@ -250,7 +256,7 @@ async def add_large_run(
         official: Whether it is the official run, after a dry run of its own; the task moves on.
         others: The accounts who hold the other slots; ``per_item - 1`` of them, and one more
             with ``mine``.
-        mine: How many items the measured annotator holds instead, one of every hundred; the
+        mine: How many items the measured annotator holds instead, spread evenly; the
             last of ``others`` holds those slots.
         records: Whether they have worked on it, see ``add_large_records``.
 
@@ -267,9 +273,10 @@ async def add_large_run(
     for user_id in others[: per_item - 1]:
         holders.append((await add_membership(db, task_id=task.task_id, user_id=user_id)).id)
     assert len(holders) == per_item
-    stand_in = None
+    stand_in, every = None, _EVERY
     if mine is not None:
-        assert mine * _EVERY == len(task.items)
+        every, rest = divmod(len(task.items), mine)
+        assert every >= 10 and rest == 0
         stand_in = (await add_membership(db, task_id=task.task_id, user_id=others[-1])).id
     await write_rows(
         db,
@@ -287,7 +294,7 @@ async def add_large_run(
     await db.execute(
         update(TaskRun).where(TaskRun.id == row.run_id).values(item_count=len(task.items))
     )
-    slots = _Slots(row.run_id, task.items, holders, stand_in)
+    slots = _Slots(row.run_id, task.items, holders, stand_in, every)
     await write_rows(
         db,
         TaskAnnotationAssignment,
