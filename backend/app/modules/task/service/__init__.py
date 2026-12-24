@@ -7,6 +7,8 @@ here, not from the submodules.
 
 from app.modules.task.service.annotation_items import (
     AnnotationItemService,
+    ItemQuery,
+    Search,
     get_annotation_item_service,
 )
 from app.modules.task.service.annotation_tasks import (
@@ -148,6 +150,7 @@ __all__ = [
     "IaaRunOutcome",
     "IaaScheduleService",
     "KeywordMatch",
+    "ItemQuery",
     "PublicationOutcome",
     "PublishedSearchTexts",
     "ReviewProgressReader",
@@ -204,5 +207,6 @@ __all__ = [
     "HistoryReader",
     "NoReviewStandings",
     "ReviewStandingSource",
+    "Search",
     "UnusedSearchTexts",
 ]

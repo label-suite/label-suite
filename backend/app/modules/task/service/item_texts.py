@@ -123,33 +123,6 @@ class ItemTextReader:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def labels(
-        self, config: StoredSettings, version_id: uuid.UUID, items: Sequence[RunItem]
-    ) -> Mapping[uuid.UUID, str]:
-        """Return the label of each item: all of them their ``id``, or all their position.
-
-        Args:
-            config: The settings frozen for the run's cycle. An ``id`` whose role is an output
-                is not read at all.
-            version_id: The dataset version frozen for the cycle.
-            items: Items of that version, at most 100.
-
-        Raises:
-            LookupError, ValueError, RuntimeError: Programming errors, as
-                ``is_public_in_every_record`` and ``public_values`` raise them.
-        """
-        if not items:
-            return {}
-        named = config.field_roles.get(ID_COLUMN) != "output" and (
-            await dataset_service.is_public_in_every_record(self._db, version_id, ID_COLUMN)
-        )
-        if not named:
-            return {item.item_id: sample_label(item, None) for item in items}
-        values = await dataset_service.public_values(
-            self._db, [item.item_id for item in items], [ID_COLUMN]
-        )
-        return {item.item_id: sample_label(item, values.get(item.item_id, {})) for item in items}
-
     async def list_summaries(
         self,
         config: StoredSettings,

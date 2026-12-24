@@ -168,8 +168,9 @@ async def test_a_long_list_costs_no_more_statements(
 
     assert sent[TASK, 10] == sent[TASK, 1_000]
     assert sent[ITEMS, 10] == sent[ITEMS, 1_000]
-    # The reading itself: the task, the counts, then the target; or the page and its ids.
-    assert sent[ITEMS, 10] == sent[TASK, 10] + 1
+    # The reading itself: the task, the counts, then the target; or the page, its texts and the
+    # three of what was done last.
+    assert sent[ITEMS, 10] == sent[TASK, 10] + 4
 
 
 async def test_many_tasks_cost_no_more_statements(

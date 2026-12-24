@@ -22,7 +22,8 @@ To register a new endpoint (#1200 and later):
    a task and changing its files write the protected half, the refused publication asks which
    answers are missing (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the
    source files (spec 05-03-S68). Reading and saving the basic info of a draft also have to know
-   which columns are public, and ``listAnnotationItems`` whether ``id`` is one.
+   which columns are public, and ``listAnnotationItems`` and ``createTaskPublication`` whether
+   ``id`` is one.
 """
 
 import re
@@ -276,7 +277,7 @@ CALLS: Mapping[str, Build] = {
     "getTaskMembershipImpact": nothing,
     "listAnnotationTasks": _query(limit=100),
     "getAnnotationTask": _query(runType="dry_run"),
-    "listAnnotationItems": _query(runType="dry_run"),
+    "listAnnotationItems": _query(runType="dry_run", search="Pending", timeZone="Asia/Taipei"),
     "getAnnotationWorkspace": _query(runType="dry_run"),
     "listAnnotationWorkspaceItems": _query(runType="dry_run"),
     "getAnnotationWorkspaceItem": _query(runType="dry_run"),

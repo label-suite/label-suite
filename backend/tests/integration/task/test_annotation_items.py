@@ -37,12 +37,15 @@ from tests.support.browser import Browser
 from tests.support.public_items import store_public_text
 from tests.support.publications import ReadyTask, add_ready_task
 from tests.support.task_list import Role, sign_in
-from tests.support.trial_rounds import RoundRow, add_trial_round
+from tests.support.trial_rounds import RoundRow, add_official_run, add_trial_round
 
 pytestmark = pytest.mark.integration
 
 CALLER = "caller@example.com"
-ROW_KEYS = {"datasetItemId", "sampleId", "status", "submittedAt"}
+ROW_KEYS = {
+    *("datasetItemId", "sampleId", "status", "submittedAt"),
+    *("summary", "lastAction", "lastActivityAt"),
+}
 
 
 class Mine:
@@ -82,7 +85,7 @@ def _named(ids: Sequence[Any], **more: Any) -> SourceFile:
 # --- 一列裡有什麼 ---------------------------------------------------------------------
 
 
-async def test_a_row_has_four_fields_and_nothing_of_a_draft(
+async def test_a_row_has_the_listed_fields_and_nothing_of_a_draft(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
     """Scenario: 清單的一列拿得到的."""
@@ -111,7 +114,7 @@ async def test_a_row_has_four_fields_and_nothing_of_a_draft(
         "nextOffset": 2,
     }
     assert response.headers["Cache-Control"] == "private, no-store"
-    assert "Accept-Language" not in response.headers.get("Vary", "")
+    assert "Accept-Language" in response.headers["Vary"]
 
 
 async def test_submitting_again_keeps_the_time_of_the_first_submission(
@@ -161,6 +164,59 @@ async def test_a_filter_stays_inside_the_annotators_own_part(
     totals = {status: (await mine.page(status=status))["total"] for status in ("saved", "pending")}
     assert totals == {"saved": 1, "pending": 0}
     assert (await mine.page())["total"] == card["itemCount"] == 3
+
+
+async def test_every_kind_of_read_has_only_ones_own(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[04-01-S36] Scenario: 標記員只看得到自己的."""
+    mine = await _mine(client, account_db)
+    await set_config(account_db, mine.task.id, field_role_map={"text": "input"})
+    other = mine.task.annotators[0]
+    run = await add_trial_round(
+        account_db, mine.task.id, holders=[other, mine.member, other, mine.member, other]
+    )
+    await work_on(account_db, mine.task.id, run, [SENT] * 4)
+    own = {str(item) for item in (mine.task.items[1], mine.task.items[3])}
+
+    for asked in ({}, {"search": "text", "timeZone": "UTC"}, {"status": "submitted"}):
+        page = await mine.page(**asked)
+        assert ({row["datasetItemId"] for row in page["items"]}, page["total"]) == (own, 2)
+
+
+async def test_only_the_latest_round_is_listed_and_searched(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[04-01-S63] Scenario: 試標只顯示指定回合."""
+    records = [{"text": f"{'early' if n < 10 else 'late'} {n}"} for n in range(20)]
+    mine = await _mine(client, account_db, [source_file(records, public=["text"])])
+    await set_config(account_db, mine.task.id, field_role_map={"text": "input"})
+    await add_trial_round(account_db, mine.task.id, ended=True, holders=[mine.member] * 10)
+    await add_trial_round(account_db, mine.task.id, holders=[mine.member] * 10)
+
+    page = await mine.page()
+    assert [row["summary"] for row in page["items"]] == [f"late {n}" for n in range(10, 20)]
+    assert page["total"] == 10
+    assert (await mine.page(search="early", timeZone="UTC"))["total"] == 0
+    assert (await mine.page(search="late", timeZone="UTC"))["total"] == 10
+
+
+async def test_the_official_run_is_what_the_dry_run_left(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """[04-01-S64] Scenario: 正式標記是扣掉試標的剩餘: the caller has every item of both."""
+    mine = await _mine(client, account_db)
+    dry = await add_trial_round(account_db, mine.task.id, ended=True, holders=[mine.member] * 20)
+    before = {row["datasetItemId"] for row in (await mine.page(limit=100))["items"]}
+    await add_official_run(
+        account_db, mine.task.id, round_id=dry.round_id, holders=[mine.member] * 80
+    )
+
+    page = await mine.page(runType="official_run", limit=100)
+
+    listed = {row["datasetItemId"] for row in page["items"]}
+    assert (len(before), len(listed), page["total"]) == (20, 80, 80)
+    assert not before & listed
 
 
 async def test_a_page_past_the_end_is_empty_and_keeps_the_total(
