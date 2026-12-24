@@ -50,7 +50,8 @@
 | `relations`    | `TaskAnswerRelationData[]`                                         | 是       | `subject`、`object`（各是 `label`（string，nullable）與 `text`）、`relation`（string：關係類型，沒有類型時是關係觸發詞的文字） |
 | `text`         | string                                                             | 是       | 自由文字原文，保留換行                                                                                                         |
 
-- `band` 只在標記結果有值：高於、在、低於這一筆樣本全部已提交分數的平均 ± 1.5 倍母體標準差。成員標記細項一律 `null`。
+- `labels` 是名稱，不是存著的節點識別碼；名稱取自那一輪凍結的設定
+- `band` 只在標記結果、而且 `answersWithheld` 是 `false` 時有值：高於、在、低於這一筆樣本全部已提交分數的平均 ± 1.5 倍母體標準差。成員標記細項一律 `null`。
 - 使用者打的字與資料集的文字都當純文字顯示。
 
 ### 樣本編號
@@ -63,13 +64,17 @@
 
 ### 先不顯示的作答
 
-同一次執行裡，看的人**自己還有這一筆樣本的作業沒提交**（還沒開始或只有草稿）時，這一筆的作答與統計不在回應裡：`answersWithheld` 是 `true`，每一份的 `answers` 是 `null`，`statistics` 是 `null`。樣本編號、摘要、狀態、提交時間、審核狀態與人都照常。他提交之後，下一次讀取就有。
+規格 03-03 §標記結果 第 35 到 39 條、Q102。同一次執行裡，看的人**自己還有這一筆樣本的作業沒送出**（還沒開始或只有草稿）時，這一筆**別人的**作答與統計不在回應裡：`answersWithheld` 是 `true`，`statistics` 是 `null`，別人那幾份的 `answers` 是 `null`。樣本編號、摘要、狀態、送出時間、審核狀態與人都照常。他送出之後，下一次讀取就有。
 
+- **他自己的那一份照樣有 `answers`，草稿也有**，`band` 一律 `null`。草稿裡還沒作答的輸出類型，五個內容欄位都是 `null` 而 `bypassed` 是 `false`；還沒填的維度不列。只在標記結果出現：成員標記細項只列已送出的
 - 專案負責人與審核員都一樣；沒有兼任標記員的人永遠是 `false`
 - 自己的作業已被退回或已排除，就不算
 - 不影響篩選、排序、`total` 與標記進度的任何數字
-- `answersWithheld` 是 `false` 而 `statistics` 是 `null`，才是「還沒有人提交」
-- 這一條等維護者確認；不要時整條拿掉，連同 `answersWithheld`
+- `answersWithheld` 是 `false` 而 `statistics` 是 `null`，才是「還沒有人送出」
+
+### 排序
+
+`sort` 是欄位加方向，寫成 `<欄位>_asc` 或 `<欄位>_desc`；參數的寫法以 #1370 定的為準，不同時跟著它改。沒有值的列兩個方向都排最後。不在名單裡的值 `422`；網址上無效的值由前端換成預設並拿掉。
 
 ## 端點總覽
 
@@ -104,11 +109,11 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ### Request
 
-| 位置  | 欄位     | 型別                                                       | 必填 | 驗證                                |
-| :---- | :------- | :--------------------------------------------------------- | :--- | :---------------------------------- |
-| path  | `taskId` | string（UUID）                                             | 是   | 格式不對回 `404`                    |
-| query | `stage`  | string                                                     | 否   | 見 §階段                            |
-| query | `sort`   | `"completed_desc"` \| `"speed_desc"` \| `"submitted_desc"` | 否   | 預設 `completed_desc`；其他值 `422` |
+| 位置  | 欄位     | 型別                                                                      | 必填 | 驗證                                |
+| :---- | :------- | :------------------------------------------------------------------------ | :--- | :---------------------------------- |
+| path  | `taskId` | string（UUID）                                                            | 是   | 格式不對回 `404`                    |
+| query | `stage`  | string                                                                    | 否   | 見 §階段                            |
+| query | `sort`   | `completed`、`pending`、`speed`、`last_submitted`，各加 `_asc` 或 `_desc` | 否   | 預設 `completed_desc`；其他值 `422` |
 
 ### Response
 
@@ -131,35 +136,37 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 `TaskStageSummaryData`：
 
-| 欄位              | 型別                  | nullable | 單位與說明                                                                  |
-| :---------------- | :-------------------- | :------- | :-------------------------------------------------------------------------- |
-| `itemCount`       | integer               | 否       | 樣本：這個階段抽到幾筆，不扣排除                                            |
-| `assignmentCount` | integer               | 否       | 標記作業：扣掉已排除的，提交進度的分母；可以是 0                            |
-| `submittedCount`  | integer               | 否       | 標記作業：已提交；也是審核單位的總數                                        |
-| `unassignedCount` | integer               | 否       | 標記作業                                                                    |
-| `excludedCount`   | integer               | 否       | 標記作業；加上 `assignmentCount` 等於這個階段的全部作業                     |
-| `averageSpeed`    | number                | 是       | 件／時；#771 之前一律 `null`，畫面寫「未知」                                |
-| `remainingHours`  | number                | 是       | 小時；同上                                                                  |
-| `review`          | `TaskStageReviewData` | 是       | **一筆都還沒提交時 `null`**（「尚無審核資料」）；整個階段都被排除時是四個 0 |
+| 欄位              | 型別                  | nullable | 單位與說明                                                                                                                        |
+| :---------------- | :-------------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| `itemCount`       | integer               | 否       | 樣本：這個階段抽到幾筆，不扣排除                                                                                                  |
+| `assignmentCount` | integer               | 否       | 標記作業：扣掉已排除的，提交進度的分母；可以是 0                                                                                  |
+| `submittedCount`  | integer               | 否       | 標記作業：已提交；也是審核單位的總數                                                                                              |
+| `unassignedCount` | integer               | 否       | 標記作業                                                                                                                          |
+| `excludedCount`   | integer               | 否       | 標記作業；加上 `assignmentCount` 等於這個階段的全部作業                                                                           |
+| `submissionRate`  | number                | 是       | 已送出除以 `assignmentCount`，百分比到小數一位；還有沒送出的最多 `99.9`。分母是 0 時 `null`。進度條與提交進度都用它，畫面不自己算 |
+| `averageSpeed`    | number                | 是       | 件／時；#771 之前一律 `null`，畫面寫「未知」                                                                                      |
+| `remainingHours`  | number                | 是       | 小時；同上                                                                                                                        |
+| `review`          | `TaskStageReviewData` | 是       | **一筆都還沒提交時 `null`**（「尚無審核資料」）；整個階段都被排除時是四個 0                                                       |
 
 `TaskStageReviewData`：`finalizedCount`、`disputedCount`（審核單位），`arbitrationItemCount`、`exceptionItemCount`（爭議項），都是 integer、不是 null。四個數不相加。
 
 `TaskMemberProgressData`：`TaskMemberRefData` 的三個欄位，加上：
 
-| 欄位               | 型別                                      | nullable | 說明                                          |
-| :----------------- | :---------------------------------------- | :------- | :-------------------------------------------- |
-| `taskRole`         | `"annotator"` \| `"reviewer"`             | 否       | 同一個人兩個角色是兩列                        |
-| `status`           | `"active"` \| `"disabled"` \| `"removed"` | 否       | 後兩種只有在這個階段提交過的標記員才會列      |
-| `submittedCount`   | integer                                   | 是       | 審核員是 `null`（到 #1229）                   |
-| `pendingCount`     | integer                                   | 是       | 指派給他、還沒提交、沒有排除的；審核員 `null` |
-| `assignmentCount`  | integer                                   | 是       | 前兩個相加；審核員 `null`                     |
-| `averageSpeed`     | number                                    | 是       | #771 之前一律 `null`                          |
-| `lastSubmittedAt`  | string（date-time，UTC）                  | 是       | 沒有提交過是 `null`                           |
-| `insufficientData` | boolean                                   | 是       | 已提交不到 10 筆；審核員 `null`               |
-| `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`              |
+| 欄位               | 型別                                      | nullable | 說明                                                                  |
+| :----------------- | :---------------------------------------- | :------- | :-------------------------------------------------------------------- |
+| `taskRole`         | `"annotator"` \| `"reviewer"`             | 否       | 同一個人兩個角色是兩列                                                |
+| `status`           | `"active"` \| `"disabled"` \| `"removed"` | 否       | 後兩種只有在這個階段提交過的標記員才會列                              |
+| `submittedCount`   | integer                                   | 是       | 審核員是 `null`（到 #1229）                                           |
+| `pendingCount`     | integer                                   | 是       | 指派給他、還沒提交、沒有排除的；審核員 `null`                         |
+| `assignmentCount`  | integer                                   | 是       | 前兩個相加；審核員 `null`                                             |
+| `submissionRate`   | number                                    | 是       | 同摘要的規則；分母是 0 或審核員時 `null`                              |
+| `averageSpeed`     | number                                    | 是       | #771 之前一律 `null`                                                  |
+| `lastSubmittedAt`  | string（date-time，UTC）                  | 是       | 他各筆**第一次送出**的時間裡最晚的；改過再送不變。沒有送出過是 `null` |
+| `insufficientData` | boolean                                   | 是       | 已提交不到 10 筆；審核員 `null`                                       |
+| `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`                                      |
 
 - 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`；`pendingCount` 相加再加 `unassignedCount`，等於 `assignmentCount` 減 `submittedCount`。
-- 排序：沒有值的排最後，同分依姓名、再依 `membershipId`。`speed_desc` 現在就是同分的順序。
+- `speed_*`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。同分依標記員、審核員，再依加入時間、`membershipId`。#771 之前 `speed_*` 就是同分的順序
 
 ```json
 {
@@ -189,6 +196,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
     "itemCount": 50,
     "assignmentCount": 99,
     "submittedCount": 66,
+    "submissionRate": 66.7,
     "unassignedCount": 3,
     "excludedCount": 1,
     "averageSpeed": null,
@@ -210,6 +218,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "submittedCount": 34,
       "pendingCount": 12,
       "assignmentCount": 46,
+      "submissionRate": 73.9,
       "averageSpeed": null,
       "lastSubmittedAt": "2026-12-23T02:10:00.000Z",
       "insufficientData": false,
@@ -224,6 +233,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "submittedCount": 22,
       "pendingCount": 18,
       "assignmentCount": 40,
+      "submissionRate": 55.0,
       "averageSpeed": null,
       "lastSubmittedAt": "2026-12-23T01:35:00.000Z",
       "insufficientData": false,
@@ -238,6 +248,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
       "submittedCount": 10,
       "pendingCount": 0,
       "assignmentCount": 10,
+      "submissionRate": 100.0,
       "averageSpeed": null,
       "lastSubmittedAt": "2026-12-22T08:20:00.000Z",
       "insufficientData": false,
@@ -288,10 +299,10 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 分頁的七個欄位，加上：
 
-| 欄位                | 型別                  | nullable | 說明                                                                                        |
-| :------------------ | :-------------------- | :------- | :------------------------------------------------------------------------------------------ |
-| `stage`、`cycleNo`  | string、integer       | 是       | 見 §階段                                                                                    |
-| `assignableMembers` | `TaskMemberRefData[]` | 是       | 啟用中的標記員，依姓名、再依識別碼。**不是專案負責人時 `null`**；空陣列是一個啟用中的都沒有 |
+| 欄位                | 型別                  | nullable | 說明                                                                                                  |
+| :------------------ | :-------------------- | :------- | :---------------------------------------------------------------------------------------------------- |
+| `stage`、`cycleNo`  | string、integer       | 是       | 見 §階段                                                                                              |
+| `assignableMembers` | `TaskMemberRefData[]` | 是       | 啟用中的標記員，依加入時間舊到新、再依識別碼。**不是專案負責人時 `null`**；空陣列是一個啟用中的都沒有 |
 
 `items` 的一筆（`TaskUnassignedAnnotationData`）：
 
@@ -373,7 +384,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | query | `stage`           | string         | 否   | 見 §階段                                                                                                 |
 | query | `limit`、`offset` | integer        | 否   | 1–100、0 以上                                                                                            |
 
-排序固定：提交時間由新到舊，再依 `assignmentId`。
+排序固定：第一次送出的時間由新到舊，再依清單位置。
 
 ### Response
 
@@ -384,8 +395,8 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `assignmentId`    | string（UUID）                               | 否       | 列的鍵                                                                                                                  |
 | `sampleId`        | string                                       | 否       | 同上一個端點                                                                                                            |
 | `summary`         | string                                       | 是       | 文本摘要；只取用途是輸入或背景的欄位，取不到是 `null`。**最多 1,000 個字元（Unicode 碼位），超過時截斷並在後面加「…」** |
-| `submittedAt`     | string（date-time，UTC）                     | 否       | —                                                                                                                       |
-| `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | #1229 之前一律 `pending`                                                                                                |
+| `submittedAt`     | string（date-time，UTC）                     | 否       | 第一次送出的時間                                                                                                        |
+| `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否       | 由 #1327 的單位狀態來；#1229 之前真的資料都是 `pending`                                                                 |
 | `answersWithheld` | boolean                                      | 否       | 這一筆樣本的作答先不顯示，見 §先不顯示的作答                                                                            |
 | `answers`         | `TaskOutputAnswerData[]`                     | 是       | 只有 `answersWithheld` 是 `true` 時是 `null`。不截斷                                                                    |
 
@@ -412,31 +423,32 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ### Request
 
-| 位置  | 欄位              | 型別                                         | 必填 | 驗證                                                                            |
-| :---- | :---------------- | :------------------------------------------- | :--- | :------------------------------------------------------------------------------ |
-| path  | `taskId`          | string（UUID）                               | 是   | 格式不對回 `404`                                                                |
-| query | `runType`         | `"dry_run"` \| `"official_run"`              | 否   | 標記階段；不帶是全部                                                            |
-| query | `status`          | `"submitted"` \| `"draft"` \| `"pending"`    | 否   | 樣本的完成狀態                                                                  |
-| query | `annotatorId`     | string（UUID），可重複                       | 否   | 成員資格識別碼，最多 100 個；任一個人有這筆樣本就留下。找不到的不會符合任何樣本 |
-| query | `reviewerId`      | string（UUID）                               | 否   | 成員資格識別碼；#1259 之前沒有人符合                                            |
-| query | `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"` | 否   | 任一份的審核狀態符合就留下                                                      |
-| query | `limit`、`offset` | integer                                      | 否   | 1–100、0 以上                                                                   |
+| 位置  | 欄位              | 型別                                                | 必填 | 驗證                                                                            |
+| :---- | :---------------- | :-------------------------------------------------- | :--- | :------------------------------------------------------------------------------ |
+| path  | `taskId`          | string（UUID）                                      | 是   | 格式不對回 `404`                                                                |
+| query | `runType`         | `"dry_run"` \| `"official_run"`                     | 否   | 標記階段；不帶是全部                                                            |
+| query | `status`          | `"submitted"` \| `"draft"` \| `"pending"`           | 否   | 樣本的完成狀態                                                                  |
+| query | `annotatorId`     | string（UUID），可重複                              | 否   | 成員資格識別碼，最多 100 個；任一個人有這筆樣本就留下。找不到的不會符合任何樣本 |
+| query | `reviewerId`      | string（UUID）                                      | 否   | 成員資格識別碼；#1259 之前沒有人符合                                            |
+| query | `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"`        | 否   | 任一份的審核狀態符合就留下                                                      |
+| query | `sort`            | `sample_id`、`completed_at`，各加 `_asc` 或 `_desc` | 否   | 預設 `completed_at_desc`                                                        |
+| query | `limit`、`offset` | integer                                             | 否   | 1–100、0 以上                                                                   |
 
 條件之間是「而且」，對象是樣本；留下的樣本仍列出全部子列。其他值 `422`。網址的 `ar_stage=dry` 由前端換成 `runType=dry_run`。
 
-排序固定：試標回合由舊到新，正式標記在最後，再依清單位置。
+同分依試標回合由舊到新、正式標記在最後，再依清單位置，所以換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`sample_id_*` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
 
 ### Response
 
 分頁的七個欄位，加上：
 
-| 欄位               | 型別                              | nullable | 說明                                                                                                      |
-| :----------------- | :-------------------------------- | :------- | :-------------------------------------------------------------------------------------------------------- |
-| `cycleNo`          | integer                           | 是       | 第幾輪；沒有目前這一輪時 `null`                                                                           |
-| `hasSubmissions`   | boolean                           | 否       | 這一輪有沒有任何一份提交，**不受篩選影響**。`false`：「尚無標記結果」；`true` 而 `total` 是 0：篩選後沒有 |
-| `annotatorOptions` | `TaskResultAnnotatorOptionData[]` | 否       | `TaskMemberRefData` 加 `status`；啟用中的，加上這一輪提交過的已停用或已移除的人。依姓名、再依識別碼       |
-| `reviewerOptions`  | `TaskMemberRefData[]`             | 否       | #1259 之前是空陣列                                                                                        |
-| `reviewStates`     | string[]                          | 否       | 三個狀態，依選單的順序                                                                                    |
+| 欄位               | 型別                              | nullable | 說明                                                                                                          |
+| :----------------- | :-------------------------------- | :------- | :------------------------------------------------------------------------------------------------------------ |
+| `cycleNo`          | integer                           | 是       | 第幾輪；沒有目前這一輪時 `null`                                                                               |
+| `hasSubmissions`   | boolean                           | 否       | 這一輪有沒有任何一份提交，**不受篩選影響**。`false`：「尚無標記結果」；`true` 而 `total` 是 0：篩選後沒有     |
+| `annotatorOptions` | `TaskResultAnnotatorOptionData[]` | 否       | `TaskMemberRefData` 加 `status`；啟用中的，加上這一輪送出過的已停用或已移除的人。依加入時間舊到新、再依識別碼 |
+| `reviewerOptions`  | `TaskMemberRefData[]`             | 否       | #1259 之前是空陣列                                                                                            |
+| `reviewStates`     | string[]                          | 否       | 三個狀態，依選單的順序                                                                                        |
 
 `items` 的一筆（`TaskAnnotationResultData`）：
 
@@ -456,14 +468,14 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 `TaskAnnotationResultSlotData`：
 
-| 欄位           | 型別                                         | nullable | 說明                                                                        |
-| :------------- | :------------------------------------------- | :------- | :-------------------------------------------------------------------------- |
-| `assignmentId` | string（UUID）                               | 否       | —                                                                           |
-| `annotator`    | `TaskMemberRefData`                          | 否       | 目前的受派者；已提交的就是作者                                              |
-| `status`       | `"submitted"` \| `"draft"` \| `"pending"`    | 否       | `draft` 只說有草稿                                                          |
-| `submittedAt`  | string（date-time，UTC）                     | 是       | `submitted` 才有                                                            |
-| `reviewState`  | `"pending"` \| `"disputed"` \| `"finalized"` | 是       | 還沒提交是 `null`，**不是** `pending`                                       |
-| `answers`      | `TaskOutputAnswerData[]`                     | 是       | `submitted` 而且 `answersWithheld` 是 `false` 才有；草稿一律 `null`。不截斷 |
+| 欄位           | 型別                                         | nullable | 說明                                                                                                                     |
+| :------------- | :------------------------------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------- |
+| `assignmentId` | string（UUID）                               | 否       | —                                                                                                                        |
+| `annotator`    | `TaskMemberRefData`                          | 否       | 目前的受派者；已提交的就是作者                                                                                           |
+| `status`       | `"submitted"` \| `"draft"` \| `"pending"`    | 否       | `draft` 只說有草稿                                                                                                       |
+| `submittedAt`  | string（date-time，UTC）                     | 是       | `submitted` 才有；第一次送出的時間，改過再送不變                                                                         |
+| `reviewState`  | `"pending"` \| `"disputed"` \| `"finalized"` | 是       | 還沒提交是 `null`，**不是** `pending`                                                                                    |
+| `answers`      | `TaskOutputAnswerData[]`                     | 是       | 已送出而且 `answersWithheld` 是 `false` 時有；`true` 時只有看的人自己的那一份有，草稿也算。別人的草稿一律 `null`。不截斷 |
 
 `TaskOutputStatisticsData`：
 
@@ -600,11 +612,11 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 ### 欄位遮蔽
 
-| 欄位                                           | 專案負責人、審核員                      | 標記員 | 不是成員的人、沒有任務角色的系統管理員 |
-| :--------------------------------------------- | :-------------------------------------- | :----- | :------------------------------------- |
-| 別人草稿的 `answers`                           | **`null`**，也不進 `statistics`         | `403`  | `404`                                  |
-| 自己還沒提交的那一筆的 `answers`、`statistics` | **`null`**，`answersWithheld` 是 `true` | `403`  | `404`                                  |
-| 其餘                                           | 看得到                                  | `403`  | `404`                                  |
+| 欄位                                                   | 專案負責人、審核員                                                                 | 標記員 | 不是成員的人、沒有任務角色的系統管理員 |
+| :----------------------------------------------------- | :--------------------------------------------------------------------------------- | :----- | :------------------------------------- |
+| 別人草稿的 `answers`                                   | **`null`**，也不進 `statistics`                                                    | `403`  | `404`                                  |
+| 自己還沒送出的那一筆：別人的 `answers` 與 `statistics` | **`null`**，`answersWithheld` 是 `true`；自己的 `answers` 看得到，`band` 是 `null` | `403`  | `404`                                  |
+| 其餘                                                   | 看得到                                                                             | `403`  | `404`                                  |
 
 測試集答案隔離：同 `listTaskMemberAnnotations`。兼任標記員的專案負責人與審核員看得到別人已提交的作答，自己還沒提交的那一筆除外；看不到標準答案與測試集標記。
 
