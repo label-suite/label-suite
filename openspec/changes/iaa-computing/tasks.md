@@ -22,7 +22,8 @@
 
 - [x] 1.1 併入當時的 `origin/main` 就開工，**不等任何一張單**。對 #1338、#1280、#1414、#1318、#1327、#1258 各查一次有沒有進來，照 design D10 的「已經進來」或「還沒進來」那一欄做，不停下來。跨模組放行以主規格與 `backend/pyproject.toml` 當時的條數加一，本文件寫的 12 條是以現在的 11 條算的。驗證：issue #1419 的留言寫併入的 commit 與每一張走哪一欄；`uv run lint-imports` 通過 [@backend-developer]
 - [x] 1.2 寫大量資料的工具 `BT/support/iaa_volume.py`：用 `BT/support/large_records.py` 的 `write_rows` 與 `BT/support/annotation_volume.py` 的資料集寫法，把一個已結束的試標回合寫進**真的資料表**；參數是筆數、每筆人數、總人數、輸出類型、每人幾個片段、原文字數。片段不重疊、答案是假的、同樣的參數得到同樣的資料，200,000 筆分批寫、不整份放在記憶體。另有 `python -m tests.support.iaa_volume` 的入口。先寫失敗的 `IT/test_iaa_volume_support.py`：小份資料的作答都通過 `check_answer_payload`、筆數與人數正確。驗證：該檔兩輪；「後端檢查」（D2） [@backend-developer]
-- [ ] 1.3 量測：在暫存目錄寫拋棄式的程式，照 sd §讀作答 的查詢每 100 筆一頁，加上 sd 的公式，**不提交**。SQLite 與 PostgreSQL 各量序列標註與三元組的 1,000、10,000、200,000 筆（每筆 5 人、每人 20 個、原文 2,000 字；序列標註含讀原文長度、數字照原本的寫法），記牆鐘、CPU、行程記憶體最高、語句數與當時的負載。記憶體隨配對數變多，所以另量 10,000 筆、50 人裡每筆 5 人與 1,000 筆、每筆 50 人的多標籤（500 個標籤）。PostgreSQL 另記作答那一句的 `EXPLAIN (ANALYZE, BUFFERS)`，先跑過 `ANALYZE`。數字換掉 sd §量測 的推算。**序列標註 200,000 筆任一種資料庫、閒置時的牆鐘到 270 秒，或任何一次一個行程的記憶體最高超過 512 MB，就停下來**，把數字寫進 issue #1419 等決定，不自己改上限、分頁或公式；三元組的時間也照這個條件。512 MB 含 Python、應用程式與一頁作答；另把每一種算法一格計數的大小記下來，和 750,000 格的上限對一次（sd §記憶體的上限）。驗證：sd §量測 有兩種資料庫的實測數字與跑法（D2；等 1.2） [@backend-developer]
+- [x] 1.3 量測：在暫存目錄寫拋棄式的程式，照 sd §讀作答 的查詢每 100 筆一頁，加上 sd 的公式，**不提交**。SQLite 與 PostgreSQL 各量序列標註與三元組的 1,000、10,000、200,000 筆（每筆 5 人、每人 20 個、原文 2,000 字；序列標註含讀原文長度、數字照原本的寫法），記牆鐘、CPU、行程記憶體最高、語句數與當時的負載。記憶體隨配對數變多，所以另量 10,000 筆、50 人裡每筆 5 人與 1,000 筆、每筆 50 人的多標籤（500 個標籤）。PostgreSQL 另記作答那一句的 `EXPLAIN (ANALYZE, BUFFERS)`，先跑過 `ANALYZE`。數字換掉 sd §量測 的推算。**序列標註 200,000 筆任一種資料庫、閒置時的牆鐘到 270 秒，或任何一次一個行程的記憶體最高超過 512 MB，就停下來**，把數字寫進 issue #1419 等決定，不自己改上限、分頁或公式；三元組的時間也照這個條件。512 MB 含 Python、應用程式與一頁作答；另把每一種算法一格計數的大小記下來，和 750,000 格的上限對一次（sd §記憶體的上限）。驗證：sd §量測 有兩種資料庫的實測數字與跑法（D2；等 1.2） [@backend-developer]
+  - 2026-12-24 第一次量時記憶體超過 512 MB；主 session 決定改成一筆一筆解開作答，分頁、格數上限與公式不變，改完再量就在上限內
 
 ## 2. 純算法
 
@@ -57,7 +58,7 @@
 ## 6. 重新排入與再量一次
 
 - [x] 6.1 替身的回合重新排入：新檔 `TK/service/iaa_recompute.py`（`IaaRecomputeService`）；查詢與狀態推進放新檔 `TK/repository/iaa_recompute.py`（`IaaRecomputeRepository`），共用的 SQL 建構函式只留在 `TK/repository/iaa_jobs.py`，新檔 import 它、不另抄；送出的參數和 `TK/service/iaa_schedule.py` 共用一個函式；`TK/tasks.py` 加 `requeue_stand_in_iaa_rounds`，`backend/app/worker.py` 登記在 `fail_overdue_iaa_jobs` 之後。先寫失敗的 `IT/test_iaa_recompute.py`：spec delta「替身算過的回合換成真正的結果」的五個 Scenario；任一步改不到列就整筆 rollback；和人工重試同時發生時只成立一次（PostgreSQL 兩條真的連線）；送出時沒有開著的交易；記失敗時資料庫也不能用；log 只有 sd 那幾個欄位。改 `BT/unit/task/test_iaa_task.py`、`BT/unit/test_worker_assembly.py`、`BT/unit/test_run_daily_jobs.py` 的清單。驗證：以上兩輪，`IT/test_iaa_{schedule,retry,eager}.py` 不改就過；「契約不變」；「後端檢查」（D6；等 5.1） [@backend-developer]
-- [ ] 6.2 用正式的程式再量一次：1.2 的資料，經 `IaaComputationService.run`，兩種資料庫，七種輸出類型的 10,000 筆，序列標註與三元組的 200,000 筆，另加 1.3 的兩種人數，七種都量；記同樣的數字，寫進 sd §量測 與 issue #1419。停下來的條件同 1.3，270 秒與 512 MB 都算；另跑一次剛好在 750,000 格以下的維度，那是一格最大的一型。新檔 `IT/test_iaa_volume.py` 守住不隨筆數變的事：200 筆與 2,000 筆的語句數只差頁數的倍數，同時留在記憶體的作答不超過一頁。驗證：該檔兩輪；數字與跑法已寫下（D2；等 5.1） [@backend-developer]
+- [x] 6.2 用正式的程式再量一次：1.2 的資料，經 `IaaComputationService.run`，兩種資料庫，七種輸出類型的 10,000 筆，序列標註與三元組的 200,000 筆，另加 1.3 的兩種人數，七種都量；記同樣的數字，寫進 sd §量測 與 issue #1419。停下來的條件同 1.3，270 秒與 512 MB 都算；另跑一次剛好在 750,000 格以下的維度，那是一格最大的一型。新檔 `IT/test_iaa_volume.py` 守住不隨筆數變的事：200 筆與 2,000 筆的語句數只差頁數的倍數，同時留在記憶體的作答不超過一頁。驗證：該檔兩輪；數字與跑法已寫下（D2；等 5.1） [@backend-developer]
 
 ## 7. 從試標走到正式標記
 

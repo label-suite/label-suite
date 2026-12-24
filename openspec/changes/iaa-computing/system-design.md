@@ -178,8 +178,8 @@ change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目�
 | Service（worker） | `service/iaa_text_lengths.py`                                                                          | 新增       | 照存檔檢查位置的同一條路量原文長度；唯一呼叫 `dataset` 的檔                                                                                                                                                     |
 | Service（worker） | `service/iaa_recompute.py`                                                                             | 新增       | `IaaRecomputeService`：把替身的回合重新排入，並同步送出                                                                                                                                                         |
 | Service（worker） | `service/iaa_computation.py`                                                                           | 修改       | 略過 `None`；寫第 2 版的 `per_output`；`RESULT_SCHEMA_VERSION = 2`                                                                                                                                              |
-| Repository        | `repository/iaa_answers.py`                                                                            | 新增       | `IaaAnswerRepository`（同步 session）：一頁 100 筆樣本的作答                                                                                                                                                    |
-| Repository        | `repository/iaa_recompute.py`                                                                          | 新增       | `IaaRecomputeRepository`（同步 session）：`stand_in_rounds`、`requeue_computed_round`、`next_attempt`、`add_job`。`iaa_jobs.py` 接近 400 行的上限，所以放新檔                                                   |
+| Repository        | `repository/iaa_answers.py`                                                                            | 新增       | `IaaAnswerRepository`（同步 session）：一頁 100 筆樣本的作答，作答是還沒解開的 JSON 文字                                                                                                                        |
+| Repository        | `repository/iaa_recompute.py`                                                                          | 新增       | `IaaRecomputeRepository`（同步 session）：`computed_by` 找回合；`requeue` 一次做完移動回合、刪結果與新增工作，任一步改不到就回 `None`，由呼叫者 rollback。`iaa_jobs.py` 接近 400 行的上限，所以放新檔           |
 | Repository        | `repository/iaa_jobs.py`                                                                               | 修改       | **共用 SQL 的唯一所在**：移動回合狀態、下一次的次數、新增工作、讀既有工作這幾句的建構函式留在這裡，兩個檔都用；`iaa_recompute.py` 只有「找替身的回合」與「刪舊結果」兩句是自己的。`IaaJobRepository` 的方法不變 |
 | Task              | `tasks.py`、`app/worker.py`                                                                            | 修改       | 每日工作 `requeue_stand_in_iaa_rounds`                                                                                                                                                                          |
 | `dataset` 模組    | `service/public_lengths.py`、`repository/public_items.py`                                              | 新增、修改 | `iter_public_lengths`（見下）                                                                                                                                                                                   |
@@ -240,7 +240,7 @@ classDiagram
   }
   class IaaAnswerRepository {
     <<新增 repository/iaa_answers.py>>
-    +page(run_id UUID, after int, items int) list~IaaAnswerRow~
+    +answer_page(run_id UUID, after int, items int) IaaAnswerPage
   }
   class IaaRecomputeService {
     <<新增 iaa_recompute.py>>
@@ -253,10 +253,8 @@ classDiagram
   }
   class IaaRecomputeRepository {
     <<新增 repository/iaa_recompute.py>>
-    +stand_in_rounds(limit int) list~IaaRecomputeRow~
-    +requeue_computed_round(round_id UUID, algorithm_version str) bool
-    +next_attempt(run_id UUID) int
-    +add_job(values IaaJobValues) IaaTicket
+    +computed_by(versions Collection~str~, limit int) list~IaaRound~
+    +requeue(trial_round IaaRound, versions Collection~str~, job Callable) UUID | None
   }
   class dataset_service {
     <<dataset 模組的公開函式>>
@@ -311,7 +309,7 @@ classDiagram
 
 - **哪些列**：`annotation_record` 的 `run_id` 等於這一回合的試標執行、`status = 'submitted'`，而且名額沒有 `task_annotation_exclusion`。不看成員現在的狀態，所以停用、移除的人照算；例外池不影響（待決 10）
 - **哪些欄**：樣本識別與清單位置、帳號識別、`submitted_at`、紀錄識別與版本、`answer_payload`。**不 join** 審核、仲裁、資料切分或受保護內容的表
-- **分頁**：以 `task_run_item.list_position` 每 100 筆樣本一頁，位置往後推，不用 `OFFSET`；只有一頁的作答在記憶體裡。現有索引夠用，不加索引
+- **分頁**：以 `task_run_item.list_position` 每 100 筆樣本一頁，位置往後推，不用 `OFFSET`；只有一頁的作答在記憶體裡，而且是文字。**輪到一筆樣本才解開它的作答**，算完就放掉：一次解開一頁時，每筆 273 人的多維度要 789 MB，見[§記憶體的上限](#記憶體的上限)。現有索引夠用，不加索引
 - **交易**：每讀完一頁就 `rollback` 結束讀取交易再計算。回合結束後作答、設定與排除都不會再變，跨頁不需要同一個快照
 - **`input_digest`**：算法識別、輸出類型、設定版本，加上依序的（紀錄識別、版本）的 SHA-256，不含答案
 - **資料壞掉**：uα 的位置超出原文，記永久性失敗 `answer_out_of_text`；序列標註的作答帶著所屬發言，記 `unsupported_position`（目前存不進去，#1318 開放時一併補每一則的長度）
@@ -345,48 +343,58 @@ classDiagram
 
 ## 量測
 
-自己寫的拋棄式程式（照上面的算法，標準函式庫，Python 3.12），作答存成 JSON 放在暫時的 SQLite 檔，每 100 筆一頁讀出、解析、計算。**不是專案的資料表，也沒有量 PostgreSQL**；後端實作後要用真的資料表重量一次。ICC 量的是浮點數版本，原文長度也沒有保留數字的寫法；改成精確分數另外試過轉換加總 1,000,000 個分數，CPU 0.6 秒（負載 19），量級不變。機器與別的工作共用（8 核），負載寫在旁邊，所以牆鐘時間偏長，CPU 時間比較可信。沒有案例碰到 10 分鐘的上限。
+2026-12-24 以完成的程式在 GitHub 的機器上量（4 顆 CPU、15 GB，負載 0.2 到 1.7，沒有別的工作）。作答與原文以 `python -m tests.support.iaa_volume` 寫進真的資料表，PostgreSQL 先跑過 `ANALYZE`；每一列開一個新的行程，經 `IaaComputationService.run` 算一次。記憶體是整個行程的最高值，其中 Python 與應用程式約 120 MB。兩種資料庫算出的數值與 `std` 每一列都相同。
 
-5 位標記員、每筆 5 人；片段型每人 20 個，多標籤與多維度每人 20 個：
+片段、三元組、多標籤與多維度每人 20 個，原文 2,000 字，多標籤有 500 個標籤。每一格是牆鐘／記憶體最高：
 
-| 算法                               | 1,000 筆：牆鐘／CPU | 10,000 筆：牆鐘／CPU | 記憶體最高 | 負載 |
-| :--------------------------------- | ------------------: | -------------------: | ---------: | ---: |
-| `nominal_alpha`                    |       0.03／0.02 秒 |          0.5／0.2 秒 |      23 MB |   24 |
-| `label_set_alpha`（500 個標籤）    |         0.4／0.2 秒 |          8.0／2.4 秒 |      28 MB |   23 |
-| `dimension_icc`（20 個維度）       |         0.3／0.2 秒 |          5.2／2.1 秒 |      25 MB |   23 |
-| `entry_f1`，片段                   |         0.4／0.2 秒 |          3.8／1.8 秒 |      32 MB |   23 |
-| `entry_f1`，三元組                 |         1.9／0.5 秒 |          9.9／4.6 秒 |      46 MB |   23 |
-| `unitizing_alpha`（原文 2,000 字） |         0.6／0.4 秒 |         14.2／4.1 秒 |      31 MB |   22 |
+| 輸出類型 | 資料庫     | 10,000 筆，5 人都標 | 10,000 筆，50 人裡每筆 5 人 | 1,000 筆，每筆 50 人 |
+| :------- | :--------- | ------------------: | --------------------------: | -------------------: |
+| 單一標籤 | SQLite     |      0.7 秒／124 MB |              1.0 秒／122 MB |       1.2 秒／129 MB |
+|          | PostgreSQL |      1.4 秒／127 MB |              1.7 秒／125 MB |       2.1 秒／133 MB |
+| 多標籤   | SQLite     |      1.5 秒／122 MB |              4.6 秒／237 MB |      12.7 秒／220 MB |
+|          | PostgreSQL |      2.8 秒／126 MB |              7.7 秒／239 MB |      21.3 秒／225 MB |
+| 單維度   | SQLite     |      0.7 秒／122 MB |              1.2 秒／122 MB |       1.2 秒／130 MB |
+|          | PostgreSQL |      1.4 秒／123 MB |              2.1 秒／125 MB |       2.1 秒／133 MB |
+| 多維度   | SQLite     |      2.3 秒／122 MB |             21.6 秒／131 MB |      12.2 秒／146 MB |
+|          | PostgreSQL |      4.4 秒／124 MB |             33.8 秒／133 MB |      20.3 秒／151 MB |
+| 序列標註 | SQLite     |      2.2 秒／122 MB |              6.2 秒／124 MB |       8.1 秒／144 MB |
+|          | PostgreSQL |      5.0 秒／125 MB |             11.0 秒／126 MB |      13.3 秒／155 MB |
+| 實體辨識 | SQLite     |      1.5 秒／123 MB |              1.5 秒／122 MB |       2.4 秒／143 MB |
+|          | PostgreSQL |      3.6 秒／125 MB |              3.5 秒／126 MB |       5.1 秒／155 MB |
+| 關係識別 | SQLite     |      3.0 秒／127 MB |              3.0 秒／127 MB |       5.8 秒／179 MB |
+|          | PostgreSQL |      8.0 秒／131 MB |              7.9 秒／132 MB |      12.0 秒／208 MB |
 
-記憶體含 Python 本身的 20 MB，筆數變十倍時不變。人數是另一個方向：
+最大的筆數，與剛好在 750,000 格以下的兩種：
 
-| 情況                        | 算法              |     牆鐘／CPU | 記憶體最高 | 負載 |
-| :-------------------------- | :---------------- | ------------: | ---------: | ---: |
-| 10,000 筆，50 人裡每筆 5 人 | `label_set_alpha` |  18.7／6.7 秒 |     175 MB |   30 |
-| 同上                        | `entry_f1`，片段  |   6.5／1.8 秒 |      32 MB |   31 |
-| 1,000 筆，每筆 50 人        | `unitizing_alpha` | 59.3／20.9 秒 |      91 MB |   40 |
-| 同上                        | `label_set_alpha` | 38.9／22.8 秒 |     123 MB |   31 |
-| 同上                        | `dimension_icc`   |  12.3／9.9 秒 |      51 MB |   27 |
-| 同上                        | `entry_f1`，片段  |   6.8／3.2 秒 |     108 MB |   40 |
+| 情況                                                  |                SQLite |            PostgreSQL |           上限 |
+| :---------------------------------------------------- | --------------------: | --------------------: | -------------: |
+| 序列標註，200,000 筆、每筆 5 人                       |   46 到 53 秒，126 MB |  60 到 104 秒，129 MB | 270 秒，512 MB |
+| 三元組，200,000 筆、每筆 5 人                         |   61 到 77 秒，130 MB |  89 到 166 秒，136 MB |           同上 |
+| 多維度，300 筆、每筆 273 人、20 個維度                | 148 到 189 秒，446 MB | 141 到 225 秒，483 MB |           同上 |
+| 多標籤，300 筆、每筆 55 人、500 個標籤、每人選 250 個 |   46 到 60 秒，301 MB |   51 到 70 秒，320 MB |           同上 |
+
+- **兩種資料庫的時間不能直接比**：每一次分到的 CPU 不同，同一件事最多差到 1.9 倍，範圍就是這樣來的。改成一筆一筆解開之前，多維度那一列在最慢的一台量到 251 秒；在同一台上比，改之後快 2 到 6%
+- **語句數只跟頁數有關**：200,000 筆是 2,007 句，序列標註多讀原文，是 4,007 句。`test_iaa_volume.py` 守住這件事
+- **讀一頁作答**：PostgreSQL 的 `EXPLAIN (ANALYZE, BUFFERS)` 在 200,000 筆的正中間是 5.8 毫秒、2,423 個緩衝區，全部走索引；沒有統計資料時一樣快（三元組 91 秒，有統計資料時 89 秒）
 
 **界線**（待決 8）：
 
-- 常見大小沒有問題：10,000 筆、每筆 5 人、每人 20 個片段，每一型都在 15 秒內
-- 規格允許的最大值 200,000 筆是推算，沒有量：把 10,000 筆乘 20，CPU 最多約 92 秒（三元組），序列標註約 82 秒；但在這次的負載下，序列標註的牆鐘約 285 秒，會超過 270 秒。三元組另外量過 50,000 筆：牆鐘 41.8 秒、CPU 22.9 秒、47 MB（負載 17），隨筆數等比成長
-- 一個回合的時間是各輸出類型相加
-- 每筆人數多的時候隨人數平方成長；每筆 50 人的序列標註，這次的負載下約 4,500 筆就到 270 秒
+- 常見大小沒有問題：10,000 筆、每筆 5 人，每一型都在 34 秒內
+- 規格允許的最大筆數 200,000 筆、每筆 5 人，最慢 166 秒
+- 一個回合的時間是各輸出類型相加，但 270 秒是整個回合的上限
+- **每筆人數多的時候隨人數平方成長，格數的上限管不到時間**。照上表最慢的一台等比推算，270 秒大約是：每筆 50 人時，多標籤或多維度 1.3 萬筆、序列標註 2 萬筆；每筆 273 人的 20 個維度只有 300 多筆
 
-所以不加新的上限，也不改 300 秒。最大的回合在忙碌的機器上可能算失敗，列進風險。
+所以不加新的上限，也不改 300 秒。超過界線的回合會算失敗，列進風險。
 
 ### 記憶體的上限
 
 筆數不影響記憶體，會長大的是每一對標記員的累加器。以「格」計：一對標記員在一個對象上的計數是一格，對象是標籤或維度，`entry_f1` 每一對一格。
 
-- **通過標準**：一個 worker 行程的記憶體最高不超過 **512 MB**，含 Python、應用程式與一頁作答。量測時與時間一起看，超過就停下來回報
-- **上限 750,000 格**，是一個常數，五個算法共用。實測一格的大小：多標籤 184 位元組（140 MB），維度 462 位元組（精確整數，331 MB，最大的一型；負載 18）；留下約 180 MB 給其他部分。表上的 175 MB 是約 61 萬格
+- **通過標準**：一個 worker 行程的記憶體最高不超過 **512 MB**，含 Python、應用程式與一頁作答。實測最高 483 MB
+- **上限 750,000 格**，是一個常數，五個算法共用。實測扣掉程式本身之後，一格連同一頁作答約是：維度 460 到 510 位元組（最大的一型），多標籤 260 到 280 位元組
+- **一筆一筆解開作答**：第一次量時一頁 100 筆一次解開，多維度 789 MB、多標籤 684 MB，超過標準；三元組每筆 50 人只有 1,225 格也要 420 MB。改成輪到那一筆才解開之後，分別是 483、320 與 214 MB，格數、分頁與公式都不變
 - **換算成人數**（每兩人都有共同樣本時）：500 個標籤約 55 人，20 個維度約 274 人，只有一個對象時約 1,225 人
 - **超過時**：要新增第 750,001 格的那一刻停止，記永久性失敗 `too_many_pairs`，不重試，log 只有代碼。不改成略過 `std`：那會和「只有兩位標記員」分不出來；也不任它耗盡記憶體，那樣 worker 會被砍掉，回合要到隔天才顯示失敗。專案負責人看到「計算失敗」，能做的是退回草稿，減少標記員或標籤
-- 實測超過 512 MB 時，調低這個常數或改用較省的存法，由量測的那一個 task 決定並改寫本節
 
 ### 為什麼不用套件
 
