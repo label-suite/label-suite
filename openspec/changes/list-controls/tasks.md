@@ -44,7 +44,7 @@
 
 ## 4. 工具列
 
-- [ ] 4.1 `UI/list-toolbar.tsx` 的 `ListToolbar` 加 `layout`（`filters`、`sort-only`），新增 `ListToolbarClear`（D6）。先寫 `UI/list-toolbar.test.tsx`：兩種排列的順序與高度的 class、`sort-only` 在 768 以上不出現；「沒有選用時不變」：沒給 `layout` 時 class 和現在相同。驗證：該檔、`UI/tokens-usage.test.ts`，以及 `frontend/src/features/task-management/task-list/`、`frontend/src/features/admin/user-management/`、`frontend/src/features/task-management/task-detail/members/` 的既有測試不改也通過 [@frontend-developer]
+- [x] 4.1 `UI/list-toolbar.tsx` 的 `ListToolbar` 加 `layout`（`filters`、`sort-only`），新增 `ListToolbarClear`（D6）。先寫 `UI/list-toolbar.test.tsx`：兩種排列的順序與高度的 class、`sort-only` 在 768 以上不出現；「沒有選用時不變」：沒給 `layout` 時 class 和現在相同。驗證：該檔、`UI/tokens-usage.test.ts`，以及 `frontend/src/features/task-management/task-list/`、`frontend/src/features/admin/user-management/`、`frontend/src/features/task-management/task-detail/members/` 的既有測試不改也通過 [@frontend-developer]
 
 ## 5. 展示頁、文件與整合檢查
 
