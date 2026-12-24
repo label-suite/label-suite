@@ -390,11 +390,15 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
         target = await target_of(db, task, email)
         scan = Scan(caller, db, watch.engine)
         told = {}
-        for operation in operations(DOCUMENT):
-            if operation.id in PAGES_OF_ANNOTATORS:
-                body = await scan.call(operation, target, await CALLS[operation.id](target))
-                told[operation.id] = json.loads(body)["data"]
+        pages = [each for each in operations(DOCUMENT) if each.id in PAGES_OF_ANNOTATORS]
+        for operation in pages:
+            body = await scan.call(operation, target, await CALLS[operation.id](target))
+            told[operation.id] = json.loads(body)["data"]
         await annotate(scan, target, told)
+        # Now the item has a reviewer, whom none of the pages may tell of.
+        for operation in pages:
+            await scan.call(operation, target, await CALLS[operation.id](target))
+        assert scan.reviewers
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
         assert set(told) == PAGES_OF_ANNOTATORS | set(WRITES_OF_ANNOTATORS)
