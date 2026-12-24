@@ -194,6 +194,13 @@
         "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round",
         "done": "Done"
       },
+      "links": {
+        "basic": "Go to Task basics",
+        "sampling": "Go to Sampling settings",
+        "review": "Go to Review Settings",
+        "members": "Go to Member Management",
+        "progress": "Go to Annotation progress"
+      },
       "gaps": {
         "noDataset": "This task has no dataset yet",
         "datasetNotReady": "The dataset isn't ready, so nothing can be published yet",
@@ -202,6 +209,8 @@
         "officialPool": "The official pool has 0 items remaining, so the official run cannot start",
         "annotators": "annotators need {{count, number}} more",
         "reviewers": "reviewers need {{count, number}} more",
+        "reviewersUnselected": "{{count, number}} reviewer(s) joined, but none selected in Review Settings yet",
+        "reviewersNotOnRoster": "{{gap}}. The reviewers in this task weren't selected earlier. Remove them and add them again to put them on the review roster.",
         "nonArbiterReviewers": "at least 1 active reviewer must not be designated as an arbiter",
         "iaaPending": "IAA computation is in progress; you can continue once it finishes",
         "iaaFailed": "IAA computation failed. Please retry the computation",

@@ -19,6 +19,7 @@ from tests.support.publications import overview_path
 from tests.support.random_text import without_random
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, add_creator, set_task_cell, sign_in
+from tests.support.task_members import add_member
 from tests.support.trial_rounds import add_result, add_trial_round
 
 pytestmark = pytest.mark.integration
@@ -36,6 +37,7 @@ WORDS = (
     "agreement",
     "0.8231",
     "rejectionReason",
+    "eviewerCount",
 )
 
 
@@ -55,13 +57,15 @@ def _refusal(response: httpx.Response, status: int, code: str) -> dict[str, Any]
 async def test_an_annotator_and_a_non_member_never_read_the_overview(
     client: httpx.AsyncClient, account_db: AsyncSession, matrix_db: AsyncEngine
 ) -> None:
-    """Scenario: 標記員與非成員讀不到概覽."""
+    """Scenario: 標記員與非成員讀不到概覽; 沒有專案負責人角色的人拿不到人數."""
     creator = await add_creator(account_db)
     task = await add_task(
         account_db, created_by=creator, name=NAME, status="waiting_iaa_confirmation"
     )
     row = await add_trial_round(account_db, task.id, item_count=7341, ended=True, iaa_status="done")
     await add_result(account_db, row.round_id, 0.8231)
+    for name in ("Ann", "Bob"):
+        await add_member(account_db, task.id, name, "reviewer")
     annotator = await sign_in(client, account_db, "n@example.com", Role(task.id, "annotator"))
 
     stored_off = _refusal(await _read(annotator, task.id), 403, "PERMISSION_DENIED")

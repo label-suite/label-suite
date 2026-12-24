@@ -32,7 +32,7 @@ pytestmark = pytest.mark.integration
 SLOTS = "task_annotation_assignment"
 ITEMS = "task_run_item"
 
-FIXED = [21, 21, 19]
+FIXED = [22, 22, 20]
 """Every other statement of the request, reading the session and authorizing it included: a
 first round, the same with a larger team, and the official run."""
 
