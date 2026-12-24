@@ -34,7 +34,7 @@
 
 - [x] 2.1 單選：新增 `LC/filter-trigger.tsx`、`LC/filter-panel.tsx`、`LC/option-panel.tsx`、`LC/single-filter.tsx`；`data-slot` 用 ui §selector 對照 的名字，`UI/popover.tsx` 不改（D2、D3）。先寫 `LC/single-filter.test.tsx`：「沒選時寫欄位名稱」「聽得到欄位與值」「點選項就套用並收合」「用 × 清掉」「按鈕照列表給的值」「鍵盤操作單選」整張表、「每一種按鈕與面板念成什麼」單選那一列、「選到的值不在選項裡」「還沒有選項」「找不到的值不顯示原文」，加上有已選與沒有已選時展開的焦點。驗證：該檔與 `UI/popover.test.tsx` 通過，後者不改 [@frontend-developer]
 - [x] 2.2 多選：新增 `LC/people-filter.tsx`，`LC/option-panel.tsx` 加勾選的樣子。先寫 `LC/people-filter.test.tsx`：「多選時寫第一個值與人數」「多選勾選時不收合」「多選只認得其中一位」、「鍵盤操作多選」整張表、「每一種按鈕與面板念成什麼」多選那一列；選項更新後聚焦的那一個不見時焦點到第一個。驗證：該檔與 `LC/single-filter.test.tsx` 通過 [@frontend-developer]
-- [ ] 2.3 日期區間：新增 `LC/month-panel.tsx` 與 `LC/date-range-filter.tsx`。先寫 `LC/date-range-filter.test.tsx`：「日期區間寫兩端或一端」「只點一天不套用」「先點較晚的一天」「經過的範圍先畫出來」「不因時區差一天」「鍵盤操作日期區間」整張表（`Tab` 離開那一列有值與沒有值各一次）、「方向鍵跨年時月份跟著換」「換月到沒有那一天的月份」、「每一種按鈕與面板念成什麼」日期區間那一列、「換月與下一步念得出來」，加上同一天點兩次、只有訖日與兩端都沒有時展開的焦點、`today` 有給與沒給。驗證：該檔通過 [@frontend-developer]
+- [x] 2.3 日期區間：新增 `LC/month-panel.tsx` 與 `LC/date-range-filter.tsx`。先寫 `LC/date-range-filter.test.tsx`：「日期區間寫兩端或一端」「只點一天不套用」「先點較晚的一天」「經過的範圍先畫出來」「不因時區差一天」「鍵盤操作日期區間」整張表（`Tab` 離開那一列有值與沒有值各一次）、「方向鍵跨年時月份跟著換」「換月到沒有那一天的月份」、「每一種按鈕與面板念成什麼」日期區間那一列、「換月與下一步念得出來」，加上同一天點兩次、只有訖日與兩端都沒有時展開的焦點、`today` 有給與沒給。驗證：該檔通過 [@frontend-developer]
 
 ## 3. 排序
 
