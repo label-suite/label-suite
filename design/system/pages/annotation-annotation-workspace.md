@@ -34,6 +34,16 @@
 
 右欄「任務說明」依序是任務名稱與「操作指引」，沒有「任務目標」（規格 04-02 Q65，#1303）；操作指引是任務自己帶的內容，沒有設就只顯示名稱（`T018`）（`renderTaskBrief`，`annotation-workspace.config.js:7840`）。交付包仍把 `#state-task-goal-and-instruction` 列為無法重現，下次重跑時收為可重現的視圖。
 
+標記員作答照 #778 的裁定（#1416，`annotation-workspace.answering.js`、`annotation-workspace.answering.css`），審核員的修正區不受影響：
+
+| 狀態 | 怎麼走到 |
+| :--- | :--- |
+| 用鍵盤圈選原文 | `?task_id=T006&sample_id=sequence-tagging-001`，用 Tab 走到原文：焦點框、2px 游標與下方一行說明；按住 Shift 加方向鍵選取，Enter 等於放開滑鼠（`addKeyboard`）。項目對加 `sim_state=pair`，一段一個停留點 |
+| 刪除實體連同它的三元組 | `?task_id=T010&sample_id=med-001`，刪除第一筆「左心耳」：清單下方寫一併刪了幾筆，焦點到下一列的「刪除」（`deleteEntity`） |
+| 再圈一次已標的實體 | 同一筆，先選「BODY」再圈「左心耳」：只當成目前的選取，可以填 E1、E2，不說相交（`isMarkedAgain`） |
+| 塊與塊之間 | `?task_id=T019&sample_id=moi-01`：每一塊之間 24px，沒有分隔線（`.ws-block-gap`） |
+| 項目對的小標 | `?task_id=T011&sample_id=00183`：12px、600 |
+
 下面幾個狀態平常走不到，由網址的 `sim_state` 帶出（`SIM_STATES`，`annotation-workspace.demo.js:179`；值域見 [`navigation.mdx`](../../../docs/prototype/navigation.mdx) §模擬旗標），交付包還沒有列：
 
 | 狀態 | 畫面 |

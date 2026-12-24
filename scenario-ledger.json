@@ -3378,6 +3378,11 @@
       "note": "Handed over by the split of #777 (#1281); no test yet. #1350 builds the screen that settles exceptions."
     },
     {
+      "id": "04-02-S05",
+      "owner": "unit",
+      "note": "Several layers carry this ID; unit owns it because the Then is the message on the page and the blocked submission, both shown by annotation-workspace-page.blocked.test.tsx."
+    },
+    {
       "id": "04-02-S45",
       "status": "partial",
       "issue": 1228,
@@ -4375,6 +4380,78 @@
       "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
     },
     {
+      "id": "03-03-S459",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S460",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S461",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S462",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S463",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S464",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S465",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S466",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S467",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S468",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S469",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
+      "id": "03-03-S470",
+      "status": "moved",
+      "issue": 1414,
+      "note": "Added by a spec change (#1412); no test yet. #1414 links the unmet conditions of the next-step card."
+    },
+    {
       "id": "04-02-S148",
       "status": "moved",
       "issue": 1319,
@@ -4716,15 +4793,280 @@
       "note": "The e2e test verifies all kinds on the screen; e2e owns it because the Then is what the annotator sees. The integration test verifies a task with two files."
     },
     {
+      "id": "03-01-S82",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S83",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S84",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S85",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S86",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S87",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S88",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S89",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S90",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S91",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S92",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S93",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S94",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S95",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S96",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S97",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "06-01-S100",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S101",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S102",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S103",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S104",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S105",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S106",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S107",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S108",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S109",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S110",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S111",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "03-03-S471",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S472",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S473",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S474",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S475",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S476",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S477",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S478",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S479",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S480",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S481",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S482",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S483",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-01-S46",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Rewritten by a spec change (#1366): the test still finds the option 全部標記階段, which goes away. #1371 applies the filter buttons."
+    },
+    {
+      "id": "03-01-S65",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Extended by a spec change (#1366): the filter buttons and the sorting words are not tested yet. #1371 applies them."
+    },
+    {
+      "id": "03-01-S66",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Extended by a spec change (#1366): keeping the order when the language changes is not tested yet. #1371 applies the sortable headers."
+    },
+    {
+      "id": "03-01-S73",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
+    },
+    {
       "id": "04-02-S168",
       "status": "partial",
       "issue": 1228,
       "note": "The annotation-submission change (#1317) verifies that the state of saving is drawn only in the annotator's action row (action-row.test.tsx); a reviewer who really opens the workspace goes to #1228."
-    },
-    {
-      "id": "04-02-S05",
-      "owner": "unit",
-      "note": "Several layers carry this ID; unit owns it because the Then is the message on the page and the blocked submission, both shown by annotation-workspace-page.blocked.test.tsx."
     }
   ]
 }
