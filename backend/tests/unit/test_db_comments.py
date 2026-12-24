@@ -222,7 +222,7 @@ def test_each_landed_table_missing_from_the_metadata_is_named(missing: str) -> N
 
 
 def test_the_landed_baseline_is_the_thirty_six_known_tables() -> None:
-    """資料表集合缺少已落地的表時失敗: the baseline is these 36 tables."""
+    """資料表集合缺少已落地的表時失敗: the baseline is these 38 tables."""
     assert LANDED_TABLES == {
         "users",
         "account_session",
@@ -256,6 +256,7 @@ def test_the_landed_baseline_is_the_thirty_six_known_tables() -> None:
         "annotation_history_event",
         "task_trial_iaa_result",
         "task_annotation_exclusion",
+        "task_guideline_confirmation",
         "dataset",
         "dataset_version",
         "dataset_import_batch",

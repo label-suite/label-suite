@@ -60,6 +60,7 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "annotation_history_event",
         "task_trial_iaa_result",
         "task_annotation_exclusion",
+        "task_guideline_confirmation",
         "dataset",
         "dataset_version",
         "dataset_import_batch",

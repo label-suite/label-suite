@@ -25,7 +25,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.modules.account.models import User
 from app.modules.task.models import Task, TaskConfigVersion, TaskGuidelineVersion, TaskMembership
 from tests.conftest import alembic_config, run_alembic
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, write_chain
+from tests.integration.annotation_work_rows import (
+    ANNOTATION_WORK_TABLES,
+    LATER_WORK_TABLES,
+    write_chain,
+)
 from tests.integration.conftest import clear_accounts
 from tests.integration.dataset_rows import DATASET_TABLES
 from tests.support.protected_tables import empty_history
@@ -39,7 +43,6 @@ TRIAL_IAA_REVISION = "45b142204bb3"
 TARGET_AGREEMENT_REVISION = "8d09a515c4bb"
 CURRENT_CYCLE_REVISION = "e2c94b7d10a6"
 TRIAL_IAA_TABLE = "task_trial_iaa_result"
-EXCLUSION_TABLE = "task_annotation_exclusion"
 
 
 def test_the_annotation_work_revision_sits_after_the_task_member_revision_under_the_head() -> None:
@@ -138,5 +141,5 @@ async def test_stepping_down_with_rows_drops_only_the_nine_tables_and_up_restore
     assert ANNOTATION_WORK_TABLES <= before
     assert downgraded == before - ANNOTATION_WORK_TABLES - {TRIAL_IAA_TABLE}
     assert kept == (1, 1, 1, 1, 1)
-    assert again == before | DATASET_TABLES | {EXCLUSION_TABLE}
+    assert again == before | DATASET_TABLES | LATER_WORK_TABLES
     assert counts_again == dict.fromkeys(ANNOTATION_WORK_TABLES, 0)

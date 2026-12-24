@@ -32,6 +32,7 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     TaskMemberInvitation,
     TaskMembership,
@@ -68,6 +69,7 @@ TASK_TABLES = (
     TaskMembership,
     TaskCreationRequest,
     TaskConfigVersion,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     Task,
 )
