@@ -4562,7 +4562,7 @@ classDiagram
 一位標記員對一筆資料的作答，第一次送出時成立一個審核單位：`annotation_review_unit` 一列，記歸哪一位審核員、送出過幾次審核、有沒有定稿。欄位見[候選資料表字典](./data-table-dictionary.mdx)。沒有自己的端點。
 
 - **分派**：`service/review_assignment.py` 的 `ReviewAssignment`。三個時機都在呼叫端的交易裡：第一次送出（`unit_submitted`，只分自己那一個）、審核員被停用或移除（`hand_over`，由登錄在 `MEMBERSHIP_LAPSE_HANDLERS` 的 `ReviewerWorkRelease` 呼叫）、有人可以分派了（`reviewer_available`，啟用、加入與接受邀請）。先鎖那一次執行；後兩個把沒有人接手的單位全部分出去；沒有人可分派時留著，不是錯誤。commit 之後由呼叫端呼叫 `announce`，把新分到工作的人交給 `after_reviews_assigned` 恰好一次，不說是哪一筆或幾筆。
-- **積欠的另外分**：第一次送出做的事固定，不論有沒有審核員、有沒有積欠，標記員才不能從等待的時間看出有沒有人審。回應送出之後，router 以 `BackgroundTasks` 交出一件 `assign_waiting_reviews`（`default` 佇列；行程內執行時也在回應之後），`service/review_backlog.py` 的 `ReviewBacklogService` 分批把沒有人接手的分完，每批一個交易。沒有事時不上鎖就結束；不重試，由下一次送出、成員異動或每日工作 `assign_all_waiting_reviews` 補上。log 只有結果與個數。
+- **積欠的另外分**：第一次送出做的事固定，不論有沒有審核員、有沒有積欠，標記員才不能從等待的時間看出有沒有人審。回應送出之後，router 以 `BackgroundTasks` 交出一件 `assign_waiting_reviews`（`default` 佇列；行程內執行時也在回應之後），`service/review_backlog.py` 的 `ReviewBacklogService` 分批把沒有人接手的分完，每批一個交易。沒有事時不上鎖就結束；不重試，由下一次送出、成員異動或每日工作 `assign_all_waiting_reviews` 補上。每日工作一次最多 50 批、240 秒後不再開始新的一批，從最早開始的執行做起，剩下的留給隔天。log 只有結果與個數。
 - **一段分派、兩種 session**：`service/review_hand_out.py` 用同步 session；請求以 `AsyncSession.run_sync` 呼叫，worker 直接呼叫。
 - **分法**：純函式 `review_distribution.py` 的 `distribute`。給待審最少的人，一樣多照名冊順序；試標以資料筆計，同一筆給同一位。可分派的人是名冊上、不是仲裁者、成員資格與平台帳號都啟用中，由 `service/ready_roster.py` 判斷；發布的審核員人數與停用前的警告用同一個。
 - **離開草稿之後加入的審核員**自動排到名冊最後，不是仲裁者；草稿時由專案負責人勾選。

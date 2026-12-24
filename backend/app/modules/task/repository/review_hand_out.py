@@ -8,9 +8,11 @@ membership or a slot any more. Nothing here commits: the caller owns the transac
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import func, insert, select, update
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from app.modules.task.models import (
     AnnotationReviewUnit,
@@ -21,13 +23,22 @@ from app.modules.task.models import (
 from app.modules.task.repository.review_units import in_list_order
 from app.modules.task.review_distribution import Granularity, ItemReview, WaitingUnit
 
-__all__ = ["BATCH", "PORTION", "ReviewHandOutRepository"]
+__all__ = ["BATCH", "PORTION", "ReviewHandOutRepository", "WaitingRun"]
 
 BATCH = 500
-"""How many units one statement names at most."""
+"""How many units or items one statement names at most."""
 
 PORTION = 2_000
 """How many units one transaction of the background work hands out at most."""
+
+
+@dataclass(frozen=True, slots=True)
+class WaitingRun:
+    """A run with a unit nobody has, and when it began."""
+
+    task_id: uuid.UUID
+    run_id: uuid.UUID
+    created_at: datetime
 
 
 class ReviewHandOutRepository:
@@ -93,18 +104,30 @@ class ReviewHandOutRepository:
         )
         return found is not None
 
-    def runs_with_waiting(self) -> list[tuple[uuid.UUID, uuid.UUID]]:
-        """Return the task and the run of every current cycle with a unit nobody has."""
+    def runs_with_waiting(self, after: WaitingRun | None, limit: int) -> list[WaitingRun]:
+        """Return the next runs of current cycles with a unit nobody has, the oldest first.
+
+        Args:
+            after: The last one of the page before; ``None`` for the first page.
+            limit: How many at most.
+        """
         unit = AnnotationReviewUnit
-        rows = self._session.execute(
-            select(unit.task_id, unit.run_id)
-            .join(TaskRun, TaskRun.id == unit.run_id)
-            .join(Task, Task.current_run_cycle_id == TaskRun.task_run_cycle_id)
-            .where(unit.reviewer_membership_id.is_(None))
-            .distinct()
-            .order_by(unit.task_id, unit.run_id)
+        waits = select(unit.assignment_id).where(
+            unit.run_id == TaskRun.id, unit.reviewer_membership_id.is_(None)
         )
-        return [(task_id, run_id) for task_id, run_id in rows.tuples()]
+        query = (
+            select(TaskRun.task_id, TaskRun.id, TaskRun.created_at)
+            .join(Task, Task.current_run_cycle_id == TaskRun.task_run_cycle_id)
+            .where(waits.exists())
+            .order_by(TaskRun.created_at, TaskRun.id)
+            .limit(limit)
+        )
+        if after is not None:
+            query = query.where(
+                (TaskRun.created_at > after.created_at)
+                | ((TaskRun.created_at == after.created_at) & (TaskRun.id > after.run_id))
+            )
+        return [WaitingRun(*row) for row in self._session.execute(query).tuples()]
 
     def waiting(self, run_id: uuid.UUID, limit: int | None) -> list[WaitingUnit]:
         """Return the units of the run nobody has, in list order; at most ``limit`` of them."""
@@ -132,31 +155,26 @@ class ReviewHandOutRepository:
         )
         return {who: count for who, count in rows.tuples() if who is not None}
 
-    def item_reviews(self, run_id: uuid.UUID, item_id: uuid.UUID | None = None) -> list[ItemReview]:
-        """Return the units somebody has of one item, in list order.
-
-        Without ``item_id``, those of every item with a unit nobody has.
-        """
+    def item_reviews(self, run_id: uuid.UUID, item_ids: Sequence[uuid.UUID]) -> list[ItemReview]:
+        """Return the units of these items that somebody has; those of one item in list order."""
         unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
         query = in_list_order(
             select(slot.dataset_item_id, unit.reviewer_membership_id, unit.reviewed_at)
-        ).where(unit.run_id == run_id, unit.reviewer_membership_id.is_not(None))
-        if item_id is not None:
-            query = query.where(slot.dataset_item_id == item_id)
-        else:
-            open_unit, open_slot = aliased(unit), aliased(slot)
-            query = query.where(
-                slot.dataset_item_id.in_(
-                    select(open_slot.dataset_item_id)
-                    .join(open_unit, open_unit.assignment_id == open_slot.id)
-                    .where(open_unit.run_id == run_id, open_unit.reviewer_membership_id.is_(None))
-                )
-            )
-        return [
-            ItemReview(found, reviewer, reviewed_at)
-            for found, reviewer, reviewed_at in self._session.execute(query).tuples()
-            if reviewer is not None
-        ]
+        ).where(
+            unit.run_id == run_id,
+            slot.task_run_id == run_id,
+            unit.reviewer_membership_id.is_not(None),
+        )
+        found: list[ItemReview] = []
+        for start in range(0, len(item_ids), BATCH):
+            batch = item_ids[start : start + BATCH]
+            rows = self._session.execute(query.where(slot.dataset_item_id.in_(batch)))
+            found += [
+                ItemReview(item_id, reviewer, reviewed_at)
+                for item_id, reviewer, reviewed_at in rows.tuples()
+                if reviewer is not None
+            ]
+        return found
 
     def assign(self, reviewer: uuid.UUID | None, assignment_ids: Sequence[uuid.UUID]) -> None:
         """Make these units, which nobody has, the reviewer's; ``None`` leaves them as they are."""

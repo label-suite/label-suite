@@ -8,14 +8,19 @@ worker, or in this process after the response where jobs run in-process (Lite, d
 A job is safe to repeat and to run twice at once: it takes the lock of the run, and a unit that has
 a reviewer is never given again. It works in portions, each with a transaction of its own, so
 nobody waits long for the run. When it is lost or fails, the next submission, the next change of a
-reviewer or the daily work catches up; it is not retried.
+reviewer or the daily work catches up; it is not retried. The daily work does a bounded amount
+and leaves the rest to the next day.
 
 Every line goes to ``REVIEW_BACKLOG_LOGGER`` and holds only an outcome, a number and the type of an
 exception: no task, no unit and nobody.
 """
 
+from __future__ import annotations
+
 import asyncio
 import logging
+import math
+import time
 import uuid
 from dataclasses import dataclass
 
@@ -47,6 +52,15 @@ __all__ = [
 
 ASSIGN_WAITING_REVIEWS_TASK = "app.modules.task.tasks.assign_waiting_reviews"
 """The registered name of the job."""
+
+MAX_PORTIONS_PER_PASS = 50
+"""How many portions the daily work hands out at most, over all runs."""
+
+PASS_SECONDS = 240.0
+"""How long it begins new portions; well below the 300 seconds maintenance work may take."""
+
+RUNS_PER_PAGE = 100
+"""How many runs it reads at a time."""
 
 REVIEW_BACKLOG_LOGGER = "app.modules.task.review_backlog"
 
@@ -112,9 +126,13 @@ class ReviewBacklogService:
         Raises:
             Exception: Whatever the database raises, after a rollback; the portions before stand.
         """
+        return self._clear(run, _Budget())
+
+    def _clear(self, run: ReviewRun, budget: _Budget) -> int:
+        """Hand out portions of the run while something waits and the budget lasts."""
         total, told = 0, set[uuid.UUID]()
         try:
-            while self._units.has_waiting(run.run_id) and can_review(self._db, run.task_id):
+            while budget.lasts() and self._can_go_on(run):
                 # A write has to come first: on SQLite a transaction that has read cannot wait.
                 self._db.rollback()
                 self._units.lock_run_by_writing(run.run_id)
@@ -122,13 +140,18 @@ class ReviewBacklogService:
                 if not given:
                     break
                 self._db.commit()
+                budget.portions -= 1
                 total += given
                 told.update(reviewers)
         finally:
             self._db.rollback()
-        if told:
-            tell_of_new_reviews(run.task_id, run.run_id, tuple(told))
+            if told:
+                tell_of_new_reviews(run.task_id, run.run_id, tuple(told))
         return total
+
+    def _can_go_on(self, run: ReviewRun) -> bool:
+        """Whether something waits and somebody can review it, asked without a lock."""
+        return self._units.has_waiting(run.run_id) and bool(can_review(self._db, run.task_id))
 
     def _portion(self, run: ReviewRun) -> tuple[int, tuple[uuid.UUID, ...]]:
         """Hand out one portion of the locked run; nothing when it is over by now."""
@@ -141,23 +164,42 @@ class ReviewBacklogService:
         return given, tuple(reviewers)
 
     def clear_all(self) -> int:
-        """Hand out what waits in every task; what fails in one is left to the next day.
+        """Hand out what waits in every task, the oldest run first, within the limits of a pass.
+
+        What is left is for the next day; what fails in one run does not stop the others. A run
+        that nobody can review costs nothing of the limit, so it never keeps the others waiting.
 
         Returns:
             How many units got a reviewer.
 
         Raises:
-            sqlalchemy.exc.SQLAlchemyError: The tasks could not be read.
+            sqlalchemy.exc.SQLAlchemyError: The runs could not be read.
         """
-        found = [ReviewRun(*each) for each in self._units.runs_with_waiting()]
-        self._db.rollback()
-        total = 0
-        for run in found:
-            try:
-                total += self.clear(run)
-            except SQLAlchemyError as error:
-                _log.warning("reviewBacklog outcome=failed excType=%s", type(error).__name__)
+        budget = _Budget(MAX_PORTIONS_PER_PASS, time.monotonic() + PASS_SECONDS)
+        total, after = 0, None
+        while budget.lasts():
+            page = self._units.runs_with_waiting(after, RUNS_PER_PAGE)
+            self._db.rollback()
+            for found in page:
+                try:
+                    total += self._clear(ReviewRun(found.task_id, found.run_id), budget)
+                except SQLAlchemyError as error:
+                    _log.warning("reviewBacklog outcome=failed excType=%s", type(error).__name__)
+            if len(page) < RUNS_PER_PAGE:
+                break
+            after = page[-1]
         return total
+
+
+@dataclass(slots=True)
+class _Budget:
+    """How much one pass may still do; without limits, everything."""
+
+    portions: float = math.inf
+    until: float = math.inf
+
+    def lasts(self) -> bool:
+        return self.portions > 0 and time.monotonic() < self.until
 
 
 def get_review_backlog_queue(request: Request) -> ReviewBacklogQueue:

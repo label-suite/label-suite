@@ -10,6 +10,7 @@ import asyncio
 import logging
 import threading
 from collections.abc import AsyncIterator, Callable, Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -22,8 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.core.celery_app import LabelSuiteCelery
 from app.main import create_app
 from app.modules.account.models import User
-from app.modules.task.models import AnnotationReviewUnit, Task, TaskMembership
+from app.modules.task.models import AnnotationReviewUnit, Task, TaskMembership, TaskRun
 from app.modules.task.repository import review_hand_out
+from app.modules.task.service import review_backlog
 from app.modules.task.service.review_backlog import (
     ASSIGN_WAITING_REVIEWS_TASK,
     REVIEW_BACKLOG_LOGGER,
@@ -31,7 +33,7 @@ from app.modules.task.service.review_backlog import (
 from app.modules.task.work_states import RunType
 from tests.conftest import make_test_database_settings, make_test_settings
 from tests.support.annotation_list import ok_data
-from tests.support.annotation_work import add_record
+from tests.support.annotation_work import WHEN, add_record
 from tests.support.annotation_writes import label
 from tests.support.history import add_slot_on
 from tests.support.iaa import worker_app
@@ -315,6 +317,80 @@ async def test_the_daily_work_catches_up_with_every_task(
     assert await trial.given(trial.prepared[0], slot) == [0, 0]
     said = [each.getMessage() for each in caplog.records if each.name == REVIEW_BACKLOG_LOGGER]
     assert "reviewBacklog outcome=done assigned=6" in said
+
+
+async def test_a_daily_pass_is_bounded_and_the_next_one_goes_on(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    worker: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The oldest run first; one that nobody can review takes no turn from the others."""
+    db = account_db
+    stuck = await add_floor(client, db, reviewers=0, pending=[None], slots=0, name="s")
+    runs = [
+        await add_floor(client, db, reviewers=1, pending=[None] * 5, slots=0, name=name)
+        for name in ("a", "b", "c")
+    ]
+    for age, floor in enumerate((stuck, *runs)):
+        opened = WHEN - timedelta(days=9 - age)
+        await db.execute(
+            update(TaskRun).where(TaskRun.id == floor.work.run_id).values(created_at=opened)
+        )
+    await db.commit()
+    monkeypatch.setattr(review_hand_out, "PORTION", 2)
+    monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 4)
+
+    async def passed() -> list[int]:
+        result = await asyncio.to_thread(worker.tasks[DAILY].apply)
+        assert result.successful(), result.traceback
+        return [(await floor.pending()).get(None, 0) for floor in (stuck, *runs)]
+
+    assert await passed() == [1, 0, 3, 5]
+    assert await passed() == [1, 0, 0, 1]
+    monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 100)
+    monkeypatch.setattr(review_backlog, "PASS_SECONDS", 0.0)
+    assert await passed() == [1, 0, 0, 1]
+    job = worker.tasks[DAILY]
+    assert (job.soft_time_limit, job.time_limit) == (270, 300)
+
+
+async def test_a_portion_of_a_trial_only_reads_its_own_items(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    worker: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """However many items of the run have reviews already, a portion brings back only its own."""
+    db = account_db
+    floor = await add_floor(
+        client, db, kind="dry_run", reviewers=2, pending=[JIA, YI] * 6, slots=0, annotators=2
+    )
+    for slot in floor.prepared:
+        other = next(each for each in floor.annotators if each is not floor.holders[slot])
+        added = await add_slot_on(db, slot, other.member)
+        await add_record(db, floor.work, added, other.member, "submitted")
+        floor.holders[added] = other
+    monkeypatch.setattr(review_hand_out, "PORTION", 5)
+    monkeypatch.setattr(review_hand_out, "BATCH", 3)
+    named: list[int] = []
+
+    def count(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        if "annotation_review_unit.reviewed_at" in statement:
+            listed = statement.split("dataset_item_id IN")[1].split("ORDER BY")[0]
+            named.append(listed.count(","))
+
+    event.listen(Engine, "before_cursor_execute", count)
+    try:
+        args = (str(floor.ready.id), str(floor.work.run_id))
+        done = await asyncio.to_thread(worker.tasks[ASSIGN_WAITING_REVIEWS_TASK].apply, args=args)
+    finally:
+        event.remove(Engine, "before_cursor_execute", count)
+
+    assert done.successful(), done.traceback
+    # Portions of 5, 5 and 2 items, in batches of 3.
+    assert [each + 1 for each in named] == [3, 2, 3, 2, 2]
+    assert await floor.pending() == dict.fromkeys(floor.reviewers, 12)
 
 
 # --- 工作在網頁行程裡跑的時候 ----------------------------------------------------------

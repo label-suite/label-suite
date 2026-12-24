@@ -46,7 +46,7 @@ def hand_out_one(
     units, by = ReviewHandOutRepository(db), GRANULARITY[run.kind]
     reviewers = can_review(db, task_id)
     load = units.pending_load(run.id, by=by)
-    reviews = units.item_reviews(run.id, unit.item_id) if by == "item" else []
+    reviews = units.item_reviews(run.id, [unit.item_id]) if by == "item" else []
     given = distribute([unit], reviewers, load, holders_of(reviews, reviewers), by=by)
     reviewer = given.get(unit.assignment_id)
     units.assign(reviewer, [unit.assignment_id])
@@ -73,7 +73,8 @@ def hand_out_waiting(
     waiting = units.waiting(run.id, limit) if reviewers else []
     if not waiting:
         return 0, ()
-    reviews = units.item_reviews(run.id) if by == "item" else []
+    items = list(dict.fromkeys(unit.item_id for unit in waiting))
+    reviews = units.item_reviews(run.id, items) if by == "item" else []
     load = units.pending_load(run.id, by=by)
     given = distribute(waiting, reviewers, load, holders_of(reviews, reviewers), by=by)
     shares: dict[uuid.UUID, list[uuid.UUID]] = {}

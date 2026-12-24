@@ -212,9 +212,18 @@ def assign_waiting_reviews(self: Task[Any, Any], task_id: str, run_id: str) -> N
     _review_log.info("reviewBacklog outcome=done assigned=%d", assigned)
 
 
-@shared_task(bind=True, name=ASSIGN_ALL_WAITING_REVIEWS_TASK, ignore_result=True, max_retries=0)
+@shared_task(
+    bind=True,
+    ignore_result=True,
+    name=ASSIGN_ALL_WAITING_REVIEWS_TASK,
+    max_retries=0,
+    soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
+    time_limit=TIME_LIMIT_SECONDS,
+)
 def assign_all_waiting_reviews(self: Task[Any, Any]) -> None:
     """Hand out the waiting reviews of every task, for the jobs that were lost.
+
+    One pass is bounded; the next day goes on where it stopped.
 
     Raises:
         sqlalchemy.exc.SQLAlchemyError: The tasks could not be read.
