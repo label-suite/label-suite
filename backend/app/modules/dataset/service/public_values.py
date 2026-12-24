@@ -5,6 +5,7 @@ here, because the protected half is never read, and nothing says that it was one
 """
 
 import json
+import re
 import uuid
 from collections.abc import AsyncIterator, Callable, Collection, Mapping
 
@@ -32,7 +33,7 @@ async def iter_public_values(
     item_ids: Collection[uuid.UUID],
     columns: Collection[str],
     *,
-    needs_spelling: Callable[[Mapping[str, object]], bool] | None = None,
+    spelled: Callable[[Mapping[str, object]], Collection[str]] | None = None,
 ) -> AsyncIterator[tuple[uuid.UUID, Mapping[str, object]]]:
     """Yield the named public columns of some items, decoding one at a time; it only reads.
 
@@ -43,16 +44,17 @@ async def iter_public_values(
         db: The caller's session.
         item_ids: The items, at most ``MAX_ITEMS``.
         columns: The columns to keep; everything else stays in here.
-        needs_spelling: Says of an item, its numbers as ``float``, whether their spelling
+        spelled: Says of an item, its numbers as ``float``, in which columns their spelling
             matters. Keeping it takes ten times as long, so the others are yielded as they are.
 
     Yields:
         Each item that exists, in no order, with its decoded values: every number, nested ones
-        too, as ``NumberText``, or as ``float`` where ``needs_spelling`` said no. A column the
+        too, as ``NumberText``, or as ``float`` in a column ``spelled`` did not name. A column the
         item does not have is missing.
 
     Raises:
         ValueError: Too many items or no column; a programming error.
+        TypeError: A stored record is no object.
     """
     if len(item_ids) > MAX_ITEMS:
         raise ValueError(f"at most {MAX_ITEMS} items at a time")
@@ -61,15 +63,52 @@ async def iter_public_values(
     if not item_ids:
         return
     async for item_id, payload in PublicItemRepository(db).payloads(item_ids):
-        if needs_spelling is not None:
-            # ``float`` takes an integer of any length, which Python's ``int`` refuses.
-            record = json.loads(payload, parse_int=float)
-            values = {name: record[name] for name in columns if name in record}
-            if not needs_spelling(values):
-                yield item_id, values
-                continue
-        record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
-        yield item_id, {name: record[name] for name in columns if name in record}
+        if spelled is None:
+            record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
+            yield item_id, {name: record[name] for name in columns if name in record}
+            continue
+        members = _members(payload)
+        values = {name: members[name][0] for name in columns if name in members}
+        for name in values.keys() & set(spelled(values)):
+            values[name] = json.loads(
+                members[name][1], parse_int=NumberText, parse_float=NumberText
+            )
+        yield item_id, values
+
+
+# ``float`` takes an integer of any length, which Python's ``int`` refuses.
+_DECODER = json.JSONDecoder(parse_int=float)
+_BLANK = re.compile(r"[ \t\n\r]*")
+
+
+def _members(payload: str) -> dict[str, tuple[object, str]]:
+    """Return each member of a stored record, its numbers as ``float``, and how it is written.
+
+    The decoder of the standard library reads every name and value and says where it ends; only
+    what stands between them is stepped over here, which the database has checked already.
+
+    Raises:
+        TypeError: The record is no object; the message holds nothing of it.
+    """
+
+    def after(place: int) -> int:
+        blank = _BLANK.match(payload, place)
+        return place if blank is None else blank.end()
+
+    place = after(0)
+    if payload[place : place + 1] != "{":
+        raise TypeError("a stored record is no object")
+    place = after(place + 1)
+    members: dict[str, tuple[object, str]] = {}
+    while payload[place] != "}":
+        name, place = _DECODER.raw_decode(payload, place)
+        start = after(after(place) + 1)
+        value, end = _DECODER.raw_decode(payload, start)
+        members[name] = (value, payload[start:end])
+        place = after(end)
+        if payload[place] == ",":
+            place = after(place + 1)
+    return members
 
 
 async def public_values(

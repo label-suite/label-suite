@@ -11,9 +11,9 @@ import pytest
 from app.modules.task.item_summary import (
     SEARCH_SEPARATOR,
     SearchEntry,
+    numbers_searched,
     search_columns,
     search_entry,
-    search_needs_spelling,
     searchable,
     summarise,
 )
@@ -214,19 +214,19 @@ def test_no_text_is_in_a_repr() -> None:
 @pytest.mark.parametrize(
     ("values", "needed"),
     [
-        ({"id": 1.0, "note": "x"}, True),
-        ({"talk": "x", "note": 1.1}, True),
-        ({"talk": 1.1}, True),
-        ({"talk": [{"text": "hi"}, {"text": "hi", "speaker": 1.0}]}, True),
-        ({"talk": [{"text": "hi", "no": 1.0}], "note": [1.0] * 5}, False),
-        ({"note": {"a": 1.0, "speaker": 2.0}}, False),
-        ({"note": [{"speaker": 2.0}]}, False),
-        ({"note": "text", "talk": None}, False),
-        ({}, False),
+        ({"id": 1.0, "note": "x"}, {"id"}),
+        ({"talk": "x", "note": 1.1}, {"note"}),
+        ({"talk": 1.1}, {"talk"}),
+        ({"talk": [{"text": "hi"}, {"text": "hi", "speaker": 1.0}]}, {"talk"}),
+        ({"talk": [{"text": "hi", "no": 1.0}], "note": [1.0] * 5}, set()),
+        ({"note": {"a": 1.0, "speaker": 2.0}}, set()),
+        ({"note": [{"speaker": 2.0}]}, set()),
+        ({"note": "text", "talk": None}, set()),
+        ({}, set()),
     ],
 )
 def test_only_a_number_that_is_searched_needs_its_spelling(
-    values: dict[str, object], needed: bool
+    values: dict[str, object], needed: set[str]
 ) -> None:
     """A number after the one that sums the item up counts too, unlike for a summary."""
-    assert search_needs_spelling(TALK, values) is needed
+    assert numbers_searched(TALK, values) == needed

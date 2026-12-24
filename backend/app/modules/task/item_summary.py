@@ -34,9 +34,9 @@ __all__ = [
     "sample_label",
     "search_columns",
     "search_entry",
-    "search_needs_spelling",
     "searchable",
-    "shows_a_number",
+    "numbers_searched",
+    "numbers_shown",
     "summarise",
     "summary_columns",
 ]
@@ -259,10 +259,13 @@ def _is_a_number_itself(value: object, thread: Mapping[str, str | None] | None) 
     return any(isinstance(turn, dict) and isinstance(turn.get(speaker), float) for turn in value)
 
 
-def shows_a_number(config: StoredSettings, values: Mapping[str, object], *, allow_id: bool) -> bool:
-    """Return whether a summary would show a number itself, as its text or as who speaks.
+def numbers_shown(
+    config: StoredSettings, values: Mapping[str, object], *, allow_id: bool
+) -> set[str]:
+    """Return the columns whose number a summary may show itself, as its text or as who speaks.
 
-    Only then does it need the number's spelling; a list or an object of numbers is counted.
+    Only they need the spelling of their numbers; a list or an object of numbers is counted.
+    What comes after the column that sums the item up is not looked at.
 
     Args:
         config: The frozen settings.
@@ -270,13 +273,14 @@ def shows_a_number(config: StoredSettings, values: Mapping[str, object], *, allo
         allow_id: As in ``summary_columns``.
     """
     thread = config.thread_field_map
+    shown: set[str] = set()
     for column in summary_columns(config, allow_id=allow_id):
         value, own = values.get(column), _thread_in(column, thread)
         if _is_a_number_itself(value, own):
-            return True
-        if _sums_up(_taken(column, value, own)):
-            return False
-    return False
+            shown.add(column)
+        if isinstance(value, float) or _sums_up(_taken(column, value, own)):
+            break
+    return shown
 
 
 class CountWords(NamedTuple):
@@ -425,14 +429,16 @@ def search_entry(
     return SearchEntry(item_id, entry, named)
 
 
-def search_needs_spelling(config: StoredSettings, values: Mapping[str, object]) -> bool:
-    """Return whether an item is found by a number itself, as a text or as who speaks.
+def numbers_searched(config: StoredSettings, values: Mapping[str, object]) -> set[str]:
+    """Return the columns in which an item is found by a number itself, as a text or as who speaks.
 
     Args:
         config: The frozen settings.
         values: The item's values of ``search_columns``, with every number as a ``float``.
     """
     thread = config.thread_field_map
-    return any(
-        _is_a_number_itself(value, _thread_in(column, thread)) for column, value in values.items()
-    )
+    return {
+        column
+        for column, value in values.items()
+        if _is_a_number_itself(value, _thread_in(column, thread))
+    }

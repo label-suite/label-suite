@@ -17,9 +17,9 @@ from app.modules.task.item_summary import (
     PickedText,
     RunItem,
     Turn,
+    numbers_shown,
     pick_text,
     sample_label,
-    shows_a_number,
     summarise,
     summary_columns,
 )
@@ -323,23 +323,24 @@ def test_no_text_is_in_a_repr() -> None:
 @pytest.mark.parametrize(
     ("values", "shown"),
     [
-        ({"note": 1.1}, True),
-        ({"talk": 1.1, "note": "x"}, True),
-        ({"talk": [{"text": "hi", "speaker": 1.0}]}, True),
-        ({"talk": [{"text": "hi", "speaker": "A"}], "note": 1.1}, False),
-        ({"talk": [{"text": "hi", "no": 1.0}]}, False),
-        ({"talk": None, "note": [1.0] * 5}, False),
-        ({"note": {"a": 1.0, "b": [2.0]}}, False),
-        ({"note": [[1.0], [[2.0]]]}, False),
-        ({"note": "text"}, False),
-        ({}, False),
+        ({"note": 1.1}, {"note"}),
+        ({"talk": 1.1, "note": "x"}, {"talk"}),
+        ({"talk": [{"text": "hi", "speaker": 1.0}]}, {"talk"}),
+        ({"talk": [{"text": "hi", "speaker": "A"}], "note": 1.1}, set()),
+        ({"talk": [{"text": "hi", "no": 1.0}]}, set()),
+        ({"talk": None, "note": [1.0] * 5}, set()),
+        ({"note": {"a": 1.0, "b": [2.0]}}, set()),
+        ({"note": [[1.0], [[2.0]]]}, set()),
+        ({"talk": [{"text": "", "speaker": 1.0}], "note": 1.1}, {"talk", "note"}),
+        ({"note": "text"}, set()),
+        ({}, set()),
     ],
 )
 def test_only_a_number_that_is_shown_itself_needs_its_spelling(
-    values: dict[str, object], shown: bool
+    values: dict[str, object], shown: set[str]
 ) -> None:
     """A list of numbers is only counted, so nothing asks to decode it a second time (#1279)."""
-    assert shows_a_number(TALK, values, allow_id=True) is shown
+    assert numbers_shown(TALK, values, allow_id=True) == shown
 
 
 # The cases shared with the preview of the New Task page

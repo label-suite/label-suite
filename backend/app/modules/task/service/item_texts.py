@@ -23,11 +23,11 @@ from app.modules.task.item_summary import (
     ItemSummary,
     RunItem,
     SearchEntry,
+    numbers_searched,
+    numbers_shown,
     sample_label,
     search_columns,
     search_entry,
-    search_needs_spelling,
-    shows_a_number,
     summarise,
     summary_columns,
 )
@@ -153,16 +153,15 @@ class ItemTextReader:
         if not columns:
             return {item.item_id: ListText(*[sample_label(item, None)] * 2) for item in items}
 
-        def shows_number(values: Mapping[str, object]) -> bool:
-            return isinstance(values.get(ID_COLUMN), float) or shows_a_number(
-                config, values, allow_id=True
-            )
+        def spelled(values: Mapping[str, object]) -> set[str]:
+            label = {ID_COLUMN} if isinstance(values.get(ID_COLUMN), float) else set[str]()
+            return label | numbers_shown(config, values, allow_id=True)
 
         listed = {item.item_id: item for item in items}
         found: dict[uuid.UUID, ListText] = {}
         for some in batched(listed, _ITEMS_AT_ONCE):
             async for item_id, values in dataset_service.iter_public_values(
-                self._db, some, columns, needs_spelling=shows_number
+                self._db, some, columns, spelled=spelled
             ):
                 label = sample_label(listed[item_id], values if named else None)
                 summary = summarise(config, values, locale, allow_id=True).text
@@ -206,7 +205,7 @@ class ItemTextReader:
         return [
             search_entry(config, item_id, values, named=named)
             async for item_id, values in dataset_service.iter_public_values(
-                self._db, item_ids, columns, needs_spelling=partial(search_needs_spelling, config)
+                self._db, item_ids, columns, spelled=partial(numbers_searched, config)
             )
         ]
 
@@ -232,13 +231,14 @@ class ItemTextReader:
         columns = summary_columns(config, allow_id=False)
         if not columns:
             return {item_id: summarise(config, {}, locale, allow_id=False) for item_id in item_ids}
+
         found: dict[uuid.UUID, ItemSummary] = {}
         for some in batched(item_ids, _ITEMS_AT_ONCE):
             async for item_id, values in dataset_service.iter_public_values(
                 self._db,
                 some,
                 columns,
-                needs_spelling=partial(shows_a_number, config, allow_id=False),
+                spelled=partial(numbers_shown, config, allow_id=False),
             ):
                 found[item_id] = summarise(config, values, locale, allow_id=False)
         return found
