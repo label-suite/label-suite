@@ -4,6 +4,7 @@ import type { TaskPublicationOptionData } from "@/api/generated/label-suite.sche
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import type { ConditionTravel } from "./condition-link";
 import { ConditionList, type ConditionGroup, type ConditionGroupKey } from "./condition-list";
 import { MissingAnswerAlert } from "./missing-answer-alert";
 import {
@@ -22,6 +23,8 @@ export interface NextStepCardProps {
   nextStep: OverviewNextStep;
   /** The conditions, in order; none for a reviewer. */
   conditions: readonly ConditionGroup[];
+  /** How the conditions' links travel. */
+  travel: ConditionTravel;
   /** Why the last publication was refused, when the test set lacks answers; null otherwise. */
   missingAnswers?: MissingAnswers | null;
   /** What is being sent, or null; nothing else can be sent meanwhile. */
@@ -110,7 +113,10 @@ function ActionButton({
 }
 
 /** Props of {@link ActionColumn}. */
-interface ActionColumnProps extends Omit<NextStepCardProps, "nextStep" | "missingAnswers"> {
+interface ActionColumnProps extends Omit<
+  NextStepCardProps,
+  "nextStep" | "missingAnswers" | "travel"
+> {
   /** The card's state, with its buttons. */
   nextStep: Extract<OverviewNextStep, { kind: "actions" }>;
 }
@@ -185,7 +191,7 @@ function retryState(sending: OverviewSend | null): "ready" | "busy" | "disabled"
  * which goes there after an action.
  */
 export function NextStepCard({ nextStep, missingAnswers = null, ...props }: NextStepCardProps) {
-  const { conditions, sending, onLifecycle } = props;
+  const { conditions, travel, sending, onLifecycle } = props;
   const { t } = useTranslation("taskDetail");
 
   if (nextStep.kind === "completed") {
@@ -234,6 +240,7 @@ export function NextStepCard({ nextStep, missingAnswers = null, ...props }: Next
       {conditions.length === 0 ? null : (
         <ConditionList
           groups={conditions}
+          travel={travel}
           actionState={retryState(sending)}
           onAction={() => {
             onLifecycle("iaa_retry");

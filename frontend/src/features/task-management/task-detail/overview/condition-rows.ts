@@ -1,7 +1,7 @@
 /** Building the next-step card's condition rows out of `taskDetail` texts. Pure. */
 import type { i18n as I18n } from "i18next";
 
-import type { ConditionItem } from "./condition-list";
+import type { ConditionItem, ConditionPlace } from "./condition-list";
 import { conditionRowId } from "./next-step-ids";
 import type { OverviewText } from "./overview-model";
 
@@ -26,6 +26,8 @@ export interface ConditionRow {
   unmet: OverviewText | null;
   /** The value once it is met. */
   met: OverviewText;
+  /** Where it can be dealt with while it is not met; null for nowhere. */
+  place?: ConditionPlace | null;
 }
 
 /** The text of a condition that does not hold. */
@@ -33,10 +35,10 @@ export function gap(name: string, values?: OverviewText["values"]): OverviewText
   return { key: `overview.conditions.gaps.${name}`, ...(values === undefined ? {} : { values }) };
 }
 
-/** One row: unmet with its gap, or met with its current value. */
+/** One row: unmet with its gap and where to deal with it, or met with its current value. */
 export function conditionItem(
   t: Translate,
-  { name, label, unmet, met }: ConditionRow,
+  { name, label, unmet, met, place = null }: ConditionRow,
 ): ConditionItem {
   const value = unmet ?? met;
   return {
@@ -44,5 +46,8 @@ export function conditionItem(
     status: unmet === null ? "met" : "unmet",
     label: t(label.key, { ...label.values }),
     value: t(value.key, { ...value.values }),
+    ...(unmet === null || place === null
+      ? {}
+      : { link: { to: place, label: t(`overview.conditions.links.${place}`) } }),
   };
 }

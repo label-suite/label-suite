@@ -12,6 +12,7 @@ import type {
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
 
+import type { ConditionPlace } from "./condition-list";
 import { NextStepCard, type NextStepCardProps } from "./next-step-card";
 import { nextStepConditions } from "./next-step-conditions";
 import {
@@ -36,17 +37,19 @@ import type { LifecycleAction } from "./publish-store";
 function renderCard(overview: TaskOverviewData, props: Partial<NextStepCardProps> = {}) {
   const onPublish = vi.fn<(option: TaskPublicationOptionData) => void>();
   const onLifecycle = vi.fn<(action: LifecycleAction) => void>();
+  const onGo = vi.fn<(to: ConditionPlace) => void>();
   render(
     <NextStepCard
       nextStep={overviewModel(overview).nextStep}
       conditions={nextStepConditions(overview, zhText)}
+      travel={{ hrefFor: (to) => `/${to}`, onGo }}
       sending={null}
       onPublish={onPublish}
       onLifecycle={onLifecycle}
       {...props}
     />,
   );
-  return { onPublish, onLifecycle };
+  return { onPublish, onLifecycle, onGo };
 }
 
 /** The same overview as a reviewer reads it. */
@@ -431,5 +434,62 @@ describe("NextStepCard for a reviewer", () => {
     renderCard(asReviewer(runningOverview({ nextRoundNo: null })));
 
     expect(buttonNames()).toEqual(["新增試標回合（唯讀）"]);
+  });
+});
+
+describe("the links of the conditions", () => {
+  const NOBODY: ConditionChanges = {
+    reviewers: { met: false, actual: 0 },
+    nonArbiterReviewers: { met: false, actual: 0 },
+  };
+  const unselected = draftOverview({
+    publications: [draftOption(NOBODY, { unselectedReviewerCount: 1 })],
+  });
+
+  it("[03-03-S468] 停用的原因不含連結名稱", () => {
+    renderCard(unselected);
+
+    expect(button("新增試標回合 R1")).toBeDisabled();
+    expect(button("新增試標回合 R1")).toHaveAccessibleDescription(
+      "未滿足 啟用中審核員 ≥ 1 已有 1 位審核員，但還沒在審核設定勾選",
+    );
+    expect(card().getByRole("link", { name: "前往審核設定" })).toBeInTheDocument();
+  });
+
+  it("follow the value in their rows, in the rows' order, and say where they go", async () => {
+    const { onGo } = renderCard(
+      draftOverview({
+        publications: [
+          draftOption({
+            ...NOBODY,
+            officialPoolAfterSampling: { met: false, actual: null },
+            annotators: { met: false, actual: 2 },
+          }),
+        ],
+      }),
+    );
+    const links = card().getAllByRole("link");
+
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["前往基本資料", "/basic"],
+      ["前往成員管理", "/members"],
+      ["前往成員管理", "/members"],
+    ]);
+    expect(card().getAllByRole("listitem")[0]).toHaveTextContent(
+      "未滿足 正式標記池有剩餘 這個任務還沒有資料集 前往基本資料",
+    );
+
+    await userEvent.setup().click(card().getByRole("link", { name: "前往基本資料" }));
+    expect(onGo).toHaveBeenCalledExactlyOnceWith("basic");
+  });
+
+  it("還沒開放的分頁沒有連結, and a reviewer has none", () => {
+    renderCard(runningOverview({ progress: trialProgress({ submittedWork: 2 }) }));
+    expect(card().queryByRole("link")).toBeNull();
+    cleanup();
+
+    renderCard(asReviewer(unselected));
+    expect(card().queryByRole("link")).toBeNull();
+    expect(card().queryAllByRole("listitem")).toEqual([]);
   });
 });
