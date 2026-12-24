@@ -22,7 +22,7 @@
 
 新增 `service/ready_roster.py` 的 `ready_reviewers`，`PublicationFactsReader` 由它算檢查用的人數（sd §能審核的人：只在一個地方判斷）。
 
-**沒有仲裁者的提醒不改**（clarification Q4）：`arbiterMissing` 照現在的數法，看名冊上任務裡啟用中的仲裁者，不看平台帳號。它和檢查「扣掉仲裁者之後還有沒有人」用的不是同一個數：後者只扣能審核的仲裁者。共用一個數的話，仲裁者的帳號停用時會多扣一位，把可以發布的任務擋下。
+**沒有仲裁者的提醒不改**（clarification Q4）：`arbiterMissing` 改讀新的事實 `arbiter_listed`，意思照舊：看名冊上任務裡啟用中的仲裁者，不看平台帳號。它和檢查「扣掉仲裁者之後還有沒有人」用的不是同一個數：後者只扣能審核的仲裁者。共用一個數的話，仲裁者的帳號停用時會多扣一位，把可以發布的任務擋下。
 
 - 考慮過把帳號條件加進 repository 的 `counts`：設定分頁也用它，人數會跟著變；而且 `task` 只能經 `member_directory` 讀帳號。
 - 考慮過只改概覽：概覽說不行、發布卻成功。
