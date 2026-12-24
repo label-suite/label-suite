@@ -65,14 +65,28 @@ export interface PublishedTask {
   team: Team;
 }
 
-/** The marks a `marked` dataset has in its protected, its answer and its public columns. */
+/**
+ * The marks a `marked` dataset has in its protected, its answer and its public columns.
+ * A split has only the platform's own words, so its column's name is the mark, and each
+ * record of the test part has one more in its protected value.
+ */
 export const DATASET_MARKS = {
   protected: "PROTMARK-",
   answer: "ANSWERMARK-",
   public: "PUBMARK-",
+  split: "CANARY-SPLIT-c91e",
+  testItem: "CANARY-TESTITEM-",
 } as const;
 
-/** Creates a draft whose every record has a mark of its own in a public, a protected and an answer column. */
+/** True when the `n`-th record of a `marked` dataset, from 1, is in the test part: nine of ten are. */
+export function isTestRecord(n: number): boolean {
+  return n % 10 !== 0;
+}
+
+/**
+ * Creates a draft whose every record has a mark of its own in a public, a protected and an
+ * answer column, and is in the test part or not by its split column.
+ */
 function createMarkedTask(page: Page, payload: TaskPayload): Promise<TestTask> {
   const records = Array.from({ length: payload.datasetRecordCount }, (_, index) => {
     const n = String(index + 1);
@@ -82,11 +96,16 @@ function createMarkedTask(page: Page, payload: TaskPayload): Promise<TestTask> {
     ]);
     return {
       ...Object.fromEntries(columns),
-      pii_note: `${DATASET_MARKS.protected}${n}`,
+      pii_note: `${DATASET_MARKS.protected}${n}${isTestRecord(index + 1) ? ` ${DATASET_MARKS.testItem}${n}` : ""}`,
       kept_answer: `${DATASET_MARKS.answer}${n}`,
+      [DATASET_MARKS.split]: isTestRecord(index + 1) ? "test" : "train",
     };
   });
-  return createDatasetTask(page, payload, records, { answer: "kept_answer", other: "pii_note" });
+  return createDatasetTask(page, payload, records, {
+    answer: "kept_answer",
+    other: "pii_note",
+    split: DATASET_MARKS.split,
+  });
 }
 
 /**
