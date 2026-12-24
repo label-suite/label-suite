@@ -40,7 +40,7 @@
 ## 4. 兩張表
 
 - [ ] 4.1 新增 `TK/export_rules.py`，這一步只放固定值：狀態、格式、匯出類型、任務範圍。新增 `TK/models/exports.py`（`TaskExport` 含 `is_background`、`source_deleted_at`，`TaskExportRun`），由 `TK/models/__init__.py` 匯出；欄位照字典 §八，約束與索引照 sd §資料模型異動 的名稱（D14、D15），CHECK 的值由上面的清單推出。先寫失敗的 `tests/unit/task/test_export_models.py`：欄位與可空照字典、沒有任何存「被撤銷」的欄位、名稱都有而且不重複、不超過 63 個字元。驗證：該檔通過 [@dba]
-- [ ] 4.2 以 `cd backend && uv run alembic revision -m "add task export tables"` 建立接在 1.3 那個 head 之後的遷移：只建兩張表；有匯出記錄時降級丟出說明，寫法照 `a7c3e5190b42` 的 `_stop_when_datasets_exist`。先寫失敗的測試，**新案例都放新檔**：新增 `tests/integration/test_task_export_migration.py`（「升到最新後有兩張匯出表且沒有資料」「沒有匯出時可以還原與再升級」「有匯出記錄時停止降級」）與 `tests/integration/task/test_task_export_schema.py`（「匯出的表擋下不合法的值」「匯出的表擋下重複與跨任務的引用」「刪掉匯出記錄時納入的回合跟著刪」）；`tests/support/db_comments.py` 的 `LANDED_TABLES` 加兩張表；`tests/unit/test_check_constraints_match_migrations.py` 加兩張表的 CHECK；`test_task_schema.py`、`test_migrations.py` 與釘住 head 的測試只改既有的值，不加行。驗證：以上檔案與 `tests/integration/test_migrations.py`、`tests/unit/test_db_comments.py`、`tests/integration/test_db_comments_postgres.py` 兩輪通過 [@dba]
+- [ ] 4.2 以 `cd backend && uv run alembic revision -m "add task export tables"` 建立接在 1.3 那個 head 之後的遷移：只建兩張表；有匯出記錄，或儲存的 `task-export` 底下有任何檔案或整批、儲存讀不到時，降級丟出說明（sd §資料模型異動「降級的條件」；R16），寫法照 `a7c3e5190b42` 的 `_stop_when_datasets_exist`。先寫失敗的測試，**新案例都放新檔**：新增 `tests/integration/test_task_export_migration.py`（「升到最新後有兩張匯出表且沒有資料」「沒有匯出時可以還原與再升級」「有匯出記錄時停止降級」「沒有匯出記錄但有沒人用的檔案時停止降級」「儲存讀不到時停止降級」，檔案用真的 `UploadStorage` 做）；`tests/conftest.py` 的 `alembic_config` 給一個空的暫存儲存根目錄，既有的遷移測試不改也通過與 `tests/integration/task/test_task_export_schema.py`（「匯出的表擋下不合法的值」「匯出的表擋下重複與跨任務的引用」「刪掉匯出記錄時納入的回合跟著刪」）；`tests/support/db_comments.py` 的 `LANDED_TABLES` 加兩張表；`tests/unit/test_check_constraints_match_migrations.py` 加兩張表的 CHECK；`test_task_schema.py`、`test_migrations.py` 與釘住 head 的測試只改既有的值，不加行。驗證：以上檔案與 `tests/integration/test_migrations.py`、`tests/unit/test_db_comments.py`、`tests/integration/test_db_comments_postgres.py` 兩輪通過 [@dba]
 - [ ] 4.3 校正 `data-table-dictionary.mdx` §八、`database-schema.er.json` 與 `data-field-inventory.mdx`：兩張表標「已落地」與 Alembic revision，已落地的張數加 2，約束名稱照實作。驗證：`pnpm check:er && pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過 [@dba]
 
 ## 5. 保存、重送、被撤銷與來源已刪除
@@ -60,18 +60,18 @@
 - [ ] 6.3 新增 `TK/router/exports.py` 的 `getTaskExportFile` 與依賴 `export_access`（這一步只照原樣呼叫 `require_permission(DATASET_EXPORT, task_id_param="taskId")`，端點與 `authorize_again` 都用它；例外在 6.4）並在 `TK/router/__init__.py` 掛上；`backend/app/main.py` 的 `create_app` 建一個 `CapacityLimiter(2)`，放在 `app.state.export_verification_limiter`，由依賴工廠交給 service。先在 `tests/unit/test_main.py` 寫失敗的案例：兩個請求拿到同一個名額物件，兩個 app 各有一個。再寫失敗的測試：`tests/integration/task/test_task_export_download.py`（原檔、標頭、`Range` 與 query 不影響、每一種 `409` 與判斷順序、兩種語言、再按不延長、四種找不到、檔案放回來、收到一半被清掉的位元組不變；「匯出人不再是專案負責人」「匯出人恢復之後又能下載」「匯出人的平台帳號被停用或刪除」）；`tests/integration/task/test_task_export_storage_faults.py`（「儲存故障不當成檔案損壞」兩個 Scenario）；`tests/integration/task/test_task_export_download_audit.py`（三種動作裡下載的那一種、被拒絕沒有稽核、第一個位元組之前失敗）。驗證：`tests/unit/test_main.py` 通過，三檔兩輪通過 [@backend-developer]
 - [ ] 6.4 已封存任務的拒絕原因（D19；sd §已封存任務的拒絕原因）。先寫失敗的 `tests/integration/task/test_task_export_archived.py`，封存直接寫進資料庫：
   - 「已封存任務的其他人都是同一個找不到」**先寫、先通過**：每一個人先對不存在的任務下載，再對封存的任務下載，比對狀態碼、全部標頭的名稱與值、body 的位元組，只先換掉追蹤編號與時間；兩種語言各一次。這一則從頭到尾不得轉紅
-  - 「已封存任務的專案負責人」每一種狀態、兩種語言；「封存只影響下載的拒絕原因」；「封存解除之後又能下載」；`permission-authorization`「封存任務下載匯出檔的例外不放行」
+  - 「已封存任務的專案負責人」每一種狀態、兩種語言；「已封存任務的專案負責人沒有匯出權限」「已封存任務的專案負責人看不到的匯出」，權限（開、關、缺格）和匯出（屬於這個任務、不存在、屬於別的任務）的每一種組合；「封存只影響下載的拒絕原因」；「封存解除之後又能下載」；`permission-authorization`「封存任務下載匯出檔的例外不放行」
   - 沒有封存的任務不多查一句；`401`、`403` 原樣，不走這條路
-  - 再實作：`TK/service/export_download.py` 的 `is_revoked_by_archiving`、`TK/repository/exports.py` 的 `archived_export_roles`，`export_access` 只在得到 `NotFoundError` 時才問，不成立就丟回原本那個例外。`backend/app/core/` 與共用的授權一行都不改
-  - 驗證：該檔兩輪通過；暫時把「是專案負責人」與「匯出資料是開的」兩個條件各拿掉一次，第一則要轉紅再還原；`git diff --exit-code -- backend/app/core/authz.py` 沒有差異；既有的授權測試不改也通過；「後端檢查」 [@backend-developer]
+  - 再實作：`TK/service/export_download.py` 的 `archived_refusal`、`TK/repository/exports.py` 的 `archived_task_roles`，`export_access` 只在得到 `NotFoundError` 時才問，回空就丟回原本那個例外；順序是專案負責人、匯出權限、那一筆看不看得到。`backend/app/core/` 與共用的授權一行都不改
+  - 驗證：該檔兩輪通過；暫時拿掉「是專案負責人」的條件，第一則要轉紅；暫時把權限移到匯出之後才看，沒有匯出權限的那一則要轉紅；都還原；`git diff --exit-code -- backend/app/core/authz.py` 沒有差異；既有的授權測試不改也通過；「後端檢查」 [@backend-developer]
 - [ ] 6.5 新增 `tests/integration/task/test_task_export_authz.py`，走真的登入與矩陣，涵蓋 ac §角色 × 狀態 × 結果 除了已封存以外的授權各列與 `200`：沒有登入、登入失效、帳號停用、系統管理員、別的任務的負責人、停用與移除的負責人、審核員、標記員（矩陣存成開也一樣）、「匯出資料」關掉再打開、矩陣沒有那一列（`403`）、不是當初匯出的人、兼任標記員的負責人；每一種都配可下載、處理中、失敗、到期、被撤銷、來源已刪除、檔案不見、不存在。`404` 之間、`403` 之間逐字比對。先在授權依賴暫時拿掉時確認轉紅。驗證：該檔兩輪通過 [@backend-developer]
 - [ ] 6.6 下載的紀錄照 sd §稽核與紀錄檔。先寫失敗的 `tests/integration/task/test_task_export_logs.py`：「被拒絕的下載的紀錄」「格式不對的識別碼不進紀錄」，損壞與儲存故障各恰好一筆 `ERROR`、沒有存取紀錄；一開始就沒有權限、排隊時才失去權限的，只有存取紀錄。驗證：該檔兩輪通過 [@backend-developer]
 - [ ] 6.7 新增三個測試檔，都等 6.4：
   - `tests/integration/task/test_task_export_download_races.py`：「下載和封存同時發生」與「下載和來源已刪除同時發生」各兩種先後。封存用另一條連線：(1) 在下載核對時提交；(2) 先寫入不提交，等下載交付完才提交，證明下載不等它。`500` 一次都不得出現。來源已刪除在 PostgreSQL 用 `until_one_waits`；SQLite 只有一個寫入者，照順序各跑一次
   - `tests/integration/task/test_task_export_download_server.py`：在測試的行程裡起真的 uvicorn，測試直接拿住 `app.state.export_verification_limiter` 的兩個名額，不換掉它。「第三個下載等前面的核對完」；「排隊中離開的請求」讓兩個下載排隊、切斷前面那個，再放開名額。「大檔不佔用等量的記憶體」用 `tests/integration/uvicorn_process.py` 起獨立的行程，檔案 200 MB
-  - `tests/integration/task/test_task_export_access_lost.py`：拿住兩個名額讓下載排隊，登入失效、帳號停用、成員停用、成員移除、「匯出資料」關掉各一次，再放開；核對時的那一半，用開檔後停住的 `UploadStorage` 子類別（從 `ExportFileStore` 的建構參數給）。每一種再配檔案不見、被改過、到期、被撤銷：都是 `401`／`404`／`403`，逐字相同、沒有稽核、沒有交付。「排隊時任務被封存」：啟用中的負責人是 `409`、同時被移除的是 `404`。另驗「稽核用重新檢查後的身分」。先暫時拿掉重做授權，確認轉紅再還原
+  - `tests/integration/task/test_task_export_access_lost.py`：拿住兩個名額讓下載排隊，登入失效、帳號停用、成員停用、成員移除、「匯出資料」關掉各一次，再放開；核對時的那一半，用開檔後停住的 `UploadStorage` 子類別（從 `ExportFileStore` 的建構參數給）。每一種再配檔案不見、被改過、到期、被撤銷：都是 `401`／`404`／`403`，逐字相同、沒有稽核、沒有交付。「排隊時任務被封存」：啟用中的負責人是 `409`、同時「匯出資料」也關掉的是 `403`、同時被移除的是 `404`。另驗「稽核用重新檢查後的身分」。先暫時拿掉重做授權，確認轉紅再還原
   - 驗證：三檔兩輪通過，後兩檔連跑 5 次都通過 [@backend-developer]
-- [ ] 6.8 校正 `endpoint-authorization.mdx`、`error-codes.mdx`（併入 §task）與 `backend-modules.mdx` 的下載部分。驗證：docs 的檢查通過，內容和 ac 一致 [@backend-developer]
+- [ ] 6.8 校正 `endpoint-authorization.mdx`、`error-codes.mdx`（併入 §task）與 `backend-modules.mdx` 的下載部分；已封存那一列要寫出沒有匯出權限是 `403`，方法名稱改成 `archived_refusal`。驗證：docs 的檢查通過，內容和 ac 一致 [@backend-developer]
 - [ ] 6.9 重新產生 `backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/`，確認和 ac 一致：只多 `getTaskExportFile`，`200` 是 `string`／`binary`，`409` 有寫，沒有撤銷、清理或開始的端點。驗證：`pnpm api:sync` 之後只有這三處有差異；`cd backend && uv run pytest tests/unit/test_openapi.py tests/unit/test_openapi_tags.py tests/integration/test_exported_document.py`；`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build` [@backend-developer]
 
 ## 7. 每日清理
@@ -90,7 +90,7 @@
 
 ## 9. 部署文件
 
-- [ ] 9.1 `docs/development/architecture.mdx` §部署與維運 加一列：匯出檔放在 uploads volume、不在正式層的備份裡，還原後下載會得到「檔案驗證未通過」，把檔案放回去就能下載；空間要留 30 日內全部匯出檔的大小，單檔最多 1 GB；忘了掛 volume 時也是同一句；外部的 PostgreSQL 要照 #1199 設 `log_error_verbosity=terse`，否則匯出出錯時請求人與條件會進它的紀錄（D17）。驗證：`pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過，內容和 design §Risks 一致 [@technical-writer]
+- [ ] 9.1 `docs/development/architecture.mdx` §部署與維運 加一列：匯出檔放在 uploads volume、不在正式層的備份裡，還原後下載會得到「檔案驗證未通過」，把檔案放回去就能下載；空間要留 30 日內全部匯出檔的大小，單檔最多 1 GB；忘了掛 volume 時也是同一句；外部的 PostgreSQL 要照 #1199 設 `log_error_verbosity=terse`，否則匯出出錯時請求人與條件會進它的紀錄（D17）；回滾照 design §Migration Plan 的四步。驗證：`pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過，內容和 design §Risks 一致 [@technical-writer]
 - [ ] 9.2 `docs/development/workflow/local-development.mdx` §用 Docker Compose 起整套 與 §每日工作：寫明 `clean_up_task_exports`、怎麼只觸發這一支、`exportCleanup` 那一行每一項是什麼、刪不掉時看哪一行。驗證：文件裡的指令照著跑得出文件寫的那一行；docs 的檢查通過 [@technical-writer]
 
 ## 10. 量測與總檢查
