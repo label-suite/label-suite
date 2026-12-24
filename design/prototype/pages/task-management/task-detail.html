@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/metric.css" />
   <script src="../../assets/theme-fouc.js"></script>
-  <link rel="stylesheet" href="task-config.css"><link rel="stylesheet" href="task-detail.dataset.css">
+  <link rel="stylesheet" href="task-config.css"><link rel="stylesheet" href="task-detail.dataset.css"><link rel="stylesheet" href="task-detail.next-step.css">
   <style>
     :root {
       --navbar-mobile-height: 84px;
@@ -2317,7 +2317,7 @@
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
-<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script>
+<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -2644,7 +2644,7 @@
       toastPublishBlocked: '抽樣設定不合法，無法發布。',
       toastPublishBlockedMembers: '啟用中成員人數不足，無法發布：',
       memberGapAnnotatorTpl: '標記員還差 {count} 位',
-      memberGapReviewerTpl: '審核員還差 {count} 位',
+      memberGapReviewerTpl: '審核員還差 {count} 位', reviewersUnselectedTpl: '已有 {count} 位審核員，但還沒在審核設定勾選', reviewersRejoinNote: '。任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。', goToBasic: '前往基本資料', goToSampling: '前往抽樣設定', goToMembers: '前往成員管理', goToReview: '前往審核設定', goToProgress: '前往標記進度',
       memberGapAssignableReviewer: '至少需 1 位未被指定為仲裁者的啟用中審核員',
       memberGapJoiner: '、',
       publishBlockJoiner: '；',
@@ -3410,7 +3410,7 @@
       toastPublishBlocked: 'Cannot publish due to invalid sampling setting.',
       toastPublishBlockedMembers: 'Not enough active members to publish: ',
       memberGapAnnotatorTpl: 'annotators need {count} more',
-      memberGapReviewerTpl: 'reviewers need {count} more',
+      memberGapReviewerTpl: 'reviewers need {count} more', reviewersUnselectedTpl: '{count} reviewer(s) joined, but none selected in Review Settings yet', reviewersRejoinNote: '. The reviewers in this task weren\'t selected earlier. Remove them and add them again to put them on the review roster.', goToBasic: 'Go to Task basics', goToSampling: 'Go to Sampling settings', goToMembers: 'Go to Member Management', goToReview: 'Go to Review Settings', goToProgress: 'Go to Annotation progress',
       memberGapAssignableReviewer: 'at least 1 active reviewer must not be designated as an arbiter',
       memberGapJoiner: '; ',
       publishBlockJoiner: '; ',
@@ -5800,7 +5800,7 @@ function interpolate(template, payload) {
     TASK_FORBIDDEN = params.get('sim_403') === '1';
     if (TASK_FORBIDDEN) return;
     applySamplingDefaultsToTaskData();
-    applyIaaCase(params.get('sim_iaa'));
+    applyIaaCase(params.get('sim_iaa')); applyNextStepDemo(params);
     if (urlStatus && STATUS_ORDER.indexOf(urlStatus) >= 0) TASK_DATA.status = urlStatus;
     normalizeTaskRunState();
     TASK_DATA.officialStartedHere = readPersistedTaskRecord(TASK_DATA.taskId).officialStartedHere === getCurrentTrialCycle();
@@ -7450,12 +7450,12 @@ function interpolate(template, payload) {
     return groups.map(function(group) {
       return '<div class="next-step-group" data-group="' + group.key + '"><p class="next-step-group-title">' + escapeHtml(group.title) + '</p><ul>' +
         group.rows.map(function(row) {
-          return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '"' + (row.id ? ' id="' + row.id + '"' : '') + '>' +
+          return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '">' +
             '<span class="next-step-cond-icon" aria-hidden="true">' + iconGlyphs[row.status] + '</span>' +
             /* 概覽第 16 條（#763 第 3 條）：三種圖示旁都有看得見的文字，不只給讀屏軟體。 */
-            '<span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' +
+            '<span class="next-step-cond-text"' + (row.id ? ' id="' + row.id + '"' : '') + '><span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' + /* 按鈕的停用原因指到這一段，不含連結名稱（第 7 條） */
             '<span class="next-step-cond-label">' + escapeHtml(row.label) + '</span> ' +
-            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span> ' + row.extraHtml + '</li>';
+            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span></span> ' + row.extraHtml + '</li>';
         }).join('') + '</ul></div>';
     }).join('');
   }
@@ -7492,7 +7492,7 @@ function interpolate(template, payload) {
     return COMPLETION_ROW_DEFS.filter(function(def) { return trial ? !def.officialOnly : !def.trialOnly; }).map(function(def) {
       var blocker = blockers.filter(function(item) { return item.code === def.code; })[0];
       return blocker
-        ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial))
+        ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial), '', completionLinkHtml(def.key))
         : nextStepRow(def.key, 'met', t(def.labelKey), t('nextStepValueDone'));
     });
   }
@@ -7502,9 +7502,9 @@ function interpolate(template, payload) {
     var gaps = getMembershipGaps();
     return [
       nextStepRow('annotators', gaps.annotators.length ? 'unmet' : 'met', interpolate(t('nextStepCondAnnotatorsTpl'), { count: TASK_DATA.minAnnotators }),
-        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length })),
+        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length }), '', gaps.annotators.length ? nextStepLinkHtml('members') : ''),
       nextStepRow('reviewers', gaps.reviewers.length ? 'unmet' : 'met', t('nextStepCondReviewers'),
-        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getEffectiveReviewerIds(TASK_DATA.reviewerIds).length }))
+        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getAbleReviewerIds(TASK_DATA.reviewerIds).length }), '', gaps.reviewers.length ? reviewerLinkHtml() : '')
     ];
   }
 
@@ -7598,7 +7598,7 @@ function interpolate(template, payload) {
       var draftPoolKey = getPublishPoolBlockKey('dry');
       groups = [nextStepGroup('required', [
         draftPoolKey
-          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason')
+          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason', draftPoolLinkHtml(draftPoolKey))
           : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) }))
       ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t(isSingleAnnotatorDraft() ? 'singleAnnotatorNote' : 'nextStepIaaLaterValue'))])];
       /* Q29: the same count as every other label and as publishDryRun(), so a
@@ -11061,10 +11061,10 @@ function interpolate(template, payload) {
     if (annotatorGap > 0) {
       gaps.annotators.push(interpolate(t('memberGapAnnotatorTpl'), { count: annotatorGap }));
     }
-    var activeReviewerIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
+    var activeReviewerIds = getAbleReviewerIds(TASK_DATA.reviewerIds || []);
     var reviewerGap = 1 - activeReviewerIds.length;
     if (reviewerGap > 0) {
-      gaps.reviewers.push(interpolate(t('memberGapReviewerTpl'), { count: reviewerGap }));
+      gaps.reviewers.push(describeReviewerGap(reviewerGap));
     } else {
       var activeArbiterIds = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
       var hasAssignableReviewer = activeReviewerIds.some(function(reviewerId) {

@@ -7,7 +7,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
@@ -81,6 +81,11 @@ describe("member management in the shell", () => {
   });
 
   it("a 401 while the sign-in is good stops at the tab's Retry, and nothing is read by itself", async () => {
+    // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+    const cookie = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    onTestFinished(() => {
+      cookie.mockRestore();
+    });
     const user = userEvent.setup();
     server.use(http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()));
     const taskReads = answerTask(taskData());

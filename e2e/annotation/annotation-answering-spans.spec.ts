@@ -264,6 +264,25 @@ test("[04-02-S104] 實體兩種順序都行: six ways to select, each exactly on
   });
 });
 
+test("鍵盤圈選之後用手指選類型: on a phone with a keyboard the first tap marks, and nothing moves under it", async ({
+  browser,
+  page,
+}) => {
+  const { phone } = await openTask(browser, page, { outputs: [OUTPUTS.sequence] });
+  const hand = await phone();
+  const block = answerBlock(hand, SEQUENCE);
+  await keyOver(markedText(block), 1, 4);
+  await settled(hand, "台積電");
+  const type = block.getByRole("button", { name: "ORG", exact: true });
+  const before = await type.boundingBox();
+
+  await type.tap();
+
+  await expectOne(block, "ORG", "台積電", "(1, 4)");
+  await expect(markedText(block)).not.toBeFocused();
+  expect((await type.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+});
+
 test("選取結束之後是新的一筆: a second long press at the same place marks again after a deletion, and is refused without one", async ({
   browser,
   page,

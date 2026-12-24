@@ -6,6 +6,7 @@
  */
 import { flushSync } from "react-dom";
 
+import { pruneUnsavedAnswers } from "@/features/annotation";
 import {
   clearWorkspaceTabs,
   dismissToast,
@@ -35,6 +36,7 @@ export function dropPreviousAccount(): boolean {
   dismissToast();
   clearWorkspaceTabs();
   pruneUnsavedWork([]);
+  pruneUnsavedAnswers([]);
   clearTaskNewDraft();
   clearListFocus();
   return dropped;

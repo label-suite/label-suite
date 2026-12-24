@@ -5,9 +5,9 @@
  * later page inside the shell show notices only through showToast; nothing
  * else places a Toast Provider or Viewport.
  */
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
-import type { ToastNotice } from "@/components/ui/toast";
+import type { ToastNotice, ToastPlacement } from "@/components/ui/toast";
 
 /** A notice to show. */
 export type ToastRequest = ToastNotice;
@@ -19,6 +19,8 @@ export interface ToastEntry extends ToastRequest {
 }
 
 let current: ToastEntry | null = null;
+/** Where the page on the screen wants every notice; null for a page that does not mind. */
+let pagePlacement: ToastPlacement | null = null;
 let nextKey = 0;
 const listeners = new Set<() => void>();
 
@@ -48,6 +50,31 @@ function subscribe(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+function getPagePlacement(): ToastPlacement | null {
+  return pagePlacement;
+}
+
+/** The place the page on the screen wants, re-rendering when it changes. */
+export function useNoticePlacement(): ToastPlacement | null {
+  return useSyncExternalStore(subscribe, getPagePlacement);
+}
+
+/**
+ * Puts every notice in one place while the calling page is on the screen, the
+ * shell's own among them: a page with buttons where they usually stand asks
+ * for it (04-02 §中欄下方：操作列 第 8 條).
+ */
+export function useNoticesAt(placement: ToastPlacement): void {
+  useLayoutEffect(() => {
+    pagePlacement = placement;
+    publish(current);
+    return () => {
+      pagePlacement = null;
+      publish(current);
+    };
+  }, [placement]);
 }
 
 /** The notice on show, re-rendering when it changes. */

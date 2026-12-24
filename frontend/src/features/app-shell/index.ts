@@ -140,6 +140,8 @@ export { useShellViewport } from "./use-shell-viewport";
 export {
   dismissToast,
   showToast,
+  useNoticePlacement,
+  useNoticesAt,
   useToast,
   type ToastEntry,
   type ToastRequest,

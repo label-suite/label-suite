@@ -6,7 +6,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TaskOverviewData } from "@/api/generated/label-suite.schemas";
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
@@ -267,6 +267,14 @@ describe("沒有原因時不問", () => {
 });
 
 describe("the session ending while sending back", () => {
+  // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+  beforeEach(() => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    return () => {
+      vi.restoreAllMocks();
+    };
+  });
+
   it("goes to sign-in and forgets the reason", async () => {
     const user = setup();
     await typeReason(user);

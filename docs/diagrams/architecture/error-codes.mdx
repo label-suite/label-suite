@@ -177,6 +177,26 @@ updatedAt: '2026-12-24'
 - 每一個檔案的每一種代碼最多列前 20 筆，整個回應最多 200 項。
 - `getTaskDatasetLineage` 回既有的 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
+### task 的標記作答
+
+會回它們的只有 [`updateAnnotationDraft`](/view/diagrams/architecture/api.openapi#op/updateAnnotationDraft) 與 [`updateAnnotationSubmission`](/view/diagrams/architecture/api.openapi#op/updateAnnotationSubmission)，由 `service/annotation_writes.py` 丟出；最後一個由 router 讀 body 時丟。六個都什麼都沒寫入，不帶送來的內容、設定的名稱或識別碼；前端依碼顯示自己語言檔的文字。
+
+| 碼 | HTTP | 訊息鍵 | 產生的位置 |
+| :--- | :--- | :--- | :--- |
+| `ANNOTATION_INVALID` | `400` | `annotation.invalid` | `check_answer`：作答不符合設定或題目，或送出時還沒完成；`errors` 列出每一個位置與規則代碼 |
+| `ANNOTATION_VERSION_CONFLICT` | `409` | `annotation.version_conflict` | 鎖住名額之後，內容不同而修訂記號不是現在的 |
+| `ANNOTATION_ROUND_CLOSED` | `409` | `annotation.round_closed` | 那一次執行不再進行，新的還沒開始 |
+| `ANNOTATION_SUBMISSION_FINAL` | `409` | `annotation.submission_final` | 那一筆已經送出，而同一個人從第一次送出到現在，在這個任務有過啟用中的審核員或專案負責人角色：存草稿，或送出不同的內容。訊息只說這一筆已經送出、不能再改 |
+| `ANNOTATION_ALREADY_SUBMITTED` | `409` | `annotation.already_submitted` | 只有存草稿：那一筆已經送出 |
+| `ANNOTATION_REQUEST_TOO_LARGE` | `413` | `annotation.request_too_large` | body 超過 5 MiB |
+
+兩個端點也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`（任務看不到與不是自己的那一筆相同，先於 `400`）、`VALIDATION_FAILED`。
+
+- 兩個端點也會回 `INTERNAL_ERROR`；那時不確定有沒有存入，相同內容再送一次就知道。
+- `errors[].field` 用請求的鍵名，例如 `outputs.1.value.spans.0`、`outputs.0.bypassReason`；規則代碼與固定的英文在 `service/problems.py` 的 `ANSWER_PROBLEM_MESSAGES`。
+- 相同內容的重送先於四個 `409`，所以是原本的 `200`；四個 `409` 的先後是回合結束、不能再改、已經送出、版本不符。
+- 作答裡的 `U+0000` 是 `422 VALIDATION_FAILED`、代碼 `invalid_characters`，位置到 `outputs.<第幾項>.value` 為止。
+
 ### 換資料集
 
 沒有新的錯誤碼：`updateTaskDataset`、`createTaskDatasetImpact`、`getTaskDataset` 與 `getTaskLabelPreview` 只回既有的碼。
@@ -221,7 +241,9 @@ updatedAt: '2026-12-24'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 標記作答的寫入已落地並依實作校正：六個碼、HTTP 狀態與訊息鍵和規劃相同；補上四個 `409` 的先後，與沒有這種輸出類型時位置寫成 `outputType`（[§task 的標記作答](#task-的標記作答)） | 規劃列與「規劃中」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 因過期而撤銷的登入狀態再延續仍回 `ACCOUNT_SESSION_EXPIRED`，撤銷時還沒過期的才回 `ACCOUNT_SESSION_INVALID`；理由是兩個分頁同時發現逾時，說明要相同 | 已撤銷的一律回 `ACCOUNT_SESSION_INVALID` | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
+| 2026-12-23 | 標記作答的寫入（規劃，待實作後依程式校正）：新增六個碼；沒有重送鍵，同內容重送得到原本的 `200`；不是自己的那一筆是 `NOT_FOUND`，不說原因（[§task 的標記作答](#task-的標記作答)） | 標記作答沒有寫入的端點 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 建立任務不帶資料集已改成拒絕並依實作校正：`400 TASK_CREATE_INVALID` 的 `incomplete_dataset`，重送先認；不再有 `payload.datasetRecordCount` 的 `too_few_records`（[§帶資料集的建立](#帶資料集的建立)） | §換資料集 的「規劃中」；沒有資料集也能建立任務 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換資料集與基本資料的欄位檢查已落地並依實作校正：代碼、位置與規劃相同；上傳期間被移出任務、降成別的角色或被發布，各回自己的碼，不回 `TASK_SETTINGS_CONFLICT`（[§換資料集](#換資料集)） | 同日規劃列的「待實作後依程式校正」；基本資料的欄位只能是存著的 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 編輯時的兩個讀取、四個端點的授權與清單標題的規則已落地：沒有新的錯誤碼，清單標題的問題在 `listTitle`，建立任務與基本資料的儲存相同（[§換資料集](#換資料集)） | 清單標題的問題在 `fieldRoles`；建立任務收沒有用途的任何欄位當清單標題 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |

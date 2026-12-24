@@ -7,8 +7,17 @@ import { describe, expect, it } from "vitest";
 import { AnnotationWorkspaceOutputTypeDataPreview } from "@/api/generated/label-suite.schemas";
 
 import { answerItem } from "./answer-blocks";
-import { ENTITY, FREE_TEXT, RELATION, SINGLE, input } from "./answering-fixtures.test-helper";
+import {
+  ENTITY,
+  FREE_TEXT,
+  RELATION,
+  SINGLE,
+  input,
+  rules,
+} from "./answering-fixtures.test-helper";
 import { OUTPUT_CONTROLS, canAnswer, questionParts } from "./output-controls";
+import { rulesOf } from "./output-rules";
+import { startsOf } from "./output-starts";
 
 const single = answerItem([input("text", "CANARY-text")], []);
 const talk = answerItem([input("turns", '[{"text": "嗨"}]', "json")], []);
@@ -43,5 +52,28 @@ describe("canAnswer", () => {
     expect(canAnswer([ENTITY, RELATION], single)).toBe(true);
     expect(canAnswer([SINGLE, ENTITY], talk)).toBe(true);
     expect(canAnswer([ENTITY, RELATION], talk)).toBe(false);
+  });
+});
+
+describe("rulesOf", () => {
+  it("reads only the registered field where several are of the same kind", () => {
+    const made = {
+      ...ENTITY,
+      answerRules: rules({ labelSetting: "used", overlapSetting: "may" }),
+      fields: [
+        { key: "other", kind: "label_list" as const, dimensionKeys: null },
+        { key: "used", kind: "label_list" as const, dimensionKeys: null },
+        { key: "shows", kind: "boolean" as const, dimensionKeys: null },
+        { key: "may", kind: "boolean" as const, dimensionKeys: null },
+      ],
+      settings: { other: [{ name: "x" }], used: [{ name: "y" }], shows: true, may: false },
+    };
+
+    expect(rulesOf(made, single)).toMatchObject({ labels: ["y"], allowsOverlap: false });
+    const spans = [{ segment: null, start: 0, end: 2, label: "x" }];
+    const [start] = startsOf([made], single, [
+      { outputType: made.key, value: { shape: "spans", value: spans } },
+    ]);
+    expect(start?.start).toMatchObject({ value: { spans: [] }, mismatched: 1 });
   });
 });

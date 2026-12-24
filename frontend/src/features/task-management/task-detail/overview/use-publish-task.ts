@@ -17,8 +17,8 @@ import type {
   TaskPublicationCreate,
   TaskPublicationData,
 } from "@/api/generated/label-suite.schemas";
+import { sameValue } from "@/lib/same-value";
 
-import { sameValue } from "../settings/settings-edit-store";
 import { publicationFailure, type PublicationFailure } from "./publication-errors";
 import { getPublishWork, updatePublishWork } from "./publish-store";
 import { useOverviewAction } from "./use-overview-action";

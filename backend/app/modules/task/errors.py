@@ -8,6 +8,12 @@ name. The task list and the New Task page show their own text for each code and 
 from app.core.errors import AppError
 
 __all__ = [
+    "AnnotationAlreadySubmittedError",
+    "AnnotationInvalidError",
+    "AnnotationRequestTooLargeError",
+    "AnnotationRoundClosedError",
+    "AnnotationSubmissionFinalError",
+    "AnnotationVersionConflictError",
     "TaskClosureInvalidError",
     "TaskCreateAccountMismatchError",
     "TaskCreateConflictError",
@@ -237,3 +243,58 @@ class TaskLifecycleStateChangedError(AppError):
     status_code = 409
     code = "TASK_LIFECYCLE_STATE_CHANGED"
     message_key = "task.lifecycle_state_changed"
+
+
+class AnnotationInvalidError(AppError):
+    """``400``: the answer does not fit the settings or the item, or is not complete.
+
+    ``errors`` names the place and the code of everything that is wrong and nothing that anyone
+    wrote.
+    """
+
+    status_code = 400
+    code = "ANNOTATION_INVALID"
+    message_key = "annotation.invalid"
+
+
+class AnnotationVersionConflictError(AppError):
+    """``409``: the item was answered since the caller read it; what was stored is not told."""
+
+    status_code = 409
+    code = "ANNOTATION_VERSION_CONFLICT"
+    message_key = "annotation.version_conflict"
+
+
+class AnnotationRoundClosedError(AppError):
+    """``409``: the run the item belongs to is over and there is no newer one yet."""
+
+    status_code = 409
+    code = "ANNOTATION_ROUND_CLOSED"
+    message_key = "annotation.round_closed"
+
+
+class AnnotationSubmissionFinalError(AppError):
+    """``409``: the answer was submitted and its author also reviews or leads the task.
+
+    It says neither which role it is nor whether anybody else has answered or reviewed.
+    """
+
+    status_code = 409
+    code = "ANNOTATION_SUBMISSION_FINAL"
+    message_key = "annotation.submission_final"
+
+
+class AnnotationAlreadySubmittedError(AppError):
+    """``409``: a draft of an answer that was submitted already."""
+
+    status_code = 409
+    code = "ANNOTATION_ALREADY_SUBMITTED"
+    message_key = "annotation.already_submitted"
+
+
+class AnnotationRequestTooLargeError(AppError):
+    """``413``: the answer is over its limit; reading stopped there."""
+
+    status_code = 413
+    code = "ANNOTATION_REQUEST_TOO_LARGE"
+    message_key = "annotation.request_too_large"

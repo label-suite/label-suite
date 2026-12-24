@@ -8,14 +8,9 @@ import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  allowsOverlap,
   dimensionSettings,
   instructionSettings,
-  labelSettings,
-  numberSetting,
-  relationTypeSettings,
   snapSetting,
-  treeOptions,
 } from "@/components/answer-controls/answer-settings";
 import { EntityControl } from "@/components/answer-controls/entity-control";
 import { FreeTextControl } from "@/components/answer-controls/free-text-control";
@@ -33,7 +28,14 @@ import { countText } from "../numbers";
 import { problemText, scoreProblems } from "./answer-check";
 import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
 import { placedSpans, withPlaced, type AnswerValue } from "./answer-values";
-import { rulesOf } from "./output-rules";
+import {
+  labelsFor,
+  limitFor,
+  mayOverlap,
+  nodesFor,
+  relationTypesFor,
+  rulesOf,
+} from "./output-rules";
 import { entitiesOf } from "./prefilled-entities";
 import { useControlWords } from "./use-control-words";
 import type { OutputAnswer } from "./use-item-answer";
@@ -56,15 +58,20 @@ export interface AnswerControlProps {
   announce: (sentence: string) => void;
   /** What is said under the text, such as the pre-annotations left out. */
   notes?: ReactNode;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /** One of several labels. */
-export function ChoiceAnswer({ output, answer: { value }, onChange }: AnswerControlProps) {
+export function ChoiceAnswer(props: AnswerControlProps) {
+  const { output, answer, onChange, readOnly } = props;
+  const { value } = answer;
   if (value.kind !== "choice") return null;
   return (
     <SingleChoiceControl
+      readOnly={readOnly}
       label={output.name}
-      options={labelSettings(output.fields, output.settings)}
+      options={labelsFor(output)}
       value={value.label}
       onChange={(label) => {
         onChange({ kind: "choice", label });
@@ -74,15 +81,18 @@ export function ChoiceAnswer({ output, answer: { value }, onChange }: AnswerCont
 }
 
 /** Nodes of the label tree. */
-export function TreeAnswer({ output, answer: { value }, onChange }: AnswerControlProps) {
+export function TreeAnswer(props: AnswerControlProps) {
+  const { output, answer, onChange, readOnly } = props;
+  const { value } = answer;
   const { t } = useTranslation("annotationWorkspace");
   if (value.kind !== "tree") return null;
   const { selected } = value;
-  const limit = numberSetting(output.fields, output.settings);
+  const limit = limitFor(output);
   return (
     <TaxonomySelector
+      readOnly={readOnly}
       label={output.name}
-      nodes={treeOptions(output.fields, output.settings)}
+      nodes={nodesFor(output)}
       selected={selected}
       limit={limit}
       limitMessage={t("answer.limit", { n: countText(limit) })}
@@ -100,7 +110,8 @@ export function TreeAnswer({ output, answer: { value }, onChange }: AnswerContro
 }
 
 /** A score for each dimension; a prefilled one out of its range says so until it is given again. */
-export function ScoreAnswer({ output, item, answer, onChange }: AnswerControlProps) {
+export function ScoreAnswer(props: AnswerControlProps) {
+  const { output, item, answer, onChange, readOnly } = props;
   const { t } = useTranslation("annotationWorkspace");
   const { value, bypassed, refusedScores } = answer;
   if (value.kind !== "scores") return null;
@@ -109,6 +120,7 @@ export function ScoreAnswer({ output, item, answer, onChange }: AnswerControlPro
   const problems = scoreProblems(values, { ...rulesOf(output, item), refusedScores });
   return (
     <ScoreControl
+      readOnly={readOnly}
       dimensions={dimensions.map(({ name, ...range }) => ({ ...range, name: String(name) }))}
       values={values}
       onChange={(index, score) => {
@@ -123,7 +135,7 @@ export function ScoreAnswer({ output, item, answer, onChange }: AnswerControlPro
 
 /** Ranges of the text that never overlap. */
 export function SequenceAnswer(props: AnswerControlProps) {
-  const { output, item, answer, onChange, announced, notes } = props;
+  const { output, item, answer, onChange, announced, notes, readOnly } = props;
   const { i18n } = useTranslation("annotationWorkspace");
   const { overlapMessage, snapNotice, keyboardSelect, onAnnounce } = useControlWords(
     props.announce,
@@ -132,8 +144,9 @@ export function SequenceAnswer(props: AnswerControlProps) {
   if (value.kind !== "spans") return null;
   return (
     <SequenceControl
+      readOnly={readOnly}
       items={sourcesOf(item)}
-      labels={labelSettings(output.fields, output.settings)}
+      labels={labelsFor(output)}
       marks={placedSpans(value)}
       onChange={(spans) => {
         onChange(withPlaced(value, spans));
@@ -154,7 +167,7 @@ export function SequenceAnswer(props: AnswerControlProps) {
 
 /** Entities in the text. */
 export function EntityAnswer(props: AnswerControlProps) {
-  const { output, item, answer, onChange, announced, notes } = props;
+  const { output, item, answer, onChange, announced, notes, readOnly } = props;
   const { i18n } = useTranslation("annotationWorkspace");
   const { overlapMessage, snapNotice, keyboardSelect, onAnnounce } = useControlWords(
     props.announce,
@@ -163,10 +176,11 @@ export function EntityAnswer(props: AnswerControlProps) {
   if (value.kind !== "spans") return null;
   return (
     <EntityControl
+      readOnly={readOnly}
       items={sourcesOf(item)}
-      labels={labelSettings(output.fields, output.settings)}
+      labels={labelsFor(output)}
       entities={placedSpans(value)}
-      refuseOverlap={!allowsOverlap(output.fields, output.settings)}
+      refuseOverlap={!mayOverlap(output)}
       onChange={(spans) => {
         onChange(withPlaced(value, spans));
       }}
@@ -186,7 +200,7 @@ export function EntityAnswer(props: AnswerControlProps) {
 
 /** Relations between the entities the item came with. */
 export function RelationAnswer(props: AnswerControlProps) {
-  const { output, item, answer, onChange, announced, notes } = props;
+  const { output, item, answer, onChange, announced, notes, readOnly } = props;
   const { t } = useTranslation("annotationWorkspace");
   const { keyboardSelect, duplicateMessage, onAnnounce } = useControlWords(props.announce);
   const given = answer.start.value;
@@ -197,6 +211,7 @@ export function RelationAnswer(props: AnswerControlProps) {
   if (answer.value.kind !== "triples") return null;
   return (
     <RelationControl
+      readOnly={readOnly}
       name={output.name}
       ruled={false}
       keyboardSelect={keyboardSelect}
@@ -205,7 +220,7 @@ export function RelationAnswer(props: AnswerControlProps) {
       onAnnounce={onAnnounce}
       items={sourcesOf(item)}
       entities={entities}
-      types={relationTypeSettings(output.fields, output.settings)}
+      types={relationTypesFor(output)}
       triples={answer.value.triples}
       onTriples={(triples) => {
         onChange({ kind: "triples", triples });
@@ -227,10 +242,10 @@ export function RelationAnswer(props: AnswerControlProps) {
 
 /** A text of one's own, under the background and the question. */
 export function TextAnswer(props: AnswerControlProps) {
-  const { output, item, answer, onChange, questionShown, announced } = props;
+  const { output, item, answer, onChange, questionShown, announced, readOnly } = props;
   const { t } = useTranslation("annotationWorkspace");
   if (answer.value.kind !== "text") return null;
-  const limit = numberSetting(output.fields, output.settings);
+  const limit = limitFor(output);
   return (
     <div className="flex min-w-0 flex-col gap-(--space-lg)">
       {item.evidence.length === 0 ? null : (
@@ -245,6 +260,7 @@ export function TextAnswer(props: AnswerControlProps) {
         />
       )}
       <FreeTextControl
+        readOnly={readOnly}
         headingLevel={3}
         instructions={instructionSettings(output.fields, output.settings)}
         content={

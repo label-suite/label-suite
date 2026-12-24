@@ -948,6 +948,27 @@ describe("where the shell places its notice (role-settings: only 06-02 asks for 
     expect(viewport()?.className).toContain("right-(--space-lg)");
     expect(viewport()?.className).toContain("w-[min(384px,calc(100vw-2*var(--space-lg)))]");
   });
+
+  it.each([{ viewport: "desktop" }, { viewport: "mobile" }] as const)(
+    "puts a top-center notice at the top of the screen, clear of what is at its bottom ($viewport)",
+    ({ viewport: layout }) => {
+      render(
+        <ShellHarness
+          viewport={layout}
+          notice={{ variant: "error", message: "失敗", key: 1, placement: "top-center" }}
+          onNoticeDismiss={vi.fn()}
+        />,
+      );
+
+      expect(viewport()).toHaveAttribute("data-placement", "top-center");
+      const classes = viewport()?.className.split(" ") ?? [];
+      expect(classes).toEqual(
+        expect.arrayContaining(["top-(--space-lg)", "bottom-auto", "left-1/2", "-translate-x-1/2"]),
+      );
+      expect(classes).not.toContain("bottom-(--space-lg)");
+      expect(classes).not.toContain("bottom-25");
+    },
+  );
 });
 
 describe("the shell's notice (error-trace-id design D4)", () => {

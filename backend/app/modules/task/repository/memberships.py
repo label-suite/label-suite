@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import UtcDateTime
 from app.core.permissions import TASK_ROLES, TaskRole
+from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.models import Task, TaskMemberInvitation, TaskMembership
 
 __all__ = ["MemberPage", "MemberRow", "TaskMembershipRepository", "active_membership"]
@@ -101,7 +102,7 @@ def active_membership(user_id: uuid.UUID) -> ColumnElement[bool]:
 
 
 class TaskMembershipRepository:
-    """Reads ``task_membership``; never writes and never commits.
+    """Reads ``task_membership``, locking rows only on request; never writes and never commits.
 
     Args:
         session: The async session of the current request.
@@ -225,6 +226,40 @@ class TaskMembershipRepository:
                 active_membership(user_id),
             )
         )
+
+    async def other_roles(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, *, for_update: bool
+    ) -> list[OtherRole]:
+        """Return the reviewer and project-leader roles the account has or had in the task.
+
+        Disabled and removed ones are included, an invitation is not.
+
+        Args:
+            task_id: The task.
+            user_id: The account.
+            for_update: Whether to lock the rows until the transaction ends, in the order of their
+                ids. The lock is ``FOR NO KEY UPDATE``: it holds back whoever disables or
+                removes a role, but not new rows whose foreign key points at the member. What
+                is returned is then what they hold once locked. SQLite has no row locks; there
+                the caller has written already and holds the write lock.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        statement = (
+            select(TaskMembership.membership_status, TaskMembership.updated_at)
+            .where(
+                TaskMembership.task_id == task_id,
+                TaskMembership.user_id == user_id,
+                TaskMembership.task_role != "annotator",
+                TaskMembership.membership_status != "invited",
+            )
+            .order_by(TaskMembership.id)
+        )
+        if for_update:
+            statement = statement.with_for_update(key_share=True)
+        rows = await self._session.execute(statement)
+        return [OtherRole(status, changed_at) for status, changed_at in rows]
 
     async def active_ids(self, task_id: uuid.UUID, task_role: TaskRole) -> tuple[uuid.UUID, ...]:
         """Return the task's active memberships of ``task_role``, in member-list order.

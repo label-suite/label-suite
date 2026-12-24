@@ -15,7 +15,7 @@ export type ReadFailure = "pending" | "notFound" | "denied" | "failed";
 
 /**
  * How a rejected read is told apart. A `401` that comes this far is a failure:
- * the session was asked for again and is good (guarded-read).
+ * the HTTP boundary asked for the session, and it is good (guarded-read).
  *
  * @param error What the read was rejected with.
  */

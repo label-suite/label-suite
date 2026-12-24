@@ -13,19 +13,22 @@ the path. ``required`` and
 configuration keeps the messages it had before: those two read as ``CONFIG_MESSAGE`` there.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.core.schemas import ErrorDetail
+from app.modules.task.answer_check import AnswerError, AnswerErrorCode
 from app.modules.task.schemas import DATASET_FILES
 from app.modules.task.task_create_rules import CreateProblem
 
 __all__ = [
+    "ANSWER_PROBLEM_MESSAGES",
     "CLOSURE_PROBLEM_MESSAGES",
     "CONFIG_MESSAGE",
     "DATASET_PROBLEM_MESSAGES",
     "PROBLEM_MESSAGES",
     "PUBLICATION_PROBLEM_MESSAGES",
     "SECTION_PROBLEM_MESSAGES",
+    "answer_error_details",
     "problem_detail",
     "problem_details",
 ]
@@ -125,6 +128,26 @@ CLOSURE_PROBLEM_MESSAGES: dict[str, str] = {
 }
 """The fixed English message of each rule code only closing a cycle reports."""
 
+ANSWER_PROBLEM_MESSAGES: Mapping[AnswerErrorCode, str] = {
+    "settings_incomplete": "The task settings are incomplete, so there is nothing to answer",
+    "invalid_shape": "Is missing, out of order or not of the expected form",
+    "duplicate": "Is there more than once",
+    "required": "Is not answered yet",
+    "bypass_not_allowed": "Cannot be answered with unable to determine",
+    "bypass_reason_required": "A reason is required",
+    "unknown_option": "Is not one of the options in the task settings",
+    "too_many": "Has more labels than allowed",
+    "out_of_range": "Is outside the range of the dimension",
+    "too_long": "Is longer than allowed",
+    "segment_missing": "Names a part of the item that does not exist",
+    "out_of_text": "Ends after the end of the text",
+    "text_mismatch": "The text is not the one at this position",
+    "overlap": "Overlaps another span",
+    "input_missing": "The item has no content in one of its two parts",
+    "not_answerable_yet": "Marking a conversation is not possible yet",
+}
+"""The fixed English message of each code of an annotator's answer."""
+
 CONFIG_MESSAGE = "The task configuration does not pass the checks"
 """The message of a configuration problem whose code has no message of its own."""
 
@@ -168,3 +191,16 @@ def _message(problem: CreateProblem) -> str:
 def problem_details(problems: Sequence[CreateProblem]) -> list[ErrorDetail]:
     """Return the envelope items of ``problems``, in order."""
     return [problem_detail(problem) for problem in problems]
+
+
+def answer_error_details(errors: Sequence[AnswerError]) -> list[ErrorDetail]:
+    """Return the envelope items of what is wrong with an answer, in order."""
+    return [
+        ErrorDetail(
+            location="body",
+            field=error.field,
+            code=error.code,
+            message=ANSWER_PROBLEM_MESSAGES[error.code],
+        )
+        for error in errors
+    ]

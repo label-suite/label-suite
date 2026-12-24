@@ -6,7 +6,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   TASK_ID,
@@ -112,6 +112,11 @@ describe("the task detail page", () => {
   });
 
   it("an overview refused with a 401 while the sign-in is good stops at Retry, and nothing is read by itself", async () => {
+    // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+    const cookie = vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    onTestFinished(() => {
+      cookie.mockRestore();
+    });
     const user = userEvent.setup();
     let overviewReads = 0;
     const taskReads = answerTask(taskData());

@@ -15,8 +15,9 @@ import type {
   TaskPublicationCreate,
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
+import { sameValue } from "@/lib/same-value";
 
-import { sameValue, workspaceTabOf } from "../settings/settings-edit-store";
+import { workspaceTabOf } from "../settings/settings-edit-store";
 import type { ConfirmedPublication } from "./publish-confirm-dialog";
 import { EMPTY_REVISION, type RevisionDraft } from "./revision-notes";
 

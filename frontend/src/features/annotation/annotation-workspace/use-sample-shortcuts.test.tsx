@@ -14,14 +14,20 @@ import { useSampleShortcuts } from "./use-sample-shortcuts";
 interface PageProps {
   onStep: (by: -1 | 1) => void;
   first?: boolean;
+  onSave?: () => void;
+  onSubmit?: () => void;
+  /** Neither of the two that write may be pressed. */
+  off?: boolean;
   /** Something is open on top of the page. */
   overlay?: "dialog" | "alertdialog" | "menu" | "listbox";
 }
 
-function Page({ onStep, first = false, overlay }: PageProps) {
+function Page({ onStep, first = false, onSave, onSubmit, off = false, overlay }: PageProps) {
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
-  useSampleShortcuts(previous, next);
+  const save = useRef<HTMLButtonElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  useSampleShortcuts({ previous, next, save, submit });
   return (
     <>
       <Button
@@ -41,6 +47,12 @@ function Page({ onStep, first = false, overlay }: PageProps) {
       >
         下一筆
       </Button>
+      <Button ref={save} aria-disabled={off} onClick={onSave}>
+        儲存草稿
+      </Button>
+      <Button ref={submit} aria-disabled={off} onClick={onSubmit}>
+        送出標記
+      </Button>
       <input aria-label="輸入框" />
       {overlay === undefined ? null : <div role={overlay}>開著</div>}
     </>
@@ -57,7 +69,7 @@ function press(init: KeyboardEventInit, on: Element = document.body): boolean {
 const ON = { key: "ArrowRight", code: "ArrowRight", altKey: true };
 const BACK = { key: "ArrowLeft", code: "ArrowLeft", altKey: true };
 
-describe("[04-02-S29] 四個快捷鍵真的有效", () => {
+describe("四個快捷鍵真的有效", () => {
   it("Alt with an arrow is a press of 「下一筆」 or 「上一筆」, and never the browser's history", () => {
     const onStep = vi.fn();
     render(<Page onStep={onStep} />);
@@ -68,17 +80,26 @@ describe("[04-02-S29] 四個快捷鍵真的有效", () => {
   });
 
   it.each([
-    ["Ctrl+S", { key: "s", code: "KeyS", ctrlKey: true }],
-    ["Cmd+S", { key: "s", code: "KeyS", metaKey: true }],
-    ["Ctrl+Enter", { key: "Enter", code: "Enter", ctrlKey: true }],
-    ["Cmd+Enter", { key: "Enter", code: "Enter", metaKey: true }],
-  ])("%s is kept from the browser and does nothing yet", (_name, keys) => {
-    const onStep = vi.fn();
-    render(<Page onStep={onStep} />);
+    ["Ctrl+S", { key: "s", code: "KeyS", ctrlKey: true }, [1, 0]],
+    ["Cmd+S", { key: "s", code: "KeyS", metaKey: true }, [1, 0]],
+    ["Ctrl+Enter", { key: "Enter", code: "Enter", ctrlKey: true }, [0, 1]],
+    ["Cmd+Enter", { key: "Enter", code: "Enter", metaKey: true }, [0, 1]],
+  ] as const)(
+    "%s is a press of its button once, and nothing while that is off",
+    (_name, keys, times) => {
+      const [onSave, onSubmit] = [vi.fn(), vi.fn()];
+      const calls = () => [onSave.mock.calls.length, onSubmit.mock.calls.length];
+      const page = { onStep: vi.fn(), onSave, onSubmit };
+      const { rerender } = render(<Page {...page} />);
 
-    expect(press(keys)).toBe(true);
-    expect(onStep).not.toHaveBeenCalled();
-  });
+      expect(press(keys)).toBe(true);
+      expect(press({ ...keys, repeat: true })).toBe(true);
+      expect(calls()).toEqual(times);
+      rerender(<Page {...page} off />);
+      expect(press(keys)).toBe(true);
+      expect(calls()).toEqual(times);
+    },
+  );
 
   it("works while the focus is in a field, and does not take the focus away", () => {
     const onStep = vi.fn();
