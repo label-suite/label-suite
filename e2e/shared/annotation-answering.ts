@@ -10,6 +10,8 @@
  */
 import type { Page } from "@playwright/test";
 
+import type { AnnotationAnswerData } from "../../frontend/src/api/generated/label-suite.schemas.ts";
+
 import type { PublishedTask } from "./annotation-list-page.ts";
 import {
   apiOrigin,
@@ -18,8 +20,8 @@ import {
   type ProtectedColumns,
   type TaskPayload,
 } from "./task-settings.ts";
-import { runHelper } from "./tasks.ts";
-import { addTeam, publishRound, type TeamOptions } from "./trial-rounds.ts";
+import { runHelper, type TestTask } from "./tasks.ts";
+import { addTeam, publishRound, type Team, type TeamOptions } from "./trial-rounds.ts";
 
 /** The question of a single item: a person, an organisation, a place and an emoji. */
 export const SENTENCE = "😀台積電董事長魏哲家今天出席台北產業論壇";
@@ -175,6 +177,8 @@ export interface AnsweringTask {
   kept?: ProtectedColumns;
   /** The team; two annotators, a reviewer and an arbiter by default. */
   team?: TeamOptions;
+  /** Done once the team is there and before the round is published, such as adding one more annotator. */
+  beforeRound?: (task: TestTask, team: Team) => Promise<void>;
 }
 
 /**
@@ -263,6 +267,7 @@ export async function answeringTask(leaderPage: Page, task: AnsweringTask): Prom
     declarePrefill(made.id, outputType, column);
   }
   const team = await addTeam(leaderPage, made.id, task.team);
+  await task.beforeRound?.(made, team);
   await publishRound(leaderPage, made.id);
   return { task: made, team };
 }
@@ -275,6 +280,8 @@ export interface ItemContent {
   fields: { name: string; role: "input" | "evidence"; text: string }[];
   /** What each output type starts with. */
   prefills: { outputType: string; value: { shape: string; value: unknown } }[];
+  /** The person's own answer. */
+  answer: AnnotationAnswerData;
 }
 
 /** Reads an item of the trial round as `page`'s person. */

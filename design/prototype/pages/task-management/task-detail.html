@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/metric.css" />
   <script src="../../assets/theme-fouc.js"></script>
-  <link rel="stylesheet" href="task-config.css">
+  <link rel="stylesheet" href="task-config.css"><link rel="stylesheet" href="task-detail.dataset.css"><link rel="stylesheet" href="task-detail.next-step.css"><link rel="stylesheet" href="../shared/list-controls.css">
   <style>
     :root {
       --navbar-mobile-height: 84px;
@@ -2030,7 +2030,7 @@
 <div id="sharedSidebarMount"></div>
 <script src="../shared/sidebar.js"></script>
 <script src="../shared/date-range-picker.js"></script>
-<script src="../shared/modal-focus.js"></script>
+<script src="../shared/modal-focus.js"></script><script src="../shared/list-controls.js"></script>
 <script src="../shared/span-tagging-export.js"></script>
 <script>
   window.LabelSuiteSharedSidebar.mountSidebar({
@@ -2317,7 +2317,7 @@
 <script src="task-config.dataset.js"></script>
 <script src="task-config.engine.js"></script>
 <script src="task-detail.config.js"></script>
-<script src="task-detail.labeling.js"></script>
+<script src="task-detail.labeling.js"></script><script src="task-detail.dataset.js"></script><script src="task-detail.next-step.js"></script>
 <script>
   var I18N = {
     zh: {
@@ -2419,7 +2419,7 @@
       overviewSaveSuccess: '基本資料已更新',
       overviewEditTaskNameRequired: '請輸入任務名稱',
       overviewEditTaskTypeRequired: '請至少選擇大分類、輸入類型與輸出類型各一項。',
-      overviewEditDatasetRequired: '請上傳資料集。',
+      overviewEditDatasetRequired: '至少要有一個資料集。',
       errSingleItemInputCount: '輸入類型為「單一項目」時，欄位預覽中必須恰好選擇 1 個 Input 欄位',
       errItemPairInputCount: '輸入類型為「項目對」時，欄位預覽中必須恰好選擇 2 個 Input 欄位',
       errInputFieldMissing: 'Input 欄位「{col}」有 {n} 筆缺值，請更換欄位或修正資料後重新上傳',
@@ -2596,7 +2596,7 @@
       panelLoadErrorDesc: '其他分頁仍然可以使用。重試會重新載入整個頁面。',
       panelLoadRetry: '重試',
       officialPoolEmptyReason: '正式標記池剩餘 0 筆，無法開始正式標記',
-      draftPoolEmptyReason: '依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數',
+      draftPoolEmptyReason: '依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數', noDatasetReason: '這個任務還沒有資料集', datasetNotReadyReason: '資料集還沒有準備好，暫時不能發布',
       trialPoolExceededReasonTpl: '每回合抽樣 {n} 筆，超過目前可用的 {max} 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。',
       iaaComputationFailedReason: 'IAA 計算失敗，請重試計算',
       trialRoundRevisionTitleTpl: '新增試標回合 R{round}：本輪修訂紀錄',
@@ -2644,7 +2644,7 @@
       toastPublishBlocked: '抽樣設定不合法，無法發布。',
       toastPublishBlockedMembers: '啟用中成員人數不足，無法發布：',
       memberGapAnnotatorTpl: '標記員還差 {count} 位',
-      memberGapReviewerTpl: '審核員還差 {count} 位',
+      memberGapReviewerTpl: '審核員還差 {count} 位', reviewersUnselectedTpl: '已有 {count} 位審核員，但還沒在審核設定勾選', reviewersRejoinNote: '。任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。', goToBasic: '前往基本資料', goToSampling: '前往抽樣設定', goToMembers: '前往成員管理', goToReview: '前往審核設定', goToProgress: '前往標記進度',
       memberGapAssignableReviewer: '至少需 1 位未被指定為仲裁者的啟用中審核員',
       memberGapJoiner: '、',
       publishBlockJoiner: '；',
@@ -2705,7 +2705,7 @@
       samplingErrorAgreementTpl: '{type}：目標門檻要介於 0 到 1。',
       samplingResetTag: '已重設為預設值',
       samplingSmallSampleNote: '樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。',
-      samplingErrorAnnotators: '最少標記者數需 >= 2。',
+      samplingErrorAnnotators: '最少標記者數需 >= 1。', singleAnnotatorNote: '只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。',
       memberListTitle: '目前成員清單',
       memberListSubtitle: '任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。',
       memberAddTitle: '加入成員',
@@ -2716,7 +2716,7 @@
       memberInviteTitle: '電子郵件邀請',
       memberInviteSubtitle: '填寫對方電子郵件並指定任務角色後，寄送邀請加入任務。',
       memberInvitePlaceholder: '輸入邀請電子郵件',
-      thMemberName: '姓名',
+      thMemberName: '姓名', deletedMemberTpl: '已刪除的使用者 #{code}',
       thMemberEmail: '電子郵件',
       thMemberTaskRole: '任務角色',
       thMemberReviewLoad: '審核負荷',
@@ -3189,7 +3189,7 @@
       overviewSaveSuccess: 'Task basics updated',
       overviewEditTaskNameRequired: 'Task name is required',
       overviewEditTaskTypeRequired: 'Pick at least one category, input type and output type.',
-      overviewEditDatasetRequired: 'Upload a dataset.',
+      overviewEditDatasetRequired: 'Keep at least one dataset.',
       errSingleItemInputCount: 'Input type "Single item" requires exactly 1 Input field in field preview',
       errItemPairInputCount: 'Input type "Item pair" requires exactly 2 Input fields in field preview',
       errInputFieldMissing: 'Input field "{col}" has {n} empty rows. Choose another field or fix the dataset and re-upload',
@@ -3362,7 +3362,7 @@
       panelLoadErrorDesc: 'The other tabs still work. Retry reloads the whole page.',
       panelLoadRetry: 'Retry',
       officialPoolEmptyReason: 'The official pool has 0 items remaining, so the official run cannot start',
-      draftPoolEmptyReason: 'With the current sampling value the official pool would have 0 items left; lower the sampling value',
+      draftPoolEmptyReason: 'With the current sampling value the official pool would have 0 items left; lower the sampling value', noDatasetReason: 'This task has no dataset yet', datasetNotReadyReason: 'The dataset isn\'t ready, so nothing can be published yet',
       trialPoolExceededReasonTpl: 'The per-round sample count of {n} exceeds the {max} currently available; at least 1 item must stay for the official run. To run another trial, send the task back to draft first.',
       iaaComputationFailedReason: 'IAA computation failed. Please retry the computation',
       trialRoundRevisionTitleTpl: 'Add trial round R{round}: revision note',
@@ -3410,7 +3410,7 @@
       toastPublishBlocked: 'Cannot publish due to invalid sampling setting.',
       toastPublishBlockedMembers: 'Not enough active members to publish: ',
       memberGapAnnotatorTpl: 'annotators need {count} more',
-      memberGapReviewerTpl: 'reviewers need {count} more',
+      memberGapReviewerTpl: 'reviewers need {count} more', reviewersUnselectedTpl: '{count} reviewer(s) joined, but none selected in Review Settings yet', reviewersRejoinNote: '. The reviewers in this task weren\'t selected earlier. Remove them and add them again to put them on the review roster.', goToBasic: 'Go to Task basics', goToSampling: 'Go to Sampling settings', goToMembers: 'Go to Member Management', goToReview: 'Go to Review Settings', goToProgress: 'Go to Annotation progress',
       memberGapAssignableReviewer: 'at least 1 active reviewer must not be designated as an arbiter',
       memberGapJoiner: '; ',
       publishBlockJoiner: '; ',
@@ -3470,7 +3470,7 @@
       samplingErrorAgreementTpl: '{type}: target threshold must be between 0 and 1.',
       samplingResetTag: 'Reset to default',
       samplingSmallSampleNote: 'With so few samples, the IAA is only a descriptive estimate and supports no statistical inference.',
-      samplingErrorAnnotators: 'Minimum annotators must be >= 2.',
+      samplingErrorAnnotators: 'Minimum annotators must be >= 1.', singleAnnotatorNote: 'With only 1 annotator, agreement between annotators (IAA) can\'t be computed.',
       memberListTitle: 'Current members',
       memberListSubtitle: 'Task role is fixed at join time. Existing members cannot switch role mid-task; remove and re-add to change role.',
       memberAddTitle: 'Add members',
@@ -3481,7 +3481,7 @@
       memberInviteTitle: 'Email invite',
       memberInviteSubtitle: 'Send an invitation email after assigning the task role.',
       memberInvitePlaceholder: 'Enter invitation email',
-      thMemberName: 'Name',
+      thMemberName: 'Name', deletedMemberTpl: 'Deleted user #{code}',
       thMemberEmail: 'Email',
       thMemberTaskRole: 'Task role',
       thMemberReviewLoad: 'Review load',
@@ -4087,7 +4087,7 @@
     reviewDirty: false,
     reviewDraft: null,
     memberPage: 1,
-    memberPageSize: 20,
+    memberPageSize: 20, memberSort: 'joined_at.asc',
     arStage: 'all',
     arStatus: 'all',
     arPage: 1,
@@ -5356,6 +5356,7 @@ function interpolate(template, payload) {
     WORK_LOG_ENTRIES = cloneData(WORK_LOG_ENTRIES_BY_TASK[resolvedId] || (profile && profile.workLogEntries) || DEFAULT_WORK_LOG_ENTRIES);
     if (!TASK_NOT_FOUND) restorePersistedTaskMembers(resolvedId);
     addDemoInvites();
+    addDemoMembers();
     if (listEntry) {
       TASK_DATA.taskNameZh = listEntry.nameZh;
       TASK_DATA.taskNameEn = listEntry.nameEn;
@@ -5415,7 +5416,7 @@ function interpolate(template, payload) {
        opt-in pattern as reviewerIds above. getTrialRounds() returns this
        array as-is once non-empty, so TASK_DATA.trialRound (left at 0 by
        resetRunProgressData()) never matters for these profiles. */
-    if (profile && profile.trialRounds) TASK_DATA.trialRounds = cloneData(profile.trialRounds);
+    if (profile && profile.trialRounds) TASK_DATA.trialRounds = cloneData(profile.trialRounds); if (profile && profile.minAnnotators) TASK_DATA.minAnnotators = profile.minAnnotators;
     /* Q29: paired with persistTrialRunState(); a profile with no cycle is from
        before this existed and stays on cycle 1. */
     if (profile && profile.trialCycle) TASK_DATA.trialCycle = profile.trialCycle;
@@ -5623,6 +5624,7 @@ function interpolate(template, payload) {
     /* §網址與畫面狀態同步 第 1 條（Q61，#763 第 27 條）：每頁筆數也寫進網址，
        和任務列表的 `limit` 一致；一頁有三份清單，所以各帶自己分頁的字首。 */
     { param: 'ar_limit', field: 'arPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
+    { param: 'mm_sort', field: 'memberSort', type: 'enum', values: getMemberSortValues, def: constantDefault('joined_at.asc') },
     { param: 'mm_page', field: 'memberPage', type: 'page', values: null, def: constantDefault(1) },
     { param: 'mm_limit', field: 'memberPageSize', type: 'limit', values: constantDefault(PAGE_SIZE_OPTIONS), def: constantDefault(20) },
     { param: 'wl_from', field: 'workLogDateFrom', type: 'date', values: null, def: constantDefault('') },
@@ -5759,7 +5761,7 @@ function interpolate(template, payload) {
     if (params.get('sim_bypass_off') === '1') {
       TASK_DATA.outputs.forEach(function(output) { output.config = Object.assign({}, output.config, { allow_bypass: false }); });
     }
-    if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = [];
+    if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
     var second = TASK_DATA.datasetRecords[1];
     var prefill = params.get('sim_prefill');
     if (!second || (prefill !== 'missing' && prefill !== 'empty')) return;
@@ -5800,7 +5802,7 @@ function interpolate(template, payload) {
     TASK_FORBIDDEN = params.get('sim_403') === '1';
     if (TASK_FORBIDDEN) return;
     applySamplingDefaultsToTaskData();
-    applyIaaCase(params.get('sim_iaa'));
+    applyIaaCase(params.get('sim_iaa')); applyNextStepDemo(params);
     if (urlStatus && STATUS_ORDER.indexOf(urlStatus) >= 0) TASK_DATA.status = urlStatus;
     normalizeTaskRunState();
     TASK_DATA.officialStartedHere = readPersistedTaskRecord(TASK_DATA.taskId).officialStartedHere === getCurrentTrialCycle();
@@ -6436,8 +6438,8 @@ function interpolate(template, payload) {
     if (!TASK_DATA.targetAgreementOverrides || typeof TASK_DATA.targetAgreementOverrides !== 'object') {
       TASK_DATA.targetAgreementOverrides = {};
     }
-    if (!Number.isFinite(Number(TASK_DATA.minAnnotators)) || Number(TASK_DATA.minAnnotators) < 2) {
-      TASK_DATA.minAnnotators = defs.minAnnotators;
+    if (!Number.isInteger(Number(TASK_DATA.minAnnotators)) || Number(TASK_DATA.minAnnotators) < 1) {
+      TASK_DATA.minAnnotators = 2; /* 03-03 §抽樣設定 第 22 條（Q124）：預設 2 */
     }
   }
 
@@ -6581,7 +6583,7 @@ function interpolate(template, payload) {
   function getPublishPoolBlockKey(kind) {
     if (kind === 'official') return getOfficialPoolCount() === 0 ? 'officialPoolEmptyReason' : null;
     var sampleCount = Number(TASK_DATA.samplingValue) || 0;
-    if (TASK_DATA.status === 'draft') return getReserveAfterSampling(sampleCount) === 0 ? 'draftPoolEmptyReason' : null;
+    if (TASK_DATA.status === 'draft') return LabelSuiteTaskDataset.publishBlockKey() || (getReserveAfterSampling(sampleCount) === 0 ? 'draftPoolEmptyReason' : null);
     return sampleCount > getTrialDrawLimit() ? 'trialPoolExceededReasonTpl' : null;
   }
 
@@ -6668,7 +6670,7 @@ function interpolate(template, payload) {
       return {
         type: out.type,
         target: out.target,
-        agreement: live.computable ? live.alpha : scripted,
+        agreement: Number(round.annotators) === 1 ? null : live.computable ? live.alpha : scripted, /* 一筆只有一位標記員，沒有可以比較的對象 */
         std: Number(round.annotators) > 2 ? scenario.std : null
       };
     });
@@ -7005,7 +7007,7 @@ function interpolate(template, payload) {
     if (!Number.isInteger(count) || count < 1) errors.samplingValue = t('samplingErrorInvalid');
     else if (count >= TASK_DATA.datasetTotal) errors.samplingValue = t('samplingErrorOutOfRange');
     var minAnnotators = Number(data.minAnnotators);
-    if (!Number.isInteger(minAnnotators) || minAnnotators < 2) errors.minAnnotators = t('samplingErrorAnnotators');
+    if (!Number.isInteger(minAnnotators) || minAnnotators < 1) errors.minAnnotators = t('samplingErrorAnnotators');
     var overrides = data.targetAgreementOverrides || {};
     for (var outputType in overrides) {
       if (!Object.prototype.hasOwnProperty.call(overrides, outputType)) continue;
@@ -7146,7 +7148,7 @@ function interpolate(template, payload) {
       smallSampleNote.classList.toggle('hidden', !(Number.isFinite(shownSampleCount) && shownSampleCount < 5));
     }
     renderSamplingIaaSummaryList();
-    setText('valueMinAnnotatorsControl', String(TASK_DATA.minAnnotators));
+    setText('valueMinAnnotatorsControl', String(TASK_DATA.minAnnotators)); renderSingleAnnotatorNote('minAnnotatorsViewNote', TASK_DATA.minAnnotators);
     setText('valueIsolationControl', TASK_DATA.isolationEnabled ? t('isolationOn') : t('isolationOff'));
     renderIsolationAuditValue();
 
@@ -7296,7 +7298,7 @@ function interpolate(template, payload) {
     }
     renderSamplingIaaEditRows();
     var minAnnotatorsInput = document.getElementById('minAnnotatorsInput');
-    if (minAnnotatorsInput) minAnnotatorsInput.value = Number.isFinite(numericMinAnnotators) ? String(Math.floor(numericMinAnnotators)) : '';
+    if (minAnnotatorsInput) minAnnotatorsInput.value = typeof data.minAnnotatorsRaw === 'string' ? data.minAnnotatorsRaw : (Number.isFinite(numericMinAnnotators) ? String(Math.floor(numericMinAnnotators)) : ''); renderSingleAnnotatorNote('minAnnotatorsEditNote', data.minAnnotators);
 
     var samplingInput = document.getElementById('samplingValue');
     if (samplingInput) samplingInput.value = Number.isFinite(numericSamplingValue) ? String(Math.floor(numericSamplingValue)) : '';
@@ -7450,12 +7452,12 @@ function interpolate(template, payload) {
     return groups.map(function(group) {
       return '<div class="next-step-group" data-group="' + group.key + '"><p class="next-step-group-title">' + escapeHtml(group.title) + '</p><ul>' +
         group.rows.map(function(row) {
-          return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '"' + (row.id ? ' id="' + row.id + '"' : '') + '>' +
+          return '<li class="next-step-cond" data-cond="' + row.key + '" data-status="' + row.status + '">' +
             '<span class="next-step-cond-icon" aria-hidden="true">' + iconGlyphs[row.status] + '</span>' +
             /* 概覽第 16 條（#763 第 3 條）：三種圖示旁都有看得見的文字，不只給讀屏軟體。 */
-            '<span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' +
+            '<span class="next-step-cond-text"' + (row.id ? ' id="' + row.id + '"' : '') + '><span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' + /* 按鈕的停用原因指到這一段，不含連結名稱（第 7 條） */
             '<span class="next-step-cond-label">' + escapeHtml(row.label) + '</span> ' +
-            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span> ' + row.extraHtml + '</li>';
+            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span></span> ' + row.extraHtml + '</li>';
         }).join('') + '</ul></div>';
     }).join('');
   }
@@ -7470,8 +7472,8 @@ function interpolate(template, payload) {
     return ids;
   }
 
-  function nextStepGateAttrs(ids, forceDisabled) {
-    return (ids.length || forceDisabled ? ' disabled' : '') + (ids.length ? ' aria-describedby="' + ids.join(' ') + '"' : '');
+  function nextStepGateAttrs(ids, forceDisabled, onlyDataset) { /* onlyDataset：沒滿足的只剩資料集那一項，按鈕照樣可以按（§概覽 第 18 條） */
+    return ((ids.length && !onlyDataset) || forceDisabled ? ' disabled' : '') + (ids.length ? ' aria-describedby="' + ids.join(' ') + '"' : '');
   }
 
   /* FR-008a / FR-008b: one row per completion condition, met / unmet from the same reducer the gate uses.
@@ -7492,7 +7494,7 @@ function interpolate(template, payload) {
     return COMPLETION_ROW_DEFS.filter(function(def) { return trial ? !def.officialOnly : !def.trialOnly; }).map(function(def) {
       var blocker = blockers.filter(function(item) { return item.code === def.code; })[0];
       return blocker
-        ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial))
+        ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial), '', completionLinkHtml(def.key))
         : nextStepRow(def.key, 'met', t(def.labelKey), t('nextStepValueDone'));
     });
   }
@@ -7502,9 +7504,9 @@ function interpolate(template, payload) {
     var gaps = getMembershipGaps();
     return [
       nextStepRow('annotators', gaps.annotators.length ? 'unmet' : 'met', interpolate(t('nextStepCondAnnotatorsTpl'), { count: TASK_DATA.minAnnotators }),
-        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length })),
+        gaps.annotators.length ? gaps.annotators.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getActiveAnnotatorMembers().length }), '', gaps.annotators.length ? nextStepLinkHtml('members') : ''),
       nextStepRow('reviewers', gaps.reviewers.length ? 'unmet' : 'met', t('nextStepCondReviewers'),
-        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getEffectiveReviewerIds(TASK_DATA.reviewerIds).length }))
+        gaps.reviewers.length ? gaps.reviewers.join(t('memberGapJoiner')) : interpolate(t('nextStepMemberCountTpl'), { count: getAbleReviewerIds(TASK_DATA.reviewerIds).length }), '', gaps.reviewers.length ? reviewerLinkHtml() : '')
     ];
   }
 
@@ -7545,7 +7547,7 @@ function interpolate(template, payload) {
       if (agreement.verdict === 'undetermined') {
         /* issue singyichen/label-suite#1348 D3: both buttons stay enabled, so say what pressing them means. */
         groups.push(nextStepGroup('reminder', [nextStepRow('iaa-undetermined', 'info', t('nextStepCondIaaUndetermined'),
-          interpolate(t('publishUndeterminedNote'), { round: currentRound.round }), 'publishUndeterminedNote')]));
+          isSingleAnnotatorRound(currentRound) ? t('singleAnnotatorNote') : interpolate(t('publishUndeterminedNote'), { round: currentRound.round }), 'publishUndeterminedNote')]));
       } else if (agreement.verdict === 'failed') {
         groups.push(nextStepGroup('reminder', agreement.below.map(function(out) {
           return nextStepRow('iaa-advisory', 'info', t('nextStepCondIaaAdvisory'),
@@ -7598,12 +7600,12 @@ function interpolate(template, payload) {
       var draftPoolKey = getPublishPoolBlockKey('dry');
       groups = [nextStepGroup('required', [
         draftPoolKey
-          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason')
+          ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason', draftPoolLinkHtml(draftPoolKey))
           : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) }))
-      ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t('nextStepIaaLaterValue'))])];
+      ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t(isSingleAnnotatorDraft() ? 'singleAnnotatorNote' : 'nextStepIaaLaterValue'))])];
       /* Q29: the same count as every other label and as publishDryRun(), so a
          task sent back to draft cannot show one number and publish another. */
-      buttonsHtml = '<button class="btn btn-primary" type="button" id="publishDryRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['required'])) + '>' + t('publishDryRun') + ' R' + nextRound + '</button>';
+      buttonsHtml = '<button class="btn btn-primary" type="button" id="publishDryRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['required']), false, Boolean(LabelSuiteTaskDataset.publishBlockKey()) && nextStepUnmetIds(groups, ['required']).length === 1) + '>' + t('publishDryRun') + ' R' + nextRound + '</button>';
     } else if (status === 'dry_run_in_progress') {
       /* FR-013(1) / FR-008a: always disabled while the round runs; the rows say what is still open. */
       groups = [nextStepGroup('required', getCompletionRows('dry_run'))];
@@ -7628,7 +7630,7 @@ function interpolate(template, payload) {
     }
 
     actionRow.innerHTML = buttonsHtml ? execColumnHtml(buttonsHtml, noteHtml) : '';
-    if (conditions) conditions.innerHTML = nextStepGroupsHtml(groups);
+    if (conditions) conditions.innerHTML = nextStepGroupsHtml(groups); LabelSuiteTaskDataset.renderMissingAnswers();
   }
 
   function renderIsolationState() {
@@ -7896,7 +7898,7 @@ function interpolate(template, payload) {
     showFieldError('errTaskType', typeMissing, t('overviewEditTaskTypeRequired'));
     if (typeMissing) ok = false;
     /* Q68（#764 第 7 條）：編輯中可以把檔案移除到一個不剩，按「儲存」才擋。 */
-    showFieldError('errDataset', !state.datasetFiles.length, t('overviewEditDatasetRequired'));
+    showFieldError('errDataset', !state.datasetFiles.length, t('overviewEditDatasetRequired')); el('datasetUploadZone').classList.toggle('error', !state.datasetFiles.length);
     if (!state.datasetFiles.length) return false;
     var firstMissing = function(role) {
       var found = null;
@@ -7916,7 +7918,7 @@ function interpolate(template, payload) {
     else if (missingInput) fieldError = t('errInputFieldMissing').replace('{col}', missingInput.col).replace('{n}', missingInput.n);
     else if (missingEvidence) fieldError = t('errEvidenceFieldMissing').replace('{col}', missingEvidence.col).replace('{n}', missingEvidence.n);
     showFieldError('errInlineFieldCount', Boolean(fieldError), fieldError);
-    return ok && !fieldError;
+    return ok && !fieldError && LabelSuiteTaskDataset.validate();
   }
 
   function sameList(a, b) {
@@ -8146,9 +8148,9 @@ function interpolate(template, payload) {
     var label = button.textContent;
     button.disabled = true;
     button.textContent = t('settingsSaving');
-    button.setAttribute('aria-busy', 'true');
+    button.setAttribute('aria-busy', 'true'); if (LabelSuiteTaskDataset.startUpload(buttonId)) return true;
     setTimeout(function() {
-      button.disabled = false;
+      LabelSuiteTaskDataset.endUpload(); button.disabled = false;
       button.textContent = label;
       button.removeAttribute('aria-busy');
       var sim = new URLSearchParams(window.location.search).get('sim_settings_save');
@@ -8202,7 +8204,7 @@ function interpolate(template, payload) {
       samplingMode: 'by_count',
       samplingValue: Number.isFinite(Number(TASK_DATA.samplingValue)) ? Number(TASK_DATA.samplingValue) : 10,
       targetAgreementOverrides: Object.assign({}, TASK_DATA.targetAgreementOverrides || {}),
-      minAnnotators: Number.isFinite(Number(TASK_DATA.minAnnotators)) ? Number(TASK_DATA.minAnnotators) : 3,
+      minAnnotators: Number.isFinite(Number(TASK_DATA.minAnnotators)) ? Number(TASK_DATA.minAnnotators) : 2,
       isolationEnabled: TASK_DATA.isolationEnabled,
       isolationLastActor: TASK_DATA.isolationLastActor,
       isolationLastUpdated: TASK_DATA.isolationLastUpdated,
@@ -9562,7 +9564,7 @@ function interpolate(template, payload) {
        renderSettingsSummaryRows both return early on a missing element), so
        it needs no guard of its own. */
     var taskName = getCurrentTaskName();
-    var datasetSummary = TASK_DATA.datasetTotal + (state.lang === 'zh' ? ' 筆' : ' items');
+    var datasetSummary = TASK_DATA.datasetTotal ? TASK_DATA.datasetTotal + (state.lang === 'zh' ? ' 筆' : ' items') : '—';
     var settingsSummary = getSettingsSummary();
     var annotatorGuidelineContent = getTaskGuidelineRoleText('annotator');
     var reviewerGuidelineContent = getTaskGuidelineRoleText('reviewer');
@@ -9633,7 +9635,64 @@ function interpolate(template, payload) {
   /* 還沒接受邀請的人一律顯示受邀的 Email，有沒有平台帳號都一樣：顯示姓名就等於說那個 Email 有帳號
      （§成員管理 第 29 條，Q116）。接受之後才是姓名。 */
   function getMemberDisplayName(member) {
+    /* 帳號已刪除的人沒有姓名，只剩短碼（規格 06-01 §帳號列表）。 */
+    if (member.accountStatus === 'deleted') return interpolate(t('deletedMemberTpl'), { code: member.accountCode || 'K7M2QX' });
     return member.status === 'invited' ? member.email : member.name;
+  }
+
+  /* 成員清單的排序（規格 03-03 §成員管理 第 32、33 條；共用規則 03-01 §表頭排序）。只改變畫面：
+     TASK_MEMBERS 的順序不動，輪流分派用的仍是它。 */
+  var MEMBER_SORT_COLUMNS = [
+    /* 還沒接受邀請的人用那一列顯示的 Email，從順序也看不出它有沒有帳號；帳號已刪除算沒有值。 */
+    { key: 'name', th: 'thMemberName', kind: 'name', label: function() { return t('thMemberName'); },
+      value: function(member) { return member.accountStatus === 'deleted' ? null : getMemberDisplayName(member); } },
+    { key: 'review_load', th: 'thMemberReviewLoad', kind: 'number', label: function() { return t('thMemberReviewLoad'); },
+      value: function(member) { return member.taskRole === 'reviewer' ? getReviewWorkload(member.id).pending : null; } },
+    { key: 'joined_at', th: 'thMemberJoinedAt', kind: 'date', label: function() { return t('thMemberJoinedAt'); },
+      value: function(member) { return member.joinedAt || null; } },
+    { key: 'last_active', th: 'thMemberLastActive', kind: 'date', label: function() { return t('thMemberLastActive'); },
+      value: function(member) { return member.lastActive && member.lastActive !== '-' ? member.lastActive : null; } }
+  ];
+  var memberSorting = null;
+
+  function getMemberSortValues() {
+    return MEMBER_SORT_COLUMNS.reduce(function(all, column) { return all.concat(column.key + '.asc', column.key + '.desc'); }, []);
+  }
+
+  /* 分頁的內容載入之後才有表頭可以畫，所以第一次重畫清單時才建立。 */
+  function renderMemberSorting() {
+    if (!memberSorting) {
+      memberSorting = window.LabelSuiteListControls.sorting({
+        columns: MEMBER_SORT_COLUMNS,
+        host: document.getElementById('memberSortMenu'),
+        table: document.getElementById('memberListTable'),
+        lang: function() { return state.lang; },
+        get: function() { return window.LabelSuiteListControls.readSort(state.memberSort, MEMBER_SORT_COLUMNS); },
+        set: function(sort) {
+          state.memberSort = window.LabelSuiteListControls.writeSort(sort);
+          state.memberPage = 1;
+          renderMemberManagement();
+        }
+      });
+    }
+    memberSorting.render();
+  }
+
+  /* 原型專用，只在這一頁：`sim_deleted_member=1` 多一位帳號已刪除的標記員；
+     `sim_many_members=1` 多 24 位標記員，用來看換頁與中文筆劃的順序。 */
+  function addDemoMembers() {
+    var params = new URLSearchParams(window.location.search);
+    TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return !member.isExtra; });
+    if (params.get('sim_deleted_member') === '1') {
+      TASK_MEMBERS.push({ id: 'user_deleted', name: '', email: '—', taskRole: 'annotator', status: 'disabled', joinedAt: '2026-04-20 10:17', lastActive: '2026-04-20 15:02', accountStatus: 'deleted', isExtra: true });
+    }
+    if (params.get('sim_many_members') !== '1') return;
+    var names = ['丁語彤', '陳艾美', '王柏翰', 'amy', '林佳蓉', 'Bob', '黃冠廷', '2026 測試'];
+    for (var i = 0; i < 24; i++) {
+      var number = String(i + 1).padStart(2, '0');
+      TASK_MEMBERS.push({ id: 'user_extra_' + number, name: names[i % 8] + (i >= 8 ? ' ' + number : ''), email: 'extra' + number + '@labelsuite.io',
+        taskRole: 'annotator', status: 'active', joinedAt: '2026-04-21 08:' + number, lastActive: i % 6 ? '2026-04-21 09:' + number : '', isExtra: true });
+    }
   }
 
   function buildResendButton(member, index) {
@@ -9730,7 +9789,7 @@ function interpolate(template, payload) {
       syncUrlToViewState();
       return false;
     }
-    var tabChanged = state.activeTab !== nextTab;
+    var tabChanged = state.activeTab !== nextTab; if (tabChanged) LabelSuiteTaskDataset.clearMissingAnswers();
     state.activeTab = nextTab;
     /* Q60：使用者切分頁才留歷史（silent 是載入與上一頁還原，不留）。 */
     syncUrlToViewState(!silent && tabChanged);
@@ -9955,13 +10014,17 @@ function interpolate(template, payload) {
     if (state.memberPage > totalPages) state.memberPage = 1;
 
     var startIndex = (state.memberPage - 1) * state.memberPageSize;
-    /* 畫面 6：專案負責人固定在第一列，其餘照加入順序。 */
-    var pageMembers = TASK_MEMBERS.map(function(member, index) {
+    /* 專案負責人固定在最前面，不論依哪一欄、哪個方向；比出來相同的列照加入清單的先後。 */
+    var sort = window.LabelSuiteListControls.readSort(state.memberSort, MEMBER_SORT_COLUMNS);
+    var sortColumn = MEMBER_SORT_COLUMNS.filter(function(column) { return column.key === sort.key; })[0];
+    var pageMembers = window.LabelSuiteListControls.sortRows(TASK_MEMBERS.map(function(member, index) {
       return { member: member, index: index };
-    }).sort(function(a, b) {
-      var aLeader = a.member.taskRole === 'project_leader' ? 0 : 1;
-      var bLeader = b.member.taskRole === 'project_leader' ? 0 : 1;
-      return aLeader - bLeader || a.index - b.index;
+    }), {
+      kind: sortColumn.kind,
+      dir: sort.dir,
+      value: function(item) { return sortColumn.value(item.member); },
+      tie: function(a, b) { return a.index - b.index; },
+      first: function(item) { return item.member.taskRole === 'project_leader'; }
     }).slice(startIndex, startIndex + state.memberPageSize);
 
     pageMembers.forEach(function(item) {
@@ -9976,7 +10039,7 @@ function interpolate(template, payload) {
       }
 
       tr.appendChild(tdWithClass(getMemberDisplayName(member), 'member-name'));
-      tr.appendChild(tdWithClass(member.email, 'member-email'));
+      tr.appendChild(tdWithClass(member.accountStatus === 'deleted' ? '—' : member.email, 'member-email'));
 
       var tdRole = document.createElement('td');
       var roleBadge = document.createElement('span');
@@ -10051,6 +10114,7 @@ function interpolate(template, payload) {
     });
 
     renderMemberPagination(total);
+    renderMemberSorting();
   }
 
   function renderMemberPagination(total) {
@@ -10738,7 +10802,7 @@ function interpolate(template, payload) {
       var order = startedHere || !getSampleBank().length ? active : ['kioleemg12', '113450022', 'mina07', 'derek_yeh'];
       return samples.map(function(sample, index) { return order.length ? [order[index % order.length]] : []; });
     }
-    return samples.map(function(sample) {
+    return samples.map(function(sample, index) { if (annotatorCount === 1) return active.length ? [active[index % active.length]] : [];
       return startedHere || !sample.annotations.length
         ? active.slice(0, annotatorCount || Number(TASK_DATA.minAnnotators) || 3)
         : sample.annotations.map(function(annotation) { return annotation.annotator; });
@@ -11061,10 +11125,10 @@ function interpolate(template, payload) {
     if (annotatorGap > 0) {
       gaps.annotators.push(interpolate(t('memberGapAnnotatorTpl'), { count: annotatorGap }));
     }
-    var activeReviewerIds = getEffectiveReviewerIds(TASK_DATA.reviewerIds);
+    var activeReviewerIds = getAbleReviewerIds(TASK_DATA.reviewerIds || []);
     var reviewerGap = 1 - activeReviewerIds.length;
     if (reviewerGap > 0) {
-      gaps.reviewers.push(interpolate(t('memberGapReviewerTpl'), { count: reviewerGap }));
+      gaps.reviewers.push(describeReviewerGap(reviewerGap));
     } else {
       var activeArbiterIds = getEffectiveArbiterIds(TASK_DATA.arbiterIds);
       var hasAssignableReviewer = activeReviewerIds.some(function(reviewerId) {
@@ -14772,7 +14836,7 @@ function interpolate(template, payload) {
   }
 
   function canPublish(kind) {
-    var poolKey = getPublishPoolBlockKey(kind);
+    var poolKey = getPublishPoolBlockKey(kind); if (poolKey === 'datasetNotReadyReason') { LabelSuiteTaskDataset.showMissingAnswers(); trackEvent('prototype_publish_failed', { reason: 'test_answers_missing' }); return false; }
     if (poolKey) {
       /* FR-022(3): the pool reason never replaces the FR-010t member check. */
       var poolGaps = getMembershipGapMessages();
@@ -14782,7 +14846,7 @@ function interpolate(template, payload) {
         poolMessage = poolMessage.replace(/[。.]$/, '') + t('publishBlockJoiner') + t('toastPublishBlockedMembers') + poolGaps.join(t('memberGapJoiner'));
       }
       showToast(poolMessage, true);
-      trackEvent('prototype_publish_failed', { reason: { officialPoolEmptyReason: 'official_pool_empty', draftPoolEmptyReason: 'draft_pool_empty', trialPoolExceededReasonTpl: 'trial_pool_exceeded' }[poolKey] + (poolGaps.length ? '; member_gap: ' + poolGaps.join(', ') : '') });
+      trackEvent('prototype_publish_failed', { reason: { officialPoolEmptyReason: 'official_pool_empty', draftPoolEmptyReason: 'draft_pool_empty', noDatasetReason: 'no_dataset', trialPoolExceededReasonTpl: 'trial_pool_exceeded' }[poolKey] + (poolGaps.length ? '; member_gap: ' + poolGaps.join(', ') : '') });
       return false;
     }
     var result = validateSampling();
@@ -15407,10 +15471,10 @@ function interpolate(template, payload) {
     if (minAnnotatorsInput) {
       minAnnotatorsInput.addEventListener('input', function(e) {
         if (!state.samplingEditMode || !state.samplingDraft) return;
-        var digits = String(e.target.value || '').replace(/[^\d]/g, '');
-        e.target.value = digits;
-        /* #766 B4：填 1 要擋下並顯示錯誤，不得悄悄改成 2。 */
-        state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.floor(Number(digits));
+        var typed = String(e.target.value || '').trim();
+        state.samplingDraft.minAnnotatorsRaw = typed;
+        /* §抽樣設定 第 22 條：0、小數、不是數字都留著原字，儲存時才擋，不得悄悄改成別的數。 */
+        state.samplingDraft.minAnnotators = /^\d+$/.test(typed) ? Number(typed) : NaN; renderSingleAnnotatorNote('minAnnotatorsEditNote', state.samplingDraft.minAnnotators);
         clearSamplingFieldError('minAnnotators', 'minAnnotatorsInput', 'minAnnotatorsError'); markSamplingDirty();
       });
     }

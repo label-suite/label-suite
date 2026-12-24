@@ -120,8 +120,8 @@
 
 #### Scenario: 標記工作區的語言檔啟動時就在
 
-- **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `annotationWorkspace` 的左欄標題、還不能儲存的說明與任務設定不完整的鍵
-- **THEN** 分別查到「標記清單」／`Samples`、「目前可以試著作答，還不能儲存或送出；換到別筆、切到別的頁籤或重新整理就會清掉。」／`You can try answering for now, but you can't save or submit yet. Moving to another sample, switching tabs or reloading the page clears it.`、「任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。」／`The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.`
+- **WHEN** 應用啟動後尚未開啟任何頁面，分別以 `zh-TW` 與 `en` 查詢 `annotationWorkspace` 的左欄標題、儲存狀態「尚未儲存的變更」與任務設定不完整的鍵
+- **THEN** 分別查到「標記清單」／`Samples`、「尚未儲存的變更」／`Unsaved changes`、「任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。」／`The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.`
 
 #### Scenario: 作答控制項的文字只有一份
 

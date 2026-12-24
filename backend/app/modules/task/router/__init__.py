@@ -3,7 +3,8 @@
 A package rather than one file so each file stays within the 400-line limit (B11). The
 task-list routes live in ``listing``, the New Task routes in ``creation``, the task
 detail in ``detail``, a draft's dataset in ``dataset``, the annotation list in
-``annotation_list``, the annotation workspace in ``annotation_workspace``, the task settings in
+``annotation_list``, the annotation workspace in ``annotation_workspace`` and the writes of an
+answer in ``annotation_writes``, the task settings in
 ``settings`` and its guideline, sampling and review sections in ``settings_sections``, the
 overview in ``overview``, publishing in ``publications``, closing a cycle and retrying its
 agreement in ``lifecycle``, member management in ``members`` and the two routes that take no
@@ -22,6 +23,10 @@ from fastapi import APIRouter
 from app.core.schemas import RequestModel
 from app.modules.task.router.annotation_list import router as annotation_list_router
 from app.modules.task.router.annotation_workspace import router as annotation_workspace_router
+from app.modules.task.router.annotation_writes import (
+    REQUEST_MODELS as ANNOTATION_REQUEST_MODELS,
+)
+from app.modules.task.router.annotation_writes import router as annotation_writes_router
 from app.modules.task.router.common import IDEMPOTENCY_KEY_HEADER
 from app.modules.task.router.creation import EXPECTED_ACCOUNT_HEADER
 from app.modules.task.router.creation import router as creation_router
@@ -76,6 +81,7 @@ router.include_router(members_router)
 router.include_router(self_service_router)
 router.include_router(annotation_list_router)
 router.include_router(annotation_workspace_router)
+router.include_router(annotation_writes_router)
 
 OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     TaskCreateFields,
@@ -91,6 +97,7 @@ OPENAPI_COMPONENT_MODELS: tuple[type[RequestModel], ...] = (
     *LIFECYCLE_REQUEST_MODELS,
     *MEMBER_REQUEST_MODELS,
     *SELF_REQUEST_MODELS,
+    *ANNOTATION_REQUEST_MODELS,
 )
 """Request models the task routes read from their bodies themselves; the assembly point
 registers them as OpenAPI components so the frontend gets their types."""

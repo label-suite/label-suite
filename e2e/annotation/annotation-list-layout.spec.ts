@@ -26,6 +26,7 @@ import {
   publishedTexts,
   signedInPerson,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import { member } from "../shared/task-list-page.ts";
 import { submitWork } from "../shared/trial-rounds.ts";
 import { urlIs } from "../shared/workspace-tabs.ts";
@@ -55,20 +56,9 @@ test("[04-01-S33] 窄螢幕不撐高: at 375 every row is as tall as the others,
   page,
 }) => {
   const { team, task } = await publishedTask(page, 8);
-  submitWork(task.id, 2, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
-  submitWork(task.id, 1, { member: team.annotators[0]!, status: "draft" });
   person = await signedInPerson(browser, team.annotators[0]!, PHONE);
-  // The prepared work has no history: what the platform would say of it is added to its answer.
-  await person.page.route("**/annotation-items**", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: { items: Record<string, unknown>[] } };
-    for (const item of body.data.items) {
-      if (item.status === "pending") continue;
-      item.lastAction = item.status === "saved" ? "draft_saved" : "submitted";
-      item.lastActivityAt = "2026-12-20T02:00:00.000Z";
-    }
-    await route.fulfill({ response, json: body });
-  });
+  await doWork(person.page, { taskId: task.id }, 2);
+  await doWork(person.page, { taskId: task.id }, 1, { status: "draft" });
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 

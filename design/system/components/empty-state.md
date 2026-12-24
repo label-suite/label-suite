@@ -82,9 +82,9 @@
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `account/profile` | **載了沒用**。它連 `sidebar.css`（`profile.html:13`），因此透過上述 `@import` 拿到 `empty-state.css`；但 `profile.html` 全檔 `empty-state` 出現 **0 次** → `../design-gaps.md` G-21 |
-| `admin/user-management#state-filtered-empty` | `empty-state-page`（`user-management.html:456`–`:468`），含「清除篩選」；稽核抽屜用 `empty-state-compact`（`shared/audit-drawer.js:51`） |
+| `admin/user-management#state-filtered-empty` | `empty-state-page`（`user-management.html:451`–`:463`），含「清除篩選」；稽核抽屜用 `empty-state-compact`（`shared/audit-drawer.js:51`） |
 | `admin/role-settings`（稽核抽屜，交付包未列） | `empty-state-compact`（`shared/audit-drawer.js:51`） |
-| `task-management/task-list`（`#state-filtered-empty`、`#param-view-empty`） | **表格內一列**（`createEmptyRow`，`task-list.html:1060`–`:1087`），不是 `.empty-state` class；兩種文案、只有篩選無結果才有清除鈕 → `../ux-conventions.md` UXC-09 |
+| `task-management/task-list`（`#state-filtered-empty`、`#param-view-empty`） | **表格內一列**（`createEmptyRow`，`task-list.html:1041`–`:1068`），不是 `.empty-state` class；兩種文案、只有篩選無結果才有清除鈕 → `../ux-conventions.md` UXC-09 |
 | `task-management/task-detail`（`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | `empty-state-panel`（`annotation-progress.html:103`、`annotation-results.html:170`、`work-log.html:88`） |
 | `task-management/task-new#state-step2` | `empty-state-compact`（`task-config.engine.js:1890`） |
 | `dashboard/dashboard#param-scenario-reviewer`；系統管理員、專案負責人、標記員版面要加 `?tasks=empty` 才看得到（#1210、#1234、#1235） | `empty-state-compact`（`dashboard.js:568`） |

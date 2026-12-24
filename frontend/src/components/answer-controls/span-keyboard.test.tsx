@@ -70,6 +70,21 @@ describe("the text with a keyboard", () => {
     expect(screen.getByRole("button", { name: "ORG" })).toHaveFocus();
   });
 
+  it("keeps its line's room for a finger, too, once it was shown", async () => {
+    // Without a mouse the line has none until then; gone with the focus, it would move the types
+    // between the press and the release of the first tap.
+    const hasNoRoom = () => screen.getByText(HELP).classList.contains("pointer-coarse:hidden");
+    const user = userEvent.setup();
+    render(<Entities />);
+    expect(hasNoRoom()).toBe(true);
+
+    await user.tab();
+    expect(hasNoRoom()).toBe(false);
+    await user.tab();
+    expect(hasNoRoom()).toBe(false);
+    expect(screen.getByText(HELP)).toHaveClass("invisible");
+  });
+
   it("selects with Shift and the arrows, takes it on Enter and keeps the focus", async () => {
     const user = userEvent.setup();
     render(<Entities />);

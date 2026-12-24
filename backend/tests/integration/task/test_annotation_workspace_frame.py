@@ -85,6 +85,7 @@ async def test_the_frame_has_the_listed_fields_and_counts_only_ones_own(
             "allowsBypass",
             "fields",
             "settings",
+            "answerRules",
         }
     ]
     assert response.headers["Cache-Control"] == "private, no-store"
@@ -143,6 +144,14 @@ async def test_each_output_type_has_its_declared_settings_and_no_other(
     assert (tagging["showsPreviewTitle"], tagging["rendersInput"]) == (False, True)
     assert [each["allowsBypass"] for each in frame["outputTypes"]] == [False, True, True]
     assert frame["itemNames"] == []
+    nothing = dict.fromkeys(
+        ("maxPaths", "overlapSetting", "labelSetting", "lengthSetting", "selectionSetting")
+    ) | {"positionsRequired": False}
+    assert [each["answerRules"] for each in frame["outputTypes"]] == [
+        nothing | {"maxPaths": 1, "labelSetting": "label_options"},
+        nothing,
+        nothing | {"positionsRequired": True, "labelSetting": "entities"},
+    ]
 
 
 async def test_a_pair_has_two_names_and_an_empty_one_stays_empty(

@@ -26,6 +26,8 @@ export interface EntityPartsProps {
   note?: string | null;
   /** The level of its small headings; 5 when absent. */
   headingLevel?: ControlHeadingLevel;
+  /** Only the list, with nothing to mark or delete. */
+  readOnly?: boolean;
 }
 
 /** 「實體類型」 with its chips and 「已標記實體」, the same for entities alone and with relations. */
@@ -39,18 +41,21 @@ export function EntityParts(props: EntityPartsProps) {
     keepsFocus,
     note = null,
     headingLevel,
+    readOnly = false,
   } = props;
   const { t } = useTranslation("answerControls");
   const texts = textsAt(items, entities);
   return (
     <>
-      <TypeChips
-        headingLevel={headingLevel}
-        title={t("entityTypes")}
-        labels={labels}
-        pressed={(name) => marking.active === name}
-        onPress={marking.onType}
-      />
+      {readOnly ? null : (
+        <TypeChips
+          headingLevel={headingLevel}
+          title={t("entityTypes")}
+          labels={labels}
+          pressed={(name) => marking.active === name}
+          onPress={marking.onType}
+        />
+      )}
       <MarkedSpanList
         headingLevel={headingLevel}
         title={t("entityList")}
@@ -60,10 +65,10 @@ export function EntityParts(props: EntityPartsProps) {
           itemName: nameOf(items, entity.segment),
           color: colorFor(labels, entity.label),
         }))}
-        onDelete={onDelete}
+        onDelete={readOnly ? undefined : onDelete}
         keepsFocus={keepsFocus}
       />
-      {note === null ? null : (
+      {note === null || readOnly ? null : (
         <p className="text-(length:--text-label) text-muted-foreground">{note}</p>
       )}
     </>

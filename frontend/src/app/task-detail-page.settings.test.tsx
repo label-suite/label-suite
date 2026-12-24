@@ -210,6 +210,8 @@ describe("the settings tab in the shell", () => {
   });
 
   it("goes to sign-in when the session is over at a save, instead of saying it failed", async () => {
+    // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
     const user = userEvent.setup();
     server.use(datasetHandler().handler);
     await rename(user, "改過的名稱");
@@ -226,6 +228,7 @@ describe("the settings tab in the shell", () => {
       expect(currentUrl()).toBe("/account/login");
     });
     expect(getWorkspaceTabsSnapshot().state.tabs).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it("設定分頁跟著介面語言切換: the navigation, the card and the dialog in English", async () => {

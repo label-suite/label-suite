@@ -21,6 +21,7 @@ import {
   signedInPerson,
   type PublishedTask,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import {
   crumb,
   currentRow,
@@ -135,7 +136,9 @@ test("[04-01-S04] 清單上的快速繼續同行為: it opens the workspace on t
   const account = team.annotators[0]!;
   const person = await signedInPerson(browser, account);
   const items = await readOwnItems(person.page, { taskId: task.id });
-  submitWork(task.id, 1, { member: account, items: [itemAt(items, 10).datasetItemId] });
+  await doWork(person.page, { taskId: task.id }, 1, {
+    items: [itemAt(items, 10).datasetItemId],
+  });
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 
   await goOn(person.page);
@@ -309,7 +312,7 @@ async function goOnAmongFive(
       .filter((_, index) => states[index] === state)
       .map(({ datasetItemId }) => datasetItemId);
     if (named.length > 0) {
-      submitWork(task.id, named.length, { member: account, status, items: named });
+      await doWork(person.page, { taskId: task.id }, named.length, { status, items: named });
     }
   }
   const prepared = await readOwnItems(person.page, { taskId: task.id });
@@ -358,10 +361,10 @@ test("[04-01-S213] 試標的快速繼續只看指定回合: the last of his ten 
   const account = team.annotators[0]!;
   const person = await signedInPerson(browser, account);
   const first = await readOwnItems(person.page, { taskId: task.id });
-  submitWork(task.id, 10, { member: account });
+  await doWork(person.page, { taskId: task.id }, 10);
   finishRound(task.id);
   await publishRound(page, task.id);
-  submitWork(task.id, 10, { member: account });
+  await doWork(person.page, { taskId: task.id }, 10);
   const second = await readOwnItems(person.page, { taskId: task.id });
   expect(second).toHaveLength(10);
   expect(second.every(({ status }) => status === "submitted")).toBe(true);

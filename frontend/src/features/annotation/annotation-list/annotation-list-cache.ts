@@ -61,3 +61,19 @@ export function releaseAnnotationListCaches(
     },
   });
 }
+
+/**
+ * Forgets what was read of a task's list, and the pickable tasks with their
+ * progress, because an answer of the reader was written: the list is new the
+ * next time it is shown.
+ *
+ * @param client The app's query cache.
+ * @param taskId The task.
+ */
+export function dropAnnotationListReads(client: QueryClient, taskId: string): void {
+  client.removeQueries({
+    type: "inactive",
+    predicate: ({ queryKey: [path] }) =>
+      typeof path === "string" && (path === PICKER_PATH || TASK_READ.exec(path)?.[1] === taskId),
+  });
+}

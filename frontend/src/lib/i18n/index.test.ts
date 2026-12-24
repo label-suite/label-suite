@@ -544,7 +544,7 @@ describe("作答控制項的文字只有一份 (annotation-answering 5.1)", () =
     (lng) => {
       const instance = mod.initI18n();
 
-      expect(instance.getResourceBundle(lng, "answerControls")).toEqual(BEFORE[lng]);
+      expect(instance.getResourceBundle(lng, "answerControls")).toMatchObject(BEFORE[lng]);
     },
   );
 

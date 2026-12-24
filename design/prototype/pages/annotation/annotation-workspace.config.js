@@ -79,7 +79,7 @@
       wsPrefillOutOfTextInItem: '「{name}」的預標記（{s}–{e}）超出原始文本範圍，未帶入',
       wsPrefillMismatch: '有 {n} 個預標記和任務設定不符，未帶入',
       wsNoEntities: '這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。',
-      wsTripleDuplicate: '這一筆已經在清單裡',
+      wsTripleDuplicate: '這一筆已經在清單裡', wsEntityCascade: '已一併刪除用到它的 {n} 筆三元組', wsKeyboardHelp: '用方向鍵移動，按住 Shift 選取，按 Enter 完成，按 Esc 取消。',
       wsPrefillOverlap: '預標記（{s}–{e}）與前面的預標記相交，未帶入',
       wsPrefillBadRange: '預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
       wsPrefillBadRangeInItem: '「{name}」的預標記 offset ({s}, {e}) 超出文本範圍，已略過該筆。',
@@ -309,7 +309,7 @@
       wsPrefillOutOfTextInItem: 'Pre-annotation ({s}–{e}) in "{name}" falls outside the text and was not loaded.',
       wsPrefillMismatch: 'Pre-annotations that do not match the task settings and were not loaded: {n}',
       wsNoEntities: 'This item has no entities to connect. Select "Unable to determine (Bypass)".',
-      wsTripleDuplicate: 'This triple is already in the list',
+      wsTripleDuplicate: 'This triple is already in the list', wsEntityCascade: 'Triples deleted because they used it: {n}', wsKeyboardHelp: 'Move with the arrow keys, hold Shift to select, press Enter to finish or Esc to cancel.',
       wsPrefillOverlap: 'Pre-annotation ({s}–{e}) overlaps an earlier one and was not loaded.',
       wsPrefillBadRange: 'Pre-annotation offset ({s}, {e}) falls outside the text and was skipped.',
       wsPrefillBadRangeInItem: 'Pre-annotation offset ({s}, {e}) in "{name}" falls outside the text and was skipped.',
@@ -740,8 +740,8 @@
       });
       nodes = [];
     });
-    blocks.sort(function (a, b) { return a.position - b.position; }).forEach(function (block) {
-      block.nodes.forEach(function (node) { card.appendChild(node); });
+    blocks.sort(function (a, b) { return a.position - b.position; }).forEach(function (block, i) {
+      block.nodes.filter(function (node) { return !node.classList.contains('annotation-preview-divider'); })[0].classList.toggle('ws-block-gap', i > 0); block.nodes.forEach(function (node) { card.appendChild(node); });
     });
   }
 
@@ -1345,7 +1345,7 @@
       btn.parentNode.replaceChild(newBtn, btn);
       newBtn.addEventListener('click', function () {
         var i = state.previewEntities.indexOf(deletedEntity);
-        if (i < 0) return;
+        if (i < 0) return; if (window.LabelSuiteWorkspaceAnswering.isAnnotator()) { window.LabelSuiteWorkspaceAnswering.deleteEntity(container, i); return; }
         state.previewEntities.splice(i, 1);
         state.previewTriples = state.previewTriples.filter(function (tr) {
           return !tripleReferencesEntity(tr, deletedEntity);
@@ -1532,7 +1532,7 @@
     if (relSection && hasRelOut) patchRelationSection(relSection);
 
     patchAbsaBypassChips(container, entityWrap, relSection, hasSpanOut, hasRelOut);
-    if (relSection && isBypassLinked()) appendLinkedBypassNote(container, relSection);
+    if (relSection && isBypassLinked()) appendLinkedBypassNote(container, relSection); window.LabelSuiteWorkspaceAnswering.appendCascadeNote(entityWrap || container);
   }
 
   /* Rename the evidence-card / generic input-content wraps that

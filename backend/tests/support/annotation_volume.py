@@ -5,7 +5,7 @@ Inside a container of the measured stack it is also a command, which loads one o
 existing account as it is right after publishing and prints the tasks, for a case with a share of
 its own or large contents followed by the items to open:
 ``python -m tests.support.annotation_volume <case> <email>``. The same with ``records`` in place
-of the case lets everybody work on every run there is.
+of the case lets everybody work on every run nobody has worked on yet.
 
 A source file of 200,000 records takes minutes to import and publish, and neither is what these
 tests are about, so the rows are written in bulk the way both leave them: every item has a public
@@ -20,10 +20,9 @@ import sys
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import and_, insert, select, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import DatabaseSettings
@@ -47,6 +46,7 @@ from tests.support.large_contents import (
     large_contents,
     triples_content,
 )
+from tests.support.large_records import WHEN, add_large_records, all_but, write_rows
 from tests.support.public_items import store_public_text
 from tests.support.search_texts import prepare_search_texts
 from tests.support.trial_rounds import add_official_run, add_trial_round
@@ -54,19 +54,14 @@ from tests.support.volume_cases import CASES, Case
 
 __all__ = [
     "LargeTask",
-    "add_large_records",
     "add_large_run",
     "add_large_task",
     "is_own",
 ]
 
-WHEN = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
 _DIGEST = "0" * 64
-_CHUNK = 10_000
 _EVERY = 100
 """How many items there are to each one of a share of its own."""
-_ANSWER = {"outputs": [{"value": "made up " * 70}]}
-"""An answer of about 600 bytes, so that a read that touches it shows."""
 
 
 @dataclass(frozen=True)
@@ -82,17 +77,6 @@ class LargeTask:
     task_id: uuid.UUID
     member_id: uuid.UUID
     items: Sequence[uuid.UUID]
-
-
-def _chunks(rows: Iterator[dict[str, Any]]) -> Iterator[list[dict[str, Any]]]:
-    chunk: list[dict[str, Any]] = []
-    for row in rows:
-        chunk.append(row)
-        if len(chunk) == _CHUNK:
-            yield chunk
-            chunk = []
-    if chunk:
-        yield chunk
 
 
 def is_own(place: int, every: int = _EVERY) -> bool:
@@ -125,12 +109,6 @@ class _Slots:
             for number, holder in enumerate((first, *self.holders[1:]), start=1):
                 digest = hashlib.sha256(self.run_id.bytes + item.bytes + bytes([number])).digest()
                 yield uuid.UUID(bytes=digest[:16], version=4), item, number, holder
-
-
-async def _write(db: AsyncSession, model: Any, rows: Iterator[dict[str, Any]]) -> None:
-    connection = await db.connection()
-    for chunk in _chunks(rows):
-        await connection.execute(insert(model.__table__), chunk)
 
 
 async def _dataset(
@@ -188,7 +166,7 @@ async def _dataset(
             created_at=WHEN,
         )
     )
-    await _write(
+    await write_rows(
         db,
         DatasetItem,
         (
@@ -300,7 +278,7 @@ async def add_large_run(
         every, rest = divmod(len(task.items), mine)
         assert every >= 10 and rest == 0
         stand_in = (await add_membership(db, task_id=task.task_id, user_id=others[-1])).id
-    await _write(
+    await write_rows(
         db,
         TaskRunItem,
         (
@@ -317,7 +295,7 @@ async def add_large_run(
         update(TaskRun).where(TaskRun.id == row.run_id).values(item_count=len(task.items))
     )
     slots = _Slots(row.run_id, task.items, holders, stand_in, every)
-    await _write(
+    await write_rows(
         db,
         TaskAnnotationAssignment,
         (
@@ -340,57 +318,15 @@ async def add_large_run(
     return row.run_id
 
 
-async def add_large_records(db: AsyncSession, run_id: uuid.UUID) -> None:
-    """Let everybody work on a run nobody touched yet, and commit.
-
-    Of ten places in the list, four are submitted, one is a draft and five were not started.
-    """
-    slots = await db.execute(
-        select(
-            TaskAnnotationAssignment.id,
-            TaskAnnotationAssignment.task_id,
-            TaskAnnotationAssignment.assignee_membership_id,
-            TaskRunItem.list_position,
-        )
-        .join(
-            TaskRunItem,
-            and_(
-                TaskRunItem.task_run_id == TaskAnnotationAssignment.task_run_id,
-                TaskRunItem.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
-            ),
-        )
-        .where(TaskAnnotationAssignment.task_run_id == run_id)
-    )
-    touched = [row for row in slots if (row.list_position - 1) % 10 < 5]
-    await _write(
-        db,
-        AnnotationRecord,
-        (
-            {
-                "id": uuid.uuid4(),
-                "task_id": task_id,
-                "run_id": run_id,
-                "assignment_id": slot,
-                "author_membership_id": holder,
-                "answer_payload": _ANSWER,
-                "version": 1,
-                "status": "submitted" if (position - 1) % 10 < 4 else "saved",
-                "saved_at": WHEN,
-                "submitted_at": WHEN if (position - 1) % 10 < 4 else None,
-            }
-            for slot, task_id, holder, position in touched
-        ),
-    )
-    await db.commit()
-
-
 async def _load(case: Case | None, email: str) -> list[str]:
     """Write a case for the account with ``email``, or the records of what is there already."""
     engine = create_engine(DatabaseSettings())
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as db:
             if case is None:
-                for run_id in (await db.scalars(select(TaskRun.id))).all():
+                worked_on = select(AnnotationRecord.id).where(AnnotationRecord.run_id == TaskRun.id)
+                untouched = select(TaskRun.id).where(~worked_on.exists())
+                for run_id in (await db.scalars(untouched)).all():
                     await add_large_records(db, run_id)
                 return []
             user_id = await db.scalar(select(User.id).where(User.email == email))
@@ -412,7 +348,7 @@ async def _load(case: Case | None, email: str) -> list[str]:
                     prefilled=case.prefilled,
                     shown=case.shown,
                 )
-                await add_large_run(
+                run_id = await add_large_run(
                     db,
                     task,
                     per_item=case.per_item,
@@ -421,6 +357,8 @@ async def _load(case: Case | None, email: str) -> list[str]:
                     mine=case.mine,
                     records=False,
                 )
+                if case.submitted:
+                    await add_large_records(db, run_id, all_but(case.items))
                 made.append(str(task.task_id))
                 if case.mine is not None:
                     own = [item for place, item in enumerate(task.items) if is_own(place)]

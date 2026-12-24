@@ -132,7 +132,7 @@ describe("單筆與配對", () => {
     ]);
   });
 
-  it("[04-02-S75] 配對任務缺一邊要擋: no pair at all, and which field has nothing", async () => {
+  it("配對任務缺一邊要擋: no pair at all, and which field has nothing", async () => {
     renderCard({
       fields: [evidence, premise, field("hypothesis", { text: "" })],
       itemNames: ["前提", "假設"],

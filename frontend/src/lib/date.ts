@@ -72,3 +72,17 @@ export function formatLocalDateTime(value: string, timeZone?: string): string {
     .tz(timeZone ?? deviceTimeZone())
     .format("YYYY-MM-DD HH:mm");
 }
+
+/**
+ * Formats an ISO 8601 UTC instant as `MM/DD HH:mm` in the device's time zone
+ * (spec 04-02 §自動儲存狀態: when an answer was last saved).
+ *
+ * @param value An ISO 8601 UTC instant.
+ * @param timeZone An IANA time zone; defaults to the zone the device reports.
+ */
+export function formatLocalMonthDayTime(value: string, timeZone?: string): string {
+  return dayjs
+    .utc(value)
+    .tz(timeZone ?? deviceTimeZone())
+    .format("MM/DD HH:mm");
+}

@@ -18,6 +18,7 @@ from app.core.permissions import TaskRole
 from app.modules.task.work_states import HistoryAction
 
 __all__ = [
+    "MAX_LEAD_TIME_MS",
     "ActingAs",
     "EventContent",
     "EventHeader",
@@ -37,6 +38,9 @@ __all__ = [
     "WorkTiming",
     "acting_as",
 ]
+
+MAX_LEAD_TIME_MS = 2_147_483_647
+"""The longest time the column holds: a signed 32-bit number of milliseconds."""
 
 type ActingAs = Literal["annotator", "reviewer", "arbiter", "project_leader"]
 """The part a person played in one event; an arbiter is a reviewer who adjudicated."""

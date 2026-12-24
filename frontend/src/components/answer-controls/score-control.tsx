@@ -25,6 +25,8 @@ export interface ScoreControlProps {
   cleared?: boolean;
   /** What is wrong with the score each dimension came with; null for nothing. */
   errors?: readonly (string | null)[];
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ export function ScoreControl({
   unscored,
   cleared,
   errors = [],
+  readOnly,
 }: ScoreControlProps) {
   return (
     <div data-testid="multi-dim-control" className="flex flex-col gap-(--space-md)">
@@ -63,6 +66,7 @@ export function ScoreControl({
                 unscored={unscored}
                 cleared={cleared}
                 error={errors[index]}
+                readOnly={readOnly}
                 onChange={(value) => {
                   onChange(index, value);
                 }}

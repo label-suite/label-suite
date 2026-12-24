@@ -12,8 +12,22 @@ import type {
 
 type Output = AnnotationWorkspaceOutputTypeData;
 
+/** What is registered for an output type; nothing unless it is named. */
+export function rules(more: Partial<Output["answerRules"]> = {}): Output["answerRules"] {
+  return {
+    labelSetting: null,
+    lengthSetting: null,
+    maxPaths: null,
+    overlapSetting: null,
+    positionsRequired: false,
+    selectionSetting: null,
+    ...more,
+  };
+}
+
 function output(more: Partial<Output> & Pick<Output, "key" | "name" | "preview">): Output {
   return {
+    answerRules: rules(),
     group: "made-up",
     showsPreviewTitle: true,
     rendersInput: false,
@@ -33,6 +47,7 @@ const TYPES = [
 
 export const SINGLE = output({
   key: "single_label",
+  answerRules: rules({ labelSetting: "label_options", maxPaths: 1 }),
   name: "單一標籤",
   preview: "single_choice",
   fields: [{ key: "label_options", kind: "label_list", dimensionKeys: null }],
@@ -45,6 +60,7 @@ export const SINGLE = output({
 });
 export const MULTI = output({
   key: "multi_label",
+  answerRules: rules({ labelSetting: "label_options", selectionSetting: "max_selections" }),
   name: "多標籤",
   preview: "tree_choice",
   fields: [
@@ -91,6 +107,7 @@ export const SCORES = output({
 });
 export const SEQUENCE = output({
   key: "sequence_tagging",
+  answerRules: rules({ labelSetting: "entities", positionsRequired: true }),
   name: "序列標註",
   preview: "span_tagging",
   showsPreviewTitle: false,
@@ -103,6 +120,7 @@ export const SEQUENCE = output({
 });
 export const ENTITY = output({
   key: "entity_recognition",
+  answerRules: rules({ labelSetting: "entities", overlapSetting: "allow_overlapping" }),
   name: "實體辨識",
   preview: "entity_spans",
   rendersInput: true,
@@ -115,6 +133,7 @@ export const ENTITY = output({
 });
 export const RELATION = output({
   key: "relation_identification",
+  answerRules: rules({ labelSetting: "relation_types" }),
   name: "關係識別",
   preview: "relation_triples",
   rendersInput: true,
@@ -124,6 +143,7 @@ export const RELATION = output({
 });
 export const FREE_TEXT = output({
   key: "free_text",
+  answerRules: rules({ lengthSetting: "max_length" }),
   name: "自由文字",
   preview: "free_text",
   showsPreviewTitle: false,

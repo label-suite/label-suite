@@ -48,7 +48,7 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import { sessionSignal } from "@/lib/session-signal";
 
-import { recheckSession } from "../overview/read-together";
+import { isSignedOut } from "../overview/read-together";
 import type { SaveOutcome } from "./settings-edit-store";
 
 /** A settings save's answer as the client hands it over. */
@@ -309,7 +309,7 @@ export async function settleSettings<T, R>(
     const answer = await run();
     return session.aborted ? SIGNED_OUT : { ok: true, data: pick(answer) };
   } catch (error) {
-    if (isAuthError(error) && !(await recheckSession(client))) return SIGNED_OUT;
+    if (isAuthError(error) && isSignedOut(client)) return SIGNED_OUT;
     if (session.aborted) return SIGNED_OUT;
     return { ok: false, failure: classifySaveError(error) };
   }

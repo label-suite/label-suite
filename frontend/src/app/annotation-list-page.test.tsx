@@ -8,7 +8,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getGetAnnotationTaskQueryKey } from "@/api/generated/label-suite";
 import {
@@ -424,6 +424,14 @@ describe("讀取跟著登入", () => {
 });
 
 describe("登入在平台上結束", () => {
+  // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+  beforeEach(() => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    return () => {
+      vi.restoreAllMocks();
+    };
+  });
+
   it.each(["the card", "the list", "the tasks to pick"] as const)(
     "a 401 of %s leads to the sign-in page, and never to a page that loads for ever",
     async (part) => {

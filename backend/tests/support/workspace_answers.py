@@ -3,6 +3,7 @@
 Nothing here sorts: an order that tells the test set has to show (Hard Rule 6).
 """
 
+import re
 import uuid
 from typing import Any
 
@@ -12,7 +13,15 @@ from tests.support.annotation_workspace import FRAME, QUEUE, part_path
 from tests.support.annotation_world import RECORDS, STAGES, World
 from tests.support.leak_scan import said
 
-__all__ = ["PAGE", "UNKNOWN", "Answers", "plain", "workspace_answers"]
+__all__ = [
+    "CHANGEABLE",
+    "PAGE",
+    "UNKNOWN",
+    "Answers",
+    "plain",
+    "without_other_roles",
+    "workspace_answers",
+]
 
 LOCALES = ("zh-TW", "en")
 PAGE = 5
@@ -21,14 +30,36 @@ UNKNOWN = uuid.UUID(int=1279)
 
 type Answers = dict[str, str]
 
+_LENGTH = re.compile(r"\('content-length', '\d+'\), ")
+_REVISION = re.compile(r'"revision":"[0-9a-f]{32}:[0-9a-f-]+:\d+"')
+
 
 def plain(response: httpx.Response, task_id: uuid.UUID) -> str:
-    """Return all a response says, with the task, the time and the trace made the same."""
+    """Return all a response says, with the task, the time and the trace made the same.
+
+    So is the revision of an answer: it names the slot and the record, which are random.
+    """
     body = response.json()
     text = said(response)
     for value in (str(task_id), body["timestamp"], body["traceId"]):
         text = text.replace(value, "-")
-    return text
+    return _REVISION.sub('"revision":"-"', text)
+
+
+CHANGEABLE = {can: f'"changeableAfterSubmission":{str(can).lower()}' for can in (True, False)}
+"""How a question says whether its answer can change after it is submitted."""
+
+
+def without_other_roles(told: Answers) -> Answers:
+    """Return the answers as somebody gets them who has no other role in the task.
+
+    Whether an answer can change once it is submitted is the one thing another role shows in,
+    and with it the length of the response.
+    """
+    return {
+        name: _LENGTH.sub("", text.replace(CHANGEABLE[False], CHANGEABLE[True]))
+        for name, text in told.items()
+    }
 
 
 async def workspace_answers(world: World, person: str) -> Answers:

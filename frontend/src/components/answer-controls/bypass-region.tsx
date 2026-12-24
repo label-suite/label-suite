@@ -18,19 +18,21 @@ export interface BypassRegionProps {
   tick: BypassTickState;
   /** Disable the region as a whole; false when the preview disables only its own answer part. */
   wrap?: boolean;
+  /** What is in it is read-only already: it fades, and can still be read and selected. */
+  readOnly?: boolean;
   /** The region's content. */
   children: ReactNode;
 }
 
 /** The area a tick disables: restarted at each press, inert, faded and `aria-disabled` while on. */
-export function BypassRegion({ tick, wrap = true, children }: BypassRegionProps) {
+export function BypassRegion({ tick, wrap = true, readOnly = false, children }: BypassRegionProps) {
   const wrapped = tick.on && wrap;
   return (
     <div
       key={tick.version}
       id={tick.id}
       aria-disabled={tick.on ? true : undefined}
-      inert={wrapped}
+      inert={wrapped && !readOnly}
       className={wrapped ? "opacity-50" : undefined}
     >
       {children}

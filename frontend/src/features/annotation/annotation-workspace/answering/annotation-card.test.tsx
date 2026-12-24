@@ -10,7 +10,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { dragSelect } from "@/components/answer-controls/answer-controls.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
-import type { OutputType } from "./answer-blocks";
+import { checkSentAnswer } from "../submission/check-sent-answer";
+import { sentAnswer } from "../submission/sent-answer";
+import { answerItem, type OutputType } from "./answer-blocks";
 import { SENTENCE, renderCard } from "./answer-harness.test-helper";
 import {
   EIGHT,
@@ -24,12 +26,13 @@ import {
   evidence,
   input,
 } from "./answering-fixtures.test-helper";
+import type { OutputAnswer } from "./use-item-answer";
 
 const card = () => screen.getByTestId("ws-annotation-card");
 const blockNames = () =>
   within(card())
     .getAllByRole("region")
-    .filter((region) => region.parentElement === card())
+    .filter((region) => region.parentElement?.closest("section") === null)
     .map(
       (region) =>
         region.getAttribute("aria-label") ?? within(region).getAllByRole("heading")[0]?.textContent,
@@ -37,6 +40,19 @@ const blockNames = () =>
 const block = (name: string) => within(card()).getByRole("region", { name });
 const press = (name: string, inside: HTMLElement = card()) =>
   userEvent.click(within(inside).getByRole("button", { name }));
+const reasonLabel = "無法判定的理由";
+const reason = (inside: HTMLElement = card()) =>
+  within(inside).getByRole("textbox", { name: reasonLabel });
+/** What is wrong with the answer when it is submitted. */
+const checked = (outputs: readonly OutputType[], answer: (key: string) => OutputAnswer) => {
+  const item = answerItem([input("text", SENTENCE)], []);
+  const sent = sentAnswer(
+    outputs.map(({ key }) => answer(key)),
+    outputs,
+    item,
+  );
+  return checkSentAnswer(sent, outputs, item, "submission");
+};
 const headings = () =>
   within(card())
     .queryAllByRole("heading")
@@ -423,18 +439,174 @@ describe("無法判定", () => {
       expect(state()).toEqual({ spans: 1, triples: 1, ticked: [false, false] });
     });
 
-    it("the relations' own tick stays what it is, and brings nothing back into an emptied block", async () => {
+    it("先勾關係再勾實體: the relations' own tick and reason go with the entities' one", async () => {
       const state = open();
       await press(relationTick);
+      await userEvent.type(reason(), "關係的理由");
       await press(entityTick);
-      expect(state()).toEqual({ spans: 0, triples: 0, ticked: [true, true] });
+      expect(state()).toEqual({ spans: 0, triples: 0, ticked: [true, false] });
+      expect(reason()).toHaveValue("");
       await press(relationTick);
       expect(state()).toEqual({ spans: 0, triples: 0, ticked: [true, false] });
-      await press(relationTick);
       await press(entityTick);
 
-      expect(state()).toEqual({ spans: 1, triples: 0, ticked: [false, true] });
+      expect(state()).toEqual({ spans: 1, triples: 1, ticked: [false, false] });
+      expect(screen.queryByRole("textbox", { name: reasonLabel })).toBeNull();
     });
+
+    it("連帶的那一行: says that the relations go with the entities, and how many triples went", async () => {
+      renderCard([ENTITY, RELATION], both);
+      const cleared = "關係識別一併記為無法判定，共用實體辨識的理由；已建立的 1 筆三元組已清除。";
+      const linked = "關係識別一併記為無法判定，共用實體辨識的理由。";
+      await press(entityTick);
+      expect(screen.getByText(cleared)).toBeVisible();
+      const locked = within(card()).getByRole("button", { name: relationTick });
+      expect(locked).toHaveAttribute("aria-pressed", "true");
+      expect(locked).toHaveAttribute("aria-disabled", "true");
+      expect(within(card()).getAllByRole("textbox", { name: reasonLabel })).toHaveLength(1);
+      await act(() => changeInterfaceLanguage("en"));
+      expect(
+        screen.getByText(
+          "關係識別 is marked undecidable too and shares the reason given for 實體辨識. Triples cleared: 1.",
+        ),
+      ).toBeVisible();
+      await act(() => changeInterfaceLanguage("zh-TW"));
+      await press(entityTick);
+      expect(screen.queryByText(cleared)).toBeNull();
+
+      // Nothing is left to be cleared once the relations were bypassed alone.
+      await press(relationTick);
+      expect(screen.queryByText(linked)).toBeNull();
+      await press(entityTick);
+      expect(screen.getByText(linked)).toBeVisible();
+    });
+
+    it("存過再打開: says only that they go together, for the number is not stored", () => {
+      const off = { value: null, bypassed: true, bypassReason: "沒有人名" };
+      const { answer } = renderCard([ENTITY, RELATION], {
+        ...both,
+        stored: [ENTITY, RELATION].map(({ key }) => ({ ...off, outputType: key })),
+      });
+
+      expect(screen.getByText("關係識別一併記為無法判定，共用實體辨識的理由。")).toBeVisible();
+      expect(reason()).toHaveValue("沒有人名");
+      expect(answer(RELATION.key)).toMatchObject({ withheld: true, bypassed: false });
+    });
+
+    it("asks for one reason, in the block of the two", async () => {
+      const { answer } = renderCard([ENTITY, RELATION], both);
+      await press(relationTick);
+      await userEvent.type(reason(), "沒有關係");
+
+      expect(answer(RELATION.key).bypassReason).toBe("沒有關係");
+      expect(answer(ENTITY.key).bypassReason).toBe("");
+    });
+  });
+});
+
+describe("無法判定的理由", () => {
+  const tick = "無法判定 (Bypass)";
+  const help = "理由會隨標記送出寫入歷程，審核員可見";
+  const prefilled = {
+    prefills: [
+      { outputType: SINGLE.key, value: { shape: "label" as const, value: "positive" } },
+      { outputType: SCORE.key, value: { shape: "number" as const, value: 4 } },
+    ],
+  };
+
+  it("[04-02-S138] 勾無法判定只影響本區塊: and asks for the reason under its tick", async () => {
+    const { answer } = renderCard([SINGLE, SCORE], prefilled);
+    const own = block("單維度");
+    expect(screen.queryByRole("textbox", { name: reasonLabel })).toBeNull();
+    await press("negative");
+    await press(tick, own);
+
+    expect(answer(SCORE.key)).toMatchObject({ bypassed: true, value: { values: [null] } });
+    expect(answer(SINGLE.key)).toMatchObject({ bypassed: false, value: { label: "negative" } });
+    expect(reason(own)).toHaveAccessibleDescription(help);
+    expect(within(own).getByRole("button", { name: tick })).toHaveFocus();
+    await userEvent.tab();
+    expect(reason(own)).toHaveFocus();
+    await userEvent.keyboard("看不出來");
+    expect(answer(SCORE.key).bypassReason).toBe("看不出來");
+  });
+
+  it.each([
+    ["(1) 還沒存過草稿", false],
+    ["(2) 存過勾著的草稿", true],
+  ])("[04-02-S139] 取消後重新初始化 %s", async (_name, isStored) => {
+    const none = { value: null, bypassed: false, bypassReason: "" };
+    const { answer } = renderCard([SINGLE, SCORE], {
+      ...prefilled,
+      stored: isStored
+        ? [
+            { ...none, outputType: SINGLE.key },
+            { ...none, outputType: SCORE.key, bypassed: true, bypassReason: "看不出來" },
+          ]
+        : undefined,
+    });
+    const own = block("單維度");
+    if (!isStored) {
+      await press(tick, own);
+      await userEvent.type(reason(own), "看不出來");
+    }
+    expect(reason(own)).toHaveValue("看不出來");
+    await press(tick, own);
+
+    expect(answer(SCORE.key)).toMatchObject({
+      bypassed: false,
+      bypassReason: "",
+      value: { values: [4] },
+    });
+    expect(within(own).queryByRole("textbox", { name: reasonLabel })).toBeNull();
+    expect(own.querySelector("[inert]")).toBeNull();
+    // The one that was stored empty is not touched by it.
+    expect(answer(SINGLE.key).value).toMatchObject({ label: isStored ? null : "positive" });
+  });
+
+  it("[04-02-S140] 不允許無法判定時沒有繞過手段: no tick, and the check asks for an answer", () => {
+    const strict = { ...SINGLE, allowsBypass: false };
+    const { answer } = renderCard([strict]);
+
+    expect(screen.queryByRole("button", { name: tick })).toBeNull();
+    expect(checked([strict], answer)).toEqual([{ field: "outputs.0", code: "required" }]);
+  });
+
+  it.each([
+    ["zh-TW", tick, reasonLabel],
+    ["en", "Unable to determine (Bypass)", "Reason for marking this undecidable"],
+  ] as const)("[04-02-S327] 舊設定關掉的三種照樣有無法判定 (%s)", async (language, name, label) => {
+    await changeInterfaceLanguage(language);
+    for (const output of [SEQUENCE, ENTITY, RELATION]) {
+      const old = { ...output, settings: { ...output.settings, allow_bypass: false } };
+      const { answer } = renderCard([old]);
+      await userEvent.click(screen.getByRole("button", { name }));
+      expect(checked([old], answer)).toEqual([
+        { field: "outputs.0.bypassReason", code: "bypass_reason_required" },
+      ]);
+      await userEvent.type(screen.getByRole("textbox", { name: label }), "x");
+
+      expect(checked([old], answer)).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it("沒有帶入預填就不說略過了什麼: a stored answer says nothing of the prefill", async () => {
+    const wrong = {
+      prefills: [{ outputType: SINGLE.key, value: { shape: "label" as const, value: "CANARY" } }],
+    };
+    const mismatched = "有 1 個預標記和任務設定不符，未帶入";
+    renderCard([SINGLE], wrong);
+    expect(screen.getByText(mismatched)).toBeVisible();
+    cleanup();
+
+    const none = { outputType: SINGLE.key, value: null, bypassed: false, bypassReason: "" };
+    renderCard([SINGLE], { ...wrong, stored: [none] });
+    expect(screen.queryByText(mismatched)).toBeNull();
+    await press(tick);
+    expect(screen.queryByText(mismatched)).toBeNull();
+    await press(tick);
+    expect(screen.getByText(mismatched)).toBeVisible();
   });
 });
 

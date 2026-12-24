@@ -35,11 +35,14 @@ from tests.support.task_members import add_invitation
 
 __all__ = [
     "DOCUMENT",
+    "PAGES_OF_ANNOTATORS",
     "PEOPLE",
     "PREFILLED",
     "ROLES",
     "Person",
     "Scene",
+    "WRITES_OF_ANNOTATORS",
+    "annotate",
     "call_everything",
     "leave_an_orphan",
     "marked_task",
@@ -210,6 +213,32 @@ async def call_everything(scan: Scan, ready: Target, short: Target) -> str:
     for operation in writes[last:]:
         await scan.call(operation, ready, await CALLS[operation.id](ready))
     return refused
+
+
+PAGES_OF_ANNOTATORS = {
+    "listAnnotationTasks",
+    "getAnnotationTask",
+    "listAnnotationItems",
+    "getAnnotationWorkspace",
+    "listAnnotationWorkspaceItems",
+    "getAnnotationWorkspaceItem",
+}
+"""What an assigned annotator reads."""
+WRITES_OF_ANNOTATORS = ("updateAnnotationDraft", "updateAnnotationSubmission")
+
+
+async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:
+    """Save and submit the item with the revision and a label the reads have told."""
+    [output_type] = told["getAnnotationWorkspace"]["outputTypes"]
+    answer = {"paths": [[output_type["settings"]["label_options"][0]["name"]]]}
+    revision = told["getAnnotationWorkspaceItem"]["answer"]["revision"]
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    for name in WRITES_OF_ANNOTATORS:
+        request = await CALLS[name](target)
+        request["json"]["revision"] = revision
+        request["json"]["outputs"][0]["value"] = answer
+        told[name] = json.loads(await scan.call(known[name], target, request))["data"]
+        revision = told[name]["revision"]
 
 
 def leave_an_orphan(root: Path) -> None:

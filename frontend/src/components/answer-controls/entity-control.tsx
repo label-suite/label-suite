@@ -4,9 +4,8 @@ import type { ControlHeadingLevel } from "./control-heading";
 import type { Announce } from "./announcement";
 import { EntityParts } from "./entity-parts";
 import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
-import { SnapNote } from "./snap-note";
+import { SelectionNotes } from "./selection-notes";
 import type { SourceItem } from "./source-text";
-import { SpanRejection } from "./span-rejection";
 import type { LabelledSpan } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
@@ -47,6 +46,8 @@ export interface EntityControlProps {
   keyboardSelect?: string;
   /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
   onAnnounce?: Announce;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /**
@@ -58,7 +59,7 @@ export interface EntityControlProps {
  * types and one list.
  */
 export function EntityControl(props: EntityControlProps) {
-  const { items, labels, entities, snap, locale, headingLevel, refuseOverlap } = props;
+  const { items, labels, entities, headingLevel, refuseOverlap, readOnly } = props;
   const marking = useEntityMarks(props);
   const drawn = drawnEntities(entities, labels, marking, refuseOverlap);
   return (
@@ -71,13 +72,11 @@ export function EntityControl(props: EntityControlProps) {
         marks={drawn.marks}
         highlight={drawn.highlight}
         onSelect={marking.onSelect}
+        readOnly={readOnly}
         omitted={props.omitted}
         testId="sequence-source-text"
       />
-      <SnapNote snap={snap} locale={locale}>
-        {props.snapNotice}
-      </SnapNote>
-      <SpanRejection refusal={marking.refusal} items={items} message={props.overlapMessage} />
+      <SelectionNotes {...props} refusal={marking.refusal} />
       {props.notes}
       <EntityParts
         items={items}
@@ -87,6 +86,7 @@ export function EntityControl(props: EntityControlProps) {
         onDelete={marking.onDelete}
         keepsFocus={props.onAnnounce !== undefined}
         headingLevel={headingLevel}
+        readOnly={readOnly}
       />
     </div>
   );

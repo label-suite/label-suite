@@ -144,7 +144,7 @@ test.describe("[04-02-S106] 純模式不給編實體", () => {
   }
 });
 
-test.describe("[04-02-S146] 有預填就以實際值初始化", () => {
+test.describe("有預填就以實際值初始化", () => {
   test("a label is chosen, and can be changed", async ({ browser, page: leaderPage }) => {
     const { page } = await openItem(
       browser,
@@ -288,9 +288,17 @@ test.describe("[04-02-S385] 少一筆就整欄不預填", () => {
       await expect(drawn(block)).toHaveText(marks);
       await expectSilence(page);
       // The one that is different is not hers, and the answer gives no reason.
-      const { prefills, ...rest } = await readItem(page, taskId, itemId);
+      const { prefills, answer, ...rest } = await readItem(page, taskId, itemId);
       expect(prefills).toHaveLength(marks.length);
       expect(Object.keys(rest).sort()).toEqual(["datasetItemId", "fields"]);
+      // Her own answer, of which there is none yet: it says nothing of the column either.
+      expect(answer).toEqual({
+        changeableAfterSubmission: true,
+        outputs: null,
+        revision: expect.any(String),
+        savedAt: null,
+        status: "pending",
+      });
     });
   }
 });

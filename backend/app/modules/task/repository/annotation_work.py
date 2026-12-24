@@ -9,8 +9,8 @@ transaction, in the global lock order ``task`` -> ``task_membership`` ->
 submission committed while the lock was awaited. SQLite emits no ``FOR UPDATE``; its
 database write lock serializes the writers. ``open_annotation_counts`` counts each
 membership's held slots that have no submitted record and were not excluded;
-``current_record`` reads an annotator's own live record of a slot. Nothing here commits:
-the caller owns the transaction.
+``current_record`` reads an annotator's own live record of a slot. Writing an answer is in
+``annotation_writes``. Nothing here commits: the caller owns the transaction.
 """
 
 import typing
@@ -32,7 +32,10 @@ from app.modules.task.models import (
 )
 from app.modules.task.work_states import ANNOTATION_RECORD_STATUSES, AnnotationRecordStatus
 
-__all__ = ["AnnotationRecordRow", "AnnotationWorkRepository"]
+__all__ = [
+    "AnnotationRecordRow",
+    "AnnotationWorkRepository",
+]
 
 
 @dataclass(frozen=True)

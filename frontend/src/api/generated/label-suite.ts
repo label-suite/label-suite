@@ -28,11 +28,14 @@ import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
   AnnotationItemDataPageResponse,
+  AnnotationSubmissionDataResponse,
   AnnotationTaskDataResponse,
   AnnotationTaskOptionDataPageResponse,
   AnnotationWorkspaceDataResponse,
   AnnotationWorkspaceItemContentDataResponse,
   AnnotationWorkspaceItemDataPageResponse,
+  AnnotationWriteDataResponse,
+  AnnotationWriteRequest,
   CreateTaskBody,
   CreateTaskHeaders,
   CreateTaskPublicationHeaders,
@@ -125,6 +128,8 @@ import type {
   TaskRoleSummaryDataResponse,
   TaskSamplingUpdate,
   TaskSettingsDetailDataResponse,
+  UpdateAnnotationDraftParams,
+  UpdateAnnotationSubmissionParams,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
@@ -4517,11 +4522,13 @@ export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeo
 
 
 /**
- * Return one of the caller's own items in full, with what its answers start with.
+ * Return one of the caller's own items in full, with the caller's own answer to it.
  *
  * Every item of a run has the same inputs and references in the same order, as text; one
  * without a value is empty. The prefills are the dataset's own values and are for the same
- * output types in every item of a run; nothing says why an output type has none. An
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4581,11 +4588,13 @@ export type GetAnnotationWorkspaceItemQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * Return one of the caller's own items in full, with what its answers start with.
+ * Return one of the caller's own items in full, with the caller's own answer to it.
  *
  * Every item of a run has the same inputs and references in the same order, as text; one
  * without a value is empty. The prefills are the dataset's own values and are for the same
- * output types in every item of a run; nothing says why an output type has none. An
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4604,11 +4613,13 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return one of the caller's own items in full, with what its answers start with.
+ * Return one of the caller's own items in full, with the caller's own answer to it.
  *
  * Every item of a run has the same inputs and references in the same order, as text; one
  * without a value is empty. The prefills are the dataset's own values and are for the same
- * output types in every item of a run; nothing says why an output type has none. An
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4627,11 +4638,13 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return one of the caller's own items in full, with what its answers start with.
+ * Return one of the caller's own items in full, with the caller's own answer to it.
  *
  * Every item of a run has the same inputs and references in the same order, as text; one
  * without a value is empty. The prefills are the dataset's own values and are for the same
- * output types in every item of a run; nothing says why an output type has none. An
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4644,11 +4657,13 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return one of the caller's own items in full, with what its answers start with.
+ * Return one of the caller's own items in full, with the caller's own answer to it.
  *
  * Every item of a run has the same inputs and references in the same order, as text; one
  * without a value is empty. The prefills are the dataset's own values and are for the same
- * output types in every item of a run; nothing says why an output type has none. An
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4673,6 +4688,182 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
 
 
 
+
+/**
+ * Save the caller's whole answer to one of their own items as a draft.
+ *
+ * It takes the place of what was saved before and need not be complete, but everything in it
+ * has to fit the task's settings and the item. The same content again changes nothing and
+ * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Update Annotation Draft
+ */
+export const updateAnnotationDraft = (
+    taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    annotationWriteRequest: BodyType<AnnotationWriteRequest>,
+    params: UpdateAnnotationDraftParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWriteDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}/annotation-draft`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: annotationWriteRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationDraftMutationKey = () => ['updateAnnotationDraft'] as const;
+
+export const getUpdateAnnotationDraftMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationDraft>>, TError,UpdateAnnotationDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationDraft>>, TError,UpdateAnnotationDraftMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationDraft>>, UpdateAnnotationDraftMutationVariables> = (props) => {
+          const {taskId,actingRole,datasetItemId,data,params} = props ?? {};
+
+          return  updateAnnotationDraft(taskId,actingRole,datasetItemId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationDraftMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationDraft>>>
+    export type UpdateAnnotationDraftMutationBody = BodyType<AnnotationWriteRequest>
+    export type UpdateAnnotationDraftMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationDraftMutationVariables = {taskId: string;actingRole: 'annotator';datasetItemId: string;data: BodyType<AnnotationWriteRequest>;params: UpdateAnnotationDraftParams}
+
+    /**
+ * Save the caller's whole answer to one of their own items as a draft.
+ *
+ * It takes the place of what was saved before and need not be complete, but everything in it
+ * has to fit the task's settings and the item. The same content again changes nothing and
+ * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Update Annotation Draft
+ */
+export const useUpdateAnnotationDraft = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationDraft>>, TError,UpdateAnnotationDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationDraft>>,
+        TError,
+        UpdateAnnotationDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationDraftMutationOptions(options), queryClient);
+    }
+
+/**
+ * Submit the caller's whole answer to one of their own items.
+ *
+ * Every output type needs an answer, or "unable to determine" with a reason; everything that
+ * is missing or does not fit is reported at once. The same content again changes nothing. A
+ * submitted answer can be changed and submitted again, except by somebody who also reviews or
+ * leads the task. The result names the caller's next item that is not submitted yet. An item
+ * that is not the caller's own in this stage and a task that cannot be seen are both reported
+ * as not found.
+ * @summary Update Annotation Submission
+ */
+export const updateAnnotationSubmission = (
+    taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    annotationWriteRequest: BodyType<AnnotationWriteRequest>,
+    params: UpdateAnnotationSubmissionParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationSubmissionDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}/annotation-submission`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: annotationWriteRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationSubmissionMutationKey = () => ['updateAnnotationSubmission'] as const;
+
+export const getUpdateAnnotationSubmissionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationSubmission>>, TError,UpdateAnnotationSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationSubmission>>, TError,UpdateAnnotationSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationSubmission>>, UpdateAnnotationSubmissionMutationVariables> = (props) => {
+          const {taskId,actingRole,datasetItemId,data,params} = props ?? {};
+
+          return  updateAnnotationSubmission(taskId,actingRole,datasetItemId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationSubmission>>>
+    export type UpdateAnnotationSubmissionMutationBody = BodyType<AnnotationWriteRequest>
+    export type UpdateAnnotationSubmissionMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationSubmissionMutationVariables = {taskId: string;actingRole: 'annotator';datasetItemId: string;data: BodyType<AnnotationWriteRequest>;params: UpdateAnnotationSubmissionParams}
+
+    /**
+ * Submit the caller's whole answer to one of their own items.
+ *
+ * Every output type needs an answer, or "unable to determine" with a reason; everything that
+ * is missing or does not fit is reported at once. The same content again changes nothing. A
+ * submitted answer can be changed and submitted again, except by somebody who also reviews or
+ * leads the task. The result names the caller's next item that is not submitted yet. An item
+ * that is not the caller's own in this stage and a task that cannot be seen are both reported
+ * as not found.
+ * @summary Update Annotation Submission
+ */
+export const useUpdateAnnotationSubmission = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationSubmission>>, TError,UpdateAnnotationSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationSubmission>>,
+        TError,
+        UpdateAnnotationSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationSubmissionMutationOptions(options), queryClient);
+    }
 
 /**
  * Save a draft task's basic info: its name, choices, column roles and thread columns.

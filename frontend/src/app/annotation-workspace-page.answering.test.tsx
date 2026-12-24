@@ -1,8 +1,8 @@
 /**
  * Answering in the workspace on its real route (annotation-answering 9.4; spec
  * 04-02 §進不來的時候 第 5 條, §這一頁讀得到什麼; ui-design §答案放在哪裡; design
- * D5, D12): what an annotator has marked goes with the item and with new
- * settings, and with nothing else; and nothing of it leaves the page. MSW only
+ * D5, D12): what an annotator has marked goes with new settings, and with
+ * nothing else on the page; and nothing of it leaves the page unasked. MSW only
  * drives the screen states.
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -38,16 +38,8 @@ import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import { HttpResponse } from "msw";
 
-import {
-  DASHBOARD_PATH,
-  currentRouter,
-  currentUrl,
-  openAt,
-} from "./annotation-list-page.test-helper";
+import { currentUrl, openAt } from "./annotation-list-page.test-helper";
 
-const NOT_SAVED = "目前可以試著作答，還不能儲存或送出；換到別筆、切到別的頁籤或重新整理就會清掉。";
-const NOT_SAVED_EN =
-  "You can try answering for now, but you can't save or submit yet. Moving to another sample, switching tabs or reloading the page clears it.";
 const READ_ONLY = "目前只能閱讀題目，還不能作答。";
 const INCOMPLETE = "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。";
 
@@ -103,18 +95,11 @@ function expectNegativeKept(): void {
 }
 
 describe("還不能作答的說明", () => {
-  it("stands between the question and the answers, in both languages, with nothing like saving", async () => {
+  it("沒有「還不能儲存」那一句: nothing stands between the question and the answers", async () => {
     await open();
 
-    const note = within(screen.getByTestId("ws-content-scroll")).getByRole("note");
-    expect(note).toHaveTextContent(NOT_SAVED);
-    const question = screen.getByTestId("ws-question-card");
-    expect(question.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(note.compareDocumentPosition(card())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.queryByText(/儲存草稿|送出標記|自動儲存/)).toBeNull();
-
-    await act(() => changeInterfaceLanguage("en"));
-    expect(await screen.findByText(NOT_SAVED_EN)).toBeVisible();
+    expect(within(screen.getByTestId("ws-content-scroll")).queryByRole("note")).toBeNull();
+    expect(screen.queryByText(/還不能儲存|自動儲存|can't save or submit yet/)).toBeNull();
   });
 
   it("對話串的任務: says that it can only be read when everything is marked in it, without a card", async () => {
@@ -125,7 +110,6 @@ describe("還不能作答的說明", () => {
     expect(await screen.findByText(READ_ONLY)).toBeVisible();
     expect(screen.getByTestId("ws-question-card")).toHaveTextContent("CANARY-嗨");
     expect(screen.queryByTestId("ws-annotation-card")).toBeNull();
-    expect(screen.queryByText(NOT_SAVED)).toBeNull();
   });
 
   it("讀題目途中沒有標記卡: neither the answers nor the sentence before the question is there", async () => {
@@ -144,7 +128,7 @@ describe("還不能作答的說明", () => {
   });
 });
 
-describe("[04-02-S05] 輸出類型是空的要擋", () => {
+describe("輸出類型是空的要擋", () => {
   it("has only the one sentence, also when a setting is missing, and moving on still works", async () => {
     // The platform answers an incomplete setting the same way, and does not say what is missing.
     backend.outputTypes = [];
@@ -159,34 +143,6 @@ describe("[04-02-S05] 輸出類型是空的要擋", () => {
     await press("下一筆");
     expect(currentUrl()).toContain(idOf(2));
     expect(screen.getByTestId("ws-task-incomplete")).toBeVisible();
-  });
-});
-
-describe("會清掉的", () => {
-  it("another item and back", async () => {
-    await open();
-    await answerNegative();
-    await press("下一筆");
-    await screen.findByText("CANARY-題目 2");
-    expect(chosen()).toEqual(["positive"]);
-    await press("上一筆");
-    await screen.findByText("CANARY-題目 1");
-
-    expect(chosen()).toEqual(["positive"]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("another tab and back", async () => {
-    await open();
-    await answerNegative();
-    await act(() => currentRouter().navigate(DASHBOARD_PATH));
-    await waitFor(() => {
-      expect(screen.queryByTestId("ws-root")).toBeNull();
-    });
-    await userEvent.click(await screen.findByRole("tab", { name: /CANARY-任務甲/ }));
-
-    await screen.findByTestId("ws-annotation-card");
-    expect(chosen()).toEqual(["positive"]);
   });
 });
 

@@ -8,6 +8,7 @@ body reader of the writes with its ``openapi_extra`` request body, and the ``Ide
 reader of the two creations that can be sent again.
 """
 
+import asyncio
 import uuid
 from typing import Annotated, Any
 
@@ -16,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.authz_acting import require_acting_permission
+from app.core.errors import AppError
 from app.core.i18n import MessageCatalog
 from app.core.permissions import PermissionKey
 from app.core.schemas import ErrorResponse, RequestModel
@@ -137,20 +139,32 @@ def idempotency_key(request: Request) -> uuid.UUID:
     )
 
 
-async def read_json_body[M: RequestModel](request: Request, model: type[M]) -> M:
-    """Read at most ``TASK_SETTINGS_REQUEST_MAX_BYTES`` and validate them as ``model``.
+async def read_json_body[M: RequestModel](
+    request: Request,
+    model: type[M],
+    *,
+    limit: int = TASK_SETTINGS_REQUEST_MAX_BYTES,
+    too_large: type[AppError] = TaskSettingsRequestTooLargeError,
+) -> M:
+    """Read at most ``limit`` bytes and validate them as ``model``.
 
     Call it only after the route's grant has passed, so a caller without the cell never
-    learns anything from the body's checks.
+    learns anything from the body's checks. A large body takes a while to validate, so that
+    is not done on the event loop.
+
+    Args:
+        request: The request; its body has not been read yet.
+        model: The route's request model.
+        limit: The most bytes; the default is that of the task settings.
+        too_large: What to raise beyond ``limit``.
 
     Raises:
-        TaskSettingsRequestTooLargeError: The declared or read body is over the limit.
+        AppError: ``too_large``, when the declared or read body is over the limit.
         fastapi.exceptions.RequestValidationError: The body is not JSON or does not
             match ``model``; the problems name paths and codes, never the values sent.
     """
-    limit = TASK_SETTINGS_REQUEST_MAX_BYTES
-    declared_size(request, limit, too_large=TaskSettingsRequestTooLargeError)
+    declared_size(request, limit, too_large=too_large)
     body = bytearray()
-    async for chunk in bounded_chunks(request, limit, too_large=TaskSettingsRequestTooLargeError):
+    async for chunk in bounded_chunks(request, limit, too_large=too_large):
         body.extend(chunk)
-    return validated_body(model, bytes(body))
+    return await asyncio.to_thread(validated_body, model, bytes(body))

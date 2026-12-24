@@ -245,6 +245,20 @@ async def _sign_in(target: Target) -> Request:
     return {"json": {"email": target.caller_email, "password": PLAIN}}
 
 
+async def _answer(_target: Target) -> Request:
+    """Answer the item with a revision nobody has, so that a stranger is refused."""
+    output = {"value": {"paths": [["CANARY"]]}, "bypassed": False, "bypassReason": ""}
+    return {
+        "params": {"runType": "dry_run"},
+        "json": {
+            "revision": f"{uuid.UUID(int=1317).hex}:-:0",
+            "startedAt": "2026-12-24T01:00:00.000Z",
+            "leadTimeMs": 1000,
+            "outputs": [{"outputType": "single_label", **output}],
+        },
+    }
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -304,6 +318,9 @@ CALLS: Mapping[str, Build] = {
     "createTaskInvitationAcceptance": _token,
     "createTaskPublication": _publication,
     "createTaskIaaRetry": _retry,
+    # An annotator's answer, once there is something to answer.
+    "updateAnnotationDraft": _answer,
+    "updateAnnotationSubmission": _answer,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),
