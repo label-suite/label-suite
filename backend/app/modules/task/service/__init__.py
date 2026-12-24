@@ -101,6 +101,7 @@ from app.modules.task.service.run_progress_reader import (
     RunProgressReader,
 )
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
+from app.modules.task.service.search_texts import PublishedSearchTexts, UnusedSearchTexts
 from app.modules.task.service.section_update import (
     TaskSectionUpdateService,
     build_task_section_update_service,
@@ -148,6 +149,7 @@ __all__ = [
     "IaaScheduleService",
     "KeywordMatch",
     "PublicationOutcome",
+    "PublishedSearchTexts",
     "ReviewProgressReader",
     "RunProgressReader",
     "RunStateError",
@@ -202,4 +204,5 @@ __all__ = [
     "HistoryReader",
     "NoReviewStandings",
     "ReviewStandingSource",
+    "UnusedSearchTexts",
 ]

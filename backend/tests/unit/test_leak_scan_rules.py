@@ -14,7 +14,10 @@ from tests.support.leak_scan import forbidden_statement
 
 BATCH = "dataset_import_batch"
 MANIFEST = f"{BATCH}.classification_manifest"
-READS_PUBLIC = ("getTaskDataset", "getTaskLabelPreview", "listAnnotationItems")
+READS_PUBLIC = (
+    *("getTaskDataset", "getTaskLabelPreview"),
+    *("listAnnotationItems", "createTaskPublication"),
+)
 """The operations that have to know which columns are public."""
 
 

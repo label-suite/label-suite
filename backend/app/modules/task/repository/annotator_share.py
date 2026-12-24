@@ -6,18 +6,20 @@ excluded or was taken back is not part of a share; the states come from ``slot_s
 """
 
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import AsyncIterator, Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, and_, case, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
 from app.modules.task.models import (
     AnnotationRecord,
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
+    TaskItemSearchText,
     TaskRunItem,
 )
 from app.modules.task.repository.slot_states import (
@@ -26,8 +28,12 @@ from app.modules.task.repository.slot_states import (
     join_slot_state,
     slot_state,
 )
+from app.modules.task.search_rules import LightRow
 
-__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow"]
+__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow", "holds_item"]
+
+_ROWS_AT_ONCE = 1_000
+"""How many rows of a whole share are held at a time."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,12 +49,14 @@ class ShareItemRow:
     """One item of a share.
 
     Attributes:
+        assignment_id: The slot; it is only for looking up what was done in it.
         item_id: The dataset item.
         position: Its place in the run's list, from 1; the same for everybody.
         state: ``submitted``, ``draft`` or ``pending``.
         submitted_at: When it was submitted; ``None`` unless it was.
     """
 
+    assignment_id: uuid.UUID
     item_id: uuid.UUID
     position: int
     state: str
@@ -66,6 +74,17 @@ def _of(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
         slot.task_run_id.in_({share.run_id for share in shares}),
         slot.assignee_membership_id.in_({share.membership_id for share in shares}),
         TaskAnnotationExclusion.id.is_(None),
+    )
+
+
+def holds_item(share: ShareKey, item_id: InstrumentedAttribute[uuid.UUID]) -> ColumnElement[bool]:
+    """Return the condition that the item of another table's row is in the share."""
+    slot = TaskAnnotationAssignment
+    return exists(
+        select(slot.id)
+        .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+        .where(*_of([share]), slot.dataset_item_id == item_id)
+        .correlate(item_id.class_)
     )
 
 
@@ -184,6 +203,7 @@ class AnnotatorShareRepository:
         rows = await self._session.execute(
             join_slot_state(
                 select(
+                    slot.id,
                     slot.dataset_item_id,
                     page.c.list_position,
                     slot_state(),
@@ -194,6 +214,47 @@ class AnnotatorShareRepository:
             ).order_by(page.c.list_position)
         )
         return [ShareItemRow(*row) for row in rows]
+
+    async def light_rows(
+        self, share: ShareKey, config_version_id: uuid.UUID
+    ) -> AsyncIterator[LightRow]:
+        """Yield every item of a share in list order, with only what a search needs.
+
+        Args:
+            share: The share.
+            config_version_id: The version whose prepared texts are looked for.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        slot, text = TaskAnnotationAssignment, TaskItemSearchText
+        prepared = exists(
+            select(text.dataset_item_id)
+            .where(
+                text.dataset_item_id == slot.dataset_item_id,
+                text.config_version_id == config_version_id,
+            )
+            .correlate(slot)
+        )
+        rows = await self._session.stream(
+            join_slot_state(
+                select(
+                    slot.id,
+                    slot.dataset_item_id,
+                    TaskRunItem.list_position,
+                    slot_state(),
+                    case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)),
+                    prepared,
+                )
+                .select_from(slot)
+                .join(TaskRunItem, _listed())
+            )
+            .where(*_of([share]))
+            .order_by(TaskRunItem.list_position)
+            .execution_options(yield_per=_ROWS_AT_ONCE)
+        )
+        async for row in rows:
+            yield LightRow(*row)
 
     async def position_of(self, share: ShareKey, item_id: uuid.UUID) -> int | None:
         """Return an item's place in the share alone, from 1; one ``SELECT``.

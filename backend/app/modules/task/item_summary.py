@@ -13,7 +13,7 @@ import re
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from app.modules.task.item_fields import is_number, readable, scalar_text, thread_value
 from app.modules.task.task_settings_rules import StoredSettings
@@ -23,11 +23,13 @@ __all__ = [
     "SAMPLE_LABEL_MAX_LENGTH",
     "SEARCH_SEPARATOR",
     "SUMMARY_MAX_LENGTH",
+    "CountWords",
     "ItemSummary",
     "PickedText",
     "RunItem",
     "SearchEntry",
     "Turn",
+    "count_words",
     "pick_text",
     "sample_label",
     "search_columns",
@@ -277,10 +279,28 @@ def shows_a_number(config: StoredSettings, values: Mapping[str, object], *, allo
     return False
 
 
-def _in_words(count: int, locale: str, chinese: str, english: str) -> str:
-    if locale == "zh-TW":
-        return f"{count} {chinese}"
-    return f"{count} {english}" if count == 1 else f"{count} {english}s"
+class CountWords(NamedTuple):
+    """What comes after the number of a summary that is a count, the blank included."""
+
+    one_item: str
+    items: str
+    one_field: str
+    fields: str
+
+
+_COUNT_WORDS: Mapping[str, CountWords] = {
+    "zh-TW": CountWords(" 筆資料", " 筆資料", " 個欄位", " 個欄位"),
+    "en": CountWords(" item", " items", " field", " fields"),
+}
+
+
+def count_words(locale: str) -> CountWords:
+    """Return the words of a count, for the summary and for the search that finds it.
+
+    Raises:
+        KeyError: ``locale`` is not a supported locale.
+    """
+    return _COUNT_WORDS[locale]
 
 
 def _wording(picked: PickedText, locale: str) -> str:
@@ -290,9 +310,10 @@ def _wording(picked: PickedText, locale: str) -> str:
         first = picked.turns[0]
         colon = "：" if locale == "zh-TW" else ": "
         return first.text if first.speaker is None else f"{first.speaker}{colon}{first.text}"
+    words = count_words(locale)
     if picked.items is not None:
-        return _in_words(picked.items, locale, "筆資料", "item")
-    return _in_words(picked.fields or 0, locale, "個欄位", "field")
+        return f"{picked.items}{words.one_item if picked.items == 1 else words.items}"
+    return f"{picked.fields}{words.one_field if picked.fields == 1 else words.fields}"
 
 
 def summarise(

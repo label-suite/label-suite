@@ -20,6 +20,7 @@ from app.modules.dataset.models import DatasetVersion
 from app.modules.task.models import Task
 from tests.factories.datasets import SourceFile, import_draft, source_file, stored_items
 from tests.integration.dataset_rows import DIGEST, WHEN
+from tests.support.search_texts import prepare_search_texts
 
 __all__ = ["BoundDataset", "bind_dataset", "write_dataset"]
 
@@ -78,10 +79,13 @@ async def bind_dataset(
     *,
     rows: int = 100,
     files: Sequence[SourceFile] | None = None,
+    prepared: bool = True,
 ) -> BoundDataset:
     """Bind a new sealed dataset to a task and commit; see ``write_dataset``.
 
-    The task's ``updated_at`` stays, so the test's own times and ``revision`` hold.
+    The task's ``updated_at`` stays, so the test's own times and ``revision`` hold. The search
+    texts are prepared unless ``prepared`` is ``False``, as a publication before it would have
+    left them, so that a test of something else publishes with the lock held all the time.
     """
     task = await db.get_one(Task, task_id)
     dataset = await write_dataset(db, task.created_by_user_id, rows=rows, files=files)
@@ -91,4 +95,6 @@ async def bind_dataset(
         .values(dataset_version_id=dataset.version_id, updated_at=Task.updated_at)
     )
     await db.commit()
+    if prepared:
+        await prepare_search_texts(db, task_id)
     return dataset

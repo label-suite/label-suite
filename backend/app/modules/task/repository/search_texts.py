@@ -1,0 +1,225 @@
+"""The prepared texts a list is searched by (repository layer; B1, B5).
+
+``task_item_search_text`` has one row per configuration version and dataset item. Nothing here
+gives a text out: the rows are written, counted and compared in the database, and a search only
+gets to know which items match.
+"""
+
+import uuid
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import (
+    ColumnElement,
+    SQLColumnExpression,
+    String,
+    and_,
+    case,
+    cast,
+    delete,
+    exists,
+    false,
+    func,
+    or_,
+    select,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
+
+from app.core.db import dialect_insert
+from app.modules.task.annotator_work_rules import ShareKey
+from app.modules.task.item_summary import CountWords, SearchEntry
+from app.modules.task.models import (
+    Task,
+    TaskConfigVersion,
+    TaskItemSearchText,
+    TaskRunCycle,
+)
+from app.modules.task.repository.annotator_share import holds_item
+
+__all__ = ["PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
+
+
+@dataclass(frozen=True, slots=True)
+class PublishedVersion:
+    """A configuration version that a list can be opened under now, and its dataset version."""
+
+    task_id: uuid.UUID
+    config_version_id: uuid.UUID
+    dataset_version_id: uuid.UUID
+    settings: Mapping[str, Any] = field(repr=False)
+
+
+class SearchTextRepository:
+    """Writes and compares prepared texts; never commits.
+
+    Every method passes a ``sqlalchemy.exc.SQLAlchemyError`` on unchanged.
+
+    Args:
+        session: The caller's async session.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def missing(
+        self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Return the items that have no text under this version yet."""
+        text = TaskItemSearchText
+        found = await self._session.scalars(
+            select(text.dataset_item_id).where(
+                text.config_version_id == config_version_id, text.dataset_item_id.in_(item_ids)
+            )
+        )
+        return set(item_ids) - set(found)
+
+    async def add_texts(self, config_version_id: uuid.UUID, entries: Sequence[SearchEntry]) -> None:
+        """Add the texts of some items; one that somebody else just wrote stays as it is.
+
+        The text of an item under a version is always the same, so it never matters whose it is.
+        """
+        statement = dialect_insert(self._session, TaskItemSearchText).on_conflict_do_nothing()
+        await self._session.execute(
+            statement,
+            [
+                {
+                    "dataset_item_id": entry.item_id,
+                    "config_version_id": config_version_id,
+                    "search_text": entry.text,
+                    "summary_count": entry.count,
+                    "summary_count_kind": entry.count_kind,
+                }
+                for entry in entries
+            ],
+        )
+
+    async def count(self, config_version_id: uuid.UUID) -> int:
+        """Return how many items have their text under this version."""
+        found = await self._session.scalar(
+            select(func.count())
+            .select_from(TaskItemSearchText)
+            .where(TaskItemSearchText.config_version_id == config_version_id)
+        )
+        return found or 0
+
+    async def matching(
+        self, config_version_id: uuid.UUID, share: ShareKey, needle: str, words: CountWords
+    ) -> set[uuid.UUID]:
+        """Return the items of a share whose text, or count in words, has ``needle`` in it.
+
+        ``needle`` is compared as it is: no character stands for others.
+
+        It goes through the texts of the version, in the order they were written, looks at the
+        share for each and only then into the text. The ``CASE`` keeps it that way: a condition
+        of its own lets PostgreSQL start from the share, and then every text is somewhere else
+        on the disk, which takes many times as long.
+
+        Args:
+            config_version_id: The version frozen for the run's cycle.
+            share: Whose items; nobody else's are ever returned.
+            needle: From ``needle_of``.
+            words: The words of a summary that is a count, in the language of the page.
+        """
+        text = TaskItemSearchText
+        counted = cast(text.summary_count, String) + case(
+            (and_(text.summary_count_kind == "items", text.summary_count == 1), words.one_item),
+            (text.summary_count_kind == "items", words.items),
+            (text.summary_count == 1, words.one_field),
+            else_=words.fields,
+        )
+        matches = or_(
+            self._has(text.search_text, needle),
+            and_(text.summary_count.is_not(None), self._has(counted, needle)),
+        )
+        found = await self._session.scalars(
+            select(text.dataset_item_id).where(
+                text.config_version_id == config_version_id,
+                case((holds_item(share, text.dataset_item_id), matches), else_=false()),
+            )
+        )
+        return set(found)
+
+    def _has(self, text: SQLColumnExpression[str], needle: str) -> ColumnElement[bool]:
+        sqlite = self._session.get_bind().dialect.name == "sqlite"
+        place = func.instr(text, needle) if sqlite else func.strpos(text, needle)
+        return place > 0
+
+    async def published(self) -> list[PublishedVersion]:
+        """Return what the current cycles froze, in a fixed order.
+
+        A task that went back to draft, or was archived, has no list to search; a completed one
+        still has its own.
+        """
+        rows = await self._session.execute(
+            select(
+                Task.id,
+                TaskConfigVersion.id,
+                TaskRunCycle.dataset_version_id,
+                TaskConfigVersion.config_payload,
+            )
+            .select_from(Task)
+            .join(TaskRunCycle, TaskRunCycle.id == Task.current_run_cycle_id)
+            .join(TaskConfigVersion, TaskConfigVersion.id == TaskRunCycle.config_version_id)
+            .where(Task.archived_at.is_(None))
+            .order_by(TaskConfigVersion.id)
+        )
+        return [PublishedVersion(*row) for row in rows]
+
+
+class UnusedSearchTextRepository:
+    """Finds and deletes the texts nobody can search by any more; never commits.
+
+    Args:
+        session: The daily job's sync session.
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def unused(self) -> list[uuid.UUID]:
+        """Return the versions with texts that no open task uses, in a fixed order.
+
+        A task uses what its current cycle froze and the settings it has now. A version that is
+        no longer used never is again: every save makes a new one.
+        """
+        version = TaskConfigVersion
+        used = (
+            select(Task.id)
+            .outerjoin(TaskRunCycle, TaskRunCycle.id == Task.current_run_cycle_id)
+            .where(
+                Task.id == version.task_id,
+                Task.archived_at.is_(None),
+                or_(
+                    Task.current_config_version_id == version.id,
+                    TaskRunCycle.config_version_id == version.id,
+                ),
+            )
+        )
+        stored = select(TaskItemSearchText.config_version_id).where(
+            TaskItemSearchText.config_version_id == version.id
+        )
+        return list(
+            self._session.scalars(
+                select(version.id).where(exists(stored), ~exists(used)).order_by(version.id)
+            )
+        )
+
+    def delete_some(self, config_version_id: uuid.UUID, limit: int) -> int:
+        """Delete at most ``limit`` texts of a version; return how many there were."""
+        text = TaskItemSearchText
+        items = list(
+            self._session.scalars(
+                select(text.dataset_item_id)
+                .where(text.config_version_id == config_version_id)
+                .limit(limit)
+            )
+        )
+        if items:
+            self._session.execute(
+                delete(text)
+                .where(text.config_version_id == config_version_id, text.dataset_item_id.in_(items))
+                .execution_options(synchronize_session=False)
+            )
+        return len(items)
