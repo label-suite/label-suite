@@ -42,6 +42,8 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
     TaskCreationRequest,
+    TaskExport,
+    TaskExportRun,
     TaskGuidelineVersion,
     TaskItemSearchText,
     TaskMemberInvitation,
@@ -73,12 +75,14 @@ HISTORY_MIGRATION = VERSIONS_DIR / "20261223_2230_b4e8d1c60a27_protect_annotatio
 INVITATION_EXPIRY_MIGRATION = (
     VERSIONS_DIR / "20261224_1200_c3f1a9d07e52_add_task_invitation_expiry.py"
 )
+EXPORT_MIGRATION = VERSIONS_DIR / "20261224_1752_671e782c4693_add_task_export_tables.py"
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
 DATASET_TABLES = tuple(
     model.__table__
     for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
 )
 """The dataset tables that have a CHECK; every one of them is compared below."""
+EXPORT_TABLES = (TaskExport.__table__, TaskExportRun.__table__)
 ANNOTATION_WORK_TABLES = tuple(
     model.__table__
     for model in (
@@ -243,6 +247,7 @@ def model_check_text(table: Table, constraint_name: str) -> str:
                 for tables, migration in (
                     (ANNOTATION_WORK_TABLES, ANNOTATION_WORK_MIGRATION),
                     (DATASET_TABLES, DATASET_MIGRATION),
+                    (EXPORT_TABLES, EXPORT_MIGRATION),
                 )
                 for table in tables
                 for constraint in table.constraints
@@ -287,7 +292,8 @@ def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
 
 
 @pytest.mark.parametrize(
-    ("tables", "expected"), [(ANNOTATION_WORK_TABLES, 27), (DATASET_TABLES, 12)]
+    ("tables", "expected"),
+    [(ANNOTATION_WORK_TABLES, 27), (DATASET_TABLES, 12), (EXPORT_TABLES, 13)],
 )
 def test_every_check_of_the_table_groups_is_compared(
     tables: tuple[Table, ...], expected: int

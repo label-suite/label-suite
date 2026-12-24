@@ -62,6 +62,8 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "task_trial_iaa_result",
         "task_annotation_exclusion",
         "task_guideline_confirmation",
+        "task_export",
+        "task_export_run",
         "task_item_search_text",
         "dataset",
         "dataset_version",

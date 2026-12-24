@@ -23,6 +23,7 @@ from app.modules.task.models.assignments import TaskAnnotationAssignment
 from app.modules.task.models.config_versions import TaskConfigVersion
 from app.modules.task.models.creation_requests import TaskCreationRequest
 from app.modules.task.models.exclusions import TaskAnnotationExclusion
+from app.modules.task.models.exports import TaskExport, TaskExportRun
 from app.modules.task.models.guideline_confirmations import TaskGuidelineConfirmation
 from app.modules.task.models.guideline_versions import TaskGuidelineVersion
 from app.modules.task.models.history_events import AnnotationHistoryEvent
@@ -61,6 +62,8 @@ __all__ = [
     "TaskAnnotationExclusion",
     "TaskConfigVersion",
     "TaskCreationRequest",
+    "TaskExport",
+    "TaskExportRun",
     "TaskGuidelineConfirmation",
     "TaskGuidelineVersion",
     "TaskItemSearchText",

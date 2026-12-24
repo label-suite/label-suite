@@ -32,6 +32,8 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
+    TaskExport,
+    TaskExportRun,
     TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     TaskMemberInvitation,
@@ -55,6 +57,8 @@ from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
 
 TASK_TABLES = (
+    TaskExportRun,
+    TaskExport,
     TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,
