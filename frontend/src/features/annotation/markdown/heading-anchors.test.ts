@@ -29,6 +29,17 @@ describe("the anchors of the headings", () => {
     expect(headingAnchors(["Café", "Café"])).toEqual(["café", "café-2"]);
   });
 
+  it("makes English letters small, and leaves those of every other script", () => {
+    expect(headingAnchors(["ABC Xyz", "ΑΒΓ", "Правила", "École", "İstanbul", "ＡＢ"])).toEqual([
+      "abc-xyz",
+      "ΑΒΓ",
+      "Правила",
+      "École",
+      "İstanbul",
+      "ＡＢ",
+    ]);
+  });
+
   it("is not confused by the names every object has", () => {
     expect(headingAnchors(["constructor", "__proto__"])).toEqual(["constructor", "proto"]);
   });

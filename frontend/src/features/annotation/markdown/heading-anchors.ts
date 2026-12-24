@@ -11,7 +11,8 @@ function anchorOf(text: string): string {
   const anchor = text
     .normalize("NFC")
     .trim()
-    .toLowerCase()
+    // Only English letters: toLowerCase alone would change those of other scripts, too.
+    .replace(/[A-Z]/g, (letter) => letter.toLowerCase())
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
   return anchor === "" ? "section" : anchor;
