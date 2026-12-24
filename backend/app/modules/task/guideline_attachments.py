@@ -17,12 +17,12 @@ from typing import BinaryIO, Literal
 
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadValidationError
 from app.modules.task.creation_options import GUIDELINE_ATTACHMENT_MAX_BYTES
+from app.modules.task.schemas import ServedMediaType
 
 __all__ = [
     "GUIDELINE_ATTACHMENT_EXTENSIONS",
     "GUIDELINE_ATTACHMENT_POLICY",
     "GUIDELINE_SCOPE_NAMESPACE",
-    "ServedMediaType",
     "guideline_scope",
     "may_be_inline",
     "served_media_type",
@@ -44,16 +44,6 @@ _MEDIA_TYPES: Mapping[str, str] = {
 
 GUIDELINE_ATTACHMENT_EXTENSIONS = frozenset(_MEDIA_TYPES)
 """The lower-case extensions a guideline attachment may have."""
-
-ServedMediaType = Literal[
-    "application/pdf",
-    "image/png",
-    "image/jpeg",
-    "image/webp",
-    "text/markdown",
-    "application/octet-stream",
-]
-"""What an annotator's browser is told a file is; the last one stands for every other type."""
 
 _SERVED: Mapping[str, ServedMediaType] = {
     "application/pdf": "application/pdf",

@@ -5,6 +5,10 @@ import-linter still treats ``app.modules.task.service`` as one layer. Callers im
 here, not from the submodules.
 """
 
+from app.modules.task.service.annotation_guideline import (
+    AnnotationGuidelineService,
+    get_annotation_guideline_service,
+)
 from app.modules.task.service.annotation_items import (
     AnnotationItemService,
     get_annotation_item_service,
@@ -138,6 +142,7 @@ __all__ = [
     "TASK_PUBLISHED",
     "AnnotationItemService",
     "AnnotationTaskService",
+    "AnnotationGuidelineService",
     "AnnotationWorkspaceService",
     "AnnotatorWork",
     "AnnotatorWorkReader",
@@ -183,6 +188,7 @@ __all__ = [
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
+    "get_annotation_guideline_service",
     "get_annotation_item_service",
     "get_annotation_task_service",
     "get_annotation_workspace_service",
