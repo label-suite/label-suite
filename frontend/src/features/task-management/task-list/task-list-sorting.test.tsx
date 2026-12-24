@@ -3,11 +3,12 @@
  * What is checked here is what the page asks for and shows; the order itself is
  * the backend's (integration tests), and the stand-in does not sort.
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 
 import { LIST_PATH, renderTaskList } from "./render-task-list.test-helper";
@@ -19,6 +20,10 @@ import {
   taskErrorResponse,
   taskItem,
 } from "./task-list-fixtures.test-helper";
+
+afterEach(async () => {
+  await changeInterfaceLanguage("zh-TW");
+});
 
 const HEADS = ["任務名稱", "輸出類型", "標記階段", "狀態", "更新時間", "操作"];
 
@@ -57,6 +62,11 @@ function directions(): (string | null)[][] {
     .getAllByRole("columnheader")
     .filter((each) => each.hasAttribute("aria-sort"))
     .map((each) => [each.textContent, each.getAttribute("aria-sort")]);
+}
+
+/** Every sentence the page has for whoever only hears it. */
+function spoken(): string[] {
+  return screen.getAllByRole("status").flatMap(({ textContent }) => textContent || []);
 }
 
 /** An answer the test lets go of when it wants to. */
@@ -197,5 +207,115 @@ describe("表頭", () => {
     expect(view.location()).toBe(`${LIST_PATH}?sort=task_name.asc`);
     expect(await screen.findByRole("link", { name: "task_name.asc 1" })).toBeVisible();
     expect(head("任務名稱")).toHaveFocus();
+  });
+});
+
+const OPTIONS = {
+  "zh-TW": ["任務名稱：筆劃少到多", "任務名稱：筆劃多到少", "更新時間：新到舊", "更新時間：舊到新"],
+  en: [
+    "Task Name: fewest strokes first",
+    "Task Name: most strokes first",
+    "Updated: newest first",
+    "Updated: oldest first",
+  ],
+} as const;
+
+describe("手機的排序按鈕", () => {
+  /** The sort button, which has no ×. */
+  const sortButton = () => screen.getByRole("button", { name: /^(排序，|Sort, )/ });
+  const options = () => within(screen.getByRole("listbox")).getAllByRole("option");
+
+  it.each([
+    ["zh-TW", "更新時間：新到舊", "排序，更新時間：新到舊"],
+    ["en", "Updated: newest first", "Sort, Updated: newest first"],
+  ] as const)("[03-01-S95] 手機用排序按鈕: %s", async (language, words, name) => {
+    await changeInterfaceLanguage(language);
+    serve();
+    renderTaskList();
+    await screen.findByRole("link", { name: "default 1" });
+
+    expect(sortButton()).toHaveTextContent(words);
+    expect(sortButton()).toHaveAccessibleName(name);
+    // From 768px the heads take its place; jsdom has no width.
+    expect(sortButton().closest('[data-slot="filter"]')).toHaveClass("md:hidden");
+    await userEvent.click(sortButton());
+
+    expect(options().map((each) => each.textContent)).toEqual(OPTIONS[language]);
+    expect(options().map((each) => each.getAttribute("aria-selected"))).toEqual([
+      "false",
+      "false",
+      "true",
+      "false",
+    ]);
+  });
+
+  it("[03-01-S96] 手機選了排序就套用", async () => {
+    const list = serve(60);
+    const view = renderTaskList({ url: `${LIST_PATH}?page=2` });
+    await screen.findByRole("link", { name: "default 21" });
+    await userEvent.click(sortButton());
+
+    await userEvent.click(screen.getByRole("option", { name: "任務名稱：筆劃少到多" }));
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(sortButton()).toHaveTextContent("任務名稱：筆劃少到多");
+    expect(sortButton()).toHaveFocus();
+    expect(view.location()).toBe(`${LIST_PATH}?sort=task_name.asc`);
+    expect(await screen.findByRole("link", { name: "task_name.asc 1" })).toBeVisible();
+    expect(asked(list)).toEqual({ sort: "task_name.asc", limit: "20", offset: "0" });
+  });
+
+  const HEARD = {
+    "zh-TW": [
+      "已依任務名稱排序：筆劃少到多",
+      "已依任務名稱排序：筆劃多到少",
+      "已依更新時間排序：新到舊",
+      "已依更新時間排序：舊到新",
+    ],
+    en: [
+      "Sorted by Task Name: fewest strokes first",
+      "Sorted by Task Name: most strokes first",
+      "Sorted by Updated: newest first",
+      "Sorted by Updated: oldest first",
+    ],
+  } as const;
+  const NAMES = { "zh-TW": ["任務名稱", "更新時間"], en: ["Task Name", "Updated"] } as const;
+
+  it.each(
+    (["zh-TW", "en"] as const).flatMap((language) =>
+      [0, 1, 2, 3].map((index) => ({
+        language,
+        index,
+        option: OPTIONS[language][index] ?? "",
+        heard: HEARD[language][index] ?? "",
+        head: [NAMES[language][index < 2 ? 0 : 1], index % 3 === 0 ? "ascending" : "descending"],
+      })),
+    ),
+  )("[03-01-S97] 聽得到目前的排序: $heard", async ({ language, index, option, heard, head }) => {
+    await changeInterfaceLanguage(language);
+    serve();
+    // Sorted by the other column before.
+    renderTaskList({ url: index < 2 ? LIST_PATH : `${LIST_PATH}?sort=task_name.asc` });
+    await screen.findByRole("link", { name: / 1$/ });
+    expect(spoken()).toEqual([]);
+    await userEvent.click(sortButton());
+
+    await userEvent.click(screen.getByRole("option", { name: option }));
+
+    await waitFor(() => {
+      expect(spoken()).toEqual([heard]);
+    });
+    expect(directions()).toEqual([head]);
+  });
+
+  it("says nothing of the order when the language changes", async () => {
+    serve();
+    renderTaskList({ url: `${LIST_PATH}?sort=task_name.asc` });
+    await screen.findByRole("link", { name: "task_name.asc 1" });
+
+    await act(() => changeInterfaceLanguage("en"));
+
+    await screen.findByRole("columnheader", { name: "Task Name" });
+    expect(spoken()).toEqual([]);
   });
 });

@@ -391,7 +391,7 @@ describe("新增任務", () => {
 });
 
 describe("語言切換", () => {
-  it("[03-01-S65] 切換語言整頁即時更新: the headers, names and first options read the English column of Q31", async () => {
+  it("[03-01-S65] 切換語言整頁即時更新: the headers, buttons and sorting read the English column of Q31", async () => {
     serveList(30);
     renderTaskList();
     await screen.findByRole("link", { name: "任務 1" });
@@ -419,6 +419,15 @@ describe("語言切換", () => {
       "Annotation Stage",
       "Status",
     ]);
+    expect(within(table).getByRole("button", { name: "Task Name" })).toHaveAttribute(
+      "title",
+      "Click to sort",
+    );
+    expect(within(table).getByRole("button", { name: "Updated" })).toHaveAttribute(
+      "title",
+      "newest first",
+    );
+    expect(screen.getByRole("button", { name: "Sort, Updated: newest first" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "New Task" })).toBeVisible();
     expect(screen.getByText("30 records · Page 1 / 2")).toBeVisible();
     expect(screen.getByText("Rows per page")).toBeVisible();
@@ -428,7 +437,7 @@ describe("語言切換", () => {
     expect(within(table).getAllByRole("button", { name: "Delete" }).length).toBeGreaterThan(0);
   });
 
-  it("[03-01-S66] 切換語言不清掉篩選: the conditions stay and a shorter result stops on its last page", async () => {
+  it("[03-01-S66] 切換語言不清掉篩選: the conditions and the order stay and a shorter result stops on its last page", async () => {
     const list = listHandler((request) => {
       const url = new URL(request.url);
       const offset = Number(url.searchParams.get("offset"));
@@ -442,7 +451,9 @@ describe("語言切換", () => {
       return HttpResponse.json(pageBody({ items, total, offset }));
     });
     server.use(catalogHandler(), accessHandler(true), list);
-    const view = renderTaskList({ url: `${LIST_PATH}?keyword=task&status=draft&page=3` });
+    const view = renderTaskList({
+      url: `${LIST_PATH}?keyword=task&status=draft&sort=task_name.asc&page=3`,
+    });
     await screen.findByRole("link", { name: "任務 41" });
 
     await act(async () => {
@@ -450,11 +461,18 @@ describe("語言切換", () => {
     });
 
     await waitFor(() => {
-      expect(view.location()).toBe(`${LIST_PATH}?keyword=task&status=draft&page=2`);
+      expect(view.location()).toBe(
+        `${LIST_PATH}?keyword=task&status=draft&sort=task_name.asc&page=2`,
+      );
     });
     expect(await screen.findByText("30 records · Page 2 / 2")).toBeVisible();
     expect(screen.getByRole("searchbox")).toHaveValue("task");
     expect(lastQuery(list).get("status")).toBe("draft");
+    expect(lastQuery(list).get("sort")).toBe("task_name.asc");
+    expect(screen.getByRole("columnheader", { name: "Task Name" })).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
   });
 });
 

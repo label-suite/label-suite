@@ -39,7 +39,7 @@
 ## 4. 前端：排序（可和第 2 組平行）
 
 - [x] 4.1 表頭：`TL/task-list-view.tsx` 以 `ListSorting` 包住工具列與表格卡片；`TL/task-table.tsx` 用 `DataTable` 的 `sortable`，兩欄換成 `SortableHead`；欄的鍵、種類與名稱照 ui §元件樹。先寫 `TL/task-list-sorting.test.tsx`：`[03-01-S87]` 四種一則參數化測試，斷言網址與送出的參數，回來之前舊的列留著；`[03-01-S88]`；`[03-01-S91]` 含焦點；`[03-01-S92]` 兩種；「用鍵盤換排序後的焦點」；骨架、空的、載入失敗時表頭都在而且能按。驗證：該檔、`TL/task-list-states.test.tsx`；「前端檢查」（等 3.3） [@frontend-developer]
-- [ ] 4.2 手機的排序按鈕與播報：`TL/task-list-toolbar.tsx` 放 `SortMenu`，位置照 ui §元件樹。先在 `TL/task-list-sorting.test.tsx` 加：`[03-01-S95]` 中英文；`[03-01-S96]`；`[03-01-S97]` 四種乘兩種語言一則參數化測試，含表頭的 `aria-sort`，剛進來與切換語言時不說。改 `TL/task-list-toolbar.test.tsx`：`[03-01-S65]` 的按鈕、表頭與排序的英文；`[03-01-S66]` 加上依任務名稱排序。驗證：兩個檔；「前端檢查」（等 4.1） [@frontend-developer]
+- [x] 4.2 手機的排序按鈕與播報：`TL/task-list-toolbar.tsx` 放 `SortMenu`，位置照 ui §元件樹。先在 `TL/task-list-sorting.test.tsx` 加：`[03-01-S95]` 中英文；`[03-01-S96]`；`[03-01-S97]` 四種乘兩種語言一則參數化測試，含表頭的 `aria-sort`，剛進來與切換語言時不說。改 `TL/task-list-toolbar.test.tsx`：`[03-01-S65]` 的按鈕、表頭與排序的英文；`[03-01-S66]` 加上依任務名稱排序。驗證：兩個檔；「前端檢查」（等 4.1） [@frontend-developer]
 
 ## 5. 前端：真的瀏覽器、樣式與文件
 

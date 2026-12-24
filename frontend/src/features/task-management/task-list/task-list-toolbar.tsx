@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import type { OutputTypeOption } from "@/api/generated/label-suite.schemas";
+import { SortMenu } from "@/components/list-controls/sort-menu";
 import { Button } from "@/components/ui/button";
 import {
   ListToolbar,
@@ -51,10 +52,11 @@ export interface TaskListToolbarProps {
 
 /**
  * The search and filter row (task-list-controls ui-design §元件樹, §版面與控制項
- * 對照): the three filter buttons, 「清除篩選」 while there is a condition, the
- * search box and 「新增任務」 at the right end, a link so a modifier click opens
- * a new browser tab. On a phone the search box is drawn first and 「新增任務」
- * stands on a line of its own. The names come from `taskList` (Q31).
+ * 對照): the three filter buttons, the phone's sort button, 「清除篩選」 while
+ * there is a condition, the search box and 「新增任務」 at the right end, a link
+ * so a modifier click opens a new browser tab. On a phone the search box is
+ * drawn first and 「新增任務」 stands on a line of its own. The names come from
+ * `taskList` (Q31).
  */
 export function TaskListToolbar(props: TaskListToolbarProps) {
   const { t } = useTranslation("taskList");
@@ -70,6 +72,7 @@ export function TaskListToolbar(props: TaskListToolbarProps) {
         onRunStageChange={props.onRunStageChange}
         onStatusChange={props.onStatusChange}
       />
+      <SortMenu />
       {props.showClear ? (
         <ListToolbarClear onClick={props.onClear}>{t("toolbar.clearFilters")}</ListToolbarClear>
       ) : null}
