@@ -3,26 +3,24 @@
 
 import asyncio
 import uuid
-from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.core.clock import Clock
+from app.core.auth import Principal
+from app.core.authz import AccessGrant
 from app.core.config import Settings
-from app.core.db import get_db
+from app.core.permissions import PermissionKey
 from app.core.upload_storage import UploadStorage
 from app.modules.account.models import User
 from app.modules.task.models import TaskGuidelineVersion
 from app.modules.task.schemas import TASK_SETTINGS_REQUEST_MAX_BYTES
-from app.modules.task.service import (
-    AnnotationGuidelineService,
-    get_annotation_guideline_service,
-)
+from app.modules.task.service import AnnotationGuidelineService
 from tests.support.annotation_guideline import (
     CONFIRMATION,
     asset,
@@ -240,15 +238,25 @@ async def _another(
 CONFIRMED = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
 
 
-def _at(app: FastAPI, clock: Clock) -> None:
-    """Serve confirmations with this clock."""
-
-    def service(db: Annotated[AsyncSession, Depends(get_db)]) -> AnnotationGuidelineService:
-        settings: Settings = app.state.settings
-        storage = UploadStorage(settings.upload_storage_root)
-        return AnnotationGuidelineService(db, storage=storage, clock=clock)
-
-    app.dependency_overrides[get_annotation_guideline_service] = service
+async def _confirm_at(
+    app: FastAPI, db: AsyncSession, mine: Workspace, version: uuid.UUID, at: datetime
+) -> None:
+    """Confirm as the caller through the service itself, with this time on its clock."""
+    grant = AccessGrant(
+        principal=Principal(
+            user_id=await user_id_of(db, CALLER), session_id=uuid.uuid4(), role="user"
+        ),
+        key=PermissionKey.ANNOTATION_ANNOTATE,
+        task_id=mine.task.id,
+        task_roles=frozenset({"annotator"}),
+        effective_roles=frozenset({"annotator"}),
+        acting_role="annotator",
+        matrix_version=1,
+    )
+    settings: Settings = app.state.settings
+    storage = UploadStorage(settings.upload_storage_root)
+    service = AnnotationGuidelineService(db, storage=storage, clock=lambda: at)
+    await service.confirm(grant, "dry_run", version)
 
 
 async def test_a_confirmation_outlives_the_account_without_a_name(
@@ -258,11 +266,7 @@ async def test_a_confirmation_outlives_the_account_without_a_name(
     db = audit_db
     mine, _, version = await _demanding(audit_client, db)
     user_id = await user_id_of(db, CALLER)
-    _at(app, lambda: CONFIRMED)
-    try:
-        assert ok_data(await send_confirmation(mine, version)) == DONE
-    finally:
-        app.dependency_overrides.pop(get_annotation_guideline_service)
+    await _confirm_at(app, db, mine, version, CONFIRMED)
     boss, _ = await admin(audit_client, db)
     status = await boss.request(
         "PUT", f"{user_path(user_id)}/account-status", csrf=True, json={"status": "inactive"}
@@ -313,15 +317,11 @@ def _asking(sent: list[str]) -> int:
 async def test_the_time_is_the_platforms_own(
     app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """The clock is read once, and a later confirmation does not move the first one."""
+    """It is the service's clock, and a later confirmation does not move the first one."""
     mine, _, version = await _demanding(client, account_db)
-    try:
-        _at(app, lambda: CONFIRMED)
-        await send_confirmation(mine, version)
-        _at(app, lambda: CONFIRMED + timedelta(minutes=5))
-        await send_confirmation(mine, version)
-    finally:
-        app.dependency_overrides.pop(get_annotation_guideline_service, None)
+    await _confirm_at(app, account_db, mine, version, CONFIRMED)
+
+    assert ok_data(await send_confirmation(mine, version)) == DONE
 
     [(_, _, at)] = await confirmations(account_db)
     assert at == CONFIRMED
