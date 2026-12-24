@@ -52,6 +52,7 @@ async def worker(
     audit_db: AsyncSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Removals]:
     """Yield the deletions of a worker that takes two texts at a time."""
+    # nosemgrep: label-suite-test-self-mock-object -- T4 lower limit, 10,000 texts are too many
     monkeypatch.setattr(dataset_removal, "_TEXTS_AT_ONCE", 2)
     with removals(tmp_path) as running:
         yield running
