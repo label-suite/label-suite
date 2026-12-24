@@ -90,12 +90,12 @@ ItemAnswering                       設計系統無：沿用 AW/answering/item-a
 
 沒有新的 operationId。欄位照 `api-contract.md`，2026-12-24 對過。
 
-| 區塊             | operationId                                           | 需要什麼                                                                                     |
-| :--------------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------- |
-| 對話串           | `getAnnotationWorkspaceItem`                          | `fields[]` 的 `format` 是 `turns`；`turns[]` 依順序的 `text`、`speaker`、`number`、`replyTo` |
-| 原始 JSON        | 同上                                                  | `format` 是 `raw_turns`，內容在 `text`。`json` 是別的物件或清單，照舊，不用這個區塊          |
-| 預填、存著的作答 | 同上                                                  | `utterance` 是第幾則，從 1 起算；起訖可以是空的。帶不帶得進去照 `system-design.md` §預填     |
-| 存草稿、送出     | `updateAnnotationDraft`、`updateAnnotationSubmission` | 同一種寫法                                                                                   |
+| 區塊             | operationId                                           | 需要什麼                                                                                          |
+| :--------------- | :---------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| 對話串           | `getAnnotationWorkspaceItem`                          | `fields[]` 的 `format` 是 `turns`；`turns[]` 依順序的 `text`、`speaker`、`number`、`replyTo`      |
+| 原始 JSON        | 同上                                                  | `format` 是 `raw_turns`，內容在 `text`。`json` 是物件，或沒有物件在裡面的清單，照舊，不用這個區塊 |
+| 預填、存著的作答 | 同上                                                  | `utterance` 是第幾則，從 1 起算；起訖可以是空的。帶不帶得進去照 `system-design.md` §預填          |
+| 存草稿、送出     | `updateAnnotationDraft`、`updateAnnotationSubmission` | 同一種寫法                                                                                        |
 
 - 快取鍵與失效時機同 #1317
 - `number` 與 `replyTo` 平台已經判斷過，畫面照寫、照縮排，不自己再算；只有頭像的字與顏色由畫面算。作答只記第幾則，`number` 可能重複，不拿來認哪一則
@@ -230,6 +230,8 @@ ItemAnswering                       設計系統無：沿用 AW/answering/item-a
 
 由上而下：標題、一則說明（裁定 4 的句子）、原始 JSON、「無法判定」。
 
+- **什麼資料才是這樣**：清單裡至少有一個物件（`raw_turns`）。其他清單，例如都是字串、或清單裡的清單，照現在的樣子顯示與標記，沒有說明也沒有摺疊區塊（`clarification.md` Q4）
+- **要圈選的那幾種不帶入預填，也什麼都不說**：沒有錯誤清單，沒有「無法定位」「重疊」的數量，也不算進「和任務設定不符」。取消「無法判定」之後也一樣，維持空的。單選、評分等其他類型的預填照常（`clarification.md` P1）
 - 說明放在 JSON **上面**：JSON 可能很長，放下面會看不到
 - 實體類型、清單、關係的建構器都不出現，沒有東西可以標；「無法判定」與理由照常。整合區塊只寫一次、JSON 一份、兩顆勾選，連帶的規則不變
 - JSON 是可摺疊的區塊，標題 `原始 JSON（尚未設定對話串欄位）`，**預設展開**，等寬、縮排兩格、保留換行、折行、全文。用瀏覽器原生的 `details`，收合之後，有些瀏覽器搜不到裡面的字，展開時都搜得到
