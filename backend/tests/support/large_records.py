@@ -12,7 +12,12 @@ from typing import Any
 from sqlalchemy import and_, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment, TaskRunItem
+from app.modules.task.models import (
+    AnnotationHistoryEvent,
+    AnnotationRecord,
+    TaskAnnotationAssignment,
+    TaskRunItem,
+)
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.support.annotation_work import made_up
 
@@ -58,7 +63,7 @@ async def add_large_records(
     run_id: uuid.UUID,
     done: Callable[[int], AnnotationRecordStatus | None] = _ten,
 ) -> None:
-    """Let everybody work on a run nobody touched yet, and commit.
+    """Let everybody work on a run nobody touched yet, and commit; each did one thing per item.
 
     Args:
         db: The session; committed.
@@ -98,6 +103,26 @@ async def add_large_records(
                 "status": status,
                 "saved_at": WHEN,
                 "submitted_at": WHEN if status == "submitted" else None,
+            }
+            for slot, task_id, holder, _, status in touched
+        ),
+    )
+    await write_rows(
+        db,
+        AnnotationHistoryEvent,
+        (
+            {
+                "id": uuid.uuid4(),
+                "task_id": task_id,
+                "run_id": run_id,
+                "assignment_id": slot,
+                "event_no": 1,
+                "actor_membership_id": holder,
+                "actor_task_role": "annotator",
+                "action": "submitted" if status == "submitted" else "draft_saved",
+                "reason": "",
+                "result_snapshot": _ANSWER if status == "submitted" else None,
+                "occurred_at": WHEN,
             }
             for slot, task_id, holder, _, status in touched
         ),
