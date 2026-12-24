@@ -22,7 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.task.annotator_work_rules import ShareKey
 from app.modules.task.item_summary import count_words
 from app.modules.task.models import TaskRun
-from app.modules.task.repository.search_texts import SearchTextRepository
+from app.modules.task.repository import AnnotatorShareRepository
+from app.modules.task.repository.search_texts import Asked, SearchTextRepository
 from tests.factories.datasets import source_file
 from tests.support.annotation_list import DRAFT, SENT, UNTOUCHED, member_of, set_config, work_on
 from tests.support.leak_scan import found_in, marked_file, said, secrets_of
@@ -102,17 +103,25 @@ async def test_the_database_already_leaves_out_what_is_not_the_callers(
     task = await stored_task(account_db, mine.task.id)
     run = await account_db.scalar(select(TaskRun.id).where(TaskRun.task_id == mine.task.id))
     assert run is not None
+    asked = Asked("e", count_words("en"), states=(), with_time=False, only=None)
+    texts = SearchTextRepository(account_db)
     found = {
-        member: (
-            await SearchTextRepository(account_db).matching(
-                task.current_config_version_id, ShareKey(member, run), "e", count_words("en")
+        member: [
+            row.item_id
+            for row in await AnnotatorShareRepository(account_db).rows_of(
+                [
+                    uuid.UUID(each.slot)
+                    for each in await texts.candidates(
+                        task.current_config_version_id, ShareKey(member, run), asked
+                    )
+                ]
             )
-        ).items
+        ]
         for member in (mine.member, mine.task.annotators[0], mine.task.annotators[1])
     }
 
     items = mine.task.items
-    assert found == {
+    assert {member: set(rows) for member, rows in found.items()} == {
         mine.member: set(items[:3]),
         mine.task.annotators[0]: {items[3]},
         mine.task.annotators[1]: set(),

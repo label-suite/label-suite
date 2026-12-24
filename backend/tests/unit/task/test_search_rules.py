@@ -4,7 +4,6 @@ Spec 04-01 §篩選與搜尋 第 17、22 條.
 """
 
 import json
-import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,7 +13,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.modules.task.search_rules import (
-    LightRow,
     PageCut,
     RowRule,
     known_zone,
@@ -29,31 +27,10 @@ SENT = datetime(2026, 12, 22, 23, 30, tzinfo=UTC)
 TAIPEI, NEW_YORK = ZoneInfo("Asia/Taipei"), ZoneInfo("America/New_York")
 
 
-def _row(
-    position: int = 1,
-    state: str = "pending",
-    submitted_at: datetime | None = None,
-) -> LightRow:
-    return LightRow(
-        assignment_id=uuid.UUID(int=position),
-        item_id=uuid.UUID(int=1_000 + position),
-        position=position,
-        state=state,
-        submitted_at=submitted_at,
-    )
-
-
-def _matches(
-    typed: str,
-    row: LightRow,
-    *,
-    locale: str = "zh-TW",
-    zone: ZoneInfo = TAIPEI,
-    by_position: bool = False,
-) -> bool:
+def _rule(typed: str, *, locale: str = "zh-TW", zone: ZoneInfo = TAIPEI) -> RowRule:
     needle = needle_of(typed)
     assert needle is not None
-    return RowRule.of(needle, locale=locale, zone=zone, by_position=by_position).matches(row)
+    return RowRule.of(needle, locale=locale, zone=zone)
 
 
 # What was typed
@@ -70,7 +47,7 @@ def test_what_was_typed_is_written_like_what_is_stored() -> None:
     assert needle_of("a\x1eb") == "a�b"
 
 
-# The status and the position
+# The status
 
 
 @pytest.mark.parametrize(
@@ -89,21 +66,7 @@ def test_the_status_is_compared_as_the_page_writes_it(
     typed: str, locale: str, states: set[str]
 ) -> None:
     """Scenario: 搜尋照畫面上的字、不分大小寫 (2)–(4), the rule."""
-    found = {
-        state
-        for state in ("submitted", "draft", "pending")
-        if _matches(typed, _row(state=state), locale=locale)
-    }
-
-    assert found == states
-
-
-def test_the_position_counts_only_in_a_list_that_shows_it() -> None:
-    """Scenario: 用列號的清單搜得到列號, the rule."""
-    found = [n for n in range(1, 100) if _matches("7", _row(n), by_position=True)]
-
-    assert found == [n for n in range(1, 100) if "7" in str(n)]
-    assert not _matches("7", _row(7))
+    assert _rule(typed, locale=locale).states == states
 
 
 # The time
@@ -117,20 +80,18 @@ def test_a_time_is_written_as_the_page_does(case: dict[str, Any]) -> None:
     instant = datetime.fromisoformat(case["instant"])
 
     assert written_time(instant, zone) == case["expected"]
-    row = _row(state="submitted", submitted_at=instant)
-    assert _matches(case["expected"], row, zone=zone)
+    assert _rule(case["expected"], zone=zone).is_in_time(instant)
 
 
 def test_the_time_is_that_of_the_device() -> None:
     """Scenario: 用完成時間搜尋, the rule."""
-    row = _row(state="submitted", submitted_at=SENT)
-
-    assert _matches("2026-12-23", row)
-    assert _matches("23 07:3", row)
-    assert not _matches("2026-12-23", row, zone=NEW_YORK)
-    assert _matches("2026-12-22 18:30", row, zone=NEW_YORK)
-    assert not _matches("2026-12-23 07:30:00", row)
-    assert not _matches("2026-12-23", _row(state="pending"))
+    assert _rule("2026-12-23").is_in_time(SENT)
+    assert _rule("23 07:3").is_in_time(SENT)
+    assert not _rule("2026-12-23", zone=NEW_YORK).is_in_time(SENT)
+    assert _rule("2026-12-22 18:30", zone=NEW_YORK).is_in_time(SENT)
+    assert not _rule("2026-12-23 07:30:00").is_in_time(SENT)
+    assert not _rule("2026-12-23").is_in_time(None)
+    assert _rule("a").zone is None
 
 
 @pytest.mark.parametrize(
@@ -153,16 +114,15 @@ def test_anything_else_is_no_zone(name: str) -> None:
 # One page
 
 
-def _cut(rows: Iterable[LightRow], limit: int, offset: int) -> tuple[int, list[int]]:
-    cut = PageCut(limit, offset)
+def _cut(rows: Iterable[int], limit: int, offset: int) -> tuple[int, list[int]]:
+    cut = PageCut[int](limit, offset)
     for row in rows:
         cut.add(row)
-    return cut.total, [row.position for row in cut.rows]
+    return cut.total, cut.rows
 
 
 def test_the_pages_hold_every_match_once_and_in_order() -> None:
-    rows = [_row(n) for n in range(3, 3 + 45)]
-    pages = [_cut(rows, 20, offset) for offset in (0, 20, 40, 60)]
+    pages = [_cut(range(3, 48), 20, offset) for offset in (0, 20, 40, 60)]
 
     assert [total for total, _ in pages] == [45] * 4
     assert [n for _, page in pages for n in page] == list(range(3, 48))

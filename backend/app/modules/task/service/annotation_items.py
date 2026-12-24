@@ -33,7 +33,6 @@ from app.modules.task.repository import (
 )
 from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.schemas import AnnotationItemData, AnnotationItemStatus
-from app.modules.task.search_rules import LightRow
 from app.modules.task.service.annotation_tasks import (
     STATE_OF,
     STATUS_OF,
@@ -137,9 +136,7 @@ class AnnotationItemService:
         items = [_item(each, texts[each.item_id], done.get(each.assignment_id)) for each in rows]
         return _page(items, total, limit, offset)
 
-    async def _named(
-        self, config_version_id: uuid.UUID, rows: Sequence[ShareItemRow | LightRow]
-    ) -> bool:
+    async def _named(self, config_version_id: uuid.UUID, rows: Sequence[ShareItemRow]) -> bool:
         """Return whether the page shows its items by their ``id``, all of them or none.
 
         Items that were not prepared show their place, as if the ``id`` could not be used: the
@@ -161,7 +158,7 @@ class AnnotationItemService:
         limit: int,
         offset: int,
         locale: str,
-    ) -> tuple[int, Sequence[ShareItemRow | LightRow]]:
+    ) -> tuple[int, Sequence[ShareItemRow]]:
         """Return how many items there are to show, and those of the page."""
         state = None if query.status is None else STATE_OF[query.status]
         if query.search is None:
@@ -177,9 +174,7 @@ class AnnotationItemService:
         return found.total, found.rows
 
 
-def _item(
-    row: ShareItemRow | LightRow, text: ListText, last: UnitActivity | None
-) -> AnnotationItemData:
+def _item(row: ShareItemRow, text: ListText, last: UnitActivity | None) -> AnnotationItemData:
     return AnnotationItemData(
         dataset_item_id=row.item_id,
         sample_id=text.label,

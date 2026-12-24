@@ -1,14 +1,15 @@
 """Searching an annotator's own items (spec 04-01 §篩選與搜尋; annotator-list-view D5, D6).
 
-The database says which of the caller's items have the words in their prepared text. The status,
-the time and the place in the list are compared here, for every item of the share, so that both
-databases give the same result and the order is always the one the run was drawn in. What cannot
+The database compares the prepared text, the place in the list and the status of the caller's
+items; the time is compared here, on the clock of the device, so that both databases give the
+same result. The order is always the one the run was drawn in. What cannot
 be searched was never prepared, so looking for it is the same as looking for nothing
 (Hard Rule 6).
 """
 
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
@@ -16,12 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.annotator_work_rules import ShareKey
 from app.modules.task.item_summary import count_words
-from app.modules.task.repository import AnnotatorShareRepository
-from app.modules.task.repository.search_texts import SearchTextRepository
+from app.modules.task.repository import AnnotatorShareRepository, ShareItemRow
+from app.modules.task.repository.search_texts import Asked, SearchTextRepository
 from app.modules.task.repository.slot_states import SlotState
 from app.modules.task.search_rules import PageCut, RowRule
 
-__all__ = ["ItemSearch", "SearchTextsMissingError", "Wanted", "report_missing"]
+__all__ = ["FoundItems", "ItemSearch", "SearchTextsMissingError", "Wanted", "report_missing"]
 
 FILL_COMMAND = "python -m app.scripts.fill_search_texts"
 
@@ -59,6 +60,14 @@ class Wanted:
     state: SlotState | None
 
 
+@dataclass(frozen=True, slots=True)
+class FoundItems:
+    """How many items match, and those of the page in list order."""
+
+    total: int
+    rows: Sequence[ShareItemRow]
+
+
 class ItemSearch:
     """Finds what matches in one share; only reads, in the caller's transaction.
 
@@ -78,7 +87,7 @@ class ItemSearch:
         *,
         limit: int,
         offset: int,
-    ) -> PageCut:
+    ) -> FoundItems:
         """Return one page of the matches and how many there are, in two statements.
 
         Args:
@@ -93,23 +102,25 @@ class ItemSearch:
                 answered with fewer items instead; the log says what to do.
             sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
         """
-        words = count_words(wanted.locale)
-        found = await self._texts.matching(config_version_id, share, wanted.needle, words)
-        rule = RowRule.of(
+        rule = RowRule.of(wanted.needle, locale=wanted.locale, zone=wanted.zone)
+        asked = Asked(
             wanted.needle,
-            locale=wanted.locale,
-            zone=wanted.zone,
-            by_position=not found.named,
+            count_words(wanted.locale),
+            rule.states,
+            with_time=rule.zone is not None,
+            only=wanted.state,
         )
-        page = PageCut(limit, offset)
-        missing = -found.prepared
-        async for row in self._shares.light_rows(share):
-            missing += 1
-            if wanted.state in (None, row.state) and (
-                row.item_id in found.items or rule.matches(row)
-            ):
-                page.add(row)
+        page = PageCut[str](limit, offset)
+        missing = 0
+        for slot, submitted_at, is_prepared, matches in await self._texts.candidates(
+            config_version_id, share, asked
+        ):
+            if not is_prepared:
+                missing += 1
+            elif matches or rule.is_in_time(submitted_at):
+                page.add(slot)
         if missing:
             report_missing(config_version_id, missing)
             raise SearchTextsMissingError
-        return page
+        rows = await self._shares.rows_of([uuid.UUID(slot) for slot in page.rows])
+        return FoundItems(page.total, rows)

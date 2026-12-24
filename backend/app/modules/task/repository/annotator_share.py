@@ -6,7 +6,7 @@ excluded or was taken back is not part of a share; the states come from ``slot_s
 """
 
 import uuid
-from collections.abc import AsyncIterator, Collection, Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import batched
@@ -30,7 +30,6 @@ from app.modules.task.repository.slot_states import (
     join_slot_state,
     slot_state,
 )
-from app.modules.task.search_rules import LightRow
 
 __all__ = [
     "AnnotatorShareRepository",
@@ -38,10 +37,10 @@ __all__ = [
     "ShareItemRow",
     "own_slots",
     "prepared_text",
+    "slot_is_named",
+    "submitted_when",
+    "with_place",
 ]
-
-_ROWS_AT_ONCE = 1_000
-"""How many rows of a whole share are held at a time."""
 
 _PLACES_AT_ONCE = 100
 """How many places one statement looks up; SQLite joins at most 500 queries into one."""
@@ -114,7 +113,7 @@ def _listed() -> ColumnElement[bool]:
     )
 
 
-def _with_place[*Row](statement: Select[*Row]) -> Select[*Row]:
+def with_place[*Row](statement: Select[*Row]) -> Select[*Row]:
     """Join the row of a slot's item in the run's list to a statement that selects from the slots.
 
     An item is in one run of a cycle at most, so the cycle and the item find it. The run is
@@ -160,6 +159,11 @@ def slot_is_named(config_version_id: uuid.UUID) -> ScalarSelect[bool]:
     )
 
 
+def submitted_when() -> ColumnElement[datetime | None]:
+    """Return when a slot was submitted first, ``NULL`` unless it is, after ``join_slot_state``."""
+    return case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at))
+
+
 def _places(share: ShareKey) -> Select[uuid.UUID, int]:
     """Select every slot of a share with its place in the run's list, in no order.
 
@@ -167,7 +171,7 @@ def _places(share: ShareKey) -> Select[uuid.UUID, int]:
     """
     slot = TaskAnnotationAssignment
     return (
-        _with_place(select(slot.id, TaskRunItem.list_position).select_from(slot))
+        with_place(select(slot.id, TaskRunItem.list_position).select_from(slot))
         .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
         .where(*own_slots([share]))
     )
@@ -210,7 +214,7 @@ class AnnotatorShareRepository:
         )
         rows = await self._session.execute(
             join_slot_state(
-                _with_place(
+                with_place(
                     select(
                         slot.assignee_membership_id,
                         slot.task_run_id,
@@ -253,7 +257,7 @@ class AnnotatorShareRepository:
         else:
             places = (
                 join_slot_state(
-                    _with_place(select(slot.id, TaskRunItem.list_position).select_from(slot))
+                    with_place(select(slot.id, TaskRunItem.list_position).select_from(slot))
                 )
                 .where(slot_state() == state)
                 .where(*own_slots([share]))
@@ -268,7 +272,7 @@ class AnnotatorShareRepository:
                     slot.dataset_item_id,
                     page.c.list_position,
                     slot_state(),
-                    case((AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)),
+                    submitted_when(),
                 )
                 .select_from(page)
                 .join(slot, slot.id == page.c.id)
@@ -276,36 +280,29 @@ class AnnotatorShareRepository:
         )
         return [ShareItemRow(*row) for row in rows]
 
-    async def light_rows(self, share: ShareKey) -> AsyncIterator[LightRow]:
-        """Yield every item of a share in list order, with only what a search needs.
-
-        Args:
-            share: The share.
+    async def rows_of(self, assignment_ids: Collection[uuid.UUID]) -> list[ShareItemRow]:
+        """Return the rows of some slots in list order; the caller found them in its own share.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         slot = TaskAnnotationAssignment
-        rows = await self._session.stream(
+        rows = await self._session.execute(
             join_slot_state(
-                _with_place(
+                with_place(
                     select(
                         slot.id,
                         slot.dataset_item_id,
                         TaskRunItem.list_position,
                         slot_state(),
-                        case(
-                            (AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)
-                        ),
+                        submitted_when(),
                     ).select_from(slot)
                 )
             )
-            .where(*own_slots([share]))
+            .where(slot.id.in_(assignment_ids))
             .order_by(TaskRunItem.list_position)
-            .execution_options(yield_per=_ROWS_AT_ONCE)
         )
-        async for row in rows:
-            yield LightRow(*row)
+        return [ShareItemRow(*row) for row in rows]
 
     async def position_of(self, share: ShareKey, item_id: uuid.UUID) -> int | None:
         """Return an item's place in the share alone, from 1; one ``SELECT``.

@@ -2,15 +2,17 @@
 
 ``task_item_search_text`` has one row per configuration version and dataset item. Nothing here
 gives a text out: the rows are written and compared in the database, and a search only
-gets to know which items match.
+gets to know which slots match.
 """
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import datetime
+from typing import Any, NamedTuple
 
 from sqlalchemy import (
+    CTE,
     ColumnElement,
     Integer,
     Select,
@@ -41,10 +43,24 @@ from app.modules.task.models import (
     TaskConfigVersion,
     TaskItemSearchText,
     TaskRunCycle,
+    TaskRunItem,
 )
-from app.modules.task.repository.annotator_share import own_slots, prepared_text, slot_is_named
+from app.modules.task.repository.annotator_share import (
+    own_slots,
+    prepared_text,
+    slot_is_named,
+    submitted_when,
+    with_place,
+)
+from app.modules.task.repository.slot_states import SlotState, join_slot_state, slot_state
 
-__all__ = ["Matches", "PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
+__all__ = [
+    "Asked",
+    "Candidate",
+    "PublishedVersion",
+    "SearchTextRepository",
+    "UnusedSearchTextRepository",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,19 +73,35 @@ class PublishedVersion:
     settings: Mapping[str, Any] = field(repr=False)
 
 
-@dataclass(slots=True)
-class Matches:
-    """What comparing the texts of a share gave.
+@dataclass(frozen=True, slots=True)
+class Asked:
+    """What to look for in a share, beside what only the caller can compare.
 
     Attributes:
-        items: The items that match.
-        prepared: How many items of the share have a text at all.
-        named: Whether lists show the items by their ``id``; the same for all of them.
+        needle: From ``needle_of``; no character stands for others.
+        words: The words of a summary that is a count, in the language of the page.
+        states: The slot states that match whatever the text says.
+        with_time: Whether every submitted item may match by its time.
+        only: Only the items in this state, or ``None`` for all of them.
     """
 
-    items: set[uuid.UUID] = field(default_factory=set)
-    prepared: int = 0
-    named: bool = False
+    needle: str = field(repr=False)
+    words: CountWords
+    states: Collection[str]
+    with_time: bool
+    only: SlotState | None
+
+
+class Candidate(NamedTuple):
+    """An item that matches, may match by its time, or was not prepared.
+
+    A share can have 200,000 of them, so its slot is left as the text the database gave.
+    """
+
+    slot: str
+    submitted_at: datetime | None
+    is_prepared: bool
+    matches: bool
 
 
 class SearchTextRepository:
@@ -185,12 +217,10 @@ class SearchTextRepository:
         )
         return {slot_id: named for slot_id, named in rows}
 
-    async def matching(
-        self, config_version_id: uuid.UUID, share: ShareKey, needle: str, words: CountWords
-    ) -> Matches:
-        """Return the items of a share whose text, or count in words, has ``needle`` in it.
-
-        ``needle`` is compared as it is: no character stands for others.
+    async def candidates(
+        self, config_version_id: uuid.UUID, share: ShareKey, asked: Asked
+    ) -> Sequence[Candidate]:
+        """Return what may match in a share, in list order, and all of it that is not prepared.
 
         It goes through the caller's own slots and looks up the text of each, so that how long
         it takes says nothing about what others hold (``own_slots``). Each text is read once.
@@ -198,49 +228,82 @@ class SearchTextRepository:
         Args:
             config_version_id: The version frozen for the run's cycle.
             share: Whose items; nobody else's are ever returned.
-            needle: From ``needle_of``.
-            words: The words of a summary that is a count, in the language of the page.
+            asked: What is looked for.
         """
-        text = TaskItemSearchText
+        text, slot = TaskItemSearchText, TaskAnnotationAssignment
+        found: Select[Any] = with_place(select(slot).select_from(slot))
+        named: ColumnElement[bool]
+        has_it: ColumnElement[bool]
+        wanted: ColumnElement[bool]
+        if self._is_sqlite:
+            compared = self._compared(config_version_id, share, asked)
+            found = found.outerjoin(compared, compared.c.item == slot.dataset_item_id)
+            named, has_it = compared.c.named, compared.c.has_it
+        else:
+            found = found.outerjoin(text, prepared_text(config_version_id))
+            named, has_it = text.named_by_id.expression, self._text_has(asked)
+        state, place = slot_state(), cast(TaskRunItem.list_position, String)
+        matches: ColumnElement[bool] = or_(
+            has_it,
+            state.in_(asked.states),
+            and_(named.is_(False), self._has(place, asked.needle)),
+        )
+        wanted = or_(matches, submitted_when().is_not(None)) if asked.with_time else matches
+        if asked.only is not None:
+            wanted = and_(wanted, state == asked.only)
+        rows = await self._session.execute(
+            join_slot_state(found)
+            .with_only_columns(
+                cast(slot.id, String),
+                submitted_when(),
+                named.is_not(None),
+                case((matches, True), else_=False),
+            )
+            .where(*own_slots([share]), or_(named.is_(None), wanted))
+            .order_by(TaskRunItem.list_position)
+        )
+        return [Candidate(*row) for row in rows]
+
+    def _compared(self, config_version_id: uuid.UUID, share: ShareKey, asked: Asked) -> CTE:
+        """Compare the texts of a share on SQLite, in the order they are stored in.
+
+        The key gives the rows of the texts without reading one, and SQLite sorts them for
+        ``IN``. Reading them one by one in the order of the slots takes several times as long
+        for a large share.
+        """
+        text, slot, excluded = TaskItemSearchText, TaskAnnotationAssignment, TaskAnnotationExclusion
+        row = literal_column(f"{text.__tablename__}.rowid", Integer)
+        rows = (
+            select(row)
+            .select_from(slot)
+            .outerjoin(excluded, excluded.assignment_id == slot.id)
+            .outerjoin(text, prepared_text(config_version_id))
+            .where(*own_slots([share]))
+        )
+        return (
+            select(
+                text.dataset_item_id.label("item"),
+                text.named_by_id.label("named"),
+                self._text_has(asked).label("has_it"),
+            )
+            .where(row.in_(rows.correlate(None)))
+            .cte("compared")
+            .prefix_with("MATERIALIZED")
+        )
+
+    def _text_has(self, asked: Asked) -> ColumnElement[bool]:
+        """Return whether a text, or a count in the words of the page, has the needle in it."""
+        text, words = TaskItemSearchText, asked.words
         counted = cast(text.summary_count, String) + case(
             (and_(text.summary_count_kind == "items", text.summary_count == 1), words.one_item),
             (text.summary_count_kind == "items", words.items),
             (text.summary_count == 1, words.one_field),
             else_=words.fields,
         )
-        matches = or_(
-            self._has(text.search_text, needle),
-            and_(text.summary_count.is_not(None), self._has(counted, needle)),
+        return or_(
+            self._has(text.search_text, asked.needle),
+            and_(text.summary_count.is_not(None), self._has(counted, asked.needle)),
         )
-        slot = TaskAnnotationAssignment
-
-        def own[*Row](statement: Select[*Row]) -> Select[*Row]:
-            return (
-                statement.select_from(slot)
-                .outerjoin(
-                    TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id
-                )
-                .outerjoin(text, prepared_text(config_version_id))
-                .where(*own_slots([share]))
-            )
-
-        compared = select(text.dataset_item_id, text.named_by_id, matches)
-        if self._is_sqlite:
-            # The key gives the rows of the texts without reading one. SQLite sorts them for
-            # ``IN`` and reads the texts in the order they are stored in; one by one in the
-            # order of the slots it takes several times as long for a large share.
-            row = literal_column(f"{text.__tablename__}.rowid", Integer)
-            compared = compared.where(row.in_(own(select(row)).correlate(None)))
-        else:
-            compared = own(compared)
-        result = Matches()
-        for item_id, named, has_it in await self._session.execute(compared):
-            if item_id is not None:
-                result.prepared += 1
-                result.named = named
-                if has_it:
-                    result.items.add(item_id)
-        return result
 
     @property
     def _is_sqlite(self) -> bool:

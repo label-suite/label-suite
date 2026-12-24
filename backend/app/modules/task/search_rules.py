@@ -1,15 +1,14 @@
 """When an item of a list matches a search, beside the texts the database compares.
 
-Spec 04-01 §篩選與搜尋 第 17、22 條 (Q54). The database only says which items have the words in
-their text; the status in the language of the page, the time on the clock of the device, the
-count and the page are decided here, so that both databases give the same answer. Pure
+Spec 04-01 §篩選與搜尋 第 17、22 條 (Q54). The database compares the texts, the places and
+the states; which words a state has on the page, the time on the clock of the device, the count
+and the page are decided here, so that both databases give the same answer. Pure
 functions; they never see a column, an answer or somebody else's item (Hard Rule 6).
 """
 
 import re
-import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache
 from zoneinfo import ZoneInfo, available_timezones
@@ -19,7 +18,6 @@ from app.modules.task.item_summary import searchable
 __all__ = [
     "SEARCH_MAX_LENGTH",
     "TIME_ZONE_MAX_LENGTH",
-    "LightRow",
     "PageCut",
     "RowRule",
     "item_status_names",
@@ -74,65 +72,45 @@ def written_time(instant: datetime, zone: ZoneInfo) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class LightRow:
-    """One item of an annotator's share with only what a search needs.
+class RowRule:
+    """What of a row is compared beside its prepared text.
 
     Attributes:
-        assignment_id: Their slot.
-        item_id: The dataset item.
-        position: Its place in the run's list, from 1.
-        state: The slot's state: ``submitted``, ``draft`` or ``pending``.
-        submitted_at: When it was submitted first; ``None`` unless it was.
+        needle: From ``needle_of``.
+        states: The slot states whose words on the page have the needle in them.
+        zone: The time zone of the device, or ``None`` when no time is ever written like this.
     """
 
-    assignment_id: uuid.UUID
-    item_id: uuid.UUID
-    position: int
-    state: str
-    submitted_at: datetime | None
-
-
-@dataclass(frozen=True, slots=True)
-class RowRule:
-    """Which items match by their status, their time or their place in the list."""
-
-    needle: str
+    needle: str = field(repr=False)
     states: frozenset[str]
     zone: ZoneInfo | None
-    by_position: bool
 
     @classmethod
-    def of(cls, needle: str, *, locale: str, zone: ZoneInfo, by_position: bool) -> "RowRule":
+    def of(cls, needle: str, *, locale: str, zone: ZoneInfo) -> "RowRule":
         """Prepare the rule once for all items.
 
         Args:
             needle: From ``needle_of``.
             locale: The language the page shows the status in.
             zone: The time zone of the device.
-            by_position: Whether the list names its items by their place in it.
         """
         names = item_status_names(locale).items()
         return cls(
             needle=needle,
             states=frozenset(state for state, name in names if needle in searchable(name)),
             zone=zone if _PART_OF_A_TIME.fullmatch(needle) else None,
-            by_position=by_position,
         )
 
-    def matches(self, row: LightRow) -> bool:
-        """Return whether anything of the row but its text has the words in it."""
+    def is_in_time(self, submitted_at: datetime | None) -> bool:
+        """Return whether the time an item was submitted has the needle in it on the page."""
         return (
-            row.state in self.states
-            or (self.by_position and self.needle in str(row.position))
-            or (
-                self.zone is not None
-                and row.submitted_at is not None
-                and self.needle in written_time(row.submitted_at, self.zone)
-            )
+            self.zone is not None
+            and submitted_at is not None
+            and self.needle in written_time(submitted_at, self.zone)
         )
 
 
-class PageCut:
+class PageCut[Row]:
     """Counts the matches and keeps those of one page, in the order they are added.
 
     Args:
@@ -144,9 +122,9 @@ class PageCut:
         self._limit = limit
         self._offset = offset
         self.total = 0
-        self.rows: list[LightRow] = []
+        self.rows: list[Row] = []
 
-    def add(self, row: LightRow) -> None:
+    def add(self, row: Row) -> None:
         """Count a match and keep it when it is on the page."""
         if self._offset <= self.total < self._offset + self._limit:
             self.rows.append(row)
