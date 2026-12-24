@@ -27,14 +27,14 @@
 | 檔案                                                                               | 怎麼改                                                                    | 組  |
 | :--------------------------------------------------------------------------------- | :------------------------------------------------------------------------ | :-- |
 | `TABS/reconcile-location.test.ts`「a POP inside the active tab's path updates it」 | 輸入多一個主人（B）；理由寫在測試裡：同路徑不是改寫的理由，主人是自己才是 | 1   |
-| `e2e/app-shell/workspace-tab-content.spec.ts`「上一頁回到前一筆，不換成別的任務」  | 網址當場就換回來，等 `popstate` 發生過，不再等網址先變；其餘斷言不改      | 3   |
+| `e2e/app-shell/workspace-tab-content.spec.ts`「上一頁回到前一筆，不換成別的任務」  | 網址當場就換回來，等瀏覽器走到那一筆，不再等網址先變；其餘斷言不改        | 3   |
 | `e2e/app-shell/list-page-stays.spec.ts`「在列表按上一頁離開又被導回」              | 多一條：剛打、還沒停頓的字與焦點都還在；原有斷言不改                      | 3   |
 
 ## 1. 規則（純函式）
 
 檔案：`TABS/reconcile-location.ts`、`TABS/reconcile-location.test.ts`、`frontend/src/features/app-shell/index.ts`。
 
-- [ ] 1.1 加 `ownsEntry` 並匯出；`ReconcileInput` 加 `entryTabId`，上一頁或下一頁在改寫頁籤之前先看主人（sd §規則、§判斷）。測試：sd §新的單元案例 一列一案，另加「外殼第一次判斷不看主人」「主人是 null 時照舊」「單頁籤模式照舊」；改上表第一則，旁邊加主人是 A 而導回 B 的一案 [@frontend-developer]
+- [x] 1.1 加 `ownsEntry` 並匯出；`ReconcileInput` 加 `entryTabId`，上一頁或下一頁在改寫頁籤之前先看主人（sd §規則、§判斷）。測試：sd §新的單元案例 一列一案，另加「外殼第一次判斷不看主人」「主人是 null 時照舊」「單頁籤模式照舊」；同樣的狀態另加一案查詢參數順序不同；改上表第一則，旁邊加主人是 A 而導回 B 的一案 [@frontend-developer]
 
 ## 2. 紀錄與守門
 
@@ -43,13 +43,13 @@
 - [ ] 2.1 `tab-history.ts` 的 `readEntryTab`、`markEntry`，三個條件照 sd §寫主人。測試 `tab-history.test.ts`：沒有 `key` 當成 `default`；路徑、查詢或 `key` 不同時不讀不寫；沒有呼叫過 `watchTabHistory()` 時不寫；`usr`、`key`、`idx` 留著；瀏覽器拒絕時不丟錯 [@frontend-developer]
 - [ ] 2.2 守門 `watchTabHistory`、`useTabHistoryGuard`，`createAppRouter()` 在建立路由之前呼叫；`useReconcile` 交出主人、判斷完寫主人（sd §守門、§每一種導頁）。測試 `app-shell-layout.history.test.tsx`，用 `createAppRouter` 與真的 `window.history`，每一項各一則：
   - 「別的頁籤的紀錄不動到打到一半的字」：沒有重新掛載、沒有一次畫著別的網址，之後切分頁再按上一頁都對
-  - 「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「自己的上一個狀態開在另一個頁籤」「登入前看過的頁面」
+  - 「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「自己的上一個狀態開在另一個頁籤」「登入前看過的頁面」「外殼以外的頁面」（登入中打開信件連結，再按上一頁）
   - 「關閉的確認開著時帶回別的頁籤」：對話留著，選捨棄之後關閉
   - 每一種導頁（連結、側欄、改條件、切分頁、頁籤列、關閉、重開）之後，紀錄的主人是作用中的頁籤
   - 登出後守門不作用；沒有開著的頁籤時照開啟規則
   - 捲動回到外殼記的位置，即使 `popstate` 當下 `window.scrollY` 已被動過
-  - 守門改寫時 `replaceState` 丟錯：頁面與字不動，重試成功後網址回到作用中的頁籤；離開那一筆之後不再重試
-  - 先後用瀏覽器路由與記憶體路由：記憶體路由不改 `window.history.state`
+  - 守門改寫時 `replaceState` 丟錯：頁面與字不動
+  - 先後用瀏覽器路由與網址不同的記憶體路由：記憶體路由不改 `window.history.state`
   - 拿掉 `createAppRouter` 裡的呼叫，第一則要失敗；看過之後改回來，不提交，失敗訊息寫進回報 [@frontend-developer]
 - [ ] 2.3 回歸：`APP/` 用記憶體路由的外殼測試、`TABS/page-stays.test.ts`、`APP/list-pages-stay.test.tsx`、`APP/annotation-workspace-page.unsaved.test.tsx` 一個斷言都不改就要過。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` [@frontend-developer]
 
@@ -58,10 +58,10 @@
 檔案：新檔 `e2e/app-shell/tab-history-back.spec.ts`；`e2e/app-shell/workspace-tab-content.spec.ts`、`e2e/app-shell/list-page-stays.spec.ts`。`e2e/shared/` 只使用，不改。
 
 - [ ] 3.1 `tab-history-back.spec.ts`，每個 Scenario 一則，標題用 Scenario 名稱：「同種兩個頁籤按上一頁」「別的頁籤的紀錄不動到打到一半的字」（Email、焦點、`scrollY`）「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「下一頁也是同一條規則」（連按與交替）「沒送出的作答留著」（頁籤仍標未儲存）「標記清單換任務之後按上一頁」「重新整理之後按上一頁」「瀏覽紀錄只記頁籤的識別碼」。
-  - 按上一頁之後等 `popstate` 發生過再斷言「沒有變」，不用固定的等待時間
+  - 按上一頁之後等瀏覽器走到那一筆再斷言「沒有變」，不用固定的等待時間：守門停住了 `popstate`，後掛的監聽聽不到，所以用 `page.addInitScript` 先掛記錄，或看 `history.state` 的 `key` 或 `idx` 變了而 `tabId` 是作用中的頁籤；等不到就失敗，不吞掉逾時
   - 先暫時拿掉 `createAppRouter` 裡的呼叫，看到兩個任務、同一個任務、Email 與作答的旅程失敗，再改回來，不提交
   - 不用 Chromium 專有功能，驗收要用同一個檔跑 WebKit [@frontend-developer]
-- [ ] 3.2 改上表的兩個旅程。回歸，斷言不改，一個檔一個檔跑：`admin/user-management.spec.ts`（06-01-S97）、`task-management/list-pagination-acceptance.spec.ts`、`task-management/task-list-tabs.spec.ts`、`task-management/task-detail-tabs.spec.ts`、`task-management/task-detail.spec.ts`、`annotation/annotation-list.spec.ts`、`annotation/annotation-workspace-move.spec.ts`、`annotation/annotation-unsaved-work.spec.ts`、`app-shell/workspace-tabs.spec.ts`。前兩個同時證明「輸入網址之後按上一頁」 [@frontend-developer]
+- [ ] 3.2 改上表的兩個旅程。回歸，斷言不改，一個檔一個檔跑：`admin/user-management.spec.ts`（06-01-S97）、`task-management/list-pagination-acceptance.spec.ts`、`task-management/task-list-tabs.spec.ts`、`task-management/task-detail-tabs.spec.ts`、`task-management/task-detail.spec.ts`、`annotation/annotation-list.spec.ts`、`annotation/annotation-workspace-move.spec.ts`、`annotation/annotation-unsaved-work.spec.ts`、`app-shell/workspace-tabs.spec.ts`、`dashboard/dashboard.spec.ts`。前兩個同時證明「輸入網址之後按上一頁」 [@frontend-developer]
 
 ## 4. 併入、文件與完整檢查
 
