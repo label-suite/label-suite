@@ -15,7 +15,7 @@
 
 ## 1. 認領時核對
 
-- [ ] 1.1 確認 #1317 與 #1312 已合併，併入 `origin/main`（#774、#778、#773、#1310、#1340 已在）。2026-12-24 已照程式對過（D11、P6），這裡只看之後的變動，把「相同／不同」寫進 issue #1327：`TK/service/annotation_writes.py` 的 `_write` 仍是 `_remember` 之後就 `commit`、找下一筆在 commit 之後；`TK/repository/memberships.py` 的 `other_roles` 與 `TK/repository/member_writes.py` 的 `lock_member` 仍用 `key_share=True`；接受邀請在 `TK/service/invitation_acceptance.py` 的 `_join`。六個 MODIFIED 的條文和 `openspec/specs/` 比，除了本單改的字之外逐字相同；#1312 改過「接受邀請」那一條，以它的為底重寫。程式的位置不同就停下回報，不自己轉接。驗證：`cd backend && uv run alembic heads` 恰好一行，2.1 的 `down_revision` 就接它；`pnpm exec openspec validate annotation-review-assignment --strict` 沒有「Archive would refuse」（D10、D11；P4、P6） [@backend-developer]
+- [x] 1.1 確認 #1317 與 #1312 已合併，併入 `origin/main`（#774、#778、#773、#1310、#1340 已在）。2026-12-24 已照程式對過（D11、P6），這裡只看之後的變動，把「相同／不同」寫進 issue #1327：`TK/service/annotation_writes.py` 的 `_write` 仍是 `_remember` 之後就 `commit`、找下一筆在 commit 之後；`TK/repository/memberships.py` 的 `other_roles` 與 `TK/repository/member_writes.py` 的 `lock_member` 仍用 `key_share=True`；接受邀請在 `TK/service/invitation_acceptance.py` 的 `_join`。六個 MODIFIED 的條文和 `openspec/specs/` 比，除了本單改的字之外逐字相同；#1312 改過「接受邀請」那一條，以它的為底重寫。程式的位置不同就停下回報，不自己轉接。驗證：`cd backend && uv run alembic heads` 恰好一行，2.1 的 `down_revision` 就接它；`pnpm exec openspec validate annotation-review-assignment --strict` 沒有「Archive would refuse」（D10、D11；P4、P6） [@backend-developer]
 
 ## 2. 資料表與準備資料
 
