@@ -29,6 +29,7 @@
     number: { zh: ['少到多', '多到少'], en: ['low to high', 'high to low'] },
     rate: { zh: ['低到高', '高到低'], en: ['low to high', 'high to low'] },
     duration: { zh: ['短到長', '長到短'], en: ['shortest first', 'longest first'] },
+    severity: { zh: ['輕到重', '重到輕'], en: ['least severe first', 'most severe first'] },
     id: { zh: ['小到大', '大到小'], en: ['low to high', 'high to low'] }
   };
   var ICONS = {
@@ -416,6 +417,7 @@
     name: compareNames,
     rate: function (a, b) { return a - b; },
     duration: function (a, b) { return a - b; },
+    severity: function (a, b) { return a - b; },
     id: compareIds
   };
   /* `value` gives null for a row without one, which stays last in either direction.

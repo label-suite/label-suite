@@ -425,6 +425,7 @@
       gap: 10px;
       max-width: 340px;
       padding: 12px 16px;
+      border: 1px solid transparent;
       border-radius: var(--radius-lg);
       background: var(--color-ink);
       color: var(--color-on-ink);
@@ -445,8 +446,19 @@
       transition: opacity var(--dur-normal), transform var(--dur-normal);
     }
 
+    /* Same look as every error notice (design/system/components/toast.md, #1442):
+       a light red card with a thin border, dark text and a red icon. */
     .toast.toast-error {
-      background: var(--color-error);
+      border-color: var(--color-error-border);
+      border-radius: var(--radius-md);
+      background: var(--color-error-bg);
+      color: var(--color-ink);
+      font-weight: 400;
+      box-shadow: var(--shadow-md);
+    }
+
+    .toast-error .toast-icon {
+      color: var(--color-error);
     }
 
     .toast-icon {

@@ -754,6 +754,9 @@
     #wsRoot[data-role="reviewer"] .action-bar { flex-wrap: wrap; row-gap: 0; }
     #wsRoot[data-role="reviewer"] .review-draft-note { display: block; flex: 0 0 100%; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
     #wsRoot[data-role="reviewer"] .review-draft-note:not(:empty) { margin-bottom: 10px; }
+    /* 已經送出的那一筆，操作列上方的一行（#1442） */
+    .action-bar.has-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-xs); }
+    .ws-action-note { grid-column: 1 / -1; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
     /* ── Action bar ──────────────────────────────────────────── */
     .action-bar {
       flex-shrink: 0;
@@ -1233,24 +1236,29 @@
     }
 
     /* ── Annotator mode: Bypass reason (issue singyichen/label-suite#1082, AC-2.29/FR-089) ──────
-       Docked inline in the same .preview-bypass-row as the Bypass chip it
+       Docked in the same .preview-bypass-row, on its own line under the Bypass chip it
        belongs to (task-config.engine.js:2502's "consumers dock their own
        trailing controls onto this row" contract). */
-    .ws-bypass-reason-group { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 200px; }
+    .ws-bypass-reason-group { display: flex; flex-direction: column; gap: 2px; flex: 1 1 100%; min-width: 0; }
     .ws-bypass-reason-label { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+    /* 理由欄是多行的，最多 500 字（§「無法判定」 第 15 條）；沒填就送出時框也變色，填了就恢復（#1442）。 */
+    .ws-bypass-reason-group .input-textarea { min-height: 0; }
+    .ws-bypass-reason-group .input-textarea[aria-invalid="true"] { border-color: var(--color-error); }
+    .ws-bypass-reason-group .input-textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 20%, transparent); }
     .ws-bypass-reason-error { font-size: 12px; color: var(--color-error); }
     .ws-bypass-linked { margin-bottom: var(--space-sm); font-size: 13px; color: var(--color-info); }
     .ws-bypass-reason-helper { font-size: 12px; color: var(--color-text-soft); }
 
     /* ── 送出被擋時的未完成區塊（#423, design-gaps G-47）── */
-    [data-testid^="ws-output-panel-"][data-error="true"] {
-      /* 區塊本身沒有內距、彼此緊貼，所以錯誤態加內距與上下間距，框線才不會壓到鄰居或錯誤文字 */
+    /* 整合預覽的兩種輸出類型是同一塊，外面只畫一個框，錯誤文字各在自己那一段下面 */
+    [data-testid^="ws-output-panel-"][data-error="true"],
+    .preview-unified:has([data-error="true"]) {
+      /* 框畫在區塊外面，出現時內容不移動（#1442）；區塊之間有 24px，框不會壓到鄰居 */
       outline: 2px solid var(--color-error);
-      outline-offset: 0;
+      outline-offset: 8px;
       border-radius: var(--radius-md);
-      padding: var(--space-sm);
-      margin-block: var(--space-sm);
     }
+    .preview-unified [data-testid^="ws-output-panel-"][data-error="true"] { outline: none; }
     .ws-output-error {
       margin-top: var(--space-sm);
       font-size: var(--text-label);
@@ -1462,6 +1470,7 @@
 
       <div class="action-bar" id="wsActionBar">
         <div class="review-draft-note" id="wsReviewDraftNote" role="status" data-testid="ws-review-draft-note"></div>
+        <p class="ws-action-note hidden" id="wsActionNote" data-testid="ws-action-note"></p>
         <div class="autosave-status" data-testid="ws-autosave-status">
           <div class="autosave-dot initial" id="wsAutosaveDot"></div>
           <span id="wsAutosaveLabel"></span>
