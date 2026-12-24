@@ -3,8 +3,10 @@ review-assignment "分派不看答案、測試集與輸出類型", "標記員看
 5 and 6).
 """
 
+import io
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
 
 import httpx
@@ -13,17 +15,21 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.modules.account.models import User
 from tests.factories.accounts import add_user
 from tests.factories.datasets import SourceFile, source_file
 from tests.support.annotation_list import acting_path
 from tests.support.annotation_workspace import FRAME, QUEUE
 from tests.support.annotation_writes import label
+from tests.support.browser import Browser
 from tests.support.leak_calls import CALLS, operations
 from tests.support.leak_scan import Scan, forbidden_statement, said, sent_statements
 from tests.support.leak_scene import DOCUMENT, target_of
 from tests.support.review_floor import Floor, add_floor
-from tests.support.review_units import give_unit
+from tests.support.review_units import add_review_draft, give_unit
+from tests.support.task_list import Role, sign_in
+from tests.support.task_members import impact_path
 
 pytestmark = pytest.mark.integration
 
@@ -178,3 +184,54 @@ async def test_the_leak_scan_names_a_page_of_an_annotator_that_tells_the_reviewe
 def test_the_leak_scan_names_a_query_for_what_a_reviewer_decided(table: str) -> None:
     assert forbidden_statement(f"SELECT {table}.id, {table}.decision_payload")
     assert not forbidden_statement(f"SELECT {table}.id, {table}.version")
+
+
+MARK = "CANARY-draft"
+
+
+async def _reads(floor: Floor, people: dict[str, Browser]) -> dict[str, str]:
+    """Return what everybody but the draft's reviewer is told, refusals too, as compared."""
+    task_id, told = floor.ready.id, {}
+    for name, browser in people.items():
+        role = "annotator" if name == "annotator" else "reviewer"
+        paths = [
+            f"/api/v1/tasks/{task_id}/{part}"
+            for part in ("task-member-overview", "task-overview", "task-settings-detail")
+        ]
+        item = await floor.item_of(floor.slots[0])
+        for part in ("annotation-items", FRAME, QUEUE, f"{QUEUE}/{item}"):
+            paths.append(acting_path(task_id, role, part))
+        for member in floor.reviewers:
+            paths.append(impact_path(task_id, member))
+        for path in paths:
+            params = {"runType": floor.kind} if "acting-roles" in path else None
+            answer = said(await browser.request("GET", path, params=params))
+            told[f"{name} {path}"] = _TIME.sub("@", _RANDOM.sub("-", answer))
+            assert MARK not in answer
+    return told
+
+
+async def test_nobody_else_can_tell_that_there_is_a_draft(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    app: FastAPI,
+    capture_logs: Callable[[Settings], io.StringIO],
+) -> None:
+    """Scenario: 有沒有草稿時別人看到的完全相同."""
+    floor = await add_floor(client, account_db, kind="dry_run", reviewers=1)
+    other = await sign_in(client, account_db, "r@example.com", Role(floor.ready.id, "reviewer"))
+    people = {
+        "leader": floor.ready.leader,
+        "reviewer": other,
+        "annotator": floor.annotators[0].browser,
+    }
+    await floor.submit(0)
+    log = capture_logs(app.state.settings)
+    before = await _reads(floor, people)
+
+    await add_review_draft(account_db, floor.slots[0], floor.reviewers[0], mark=MARK)
+
+    assert await _reads(floor, people) == before
+    for name in people:
+        assert any(told[:3] == "200" for asked, told in before.items() if asked.startswith(name))
+    assert MARK not in log.getvalue()

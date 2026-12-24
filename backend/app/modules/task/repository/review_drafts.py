@@ -1,6 +1,7 @@
 """The decisions a reviewer has not sent yet (repository layer; annotation-review-assignment D8).
 
-They are for that reviewer alone, and this is the only file that may import their model. Reading
+They are for that reviewer alone, and this is the only file that may import their model
+(``tests/lint/test_review_draft_access.py``). Reading
 and saving them comes with #1228, always for one reviewer's membership. Nothing here returns what
 is in a draft, and nothing commits: the caller owns the transaction.
 """
@@ -29,7 +30,10 @@ class ReviewDraftRepository:
         self._session = session
 
     async def invalidate(
-        self, membership_id: uuid.UUID, assignment_ids: Sequence[uuid.UUID], at: datetime
+        self,
+        reviewer_membership_id: uuid.UUID,
+        assignment_ids: Sequence[uuid.UUID],
+        at: datetime,
     ) -> None:
         """End the reviewer's drafts on these units, which the caller holds the locks of.
 
@@ -44,7 +48,7 @@ class ReviewDraftRepository:
                 update(draft)
                 .where(
                     draft.assignment_id.in_(assignment_ids[start : start + BATCH]),
-                    draft.reviewer_membership_id == membership_id,
+                    draft.reviewer_membership_id == reviewer_membership_id,
                     draft.invalidated_at.is_(None),
                 )
                 .values(invalidated_at=at)

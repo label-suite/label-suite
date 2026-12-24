@@ -68,6 +68,8 @@
         "backend/app/modules/task/prefill_sources.py",
         "backend/app/modules/task/workspace_settings.py",
         "backend/app/modules/task/service/item_texts.py",
+        "backend/app/modules/task/service/review_facts.py",
+        "backend/app/modules/task/repository/review_drafts.py",
         "backend/app/modules/task/service/dataset_reading.py",
         "backend/app/modules/task/service/dataset_import_plan.py",
         "backend/app/modules/task/service/dataset_update.py",
