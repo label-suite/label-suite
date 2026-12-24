@@ -1,6 +1,6 @@
 /**
- * The task list's layout and controls at 1470 and 390 pixels (task-list
- * ui-design §版面與控制項對照; tasks 8.2), against the real backend and Vite
+ * The task list's layout and controls at 1470 and 390 pixels (task-list and,
+ * for the toolbar, task-list-controls ui-design §版面與控制項對照), against the real backend and Vite
  * dev server. jsdom has no layout, so these checks live here. Titles carry no
  * Scenario tag: each is one expectation row of the ui-design table. page.route
  * only drives a screen state (no New Task, an empty list, a failed read); the
@@ -17,14 +17,17 @@ import {
   DESKTOP,
   PHONE,
   boxOf,
+  chooseFilter,
   expectAboveBottomNav,
   expectNoOverlap,
   expectNoSideScroll,
+  filterButton,
   listHeading,
   listUrl,
   member,
   openList,
   rowOf,
+  sortButton,
   table,
   toast,
 } from "../shared/task-list-page.ts";
@@ -35,8 +38,10 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });
 
-const SEARCH = "搜尋任務名稱、輸出類型、標記階段與狀態";
-const FILTERS = ["依輸出類型篩選", "依標記階段篩選", "依狀態篩選"] as const;
+const FILTERS = {
+  "zh-TW": ["輸出類型", "標記階段", "狀態"],
+  en: ["Output Types", "Annotation Stage", "Status"],
+} as const;
 
 /** A member leading one draft (Delete shown) and annotating one dry run (Edit only). */
 async function withRows(page: Page, viewport: { width: number; height: number }) {
@@ -94,16 +99,28 @@ async function emptyList(route: Route): Promise<void> {
   });
 }
 
-/** The toolbar's controls, in the order the page draws them. */
-function toolbar(page: Page) {
-  const bar = page.getByRole("search", { name: "任務搜尋與篩選" });
+/** The toolbar's controls; `names` are the filters' in the interface language. */
+function toolbar(page: Page, names: (typeof FILTERS)[keyof typeof FILTERS] = FILTERS["zh-TW"]) {
+  const bar = page.getByRole("tabpanel").getByRole("search");
+  const [first, second, third] = names;
   return {
     bar,
-    selects: FILTERS.map((name) => bar.getByRole("combobox", { name })),
-    clear: bar.getByRole("button", { name: "清除篩選", includeHidden: true }),
-    search: bar.getByRole("searchbox", { name: SEARCH }),
-    create: bar.getByRole("link", { name: "新增任務" }),
+    filters: [
+      filterButton(page, first),
+      filterButton(page, second),
+      filterButton(page, third),
+    ] as const,
+    clear: bar.locator("[data-slot='list-toolbar-clear']"),
+    search: bar.getByRole("searchbox"),
+    create: bar.getByRole("link"),
   };
+}
+
+/** Switches the interface to `language`; it starts in Chinese. */
+async function speak(page: Page, language: string): Promise<void> {
+  if (language !== "en") return;
+  await page.getByRole("banner").getByTestId("lang-toggle").click();
+  await expect(table(page, "Task list")).toBeVisible();
 }
 
 test.describe("頁首", () => {
@@ -138,49 +155,78 @@ test.describe("頁首", () => {
 });
 
 test.describe("工具列", () => {
-  test("工具列（1470）：三個下拉、清除篩選、搜尋框同一列，新增任務在最右端，搜尋框不超過 280px", async ({
-    page,
-  }) => {
-    await withRows(page, DESKTOP);
-    const { bar, selects, clear, search, create } = toolbar(page);
-    const boxes = await Promise.all([...selects, clear, search].map(boxOf));
-    const createBox = await boxOf(create);
-    const barBox = await boxOf(bar);
+  for (const [language, names] of Object.entries(FILTERS)) {
+    test(`工具列（1470，${language}）：三顆篩選在左、搜尋框與新增任務靠右，同一列；選了條件右邊不動`, async ({
+      page,
+    }) => {
+      await withRows(page, DESKTOP);
+      await speak(page, language);
+      const { bar, filters, clear, search, create } = toolbar(page, names);
+      const row = [...filters, search, create];
+      const boxes = await Promise.all(row.map(boxOf));
+      const barBox = await boxOf(bar);
 
-    for (const [i, box] of boxes.entries()) {
-      expect(
-        Math.abs(box.y + box.height / 2 - (boxes[0]?.y ?? 0) - (boxes[0]?.height ?? 0) / 2),
-      ).toBeLessThan(4);
-      if (i > 0) expect(box.x).toBeGreaterThan(boxes[i - 1]?.x ?? 0);
-    }
-    expect((await boxOf(search)).width).toBeLessThanOrEqual(280);
-    expect(Math.abs(createBox.x + createBox.width - (barBox.x + barBox.width))).toBeLessThanOrEqual(
-      1,
-    );
-  });
+      for (const [i, box] of boxes.entries()) {
+        expect(box.height).toBe(36);
+        expect(box.y).toBe(boxes[0]?.y);
+        if (i > 0) expect(box.x).toBeGreaterThan(boxes[i - 1]?.x ?? 0);
+      }
+      const [searchBox, createBox] = [await boxOf(search), await boxOf(create)];
+      expect(searchBox.width).toBe(260);
+      expect(Math.abs(createBox.x + createBox.width - barBox.x - barBox.width)).toBeLessThan(1);
+      expect(createBox.x - searchBox.x - searchBox.width).toBeLessThan(12);
+      await expect(clear).toHaveCount(0);
+      await expect(sortButton(page)).toBeHidden();
+      await expectNoSideScroll(page);
 
-  test("工具列（1470）：沒有條件時清除篩選不可見也不可聚焦，位置保留，搜尋框不移動", async ({
-    page,
-  }) => {
-    await withRows(page, DESKTOP);
-    const { clear, search } = toolbar(page);
-    await expect(clear).toBeHidden();
-    expect(await clear.evaluate((node) => getComputedStyle(node).visibility)).toBe("hidden");
-    expect(await clear.getAttribute("tabindex")).toBe("-1");
-    const before = await boxOf(search);
+      await chooseFilter(page, names[2], language === "en" ? "Draft" : "草稿");
 
-    await page.getByRole("combobox", { name: "依狀態篩選" }).selectOption("draft");
+      const status = await boxOf(filters[2]);
+      const remove = await boxOf(bar.locator("[data-slot='filter-remove']"));
+      const clearBox = await boxOf(clear);
+      expect(Math.abs(remove.x - status.x - status.width)).toBeLessThanOrEqual(1);
+      expect(clearBox.y).toBe(status.y);
+      expect(clearBox.x - remove.x - remove.width).toBeLessThan(12);
+      expect(await boxOf(search)).toEqual(searchBox);
+      expect(await boxOf(create)).toEqual(createBox);
+      await expectNoSideScroll(page);
+    });
 
-    await expect(page.getByRole("button", { name: "清除篩選" })).toBeVisible();
-    expect((await boxOf(search)).x).toBe(before.x);
-  });
+    test(`工具列（390，${language}）：搜尋框在最上面滿一行，新增任務單獨在最後一行靠右，都高 44px`, async ({
+      page,
+    }) => {
+      await withRows(page, PHONE);
+      await speak(page, language);
+      await chooseFilter(page, names[2], language === "en" ? "Draft" : "草稿");
+      const { bar, filters, clear, search, create } = toolbar(page, names);
+      const between = [...filters, sortButton(page), clear];
+      const barBox = await boxOf(bar);
+      const [searchBox, createBox] = [await boxOf(search), await boxOf(create)];
 
-  test("工具列（1470）：建立新任務那一格關掉時最右端沒有按鈕，其餘控制項位置不變", async ({
-    page,
-  }) => {
-    const { search } = toolbar(page);
+      expect(Math.abs(searchBox.width - barBox.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(createBox.x + createBox.width - barBox.x - barBox.width)).toBeLessThan(1);
+      expect(createBox.width).toBeLessThan(barBox.width / 2);
+      for (const box of await Promise.all([search, ...between, create].map(boxOf))) {
+        expect(box.height).toBe(44);
+      }
+      const lines = (await Promise.all(between.map(boxOf))).map((box) => box.y);
+      expect(Math.min(...lines)).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
+      expect(Math.max(...lines) + 44).toBeLessThanOrEqual(createBox.y);
+      if (language === "zh-TW") {
+        // The three filters are one line; the sort button and Clear are the next.
+        expect(new Set(lines.slice(0, 3)).size).toBe(1);
+        expect(lines[3]).toBeGreaterThan(lines[2] ?? 0);
+        expect(lines[4]).toBe(lines[3]);
+      }
+      await expectNoOverlap([search, ...between, create]);
+      await expectNoSideScroll(page);
+    });
+  }
+
+  test("工具列（1470）：建立新任務那一格關掉時最右端是搜尋框，篩選的位置不變", async ({ page }) => {
+    const { filters, bar, search } = toolbar(page);
     const account = await withRows(page, DESKTOP);
-    const before = await boxOf(search);
+    const before = await Promise.all(filters.map(boxOf));
     await noCreate(page);
 
     await page.reload();
@@ -188,34 +234,9 @@ test.describe("工具列", () => {
 
     await expect(toolbar(page).create).toHaveCount(0);
     await expect(page.getByRole("tabpanel").getByRole("link", { name: "新增任務" })).toHaveCount(0);
-    expect(await boxOf(search)).toEqual(before);
-  });
-
-  test("工具列（390）：垂直堆疊全寬，沒有條件時清除篩選不佔高度，新增任務撐滿寬度", async ({
-    page,
-  }) => {
-    await withRows(page, PHONE);
-    const { bar, selects, clear, search, create } = toolbar(page);
-    const barBox = await boxOf(bar);
-    await expect(clear).toBeHidden();
-    expect(await clear.evaluate((node) => getComputedStyle(node).display)).toBe("none");
-
-    const order = [...selects, search, create];
-    const boxes = await Promise.all(order.map(boxOf));
-    for (const [i, box] of boxes.entries()) {
-      expect(Math.abs(box.width - barBox.width)).toBeLessThanOrEqual(1);
-      if (i > 0) expect(box.y).toBeGreaterThan(boxes[i - 1]?.y ?? 0);
-    }
-    await expectNoOverlap(order);
-
-    await page.getByRole("combobox", { name: "依狀態篩選" }).selectOption("draft");
-
-    const shown = page.getByRole("button", { name: "清除篩選" });
-    await expect(shown).toBeVisible();
-    const clearBox = await boxOf(shown);
-    expect(Math.abs(clearBox.x - barBox.x)).toBeLessThanOrEqual(1);
-    expect(clearBox.width).toBeLessThan(barBox.width / 2);
-    await expectNoSideScroll(page);
+    expect(await Promise.all(filters.map(boxOf))).toEqual(before);
+    const [box, barBox] = [await boxOf(search), await boxOf(bar)];
+    expect(Math.abs(box.x + box.width - barBox.x - barBox.width)).toBeLessThan(1);
   });
 
   test("工具列（390）：資料集分析被擋下的說明在頁首與工具列之間、與內容區同寬", async ({

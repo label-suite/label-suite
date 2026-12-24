@@ -44,9 +44,9 @@
 ## 5. 前端：真的瀏覽器、樣式與文件
 
 - [x] 5.1 E2E 既有的測試：`e2e/shared/task-list-page.ts` 加共用的「選一個篩選」，`e2e/task-management/` 的 `task-list.spec.ts`、`task-list-tabs.spec.ts`、`task-detail-tabs.spec.ts`、`list-pagination-acceptance.spec.ts` 改用它，要驗的事不變；手機那兩趟（`task-list.spec.ts` 與 `task-detail-tabs.spec.ts` 的 `[03-01-S67]`）加上用排序按鈕換一次排序；`task-list-tabs.spec.ts` 的「上一頁只在同一個頁籤內移動（列表端）」在按上一頁之前換一次排序，按了之後仍在任務列表頁籤，網址保留最後的篩選、排序與頁次。驗證：`cd e2e && pnpm exec playwright test` 上述四檔、`pnpm --filter e2e test:static`（等 2.6、4.2） [@frontend-developer]
-- [ ] 5.2 E2E 版面與新的行為：`e2e/task-management/task-list-layout.spec.ts` 的四則工具列改成 ui §版面與控制項對照 的 1470 與 390，中文與英文都沒有橫向捲動；新增 `e2e/task-management/task-list-sorting.spec.ts`：`[03-01-S89]` 點表頭後真的換了順序，`[03-01-S93]` 重新整理，`[03-01-S96]` 390 寬，「排序按鈕只在手機出現」767 與 768。不用固定的等待。驗證：兩檔、`pnpm --filter e2e test:static`（等 5.1） [@frontend-developer]
+- [x] 5.2 E2E 版面與新的行為：`e2e/task-management/task-list-layout.spec.ts` 的四則工具列改成 ui §版面與控制項對照 的 1470 與 390，中文與英文都沒有橫向捲動；新增 `e2e/task-management/task-list-sorting.spec.ts`：`[03-01-S89]` 點表頭後真的換了順序，`[03-01-S93]` 重新整理，`[03-01-S96]` 390 寬，「排序按鈕只在手機出現」767 與 768。不用固定的等待。驗證：兩檔、`pnpm --filter e2e test:static`（等 5.1） [@frontend-developer]
 - [ ] 5.3 驗收紀錄：`scenario-ledger.json` 拿掉 03-01-S82～S97 與 S46、S65、S66、S73 共 20 筆；S89、S93、S96 兩層都有測試，各留一筆寫明由哪一層負責（`owner`）與理由：S89 是 `integration`，S93、S96 是 `e2e`。驗證：`pnpm check:scenarios --page 03-01` 對這 20 條沒有任何一行；`node scripts/check-scenario-coverage.mjs --check-input` 通過（等 5.2） [@frontend-developer]
-- [ ] 5.4 樣式比對：啟動自己的前端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/task-list-controls/style-map.json --frontend <網址>`，需要時校正前端的 selector。量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。驗證：結束碼 0，回報輸出與看過的項目（等 5.2） [@frontend-developer]
+- [x] 5.4 樣式比對：啟動自己的前端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/task-list-controls/style-map.json --frontend <網址>`，需要時校正前端的 selector。量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。驗證：結束碼 0，回報輸出與看過的項目（等 5.2） [@frontend-developer]
 - [ ] 5.5 文件：依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`（ui §常駐文件異動），寫法照 `openspec/config.yaml` 的四條。驗證：`pnpm check:specs` 與 `node scripts/check-component-reuse.mjs`（等 5.2） [@frontend-developer]
 
 ## 6. 整合檢查
