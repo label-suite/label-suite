@@ -54,7 +54,9 @@ ANNOTATION_WORK_MODELS = (
 
 ANNOTATION_WORK_TABLES = frozenset(model.__tablename__ for model in ANNOTATION_WORK_MODELS)
 
-LATER_WORK_TABLES = frozenset({"task_trial_iaa_result", "task_annotation_exclusion"})
+LATER_WORK_TABLES = frozenset(
+    {"task_trial_iaa_result", "task_annotation_exclusion", "task_item_search_text"}
+)
 """The tables later revisions added next to the nine."""
 
 
