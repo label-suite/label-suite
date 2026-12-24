@@ -14,6 +14,9 @@ __all__ = ["AnnotationReviewUnit"]
 class AnnotationReviewUnit(Base):
     """One annotator's submitted work on one item: whose review it is and how far that is.
 
+    The item is the slot's, kept here as well so that a reviewer's items can be counted without
+    looking every slot up. Only ``ReviewHandOutRepository.add`` writes it, from the slot itself.
+
     The row is added with the slot's first submission, so a unit exists exactly when there is a
     row; its key is the slot, so a unit has one reviewer at most. Without a reviewer it waits for
     somebody who can take it. A unit that was reviewed keeps its reviewer. Its state is never
@@ -41,10 +44,11 @@ class AnnotationReviewUnit(Base):
             ondelete="RESTRICT",
         ),
         Index(
-            "ix_annotation_review_unit_run_reviewer_version",
+            "ix_annotation_review_unit_run_reviewer_version_item",
             "run_id",
             "reviewer_membership_id",
             "review_version",
+            "dataset_item_id",
         ),
         CheckConstraint("review_version >= 0", name="review_version_nonnegative"),
         CheckConstraint(
@@ -63,6 +67,9 @@ class AnnotationReviewUnit(Base):
     )
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, comment="Run of the slot; second part of the review unit key."
+    )
+    dataset_item_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, comment="Item of the slot, copied from it when the unit is added; never changes."
     )
     reviewer_membership_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, comment="Reviewer membership the unit belongs to; NULL when nobody took it yet."

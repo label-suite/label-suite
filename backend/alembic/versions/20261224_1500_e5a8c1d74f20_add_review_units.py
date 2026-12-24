@@ -3,8 +3,8 @@
 Creates the three tables a review is kept in (data-table-dictionary §七;
 annotation-review-assignment D1, D8, D9) and shares out what was submitted before:
 
-- ``annotation_review_unit``: one row per submitted slot, with the reviewer it belongs to, how
-  often a review was sent and when it was finalized.
+- ``annotation_review_unit``: one row per submitted slot, with its item, the reviewer it belongs to,
+  how often a review was sent and when it was finalized.
 - ``annotation_review_draft``: a reviewer's unsent decisions; one valid draft per reviewer and unit.
 - ``annotation_review_submission_revision``: every review sent, append-only. Triggers refuse every
   ``UPDATE`` and ``DELETE``, and on PostgreSQL ``TRUNCATE``. SQLite also gets a ``BEFORE INSERT``
@@ -143,6 +143,7 @@ UNITS = sa.table(
     sa.column("assignment_id", sa.Uuid()),
     sa.column("task_id", sa.Uuid()),
     sa.column("run_id", sa.Uuid()),
+    sa.column("dataset_item_id", sa.Uuid()),
     sa.column("reviewer_membership_id", sa.Uuid()),
     sa.column("review_version", sa.Integer()),
 )
@@ -240,6 +241,12 @@ def _create_unit_table() -> None:
             comment="Run of the slot; second part of the review unit key.",
         ),
         sa.Column(
+            "dataset_item_id",
+            sa.Uuid(),
+            nullable=False,
+            comment="Item of the slot, copied from it when the unit is added; never changes.",
+        ),
+        sa.Column(
             "reviewer_membership_id",
             sa.Uuid(),
             nullable=True,
@@ -298,9 +305,9 @@ def _create_unit_table() -> None:
         comment="Review units: one per submitted slot, with its reviewer and how far it is.",
     )
     op.create_index(
-        "ix_annotation_review_unit_run_reviewer_version",
+        "ix_annotation_review_unit_run_reviewer_version_item",
         UNIT,
-        ["run_id", "reviewer_membership_id", "review_version"],
+        ["run_id", "reviewer_membership_id", "review_version", "dataset_item_id"],
     )
 
 
@@ -463,10 +470,18 @@ def _fill_the_roster(bind: sa.Connection) -> None:
 
 def _add_the_units(bind: sa.Connection) -> None:
     """Add one unit, without a reviewer, for every submitted record."""
-    submitted = sa.select(
-        RECORD.c.assignment_id, RECORD.c.task_id, RECORD.c.run_id, sa.literal(0, sa.Integer())
-    ).where(RECORD.c.status == "submitted")
-    columns = ["assignment_id", "task_id", "run_id", "review_version"]
+    submitted = (
+        sa.select(
+            RECORD.c.assignment_id,
+            RECORD.c.task_id,
+            RECORD.c.run_id,
+            SLOT.c.dataset_item_id,
+            sa.literal(0, sa.Integer()),
+        )
+        .join(SLOT, SLOT.c.id == RECORD.c.assignment_id)
+        .where(RECORD.c.status == "submitted")
+    )
+    columns = ["assignment_id", "task_id", "run_id", "dataset_item_id", "review_version"]
     bind.execute(sa.insert(UNITS).from_select(columns, submitted))
 
 

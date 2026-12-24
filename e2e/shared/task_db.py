@@ -626,7 +626,10 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
         if submitted:
             db.add(
                 AnnotationReviewUnit(
-                    assignment_id=slot.id, task_id=slot.task_id, run_id=slot.task_run_id
+                    assignment_id=slot.id,
+                    task_id=slot.task_id,
+                    run_id=slot.task_run_id,
+                    dataset_item_id=slot.dataset_item_id,
                 )
             )
     await db.commit()

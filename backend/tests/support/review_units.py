@@ -10,10 +10,14 @@ holds no ground-truth answer (Hard Rule 6).
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
-from app.modules.task.models import AnnotationReviewRevision, AnnotationReviewUnit
+from app.modules.task.models import (
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
+    TaskAnnotationAssignment,
+)
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
 
 __all__ = [
@@ -23,18 +27,21 @@ __all__ = [
     "pending_unit",
     "review_unit",
     "unit_holder",
+    "units_of_other_items",
 ]
 
 REVIEWED_AT = datetime.fromisoformat("2026-12-21T09:00:00+00:00")
 """When a prepared review was sent, unless a test says otherwise."""
 
 
-def pending_unit(
-    task_id: uuid.UUID, run_id: uuid.UUID, assignment_id: uuid.UUID
-) -> AnnotationReviewUnit:
+def pending_unit(slot: TaskAnnotationAssignment) -> AnnotationReviewUnit:
     """Return the unit of a slot that was just submitted, not added yet; nobody has it."""
     return AnnotationReviewUnit(
-        assignment_id=assignment_id, task_id=task_id, run_id=run_id, review_version=0
+        assignment_id=slot.id,
+        task_id=slot.task_id,
+        run_id=slot.task_run_id,
+        dataset_item_id=slot.dataset_item_id,
+        review_version=0,
     )
 
 
@@ -108,6 +115,18 @@ async def add_review_draft(
     db.add(draft)
     await db.commit()
     return draft.id
+
+
+async def units_of_other_items(db: AsyncSession | AsyncConnection) -> int:
+    """Return how many units are on another item than their slot; it must be none."""
+    unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+    found = await db.execute(
+        select(func.count())
+        .select_from(unit)
+        .join(slot, slot.id == unit.assignment_id)
+        .where(unit.dataset_item_id != slot.dataset_item_id)
+    )
+    return found.scalar_one()
 
 
 async def unit_holder(db: AsyncSession, assignment_id: uuid.UUID) -> uuid.UUID | None:

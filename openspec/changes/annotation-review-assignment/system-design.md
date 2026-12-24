@@ -95,6 +95,7 @@ classDiagram
     +assignment_id UUID
     +task_id UUID
     +run_id UUID
+    +dataset_item_id UUID
     +reviewer_membership_id UUID | None
     +review_version int
     +reviewed_at datetime | None
@@ -142,6 +143,7 @@ classDiagram
 | :----------------------- | :------------------------------------------------------------- |
 | `assignment_id`          | 主鍵，也就是那個名額：**一個單位至多一列**由它擋住             |
 | `task_id`、`run_id`      | 和 `assignment_id` 一起是指向名額的複合外鍵                    |
+| `dataset_item_id`        | 那個名額的資料筆，成立時從名額抄過來，之後不變（Q11）          |
 | `reviewer_membership_id` | 歸誰；空的就是沒有人接手。複合外鍵，只能是同一個任務的成員資格 |
 | `review_version`         | 送出過幾次審核；0 是還沒有。改判加一                           |
 | `reviewed_at`            | 最近一次送出審核的時間；0 次時是空的                           |
@@ -434,7 +436,7 @@ sequenceDiagram
 
 | 表                                      | 異動                                            | 欄位／索引                                                                                                                | 波及的表                                        | Alembic migration 可逆           | SQLite 與 PostgreSQL 的差異  |
 | :-------------------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------- | :------------------------------- | :--------------------------- |
-| `annotation_review_unit`                | 新增，取代字典的 `annotation_review_submission` | 七欄；索引 `(run_id, reviewer_membership_id, review_version)`；三個 CHECK                                                 | `task_annotation_assignment`、`task_membership` | 可以，有條件，見下               | 無                           |
+| `annotation_review_unit`                | 新增，取代字典的 `annotation_review_submission` | 八欄；索引 `(run_id, reviewer_membership_id, review_version, dataset_item_id)`；三個 CHECK                                | `task_annotation_assignment`、`task_membership` | 可以，有條件，見下               | 無                           |
 | `annotation_review_draft`               | 新增                                            | 照字典，`assignment_id` 單欄外鍵指向單位；部分唯一 `(assignment_id, reviewer_membership_id) WHERE invalidated_at IS NULL` | `annotation_review_unit`、`task_membership`     | 可以；草稿會遺失                 | `decision_payload` 是 `json` |
 | `annotation_review_submission_revision` | 新增                                            | 六欄；唯一 `(assignment_id, version)`；只能追加的觸發器                                                                   | `annotation_review_unit`                        | 同第一列                         | 觸發器各自的寫法，同 #774    |
 | `annotation_review_decision`            | 只改字典                                        | `review_submission_id` 換成 `assignment_id`，外鍵改指單位；標明需要時才建                                                 | —                                               | —                                | —                            |

@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import Integer, func, insert, literal, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.task.models import (
@@ -79,19 +79,22 @@ class ReviewHandOutRepository:
     def add(self, task_id: uuid.UUID, run_id: uuid.UUID, assignment_id: uuid.UUID) -> uuid.UUID:
         """Add the unit of a slot that was submitted for the first time; return the slot's item.
 
-        Nobody has the unit yet.
+        Nobody has the unit yet. Its item is taken from the slot in the same statement, here and
+        nowhere else.
 
         Raises:
             sqlalchemy.exc.IntegrityError: The slot has a unit already.
+            sqlalchemy.exc.NoResultFound: The run has no such slot.
         """
-        self._session.execute(
-            insert(AnnotationReviewUnit).values(
-                assignment_id=assignment_id, task_id=task_id, run_id=run_id, review_version=0
-            )
-        )
         slot = TaskAnnotationAssignment
+        own = select(
+            slot.id, slot.task_id, slot.task_run_id, slot.dataset_item_id, literal(0, Integer())
+        ).where(slot.id == assignment_id, slot.task_id == task_id, slot.task_run_id == run_id)
+        columns = ["assignment_id", "task_id", "run_id", "dataset_item_id", "review_version"]
         return self._session.scalars(
-            select(slot.dataset_item_id).where(slot.id == assignment_id)
+            insert(AnnotationReviewUnit)
+            .from_select(columns, own)
+            .returning(AnnotationReviewUnit.dataset_item_id)
         ).one()
 
     def has_waiting(self, run_id: uuid.UUID) -> bool:
@@ -131,9 +134,9 @@ class ReviewHandOutRepository:
 
     def waiting(self, run_id: uuid.UUID, limit: int | None) -> list[WaitingUnit]:
         """Return the units of the run nobody has, in list order; at most ``limit`` of them."""
-        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        unit = AnnotationReviewUnit
         rows = self._session.execute(
-            in_list_order(select(unit.assignment_id, slot.dataset_item_id))
+            in_list_order(select(unit.assignment_id, unit.dataset_item_id))
             .where(unit.run_id == run_id, unit.reviewer_membership_id.is_(None))
             .limit(limit)
         )
@@ -141,11 +144,9 @@ class ReviewHandOutRepository:
 
     def pending_load(self, run_id: uuid.UUID, *, by: Granularity) -> dict[uuid.UUID, int]:
         """Return how many pending units, or items with one, each reviewer has in the run."""
-        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
-        amount = func.count() if by == "unit" else func.count(slot.dataset_item_id.distinct())
+        unit = AnnotationReviewUnit
+        amount = func.count() if by == "unit" else func.count(unit.dataset_item_id.distinct())
         query = select(unit.reviewer_membership_id, amount).select_from(unit)
-        if by == "item":
-            query = query.join(slot, slot.id == unit.assignment_id)
         rows = self._session.execute(
             query.where(
                 unit.run_id == run_id,

@@ -308,5 +308,5 @@ async def pile_up(floor: Floor, count: int) -> None:
             )
             for slot in portion
         )
-        floor.db.add_all(pending_unit(work.task_id, work.run_id, slot.id) for slot in portion)
+        floor.db.add_all(pending_unit(slot) for slot in portion)
         await floor.db.commit()

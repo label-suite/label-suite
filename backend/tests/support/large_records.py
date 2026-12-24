@@ -76,6 +76,7 @@ async def add_large_records(
             TaskAnnotationAssignment.id,
             TaskAnnotationAssignment.task_id,
             TaskAnnotationAssignment.assignee_membership_id,
+            TaskAnnotationAssignment.dataset_item_id,
             TaskRunItem.list_position,
         )
         .join(
@@ -104,7 +105,7 @@ async def add_large_records(
                 "saved_at": WHEN,
                 "submitted_at": WHEN if status == "submitted" else None,
             }
-            for slot, task_id, holder, _, status in touched
+            for slot, task_id, holder, _, _, status in touched
         ),
     )
     await write_rows(
@@ -115,10 +116,11 @@ async def add_large_records(
                 "assignment_id": slot,
                 "task_id": task_id,
                 "run_id": run_id,
+                "dataset_item_id": item,
                 "reviewer_membership_id": None,
                 "review_version": 0,
             }
-            for slot, task_id, _, _, status in touched
+            for slot, task_id, _, item, _, status in touched
             if status == "submitted"
         ),
     )

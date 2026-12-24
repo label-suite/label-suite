@@ -272,7 +272,7 @@ async def add_record(
     )
     db.add(row)
     if status == "submitted":
-        db.add(pending_unit(run.task_id, run.run_id, assignment_id))
+        db.add(pending_unit(await db.get_one(TaskAnnotationAssignment, assignment_id)))
     await db.commit()
     return row.id
 

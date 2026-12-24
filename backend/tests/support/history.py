@@ -292,7 +292,7 @@ async def submit_slot(db: AsyncSession, slot_id: uuid.UUID, *, status: str = "su
         )
     )
     if status == "submitted":
-        db.add(pending_unit(slot.task_id, slot.task_run_id, slot_id))
+        db.add(pending_unit(slot))
     await db.commit()
 
 

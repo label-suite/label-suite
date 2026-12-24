@@ -18,7 +18,7 @@ from tests.support.annotation_list import ok_data
 from tests.support.annotation_writes import label, stored
 from tests.support.failing_writes import writes_of
 from tests.support.review_floor import add_floor
-from tests.support.review_units import review_unit
+from tests.support.review_units import review_unit, units_of_other_items
 from tests.support.task_authz import assert_status
 
 pytestmark = pytest.mark.integration
@@ -39,6 +39,7 @@ async def test_every_review_unit_has_one_reviewer(
     units = await floor.units()
     assert set(units) == set(floor.slots[:6])
     assert Counter(units.values()) == dict.fromkeys(floor.reviewers, 2)
+    assert await units_of_other_items(account_db) == 0
 
 
 @pytest.mark.parametrize(

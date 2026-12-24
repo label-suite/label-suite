@@ -28,6 +28,7 @@ from tests.integration.review_rows import REVIEW_TABLES
 from tests.integration.revision_rows import write_rows
 from tests.support.leak_scan import sent_statements
 from tests.support.protected_tables import delete_rows, empty_history
+from tests.support.review_units import units_of_other_items
 
 pytestmark = pytest.mark.integration
 
@@ -39,7 +40,7 @@ NAMES = {
         "pk_annotation_review_unit",
         "fk_annotation_review_unit_assignment",
         "fk_annotation_review_unit_reviewer_membership",
-        "ix_annotation_review_unit_run_reviewer_version",
+        "ix_annotation_review_unit_run_reviewer_version_item",
         "ck_annotation_review_unit_review_version_nonnegative",
         "ck_annotation_review_unit_reviewed_has_reviewer",
         "ck_annotation_review_unit_reviewed_has_time",
@@ -183,6 +184,8 @@ async def test_a_long_run_is_shared_out_in_portions(review_engine: AsyncEngine, 
 
     units = await task.units()
     assert len(units) == items * slots
+    async with review_engine.connect() as conn:
+        assert await units_of_other_items(conn) == 0
     # The last item of the list was submitted first; all annotators' work on it goes together.
     for (position, _), reviewer in units.items():
         assert reviewer == three[(items - 1 - position) % turns]

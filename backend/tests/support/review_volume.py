@@ -68,6 +68,7 @@ async def add_large_reviews(
                 "assignment_id": slot_id,
                 "task_id": task_id,
                 "run_id": run_id,
+                "dataset_item_id": items[number % len(items)],
                 "reviewer_membership_id": reviewers[number % len(reviewers)],
                 "review_version": 0,
             }

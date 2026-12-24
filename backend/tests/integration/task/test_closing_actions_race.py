@@ -282,7 +282,7 @@ async def _submission(db: AsyncSession, task: RunningTask, slot: int) -> None:
             submitted_at=WHEN,
         )
     )
-    db.add(pending_unit(task.id, task.work.run_id, task.slots[slot]))
+    db.add(pending_unit(await db.get_one(TaskAnnotationAssignment, task.slots[slot])))
     await db.flush()
 
 

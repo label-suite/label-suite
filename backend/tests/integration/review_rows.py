@@ -30,6 +30,7 @@ def unit_row(chain: WorkChain, **overrides: Any) -> dict[str, Any]:
         "assignment_id": chain.assignment_id,
         "task_id": chain.scope.task_id,
         "run_id": chain.run_id,
+        "dataset_item_id": chain.dataset_item_id,
         "reviewer_membership_id": None,
         "review_version": 0,
         "reviewed_at": None,
