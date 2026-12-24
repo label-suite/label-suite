@@ -138,7 +138,7 @@ function ConditionRow({ item, actionState = "ready", onAction, travel }: Conditi
  */
 export function ConditionList({ groups, ...ends }: ConditionListProps) {
   return (
-    <div className="flex flex-col gap-2.5 text-(length:--text-meta) tabular-nums">
+    <div className="flex flex-col gap-2.5 text-(length:--text-meta) leading-(--leading-body-zh) tabular-nums">
       {groups.map((group) => (
         <div key={group.key}>
           <p
