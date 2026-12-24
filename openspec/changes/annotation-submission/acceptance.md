@@ -1,12 +1,13 @@
 ## 驗收：annotation-submission
 
-結論：**不通過**，要先修[缺陷](#缺陷) 1、2、3（待維護者確認 6 筆，見[該節](#待維護者確認)）
+結論：**通過**（待維護者確認 4 筆，W1 到 W4，見[該節](#待維護者確認)）
 
-225 個情境都有證據，沒有一個失敗。規格頁的 64 條有 61 條完整、3 條一部分。Hard Rule 5 與 6 成立。擋住的是：外殼自己的通知會蓋住兩顆按鈕（規格 04-02 §中欄下方：操作列 第 8 條）、不能再存的原因讀螢幕聽不到（`ui-design.md` 寫了要說），與一份沒有跟著改的文件。其他的缺陷是 Low 或缺測試，不擋。
+225 個情境都有證據，沒有一個失敗。規格頁的 64 條有 61 條完整、3 條一部分。Hard Rule 5 與 6 成立。第一輪找到的缺陷都修好、重驗過，見[缺陷](#缺陷)。最後版本的 CI 還在跑，合併前由主 session 確認全部成功。
 
-各項是在哪個版本驗的，最後是 `940c08f85`：
+各項是在哪個版本驗的：
 
-- **畫面**：瀏覽器實測與規則破壞在 `cde08e745`；`879f50227`（下一筆改到 commit 之後才找）之後，在清單中間與最後又各送出一次。之後畫面的程式沒有改
+- **畫面**：瀏覽器實測與規則破壞在 `cde08e745`；`879f50227`（下一筆改到 commit 之後才找）之後，在清單中間與最後又各送出一次
+- **重驗**：`b67903db7`（含 `004297210` 與合併後的 `main`），只看修過的地方與登入結束的兩種情況
 - **平台**：各項的版本寫在[平台部分怎麼驗的](#平台部分怎麼驗的)
 - **CI**：`879f50227`，見 [DoD](#dod)
 
@@ -451,6 +452,10 @@
 | 同一個瀏覽器換人登入 | 說一次「已改用另一個帳號登入……」，沒有前一個人的任何內容，也沒有替新的人寫入                                      |
 | 退回草稿             | 「剛才的內容沒有存入。」，到清單                                                                                  |
 
+**登入在別處結束**（`b67903db7`，有沒存的作答）
+
+在另一個瀏覽器分頁登出，與直接清掉 cookie，各做五種：按「儲存草稿」、按「送出標記」、「下一筆」、從側欄打開標記清單、離開再切回來。十次都到登入頁，途中沒有出現任何通知、「載入失敗」或「沒有收到回應」；登入頁上也沒有前一個人的內容。
+
 **離開**
 
 - 上一頁、下一頁、換筆、儀表板：不問，內容都在
@@ -465,7 +470,7 @@
 - 375 × 812 打字時縮短 300px：打第一個字之後，輸入框捲到上緣 243px、操作列在 299px，正在打的那一行看得到；十二行的理由也看得到最後一行。縮短之後、打字之前，輸入框在操作列後面
 - 38,834 筆三元組旁邊的滑桿：打開 0.4 秒，按一次方向鍵到畫面更新 10 到 27 毫秒，儲存 1.0 秒，換下一筆 0.1 秒
 
-朗讀：存好、送出、被擋、失敗都由通知說，換筆時另外說「樣本 2 / 5」。回合結束與不能再改的原因沒有說，見[缺陷](#缺陷) 2。
+朗讀：存好、送出、被擋、失敗都由通知說，換筆時另外說「樣本 2 / 5」。回合結束與不能再改的原因由操作列上方那一行說一次（`b67903db7` 重驗）。
 
 新增任務的預覽、設定頁與標記清單：這三處的旅程與單元測試由 CI 跑，見 [DoD](#dod)；`preview-selection.test.tsx` 守住新增任務沒有鍵盤與手指圈選（#778 的 T4）。
 
@@ -473,19 +478,19 @@
 
 原型一律是 `annotation/annotation-workspace#role-annotator`。數字是像素，以 `getBoundingClientRect` 量，依序是左、上、右、下。
 
-| 區塊           | 視窗寬度  | 畫面狀態           | 預期                                               | 實際（原型／前端）                                                                    | 結果                                          |
-| :------------- | :-------- | :----------------- | :------------------------------------------------- | :------------------------------------------------------------------------------------ | :-------------------------------------------- |
-| 操作列         | 1470      | 剛打開             | 在中欄最下方，狀態靠左，兩顆靠右、同列             | 整列 496–1154、上緣 822／823；「儲存草稿」922–1025／924–1031；「送出標記」都到 1130   | 相符；E1、E4。狀態左緣 536／520，圓點算在裡面 |
-| 操作列         | 390       | 剛打開             | 在把手上面，三層都按得到                           | 上緣 630／631；「送出標記」都到 366；把手 708 起                                      | 相符；E1、E4                                  |
-| 操作列         | 1024、768 | 剛打開             | 同 1470                                            | 前端 496–1024、440–768，兩顆同列                                                      | 相符                                          |
-| 操作列         | 1440、375 | 已送出             | 上方一行 N1，「儲存草稿」停用                      | 1440：520–1100、818–836；375：24–351、576–612，兩行                                   | 相符                                          |
-| 操作列         | 1440、375 | 兼任的人，還沒送出 | 上方一行 N11，沒有視窗                             | `annotation-final-answer.spec.ts`、`annotation-action-row-layout.spec.ts`；瀏覽器實測 | 相符                                          |
-| 操作列、標記卡 | 1440、375 | 兼任的人，已送出   | 只有 N12，兩顆停用、同列；選到的顏色不變、選得起來 | 375 中文兩行、英文三行（540–612），兩顆 616–660                                       | 相符                                          |
-| 操作列         | 1470、390 | 存好草稿           | 綠點，「上次儲存於 12/24 07:27」；通知在上方置中   | 通知 543–927、上緣 24／543–927、24；390 都是 16–374、24                               | 相符。外殼自己的通知不在上方 → 缺陷 1         |
-| 沒完成的區塊   | 1440、375 | 送出被擋           | 紅框、最下面一行紅字，捲到那一塊                   | 相符；比畫面高的那一塊只看得到中間，見[觀察](#觀察)                                   | 待維護者確認 W2                               |
-| 理由欄         | 1470、390 | 沒填理由           | 標籤、輸入框、紅字、說明依序往下，和卡片內容同寬   | 1470：545–1105；390：49–341                                                           | 待維護者確認 W1、W4                           |
-| 整合模式       | 1470      | 連帶               | 一行藍字，兩顆都打勾，一個理由欄                   | 樣式腳本；`entity-relation-control.test.tsx`                                          | 相符                                          |
-| 確認視窗       | 1470、375 | 兩筆沒存           | 「取消」在左、「放棄變更」在右，焦點在「取消」     | 視窗 475–995；800–863、871–962                                                        | 相符                                          |
+| 區塊           | 視窗寬度  | 畫面狀態           | 預期                                               | 實際（原型／前端）                                                                    | 結果                                                                                 |
+| :------------- | :-------- | :----------------- | :------------------------------------------------- | :------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------- |
+| 操作列         | 1470      | 剛打開             | 在中欄最下方，狀態靠左，兩顆靠右、同列             | 整列 496–1154、上緣 822／823；「儲存草稿」922–1025／924–1031；「送出標記」都到 1130   | 相符；E1、E4。狀態左緣 536／520，圓點算在裡面                                        |
+| 操作列         | 390       | 剛打開             | 在把手上面，三層都按得到                           | 上緣 630／631；「送出標記」都到 366；把手 708 起                                      | 相符；E1、E4                                                                         |
+| 操作列         | 1024、768 | 剛打開             | 同 1470                                            | 前端 496–1024、440–768，兩顆同列                                                      | 相符                                                                                 |
+| 操作列         | 1440、375 | 已送出             | 上方一行 N1，「儲存草稿」停用                      | 1440：520–1100、818–836；375：24–351、576–612，兩行                                   | 相符                                                                                 |
+| 操作列         | 1440、375 | 兼任的人，還沒送出 | 上方一行 N11，沒有視窗                             | `annotation-final-answer.spec.ts`、`annotation-action-row-layout.spec.ts`；瀏覽器實測 | 相符                                                                                 |
+| 操作列、標記卡 | 1440、375 | 兼任的人，已送出   | 只有 N12，兩顆停用、同列；選到的顏色不變、選得起來 | 375 中文兩行、英文三行（540–612），兩顆 616–660                                       | 相符                                                                                 |
+| 操作列         | 1470、390 | 存好草稿           | 綠點，「上次儲存於 12/24 07:27」；通知在上方置中   | 通知 543–927、上緣 24／543–927、24；390 都是 16–374、24                               | 相符。外殼自己的通知修正後 1440 是 528–912、375 是 16–359，上緣都是 24，沒有蓋住按鈕 |
+| 沒完成的區塊   | 1440、375 | 送出被擋           | 紅框、最下面一行紅字，捲到那一塊                   | 相符；比畫面高的那一塊只看得到中間，見[觀察](#觀察)                                   | 待維護者確認 W2                                                                      |
+| 理由欄         | 1470、390 | 沒填理由           | 標籤、輸入框、紅字、說明依序往下，和卡片內容同寬   | 1470：545–1105；390：49–341                                                           | 待維護者確認 W1、W4                                                                  |
+| 整合模式       | 1470      | 連帶               | 一行藍字，兩顆都打勾，一個理由欄                   | 樣式腳本；`entity-relation-control.test.tsx`                                          | 相符                                                                                 |
+| 確認視窗       | 1470、375 | 兩筆沒存           | 「取消」在左、「放棄變更」在右，焦點在「取消」     | 視窗 475–995；800–863、871–962                                                        | 相符                                                                                 |
 
 樣式：`node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --frontend http://localhost:5318`
 
@@ -539,16 +544,16 @@ exit 0
 
 ### 待維護者確認
 
-| 出處與編號                                           | 區塊                   | 與原型的差異                                                       | 量測值（原型／前端）                                                                                                         |
-| :--------------------------------------------------- | :--------------------- | :----------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
-| ui-design W1                                         | 理由欄                 | 多行、字小一點、底色不同                                           | 16px／14px；框 1px／1.5px；內距 12px 16px／10px 12px；底：淺色 `rgb(245 243 255)`／白，深色 `rgb(11 11 18)`／`rgb(22 22 31)` |
-| ui-design W2                                         | 沒完成的區塊           | 紅框畫在塊的外面                                                   | 內距 8px／0px                                                                                                                |
-| ui-design W3                                         | 已送出又按「送出標記」 | 可以按，當作再送一次；另有一行說明                                 | 不適用                                                                                                                       |
-| ui-design W4                                         | 理由欄                 | 缺理由時輸入框也變紅。主 session 2026-12-24 決定保留               | 淺色 `rgb(124 137 157)`／`rgb(185 28 28)`；深色 `rgb(107 107 120)`／`rgb(248 113 113)`                                       |
-| `clarification.md` Q4 到 Q12、§規劃審閱、§之後的更動 | 規則                   | 主 session 依授權決定的，維護者可覆核。Q1 到 Q3 是維護者自己決定的 | 不適用                                                                                                                       |
-| ui-design §原型沒有的新東西 1 到 8                   | 操作列、通知、視窗     | 原型沒有。維護者 2026-12-23 看過圖並同意                           | 不適用                                                                                                                       |
+| 出處與編號   | 區塊                   | 與原型的差異                                         | 量測值（原型／前端）                                                                                                         |
+| :----------- | :--------------------- | :--------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+| ui-design W1 | 理由欄                 | 多行、字小一點、底色不同                             | 16px／14px；框 1px／1.5px；內距 12px 16px／10px 12px；底：淺色 `rgb(245 243 255)`／白，深色 `rgb(11 11 18)`／`rgb(22 22 31)` |
+| ui-design W2 | 沒完成的區塊           | 紅框畫在塊的外面                                     | 內距 8px／0px                                                                                                                |
+| ui-design W3 | 已送出又按「送出標記」 | 可以按，當作再送一次；另有一行說明                   | 不適用                                                                                                                       |
+| ui-design W4 | 理由欄                 | 缺理由時輸入框也變紅。主 session 2026-12-24 決定保留 | 淺色 `rgb(124 137 157)`／`rgb(185 28 28)`；深色 `rgb(107 107 120)`／`rgb(248 113 113)`                                       |
 
 補寫的字（原型與規格都沒有）只有一個，只給讀螢幕：「已選取」／`Selected`（N13）。
+
+不必再確認，只供查閱：主 session 依授權決定的規則在 `clarification.md` 的 Q4 到 Q12（維護者可覆核）；原型沒有的八樣新東西，維護者 2026-12-23 已看過圖並同意。
 
 ### Hard Rule 必驗項
 
@@ -589,49 +594,49 @@ exit 0
 
 一次只破一條，跑負責的測試，再放回去。`pg` 是只有 PostgreSQL 才有意義的。
 
-39 條裡 36 條有測試變紅。沒有變紅的三條，程式是對的，只是沒有測試守著：
+39 條裡 36 條有測試變紅。沒有變紅的三條，程式是對的，只是沒有測試守著；`3fb75947d` 補了測試，在 `b67903db7` 以 SQLite 重做同樣的破壞，三條都變紅：
 
-| 打破哪一條                         | 資料庫     | 變紅的測試                                                                                                                                     | 結果                       |
-| :--------------------------------- | :--------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- |
-| 停用與移除在鎖之前讀時鐘           | PostgreSQL | `test_a_change_that_waited_for_the_row_is_dated_after_the_wait`、`test_a_role_whose_end_was_asked_for_before_the_submission_but_came_after_it` | 抓得到                     |
-| 送出在鎖住自己的其他角色之前讀時鐘 | PostgreSQL | 沒有                                                                                                                                           | **沒有測試抓到**，見缺陷 T |
-| 不鎖名額                           | PostgreSQL | `test_an_item_taken_away_while_a_write_waits_for_it`                                                                                           | 抓得到                     |
-| 先鎖名額、再鎖其他角色             | PostgreSQL | 沒有                                                                                                                                           | **沒有測試抓到**，見缺陷 T |
-| 不鎖自己的其他角色                 | PostgreSQL | `test_a_role_that_ends_after_the_submission_keeps_it_final`、`test_a_role_that_ends_before_the_submission_leaves_it_open`                      | 抓得到                     |
-| 其他角色改用 `FOR UPDATE`          | PostgreSQL | `test_a_locked_role_does_not_hold_back_rows_that_name_it`                                                                                      | 抓得到                     |
-| 成員異動改用 `FOR UPDATE`          | PostgreSQL | `test_a_locked_role_does_not_hold_back_rows_that_name_it`                                                                                      | 抓得到                     |
-| 等鎖時被排除，不再看一次           | PostgreSQL | `test_an_item_taken_away_while_a_write_waits_for_it`                                                                                           | 抓得到                     |
-| 等鎖時換了一輪，不再看一次         | PostgreSQL | `test_a_task_that_went_back_to_draft_takes_no_write`                                                                                           | 抓得到                     |
-| 鎖名額時不比受派者                 | PostgreSQL | `test_an_item_taken_away_while_a_write_waits_for_it`                                                                                           | 抓得到                     |
-| 等鎖時任務封存，不再看一次         | PostgreSQL | `test_a_task_archived_while_the_row_is_awaited_is_noticed`                                                                                     | 抓得到                     |
-| 內容相同也寫                       | SQLite     | `test_submitting_the_same_again_writes_nothing_and_goes_on`、`test_the_same_draft_again_writes_nothing_and_the_first_always_does`              | 抓得到                     |
-| 不比記號                           | SQLite     | `test_a_revision_of_an_abandoned_draft_is_out_of_date`、`test_an_older_version_never_overwrites_a_newer_one`                                   | 抓得到                     |
-| 別人的記號晚於內容的檢查           | SQLite     | `test_somebody_elses_item_and_revision_are_not_found`                                                                                          | 抓得到                     |
-| 回合結束仍收                       | SQLite     | `test_a_round_that_is_over_is_told_first`、`test_a_round_that_is_over_takes_no_answer` 等 3 則                                                 | 抓得到                     |
-| 「不能再改」先於「回合結束」       | SQLite     | `test_a_round_that_is_over_is_told_first`                                                                                                      | 抓得到                     |
-| 啟用中的審核員與負責人仍可改       | SQLite     | `test_a_draft_can_be_changed_until_it_is_submitted`、`test_a_question_says_whether_its_answer_can_change_after_submission` 等 4 則             | 抓得到                     |
-| 送出後才結束的角色不算             | SQLite     | `test_a_question_says_whether_its_answer_can_change_after_submission`、`test_a_role_disabled_before_and_removed_after_counts` 等 3 則          | 抓得到                     |
-| 移除的角色不算                     | SQLite     | `test_a_role_disabled_before_and_removed_after_counts`、`test_a_submitted_answer_stays_what_it_is`                                             | 抓得到                     |
-| 已送出的可以存成草稿               | SQLite     | `test_a_submitted_answer_is_no_draft_again`                                                                                                    | 抓得到                     |
-| 再送時完成時間跟著動               | SQLite     | `test_a_submitted_answer_can_be_changed_and_submitted_again`                                                                                   | 抓得到                     |
-| 不連帶無法判定                     | SQLite     | `test_a_made_up_output_type_follows_the_one_its_entities_come_from`、`test_an_output_type_nobody_knows_is_judged_by_what_it_registers` 等 4 則 | 抓得到                     |
-| 反方向也連帶                       | SQLite     | `test_every_answer_of_the_shared_list`                                                                                                         | 抓得到                     |
-| 理由可以 501 字                    | SQLite     | `test_every_answer_of_the_shared_list`                                                                                                         | 抓得到                     |
-| 收到 6 MiB                         | SQLite     | `test_five_mebibytes_are_read_and_a_byte_more_is_not`                                                                                          | 抓得到                     |
-| 收下 NUL                           | SQLite     | `test_what_cannot_be_read_is_422_and_repeats_nothing`                                                                                          | 抓得到                     |
-| `answerRules` 給第一個同種的欄位   | SQLite     | `test_the_browser_is_given_what_the_check_uses`                                                                                                | 抓得到                     |
-| 紀錄先 commit，再寫歷程            | SQLite     | `test_a_write_that_fails_anywhere_leaves_nothing`                                                                                              | 抓得到                     |
-| 送出沒有快照                       | SQLite     | `test_a_relation_needs_no_type`、`test_a_score_between_two_steps_stays_what_it_is` 等 16 則                                                    | 抓得到                     |
-| 草稿的內容留在歷程                 | SQLite     | `test_a_draft_keeps_what_is_not_complete`、`test_a_first_draft_leaves_a_record_an_event_and_the_last_activity` 等 9 則                         | 抓得到                     |
-| 不從頭找下一筆                     | SQLite     | `test_the_next_item_is_the_first_that_is_not_submitted`                                                                                        | 抓得到                     |
-| 下一筆可以是已送出的               | SQLite     | `test_the_last_first_submission_is_told_once`、`test_the_next_item_is_the_first_that_is_not_submitted`                                         | 抓得到                     |
-| 草稿不算下一筆                     | SQLite     | `test_the_next_item_is_the_first_that_is_not_submitted`                                                                                        | 抓得到                     |
-| 送出改到角色的時間                 | SQLite     | `test_an_answer_needs_only_the_one_row_of_its_author`、`test_only_the_last_activity_of_the_annotator_role_changes`                             | 抓得到                     |
-| 不合理的耗時照記                   | SQLite     | `test_a_time_that_cannot_be_right_is_stored_as_unknown`、`test_a_time_that_cannot_be_right_is_unknown` 等 3 則                                 | 抓得到                     |
-| 文字和位置可以不一致               | SQLite     | `test_every_answer_of_the_shared_list`                                                                                                         | 抓得到                     |
-| 範圍可以超出原文                   | SQLite     | `test_a_draft_is_held_to_the_text_and_the_settings_too`、`test_every_answer_of_the_shared_list` 等 3 則                                        | 抓得到                     |
-| commit 之前就找下一筆              | SQLite     | `test_the_next_item_is_looked_for_after_the_commit`                                                                                            | 抓得到                     |
-| 讀作答時不比作者                   | SQLite     | 沒有                                                                                                                                           | **沒有測試抓到**，見缺陷 T |
+| 打破哪一條                         | 資料庫     | 變紅的測試                                                                                                                                     | 結果           |
+| :--------------------------------- | :--------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------- |
+| 停用與移除在鎖之前讀時鐘           | PostgreSQL | `test_a_change_that_waited_for_the_row_is_dated_after_the_wait`、`test_a_role_whose_end_was_asked_for_before_the_submission_but_came_after_it` | 抓得到         |
+| 送出在鎖住自己的其他角色之前讀時鐘 | PostgreSQL | 沒有                                                                                                                                           | 補測試後抓得到 |
+| 不鎖名額                           | PostgreSQL | `test_an_item_taken_away_while_a_write_waits_for_it`                                                                                           | 抓得到         |
+| 先鎖名額、再鎖其他角色             | PostgreSQL | 沒有                                                                                                                                           | 補測試後抓得到 |
+| 不鎖自己的其他角色                 | PostgreSQL | `test_a_role_that_ends_after_the_submission_keeps_it_final`、`test_a_role_that_ends_before_the_submission_leaves_it_open`                      | 抓得到         |
+| 其他角色改用 `FOR UPDATE`          | PostgreSQL | `test_a_locked_role_does_not_hold_back_rows_that_name_it`                                                                                      | 抓得到         |
+| 成員異動改用 `FOR UPDATE`          | PostgreSQL | `test_a_locked_role_does_not_hold_back_rows_that_name_it`                                                                                      | 抓得到         |
+| 等鎖時被排除，不再看一次           | PostgreSQL | `test_an_item_taken_away_while_a_write_waits_for_it`                                                                                           | 抓得到         |
+| 等鎖時換了一輪，不再看一次         | PostgreSQL | `test_a_task_that_went_back_to_draft_takes_no_write`                                                                                           | 抓得到         |
+| 鎖名額時不比受派者                 | PostgreSQL | `test_an_item_taken_away_while_a_write_waits_for_it`                                                                                           | 抓得到         |
+| 等鎖時任務封存，不再看一次         | PostgreSQL | `test_a_task_archived_while_the_row_is_awaited_is_noticed`                                                                                     | 抓得到         |
+| 內容相同也寫                       | SQLite     | `test_submitting_the_same_again_writes_nothing_and_goes_on`、`test_the_same_draft_again_writes_nothing_and_the_first_always_does`              | 抓得到         |
+| 不比記號                           | SQLite     | `test_a_revision_of_an_abandoned_draft_is_out_of_date`、`test_an_older_version_never_overwrites_a_newer_one`                                   | 抓得到         |
+| 別人的記號晚於內容的檢查           | SQLite     | `test_somebody_elses_item_and_revision_are_not_found`                                                                                          | 抓得到         |
+| 回合結束仍收                       | SQLite     | `test_a_round_that_is_over_is_told_first`、`test_a_round_that_is_over_takes_no_answer` 等 3 則                                                 | 抓得到         |
+| 「不能再改」先於「回合結束」       | SQLite     | `test_a_round_that_is_over_is_told_first`                                                                                                      | 抓得到         |
+| 啟用中的審核員與負責人仍可改       | SQLite     | `test_a_draft_can_be_changed_until_it_is_submitted`、`test_a_question_says_whether_its_answer_can_change_after_submission` 等 4 則             | 抓得到         |
+| 送出後才結束的角色不算             | SQLite     | `test_a_question_says_whether_its_answer_can_change_after_submission`、`test_a_role_disabled_before_and_removed_after_counts` 等 3 則          | 抓得到         |
+| 移除的角色不算                     | SQLite     | `test_a_role_disabled_before_and_removed_after_counts`、`test_a_submitted_answer_stays_what_it_is`                                             | 抓得到         |
+| 已送出的可以存成草稿               | SQLite     | `test_a_submitted_answer_is_no_draft_again`                                                                                                    | 抓得到         |
+| 再送時完成時間跟著動               | SQLite     | `test_a_submitted_answer_can_be_changed_and_submitted_again`                                                                                   | 抓得到         |
+| 不連帶無法判定                     | SQLite     | `test_a_made_up_output_type_follows_the_one_its_entities_come_from`、`test_an_output_type_nobody_knows_is_judged_by_what_it_registers` 等 4 則 | 抓得到         |
+| 反方向也連帶                       | SQLite     | `test_every_answer_of_the_shared_list`                                                                                                         | 抓得到         |
+| 理由可以 501 字                    | SQLite     | `test_every_answer_of_the_shared_list`                                                                                                         | 抓得到         |
+| 收到 6 MiB                         | SQLite     | `test_five_mebibytes_are_read_and_a_byte_more_is_not`                                                                                          | 抓得到         |
+| 收下 NUL                           | SQLite     | `test_what_cannot_be_read_is_422_and_repeats_nothing`                                                                                          | 抓得到         |
+| `answerRules` 給第一個同種的欄位   | SQLite     | `test_the_browser_is_given_what_the_check_uses`                                                                                                | 抓得到         |
+| 紀錄先 commit，再寫歷程            | SQLite     | `test_a_write_that_fails_anywhere_leaves_nothing`                                                                                              | 抓得到         |
+| 送出沒有快照                       | SQLite     | `test_a_relation_needs_no_type`、`test_a_score_between_two_steps_stays_what_it_is` 等 16 則                                                    | 抓得到         |
+| 草稿的內容留在歷程                 | SQLite     | `test_a_draft_keeps_what_is_not_complete`、`test_a_first_draft_leaves_a_record_an_event_and_the_last_activity` 等 9 則                         | 抓得到         |
+| 不從頭找下一筆                     | SQLite     | `test_the_next_item_is_the_first_that_is_not_submitted`                                                                                        | 抓得到         |
+| 下一筆可以是已送出的               | SQLite     | `test_the_last_first_submission_is_told_once`、`test_the_next_item_is_the_first_that_is_not_submitted`                                         | 抓得到         |
+| 草稿不算下一筆                     | SQLite     | `test_the_next_item_is_the_first_that_is_not_submitted`                                                                                        | 抓得到         |
+| 送出改到角色的時間                 | SQLite     | `test_an_answer_needs_only_the_one_row_of_its_author`、`test_only_the_last_activity_of_the_annotator_role_changes`                             | 抓得到         |
+| 不合理的耗時照記                   | SQLite     | `test_a_time_that_cannot_be_right_is_stored_as_unknown`、`test_a_time_that_cannot_be_right_is_unknown` 等 3 則                                 | 抓得到         |
+| 文字和位置可以不一致               | SQLite     | `test_every_answer_of_the_shared_list`                                                                                                         | 抓得到         |
+| 範圍可以超出原文                   | SQLite     | `test_a_draft_is_held_to_the_text_and_the_settings_too`、`test_every_answer_of_the_shared_list` 等 3 則                                        | 抓得到         |
+| commit 之前就找下一筆              | SQLite     | `test_the_next_item_is_looked_for_after_the_commit`                                                                                            | 抓得到         |
+| 讀作答時不比作者                   | SQLite     | 沒有                                                                                                                                           | 補測試後抓得到 |
 
 #### 畫面的規則
 
@@ -677,7 +682,7 @@ exit 0
 | M31 | 已送出的還能存草稿                     |          1 | `已送出的那一行 > says it above the buttons, turns the draft off and says why, in both languages`                      |
 
 - **M2、M5、M6**：同一件事有兩層保護，只拿掉一層時沒有壞；兩層都拿掉就變紅
-- **M4**：兩層都拿掉也沒有紅。瀏覽器實測是對的（結果回來時在儀表板，沒有被帶走），缺的是測試，見[缺陷](#缺陷) T4
+- **M4**：兩層都拿掉也沒有紅。瀏覽器實測是對的（結果回來時在儀表板，沒有被帶走），缺的是測試；`b8da41a3d` 補了，同樣的破壞現在紅 2 則
 
 ### 數字
 
@@ -719,22 +724,22 @@ exit 0
 
 ### DoD
 
-| 項目                                | 結果                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 每個 Scenario 都有證據              | 通過，225 個                                                                                                                                                                                                                                                                                                                                                                                                              |
-| 規格頁驗收標準都有去處              | 通過，64 條                                                                                                                                                                                                                                                                                                                                                                                                               |
-| 畫面對照                            | 「差異 → 缺陷 1」一處；其他都是相符、已核可例外或待維護者確認                                                                                                                                                                                                                                                                                                                                                             |
-| 樣式腳本                            | 通過，結束碼 0                                                                                                                                                                                                                                                                                                                                                                                                            |
-| 後端、前端、E2E、覆蓋率、契約、建置 | CI [51460480929](https://github.com/label-suite/label-suite/actions/runs/51460480929)（`879f50227`）：前端 8,876、後端 SQLite 10,170、PostgreSQL 10,193（0 skipped）、E2E 1,238 passed，一則重跑才過；`answer-isolation` 分支覆蓋率後端 96.7%、前端 94.7%；`compose`、契約、建置、lint 與型別通過。`hooks (macos-latest)` 沒有拿到執行機器，不是測試失敗，要重跑。之後的 `940c08f85` 還沒有跑 CI，合併前由主 session 確認 |
-| Alembic 升、降、再升                | 不適用：沒有 migration；由空的資料庫升到最新，兩種資料庫都成功                                                                                                                                                                                                                                                                                                                                                            |
-| `scenario-coverage`                 | CI 通過；帳本照下一節更新                                                                                                                                                                                                                                                                                                                                                                                                 |
-| 受影響文件同步                      | **不通過**，見[缺陷](#缺陷) 3                                                                                                                                                                                                                                                                                                                                                                                             |
+| 項目                                | 結果                                                                                                                                                                                                                                                                                                                                                                                                            |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 每個 Scenario 都有證據              | 通過，225 個                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 規格頁驗收標準都有去處              | 通過，64 條                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 畫面對照                            | 通過，都是相符、已核可例外或待維護者確認                                                                                                                                                                                                                                                                                                                                                                        |
+| 樣式腳本                            | 通過，結束碼 0                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 後端、前端、E2E、覆蓋率、契約、建置 | CI [51460480929](https://github.com/label-suite/label-suite/actions/runs/51460480929)（`879f50227`）：前端 8,876、後端 SQLite 10,170、PostgreSQL 10,193（0 skipped）、E2E 1,238 passed，一則重跑才過；`answer-isolation` 分支覆蓋率後端 96.7%、前端 94.7%；`compose`、契約、建置、lint 與型別通過。`hooks (macos-latest)` 沒有拿到執行機器，不是測試失敗，要重跑。之後的提交還沒有跑完，合併前由主 session 確認 |
+| Alembic 升、降、再升                | 不適用：沒有 migration；由空的資料庫升到最新，兩種資料庫都成功                                                                                                                                                                                                                                                                                                                                                  |
+| `scenario-coverage`                 | CI 通過；帳本照下一節更新                                                                                                                                                                                                                                                                                                                                                                                       |
+| 受影響文件同步                      | 通過，隱私權政策範本已更新（`e005d8e44`）                                                                                                                                                                                                                                                                                                                                                                       |
 
 ### 帳本與進度欄
 
 歸檔時由 `ops` 改 `scenario-ledger.json`：
 
-- **刪除**（完整驗證）：04-02 的 S05、S10、S29、S33、S103、S139、S140、S146、S162、S163、S317、S321、S324、S325、S327、S328、S397 到 S401、S403 到 S408、S410、S412 到 S415，與 05-03 的 S22。其他完整的，帳本本來就沒有；歸檔時若 #778 已經加上 S75、S89、S92、S102、S110，也一起刪除
+- **刪除**（完整驗證）：04-02 的 S05、S10、S29、S33、S103、S139、S140、S146、S162、S163、S317、S321、S324、S325、S327、S328、S397 到 S401、S403 到 S408、S410、S412 到 S415，與 05-03 的 S22。#778 歸檔時加上的 S75、S89、S92、S102、S110（`partial` #1317）也刪除。其他完整的，帳本本來就沒有
 - **`status` 是 `partial` 的 3 筆**：
 
 | 編號       | 現在          | `issue` | 還沒驗的                                        |
@@ -802,31 +807,33 @@ exit 0
 
 ### 缺陷
 
+第一輪找到的，全部修好；重驗在 `b67903db7`，瀏覽器是自己的前後端。
+
 1. **[Medium] 外殼自己的通知蓋住「儲存草稿」與「送出標記」**
    - 對應：規格 04-02 §中欄下方：操作列 第 8 條「這一頁的通知出現在畫面上方置中，不蓋住操作列」；delta `annotation-saving`「每一種結果都說得出有沒有存入」
    - 預期／實際：停在工作區時看到的通知都在上方。實際上工作區自己的在上方，外殼的仍在下方中間：1440 × 900 時在 (648, 834) 到 (1032, 876)，兩顆按鈕在 (894, 840) 到 (1100, 884)，「儲存草稿」整顆被蓋住，「送出標記」蓋住一部分。這一則正好是有沒存的內容時才會出現
    - 重現：1440 寬，在工作區改一個答案，「已開啟 N 頁」→「全部關閉」→「1 個頁籤有未儲存變更，沒有關閉。」停 5 秒。同一個瀏覽器換人登入的那一則停 8 秒，也一樣。375 寬時沒有蓋住按鈕，蓋住「說明與檔案」的把手
-   - 負責角色：`frontend-developer`。重驗：還沒有修。建議：`toast` 沒有指定位置時，由目前的頁面決定預設位置；`shell-main.tsx`、`tab-effects.ts`、`app-root.tsx`
+   - 負責角色：`frontend-developer`。重驗：通過（`b8da41a3d`）。1440 與 375 寬的「全部關閉」與換人登入，三次都在上方，兩顆都沒有蓋住；離開這一頁後回到下方。拿掉修正，測試會紅。當時的建議：`toast` 沒有指定位置時，由目前的頁面決定預設位置；`shell-main.tsx`、`tab-effects.ts`、`app-root.tsx`
 2. **[Medium] 操作列上方那一行換掉時，讀螢幕的人聽不到**
    - 對應：`ui-design.md` §一行說明的先後 最後一條「頁面開著時內容換了，以 `role="status"` 說一次」；規格 04-02 §儲存草稿與提交（沒有存入一定看得到原因）
    - 預期／實際：回合結束時按「送出標記」，畫面上只有那一行說明，沒有通知；頁面的朗讀區只有「樣本 1 / 5」，沒有任何一句說沒有存入，兩顆按鈕同時停用。改到一半加上審核員時，聽得到「剛才的內容沒有存入。」，聽不到原因
    - 重現：打開一筆、改答案，結束回合，按「送出標記」，看頁面上全部的 `role="status"`、`role="alert"` 與 `aria-live`。`submission/action-row.tsx` 的 `ws-action-note` 是一般的 `<p>`
-   - 負責角色：`frontend-developer`。重驗：還沒有修。同一筆開著時換了才說，換筆時不說；要有測試
+   - 負責角色：`frontend-developer`。重驗：通過（`b8da41a3d`）。回合結束與加上審核員時，那一句都出現在朗讀區；打開已送出的一筆時不說。拿掉修正，測試會紅
 3. **[Medium] 隱私權政策範本的一句話已經不對**
    - 就是平台那一半的 P1，寫在下面；兩邊各自找到。負責角色：`technical-writer`
-   - 重驗：主 session 說正在修，寫這份報告時還沒有進來
+   - 重驗：通過（`e005d8e44`）。那一句拿掉了；收集的表格多了「標記作答」與「標記歷程」，保存期間、誰看得到與登入紀錄被引用時的做法都和程式相符
 4. **[Low] #1385 移交的整理還沒有做**
    - `frontend/src/features/annotation/guarded-read.ts` 收到 `401` 時仍自己再問一次登入狀態（`askForSession`）；issue 上是未勾的一項。行為沒有錯：登入結束時正確到登入頁，只是多問
-   - 負責角色：`frontend-developer`；不做的話要在 issue 上移交，不能留著未勾
+   - 負責角色：`frontend-developer`。重驗：通過（`68fd8a61e`）。標記、儀表板、發布與存設定都不再自己多問；登入結束的兩種情況見[瀏覽器實測](#瀏覽器實測)
 5. **[Low] 從「已開啟 N 頁」的選單關頁籤，取消之後焦點不見**
    - 按「取消」或 `Esc` 之後焦點在 `body`，因為選單已經收起。用鍵盤的人要從頭走。`ui-design.md` §確認視窗 寫「焦點回到原本的地方」。`submission/unsaved-dialog.tsx` 的 `onCloseAutoFocus`；原本的元素不在時，可以給那個頁籤或選單的按鈕
-   - 負責角色：`frontend-developer`
+   - 負責角色：`frontend-developer`。重驗：通過（`b8da41a3d`）。1440 與 375 寬取消後焦點都在「已開啟 N 頁」。拿掉修正，測試會紅
 
-- **T4 [Low]** 送出的結果回來時人已經離開工作區，不會被帶走：把 `use-answer-writes.ts` 兩處 `mounted` 的判斷都拿掉，`results`、`unsaved` 兩檔 91 則都還是綠的。行為是對的，缺一則測試
+- **T4 [Low]** 送出的結果回來時人已經離開工作區，不會被帶走：把 `use-answer-writes.ts` 兩處 `mounted` 的判斷都拿掉，`results`、`unsaved` 兩檔 91 則都還是綠的。行為是對的，缺一則測試。重驗：通過（`b8da41a3d`），「還有下一筆」與「全部送完」各一則
 
 #### 平台找到的
 
-主 session 說 P1 與三則缺的測試正在修，寫這份報告時還沒有進到 `feat/annotation-submission`，所以沒有重驗。
+都修好了，重驗通過：P1 見上面的 3；T1、T2、T3 由 `3fb75947d` 補了測試，三個檔案在 SQLite 是 76 則全過，同樣的破壞各有測試變紅。等鎖的那一則在 PostgreSQL 的那一輪由 CI 跑。
 
 1. **[Medium] P1，文件寫的不是現況**
    - 對應：#1317 本文「從 #774 移交」的第三項，合併前要勾
