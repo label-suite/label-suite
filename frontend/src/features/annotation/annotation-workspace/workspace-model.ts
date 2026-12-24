@@ -58,18 +58,28 @@ export interface QueueRows {
 /** The left column's state. */
 export type QueueState = { kind: "loading" } | PartFailed | QueueRows;
 
+/** What a frame that was read again says. */
+export interface Rechecked {
+  /** The task may still be seen in this role. */
+  isSeen: boolean;
+  /** The version of the instructions now. */
+  guidelineId: string | null;
+}
+
 /** The version of the instructions the workspace is open with, and what its files need. */
 export interface OpenGuidelines {
   /** What the files are read for. */
   scope: WorkspaceScope;
   /** The version; it goes with every request for a file and is only compared. */
   guidelineId: string | null;
+  /** The instructions as they were written; empty for none. */
+  text: string;
   /** The files, in the order they were uploaded. */
   files: readonly GuidelineFileData[];
   /** He has to confirm that he read this version before he starts. */
   isConfirmationRequired: boolean;
-  /** Reads the frame again, once for all who ask; resolves to whether the task is still his. */
-  recheck: () => Promise<boolean>;
+  /** Reads the frame again, once for all who ask. */
+  recheck: () => Promise<Rechecked>;
   /** The platform has closed the annotator's cell: nothing of the task is shown any more. */
   deny: () => void;
 }

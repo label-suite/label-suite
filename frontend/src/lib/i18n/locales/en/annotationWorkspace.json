@@ -91,6 +91,14 @@
     "newTab": "(opens in a new tab)",
     "openPicture": "Open image in a new tab"
   },
+  "gate": {
+    "title": "Please read the task guideline first",
+    "back": "Back to annotation list",
+    "confirm": "I've read it, start annotating",
+    "unread": "Couldn't load “{{name}}”. You need to read it before you start annotating.",
+    "notRecorded": "Your confirmation wasn't saved. Please try again.",
+    "renewed": "The task guideline has been updated. Please read it again."
+  },
   "loadError": {
     "title": "Couldn't load the annotation workspace",
     "description": "Retry, or come back to this page later."

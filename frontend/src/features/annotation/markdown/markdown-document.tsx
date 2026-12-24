@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +35,18 @@ export interface MarkdownDocumentProps {
   size: number;
   /** The level of the file's highest heading on the page: right below the heading above it. */
   topLevel: 3 | 4;
+  /** The file can be read on the screen now: formatted, or as text. */
+  onShown?: () => void;
+}
+
+/** Tells once that what it stands beside is on the screen; it waits with it for the formatter. */
+function Shown({ tell }: { tell: (() => void) | undefined }): null {
+  const latest = useRef(tell);
+  latest.current = tell;
+  useEffect(() => {
+    latest.current?.();
+  }, []);
+  return null;
 }
 
 /**
@@ -42,18 +54,33 @@ export interface MarkdownDocumentProps {
  * One that is very large, or cannot be formatted, is shown whole as it was
  * written: it was read, so nobody has to wait for its looks.
  */
-export function MarkdownDocument({ text, size, topLevel }: MarkdownDocumentProps): ReactNode {
+export function MarkdownDocument(props: MarkdownDocumentProps): ReactNode {
+  const { text, size, topLevel, onShown } = props;
   const { t } = useTranslation("annotationWorkspace");
   // The same one as long as this file is shown.
   const [FormattedMarkdown] = useState(() => formatter);
-  if (text.trim() === "") return <p>{t("question.empty")}</p>;
-  const plain = <div className="[overflow-wrap:anywhere] whitespace-pre-wrap">{text}</div>;
+  const shown = <Shown tell={onShown} />;
+  if (text.trim() === "") {
+    return (
+      <>
+        <p>{t("question.empty")}</p>
+        {shown}
+      </>
+    );
+  }
+  const plain = (
+    <>
+      <div className="[overflow-wrap:anywhere] whitespace-pre-wrap">{text}</div>
+      {shown}
+    </>
+  );
   if (size > LARGEST_FORMATTED) return plain;
   return (
     // The key: another file in the same place is tried again.
     <PlainOnError key={text} plain={plain}>
       <Suspense fallback={<Skeleton className="h-24 w-full" />}>
         <FormattedMarkdown text={text} topLevel={topLevel} />
+        {shown}
       </Suspense>
     </PlainOnError>
   );

@@ -8,6 +8,7 @@ import { useCallback, useRef } from "react";
 
 import { failureOf, type ReadFailure } from "../read-failure";
 import { frameKey, type WorkspaceScope } from "./annotation-workspace-cache";
+import type { Rechecked } from "./workspace-model";
 import type { FrameAnswer } from "./workspace-rules";
 
 /** What the last read of the frame says: why it failed, or the answer. */
@@ -25,18 +26,21 @@ export function lastFrame(
 /**
  * Reads the frame again; whoever asks meanwhile gets the same answer.
  *
- * @returns Resolves to whether the task may still be seen in this role.
+ * @returns Resolves to what the frame says now.
  */
 export function useRecheck(
   scope: WorkspaceScope,
   language: string,
   askFrame: () => Promise<unknown>,
-): () => Promise<boolean> {
+): () => Promise<Rechecked> {
   const client = useQueryClient();
-  const running = useRef<Promise<boolean> | null>(null);
+  const running = useRef<Promise<Rechecked> | null>(null);
   return useCallback(() => {
     running.current ??= askFrame()
-      .then(() => lastFrame(client, scope, language).isSeen)
+      .then(() => {
+        const { isSeen, answer } = lastFrame(client, scope, language);
+        return { isSeen, guidelineId: answer?.frame.guidelineId ?? null };
+      })
       .finally(() => {
         running.current = null;
       });

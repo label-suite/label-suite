@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
 
 import { keepGuidelineFiles } from "./annotation-workspace-cache";
-import { OpenGuidelineFile, kindOf } from "./guideline-files-context";
+import { IsReadingFirst, OpenGuidelineFile, kindOf } from "./guideline-files-context";
+import { GuidelineGateDialog } from "./guideline-gate-dialog";
 import {
   GuidelinePreviewDialog,
   type GuidelinePreviewDialogProps,
@@ -19,6 +20,8 @@ export interface GuidelineLayerProps {
   guidelines: OpenGuidelines | null;
   /** Shows a notice. */
   notify: NotifyWorkspace;
+  /** He may start now: the window he had to read first has gone. */
+  onStarted: () => void;
   /** The page, whose rows open the files. */
   children: ReactNode;
 }
@@ -28,15 +31,23 @@ type Preview = Pick<GuidelinePreviewDialogProps, "opened" | "kind" | "row">;
 
 /**
  * Opens the files of the instructions over the workspace
- * (annotation-workspace-instructions ui-design §預覽視窗, §檔案打不開). A file that
+ * (annotation-workspace-instructions ui-design §預覽視窗, §檔案打不開), and has him
+ * read them first where the task asks for it (§進場先讀說明). A file that
  * cannot be opened is one sentence, whatever the reason; the question is never
  * touched.
  */
-export function GuidelineLayer({ guidelines, notify, children }: GuidelineLayerProps) {
+export function GuidelineLayer(props: GuidelineLayerProps) {
+  const { guidelines, notify, onStarted, children } = props;
   const { t } = useTranslation("annotationWorkspace");
   const client = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
   const guidelineId = guidelines?.guidelineId ?? null;
+  const isReadingFirst = guidelines?.isConfirmationRequired ?? false;
+  // The instructions come first, and what was open before does not come back after them.
+  if (isReadingFirst && preview !== null) setPreview(null);
+  /** Whether he still has to read, once the window has gone: it also goes with the page. */
+  const isStillAsked = useRef(isReadingFirst);
+  isStillAsked.current = isReadingFirst;
   const scope = guidelines?.scope;
 
   // What was read of another version goes, once nothing shows it.
@@ -65,7 +76,15 @@ export function GuidelineLayer({ guidelines, notify, children }: GuidelineLayerP
 
   return (
     <OpenGuidelineFile value={open}>
-      {children}
+      <IsReadingFirst value={isReadingFirst}>{children}</IsReadingFirst>
+      {guidelines !== null && isReadingFirst ? (
+        <GuidelineGateDialog
+          guidelines={guidelines}
+          onGone={() => {
+            if (!isStillAsked.current) onStarted();
+          }}
+        />
+      ) : null}
       {guidelines === null || preview === null ? null : (
         <GuidelinePreviewDialog
           {...preview}

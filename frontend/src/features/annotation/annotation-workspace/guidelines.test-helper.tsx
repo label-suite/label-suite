@@ -49,13 +49,21 @@ export const FAILED = (name: string) => `無法開啟「${name}」。標記可�
 /** A part of the page that a test puts beside the list. */
 export type Beside = (guidelines: OpenGuidelines) => ReactNode;
 
-function Workspace({ notify, beside }: { notify: NotifyWorkspace; beside: Beside | null }) {
+function Workspace({
+  notify,
+  onStarted,
+  beside,
+}: {
+  notify: NotifyWorkspace;
+  onStarted: () => void;
+  beside: Beside | null;
+}) {
   const { screen: shown } = useAnnotationWorkspace({ tabId: "tab-1", notify });
   const { search } = useLocation();
   if (shown.kind !== "open") return <p data-testid="screen">{shown.kind}</p>;
   const { guidelines } = shown;
   return (
-    <GuidelineLayer guidelines={guidelines} notify={notify}>
+    <GuidelineLayer guidelines={guidelines} notify={notify} onStarted={onStarted}>
       <p data-testid="screen">open</p>
       <p data-testid="address">{search}</p>
       <GuidelineFileList files={guidelines.files} />
@@ -85,6 +93,8 @@ export interface OpenedWorkspace {
   client: QueryClient;
   /** Takes the notices. */
   notify: Mock<(notice: WorkspaceNotice) => void>;
+  /** Called when the window he had to read first has gone. */
+  onStarted: Mock<() => void>;
   /** Puts something else beside the list. */
   show: (beside: Beside | null) => void;
   /** Waits until nothing is read any more. */
@@ -96,13 +106,14 @@ export interface OpenedWorkspace {
 export async function openWorkspace(beside: Beside | null = null): Promise<OpenedWorkspace> {
   const client = createQueryClient();
   const notify = vi.fn<(notice: WorkspaceNotice) => void>();
+  const onStarted = vi.fn<() => void>();
   const [, query = ""] = workspaceUrl(1).split("?");
   const tree = (now: Beside | null) => (
     <QueryClientProvider client={client}>
       <MemoryRouter
         initialEntries={[{ pathname: "/annotation/annotation-workspace", search: `?${query}` }]}
       >
-        <Workspace notify={notify} beside={now} />
+        <Workspace notify={notify} onStarted={onStarted} beside={now} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -113,6 +124,7 @@ export async function openWorkspace(beside: Beside | null = null): Promise<Opene
   return {
     client,
     notify,
+    onStarted,
     unmount: view.unmount,
     show: (now) => {
       view.rerender(tree(now));

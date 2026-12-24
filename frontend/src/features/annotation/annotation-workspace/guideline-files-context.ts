@@ -15,6 +15,12 @@ export const OpenGuidelineFile = createContext<(file: GuidelineFileData, row: HT
   () => undefined,
 );
 
+/**
+ * True while he has to read the instructions first: that time is no time he
+ * looked at the item (spec 04-02 §耗時 第 2 條).
+ */
+export const IsReadingFirst = createContext(false);
+
 /** How a file is shown; `other` cannot be. */
 export type GuidelineFileKind = "image" | "pdf" | "markdown" | "other";
 

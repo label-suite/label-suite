@@ -203,6 +203,7 @@ export function foldOpen({ answer, standing, moves, files, ...parts }: OpenParts
     guidelines: {
       ...files,
       guidelineId: answer.frame.guidelineId,
+      text: guidelineText,
       files: answer.frame.guidelineFiles,
       isConfirmationRequired: answer.frame.guidelineConfirmationRequired,
     },

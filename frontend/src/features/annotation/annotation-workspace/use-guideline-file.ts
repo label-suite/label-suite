@@ -60,6 +60,10 @@ export type GuidelineFileState =
   | GuidelineContent
   | {
       kind: "failed";
+      /** It is not there; anything else may come back by itself. */
+      isGone: boolean;
+      /** Reads it again. */
+      retry: () => void;
       /** The trace ID of the read that failed; null when no answer came. */
       traceId: string | null;
     };
@@ -81,7 +85,7 @@ export function useGuidelineFile(
   const params = { runType: scope.runType, guidelineId };
   const index = String(file.index);
 
-  const { data, error, isFetching } = useQuery<GuidelineContent>({
+  const { data, error, isFetching, refetch } = useQuery<GuidelineContent>({
     queryKey: guidelineFileKey(scope, guidelineId, file.index),
     queryFn: async ({ signal }) => {
       const blob = await guardedRead(client, signal, (guarded) =>
@@ -115,7 +119,7 @@ export function useGuidelineFile(
     if (failure === "denied") latest.current.deny();
     if (failure !== "notFound") return;
     let isCurrent = true;
-    void latest.current.recheck().then((isSeen) => {
+    void latest.current.recheck().then(({ isSeen }) => {
       if (isCurrent && isSeen) setChecked(error);
     });
     return () => {
@@ -124,7 +128,12 @@ export function useGuidelineFile(
   }, [failure, error]);
 
   if (failure === "failed" || (failure === "notFound" && checked === error)) {
-    return { kind: "failed", traceId: traceIdOf(error) };
+    return {
+      kind: "failed",
+      isGone: failure === "notFound",
+      retry: () => void refetch(),
+      traceId: traceIdOf(error),
+    };
   }
   return isFetching || data === undefined ? { kind: "loading" } : data;
 }

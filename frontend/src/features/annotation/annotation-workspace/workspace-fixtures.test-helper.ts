@@ -20,6 +20,8 @@ import type {
   AnnotationWorkspacePrefillData,
   AnnotationWriteDataResponse,
   AnnotationWriteRequest,
+  GuidelineConfirmationDataResponse,
+  GuidelineConfirmationUpdate,
   GuidelineFileData,
   ItemFieldData,
 } from "@/api/generated/label-suite.schemas";
@@ -44,8 +46,8 @@ export function idOf(n: number): string {
   return `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-/** Which of the four reads, or of the two writes; the id of a file is its place. */
-export type Part = "frame" | "queue" | "item" | "file" | "draft" | "submission";
+/** Which of the four reads, or of the three writes; the id of a file is its place, of a confirmation its version. */
+export type Part = "frame" | "queue" | "item" | "file" | "draft" | "submission" | "confirmation";
 
 /** A request the stand-in was sent. */
 export interface Asked {
@@ -125,8 +127,14 @@ export interface WorkspaceBackend {
   /** The version of the instructions; a file is only given for this one. */
   guidelineId: string;
   guidelineFiles: GuidelineFileData[];
+  /** The task asks him to read the instructions before he starts. */
+  asksToRead: boolean;
+  /** The versions he has confirmed. */
+  confirmed: Set<string>;
   /** The bytes of a file, by its place. */
   fileContent: (index: number) => Uint8Array<ArrayBuffer>;
+  /** Answers for a file by its place; `gone` is a 404, undefined leaves it to the stand-in. */
+  answerFile: ((index: number) => Response | "gone" | undefined) | null;
   outputTypes: AnnotationWorkspaceOutputTypeData[];
   itemNames: string[];
   /** The run's numbers he has submitted. */
@@ -310,6 +318,9 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     guidelineText: "CANARY-指引 第一行\n第二行",
     guidelineId: "version-1",
     guidelineFiles: [],
+    asksToRead: false,
+    answerFile: null,
+    confirmed: new Set(),
     fileContent: (index) => new TextEncoder().encode(`CANARY-檔案 ${String(index)}`),
     outputTypes: [SINGLE_LABEL],
     itemNames: [],
@@ -360,7 +371,8 @@ export function workspaceBackend(count: number): WorkspaceBackend {
               guidelineText: backend.guidelineText,
               guidelineId: backend.guidelineId,
               guidelineFiles: backend.guidelineFiles,
-              guidelineConfirmationRequired: false,
+              guidelineConfirmationRequired:
+                backend.asksToRead && !backend.confirmed.has(backend.guidelineId),
               currentItem:
                 opened === undefined
                   ? null
@@ -370,12 +382,25 @@ export function workspaceBackend(count: number): WorkspaceBackend {
           return HttpResponse.json(body);
         });
       }),
+      http.put(`${BASE}/annotation-guideline-confirmation`, async ({ request }) => {
+        const { guidelineId } = (await request.clone().json()) as GuidelineConfirmationUpdate;
+        return read("confirmation", request, guidelineId, () => {
+          if (guidelineId !== backend.guidelineId) return troubleResponse("notFound");
+          backend.confirmed.add(guidelineId);
+          return HttpResponse.json({
+            ...ENVELOPE,
+            data: { guidelineConfirmationRequired: false },
+          } satisfies GuidelineConfirmationDataResponse);
+        });
+      }),
       http.get(`${BASE}/annotation-guideline-files/:index`, ({ request, params }) =>
         read("file", request, String(params.index), ({ id }) => {
           const file = backend.guidelineFiles.find(({ index }) => String(index) === id);
           const version = new URL(request.url).searchParams.get("guidelineId");
           if (file === undefined || version !== backend.guidelineId)
             return troubleResponse("notFound");
+          const answer = backend.answerFile?.(file.index);
+          if (answer !== undefined) return answer === "gone" ? troubleResponse("notFound") : answer;
           return new HttpResponse(backend.fileContent(file.index), {
             headers: { "Content-Type": file.mediaType },
           });

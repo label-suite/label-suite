@@ -3,12 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 
 import { BlockedIdentifier, BlockedScreen } from "@/components/blocked-screen";
-import {
-  ANNOTATION_WORKSPACE_PATH,
-  listHrefFromWorkspace,
-  replaceSample,
-  type TaskAddress,
-} from "@/lib/annotation-address";
+import { ANNOTATION_WORKSPACE_PATH, replaceSample } from "@/lib/annotation-address";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +20,6 @@ import {
 import { GuidelineColumn } from "./guideline-column";
 import { GuidelineDrawer } from "./guideline-drawer";
 import { GuidelineLayer } from "./guideline-layer";
-import { countText } from "./numbers";
 import { QuestionArea } from "./question-area";
 import { SampleColumn } from "./sample-column";
 import { SampleNavigation } from "./sample-navigation";
@@ -33,6 +27,7 @@ import type { AnnotationWorkspaceModel } from "./use-annotation-workspace";
 import type { AnswerWrites } from "./submission/use-answer-writes";
 import { useScrollRoom } from "./use-scroll-room";
 import { useSampleShortcuts, type SampleShortcut } from "./use-sample-shortcuts";
+import { usePlaceWords } from "./use-place-words";
 import { useStickyTops } from "./use-sticky-tops";
 import {
   useArrival,
@@ -40,7 +35,7 @@ import {
   useWorkspaceFocus,
   type RetryTarget,
 } from "./use-workspace-attention";
-import { WorkspaceBreadcrumb, type WorkspaceTrail } from "./workspace-breadcrumb";
+import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
 import { WorkspaceLoadError } from "./workspace-load-error";
 import type { OpenWorkspace, WorkspaceScreen } from "./workspace-model";
 
@@ -50,52 +45,6 @@ export interface AnnotationWorkspaceViewProps {
   model: AnnotationWorkspaceModel;
   /** The page is about to go to the list: nothing but the skeleton is drawn. */
   leaving: boolean;
-}
-
-/** The words that name the task and the place, on the screen and for the page's title. */
-interface PlaceWords {
-  /** What stands in the breadcrumb. */
-  trail: WorkspaceTrail;
-  /** 「樣本 2 / 10」; null while the place is not known. */
-  place: string | null;
-  /** The page's title. */
-  heading: string;
-}
-
-/** Words the breadcrumb and the page's title from the same place, so they never differ. */
-function usePlaceWords(screen: WorkspaceScreen, task: TaskAddress | null): PlaceWords {
-  const { t } = useTranslation(["annotationWorkspace", "common"]);
-  const [search] = useSearchParams();
-  const name = t("pageName");
-  const bare = { place: null, heading: name };
-  if (screen.kind === "notFound" || screen.kind === "denied") {
-    return { ...bare, trail: { kind: "none" } };
-  }
-  if (task === null || screen.kind === "leave" || screen.kind === "loading") {
-    return { ...bare, trail: { kind: "loading" } };
-  }
-  const stage = t(`runStage.${task.runType}`, { ns: "common" });
-  const listHref = listHrefFromWorkspace(search);
-  const named = (of: string) =>
-    t("annotation.breadcrumb.current", { ns: "common", task: of, stage });
-  if (screen.kind === "failed") {
-    return {
-      ...bare,
-      trail: { kind: "task", task: named(task.taskId), listHref, place: null },
-    };
-  }
-  const place =
-    screen.position === null
-      ? null
-      : t("place", {
-          position: countText(screen.position),
-          total: countText(screen.itemCount),
-        });
-  return {
-    place,
-    heading: place === null ? name : t("heading", { task: screen.taskName, stage, place }),
-    trail: { kind: "task", task: named(screen.taskName), listHref, place },
-  };
 }
 
 /** Props of {@link Refusal}. */
@@ -209,7 +158,13 @@ function WorkspaceColumns(props: WorkspaceColumnsProps) {
   const shown = columnsOf(open);
 
   return (
-    <GuidelineLayer guidelines={open?.guidelines ?? null} notify={writes.notify}>
+    <GuidelineLayer
+      guidelines={open?.guidelines ?? null}
+      notify={writes.notify}
+      onStarted={() => {
+        onRetry("page");
+      }}
+    >
       <div className="@container/workspace">
         <div className={guideOpen ? WORKSPACE_COLUMNS : WORKSPACE_COLUMNS_WITHOUT_GUIDE}>
           <SampleColumn

@@ -91,6 +91,14 @@
     "newTab": "（在新分頁開啟）",
     "openPicture": "在新分頁開啟圖片"
   },
+  "gate": {
+    "title": "請先閱讀任務說明",
+    "back": "返回標記清單",
+    "confirm": "我已閱讀，開始標記",
+    "unread": "「{{name}}」載入失敗，讀完才能開始標記。",
+    "notRecorded": "沒有記下你的確認，請再按一次。",
+    "renewed": "任務說明已經更新，請重新閱讀。"
+  },
   "loadError": {
     "title": "標記工作區載入失敗",
     "description": "請重試，或稍後再回到這一頁。"

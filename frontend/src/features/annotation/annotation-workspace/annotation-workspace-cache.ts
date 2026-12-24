@@ -9,7 +9,7 @@
  * be read again at every move. The frame and the left column are read once per
  * language; an item has no text that depends on it.
  */
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { QueryClient, QueryFilters, QueryKey } from "@tanstack/react-query";
 
 import type { ApiResponse } from "@/api/mutator";
 import type {
@@ -170,6 +170,39 @@ export function releaseAnnotationWorkspaceCaches(
  */
 export function dropWorkspace(client: QueryClient, scope: WorkspaceScope): void {
   client.removeQueries({ queryKey: [ROOT, scope.taskId, scope.role] });
+}
+
+/**
+ * Remembers that he confirmed a version of the instructions, in every frame that
+ * is kept: each stage and each language. A frame being read may have been
+ * answered before the confirmation, so it is given up and read again.
+ *
+ * @param client The app's query cache.
+ * @param scope The task and the role; the stage does not matter.
+ * @param guidelineId The version he confirmed.
+ */
+export async function confirmGuidelines(
+  client: QueryClient,
+  { taskId, role }: WorkspaceScope,
+  guidelineId: string,
+): Promise<void> {
+  const frames: QueryFilters = {
+    queryKey: [ROOT, taskId, role],
+    predicate: ({ queryKey }) => queryKey[4] === "frame",
+  };
+  const beingRead = client
+    .getQueryCache()
+    .findAll({ ...frames, fetchStatus: "fetching" })
+    .map(({ queryKey }) => queryKey);
+  await client.cancelQueries(frames);
+  client.setQueriesData<FrameAnswer>(frames, (answered) =>
+    answered?.frame.guidelineId === guidelineId
+      ? { ...answered, frame: { ...answered.frame, guidelineConfirmationRequired: false } }
+      : undefined,
+  );
+  for (const queryKey of beingRead) {
+    void client.refetchQueries({ queryKey, exact: true, type: "active" });
+  }
 }
 
 /** Drops every page of the left column, in every language: the reader's own share has changed. */
