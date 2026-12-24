@@ -5,16 +5,22 @@ import { type Announce, markEvent } from "./announcement";
 import { type Refusal, shortened } from "./overlap-refusal";
 import { snapSelection } from "./snap-selection";
 import { type SourceItem, textAt, textOf } from "./source-text";
-import { type LabelledSpan, rangesIntersect, type SpanRange } from "./span-rules";
+import {
+  isPlaced,
+  type LabelledSpan,
+  type ListedSpan,
+  rangesIntersect,
+  type SpanRange,
+} from "./span-rules";
 
 /** What {@link useSequenceMarks} works on. */
-export interface SequenceMarksInput {
+export interface SequenceMarksInput<Mark extends ListedSpan = LabelledSpan> {
   /** The texts, in segment order. */
   items: readonly SourceItem[];
   /** The marks, in the order added. */
-  marks: readonly LabelledSpan[];
+  marks: readonly Mark[];
   /** The marks changed. */
-  onChange: (marks: LabelledSpan[]) => void;
+  onChange: (marks: (NoInfer<Mark> | LabelledSpan)[]) => void;
   /** Where a drag lands: `word` or `character`. */
   snap: string;
   /** The interface language, for word snapping. */
@@ -29,13 +35,13 @@ export interface SequenceMarksInput {
  * adjusted: it takes the place of the one before, and when it is refused the
  * last allowed one stays (design D9).
  */
-export function useSequenceMarks(input: SequenceMarksInput) {
+export function useSequenceMarks<Mark extends ListedSpan>(input: SequenceMarksInput<Mark>) {
   const { items, marks, onChange, snap, locale, onAnnounce } = input;
   const [pending, setPending] = useState<SpanRange | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const onSelect = (range: SpanRange, again = false) => {
     const snapped = snapSelection(textOf(items, range.segment), range, snap, locale);
-    const blocking = marks.filter((mark) => rangesIntersect(mark, snapped));
+    const blocking = marks.filter(isPlaced).filter((mark) => rangesIntersect(mark, snapped));
     if (blocking.length === 0) {
       setPending(snapped);
       setRefusal(null);

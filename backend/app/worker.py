@@ -66,6 +66,10 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
         task="app.modules.task.tasks.assign_all_waiting_reviews",
     ),
     DailyJob(
+        name="requeue_stand_in_iaa_rounds",
+        task="app.modules.task.tasks.requeue_stand_in_iaa_rounds",
+    ),
+    DailyJob(
         name="sweep_orphan_dataset_files",
         task="app.modules.dataset.tasks.sweep_orphan_dataset_files",
     ),

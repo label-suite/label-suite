@@ -40,7 +40,7 @@ from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.db import get_db, read_snapshot
 from app.core.errors import AppError, NotFoundError
-from app.modules.task.answer_check import AnsweredItem, CheckedAnswer, SentOutput, check_answer
+from app.modules.task.answer_check import CheckedAnswer, SentOutput, answered_item, check_answer
 from app.modules.task.answer_lock_rules import OtherRole
 from app.modules.task.answer_revision import AnswerRevision, decode, encode
 from app.modules.task.answer_settings import answer_rules
@@ -150,11 +150,6 @@ class _Kept:
     slot: LockedSlot
     record: AnnotationRecordRow
     is_change: bool
-
-
-def _is_conversation(value: object) -> bool:
-    """Return whether an input holds turns, as the workspace tells it: a list with a list in it."""
-    return isinstance(value, list) and any(isinstance(each, dict | list) for each in value)
 
 
 def _shown_run(cycle: CurrentCycle | None, run_type: RunType) -> uuid.UUID | None:
@@ -295,15 +290,7 @@ class AnnotationWriteService:
         """Compare the answer with the settings and the texts the caller sees; it can be slow."""
         content = question.content
         fields = item_fields(content.columns, content.values)
-        item = AnsweredItem(
-            texts=tuple(each.text for each in fields if each.role == "input"),
-            is_pair=question.is_pair,
-            is_conversation=any(
-                _is_conversation(content.values.get(column.name))
-                for column in content.columns
-                if column.role == "input"
-            ),
-        )
+        item = answered_item(fields, is_pair=question.is_pair)
         sent = [
             SentOutput(each.output_type, each.value, each.bypassed, each.bypass_reason)
             for each in body.outputs

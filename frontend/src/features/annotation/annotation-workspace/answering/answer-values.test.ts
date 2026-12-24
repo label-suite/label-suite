@@ -5,24 +5,26 @@
  */
 import { describe, expect, it } from "vitest";
 
+import checkList from "../../../../../../backend/tests/contracts/answer_check_cases.json";
 import caseList from "../../../../../../backend/tests/contracts/answer_value_cases.json";
 
+import { itemOf } from "./answer-cases.test-helper";
 import {
   emptyValue,
   fromStored,
   placedSpans,
   relationKey,
   toStored,
-  withPlaced,
   type AnswerContext,
   type AnswerKind,
   type AnswerValue,
+  type StoredRelation,
   type StoredValue,
 } from "./answer-values";
 
 const context: AnswerContext = {
   texts: ["😀台積電今天天氣很好"],
-  isPair: false,
+  places: "text",
   nodes: [
     { id: "emotion", path: ["emotion"] },
     { id: "joy", path: ["emotion", "joy"] },
@@ -30,7 +32,7 @@ const context: AnswerContext = {
   dimensions: ["流暢度", "忠實度"],
   entities: [],
 };
-const pair: AnswerContext = { ...context, texts: ["第一段", "👍🏽第二段"], isPair: true };
+const pair: AnswerContext = { ...context, texts: ["第一段", "👍🏽第二段"], places: "segment" };
 const at = (start: number, end: number, segment: number | null = null) => ({ segment, start, end });
 
 describe("控制項的值與五種形狀互換", () => {
@@ -200,7 +202,7 @@ describe("存下的答案讀進來再存回去", () => {
     // The settings of the run the answer belongs to; the list has no source text.
     const of: AnswerContext = {
       texts: [],
-      isPair: false,
+      places: "text",
       nodes: paths.map((path) => ({ id: path.at(-1) ?? "", path })),
       dimensions: scores.map(({ dimension }) => dimension),
       entities: [],
@@ -237,9 +239,113 @@ describe("存下的答案讀進來再存回去", () => {
     if (value.kind !== "spans") throw new Error("no spans");
 
     expect(placedSpans(value)).toMatchObject([{ label: "ORG", start: 1, end: 4 }]);
-    const changed = withPlaced(value, []);
-    expect(toStored(changed, context)).toEqual({ spans: [{ label: "a", text: "x" }] });
+    const unplaced = value.spans.filter(({ start }) => start === undefined);
+    expect(toStored({ kind: "spans", spans: unplaced }, context)).toEqual({
+      spans: [{ label: "a", text: "x" }],
+    });
   });
+});
+
+describe("對話串的作答", () => {
+  const MARKED = ["sequence_tagging", "entity_recognition", "relation_identification"];
+  const talk: AnswerContext = {
+    ...context,
+    texts: ["今天天氣很好", "😀台積電", ""],
+    places: "utterance",
+  };
+  const stored = {
+    spans: [
+      { label: "ORG", text: "台積電", start: 1, end: 4, utterance: 2 },
+      { label: "LOC", text: "台北", utterance: 3 },
+      { label: "LOC", text: "高雄" },
+      { label: "TIME", text: "今天", start: 0, end: 2, utterance: 1 },
+    ],
+  };
+  const read = () => {
+    const value = fromStored("spans", stored, talk);
+    if (value.kind !== "spans") throw new Error("no spans");
+    return value;
+  };
+
+  it("takes a turn for a text of its own, from 0, and writes it back from 1", () => {
+    const value = read();
+
+    expect(placedSpans(value)).toMatchObject([at(1, 4, 1), at(0, 2, 0)]);
+    expect(placedSpans(value).every((span) => span.utterance === undefined)).toBe(true);
+    expect(toStored(value, talk)).toStrictEqual(stored);
+  });
+
+  it("writes what is marked here with the words of its own turn", () => {
+    const value: AnswerValue = { kind: "spans", spans: [{ ...at(1, 4, 1), label: "ORG" }] };
+
+    expect(toStored(value, talk)).toStrictEqual({
+      spans: [{ label: "ORG", text: "台積電", start: 1, end: 4, utterance: 2 }],
+    });
+  });
+
+  it("goes by the place in the turn and not by the stored words", () => {
+    const other = { spans: [{ label: "ORG", text: "別的字", start: 1, end: 4, utterance: 2 }] };
+
+    expect(toStored(fromStored("spans", other, talk), talk)).toEqual({
+      spans: [{ label: "ORG", text: "台積電", start: 1, end: 4, utterance: 2 }],
+    });
+  });
+
+  it("keeps every part of a relation in its own turn, with or without a place", () => {
+    const relation = {
+      triples: [
+        {
+          subject: { text: "台積電", label: "ORG", start: 1, end: 4, utterance: 2 },
+          relation: { text: "天氣", start: 2, end: 4, utterance: 1 },
+          object: { text: "台北", utterance: 3 },
+        },
+      ],
+    };
+
+    expect(toStored(fromStored("triples", relation, talk), talk)).toStrictEqual(relation);
+  });
+
+  it("keeps the turn of an answer to a dialogue that has no text any more to mark", () => {
+    const none: AnswerContext = { ...talk, texts: [] };
+
+    expect(toStored(fromStored("spans", stored, none), none)).toStrictEqual(stored);
+  });
+
+  const answers = checkList.cases
+    .filter(({ errors }) => errors.submission.length === 0)
+    .flatMap(({ name, item, outputs }) =>
+      (outputs as unknown as { outputType: string; value: StoredValue | null }[])
+        .filter(({ outputType }) => MARKED.includes(outputType))
+        .map(({ outputType, value }) => ({
+          name: `${name}: ${outputType}`,
+          item: itemOf(item),
+          value,
+        })),
+    );
+
+  it.each(answers)("$name is read back and stored the same", ({ item, value }) => {
+    const of: AnswerContext = { ...context, texts: item.texts, places: item.places };
+    const kind = value !== null && "triples" in value ? "triples" : "spans";
+
+    expect(toStored(fromStored(kind, value, of), of)).toStrictEqual(value);
+  });
+
+  it("has such answers", () => {
+    expect(answers.length).toBeGreaterThan(10);
+  });
+
+  it.each(caseList.sameEntry.filter(({ presentation }) => presentation === "relations"))(
+    "$name: the same one or not",
+    ({ first, second, same }) => {
+      const keyOf = (relation: unknown) => {
+        const value = fromStored("triples", { triples: [relation as StoredRelation] }, talk);
+        const [triple] = value.kind === "triples" ? value.triples : [];
+        return triple && relationKey(triple);
+      };
+
+      expect(keyOf(first) === keyOf(second)).toBe(same);
+    },
+  );
 });
 
 describe("兩筆三元組是不是同一筆", () => {

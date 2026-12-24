@@ -335,7 +335,13 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     trouble: new Map(),
     total: null,
     fields: (n) => [
-      { name: "text", role: "input", format: "text", text: `CANARY-題目 ${String(n)}` },
+      {
+        name: "text",
+        role: "input",
+        format: "text",
+        text: `CANARY-題目 ${String(n)}`,
+        turns: null,
+      },
     ],
     prefills: () => [],
     asked: [],

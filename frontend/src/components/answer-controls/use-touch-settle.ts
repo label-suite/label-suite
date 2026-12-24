@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 
-import { FingerSelection } from "./finger-selection";
+import { FingerSelection, type FingerHandlers } from "./finger-selection";
 import type { SpanRange } from "./span-rules";
 
 /** What {@link useTouchSettle} works on. */
-export interface TouchSettleInput {
+export interface TouchSettleInput extends Pick<FingerHandlers, "onCross" | "read"> {
   /** Listens at all. */
   enabled: boolean;
   /** The element around the texts. */
@@ -19,9 +19,11 @@ export interface TouchSettleInput {
  * Finger selections in the texts under `root`. Gives back whether one is there
  * now, when the texts must not be drawn again: that would take it away.
  */
-export function useTouchSettle({ enabled, root, onSelect, onEnd }: TouchSettleInput) {
+export function useTouchSettle(input: TouchSettleInput) {
+  const { enabled, root, onSelect, onEnd, onCross, read } = input;
   const [live, setLive] = useState(false);
   const settled = useEffectEvent(onSelect);
+  const crossed = useEffectEvent(() => onCross?.());
   const changed = useEffectEvent((next: boolean) => {
     setLive(next);
     if (!next) onEnd();
@@ -35,10 +37,14 @@ export function useTouchSettle({ enabled, root, onSelect, onEnd }: TouchSettleIn
       onLive: (next) => {
         changed(next);
       },
+      onCross: () => {
+        crossed();
+      },
+      read,
     });
     return () => {
       finger.close();
     };
-  }, [enabled, root]);
+  }, [enabled, root, read]);
   return live;
 }

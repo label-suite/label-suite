@@ -1,14 +1,38 @@
 import { cn } from "@/lib/utils";
 
 import { ItemName } from "./item-name";
-import { placeOf, type PlacedText } from "./relation-triples";
+import { placeOf, type PlacedText, type TextNames, turnNumberOf } from "./relation-triples";
+import { TurnPosition } from "./turn-position";
+
+/** Props of {@link TextPlace}. */
+export interface TextPlaceProps extends TextNames {
+  /** What the text says and where. */
+  value: PlacedText;
+}
+
+/** Where a text is, after it: the number of a dialogue's turn and the offsets, as far as they are known. */
+export function TextPlace({ value, itemNames, turnNumbers }: TextPlaceProps) {
+  const { offsets } = placeOf(value, itemNames);
+  const number = turnNumberOf(value, turnNumbers);
+  if (number === null && offsets === null) return null;
+  return (
+    <>
+      {" "}
+      <span className="whitespace-nowrap">
+        {number === null ? (
+          offsets
+        ) : (
+          <TurnPosition number={number} offsets={offsets === null ? null : offsets.slice(1, -1)} />
+        )}
+      </span>
+    </>
+  );
+}
 
 /** Props of {@link TripleEnd}. */
-export interface TripleEndProps {
+export interface TripleEndProps extends TextNames {
   /** What the element says and where. */
   value: PlacedText;
-  /** The input texts' names in segment order; null for a single item's. */
-  itemNames: readonly (string | null)[];
   /** The middle element: the relation, in its badge. */
   relation?: boolean;
 }
@@ -19,8 +43,8 @@ export interface TripleEndProps {
  * break. An element without a place, a relation the dataset gave as text only,
  * is just its text.
  */
-export function TripleEnd({ value, itemNames, relation = false }: TripleEndProps) {
-  const { name, offsets } = placeOf(value, itemNames);
+export function TripleEnd({ value, relation = false, ...names }: TripleEndProps) {
+  const { name } = placeOf(value, names.itemNames);
   return (
     <span
       data-testid="relation-triple-end"
@@ -38,12 +62,7 @@ export function TripleEnd({ value, itemNames, relation = false }: TripleEndProps
           <ItemName name={name} place={relation ? "relation" : "triple"} />
         </>
       )}
-      {offsets === null ? null : (
-        <>
-          {" "}
-          <span className="whitespace-nowrap">{offsets}</span>
-        </>
-      )}
+      <TextPlace value={value} {...names} />
     </span>
   );
 }

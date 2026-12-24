@@ -67,9 +67,9 @@ async def test_a_triple_without_positions_is_given_without_them(
 
         assert told[RELATIONS]["value"] == [
             {
-                "first": {"text": "咖啡", "position": None},
-                "relation": {"text": "r", "position": None},
-                "second": {"text": "b", "position": None},
+                "first": {"text": "咖啡", "position": None, "utterance": None},
+                "relation": {"text": "r", "position": None, "utterance": None},
+                "second": {"text": "b", "position": None, "utterance": None},
                 "relationType": None,
             }
         ]

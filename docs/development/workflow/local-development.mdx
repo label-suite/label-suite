@@ -364,6 +364,8 @@ cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs --j
 | `1` | 送不進佇列（Redis 連不上，`reason=queue_unavailable`），或在本行程執行時有任何一支失敗（`reason=job_failed`） |
 | `2` | 設定不合法（只印「變數名：原因」）；`--job` 不合格式或不是已登記的名稱（印出已登記的名稱）；未知的參數 |
 
+替身（`IAA_STAND_IN_ENABLED=true`）算過的試標回合都是「無法計算」。關掉替身之後，要換成真正的數值就觸發 `--job requeue_stand_in_iaa_rounds`；在行程內執行時一次只重算 1 個回合，看 log 的 `iaaRecompute queued=<n> complete=<布林>`，重複觸發到 `complete=true`。
+
 每日工作都是冪等的，重複觸發、或和 `scheduler` 的正常觸發撞在一起都不會產生第二份結果；手動觸發也不影響 `scheduler` 下一次的觸發時刻。
 
 ### 想走真佇列時

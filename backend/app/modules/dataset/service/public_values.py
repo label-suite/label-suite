@@ -107,13 +107,18 @@ def _check(item_ids: Collection[uuid.UUID], columns: Collection[str]) -> None:
         raise ValueError("name at least one column")
 
 
+def spelled_values(payload: str, columns: Collection[str]) -> dict[str, object]:
+    """Return the named columns of one stored record, every number as ``NumberText``."""
+    record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
+    return {name: record[name] for name in columns if name in record}
+
+
 def _decoded(
     payload: str, columns: Collection[str], spelled: Spelled | None
 ) -> Mapping[str, object]:
     """Return the named columns of one record; the rest of it is dropped."""
     if spelled is None:
-        record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
-        return {name: record[name] for name in columns if name in record}
+        return spelled_values(payload, columns)
     members = _members(payload)
     values = {name: members[name][0] for name in columns if name in members}
     for name in values.keys() & set(spelled(values)):

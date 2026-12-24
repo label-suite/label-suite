@@ -265,6 +265,7 @@ def test_the_files_behind_the_pages_are_found() -> None:
         "annotator_work_rules.py",
         "item_fields.py",
         "item_summary.py",
+        "item_turns.py",
         "repository/annotation_tasks.py",
         "repository/guideline_confirmations.py",
         "repository/annotation_workspace.py",

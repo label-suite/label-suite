@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 
+import { DialogueThread } from "@/components/sample-content/dialogue-thread";
 import { SampleContent, type SampleContentValue } from "@/components/sample-content/sample-content";
 
 import type { PreviewContent } from "../preview-text";
-import { DialogueThread } from "./dialogue-thread";
 
 /** Props of {@link PreviewContentView}. */
 export interface PreviewContentViewProps {
@@ -23,7 +23,19 @@ export interface PreviewContentViewProps {
 export function PreviewContentView({ content, sample, testId }: PreviewContentViewProps) {
   const { t } = useTranslation("taskNew");
   if (content.kind === "dialogue") {
-    return <DialogueThread turns={content.turns} hidden={content.hidden} />;
+    const { turns, hidden } = content;
+    return (
+      <DialogueThread
+        turns={turns.map(({ id, speaker, text, truncated, root }) => ({
+          number: id,
+          speaker,
+          text: truncated ? `${text}…` : text,
+          indented: !root,
+        }))}
+        // Turns that were not brought back are said, never cut silently (M11).
+        more={hidden > 0 ? t("labelConfig.preview.moreTurns", { count: hidden }) : undefined}
+      />
+    );
   }
   const shown = (): SampleContentValue => {
     switch (content.kind) {
