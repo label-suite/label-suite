@@ -386,6 +386,33 @@ test("清除篩選之後的焦點: the filter that finds nothing is cleared and 
   await expect(person.page.getByRole("region", { name: "標記清單", exact: true })).toBeFocused();
 });
 
+test("最後動作是中文標籤, after really saving and submitting: a draft, then the same item submitted, the others empty", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const context = { taskId: task.id };
+  const { items } = await readItems(person.page, context);
+  const [first] = items;
+  if (first === undefined) throw new Error("she has no item");
+  const activity = (row: number) =>
+    listRows(person.page).nth(row).getByTestId("list-summary-last-action");
+  const time = () => listRows(person.page).first().getByTestId("list-summary-last-activity");
+
+  await doWork(person.page, context, 1, { items: [first.datasetItemId], status: "draft" });
+  await openAnnotationList(person.page, listAddress(context));
+  await expect(activity(0)).toHaveText("已存草稿");
+  await expect(time()).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  await expect(listRows(person.page).first()).toContainText("已儲存");
+
+  await doWork(person.page, context, 1, { items: [first.datasetItemId] });
+  await openAnnotationList(person.page, listAddress(context));
+  await expect(activity(0)).toHaveText("已送出");
+  await expect(listRows(person.page).getByTestId("list-summary-last-action")).toHaveCount(1);
+  await expect(listRows(person.page).nth(1).getByRole("cell").nth(4)).toBeEmpty();
+});
+
 test("[04-01-S61] 點資料列進工作區: a click on the row opens the workspace on that item, with the task, the stage and the role", async ({
   browser,
   page,

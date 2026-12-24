@@ -243,7 +243,6 @@ test("別人的姓名與受保護、答案欄位不在回應、畫面、網址�
   const forbidden = [
     DATASET_MARKS.protected,
     DATASET_MARKS.answer,
-    DATASET_MARKS.public,
     OTHER_MARK,
     submittedAt!,
     other.name,
@@ -265,6 +264,12 @@ test("別人的姓名與受保護、答案欄位不在回應、畫面、網址�
       expect(text, `${mark} in ${where}`).not.toContain(mark);
     }
   }
+  // Of the public columns the input alone is there, once in each row, as its summary.
+  expect(shown.split(DATASET_MARKS.public)).toHaveLength(10 + 1);
+  await expect(person.page.getByTestId("summary-text")).toHaveText(
+    Array(10).fill(new RegExp(`^${DATASET_MARKS.public}`)),
+  );
+  for (const text of [person.page.url(), stored]) expect(text).not.toContain(DATASET_MARKS.public);
   await expect(heading(person.page)).toBeVisible();
   await expect(person.page.getByText(NOT_SELECTED_TITLE)).toHaveCount(0);
 });

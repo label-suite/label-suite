@@ -28,6 +28,7 @@ import {
   statusFilter,
   type PublishedTask,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import { crumb, currentRow, workspaceAddress } from "../shared/annotation-workspace-page.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
@@ -74,9 +75,9 @@ async function openAs(
 }
 
 test("[04-01-S66][04-01-S67] 篩選即時反映、清除篩選還原完整列表", async ({ browser, page }) => {
-  const { hers, task, team } = await openAs(browser, page, texts(6, 5));
-  submitWork(task.id, 2, { member: team.annotators[0]! });
-  submitWork(task.id, 3, { member: team.annotators[0]!, status: "draft" });
+  const { hers, task } = await openAs(browser, page, texts(6, 5));
+  await doWork(hers, { taskId: task.id }, 2);
+  await doWork(hers, { taskId: task.id }, 3, { status: "draft" });
   await openAnnotationList(hers, listAddress({ taskId: task.id, more: "&limit=50" }));
   await expect(listRows(hers)).toHaveCount(10);
   await expect(filterRow(hers).getByRole("button", { name: "清除篩選" })).toBeHidden();
