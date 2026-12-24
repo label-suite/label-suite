@@ -65,7 +65,7 @@ import { TaskListPage } from "@/pages/task-management-task-list";
 
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
-import { watchTabHistory } from "./workspace-tabs/tab-history";
+import { ownNewEntries, watchTabHistory } from "./workspace-tabs/tab-history";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
@@ -384,5 +384,7 @@ export function createAppRouter(): AppRouter {
     : appRoutes([]);
   // Before the router, which would otherwise hear of Back and Forward first.
   watchTabHistory();
-  return createBrowserRouter([{ element: <AppRoot />, children: routes }]);
+  const router = createBrowserRouter([{ element: <AppRoot />, children: routes }]);
+  ownNewEntries(router);
+  return router;
 }

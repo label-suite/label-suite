@@ -210,7 +210,7 @@ export function useWorkspaceTabs(
   const navigationType = useNavigationType();
   const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
   const params = matches[matches.length - 1]?.params ?? {};
-  useTabHistoryGuard(ownerId, liveScrollY, { declaration, params });
+  useTabHistoryGuard(ownerId, liveScrollY);
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
   // The page shows once this mount has judged a location and `pageStays`

@@ -8,14 +8,16 @@
  * for permission.
  */
 import { useLayoutEffect } from "react";
-import type { Location } from "react-router";
+import type { createBrowserRouter, Location } from "react-router";
 
 import {
   findTab,
   getWorkspaceTabsSnapshot,
+  isOwnPage,
   ownsEntry,
-  type Arrival,
-  type WorkspaceTabDeclaration,
+  readWorkspaceTabDeclaration,
+  type WorkspaceTab,
+  type WorkspaceTabsState,
 } from "@/features/app-shell";
 import { isRecord } from "@/lib/type-guards";
 
@@ -39,8 +41,6 @@ interface Guard {
   ownerId: string;
   /** The active page's last scroll position, as the shell keeps it. */
   liveScrollY: { current: number };
-  /** The declaration and params of the page on screen; an entry on its path has the same. */
-  page: Pick<Arrival, "declaration" | "params">;
 }
 
 /** Set while the shell is on screen; without it Back and Forward are the router's alone. */
@@ -73,6 +73,15 @@ function isCurrentEntry(location: Location): boolean {
   return watching && key === location.key && currentUrl() === location.pathname + location.search;
 }
 
+/** The tabs of the shell on screen and the active one; null while the shell has no say. */
+function onScreen(): (Guard & { state: WorkspaceTabsState; active: WorkspaceTab }) | null {
+  if (guard === null) return null;
+  const { state, singleTab, ownerId } = getWorkspaceTabsSnapshot();
+  const active = findTab(state, state.activeId);
+  if (singleTab || ownerId !== guard.ownerId || active === undefined) return null;
+  return { ...guard, state, active };
+}
+
 /**
  * Back or Forward arrived at an entry. One the active tab may not go to never
  * reaches the router: the entry becomes the active tab's own address, and the
@@ -80,12 +89,10 @@ function isCurrentEntry(location: Location): boolean {
  * scrolled to where the entry was left, so the shell's position is put back.
  */
 function onPopState(event: PopStateEvent): void {
-  if (guard === null) return;
-  const { ownerId, liveScrollY, page } = guard;
-  const { state, singleTab, ownerId: tabsOf } = getWorkspaceTabsSnapshot();
-  const active = findTab(state, state.activeId);
-  if (singleTab || tabsOf !== ownerId || active === undefined) return;
-  if (ownsEntry(state, { ...page, url: currentUrl() }, currentOwner())) return;
+  const shown = onScreen();
+  if (shown === null) return;
+  const { state, active, liveScrollY } = shown;
+  if (ownsEntry(state, currentUrl(), currentOwner())) return;
 
   event.stopImmediatePropagation();
   const y = liveScrollY.current;
@@ -113,24 +120,37 @@ export function watchTabHistory(): void {
 }
 
 /**
- * Keeps Back and Forward inside the active tab while the shell of `ownerId` is
- * on screen with a declared page.
+ * Gives an entry its owner in the same step that writes it, when the active
+ * tab moves within its own page: the router tells its subscribers right after
+ * writing, before the browser can hear of a Back. The shell judges every
+ * arrival later, once it is drawn, and only there is it known which tab
+ * another page belongs to.
+ *
+ * @param router The app's router, just made.
  */
-export function useTabHistoryGuard(
-  ownerId: string | null,
-  liveScrollY: { current: number },
-  page: { declaration: WorkspaceTabDeclaration | null; params: Arrival["params"] },
-): void {
-  // After every drawing, so the guard never holds the page before this one.
+export function ownNewEntries(router: ReturnType<typeof createBrowserRouter>): void {
+  router.subscribe(({ location, matches }) => {
+    const active = onScreen()?.active;
+    const declaration = readWorkspaceTabDeclaration(
+      matches.map(({ route }): unknown => route.handle),
+    );
+    if (active === undefined || declaration === null) return;
+    const params = matches[matches.length - 1]?.params ?? {};
+    const url = location.pathname + location.search;
+    if (isOwnPage(active, { url, declaration, params })) markEntry(location, active.id);
+  });
+}
+
+/** Keeps Back and Forward inside the active tab while the shell of `ownerId` is on screen. */
+export function useTabHistoryGuard(ownerId: string | null, liveScrollY: { current: number }): void {
   useLayoutEffect(() => {
-    const { declaration, params } = page;
-    if (ownerId === null || declaration === null) return;
-    const mine: Guard = { ownerId, liveScrollY, page: { declaration, params } };
+    if (ownerId === null) return;
+    const mine: Guard = { ownerId, liveScrollY };
     guard = mine;
     return () => {
       if (guard === mine) guard = null;
     };
-  });
+  }, [ownerId, liveScrollY]);
 }
 
 /** The tab the entry at `location` belongs to; null when it has none or is not the current entry. */

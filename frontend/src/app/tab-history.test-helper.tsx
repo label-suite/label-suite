@@ -81,9 +81,26 @@ export async function go(path: string, state?: unknown): Promise<void> {
   });
 }
 
-/** The router's own step to `path`, for a test that says itself when the shell may draw. */
-export async function stepTo(path: string): Promise<void> {
-  await router?.navigate(path);
+/**
+ * A step to `path` and Back at once. Inside one `act` the shell draws nothing,
+ * so Back comes before the shell has judged the new entry.
+ */
+export async function stepAndBack(path: string): Promise<void> {
+  await act(async () => {
+    const before = reached.count;
+    await router?.navigate(path);
+    window.history.back();
+    await vi.waitFor(() => {
+      expect(reached.count).toBe(before + 1);
+    });
+  });
+}
+
+/** Loads the page again where the browser stands: the history and the stored tabs are still there. */
+export function reload(): void {
+  leave();
+  router = createAppRouter();
+  render(<App router={router} queryClient={createQueryClient()} />);
 }
 
 /** Takes the app away as a closed page would, keeping the browser's history. */

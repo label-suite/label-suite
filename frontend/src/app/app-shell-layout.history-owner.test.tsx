@@ -2,11 +2,11 @@
  * Whose an entry of the browser's history is, and where the shell has no say
  * (tab-history-back system-design §寫主人, §每一種導頁, §守門).
  */
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { clearWorkspaceTabs } from "@/features/app-shell";
 import { TASK_NAME } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
@@ -20,6 +20,7 @@ import { AppProviders } from "./providers";
 import { createQueryClient } from "./query-client";
 import {
   A,
+  MEMBERS,
   WORK_LOG,
   openAt,
   address,
@@ -31,8 +32,8 @@ import {
   press,
   titled,
   leave,
-  reached,
-  stepTo,
+  stepAndBack,
+  reload,
 } from "./tab-history.test-helper";
 
 describe("whose entry it is", () => {
@@ -86,29 +87,6 @@ describe("whose entry it is", () => {
         expect(screen.getByRole("heading", { level: 1 }), name).toBeVisible();
       });
     }
-  });
-
-  it("an own step gone back from before the shell has marked it can still be gone forward to", async () => {
-    openAt(A);
-    await titled(TASK_NAME);
-
-    // Inside one `act` the shell draws nothing, so Back comes before the new entry has its owner.
-    await act(async () => {
-      const before = reached.count;
-      await stepTo(A + WORK_LOG);
-      window.history.back();
-      await vi.waitFor(() => {
-        expect(reached.count).toBe(before + 1);
-      });
-    });
-    expect(address()).toBe(A);
-
-    await press(1);
-
-    expect(address()).toBe(A + WORK_LOG);
-    expect(screen.getByRole("tab", { name: "工時紀錄" })).toHaveAttribute("aria-selected", "true");
-    expect(tabUrls()).toEqual([A + WORK_LOG]);
-    expect(entry().tabId).toBe(activeId());
   });
 
   it("keeps what a page was sent with", async () => {
@@ -202,5 +180,92 @@ describe("where the shell has no say", () => {
 
     expect(await screen.findByRole("region", { name: "登入" })).toBeVisible();
     expect(entry()).not.toHaveProperty("tabId");
+  });
+});
+
+describe("a step gone back from before the shell has judged it", () => {
+  /** Opens the members in one tab and the overview of the same task in another, and ends on the overview. */
+  async function twoTabsOfOneTask(): Promise<void> {
+    openAt(A + MEMBERS);
+    await titled(TASK_NAME);
+    await go(DASHBOARD_HREF);
+    await titled("儀表板");
+    await go(A);
+    await titled(TASK_NAME);
+    expect(tabUrls()).toEqual([A + MEMBERS, DASHBOARD_HREF, A]);
+  }
+
+  /** Goes to the members by the tab bar and types there; Forward must change nothing. */
+  async function expectMembersUntouched(): Promise<void> {
+    await userEvent.click(tabAt(0));
+    const email = await screen.findByLabelText("邀請的電子郵件");
+    await userEvent.type(email, "some");
+
+    await press(1);
+
+    expect(address()).toBe(A + MEMBERS);
+    expect(screen.getByLabelText("邀請的電子郵件")).toBe(email);
+    expect(email).toHaveValue("some");
+    expect(tabUrls()).toEqual([A + MEMBERS, DASHBOARD_HREF, A]);
+  }
+
+  it("can still be gone forward to in its own tab", async () => {
+    openAt(A);
+    await titled(TASK_NAME);
+    await stepAndBack(A + WORK_LOG);
+    expect(address()).toBe(A);
+
+    await press(1);
+
+    expect(address()).toBe(A + WORK_LOG);
+    expect(screen.getByRole("tab", { name: "工時紀錄" })).toHaveAttribute("aria-selected", "true");
+    expect(tabUrls()).toEqual([A + WORK_LOG]);
+    expect(entry().tabId).toBe(activeId());
+  });
+
+  it("is not another tab's of the same task", async () => {
+    await twoTabsOfOneTask();
+    await stepAndBack(A + WORK_LOG);
+
+    await expectMembersUntouched();
+  });
+
+  it("is not another tab's after the page was loaded again", async () => {
+    await twoTabsOfOneTask();
+    await stepAndBack(A + WORK_LOG);
+    reload();
+    await titled(TASK_NAME);
+
+    await expectMembersUntouched();
+  });
+
+  it("stays its own tab's after the page was loaded again", async () => {
+    openAt(A);
+    await titled(TASK_NAME);
+    await stepAndBack(A + WORK_LOG);
+    reload();
+    await titled(TASK_NAME);
+
+    await press(1);
+
+    expect(address()).toBe(A + WORK_LOG);
+    expect(tabUrls()).toEqual([A + WORK_LOG]);
+  });
+
+  it("is lost with its tab: closed and opened again, the tab is a new one", async () => {
+    openAt(DASHBOARD_HREF);
+    await titled("儀表板");
+    await go(A);
+    await titled(TASK_NAME);
+    await stepAndBack(A + WORK_LOG);
+    await userEvent.click(screen.getByRole("button", { name: `關閉 詳情 ${TASK_NAME}` }));
+    await titled("儀表板");
+    await userEvent.keyboard("{Alt>}{Shift>}t{/Shift}{/Alt}");
+    await titled(TASK_NAME);
+
+    await press(1);
+
+    expect(address()).toBe(A);
+    expect(tabUrls()).toEqual([DASHBOARD_HREF, A]);
   });
 });

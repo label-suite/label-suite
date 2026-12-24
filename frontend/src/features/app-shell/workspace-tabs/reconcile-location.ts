@@ -153,7 +153,7 @@ function entersOthersHistory({
   entryTabId = null,
 }: ReconcileInput): boolean {
   if (navigationType !== "POP" || singleTab === true || entryTabId === null) return false;
-  return !ownsEntry(state, arrival, entryTabId);
+  return !ownsEntry(state, arrival.url, entryTabId);
 }
 
 /**
@@ -206,7 +206,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
  * task otherwise. The task is read from both addresses; a route parameter is
  * the same on the same path.
  */
-function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): boolean {
+export function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): boolean {
   if (typeof declaration.identity !== "string") return isSameParamsTab(tab, declaration, url);
   return (
     pathOf(url) === pathOf(tab.url) &&
@@ -215,24 +215,23 @@ function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): bo
 }
 
 /**
- * Whether Back or Forward may take the active tab to the entry arrived at,
- * which belongs to tab `entryTabId` (tab-history-back system-design §規則):
- * the entry is the active tab's own, and no other tab stands at that view
- * state now. An entry without an owner is one the shell had no time to mark,
- * or a page outside the shell: it counts as the active tab's when it is that
- * tab's page. At the active tab's own address there is nothing to change, and
- * without an active tab the open rule decides.
+ * Whether Back or Forward may take the active tab to the entry at `url`, which
+ * belongs to tab `entryTabId` (tab-history-back system-design §規則): the
+ * entry is the active tab's own, and no other tab stands at that view state
+ * now. An entry nobody is known to own is not its own. At the active tab's own
+ * address there is nothing to change, and without an active tab the open rule
+ * decides.
  */
 export function ownsEntry(
   state: WorkspaceTabsState,
-  arrival: Arrival,
+  url: string,
   entryTabId: string | null,
 ): boolean {
-  const { url } = arrival;
   const active = findTab(state, state.activeId);
   if (active === undefined || active.url === url) return true;
-  const own = entryTabId === null ? isOwnPage(active, arrival) : entryTabId === active.id;
-  return own && findSameTab(state, active.display, url, active.id) === undefined;
+  return (
+    entryTabId === active.id && findSameTab(state, active.display, url, active.id) === undefined
+  );
 }
 
 /** What {@link pageStays} reads. */
