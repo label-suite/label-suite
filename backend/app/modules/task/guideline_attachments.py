@@ -4,8 +4,10 @@ A guideline attachment is a PDF, PNG, JPEG, WebP or Markdown file, told by its e
 (any case) and confirmed by its content: a PDF starts with ``%PDF-``, an image carries the
 signature of its format, and Markdown is UTF-8 text without a NUL byte. An empty file is
 never accepted (clarification Q12). The check reads the stream in bounded chunks only, as
-``UploadPolicy.validate_content`` requires; it does not parse a whole image or PDF, so an
-attachment is only ever served for download, never shown inline (system-design T7).
+``UploadPolicy.validate_content`` requires; it does not parse a whole image or PDF. So what a
+file is served as comes from a list of the five types alone (``served_media_type``), and only a
+PDF may be shown inside a page (``may_be_inline``), which the browser's own viewer keeps apart.
+A task's details never do that: there every attachment is a download.
 """
 
 import codecs
@@ -20,7 +22,10 @@ __all__ = [
     "GUIDELINE_ATTACHMENT_EXTENSIONS",
     "GUIDELINE_ATTACHMENT_POLICY",
     "GUIDELINE_SCOPE_NAMESPACE",
+    "ServedMediaType",
     "guideline_scope",
+    "may_be_inline",
+    "served_media_type",
     "upload_problem_code",
 ]
 
@@ -39,6 +44,26 @@ _MEDIA_TYPES: Mapping[str, str] = {
 
 GUIDELINE_ATTACHMENT_EXTENSIONS = frozenset(_MEDIA_TYPES)
 """The lower-case extensions a guideline attachment may have."""
+
+ServedMediaType = Literal[
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "text/markdown",
+    "application/octet-stream",
+]
+"""What an annotator's browser is told a file is; the last one stands for every other type."""
+
+_SERVED: Mapping[str, ServedMediaType] = {
+    "application/pdf": "application/pdf",
+    "image/png": "image/png",
+    "image/jpeg": "image/jpeg",
+    "image/webp": "image/webp",
+    "text/markdown": "text/markdown",
+}
+_INLINE = frozenset({"application/pdf"})
+"""What may be shown inside a page: what is allowed, not what is known to be dangerous."""
 
 _CHUNK = 64 * 1024
 _SIGNATURES: Mapping[str, tuple[bytes, ...]] = {
@@ -116,3 +141,17 @@ def upload_problem_code(error: UploadValidationError) -> Literal["unsupported_fo
         match it).
     """
     return "too_large" if error.reason == "file_too_large" else "unsupported_format"
+
+
+def served_media_type(stored: str) -> ServedMediaType:
+    """Return what a file is served as: its stored type when it is one of the five.
+
+    Args:
+        stored: The media type kept with the attachment.
+    """
+    return _SERVED.get(stored, "application/octet-stream")
+
+
+def may_be_inline(media_type: str) -> bool:
+    """Return whether a file of this type may be shown inside a page instead of downloaded."""
+    return media_type in _INLINE

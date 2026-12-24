@@ -55,8 +55,8 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_update import (
-    GuidelineAttachmentFile,
     TaskGuidelineUpdateService,
     build_task_guideline_update_service,
     get_task_guideline_update_service,
@@ -145,6 +145,7 @@ __all__ = [
     "WorkStats",
     "ClosingActionRunner",
     "GuidelineAttachmentFile",
+    "GuidelineFileOpener",
     "IaaComputationService",
     "IaaDispatchStatus",
     "IaaOverdueOutcome",
