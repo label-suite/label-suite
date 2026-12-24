@@ -17,7 +17,8 @@ stand, and write the answer and its event.
 
 The first submission begins a review and assigns it after the event and before the commit: it locks
 the run last of all, so submissions of one run queue for that moment only (annotation-review-
-assignment D4). Who got it is told after the commit and never to the annotator. The next item is
+assignment D4). Who got it is told after the commit and never to the annotator;
+what waited from before is left to ``review_backlog``, after the response. The next item is
 looked for after the commit: in a list of 200,000 with only the last one left it takes over a
 second, and on SQLite everybody would wait for that (D6). Two windows that submit the last two items
 at once may therefore both find nothing left. When the search fails, the same content sent again
@@ -76,6 +77,7 @@ from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.item_texts import AnsweringContent, ItemTextReader
 from app.modules.task.service.problems import answer_error_details
 from app.modules.task.service.review_assignment import ReviewAssignment
+from app.modules.task.service.review_backlog import ReviewRun
 from app.modules.task.service.run_progress_reader import RunningRun, running_run
 from app.modules.task.statuses import as_task_status
 from app.modules.task.work_states import RunType
@@ -117,12 +119,15 @@ class WriteOutcome:
         revision: What the next write has to send.
         next_item_id: The caller's next item that is not submitted; ``None`` when there is
             none, and for a draft, which does not ask.
+        backlog: Where to look for waiting reviews after the response; ``None`` when this
+            began no review.
     """
 
     status: _Stored
     saved_at: datetime
     revision: str
     next_item_id: uuid.UUID | None
+    backlog: ReviewRun | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +252,9 @@ class AnnotationWriteService:
             saved_at=kept.record.saved_at,
             revision=encode(kept.slot.id, kept.record.id, kept.record.version),
             next_item_id=following,
+            backlog=ReviewRun(question.task_id, question.run_id)
+            if action == "submission" and not kept.is_change
+            else None,
         )
 
     async def _question(

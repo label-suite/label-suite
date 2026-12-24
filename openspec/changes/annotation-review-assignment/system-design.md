@@ -9,7 +9,7 @@
 | #   | 決定                                                                                                                                                       | 沒選的做法                               | 這樣做的代價                                                                                                              |
 | :-- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
 | R1  | 一個審核單位**一列** `annotation_review_unit`，第一次送出時新增；指派、送出過幾次審核、有沒有定稿都在這一列。它取代字典裡的 `annotation_review_submission` | 在名額上加欄位；或指派與提交各一張表     | 名額要重建整張表（SQLite 加不了複合外鍵），鎖也會混在一起。兩張表則每次問狀態都要合起來看。代價是字典的一張表改名、換意思 |
-| R2  | 所有會動的時機都做**同一件事**：`distribute`，把這一次執行裡沒有人接手的單位全部分出去                                                                     | 送出、停用、加入各寫一套                 | 每次送出多查一次「還有沒有別的沒人接手」。換到漏掉的下一次就補上                                                          |
+| R2  | 所有會動的時機用**同一個分法** `distribute`。成員異動把這一次執行裡沒有人接手的全部分出去；送出只分自己那一個，積欠的在回應之後由背景工作分（Q10）         | 送出、停用、加入各寫一套                 | 每次第一次送出多一件背景工作。換到送出做的事固定，不洩漏有沒有審核員                                                      |
 | R3  | 分派時鎖**那一次執行**（`task_run` 一列），而且是交易裡最後拿的鎖                                                                                          | 鎖任務；不鎖、靠重試；鎖每位審核員       | 同一個任務的送出在最後幾毫秒排隊，別的任務不受影響。見[§同時發生](#同時發生)                                              |
 | R4  | 鎖**成員資格**的列鎖一律用 `FOR NO KEY UPDATE`，包含 #1317 鎖自己其他角色的那一步；`task_run` 也用這一種                                                   | `FOR UPDATE`                             | #1317 已經這樣做（`other_roles`、`lock_member`）。改回去會死結，見同一節                                                  |
 | R5  | 定稿記成 `settled_at`，**在造成它的那個動作裡寫一次**；狀態由這一列推出來，全平台只有一段運算式                                                            | 每次從決策、票與收尾重新算；或另存狀態欄 | 「存」了一個判斷的結果，靠契約測試守住它和證據一致。換到二十萬筆能直接篩，#781 接上時讀的一方都不必改                     |
@@ -29,6 +29,9 @@
 | Repository | `repository/review_units.py`                                                                                          | 新增 | 單位的查詢與寫入；狀態的運算式 `unit_state`；列舉 `review_units`                                                                         |
 | Repository | `repository/review_drafts.py`                                                                                         | 新增 | 只有 `invalidate`；讀寫由 #1228 加在這裡                                                                                                 |
 | Repository | `repository/rosters.py`                                                                                               | 修改 | `append`：排到名冊最後                                                                                                                   |
+| Service    | `service/review_hand_out.py`、`service/review_backlog.py`                                                             | 新增 | 同步 session 上唯一的一段分派；回應之後的背景工作與它的交出                                                                              |
+| Repository | `repository/review_hand_out.py`                                                                                       | 新增 | 鎖執行、等著的單位、負荷與指派的句子                                                                                                     |
+| Tasks      | `tasks.py`、`app/worker.py`                                                                                           | 修改 | `assign_waiting_reviews`；每日工作 `assign_all_waiting_reviews`                                                                          |
 | Service    | `service/member_lapse.py`                                                                                             | 修改 | 登錄 `ReviewerWorkRelease`                                                                                                               |
 | Service    | `service/members.py`、`service/member_invitations.py`（#1312 合併後是 `service/invitation_acceptance.py` 的 `_join`） | 修改 | 加入、啟用、接受邀請之後呼叫 `reviewer_available`，在同一個交易裡、讀回那一列與 commit 之前                                              |
 | Service    | `service/annotation_writes.py`（#1317）                                                                               | 修改 | `_write` 在 `_remember` 之後、commit 之前多一步；commit 之後呼叫 `after_reviews_assigned`                                                |
@@ -214,7 +217,9 @@ classDiagram
 
 | 時機                                 | 做什麼                                                                        | 在哪裡                                  |
 | :----------------------------------- | :---------------------------------------------------------------------------- | :-------------------------------------- |
-| 第一次送出                           | `unit_submitted`：鎖執行、新增那一列、`distribute`                            | `_write`：`_remember` 之後、commit 之前 |
+| 第一次送出                           | `unit_submitted`：鎖執行、新增那一列、只分這一個                              | `_write`：`_remember` 之後、commit 之前 |
+| 第一次送出的回應之後                 | 背景工作 `assign_waiting_reviews`：分批把沒有人接手的分出去                   | router 的 `BackgroundTasks` → Celery    |
+| 每日                                 | `assign_all_waiting_reviews`：每一個進行中的任務補一次                        | `DAILY_JOBS`                            |
 | 改過再送、存草稿、同內容重送         | 不呼叫                                                                        | —                                       |
 | 停用、移除審核員                     | `hand_over`：鎖執行；他待審的改成沒有人接手；那些單位的草稿失效；`distribute` | 交接處理器，成員異動的交易裡            |
 | 重新啟用審核員                       | `distribute`。原本是仲裁者時他不在可分派的人裡，自然不接手                    | `TaskMemberService.set_status`          |

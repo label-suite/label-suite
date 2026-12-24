@@ -14,7 +14,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.models.review_drafts import AnnotationReviewDraft
-from app.modules.task.repository.review_units import BATCH
+from app.modules.task.repository.review_hand_out import BATCH
 
 __all__ = ["ReviewDraftRepository"]
 

@@ -12,11 +12,17 @@ import uuid
 from collections.abc import Iterable, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
-from app.modules.task.repository import ReviewRosterRepository, RosterRow
+from app.modules.task.repository import RosterRow, active_reviewers
 from app.modules.task.service import member_directory
 
 __all__ = ["assignable", "ready_reviewers", "ready_roster"]
+
+
+def _ready(db: Session, rows: Sequence[RosterRow]) -> tuple[RosterRow, ...]:
+    usable = member_directory.usable(db, {row.user_id for row in rows})
+    return tuple(row for row in rows if row.user_id in usable)
 
 
 async def ready_reviewers(db: AsyncSession, rows: Sequence[RosterRow]) -> tuple[RosterRow, ...]:
@@ -33,22 +39,20 @@ async def ready_reviewers(db: AsyncSession, rows: Sequence[RosterRow]) -> tuple[
     Raises:
         Exception: Whatever the read of the accounts raises, unchanged.
     """
-    accounts = await member_directory.accounts(db, {row.user_id for row in rows})
-    return tuple(
-        row for row in rows if (account := accounts.get(row.user_id)) and account.is_active
-    )
+    return await db.run_sync(_ready, rows)
 
 
-async def ready_roster(db: AsyncSession, task_id: uuid.UUID) -> tuple[RosterRow, ...]:
+def ready_roster(db: Session, task_id: uuid.UUID) -> tuple[RosterRow, ...]:
     """Return the reviewers on the task's roster who can review, in roster order.
 
-    Read it again for every decision: accounts change without the task knowing.
+    It takes a sync session, because background work decides by it too; a request passes it to
+    ``AsyncSession.run_sync``. Read it again for every decision: accounts change without the task
+    knowing. It sends the same two statements whoever is on the roster.
 
     Raises:
         Exception: Whatever a read raises, unchanged.
     """
-    rows = await ReviewRosterRepository(db).effective(task_id)
-    return await ready_reviewers(db, [row for row in rows if row.selected])
+    return _ready(db, [row for row in active_reviewers(db, task_id) if row.selected])
 
 
 def assignable(roster: Iterable[RosterRow]) -> tuple[RosterRow, ...]:

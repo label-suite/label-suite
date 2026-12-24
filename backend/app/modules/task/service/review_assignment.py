@@ -1,9 +1,9 @@
 """Who reviews which unit, and when that changes (spec 04-02 §審核指派; design D1, D2, D4).
 
-A unit begins with the first submission of its slot, and everything that can change who reviews
-does the same thing: it hands out all pending units of the run in progress that nobody has. A
-submission, a reviewer who leaves, comes back or joins only differ in what they do before. No role
-can choose: ``ReviewAssignment`` is the only one that assigns.
+A unit begins with the first submission of its slot, which gives it to a reviewer and does nothing
+else: what waits from before is handed out after the response (``review_backlog``). A reviewer who
+leaves, comes back or joins hands out all pending units of the run in progress that nobody has. No
+role can choose: only ``review_hand_out`` decides who gets a unit.
 
 - It works inside the caller's transaction and never commits. The run is locked last. After that
   nothing here, and nothing the caller still does, may wait for a task, a membership or a slot.
@@ -24,22 +24,29 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.modules.task.repository import (
     ReviewDraftRepository,
+    ReviewHandOutRepository,
     ReviewRosterRepository,
-    ReviewUnitRepository,
-    TrialRoundRepository,
+    read_current_cycle,
+    read_task_status,
 )
-from app.modules.task.review_distribution import GRANULARITY, distribute, holders_of
-from app.modules.task.service.ready_roster import assignable, ready_roster
+from app.modules.task.review_distribution import WaitingUnit
+from app.modules.task.service.review_hand_out import hand_out_one, hand_out_waiting
 from app.modules.task.service.run_progress_reader import RunningRun, running_run
-from app.modules.task.statuses import as_task_status
+from app.modules.task.statuses import TaskStatus, as_task_status
 
 if TYPE_CHECKING:
     from app.modules.task.service.member_lapse import AfterCommit, MembershipLapse
 
-__all__ = ["ReviewAssignment", "ReviewerWorkRelease", "after_reviews_assigned"]
+__all__ = [
+    "ReviewAssignment",
+    "ReviewerWorkRelease",
+    "after_reviews_assigned",
+    "tell_of_new_reviews",
+]
 
 _log = logging.getLogger(__name__)
 
@@ -54,6 +61,16 @@ def after_reviews_assigned(
     _log.info("reviews assigned: reviewers=%d", len(reviewers))
 
 
+def tell_of_new_reviews(
+    task_id: uuid.UUID, run_id: uuid.UUID, reviewers: tuple[uuid.UUID, ...]
+) -> None:
+    """Tell ``after_reviews_assigned``, whose failure changes nothing any more."""
+    try:
+        after_reviews_assigned(task_id, run_id, reviewers)
+    except Exception:
+        _log.exception("telling who got new reviews failed")
+
+
 class ReviewAssignment:
     """Assigns the reviews of one change, in the caller's transaction; never commits.
 
@@ -63,8 +80,6 @@ class ReviewAssignment:
 
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
-        self._units = ReviewUnitRepository(db)
-        self._rounds = TrialRoundRepository(db)
         self._news: list[tuple[uuid.UUID, uuid.UUID, tuple[uuid.UUID, ...]]] = []
 
     async def unit_submitted(
@@ -72,21 +87,29 @@ class ReviewAssignment:
     ) -> tuple[uuid.UUID, ...]:
         """Begin the unit of a slot and assign it; only for the slot's first submission.
 
+        Other units that wait are left to the job that follows the response (``review_backlog``).
+        What it does is the same whether anybody can review or not.
+
         Args:
             task_id: The task.
             run: The run of the slot, which is in progress.
             assignment_id: The slot, whose answer and event are written.
 
         Returns:
-            The reviewers who got new work, each once; empty when nobody can review.
+            The reviewer who got it; empty when nobody can review.
 
         Raises:
             sqlalchemy.exc.IntegrityError: The slot has a unit already, an error of the caller.
             Exception: Whatever the database raises, unchanged.
         """
-        await self._units.lock_run(run.id)
-        await self._units.add(task_id, run.id, assignment_id)
-        return await self._hand_out(task_id, run)
+
+        def begin(db: Session) -> tuple[uuid.UUID, ...]:
+            units = ReviewHandOutRepository(db)
+            units.lock_run(run.id)
+            unit = WaitingUnit(assignment_id, units.add(task_id, run.id, assignment_id))
+            return hand_out_one(db, task_id, run, unit)
+
+        return self._note(task_id, run, await self._db.run_sync(begin))
 
     async def reviewer_available(
         self, task_id: uuid.UUID, membership_id: uuid.UUID, *, joined: bool
@@ -105,16 +128,19 @@ class ReviewAssignment:
         Raises:
             Exception: Whatever the database raises, unchanged.
         """
-        status = as_task_status(await self._rounds.task_status(task_id))
+        status, run = await self._db.run_sync(_status_and_run, task_id)
         if status == "draft":
             return ()
         if joined:
             await ReviewRosterRepository(self._db).append(task_id, membership_id)
-        run = running_run(status, await self._rounds.current_cycle(task_id))
         if run is None:
             return ()
-        await self._units.lock_run(run.id)
-        return await self._hand_out(task_id, run)
+
+        def take(db: Session) -> tuple[uuid.UUID, ...]:
+            ReviewHandOutRepository(db).lock_run(run.id)
+            return tuple(hand_out_waiting(db, task_id, run)[1])
+
+        return self._note(task_id, run, await self._db.run_sync(take))
 
     async def hand_over(
         self, task_id: uuid.UUID, membership_id: uuid.UUID, at: datetime
@@ -135,47 +161,40 @@ class ReviewAssignment:
         Raises:
             Exception: Whatever the database raises, unchanged.
         """
-        status = as_task_status(await self._rounds.task_status(task_id))
-        run = running_run(status, await self._rounds.current_cycle(task_id))
+        _, run = await self._db.run_sync(_status_and_run, task_id)
         if run is None:
             return ()
-        await self._units.lock_run(run.id)
+
+        def release(db: Session) -> list[uuid.UUID]:
+            units = ReviewHandOutRepository(db)
+            units.lock_run(run.id)
+            return units.release(run.id, membership_id)
+
         # The units first: a draft that is being saved holds its unit, so it is there to end now.
-        released = await self._units.release(run.id, membership_id)
+        released = await self._db.run_sync(release)
         await ReviewDraftRepository(self._db).invalidate(membership_id, released, at)
-        return await self._hand_out(task_id, run)
+        _, given = await self._db.run_sync(hand_out_waiting, task_id, run)
+        return self._note(task_id, run, tuple(given))
 
     def announce(self) -> None:
         """Tell who got new work, after the caller has committed; it never raises."""
         news, self._news = self._news, []
         for told in news:
-            try:
-                after_reviews_assigned(*told)
-            except Exception:
-                _log.exception("telling who got new reviews failed")
+            tell_of_new_reviews(*told)
 
-    async def _hand_out(self, task_id: uuid.UUID, run: RunningRun) -> tuple[uuid.UUID, ...]:
-        """Assign everything of the locked run that waits, by the rules of its stage."""
-        reviewers = [row.membership_id for row in assignable(await ready_roster(self._db, task_id))]
-        waiting = await self._units.waiting(run.id) if reviewers else []
-        if not waiting:
-            return ()
-        by = GRANULARITY[run.kind]
-        reviews = await self._units.item_reviews(run.id) if by == "item" else []
-        given = distribute(
-            waiting,
-            reviewers,
-            await self._units.pending_load(run.id, by=by),
-            holders_of(reviews, reviewers),
-            by=by,
-        )
-        shares: dict[uuid.UUID, list[uuid.UUID]] = {}
-        for assignment_id, reviewer in given.items():
-            shares.setdefault(reviewer, []).append(assignment_id)
-        for reviewer, assignment_ids in shares.items():
-            await self._units.assign(reviewer, assignment_ids)
-        self._news.append((task_id, run.id, tuple(shares)))
-        return tuple(shares)
+    def _note(
+        self, task_id: uuid.UUID, run: RunningRun, reviewers: tuple[uuid.UUID, ...]
+    ) -> tuple[uuid.UUID, ...]:
+        """Keep who got new work until the commit."""
+        if reviewers:
+            self._news.append((task_id, run.id, reviewers))
+        return reviewers
+
+
+def _status_and_run(db: Session, task_id: uuid.UUID) -> tuple[TaskStatus, RunningRun | None]:
+    """Return the task's status and its run in progress."""
+    status = as_task_status(read_task_status(db, task_id))
+    return status, running_run(status, read_current_cycle(db, task_id))
 
 
 class ReviewerWorkRelease:

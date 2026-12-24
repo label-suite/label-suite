@@ -18,6 +18,7 @@ from typing import Any
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.modules.task.models import (
     Task,
@@ -29,7 +30,15 @@ from app.modules.task.models import (
     TaskTrialRound,
 )
 
-__all__ = ["CurrentCycle", "CycleRow", "LatestRound", "TrialRoundRepository", "TrialRoundRow"]
+__all__ = [
+    "CurrentCycle",
+    "CycleRow",
+    "LatestRound",
+    "TrialRoundRepository",
+    "TrialRoundRow",
+    "read_current_cycle",
+    "read_task_status",
+]
 
 
 @dataclass(frozen=True)
@@ -117,6 +126,96 @@ class TrialRoundRow:
     targets: Mapping[str, Any]
 
 
+def read_current_cycle(session: Session, task_id: uuid.UUID) -> CurrentCycle | None:
+    """Return the task's current cycle with its latest round, in one ``SELECT``.
+
+    Args:
+        session: The caller's sync session.
+        task_id: The task.
+
+    Returns:
+        The cycle, or ``None`` before the first publication and after the task went
+        back to draft. A completed task keeps its last cycle.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    drawn = TaskTrialRound.__table__.alias("drawn")
+    used = (
+        select(func.coalesce(func.sum(drawn.c.sampling_value), 0))
+        .where(drawn.c.task_run_cycle_id == TaskRunCycle.id)
+        .scalar_subquery()
+    )
+    official = TaskRun.__table__.alias("official")
+    official_run = (
+        select(official.c.id)
+        .where(
+            official.c.task_run_cycle_id == TaskRunCycle.id,
+            official.c.run_type == "official_run",
+        )
+        .scalar_subquery()
+    )
+    row = (
+        session.execute(
+            select(
+                TaskRunCycle.id,
+                TaskRunCycle.cycle_no,
+                TaskRunCycle.dataset_version_id,
+                used.label("used_items"),
+                official_run.label("official_run_id"),
+                TaskTrialRound.id.label("round_id"),
+                TaskRun.id.label("run_id"),
+                TaskTrialRound.round_no,
+                TaskTrialRound.sampling_value,
+                TaskTrialRound.iaa_computation_status,
+            )
+            .join(
+                Task,
+                and_(
+                    Task.current_run_cycle_id == TaskRunCycle.id,
+                    Task.id == TaskRunCycle.task_id,
+                ),
+            )
+            .outerjoin(TaskTrialRound, TaskTrialRound.task_run_cycle_id == TaskRunCycle.id)
+            .outerjoin(TaskRun, TaskRun.trial_round_id == TaskTrialRound.id)
+            .where(Task.id == task_id)
+            .order_by(TaskTrialRound.round_no.desc())
+            .limit(1)
+        )
+    ).first()
+    if row is None:
+        return None
+    latest = (
+        None
+        if row.round_no is None
+        else LatestRound(
+            id=row.round_id,
+            run_id=row.run_id,
+            round_no=row.round_no,
+            item_count=row.sampling_value,
+            iaa_status=row.iaa_computation_status,
+        )
+    )
+    return CurrentCycle(
+        id=row.id,
+        cycle_no=row.cycle_no,
+        dataset_version_id=row.dataset_version_id,
+        used_items=int(row.used_items),
+        latest_round=latest,
+        official_run_id=row.official_run_id,
+    )
+
+
+def read_task_status(session: Session, task_id: uuid.UUID) -> str:
+    """Return the stored status of a task that exists, which says what of a cycle is running.
+
+    Raises:
+        sqlalchemy.exc.NoResultFound: There is no such task.
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    return session.execute(select(Task.status).where(Task.id == task_id)).scalar_one()
+
+
 class TrialRoundRepository:
     """Reads publication cycles and trial rounds; never commits.
 
@@ -128,92 +227,12 @@ class TrialRoundRepository:
         self._session = session
 
     async def current_cycle(self, task_id: uuid.UUID) -> CurrentCycle | None:
-        """Return the task's current cycle with its latest round, in one ``SELECT``.
-
-        Args:
-            task_id: The task.
-
-        Returns:
-            The cycle, or ``None`` before the first publication and after the task went
-            back to draft. A completed task keeps its last cycle.
+        """Return the task's current cycle, as ``read_current_cycle`` does.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        drawn = TaskTrialRound.__table__.alias("drawn")
-        used = (
-            select(func.coalesce(func.sum(drawn.c.sampling_value), 0))
-            .where(drawn.c.task_run_cycle_id == TaskRunCycle.id)
-            .scalar_subquery()
-        )
-        official = TaskRun.__table__.alias("official")
-        official_run = (
-            select(official.c.id)
-            .where(
-                official.c.task_run_cycle_id == TaskRunCycle.id,
-                official.c.run_type == "official_run",
-            )
-            .scalar_subquery()
-        )
-        row = (
-            await self._session.execute(
-                select(
-                    TaskRunCycle.id,
-                    TaskRunCycle.cycle_no,
-                    TaskRunCycle.dataset_version_id,
-                    used.label("used_items"),
-                    official_run.label("official_run_id"),
-                    TaskTrialRound.id.label("round_id"),
-                    TaskRun.id.label("run_id"),
-                    TaskTrialRound.round_no,
-                    TaskTrialRound.sampling_value,
-                    TaskTrialRound.iaa_computation_status,
-                )
-                .join(
-                    Task,
-                    and_(
-                        Task.current_run_cycle_id == TaskRunCycle.id,
-                        Task.id == TaskRunCycle.task_id,
-                    ),
-                )
-                .outerjoin(TaskTrialRound, TaskTrialRound.task_run_cycle_id == TaskRunCycle.id)
-                .outerjoin(TaskRun, TaskRun.trial_round_id == TaskTrialRound.id)
-                .where(Task.id == task_id)
-                .order_by(TaskTrialRound.round_no.desc())
-                .limit(1)
-            )
-        ).first()
-        if row is None:
-            return None
-        latest = (
-            None
-            if row.round_no is None
-            else LatestRound(
-                id=row.round_id,
-                run_id=row.run_id,
-                round_no=row.round_no,
-                item_count=row.sampling_value,
-                iaa_status=row.iaa_computation_status,
-            )
-        )
-        return CurrentCycle(
-            id=row.id,
-            cycle_no=row.cycle_no,
-            dataset_version_id=row.dataset_version_id,
-            used_items=int(row.used_items),
-            latest_round=latest,
-            official_run_id=row.official_run_id,
-        )
-
-    async def task_status(self, task_id: uuid.UUID) -> str:
-        """Return the stored status of a task that exists, which says what of a cycle is running.
-
-        Raises:
-            sqlalchemy.exc.NoResultFound: There is no such task.
-            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
-        """
-        found = await self._session.execute(select(Task.status).where(Task.id == task_id))
-        return found.scalar_one()
+        return await self._session.run_sync(read_current_cycle, task_id)
 
     async def rounds(self, task_id: uuid.UUID) -> list[TrialRoundRow]:
         """Return every trial round of the task, by cycle and then by round.

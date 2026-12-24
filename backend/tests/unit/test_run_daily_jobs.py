@@ -109,6 +109,7 @@ DAILY_NAMES = (
     "reclaim_avatar_files",
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
+    "assign_all_waiting_reviews",
     "sweep_orphan_dataset_files",
 )
 

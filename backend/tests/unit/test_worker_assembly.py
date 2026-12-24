@@ -32,15 +32,17 @@ DAILY_NAMES = (
     "reclaim_avatar_files",
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
+    "assign_all_waiting_reviews",
     "sweep_orphan_dataset_files",
 )
 """The heartbeat, the five account purges, avatar reclaim, the audit personal-data purge,
-the clean-up of overdue IAA jobs and the sweep of unused dataset files."""
+the clean-up of overdue IAA jobs, the waiting reviews and the sweep of unused dataset files."""
 DAILY_TASKS = (
     "app.scheduler.tasks.daily_heartbeat",
-    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-3]),
+    *(f"app.modules.account.tasks.{name}" for name in DAILY_NAMES[1:-4]),
     "app.scheduler.tasks.purge_audit_personal_data",
     "app.modules.task.tasks.fail_overdue_iaa_jobs",
+    "app.modules.task.tasks.assign_all_waiting_reviews",
     "app.modules.dataset.tasks.sweep_orphan_dataset_files",
 )
 _SCRUBBED = (

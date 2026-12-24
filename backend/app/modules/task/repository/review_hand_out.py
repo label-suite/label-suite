@@ -1,0 +1,192 @@
+"""Handing review units out (repository layer; annotation-review-assignment D2, D4).
+
+The statements take a sync session: a request runs them through ``AsyncSession.run_sync`` and the
+worker with its own, so both hand out in the same way. They begin with ``lock_run``, the last lock
+of the transaction but for the units themselves: whoever holds it must not ask for a task, a
+membership or a slot any more. Nothing here commits: the caller owns the transaction.
+"""
+
+import uuid
+from collections.abc import Sequence
+
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.orm import Session, aliased
+
+from app.modules.task.models import (
+    AnnotationReviewUnit,
+    Task,
+    TaskAnnotationAssignment,
+    TaskRun,
+)
+from app.modules.task.repository.review_units import in_list_order
+from app.modules.task.review_distribution import Granularity, ItemReview, WaitingUnit
+
+__all__ = ["BATCH", "PORTION", "ReviewHandOutRepository"]
+
+BATCH = 500
+"""How many units one statement names at most."""
+
+PORTION = 2_000
+"""How many units one transaction of the background work hands out at most."""
+
+
+class ReviewHandOutRepository:
+    """Writes who has ``annotation_review_unit``; never commits.
+
+    Args:
+        session: The caller's sync session. Every method passes a failed read or write on
+            unchanged, as ``sqlalchemy.exc.SQLAlchemyError``.
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def lock_run(self, run_id: uuid.UUID) -> None:
+        """Lock the run, so that its units are handed out by one transaction after the other.
+
+        Whoever waited reads the roster and the units in later statements, and sees what the
+        others did. The lock is ``FOR NO KEY UPDATE``, which holds back nobody who adds work to
+        the run. SQLite has no row locks; there the caller has written already and is the only
+        writer.
+        """
+        self._session.execute(
+            select(TaskRun.id).where(TaskRun.id == run_id).with_for_update(key_share=True)
+        )
+
+    def lock_run_by_writing(self, run_id: uuid.UUID) -> None:
+        """Take the lock of ``lock_run`` as the first write of a transaction.
+
+        The same value is written back, because on SQLite only a write holds others back.
+        """
+        self._session.execute(
+            update(TaskRun)
+            .where(TaskRun.id == run_id)
+            .values(item_count=TaskRun.item_count)
+            .execution_options(synchronize_session=False)
+        )
+
+    def add(self, task_id: uuid.UUID, run_id: uuid.UUID, assignment_id: uuid.UUID) -> uuid.UUID:
+        """Add the unit of a slot that was submitted for the first time; return the slot's item.
+
+        Nobody has the unit yet.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: The slot has a unit already.
+        """
+        self._session.execute(
+            insert(AnnotationReviewUnit).values(
+                assignment_id=assignment_id, task_id=task_id, run_id=run_id, review_version=0
+            )
+        )
+        slot = TaskAnnotationAssignment
+        return self._session.scalars(
+            select(slot.dataset_item_id).where(slot.id == assignment_id)
+        ).one()
+
+    def has_waiting(self, run_id: uuid.UUID) -> bool:
+        """Return whether the run has a unit nobody has, without a lock."""
+        unit = AnnotationReviewUnit
+        found = self._session.scalar(
+            select(unit.assignment_id)
+            .where(unit.run_id == run_id, unit.reviewer_membership_id.is_(None))
+            .limit(1)
+        )
+        return found is not None
+
+    def runs_with_waiting(self) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """Return the task and the run of every current cycle with a unit nobody has."""
+        unit = AnnotationReviewUnit
+        rows = self._session.execute(
+            select(unit.task_id, unit.run_id)
+            .join(TaskRun, TaskRun.id == unit.run_id)
+            .join(Task, Task.current_run_cycle_id == TaskRun.task_run_cycle_id)
+            .where(unit.reviewer_membership_id.is_(None))
+            .distinct()
+            .order_by(unit.task_id, unit.run_id)
+        )
+        return [(task_id, run_id) for task_id, run_id in rows.tuples()]
+
+    def waiting(self, run_id: uuid.UUID, limit: int | None) -> list[WaitingUnit]:
+        """Return the units of the run nobody has, in list order; at most ``limit`` of them."""
+        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        rows = self._session.execute(
+            in_list_order(select(unit.assignment_id, slot.dataset_item_id))
+            .where(unit.run_id == run_id, unit.reviewer_membership_id.is_(None))
+            .limit(limit)
+        )
+        return [WaitingUnit(*row) for row in rows.tuples()]
+
+    def pending_load(self, run_id: uuid.UUID, *, by: Granularity) -> dict[uuid.UUID, int]:
+        """Return how many pending units, or items with one, each reviewer has in the run."""
+        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        amount = func.count() if by == "unit" else func.count(slot.dataset_item_id.distinct())
+        query = select(unit.reviewer_membership_id, amount).select_from(unit)
+        if by == "item":
+            query = query.join(slot, slot.id == unit.assignment_id)
+        rows = self._session.execute(
+            query.where(
+                unit.run_id == run_id,
+                unit.reviewer_membership_id.is_not(None),
+                unit.review_version == 0,
+            ).group_by(unit.reviewer_membership_id)
+        )
+        return {who: count for who, count in rows.tuples() if who is not None}
+
+    def item_reviews(self, run_id: uuid.UUID, item_id: uuid.UUID | None = None) -> list[ItemReview]:
+        """Return the units somebody has of one item, in list order.
+
+        Without ``item_id``, those of every item with a unit nobody has.
+        """
+        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        query = in_list_order(
+            select(slot.dataset_item_id, unit.reviewer_membership_id, unit.reviewed_at)
+        ).where(unit.run_id == run_id, unit.reviewer_membership_id.is_not(None))
+        if item_id is not None:
+            query = query.where(slot.dataset_item_id == item_id)
+        else:
+            open_unit, open_slot = aliased(unit), aliased(slot)
+            query = query.where(
+                slot.dataset_item_id.in_(
+                    select(open_slot.dataset_item_id)
+                    .join(open_unit, open_unit.assignment_id == open_slot.id)
+                    .where(open_unit.run_id == run_id, open_unit.reviewer_membership_id.is_(None))
+                )
+            )
+        return [
+            ItemReview(found, reviewer, reviewed_at)
+            for found, reviewer, reviewed_at in self._session.execute(query).tuples()
+            if reviewer is not None
+        ]
+
+    def assign(self, reviewer: uuid.UUID | None, assignment_ids: Sequence[uuid.UUID]) -> None:
+        """Make these units, which nobody has, the reviewer's; ``None`` leaves them as they are."""
+        unit = AnnotationReviewUnit
+        for start in range(0, len(assignment_ids), BATCH):
+            self._session.execute(
+                update(unit)
+                .where(
+                    unit.assignment_id.in_(assignment_ids[start : start + BATCH]),
+                    unit.reviewer_membership_id.is_(None),
+                )
+                .values(reviewer_membership_id=reviewer)
+                .execution_options(synchronize_session=False)
+            )
+
+    def release(self, run_id: uuid.UUID, membership_id: uuid.UUID) -> list[uuid.UUID]:
+        """Take the reviewer off their pending units of the run and return these.
+
+        A unit a review was sent of stays theirs.
+        """
+        unit = AnnotationReviewUnit
+        released = self._session.scalars(
+            update(unit)
+            .where(
+                unit.run_id == run_id,
+                unit.reviewer_membership_id == membership_id,
+                unit.review_version == 0,
+            )
+            .values(reviewer_membership_id=None)
+            .returning(unit.assignment_id)
+            .execution_options(synchronize_session=False)
+        )
+        return list(released)

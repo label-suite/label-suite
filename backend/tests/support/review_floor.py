@@ -27,12 +27,12 @@ from app.modules.task.models import (
 )
 from app.modules.task.work_states import RunType
 from tests.support.annotation_list import member_of, ok_data
-from tests.support.annotation_work import WorkRun, add_record
+from tests.support.annotation_work import WHEN, WorkRun, add_record
 from tests.support.annotation_workspace import add_workspace
 from tests.support.annotation_writes import Action, label, write_body, write_path
 from tests.support.browser import Browser
 from tests.support.publications import ReadyTask
-from tests.support.review_units import give_unit
+from tests.support.review_units import give_unit, pending_unit
 from tests.support.task_list import Role, sign_in
 from tests.support.task_members import (
     json_request,
@@ -43,7 +43,7 @@ from tests.support.task_members import (
 )
 from tests.support.trial_rounds import add_official_run, add_trial_round
 
-__all__ = ["Annotator", "Floor", "add_floor"]
+__all__ = ["Annotator", "Floor", "add_floor", "pile_up"]
 
 
 @dataclass(frozen=True)
@@ -274,3 +274,39 @@ async def add_floor(
         prepared,
         dict(zip(run.slots, held, strict=True)),
     )
+
+
+async def pile_up(floor: Floor, count: int) -> None:
+    """Leave ``count`` more submitted slots, on the item of the first open one, for nobody."""
+    item_id = await floor.item_of(floor.slots[0])
+    author, work = floor.annotators[0].member, floor.work
+    slots = [
+        TaskAnnotationAssignment(
+            id=uuid.uuid4(),
+            task_id=work.task_id,
+            task_run_id=work.run_id,
+            dataset_item_id=item_id,
+            slot_no=number,
+        )
+        for number in range(2, count + 2)
+    ]
+    for start in range(0, count, 500):
+        portion = slots[start : start + 500]
+        floor.db.add_all(portion)
+        await floor.db.flush()
+        floor.db.add_all(
+            AnnotationRecord(
+                task_id=work.task_id,
+                run_id=work.run_id,
+                assignment_id=slot.id,
+                author_membership_id=author,
+                status="submitted",
+                version=1,
+                answer_payload={"outputs": []},
+                saved_at=WHEN,
+                submitted_at=WHEN,
+            )
+            for slot in portion
+        )
+        floor.db.add_all(pending_unit(work.task_id, work.run_id, slot.id) for slot in portion)
+        await floor.db.commit()

@@ -221,7 +221,7 @@ class TaskMemberReads:
             )
         reviewer_short = False
         if row.task_role == "reviewer" and row.status == "active":
-            ready = assignable(await ready_roster(self._db, task_id))
+            ready = assignable(await self._db.run_sync(ready_roster, task_id))
             reviewer_short = not any(reviewer.membership_id != row.id for reviewer in ready)
         return TaskMembershipImpactData(
             open_annotations=work.open_annotations,

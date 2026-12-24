@@ -11,7 +11,12 @@ its own SQLite write lock.
 ``fail_overdue_iaa_jobs`` is a daily job of ``app.worker``: no argument, no result, no
 retry. It ends the jobs nothing else can end, and the next day's run carries on.
 
-Every line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
+``assign_waiting_reviews`` follows every first submission, after its response, and hands out the
+reviews of its run that nobody has; ``assign_all_waiting_reviews`` is the daily job that does so
+for every task. Both take no more than two identifiers, look again at what is running, can be
+repeated and are not retried: whoever comes next catches up (``service/review_backlog.py``).
+
+Every line of the IAA goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
 config, a value or an exception's text (Hard Rule 6; security-agent-rules S9). The daily
 job writes ``iaaOverdue`` with two counts instead.
@@ -38,19 +43,31 @@ from app.modules.task.iaa_calculation import (
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
 from app.modules.task.service import IaaComputationService, IaaOverdueService
+from app.modules.task.service.review_backlog import (
+    ASSIGN_WAITING_REVIEWS_TASK,
+    REVIEW_BACKLOG_LOGGER,
+    ReviewBacklogService,
+    ReviewRun,
+)
 
 __all__ = [
+    "ASSIGN_ALL_WAITING_REVIEWS_TASK",
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
+    "assign_all_waiting_reviews",
+    "assign_waiting_reviews",
     "compute_round_iaa",
     "fail_overdue_iaa_jobs",
 ]
 
 FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
 """The registered name of the daily clean-up."""
+
+ASSIGN_ALL_WAITING_REVIEWS_TASK = "app.modules.task.tasks.assign_all_waiting_reviews"
+"""The registered name of the daily work that catches up with waiting reviews."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -64,6 +81,7 @@ TIME_LIMIT_SECONDS = 300
 _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
+_review_log = logging.getLogger(REVIEW_BACKLOG_LOGGER)
 
 
 @shared_task(
@@ -167,3 +185,40 @@ def fail_overdue_iaa_jobs(self: Task[Any, Any]) -> None:
     _log.info(
         "iaaOverdue failed=%d complete=%s", outcome.failed, "true" if outcome.complete else "false"
     )
+
+
+@shared_task(
+    bind=True,
+    ignore_result=True,
+    name=ASSIGN_WAITING_REVIEWS_TASK,
+    max_retries=0,
+    soft_time_limit=SOFT_TIME_LIMIT_SECONDS,
+    time_limit=TIME_LIMIT_SECONDS,
+)
+def assign_waiting_reviews(self: Task[Any, Any], task_id: str, run_id: str) -> None:
+    """Hand out the reviews of a run that nobody has, when it is still in progress.
+
+    Args:
+        self: The bound task.
+        task_id: The task's UUID.
+        run_id: The UUID of the run that was submitted to.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The database failed; what was handed out before stands.
+    """
+    with worker_session(self.app) as db:
+        run = ReviewRun(uuid.UUID(task_id), uuid.UUID(run_id))
+        assigned = ReviewBacklogService(db).clear(run)
+    _review_log.info("reviewBacklog outcome=done assigned=%d", assigned)
+
+
+@shared_task(bind=True, name=ASSIGN_ALL_WAITING_REVIEWS_TASK, ignore_result=True, max_retries=0)
+def assign_all_waiting_reviews(self: Task[Any, Any]) -> None:
+    """Hand out the waiting reviews of every task, for the jobs that were lost.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The tasks could not be read.
+    """
+    with worker_session(self.app) as db:
+        assigned = ReviewBacklogService(db).clear_all()
+    _review_log.info("reviewBacklog outcome=done assigned=%d", assigned)
