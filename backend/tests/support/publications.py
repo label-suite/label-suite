@@ -19,6 +19,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
 from app.modules.account.models import User
 from app.modules.task.models import (
@@ -183,13 +184,16 @@ async def add_team(
     return team, roster
 
 
-async def close_account(db: AsyncSession, membership_id: uuid.UUID) -> None:
-    """Disable the platform account of a member, who stays active in the task."""
+async def close_account(
+    db: AsyncSession, membership_id: uuid.UUID, *, deleted: bool = False
+) -> None:
+    """Disable or delete the platform account of a member, who stays active in the task."""
+    gone = {"anonymized_code": "ABC234", "anonymized_at": utc_now()}
     owner = select(TaskMembership.user_id).where(TaskMembership.id == membership_id)
     await db.execute(
         update(User)
         .where(User.id == owner.scalar_subquery())
-        .values(is_active=False)
+        .values(is_active=False, **(gone if deleted else {}))
         .execution_options(synchronize_session=False)
     )
     await db.commit()

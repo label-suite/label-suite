@@ -42,8 +42,8 @@
 
 ## 3. 後端：發布跟著改（可和群組 4 平行）
 
-- [ ] 3.1 證明發布用同一個條件，程式應該不必再改。`IT/test_task_publication_refused.py` 加 task-publication「帳號已停用的審核員不算在發布檢查裡」四種、「帳號停用的審核員不算人數」三種與「帳號停用的標記員照舊算人數」，回應沒有提到帳號、什麼都沒寫；概覽和發布一致的那一則加上帳號停用與只有沒勾選的人兩種缺口。`IT/test_task_publication_volume.py` 的 `FIXED` 三個數各加 1。S423 留給 #1327，不帶編號。暫時把帳號的判斷拿掉，確認帳號停用的那幾則會失敗。驗證：兩個檔案與 `IT/test_task_publication_replay.py`、`IT/test_task_review_roster.py`、`IT/test_task_overview_snapshot.py` 兩輪都通過 [@backend-developer]
-- [ ] 3.2 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §03-03 發布試標與正式標記 的分層表與 Class Diagram（加 `service/ready_roster.py`，標記員與審核員的算法分開寫），§決策紀錄 加一列。重新產生 openapi.json 與前端型別並確認與 api-contract 一致。驗證：`pnpm api:sync` 沒有差異（型別已由 2.1 提交）；`pnpm check:specs` 與後端檢查通過 [@backend-developer]
+- [x] 3.1 證明發布用同一個條件，程式應該不必再改。`IT/test_task_publication_refused.py` 加 task-publication「帳號已停用的審核員不算在發布檢查裡」四種、「帳號停用的審核員不算人數」三種與「帳號停用的標記員照舊算人數」，回應沒有提到帳號、什麼都沒寫；概覽和發布一致的那一則加上帳號停用與只有沒勾選的人兩種缺口。`IT/test_task_publication_volume.py` 的 `FIXED` 三個數各加 1。S423 留給 #1327，不帶編號。暫時把帳號的判斷拿掉，確認帳號停用的那幾則會失敗。驗證：兩個檔案與 `IT/test_task_publication_replay.py`、`IT/test_task_review_roster.py`、`IT/test_task_overview_snapshot.py` 兩輪都通過 [@backend-developer]
+- [x] 3.2 依實作校正 `docs/diagrams/architecture/backend-modules.mdx` §03-03 發布試標與正式標記 的分層表與 Class Diagram（加 `service/ready_roster.py`，標記員與審核員的算法分開寫），§決策紀錄 加一列。重新產生 openapi.json 與前端型別並確認與 api-contract 一致。驗證：`pnpm api:sync` 沒有差異（型別已由 2.1 提交）；`pnpm check:specs` 與後端檢查通過 [@backend-developer]
 
 ## 4. 前端：連結與兩種說明（可和群組 3 平行）
 
