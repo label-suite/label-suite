@@ -228,6 +228,20 @@ describe("what is said about it", () => {
     expect(screen.getByRole("status")).toHaveTextContent("已依任務名稱排序：筆劃少到多");
   });
 
+  it("says nothing when the list goes back by itself to a sort the user once asked for", async () => {
+    const user = userEvent.setup();
+    const view = render(<Table sort={NEWEST} onSort={vi.fn()} />);
+    await user.click(head("任務名稱"));
+    for (const [sort, said] of [
+      [NAME_UP, "已依任務名稱排序：筆劃少到多"],
+      [NEWEST, ""],
+      [NAME_UP, ""],
+    ] as const) {
+      view.rerender(<Table sort={sort} onSort={vi.fn()} />);
+      expect(screen.getByRole("status").textContent).toBe(said);
+    }
+  });
+
   it("樣本 ID 前後留一格", async () => {
     const { user } = setup(NEWEST, [
       { key: "name", label: "樣本 ID", kind: "id" },
