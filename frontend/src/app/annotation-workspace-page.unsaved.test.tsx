@@ -331,6 +331,31 @@ describe("取消就留著，放棄才關閉", () => {
     expect(chosen()).toEqual(["negative"]);
   });
 
+  it("goes away when the browser's Back shows another item, and both keep their changes", async () => {
+    await open();
+    await changeItem(1);
+    await act(() => currentRouter().navigate(workspaceUrl(2)));
+    await screen.findByText("CANARY-題目 2");
+    await userEvent.click(choice("negative"));
+    await closeTab();
+    await screen.findByRole("alertdialog");
+    await act(() => currentRouter().navigate(-1));
+    await screen.findByText("CANARY-題目 1");
+
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+    });
+    expect(isMarked()).toBe(true);
+    expect([chosen(), status()]).toEqual([["negative"], CHANGED]);
+    await userEvent.click(row(2));
+    await screen.findByText("CANARY-題目 2");
+    expect([chosen(), status()]).toEqual([["negative"], CHANGED]);
+    // It can be asked again, and then does what it says.
+    await closeTab();
+    await userEvent.click(await screen.findByRole("button", { name: "放棄變更" }));
+    expect(workspaceTab()).toBeNull();
+  });
+
   it("the keys of the page do nothing while it is asked", async () => {
     await open();
     await changeItem(1);

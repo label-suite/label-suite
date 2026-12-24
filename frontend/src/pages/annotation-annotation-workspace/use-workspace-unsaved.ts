@@ -7,6 +7,7 @@
  * before a reload belongs to the root layout: he may be on another tab then.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLocation } from "react-router";
 
 import {
   discardTabAnswers,
@@ -17,17 +18,20 @@ import {
 } from "@/features/annotation";
 import { registerUnsavedConfirm, reportUnsaved } from "@/features/app-shell";
 
-/** What the dialog asks about, as one string: it changes with what is not saved. */
-function namesOf(tabId: string): string {
-  return unsavedAnswers(tabId)
-    .map(({ itemId }) => itemId)
-    .join();
+/** What the dialog asks about, as one string: it changes with what is not saved, and with what is shown. */
+function subjectOf(tabId: string, address: string): string {
+  const items = unsavedAnswers(tabId).map(({ itemId }) => itemId);
+  return [address, ...items].join();
 }
 
 /** Wires the unsaved answers of `tabId` to the workspace tab; gives the dialog's props. */
 export function useWorkspaceUnsaved(tabId: string): UnsavedDialogProps {
   const unsaved = useSyncExternalStore(subscribeUnsavedAnswers, () => hasUnsavedAnswers(tabId));
-  const names = useSyncExternalStore(subscribeUnsavedAnswers, () => namesOf(tabId));
+  const { pathname, search } = useLocation();
+  const address = `${pathname}${search}`;
+  const subject = useSyncExternalStore(subscribeUnsavedAnswers, () => subjectOf(tabId, address));
+  const shown = useRef(address);
+  shown.current = address;
   const [asked, setAsked] = useState<string | null>(null);
   const answer = useRef<((close: boolean) => void) | null>(null);
 
@@ -48,15 +52,15 @@ export function useWorkspaceUnsaved(tabId: string): UnsavedDialogProps {
           return;
         }
         answer.current = resolve;
-        setAsked(namesOf(tabId));
+        setAsked(subjectOf(tabId, shown.current));
       }),
     [tabId],
   );
   useEffect(() => registerUnsavedConfirm(ask), [ask]);
 
-  // What it asks about has changed: he is not asked any more, and the tab stays. When the page is
-  // gone the shell takes its question back itself.
-  const isOutdated = asked !== null && asked !== names;
+  // What it asks about has changed, or he has gone to another item, where the shell takes its
+  // question back: he is not asked any more, and the tab stays with all that is in it.
+  const isOutdated = asked !== null && asked !== subject;
   useEffect(() => {
     if (isOutdated) reply(false);
   }, [isOutdated, reply]);

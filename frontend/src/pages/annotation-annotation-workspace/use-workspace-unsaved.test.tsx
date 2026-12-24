@@ -5,6 +5,7 @@
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
@@ -42,7 +43,13 @@ it("still asks when the shell asks as soon as the page is there, and the page is
     isAsked = true;
     void confirm().then(answered);
   });
-  const { result } = renderHook(() => useWorkspaceUnsaved(TAB), { wrapper: StrictMode });
+  const { result } = renderHook(() => useWorkspaceUnsaved(TAB), {
+    wrapper: ({ children }) => (
+      <StrictMode>
+        <MemoryRouter>{children}</MemoryRouter>
+      </StrictMode>
+    ),
+  });
 
   await waitFor(() => {
     expect(result.current.items).toEqual(ITEMS);
