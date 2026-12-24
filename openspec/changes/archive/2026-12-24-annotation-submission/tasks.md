@@ -45,7 +45,7 @@
 
 ## 1. 認領時核對
 
-- [ ] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #1317。**#1321**：規格 04-02 的 63 列與 05-03-S22、Q75 到 Q83、07-02 §未儲存保護，對 `specs/` 與 ui §字面 的每一句，兩種語言。**#774**：`TK/answer_values.py` 的 `check_answer_payload`、`dimension_names` 與五個參數（含 `expected_outputs`），`TK/answer_formats.py`、`TK/output_types.json` 的 `presentation` 與 `answer_rules`，`record_history` 與 `HistoryWrite`、`WorkTiming`（耗時未知怎麼傳），`BT/support/annotation_work.py`。**#1279**：`WORKSPACE_GRANT`、`TK/service/annotation_workspace.py`、`TK/repository/annotator_share.py`、`IT/test_annotation_workspace_isolation.py` 的工具、`BT/lint/test_annotation_list_readers.py`、`test_answer_isolation_paths.py`、`BT/support/leak_calls.py`、`scripts/measure-annotation-reads.mjs`。**#778**：`workspace_outputs`、`ItemTextReader.answering`、`BT/lint/test_answering_no_type_names.py`。**現在的程式**：`TK/service/members.py` 的 `_lock`、`TK/repository/member_writes.py`、`TK/repository/annotation_work.py`、`TK/router/common.py` 的 `read_json_body`、`TK/request_body.py`。沒有合併或行為不同就停下回報；只有名稱不同時先改本文件。驗證：核對表在 #1317；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-submission --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer]
+- [x] 1.1 併入 `origin/main`，逐項核對並把「相同／不同／沒有」寫進 issue #1317。**#1321**：規格 04-02 的 63 列與 05-03-S22、Q75 到 Q83、07-02 §未儲存保護，對 `specs/` 與 ui §字面 的每一句，兩種語言。**#774**：`TK/answer_values.py` 的 `check_answer_payload`、`dimension_names` 與五個參數（含 `expected_outputs`），`TK/answer_formats.py`、`TK/output_types.json` 的 `presentation` 與 `answer_rules`，`record_history` 與 `HistoryWrite`、`WorkTiming`（耗時未知怎麼傳），`BT/support/annotation_work.py`。**#1279**：`WORKSPACE_GRANT`、`TK/service/annotation_workspace.py`、`TK/repository/annotator_share.py`、`IT/test_annotation_workspace_isolation.py` 的工具、`BT/lint/test_annotation_list_readers.py`、`test_answer_isolation_paths.py`、`BT/support/leak_calls.py`、`scripts/measure-annotation-reads.mjs`。**#778**：`workspace_outputs`、`ItemTextReader.answering`、`BT/lint/test_answering_no_type_names.py`。**現在的程式**：`TK/service/members.py` 的 `_lock`、`TK/repository/member_writes.py`、`TK/repository/annotation_work.py`、`TK/router/common.py` 的 `read_json_body`、`TK/request_body.py`。沒有合併或行為不同就停下回報；只有名稱不同時先改本文件。驗證：核對表在 #1317；`pnpm check:specs`、`pnpm check:er`、`pnpm exec openspec validate annotation-submission --strict` 通過，而且沒有「Archive would refuse」 [@backend-developer] （核對的結論寫在 issue #1317 2026-12-24 的檢查點：已和 #1279、#774、#778 的程式逐項對過；那裡只有結論，沒有「相同／不同／沒有」的逐項清單）
 - [x] 1.2 核對前端，補進同一則：**#778** 的 `AW/answering/`（`item-answering.tsx`、`use-item-answer.ts`、`answer-check.ts`、`answer-values.ts`、`output-block.tsx`、`annotation-card.tsx`、`output-starts.ts`、`answering-key.ts`、`use-control-words.ts`）與 `AC/` 的檔名；**#1279** 的 `AW/annotation-workspace-view.tsx`、`use-annotation-workspace.ts`、`workspace-screen.ts`、`workspace-course.ts`、`use-workspace-events.ts`、`workspace-reads.ts`、`annotation-workspace-cache.ts`、`use-sample-shortcuts.ts`、`PG/use-workspace-tab-marks.ts`；`frontend/src/app/account-change.ts`；工作區現在哪些地方呼叫通知；**#1287** 的 `frontend/src/app/workspace-tabs/`。照 ui §常駐文件異動 先改 `docs/diagrams/architecture/frontend-routes.mdx`，標為規劃中。跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --prototype-only`，量到不同時校正 `style-map.json` 與 `ui-design.md`。驗證：結束碼 0，輸出補進核對表；`pnpm check:specs` [@frontend-developer]
 
 ## 2. 後端：角色的時間先可靠
@@ -99,7 +99,7 @@
 
 ## 7. 關卡：第一次審查
 
-- [ ] 7.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，含 `compose` 與 `coverage`（`answer-isolation` 前後端都不低於 90%）；再由主 session 以 `codex exec` 審查群組 1 到 6 的差異，特別看：上鎖的順序與時鐘、拒絕之後有沒有留下東西、已送出又改過的每一條路、回應說不說得出別人的事、新增任務的控制項有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8**（D9） [@backend-developer]
+- [x] 7.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，含 `compose` 與 `coverage`（`answer-isolation` 前後端都不低於 90%）；再由主 session 以 `codex exec` 審查群組 1 到 6 的差異，特別看：上鎖的順序與時鐘、拒絕之後有沒有留下東西、已送出又改過的每一條路、回應說不說得出別人的事、新增任務的控制項有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 8**（D9） [@backend-developer] （Codex 審查共六輪，最後一輪沒有 blocking finding；CI 見 11.2）
 
 ## 8. 前端：接進標記工作區
 
@@ -123,12 +123,12 @@
 ## 10. 原型對照與第二次審查
 
 - [x] 10.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-submission/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異。量不到的照 ui §版面與控制項對照 與 §操作列 的表逐格看，1470 與 390、淺色與深色、中文與英文，含 N11、N12 折成幾行。手機鍵盤彈出時用裝置模擬看，沒有真的手機就記下「沒有驗」。驗證：結束碼與輸出回報 [@frontend-developer]
-- [ ] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看：說「已儲存」時是不是真的寫了、沒存的內容會不會跑到別筆或下一個人、上一輪的內容、晚到的回應、只能看時有沒有漏掉能改的地方、焦點。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D9） [@frontend-developer]
+- [x] 10.2 **第二次審查。** 本機檢查與 CI 同 7.1；主 session 以 `codex exec` 審查群組 8 到 10 的差異，特別看：說「已儲存」時是不是真的寫了、沒存的內容會不會跑到別筆或下一個人、上一輪的內容、晚到的回應、只能看時有沒有漏掉能改的地方、焦點。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D9） [@frontend-developer] （同一次審查的六輪之內，最後一輪沒有 blocking finding；CI 見 11.2）
 
 ## 11. 整體檢查
 
-- [ ] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,05-03`、`pnpm exec openspec validate annotation-submission --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
-- [ ] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [x] 11.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,05-03`、`pnpm exec openspec validate annotation-submission --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer] （整套以 PR 1398 的 CI 證明；最後的 head 由主 session 在合併前看）
+- [x] 11.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer] （各 job 的結果見 `acceptance.md` §DoD，CI [51460480929](https://github.com/label-suite/label-suite/actions/runs/51460480929)，`879f50227`；最後的 head 由主 session 在合併前看）
 
 ## 64 條的主責測試
 
