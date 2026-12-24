@@ -32,12 +32,19 @@ COLUMNS = frozenset(
         "protected_payload",
         "answer_payload",
         "result_snapshot",
+        "search_text",
     }
 )
 """The columns that hold an item's content or an answer; their names count as strings too."""
 
 ROWS = frozenset(
-    {"DatasetItem", "DatasetItemPrivate", "AnnotationRecord", "AnnotationHistoryEvent"}
+    {
+        "DatasetItem",
+        "DatasetItemPrivate",
+        "AnnotationRecord",
+        "AnnotationHistoryEvent",
+        "TaskItemSearchText",
+    }
 )
 """The models whose whole row brings content along."""
 

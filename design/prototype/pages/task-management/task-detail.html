@@ -2515,7 +2515,6 @@
       nextStepDescOfficial: '以下條件都完成後才能標記完成。',
       nextStepGroupRequired: '這個動作需要',
       nextStepGroupReminder: '提醒',
-      nextStepValueDone: '已完成',
       nextStepCondPool: '正式標記池有剩餘',
       nextStepCondTrialPool: '抽樣後正式標記池仍有剩餘',
       nextStepPoolLeftTpl: '剩餘 {count} 筆',
@@ -3270,7 +3269,6 @@
       nextStepDescOfficial: 'Mark complete once all the conditions below are done.',
       nextStepGroupRequired: 'This action needs',
       nextStepGroupReminder: 'Reminder',
-      nextStepValueDone: 'Done',
       nextStepCondPool: 'Official pool has items left',
       nextStepCondTrialPool: 'Official pool still has items left after sampling',
       nextStepPoolLeftTpl: '{count} left',
@@ -7381,8 +7379,8 @@ function interpolate(template, payload) {
             '<span class="next-step-cond-icon" aria-hidden="true">' + iconGlyphs[row.status] + '</span>' +
             /* 概覽第 16 條（#763 第 3 條）：三種圖示旁都有看得見的文字，不只給讀屏軟體。 */
             '<span class="next-step-cond-text"' + (row.id ? ' id="' + row.id + '"' : '') + '><span class="next-step-cond-status">' + t(statusKeys[row.status]) + '</span> ' + /* 按鈕的停用原因指到這一段，不含連結名稱（第 7 條） */
-            '<span class="next-step-cond-label">' + escapeHtml(row.label) + '</span> ' +
-            '<span class="next-step-cond-value">' + escapeHtml(row.value) + '</span></span> ' + row.extraHtml + '</li>';
+            '<span class="next-step-cond-label">' + escapeHtml(row.label) + '</span>' +
+            (row.value ? ' <span class="next-step-cond-value">' + escapeHtml(row.value) + '</span>' : '') + '</span> ' + row.extraHtml + '</li>';
         }).join('') + '</ul></div>';
     }).join('');
   }
@@ -7420,7 +7418,7 @@ function interpolate(template, payload) {
       var blocker = blockers.filter(function(item) { return item.code === def.code; })[0];
       return blocker
         ? nextStepRow(def.key, 'unmet', t(def.labelKey), getBlockerMessage(blocker, trial), '', completionLinkHtml(def.key))
-        : nextStepRow(def.key, 'met', t(def.labelKey), t('nextStepValueDone'));
+        : nextStepRow(def.key, 'met', t(def.labelKey), ''); /* 沒有數字可說，只寫條件（§概覽 第 15 條、Q130） */
     });
   }
 

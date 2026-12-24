@@ -36,9 +36,14 @@ export function formatDevCheckTime(value: string, timeZone?: string): string {
   return `${local.format("YYYY-MM-DD HH:mm:ss")}（${formatOffset(local.utcOffset())}）`;
 }
 
-/** The time zone the device reports. */
-function deviceZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+/**
+ * The IANA name of the time zone the device reports, as it reports it (old
+ * names too); `UTC` when it cannot tell. Some browsers then report nothing,
+ * others the name `Etc/Unknown`, which no clock knows.
+ */
+export function deviceTimeZone(): string {
+  const reported = Intl.DateTimeFormat().resolvedOptions().timeZone as string | undefined;
+  return reported === undefined || reported === "" || reported === "Etc/Unknown" ? "UTC" : reported;
 }
 
 /**
@@ -51,7 +56,7 @@ function deviceZone(): string {
 export function formatLocalDate(value: string, timeZone?: string): string {
   return dayjs
     .utc(value)
-    .tz(timeZone ?? deviceZone())
+    .tz(timeZone ?? deviceTimeZone())
     .format("YYYY-MM-DD");
 }
 
@@ -65,7 +70,7 @@ export function formatLocalDate(value: string, timeZone?: string): string {
 export function formatLocalDateTime(value: string, timeZone?: string): string {
   return dayjs
     .utc(value)
-    .tz(timeZone ?? deviceZone())
+    .tz(timeZone ?? deviceTimeZone())
     .format("YYYY-MM-DD HH:mm");
 }
 
@@ -79,7 +84,7 @@ export function formatLocalDateTime(value: string, timeZone?: string): string {
 export function formatLocalMonthDayTime(value: string, timeZone?: string): string {
   return dayjs
     .utc(value)
-    .tz(timeZone ?? deviceZone())
+    .tz(timeZone ?? deviceTimeZone())
     .format("MM/DD HH:mm");
 }
 

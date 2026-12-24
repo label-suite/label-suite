@@ -1,4 +1,4 @@
-"""The task module's background work: computing a trial round's IAA (design D8).
+"""The task module's background work: computing a trial round's IAA (design D8), clearing up.
 
 ``compute_round_iaa`` runs on the ``scoring`` queue and takes only the job's id. It opens
 the sessions, retries and logs; what a job may do to its round is decided by
@@ -10,8 +10,10 @@ its own SQLite write lock.
 
 ``fail_overdue_iaa_jobs`` is a daily job of ``app.worker``: no argument, no result, no
 retry. It ends the jobs nothing else can end, and the next day's run carries on.
+``purge_unused_search_texts`` is another one: it deletes what no list is searched by any more
+(annotator-list-view D4) and writes ``searchTextPurge`` with a count to a logger of its own.
 
-Every line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
+Every other line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
 config, a value or an exception's text (Hard Rule 6; security-agent-rules S9). The daily
 job writes ``iaaOverdue`` with two counts instead.
@@ -37,20 +39,29 @@ from app.modules.task.iaa_calculation import (
     exc_type_name,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
-from app.modules.task.service import IaaComputationService, IaaOverdueService
+from app.modules.task.service import (
+    IaaComputationService,
+    IaaOverdueService,
+    UnusedSearchTexts,
+)
 
 __all__ = [
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
+    "PURGE_UNUSED_SEARCH_TEXTS_TASK",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
     "compute_round_iaa",
     "fail_overdue_iaa_jobs",
+    "purge_unused_search_texts",
 ]
 
 FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
 """The registered name of the daily clean-up."""
+
+PURGE_UNUSED_SEARCH_TEXTS_TASK = "app.modules.task.tasks.purge_unused_search_texts"
+"""The registered name of the daily deletion of unused search texts."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -64,6 +75,7 @@ TIME_LIMIT_SECONDS = 300
 _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
+_search_text_log = logging.getLogger("app.modules.task.search_texts")
 
 
 @shared_task(
@@ -166,4 +178,20 @@ def fail_overdue_iaa_jobs(self: Task[Any, Any]) -> None:
         outcome = IaaOverdueService(db).run()
     _log.info(
         "iaaOverdue failed=%d complete=%s", outcome.failed, "true" if outcome.complete else "false"
+    )
+
+
+@shared_task(bind=True, name=PURGE_UNUSED_SEARCH_TEXTS_TASK, ignore_result=True, max_retries=0)
+def purge_unused_search_texts(self: Task[Any, Any]) -> None:
+    """Delete the search texts of the configuration versions no list is searched under.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The database failed; the next run carries on.
+    """
+    with worker_session(self.app) as db:
+        outcome = UnusedSearchTexts(db).purge()
+    _search_text_log.info(
+        "searchTextPurge deleted=%d complete=%s",
+        outcome.deleted,
+        "true" if outcome.complete else "false",
     )

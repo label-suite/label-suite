@@ -11,6 +11,7 @@
     "label": "Label",
     "switch": "Switch",
     "badge": "Badge",
+    "status-pill": "Status Pill",
     "chip": "Chip",
     "color-dot": "Color Dot",
     "alert": "Alert",
@@ -41,7 +42,8 @@
     "sizes": "size × {{n}}",
     "states": "state × {{n}}",
     "samples": "samples × {{n}}",
-    "selection": "selection × {{n}}"
+    "selection": "selection × {{n}}",
+    "tones": "tone × {{n}}"
   },
   "button": {
     "count": "variant × {{variants}} · size × {{sizes}} · state × {{states}}"

@@ -110,6 +110,7 @@ DAILY_NAMES = (
     "purge_audit_personal_data",
     "fail_overdue_iaa_jobs",
     "sweep_orphan_dataset_files",
+    "purge_unused_search_texts",
 )
 
 

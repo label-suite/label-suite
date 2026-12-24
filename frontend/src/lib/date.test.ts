@@ -4,6 +4,7 @@ import * as dateModule from "./date";
 import {
   addDays,
   addMonths,
+  deviceTimeZone,
   deviceToday,
   formatDevCheckTime,
   formatLocalDate,
@@ -56,10 +57,11 @@ describe("formatDevCheckTime", () => {
     expect(formatDevCheckTime(INSTANT)).toBe("2026-11-20 03:15:30（UTC-5）");
   });
 
-  it("exports the formatters and the calendar arithmetic, and nothing else", () => {
+  it("exports the formatters, the device's zone and the calendar arithmetic, and nothing else", () => {
     expect(Object.keys(dateModule).sort()).toEqual([
       "addDays",
       "addMonths",
+      "deviceTimeZone",
       "deviceToday",
       "formatDevCheckTime",
       "formatLocalDate",
@@ -95,6 +97,32 @@ describe("formatLocalDate and formatLocalDateTime (user-management §資料欄�
     expect(formatLocalDateTime("2026-11-04T01:00:00Z")).toBe("2026-11-04 10:00");
     expect(formatLocalDate("2026-11-03T15:30:00Z")).toBe("2026-11-04");
   });
+});
+
+describe("deviceTimeZone", () => {
+  /** What the zone is when the device reports `timeZone`. */
+  function reporting(timeZone: string | undefined): string {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      // Old browsers report nothing at all, against their type.
+      timeZone: timeZone as string,
+    });
+    return deviceTimeZone();
+  }
+
+  it("is the name the device reports, an old one too", () => {
+    expect(reporting("Asia/Taipei")).toBe("Asia/Taipei");
+    expect(reporting("Asia/Calcutta")).toBe("Asia/Calcutta");
+  });
+
+  it.each([undefined, "", "Etc/Unknown"])(
+    "is UTC when the device reports %j, for the times shown too",
+    (zone) => {
+      expect(reporting(zone)).toBe("UTC");
+      expect(formatLocalDateTime("2026-11-04T01:00:00Z")).toBe("2026-11-04 01:00");
+    },
+  );
 });
 
 describe("formatLocalMonthDayTime (annotation-submission ui-design §操作列)", () => {

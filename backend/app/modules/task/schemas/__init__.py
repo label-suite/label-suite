@@ -17,6 +17,10 @@ from app.modules.task.schemas.annotation_answers import (
     AnnotationWriteData,
     AnnotationWriteRequest,
 )
+from app.modules.task.schemas.annotation_guideline import (
+    GuidelineConfirmationData,
+    GuidelineConfirmationUpdate,
+)
 from app.modules.task.schemas.annotation_list import (
     MAX_ANNOTATION_PAGE,
     ActingRole,
@@ -37,9 +41,11 @@ from app.modules.task.schemas.annotation_workspace import (
     AnnotationWorkspaceItemData,
     AnnotationWorkspaceOutputTypeData,
     AnnotationWorkspaceSettingData,
+    GuidelineFileData,
     ItemFieldData,
     ItemFieldFormat,
     ItemFieldRole,
+    ServedMediaType,
 )
 from app.modules.task.schemas.creation_options import (
     BooleanField,
@@ -253,9 +259,13 @@ __all__ = [
     "AnnotationWorkspaceOutputTypeData",
     "AnnotationWorkspacePrefillData",
     "AnnotationWorkspaceSettingData",
+    "GuidelineConfirmationData",
+    "GuidelineConfirmationUpdate",
+    "GuidelineFileData",
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",
+    "ServedMediaType",
     "AgreementResult",
     "OutputAgreementStatus",
     "ProgressConditionKey",

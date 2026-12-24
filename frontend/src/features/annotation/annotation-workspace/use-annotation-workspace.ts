@@ -20,7 +20,6 @@ import type { TaskAddress } from "@/lib/annotation-address";
 import {
   dropQueue,
   dropWorkspace,
-  frameKey,
   scopeOf,
   type WorkspaceScope,
 } from "./annotation-workspace-cache";
@@ -32,7 +31,7 @@ import {
   type AnswerWrites,
   type WorkspacePage,
 } from "./submission/use-answer-writes";
-import { failureOf } from "../read-failure";
+import { lastFrame, useRecheck } from "./use-recheck";
 import { useWorkspaceAddress } from "./use-workspace-address";
 import { useWorkspaceEvents } from "./use-workspace-events";
 import { failPart, useWorkspaceStage, type ChangeStage, type Stage } from "./use-workspace-stage";
@@ -123,10 +122,9 @@ function useWritePorts(
       askShare: async () => {
         course.dropOnNextFrame();
         await askFrame();
-        const state = client.getQueryState<FrameAnswer>(frameKey(scope, language));
-        const failure = state?.error == null ? null : failureOf(state.error);
-        if (failure === "notFound" || failure === "denied") return { isSeen: false, opened: null };
-        const opened = failure === null ? state?.data?.frame.currentItem : null;
+        const { failure, answer, isSeen } = lastFrame(client, scope, language);
+        if (!isSeen) return { isSeen, opened: null };
+        const opened = failure === null ? answer?.frame.currentItem : null;
         return { isSeen: true, opened: opened?.datasetItemId ?? null };
       },
       deny: () => {
@@ -298,6 +296,7 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
     replace,
   );
   const writes = useAnswerWrites(scope, page, writePorts);
+  const recheck = useRecheck(scope, i18n.language, frame.refetch);
   const { keyOf, tellLost } = writes;
   const onTaken = useCallback(
     (datasetItemId: string) => {
@@ -333,6 +332,7 @@ export function useAnnotationWorkspace(page: WorkspacePage = NO_PAGE): Annotatio
       queue,
       standing,
       moves: movesOf(course, queue, replace),
+      files: { scope, recheck, deny: writePorts.deny },
     });
   const closed = named ? (readable ? refusal : "notFound") : "leave";
   const screen = isDone(led) ? DONE : foldScreen({ closed, frame, retry: retries.frame, open });

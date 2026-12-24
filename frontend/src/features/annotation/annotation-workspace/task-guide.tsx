@@ -1,6 +1,7 @@
 import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** What the guidelines say. */
@@ -9,6 +10,12 @@ export interface TaskGuideText {
   taskName: string;
   /** The instructions for annotators as they were written; empty for none. */
   instructions: string;
+}
+
+/** What the column and the drawer show of the instructions. */
+export interface GuidelineContents extends TaskGuideText {
+  /** Their files, in the order they were uploaded. */
+  files: readonly GuidelineFileData[];
 }
 
 /** Props of {@link TaskGuide}. */
@@ -25,7 +32,7 @@ const TEXT =
  * (annotation-workspace-open ui-design §右欄與手機抽屜), the same in the right
  * column and in the phone's drawer. The instructions are text with line
  * breaks. Without any there is only the name; nothing says that they are not
- * there. The files follow below it (#1280).
+ * there. The files follow below it.
  */
 export function TaskGuide({ guide }: TaskGuideProps) {
   const { t } = useTranslation("annotationWorkspace");

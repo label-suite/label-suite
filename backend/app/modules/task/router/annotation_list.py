@@ -10,6 +10,8 @@ There is no parameter for whose items are read: they are always the caller's.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
+from pydantic import StringConstraints
 
 from app.core.auth import Principal, get_current_principal
 from app.core.envelope import ok
@@ -34,9 +36,17 @@ from app.modules.task.schemas import (
     AnnotationTaskData,
     AnnotationTaskOptionData,
 )
+from app.modules.task.search_rules import (
+    SEARCH_MAX_LENGTH,
+    TIME_ZONE_MAX_LENGTH,
+    known_zone,
+    needle_of,
+)
 from app.modules.task.service import (
     AnnotationItemService,
     AnnotationTaskService,
+    ItemQuery,
+    Search,
     get_annotation_item_service,
     get_annotation_task_service,
 )
@@ -53,6 +63,29 @@ ActingRolePath = Annotated[
 ]
 
 _BY_LANGUAGE = {"Cache-Control": NO_STORE_HEADER, "Vary": VARY_HEADER}
+
+
+def _search(typed: str | None, time_zone: str | None) -> Search | None:
+    """Return the search of a request, or ``None`` without one.
+
+    Raises:
+        RequestValidationError: There is one and the time zone is missing, too long or not known.
+    """
+    needle = needle_of(typed)
+    if needle is None:
+        return None
+    if time_zone is None:
+        raise _time_zone_error("missing", "Field required")
+    if len(time_zone) > TIME_ZONE_MAX_LENGTH:
+        raise _time_zone_error("string_too_long", "Input should have at most 64 characters")
+    zone = known_zone(time_zone)
+    if zone is None:
+        raise _time_zone_error("value_error", "Input should be a known time zone")
+    return Search(needle, zone)
+
+
+def _time_zone_error(kind: str, message: str) -> RequestValidationError:
+    return RequestValidationError([{"type": kind, "loc": ("query", "timeZone"), "msg": message}])
 
 
 @router.get(
@@ -105,7 +138,7 @@ async def get_annotation_task(
 
 @router.get(
     "/tasks/{taskId}/acting-roles/{actingRole}/annotation-items",
-    responses={**headers(**{"Cache-Control": NO_STORE_HEADER}), 404: ERROR, 422: ERROR},
+    responses={**headers(**_BY_LANGUAGE), 404: ERROR, 422: ERROR},
 )
 async def list_annotation_items(
     request: Request,
@@ -118,6 +151,23 @@ async def list_annotation_items(
     status: Annotated[
         AnnotationItemStatus | None, Query(description="Keep one completion status.")
     ] = None,
+    search: Annotated[
+        str | None,
+        StringConstraints(strip_whitespace=True, max_length=SEARCH_MAX_LENGTH),
+        Query(
+            description="Keep the items with these words in what the list shows of them or in an "
+            "input column. Blanks around them do not count; only blanks are no search."
+        ),
+    ] = None,
+    time_zone: Annotated[
+        str | None,
+        Query(
+            alias="timeZone",
+            json_schema_extra={"maxLength": TIME_ZONE_MAX_LENGTH},
+            description="The IANA name of the device's time zone, old names too. Required with "
+            "`search` and ignored without it.",
+        ),
+    ] = None,
     limit: Limit = 20,
     offset: Offset = 0,
 ) -> ApiResponse[PaginatedResponse[AnnotationItemData]]:
@@ -125,8 +175,12 @@ async def list_annotation_items(
 
     The dry run is the latest round of the current cycle. The total counts the caller's items
     that match. The page is empty for a reviewer and for a stage that has not started. A task
-    that cannot be seen is reported as not found.
+    that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+    the ID or the position, the status in the request's language, the time of completion on the
+    device's clock, the summary and every input column. It must hold together with the status and
+    changes nothing of the order.
     """
-    page = await service.list(grant, run_type, status, limit, offset)
-    no_store(response, by_language=False)
+    query = ItemQuery(status, _search(search, time_zone))
+    page = await service.list(grant, run_type, query, limit, offset, locale_of(request))
+    no_store(response, by_language=True)
     return ok(page, request)

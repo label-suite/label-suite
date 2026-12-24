@@ -8,8 +8,8 @@
  *   (`CELL_TEXT_MAX`, 200) and the hover's raw JSON (`CELL_RAW_MAX`) with a
  *   `truncated` flag;
  * - the list title's first 3 rows: per column the chosen-field title (the
- *   40-character rule), the text auto would use and each dialogue sub-field's
- *   joined text (`TITLE_TEXT_MAX`), and the `id` text;
+ *   40-character rule), the text or the size auto would use and what the first
+ *   turn has in each dialogue sub-field (`TITLE_TEXT_MAX`), and the `id` text;
  * - dialogue detection's first 20 rows: per column only the structure of its
  *   turns (sub-field names and what their values are), at most
  *   `TURN_KEYS_MAX` sub-fields;
@@ -71,14 +71,32 @@ export type TableRow = [string, PreviewCell][];
 /** A chosen field's list title for one record. */
 export type ChosenTitle = { kind: "text"; text: string } | { kind: "blank" };
 
+/** How much a list or an object holds: "turns" when an object is in the list, which may be a dialogue. */
+export interface ValueSize {
+  /** What is counted. */
+  kind: "turns" | "items" | "fields";
+  /** How many there are, at least 1. */
+  count: number;
+}
+
+/** What the first turn has in one sub-field. */
+export interface FirstTurnField {
+  /** Its string, number or boolean as text, else "". */
+  first: string;
+  /** Every turn has a string there, so it can be the dialogue's text. */
+  always: boolean;
+}
+
 /** What the list title needs about one column of one record. */
 export interface TitleCell {
   /** The title when this column is chosen. */
   chosen: ChosenTitle;
-  /** The text auto takes from it: a non-blank string value, else "". */
+  /** The text auto takes from it: a non-blank string, a number or a boolean, else "". */
   text: string;
-  /** For an array of objects: each sub-field's string values joined by spaces. */
-  turns: [string, string][];
+  /** The size auto takes from a list or an object; null for an empty one or another value. */
+  size: ValueSize | null;
+  /** For an array of objects: the first turn's sub-fields. */
+  turns: [string, FirstTurnField][];
 }
 
 /** One list-title row. */
@@ -230,33 +248,50 @@ function turnKeys(turns: readonly unknown[]): string[] {
   return [...keys];
 }
 
-/** Each sub-field's string values over the turns, joined by spaces (a dialogue's text). */
-function turnTexts(value: readonly unknown[]): [string, string][] {
-  return turnKeys(value).map((key) => {
-    let joined = "";
-    for (const turn of value) {
-      const text = isPlainObject(turn) ? ownField(turn, key) : undefined;
-      if (typeof text !== "string" || text.trim() === "") continue;
-      joined = joined === "" ? text : `${joined} ${text}`;
-      if (joined.length > TITLE_TEXT_MAX) break;
-    }
-    return [key, capText(joined, TITLE_TEXT_MAX)];
-  });
+/** A string, a number or a boolean as text; null for anything else. */
+function scalarText(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  return typeof value === "number" || typeof value === "boolean" ? String(value) : null;
+}
+
+function valueSize(value: unknown): ValueSize | null {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null;
+    return { kind: value.some(isPlainObject) ? "turns" : "items", count: value.length };
+  }
+  const count = isPlainObject(value) ? Object.keys(value).length : 0;
+  return count === 0 ? null : { kind: "fields", count };
+}
+
+/** What the first turn has in each of its sub-fields; nothing when it is no object. */
+function firstTurn(value: readonly unknown[]): [string, FirstTurnField][] {
+  const first = value[0];
+  if (!isPlainObject(first)) return [];
+  return turnKeys([first]).map((key) => [
+    key,
+    {
+      first: capText(scalarText(ownField(first, key)) ?? "", TITLE_TEXT_MAX),
+      always: value.every((turn) => isPlainObject(turn) && typeof ownField(turn, key) === "string"),
+    },
+  ]);
 }
 
 /** The list-title row of one record. */
 export function titleRow(record: DatasetRecord): TitleRow {
   return {
     id: isMissing(record.id) ? null : asText(record.id, TITLE_TEXT_MAX),
-    cells: Object.entries(record).map(([column, value]) => [
-      column,
-      {
-        chosen: chosenTitle(value),
-        text:
-          typeof value === "string" && value.trim() !== "" ? capText(value, TITLE_TEXT_MAX) : "",
-        turns: Array.isArray(value) ? turnTexts(value) : [],
-      },
-    ]),
+    cells: Object.entries(record).map(([column, value]) => {
+      const text = scalarText(value) ?? "";
+      return [
+        column,
+        {
+          chosen: chosenTitle(value),
+          text: text.trim() === "" ? "" : capText(text, TITLE_TEXT_MAX),
+          size: valueSize(value),
+          turns: Array.isArray(value) ? firstTurn(value) : [],
+        },
+      ];
+    }),
   };
 }
 

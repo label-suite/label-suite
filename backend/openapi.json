@@ -331,12 +331,35 @@
       },
       "AnnotationItemData": {
         "additionalProperties": false,
-        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.",
+        "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.\n    summary: The text it is summed up by, plain text of at most 1,000 characters, then \"…\";\n        the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.\n    last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for\n        an annotator. A text, because a reviewer's list will have others; ``None`` without any.\n    last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.",
         "properties": {
           "datasetItemId": {
             "format": "uuid",
             "title": "Datasetitemid",
             "type": "string"
+          },
+          "lastAction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastaction"
+          },
+          "lastActivityAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastactivityat"
           },
           "sampleId": {
             "title": "Sampleid",
@@ -362,13 +385,20 @@
               }
             ],
             "title": "Submittedat"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
           }
         },
         "required": [
           "datasetItemId",
           "sampleId",
           "status",
-          "submittedAt"
+          "submittedAt",
+          "summary",
+          "lastAction",
+          "lastActivityAt"
         ],
         "title": "AnnotationItemData",
         "type": "object"
@@ -1052,7 +1082,7 @@
       },
       "AnnotationWorkspaceData": {
         "additionalProperties": false,
-        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete, whatever is missing.\n    item_names: The names of a pair's two inputs, an empty one for the column's own name;\n        no entry when the input is no pair.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.",
+        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete, whatever is missing.\n    item_names: The names of a pair's two inputs, an empty one for the column's own name;\n        no entry when the input is no pair.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.\n    guideline_id: Which version the instructions are; sent back when a file is opened or the\n        reading is confirmed. ``None`` when the annotator has no item.\n    guideline_files: The files that belong to the instructions, in upload order.\n    guideline_confirmation_required: Whether the annotator has to confirm having read this\n        version before starting; nothing says why not.",
         "properties": {
           "currentItem": {
             "anyOf": [
@@ -1063,6 +1093,29 @@
                 "type": "null"
               }
             ]
+          },
+          "guidelineConfirmationRequired": {
+            "title": "Guidelineconfirmationrequired",
+            "type": "boolean"
+          },
+          "guidelineFiles": {
+            "items": {
+              "$ref": "#/components/schemas/GuidelineFileData"
+            },
+            "title": "Guidelinefiles",
+            "type": "array"
+          },
+          "guidelineId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guidelineid"
           },
           "guidelineText": {
             "title": "Guidelinetext",
@@ -1104,7 +1157,10 @@
           "itemCount",
           "submittedCount",
           "guidelineText",
-          "currentItem"
+          "currentItem",
+          "guidelineId",
+          "guidelineFiles",
+          "guidelineConfirmationRequired"
         ],
         "title": "AnnotationWorkspaceData",
         "type": "object"
@@ -2574,6 +2630,120 @@
           "state"
         ],
         "title": "GoogleSessionRequest",
+        "type": "object"
+      },
+      "GuidelineConfirmationData": {
+        "additionalProperties": false,
+        "description": "What holds after a confirmation.\n\nAttributes:\n    guideline_confirmation_required: Always false; the same field as in the workspace.",
+        "properties": {
+          "guidelineConfirmationRequired": {
+            "const": false,
+            "title": "Guidelineconfirmationrequired",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "guidelineConfirmationRequired"
+        ],
+        "title": "GuidelineConfirmationData",
+        "type": "object"
+      },
+      "GuidelineConfirmationDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/GuidelineConfirmationData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "GuidelineConfirmationDataResponse",
+        "type": "object"
+      },
+      "GuidelineConfirmationUpdate": {
+        "additionalProperties": false,
+        "description": "What an annotator has read.\n\nAttributes:\n    run_type: The annotation stage.\n    guideline_id: The version the page showed; it must still be the one of the stage.",
+        "properties": {
+          "guidelineId": {
+            "format": "uuid",
+            "title": "Guidelineid",
+            "type": "string"
+          },
+          "runType": {
+            "enum": [
+              "dry_run",
+              "official_run"
+            ],
+            "title": "Runtype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "runType",
+          "guidelineId"
+        ],
+        "title": "GuidelineConfirmationUpdate",
+        "type": "object"
+      },
+      "GuidelineFileData": {
+        "additionalProperties": false,
+        "description": "One file of the instructions for annotators.\n\nAttributes:\n    index: Its place in the group, from 0; it is opened by that.\n    file_name: The original file name, only to be shown.\n    media_type: What it is served as; decides how it is shown. The last one stands for a\n        type that cannot be shown.",
+        "properties": {
+          "fileName": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "index": {
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "mediaType": {
+            "enum": [
+              "application/pdf",
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "text/markdown",
+              "application/octet-stream"
+            ],
+            "title": "Mediatype",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "fileName",
+          "mediaType"
+        ],
+        "title": "GuidelineFileData",
         "type": "object"
       },
       "HealthData": {
@@ -14891,9 +15061,331 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation": {
+      "put": {
+        "description": "Record that the caller has read the instructions of the round they work in.\n\nIt counts for the account and this version, so it is not asked again on another device or in\nanother round with the same version. Sending it again changes nothing, and when no\nconfirmation is asked for nothing is recorded. A version that is not the current one of the\nstage, and a task that cannot be seen, are reported as not found. Whether somebody has\nconfirmed never keeps them from reading or answering an item.",
+        "operationId": "updateAnnotationGuidelineConfirmation",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuidelineConfirmationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuidelineConfirmationDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Annotation Guideline Confirmation",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}": {
+      "get": {
+        "description": "Return one file of the instructions for annotators, as it was uploaded.\n\nThe files are those of the version the caller's round or official run was published with. The\nversion sent has to be that one: after a change of the round nothing of another version is\nreturned in its place. A PDF may be shown inside a page; every other type is a download, and\na type that is not supported is sent as plain bytes. A file that does not exist, one the\ncaller may not read and a task that cannot be seen are all reported as not found.",
+        "operationId": "getAnnotationGuidelineFile",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The file's place in the list, from 0.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "description": "The file's place in the list, from 0.",
+              "title": "Index",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version the workspace was opened with.",
+            "in": "query",
+            "name": "guidelineId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Annotation Guideline File",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items": {
       "get": {
-        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found.",
+        "description": "List the caller's own items of one annotation stage, in the stage's list order.\n\nThe dry run is the latest round of the current cycle. The total counts the caller's items\nthat match. The page is empty for a reviewer and for a stage that has not started. A task\nthat cannot be seen is reported as not found. A search looks at all of the caller's items: at\nthe ID or the position, the status in the request's language, the time of completion on the\ndevice's clock, the summary and every input column. It must hold together with the status and\nchanges nothing of the order.",
         "operationId": "listAnnotationItems",
         "parameters": [
           {
@@ -14962,6 +15454,44 @@
             }
           },
           {
+            "description": "Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search.",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search.",
+              "title": "Search"
+            }
+          },
+          {
+            "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+            "in": "query",
+            "name": "timeZone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+              "maxLength": 64,
+              "title": "Timezone"
+            }
+          },
+          {
             "description": "Page size.",
             "in": "query",
             "name": "limit",
@@ -15002,6 +15532,12 @@
             "headers": {
               "Cache-Control": {
                 "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "The response depends on the request's language.",
                 "schema": {
                   "type": "string"
                 }

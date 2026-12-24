@@ -24,6 +24,7 @@ __all__ = [
     "ReviewStanding",
     "UnitFacts",
     "level_for",
+    "sees_only_own",
 ]
 
 
@@ -134,6 +135,15 @@ def level_for(
     if viewer.role == "project_leader":
         return _for_project_leader(unit, event)
     return HistoryLevel.HIDDEN
+
+
+def sees_only_own(viewer: HistoryViewer, use: HistoryUse) -> bool:
+    """Return whether ``level_for`` hides every event the viewer did not do himself.
+
+    The reader then asks the database for his own events alone: how long that takes must not
+    grow with what others did (Hard Rule 6).
+    """
+    return viewer.role == "annotator" and use == "activity"
 
 
 def _for_annotator(
