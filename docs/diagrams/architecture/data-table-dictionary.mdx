@@ -854,7 +854,7 @@ import PluginView from '@/components/PluginView.astro';
 | `content_digest` | 四欄內容摘要 | `char(64)` | NOT NULL | — | 判斷「真的改過」才遞增版本的依據 |
 | `created_at` | 建立時間 | `timestamptz` | NOT NULL | — | — |
 
-附件參照清單的每一項是 `object_key`（共用上傳儲存裡以任務 ID 為 owner 的物件鍵，不是檔案路徑）、`file_name`（原檔名，只當顯示用的資訊）、`media_type` 與 `byte_size`，依上傳的順序。標記員那一組與審核員那一組分開存，讀取時也分開給：標記員只拿得到標記員那一組。
+附件參照清單的每一項是 `object_key`（共用上傳儲存裡以任務 ID 為 owner 的物件鍵，不是檔案路徑）、`filename`（原檔名，只當顯示用的資訊）、`media_type` 與 `byte_size`，依上傳的順序。標記員那一組與審核員那一組分開存，讀取時也分開給：標記員只拿得到標記員那一組。
 
 **`force_guideline` 不在這張表**，它在 `task` 上。理由是 [03-03](../../specs/03-task-management/03-task-detail.mdx#資料欄位) 明寫它是「**顯示政策，不是指引內容；單獨改不跳版本**」——放在版本表裡，改它就會逼出一個新版本，與規格相反。
 
