@@ -217,6 +217,10 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/tasks/{taskId}/task-membership-impacts/{membershipId}"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-member-invitations"): ["task"],
     ("DELETE", "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}"): ["task"],
+    (
+        "POST",
+        "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails",
+    ): ["task"],
     ("POST", "/api/v1/task-invitation-acceptances"): ["task"],
     ("GET", "/api/v1/task-role-summary"): ["task"],
     ("PUT", "/api/v1/tasks/{taskId}/task-basic-info"): ["task"],
