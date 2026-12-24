@@ -1,11 +1,10 @@
 """Data access of the exports of a task (export-files system-design §分層與類別).
 
 Every change is an ``UPDATE`` conditioned on the status it may leave, so a change that finds no
-row came too late and its caller looks at the record again. The three conditions are the only
-place that says which records are visible, which are listed and which are revoked. Storing a file
-runs the same steps for a request and for the worker, on ``TaskExportRepository``: a request
-gives it its session through ``AsyncSession.run_sync``. Nothing here commits, and nothing reads
-what an export holds: neither the file nor its conditions, but for the worker that makes it.
+row came too late and its caller looks at the record again. Storing a file runs the same steps
+for a request and for the worker, on ``TaskExportRepository``: a request gives it its session
+through ``AsyncSession.run_sync``. Nothing here commits, and nothing reads what an export holds:
+neither the file nor its conditions, but for the worker that makes it.
 """
 
 import typing
@@ -19,12 +18,7 @@ from sqlalchemy import (
     CursorResult,
     Select,
     Update,
-    and_,
-    exists,
-    func,
     insert,
-    not_,
-    or_,
     select,
     update,
 )
@@ -32,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.db import dialect_insert
+from app.core.permissions import TASK_ROLES, TaskRole
 from app.modules.task.export_rules import (
     OVERDUE,
     STORE_FAILED,
@@ -40,9 +35,9 @@ from app.modules.task.export_rules import (
     PendingExport,
     export_state,
     overdue_limit,
-    retention_limit,
 )
 from app.modules.task.models import Task, TaskExport, TaskExportRun, TaskMembership
+from app.modules.task.repository.export_conditions import export_is_revoked, export_is_visible
 
 __all__ = [
     "AsyncTaskExportRepository",
@@ -50,9 +45,6 @@ __all__ = [
     "ExportRow",
     "ExportValues",
     "TaskExportRepository",
-    "export_is_listed",
-    "export_is_revoked",
-    "export_is_visible",
 ]
 
 
@@ -115,39 +107,6 @@ class ExportRow:
             is_revoked=self.is_revoked,
             now=now,
         )
-
-
-def export_is_visible(now: datetime) -> ColumnElement[bool]:
-    """Return the condition that a record is not a calendar year old yet.
-
-    The year runs from the export, or from the request when nothing was exported. The daily
-    clean-up deletes what is not visible, so the two can never differ.
-    """
-    return func.coalesce(TaskExport.exported_at, TaskExport.requested_at) > retention_limit(now)
-
-
-def export_is_listed(now: datetime) -> ColumnElement[bool]:
-    """Return the condition that the list of exports shows a record; downloads never ask it.
-
-    An export the request itself makes shows only once it is ready (spec 03-03 §匯出 52, 53).
-    """
-    return and_(export_is_visible(now), or_(TaskExport.status == "ready", TaskExport.is_background))
-
-
-def export_is_revoked() -> ColumnElement[bool]:
-    """Return the condition that an export is revoked now; it is stored nowhere (design D11).
-
-    Its task is archived, or whoever exported leads the task no longer. The state of the
-    platform account does not count.
-    """
-    archived = exists().where(Task.id == TaskExport.task_id, Task.archived_at.is_not(None))
-    still_leads = exists().where(
-        TaskMembership.task_id == TaskExport.task_id,
-        TaskMembership.user_id == TaskExport.requested_by_user_id,
-        TaskMembership.task_role == "project_leader",
-        TaskMembership.membership_status == "active",
-    )
-    return or_(archived.correlate(TaskExport), not_(still_leads.correlate(TaskExport)))
 
 
 def _changed(result: object) -> bool:
@@ -272,6 +231,48 @@ class AsyncTaskExportRepository:
             )
         )
         return ExportRow(**found.one()._mapping)
+
+    async def find(
+        self, task_id: uuid.UUID, export_id: uuid.UUID, now: datetime
+    ) -> ExportRow | None:
+        """Return an export of the task that is still visible, or ``None``."""
+        found = await self._session.execute(
+            _rows().where(
+                TaskExport.id == export_id, TaskExport.task_id == task_id, export_is_visible(now)
+            )
+        )
+        return _row(found.one_or_none())
+
+    async def archived_task_roles(
+        self, task_id: uuid.UUID, user_id: uuid.UUID
+    ) -> frozenset[TaskRole]:
+        """Return the active roles the account has in the task if it is archived.
+
+        They have no effect: this only explains a refusal. A task that does not exist, or is
+        not archived, has none.
+        """
+        stored = set(
+            await self._session.scalars(
+                select(TaskMembership.task_role)
+                .join(Task, Task.id == TaskMembership.task_id)
+                .where(
+                    Task.id == task_id,
+                    Task.archived_at.is_not(None),
+                    TaskMembership.user_id == user_id,
+                    TaskMembership.membership_status == "active",
+                )
+            )
+        )
+        return frozenset(role for role in TASK_ROLES if role in stored)
+
+    async def lock(self, export_id: uuid.UUID) -> None:
+        """Wait for whoever changes the export, and keep others from it until the commit."""
+        await self._session.execute(
+            update(TaskExport)
+            .where(TaskExport.id == export_id)
+            .values(status=TaskExport.status)
+            .execution_options(synchronize_session=False)
+        )
 
     async def stop_source_deleted(
         self, task_id: uuid.UUID, export_id: uuid.UUID, at: datetime

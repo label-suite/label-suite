@@ -17707,6 +17707,156 @@
         ]
       }
     },
+    "/api/v1/tasks/{taskId}/task-export-files/{exportId}": {
+      "get": {
+        "description": "Download the file of one export, exactly as it was exported.\n\nOnly project leaders whose role may export the data may download, whoever exported it, and\nthis is checked again at every download and once more before the first byte. The file never\nchanges: filters and later work have no effect on it. It can be downloaded for 30 days.\nAfter that, and when the export was revoked, its source was deleted, it is not finished, it\nfailed or the file does not pass verification, the answer is a conflict with a code of its\nown. An export that does not exist, is of another task or is a year old is not found.",
+        "operationId": "getTaskExportFile",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The export.",
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "description": "The export.",
+              "title": "Exportid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Task Export File",
+        "tags": [
+          "task"
+        ]
+      }
+    },
     "/api/v1/tasks/{taskId}/task-guideline": {
       "put": {
         "description": "Save a task's guideline: both groups' text and attachments, and whether it is shown.\n\nOnly callers who may edit the task's settings may save, while the task is a draft or\nwaits for IAA confirmation; whether the guideline is shown before annotating starts\nchanges only in a draft. Attachments to keep are named by their index in the current\nversion; new attachments follow them. A change of a text or an attachment makes a new\nguideline version; the previous ones stay downloadable. The revision last read must be\nsent back. Nothing is saved when any check fails.",

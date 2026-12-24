@@ -198,6 +198,7 @@ EXPECTED_OPERATION_TAGS = {
         "PUT",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation",
     ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/task-export-files/{exportId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-label-preview"): ["task"],

@@ -6,6 +6,7 @@ services under test. The changes of a member and of the task are written straigh
 database: member management does the same, and nothing on the platform archives such a task yet.
 """
 
+import re
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -14,6 +15,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
+from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -34,23 +37,34 @@ from app.modules.task.models import (
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_work import add_run
+from tests.support.browser import Browser
 
 __all__ = [
     "BODY",
     "NAME",
+    "ExportOwner",
     "ExportTask",
+    "EXPORT_KEY",
+    "Shape",
     "add_export",
     "add_leader",
+    "app_files",
     "archive",
     "audits",
     "content_of",
+    "export_path",
     "export_task",
+    "fetch",
     "exports",
     "grant_of",
+    "make_safe",
+    "make_unsafe",
     "private_root",
     "record",
     "request_of",
     "session_of",
+    "shape",
+    "signed_in",
     "set_member",
     "stored",
     "unarchive",
@@ -59,17 +73,27 @@ __all__ = [
 BODY = b'{"rows": [{"annotation": "CANARY-content"}]}'
 """The bytes of an export; the marker must turn up in the body of a download only."""
 
+EXPORT_KEY = "dataset.export"
+"""The permission a download needs, as the matrix stores it."""
+
 NAME = "T-001-json-20270101.json"
 
 
 @dataclass(frozen=True)
-class ExportTask:
-    """A task to export: ``leader`` exports, ``other`` leads it as well, and one run."""
+class ExportOwner:
+    """A task and the project leader who exports it."""
 
     task_id: uuid.UUID
     leader: uuid.UUID
+
+
+@dataclass(frozen=True)
+class ExportTask(ExportOwner):
+    """A task to export: ``leader`` exports, ``other`` leads it as well, and one run."""
+
     other: uuid.UUID
     run_id: uuid.UUID
+    cycle_id: uuid.UUID
 
     @property
     def actor(self) -> AuditActor:
@@ -93,7 +117,7 @@ async def export_task(db: AsyncSession, name: str = "one") -> ExportTask:
     await add_membership(db, task_id=task.id, user_id=leader.id, task_role="project_leader")
     other = await add_leader(db, task.id, f"other-{name}@example.com")
     run = await add_run(db, task.id)
-    return ExportTask(task.id, leader.id, other, run.run_id)
+    return ExportTask(task.id, leader.id, other, run.run_id, run.cycle_id)
 
 
 def private_root(tmp_path: Path) -> Path:
@@ -101,6 +125,16 @@ def private_root(tmp_path: Path) -> Path:
     root = tmp_path / "uploads"
     root.mkdir(mode=0o700, exist_ok=True)
     return root
+
+
+def make_unsafe(root: Path) -> None:
+    """Let others read the storage, which it then refuses to work with."""
+    root.chmod(0o755)
+
+
+def make_safe(root: Path) -> None:
+    """Make the storage private again."""
+    root.chmod(0o700)
 
 
 def stored(root: Path) -> list[Path]:
@@ -163,7 +197,7 @@ def content_of(*chunks: bytes, **changes: Any) -> ExportContent:
 
 async def add_export(
     db: AsyncSession,
-    task: ExportTask,
+    task: ExportOwner,
     files: ExportFileStore | None = None,
     *,
     at: datetime | None = None,
@@ -177,7 +211,8 @@ async def add_export(
 
     Args:
         db: The session; committed.
-        task: The task; its leader asked for the export unless ``requested_by`` is given.
+        task: The task, whose run the export covers if it has one. Its leader asked for the
+            export unless ``requested_by`` is given.
         files: Where the file goes.
         at: When it was asked for, and exported if it was; a minute ago when omitted.
         failure_code: Why it failed.
@@ -226,7 +261,9 @@ async def add_export(
         )
     )
     await db.flush()
-    db.add(TaskExportRun(export_id=export_id, run_id=task.run_id, task_id=task.task_id, position=1))
+    if isinstance(task, ExportTask):
+        covered = {"run_id": task.run_id, "task_id": task.task_id, "position": 1}
+        db.add(TaskExportRun(export_id=export_id, **covered))
     await db.commit()
     return export_id
 
@@ -298,3 +335,46 @@ async def archive(db: AsyncSession, task: ExportTask) -> None:
 async def unarchive(db: AsyncSession, task: ExportTask) -> None:
     """Take the task out of the archive."""
     await _set_archived(db, task, None, None)
+
+
+def export_path(task_id: uuid.UUID | str, export_id: uuid.UUID | str) -> str:
+    """The path of ``getTaskExportFile``."""
+    return f"/api/v1/tasks/{task_id}/task-export-files/{export_id}"
+
+
+def app_files(app: FastAPI) -> ExportFileStore:
+    """Return a store over the storage of the app, its root made if it is not there yet."""
+    root: Path = app.state.settings.upload_storage_root
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return ExportFileStore(root)
+
+
+async def signed_in(client: httpx.AsyncClient, email: str) -> Browser:
+    """Sign an account of ``export_task`` or ``add_leader`` in through the real login."""
+    browser = Browser(client)
+    assert (await browser.sign_in(email)).status_code == 201
+    return browser
+
+
+async def fetch(
+    browser: Browser, task: ExportTask, export_id: uuid.UUID | str, language: str = "en"
+) -> httpx.Response:
+    """Download an export of the task."""
+    return await browser.request(
+        "GET", export_path(task.task_id, export_id), headers={"Accept-Language": language}
+    )
+
+
+type Shape = tuple[int, tuple[tuple[str, str], ...], bytes]
+"""Everything somebody can see of a response, but for its trace and its time."""
+
+
+def shape(response: httpx.Response) -> Shape:
+    """Return the status, every header and the bytes, with only the trace and the time replaced."""
+    trace = response.headers["X-Correlation-ID"]
+    headers = tuple(
+        (name, "TRACE" if value == trace else value)
+        for name, value in response.headers.multi_items()
+    )
+    body = response.content.replace(trace.encode(), b"TRACE")
+    return response.status_code, headers, re.sub(rb'"timestamp":"[^"]+"', b'"timestamp":""', body)

@@ -21,6 +21,7 @@ from app.core.clock import utc_now
 from app.core.permissions import TaskRole
 from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
+from app.modules.task.export_files import ExportFileStore
 from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
 from tests.factories.accounts import add_user
 from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
@@ -30,6 +31,7 @@ from tests.support.leak_scan import Scan, marked_file
 from tests.support.publications import ReadyTask, add_team
 from tests.support.task_create import PDF, FilePart
 from tests.support.task_create_dataset import send_dataset
+from tests.support.task_exports import ExportOwner, add_export
 from tests.support.task_list import user_id_of
 from tests.support.task_members import add_invitation
 
@@ -169,9 +171,17 @@ async def _an_item(db: AsyncSession, task_id: uuid.UUID, user_id: uuid.UUID) -> 
 
 
 async def target_of(
-    db: AsyncSession, task: ReadyTask, caller_email: str, owner_email: str = "owner@example.com"
+    db: AsyncSession,
+    task: ReadyTask,
+    caller_email: str,
+    owner_email: str = "owner@example.com",
+    *,
+    files: ExportFileStore | None = None,
 ) -> Target:
-    """Return what the calls need to know of ``task``, with rows of its own to change."""
+    """Return what the calls need to know of ``task``, with rows of its own to change.
+
+    With ``files`` the export of the task has a file there; otherwise it is never finished.
+    """
     owner_id = await user_id_of(db, owner_email)
     pending = await add_invitation(
         db, task.id, f"{uuid.uuid4().hex}@example.com", "annotator", owner_id
@@ -187,6 +197,7 @@ async def target_of(
         invitation=pending.id,
         spare=spare.id,
         item=await _an_item(db, task.id, await user_id_of(db, caller_email)),
+        export=await add_export(db, ExportOwner(task.id, owner_id), files),
     )
 
 

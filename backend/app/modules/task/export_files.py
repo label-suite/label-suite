@@ -148,6 +148,11 @@ class ExportFileStore:
             validate_content=lambda _stream, _media_type: True,
         )
 
+    @property
+    def root(self) -> Path:
+        """Where the storage is."""
+        return self._root
+
     def write(self, task_id: uuid.UUID, file_name: str, chunks: Iterable[bytes]) -> WrittenExport:
         """Store the chunks as one file; whatever goes wrong, nothing of it stays.
 

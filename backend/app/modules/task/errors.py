@@ -20,6 +20,14 @@ __all__ = [
     "TaskCreateInvalidError",
     "TaskCreateRequestTooLargeError",
     "TaskDeleteForbiddenError",
+    "TaskExportConflictError",
+    "TaskExportDamagedError",
+    "TaskExportExpiredError",
+    "TaskExportFailedError",
+    "TaskExportNotReadyError",
+    "TaskExportRevokedError",
+    "TaskExportSourceDeletedError",
+    "TaskExportTooLargeError",
     "TaskGuidelineLockedError",
     "TaskIsolationOffUnconfirmedError",
     "TaskLastLeaderError",
@@ -251,6 +259,62 @@ class TaskExportConflictError(AppError):
     status_code = 409
     code = "TASK_EXPORT_CONFLICT"
     message_key = "task.export_conflict"
+
+
+class TaskExportRevokedError(AppError):
+    """``409``: whoever exported leads the task no longer, or the task is archived."""
+
+    status_code = 409
+    code = "TASK_EXPORT_REVOKED"
+    message_key = "task.export_revoked"
+
+
+class TaskExportSourceDeletedError(AppError):
+    """``409``: the source of the export was deleted."""
+
+    status_code = 409
+    code = "TASK_EXPORT_SOURCE_DELETED"
+    message_key = "task.export_source_deleted"
+
+
+class TaskExportExpiredError(AppError):
+    """``409``: its 30 days are over."""
+
+    status_code = 409
+    code = "TASK_EXPORT_EXPIRED"
+    message_key = "task.export_expired"
+
+
+class TaskExportNotReadyError(AppError):
+    """``409``: the file is still being made."""
+
+    status_code = 409
+    code = "TASK_EXPORT_NOT_READY"
+    message_key = "task.export_not_ready"
+
+
+class TaskExportTooLargeError(AppError):
+    """``409``: there is no file, because it would have been over 1 GB."""
+
+    status_code = 409
+    code = "TASK_EXPORT_TOO_LARGE"
+    message_key = "task.export_too_large"
+
+
+class TaskExportFailedError(AppError):
+    """``409``: the export failed or took longer than an hour."""
+
+    status_code = 409
+    code = "TASK_EXPORT_FAILED"
+    message_key = "task.export_failed"
+
+
+class TaskExportDamagedError(AppError):
+    """``409``: the file is gone or is not the one that was stored; which is not told."""
+
+    status_code = 409
+    code = "TASK_EXPORT_DAMAGED"
+    message_key = "task.export_damaged"
 
 
 class AnnotationInvalidError(AppError):

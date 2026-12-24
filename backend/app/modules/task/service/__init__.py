@@ -61,6 +61,13 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.export_download import (
+    MAX_CONCURRENT_VERIFICATIONS,
+    ExportDownload,
+    TaskExportDownloadService,
+    get_export_file_store,
+    get_task_export_download_service,
+)
 from app.modules.task.service.export_storing import TaskExportStoreError
 from app.modules.task.service.export_worker import TaskExportWorkerService
 from app.modules.task.service.exports import TaskExportService
@@ -138,7 +145,12 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "MAX_CONCURRENT_VERIFICATIONS",
+    "ExportDownload",
+    "TaskExportDownloadService",
     "TaskExportService",
+    "get_export_file_store",
+    "get_task_export_download_service",
     "TaskExportStoreError",
     "TaskExportWorkerService",
     "AnnotationWriteService",
