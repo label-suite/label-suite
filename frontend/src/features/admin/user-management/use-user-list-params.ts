@@ -1,11 +1,12 @@
 /**
  * The account list's parameters live in the URL (user-management ui-design
  * §URL 狀態; UXC-11): the keyword `q`, `role`, `status` (the API's own values,
- * clarification UI-12), and the page size `limit` and the page `page`, which
+ * clarification UI-12), the order `sort` (`<column>.<direction>`; no condition,
+ * so clearing the filters keeps it), and the page size `limit` and the page `page`, which
  * `@/lib/use-page-params` reads, writes and converts. That shared hook also
  * tidies the URL and makes every write, replacing the history entry as the
  * prototype's `syncUrlToListState` does; this hook only gives it the rules for
- * the keyword and the two filters. Values outside the allowed set count as not
+ * the keyword, the two filters and the order. Values outside the allowed set count as not
  * set; defaults are left out of the URL. Parameters this hook does not know
  * stay as they are, and the retired `offset` is dropped. This parameter set is
  * the workspace tab's view state (07-02).
@@ -20,6 +21,7 @@ import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
 import { ManagedUserDataRole, ManagedUserDataStatus } from "@/api/generated/label-suite.schemas";
+import { readSort, writeSort, type ListSort } from "@/lib/list-sort";
 import { SEARCH_DELAY_MS, useKeywordBox, type KeywordComposition } from "@/lib/use-keyword-box";
 import {
   readPageParams,
@@ -31,17 +33,25 @@ import {
 
 export { SEARCH_DELAY_MS };
 
+/** The columns the list can be sorted by, as the URL and the API name them. */
+const SORT_COLUMNS = ["name", "email", "created_at"] as const;
+
+/** The list's own order: the newest account first. */
+export const DEFAULT_SORT: ListSort = { column: "created_at", direction: "desc" };
+
 /** The parsed list parameters. */
 export interface UserListParams extends PageParams {
   /** The keyword, trimmed; empty for none. */
   q: string;
   /** The system role filter, or null for every role. */
   role: ManagedUserDataRole | null;
-  /** The status filter, or null for every status. */
+  /** The status filter, or null for the active and the disabled accounts. */
   status: ManagedUserDataStatus | null;
+  /** How the list is sorted. */
+  sort: ListSort;
 }
 
-/** The list's own parameters: the keyword and the two filters, without the page. */
+/** The list's own parameters: the keyword, the two filters and the order, without the page. */
 type UserListFilters = Omit<UserListParams, keyof PageParams>;
 
 const ROLES: readonly string[] = Object.values(ManagedUserDataRole);
@@ -63,12 +73,13 @@ export function readUserListParams(search: URLSearchParams): UserListParams {
     q: (search.get("q") ?? "").trim(),
     role: isRole(role) ? role : null,
     status: isStatus(status) ? status : null,
+    sort: readSort(search.get("sort"), SORT_COLUMNS, DEFAULT_SORT),
     ...readPageParams(search),
   };
 }
 
 /**
- * Writes the keyword and the filters over `base`, leaving every default out.
+ * Writes the keyword, the filters and the order over `base`, leaving every default out.
  * Parameters the list does not know keep their place; the retired `offset` is
  * removed.
  */
@@ -78,6 +89,7 @@ function writeUserListFilters(base: URLSearchParams, filters: UserListFilters): 
     ["q", filters.q === "" ? null : filters.q],
     ["role", filters.role],
     ["status", filters.status],
+    ["sort", writeSort(filters.sort, DEFAULT_SORT)],
   ];
   for (const [key, value] of entries) {
     if (value === null) search.delete(key);
@@ -101,7 +113,7 @@ export interface UserListParamsControl {
   params: UserListParams;
   /** The current page, 1-based. */
   page: number;
-  /** A keyword, a role or a status filter is set. */
+  /** The box shows a keyword, applied or not yet, or a role or a status filter is set. */
   hasFilters: boolean;
   /** The search box's text as typed; trimmed, it is the current keyword. */
   text: string;
@@ -113,16 +125,21 @@ export interface UserListParamsControl {
   setRole: (role: ManagedUserDataRole | null) => void;
   /** Sets the status filter, with the box's text as the keyword, and goes back to the first page. */
   setStatus: (status: ManagedUserDataStatus | null) => void;
+  /** Sets the order, with the box's text as the keyword, and goes back to the first page. */
+  setSort: (sort: ListSort) => void;
   /** Sets the page size, with the box's text as the keyword, and goes back to the first page. */
   setLimit: (limit: PageSize) => void;
   /** Goes to `page`, 1-based, with the box's text as the keyword. */
   setPage: (page: number) => void;
-  /** Clears the keyword and both filters and goes back to the first page; keeps the page size. */
+  /** Clears the keyword and both filters and goes back to the first page; keeps the order and the page size. */
   clearFilters: () => void;
 }
 
 /** The setters that change the list's own parameters. */
-type FilterSetters = Pick<UserListParamsControl, "setRole" | "setStatus" | "clearFilters">;
+type FilterSetters = Pick<
+  UserListParamsControl,
+  "setRole" | "setStatus" | "setSort" | "clearFilters"
+>;
 
 /** The filter setters: each goes through `write`, from the first page. */
 function useFilterSetters(
@@ -139,6 +156,12 @@ function useFilterSetters(
     setStatus: useCallback(
       (status) => {
         write({ status }, { page: 1 });
+      },
+      [write],
+    ),
+    setSort: useCallback(
+      (sort) => {
+        write({ sort }, { page: 1 });
       },
       [write],
     ),
@@ -179,7 +202,7 @@ export function useUserListParams(): UserListParamsControl {
   return {
     params,
     page: params.page,
-    hasFilters: params.q !== "" || params.role !== null || params.status !== null,
+    hasFilters: keyword !== "" || params.role !== null || params.status !== null,
     text: box.text,
     setText: box.setText,
     composition: box.composition,

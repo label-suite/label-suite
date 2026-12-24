@@ -20,6 +20,7 @@ describe("readUserListParams", () => {
       q: "",
       role: null,
       status: null,
+      sort: { column: "created_at", direction: "desc" },
       limit: 20,
       page: 1,
     });
@@ -28,9 +29,18 @@ describe("readUserListParams", () => {
   it("reads every known value, the status as the API spells it", () => {
     expect(
       readUserListParams(
-        new URLSearchParams("q=%20lin%20&role=super_admin&status=inactive&limit=50&page=2"),
+        new URLSearchParams(
+          "q=%20lin%20&role=super_admin&status=inactive&sort=email.desc&limit=50&page=2",
+        ),
       ),
-    ).toEqual({ q: "lin", role: "super_admin", status: "inactive", limit: 50, page: 2 });
+    ).toEqual({
+      q: "lin",
+      role: "super_admin",
+      status: "inactive",
+      sort: { column: "email", direction: "desc" },
+      limit: 50,
+      page: 2,
+    });
   });
 
   it("reads the deleted status filter (spec 06-01 §帳號列表, S82)", () => {
@@ -214,6 +224,60 @@ describe("useUserListParams", () => {
   });
 });
 
+describe("useUserListParams and the order", () => {
+  const PATH = "/admin/user-management";
+
+  it("[06-01-S108] 使用者管理重新整理還原排序: the order comes back from the URL, which stays as it is", () => {
+    const view = renderAt(`${PATH}?sort=email.desc`);
+
+    expect(view.result.current.params.sort).toEqual({ column: "email", direction: "desc" });
+    expect(view.visits).toEqual(["POP ?sort=email.desc"]);
+  });
+
+  it.each([
+    ["a column that cannot be sorted", "role.asc"],
+    ["a wrong direction", "name.up"],
+  ])("[06-01-S109] 使用者管理網址上的排序無效: %s", (_, sort) => {
+    const view = renderAt(`${PATH}?from=mail&role=user&sort=${sort}&offset=20`);
+
+    expect(view.result.current.params.sort).toEqual({ column: "created_at", direction: "desc" });
+    expect(view.visits).toEqual([
+      `POP ?from=mail&role=user&sort=${sort}&offset=20`,
+      "REPLACE ?from=mail&role=user",
+    ]);
+  });
+
+  it("goes to the first page with another order and keeps the rest; the default leaves the URL", () => {
+    const view = renderAt(`${PATH}?from=mail&q=lin&role=user&status=inactive&limit=50&page=3`);
+
+    act(() => {
+      view.result.current.setSort({ column: "name", direction: "asc" });
+    });
+    act(() => {
+      view.result.current.setSort({ column: "created_at", direction: "desc" });
+    });
+
+    const kept = "?from=mail&q=lin&role=user&status=inactive&limit=50";
+    expect(view.visits.slice(1)).toEqual([`REPLACE ${kept}&sort=name.asc`, `REPLACE ${kept}`]);
+  });
+
+  it("is no condition, and clearing the filters keeps it", () => {
+    const view = renderAt(`${PATH}?sort=name.asc`);
+    expect(view.result.current.hasFilters).toBe(false);
+    act(() => {
+      view.result.current.setStatus("inactive");
+    });
+    expect(view.result.current.hasFilters).toBe(true);
+
+    act(() => {
+      view.result.current.clearFilters();
+    });
+
+    expect(view.location()).toBe(`${PATH}?sort=name.asc`);
+    expect(view.result.current.hasFilters).toBe(false);
+  });
+});
+
 describe("useUserListParams while typed text waits for the pause (issue #952)", () => {
   /** Renders at `url` with the pause held, and types `text` without letting it run out. */
   function typedAt(url: string, text: string) {
@@ -278,6 +342,25 @@ describe("useUserListParams while typed text waits for the pause (issue #952)", 
     expect(view.location()).toBe("/admin/user-management?q=new&page=2");
     passThePause();
     expect(view.location()).toBe("/admin/user-management?q=new&page=2");
+  });
+
+  it("takes the waiting text as the keyword when the order changes", () => {
+    const view = typedAt("/admin/user-management?q=old&page=2", "new");
+
+    act(() => {
+      view.result.current.setSort({ column: "name", direction: "asc" });
+    });
+
+    expect(view.location()).toBe("/admin/user-management?q=new&sort=name.asc");
+  });
+
+  it("counts the waiting text as a condition, and an emptied box or blanks as none", () => {
+    const typed = typedAt("/admin/user-management", "n");
+    expect(typed.result.current.hasFilters).toBe(true);
+    const emptied = typedAt("/admin/user-management?q=old", "");
+    expect(emptied.result.current.hasFilters).toBe(false);
+    const blank = typedAt("/admin/user-management", "   ");
+    expect(blank.result.current.hasFilters).toBe(false);
   });
 
   it("[06-01-S14] keeps the waiting text when a new account sends the list back to page 1", () => {

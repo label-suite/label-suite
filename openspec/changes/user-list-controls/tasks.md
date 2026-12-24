@@ -33,7 +33,7 @@
 
 ## 3. 前端：篩選（可和第 2 組平行）
 
-- [ ] 3.1 `UM/use-user-list-params.ts` 加 `sort` 與 `setSort`，`UM/use-user-list.ts` 只在不是預設時送出（sd §前端）。先改 `UM/use-user-list-params.test.tsx`：`[06-01-S109]` 兩種無效的值，整理完才讀列表；`[06-01-S108]` 從網址還原；換排序回到第 1 頁、帶上搜尋框還沒套用的字、其他條件與每頁筆數不變、取代歷史紀錄；`clearFilters` 不碰 `sort`；有沒有條件不看 `sort`，但看還沒套用的字；選回預設時網址沒有 `sort`；`offset` 照舊拿掉、不認得的參數保留。驗證：該檔；「前端檢查」（等 1.2） [@frontend-developer]
+- [x] 3.1 `UM/use-user-list-params.ts` 加 `sort` 與 `setSort`，`UM/use-user-list.ts` 只在不是預設時送出（sd §前端）。先改 `UM/use-user-list-params.test.tsx`：`[06-01-S109]` 兩種無效的值，整理完才讀列表；`[06-01-S108]` 從網址還原；換排序回到第 1 頁、帶上搜尋框還沒套用的字、其他條件與每頁筆數不變、取代歷史紀錄；`clearFilters` 不碰 `sort`；有沒有條件不看 `sort`，但看還沒套用的字；選回預設時網址沒有 `sort`；`offset` 照舊拿掉、不認得的參數保留。驗證：該檔；「前端檢查」（等 1.2） [@frontend-developer]
 - [ ] 3.2 工具列：`UM/user-list-toolbar.tsx` 改用 `layout="filters"`、兩個 `SingleFilter` 與 `ListToolbarClear`，照 ui §元件樹 的順序；刪掉兩種語言 `admin.json` 的「角色篩選」「全部角色」「狀態篩選」「全部狀態」四個字。先改 `UM/user-list.test.tsx`：`[06-01-S100]` 中英文；`[06-01-S101]` 含焦點；`[06-01-S102]` 第 (2) 種；`[06-01-S73]` 改成沒有選狀態；兩個篩選的選項與順序；打了字還沒套用時「清除篩選」就出現。用到舊下拉的 `UM/user-list-conditions.test.tsx` 一起改操作方式；找「清除篩選」的測試指明是工具列還是表格位置那一顆，要驗的事不變。驗證：`UM/` 全部測試；`git grep -nE "角色篩選|全部角色" -- frontend/src/features frontend/src/lib` 沒有輸出；「前端檢查」（等 3.1） [@frontend-developer]
 - [ ] 3.3 清除後焦點到搜尋框：`UM/user-management-view.tsx` 兩顆走同一個處理，刪掉 `UM/use-clear-focus.ts`（D6、T4）。先改 `UM/user-list-conditions.test.tsx`：「清除篩選後的焦點」工具列與表格位置各一次；等待期間移到別處時不拉回來。驗證：該檔與 `UM/user-delete.test.tsx`，後者的焦點斷言不改；「前端檢查」（等 3.2） [@frontend-developer]
 

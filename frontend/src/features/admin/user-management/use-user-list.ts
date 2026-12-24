@@ -14,11 +14,16 @@ import { useEffect } from "react";
 
 import { classifyRejection, traceIdOf } from "@/api/api-error";
 import { useListUsers } from "@/api/generated/label-suite";
-import type { ListUsersParams, ManagedUserData } from "@/api/generated/label-suite.schemas";
+import {
+  ListUsersSort,
+  type ListUsersParams,
+  type ManagedUserData,
+} from "@/api/generated/label-suite.schemas";
+import { writeSort } from "@/lib/list-sort";
 import { useKeepsOldRows } from "@/lib/use-keeps-old-rows";
 import { toApiRange } from "@/lib/use-page-params";
 
-import type { UserListParams } from "./use-user-list-params";
+import { DEFAULT_SORT, type UserListParams } from "./use-user-list-params";
 
 /** The list's state. */
 export type UserListState =
@@ -37,7 +42,7 @@ export type UserListState =
   | {
       /** Rows to show (possibly none). */
       status: "ready";
-      /** This page's rows, newest first. */
+      /** This page's rows, in the order asked for. */
       users: ManagedUserData[];
       /** Every match across all pages. */
       total: number;
@@ -59,11 +64,15 @@ export interface UserListOptions {
   onPageChange: (page: number) => void;
 }
 
-function apiParams({ q, role, status, ...pageParams }: UserListParams): ListUsersParams {
+/** The API's parameters; defaults, the order among them, are not sent. */
+function apiParams({ q, role, status, sort, ...pageParams }: UserListParams): ListUsersParams {
+  const order = writeSort(sort, DEFAULT_SORT);
+  const sent = Object.values(ListUsersSort).find((each) => each === order);
   return {
     ...(q === "" ? {} : { q }),
     ...(role === null ? {} : { role }),
     ...(status === null ? {} : { status }),
+    ...(sent === undefined ? {} : { sort: sent }),
     ...toApiRange(pageParams),
   };
 }
