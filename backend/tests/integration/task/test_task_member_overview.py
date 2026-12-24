@@ -2,8 +2,8 @@
 清單、審核指派與邀請可用與否"; api-contract §getTaskMemberOverview).
 
 The list holds the memberships that are not removed and the pending invitations, project
-leaders first and the rest by when they joined. The review assignment counts are zero
-while no work is recorded, but come from the same reading source as the member list.
+leaders first and the rest by when they joined. The review assignment counts
+come from the same reading source as the member list (``test_review_workload``).
 """
 
 from datetime import datetime, timedelta
@@ -195,10 +195,10 @@ async def test_the_invitation_entry_follows_the_mail_service(
     assert (await overview(leader, task_id))["invitationAvailable"] is True
 
 
-async def test_the_review_load_stays_zero_beside_recorded_annotation_work(
+async def test_the_review_load_is_zero_before_anything_is_submitted(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 審核負荷的已指派是推導值 (submission-tables clarification Q6)."""
+    """Open annotation work is no review yet; the numbers are in ``test_review_workload``."""
     leader, task_id = await create_task(client, account_db)
     reviewer = await add_member(account_db, task_id, "Ann", "reviewer")
     annotator = await add_member(account_db, task_id, "Bob")

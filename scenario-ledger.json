@@ -1328,24 +1328,6 @@
       "note": "Two layers carry the ID: task-members.spec.ts verifies the screen (enabling takes effect at once); integration owns it because the data half of the Then (no hand-off called, released slots stay unassigned, the abandoned draft stays abandoned) is only visible in test_annotator_work_release.py."
     },
     {
-      "id": "03-03-S184",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #1327."
-    },
-    {
-      "id": "03-03-S186",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #1327."
-    },
-    {
-      "id": "03-03-S187",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #1327."
-    },
-    {
       "id": "03-03-S188",
       "status": "partial",
       "issue": 1350,
@@ -1356,18 +1338,6 @@
       "status": "partial",
       "issue": 1229,
       "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229. #1327 builds the assignment and proves the pending half; the completed reviews need #1229."
-    },
-    {
-      "id": "03-03-S344",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #1327."
-    },
-    {
-      "id": "03-03-S345",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #1327."
     },
     {
       "id": "03-03-S339",
@@ -2720,12 +2690,6 @@
       "note": "Added by a spec change (#1236); no test yet. #1259 builds the leader's ruling."
     },
     {
-      "id": "04-02-S355",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
       "id": "04-02-S356",
       "status": "moved",
       "issue": 1350,
@@ -3263,48 +3227,6 @@
       "note": "Added by a spec change (#1294); no test yet. #1258 builds the annotation progress and result tabs."
     },
     {
-      "id": "05-03-S40",
-      "status": "partial",
-      "issue": 1295,
-      "note": "Rewritten by a spec change (#1294). The existing test verifies that a successor leaves its parent unchanged; #1295 verifies that this holds for a version a round has used."
-    },
-    {
-      "id": "05-03-S42",
-      "status": "partial",
-      "issue": 1295,
-      "note": "Rewritten by a spec change (#1294). The existing test verifies that a sealed version cannot be deleted; #1295 adds the one exception and verifies the refusal next to it."
-    },
-    {
-      "id": "05-03-S72",
-      "status": "moved",
-      "issue": 1295,
-      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
-    },
-    {
-      "id": "05-03-S73",
-      "status": "moved",
-      "issue": 1295,
-      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
-    },
-    {
-      "id": "05-03-S74",
-      "status": "moved",
-      "issue": 1295,
-      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
-    },
-    {
-      "id": "05-03-S75",
-      "status": "moved",
-      "issue": 1295,
-      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
-    },
-    {
-      "id": "05-03-S76",
-      "status": "moved",
-      "issue": 1295,
-      "note": "Added by a spec change (#1294); no test yet. #1295 deletes a replaced version that no round has ever used."
-    },
-    {
       "id": "04-01-S217",
       "status": "moved",
       "issue": 776,
@@ -3357,18 +3279,6 @@
       "status": "moved",
       "issue": 1259,
       "note": "Added by a spec change (#1294); no test yet. #1259 builds the leader's ruling and the list of the exception pool in the progress tab, after #1350."
-    },
-    {
-      "id": "05-03-S41",
-      "status": "partial",
-      "issue": 1295,
-      "note": "Rewritten by a spec change (#1294). The existing test verifies that a draft cannot be bound; #1295 adds the version whose content was deleted."
-    },
-    {
-      "id": "05-03-S78",
-      "status": "moved",
-      "issue": 1295,
-      "note": "Added by a spec change (#1389); no test yet. #1295 deletes a replaced version that no round has ever used."
     },
     {
       "id": "02-01-S46",
@@ -3519,7 +3429,7 @@
       "id": "04-02-S396",
       "status": "partial",
       "issue": 1351,
-      "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified by #1327."
+      "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified here as well (test_annotation_writes.py, #1327)."
     },
     {
       "id": "04-02-S402",
@@ -3606,30 +3516,6 @@
       "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "04-02-S421",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S422",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S423",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S424",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
       "id": "04-02-S207",
       "status": "moved",
       "issue": 1229,
@@ -3666,12 +3552,6 @@
       "note": "Rewritten by a spec change (#1326); no test yet. #1319 locks an answer once its review has started."
     },
     {
-      "id": "03-03-S420",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
       "id": "03-03-S421",
       "status": "moved",
       "issue": 1259,
@@ -3682,18 +3562,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Added by a spec change (#1326); no test yet. #1327 builds the choice of the reviewer; the item with two reviewers needs a submitted review (#1229)."
-    },
-    {
-      "id": "04-02-S426",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S427",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
     },
     {
       "id": "04-01-S177",
@@ -3802,12 +3670,6 @@
       "status": "moved",
       "issue": 1259,
       "note": "Added by a spec change (#1340); no test yet. #1259 builds the ruling of the project leader and the exception pool."
-    },
-    {
-      "id": "03-03-S423",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1340); no test yet. #1327 builds the condition for assigning a reviewer, which the publish check shares."
     },
     {
       "id": "04-02-S203",

@@ -46,6 +46,7 @@ NAMES: dict[str, set[str]] = {
         "ix_dataset_version_dataset_id_draft",
         "fk_dataset_version_dataset_id_dataset",
         "fk_dataset_version_parent_version",
+        "fk_dataset_version_imported_by_user_id_users",
         "ck_dataset_version_version_no_positive",
         "ck_dataset_version_parent_not_self",
         "ck_dataset_version_state_allowed",
@@ -86,9 +87,11 @@ COLUMNS: dict[str, dict[str, bool]] = {
         "parent_version_id": True,
         "state": False,
         "content_digest": True,
-        "digest_salt": False,
+        "digest_salt": True,
         "created_at": False,
+        "imported_by_user_id": False,
         "sealed_at": True,
+        "content_deleted_at": True,
     },
     "dataset_import_batch": {
         "id": False,
@@ -181,16 +184,21 @@ async def _refused(engine: AsyncEngine, model: type[Base], row: dict[str, Any], 
 
 UNIQUE = r"(?i)unique"
 NOT_NULL = r"(?i)not[- ]null"
+NO_STATE = "ck_dataset_version_|a sealed dataset version never changes"
+"""The trigger only lets a draft in and looks before the CHECK does."""
 
 
 @pytest.mark.parametrize(
     ("overrides", "match"),
     [
         ({"version_no": 0}, "ck_dataset_version_version_no_positive"),
-        ({"state": "withdrawn"}, "ck_dataset_version_"),
+        ({"state": "withdrawn"}, NO_STATE),
         ({"content_digest": DIGEST}, "ck_dataset_version_sealed_fields_together"),
         ({"sealed_at": WHEN}, "ck_dataset_version_sealed_fields_together"),
-        ({"digest_salt": None}, NOT_NULL),
+        ({"digest_salt": None}, "ck_dataset_version_sealed_fields_together"),
+        ({"imported_by_user_id": None}, NOT_NULL),
+        ({"state": "deleted"}, NO_STATE),
+        ({"content_deleted_at": WHEN}, "ck_dataset_version_sealed_fields_together"),
     ],
 )
 async def test_a_bad_version_is_refused(
@@ -202,7 +210,9 @@ async def test_a_bad_version_is_refused(
     async with dataset_engine.begin() as conn:
         await conn.execute(insert(Dataset), [dataset])
 
-    await _refused(dataset_engine, DatasetVersion, version_row(dataset["id"], **overrides), match)
+    await _refused(
+        dataset_engine, DatasetVersion, version_row(dataset["id"], user_id, **overrides), match
+    )
 
 
 @pytest.mark.parametrize("missing", ["content_digest", "sealed_at"])
@@ -335,13 +345,17 @@ async def test_a_version_number_is_used_once_and_a_dataset_has_one_draft(
 
     # SQLite's insert trigger looks for a sealed row that a REPLACE would delete, so it
     # refuses a repeated number of a sealed version before the unique key does.
-    taken = version_row(dataset_id, version_no=2, parent_version_id=parent)
+    taken = version_row(dataset_id, user_id, version_no=2, parent_version_id=parent)
     await _refused(dataset_engine, DatasetVersion, taken, r"(?i)unique|sealed dataset version")
 
     async with dataset_engine.begin() as conn:
-        await conn.execute(insert(DatasetVersion), [version_row(dataset_id, version_no=3)])
-    await _refused(dataset_engine, DatasetVersion, version_row(dataset_id, version_no=3), UNIQUE)
-    await _refused(dataset_engine, DatasetVersion, version_row(dataset_id, version_no=4), UNIQUE)
+        await conn.execute(insert(DatasetVersion), [version_row(dataset_id, user_id, version_no=3)])
+    await _refused(
+        dataset_engine, DatasetVersion, version_row(dataset_id, user_id, version_no=3), UNIQUE
+    )
+    await _refused(
+        dataset_engine, DatasetVersion, version_row(dataset_id, user_id, version_no=4), UNIQUE
+    )
 
     assert await _count(dataset_engine, DatasetVersion) == 3
 
@@ -353,9 +367,11 @@ async def test_a_parent_is_another_version_of_the_same_dataset(
     user_id = await write_user(dataset_engine, "parent@example.test")
     ours = await write_version(dataset_engine, user_id, sealed=True)
     theirs = await write_version(dataset_engine, user_id, sealed=True)
-    foreign = version_row(ours.dataset_id, version_no=2, parent_version_id=theirs.version_id)
+    foreign = version_row(
+        ours.dataset_id, user_id, version_no=2, parent_version_id=theirs.version_id
+    )
     itself = uuid.uuid4()
-    own = version_row(ours.dataset_id, id=itself, version_no=2, parent_version_id=itself)
+    own = version_row(ours.dataset_id, user_id, id=itself, version_no=2, parent_version_id=itself)
 
     await _refused(dataset_engine, DatasetVersion, foreign, r"(?i)foreign key")
     await _refused(dataset_engine, DatasetVersion, own, "ck_dataset_version_parent_not_self")

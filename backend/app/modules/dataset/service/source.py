@@ -11,6 +11,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.repository import DatasetVersionRepository, VersionFacts, is_sealed
+from app.modules.dataset.service.whole_version import whole_version
 
 __all__ = [
     "VersionFacts",
@@ -32,10 +33,20 @@ async def version_facts(db: AsyncSession, version_id: uuid.UUID) -> VersionFacts
 
 
 async def version_item_ids(db: AsyncSession, version_id: uuid.UUID) -> list[uuid.UUID]:
-    """Return the identifiers of a version's items, by source file and row."""
-    return await DatasetVersionRepository(db).item_ids(version_id)
+    """Return the identifiers of a version's items, by source file and row.
+
+    Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
+    """
+    async with whole_version(db, version_id):
+        return await DatasetVersionRepository(db).item_ids(version_id)
 
 
 async def version_item_count(db: AsyncSession, version_id: uuid.UUID) -> int:
-    """Return how many items a version has, as counted when its files were read."""
-    return await DatasetVersionRepository(db).item_count(version_id)
+    """Return how many items a version has, as counted when its files were read.
+
+    Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
+    """
+    async with whole_version(db, version_id):
+        return await DatasetVersionRepository(db).item_count(version_id)

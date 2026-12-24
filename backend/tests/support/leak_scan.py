@@ -3,9 +3,10 @@ dataset-protected-content).
 
 ``secrets_of`` collects every string that must stay inside: the canaries of the files and what
 the database keeps from everyone, such as the stored object keys and the salts. ``found_in``
-names what a text holds of them. ``forbidden_statement`` tells a query that selects more of a
-dataset than a request may. ``Scan`` checks the responses and queries of one caller, ``Watch``
-everything else the application writes.
+names what a text holds of them. ``reviewers_of`` collects who reviews what, which no page of an
+annotator may tell. ``forbidden_statement`` tells a query that selects more of a dataset than a
+request may, or what a reviewer decided. ``Scan`` checks the responses and queries of one caller,
+``Watch`` everything else the application writes.
 """
 
 import io
@@ -25,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
+from app.modules.task.models import AnnotationReviewUnit, TaskMembership
 from tests.factories.datasets import CANARIES, SourceFile, canary_file
 from tests.support.browser import Browser
 from tests.support.leak_calls import Operation, Target
@@ -38,6 +40,7 @@ __all__ = [
     "forbidden_statement",
     "found_in",
     "marked_file",
+    "reviewers_of",
     "said",
     "said_by",
     "secrets_of",
@@ -47,6 +50,9 @@ __all__ = [
 
 FILE_NAME = "CANARY-SOURCE-NAME.json"
 """The name of every marked source file."""
+
+ANNOTATORS = "/acting-roles/annotator/"
+"""What the path of every page of an annotator holds."""
 
 _HINTS = re.compile(
     r"missing.?answer|incomplete.?records|declared.?split|hidden.?answer|protected.?payload"
@@ -60,6 +66,7 @@ _FORBIDDEN = re.compile(
     r"dataset_item_private|missing_answer_rows|dataset_version\.digest_salt|"
     + _BATCH
     + r"|classification_manifest|content_digests|review_\w+)"
+    r"|annotation_review_(?:draft|submission_revision)\.decision_payload"
 )
 
 _PUBLIC_LIST = re.compile(
@@ -161,7 +168,25 @@ async def secrets_of(db: AsyncSession) -> dict[str, str]:
         if evidence is not None:
             found[f"stored document {batch.id}"] = str(evidence["object_key"])
     for version in await db.scalars(select(DatasetVersion).execution_options(**now)):
-        found[f"version salt {version.id}"] = version.digest_salt
+        if version.digest_salt is not None:  # It goes with the content.
+            found[f"version salt {version.id}"] = version.digest_salt
+    await db.commit()
+    return found
+
+
+async def reviewers_of(db: AsyncSession) -> dict[str, str]:
+    """Return the membership and the account of whoever has a review unit, by its slot."""
+    await db.commit()
+    unit, member = AnnotationReviewUnit, TaskMembership
+    rows = await db.execute(
+        select(unit.assignment_id, member.id, member.user_id).join(
+            member, member.id == unit.reviewer_membership_id
+        )
+    )
+    found = {}
+    for slot, membership, account in rows.tuples():
+        found[f"reviewer of {slot}"] = str(membership)
+        found[f"reviewer's account of {slot}"] = str(account)
     await db.commit()
     return found
 
@@ -268,6 +293,7 @@ class Scan:
             creation that was rolled back are not in it: nothing is protected with them.
         leaks: What was given away, by operation.
         statuses: The lowest status each operation answered, so whether it ever succeeded.
+        reviewers: Who reviews what, looked for in everything an annotator's page says.
     """
 
     caller: Browser
@@ -276,6 +302,7 @@ class Scan:
     secrets: dict[str, str] = field(default_factory=dict)
     leaks: list[str] = field(default_factory=list)
     statuses: dict[str, int] = field(default_factory=dict)
+    reviewers: dict[str, str] = field(default_factory=dict)
 
     async def call(self, operation: Operation, target: Target, request: dict[str, Any]) -> str:
         """Send one request, check it, and return the response's body."""
@@ -291,6 +318,10 @@ class Scan:
         best = self.statuses.get(operation.id, response.status_code)
         self.statuses[operation.id] = min(best, response.status_code)
         self._note(operation.id, response, sent)
+        if ANNOTATORS in operation.url(target):
+            self.reviewers |= await reviewers_of(self.db)
+            told = found_in(said(response), self.reviewers, hints=False)
+            self.leaks += [f"{operation.id}: {name}" for name in told]
         return response.text
 
     def _note(self, name: str, response: httpx.Response, sent: list[str]) -> None:

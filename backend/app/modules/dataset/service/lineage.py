@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.repository import DatasetLineageRepository, VersionLineage
+from app.modules.dataset.service.whole_version import whole_version
 
 __all__ = ["VersionLineage", "version_lineage"]
 
@@ -19,5 +20,9 @@ async def version_lineage(db: AsyncSession, version_id: uuid.UUID) -> VersionLin
 
     Returns:
         The lineage, or ``None`` when there is no such version.
+
+    Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
     """
-    return await DatasetLineageRepository(db).lineage(version_id)
+    async with whole_version(db, version_id):
+        return await DatasetLineageRepository(db).lineage(version_id)

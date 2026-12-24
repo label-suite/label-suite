@@ -109,6 +109,7 @@ from app.modules.account.service.member_accounts import (
     member_account_by_email,
     member_accounts,
     search_member_accounts,
+    usable_accounts,
 )
 from app.modules.account.service.notification_preferences import (
     NotificationPreferenceService,
@@ -283,6 +284,7 @@ __all__ = [
     "member_account_by_email",
     "member_accounts",
     "search_member_accounts",
+    "usable_accounts",
     "create_login_failure_store",
     "display_email",
     "recorded_email",

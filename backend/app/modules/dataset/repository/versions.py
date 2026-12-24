@@ -30,7 +30,7 @@ class VersionRow:
     version_no: int
     state: str
     content_digest: str | None
-    digest_salt: str = field(repr=False)
+    digest_salt: str | None = field(repr=False)
     sealed_at: datetime | None
 
 
@@ -112,6 +112,13 @@ class DatasetVersionRepository:
             )
         ).one_or_none()
         return None if row is None else VersionRow(*row)
+
+    async def state(self, version_id: uuid.UUID) -> str | None:
+        """Return the state of a version as committed now, or ``None``."""
+        found: str | None = await self._db.scalar(
+            select(DatasetVersion.state).where(DatasetVersion.id == version_id)
+        )
+        return found
 
     async def sealing_batches(self, version_id: uuid.UUID) -> list[SealingBatchRow]:
         """Return the restricted facts of every batch in source order."""

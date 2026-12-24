@@ -11,6 +11,8 @@ from datetime import datetime
 from typing import TypedDict
 
 from sqlalchemy import (
+    Delete,
+    Select,
     Text,
     Uuid,
     bindparam,
@@ -32,7 +34,13 @@ from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.dataset.repository.json_text import JsonText, json_as_text
 from app.modules.dataset.value_sets import DeclaredSplit
 
-__all__ = ["MovedValue", "PrivateItemRepository", "PrivateItemRow", "ProtectedItemReader"]
+__all__ = [
+    "MovedValue",
+    "PrivateItemEraser",
+    "PrivateItemRepository",
+    "PrivateItemRow",
+    "ProtectedItemReader",
+]
 
 
 class PrivateItemRow(TypedDict):
@@ -49,6 +57,20 @@ class MovedValue(TypedDict):
 
     item_id: uuid.UUID
     member: str
+
+
+def _items_of(version_id: uuid.UUID) -> Select[uuid.UUID]:
+    return (
+        select(DatasetItem.id)
+        .join(DatasetImportBatch, DatasetImportBatch.id == DatasetItem.dataset_import_batch_id)
+        .where(DatasetImportBatch.dataset_version_id == version_id)
+    )
+
+
+def _deletion(version_id: uuid.UUID) -> Delete:
+    return delete(DatasetItemPrivate).where(
+        DatasetItemPrivate.dataset_item_id.in_(_items_of(version_id))
+    )
 
 
 class PrivateItemRepository:
@@ -144,14 +166,29 @@ class PrivateItemRepository:
 
     async def delete_all(self, version_id: uuid.UUID) -> None:
         """Delete the protected rows of a draft."""
-        items = (
-            select(DatasetItem.id)
-            .join(DatasetImportBatch, DatasetImportBatch.id == DatasetItem.dataset_import_batch_id)
-            .where(DatasetImportBatch.dataset_version_id == version_id)
+        await self._db.execute(_deletion(version_id))
+
+
+class PrivateItemEraser:
+    """Deletes the protected rows of a version in a worker's transaction, reading none.
+
+    Args:
+        db: The worker's session.
+    """
+
+    def __init__(self, db: Session) -> None:
+        self._db = db
+
+    def delete_all(self, version_id: uuid.UUID) -> None:
+        """Delete the protected rows of a version that is losing its content."""
+        self._db.execute(_deletion(version_id).execution_options(synchronize_session=False))
+
+    def rows_left(self, version_id: uuid.UUID) -> int:
+        """Return how many protected rows the version still has, by their key alone."""
+        count = select(func.count(DatasetItemPrivate.dataset_item_id)).where(
+            DatasetItemPrivate.dataset_item_id.in_(_items_of(version_id))
         )
-        await self._db.execute(
-            delete(DatasetItemPrivate).where(DatasetItemPrivate.dataset_item_id.in_(items))
-        )
+        return int(self._db.scalar(count) or 0)
 
 
 _READ_AT_ONCE = 500

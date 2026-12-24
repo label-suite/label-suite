@@ -11,9 +11,18 @@ from sqlalchemy import delete, inspect, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.core.db import Base
-from app.modules.task.models import AnnotationHistoryEvent
+from app.modules.task.models import (
+    AnnotationHistoryEvent,
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
+)
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 
 __all__ = ["delete_rows", "empty_history", "triggers_lifted"]
+
+APPEND_ONLY = (AnnotationHistoryEvent, AnnotationReviewRevision)
+REVIEW_MODELS = (AnnotationReviewRevision, AnnotationReviewDraft, AnnotationReviewUnit)
+"""The tables of the reviews, children first."""
 
 
 @asynccontextmanager
@@ -58,9 +67,9 @@ async def _begin_on_sqlite(conn: AsyncConnection) -> None:
 
 
 async def delete_rows(conn: AsyncConnection, models: Iterable[type[Base]]) -> None:
-    """Delete every row of ``models`` in the order given, the append-only history included."""
+    """Delete every row of ``models`` in the order given, the append-only ones included."""
     for model in models:
-        if model is AnnotationHistoryEvent:
+        if model in APPEND_ONLY:
             async with triggers_lifted(conn, model.__tablename__):
                 await conn.execute(delete(model))
         else:
@@ -68,13 +77,14 @@ async def delete_rows(conn: AsyncConnection, models: Iterable[type[Base]]) -> No
 
 
 async def empty_history(engine: AsyncEngine) -> None:
-    """Delete the history events, if the table is there, so any revision can be stepped down.
+    """Delete the reviews and the history events, so any revision can be stepped down.
 
-    The history revision refuses to step down over an event with an unknown lead time. A run
-    that was killed may have left one on a shared PostgreSQL database, so a fixture that
-    starts with ``downgrade base`` calls this first.
+    The history revision refuses to step down over an event with an unknown lead time, and the
+    review revision over a unit that was reviewed. A run that was killed may have left one on a
+    shared PostgreSQL database, so a fixture that starts with ``downgrade base`` calls this
+    first. Tables that are not there are left out.
     """
     async with engine.begin() as conn:
-        table = AnnotationHistoryEvent.__tablename__
-        if await conn.run_sync(lambda sync: inspect(sync).has_table(table)):
-            await delete_rows(conn, (AnnotationHistoryEvent,))
+        present = await conn.run_sync(lambda sync: set(inspect(sync).get_table_names()))
+        models = (*REVIEW_MODELS, AnnotationHistoryEvent)
+        await delete_rows(conn, (model for model in models if model.__tablename__ in present))

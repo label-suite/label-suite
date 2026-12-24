@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.dataset.prepared_import import MAX_MISSING_ANSWER_ROWS
 from app.modules.dataset.repository import AnswerGapRepository
+from app.modules.dataset.service.whole_version import whole_version
 
 __all__ = ["AnswerGaps", "version_answer_gaps"]
 
@@ -37,9 +38,16 @@ async def version_answer_gaps(
         db: The caller's session; only read.
         version_id: The version.
         with_positions: Whether to read the positions too; without it they are not selected.
+
+    Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
     """
     gaps = AnswerGapRepository(db)
-    total = await gaps.total(version_id)
-    if not with_positions:
-        return AnswerGaps(total, ())
-    return AnswerGaps(total, tuple(await gaps.first_positions(version_id, MAX_MISSING_ANSWER_ROWS)))
+    async with whole_version(db, version_id):
+        total = await gaps.total(version_id)
+        positions = (
+            await gaps.first_positions(version_id, MAX_MISSING_ANSWER_ROWS)
+            if with_positions
+            else ()
+        )
+    return AnswerGaps(total, tuple(positions))

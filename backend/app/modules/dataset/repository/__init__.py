@@ -29,6 +29,10 @@ from app.modules.dataset.repository.public_items import (
     PublicItemRepository,
     SyncPublicItemRepository,
 )
+from app.modules.dataset.repository.replaced_versions import (
+    ReplacedVersionRepository,
+    VersionUsage,
+)
 from app.modules.dataset.repository.stored_references import StoredReferenceRepository
 from app.modules.dataset.repository.versions import (
     DatasetVersionRepository,
@@ -39,6 +43,8 @@ from app.modules.dataset.repository.versions import (
 )
 
 __all__ = [
+    "ReplacedVersionRepository",
+    "VersionUsage",
     "KeptBatch",
     "PublicBatch",
     "PublicContentRepository",

@@ -15,7 +15,10 @@ stand, and write the answer and its event.
 - Every refusal rolls back, the last activity too. An item that is not the caller's is the same
   "not found" for every reason, and comes before anything that is wrong with the content.
 
-After the event, before the commit, is the place where #1327 assigns the review. The next item is
+The first submission begins a review and assigns it after the event and before the commit: it locks
+the run last of all, so submissions of one run queue for that moment only (annotation-review-
+assignment D4). Who got it is told after the commit and never to the annotator;
+what waited from before is left to ``review_backlog``, after the response. The next item is
 looked for after the commit: in a list of 200,000 with only the last one left it takes over a
 second, and on SQLite everybody would wait for that (D6). Two windows that submit the last two items
 at once may therefore both find nothing left. When the search fails, the same content sent again
@@ -73,7 +76,9 @@ from app.modules.task.service.answer_lock import AnswerLock, AnswerLockReader, A
 from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.item_texts import AnsweringContent, ItemTextReader
 from app.modules.task.service.problems import answer_error_details
-from app.modules.task.service.run_progress_reader import running_run
+from app.modules.task.service.review_assignment import ReviewAssignment
+from app.modules.task.service.review_backlog import ReviewRun
+from app.modules.task.service.run_progress_reader import RunningRun, running_run
 from app.modules.task.statuses import as_task_status
 from app.modules.task.work_states import RunType
 from app.modules.task.work_timing import work_timing
@@ -114,12 +119,15 @@ class WriteOutcome:
         revision: What the next write has to send.
         next_item_id: The caller's next item that is not submitted; ``None`` when there is
             none, and for a draft, which does not ask.
+        backlog: Where to look for waiting reviews after the response; ``None`` when this
+            began no review.
     """
 
     status: _Stored
     saved_at: datetime
     revision: str
     next_item_id: uuid.UUID | None
+    backlog: ReviewRun | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,6 +195,7 @@ class AnnotationWriteService:
         self._all_submitted = all_submitted
         self._shares = AnnotatorShareRepository(db)
         self._writes = AnnotationWriteRepository(db)
+        self._reviews = ReviewAssignment(db)
 
     async def write(
         self,
@@ -227,6 +236,7 @@ class AnnotationWriteService:
             raise AnnotationInvalidError(errors=answer_error_details(checked.errors))
         try:
             kept = await self._write(grant, question, checked.payload, revision, body, action)
+            self._reviews.announce()
             following = await self._following(question, kept.slot, action)
         finally:
             await self._db.rollback()
@@ -237,6 +247,9 @@ class AnnotationWriteService:
             saved_at=kept.record.saved_at,
             revision=encode(kept.slot.id, kept.record.id, kept.record.version),
             next_item_id=following,
+            backlog=ReviewRun(question.task_id, question.run_id)
+            if action == "submission" and not kept.is_change
+            else None,
         )
 
     async def _question(
@@ -330,8 +343,11 @@ class AnnotationWriteService:
             raise AnnotationVersionConflictError
         written = await self._writes.write_record(slot, record, RecordValues(payload, status, now))
         await self._remember(grant, slot, written, body, now)
-        await self._db.commit()
         changed = record is not None and record.submitted_at is not None
+        if action == "submission" and not changed:
+            run = RunningRun(slot.run_id, question.run_type)
+            await self._reviews.unit_submitted(slot.task_id, run, slot.id)
+        await self._db.commit()
         return _Kept(slot, written, is_change=changed)
 
     async def _lock_of(

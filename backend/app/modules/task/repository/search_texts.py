@@ -28,6 +28,7 @@ from sqlalchemy import (
     literal_column,
     or_,
     select,
+    tuple_,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -372,6 +373,32 @@ class UnusedSearchTextRepository:
                 select(version.id).where(exists(stored), ~exists(used)).order_by(version.id)
             )
         )
+
+    def delete_of(self, items: Select[uuid.UUID], limit: int) -> bool:
+        """Delete at most ``limit`` texts of the items a query selects; return whether any was left.
+
+        The limit counts the texts, of which an item has one for each settings version.
+
+        Without one nothing is written, so no lock is asked for.
+        """
+        text = TaskItemSearchText
+        key = tuple_(text.dataset_item_id, text.config_version_id)
+        stored = select(text.dataset_item_id).where(text.dataset_item_id.in_(items)).limit(1)
+        if self._session.scalar(stored) is None:
+            return False
+        self._session.rollback()
+        self._session.execute(
+            delete(text)
+            .where(
+                key.in_(
+                    select(text.dataset_item_id, text.config_version_id)
+                    .where(text.dataset_item_id.in_(items))
+                    .limit(limit)
+                )
+            )
+            .execution_options(synchronize_session=False)
+        )
+        return True
 
     def delete_some(self, config_version_id: uuid.UUID, limit: int) -> int:
         """Delete at most ``limit`` texts of a version; return how many there were."""

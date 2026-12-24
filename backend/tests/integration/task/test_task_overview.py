@@ -382,9 +382,9 @@ def _grant(task: ReadyTask) -> AccessGrant:
     ("status", "reads"),
     [
         ("draft", 8),
-        ("dry_run_in_progress", 5),
+        ("dry_run_in_progress", 6),
         (WAITING, 7),
-        ("official_run_in_progress", 5),
+        ("official_run_in_progress", 6),
         ("completed", 4),
     ],
 )

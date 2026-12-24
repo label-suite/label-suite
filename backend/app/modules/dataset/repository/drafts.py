@@ -6,13 +6,15 @@ and deleted by ``private_items``.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypedDict
 
 from sqlalchemy import (
     ColumnElement,
+    Delete,
+    Select,
     String,
     Uuid,
     bindparam,
@@ -30,7 +32,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.dataset.models import Dataset, DatasetImportBatch, DatasetItem, DatasetVersion
 from app.modules.dataset.repository.json_text import JsonText
 
-__all__ = ["DatasetDraftRepository", "FileReference", "PublicUpdate"]
+__all__ = [
+    "DatasetDraftRepository",
+    "FileReference",
+    "PublicUpdate",
+    "file_references_of",
+    "public_deletions",
+]
 
 _COPIED_BATCH_COLUMNS = (
     "source_name",
@@ -68,6 +76,34 @@ class FileReference:
 
     source_ref: str = field(repr=False)
     evidence_ref: str | None = field(repr=False)
+
+    @classmethod
+    def from_batch(cls, source_ref: str, evidence: Mapping[str, Any] | None) -> "FileReference":
+        """Return the references of one row of ``file_references_of``."""
+        return cls(source_ref, None if evidence is None else evidence["object_key"])
+
+
+def file_references_of(
+    dataset_id: uuid.UUID, version_id: uuid.UUID, *, inside: bool
+) -> Select[str, dict[str, Any] | None]:
+    """Return the query for the objects of one version, or of all the others of its dataset."""
+    of_version = DatasetVersion.id == version_id
+    return (
+        select(DatasetImportBatch.source_ref, DatasetImportBatch.review_evidence)
+        .join(DatasetVersion, DatasetVersion.id == DatasetImportBatch.dataset_version_id)
+        .where(DatasetVersion.dataset_id == dataset_id, of_version if inside else ~of_version)
+    )
+
+
+def public_deletions(version_id: uuid.UUID) -> tuple[Delete, Delete]:
+    """Return what deletes a version's items and then its batches."""
+    batches = select(DatasetImportBatch.id).where(
+        DatasetImportBatch.dataset_version_id == version_id
+    )
+    return (
+        delete(DatasetItem).where(DatasetItem.dataset_import_batch_id.in_(batches)),
+        delete(DatasetImportBatch).where(DatasetImportBatch.dataset_version_id == version_id),
+    )
 
 
 def _new_item_id(dialect: str) -> ColumnElement[Any]:
@@ -197,28 +233,13 @@ class DatasetDraftRepository:
         self, dataset_id: uuid.UUID, version_id: uuid.UUID, *, inside: bool
     ) -> list[FileReference]:
         """Return the objects the batches of one version, or of all the others, refer to."""
-        of_version = DatasetVersion.id == version_id
-        rows = await self._db.execute(
-            select(DatasetImportBatch.source_ref, DatasetImportBatch.review_evidence)
-            .join(DatasetVersion, DatasetVersion.id == DatasetImportBatch.dataset_version_id)
-            .where(DatasetVersion.dataset_id == dataset_id, of_version if inside else ~of_version)
-        )
-        return [
-            FileReference(source, None if evidence is None else evidence["object_key"])
-            for source, evidence in rows
-        ]
+        rows = await self._db.execute(file_references_of(dataset_id, version_id, inside=inside))
+        return [FileReference.from_batch(*row) for row in rows]
 
     async def delete_public(self, version_id: uuid.UUID) -> None:
         """Delete a draft's items and batches; its private rows are gone already."""
-        batches = select(DatasetImportBatch.id).where(
-            DatasetImportBatch.dataset_version_id == version_id
-        )
-        await self._db.execute(
-            delete(DatasetItem).where(DatasetItem.dataset_import_batch_id.in_(batches))
-        )
-        await self._db.execute(
-            delete(DatasetImportBatch).where(DatasetImportBatch.dataset_version_id == version_id)
-        )
+        for statement in public_deletions(version_id):
+            await self._db.execute(statement)
 
     async def delete_version(self, version_id: uuid.UUID, dataset_id: uuid.UUID) -> None:
         """Delete an emptied draft, and its dataset when no other version is left."""

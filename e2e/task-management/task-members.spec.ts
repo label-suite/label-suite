@@ -9,17 +9,19 @@
  * through the page.
  *
  * Partial scenarios carry their ID and check this change's half only; the
- * title names the issue that takes the rest: the review load and assignment
- * figures are 0 until #780 (S174, S184, S186, S326, S344, S345), the pools
- * until #781 (S188), and the work handed back on disable or enable until #772
- * (S179, S181). The moved S180 is not written here. Waits are web-first
+ * title names the issue that takes the rest: completed reviews are 0 until
+ * #1229 (S174, S326), the pools until #781 (S188), and the work handed back on
+ * disable or enable until #772 (S179, S181). The review figures come from
+ * items an annotator really submits in a published round (#1327). The moved S180 is not written here. Waits are web-first
  * assertions or expect.poll; there is no fixed sleep.
  */
 import { randomBytes } from "node:crypto";
 
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
+import { signedInPerson } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
@@ -65,7 +67,8 @@ import {
   readSettings,
   settingsApi,
 } from "../shared/task-settings.ts";
-import { addInvitations, setTaskMember, setTaskStatus, type TestTask } from "../shared/tasks.ts";
+import { addInvitations, setTaskMember, type TestTask } from "../shared/tasks.ts";
+import { publishRound, setSampling } from "../shared/trial-rounds.ts";
 
 /** A signed-in project leader and the draft task they created. */
 interface Leader {
@@ -135,6 +138,66 @@ async function rosterOf(
     await page.context().request.get(`${origin}${settingsApi(task.id, "task-review-roster")}`),
   )) as { eligibleReviewers: { name: string; selected: boolean; arbiter: boolean }[] };
   return read.eligibleReviewers.map(({ name, selected, arbiter }) => ({ name, selected, arbiter }));
+}
+
+/** A task in its first trial round, and an annotator who really submits items of it. */
+interface Reviewing {
+  /** The task. */
+  task: TestTask;
+  /** The reviewers, in the order of the roster. */
+  reviewers: TestAccount[];
+  /** Submits the next `count` items of the annotator. */
+  submit: (count: number) => Promise<void>;
+}
+
+/** Publishes a round with these reviewers on the roster; `arbiter` tells who arbitrates. */
+async function reviewing(
+  page: Page,
+  browser: Browser,
+  names: { name: string; arbiter?: boolean }[],
+): Promise<Reviewing> {
+  test.slow();
+  const { task } = await leaderWith(page);
+  const reviewers = names.map(({ name }) => joined(task, "reviewer", name));
+  const annotator = joined(task, "annotator", "送出標記員");
+  joined(task, "annotator", "另一位標記員");
+  await storeRoster(
+    page,
+    task,
+    reviewers.map(({ name }, index) => ({ name, arbiter: names[index]?.arbiter === true })),
+  );
+  await setSampling(page, task.id, { samplingValue: 6 });
+  await publishRound(page, task.id);
+  const { page: desk } = await signedInPerson(browser, annotator);
+  const submit = (count: number) => doWork(desk, { taskId: task.id }, count);
+  return { task, reviewers, submit };
+}
+
+/** The one at `index`, which must be there. */
+function at(people: TestAccount[], index: number): TestAccount {
+  const found = people[index];
+  if (found === undefined) throw new Error("nobody is at that place");
+  return found;
+}
+
+/** Checks a reviewer's figures in both places; the second is empty once they are disabled. */
+async function expectLoad(page: Page, name: string, pending: number, active = true): Promise<void> {
+  const figure = String(pending);
+  await expect(cellsOf(memberRow(page, name, "審核員")).nth(3)).toHaveText(
+    `${figure} 筆 · ${figure} 待審`,
+  );
+  const row = assignmentTable(page).locator("tbody tr").filter({ hasText: name });
+  if (active) {
+    for (const [cell, value] of [figure, figure, "0"].entries())
+      await expect(cellsOf(row).nth(cell + 1)).toHaveText(value);
+  } else await expect(row).toHaveCount(0);
+}
+
+/** Checks how many reviews nobody has. */
+async function expectUnassigned(page: Page, count: number): Promise<void> {
+  await expect(
+    card(page, "審核指派").getByText(`未指派 ${String(count)} 筆`, { exact: true }),
+  ).toBeVisible();
 }
 
 /** The stored status of `name`'s row in `task`, as the leader on `page` reads the overview. */
@@ -207,7 +270,7 @@ test.describe("the list and its pages", () => {
     await expect(memberRows(page).first()).toContainText("專案負責人");
   });
 
-  test("[03-03-S173][03-03-S174] 審核負荷對標記員顯示破折號 / 審核負荷的已指派是推導值 (S174 this change's half: the field and the assigned = pending + completed shape with 0; real figures wait for #780)", async ({
+  test("[03-03-S173][03-03-S174] 審核負荷對標記員顯示破折號 / 審核負荷的已指派是推導值 (S174 this change's half: the field and the assigned = pending + completed shape with 0; completed reviews wait for #1229)", async ({
     page,
   }) => {
     const { task } = await leaderWith(page);
@@ -627,7 +690,7 @@ test.describe("disable, enable and remove", () => {
     await expect(cellsOf(memberRow(page, both.name, "審核員")).nth(3)).toHaveText("0 筆 · 0 待審");
   });
 
-  test("[03-03-S326] 移除有待審的審核員 (this change's half: off the roster after removal; pending reviews handed back wait for #780)", async ({
+  test("[03-03-S326] 移除有待審的審核員 (this change's half: off the roster after removal; pending reviews handed back wait for #1229)", async ({
     page,
   }) => {
     const { task } = await leaderWith(page);
@@ -653,70 +716,105 @@ test.describe("disable, enable and remove", () => {
     expect(review.reviewerCount).toBe(1);
   });
 
-  test("[03-03-S344] 停用審核員會移出名冊 (this change's half: the warning and leaving the roster; pending reviews handed back wait for #780)", async ({
-    page,
-  }) => {
-    const { task } = await leaderWith(page);
-    const plain = joined(task, "reviewer", "一般審核員");
-    const arbiter = joined(task, "reviewer", "仲裁審核員");
-    await storeRoster(page, task, [
-      { name: plain.name, arbiter: false },
-      { name: arbiter.name, arbiter: true },
+  test("[03-03-S344] 停用審核員會移出名冊", async ({ page, browser }) => {
+    const { task, reviewers, submit } = await reviewing(page, browser, [
+      { name: "一般審核員" },
+      { name: "仲裁審核員", arbiter: true },
     ]);
-    setTaskStatus(task.id, "dry_run_in_progress");
+    const [plain, arbiter] = [at(reviewers, 0), at(reviewers, 1)];
+    await submit(2);
     await openMembers(page, task);
+    await expectLoad(page, plain.name, 2);
+    await expectUnassigned(page, 0);
 
     await rowButton(page, "停用", plain.name, "審核員").click();
     await expect(confirmDialog(page).getByRole("note")).toHaveText(
       "停用後沒有人能收新的審核工作，之後發布會被擋下。",
     );
+    await expect(confirmDialog(page)).toContainText("2 筆待審會退回，由系統重新分派。");
     await confirmDialog(page).getByRole("button", { name: "停用", exact: true }).click();
     await expect(confirmDialog(page)).toHaveCount(0);
 
     await expect(cellsOf(memberRow(page, plain.name, "審核員")).nth(4)).toHaveText("停用");
+    await expectLoad(page, plain.name, 0, false);
+    await expectLoad(page, arbiter.name, 0);
+    await expectUnassigned(page, 2);
     expect((await rosterOf(page, task)).map((entry) => entry.name)).toEqual([arbiter.name]);
-    await expect(
-      assignmentTable(page).locator("tbody tr").filter({ hasText: plain.name }),
-    ).toHaveCount(0);
   });
 
-  test("[03-03-S345] 重新啟用審核員會恢復勾選 (this change's half: enabled at once and back on the roster as arbiter; reviews already handed back wait for #780)", async ({
-    page,
-  }) => {
-    const { task } = await leaderWith(page);
-    const plain = joined(task, "reviewer", "一般審核員");
-    const arbiter = joined(task, "reviewer", "仲裁審核員");
-    await storeRoster(page, task, [
-      { name: plain.name, arbiter: false },
-      { name: arbiter.name, arbiter: true },
-    ]);
+  test("英文介面也說有幾筆待審會重新分派", async ({ page, browser }) => {
+    const { task, reviewers, submit } = await reviewing(page, browser, [{ name: "英文審核員" }]);
+    await submit(2);
     await openMembers(page, task);
+    await switchLanguage(page, "en");
+
+    await rowsNamed(page, at(reviewers, 0).name, "en")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+
+    await expect(confirmDialog(page)).toContainText(
+      "2 pending reviews go back and are reassigned by the system.",
+    );
+  });
+
+  test("[03-03-S345] 重新啟用審核員會恢復勾選", async ({ page, browser }) => {
+    const { task, reviewers, submit } = await reviewing(page, browser, [
+      { name: "一般審核員" },
+      { name: "仲裁審核員", arbiter: true },
+    ]);
+    const [plain, arbiter] = [at(reviewers, 0), at(reviewers, 1)];
+    await submit(2);
+    await openMembers(page, task);
+    await act(page, "停用", plain.name, "審核員");
+    await expectUnassigned(page, 2);
+
+    // (1) The arbiter arbitrates again and takes nothing.
     await act(page, "停用", arbiter.name, "審核員");
-    expect((await rosterOf(page, task)).map((entry) => entry.name)).toEqual([plain.name]);
-
+    expect(await rosterOf(page, task)).toEqual([]);
     await rowButton(page, "啟用", arbiter.name, "審核員").click();
-
     await expect(confirmDialog(page)).toHaveCount(0);
     await expect(cellsOf(memberRow(page, arbiter.name, "審核員")).nth(4)).toHaveText("啟用");
     await expect
       .poll(() => rosterOf(page, task))
-      .toEqual([
-        { name: plain.name, selected: true, arbiter: false },
-        { name: arbiter.name, selected: true, arbiter: true },
-      ]);
+      .toEqual([{ name: arbiter.name, selected: true, arbiter: true }]);
     await expect(
       assignmentTable(page).locator("tbody tr").filter({ hasText: arbiter.name }),
     ).toContainText("仲裁");
+    await expectLoad(page, arbiter.name, 0);
+    await expectUnassigned(page, 2);
+
+    // (3) Nobody took the two, so they are theirs again.
+    await rowButton(page, "啟用", plain.name, "審核員").click();
+    await expect(confirmDialog(page)).toHaveCount(0);
+    await expectLoad(page, plain.name, 2);
+    await expectUnassigned(page, 0);
+
+    // (2) Somebody else has them by now, and keeps them.
+    const other = createAccount({ name: `接手審核員 ${tag()}` });
+    await search(page, other.email, "審核員");
+    await searchEntry(page)
+      .getByRole("button", { name: `以審核員加入${other.name}`, exact: true })
+      .click();
+    await expectLoad(page, other.name, 0);
+    await act(page, "停用", plain.name, "審核員");
+    await expectLoad(page, other.name, 2);
+    await act(page, "啟用", plain.name, "審核員");
+    await expectLoad(page, plain.name, 0);
+    await expectLoad(page, other.name, 2);
+    await expectUnassigned(page, 0);
   });
 });
 
 test.describe("review assignment", () => {
-  test("[03-03-S184][03-03-S186] 審核指派區塊恆為唯讀 / 審核指派與成員清單一致 (this change's half: read-only, three columns, the same reviewers with figures 0; real figures wait for #780)", async ({
+  test("[03-03-S184][03-03-S186] 審核指派區塊恆為唯讀 / 審核指派與成員清單一致", async ({
     page,
+    browser,
   }) => {
-    const { task } = await leaderWith(page);
-    const reviewers = [joined(task, "reviewer", "指派甲"), joined(task, "reviewer", "指派乙")];
-    joined(task, "annotator", "指派標記員");
+    const { task, reviewers, submit } = await reviewing(page, browser, [
+      { name: "指派甲" },
+      { name: "指派乙" },
+    ]);
+    await submit(3);
     await openMembers(page, task);
 
     const panel = card(page, "審核指派");
@@ -726,19 +824,12 @@ test.describe("review assignment", () => {
       "待審",
       "已完成",
     ]);
+    await expect(assignmentTable(page).locator("tbody tr")).toHaveCount(2);
     await expect(panel.getByRole("button")).toHaveCount(0);
-    const names = await assignmentTable(page).locator("tbody tr td:first-child").allInnerTexts();
-    expect(names.map((name) => name.trim()).sort()).toEqual(
-      reviewers.map((each) => each.name).sort(),
-    );
-    for (const reviewer of reviewers) {
-      const row = assignmentTable(page).locator("tbody tr").filter({ hasText: reviewer.name });
-      await expect(cellsOf(row)).toHaveText([reviewer.name, "0", "0", "0"]);
-      // [03-03-S186] the same figures as the list's review load.
-      await expect(cellsOf(memberRow(page, reviewer.name, "審核員")).nth(3)).toHaveText(
-        "0 筆 · 0 待審",
-      );
-    }
+    // [03-03-S186] Both places show the same figures, and none is 0.
+    await expectLoad(page, at(reviewers, 0).name, 2);
+    await expectLoad(page, at(reviewers, 1).name, 1);
+    await expectUnassigned(page, 0);
     // The card sits below the member list.
     const list = await card(page, "目前成員清單").boundingBox();
     const assignment = await panel.boundingBox();
