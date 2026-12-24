@@ -658,7 +658,7 @@ import PluginView from '@/components/PluginView.astro';
 | | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條，但空清單 `[]` 算有值（只用來判斷預填，不影響輸入與背景參考的缺值） |
 | | `{欄位名}.sound` | 標籤清單與路徑裡沒有不是字串的段，也沒有空的路徑；其他形狀一律為真 |
 | | `{欄位名}.objects` | 有任何一筆的值是含物件的清單，用來認出「輸入是物件陣列」 |
-| | `{欄位名}.unplaced` | （規劃中）可有可無，成立時才寫 `true`，沒有就是否：形狀是 `other`，而整欄都是實體的清單，至少有一個只有標籤與文字、沒有位置 |
+| | `{欄位名}.unplaced` | 可有可無，成立時才寫 `true`，沒有就是否：形狀是 `other`，而整欄都是實體的清單，至少有一個只有標籤與文字、沒有位置 |
 
 `public_column_facts` 由 Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）以原生的 `ADD COLUMN` 加上，兩種資料庫都不重建這張表，觸發器因此都還在，也照樣擋這一欄。升版不補算：那之前匯入的檔案是空值，重新上傳才有。`downgrade` 只做 `DROP COLUMN`，算好的事實會遺失。
 
@@ -1386,7 +1386,7 @@ import PluginView from '@/components/PluginView.astro';
 | `label` | 字串 | 範圍：一定有（標籤或實體類型）。主體與客體：知道實體類型時才有，存的時候抄自那個實體，只供顯示、不進合併鍵。關係觸發詞：沒有 | 同上第 7、9 條；[03-03 §標記結果](../../specs/03-task-management/03-task-detail.mdx#標記結果) 第 19 條 |
 | `start`、`end` | 整數，`0 <= start < end` | 兩個一起有或一起沒有。序列標註一定有；實體與三元組的三個部分，來源帶了位置才有，**不得用文字回推** | [04-02 §關係識別](../../specs/04-annotation/02-annotation-workspace.mdx#關係識別) 第 13–15 條 |
 | `segment` | 整數，從 0 起算 | 輸入是項目對，**而且有位置**時一定有；其他情況沒有 | [04-02 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置) 第 1、6 條 |
-| `utterance` | 整數，從 1 起算 | （規劃中）輸入是對話串，而且有位置時一定有；沒有位置時，來源記了才有。其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
+| `utterance` | 整數，從 1 起算 | 輸入是對話串，而且有位置時一定有；沒有位置時，來源記了才有。其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
 
 - 三元組的 `type` 是選填的關係類型，沒指定就不放
 - `utterance` 記這一則在那筆資料裡排第幾則，不記發言編號：發言編號是資料集給的，可能重複，兩則就分不開。畫面與匯出要發言編號時，由凍結的資料換回來
@@ -1811,6 +1811,7 @@ import PluginView from '@/components/PluginView.astro';
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | `task_guideline_confirmation` 已落地並依實作校正：Alembic revision `d8b4f6a21c95`（接在 `c3f1a9d07e52` 之後）只建這一張空的表；指向指引版本的外鍵明確命名為 `fk_task_guideline_confirmation_guideline_version`，因為照慣例命名會超過 PostgreSQL 的 63 個字元；表、欄、索引與單欄 FK 的數目不變；已落地 38 → 39 張 | 這張表的規劃標記 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 邀請 7 天有效與重寄，以 Alembic revision `c3f1a9d07e52` 落地：`task_member_invitation` 加可空的 `resent_at`，期限由寄出時間推出；新增 `task_member_invitation_trace` 四欄，記不再有效的連結，不含個資、不清理；理由是舊連結要分得出「已在任務裡」與「已失效」 | 整列不可變、沒有期限、連結用過就沒有紀錄；表 49 → 50、欄 428 → 433、單欄 FK 52 → 53；`task` 組 8 → 9 張；已落地 37 → 38 張 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
+| 2026-12-24 | 在對話串上作答的 `utterance` 與 `unplaced` 已落地並依實作校正：兩者和規劃相同；沒有 migration，表、欄、索引與限制都不變 | 規劃列與「規劃中」 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | 在對話串上作答（規劃，待實作後校正）：`answer_payload` 的 `utterance` 在沒有位置時，來源記了才有，理由是猜一則會記錯；`public_column_facts` 的每一欄加可有可無的 `unplaced`，形狀的值不變，理由是舊程式也讀得懂；以前匯入的不補算；沒有 migration，表、欄、索引與限制都不變 | 輸入是對話串時，有沒有位置都一定要有 `utterance` | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | `annotation_record` 由存草稿與送出寫入，已依實作校正：`version`、`saved_at`、`submitted_at` 誰更新、`answer_payload` 的形狀與 `task_membership.updated_at` 只記狀態改變都和規劃相同；停用與移除成員在鎖住那一列之後才讀時鐘；沒有 migration，表、欄、索引與限制都不變 | 這幾欄的「規劃」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；`config_payload` 的 `prefill_fields{}` 也已落地：每一條寫新設定版本的路原樣帶過去；表、欄、索引與單欄 FK 的數目不變 | 兩者的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |
