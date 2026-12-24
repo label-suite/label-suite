@@ -38,7 +38,7 @@
 
 ## 3. 排序
 
-- [ ] 3.1 `UI/data-table.tsx` 的 `DataTable` 加 `sortable`（D6）。先寫 `UI/data-table.test.tsx`：給了，整排表頭是 13px、高 42px、不轉大寫、不加字距；沒給，class 和現在相同。驗證：該檔與 `UI/tokens-usage.test.ts` 通過，既有斷言不改 [@frontend-developer]
+- [x] 3.1 `UI/data-table.tsx` 的 `DataTable` 加 `sortable`（D6）。先寫 `UI/data-table.test.tsx`：給了，整排表頭是 13px、高 42px、不轉大寫、不加字距；沒給，class 和現在相同。驗證：該檔與 `UI/tokens-usage.test.ts` 通過，既有斷言不改 [@frontend-developer]
 - [ ] 3.2 新增 `LC/list-sorting.tsx` 與 `LC/sortable-head.tsx`，含播報（D3、D4）。先寫 `LC/list-sorting.test.tsx`：「第一次點與反轉」「用鍵盤按表頭」「只有可排序的欄有按鈕」「同一頁兩張表互不影響」「四種排序的播報」表頭那一半、「不是使用者換的不說」「樣本 ID 前後留一格」；列表沒有接受新的排序時不說。驗證：該檔通過 [@frontend-developer]
 - [ ] 3.3 新增 `LC/sort-menu.tsx`，沿用 `LC/option-panel.tsx`。先寫 `LC/sort-menu.test.tsx`：「排序按鈕與選項的字」「選了就套用」、「鍵盤操作手機的排序按鈕」整張表、「每一種按鈕與面板念成什麼」手機排序那一列、「四種排序的播報」選單那一半，768 以上隱藏的 class。驗證：該檔與 `LC/single-filter.test.tsx` 通過 [@frontend-developer]
 
