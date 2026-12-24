@@ -90,7 +90,7 @@
 
 ## 9. 部署文件
 
-- [ ] 9.1 `docs/development/architecture.mdx` §部署與維運 加一列：匯出檔放在 uploads volume、不在正式層的備份裡，還原後下載會得到「檔案驗證未通過」，把檔案放回去就能下載；空間要留 30 日內全部匯出檔的大小，單檔最多 1 GB；忘了掛 volume 時也是同一句；外部的 PostgreSQL 要照 #1199 設 `log_error_verbosity=terse`，否則匯出出錯時請求人與條件會進它的紀錄（D17）；回滾照 design §Migration Plan 的四步。驗證：`pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過，內容和 design §Risks 一致 [@technical-writer]
+- [ ] 9.1 `docs/development/architecture.mdx` §部署與維運 加一列：匯出檔放在 uploads volume、不在正式層的備份裡，還原後下載會得到「檔案驗證未通過」，把檔案放回去就能下載；空間要留 30 日內全部匯出檔的大小，單檔最多 1 GB；忘了掛 volume 時也是同一句；外部的 PostgreSQL 要照 #1199 設 `log_error_verbosity=terse`，否則匯出出錯時請求人與條件會進它的紀錄（D17）；回滾照 design §Migration Plan 的四步；有匯出記錄時降級會停下，要留在現在這一版，清掉記錄與檔案、用現在的映像降級之後才換程式。驗證：`pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過，內容和 design §Risks 一致 [@technical-writer]
 - [ ] 9.2 `docs/development/workflow/local-development.mdx` §用 Docker Compose 起整套 與 §每日工作：寫明 `clean_up_task_exports`、怎麼只觸發這一支、`exportCleanup` 那一行每一項是什麼、刪不掉時看哪一行。驗證：文件裡的指令照著跑得出文件寫的那一行；docs 的檢查通過 [@technical-writer]
 
 ## 10. 量測與總檢查
