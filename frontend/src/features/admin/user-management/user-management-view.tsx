@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getListUsersQueryKey } from "@/api/generated/label-suite";
@@ -11,7 +11,6 @@ import type { Notify } from "../notice";
 import { useAccessLoss, type AccessLoss, type QueryKeyPicker } from "../use-access-loss";
 import { DeleteUserDialog } from "./delete-user-dialog";
 import { DisableUserDialog } from "./disable-user-dialog";
-import { useClearFocus } from "./use-clear-focus";
 import { useDeleteFocus, type DeleteFocus } from "./use-delete-focus";
 import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
@@ -68,6 +67,47 @@ function useReadAgainOnChange(params: UserListParams, access: AccessLoss): void 
   }, [conditions]);
 }
 
+/** What {@link useOverlay} gives the view. */
+interface OverlayControl {
+  /** The open dialog or panel, or null. */
+  overlay: Overlay | null;
+  /** Opens one, and remembers the button it was opened from. */
+  open: (next: OverlayKind) => void;
+  /** Closes the open one. */
+  close: () => void;
+  /** What the row buttons do: open one, or write at once. */
+  handlers: RowHandlers;
+}
+
+/** Which dialog or panel is open, and what the buttons of a row do. */
+function useOverlay(list: UserListState, actions: UserActions): OverlayControl {
+  const [overlay, setOverlayState] = useState<Overlay | null>(null);
+  const open = (next: OverlayKind) => {
+    setOverlayState({ ...next, returnFocus: openedFrom() });
+  };
+  const close = useCallback(() => {
+    setOverlayState(null);
+  }, []);
+  const handlers: RowHandlers = {
+    onEdit: (user) => {
+      open({ kind: "edit", user });
+    },
+    onHistory: (user) => {
+      open({ kind: "history", user });
+    },
+    onResend: (user) => void actions.resend(user),
+    onDisable: (user) => {
+      open({ kind: "disable", user });
+    },
+    onEnable: (user) => void actions.enable(user),
+    onDelete: (user) => {
+      const rows = list.status === "ready" ? list.users : [];
+      open({ kind: "delete", user, index: rows.findIndex((row) => row.id === user.id) });
+    },
+  };
+  return { overlay, open, close, handlers };
+}
+
 /** Props of {@link UserManagementView}. */
 export interface UserManagementViewProps {
   /** Shows a toast in the shell. */
@@ -109,31 +149,13 @@ export function UserManagementView(props: UserManagementViewProps) {
     }, [setPage]),
   });
   const deleteFocus = useDeleteFocus(list);
-  const armClearFocus = useClearFocus(list);
-  const [overlay, setOverlayState] = useState<Overlay | null>(null);
-  const setOverlay = (next: OverlayKind) => {
-    setOverlayState({ ...next, returnFocus: openedFrom() });
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Both 「清除篩選」 go away once pressed; the search box is there throughout.
+  const clearFilters = () => {
+    control.clearFilters();
+    searchRef.current?.focus();
   };
-  const close = useCallback(() => {
-    setOverlayState(null);
-  }, []);
-  const handlers: RowHandlers = {
-    onEdit: (user) => {
-      setOverlay({ kind: "edit", user });
-    },
-    onHistory: (user) => {
-      setOverlay({ kind: "history", user });
-    },
-    onResend: (user) => void actions.resend(user),
-    onDisable: (user) => {
-      setOverlay({ kind: "disable", user });
-    },
-    onEnable: (user) => void actions.enable(user),
-    onDelete: (user) => {
-      const rows = list.status === "ready" ? list.users : [];
-      setOverlay({ kind: "delete", user, index: rows.findIndex((row) => row.id === user.id) });
-    },
-  };
+  const { overlay, open, close, handlers } = useOverlay(list, actions);
 
   return (
     <>
@@ -145,8 +167,11 @@ export function UserManagementView(props: UserManagementViewProps) {
         composition={control.composition}
         onRoleChange={control.setRole}
         onStatusChange={control.setStatus}
+        showClear={control.hasFilters}
+        onClear={clearFilters}
+        searchRef={searchRef}
         onAdd={() => {
-          setOverlay({ kind: "create" });
+          open({ kind: "create" });
         }}
       />
       <UserListArea
@@ -154,10 +179,7 @@ export function UserManagementView(props: UserManagementViewProps) {
         control={control}
         actions={actions}
         handlers={handlers}
-        onClear={() => {
-          armClearFocus();
-          control.clearFilters();
-        }}
+        onClear={clearFilters}
       />
       <UserOverlays
         overlay={overlay}

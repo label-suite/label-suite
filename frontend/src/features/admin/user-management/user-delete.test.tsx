@@ -31,6 +31,7 @@ import {
   userPageBody,
 } from "@/test/user-fixtures";
 
+import { emptyClear } from "./filters.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 
 /** The fake backend's accounts, newest first. */
@@ -302,7 +303,7 @@ describe("a delete that goes through", () => {
 
     expect(await screen.findByText("找不到符合條件的使用者")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "清除篩選" })).toHaveFocus();
+      expect(emptyClear()).toHaveFocus();
     });
   });
 

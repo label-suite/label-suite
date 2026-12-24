@@ -2,7 +2,7 @@
  * What changing the account list's conditions leaves behind while the page
  * stays on screen (list-page-stays-mounted specs/user-management).
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -18,18 +18,15 @@ import {
   userPageBody,
 } from "@/test/user-fixtures";
 
+import { chooseFilter, emptyClear, filterButton, toolbarClear } from "./filters.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 
 const PATH = "/admin/user-management";
+const NO_MATCH = "找不到符合條件的使用者";
 
 beforeEach(() => {
   server.use(http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody(SAMPLE_ADMIN))));
 });
-
-/** The status filter. */
-function statusFilter(): HTMLElement {
-  return screen.getByRole("combobox", { name: "狀態篩選" });
-}
 
 describe("重查失敗後換條件", () => {
   it("reads the new conditions once the platform answers again", async () => {
@@ -51,12 +48,12 @@ describe("重查失敗後換條件", () => {
     await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
 
     down = true;
-    await user.selectOptions(statusFilter(), "active");
+    await chooseFilter(user, "狀態", "啟用");
     expect(await screen.findByText("載入中")).toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeNull();
 
     down = false;
-    await user.selectOptions(statusFilter(), "inactive");
+    await chooseFilter(user, "狀態", "停用");
     expect(await screen.findByRole("cell", { name: DISABLED_ROW.name ?? "" })).toBeVisible();
     await waitFor(() => {
       expect(screen.queryByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeNull();
@@ -83,23 +80,37 @@ describe("清除篩選後的焦點", () => {
     return { release };
   }
 
-  it("goes to the table once the rows are back", async () => {
+  it("goes to the empty search box at once from the button where the table goes", async () => {
     const { release } = serve();
     const user = userEvent.setup();
     const view = renderUserManagement({ url: `${PATH}?q=nobody` });
-    const clear = await screen.findByRole("button", { name: "清除篩選" });
+    await screen.findByText(NO_MATCH);
 
-    clear.focus();
+    emptyClear().focus();
     await user.keyboard("{Enter}");
-    await waitFor(() => {
-      expect(view.location()).toBe(PATH);
-    });
+
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(view.location()).toBe(PATH);
     release();
 
-    // The skeleton has the same table region, so the rows are what to wait for.
     await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
-    expect(screen.getByRole("region", { name: "使用者列表" })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+  });
+
+  it("goes there from the toolbar's button too, which goes away", async () => {
+    server.use(http.get(USERS_URL, () => HttpResponse.json(userPageBody(SAMPLE_ROWS))));
+    const user = userEvent.setup();
+    const view = renderUserManagement({ url: `${PATH}?q=lin&status=active` });
+    await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
+
+    toolbarClear()?.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("searchbox")).toHaveFocus();
     expect(screen.getByRole("searchbox")).toHaveValue("");
+    expect(view.location()).toBe(PATH);
+    expect(toolbarClear()).toBeNull();
   });
 
   it("stays where the person went while the rows were on their way", async () => {
@@ -107,14 +118,15 @@ describe("清除篩選後的焦點", () => {
     const user = userEvent.setup();
     renderUserManagement({ url: `${PATH}?q=nobody` });
 
-    await user.click(await screen.findByRole("button", { name: "清除篩選" }));
-    await user.click(screen.getByRole("searchbox"));
+    await screen.findByText(NO_MATCH);
+    await user.click(emptyClear());
+    act(() => {
+      filterButton("狀態").focus();
+    });
     release();
 
-    // The skeleton has the same table region, so the rows are what to wait for.
     await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
-    expect(screen.getByRole("region", { name: "使用者列表" })).toBeVisible();
-    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(filterButton("狀態")).toHaveFocus();
   });
 });
 
@@ -126,8 +138,6 @@ function held(): { wait: Promise<void>; release: () => void } {
   });
   return { wait, release };
 }
-
-const NO_MATCH = "找不到符合條件的使用者";
 
 describe("沒有結果之後換條件", () => {
   it("draws the skeleton until the new answer, after 「清除篩選」 and after another keyword", async () => {
@@ -154,15 +164,13 @@ describe("沒有結果之後換條件", () => {
     expect(screen.queryByText(NO_MATCH)).toBeNull();
     other.release();
 
-    await user.click(await screen.findByRole("button", { name: "清除篩選" }));
+    await screen.findByText(NO_MATCH);
+    await user.click(emptyClear());
     expect(screen.getByText("載入中")).toBeInTheDocument();
     expect(screen.queryByText(NO_MATCH)).toBeNull();
     all.release();
 
-    // The button went away with the empty state; the table takes the focus.
-    // The skeleton has the same table region, so the rows are what to wait for.
-    await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
-    expect(screen.getByRole("region", { name: "使用者列表" })).toHaveFocus();
+    expect(await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeVisible();
   });
 });
 
@@ -180,10 +188,10 @@ describe("載入失敗之後換條件", () => {
     const user = userEvent.setup();
     renderUserManagement();
     await screen.findByRole("cell", { name: MEMBER_ROW.name ?? "" });
-    await user.selectOptions(statusFilter(), "active");
+    await chooseFilter(user, "狀態", "啟用");
     await screen.findByText("平台暫時沒有回應，請稍後再試。");
 
-    await user.selectOptions(statusFilter(), "inactive");
+    await chooseFilter(user, "狀態", "停用");
     expect(await screen.findByText("載入中")).toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: MEMBER_ROW.name ?? "" })).toBeNull();
     slow.release();
