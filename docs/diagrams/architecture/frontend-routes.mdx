@@ -115,7 +115,7 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 - 頁籤總覽選單（`WorkspaceTabOverview`，`components/ui/popover`）
 - 沒有任何頁籤時的內容區空狀態（`WorkspaceTabsEmpty`，`components/ui/empty`）
 - 頁籤說明的單一提示：`ShellMain` 裡唯一的一組 `components/ui/toast`；正在顯示的那一則存在 `features/app-shell` 的 `toast-store.ts`，新的一則取代舊的。預設位置是主要內容區底部置中（767 以下在底部導覽之上）；一則提示可帶 `placement: "bottom-end"`，改放視窗右下角、距右緣與下緣各 `--space-lg`，寬度最多 384px、也不超過視窗寬減去兩側 `--space-lg`（767 以下距右緣同樣是 `--space-lg`，仍在底部導覽之上），位置類別都在 `components/app-shell/dimensions.ts`，通知區以 `data-placement` 標出目前位置
-- `src/app/workspace-tabs/` 的接線：位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵
+- `src/app/workspace-tabs/` 的接線：位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵；`tab-history.ts` 是唯一碰瀏覽紀錄的檔案：每一筆紀錄記著它屬於哪個頁籤的隨機識別碼，頁籤在自己那一頁裡換狀態時，路由寫下紀錄的同一步就記好，並在路由之前處理上一頁與下一頁
 :::
 
 :::note{title="健康檢查頁的四種狀態" collapsible}
@@ -335,7 +335,7 @@ frontend/
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | 規劃瀏覽紀錄記住自己的頁籤，上一頁與下一頁不改寫、也不跳到別的頁籤（[§路由](#路由)）；理由是同種的兩個頁籤只比網址分不出是誰的紀錄；規劃，待實作後依程式校正 | 同一個路徑的上一頁一律當成目前頁籤自己的改變；別種頁面則導回並重新掛載 | [#1396](https://github.com/label-suite/label-suite/issues/1396)、`openspec/changes/tab-history-back/` |
+| 2026-12-24 | 已落地並依實作校正：瀏覽紀錄記住自己的頁籤，上一頁與下一頁不改寫、也不跳到別的頁籤（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)）；理由是同種的兩個頁籤只比網址分不出是誰的紀錄 | 同一個路徑的上一頁一律當成目前頁籤自己的改變；別種頁面則導回並重新掛載 | [#1396](https://github.com/label-suite/label-suite/issues/1396)、`openspec/changes/tab-history-back/` |
 | 2026-12-24 | 標記工作區的儲存草稿與送出標記已落地並依實作校正：§路由 的標記工作區列寫上操作列、被擋與送出後往哪、沒存的內容什麼時候清掉；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `submission/` 與兩個寫入；`AppRoot` 列加清掉作答與請瀏覽器先問（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§登入狀態與守門](#登入狀態與守門)）；理由是畫面與規劃的檔案分法不同 | 規劃中的描述 | [#1317](https://github.com/label-suite/label-suite/issues/1317)、`openspec/changes/annotation-submission/` |
 | 2026-12-24 | 規劃標記工作區的儲存草稿與送出標記：§路由 的標記工作區列加操作列、無法判定的理由、還沒儲存的作答與導回清單；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `submission/`、`useWorkspaceUnsaved` 與兩個寫入；`AppRoot` 列加清掉作答與請瀏覽器先問（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§登入狀態與守門](#登入狀態與守門)）；理由是作答要存得下來，沒存的內容不能不見；規劃，待實作後依程式校正 | 作答不能儲存，換筆就清掉 | [#1317](https://github.com/label-suite/label-suite/issues/1317)、`openspec/changes/annotation-submission/` |
 | 2026-12-24 | 標記工作區的作答已落地並依實作校正：§路由 的標記工作區列寫上標記卡、預填的說明、什麼時候清掉與讀取失敗時留著；§頁面與功能元件 的 `AnnotationWorkspacePage` 列加 `answering/` 的元件與純函式，`TaskNewPage` 列與 §目錄 的共用控制項拿掉規劃的標示（[§路由](#路由)、[§頁面與功能元件](#頁面與功能元件)、[§目錄](#目錄)）；理由是作答的畫面已經落地，儲存與送出還沒有 | 規劃中的描述 | [#778](https://github.com/label-suite/label-suite/issues/778)、`openspec/changes/annotation-answering/` |

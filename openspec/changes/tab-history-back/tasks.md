@@ -41,7 +41,7 @@
 檔案：新檔 `APP/workspace-tabs/tab-history.ts`、`APP/workspace-tabs/tab-history.test.ts`、`APP/app-shell-layout.history.test.tsx`（不是自己的紀錄）、`APP/app-shell-layout.history-owner.test.tsx`（主人與放行）、兩者共用的 `APP/tab-history.test-helper.tsx`；`APP/workspace-tabs/use-workspace-tabs.ts`、`APP/router.tsx`。
 
 - [x] 2.1 `tab-history.ts` 的 `readEntryTab`、`markEntry`，三個條件照 sd §寫主人。測試 `tab-history.test.ts`：沒有 `key` 當成 `default`；路徑、查詢或 `key` 不同時不讀不寫；沒有呼叫過 `watchTabHistory()` 時不寫；`usr`、`key`、`idx` 留著；瀏覽器拒絕時不丟錯 [@frontend-developer]
-- [x] 2.2 守門 `watchTabHistory`、`useTabHistoryGuard`，`createAppRouter()` 在建立路由之前呼叫；`useReconcile` 交出主人、判斷完寫主人（sd §守門、§每一種導頁）。測試 `app-shell-layout.history.test.tsx`，用 `createAppRouter` 與真的 `window.history`，每一項各一則：
+- [x] 2.2 守門 `watchTabHistory`、`useTabHistoryGuard`，`createAppRouter()` 在建立路由之前呼叫；`useReconcile` 交出主人、判斷完寫主人；自己那一頁裡的換狀態由 `ownNewEntries` 在寫下紀錄時就記（sd §守門、§寫主人、§每一種導頁）。測試 `app-shell-layout.history.test.tsx`，用 `createAppRouter` 與真的 `window.history`，每一項各一則：
   - 「別的頁籤的紀錄不動到打到一半的字」：沒有重新掛載、沒有一次畫著別的網址，之後切分頁再按上一頁都對
   - 「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「自己的上一個狀態開在另一個頁籤」「登入前看過的頁面」「外殼以外的頁面」（登入中打開信件連結，再按上一頁）
   - 「關閉的確認開著時帶回別的頁籤」：對話留著，選捨棄之後關閉
@@ -65,8 +65,8 @@
 
 ## 4. 併入、文件與完整檢查
 
-- [ ] 4.1 #1317 合併之後併入 `origin/main`，照上面的表核對共用的檔案；「前端檢查」全綠再往下 [@frontend-developer]
-- [ ] 4.2 `docs/diagrams/architecture/frontend-routes.mdx`：「工作頁籤」段對照程式，§目錄 或 §頁面與功能元件 列到 `APP/workspace-tabs/` 的地方補上 `tab-history.ts`，§決策紀錄 那一列由「規劃」改成已落地。驗證：`pnpm check:specs`、`pnpm exec notecraftapp build docs --rebuild` [@frontend-developer]
+- [x] 4.1 #1317 合併之後併入 `origin/main`，照上面的表核對共用的檔案；「前端檢查」全綠再往下 [@frontend-developer]
+- [x] 4.2 `docs/diagrams/architecture/frontend-routes.mdx`：「工作頁籤」段對照程式，§目錄 或 §頁面與功能元件 列到 `APP/workspace-tabs/` 的地方補上 `tab-history.ts`，§決策紀錄 那一列由「規劃」改成已落地。驗證：`pnpm check:specs`；文件站的建置由 CI 跑（在 worktree 裡建會污染共用的快取） [@frontend-developer]
 - [ ] 4.3 完整檢查：「前端檢查」、`pnpm format:check`、`pnpm check:specs`、`pnpm exec openspec validate tab-history-back --strict`。`git diff --name-only origin/main...HEAD` 只有本檔列的檔案與本 change。推上 PR 之後 CI 每個 job 都是 `success`；偶發失敗查出原因，不靠重跑過關。回報通過與略過的數目 [@frontend-developer]
 
 ## 交給驗收
