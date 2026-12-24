@@ -4976,23 +4976,24 @@ sequenceDiagram
 - **三段**：先記「處理中」並 commit，再寫檔案、邊寫邊算 SHA-256 與大小，最後在一個交易裡標成可下載並寫稽核。寫檔時沒有開著的交易。單檔最多 1 GB。
 - **停在任何一步**：滿一小時還在處理中就算失敗，讀的時候就判斷；沒有記錄指到的檔案滿 24 小時由每日清理刪掉。存檔失敗時立刻記成失敗 `store_failed`；連這一句都寫不進去才靠一小時的規則。
 - **重送**：任務、請求人與重試鍵相同就是同一筆；內容不同是衝突。
-- **下載**：登入 → 任務角色 → 「匯出資料」的格 → 記錄屬於這個任務 → 撤銷、來源刪除、到期、是否做好 → 核對整個檔案 → 鎖住記錄，把登入、角色、權限與狀態全部再判斷一次並寫稽核 → 從同一個開著的檔案交付。整個 API 行程同時最多核對兩個檔案（`app.state.export_verification_limiter`），排隊中離開的請求不核對，排隊中失去權限的不交付。儲存不能用是 `500`，儲存正常而檔案不在是檔案驗證未通過。交付時不占資料庫連線；已經開始的下載不會被到期、撤銷或清理中斷。
-- **每日清理**：逾時的處理中 → 到期或被撤銷的檔案（先刪檔、再清 `artifact_ref`）→ 滿一年且檔案已清掉的記錄 → 沒人指到的整批。共用 240 秒，做不完隔天繼續，重跑結果相同；上限只算成功的，刪不掉的不擋後面。
-- **一年的界線**只寫在 `export_is_visible(now)`，下載、清理與記錄表共用；2 月 29 日當天不倒退。
+- **下載**：登入 → 任務角色 → 「匯出資料」的格 → 記錄屬於這個任務 → 被撤銷、來源刪除、到期、是否做好 → 核對整個檔案 → 鎖住記錄，把登入、角色、權限與狀態全部再判斷一次並寫稽核 → 從同一個開著的檔案交付。整個 API 行程同時最多核對兩個檔案（`app.state.export_verification_limiter`），排隊中離開的請求不核對，排隊中失去權限的不交付。儲存不能用是 `500`，儲存正常而檔案不在是檔案驗證未通過。交付時不占資料庫連線；已經開始的下載不會被到期、撤銷或清理中斷。
+- **被撤銷**：任務已封存，或匯出人在這個任務已沒有生效中的專案負責人角色。由 `export_is_revoked()` 在讀記錄的同一句查詢算出，不存欄位、不寫稽核、不刪檔案；條件不再成立就又能下載。封存的任務在授權第 2 步就會是 `404`；`export_access` 依賴只在那之後、只對仍是啟用中專案負責人的人把原因換成 `409`，不改 `Authorizer`，也不放行任何人。
+- **每日清理**：逾時的處理中 → 到期或來源已刪除的檔案（先刪檔、再清 `artifact_ref`）→ 滿一年且檔案已清掉的記錄 → 沒人指到的整批。共用 240 秒，做不完隔天繼續，重跑結果相同；上限只算成功的，刪不掉的不擋後面。
+- **一年的界線**只寫在 `export_is_visible(now)`，下載、清理與記錄表共用；2 月 29 日當天不倒退。記錄表另用 `export_is_listed(now)`：當場處理的在做好之前與失敗之後都不列。
 - **存檔的行為人**要是當初請求匯出的人，不同就拒絕。逾時而還沒清理的記錄，每個入口都當成失敗。
-- **不外流**：物件鍵、摘要、條件快照與請求摘要不進任何回應、應用程式的 log 與稽核；worker 收尾的 SQL 出錯時，PostgreSQL 自己的 log 會有物件鍵、摘要與檔名，寫稽核那一句出錯時會有行為人的帳號代號，這是接受的例外，前提是正式層的 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`；稽核只有格式、筆數與撤銷原因。
+- **不外流**：物件鍵、摘要、條件快照與請求摘要不進任何回應、應用程式的 log 與稽核；worker 收尾的 SQL 出錯時，PostgreSQL 自己的 log 會有物件鍵、摘要與檔名，寫稽核那一句出錯時會有行為人的帳號代號，這是接受的例外，前提是正式層的 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`；稽核只有格式與筆數。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| Router | `router/exports.py`、`router/file_response.py` | 下載的端點；`PrivateFileResponse` 串流一個開著的檔案並一定關掉它，附件下載共用 |
-| Service | `service/exports.py` | `TaskExportService`（API 端，非同步 session）：`begin`、`store`、`fail`、`revoke` |
+| Router | `router/exports.py`、`router/file_response.py` | 下載的端點與 `export_access` 依賴；`PrivateFileResponse` 串流一個開著的檔案並一定關掉它，說明檔案的下載共用 |
+| Service | `service/exports.py` | `TaskExportService`（API 端，非同步 session）：`begin`、`store`、`fail`、`stop_source_deleted` |
 | Service | `service/export_worker.py` | `TaskExportWorkerService`（worker 端，同步 session）：`load`、`store`、`fail` |
-| Service | `service/export_download.py` | `TaskExportDownloadService.open`：下載的全部檢查 |
+| Service | `service/export_download.py` | `TaskExportDownloadService`：`open` 是下載的全部檢查，`is_revoked_by_archiving` 只決定已封存時丟哪一個錯誤 |
 | Service | `service/export_cleanup.py` | `TaskExportCleanupService.run`：每日清理 |
 | 純函式 | `export_rules.py` | `export_state`、期限、請求摘要、檔名規則 |
 | 檔案 | `export_files.py` | `ExportFileStore`：命名空間 `task-export`，擁有者是任務；不碰資料庫 |
 | Task | `tasks.py` | `clean_up_task_exports()` 走 `default` |
-| Repository | `repository/exports.py` | `AsyncTaskExportRepository`、`TaskExportRepository`，共用同一組 SQL 建構函式；可見條件 `export_is_visible(now)` |
+| Repository | `repository/exports.py` | `AsyncTaskExportRepository`、`TaskExportRepository`，共用同一組 SQL 建構函式；條件 `export_is_visible(now)`、`export_is_listed(now)`、`export_is_revoked()` |
 | Models | `models/exports.py` | `TaskExport`、`TaskExportRun` |
 
 ```mermaid
@@ -5006,7 +5007,7 @@ classDiagram
     +begin(grant AccessGrant, request ExportRequest) ExportTicket
     +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
     +fail(export_id UUID, code str) bool
-    +revoke(task_id UUID, export_id UUID, code RevocationCode, actor AuditActor) bool
+    +stop_source_deleted(task_id UUID, export_id UUID, actor AuditActor) bool
   }
   class TaskExportWorkerService {
     <<service export_worker.py>>
@@ -5017,6 +5018,7 @@ classDiagram
   class TaskExportDownloadService {
     <<service export_download.py>>
     +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
+    +is_revoked_by_archiving(principal Principal, task_id UUID, export_id str, cells TaskCells) bool
   }
   class TaskExportCleanupService {
     <<service export_cleanup.py>>
@@ -6290,6 +6292,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載規劃中)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 標記清單的搜尋與處理狀況已落地並依實作校正：分層與規劃相同；兩個人同時備妥時靠資料庫略過已經有的列，不退回重看；備妥也以字數分批，因為一筆可以到 1 MB；這一頁的列直接取自搜尋時讀過的那幾列；換檔案一定產生新的設定版本，否則同樣筆數的新檔案會被當成已經備妥（[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)） | 2026-12-23 的規劃列與規劃中的小節；設定沒有變的換檔沿用原本的設定版本 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 「能審核的人」收在 `service/ready_roster.py`，概覽與發布共用：審核員另要平台帳號可用，標記員與沒有仲裁者的提醒不看帳號；概覽多給能審核但沒有勾選的人數。理由是帳號不能用的人沒辦法審核，而兩邊各算一次會不一致（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 三種人數都只看任務的成員狀態 | [#1414](https://github.com/label-suite/label-suite/issues/1414)、規格 03-03 §試標回合與修訂紀錄 第 24 條 |

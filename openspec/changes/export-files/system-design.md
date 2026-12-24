@@ -2,22 +2,24 @@
 
 本文件是 change `export-files`（issue #769）的後端設計。用詞沿用 `system-analysis.md`；十一題的決定照 #769 2026-12-23 的留言，之後的三題、修正與規劃審閱照 `clarification.md`。下載的端點與錯誤碼在 `api-contract.md`。
 
-本 change 建在 #1199 之上，也被 #1147 擋住，兩者都合併後才開工。
+本 change 建在 #1199 之上；#1147、#1199 都已合併。2026-12-24 依規格 03-03 §匯出 第 48 到 59 條與目前的 `main` 修訂，差別見 `system-analysis.md` §待決問題。
 
 ## 決定
 
-| #   | 決定                                                                                | 理由                                                                                                  |
-| :-- | :---------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| D1  | 全部放在 `task` 模組，沒有跨模組呼叫                                                | `task_export` 兩張表本來就歸 `task`；使用方 #1260 也在同一個模組                                      |
-| D2  | 三段：先記「處理中」、再存檔、最後標成可下載。存檔時沒有開著的交易                  | 存 1 GB 要幾秒到十幾秒，不能鎖住資料庫                                                                |
-| D3  | 摘要與大小邊寫邊算，不改 `UploadStorage`                                            | 儲存只要一個可以讀的串流；包一層就能算                                                                |
-| D4  | 單檔上限維持 **1 GB**（1,073,741,824 位元組）                                       | 實測守得住，見 §量測                                                                                  |
-| D5  | 下載先把整個檔案核對一次，再從同一個開著的檔案交付                                  | 規格要求驗證過才交付，所以檔案要讀兩次。同一個開著的檔案，核對的與交付的一定相同                      |
-| D6  | 交付前鎖住那一列，把登入、角色、權限與記錄的狀態全部再判斷一次，連同稽核一起 commit | 排隊與核對的期間可能失去權限、到期或被撤銷。稽核寫不成就不交付                                        |
-| D7  | 清掉檔案後把 `artifact_ref` 改成空值，不加「已清除」的欄位                          | `ready` 而沒有檔案，只有這一個意思                                                                    |
-| D8  | 「清掉沒人用的整批檔案」從 #1199 的 `OrphanFileService` 抽到 `app/core/`            | 迴圈與界線完全相同，會刪使用者檔案的程式只留一份。`dataset` 改成呼叫它，結果不變                      |
-| D9  | 不可變由條件式 `UPDATE`、CHECK 與測試守住，不用觸發器                               | 規格沒有要求資料庫擋；改記錄的程式只有一個 repository。檔案本身已由儲存層擋：同一個物件鍵寫不了第二次 |
-| D10 | 拒絕下載一律用 `409`，權限 `403`、看不到 `404`                                      | 本專案「看得到但狀態不允許」都是 `409`；不為這裡引進 `410`                                            |
+| #   | 決定                                                                                    | 理由                                                                                                                |
+| :-- | :-------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| D1  | 全部放在 `task` 模組，沒有跨模組呼叫                                                    | `task_export` 兩張表本來就歸 `task`；使用方 #1260 也在同一個模組                                                    |
+| D2  | 三段：先記「處理中」、再存檔、最後標成可下載。存檔時沒有開著的交易                      | 存 1 GB 要幾秒到十幾秒，不能鎖住資料庫                                                                              |
+| D3  | 摘要與大小邊寫邊算，不改 `UploadStorage`                                                | 儲存只要一個可以讀的串流；包一層就能算                                                                              |
+| D4  | 單檔上限維持 **1 GB**（1,073,741,824 位元組）                                           | 實測守得住，見 §量測                                                                                                |
+| D5  | 下載先把整個檔案核對一次，再從同一個開著的檔案交付                                      | 規格要求驗證過才交付，所以檔案要讀兩次。同一個開著的檔案，核對的與交付的一定相同                                    |
+| D6  | 交付前鎖住那一列，把登入、角色、權限與記錄的狀態全部再判斷一次，連同稽核一起 commit     | 排隊與核對的期間可能失去權限、到期或被撤銷。稽核寫不成就不交付                                                      |
+| D7  | 清掉檔案後把 `artifact_ref` 改成空值，不加「已清除」的欄位                              | `ready` 而沒有檔案，只有這一個意思                                                                                  |
+| D8  | 「清掉沒人用的整批檔案」從 #1199 的 `OrphanFileService` 抽到 `app/core/`                | 迴圈與界線完全相同，會刪使用者檔案的程式只留一份。`dataset` 改成呼叫它，結果不變                                    |
+| D9  | 不可變由條件式 `UPDATE`、CHECK 與測試守住，不用觸發器                                   | 規格沒有要求資料庫擋；改記錄的程式只有一個 repository。檔案本身已由儲存層擋：同一個物件鍵寫不了第二次               |
+| D10 | 拒絕下載一律用 `409`，權限 `403`、看不到 `404`                                          | 本專案「看得到但狀態不允許」都是 `409`；不為這裡引進 `410`                                                          |
+| D11 | 「被撤銷」不存任何欄位，每次讀記錄時用同一句查詢算出來                                  | 規格要在下載的當下判斷，條件不再成立時就能再下載；另存一份就要在封存、停用、移除與恢復時同步，漏一處就不對          |
+| D12 | 任務已封存時的「被撤銷」，由這個端點在授權拒絕之後換掉原因；`Authorizer` 與四段順序不動 | 封存的任務沒有生效的角色，授權在第 2 步就停。改共用的讀角色會影響每一個端點；在這裡只換拒絕的原因，不可能放行任何人 |
 
 ## 量測
 
@@ -44,17 +46,17 @@
 
 沿用 `UploadStorage`，命名空間 `task-export`，擁有者是任務的識別碼。一筆匯出一批、一批一個檔案。
 
-**依賴 #1199 的這幾樣**，名稱以它分支目前的程式為準：
+**依賴這幾樣**，都已在 `main`，2026-12-24 核對過名稱：
 
-| 用什麼                                                                                   | 在哪裡                                      | 用在                                        |
-| :--------------------------------------------------------------------------------------- | :------------------------------------------ | :------------------------------------------ |
-| `UploadListing.list_stale_batches(namespace, cutoff, after, limit, entry_budget)`        | `core/upload_listing.py`                    | 列出 24 小時沒動過的整批，**含沒有定稿的**  |
-| `UploadStorage.delete_batch(scope, batch)`                                               | `core/upload_storage.py`                    | 刪掉整批；找不到算完成，可以重複            |
-| `StaleUploadBatchPage`、`MAX_ENTRY_BUDGET`                                               | `core/upload_listing.py`                    | 分頁與界線                                  |
-| `OrphanFileService`、`OrphanFilePolicy`、`StoredReferenceRepository.object_keys(owners)` | `modules/dataset/`                          | 抽到 `core` 的來源（D8）                    |
-| `SQLITE_BUSY_TIMEOUT_SECONDS` 是 30 秒                                                   | `core/db.py`                                | Lite 層匯入資料集時，下載與清理會等，不會錯 |
-| `discard_batch(batch)`                                                                   | `modules/task/service/task_create_files.py` | 刪檔失敗時再試一次                          |
-| Alembic `a7c3e5190b42`                                                                   | `backend/alembic/versions`                  | migration 的起點                            |
+| 用什麼                                                                                   | 在哪裡                                      | 用在                                                              |
+| :--------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------------------------------------------- |
+| `UploadListing.list_stale_batches(namespace, cutoff, after, limit, entry_budget)`        | `core/upload_listing.py`                    | 列出 24 小時沒動過的整批，**含沒有定稿的**                        |
+| `UploadStorage.delete_batch(scope, batch)`                                               | `core/upload_storage.py`                    | 刪掉整批；找不到算完成，可以重複                                  |
+| `StaleUploadBatchPage`、`MAX_ENTRY_BUDGET`                                               | `core/upload_listing.py`                    | 分頁與界線                                                        |
+| `OrphanFileService`、`OrphanFilePolicy`、`StoredReferenceRepository.object_keys(owners)` | `modules/dataset/`                          | 抽到 `core` 的來源（D8）                                          |
+| `SQLITE_BUSY_TIMEOUT_SECONDS` 是 60 秒，檔案是 WAL 模式                                  | `core/db.py`                                | Lite 層匯入資料集時，下載的讀取不必等，鎖與清理的寫入會等，不會錯 |
+| `discard_batch(batch)`                                                                   | `modules/task/service/task_create_files.py` | 刪檔失敗時再試一次                                                |
+| Alembic `d8b4f6a21c95`（目前的 head）                                                    | `backend/alembic/versions`                  | migration 的起點                                                  |
 
 已在 `main` 的 `begin`、`stage`、`publish`、`retain`、`rollback`、`open` 照用。
 
@@ -74,30 +76,30 @@
 
 ## 分層與類別
 
-| 層         | 檔案（`app/modules/task/`）  | 狀態 | 做什麼                                                                                                                                  |
-| :--------- | :--------------------------- | :--- | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| Router     | `router/exports.py`          | 新增 | 下載的端點，只做 HTTP                                                                                                                   |
-| Router     | `router/file_response.py`    | 新增 | `PrivateFileResponse`：由 `settings_sections.py` 的 `_AttachmentResponse` 搬來，兩個下載共用；一塊改成 256 KB                           |
-| Service    | `service/exports.py`         | 新增 | `TaskExportService`：API 端的開始、存檔、失敗、撤銷                                                                                     |
-| Service    | `service/export_worker.py`   | 新增 | `TaskExportWorkerService`：背景端的讀請求、存檔、失敗（同步 session）                                                                   |
-| Service    | `service/export_download.py` | 新增 | `TaskExportDownloadService`：下載的全部檢查                                                                                             |
-| Service    | `service/export_cleanup.py`  | 新增 | `TaskExportCleanupService`：每日清理                                                                                                    |
-| 純函式     | `export_rules.py`            | 新增 | 常數、`export_state`、到期與保留的時間、請求摘要、檔名規則                                                                              |
-| 檔案       | `export_files.py`            | 新增 | `ExportFileStore`：存檔、核對後開啟、刪除；不碰資料庫                                                                                   |
-| Repository | `repository/exports.py`      | 新增 | 兩個 repository（非同步、同步）共用同一組 SQL 建構函式，照 `iaa_jobs.py` 的做法；不 commit。另有共用的可見條件 `export_is_visible(now)` |
-| Model      | `models/exports.py`          | 新增 | `TaskExport`、`TaskExportRun`                                                                                                           |
-| Task       | `tasks.py`                   | 修改 | 加 `clean_up_task_exports`                                                                                                              |
-| 錯誤       | `errors.py`                  | 修改 | 七個錯誤，見 `api-contract.md`                                                                                                          |
+| 層         | 檔案（`app/modules/task/`）  | 狀態 | 做什麼                                                                                                                                                                                |
+| :--------- | :--------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Router     | `router/exports.py`          | 新增 | 下載的端點，只做 HTTP；`export_access` 依賴，見 §已封存任務的拒絕原因                                                                                                                 |
+| Router     | `router/file_response.py`    | 新增 | `PrivateFileResponse`：由 `router/guideline_files.py` 的 `GuidelineFileResponse` 抽出送檔案與關檔的部分，說明檔案與匯出共用。一塊的大小由使用方給：說明檔案維持 64 KB，匯出 256 KB    |
+| Service    | `service/exports.py`         | 新增 | `TaskExportService`：API 端的開始、存檔、失敗、因來源已刪除而停止                                                                                                                     |
+| Service    | `service/export_worker.py`   | 新增 | `TaskExportWorkerService`：背景端的讀請求、存檔、失敗（同步 session）                                                                                                                 |
+| Service    | `service/export_download.py` | 新增 | `TaskExportDownloadService`：下載的全部檢查                                                                                                                                           |
+| Service    | `service/export_cleanup.py`  | 新增 | `TaskExportCleanupService`：每日清理                                                                                                                                                  |
+| 純函式     | `export_rules.py`            | 新增 | 常數、`export_state`、到期與保留的時間、請求摘要、檔名規則                                                                                                                            |
+| 檔案       | `export_files.py`            | 新增 | `ExportFileStore`：存檔、核對後開啟、刪除；不碰資料庫                                                                                                                                 |
+| Repository | `repository/exports.py`      | 新增 | 兩個 repository（非同步、同步）共用同一組 SQL 建構函式，照 `iaa_jobs.py` 的做法；不 commit。另有共用的條件 `export_is_visible(now)`、`export_is_listed(now)` 與 `export_is_revoked()` |
+| Model      | `models/exports.py`          | 新增 | `TaskExport`、`TaskExportRun`                                                                                                                                                         |
+| Task       | `tasks.py`                   | 修改 | 加 `clean_up_task_exports`                                                                                                                                                            |
+| 錯誤       | `errors.py`                  | 修改 | 八個錯誤，見 `api-contract.md`；目前 300 行，加完要在 400 行以內                                                                                                                      |
 
-| `app/core/` 與組裝                                                                                                                                                                           | 狀態 | 做什麼                                                                                                                                                                                                      |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UploadStorage`、`UploadListing`、`AuditRecorder`、`get_current_principal`、`require_permission`、`Clock`、`MonotonicClock`、`months_before`、`dialect_insert`、`worker_session`、`DailyJob` | 沿用 | —                                                                                                                                                                                                           |
-| `upload_health.py`                                                                                                                                                                           | 新增 | `check_available(root, scope)`，一個函式。搜過 `app/core/`：`UploadStorage.open` 把「根目錄不見、目錄不安全」和「檔案不見」都回成 `UploadNotFoundError`，分不出來。`upload_storage.py` 已到行數上限，不動它 |
-| `upload_sweep.py`                                                                                                                                                                            | 新增 | `StaleBatchSweeper`（D8）。搜過 `app/core/`：只有列舉與刪除，沒有「對照引用後刪掉」的迴圈                                                                                                                   |
-| `audit_registry.py`                                                                                                                                                                          | 修改 | 三個動作，見 §稽核與紀錄檔                                                                                                                                                                                  |
-| `app/worker.py`                                                                                                                                                                              | 修改 | `DAILY_JOBS` 加一列                                                                                                                                                                                         |
-| `app/main.py`                                                                                                                                                                                | 修改 | `create_app` 建一個核對名額 `CapacityLimiter(2)`，放在 `app.state.export_verification_limiter`                                                                                                              |
-| `app/modules/dataset/service/orphan_files.py`                                                                                                                                                | 修改 | 只留「哪些命名空間、引用怎麼查」，迴圈改呼叫 `StaleBatchSweeper`；既有測試不改也要通過。唯一的差別是時間到時停得更早                                                                                        |
+| `app/core/` 與組裝                                                                                                                                                                           | 狀態 | 做什麼                                                                                                                                                                                                        |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `UploadStorage`、`UploadListing`、`AuditRecorder`、`get_current_principal`、`require_permission`、`Clock`、`MonotonicClock`、`months_before`、`dialect_insert`、`worker_session`、`DailyJob` | 沿用 | —                                                                                                                                                                                                             |
+| `upload_health.py`                                                                                                                                                                           | 新增 | `check_available(root, scope)`，一個函式。搜過 `app/core/`：`UploadStorage.open` 把「根目錄不見、目錄不安全」和「檔案不見」都回成 `UploadNotFoundError`，分不出來。`upload_storage.py` 已接近行數上限，不動它 |
+| `upload_sweep.py`                                                                                                                                                                            | 新增 | `StaleBatchSweeper`（D8）。搜過 `app/core/`：只有列舉與刪除，沒有「對照引用後刪掉」的迴圈                                                                                                                     |
+| `audit_registry.py`                                                                                                                                                                          | 修改 | 三個動作，見 §稽核與紀錄檔                                                                                                                                                                                    |
+| `app/worker.py`                                                                                                                                                                              | 修改 | `DAILY_JOBS` 加一列                                                                                                                                                                                           |
+| `app/main.py`                                                                                                                                                                                | 修改 | `create_app` 建一個核對名額 `CapacityLimiter(2)`，放在 `app.state.export_verification_limiter`                                                                                                                |
+| `app/modules/dataset/service/orphan_files.py`                                                                                                                                                | 修改 | 只留「哪些命名空間、引用怎麼查」，迴圈改呼叫 `StaleBatchSweeper`；既有測試不改也要通過。唯一的差別是時間到時停得更早                                                                                          |
 
 `ignore_imports` 不必加。匯入契約也不必加：下載與匯出的檔案不 import 輸出類型與設定的模組，由單元測試檢查。
 
@@ -112,7 +114,7 @@ classDiagram
     +begin(grant AccessGrant, request ExportRequest) ExportTicket
     +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
     +fail(export_id UUID, code str) bool
-    +revoke(task_id UUID, export_id UUID, code RevocationCode, actor AuditActor) bool
+    +stop_source_deleted(task_id UUID, export_id UUID, actor AuditActor) bool
   }
   class TaskExportWorkerService {
     <<service export_worker.py>>
@@ -123,6 +125,7 @@ classDiagram
   class TaskExportDownloadService {
     <<service export_download.py>>
     +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
+    +is_revoked_by_archiving(principal Principal, task_id UUID, export_id str, cells TaskCells) bool
   }
   class TaskExportCleanupService {
     <<service export_cleanup.py>>
@@ -147,7 +150,8 @@ classDiagram
     +find(task_id UUID, export_id UUID, now datetime) ExportRow | None
     +complete(export_id UUID, file ExportFileValues, at datetime) bool
     +fail(export_id UUID, code str, at datetime) bool
-    +revoke(task_id UUID, export_id UUID, code str, at datetime) bool
+    +stop_source_deleted(task_id UUID, export_id UUID, at datetime) bool
+    +archived_export_roles(task_id UUID, export_id UUID, user_id UUID, now datetime) frozenset~TaskRole~
     +lock(task_id UUID, export_id UUID) ExportRow | None
   }
   class TaskExportRepository {
@@ -170,7 +174,8 @@ classDiagram
     +artifact_ref str | None
     +artifact_sha256 str | None
     +expires_at datetime | None
-    +revoked_at datetime | None
+    +source_deleted_at datetime | None
+    +is_background bool
   }
   class TaskExportRun {
     <<model>>
@@ -199,20 +204,41 @@ classDiagram
 
 ### 傳什麼
 
-| 型別                     | 欄位                                                                                                                                                                         |
-| :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ExportRequest`          | `idempotency_key`、`export_format`、`export_format_version`、`conditions_version`、`conditions_snapshot`、`export_type`、`scope_type`、`run_ids`（依順序，不重複，至少一個） |
-| `ExportTicket`           | `export_id`、`created`（這次才建立的嗎）、`state`                                                                                                                            |
-| `ExportContent`          | `file_name`、`exported_at`、`chunks`（`Iterable[bytes]`）、`row_count`（函式，`chunks` 讀完才呼叫）                                                                          |
-| `ExportResult`           | `export_id`、`state`（`ready` 或 `failed`）、`failure_code`                                                                                                                  |
-| `PendingExport`          | `ExportRequest` 的內容，加上任務、請求人與請求時間                                                                                                                           |
-| `export_state(…)`        | 純函式，用記錄的欄位與現在時間算出 `processing`、`ready`、`failed`、`expired`、`revoked`、`source_deleted`。記錄表與下載用同一個                                             |
-| `export_is_visible(now)` | 查詢條件：沒有滿一年。「一年」只寫在這裡，下載、每日清理（取相反）與 #1260 的記錄表用同一個。界線見 §一年的界線                                                              |
+| 型別                     | 欄位                                                                                                                                                                                          |
+| :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExportRequest`          | `idempotency_key`、`is_background`、`export_format`、`export_format_version`、`conditions_version`、`conditions_snapshot`、`export_type`、`scope_type`、`run_ids`（依順序，不重複，至少一個） |
+| `ExportTicket`           | `export_id`、`created`（這次才建立的嗎）、`state`                                                                                                                                             |
+| `ExportContent`          | `file_name`、`exported_at`、`chunks`（`Iterable[bytes]`）、`row_count`（函式，`chunks` 讀完才呼叫）                                                                                           |
+| `ExportResult`           | `export_id`、`state`（`ready` 或 `failed`）、`failure_code`、`is_revoked`（存好的那一刻算不算被撤銷；是就不送完成通知，規格第 50 條）                                                         |
+| `PendingExport`          | `ExportRequest` 的內容，加上任務、請求人與請求時間                                                                                                                                            |
+| `export_state(…)`        | 純函式，用記錄的欄位、`is_revoked` 與現在時間算出 `revoked`、`source_deleted`、`expired`、`processing`、`failed`、`ready`，依這個順序。記錄表與下載用同一個                                   |
+| `export_is_visible(now)` | 查詢條件：沒有滿一年。「一年」只寫在這裡，下載、每日清理（取相反）與 #1260 的記錄表用同一個。界線見 §一年的界線                                                                               |
+| `export_is_listed(now)`  | 查詢條件：看得到，而且是可下載或背景處理的。當場處理的在做好之前與失敗之後都不列（規格第 52、53 條）；下載不看它                                                                              |
+| `export_is_revoked()`    | 查詢裡的一欄，見 §被撤銷                                                                                                                                                                      |
 
-- 記錄表的查詢、排序、分頁與欄位由 #1260 做，一定要帶 `export_is_visible(now)`；物件鍵、檔案摘要與請求摘要不得放進回應。
-- 請求摘要由底座算：把 `ExportRequest` 除了重試鍵以外的全部內容排成固定的 JSON，取 SHA-256。**它只用來比對「重送的內容是否相同」**，所以也含匯出類型與任務範圍；下載的完整性驗證只看檔案的大小與摘要，不看它（規格 03-03 §匯出 第 20 條）。
+- 記錄表的查詢、排序、分頁與欄位由 #1260 做，一定要帶 `export_is_listed(now)`；物件鍵、檔案摘要與請求摘要不得放進回應。
+- 請求摘要由底座算：把 `ExportRequest` 除了重試鍵與 `is_background` 以外的全部內容排成固定的 JSON，取 SHA-256。**它只用來比對「重送的內容是否相同」**，所以也含匯出類型與任務範圍；是不是背景處理由筆數決定、不是使用者送的內容，重送時可能不同，所以不比，沿用第一次的。下載的完整性驗證只看檔案的大小與摘要，不看它（規格 03-03 §匯出 第 20 條）。
 - 下列是使用方的程式錯誤，丟 `ValueError`，不寫任何東西：`export_format`、`export_type`、`scope_type` 不在各自固定的清單裡、快照超過 256 KB、`run_ids` 是空的或重複、有屬於別的任務的回合、檔名不合規則、失敗代碼不合 `^[a-z][a-z0-9_]{0,63}$`、`exported_at` 早於請求時間或晚於現在。三份清單放在 `export_rules.py`，資料庫的 CHECK 由它推出；別的任務的回合由複合外鍵擋下，`begin` rollback 後換成 `ValueError`，訊息只說哪一個欄位。
 - 檔名只收英數字、`.`、`_`、`-`，結尾是 `.json`，最多 125 字。底座只驗這些字元，**驗不出是不是人名**；檔名不含姓名與 Email 是 #1260 的義務。原型的「任務代號-格式-時間」過得了。
+
+### 被撤銷
+
+規格第 48 條的兩種，由一個查詢運算式 `export_is_revoked()` 算出，和記錄的欄位在同一句 `SELECT` 讀回來：
+
+- 任務的 `archived_at` 有值；**或**
+- 沒有一列成員資格同時是：這個任務、匯出人、專案負責人、`active`
+
+不存欄位、不寫稽核、不刪檔案。所以：
+
+| 發生什麼                                       | 下一次下載                                                         |
+| :--------------------------------------------- | :----------------------------------------------------------------- |
+| 匯出人被停用、移除，或只剩審核員、標記員       | 其他專案負責人得到「被撤銷」；匯出人自己在授權就停，`404` 或 `403` |
+| 匯出人又被啟用，或移除後重新加入成為專案負責人 | 恢復，直到檔案到期                                                 |
+| 任務被封存                                     | 見 §已封存任務的拒絕原因                                           |
+| 匯出人的平台帳號被停用或刪除                   | 不影響；條件只看任務裡的成員資格                                   |
+| 還在處理時符合條件                             | 照樣做完、照樣留記錄，`ExportResult.is_revoked` 是真               |
+
+`is_revoked` 在收尾的交易裡讀；讀完之後才被移除的，通知可能已經送出，但下載仍會被擋。
 
 ### 一年的界線
 
@@ -284,15 +310,15 @@ commit 時連線中斷而伺服器還沒做完，這一句會等那一列的鎖�
 | `load`                  | 空的，工作直接結束                                          | `ValueError`                           |
 | `store`                 | 回 `failed`、`overdue`，不讀 `chunks`、不產生檔案、不改記錄 | `ValueError`                           |
 | `fail`                  | 回否，不改記錄；代碼由每日清理寫成 `overdue`                | `ValueError`                           |
-| `revoke`                | 照常寫一次                                                  | 回否，不改任何記錄；屬於別的任務也一樣 |
+| `stop_source_deleted`   | 照常寫一次                                                  | 回否，不改任何記錄；屬於別的任務也一樣 |
 | 下載                    | `409 TASK_EXPORT_FAILED`                                    | `404`                                  |
 
 只有底座自己的「存檔失敗」那一句不看一小時：它要等那一列的鎖，才分得出前面的 commit 有沒有成立。
 
-### 失敗與撤銷
+### 失敗與來源已刪除
 
-- `fail(export_id, code)` 只改「處理中」的記錄。底座自己寫的代碼有三個：`too_large`（超過 1 GB）、`store_failed`（存檔失敗）、`overdue`（滿一小時，由每日清理寫）。
-- `revoke` 寫一次時間與代碼，不能復原；第二次呼叫不改、不多一筆稽核。處理中的也能撤銷，之後就算做完也不能下載。沒有任何端點或按鈕呼叫它。
+- `fail(export_id, code)` 只改「處理中」的記錄。底座自己寫的代碼有三個：`too_large`（超過 1 GB）、`store_failed`（存檔失敗）、`overdue`（滿一小時，由每日清理寫）。`too_large` 有自己的錯誤碼，因為規格第 54、55 條要另一句話。
+- `stop_source_deleted` 寫一次時間，不能復原；第二次呼叫不改、不多一筆稽核。處理中的也能停。目前沒有任何流程會刪掉來源，所以也沒有端點或按鈕呼叫它；規格第 14、15 條要這個原因，先留能力。
 
 ## 下載
 
@@ -302,16 +328,16 @@ commit 時連線中斷而伺服器還沒做完，這一句會等那一列的鎖�
 |    2 | 在這個任務有生效的角色                                                                          | `404`                                                                                         | 第 2 步      |
 |    3 | 「匯出資料」對他的角色是開的                                                                    | `403`                                                                                         | 第 3 步      |
 |    4 | 這筆記錄屬於這個任務，而且沒有滿一年                                                            | `404`                                                                                         | 第 4 步      |
-|    5 | 沒有被撤銷、來源沒有被刪、沒有到期、已經做好                                                    | `409`，依這個順序給第一個原因                                                                 | 第 4 步      |
+|    5 | 沒有被撤銷、來源沒有被刪、沒有到期、已經做好                                                    | `409`，依這個順序給第一個原因；失敗的再分超過 1 GB 與其他                                     | 第 4 步      |
 |    6 | `rollback` 放開連線；排到核對的位子，對方還在才繼續；打開檔案，比大小，再算整個檔案的摘要       | 見 §檔案不見和儲存故障                                                                        | 完整性       |
 |    7 | 開交易鎖住這一列；把第 1 到 3 步重做一次，再用新的時間重做第 4、5 步；最後才看第 6 步核對的結果 | 照原本的 `401`、`404`、`403`，再來 `404`、`409`，最後檔案驗證未通過 `409`。都不交付、不寫稽核 | 第 1 到 4 步 |
 |    8 | 同一個交易寫 `task_export.downloaded`，commit                                                   | `500`，不交付                                                                                 | S9           |
 |    9 | 從第 6 步那個開著的檔案開頭交付                                                                 | 中途斷掉時長度對不上，瀏覽器會當成失敗                                                        | —            |
 
-- 第 1 到 3 步是既有的 `require_permission(DATASET_EXPORT, task_id_param="taskId")`；不看當初是誰匯出的。沒有權限的人在第 3 步就停，不會知道檔案的狀況。
-- **第 7 步的授權重做**：排隊可能等上幾十秒，這段時間失去權限的人不得拿到檔案。Router 交給 service 一個函式 `authorize_again() -> AccessGrant`，內容是依序呼叫既有的 `get_current_principal(request, db)` 與 `require_permission(…)` 做出來的同一個依賴，用同一個 session；service 不碰 HTTP，也沒有第二套授權。第 6 步的 `rollback` 讓 session 讀過的資料失效，所以讀到的一定是新的。稽核的行為人與角色用這次的結果。登入在排隊時過期也是 `401`，前端照常更新登入再送一次。
+- 第 1 到 3 步是既有的 `require_permission(DATASET_EXPORT, task_id_param="taskId")`；**下載的人**是不是當初匯出的人不影響這三步，匯出人的身分在第 5 步才看。沒有權限的人在第 3 步就停，不會知道檔案的狀況。
+- **第 7 步的授權重做**：排隊可能等上幾十秒，這段時間失去權限的人不得拿到檔案。Router 交給 service 一個函式 `authorize_again() -> AccessGrant`，內容是依序呼叫既有的 `get_current_principal(request, db)` 與 `export_access` 用的同一個依賴，用同一個 session；service 不碰 HTTP，也沒有第二套授權。第 6 步的 `rollback` 讓 session 讀過的資料失效，所以讀到的一定是新的。稽核的行為人與角色用這次的結果。登入在排隊時過期也是 `401`，前端照常更新登入再送一次。
 - **順序**：先拿鎖，再重做授權，但鎖的結果在授權通過之前不往外說。檔案損壞也走完第 7 步，所以失去權限的人只會得到 `401`／`404`／`403`，不會知道檔案壞了。儲存故障直接 `500`，不說檔案的狀況，不必重做。
-- 第 7 步的鎖是 `UPDATE task_export SET status = status WHERE id = …`，只用來等別人做完，之後重讀那一列再判斷；兩種資料庫都有效。已在 PostgreSQL 實測撤銷先拿到鎖時下載會等；重讀後看到已撤銷由並行測試確認。
+- 第 7 步的鎖是 `UPDATE task_export SET status = status WHERE id = …`，只用來等別人做完，之後重讀那一列再判斷；兩種資料庫都有效。它擋的是別人改這一列；封存與成員異動改的是別的表，靠鎖到之後重讀看到，不靠鎖。
 - 授權重做之後、commit 之前的幾毫秒才失去權限的，算是已經開始交付。
 - 第 6 步同時最多核對兩個檔案，其他排隊；名額是**整個 API 行程一個** `CapacityLimiter`，在 `main.py` 建好放在 `app.state`，依賴工廠交給每個請求的 service；不得在 service 裡自己建，否則每個請求各有一份，等於沒有上限。不占預設的執行緒池。
 - **排隊沒有上限，也不另給錯誤碼**：等超過 60 秒由 Nginx 結束，使用者可以再按一次。1 GB 約 1 秒，要同時有幾十個接近上限的下載才會發生。
@@ -319,6 +345,30 @@ commit 時連線中斷而伺服器還沒做完，這一句會等那一列的鎖�
 - 任何一步出錯都關掉檔案。`PrivateFileResponse` 在送完、出錯或對方離開時關掉它（已實測）。
 - 交付時不占資料庫連線：第 8 步 commit 之後連線就還回去了。Lite 層的長下載因此不會擋住寫入。
 - 標頭：`Content-Disposition: attachment`（用 `filename*`）、`Content-Length`、`Cache-Control: private, no-store`、`X-Content-Type-Options: nosniff`、`Content-Type: application/octet-stream`。不支援續傳。
+
+### 已封存任務的拒絕原因
+
+規格 S415 的 (2)：任務已封存，仍是專案負責人的匯出人直接要求下載，要得到「已被撤銷」。授權在第 2 步就會停，因為封存的任務沒有生效的角色。
+
+`router/exports.py` 的依賴 `export_access` 包住既有的 `require_permission(DATASET_EXPORT, task_id_param="taskId")`：
+
+1. 先照原樣跑一次。通過就把 `AccessGrant` 交給端點；`401`、`403` 原樣往外丟
+2. 只有得到 `NotFoundError` 時才多問 `is_revoked_by_archiving`。下面全部成立才改丟 `TaskExportRevokedError`（`409`），否則丟回**原本那個** `404`
+
+| 條件                                                                           | 怎麼讀                                                                                   |
+| :----------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| 任務存在而且已封存；這筆匯出屬於它、沒有滿一年；呼叫者在裡面有啟用中的成員資格 | 一句查詢，回他的角色                                                                     |
+| 角色裡有專案負責人，而且「匯出資料」通過                                       | `Authorizer.task_cells(DATASET_EXPORT)` 與 `TaskCells.allows(角色)`，和第 3 步同一條規則 |
+
+- **不可能放行**：這條路只決定丟哪一個錯誤，不產生 `AccessGrant`。`Authorizer`、`TaskRoleReader` 與四段順序一個字都不改，其他端點不受影響
+- 封存任務的審核員、標記員、停用的成員、關掉「匯出資料」的專案負責人、系統管理員，以及不存在的匯出，仍是逐字相同的 `404`
+- 能得到這一句的人本來就是這個任務啟用中的專案負責人，知道任務存在，沒有多透露
+- 不看是不是匯出人：封存之後對所有專案負責人都是撤銷。不管到期、失敗或處理中都回撤銷（規格第 59 條）
+- 交付前重做授權時用同一個依賴，所以排隊期間才封存的也得到同一句
+- 目前只有草稿能封存，所以只有測試走得到；規格要求先定好（Q106）
+
+### 交付之後
+
 - **已經開始的下載讓它完成**：到期、撤銷或清理都不中斷它。檔案刪掉後，開著的那一份仍讀得完。
 
 ### 檔案不見和儲存故障
@@ -340,20 +390,21 @@ commit 時連線中斷而伺服器還沒做完，這一句會等那一列的鎖�
 
 `clean_up_task_exports` 是 `DAILY_JOBS` 的一支，走 `default`，上限用預設的 270／300 秒，不重試。四步共用 240 秒的預算，以單調時計量；**每處理一筆、每刪一批之前都看一次時間**，不是一頁看一次。到 270 秒的軟上限還有 30 秒，夠把手上那一筆做完。**做不完的隔天繼續**，log 寫 `complete=false`；停止下載不等清理。
 
-| 順序 | 做什麼                                                                             | 一次最多成功 |
-| ---: | :--------------------------------------------------------------------------------- | -----------: |
-|    1 | 滿一小時還在處理中的，標成失敗 `overdue`；每筆一個交易                             |       500 筆 |
-|    2 | 到期或被撤銷、檔案還在的：**先刪檔案，再把 `artifact_ref` 改成空值**；每筆一個交易 |       500 筆 |
-|    3 | 滿一年、而且檔案已經清掉的記錄：刪除，納入的回合跟著刪；一個交易 500 筆            |     5,000 筆 |
-|    4 | 24 小時沒動過、沒有記錄指到的整批檔案：`StaleBatchSweeper`                         |     1,000 批 |
+| 順序 | 做什麼                                                                                 | 一次最多成功 |
+| ---: | :------------------------------------------------------------------------------------- | -----------: |
+|    1 | 滿一小時還在處理中的，標成失敗 `overdue`；每筆一個交易                                 |       500 筆 |
+|    2 | 到期或來源已刪除、檔案還在的：**先刪檔案，再把 `artifact_ref` 改成空值**；每筆一個交易 |       500 筆 |
+|    3 | 滿一年、而且檔案已經清掉的記錄：刪除，納入的回合跟著刪；一個交易 500 筆                |     5,000 筆 |
+|    4 | 24 小時沒動過、沒有記錄指到的整批檔案：`StaleBatchSweeper`                             |     1,000 批 |
 
+- **被撤銷的不刪**：條件之後可能不再成立，檔案要留到到期。
 - 一步失敗不影響下一步。
 - **上限只算成功的**：刪不掉的跳過、計入 `failed`、記一行 `WARNING`（只有匯出的識別碼），再用識別碼往後翻頁，直到做滿、看完或時間到。前面有再多刪不掉的，也不會擋住後面。第 4 步的共用程式也是這樣算。
 - 第 2 步之前先問 `check_available`。儲存不能用時跳過第 2、4 步並計為失敗：根目錄不見時 `delete_batch` 會說「找不到」，不能當成已經刪掉。
 - 資料庫錯誤時 rollback，其他步驟照做，最後把第一個錯誤丟出去，讓每日工作記為失敗。
-- **刪檔之後、改記錄之前停掉**：隔天再刪一次，找不到算完成，再改記錄。這段時間下載已經因為到期或撤銷被擋。
+- **刪檔之後、改記錄之前停掉**：隔天再刪一次，找不到算完成，再改記錄。這段時間下載已經因為到期或來源已刪除被擋。
 - **刪不掉檔案的記錄不會被刪**：滿一年也留著，但讀不到。檔案因此永遠有人記得。
-- **和下載同時跑**：到期與撤銷都不會反悔，所以清理不必拿鎖。下載若剛好在打開檔案時發現檔案不見，第 7 步會看到已經到期，回「已到期」而不是「驗證未通過」。
+- **和下載同時跑**：到期與來源已刪除都不會反悔，所以清理不必拿鎖。下載若剛好在打開檔案時發現檔案不見，第 7 步會看到已經到期，回「已到期」而不是「驗證未通過」。
 - **和存檔同時跑**：存檔要在請求後一小時內完成，第 4 步只看 24 小時沒動過的，兩者碰不到。
 - SQLite 每筆的寫入鎖都很短；刪檔在交易外面做。
 - 一年從匯出時間算，失敗的從請求時間算。讀取也用同一個界線，不等清理。
@@ -362,22 +413,23 @@ commit 時連線中斷而伺服器還沒做完，這一句會等那一列的鎖�
 
 ## 稽核與紀錄檔
 
-| 動作                     | 什麼時候             | `details`                                        | 誰                                   |
-| :----------------------- | :------------------- | :----------------------------------------------- | :----------------------------------- |
-| `task_export.created`    | 標成可下載的那個交易 | `format`、`row_count`                            | 請求人，由使用方交出他目前的系統角色 |
-| `task_export.downloaded` | 第一個位元組之前     | `format`、`row_count`                            | 按下載的人                           |
-| `task_export.revoked`    | 撤銷的那個交易       | `format`、`row_count`、`reason_code`（固定兩種） | 呼叫者給的人，或系統                 |
+| 動作                         | 什麼時候                     | `details`             | 誰                                   |
+| :--------------------------- | :--------------------------- | :-------------------- | :----------------------------------- |
+| `task_export.created`        | 標成可下載的那個交易         | `format`、`row_count` | 請求人，由使用方交出他目前的系統角色 |
+| `task_export.downloaded`     | 第一個位元組之前             | `format`、`row_count` | 按下載的人                           |
+| `task_export.source_deleted` | 因來源已刪除而停止的那個交易 | `format`、`row_count` | 呼叫者給的人，或系統                 |
 
-- 三個都是 `event`、一定帶任務、對象是 `task_export` 加匯出的識別碼；欄位都不是個資。**不寫檔名、條件、回合、大小與摘要。** 還沒做好就被撤銷的，`row_count` 是空值。
+- 三個都是 `event`、一定帶任務、對象是 `task_export` 加匯出的識別碼；欄位都不是個資。**不寫檔名、條件、回合、大小與摘要。** 還沒做好就停止的，`row_count` 是空值。
+- **被撤銷沒有自己的稽核**：它不是一個動作。要查原因，看 `task.archived` 與 `member.deactivated`、`member.removed`。
 - 被拒絕的下載不進稽核。**進到下載服務之後**才因為記錄或檔案被拒絕的，寫一筆固定代碼的紀錄；`401`、`403` 與沒有任務角色的 `404` 只有既有的存取紀錄，交付前重做授權才被擋下的也一樣。
 
-| 在服務裡被拒絕                       | 紀錄                                                                                           |
-| :----------------------------------- | :--------------------------------------------------------------------------------------------- |
-| 記錄不存在、屬於別的任務、滿一年     | 一行 `INFO`：匯出的識別碼、`NOT_FOUND`                                                         |
-| 識別碼格式不對                       | 一行 `INFO`：`malformed`、`NOT_FOUND`，**不寫送來的字串**                                      |
-| 撤銷、來源已刪除、到期、處理中、失敗 | 一行 `INFO`：匯出的識別碼、錯誤碼                                                              |
-| 檔案驗證未通過                       | 只有一行 `ERROR`：匯出的識別碼、錯誤碼。例外標成已記錄（`already_logged`），存取紀錄不再寫一行 |
-| 儲存故障                             | 由 `UnhandledExceptionMiddleware` 寫一行 `ERROR`，只有例外型別                                 |
+| 在服務裡被拒絕                                         | 紀錄                                                                                           |
+| :----------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| 記錄不存在、屬於別的任務、滿一年                       | 一行 `INFO`：匯出的識別碼、`NOT_FOUND`                                                         |
+| 識別碼格式不對                                         | 一行 `INFO`：`malformed`、`NOT_FOUND`，**不寫送來的字串**                                      |
+| 撤銷（含任務已封存的）、來源已刪除、到期、處理中、失敗 | 一行 `INFO`：匯出的識別碼、錯誤碼                                                              |
+| 檔案驗證未通過                                         | 只有一行 `ERROR`：匯出的識別碼、錯誤碼。例外標成已記錄（`already_logged`），存取紀錄不再寫一行 |
+| 儲存故障                                               | 由 `UnhandledExceptionMiddleware` 寫一行 `ERROR`，只有例外型別                                 |
 
 這些紀錄都沒有使用者、檔名、位置與摘要。資料庫自己的紀錄見 §權限檢查點。
 
@@ -502,6 +554,39 @@ sequenceDiagram
   end
 ```
 
+### Scenario: 被撤銷的匯出不能下載
+
+03-03-S415；S416 的 (2) 走 (1) 那一條。
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant A as export_access
+  participant S as TaskExportDownloadService
+  participant DB
+  Client->>A: GET 下載
+  A->>DB: 既有的授權：帳號、任務角色、矩陣的格
+  alt 通過（任務沒有封存，下載的人是專案負責人）
+    A->>S: open(grant, exportId)
+    S->>DB: 讀記錄，同一句算出匯出人還是不是專案負責人
+    alt 已經不是
+      S-->>Client: 409 TASK_EXPORT_REVOKED
+    else 仍是
+      Note over S: 照一般下載
+    end
+  else 401 或 403
+    A-->>Client: 原樣
+  else 404
+    A->>S: is_revoked_by_archiving(principal, taskId, exportId, cells)
+    S->>DB: 任務已封存、匯出看得到、呼叫者啟用中的角色
+    alt 是專案負責人，而且「匯出資料」通過
+      A-->>Client: 409 TASK_EXPORT_REVOKED
+    else 其他
+      A-->>Client: 原本的 404
+    end
+  end
+```
+
 ### Scenario: 到期或驗證不符就拒絕
 
 ```mermaid
@@ -547,7 +632,7 @@ sequenceDiagram
   B->>T: 觸發
   T->>S: run()
   S->>DB: 逾時的處理中 → failed overdue
-  loop 到期或被撤銷、檔案還在
+  loop 到期或來源已刪除、檔案還在
     S->>F: 刪掉整批
     alt 刪掉了，或本來就沒有
       S->>DB: artifact_ref → 空值，COMMIT
@@ -569,13 +654,13 @@ stateDiagram-v2
   [*] --> processing : begin
   processing --> ready : 檔案存好
   processing --> failed : 使用方回報、超過 1 GB、存檔失敗、滿一小時
-  processing --> processing : 寫一次撤銷
-  ready --> ready : 寫一次撤銷；清掉檔案
+  processing --> processing : 寫一次來源已刪除
+  ready --> ready : 寫一次來源已刪除；清掉檔案
   ready --> [*] : 滿一年刪除
   failed --> [*] : 滿一年刪除
 ```
 
-到期、撤銷與檔案已清掉都不是狀態，由 `expires_at`、`revoked_at`、`artifact_ref` 看出來。處理中被撤銷的照常收尾：做成了是 `ready`，但不能下載，檔案由下一次清理刪掉；沒做成是 `failed`。兩種都回「被撤銷」。
+到期、來源已刪除與檔案已清掉都不是狀態，由 `expires_at`、`source_deleted_at`、`artifact_ref` 看出來；被撤銷每次現算，不在記錄裡。處理中就被撤銷的照常收尾，檔案留到到期。
 
 ## 常駐文件異動
 
@@ -595,17 +680,17 @@ stateDiagram-v2
 - 字典：`docs/diagrams/architecture/data-table-dictionary.mdx`
 - ER：`docs/diagrams/architecture/database-schema.er.json`
 
-| 表                | 異動 | 欄位／索引                                                                                                                                                                                                                                                                                                                                                                                                                             | 波及的表（依字典 FK 與被參照）                | Alembic migration 可逆                                                                                      | SQLite 與 PostgreSQL 的差異                                                                                                           |
-| :---------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
-| `task_export`     | 新增 | 24 欄照字典。相對原本的規劃：`status` 拿掉 `pending`；`scope_label` 改成代碼 `scope_type`；重試鍵改 `uuid`；`artifact_ref` 改 `varchar(65)`；加 `revocation_code`；`requested_at` 不加索引。FK 兩個，都是 RESTRICT。唯一 `(task_id, id)`、`(task_id, requested_by_user_id, request_idempotency_key)`。CHECK 十三條：四個固定值、兩個版本、列數、大小、期限晚於匯出時間，以及收尾時間、`ready` 的六欄加物件鍵、失敗代碼、撤銷兩欄各一條 | `task`、`users`（被參照，結構不變）           | 可以。沒有任何匯出時往返都不留痕跡。**有匯出記錄時 downgrade 停下並說明**：刪了表，磁碟上的檔案就沒有人知道 | `conditions_snapshot` 在 PostgreSQL 是 `json`、不用 `jsonb`，鍵的順序與數字的寫法不變；SQLite 是 JSON 文字。時間、`uuid` 照既有的對應 |
-| `task_export_run` | 新增 | 4 欄照字典。主鍵 `(export_id, run_id)`；FK `(task_id, export_id)` CASCADE、`(task_id, run_id)` RESTRICT；唯一 `(export_id, position)`；CHECK `position >= 1`                                                                                                                                                                                                                                                                           | `task_export`、`task_run`（被參照，結構不變） | 同上                                                                                                        | 無                                                                                                                                    |
+| 表                | 異動 | 欄位／索引                                                                                                                                                                                                                                                                                                                                                                                                                                                        | 波及的表（依字典 FK 與被參照）                | Alembic migration 可逆                                                                                      | SQLite 與 PostgreSQL 的差異                                                                                                           |
+| :---------------- | :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- | :---------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------ |
+| `task_export`     | 新增 | 24 欄照字典。相對原本的規劃：`status` 拿掉 `pending`；`scope_label` 改成代碼 `scope_type`；重試鍵改 `uuid`；`artifact_ref` 改 `varchar(65)`；`revoked_at` 改名 `source_deleted_at`；加 `is_background`；`requested_at` 不加索引。FK 兩個，都是 RESTRICT。唯一 `(task_id, id)`、`(task_id, requested_by_user_id, request_idempotency_key)`。CHECK 十二條：四個固定值、兩個版本、列數、大小、期限晚於匯出時間，以及收尾時間、`ready` 的六欄加物件鍵、失敗代碼各一條 | `task`、`users`（被參照，結構不變）           | 可以。沒有任何匯出時往返都不留痕跡。**有匯出記錄時 downgrade 停下並說明**：刪了表，磁碟上的檔案就沒有人知道 | `conditions_snapshot` 在 PostgreSQL 是 `json`、不用 `jsonb`，鍵的順序與數字的寫法不變；SQLite 是 JSON 文字。時間、`uuid` 照既有的對應 |
+| `task_export_run` | 新增 | 4 欄照字典。主鍵 `(export_id, run_id)`；FK `(task_id, export_id)` CASCADE、`(task_id, run_id)` RESTRICT；唯一 `(export_id, position)`；CHECK `position >= 1`                                                                                                                                                                                                                                                                                                      | `task_export`、`task_run`（被參照，結構不變） | 同上                                                                                                        | 無                                                                                                                                    |
 
-- **起點**：`main` 目前的 head 是 `8d09a515c4bb`；這條線接著是 #1146 的 `e2c94b7d10a6`、#1199 的 `a7c3e5190b42`。本單接在 `a7c3e5190b42` 之後。#1147 也加一張表、同樣從 `e2c94b7d10a6` 接出去，所以實作前要重看實際的 head。
+- **起點**：接在 `main` 目前的 head `d8b4f6a21c95`（#1280）之後。其他進行中的單也會加 migration，開工與合併前都要重看實際的 head，只能有一個。
 - **約束明確命名**：`task_export` 的兩個唯一約束都從 `task_id` 開始，照專案的命名規則會同樣叫 `uq_task_export_task_id`。所以寫成 `uq_task_export_task_id_id` 與 `uq_task_export_task_id_requester_idempotency_key`。`task_export_run` 也明確命名：`uq_task_export_run_export_id_position`、`fk_task_export_run_task_export`、`fk_task_export_run_task_run`。都不超過 63 個字元。
 - 只建兩張表，不改既有的表，SQLite 不必重建任何表。
-- 24 欄、全部 CHECK、CASCADE 與兩種並行，已用拋棄式的 SQLite 與 PostgreSQL 16 驗過語法與行為。
+- 第一版的 24 欄、CHECK、CASCADE 與兩種並行，已用拋棄式的 SQLite 與 PostgreSQL 16 驗過語法與行為；修訂後少一條 CHECK，一欄改名、一欄換成布林，實作時重驗。
 - 不加其他索引：記錄表的排序由 #1260 決定；清理一天掃一次，一年的匯出最多幾千筆。
-- #1199 也改字典與 ER。合併時表數不變，欄數要兩邊相加：407 加 #1199 的 11 欄，再加本單 1 欄，是 419。
+- 字典：51 張表不變；439 欄加 `is_background` 是 440 欄。落地後已落地 40 → 42 張。
 
 ## 給使用者的介面說明
 
@@ -629,11 +714,11 @@ stateDiagram-v2
 
 `AUDIT_ACTIONS` 多三筆，寫法不變。給 #1260 的服務不在 `core`，它的約定：
 
-| 項目         | `begin`、`fail`、`revoke`                                                   | `store`                                                                                                                                                                                                                                                            |
+| 項目         | `begin`、`fail`、`stop_source_deleted`                                      | `store`                                                                                                                                                                                                                                                            |
 | :----------- | :-------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 例外歸哪一類 | `TaskExportConflictError` 使用者可修正，要重新載入；`ValueError` 是程式錯誤 | 識別碼不存在、行為人不是當初的請求人是程式錯誤，`ValueError`；`chunks` 或 `row_count` 自己丟的例外原樣往上，由使用方判斷；`TaskExportStoreError` 是平台故障，記錄已經是失敗，**同一筆不能再試**，要用新的重試鍵重新匯出；超過 1 GB 不是例外，回 `failed too_large` |
 | 同步或 async | API 端 async；背景端同步                                                    | 同左。**API 端的 `chunks` 在執行緒裡被讀，不得碰 `AsyncSession`**；先把資料讀好再交出來                                                                                                                                                                            |
-| 交易         | 自己 commit。`revoke` 也是                                                  | 自己 commit。呼叫前不要留著沒 commit 的寫入。背景端的 `chunks` 分頁讀資料，每頁結束交易，否則 Lite 層的寫入會被擋住                                                                                                                                                |
+| 交易         | 自己 commit                                                                 | 自己 commit。呼叫前不要留著沒 commit 的寫入。背景端的 `chunks` 分頁讀資料，每頁結束交易，否則 Lite 層的寫入會被擋住                                                                                                                                                |
 | 失敗後誰負責 | 使用方以同一個重試鍵再呼叫 `begin`                                          | 檔案由底座清，存檔失敗也由底座記成失敗。使用方自己的例外才由使用方決定：重試 `store`，或呼叫 `fail`；兩者都沒做，滿一小時自動算失敗                                                                                                                                |
 | 重複執行     | 結果相同                                                                    | 兩個 worker 同時做同一筆，先 commit 的算數，另一個的檔案刪掉、拿到同樣的結果                                                                                                                                                                                       |
 
@@ -641,11 +726,12 @@ stateDiagram-v2
 
 ## 權限檢查點
 
-| 動作       | 檢查                                                                                               |
-| :--------- | :------------------------------------------------------------------------------------------------- |
-| 下載       | `dataset.export`，任務層；PRD「03 匯出標記結果」只有專案負責人。審核員與標記員在上限外，矩陣改不開 |
-| 開始匯出   | `begin` 收 `dataset.export` 的 grant；端點由 #1260 做                                              |
-| 撤銷、清理 | 沒有端點                                                                                           |
+| 動作             | 檢查                                                                                               |
+| :--------------- | :------------------------------------------------------------------------------------------------- |
+| 下載             | `dataset.export`，任務層；PRD「03 匯出標記結果」只有專案負責人。審核員與標記員在上限外，矩陣改不開 |
+| 開始匯出         | `begin` 收 `dataset.export` 的 grant；端點由 #1260 做                                              |
+| 撤銷             | 沒有動作可以授權；每次下載現算                                                                     |
+| 來源已刪除、清理 | 沒有端點                                                                                           |
 
 一個人同時是專案負責人與標記員時可以下載：檔案裡本來就不能有受保護的內容，這是 #1260 的責任。
 
@@ -672,18 +758,18 @@ stateDiagram-v2
 
 所以負向測試有兩組，PostgreSQL 那一輪以同樣的兩個設定啟動。第一組在條件快照、檔案內容、使用方的例外文字各放一個記號，並記下姓名與 Email，走完每一種成功與拒絕，**再讓 worker 收尾的兩句在 PostgreSQL 上各失敗一次**，找所有的回應、標頭、應用程式的紀錄、稽核表與 PostgreSQL 的紀錄，都沒有這些。第二組找物件鍵、摘要、檔名與帳號代號，範圍不含 PostgreSQL 的紀錄，帳號代號也不含稽核表的行為人欄位：
 
-| 誰                                         | 預期                                                |
-| :----------------------------------------- | :-------------------------------------------------- |
-| 專案負責人成功下載                         | 只有檔案內容有記號；標頭只有使用方給的檔名與大小    |
-| 專案負責人被拒絕                           | 找不到任何記號、物件鍵、摘要與路徑                  |
-| 審核員、標記員                             | `403`，和檔案的狀況無關                             |
-| 沒有角色的人、系統管理員、別的任務的負責人 | `404`，和不存在的記錄逐字相同（追蹤編號與時間除外） |
+| 誰                                                                           | 預期                                                |
+| :--------------------------------------------------------------------------- | :-------------------------------------------------- |
+| 專案負責人成功下載                                                           | 只有檔案內容有記號；標頭只有使用方給的檔名與大小    |
+| 專案負責人被拒絕                                                             | 找不到任何記號、物件鍵、摘要與路徑                  |
+| 審核員、標記員                                                               | `403`，和檔案的狀況無關                             |
+| 沒有角色的人、系統管理員、別的任務的負責人、已封存任務裡不是專案負責人的成員 | `404`，和不存在的記錄逐字相同（追蹤編號與時間除外） |
 
 ## 怎麼測
 
 整合測試走真的路由、真的授權、真的資料庫與真的磁碟，兩種資料庫都跑。不替換本專案的任何程式。
 
-規格 03-03 的 S278 到 S281 由 #1260 從畫面驗完並結清，本單的測試**不貼這幾個編號**，`scenario-ledger.json` 不動；測試的名稱用本 change `specs/` 的 Scenario。
+規格 03-03 的 S278 到 S281、S415 到 S417、S440 到 S447 由 #1260 從畫面驗完並結清，本單的測試**不貼這幾個編號**，`scenario-ledger.json` 不動；測試的名稱用本 change `specs/` 的 Scenario。
 
 | 要控制的          | 怎麼控制                                                                                                                                                                                                                                                                          |
 | :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -693,6 +779,8 @@ stateDiagram-v2
 | 儲存故障（`500`） | 真的 I/O 錯誤：把根目錄改名、把根目錄改成別人可讀、把檔案的權限拿掉（已實測都分得出來）；讀到一半的錯誤，用 `ExportFileStore` 的建構參數交一個開出「只能寫」的檔案描述元的 `UploadStorage` 子類別，第一次讀就得到系統的 `EBADF`。每一種都確認記錄不變、沒有稽核，還原之後下載成功 |
 | 排隊與斷線        | 在測試的行程裡起真的 uvicorn，由測試拿住 `app.state` 的兩個名額；兩個下載排隊，切斷第一個的連線，再放開名額：第一個沒有核對、沒有稽核，第二個照常完成。另一個單元測試確認兩個請求拿到的是同一個名額物件                                                                           |
 | 等待中失去權限    | 先由測試拿住 `app.state` 的兩個名額，讓下載在排隊；停用成員、移除成員、關掉「匯出資料」、停用帳號各一次，再放開名額：依序是 `404`、`404`、`403`、`401`，沒有稽核、沒有交付。檔案同時也壞掉、到期或被撤銷時結果相同                                                                |
+| 被撤銷            | 甲匯出、乙下載：把甲停用、移除、只留審核員角色，各得到 `409 TASK_EXPORT_REVOKED`；恢復之後 `200`、同樣的位元組。甲的平台帳號停用或刪除，乙仍是 `200`。排隊期間甲被移除、任務被封存，乙都是 `409`。跑每日清理之後檔案還在                                                          |
+| 已封存            | 直接把已完成任務的 `archived_at` 與封存者寫進資料庫（平台沒有這個操作）。甲與乙都是 `409`，兩種語言逐字；審核員、標記員、停用的負責人、系統管理員、「匯出資料」關掉的負責人、不存在的匯出是 `404`，和不存在的任務逐字相同。同一批人呼叫任務詳情，全部仍是 `404`                   |
 | 2 月 29 日        | `retention_limit` 的單元測試照 §一年的界線 的表，另外從 2027 走到 2033 年、每 30 分鐘一步，界線從不倒退                                                                                                                                                                           |
 | 清理的時間        | 假的 `MonotonicClock` 每讀一次往前走：同一頁裡刪了兩批就到時間，第三批還在、`complete=false`                                                                                                                                                                                      |
 | 清理的上限        | 上限設成 2，識別碼最前面放三筆刪不掉的（把那一批的目錄改成不能寫），後面放三筆刪得掉的：刪掉 2 筆、`complete=false`，再跑一次刪完                                                                                                                                                 |
@@ -703,14 +791,14 @@ stateDiagram-v2
 
 **PostgreSQL 的並行測試**，用 `until_one_waits` 確定真的在等：
 
-| 兩件事同時             | 預期                                            |
-| :--------------------- | :---------------------------------------------- |
-| 兩個相同的 `begin`     | 一筆記錄，兩邊拿到同一個識別碼                  |
-| 兩個 `store` 同一筆    | 一個檔案、一筆稽核                              |
-| `store` 收尾和逾時清理 | 只有一個成立；輸的不留檔案                      |
-| 下載的最後檢查和撤銷   | 撤銷先：`409`、沒有下載的稽核；下載先：完整交付 |
-| 下載中跑清理           | 收到的位元組與摘要完全相同                      |
-| 兩個清理同時跑         | 結果和跑一次相同                                |
+| 兩件事同時                     | 預期                                            |
+| :----------------------------- | :---------------------------------------------- |
+| 兩個相同的 `begin`             | 一筆記錄，兩邊拿到同一個識別碼                  |
+| 兩個 `store` 同一筆            | 一個檔案、一筆稽核                              |
+| `store` 收尾和逾時清理         | 只有一個成立；輸的不留檔案                      |
+| 下載的最後檢查和「來源已刪除」 | 停止先：`409`、沒有下載的稽核；下載先：完整交付 |
+| 下載中跑清理                   | 收到的位元組與摘要完全相同                      |
+| 兩個清理同時跑                 | 結果和跑一次相同                                |
 
 SQLite 只有一個寫入者，同樣的案例照順序各跑一次。
 
@@ -736,8 +824,8 @@ SQLite 只有一個寫入者，同樣的案例照順序各跑一次。
 | :-- | :-------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
 | O1  | 背景工作要「執行時重新檢查權限」（B9），但 `Authorizer` 只有非同步的版本，worker 只有同步 session。請求人目前的系統角色（稽核要用）也沒有同步的讀法 | 屬 #1260，它的 Ready gate 要先定做法。底座只收使用方交出的 `AuditActor`                         |
 | O2  | 前端唯一的 HTTP 出口 `apiFetch` 只接受圖片的檔案回應，預設 15 秒逾時；1 GB 的下載過不去                                                             | 屬 #1260：放行檔案回應、給長的逾時。附件下載的「開新分頁」不適合，被拒絕時使用者會看到一頁 JSON |
-| O3  | 處理中與失敗的記錄被直接要求下載時，要一句 G10 沒有的文字                                                                                           | 兩句寫在 `api-contract.md`；畫面的下載鈕那時是停用的，只有繞過畫面才看得到                      |
-| O4  | 超過 1 GB 時使用者看到什麼，G10 沒有寫                                                                                                              | 屬 #1260；底座給代碼 `too_large`                                                                |
+| O3  | 處理中與失敗的記錄被直接要求下載時的句子                                                                                                            | 已由規格 03-03 第 54、55 條定字，寫在 `api-contract.md`                                         |
+| O4  | 超過 1 GB 時使用者看到什麼                                                                                                                          | 已由規格 03-03 第 55 條定字；底座給 `TASK_EXPORT_TOO_LARGE` 與代碼 `too_large`                  |
 | O5  | 儲存不強制寫入磁碟（`fsync`），剛標成可下載就斷電時檔案可能不完整                                                                                   | 接受：下載前的核對會擋下，重新匯出即可                                                          |
 
 決定全部做得到。唯一的限度是 §檔案不見和儲存故障 最後那一種：忘了掛 volume 時分不出來。

@@ -3116,7 +3116,13 @@
      "name": "status",
      "type": "varchar(16)",
      "required": "required",
-     "note": "狀態；CHECK 限 processing／ready／failed。來源：到期、撤銷與檔案已清掉都不是狀態，由別的欄位看出來"
+     "note": "狀態；CHECK 限 processing／ready／failed。來源：到期、來源已刪除與檔案已清掉都不是狀態，由別的欄位看出來；被撤銷不存，見下方"
+    },
+    {
+      "name": "is_background",
+      "type": "boolean",
+      "required": "required",
+      "note": "是不是背景處理。來源：03-03 §匯出 第 52、53 條：背景處理的從開始就列在記錄表，當場失敗的不列"
     },
     {
      "name": "export_format",
@@ -3203,16 +3209,10 @@
      "note": "原檔下載期限；CHECK > exported_at。來源：03-03 §匯出 第 18 條：原始檔案保存 30 日；是 exported_at 加 30 個 24 小時"
     },
     {
-     "name": "revoked_at",
+     "name": "source_deleted_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "停止下載的時間。來源：03-03 §匯出 第 14、15、18 條。寫一次，不能復原"
-    },
-    {
-     "name": "revocation_code",
-     "type": "varchar(16)",
-     "required": "nullable",
-     "note": "停止下載的原因；CHECK 和 revoked_at 同時有值或同時為空，值限 revoked／source_deleted。來源：同上：「被撤銷」與「來源被刪除」要給不同的原因"
+     "note": "因來源已刪除而停止下載的時間。來源：03-03 §匯出 第 14、15 條。寫一次，不能復原"
     },
     {
      "name": "failure_code",
@@ -3221,7 +3221,7 @@
      "note": "安全失敗代碼；CHECK 只在 failed 時有值，而且必有值。來源：不存內部路徑或答案（AGENTS.md 硬性規則 6）"
     }
    ],
-   "description": "**[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 明寫請求與執行是兩個時間點**：「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」。所以 `requested_at` 與 `exported_at` 兩欄都要有，不能合併。\n\n**一列是一次匯出，連同它的條件快照；檔案在私有儲存，不在資料庫。** 檔案先存好，才把 `status` 改成 `ready`。\n\n**檔案保存 30 日，整列一年後刪除**，都從 `exported_at` 起算（[03-03](/notes/specs/03-task-management/03-task-detail#匯出) §匯出 第 18 條）；到期或被撤銷就停止下載。`ready` 而 `artifact_ref` 是空的，表示檔案已經清掉。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
+   "description": "**[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位) 明寫請求與執行是兩個時間點**：「匯出時間……記錄列與檔名用的是**實際讀取結果的那個時間**，不是請求被接受的時間」。所以 `requested_at` 與 `exported_at` 兩欄都要有，不能合併。\n\n**一列是一次匯出，連同它的條件快照；檔案在私有儲存，不在資料庫。** 檔案先存好，才把 `status` 改成 `ready`。\n\n**檔案保存 30 日，整列一年後刪除**，都從 `exported_at` 起算（[03-03](/notes/specs/03-task-management/03-task-detail#匯出) §匯出 第 18 條）；到期就停止下載。「被撤銷」每次下載時由 `task` 與 `task_membership` 算出，不存欄位，也不因此刪檔。`ready` 而 `artifact_ref` 是空的，表示檔案已經清掉。\n\n**規格來源**：[03-03](/notes/specs/03-task-management/03-task-detail#資料欄位)"
   },
   {
    "name": "task_export_run",
