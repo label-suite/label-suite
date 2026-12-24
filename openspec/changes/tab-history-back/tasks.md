@@ -51,7 +51,7 @@
   - 守門改寫時 `replaceState` 丟錯：頁面與字不動
   - 先後用瀏覽器路由與網址不同的記憶體路由：記憶體路由不改 `window.history.state`
   - 拿掉 `createAppRouter` 裡的呼叫，第一則要失敗；看過之後改回來，不提交，失敗訊息寫進回報 [@frontend-developer]
-- [ ] 2.3 回歸：`APP/` 用記憶體路由的外殼測試、`TABS/page-stays.test.ts`、`APP/list-pages-stay.test.tsx`、`APP/annotation-workspace-page.unsaved.test.tsx` 一個斷言都不改就要過。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` [@frontend-developer]
+- [x] 2.3 回歸：`APP/` 用記憶體路由的外殼測試、`TABS/page-stays.test.ts`、`APP/list-pages-stay.test.tsx`、`APP/annotation-workspace-page.unsaved.test.tsx` 一個斷言都不改就要過。`APP/task-new-page.test.tsx` 只改等待的寫法、斷言不改：守門留住的紀錄路由不會知道，`navigate(-1)` 的 promise 因此不會結束，產品裡也不可以 `await` 它（寫進 `frontend-routes.mdx`）。驗證：`cd frontend && pnpm exec vitest run src/app src/features/app-shell` [@frontend-developer]
 
 ## 3. 旅程
 
