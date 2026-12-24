@@ -22,7 +22,13 @@ import {
 
 import { ApiError, isApiError } from "./api-error";
 import type { HealthDataResponse } from "./generated/label-suite.schemas";
-import { apiFetch, buildRequestUrl, readCsrfCookie, type RequestConfig } from "./mutator";
+import {
+  apiFetch,
+  buildRequestUrl,
+  readCsrfCookie,
+  type ApiFetchOptions,
+  type RequestConfig,
+} from "./mutator";
 
 const HEALTH_REQUEST: RequestConfig = { url: "/api/v1/health", method: "GET" };
 
@@ -30,9 +36,12 @@ const HEALTH_REQUEST: RequestConfig = { url: "/api/v1/health", method: "GET" };
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /** Calls apiFetch and returns the thrown value, failing the test if it resolves. */
-async function failureOf(config: RequestConfig = HEALTH_REQUEST): Promise<unknown> {
+async function failureOf(
+  config: RequestConfig = HEALTH_REQUEST,
+  options?: ApiFetchOptions,
+): Promise<unknown> {
   try {
-    await apiFetch<HealthDataResponse>(config);
+    await apiFetch<HealthDataResponse>(config, options);
   } catch (error: unknown) {
     return error;
   }
@@ -466,6 +475,7 @@ describe("apiFetch connection failures", () => {
 
 describe("apiFetch binary operations", () => {
   const read = { ...HEALTH_REQUEST, responseType: "blob" } as const;
+  const pictures = { fileTypes: ["image/jpeg", "image/png", "image/webp"] };
   const bytes = Uint8Array.of(0, 128, 255);
 
   it.each(["image/jpeg", "image/png", "image/webp"])(
@@ -477,7 +487,7 @@ describe("apiFetch binary operations", () => {
         http.get(HEALTH_URL, () => new HttpResponse(bytes, { headers: { "Content-Type": type } })),
       );
 
-      const blob = await apiFetch<Blob>(read);
+      const blob = await apiFetch<Blob>(read, pictures);
 
       expect(blob.type).toBe(type);
       expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
@@ -504,19 +514,25 @@ describe("apiFetch binary operations", () => {
 
   it("rejects a success envelope or an undeclared image type in binary mode", async () => {
     server.use(healthOkHandler());
-    await expect(apiFetch(read)).rejects.toMatchObject({ kind: "invalidResponse", status: 200 });
+    await expect(apiFetch(read, pictures)).rejects.toMatchObject({
+      kind: "invalidResponse",
+      status: 200,
+    });
     server.use(
       http.get(
         HEALTH_URL,
         () => new HttpResponse(bytes, { headers: { "Content-Type": "image/svg+xml" } }),
       ),
     );
-    await expect(apiFetch(read)).rejects.toMatchObject({ kind: "invalidResponse", status: 200 });
+    await expect(apiFetch(read, pictures)).rejects.toMatchObject({
+      kind: "invalidResponse",
+      status: 200,
+    });
   });
 
   it("rejects a successful HTML response in binary mode without exposing its contents", async () => {
     server.use(http.get(HEALTH_URL, () => HttpResponse.html("private proxy text")));
-    const error = asApiError(await failureOf(read));
+    const error = asApiError(await failureOf(read, pictures));
     expect(error).toMatchObject({ kind: "invalidResponse", status: 200 });
     expect(error.message).not.toContain("private proxy text");
   });
@@ -534,13 +550,13 @@ describe("apiFetch binary operations", () => {
         return sessionCreatedResponse();
       }),
     );
-    const blob = await apiFetch<Blob>(read);
+    const blob = await apiFetch<Blob>(read, pictures);
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
   });
 
   it("parses an error envelope for a binary operation", async () => {
     server.use(healthDatabaseUnavailableHandler());
-    await expect(apiFetch(read)).rejects.toMatchObject({
+    await expect(apiFetch(read, pictures)).rejects.toMatchObject({
       kind: "http",
       status: 503,
       code: "DATABASE_UNAVAILABLE",
@@ -574,9 +590,10 @@ describe("apiFetch binary operations", () => {
       return Promise.resolve(response);
     });
     const controller = new AbortController();
-    const result = apiFetch({ ...read, signal: controller.signal }, { timeoutMs: 20 }).catch(
-      (error: unknown) => error,
-    );
+    const result = apiFetch(
+      { ...read, signal: controller.signal },
+      { ...pictures, timeoutMs: 20 },
+    ).catch((error: unknown) => error);
     // A response with headers is available before its bytes finish arriving.
     await vi.advanceTimersByTimeAsync(0);
     if (kind === "aborted") controller.abort();
