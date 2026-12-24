@@ -55,7 +55,7 @@
 - [ ] 7.1 大量資料：`IT/test_review_assignment_volume.py`，20 萬個單位，斷言送出多出來的查詢次數固定、兩種資料庫的查詢計畫都沒有掃整張表。另在機器空閒時（先記下平均負載，高於核心數的一半就不量）以磁碟上的 SQLite 與 PostgreSQL 各量五次：一次送出多出來的時間、停用手上有 2 萬個待審的人、完成檢查，把中位數與最大值寫進 sd §花多少。送出多出來的超過 100 毫秒就停下回報，不自己加快取。驗證：該檔兩輪；數字寫進 PR [@backend-developer]
 - [ ] 7.2 升版說明：`docs/development/workflow/local-development.mdx` §備份與升級 加一段，先 `stop backend` 再升版，兩層的指令都寫，並說明不停會怎樣、降版什麼時候會拒絕；`CHANGELOG.md` 的 Unreleased 以英文加一條升版事項。照寫的指令在 Lite 層走一次：停、升版、啟動、送出一筆，成員管理看得到它。驗證：走過的輸出寫進 PR；`pnpm check:specs` 通過（Q8；sd §換版） [@technical-writer]
 - [ ] 7.3 併入最新的 `origin/main`：有新的 revision 就把 `down_revision` 改接當時唯一的 head（不寫 merge revision），重跑 `BT/integration/test_review_unit_migration.py` 與 `test_migrations.py` 兩輪；字典與 ER 的衝突兩邊的決策紀錄都保留。驗證：`uv run alembic heads` 只有一個；`pnpm check:er` [@dba]
-- [ ] 7.4 最後核對：「沒有指定審核員的入口」「匯出的契約沒有差異」；五個 MODIFIED 的 capability 和主規格逐條比對，只差本單改的字；下方 14 條各有一則主責測試；契約只差 `reviewer_shortfall` 的說明文字，並以 `git diff origin/main -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 證明；`pnpm exec openspec validate annotation-review-assignment --strict`；CI 全綠（D10；spec「本能力不改任何對外的契約」） [@backend-developer]
+- [ ] 7.4 最後核對：「沒有指定審核員的入口」「匯出的契約沒有差異」；四個 MODIFIED 的 capability 和主規格逐條比對，只差本單改的字；下方 14 條各有一則主責測試；契約只差 `reviewer_shortfall` 的說明文字，並以 `git diff origin/main -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 證明；`pnpm exec openspec validate annotation-review-assignment --strict`；CI 全綠（D10；spec「本能力不改任何對外的契約」） [@backend-developer]
 
 ## 對照：每一條的主責測試
 

@@ -8,8 +8,8 @@ worker, or in this process after the response where jobs run in-process (Lite, d
 A job is safe to repeat and to run twice at once: it takes the lock of the run, and a unit that has
 a reviewer is never given again. It works in portions, each with a transaction of its own, so
 nobody waits long for the run. When it is lost or fails, the next submission, the next change of a
-reviewer or the daily work catches up; it is not retried. The daily work does a bounded amount
-and leaves the rest to the next day.
+reviewer or the daily work catches up; it is not retried. The daily work does a bounded amount,
+one portion per run in turn, and leaves the rest to the next day.
 
 Every line goes to ``REVIEW_BACKLOG_LOGGER`` and holds only an outcome, a number and the type of an
 exception: no task, no unit and nobody.
@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 import time
 import uuid
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from celery import Celery
@@ -126,28 +126,29 @@ class ReviewBacklogService:
         Raises:
             Exception: Whatever the database raises, after a rollback; the portions before stand.
         """
-        return self._clear(run, _Budget())
-
-    def _clear(self, run: ReviewRun, budget: _Budget) -> int:
-        """Hand out portions of the run while something waits and the budget lasts."""
-        total, told = 0, set[uuid.UUID]()
+        news = _News()
         try:
-            while budget.lasts() and self._can_go_on(run):
-                # A write has to come first: on SQLite a transaction that has read cannot wait.
-                self._db.rollback()
-                self._units.lock_run_by_writing(run.run_id)
-                given, reviewers = self._portion(run)
-                if not given:
-                    break
+            while self._one_portion(run, news):
+                pass
+        finally:
+            news.tell()
+        return news.given
+
+    def _one_portion(self, run: ReviewRun, news: _News) -> bool:
+        """Hand out one portion in a transaction of its own; return whether there was one."""
+        try:
+            if not self._can_go_on(run):
+                return False
+            # A write has to come first: on SQLite a transaction that has read cannot wait.
+            self._db.rollback()
+            self._units.lock_run_by_writing(run.run_id)
+            given, reviewers = self._portion(run)
+            if given:
                 self._db.commit()
-                budget.portions -= 1
-                total += given
-                told.update(reviewers)
+                news.add(run, given, reviewers)
+            return bool(given)
         finally:
             self._db.rollback()
-            if told:
-                tell_of_new_reviews(run.task_id, run.run_id, tuple(told))
-        return total
 
     def _can_go_on(self, run: ReviewRun) -> bool:
         """Whether something waits and somebody can review it, asked without a lock."""
@@ -164,10 +165,12 @@ class ReviewBacklogService:
         return given, tuple(reviewers)
 
     def clear_all(self) -> int:
-        """Hand out what waits in every task, the oldest run first, within the limits of a pass.
+        """Hand out what waits in every task, within the limits of a pass.
 
-        What is left is for the next day; what fails in one run does not stop the others. A run
-        that nobody can review costs nothing of the limit, so it never keeps the others waiting.
+        Every run gets one portion, the oldest first, and then those that had one get another, so
+        a run with more than its share never keeps the others waiting. A run that nobody can
+        review costs nothing of the limit. What is left is for the next day; what fails in one run
+        does not stop the others.
 
         Returns:
             How many units got a reviewer.
@@ -175,31 +178,55 @@ class ReviewBacklogService:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The runs could not be read.
         """
-        budget = _Budget(MAX_PORTIONS_PER_PASS, time.monotonic() + PASS_SECONDS)
-        total, after = 0, None
-        while budget.lasts():
-            page = self._units.runs_with_waiting(after, RUNS_PER_PAGE)
+        news, left = _News(), MAX_PORTIONS_PER_PASS
+        until = time.monotonic() + PASS_SECONDS
+        runs: Iterable[ReviewRun] = self._waiting_runs()
+        try:
+            while True:
+                served: list[ReviewRun] = []
+                for run in runs:
+                    if left <= 0 or time.monotonic() >= until:
+                        return news.given
+                    if self._try_portion(run, news):
+                        served.append(run)
+                        left -= 1
+                if not served:
+                    return news.given
+                runs = served
+        finally:
+            news.tell()
+
+    def _waiting_runs(self) -> Iterator[ReviewRun]:
+        """Read the runs with waiting units page by page, the oldest first."""
+        after = None
+        while page := self._units.runs_with_waiting(after, RUNS_PER_PAGE):
             self._db.rollback()
-            for found in page:
-                try:
-                    total += self._clear(ReviewRun(found.task_id, found.run_id), budget)
-                except SQLAlchemyError as error:
-                    _log.warning("reviewBacklog outcome=failed excType=%s", type(error).__name__)
-            if len(page) < RUNS_PER_PAGE:
-                break
+            yield from (ReviewRun(found.task_id, found.run_id) for found in page)
             after = page[-1]
-        return total
+
+    def _try_portion(self, run: ReviewRun, news: _News) -> bool:
+        """Hand out one portion; a database error is logged and stops this run only."""
+        try:
+            return self._one_portion(run, news)
+        except SQLAlchemyError as error:
+            _log.warning("reviewBacklog outcome=failed excType=%s", type(error).__name__)
+            return False
 
 
-@dataclass(slots=True)
-class _Budget:
-    """How much one pass may still do; without limits, everything."""
+class _News:
+    """What was handed out so far, to tell each reviewer once per run at the end."""
 
-    portions: float = math.inf
-    until: float = math.inf
+    def __init__(self) -> None:
+        self.given = 0
+        self._told: dict[ReviewRun, set[uuid.UUID]] = {}
 
-    def lasts(self) -> bool:
-        return self.portions > 0 and time.monotonic() < self.until
+    def add(self, run: ReviewRun, given: int, reviewers: Iterable[uuid.UUID]) -> None:
+        self.given += given
+        self._told.setdefault(run, set()).update(reviewers)
+
+    def tell(self) -> None:
+        for run, reviewers in self._told.items():
+            tell_of_new_reviews(run.task_id, run.run_id, tuple(reviewers))
 
 
 def get_review_backlog_queue(request: Request) -> ReviewBacklogQueue:

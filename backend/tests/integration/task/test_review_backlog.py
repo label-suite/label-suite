@@ -346,13 +346,42 @@ async def test_a_daily_pass_is_bounded_and_the_next_one_goes_on(
         assert result.successful(), result.traceback
         return [(await floor.pending()).get(None, 0) for floor in (stuck, *runs)]
 
-    assert await passed() == [1, 0, 3, 5]
+    # One portion each, the oldest first, and then again.
+    assert await passed() == [1, 1, 3, 3]
     assert await passed() == [1, 0, 0, 1]
     monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 100)
     monkeypatch.setattr(review_backlog, "PASS_SECONDS", 0.0)
     assert await passed() == [1, 0, 0, 1]
     job = worker.tasks[DAILY]
     assert (job.soft_time_limit, job.time_limit) == (270, 300)
+
+
+async def test_an_old_run_that_refills_does_not_hold_up_a_younger_one(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    worker: LabelSuiteCelery,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The old run has more than a pass can do, again on the next day, and the other is cleared."""
+    db = account_db
+    old = await add_floor(client, db, reviewers=1, pending=[None] * 5, name="o")
+    young = await add_floor(client, db, reviewers=1, pending=[None] * 4, slots=0, name="y")
+    await db.execute(
+        update(TaskRun)
+        .where(TaskRun.id == old.work.run_id)
+        .values(created_at=WHEN - timedelta(days=9))
+    )
+    await db.commit()
+    monkeypatch.setattr(review_hand_out, "PORTION", 2)
+    monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 2)
+
+    async def left() -> list[int]:
+        assert (await asyncio.to_thread(worker.tasks[DAILY].apply)).successful()
+        return [(await floor.pending()).get(None, 0) for floor in (old, young)]
+
+    assert await left() == [3, 2]
+    await pile_up(old, 8)
+    assert await left() == [9, 0]
 
 
 async def test_a_portion_of_a_trial_only_reads_its_own_items(
