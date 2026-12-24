@@ -110,7 +110,7 @@
 
 **狀態（#442）**：出貨頁面自己重寫的輸入框焦點環也改成同一個 `color-mix(in srgb, var(--color-primary) 12%, transparent)`（帳號四頁、`account/profile.html`、`user-management.html`、`dashboard.components.css`、`task-config.css`、`task-detail.html`、`task-new.html`，行號見 G-02 的 #442 段）。原型裡已沒有寫死的主色焦點環；第二題實際上已統一成 `color-mix`。第一題（正典多出的四條要不要搬進 `input.css`）仍待決。
 
-**b3 核對**：`annotation-workspace` 的「無法判定」理由與審核理由用正典 `.input`／`.input-textarea`；但專案負責人例外處置的理由輸入框是 inline 樣式（`annotation-workspace.config.js:6084`–`:6092`，`--color-border`、`--radius-sm`、`--color-surface`），沒有用 `.input`。
+**b3 核對**：`annotation-workspace` 的「無法判定」理由與審核理由用正典 `.input`／`.input-textarea`；但專案負責人例外處置的理由輸入框是 inline 樣式（`annotation-workspace.config.js:6111`–`:6119`，`--color-border`、`--radius-sm`、`--color-surface`），沒有用 `.input`。
 
 ### G-07 Alert Banner 只有 error，但出貨頁面需要更多
 
@@ -291,9 +291,9 @@
 | **依據** | `annotation-workspace.config.js:6845`–`:6850` 開閘門時傳 `onClose: hideGuidelineModal`，`hideGuidelineModal`（`:6818`–`:6822`）只關彈窗、不寫確認紀錄；`pages/shared/modal-focus.js:42`–`:44` 在 Esc 時呼叫 `onClose`。規格 [`04-annotation/02-annotation-workspace.mdx`](../../docs/specs/04-annotation/02-annotation-workspace.mdx) §指引閘門 第 3 條「開關開著時，進場顯示說明彈窗，**使用者按確認按鈕才開始**」。 |
 | **待決問題** | **已裁定（2026-11-18）**：閘門忽略 Esc，只能按確認，保留返回清單的出口。修正於 #423。原題保留：閘門要不要忽略 Esc（只能按確認）？若 Esc 可以關，關掉之後算不算「開始」——要不要擋住作答？ |
 
-**狀態（#423）**：已修正。閘門開啟時傳給 `modal-focus.js` 的 `onClose` 改成空函式，Esc 只被取消、不關彈窗；只有確認鈕會關閉並寫確認紀錄。原本閘門沒有確認以外的出口，所以在確認鈕左邊加了 `.btn-secondary`「返回標記清單／Back to annotation list」，走 `buildListReturnUrl()`，不寫確認紀錄，下次進來照樣顯示。淺深色實測：按 Esc（焦點在彈窗內、Tab 之後再按）彈窗都還在；返回鈕回到 `annotation-list.html?task_id=…&role=…&run_type=…`；確認鈕關閉彈窗。`modal-focus.js` 預設把焦點放在第一個可聚焦元素，也就是返回鈕；依維護者裁定（2026-11-18），開啟後再把焦點移到確認鈕 `confirmBtn`（`annotation-workspace.config.js:8164`），初始焦點落在主要動作上。上文的行號指的是修正前。規格由 #434 對齊（`02-annotation-workspace.mdx` §指引閘門 第 3 條、Q16）。
+**狀態（#423）**：已修正。閘門開啟時傳給 `modal-focus.js` 的 `onClose` 改成空函式，Esc 只被取消、不關彈窗；只有確認鈕會關閉並寫確認紀錄。原本閘門沒有確認以外的出口，所以在確認鈕左邊加了 `.btn-secondary`「返回標記清單／Back to annotation list」，走 `buildListReturnUrl()`，不寫確認紀錄，下次進來照樣顯示。淺深色實測：按 Esc（焦點在彈窗內、Tab 之後再按）彈窗都還在；返回鈕回到 `annotation-list.html?task_id=…&role=…&run_type=…`；確認鈕關閉彈窗。`modal-focus.js` 預設把焦點放在第一個可聚焦元素，也就是返回鈕；依維護者裁定（2026-11-18），開啟後再把焦點移到確認鈕 `confirmBtn`（`annotation-workspace.config.js:8191`），初始焦點落在主要動作上。上文的行號指的是修正前。規格由 #434 對齊（`02-annotation-workspace.mdx` §指引閘門 第 3 條、Q16）。
 
-**複核（#608，交付包 `b16b294`）**：規格 §指引閘門 第 3 條寫「彈窗只有兩個出口：『確認』……『返回標記清單』……按 Esc、點視窗外面都**不關閉**彈窗。彈窗打開時焦點在『確認』」，業務流程另加 A3。原型：`onClose` 是空函式（`annotation-workspace.config.js:8158`–`:8161`），開啟後以 `confirmBtn.focus()` 聚焦確認鈕（`:8164`），返回鈕走 `buildListReturnUrl()` 且不寫確認紀錄（`:8181`–`:8187`），`#wsGuidelineModal` 沒有點遮罩關閉的處理（同檔其他三個說明預覽彈窗才有：`closeGuidelineImageModal`、`closeGuidelinePdfModal`、`closeGuidelineMdModal`，`:7956`、`:7968`、`:7981`）。兩邊一致，沒有新落差。
+**複核（#608，交付包 `b16b294`）**：規格 §指引閘門 第 3 條寫「彈窗只有兩個出口：『確認』……『返回標記清單』……按 Esc、點視窗外面都**不關閉**彈窗。彈窗打開時焦點在『確認』」，業務流程另加 A3。原型：`onClose` 是空函式（`annotation-workspace.config.js:8185`–`:8188`），開啟後以 `confirmBtn.focus()` 聚焦確認鈕（`:8191`），返回鈕走 `buildListReturnUrl()` 且不寫確認紀錄（`:8208`–`:8214`），`#wsGuidelineModal` 沒有點遮罩關閉的處理（同檔其他三個說明預覽彈窗才有：`closeGuidelineImageModal`、`closeGuidelinePdfModal`、`closeGuidelineMdModal`，`:7983`、`:7995`、`:8008`）。兩邊一致，沒有新落差。
 
 ### G-47 送出被擋時，畫面看不出是哪一個區塊擋住
 
@@ -529,7 +529,7 @@
 | :--- | :--- |
 | **重現方式** | 在 b1 的九個畫面上找 UXC-03／04／05／09／10 的行為：找不到。 |
 | **受影響範圍** | [`ux-conventions.md`](ux-conventions.md) |
-| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:2443`、`:2512`；UXC-04 → `annotation-workspace.config.js:899`、`:3785`；UXC-05 → 同 `:899`；UXC-09 → `annotation-list.html:2197`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1296`。 |
+| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:2463`、`:2533`；UXC-04 → `annotation-workspace.config.js:911`、`:3806`；UXC-05 → 同 `:911`；UXC-09 → `annotation-list.html:2197`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1296`。 |
 | **待決問題** | 無（由 b2／b3 補完即可）。登記在此是為了讓 `ux-conventions.md` 的空缺有下落。 |
 
 **b2 補上**：UXC-03、09、10 已寫進 [`ux-conventions.md`](ux-conventions.md)；UXC-04、05 待 b3。
@@ -544,7 +544,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-workspace.html?role=reviewer`，打開審核流程抽屜；作答後按「儲存草稿」看右上的通知。再開 `pages/annotation/annotation-list.html?task_id=<試標中的任務>`，以標記員身分看試標歷史回饋卡。三者都沒有視圖 ID。 |
 | **受影響範圍** | [Modal](components/modal.md)、[Toast](components/toast.md)；`annotation/annotation-workspace`、`annotation/annotation-list` |
-| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1409`，`annotation-workspace.config.js:6852` 起）；通知 `#toast`（`annotation-workspace.html:1548`，`showToast`，`annotation-workspace.config.js:563`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:608`，`renderDryRunFeedback`，`:2606`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
+| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1409`，`annotation-workspace.config.js:6879` 起）；通知 `#toast`（`annotation-workspace.html:1548`，`showToast`，`annotation-workspace.config.js:563`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:608`，`renderDryRunFeedback`，`:2606`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這些視圖。**已於 #418 處理**：交付包第四次重跑補上三個視圖：`annotation/annotation-workspace#modal-review-flow`、`#toast-saved`，`annotation/annotation-list#state-dry-run-feedback`。審核流程抽屜要該筆先有一次送出才叫得出來，步驟寫在 `how`。原題保留：要不要在下一次重跑 `design-handoff` 時補上這些視圖？本 skill 不替它們取 ID。 |
 
 **補記（#854，`503bafa`）**：#418 收進交付包的三個視圖，已寫進 [`annotation/annotation-workspace`](pages/annotation-annotation-workspace.md) 與 [`annotation/annotation-list`](pages/annotation-annotation-list.md) 的「視圖與元件」表；本條沒有剩下的項目。
@@ -659,7 +659,7 @@
 
 正典說明寫「最深兩層」（`components-showcase.html:1238`），但同一頁的 Review Status Track 樣本用了三層（`:1251`–`:1256`）。`annotation-list.html:57` 與 `annotation-workspace.html:59` 的註解另提到一個「compact form」，正典沒有對應的 class。
 
-**b3 核對**：兩頁的 `#entryBreadcrumb` 都用三層（工作區的第三層是樣本，帶 `aria-current`，`annotation-workspace.config.js:2030`），沒有另一個 compact class，所謂 compact form 只存在於註解。
+**b3 核對**：兩頁的 `#entryBreadcrumb` 都用三層（工作區的第三層是樣本，帶 `aria-current`，`annotation-workspace.config.js:2050`），沒有另一個 compact class，所謂 compact form 只存在於註解。
 
 ### G-14 Color Dot 的語意只靠顏色
 
@@ -685,7 +685,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 **b2 核對**：三個使用頁面**自己補上了**語意——`admin/user-management`（`user-management.html:285`–`:287`）與 `admin/role-settings`（`role-settings.html:465`–`:467`）在 `<a>` 上加 `role="tablist"`／`role="tab"`／`aria-selected`；`task-detail` 另有方向鍵巡覽（`task-detail.html:14964`–`:14980`）。共用的 `content-tabs.css` 本身仍不提供，缺口不變。
 
-**b3 核對**：`annotation-workspace` 的 `.admin-tabs--panel`（`annotation-workspace.html:1505`–`:1507`）是兩顆 `<button>`，**沒有補上**語意，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:8002`–`:8020`）。
+**b3 核對**：`annotation-workspace` 的 `.admin-tabs--panel`（`annotation-workspace.html:1505`–`:1507`）是兩顆 `<button>`，**沒有補上**語意，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:8031`–`:8049`）。
 
 **b4 核對**：`dataset-analysis-detail` 的 `.admin-tabs`（`dataset-analysis-detail.html:292`–`:294`）**自己補上了** `role="tablist"`／`tab`／`tabpanel` 與 `aria-selected`、`aria-controls`，但沒有方向鍵，只能點（`:1956`–`:1961`）。
 
@@ -693,7 +693,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 [Modal](components/modal.md) 用共用的 `shared/modal-focus.js`（`:1`–`:88`）；[App Shell](components/app-shell.md) 的 `#shortcutHelpModal`（`sidebar.js:2343`）與 `#notificationDropdown`（`:2620`）整套自建，`sidebar.js` 全檔 `LabelSuiteModalFocus` 出現 **0 次**。另外 `modal.css`／`modal-focus.js` 都不保證 `role="dialog"`／`aria-modal`／`aria-labelledby`，也沒有點遮罩關閉。
 
-**b3 核對**：`annotation-workspace` 的五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7544`、`:7568`、`:7758`、`:6872`、`:8158`），也都帶 `role="dialog"`、`aria-modal`；這一頁不受本條影響。但共用模組把 Esc 一律接到 `onClose`，造成 G-46。
+**b3 核對**：`annotation-workspace` 的五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7571`、`:7595`、`:7785`、`:6899`、`:8185`），也都帶 `role="dialog"`、`aria-modal`；這一頁不受本條影響。但共用模組把 Esc 一律接到 `onClose`，造成 G-46。
 
 ### G-24 側欄的 token 清單未逐條核對
 
@@ -765,11 +765,11 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 > b3 新增。
 
-`annotation-workspace.html:1409` 的 `#wsReviewFlowDrawerClose` 裡只有一個 `aria-hidden` 的 svg，沒有 `aria-label`，`annotation-workspace.config.js:6936` 取得它之後也沒有補上。同頁另外三個預覽的關閉鈕都有（`:1514`、`:1530`、`:1546`）。螢幕閱讀器只會讀出「按鈕」。
+`annotation-workspace.html:1409` 的 `#wsReviewFlowDrawerClose` 裡只有一個 `aria-hidden` 的 svg，沒有 `aria-label`，`annotation-workspace.config.js:6963` 取得它之後也沒有補上。同頁另外三個預覽的關閉鈕都有（`:1534`、`:1550`、`:1566`）。螢幕閱讀器只會讀出「按鈕」。
 
 **已裁定（2026-11-18）**：修正：補 `aria-label`。修正於 #422。
 
-**狀態（#422）**：已修正。`#wsReviewFlowDrawerClose` 在 markup 上加了 `aria-label="關閉流程與目前狀態"`（`annotation-workspace.html:1413`）。前提的更正：`annotation-workspace.config.js` 在執行期早就用 `flowDrawerCloseAria` 設定這個名稱（`:8245` 一帶），所以螢幕閱讀器實際讀得到；缺的是靜態 markup。這次補的是靜態那一份，與執行期的字串一致。
+**狀態（#422）**：已修正。`#wsReviewFlowDrawerClose` 在 markup 上加了 `aria-label="關閉流程與目前狀態"`（`annotation-workspace.html:1413`）。前提的更正：`annotation-workspace.config.js` 在執行期早就用 `flowDrawerCloseAria` 設定這個名稱（`:8272` 一帶），所以螢幕閱讀器實際讀得到；缺的是靜態 markup。這次補的是靜態那一份，與執行期的字串一致。
 
 ### G-50 作答控制項不屬任何元件，樣式全是 inline 與寫死 hex
 

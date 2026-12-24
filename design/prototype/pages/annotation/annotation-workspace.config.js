@@ -848,6 +848,19 @@
      refresh()), so this only needs to run on every render, never diff
      against a previous DOM. */
   var BYPASS_REASON_MAX_LENGTH = 500;
+  /* 字數算法同 §自由文本：一個表情算一個字，不是兩個 UTF-16 單位。`next` 太長時只截掉剛放進 `before` 的
+     那一段，前後原有的字都留著（和前端的 fitted() 相同）。 */
+  function fitText(before, next, max) {
+    var old = Array.from(before);
+    var now = Array.from(next);
+    if (now.length <= max) return next;
+    var head = 0;
+    while (head < old.length && old[head] === now[head]) head += 1;
+    var tail = 0;
+    while (tail < old.length - head && old[old.length - 1 - tail] === now[now.length - 1 - tail]) tail += 1;
+    var put = now.slice(head, now.length - tail).slice(0, Math.max(0, max - head - tail));
+    return now.slice(0, head).concat(put, now.slice(now.length - tail)).slice(0, max).join('');
+  }
   function patchBypassReasonGroup(chip, outKey) {
     var row = chip.parentNode;
     if (!row) return;
@@ -869,7 +882,6 @@
 
     var input = document.createElement('textarea');
     input.rows = 2;
-    input.maxLength = BYPASS_REASON_MAX_LENGTH;
     input.id = 'wsBypassReason-' + outKey;
     input.className = 'input-textarea';
     input.setAttribute('data-testid', 'ws-bypass-reason-' + outKey);
@@ -893,20 +905,28 @@
     limit.setAttribute('role', 'status');
     limit.setAttribute('data-testid', 'ws-bypass-reason-limit-' + outKey);
     function showLimit() {
-      limit.textContent = input.value.length >= BYPASS_REASON_MAX_LENGTH ? t('wsTextLimit').replace('{max}', BYPASS_REASON_MAX_LENGTH) : '';
+      limit.textContent = Array.from(input.value).length >= BYPASS_REASON_MAX_LENGTH ? t('wsTextLimit').replace('{max}', BYPASS_REASON_MAX_LENGTH) : '';
     }
 
     /* UXC-04/UXC-05: no validation on check (nothing submitted yet); typing
        clears a blocked-submit error immediately. */
-    function syncOnInput() {
-      state.bypassReasons[outKey] = input.value;
-      if (input.value.trim()) {
+    function syncOnInput(event) {
+      if (event.isComposing) return; /* 輸入法選好字才算 */
+      var fitted = fitText(state.bypassReasons[outKey] || '', input.value, BYPASS_REASON_MAX_LENGTH);
+      if (fitted !== input.value) {
+        var at = Math.max(0, input.selectionStart - (input.value.length - fitted.length));
+        input.value = fitted;
+        input.setSelectionRange(at, at);
+      }
+      state.bypassReasons[outKey] = fitted;
+      if (fitted.trim()) {
         error.classList.add('hidden');
         input.removeAttribute('aria-invalid');
       }
       showLimit();
     }
     input.addEventListener('input', syncOnInput);
+    input.addEventListener('compositionend', syncOnInput);
     showLimit();
 
     group.appendChild(label);
@@ -2445,7 +2465,7 @@
      persists through persistReviewDraft() instead. */
   var currentSampleDirty = false;
   /* 已經送出、還可以改的那一筆：操作列上方寫明再按一次「送出標記」就是修改（#1442）；兩顆按鈕也用這一行說明。
-     作答被鎖住時另有鎖定的說明，不寫這一行。 */
+     「儲存草稿」停用（§儲存草稿與提交 第 8 條）。作答被鎖住時另有鎖定的說明，不寫這一行。 */
   function renderSubmittedNote() {
     var shown = currentRole === 'annotator' && !isCurrentSampleAnnotatorLocked() &&
       window.LabelSuiteAnnotationWorkspaceData.isSampleSubmitted(currentProfile.id, currentRole, currentRunType, currentSampleId, currentIdentity);
@@ -2453,6 +2473,7 @@
     note.textContent = shown ? t('wsAlreadySubmitted') : '';
     note.classList.toggle('hidden', !shown);
     document.getElementById('wsActionBar').classList.toggle('has-note', shown);
+    if (currentRole === 'annotator') setControlLocked('wsSaveBtn', shown || isCurrentSampleAnnotatorLocked());
     ['wsSaveBtn', 'wsSubmitBtn'].forEach(function (id) {
       if (shown) document.getElementById(id).setAttribute('aria-describedby', note.id);
       else document.getElementById(id).removeAttribute('aria-describedby');
@@ -3802,6 +3823,12 @@
         var outReg = window.OUTPUT_TYPE_REGISTRY && window.OUTPUT_TYPE_REGISTRY[outKey];
         return (outReg && outReg[state.lang]) || outKey;
       });
+      /* 和沒作答的區塊一樣，焦點到第一個缺理由的欄位並捲到看得見。 */
+      var firstReason = document.getElementById('wsBypassReason-' + missingBypassReasonKeys[0]);
+      if (firstReason) {
+        firstReason.focus({ preventScroll: true });
+        firstReason.scrollIntoView({ block: 'center' });
+      }
       showToast(t('toastBypassReasonRequired').replace('{list}', missingBypassReasonLabels.join('、')), 'warning');
       state.submitBusy = false;
       if (submitBtnEl) submitBtnEl.disabled = false;
