@@ -43,7 +43,7 @@ pytestmark = pytest.mark.integration
 JIA, YI = range(2)
 NEW_UNIT = "INSERT INTO annotation_review_unit"
 """A submission stands here with the run locked."""
-WAITING = "SELECT annotation_review_unit.assignment_id, task_annotation_assignment.dataset_item_id"
+WAITING = "SELECT annotation_review_unit.assignment_id, annotation_review_unit.dataset_item_id"
 """A change of a member stands here with the run locked and the units taken off who left."""
 LOCK_UNIT = "UPDATE annotation_review_unit SET review_version="
 NEW_DRAFT = "INSERT INTO annotation_review_draft"

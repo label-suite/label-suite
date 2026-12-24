@@ -35,7 +35,7 @@ JOB_LOCK = "UPDATE task_run SET item_count"
 """The first write of each portion of the job."""
 ASSIGN = "UPDATE annotation_review_unit SET reviewer_membership_id"
 """What follows once a portion was decided."""
-WAITING = "SELECT annotation_review_unit.assignment_id, task_annotation_assignment.dataset_item_id"
+WAITING = "SELECT annotation_review_unit.assignment_id, annotation_review_unit.dataset_item_id"
 """A change of a member stands here with the run locked."""
 
 type Change = Literal["disabled", "removed", "joined"]
