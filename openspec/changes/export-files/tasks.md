@@ -91,12 +91,12 @@
 
 ## 9. 部署文件
 
-- [ ] 9.1 `docs/development/architecture.mdx` §部署與維運 加一列：匯出檔放在 uploads volume、不在正式層的備份裡，還原後下載會得到「檔案驗證未通過」，把檔案放回去就能下載；空間要留 30 日內全部匯出檔的大小，單檔最多 1 GB；忘了掛 volume 時也是同一句；外部的 PostgreSQL 要照 #1199 設 `log_error_verbosity=terse`，否則匯出出錯時請求人與條件會進它的紀錄（D17）；回滾照 design §Migration Plan 的四步；有匯出記錄時降級會停下，要留在現在這一版，清掉記錄與檔案、用現在的映像降級之後才換程式。驗證：`pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過，內容和 design §Risks 一致 [@technical-writer]
-- [ ] 9.2 `docs/development/workflow/local-development.mdx` §用 Docker Compose 起整套 與 §每日工作：寫明 `clean_up_task_exports`、怎麼只觸發這一支、`exportCleanup` 那一行每一項是什麼、刪不掉時看哪一行。驗證：文件裡的指令照著跑得出文件寫的那一行；docs 的檢查通過 [@technical-writer]
+- [x] 9.1 `docs/development/architecture.mdx` §部署與維運 加一列：匯出檔放在 uploads volume、不在正式層的備份裡，還原後下載會得到「檔案驗證未通過」，把檔案放回去就能下載；空間要留 30 日內全部匯出檔的大小，單檔最多 1 GB；忘了掛 volume 時也是同一句；外部的 PostgreSQL 要照 #1199 設 `log_error_verbosity=terse`，否則匯出出錯時請求人與條件會進它的紀錄（D17）；回滾照 design §Migration Plan 的四步；有匯出記錄時降級會停下，要留在現在這一版，清掉記錄與檔案、用現在的映像降級之後才換程式。驗證：`pnpm check:specs && pnpm exec notecraftapp build docs --rebuild` 通過，內容和 design §Risks 一致 [@technical-writer]
+- [x] 9.2 `docs/development/workflow/local-development.mdx` §用 Docker Compose 起整套 與 §每日工作：寫明 `clean_up_task_exports`、怎麼只觸發這一支、`exportCleanup` 那一行每一項是什麼、刪不掉時看哪一行。驗證：文件裡的指令照著跑得出文件寫的那一行；docs 的檢查通過 [@technical-writer]
 
 ## 10. 量測與總檢查
 
-- [ ] 10.1 在兩種 compose 各量一次接近 1 GB 的下載，步驟照 sd §接近 1 GB 的驗收。Lite 用 `docker compose -p label-suite-769 …`，正式層用 `docker compose -p label-suite-769-prod -f docker-compose.prod.yml …`；兩份編排用同一個網段，**一次只起一套**，也先確認維護者沒有在跑自己的那一套。每一套：背景工作存好剛好 1,073,741,824 個位元組的檔案、多 1 個位元組的是 `too_large` 而且沒有檔案、經 Nginx 收完並比對 SHA-256、改成滿 30 日後觸發清理再下載。量測的腳本全文、第一個位元組、全部時間、清理時間與 worker、backend 的記憶體高點寫進 sd §接近 1 GB 的驗收，並改掉 §量測 的「沒有量」。結束只用 `down -v` 清掉這兩個專案名稱。驗證：spec「接近 1 GB 的檔案經過公開入口」兩套都成立；第一個位元組超過 60 秒就停下回報 [@backend-developer]
+- [x] 10.1 在兩種 compose 各量一次接近 1 GB 的下載，步驟照 sd §接近 1 GB 的驗收。Lite 用 `docker compose -p label-suite-769 …`，正式層用 `docker compose -p label-suite-769-prod -f docker-compose.prod.yml …`；兩份編排用同一個網段，**一次只起一套**，也先確認維護者沒有在跑自己的那一套。每一套：背景工作存好剛好 1,073,741,824 個位元組的檔案、多 1 個位元組的是 `too_large` 而且沒有檔案、經 Nginx 收完並比對 SHA-256、改成滿 30 日後觸發清理再下載。量測的腳本全文、第一個位元組、全部時間、清理時間與 worker、backend 的記憶體高點寫進 sd §接近 1 GB 的驗收，並改掉 §量測 的「沒有量」。結束只用 `down -v` 清掉這兩個專案名稱。驗證：spec「接近 1 GB 的檔案經過公開入口」兩套都成立；第一個位元組超過 60 秒就停下回報 [@backend-developer]
 - [ ] 10.2 總檢查：`cd backend && uv run pytest -m 'not redis and not lint'`；PostgreSQL 同一組加 `TEST_DATABASE_URL`，0 skipped；「後端檢查」；`pnpm api:sync` 之後沒有差異；`pnpm check:specs && pnpm check:er && pnpm check:scenarios`；`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`；`pnpm exec openspec validate export-files --strict`；`git diff --exit-code origin/main -- docs/specs design scenario-ledger.json`。驗證：全部通過，回報 pytest 的摘要 [@backend-developer]
 
 ## Workflow follow-up

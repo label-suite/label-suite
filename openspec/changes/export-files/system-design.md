@@ -40,7 +40,7 @@
 
 - **1 GB 不必調低。** 背景工作的硬上限是 300 秒，存檔只用掉十幾秒，其餘都留給 #1260 產生內容。
 - Nginx 對 `/api/v1/` 已經不緩衝，等第一個位元組的上限是 60 秒；每秒讀不到 18 MB 的磁碟才會超過。Nginx 不必改。
-- **沒有量**：經過 Nginx 的完整下載、每日清理的刪檔速度。實作時補（`tasks.md` 10.1），見 §接近 1 GB 的驗收。
+- 經過 Nginx 的完整下載與每日清理的刪檔速度，2026-12-24 以兩種編排量過，見 §接近 1 GB 的驗收：第一個位元組 1.0 到 2.0 秒，全部約 10 秒；清理不到 0.5 秒。
 
 ## 儲存
 
@@ -179,7 +179,7 @@ classDiagram
     +clear_file(file StoppedFile) bool
     +forgotten(now datetime, limit int) list~UUID~
     +delete(export_ids Collection~UUID~, now datetime) int
-    +stored_refs(task_ids Collection~UUID~) set~str~
+    +stored_refs(task_ids Collection~UUID~, batches Collection~str~) set~str~
   }
   class TaskExport {
     <<model>>
@@ -844,7 +844,7 @@ SQLite 只有一個寫入者，同樣的案例照順序各跑一次。
 
 沒有端點能產生匯出檔，而映像只有 `app/`、沒有測試，所以用腳本準備檔案，不進產品程式。
 
-- **實作時由 `backend-developer` 做第一次**（`tasks.md` 10.1）：腳本全文與量到的數字寫回本節，並改掉 §量測 的「沒有量」。
+- **第一次由 `backend-developer` 在 2026-12-24 做完**（`tasks.md` 10.1），數字與腳本全文見下。
 - **驗收時由 `acceptance-verifier` 用同一份腳本重做一次**，結果寫進 `acceptance.md`。
 - 兩種 compose 各做一次。它們用同一個網段，**一次只起一套**，做完收掉再起另一套。
 
@@ -853,8 +853,251 @@ SQLite 只有一個寫入者，同樣的案例照順序各跑一次。
 1. 登入並建立一個任務，自己就是專案負責人；記下任務的識別碼。底座不檢查任務是否已完成。
 2. 以 `docker compose cp` 把腳本放進 `worker` 容器，再以 `docker compose exec` 執行。腳本用 `WorkerDatabase` 開 session，直接寫一筆處理中的 `task_export`（請求人是自己、不寫納入的回合），呼叫 `TaskExportWorkerService.store` 交出剛好 1,073,741,824 個位元組，印出匯出的識別碼與 SHA-256。
 3. 同一個腳本再做一筆多 1 個位元組的，結果是 `failed too_large`，儲存裡沒有多的檔案。
-4. 在登入的瀏覽器開下載的網址，經過 Nginx 收完；比對大小與 SHA-256，記下第一個位元組與全部的時間。
+4. 以登入的 session 開下載的網址，經過 Nginx 收完；比對大小與 SHA-256，記下第一個位元組與全部的時間。
 5. 把記錄的時間改成滿 30 日，執行 `python -m app.scripts.run_daily_jobs --job clean_up_task_exports`：檔案不見、記錄還在、再下載是 `409`。記下花的時間。
+
+#### 量到的數字
+
+2026-12-24，開發機的 Docker Desktop（8 核、7.7 GB 記憶體，容器沒有另外限制）。檔案剛好 1,073,741,824 個位元組，經 Nginx 收兩次。
+
+| 量什麼                                |                                     Lite |                                   正式層 |
+| :------------------------------------ | ---------------------------------------: | ---------------------------------------: |
+| 背景工作存檔                          |                                   7.1 秒 |                                   2.6 秒 |
+| 多 1 個位元組                         | `failed too_large`，6.9 秒，沒有多的檔案 | `failed too_large`，3.3 秒，沒有多的檔案 |
+| 下載：第一個位元組                    |                              2.0、1.6 秒 |                              1.1、1.0 秒 |
+| 下載：全部收完，大小與 SHA-256 都相同 |                             11.1、9.7 秒 |                              9.0、9.1 秒 |
+| 每日清理（worker 的 `durationMs`）    |                                 471 毫秒 |                                 310 毫秒 |
+| 清理之後再下載                        |                `409 TASK_EXPORT_EXPIRED` |                `409 TASK_EXPORT_EXPIRED` |
+| 存檔的行程，記憶體高點                |                                   112 MB |                                   121 MB |
+| `backend` 的行程，下載前、後的高點    |                         204 MB，沒有增加 |                         207 MB，沒有增加 |
+
+`backend` 的高點是啟動時留下的，下載沒有超過它。以程式收檔，沒有用瀏覽器。
+
+#### 怎麼重做
+
+另一套編排停著時，它的網路仍占住預設的子網段，所以量測用自己的子網段與映像名稱，不動別人的東西。`<資料夾>` 放下面三個檔與一份只給量測用的 `measure.env`（`CORS_ALLOWED_ORIGINS=http://localhost:18769`、`FRONTEND_PORT=18769`、`POSTGRES_PASSWORD`、`AUTH_SECRET`、`DATASET_DIGEST_KEY`，後三個現產）。`!override` 要 Compose 2.24.4 以上。
+
+```bash
+C="docker compose -p label-suite-769 --env-file <資料夾>/measure.env -f $PWD/docker-compose.yml -f <資料夾>/override.yml"
+# 正式層：-p label-suite-769-prod，-f $PWD/docker-compose.prod.yml
+$C up --build --wait --wait-timeout 300
+echo "<密碼>" | $C exec -T backend python -m app.scripts.create_seeder --email measure@example.com --name Measure --password-stdin
+(cd backend && uv run python <資料夾>/measure.py <資料夾> measure@example.com "<密碼>" $C)
+$C logs worker | grep "exportCleanup\|dailyJob="
+$C down -v
+docker rmi label-suite-769-backend label-suite-769-frontend
+```
+
+`override.yml`：
+
+```yaml
+# Only for the measurement: images of its own, and a subnet beside the one another stack holds.
+services:
+  migrate: { image: "label-suite-769-backend:latest" }
+  backend:
+    image: label-suite-769-backend:latest
+    environment: { FORWARDED_ALLOW_IPS: 10.77.251.10 }
+  worker: { image: "label-suite-769-backend:latest" }
+  scheduler: { image: "label-suite-769-backend:latest" }
+  frontend:
+    image: label-suite-769-frontend:latest
+    networks: !override
+      default: { ipv4_address: 10.77.251.10 }
+networks:
+  default:
+    ipam:
+      config: !override
+        - subnet: 10.77.251.0/24
+          ip_range: 10.77.251.128/25
+```
+
+`make_export.py`，在 `worker` 容器裡執行：
+
+```python
+"""Store an export in the worker's container, or let one expire (export-files 10.1).
+
+python make_export.py store <e-mail> <task id> <bytes>    python make_export.py expire <export id>
+"""
+
+import hashlib
+import json
+import resource
+import sys
+import time
+import uuid
+from collections.abc import Iterator
+from datetime import timedelta
+
+from sqlalchemy import select, update
+
+from app.core.audit import AuditActor
+from app.core.clock import utc_now
+from app.core.config import WorkerSettings, load_settings
+from app.core.worker_db import WorkerDatabase
+from app.modules.account.models import User
+from app.modules.task.export_files import ExportFileStore
+from app.modules.task.export_rules import ExportContent, expiry_of
+from app.modules.task.models import TaskExport
+from app.modules.task.service import TaskExportWorkerService
+
+settings = load_settings(WorkerSettings)
+command, *arguments = sys.argv[1:]
+
+with WorkerDatabase(settings).session() as db:
+    if command == "expire":
+        old = utc_now() - timedelta(days=30)
+        db.execute(
+            update(TaskExport)
+            .where(TaskExport.id == uuid.UUID(arguments[0]))
+            .values(requested_at=old, exported_at=old, expires_at=expiry_of(old))
+        )
+        db.commit()
+        sys.exit()
+    email, task_id, size = arguments[0], uuid.UUID(arguments[1]), int(arguments[2])
+    user_id, role = db.execute(select(User.id, User.role).where(User.email == email)).one()
+    export_id = uuid.uuid4()
+    db.add(
+        TaskExport(
+            id=export_id,
+            task_id=task_id,
+            requested_by_user_id=user_id,
+            requested_at=utc_now(),
+            status="processing",
+            is_background=True,
+            export_format="json",
+            export_format_version=1,
+            conditions_version=1,
+            conditions_snapshot={},
+            scope_type="task",
+            export_type="all",
+            request_idempotency_key=uuid.uuid4(),
+            request_digest="0" * 64,
+        )
+    )
+    db.commit()
+    digest = hashlib.sha256()
+
+    def chunks() -> Iterator[bytes]:
+        left = size
+        while left:
+            block = (left.to_bytes(8, "big") * 8192)[: min(left, 65536)]
+            digest.update(block)
+            left -= len(block)
+            yield block
+
+    began = time.monotonic()
+    result = TaskExportWorkerService(db, ExportFileStore(settings.upload_storage_root)).store(
+        export_id,
+        ExportContent(f"T-{size}.json", utc_now(), chunks(), lambda: 0),
+        AuditActor.user(user_id, role),
+    )
+    print(
+        json.dumps(
+            {
+                "export": str(export_id),
+                "state": result.state,
+                "failure": result.failure_code,
+                "sha256": digest.hexdigest(),
+                "seconds": round(time.monotonic() - began, 1),
+                "peak_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
+            }
+        )
+    )
+```
+
+`measure.py`，在開發機執行：
+
+```python
+"""Measure one running stack through its public entry (export-files 10.1).
+
+Run it from ``backend/``: uv run python measure.py <folder of make_export.py> <e-mail> <password>
+<docker compose and its options...>
+"""
+
+import asyncio
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+sys.path.insert(0, ".")
+from tests.support.browser import Browser  # noqa: E402
+from tests.support.task_create_dataset import plain_file, send_dataset  # noqa: E402
+
+FOLDER, EMAIL, PASSWORD, *COMPOSE = sys.argv[1:]
+GIGABYTE = 1_073_741_824
+STORAGE = "find /app/uploads/task-export -type f 2>/dev/null | wc -l"
+
+
+def run(service: str, *command: str) -> str:
+    done = subprocess.run(
+        [*COMPOSE, "exec", "-T", service, *command], capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    return done.stdout
+
+
+def make(*arguments: str) -> str:
+    return run("worker", "env", "PYTHONPATH=/app", "python", "/tmp/make_export.py", *arguments)
+
+
+def peak(service: str) -> str:
+    """The highest memory of the service's own process since it started."""
+    status = run(service, "sh", "-c", "grep VmHWM /proc/[0-9]*/status")
+    return max(status.splitlines(), key=lambda line: int(line.split()[1]))
+
+
+async def main() -> None:
+    subprocess.run(
+        [*COMPOSE, "cp", str(Path(FOLDER) / "make_export.py"), "worker:/tmp/make_export.py"],
+        check=True,
+        capture_output=True,
+    )
+    async with httpx.AsyncClient(base_url="http://localhost:18769", timeout=120) as client:
+        browser = Browser(client)
+        assert (await browser.sign_in(EMAIL, PASSWORD)).status_code == 201
+        made = await send_dataset(browser, [plain_file()])
+        assert made.status_code == 201, made.text
+        task = made.json()["data"]["taskId"]
+        exact = json.loads(make("store", EMAIL, task, str(GIGABYTE)))
+        print("stored", exact)
+        files = run("worker", "sh", "-c", STORAGE).strip()
+        over = json.loads(make("store", EMAIL, task, str(GIGABYTE + 1)))
+        print("one byte more", over, "files", files, "->", run("worker", "sh", "-c", STORAGE).strip())
+        path = f"/api/v1/tasks/{task}/task-export-files/{exact['export']}"
+        for name in ("backend", "worker"):
+            print("peak before", name, peak(name))
+        for _ in range(2):
+            cookies = "; ".join(f"{k}={v}" for k, v in browser.cookies.items())
+            began, size, digest = time.monotonic(), 0, hashlib.sha256()
+            async with client.stream("GET", path, headers={"Cookie": cookies}) as response:
+                assert response.status_code == 200
+                first = None
+                async for block in response.aiter_bytes(1 << 20):
+                    first = first or time.monotonic() - began
+                    size += len(block)
+                    digest.update(block)
+            whole = time.monotonic() - began
+            assert (size, digest.hexdigest()) == (GIGABYTE, exact["sha256"])
+            print(f"downloaded {size} bytes, same digest, first {first:.1f} s, all {whole:.1f} s")
+        print("peak after", peak("backend"))
+        make("expire", exact["export"])
+        began = time.monotonic()
+        run("backend", "python", "-m", "app.scripts.run_daily_jobs", "--job", "clean_up_task_exports")
+        while run("worker", "sh", "-c", STORAGE).strip() != "0":
+            assert time.monotonic() - began < 60
+            time.sleep(0.2)
+        print(f"file gone {time.monotonic() - began:.1f} s after the command")
+        refused = await browser.request("GET", path)
+        print("then", refused.status_code, refused.json()["code"])
+
+
+asyncio.run(main())
+```
 
 ## 技術待決問題
 

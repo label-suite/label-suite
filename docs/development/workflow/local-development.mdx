@@ -104,6 +104,16 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs  
 docker compose logs worker | grep dailyJob=                                       # 看每日工作的結果
 ```
 
+`clean_up_task_exports` 清理任務的匯出檔，每次只寫一行計數。只觸發這一支、再看結果：
+
+```bash
+docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs --job clean_up_task_exports
+docker compose logs worker | grep exportCleanup
+# … exportCleanup overdue=0 files=1 records=0 orphans=0 failed=0 complete=true
+```
+
+每一項是什麼、檔案刪不掉時看哪裡，見 [§每日工作](#每日工作)。
+
 Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)的「Compose 最低版本」列。
 `8080` 被占用時改 `.env` 的 `FRONTEND_PORT`，並把同一個埠加進 `CORS_ALLOWED_ORIGINS`。
 
@@ -116,7 +126,7 @@ Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維
 | volume（正式層的預設名稱） | 放什麼 | 備份方式 |
 | :--- | :--- | :--- |
 | `label-suite-prod_pg-data` | PostgreSQL 的資料：帳號、任務、資料集的列與摘要 | 用 `pg_dump`，不要直接複製檔案 |
-| `label-suite-prod_label-suite-uploads` | 私有的上傳檔案：頭像、指引檔，以及資料集的來源檔 | 打包整個 volume |
+| `label-suite-prod_label-suite-uploads` | 私有的檔案：頭像、指引檔、資料集的來源檔，以及 30 日內的匯出檔 | 打包整個 volume |
 
 `pg_dump` 不含上傳的檔案，也不含 `.env`；`DATASET_DIGEST_KEY` 只在 `.env`，所以備份要三樣一起：資料庫、`label-suite-uploads`、`.env`。`beat-state` 不必備份。Lite 層的兩個 volume 是 `label-suite_label-suite-data`（資料庫檔、`auth_secret`、`dataset_digest_key`）與 `label-suite_label-suite-uploads`，兩個都要備份。
 
@@ -339,6 +349,19 @@ cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs --j
 | `0` | 全部已送進佇列，或全部在本行程執行成功 |
 | `1` | 送不進佇列（Redis 連不上，`reason=queue_unavailable`），或在本行程執行時有任何一支失敗（`reason=job_failed`） |
 | `2` | 設定不合法（只印「變數名：原因」）；`--job` 不合格式或不是已登記的名稱（印出已登記的名稱）；未知的參數 |
+
+`clean_up_task_exports` 的那一行 `exportCleanup`：
+
+| 項目 | 意思 |
+| :--- | :--- |
+| `overdue` | 處理滿一小時還沒做完，這次記成失敗的匯出 |
+| `files` | 滿 30 日或來源已刪除，這次刪掉的原檔；記錄還在 |
+| `records` | 滿一年，這次刪掉的記錄 |
+| `orphans` | 沒有任何記錄用到、放了超過 24 小時，這次刪掉的檔案 |
+| `failed` | 刪不掉的檔案，或因為儲存不能用而跳過的步驟 |
+| `complete` | `true` 是全部做完；`false` 是有東西留到明天，原因是時間或筆數到了上限、有刪不掉的，或資料庫出錯 |
+
+刪不掉的檔案各有一行 `WARNING`：`export <匯出的識別碼> file not deleted`，明天會再試。通常是檔案或目錄的權限被改過；修好之後不必做別的事。資料庫出錯時另有一行 `dailyJob=clean_up_task_exports outcome=failed`，其他步驟照樣做完。
 
 每日工作都是冪等的，重複觸發、或和 `scheduler` 的正常觸發撞在一起都不會產生第二份結果；手動觸發也不影響 `scheduler` 下一次的觸發時刻。
 
