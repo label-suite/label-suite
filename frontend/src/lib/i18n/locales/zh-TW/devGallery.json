@@ -11,6 +11,7 @@
     "label": "Label",
     "switch": "Switch",
     "badge": "Badge",
+    "status-pill": "Status Pill",
     "chip": "Chip",
     "color-dot": "Color Dot",
     "alert": "Alert",
@@ -39,7 +40,8 @@
     "sizes": "size × {{n}}",
     "states": "狀態 × {{n}}",
     "samples": "樣本 × {{n}}",
-    "selection": "selection × {{n}}"
+    "selection": "selection × {{n}}",
+    "tones": "tone × {{n}}"
   },
   "button": {
     "count": "variant × {{variants}} · size × {{sizes}} · 狀態 × {{states}}"
@@ -119,7 +121,8 @@
     "emptyDescription": "說明為什麼是空的，以及下一步",
     "emptyCompact": "沒有資料時的一行說明",
     "emptyCellTitle": "篩選後沒有符合的資料",
-    "emptyCellDescription": "換個條件或清除篩選再試一次"
+    "emptyCellDescription": "換個條件或清除篩選再試一次",
+    "emptyPageAction": "清除篩選"
   },
   "blocked": {
     "notFound": {

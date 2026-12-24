@@ -169,7 +169,43 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/tasks/{taskId}"): ["task"],
     ("DELETE", "/api/v1/tasks/{taskId}"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-overview"): ["task"],
+    ("GET", "/api/v1/annotation-tasks"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-task"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-items"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items"): [
+        "task"
+    ],
+    (
+        "GET",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
+        "/annotation-draft",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
+        "/annotation-submission",
+    ): ["task"],
+    (
+        "GET",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-confirmation",
+    ): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],
+    ("GET", "/api/v1/tasks/{taskId}/task-label-preview"): ["task"],
+    ("POST", "/api/v1/tasks/{taskId}/task-dataset-impacts"): ["task"],
+    ("PUT", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-publications"): ["task"],
+    ("POST", "/api/v1/tasks/{taskId}/task-cycle-closures"): ["task"],
+    ("POST", "/api/v1/tasks/{taskId}/task-iaa-retries"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-settings-detail"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-settings-options"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-basic-info-impacts"): ["task"],
@@ -189,6 +225,10 @@ EXPECTED_OPERATION_TAGS = {
     ("GET", "/api/v1/tasks/{taskId}/task-membership-impacts/{membershipId}"): ["task"],
     ("POST", "/api/v1/tasks/{taskId}/task-member-invitations"): ["task"],
     ("DELETE", "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}"): ["task"],
+    (
+        "POST",
+        "/api/v1/tasks/{taskId}/task-member-invitations/{invitationId}/task-member-invitation-mails",
+    ): ["task"],
     ("POST", "/api/v1/task-invitation-acceptances"): ["task"],
     ("GET", "/api/v1/task-role-summary"): ["task"],
     ("PUT", "/api/v1/tasks/{taskId}/task-basic-info"): ["task"],

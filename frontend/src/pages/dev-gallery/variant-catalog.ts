@@ -17,6 +17,7 @@ import type { DialogSize } from "@/components/ui/dialog";
 import type { SeparatorOrientation } from "@/components/ui/separator";
 import type { SheetSide } from "@/components/ui/sheet";
 import type { SkeletonAnimation } from "@/components/ui/skeleton";
+import type { StatusPillTone } from "@/components/ui/status-pill";
 import type { ToastVariant } from "@/components/ui/toast";
 
 /** How the gallery shows one declared value. */
@@ -57,9 +58,10 @@ export const popoverSampleValues = ["basic"] as const;
 export const tooltipSampleValues = ["help", "navHint"] as const;
 /**
  * The Empty samples: the panel-sized empty state, the compact one-line notice
- * and the table-cell size (empty-state.md `.empty-state-cell`).
+ * the table-cell size (empty-state.md `.empty-state-cell`) and the whole-area
+ * size (`.empty-state-page`).
  */
-export const emptySampleValues = ["panel", "compact", "cell"] as const;
+export const emptySampleValues = ["panel", "compact", "cell", "page"] as const;
 /** The Progress sample: one named bar at a fixed value (task-new-basics D8). */
 export const progressSampleValues = ["bar"] as const;
 /** The Breadcrumb sample: a link, the separator `/` and the current page (task-detail-overview D9). */
@@ -139,8 +141,15 @@ export const variantCatalog = {
       "neutral-outline": {},
       "warning-soft": {},
       "error-outline": {},
+      "ghost-error": {},
+      "neutral-outline-error": {},
+      "primary-outline": {},
+      "primary-solid": {},
     } satisfies Record<ButtonVariant, Demo>,
-    size: { xs: {}, sm: {}, md: {}, lg: {}, "2xs": {} } satisfies Record<ButtonSize, Demo>,
+    size: { xs: {}, sm: {}, md: {}, lg: {}, "2xs": {}, step: {} } satisfies Record<
+      ButtonSize,
+      Demo
+    >,
     state: { disabled: {}, loading: {} } satisfies Record<ButtonState, Demo>,
   },
   input: {
@@ -174,6 +183,20 @@ export const variantCatalog = {
       role: {},
       official: {},
     } satisfies Record<BadgeVariant, Demo>,
+  },
+  statusPill: {
+    tone: {
+      success: {},
+      warning: {},
+      error: {},
+      info: {},
+      cta: {},
+      primary: {},
+      official: {},
+      neutral: {},
+      muted: {},
+      ink: {},
+    } satisfies Record<StatusPillTone, Demo>,
   },
   chip: {
     selection: { single: {}, multiple: {} } satisfies Record<ChipSelection, Demo>,
@@ -223,7 +246,7 @@ export const variantCatalog = {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
   },
   empty: {
-    sample: { panel: {}, compact: {}, cell: {} } satisfies Record<EmptySample, Demo>,
+    sample: { panel: {}, compact: {}, cell: {}, page: {} } satisfies Record<EmptySample, Demo>,
   },
   progress: {
     sample: { bar: {} } satisfies Record<ProgressSample, Demo>,
@@ -263,8 +286,8 @@ export function galleryItem(component: string, axis: string, value: string): str
 }
 
 /**
- * The twenty-seven sections, in page order; ids are the anchors the nav links
- * to. Chip follows Badge and Progress follows Skeleton · Empty (task-new-basics
+ * The twenty-eight sections, in page order; ids are the anchors the nav links
+ * to. Status Pill follows Badge (annotator-list-view), Chip follows it and Progress follows Skeleton · Empty (task-new-basics
  * D8); Color Dot follows Chip, Accordion follows Separator and Tooltip follows
  * Toast (task-new-output-settings D7); Breadcrumb sits between Sheet and
  * Content Tabs (task-detail-overview D9).
@@ -275,6 +298,7 @@ export const gallerySections = [
   "label",
   "switch",
   "badge",
+  "status-pill",
   "chip",
   "color-dot",
   "alert",

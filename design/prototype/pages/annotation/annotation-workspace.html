@@ -15,12 +15,15 @@
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/input.css" />
-  <link rel="stylesheet" href="../task-management/task-config.css" />
+  <link rel="stylesheet" href="../task-management/task-config.css" /><link rel="stylesheet" href="annotation-workspace.answering.css" />
   <script src="../../assets/theme-fouc.js"></script>
   <style>
     :root {
       --col-samples-width: 256px;
       --col-guideline-width: 316px;
+      --navbar-mobile-height: 84px;
+      --navbar-mobile-top-height: 64px;
+      --drawer-handle-height: 52px;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -69,16 +72,33 @@
       overflow-x: auto;
     }
     .workspace-crumb-bar .breadcrumb { flex-wrap: nowrap; white-space: nowrap; }
+    /* 太長時只截斷任務名稱那一層，最後一層（第幾筆）一定完整；連最後一層都排不下時才橫向捲動
+       （規格 04-02 §入口麵包屑的第三層 第 7 條）。 */
+    .workspace-crumb-bar .breadcrumb > * { flex-shrink: 0; }
+    .workspace-crumb-bar .breadcrumb > .breadcrumb-task { flex-shrink: 1; min-width: 48px; overflow: hidden; text-overflow: ellipsis; }
 
     /* ── Workspace Body (3-column) ──────────────────────────── */
+    /* 排法看工作區自己的寬度，不看視窗：側欄展開佔 240px、收合佔 88px。 */
+    .workspace-frame {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      min-width: 0;
+      container: workspace / inline-size;
+    }
     .workspace-body {
       flex: 1;
       display: grid;
-      grid-template-columns: var(--col-samples-width) 1fr var(--col-guideline-width);
+      grid-template-columns: var(--col-samples-width) minmax(0, 1fr) var(--col-guideline-width);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "samples content guideline";
       overflow: hidden;
       min-height: 0;
-      position: relative;
+      min-width: 0;
     }
+    .col-samples { grid-area: samples; }
+    .col-content { grid-area: content; }
+    .col-guideline { grid-area: guideline; }
 
     /* ── Left: Sample List ──────────────────────────────────── */
     .col-samples {
@@ -104,7 +124,8 @@
       letter-spacing: 0.05em;
     }
     .col-header-count { font-size: 12px; color: var(--color-ink-muted); }
-    .sample-list { flex: 1; overflow-y: auto; padding: var(--space-sm); }
+    .sample-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-sm); }
+    .sample-rows { list-style: none; }
     .sample-item {
       display: flex;
       align-items: flex-start;
@@ -121,6 +142,11 @@
     }
     .sample-item:hover { background: var(--color-surface); }
     .sample-item.active { background: var(--color-primary-soft-bg); border-color: color-mix(in srgb, var(--color-primary) 20%, transparent); }
+    /* 自己還沒送出標記的那幾筆（規格 04-02 §審核員的導覽單位 第 14 條）：列著但不能開，原因寫在列裡。 */
+    .sample-item[aria-disabled="true"] { cursor: not-allowed; }
+    .sample-item[aria-disabled="true"]:hover { background: transparent; }
+    .sample-item[aria-disabled="true"] .sample-index { opacity: 0.45; }
+    .sample-own-pending { display: block; margin-top: 3px; font-size: 12px; line-height: 1.5; color: var(--color-ink-muted); }
     .sample-index {
       width: 22px;
       height: 22px;
@@ -192,6 +218,11 @@
       border: 1px solid var(--color-border);
       border-radius: var(--radius-sm);
     }
+    .sample-group.has-active { position: relative; }
+    .sample-group.has-active::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      border-radius: var(--radius-full); background: var(--color-primary);
+    }
     .sample-group.has-active .sample-group-id { color: var(--color-primary-strong); }
 
     /* Reviewer-only: names the review unit the entry stands for by its
@@ -210,6 +241,8 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* 短碼不截斷，要截就截姓名（規格 04-02 §審核員視角的左欄 第 17 條）。 */
+    .sample-unit-code { flex-shrink: 0; margin-left: 4px; font-weight: 600; color: var(--color-ink); }
     .sample-status-label {
       display: block;
       font-size: 12px;
@@ -230,6 +263,7 @@
        `.sample-group-id` / `.sample-unit-annotator` above, reused as-is. */
     .sample-exception-meta-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
@@ -246,7 +280,7 @@
       background: var(--color-surface);
       min-height: 0;
     }
-    .content-scroll { flex: 1; height: 0; min-height: 0; overflow-y: auto; padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md); }
+    .content-scroll { flex: 1; height: 0; min-height: 0; overflow-y: auto; padding: var(--space-lg); scroll-padding-top: 60px; display: flex; flex-direction: column; gap: var(--space-md); }
     .content-scroll > * { flex-shrink: 0; }
     /* .content-card 是 pages/shared/card.css 的 .panel 別名（#423, G-41） */
     .content-card-title {
@@ -265,7 +299,7 @@
        preview chrome reads as doubled lines here (spec 015 v2.4.0):
        input inner box, section dividers, and the bypass row's dashed
        top rule (inline-styled by the engine, hence !important). */
-    #annotationPreview .annotation-preview-sample { border: none; padding: 0; background: transparent; }
+    #annotationPreview .annotation-preview-sample { border: none; padding: 0; background: transparent; overflow-wrap: anywhere; }
     #annotationPreview .annotation-preview-divider { display: none; }
     #annotationPreview div[style*="dashed"] { border-top: none !important; padding-top: 0 !important; }
     /* Same doubled-frame rule for the integrated ER+RI wrapper (v2.7.1). */
@@ -275,10 +309,18 @@
     .sample-nav {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: var(--space-md);
+      /* 題目很長時停在捲動區最上面。負的外距讓底色蓋滿整個寬度，靜止時的位置不變。 */
+      position: sticky;
+      top: calc(var(--space-sm) - 2 * var(--space-lg)); /* 瀏覽器從捲動區的內距以內算起，所以要扣兩次 */
+      z-index: var(--z-raised);
+      margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) calc(-1 * var(--space-sm));
+      padding: var(--space-lg) var(--space-lg) var(--space-sm);
+      background: var(--color-surface);
     }
     .nav-btn {
+      flex-shrink: 0;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -293,7 +335,7 @@
     }
     .nav-btn:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary-strong); }
     .nav-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .sample-progress-summary { flex: 1; max-width: 260px; min-width: 180px; }
+    .sample-progress-summary { flex: 1; max-width: 260px; min-width: 0; margin-inline: auto; }
     .progress-text {
       display: block;
       font-size: 12px;
@@ -527,10 +569,13 @@
       max-width: none;
     }
     .rv-review-note .tooltip-bubble::after { display: none; }
+    /* 按鈕有字，形狀沿用旁邊的 .rv-flow-trigger；泡泡在滑過、聚焦或點一下時出現，Esc 收起（appendReviewNoteTooltip）。 */
+    .rv-review-note.is-open .tooltip-bubble { visibility: visible; opacity: 1; }
+
 
     /* issue singyichen/label-suite#880: finalized cards summarize the answer, not the audit trail.
-       A complex route adds original/final/basis rows; direct approval keeps
-       only the final row. The two-column layout collapses naturally because
+       A complex route adds original/final/basis rows and one chain per conflict;
+       direct approval keeps only the final row. The two-column layout collapses naturally because
        the value column owns the remaining width and may wrap independently. */
     .rv-finalized-summary {
       display: grid;
@@ -543,7 +588,13 @@
     .rv-finalized-summary-label { color: var(--color-text-soft); font-weight: 700; }
     .rv-finalized-summary-values { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .rv-finalized-summary-value { white-space: pre-line; overflow-wrap: anywhere; }
+    .rv-review-frozen { margin-top: 10px; font-size: 13px; color: var(--color-text-soft); }
     .rv-finalized-basis { color: var(--color-ink); }
+    /* 微型衝突歷程：一列一條責任鏈，停留或聚焦時展開帳號與時間 */
+    .rv-trace-row { position: relative; border-radius: var(--radius-sm); color: var(--color-ink); overflow-wrap: anywhere; }
+    .rv-trace-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    .rv-trace-detail { display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--color-ink); color: var(--color-white); white-space: pre-line; }
+    .rv-trace-row:hover .rv-trace-detail, .rv-trace-row:focus .rv-trace-detail { display: block; }
     .rv-bulk-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
     .rv-annotator-list { display: flex; flex-direction: column; gap: 8px; }
@@ -574,6 +625,9 @@
     .rv-annotator-name { font-size: 12px; font-weight: 700; color: var(--color-ink); flex-shrink: 0; }
 
     .rv-choice-group { display: flex; gap: 6px; flex-shrink: 0; }
+    /* 仲裁與例外處置的選項帶著答案的值，長的要換行，不撐寬卡片 */
+    .rv-choice-group--wrap { flex-wrap: wrap; }
+    .rv-choice-group--wrap .mini-btn { height: auto; white-space: normal; text-align: left; overflow-wrap: anywhere; }
     /* .mini-btn 與其 variant（含 exclude_from_dataset 用的 .mini-btn-danger，issue
        singyichen/label-suite#907）在 pages/shared/button.css（#423, G-37）。本頁只留審核
        三向決策的選中狀態；hover 也要維持選中色，不被共用的 hover 蓋成主色。 */
@@ -651,8 +705,10 @@
       color: var(--color-ink-muted);
       margin: 12px 0 6px;
     }
-    .rv-merged-decision { display: flex; align-items: center; gap: 6px; }
-    .rv-merged-decision .rv-section-label { margin: 0; }
+    /* 合併列：兩組決策上下排，各佔滿一行，理由欄緊接在自己那一組下面（規格 04-02 §實體辨識與關係識別合併成一列 第 4 條）。 */
+    .rv-merged-decision { flex: 1 1 100%; min-width: 0; }
+    .rv-merged-decision + .rv-merged-decision { margin-top: var(--space-sm); }
+    .rv-merged-decision .rv-section-label { margin: 0 0 6px; font-size: 12px; }
 
     /* ── Reviewer mode: decision row, separate from the answer Bypass row
        (issue singyichen/label-suite#926/singyichen/label-suite#927/#928, FR-014P revision) ── */
@@ -671,15 +727,36 @@
        arbitration's choice buttons and the exception-pool action buttons
        (issue singyichen/label-suite#907), which also use the base .mini-btn/.rv-choice-group
        rules, are unaffected. */
-    .rv-decision-row .rv-choice-group,
-    .rv-decision-row .rv-merged-decision { flex: 1; }
+    .rv-decision-row .rv-choice-group { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; }
+    /* 三顆永遠在同一行、一樣高；字放不下時在按鈕裡換行。 */
     .rv-decision-row .mini-btn {
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
       justify-content: center;
+      height: auto;
       min-height: 44px;
       padding: 10px var(--space-md);
       font-size: 14px;
+      white-space: normal;
     }
+    .rv-decision-row .rv-btn-icon { flex-shrink: 0; }
+    .rv-decision-row .rv-btn-text { line-height: 1.3; word-break: keep-all; }
+    .rv-decision-row { container-type: inline-size; }
+    /* 看這一排自己的寬度，不看視窗：768 的三欄版中欄比手機還窄。窄的時候依字的長短分，再窄就把圖示放到字的上面。 */
+    @container (max-width: 420px) {
+      .rv-decision-row .mini-btn { flex: 1 1 auto; padding: 10px 6px; }
+    }
+    @container (max-width: 290px) {
+      .rv-decision-row .mini-btn { flex-direction: column; }
+    }
+    /* 決策草稿沒有存下來時，操作列上方的一行（§決策草稿 第 12、13 條） */
+    .review-draft-note { display: none; }
+    #wsRoot[data-role="reviewer"] .action-bar { flex-wrap: wrap; row-gap: 0; }
+    #wsRoot[data-role="reviewer"] .review-draft-note { display: block; flex: 0 0 100%; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
+    #wsRoot[data-role="reviewer"] .review-draft-note:not(:empty) { margin-bottom: 10px; }
+    /* 已經送出的那一筆，操作列上方的一行（#1442） */
+    .action-bar.has-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-xs); }
+    .ws-action-note { grid-column: 1 / -1; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
     /* ── Action bar ──────────────────────────────────────────── */
     .action-bar {
       flex-shrink: 0;
@@ -705,13 +782,15 @@
     .autosave-dot.dirty { background: var(--color-warning); }
     .autosave-dot.saved { background: var(--color-cta); }
     /* issue singyichen/label-suite#1247: finalized lock swaps the dot for a lock icon. */
-    .autosave-lock { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-warning); }
+    /* 已定稿是終態，用資訊色；審核中才用提醒色（規格 04-02 §作答被鎖住的兩種情況 第 2 條）。 */
+    .autosave-lock { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-info); }
+    .autosave-status[data-lock-reason="under_review"] .autosave-lock { color: var(--color-warning); }
     /* issue singyichen/label-suite#563: margin-left:auto keeps the buttons on the right even when
        renderAutosaveStatus() hides .autosave-status for reviewers -- with a
        single flex child, space-between alone would pin them to the left. */
-    .action-bar-right { display: flex; align-items: stretch; gap: var(--space-sm); margin-left: auto; }
+    .action-bar-right { display: flex; align-items: stretch; white-space: nowrap; gap: var(--space-sm); margin-left: auto; }
     /* issue singyichen/label-suite#930 (FR-102): plain-text submit-consequence hint. */
-    .rv-submit-consequence { font-size: 12px; color: var(--color-ink-muted); }
+    .rv-submit-consequence { white-space: normal; font-size: 12px; color: var(--color-ink-muted); }
 
     /* ── Right: Guideline ────────────────────────────────────── */
     .col-guideline {
@@ -723,17 +802,15 @@
       min-width: 0;
       transition: opacity var(--dur-normal) var(--ease-standard), border-color var(--dur-normal) var(--ease-standard);
     }
-    .workspace-body.guideline-collapsed { grid-template-columns: var(--col-samples-width) 1fr 0; }
+    .workspace-body.guideline-collapsed { grid-template-columns: var(--col-samples-width) minmax(0, 1fr) 0; }
+    /* visibility 讓收起的說明區連 Tab 也走不進去 */
     .workspace-body.guideline-collapsed .col-guideline {
       opacity: 0;
-      pointer-events: none;
+      visibility: hidden;
       border-left-color: transparent;
     }
     .guideline-collapse-btn {
-      position: absolute;
-      top: var(--space-md);
-      right: calc(var(--col-guideline-width) + 8px);
-      z-index: 40;
+      flex-shrink: 0;
       width: 32px;
       height: 32px;
       border-radius: var(--radius-full);
@@ -744,11 +821,50 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: right var(--dur-normal) var(--ease-standard);
     }
-    .workspace-body.guideline-collapsed .guideline-collapse-btn { right: 8px; }
-    .guideline-collapse-btn svg { width: 16px; height: 16px; transition: transform var(--dur-normal) var(--ease-standard); }
-    .workspace-body.guideline-collapsed .guideline-collapse-btn svg { transform: rotate(180deg); }
+    /* 箭頭指向說明區要去的方向：三欄往右收、往左展開；兩欄（說明在左下）往下收、往上展開 */
+    .guideline-collapse-btn svg { width: 16px; height: 16px; transform: rotate(var(--collapse-arrow, 0deg)); transition: transform var(--dur-normal) var(--ease-standard); }
+    .workspace-body.guideline-collapsed .guideline-collapse-btn { --collapse-arrow: 180deg; }
+
+    /* ── 工作區較窄的桌面：清單與說明疊在左邊，題目在右邊 ── */
+    @media (min-width: 768px) {
+      @container workspace (max-width: 991px) {
+        .workspace-body {
+          grid-template-columns: var(--col-samples-width) minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+          grid-template-areas: "samples content" "guideline content";
+        }
+        .workspace-body.guideline-collapsed {
+          grid-template-columns: var(--col-samples-width) minmax(0, 1fr);
+          grid-template-rows: minmax(0, 1fr) 0;
+        }
+        .col-guideline {
+          border-left: 0;
+          border-right: 1px solid var(--color-border);
+          border-top: 1px solid var(--color-border);
+        }
+        .guideline-collapse-btn { --collapse-arrow: 90deg; }
+        .workspace-body.guideline-collapsed .guideline-collapse-btn { --collapse-arrow: -90deg; }
+        .col-guideline .admin-tabs--panel { padding: 0 var(--space-sm); }
+        .col-guideline .admin-tab { padding-inline: 10px; }
+      }
+      @container workspace (max-width: 639px) {
+        .workspace-body { --col-samples-width: 200px; }
+        .content-scroll { padding: var(--space-md); scroll-padding-top: 52px; }
+        .sample-nav {
+          gap: var(--space-sm);
+          top: calc(var(--space-sm) - 2 * var(--space-md));
+          margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) calc(-1 * var(--space-sm));
+          padding: var(--space-md) var(--space-md) var(--space-sm);
+        }
+        /* 審核員與專案負責人的進度文字較長，換到按鈕下面自己一列 */
+        .workspace-root:not([data-role="annotator"]) .sample-nav { flex-wrap: wrap; }
+        .workspace-root:not([data-role="annotator"]) #wsNextBtn { margin-left: auto; }
+        .workspace-root:not([data-role="annotator"]) .sample-progress-summary { order: 1; flex-basis: 100%; max-width: none; }
+        .col-guideline .admin-tab { flex: 1 1 auto; padding-inline: 4px; white-space: normal; }
+        .action-bar { padding: var(--space-md); }
+      }
+    }
     .guideline-panel { flex: 1; overflow-y: auto; padding: var(--space-md); }
     .history-list { display: flex; flex-direction: column; gap: var(--space-sm); }
     .history-item {
@@ -762,6 +878,7 @@
     .history-meta { display: flex; align-items: center; gap: 8px; }
     .history-time { font-size: 11px; color: var(--color-ink-muted); }
     .history-action-badge {
+      white-space: nowrap;
       font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
@@ -771,7 +888,7 @@
       background: var(--color-surface);
       color: var(--color-text-soft);
     }
-    /* FR-086 (issue singyichen/label-suite#578): one badge per HISTORY_ACTIONS value, seven
+    /* FR-086 (issue singyichen/label-suite#578): one badge per HISTORY_ACTIONS value, eight
        pairwise-distinct semantic colors. The mapping action -> modifier
        class lives in shared/annotation-history.js; only the colors are here,
        so both themes resolve through tokens. An event whose action is
@@ -780,8 +897,10 @@
     .history-action-badge.submitted { background: var(--color-surface); color: var(--color-cta); }
     .history-action-badge.modified { background: var(--color-info-bg); color: var(--color-info); }
     .history-action-badge.accepted { background: var(--color-success-bg); color: var(--color-success); }
-    .history-action-badge.rejected { background: var(--color-error-bg); color: var(--color-error); }
     .history-action-badge.adjudicated { background: var(--color-primary-soft-bg); color: var(--color-primary-strong); }
+    .history-action-badge.bypassed { background: var(--color-error-bg); color: var(--color-error); }
+    .history-action-badge.exception-resolved { background: var(--color-accent-bg); color: var(--color-accent); }
+    .history-action-badge.excluded { background: var(--color-ink-muted); color: var(--color-white); }
     /* v3.0.0 reviewer run_type split (spec 015 FR-040): dry_run
        consensus-adjudication badge (ws-review-consensus-badge), reusing
        .history-action-badge's shape. */
@@ -845,7 +964,15 @@
       align-items: center;
       gap: 6px;
     }
-    .guideline-summary-text { font-size: 13px; line-height: 1.7; color: var(--color-ink); }
+    .guideline-summary-text { white-space: pre-line; font-size: 13px; line-height: 1.7; color: var(--color-ink); }
+    .guideline-brief-title { margin-top: var(--space-sm); font-family: inherit; font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
+    .guideline-brief-mobile { margin-bottom: var(--space-md); }
+    /* 審核員看得到兩組說明，各一區（§右欄 第 11 條）；任務名稱只寫一次 */
+    .guideline-task-name { margin: 0 0 var(--space-md); font-size: 14px; font-weight: 700; color: var(--color-ink); overflow-wrap: anywhere; }
+    .guideline-group + .guideline-group { margin-top: var(--space-lg); }
+    .guideline-group-title { margin: 0 0 var(--space-sm); font-family: inherit; font-size: 14px; font-weight: 700; color: var(--color-ink); }
+    .guideline-group .guideline-summary { margin-bottom: 12px; }
+    .guideline-group .guideline-summary-title { margin-top: 0; font-family: inherit; }
     /* issue singyichen/label-suite#988: read-only review-gate callout (OFF_ROSTER/NOT_ASSIGNED/
        EMPTY) -- reuses .guideline-summary's soft-blue/ⓘ token so it reads
        as system copy, not as sample content sharing the .content-card's
@@ -919,6 +1046,7 @@
     .guideline-md-preview ul, .guideline-md-preview ol { margin: 0 0 var(--space-sm); padding-left: 20px; }
     .guideline-md-preview li { margin-bottom: 4px; }
     .guideline-md-preview code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 4px; border-radius: 4px; background: var(--color-border-muted); }
+    .guideline-md-preview [id]:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
     .guideline-md-preview a { color: var(--color-primary-strong); text-decoration: underline; }
     .guideline-md-preview pre { margin: 0 0 var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm); background: var(--color-border-muted); overflow-x: auto; }
     .guideline-md-preview pre code { padding: 0; background: transparent; white-space: pre; }
@@ -926,6 +1054,10 @@
     .guideline-md-preview th, .guideline-md-preview td { border: 1px solid var(--color-border); padding: 4px 8px; text-align: left; vertical-align: top; }
     .guideline-md-preview th { font-weight: 600; background: var(--color-border-muted); }
     .guideline-md-preview img { max-width: 100%; height: auto; display: block; margin: 0 0 var(--space-sm); border-radius: var(--radius-sm); }
+    /* 說明很長（好幾份接起來）時只捲內容，標題與兩顆按鈕一直看得到 */
+    #wsGuidelineModalBody { max-height: 55vh; overflow: auto; }
+    .guideline-gate-brief { white-space: pre-line; }
+    .guideline-md-file-name { margin: var(--space-md) 0 var(--space-sm); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-border); font-size: 12px; font-weight: 700; color: var(--color-text-soft); }
     .md-modal { max-width: 720px; width: 92vw; }
     .md-modal .guideline-md-preview { max-height: 70vh; overflow: auto; }
     .image-modal { max-width: 720px; }
@@ -937,8 +1069,11 @@
     /* ── Mobile drawer (spec 015 v2.0.0 AC-5.2) ────────────────── */
     .mobile-drawer { display: none; }
     @media (max-width: 767px) {
-      .workspace-body { grid-template-columns: 1fr; }
-      .workspace-body.guideline-collapsed { grid-template-columns: 1fr; }
+      /* 上下讓位給品牌列與底部導覽（shared/sidebar.css 的 body 內距），工作區只用剩下的高度 */
+      body { height: 100vh; height: 100dvh; }
+      .workspace-root { height: auto; }
+      .workspace-body,
+      .workspace-body.guideline-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-areas: "content"; }
       .guideline-collapse-btn { display: none; }
       .col-samples { display: none; }
       .col-guideline { display: none; }
@@ -948,14 +1083,14 @@
         position: fixed;
         left: 0;
         right: 0;
-        bottom: 0;
-        max-height: 70vh;
+        bottom: var(--navbar-mobile-height);
+        max-height: 50vh;
         background: var(--color-white);
         border-top: 1px solid var(--color-border);
         border-radius: var(--radius-lg) var(--radius-lg) 0 0;
         box-shadow: var(--shadow-lg);
         z-index: 30;
-        transform: translateY(calc(100% - 52px));
+        transform: translateY(calc(100% - var(--drawer-handle-height)));
         transition: transform var(--dur-normal) var(--ease-standard);
       }
       .mobile-drawer.open { transform: translateY(0); }
@@ -963,8 +1098,9 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        gap: 6px;
         width: 100%;
-        height: 52px;
+        height: var(--drawer-handle-height);
         flex-shrink: 0;
         cursor: pointer;
         font-size: 13px;
@@ -974,10 +1110,17 @@
         border: none;
         background: transparent;
       }
-      .mobile-drawer-content { overflow-y: auto; padding: 0 var(--space-md) var(--space-md); }
-      .sample-progress-summary { min-width: 0; }
-      .nav-btn { white-space: nowrap; flex-shrink: 0; }
-      .action-bar { padding-bottom: calc(var(--space-md) + 52px); }
+      .mobile-drawer.open .mobile-drawer-handle svg { transform: rotate(180deg); }
+      /* 收合時內容整塊隱藏，Tab 走不進去；收起的動畫播完才隱藏 */
+      .mobile-drawer-content { overflow-y: auto; padding: 0 var(--space-md) var(--space-md); visibility: hidden; transition: visibility 0s var(--dur-normal); }
+      .mobile-drawer.open .mobile-drawer-content { visibility: visible; transition: none; }
+      .action-bar { padding-bottom: calc(var(--space-md) + var(--drawer-handle-height)); }
+      /* 抽屜打開時多留它的高度，題目最後一行才捲得出來 */
+      .workspace-root:has(.mobile-drawer.open) .content-scroll::after { content: ''; flex: 0 0 var(--drawer-height, 50vh); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .col-guideline, .guideline-collapse-btn svg, .progress-fill, .mobile-drawer, .mobile-drawer-content { transition: none; }
     }
 
     /* ── Modal ───────────────────────────────────────────────── */
@@ -1036,12 +1179,14 @@
       visibility: hidden;
       transition: opacity var(--dur-fast), visibility 0s var(--dur-fast);
     }
-    .toast.visible { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    /* `show` 是外殼的通知（例如「全部關閉」跳過了幾個頁籤，sidebar.js）用的 class */
+    .toast.visible, .toast.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-fast); }
+    .toast.show { color: var(--color-info); background: var(--color-info-bg); border-color: var(--color-info-border); }
     .toast-success { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
     .toast-info    { color: var(--color-info);    background: var(--color-info-bg);    border-color: var(--color-info-border); }
     .toast-warning { color: var(--color-warning); background: var(--color-warning-bg); border-color: var(--color-warning-border); }
     .toast-error   { color: var(--color-error);   background: var(--color-error-bg);   border-color: var(--color-error-border); }
-    .toast-msg { flex: 1; }
+    .toast-msg { flex: 1; min-width: 0; }
     .toast-close {
       background: none;
       border: none;
@@ -1062,6 +1207,19 @@
     /* issue singyichen/label-suite#1082 (AC-3.66): the annotator's own Bypass reason, a sibling of
        .rv-answer-origin rather than appended text on it. */
     .rv-answer-origin-reason { font-size: 12px; color: var(--color-ink-muted); margin-top: 2px; }
+    /* 帶著範圍、關係或整段文字的原答案自己一塊，超過 160px 就在裡面捲，不把決策推遠（§審核卡 第 9 條） */
+    .rv-answer-list {
+      margin-top: 4px; padding: var(--space-sm) 12px; max-height: 160px; overflow: auto;
+      border: 1px solid var(--color-border); border-radius: var(--radius-md);
+      line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere;
+    }
+    .rv-answer-list:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    .rv-answer-item { display: inline-block; margin-right: 14px; }
+    .rv-answer-item--line { display: block; margin-right: 0; }
+    /* 只能看的單位：卡片本身就是框 */
+    .rv-readonly-answers .rv-answer-origin:first-child { margin-top: 0; }
+    .rv-readonly-answers .rv-answer-list { padding: 0; border: none; border-radius: 0; }
+    .review-blocked-note { margin-bottom: var(--space-md); }
 
     /* ── Reviewer mode: review reason (issue singyichen/label-suite#552/singyichen/label-suite#596, FR-016A) ────────── */
     .rv-review-reason { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
@@ -1070,33 +1228,74 @@
        reason was required; spec 04-02 §審核員送出被擋 point 7 made it optional,
        and red reads as "you still owe us this". */
     .rv-review-reason-label { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+    .rv-review-reason-hint { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--color-ink-muted); }
+    .rv-review-reason-hint:empty { display: none; }
 
     .rv-review-reason textarea {
       min-height: 0;
     }
 
     /* ── Annotator mode: Bypass reason (issue singyichen/label-suite#1082, AC-2.29/FR-089) ──────
-       Docked inline in the same .preview-bypass-row as the Bypass chip it
+       Docked in the same .preview-bypass-row, on its own line under the Bypass chip it
        belongs to (task-config.engine.js:2502's "consumers dock their own
        trailing controls onto this row" contract). */
-    .ws-bypass-reason-group { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 200px; }
+    .ws-bypass-reason-group { display: flex; flex-direction: column; gap: 2px; flex: 1 1 100%; min-width: 0; }
+    .ws-bypass-reason-label { font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+    /* 理由欄是多行的，最多 500 字（§「無法判定」 第 15 條）；沒填就送出時框也變色，填了就恢復（#1442）。 */
+    .ws-bypass-reason-group .input-textarea { min-height: 0; }
+    .ws-bypass-reason-group .input-textarea[aria-invalid="true"] { border-color: var(--color-error); }
+    .ws-bypass-reason-group .input-textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 20%, transparent); }
     .ws-bypass-reason-error { font-size: 12px; color: var(--color-error); }
+    .ws-bypass-linked { margin-bottom: var(--space-sm); font-size: 13px; color: var(--color-info); }
     .ws-bypass-reason-helper { font-size: 12px; color: var(--color-text-soft); }
 
     /* ── 送出被擋時的未完成區塊（#423, design-gaps G-47）── */
-    [data-testid^="ws-output-panel-"][data-error="true"] {
-      /* 區塊本身沒有內距、彼此緊貼，所以錯誤態加內距與上下間距，框線才不會壓到鄰居或錯誤文字 */
+    /* 整合預覽的兩種輸出類型是同一塊，外面只畫一個框，錯誤文字各在自己那一段下面 */
+    [data-testid^="ws-output-panel-"][data-error="true"],
+    .preview-unified:has([data-error="true"]) {
+      /* 框畫在區塊外面，出現時內容不移動（#1442）；區塊之間有 24px，框不會壓到鄰居 */
       outline: 2px solid var(--color-error);
-      outline-offset: 0;
+      outline-offset: 8px;
       border-radius: var(--radius-md);
-      padding: var(--space-sm);
-      margin-block: var(--space-sm);
     }
+    .preview-unified [data-testid^="ws-output-panel-"][data-error="true"] { outline: none; }
     .ws-output-error {
       margin-top: var(--space-sm);
       font-size: var(--text-label);
       color: var(--color-error);
     }
+
+    /* ── 作答控制項的錯誤與提示（樣式同正典的 Alert Banner）── */
+    .ws-alert {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      margin-bottom: var(--space-sm);
+      padding: 10px 12px;
+      border: 1px solid var(--color-error-border);
+      border-radius: var(--radius-md);
+      background: var(--color-error-bg);
+      color: var(--color-error);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .regression-slider-control > .ws-alert { margin-top: var(--space-sm); }
+    /* 「預填和設定不符」接在題目文字下面 */
+    .annotation-preview-sample + .ws-alert,
+    .annotation-preview-pair + .ws-alert { margin-top: var(--space-sm); }
+    /* 還沒評分：掛在數值標籤右邊，不影響標籤對準滑塊 */
+    .ws-unscored { position: absolute; top: 50%; left: calc(100% + 6px); transform: translateY(-50%); font-size: 12px; font-weight: 500; color: var(--color-text-soft); white-space: nowrap; text-transform: none; }
+
+    /* ── 原文的圈選區：一塊，或項目對的上下兩塊 ── */
+    .ws-span-area { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: 12px; }
+    .ws-span-area .absa-preview-text { margin-bottom: 0; }
+    .ws-span-area .item-pair-label { margin-bottom: var(--space-xs); font-size: 12px; font-weight: 600; color: var(--color-text-soft); overflow-wrap: anywhere; }
+    .ws-span-text { cursor: text; user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ws-span-text .absa-span-highlight { white-space: inherit; }
+    .ws-span-text .ws-span-blocking { outline: 2px dashed var(--color-error); outline-offset: 2px; }
+    .ws-span-refused { border-bottom: 2px solid var(--color-error); border-radius: 2px; background: var(--color-error-bg); color: var(--color-error); }
+    .ws-segment-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; font-size: 12px; color: var(--color-text-soft); }
   </style>
 </head>
 <body>
@@ -1132,7 +1331,7 @@
 <div class="modal-overlay" id="wsGuidelineModal" role="dialog" aria-modal="true" aria-labelledby="wsGuidelineModalTitleText" data-testid="ws-guideline-modal">
   <div class="modal">
     <h2 class="modal-title" id="wsGuidelineModalTitleText"></h2>
-    <div class="guideline-md-preview" id="wsGuidelineModalBody" data-testid="ws-guideline-modal-body"></div>
+    <div class="guideline-md-preview" id="wsGuidelineModalBody" role="region" aria-labelledby="wsGuidelineModalTitleText" tabindex="0" data-testid="ws-guideline-modal-body"></div>
     <div class="modal-actions">
       <button class="btn btn-secondary" type="button" id="wsGuidelineModalBack" data-testid="ws-guideline-modal-back"></button>
       <button class="btn btn-cta" type="button" id="wsGuidelineModalConfirm" data-testid="ws-guideline-modal-confirm"></button>
@@ -1185,6 +1384,19 @@
   </div>
 </div>
 
+<!-- 關閉審核頁籤前，列出還沒存下來的審核單位（規格 04-02 §決策草稿 第 10 條）。內文由 openReviewCloseDialog() 填入；
+     點遮罩不關，Esc 等於「取消」。 -->
+<div class="modal-overlay" id="wsReviewCloseModal" role="alertdialog" aria-modal="true" aria-labelledby="wsReviewCloseTitle" aria-describedby="wsReviewCloseDesc" data-testid="ws-review-close-modal">
+  <div class="modal">
+    <h2 class="modal-title" id="wsReviewCloseTitle"></h2>
+    <p class="modal-desc" id="wsReviewCloseDesc"></p>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" type="button" id="wsReviewCloseCancel" data-testid="ws-review-close-cancel"></button>
+      <button class="btn btn-danger" type="button" id="wsReviewCloseDiscard" data-testid="ws-review-close-discard"></button>
+    </div>
+  </div>
+</div>
+
 <!-- Review-flow drawer (issue singyichen/label-suite#525 PR-A, spec 015 FR-064 / AC-4.36): the
      five-state review track used to sit inline in the FR-064 banner, where
      `pending` -- every unreviewed unit's default and the state with the least
@@ -1211,25 +1423,22 @@
   <div class="workspace-crumb-bar">
     <nav class="breadcrumb" aria-label="breadcrumb" id="entryBreadcrumb" data-testid="entry-breadcrumb"></nav>
   </div>
+  <div class="workspace-frame">
   <div class="workspace-body" id="workspaceBody">
-    <button class="guideline-collapse-btn" type="button" id="wsGuidelineCollapseBtn" data-testid="ws-guideline-collapse-btn" aria-label="收合說明區" aria-expanded="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-    </button>
-
     <!-- Left: Sample List -->
-    <div class="col-samples">
+    <nav class="col-samples" aria-labelledby="sampleListTitle">
       <div class="col-header">
         <span class="col-header-title" id="sampleListTitle"></span>
         <span class="col-header-count" id="sampleListCount"></span>
       </div>
-      <div class="sample-list" id="sampleList" role="listbox"></div>
-    </div>
+      <div class="sample-list" id="sampleList"></div>
+    </nav>
 
     <!-- Middle: Content + Controls -->
     <div class="col-content">
       <div class="content-scroll" id="contentScroll" data-testid="ws-content-scroll">
 
-        <!-- Sample nav: prev / progress summary / next -->
+        <!-- Sample nav: prev / progress summary / next / guideline toggle -->
         <div class="sample-nav">
           <button class="nav-btn" type="button" id="wsPrevBtn" data-testid="ws-prev-btn">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
@@ -1245,6 +1454,9 @@
             <span id="wsNextBtnLabel"></span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
+          <button class="guideline-collapse-btn" type="button" id="wsGuidelineCollapseBtn" data-testid="ws-guideline-collapse-btn" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         </div>
 
         <!-- Engine mounts the evidence card / input content / output-type
@@ -1256,7 +1468,9 @@
         <div class="content-card hidden" id="wsReviewHistory" data-testid="ws-review-history"></div>
       </div>
 
-      <div class="action-bar">
+      <div class="action-bar" id="wsActionBar">
+        <div class="review-draft-note" id="wsReviewDraftNote" role="status" data-testid="ws-review-draft-note"></div>
+        <p class="ws-action-note hidden" id="wsActionNote" data-testid="ws-action-note"></p>
         <div class="autosave-status" data-testid="ws-autosave-status">
           <div class="autosave-dot initial" id="wsAutosaveDot"></div>
           <span id="wsAutosaveLabel"></span>
@@ -1293,12 +1507,14 @@
         <button class="admin-tab" type="button" id="wsTabHistory" data-testid="ws-guideline-tab-history"><span id="wsTabHistoryLabel"></span></button>
       </div>
       <div class="guideline-panel" id="wsGuidelinePanel">
+        <div id="wsGuidelineGroups" data-testid="ws-guideline-groups"></div>
         <div class="guideline-summary">
           <div class="guideline-summary-title">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span id="guidelineSummaryTitle"></span>
           </div>
           <p class="guideline-summary-text" id="guidelineSummaryText"></p>
+          <div id="wsTaskBrief" data-testid="ws-task-brief"></div>
         </div>
         <div class="guideline-file-list" id="wsGuidelineFileList"></div>
       </div>
@@ -1308,16 +1524,20 @@
     </div>
 
   </div>
+  </div>
 
   <!-- Mobile drawer (spec 015 v2.0.0 AC-5.2): persistent guideline access
        on mobile, open/closed state and content survive sample switching
        because it is rendered once per task load, not per sample. -->
-  <div class="mobile-drawer" id="wsMobileDrawer" aria-label="說明與檔案">
+  <div class="mobile-drawer" id="wsMobileDrawer" role="region" aria-labelledby="wsMobileDrawerTitle">
     <button class="mobile-drawer-handle" type="button" id="wsMobileDrawerHandle" aria-expanded="false" data-testid="ws-guideline-mobile-drawer-handle">
       <span id="wsMobileDrawerTitle"></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
     </button>
     <div class="mobile-drawer-content">
+      <div id="wsMobileGuidelineGroups"></div>
       <p class="guideline-summary-text" id="wsMobileGuidelineSummaryText"></p>
+      <div class="guideline-brief-mobile" id="wsMobileTaskBrief"></div>
       <div class="guideline-file-list" id="wsGuidelineFileListMobile"></div>
     </div>
   </div>
@@ -1340,6 +1560,9 @@
 <script src="../task-management/task-config.dataset.js"></script>
 <script src="../task-management/task-config.engine.js"></script>
 <script src="annotation-workspace.data.js"></script>
+<script src="own-annotation.js"></script>
+<script src="annotation-workspace.demo.js"></script>
+<script src="annotation-workspace.answering.js"></script><script src="annotation-workspace.spans.js"></script>
 <script src="annotation-workspace.config.js"></script>
 <!-- Mirrors the already-rendered, already role-aware breadcrumb (singyichen/label-suite#934) into
      the sr-only <h1> above, so the heading always names the current task/

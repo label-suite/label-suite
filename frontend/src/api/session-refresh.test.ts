@@ -23,7 +23,9 @@ import {
 import { isApiError, isAuthError } from "./api-error";
 import { getCurrentSession } from "./generated/label-suite";
 import { apiFetch, type RequestConfig } from "./mutator";
+import { forgetSessionEnd, sessionEndCode } from "./session-end";
 import { isAuthRequired } from "./session-refresh";
+import { rememberSession } from "./session-watch";
 
 // Keep fetch, FormData and File in the same realm for multipart encoding and parsing.
 // This HTTP boundary reads only the CSRF cookie from the document.
@@ -83,6 +85,21 @@ describe("session refresh on AUTH_REQUIRED", () => {
     expect(codeOf(error)).toBe("ACCOUNT_SESSION_EXPIRED");
     expect(counts.originals.count()).toBe(1);
     expect(counts.refreshes.count()).toBe(1);
+  });
+
+  it("has noted why before any request that shared the refresh hears of it", async () => {
+    rememberSession("one");
+    const refusal = { status: 401, code: "ACCOUNT_SESSION_EXPIRED" } as const;
+    const counts = script([AUTH_REQUIRED], [refusal]);
+
+    const noted = await Promise.all(
+      [1, 2, 3].map(() => getCurrentSession().catch(() => sessionEndCode())),
+    );
+
+    expect(noted).toEqual([refusal.code, refusal.code, refusal.code]);
+    expect(counts.refreshes.count()).toBe(1);
+    forgetSessionEnd();
+    rememberSession(null);
   });
 
   it("waits and resends once when the refresh conflicts", async () => {

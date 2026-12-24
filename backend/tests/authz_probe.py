@@ -19,6 +19,9 @@ step 4 with a key inside his PRD ceiling. The condition doubles are
 module-level so a test can read their ``calls``; a test that does clears them first.
 Every success returns only ``{"granted": true}``.
 
+``acting_work_path(task_id, role)`` has a key per acting role, the way the annotation list does
+(#773), and shows no task that is in ``ACTING_VISIBLE.hidden``.
+
 ``task_cells_path(key, task_ids)`` reports one task-layer key for a page of tasks the way a
 task list will (task-layer-authz design D13): it reads the caller's effective roles with
 ``TaskRoleReader().active_roles_by_task``, then the cells with ``Authorizer.task_cells``,
@@ -42,15 +45,17 @@ from app.core.authz import (
     get_authorizer,
     require_permission,
 )
+from app.core.authz_acting import require_acting_permission
 from app.core.db import get_db
 from app.core.envelope import ok
 from app.core.errors import AppError, NotFoundError
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, ResponseModel
 from app.modules.task.service import TaskRoleReader
-from tests.support.authz import PassingCondition, RefusingCondition
+from tests.support.authz import HidingCondition, PassingCondition, RefusingCondition
 
 __all__ = [
+    "ACTING_VISIBLE",
     "ANNOTATE_ANSWER_PATH",
     "ANSWER_PATH",
     "EDIT_HIDDEN_CONDITION",
@@ -60,6 +65,7 @@ __all__ = [
     "UNKNOWN_TASK_KEY",
     "ProbeTaskStateError",
     "acting_path",
+    "acting_work_path",
     "add_authz_probes",
     "annotate_answer_path",
     "answer_path",
@@ -145,6 +151,11 @@ def acting_path(key: str, task_id: object, role: str) -> str:
     return f"/api/v1{PREFIX}/tasks/{task_id}/roles/{role}/acting-{_slug(key)}"
 
 
+def acting_work_path(task_id: object, role: str) -> str:
+    """Return the path of the probe with a key per acting role."""
+    return f"/api/v1{PREFIX}/tasks/{task_id}/roles/{role}/work"
+
+
 def unknown_key_path() -> str:
     """Return the API path of the platform-scope probe that declares ``UNKNOWN_KEY``."""
     return system_path(UNKNOWN_KEY)
@@ -195,6 +206,10 @@ EDIT_HIDDEN_CONDITION = RefusingCondition("task_ownership", NotFoundError)
 """Declared by the ``task.detail.edit`` probe; must not run when the cell is off."""
 
 
+ACTING_VISIBLE = HidingCondition("task_state")
+"""What ``acting_work_path`` shows; a test hides a task by adding it."""
+
+
 def _add_system_probe(router: APIRouter, path: str, key: PermissionKey) -> None:
     dependency = require_permission(key)
 
@@ -233,6 +248,27 @@ def _add_task_probe(
     router.add_api_route(path, probe, methods=["GET"])
 
 
+def _add_acting_work_probe(router: APIRouter) -> None:
+    dependency = require_acting_permission(
+        {
+            "annotator": PermissionKey.ANNOTATION_ANNOTATE,
+            "reviewer": PermissionKey.ANNOTATION_REVIEW,
+        },
+        task_id_param="taskId",
+        acting_role_param="actingRole",
+        visible=ACTING_VISIBLE,
+    )
+
+    async def probe(
+        request: Request, grant: Annotated[AccessGrant, Depends(dependency)]
+    ) -> ApiResponse[GrantData]:
+        del grant
+        return ok(GrantData(granted=True), request)
+
+    path = f"{PREFIX}/tasks/{{taskId}}/roles/{{actingRole}}/work"
+    router.add_api_route(path, probe, methods=["GET"])
+
+
 def add_authz_probes(router: APIRouter) -> None:
     """Add every authorization probe route to ``router``.
 
@@ -250,6 +286,7 @@ def add_authz_probes(router: APIRouter) -> None:
             key,
             acting=True,
         )
+    _add_acting_work_probe(router)
     # Deliberately outside the type: the authorizer must still refuse it (S3).
     _add_system_probe(
         router, f"{PREFIX}/system-{_slug(UNKNOWN_KEY)}", cast(PermissionKey, UNKNOWN_KEY)

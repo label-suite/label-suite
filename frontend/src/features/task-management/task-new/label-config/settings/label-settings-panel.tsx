@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Accordion } from "@/components/ui/accordion";
 
 import type { ChosenOutputType } from "../step-two-state";
-import type { FieldProblem } from "./field-a11y";
+import type { PanelProblems } from "./field-a11y";
 import { ItemPairNamesCard, type ItemPairNamesCardProps } from "./item-pair-names-card";
 import { TaxonomyRowWrapContext } from "./taxonomy-row-layout";
 import { OutputTypePanel } from "./output-type-panel";
@@ -15,8 +15,8 @@ export interface LabelSettingsPanelProps {
   chosen: readonly ChosenOutputType[];
   /** Sets one key of one output type's settings. */
   onChange: (outputType: string, key: string, value: unknown) => void;
-  /** Where the blocker points. */
-  blocker: FieldProblem;
+  /** The settings' problems: each is told under its field, the first also in the footer. */
+  problems: PanelProblems;
   /** The blocker line, below the panels. */
   footer: ReactNode;
   /**
@@ -49,7 +49,7 @@ function dependencyOf(type: ChosenOutputType, chosen: readonly ChosenOutputType[
 export function LabelSettingsPanel({
   chosen,
   onChange,
-  blocker,
+  problems,
   footer,
   itemNames = null,
   wrapTreeRows = false,
@@ -61,33 +61,32 @@ export function LabelSettingsPanel({
       : chosen.slice(0, 1).map((type) => type.key);
 
   return (
-    <section
-      aria-labelledby="label-settings-title"
-      className="flex min-w-0 flex-col gap-(--space-md)"
-    >
+    <section aria-labelledby="label-settings-title" className="flex min-w-0 flex-col gap-1.5">
       <h3
         id="label-settings-title"
-        className="text-(length:--text-caption) font-semibold text-foreground"
+        className="text-(length:--text-meta) leading-(--leading-body-zh) font-semibold text-foreground"
       >
         {t("labelConfig.settingsTitle")}
       </h3>
-      {itemNames === null ? null : <ItemPairNamesCard {...itemNames} />}
-      <TaxonomyRowWrapContext value={wrapTreeRows}>
-        <Accordion defaultValue={open}>
-          {chosen.map((type) => (
-            <OutputTypePanel
-              key={type.key}
-              type={type}
-              dependsOn={dependencyOf(type, chosen)}
-              onChange={(key, value) => {
-                onChange(type.key, key, value);
-              }}
-              blocker={blocker}
-            />
-          ))}
-        </Accordion>
-      </TaxonomyRowWrapContext>
-      {footer}
+      <div className="flex flex-col gap-(--space-md)">
+        {itemNames === null ? null : <ItemPairNamesCard {...itemNames} />}
+        <TaxonomyRowWrapContext value={wrapTreeRows}>
+          <Accordion defaultValue={open}>
+            {chosen.map((type) => (
+              <OutputTypePanel
+                key={type.key}
+                type={type}
+                dependsOn={dependencyOf(type, chosen)}
+                onChange={(key, value) => {
+                  onChange(type.key, key, value);
+                }}
+                problems={problems}
+              />
+            ))}
+          </Accordion>
+        </TaxonomyRowWrapContext>
+        {footer}
+      </div>
     </section>
   );
 }

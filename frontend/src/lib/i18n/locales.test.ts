@@ -4,6 +4,9 @@ import { isRecord } from "@/lib/type-guards";
 
 const NAMESPACES = [
   "admin",
+  "annotationList",
+  "annotationWorkspace",
+  "answerControls",
   "appShell",
   "auth",
   "common",
@@ -711,4 +714,24 @@ describe("agreement metric names (iaa-metric-registry)", () => {
       }
     },
   );
+});
+
+describe("the name of the status 「等待 IAA 確認」 (spec 03-01, #1268)", () => {
+  function text(namespace: string, key: string): unknown {
+    let node: unknown = files[`./locales/en/${namespace}.json`];
+    for (const part of key.split(".")) node = isRecord(node) ? node[part] : undefined;
+    return node;
+  }
+
+  it("is the task list's wherever an English sentence names it", () => {
+    const name = text("taskList", "statuses.waiting_iaa_confirmation");
+
+    expect(name).toBe("Awaiting IAA Confirmation");
+    for (const key of ["dryRun.title", "dryRun.description", "dryRunRound.title"]) {
+      expect(text("taskDetail", `overview.decision.${key}`)).toContain(name);
+    }
+    for (const [path, tree] of Object.entries(files)) {
+      expect(JSON.stringify(tree), path).not.toMatch(/waiting for IAA confirmation/i);
+    }
+  });
 });

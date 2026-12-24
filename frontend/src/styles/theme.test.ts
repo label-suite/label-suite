@@ -120,6 +120,9 @@ const EXPECTED_LIGHT_MAPPING: Record<string, string> = {
   "--overlay": "var(--color-overlay)",
   // The heading typeface of `font-heading` and `heading-card` (prototype-headings-dialog D2).
   "--heading-font": "var(--font-serif-display)",
+  // The icon of a Markdown file (annotation-workspace-instructions ui-design): only token names.
+  "--file-markdown": "var(--color-file-markdown)",
+  "--file-markdown-bg": "var(--color-surface)",
 };
 
 /**
@@ -136,6 +139,8 @@ const KNOWN_COLLISIONS = [
   "--color-error",
   "--color-error-bg",
   "--color-error-border",
+  // text-file-markdown must be a utility; it compiles to var(--file-markdown), which is the token itself.
+  "--color-file-markdown",
   "--color-info",
   "--color-info-bg",
   "--color-info-border",
@@ -180,6 +185,12 @@ describe("theme.css, the semantic mapping layer", () => {
     expect(dark.has("--overlay")).toBe(false);
     expect(Array.from(stripComments(tokensCss).matchAll(/--color-overlay\s*:/g))).toHaveLength(1);
     expect(declarationsOf(tokensCss, ":root").get("--color-overlay")).toBe("rgba(0, 0, 0, 0.5)");
+  });
+
+  it("gives the icon of a Markdown file another ground in the dark theme, and nothing else", () => {
+    expect(Object.fromEntries(dark)).toEqual({
+      "--file-markdown-bg": "var(--color-primary-soft-bg)",
+    });
   });
 
   it("maps every semantic variable listed in ui-design.md, and nothing else", () => {
@@ -334,6 +345,21 @@ describe("index.css, the Tailwind entry", () => {
     const heading = css.indexOf(".heading-card");
     expect(css.indexOf(".font-semibold")).toBeGreaterThan(heading);
     expect(css.indexOf(".text-\\(length\\:--text-h3\\)")).toBeGreaterThan(heading);
+  });
+
+  it("writes aria-disabled colours after hover ones, so a disabled button keeps its colours under the pointer", async () => {
+    const hover = ["hover:bg-error-bg", "hover:border-error", "hover:text-error"];
+    const disabled = [
+      "aria-disabled:bg-control-disabled",
+      "aria-disabled:bg-transparent",
+      "aria-disabled:border-border",
+      "aria-disabled:text-muted-foreground",
+    ];
+    const css = await buildUtilities([...disabled, ...hover]);
+    const at = (name: string) => css.indexOf(`.${name.replace(":", "\\:")}`);
+
+    for (const name of [...hover, ...disabled]) expect(at(name), name).toBeGreaterThan(-1);
+    expect(Math.min(...disabled.map(at))).toBeGreaterThan(Math.max(...hover.map(at)));
   });
 
   it("imports Tailwind and the mapping layer", () => {

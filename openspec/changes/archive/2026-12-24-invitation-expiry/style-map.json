@@ -1,0 +1,189 @@
+{
+  "views": [
+    {
+      "name": "成員清單 還沒接受的邀請 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "path": "/task-management/task-detail",
+        "steps": [
+          {
+            "click": "main >> role=link[name^='客服對話意圖標記'] >> nth=0"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "狀態標籤 邀請已過期",
+          "prototype": "#memberTableBody tr:last-child .badge",
+          "frontend": "main >> role=table[name='目前成員清單'] >> role=row >> nth=-1 >> [data-slot=badge] >> nth=1"
+        },
+        {
+          "name": "重寄邀請",
+          "prototype": "#memberTableBody tr:last-child [data-resend-index]",
+          "frontend": "main >> role=button[name^='重寄邀請給'] >> nth=-1"
+        },
+        {
+          "name": "移除邀請",
+          "prototype": "#memberTableBody tr:last-child .mini-btn-danger",
+          "frontend": "main >> role=table[name='目前成員清單'] >> role=row >> nth=-1 >> role=button[name^='移除']"
+        }
+      ]
+    },
+    {
+      "name": "成員清單 沒有寄信服務 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1&sim_no_mail=1"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "path": "/task-management/task-detail",
+        "steps": [
+          {
+            "click": "main >> role=link[name^='沒有寄信服務的任務'] >> nth=0"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "重寄邀請 停用",
+          "prototype": "#memberTableBody tr:last-child [data-resend-index]",
+          "frontend": "main >> role=button[name^='重寄邀請給'] >> nth=-1",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "background-color": {
+                  "light": "rgb(248 250 252)",
+                  "dark": "rgb(31 31 40)"
+                },
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "重寄邀請 停用原因",
+          "prototype": "#memberTableBody tr:last-child .member-action-note",
+          "frontend": "[data-testid=member-resend-no-mail] >> nth=-1",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "移除邀請的確認 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_id=T014&task_role=project_leader&tab=member-management&sim_invites=1",
+        "steps": [
+          {
+            "click": "#memberTableBody tr:last-child .mini-btn-danger"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "path": "/task-management/task-detail",
+        "steps": [
+          {
+            "click": "main >> role=link[name^='客服對話意圖標記'] >> nth=0"
+          },
+          {
+            "click": "main >> role=tab[name='成員管理']"
+          },
+          {
+            "click": "main >> role=table[name='目前成員清單'] >> role=row >> nth=-1 >> role=button[name^='移除']"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "確認視窗 標題",
+          "prototype": "#memberActionModalTitle",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "確認視窗 說明",
+          "prototype": "#memberActionModalBody",
+          "frontend": "[data-slot=dialog-description]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "儀表板 邀請已失效 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/dashboard/dashboard.html?sim_invite_invalid=1"
+      },
+      "frontend": {
+        "url": "/account/login?taskInvitation=dead-link",
+        "path": "/dashboard/dashboard"
+      },
+      "elements": [
+        {
+          "name": "邀請已失效的通知",
+          "prototype": "#toast",
+          "frontend": "[data-slot=toast]",
+          "exceptions": [
+            {
+              "id": "W1",
+              "properties": {
+                "border-radius": "8px",
+                "font-weight": "400",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": {
+                  "light": "rgb(254 202 202)",
+                  "dark": "rgb(91 34 34)"
+                },
+                "padding": "8px 16px",
+                "background-color": {
+                  "light": "rgb(254 242 242)",
+                  "dark": "rgb(42 20 20)"
+                },
+                "color": {
+                  "light": "rgb(185 28 28)",
+                  "dark": "rgb(248 113 113)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

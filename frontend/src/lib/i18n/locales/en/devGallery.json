@@ -11,6 +11,7 @@
     "label": "Label",
     "switch": "Switch",
     "badge": "Badge",
+    "status-pill": "Status Pill",
     "chip": "Chip",
     "color-dot": "Color Dot",
     "alert": "Alert",
@@ -39,7 +40,8 @@
     "sizes": "size × {{n}}",
     "states": "state × {{n}}",
     "samples": "samples × {{n}}",
-    "selection": "selection × {{n}}"
+    "selection": "selection × {{n}}",
+    "tones": "tone × {{n}}"
   },
   "button": {
     "count": "variant × {{variants}} · size × {{sizes}} · state × {{states}}"
@@ -119,7 +121,8 @@
     "emptyDescription": "Explain why it is empty, and the next step",
     "emptyCompact": "One line saying there is nothing here",
     "emptyCellTitle": "Nothing matches the filters",
-    "emptyCellDescription": "Try other conditions, or clear the filters"
+    "emptyCellDescription": "Try other conditions, or clear the filters",
+    "emptyPageAction": "Clear filters"
   },
   "blocked": {
     "notFound": {

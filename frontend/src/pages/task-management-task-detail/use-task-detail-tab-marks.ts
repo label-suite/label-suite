@@ -9,6 +9,8 @@
  *   an open task list tab or opens one (Q7).
  * - `403` on a task this tab has drawn: the page stays and shows the denied
  *   screen, and the tab is marked blocked.
+ * - `404`: the not-found screen, and the tab is marked blocked too, so the
+ *   shell draws the page anew at the next address and the task is read again.
  * - `200`: the task counts as drawn here, its name goes to the tab, and the
  *   tab's fresh and blocked marks end. Before that the recorded name stays.
  */
@@ -37,6 +39,7 @@ export function useTaskDetailTabMarks(
   const navigate = useNavigate();
   const deniedTask = model.kind === "denied" ? model.taskId : null;
   const leaving = deniedTask !== null && tabId !== null && !hasShown(tabId, deniedTask);
+  const missing = model.kind === "notFound";
   const readyTask = model.kind === "ready" ? model.task : null;
   const readyId = readyTask?.id ?? null;
   const readyName = readyTask?.name ?? null;
@@ -48,8 +51,8 @@ export function useTaskDetailTabMarks(
   }, [leaving, tabId, navigate]);
 
   useEffect(() => {
-    if (deniedTask !== null && !leaving) reportBlocked(true);
-  }, [deniedTask, leaving]);
+    if (missing || (deniedTask !== null && !leaving)) reportBlocked(true);
+  }, [missing, deniedTask, leaving]);
 
   useEffect(() => {
     if (readyName === null) {

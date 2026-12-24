@@ -1,16 +1,18 @@
 {
   "title": "新增任務",
-  "subtitle": "依序完成四個步驟以建立標記任務",
+  "subtitle": "依序完成五個步驟以建立標記任務",
   "steps": {
     "label": "建立步驟",
     "completed": "已完成",
     "basicInfo": "基本資料",
+    "classification": "欄位分類",
     "labelConfig": "標記設定檔",
     "startup": "啟動設定",
     "guidelines": "標記說明"
   },
   "cards": {
     "basicInfo": "基本資料",
+    "classification": "欄位分類",
     "labelConfig": "標記設定檔",
     "startup": "啟動設定",
     "guidelines": "標記說明"
@@ -40,7 +42,32 @@
       "encoding": "「{{name}}」不是 UTF-8 編碼，請轉成 UTF-8 後重新上傳",
       "notJson": "不支援此格式，請上傳 JSON 檔案（.json）",
       "columns": "欄位不一致：「{{name}}」的欄位與已上傳的檔案不同",
-      "unreadable": "「{{name}}」無法讀取，請重新上傳"
+      "unreadable": "「{{name}}」無法讀取，請重新上傳",
+      "name": "「{{name}}」的檔名有不能用的符號，請改名後重新上傳。不能用：\\ / : < > \" | ? *",
+      "files": "資料集超過 {{max}} 個檔案上限",
+      "totalSize": "所有檔案合計超過 {{max}} MB 上限",
+      "records": "資料列合計 {{n}} 筆，超過 {{max}} 筆上限",
+      "columnLimit": "欄位超過 {{max}} 個上限",
+      "recordSize": "第 {{n}} 筆超過 {{max}} MB 上限",
+      "refused": "「{{name}}」沒有通過平台的檢查，請確認分類與檔案內容後再試一次。"
+    },
+    "platform": {
+      "duplicateField": "「{{name}}」：第 {{n}} 筆有同名的欄位，請修正來源檔後重新上傳",
+      "duplicateFieldOutside": "「{{name}}」有同名的欄位，請修正來源檔後重新上傳",
+      "unsupportedNumber": "「{{name}}」：第 {{n}} 筆有平台存不下的數字，請修正來源檔後重新上傳",
+      "tooDeep": "「{{name}}」：第 {{n}} 筆的內容超過 100 層，請修正來源檔後重新上傳",
+      "recordNotJson": "「{{name}}」：第 {{n}} 筆不是合法的 JSON，請修正來源檔後重新上傳。",
+      "unknownSplit": "「{{name}}」：第 {{n}} 筆的資料切分不是訓練、驗證或測試，請修正來源檔後重新上傳。",
+      "missingValue": "「{{name}}」：第 {{n}} 筆在有用途的欄位缺值，請修正來源檔後重新上傳。",
+      "differsFromImported": "「{{name}}」的欄位和已匯入的檔案不同，請確認後重新上傳。",
+      "importedMissing": "「{{column}}」在已匯入的資料裡有缺值，例如「{{name}}」第 {{n}} 筆，不能當輸入或背景。請改成不使用。",
+      "unusableColumn": "「{{column}}」不是可以用的欄位，請改選其他欄位。",
+      "filesChanged": "檔案清單和平台上的不同，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
+      "rowSourceFixed": "要換資料列來源，請先移除已匯入的檔案。",
+      "tooFewRecords": "資料集至少要 {{min}} 筆資料。",
+      "tooManyFiles": "資料集超過 {{max}} 個檔案上限。",
+      "totalTooLarge": "所有檔案合計超過 {{max}} MB 上限。",
+      "tooManyRecords": "資料列合計超過 {{max}} 筆上限。"
     },
     "previewDialog": {
       "title": "資料集預覽",
@@ -51,11 +78,11 @@
   },
   "fieldPreview": {
     "title": "欄位預覽・指定欄位角色",
-    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n}} 筆資料",
+    "hint": "前 2 筆資料・為每個欄位指定 Evidence / Input / Output 角色・共 {{n, number}} 筆資料",
     "source": {
       "label": "資料列來源",
-      "option": "{{path}} · {{n}} 筆",
-      "candidates": "偵測到 {{n}} 個候選陣列",
+      "option": "{{path}} · {{n, number}} 筆",
+      "candidates": "偵測到 {{n, number}} 個候選陣列",
       "unavailable": "「{{name}}」在資料列來源「{{path}}」下取不出紀錄，這個檔案的資料不算進總筆數"
     },
     "types": {
@@ -75,14 +102,15 @@
     },
     "roleLabel": "角色：{{column}}",
     "feedback": {
-      "missing": "{{m}}/{{t}} 筆缺值",
+      "missing": "{{m, number}}/{{t, number}} 筆缺值",
       "examples": "如：{{refs}}",
       "separator": "、",
-      "present": "全部 {{t}} 筆有值",
-      "coverage": "{{p}}/{{t}} 筆有預標記"
+      "present": "全部 {{t, number}} 筆有值",
+      "coverage": "{{p, number}}/{{t, number}} 筆有預標記",
+      "notPrefilled": "有 {{n, number}} 筆沒有值，所以這一欄不會用來預填。"
     },
     "cell": {
-      "array": "陣列 · {{n}} 筆",
+      "array": "陣列 · {{n, number}} 筆",
       "fullInPreview": "完整內容請開預覽"
     },
     "listTitle": {
@@ -91,7 +119,12 @@
       "firstItem": "{{column}}（取第 1 則的文字）",
       "reverted": "原本選定的欄位已不可用，清單標題已改回自動。",
       "preview": "標記清單預覽",
-      "blank": "（空白）"
+      "blank": "（空白）",
+      "colon": "：",
+      "items": "{{count}} 筆資料",
+      "itemsOne": "{{count}} 筆資料",
+      "fields": "{{count}} 個欄位",
+      "fieldsOne": "{{count}} 個欄位"
     },
     "dialogue": {
       "title": "對話串欄位 ({{column}})",
@@ -116,12 +149,112 @@
     "inputType": "請先選擇輸入類型",
     "noRecords": "找不到資料列：JSON 中沒有可辨識的物件陣列",
     "tooFewRecords": "資料集至少要 2 筆資料，目前只有 {{count}} 筆",
+    "fileWithoutRecords": "「{{name}}」在目前的資料列來源下取不出紀錄，請移除它，或換一個資料列來源。",
     "inputCount": "輸入類型是「{{name}}」，請恰好指定 {{count}} 個輸入欄位（目前 {{current}} 個）",
     "missing": "{{role}}欄位「{{column}}」有 {{count}} 筆缺值，請補齊資料或把它改成「不使用」",
     "roles": {
       "input": "輸入",
       "evidence": "背景"
     }
+  },
+  "classification": {
+    "intro": "決定每一欄能不能給標記員看。標成受保護的欄位，標記員在任何地方都看不到；匯入之後，你也不能再從平台讀回它的內容。",
+    "newFilesOnly": "只有這次新增的檔案要分類與審查，已匯入的檔案不用重做。",
+    "status": {
+      "joined": "{{classification}}・{{review}}",
+      "classified_one": "{{n}} 欄都已分類",
+      "classified_other": "{{n}} 欄都已分類",
+      "unclassified_one": "{{n}} 欄未分類",
+      "unclassified_other": "{{n}} 欄未分類",
+      "conflict": "分類有問題",
+      "reviewed": "審查完成",
+      "notReviewed": "審查未完成"
+    },
+    "summary": {
+      "counts": "可公開 <num>{{public}}</num>・標準答案 <num>{{answer}}</num>・資料切分 <num>{{split}}</num>・個資或其他 <num>{{other}}</num>・<open>未分類 <openNum>{{unclassified}}</openNum></open>",
+      "markRest": "其餘都標成「個資或其他」",
+      "apply": "把這份分類套用到其他檔案"
+    },
+    "table": {
+      "column": "欄位",
+      "first": "第一筆的內容",
+      "firstShort": "第一筆",
+      "role": "用途",
+      "roleFromBasics": "用途（在基本資料設定）",
+      "kind": "分類",
+      "label": "欄位分類：{{name}}",
+      "kindOf": "{{column}} 的分類",
+      "viewContent": "看內容",
+      "viewContentOf": "看內容：{{column}}"
+    },
+    "kinds": {
+      "none": "請選擇",
+      "public": "可公開",
+      "answer": "受保護：標準答案",
+      "split": "受保護：資料切分",
+      "other": "受保護：個資或其他"
+    },
+    "roles": {
+      "unused": "不使用",
+      "input": "輸入",
+      "evidence": "背景",
+      "output": "輸出"
+    },
+    "hints": {
+      "hasRole": "這一欄有用途，只能是可公開。",
+      "nested": "裡面的所有子欄位都會一起公開。",
+      "checking": "正在檢查這一欄的值…",
+      "noAnswer": "這個檔案沒有標準答案欄位。",
+      "noAnswerWithTest": "這個檔案有測試集，但沒有標準答案欄位。可以建立任務，但不能發布試標。"
+    },
+    "problems": {
+      "unclassified": "還沒有分類，請選擇可公開或受保護。",
+      "unclassifiedIn": "{{file}} 的「{{column}}」還沒有分類，請選擇可公開或受保護。",
+      "role": "「{{column}}」的用途是{{role}}，不能受保護。請改成可公開，或回基本資料把用途改成不使用。",
+      "roleAbove": "「{{column}}」的用途是{{role}}，不能受保護。請改成可公開，或在上方把用途改成不使用。",
+      "severalSplits": "一個檔案只能有一欄是資料切分。",
+      "splitValues_one": "「{{column}}」有 {{n}} 筆的值不是訓練、驗證或測試，請修正來源檔後重新上傳。",
+      "splitValues_other": "「{{column}}」有 {{n}} 筆的值不是訓練、驗證或測試，請修正來源檔後重新上傳。",
+      "outcome": "請選擇審查結果。",
+      "contradiction": "還沒有任何欄位標成受保護，請修改分類或審查結果。",
+      "basis": "請寫下審查依據。",
+      "basisTooLong": "審查依據最多 {{max}} 字，目前 {{n}} 字。"
+    },
+    "notes": {
+      "sourceChanged": "已換資料列來源，請重新分類。",
+      "titleReverted": "「{{column}}」標成受保護，清單標題已改回自動。",
+      "applied_one": "已套用到 {{n}} 個檔案，請逐一完成個資審查。",
+      "applied_other": "已套用到 {{n}} 個檔案，請逐一完成個資審查。",
+      "marked_one": "已把 {{n}} 欄標成「個資或其他」。",
+      "marked_other": "已把 {{n}} 欄標成「個資或其他」。"
+    },
+    "contentDialog": {
+      "title": "「{{column}}」第一筆的內容"
+    },
+    "applyDialog": {
+      "title": "套用到其他檔案？",
+      "description_one": "「{{name}}」的分類會蓋掉其他 {{n}} 個檔案已經選的分類。個資審查不會複製。",
+      "description_other": "「{{name}}」的分類會蓋掉其他 {{n}} 個檔案已經選的分類。個資審查不會複製。",
+      "confirm": "套用"
+    },
+    "review": {
+      "title": "個資審查：{{name}}",
+      "outcome": "審查結果",
+      "outcomes": {
+        "no_sensitive_content": "這個檔案沒有個資或敏感內容",
+        "sensitive_fields_protected": "有，相關欄位都已標成受保護",
+        "deidentified_before_upload": "有，上傳前已經去識別化"
+      },
+      "basis": "審查依據",
+      "basisHelp": "只寫依據，不要貼上資料裡的真實個資。最多 {{max}} 字。",
+      "basisPlaceholder": "例：依哪一份同意書或去識別化程序、什麼時候、由誰檢查過",
+      "evidence": "證明文件（選填）",
+      "choose": "選擇檔案",
+      "evidenceHelp": "PDF、圖片（PNG、JPG、JPEG、WebP）或 Markdown。標記員與審核員看不到。",
+      "evidenceTaken": "「{{name}}」沒有加入，這個檔案已經有一份證明文件。要換的話，請先移除原本的。",
+      "evidenceLost": "重新整理後需要重新附上「{{name}}」的證明文件。不附也可以繼續。"
+    },
+    "uploading": "正在上傳並匯入資料集，檔案較大時可能要幾分鐘，請不要關閉這個分頁。"
   },
   "leave": {
     "title": "離開此頁面？",
@@ -149,6 +282,9 @@
     "help": "說明：{{field}}",
     "enabled": "已啟用",
     "disabled": "已停用",
+    "bypassFixed": "這種輸出類型一律允許無法判定：文字裡可能沒有東西可標，標記員要有辦法送出。",
+    "bypassNotApplied": "「{{types}}」的「允許無法判定 (Bypass)」固定開啟，設定內容裡的關閉沒有套用。",
+    "bypassTypeSeparator": "、",
     "dimension": {
       "name": "維度名稱",
       "min": "最小值",
@@ -160,7 +296,6 @@
     },
     "preview": {
       "evidence": "背景參考 (Evidence)",
-      "text": "原始文本",
       "sample": "這是一段範例文本，請依目前設定完成標記。",
       "sequenceSample": "台積電董事長魏哲家今天出席台北產業論壇",
       "freeTextSample": "這是一段範例文字，用於預覽{{name}}作答介面。",
@@ -170,39 +305,8 @@
       },
       "omitted": "這一欄內容太大，無法預覽",
       "moreTurns": "…還有 {{count}} 則發言未顯示",
-      "labelTypes": "標籤類型",
-      "markedSpans": "已標記清單",
-      "overlap": "新圈選範圍與既有標記重疊：{{list}}，請重新選取。",
-      "overlapItem": "{{label}}「{{text}}」",
-      "entityTypes": "實體類型",
-      "entityList": "已標記實體",
-      "delete": "刪除",
-      "relationType": "關係類型",
-      "relationHelp": "在上方文字中反白選取後，依序按下按鈕：實體 → E1/Arg1、關係觸發詞 → Relation、實體 → E2/Arg2，最後按「新增」。",
-      "slotE1": "E1：{{value}}",
-      "slotRel": "Rel：{{value}}",
-      "slotE2": "E2：{{value}}",
-      "selection": "目前選取：{{value}}",
-      "none": "（無）",
-      "empty": "—",
-      "stepE1": "E1/Arg1",
-      "stepRel": "Relation",
-      "stepE2": "E2/Arg2",
-      "undo": "退回",
-      "add": "新增",
-      "selectFirst": "請先在文字中選取",
-      "triples": "已建立的三元組",
-      "noTriples": "（尚無三元組，請從上方新增）",
-      "typeButton": "類型",
-      "typeBadge": "類型：{{type}}",
       "noDimensions": "請先新增維度",
       "unnamed": "(unnamed)",
-      "valueInput": "{{name}} 數值輸入",
-      "answerPlaceholder": "在此輸入回答…",
-      "count": "{{count}} / {{max}}",
-      "unifiedTitle": "整合預覽",
-      "notEntity": "該選取不是資料中的既有實體，請選取已高亮的實體",
-      "notMarked": "該選取不是已標記的實體，請先在上方標記實體",
       "entityNotice": "{{name}}需要資料集裡已有實體才能建立關係。若要自己標出實體，請回到第一步同時選擇「{{source}}」。",
       "prefillRejected": "預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。",
       "prefillRejectedInItem": "「{{name}}」的預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。",
@@ -214,6 +318,7 @@
       "tooLong": "「{{field}}」不可超過 {{max}} 字",
       "minNotBelowMax": "「{{name}}」的最小值要小於最大值",
       "stepNotPositive": "「{{name}}」的間距要大於 0",
+      "stepTooLarge": "「{{name}}」的間距不能大於最大值與最小值的差（{{range}}）",
       "tooFewItems": "{{name}}至少要有一個維度",
       "prefix": "{{n}}. {{name}}：{{message}}",
       "prefillReading": "正在從資料集帶入預設值，請稍候",
@@ -282,23 +387,6 @@
         "not_from_root": "路徑沒有從根開始，對不上任何一條完整路徑",
         "too_many_values": "不重複的值超過 500 個"
       }
-    },
-    "selector": {
-      "trigger": "選擇標籤",
-      "triggerCount": "已選 {{count}} 個 — 選擇標籤",
-      "title": "選擇階層標籤",
-      "close": "關閉標籤選擇器",
-      "search": "搜尋標籤名稱（含上層分類）",
-      "options": "可選標籤",
-      "noMatch": "找不到符合的標籤。",
-      "remove": "移除 {{path}}",
-      "added": "已新增 {{name}}，共已選 {{count}} 個",
-      "removed": "已移除 {{name}}，共已選 {{count}} 個",
-      "overLimit": "最多可選數量（{{max}}）大於可選節點數（{{count}}），視為不限。"
-    },
-    "bypass": {
-      "label": "無法判定 (Bypass)",
-      "prefixed": "{{name}}：無法判定 (Bypass)"
     },
     "configTools": {
       "title": "從範本開始或者上傳設定檔",
@@ -384,12 +472,14 @@
     "submit": "建立任務",
     "submitting": "建立中…",
     "succeeded": "任務建立成功，正在前往任務詳情…",
+    "recordsDiffer": "實際匯入 {{n}} 筆，和剛才顯示的 {{m}} 筆不同。",
+    "notCleared": "這次填寫的內容還留在瀏覽器裡，下次打開平台時會清掉。",
     "failed": "任務沒有建立成功。已填的內容都還在，請再按一次「建立任務」。",
     "conflict": "這次建立已經用不同的內容送出過，所以沒有建立新任務。上一次可能已經建立了任務，請先到任務列表確認。",
     "permissionDenied": "無權限建立任務",
-    "accountMismatch": "你已在其他分頁切換帳號，這個任務沒有建立。請重新整理後用目前的帳號再試一次。",
-    "configInvalid": "第二步的設定沒有通過檢查：{{n}}. {{name}}：{{reason}}。請按「上一步」回去修正。",
-    "configInvalidRoot": "第二步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。"
+    "configInvalid": "第三步的設定沒有通過檢查：{{n}}. {{name}}：{{reason}}。請按「上一步」回去修正。",
+    "configInvalidRoot": "第三步的設定沒有通過檢查：{{reason}}。請按「上一步」回去修正。",
+    "tooLarge": "送出的檔案太大，任務沒有建立。請減少檔案後再試一次。"
   },
   "restore": {
     "dataset": "重新整理後需要重新選擇資料集檔案。",

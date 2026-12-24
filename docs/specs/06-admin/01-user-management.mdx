@@ -4,14 +4,14 @@ description: '系統管理員在這頁管理全平台帳號、系統角色與帳
 category: '規格書'
 tags: [規格書, 系統管理, 已定案]
 createdAt: '2026-11-04'
-updatedAt: '2026-12-16'
+updatedAt: '2026-12-24'
 ---
 
 import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 06-01 使用者管理
 
-:badge[已定案]{variant="success"} :badge[變更 #1090]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1090"} :badge[系統管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1366]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1366"} :badge[系統管理]{variant="neutral"}
 
 > 來源：舊規格 `specs/admin/006-user-management/spec.md` v1.4.0（`label-suite` repo，2026-10-12），以及 2026-10-29 的決議（#17）；依 Issue #32 改寫為新的章節結構
 > 參考畫面：`design/prototype/pages/admin/user-management.html`
@@ -152,18 +152,21 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 
 系統管理員在列表查看全平台帳號，不論對方有沒有參與任何任務；以關鍵字、系統角色、帳號狀態找出目標帳號。
 1. 在搜尋框輸入關鍵字（提示文字「搜尋姓名或 Email…」） → 列表只顯示姓名或 Email 含有關鍵字的帳號，部分符合、不分大小寫
-2. 在角色篩選選擇系統角色（預設「全部角色」） → 只顯示該系統角色的帳號
-3. 在狀態篩選選擇「啟用」、「停用」或「已刪除」（預設「全部狀態」） → 只顯示該狀態的帳號；「全部狀態」只含啟用與停用，已刪除的帳號只在選「已刪除」時出現（[§已確認決議](#已確認決議) Q15）
+2. 在<mark>「系統角色」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>篩選選擇系統角色 → 只顯示該系統角色的帳號<mark>；兩個篩選都照[規格 03-01 §篩選按鈕](../03-task-management/01-task-list.mdx#篩選按鈕)，還沒選時按鈕寫「系統角色」與「狀態」（英文 `System Role`、`Status`）（[§已確認決議](#已確認決議) Q24）</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+3. 在<mark>「狀態」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>篩選選擇「啟用」、「停用」或「已刪除」 → 只顯示該狀態的帳號；<mark>還沒選時</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>只含啟用與停用，已刪除的帳號只在選「已刪除」時出現（[§已確認決議](#已確認決議) Q15）
 4. 沒有符合的帳號 → 顯示「找不到符合條件的使用者」與「請嘗試清除篩選條件或使用不同的關鍵字」，並提供「清除篩選」
-5. 點擊「清除篩選」 → 清空關鍵字與兩個篩選，回到完整列表
-6. 換頁或切換每頁筆數 → 保留目前的關鍵字與篩選條件
-7. <mark>關鍵字、角色篩選、狀態篩選、每頁筆數與頁次 → 都寫進網址，頁次從 1 起算；重新整理，或把網址貼給同事，看到的是同一組查詢條件（看得到哪些帳號仍依對方自己的權限）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-8. <mark>網址上的頁次無效（不是正整數，例如 0、負數、小數或不是數字），或超過最後一頁 → 回到第 1 頁，並把網址整理成第 1 頁的樣子；整理網址不新增瀏覽紀錄，使用者按瀏覽器的上一頁不會回到那個無效的網址；頁面不報錯（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-9. <mark>網址上的頁次帶前導零（例如 007）→ 當成第 7 頁，並把網址整理成 7；整理網址同樣不新增瀏覽紀錄（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-10. <mark>網址上有這一頁不使用的參數 → 整理網址時照樣保留，只改這一頁認得的參數（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-11. <mark>舊連結帶著位移量參數 → 忽略它，停在第 1 頁，並把它從網址拿掉；不換算成頁次（[§已確認決議](#已確認決議) Q22）</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+5. 點擊「清除篩選」 → 清空關鍵字與兩個篩選，回到完整列表<mark>；目前的排序不變。工具列上的「清除篩選」只在有關鍵字或篩選時出現</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+6. 換頁或切換每頁筆數 → 保留目前的關鍵字<mark>、排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>與篩選條件
+7. 關鍵字、角色篩選、狀態篩選、<mark>排序、</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>每頁筆數與頁次 → 都寫進網址，頁次從 1 起算；重新整理，或把網址貼給同事，看到的是同一組查詢條件（看得到哪些帳號仍依對方自己的權限）
+8. 網址上的頁次無效（不是正整數，例如 0、負數、小數或不是數字），或超過最後一頁 → 回到第 1 頁，並把網址整理成第 1 頁的樣子；整理網址不新增瀏覽紀錄，使用者按瀏覽器的上一頁不會回到那個無效的網址；頁面不報錯（[§已確認決議](#已確認決議) Q22）
+9. 網址上的頁次帶前導零（例如 007）→ 當成第 7 頁，並把網址整理成 7；整理網址同樣不新增瀏覽紀錄（[§已確認決議](#已確認決議) Q22）
+10. 網址上有這一頁不使用的參數 → 整理網址時照樣保留，只改這一頁認得的參數（[§已確認決議](#已確認決議) Q22）
+11. 舊連結帶著位移量參數 → 忽略它，停在第 1 頁，並把它從網址拿掉；不換算成頁次（[§已確認決議](#已確認決議) Q22）
+12. <mark>**姓名、電子郵件、建立時間**可以從表頭排序，規則、手機的排序按鈕與畫面上的字都照[規格 03-01 §表頭排序](../03-task-management/01-task-list.mdx#表頭排序)（[§已確認決議](#已確認決議) Q24）；電子郵件不分大小寫，由 A 到 Z</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+13. <mark>已刪除的帳號沒有姓名與電子郵件，依這兩欄排序時算**沒有值**；選了「已刪除」時每一列都沒有值，不論哪個方向順序都相同</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+14. <mark>工具列由左至右是兩個篩選按鈕、「清除篩選」、搜尋框、「新增使用者」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
 - 每列顯示姓名、Email、系統角色、狀態、建立時間與操作；欄位規則見 [§資料欄位](#資料欄位)
-- 預設依建立時間由新到舊排序，剛新增的帳號在最前面
+- 預設依建立時間由新到舊排序，剛新增的帳號在最前面<mark>；網址上的排序無效時也用這個順序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
 - 每頁預設 20 筆，可以切換為 50 或 100 筆；列表下方顯示總筆數與目前頁數（例：「共 24 筆 · 第 1 / 2 頁」）
 - 停用的帳號留在列表中，狀態標示為「停用」
 - 已刪除的帳號姓名顯示「已刪除的使用者 #短碼」，Email 顯示「—」，狀態標示為「已刪除」；系統角色與建立時間照舊顯示；那一列只剩「查看異動紀錄」。短碼是 6 個字元，同一個帳號固定、不同帳號不同，不含任何個資（[§已確認決議](#已確認決議) Q17）
@@ -226,7 +229,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - 只有已停用的帳號出現「刪除」；啟用中的帳號要先停用（[§已確認決議](#已確認決議) Q14）。Seeder 管理員不能停用，所以也不能刪除
 - 確認視窗是一般的確認，不必輸入對方的資料（[§已確認決議](#已確認決議) Q16）
 - 刪除時，異動紀錄與其他稽核紀錄裡這個帳號的姓名與 Email 當下清除，顯示方式同 [§異動紀錄](#異動紀錄)；他做過的標記、審核與其他紀錄照舊保留
-- 刪除時清掉這個帳號的所有個資：姓名、Email、聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email，以及登入狀態紀錄裡的登入來源資訊；通知開關不是個資，照留（[§已確認決議](#已確認決議) Q18）
+- 刪除時清掉這個帳號的所有個資：姓名、Email、聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email、登入狀態紀錄裡的登入來源資訊，以及其他人收到的通知裡這個人的姓名；通知開關不是個資，照留（[§已確認決議](#已確認決議) Q18、Q23）。通知上顯示什麼見[規格 07-04 §通知保存多久、操作者被刪除時顯示什麼](../07-shared/04-notification-events.mdx#通知保存多久操作者被刪除時顯示什麼)
 - 刪除時一併解除這個帳號連結的 Google 帳號，之後那個 Google 帳號可以再連結到其他帳號（[§已確認決議](#已確認決議) Q19）
 - 原本的 Email 釋出，可以再拿來新增帳號或註冊；新帳號與已刪除的帳號互不相連，各自有自己的異動紀錄
 - 已刪除的帳號不能編輯、啟用、停用或重發設定密碼信，也沒有任何方式復原
@@ -301,11 +304,13 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 - **帳號列表**
   - 篩選後沒有任何帳號 → 顯示空狀態與「清除篩選」，不顯示錯誤
   - 篩選後結果超過一頁 → 換頁時保留關鍵字與篩選條件
-  - <mark>網址上的頁次是 0、負數、小數或不是數字 → 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-  - <mark>網址上的頁次超過最後一頁 → 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯；不停在最後一頁</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-  - <mark>網址上的頁次是 007 → 顯示第 7 頁，網址整理成 7</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-  - <mark>網址上有這一頁不使用的參數，同時頁次無效 → 回到第 1 頁，那個不使用的參數仍留在網址上</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
-  - <mark>舊連結帶著位移量參數 → 停在第 1 頁，位移量從網址拿掉</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup>
+  - <mark>只換了排序，沒有關鍵字也沒有篩選 → 不出現「清除篩選」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+  - <mark>網址上的排序無效 → 依建立時間由新到舊，網址整理好，不報錯</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+  - 網址上的頁次是 0、負數、小數或不是數字 → 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯
+  - 網址上的頁次超過最後一頁 → 回到第 1 頁，網址整理成第 1 頁的樣子，不報錯；不停在最後一頁
+  - 網址上的頁次是 007 → 顯示第 7 頁，網址整理成 7
+  - 網址上有這一頁不使用的參數，同時頁次無效 → 回到第 1 頁，那個不使用的參數仍留在網址上
+  - 舊連結帶著位移量參數 → 停在第 1 頁，位移量從網址拿掉
 - **新增帳號**
   - 新增時郵件服務暫時無法寄信 → 不建立帳號，表單保留，系統管理員可以稍後再按一次「儲存」
   - 這個部署沒有設定寄信服務 → 帳號建立，那一列出現「信未寄出」，系統管理員從伺服器紀錄取出連結轉給對方
@@ -411,7 +416,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S70 | 已刪除的帳號無法登入 | 帳號 B 已刪除 | 以 B 刪除前的 Email 與密碼登入 | 無法登入 |
 | 06-01-S71 | 已刪除的帳號沒有其他操作 | 帳號 B 已刪除 | 在「已刪除」篩選下檢視 B 那一列 | 姓名顯示「已刪除的使用者 #短碼」、Email 顯示「—」，只剩「查看異動紀錄」 |
 | 06-01-S72 | 不經過頁面啟用已刪除的帳號 | 帳號 B 已刪除 | 不經過頁面啟用 B | 被擋下，B 維持已刪除 |
-| 06-01-S73 | 預設列表不列已刪除的帳號 | 帳號 B 已刪除、帳號 C 停用 | 以「全部狀態」開啟列表 | 看到 C，看不到 B |
+| 06-01-S73 | 預設列表不列已刪除的帳號 | 帳號 B 已刪除、帳號 C 停用 | <mark>沒有選狀態，開啟列表</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 看到 C，看不到 B |
 | 06-01-S74 | 刪除時一併清除紀錄裡的個資 | 帳號 B 有一筆含姓名與 Email 的「新增」紀錄，B 已被刪除 | 開啟 B 的異動紀錄 | 「新增」紀錄的姓名與 Email 都顯示「已清除」，最上面多一筆只有時間、操作類型與操作者的「刪除」 |
 | 06-01-S75 | 刪除後重用 Email | 已刪除的帳號 B 原本使用 `ann@example.com` | 新增帳號並填寫 `ann@example.com` | 帳號建立成功，新帳號的異動紀錄只有它自己的「新增」 |
 | 06-01-S76 | 已刪除的操作者 | 系統管理員 A 停用過帳號 C，之後 A 被刪除 | 開啟 C 的異動紀錄 | 那筆「停用」的操作者顯示「已刪除的使用者 #短碼」，與 A 在列表上的顯示相同 |
@@ -426,18 +431,30 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 | 06-01-S85 | 以刪除前的登入狀態操作 | 帳號 B 已刪除，手上留有 B 停用前的登入狀態 | 以那個登入狀態開啟任何頁面 | 被擋下，回到登入頁 |
 | 06-01-S86 | 以手機寬度開啟刪除 | 系統管理員以手機寬度開啟頁面，帳號 B 已停用 | 點擊 B 的「刪除」 | 顯示刪除的確認視窗，「取消」與「刪除」都完整可點 |
 | 06-01-S87 | 以手機寬度完成刪除 | 系統管理員以手機寬度開啟頁面，已對停用的帳號 B 點擊「刪除」，確認視窗已開啟 | 點擊確認視窗的「刪除」 | B 的狀態改為「已刪除」，顯示「帳號已刪除」 |
-| 06-01-S88 | 刪除時清掉其他個資 | 帳號 B 已停用，留有聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊 | 系統管理員刪除 B | B 的聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊都不再保存；通知開關照舊 |
+| 06-01-S88 | 刪除時清掉其他個資 | 帳號 B 已停用，留有聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊；另一個人收過一則由 B 造成、寫著 B 姓名的通知 | 系統管理員刪除 B | B 的聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email 與登入來源資訊都不再保存，那一則通知裡也沒有 B 的姓名；通知開關照舊 |
 | 06-01-S89 | 刪除時解除 Google 連結 | 帳號 B 已停用，連結了一個 Google 帳號 | 系統管理員刪除 B | B 不再連結任何 Google 帳號 |
 | 06-01-S90 | 解除後的 Google 帳號可以連到新帳號 | 帳號 B 刪除前連結的 Google 帳號，與 B 原本的 Email 已用來建立新帳號 C | C 在個人設定連結那個 Google 帳號 | 連結成功，C 之後可以用那個 Google 帳號登入 |
 | 06-01-S91 | 錯誤通知蓋在異動紀錄面板上時按 Esc | 系統管理員已開啟某個帳號的異動紀錄面板，頁面上有一則錯誤通知蓋在面板上 | 按 Esc | 面板關閉，回到列表；錯誤通知仍留在頁面上 |
 | 06-01-S92 | 切換到回報管理 | 系統管理員在使用者管理分頁 | 點擊「回報管理」分頁 | 進入回報管理頁 |
-| 06-01-S93 | 查詢條件寫進網址 | <mark>系統管理員在使用者管理分頁，已輸入關鍵字、選了角色與狀態篩選、改為每頁 50 筆並換到第 2 頁</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>重新整理頁面</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>畫面還原同一組關鍵字、角色與狀態篩選、每頁 50 筆與第 2 頁，看到同一批帳號；網址上的頁次是 2</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
-| 06-01-S94 | 網址上的頁次無效 | <mark>網址上的頁次是無效值：(1) 0 或負數；(2) 小數或不是數字</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，網址整理成第 1 頁的樣子，頁面不報錯</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
-| 06-01-S95 | 網址上的頁次超過最後一頁 | <mark>查詢結果共 2 頁，網址上的頁次是 9</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，不停在最後一頁，網址整理成第 1 頁的樣子，頁面不報錯</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
-| 06-01-S96 | 網址上的頁次帶前導零 | <mark>查詢結果共 8 頁，網址上的頁次是 007</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 7 頁，網址整理成 7</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
-| 06-01-S97 | 整理網址不新增瀏覽紀錄 | <mark>使用者從別的頁面進入使用者管理頁，網址上的頁次是 9、超過最後一頁，進入後網址已被整理</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>按瀏覽器的上一頁</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>回到進入前的頁面，不會回到那個無效的網址</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
-| 06-01-S98 | 整理網址時保留不認得的參數 | <mark>網址上有這一頁不使用的參數，頁次無效</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，網址上的頁次已整理，那個不使用的參數仍留在網址上</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
-| 06-01-S99 | 舊連結的位移量參數 | <mark>網址上帶著舊的位移量參數</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>用那個網址進入</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> | <mark>顯示第 1 頁，位移量從網址拿掉，沒有被換算成頁次</mark><sup>[#1090](https://github.com/label-suite/label-suite/issues/1090)</sup> |
+| 06-01-S93 | 查詢條件寫進網址 | 系統管理員在使用者管理分頁，已輸入關鍵字、選了角色與狀態篩選、改為每頁 50 筆並換到第 2 頁 | 重新整理頁面 | 畫面還原同一組關鍵字、角色與狀態篩選、每頁 50 筆與第 2 頁，看到同一批帳號；網址上的頁次是 2 |
+| 06-01-S94 | 網址上的頁次無效 | 網址上的頁次是無效值：(1) 0 或負數；(2) 小數或不是數字 | 用那個網址進入 | 顯示第 1 頁，網址整理成第 1 頁的樣子，頁面不報錯 |
+| 06-01-S95 | 網址上的頁次超過最後一頁 | 查詢結果共 2 頁，網址上的頁次是 9 | 用那個網址進入 | 顯示第 1 頁，不停在最後一頁，網址整理成第 1 頁的樣子，頁面不報錯 |
+| 06-01-S96 | 網址上的頁次帶前導零 | 查詢結果共 8 頁，網址上的頁次是 007 | 用那個網址進入 | 顯示第 7 頁，網址整理成 7 |
+| 06-01-S97 | 整理網址不新增瀏覽紀錄 | 使用者從別的頁面進入使用者管理頁，網址上的頁次是 9、超過最後一頁，進入後網址已被整理 | 按瀏覽器的上一頁 | 回到進入前的頁面，不會回到那個無效的網址 |
+| 06-01-S98 | 整理網址時保留不認得的參數 | 網址上有這一頁不使用的參數，頁次無效 | 用那個網址進入 | 顯示第 1 頁，網址上的頁次已整理，那個不使用的參數仍留在網址上 |
+| 06-01-S99 | 舊連結的位移量參數 | 網址上帶著舊的位移量參數 | 用那個網址進入 | 顯示第 1 頁，位移量從網址拿掉，沒有被換算成頁次 |
+| 06-01-S100 | 使用者管理的篩選按鈕與位置 | <mark>系統管理員剛進入使用者管理，沒有套用任何條件；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>查看工具列</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>由左至右是兩顆篩選按鈕、搜尋框與新增的按鈕；按鈕中文是「系統角色」「狀態」，英文是 `System Role`、`Status`，都沒有 ×；沒有「清除篩選」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S101 | 單獨清掉狀態 | <mark>系統管理員已選系統角色「平台成員」與狀態「已刪除」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按「已刪除」那顆按鈕的 ×</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按鈕回到「狀態」；列出啟用與停用的平台成員，沒有已刪除的帳號</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S102 | 有條件時才出現清除篩選 | <mark>列表有帳號，目前只換了排序；分兩種，各做一個操作</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 不做操作，查看工具列；(2) 選狀態「停用」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 沒有「清除篩選」；(2) 出現「清除篩選」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S103 | 使用者管理清除篩選不改變排序 | <mark>系統管理員已輸入關鍵字、選了狀態，並依姓名排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點工具列的「清除篩選」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>關鍵字與兩個篩選都清空，仍依姓名排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S104 | 點表頭改變帳號順序 | <mark>系統管理員在第 2 頁，已選系統角色；目前是預設排序。分三種，各點一次表頭</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 點「姓名」；(2) 點「電子郵件」；(3) 點「建立時間」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 姓名由小到大；(2) 電子郵件 A 到 Z；(3) 建立時間舊到新。三種都回到第 1 頁，系統角色仍選著</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S105 | 姓名依數字、英文、筆劃排序 | <mark>五個帳號的姓名是「陳思妤」「Amy」「丁語彤」「林佳蓉」「bob」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點「姓名」表頭</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>順序是 Amy、bob、丁語彤、林佳蓉、陳思妤</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S106 | 電子郵件排序不分大小寫 | <mark>三個帳號的 Email 是 `Bob@example.com`、`amy@example.com`、`carl@example.com`</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點「電子郵件」表頭</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>順序是 amy、Bob、carl</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S107 | 已刪除的帳號依姓名排序時順序固定 | <mark>有 25 個已刪除的帳號，已選狀態「已刪除」、每頁 20 筆，依姓名排序，停在第 1 頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>換到第 2 頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>是另外 5 個帳號，沒有一個在第 1 頁出現過</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S108 | 使用者管理重新整理還原排序 | <mark>系統管理員依電子郵件 Z 到 A 排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>重新整理頁面</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>仍依電子郵件 Z 到 A</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S109 | 使用者管理網址上的排序無效 | <mark>網址上的排序分兩種：(1) 是「系統角色」，那一欄不能排序；(2) 欄位是姓名，方向不對</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>用那個網址進入</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>兩種都依建立時間由新到舊，網址整理好，頁面不報錯</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S110 | 手機上帳號列表的排序按鈕 | <mark>系統管理員以手機寬度開啟，目前是預設排序；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>展開排序按鈕</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按鈕中文是「建立時間：新到舊」，英文是 `Created At: newest first`，只聽文字時是「排序，建立時間：新到舊」與 `Sort, Created At: newest first`。選項由上而下有六個，中文是「姓名：筆劃少到多」「姓名：筆劃多到少」「電子郵件：A 到 Z」「電子郵件：Z 到 A」「建立時間：新到舊」「建立時間：舊到新」，英文是 `Name: fewest strokes first`、`Name: most strokes first`、`Email: A to Z`、`Email: Z to A`、`Created At: newest first`、`Created At: oldest first`；目前那一個有打勾</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 06-01-S111 | 帳號列表聽得到排序 | <mark>目前依別的欄位排序，換成下面六種之一：(1) 姓名：筆劃少到多；(2) 姓名：筆劃多到少；(3) 電子郵件：A 到 Z；(4) 電子郵件：Z 到 A；(5) 建立時間：新到舊；(6) 建立時間：舊到新。每一種的介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>中文聽到 (1)「已依姓名排序：筆劃少到多」、(2)「已依姓名排序：筆劃多到少」、(3)「已依電子郵件排序：A 到 Z」、(4)「已依電子郵件排序：Z 到 A」、(5)「已依建立時間排序：新到舊」、(6)「已依建立時間排序：舊到新」；英文聽到 (1) `Sorted by Name: fewest strokes first`、(2) `Sorted by Name: most strokes first`、(3) `Sorted by Email: A to Z`、(4) `Sorted by Email: Z to A`、(5) `Sorted by Created At: newest first`、(6) `Sorted by Created At: oldest first`。再聽表頭，那一欄說出目前是由小到大還是由大到小，別的欄位不說方向</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
 
 ## 待釐清
 
@@ -465,7 +482,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 > 為什麼要裁一次：來源與畫面**兩邊都沒有**時區——來源查不到 `時區`、`timezone`、`UTC`、`當地時間`；prototype 的建立時間是 `'2026-01-05'` 這樣的純字串，整個檔案沒有任何時區或當地化的格式處理。
 > 這一條是全站的事：[規格 03-01](../03-task-management/01-task-list.mdx) 比照本頁 [§資料欄位](#資料欄位)，[規格 07-01](../07-shared/01-sidebar.mdx) 直接指這一條。
 
-### Q3. 列表要不要能依帳號狀態篩選？（已定案，2026-10-29；選項已由 Q15 擴充：多一個「已刪除」，「全部」不含已刪除）
+### Q3. 列表要不要能依帳號狀態篩選？（已定案，2026-10-29；選項已由 Q15 擴充：多一個「已刪除」，「全部」不含已刪除；**「全部」這個選項由 Q24 取代**）
 
 - [x] 要，選項為全部、啟用、停用，換頁時和其他條件一併保留
 - [ ] 不要
@@ -583,7 +600,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 
 ### Q15. 已刪除的帳號在列表上怎麼處理？（已定案，維護者裁定 2026-12-06）
 
-- [x] **留在列表，狀態「已刪除」；狀態篩選多一個「已刪除」，「全部狀態」不列已刪除的帳號**
+- [x] **留在列表，狀態「已刪除」；狀態篩選多一個「已刪除」，「全部狀態」不列已刪除的帳號**（「全部狀態」現在是沒有選狀態，見 Q24）
 - [ ] 從列表消失
 - [ ] 留在列表，「全部狀態」也列出
 
@@ -609,7 +626,7 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 > 落地位置：[§帳號列表](#帳號列表)、[§異動紀錄](#異動紀錄)、[§驗收標準](#驗收標準)。
 > 來源：[Issue #942 的裁定紀錄](https://github.com/label-suite/label-suite/issues/942#issuecomment-7457223133)
 
-### Q18. 刪除時清掉哪些個資？（已定案，維護者裁定 2026-12-06）
+### Q18. 刪除時清掉哪些個資？（已定案，維護者裁定 2026-12-06；清單由 Q23 補上通知）
 
 - [x] **所有個資都清：姓名、Email、聯絡方式、頭像、Google 帳號回報的 Email、尚未驗證的新 Email、登入來源資訊；通知開關不是個資，照留**
 - [ ] 只清姓名與 Email
@@ -656,10 +673,35 @@ import Spec0601AccountLifecycleFlow from '@notes/components/spec-06-01-account-l
 > 落地位置：[§帳號列表](#帳號列表)第 7 至 11 條、[§邊界情況（Edge Case）](#邊界情況edge-case)的帳號列表、[§驗收標準](#驗收標準)。
 > 來源：維護者 2026-12-16 的問答裁定，[#1090](https://github.com/label-suite/label-suite/issues/1090)
 
+### Q23. 刪除帳號時，通知裡的姓名要不要清？（已定案，維護者裁定 2026-12-23）
+
+- [x] 要：Q18 的清單補上通知，通知上的操作者改顯示「已刪除的使用者 #短碼」
+- [ ] 不清，等通知期滿刪除
+
+> 理由：與 Q18 相同，刪除之後這個人不該再被認出；他造成的通知在別人的清單上，也寫著他的姓名。
+> 裁定沒有寫到的部分（由主 session 依維護者 2026-12-22 的授權裁定，維護者可覆核）：清的是別人收到的通知裡他的姓名；他自己收到的通知照[規格 07-04](../07-shared/04-notification-events.mdx#通知保存多久操作者被刪除時顯示什麼)的 90 天期限刪除。
+> 落地位置：[§刪除帳號](#刪除帳號)、06-01-S88。
+> 依據：維護者 2026-12-23 以問答裁定
+> 來源：[Issue #1299](https://github.com/label-suite/label-suite/issues/1299)
+
+### Q24. 使用者管理的篩選與排序怎麼改？（已定案，維護者裁定 2026-12-23，**取代 Q3 的「全部」選項**）
+
+- [x] 用和任務列表相同的篩選按鈕；姓名、電子郵件、建立時間可以從表頭排序；搜尋框移到右側，有條件時工具列出現「清除篩選」。沒有選狀態時仍不列已刪除的帳號（Q15 不變）
+- [ ] 維持「全部角色」「全部狀態」與固定的順序
+
+> 理由：兩張列表操作相同，帳號多的時候也找得到人。
+> 其餘細節由主 session 2026-12-24 依維護者的授權裁定，維護者可覆核：已刪除的帳號依姓名、電子郵件排序時算沒有值。
+> 工具列的左右順序寫進規格是這一次裁定的一部分；其餘版面仍以 prototype 為準（Q7）。
+> 落地位置：[§帳號列表](#帳號列表)第 2、3、5 到 7、12 到 14 條、[§邊界情況](#邊界情況edge-case)、06-01-S73、S100～S111；共用的規則在[規格 03-01 §已確認決議](../03-task-management/01-task-list.mdx#已確認決議) Q37、Q38。
+> 依據：樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）
+> 來源：[Issue #1366](https://github.com/label-suite/label-suite/issues/1366)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1366](https://github.com/label-suite/label-suite/issues/1366) | 2026-12-24 | 頁首、§規格 › 帳號列表（第 2、3、5、6、7 條與條列，新增第 12 到 14 條）、§邊界情況（帳號列表）、§驗收標準（改寫 `06-01-S73`，新增 `06-01-S100`～`06-01-S111`）、§已確認決議（Q3、Q15 補註）；清掉上一輪（#1299）的變更標示，內容不變 | 篩選的第一個選項是「全部角色」「全部狀態」；只有固定的順序；搜尋框的位置沒有寫 | 篩選按鈕沒選時寫欄位名稱；姓名、電子郵件、建立時間可以排序；搜尋框在右側 | **新增 Q24**（維護者裁定 2026-12-23，細節主 session 依授權裁定 2026-12-24） |
+| [#1299](https://github.com/label-suite/label-suite/issues/1299) | 2026-12-23 | 頁首、§規格 › 刪除帳號、§驗收標準（改寫 `06-01-S88`）、§已確認決議（Q18 標註）；清掉上一輪（#1090）的變更標示，內容不變 | 刪除帳號時清除的個資沒有列通知 | 清單補上其他人收到的通知裡這個人的姓名 | **新增 Q23**（維護者裁定 2026-12-23），補充 Q18 |
 | [#1090](https://github.com/label-suite/label-suite/issues/1090) | 2026-12-16 | 頁首、§規格 › 帳號列表（第 7 至 11 條）、§邊界情況（帳號列表）、§驗收標準（新增 `06-01-S93`～`06-01-S99`）、§已確認決議；清掉上一輪（#1070）的變更標示，內容不變 | 規格沒有寫查詢條件與頁次在網址上的行為；網址上的頁次無效或超過最後一頁時沒有條文 | 查詢條件、每頁筆數與頁次寫進網址（頁次從 1 起算）；無效或超過最後一頁回第 1 頁並整理網址、不新增瀏覽紀錄；007 當成第 7 頁；保留不使用的參數；舊連結的位移量參數忽略、回第 1 頁 | **新增 Q22**（維護者裁定 2026-12-16，#1090） |
 | [#1070](https://github.com/label-suite/label-suite/issues/1070) | 2026-12-14 | 頁首、§規格 › 存取與分頁切換（摘要句、第 2 條）、§驗收標準（新增 `06-01-S92`）；清掉上一輪（#1012）的變更標示，內容不變 | 系統管理有兩個分頁 | 多第三個分頁「回報管理」 | 無本頁新決議；依[規格 06-03 §已確認決議](./03-report-management.mdx#已確認決議) Q1 |
 | [#1012](https://github.com/label-suite/label-suite/issues/1012) | 2026-12-10 | 頁首、§邊界情況（異動紀錄）、§驗收標準、§已確認決議；清掉上一輪（#942）的變更標示，內容不變 | 規格沒有寫異動紀錄面板開著、頁面上的錯誤通知蓋在面板上時按 Esc 會怎樣 | 面板關閉，錯誤通知留在頁面上；新增 Scenario `06-01-S91`。這是現況的明文化，使用者管理不需要改行為 | **新增 Q21**（維護者裁定 2026-12-10，#1012） |

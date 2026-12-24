@@ -1,0 +1,103 @@
+{
+  "title": "Annotation List",
+  "guide": {
+    "annotator": "Select a sample to annotate, then open the annotation workspace.",
+    "reviewer": "Select a sample to review, then open the review workspace.",
+    "picker": "Pick a task to see its data list."
+  },
+  "status": {
+    "completed": "Completed",
+    "inProgress": "In Progress"
+  },
+  "quick": {
+    "continue": "Quick Resume",
+    "review": "Quick Review",
+    "noTarget": "No data yet."
+  },
+  "summary": {
+    "label": "Task information",
+    "rate": "Completion {{rate}}%",
+    "today": "{{count}} done today",
+    "speed": "Avg speed {{value}} min/item",
+    "speedUnknown": "Avg speed Unknown",
+    "trial": "Cycle {{cycle}} · trial round R{{round}} · This round: {{count}} items",
+    "trialOne": "Cycle {{cycle}} · trial round R{{round}} · This round: {{count}} item",
+    "official": "{{count}} items total",
+    "officialOne": "{{count}} item total",
+    "progressName": "Completion of {{task}}",
+    "trialPlace": "Cycle {{cycle}} · trial round R{{round}}"
+  },
+  "picker": {
+    "label": "Tasks you can pick",
+    "open": "Open",
+    "openName": "Open {{task}} ({{role}})",
+    "empty": {
+      "title": "No annotation tasks to work on yet",
+      "description": "Tasks appear here after a project leader adds you to a task, assigns you as an annotator or reviewer, and publishes the task.",
+      "back": "Back to dashboard"
+    },
+    "loadError": {
+      "title": "Couldn't load your tasks",
+      "description": "Retry, or come back to this page later.",
+      "retry": "Retry"
+    }
+  },
+  "notSelected": {
+    "title": "No task selected",
+    "description": "No task specified. Please return to the dashboard to pick a task.",
+    "back": "Back to dashboard"
+  },
+  "denied": {
+    "title": "Can't open the annotation list",
+    "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+    "back": "Back to dashboard"
+  },
+  "loadError": {
+    "title": "Couldn't load the annotation list",
+    "description": "Retry, or come back to this page later."
+  },
+  "toolbar": {
+    "label": "Annotation list search and filters",
+    "statusFilter": "Filter by status",
+    "allStatuses": "All statuses",
+    "search": "Search by ID, status, completion time or content",
+    "searchPlaceholder": "Search"
+  },
+  "found": {
+    "many": "{{n}} items found",
+    "one": "{{n}} item found"
+  },
+  "table": {
+    "label": "Annotation list",
+    "columns": {
+      "id": "ID",
+      "status": "Status",
+      "completedAt": "Completed At",
+      "summary": "Text Summary",
+      "activity": "Processing",
+      "actions": "Actions"
+    },
+    "statuses": {
+      "pending": "Pending"
+    },
+    "edit": "Edit",
+    "editName": "Edit {{id}}",
+    "expand": "Show full text",
+    "expandName": "Show full text: {{id}}",
+    "collapse": "Collapse",
+    "collapseName": "Collapse: {{id}}"
+  },
+  "empty": {
+    "none": "No data yet.",
+    "filtered": "No matching data.",
+    "clear": "Clear filters"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageSize": "Rows per page",
+    "info": "Total {{total}} · Page {{page}} / {{pages}}",
+    "pageSizeOption": "{{size}} / page"
+  }
+}

@@ -10,7 +10,10 @@ so a tree without them would fail every test for a reason none of them is about.
 same reason ``account`` keeps its ``service`` and ``repository`` as packages, with
 ``repository/account_lock.py``, the ``service/account_gate.py`` that imports it (the one
 import the account write gate contract lets through, ``ACCOUNT_GATE_EXEMPTION``) and
-``tasks.py``, all of which that contract names.
+``tasks.py``, all of which that contract names; and ``dataset`` holds the two modules whose
+importers are limited, the protected model with its repository and the scoring reads, while
+``task.service.task_create`` and the other submodules of ``DATASET_EXEMPTIONS`` import its
+service.
 """
 
 import os
@@ -50,11 +53,61 @@ MEMBER_DIRECTORY_EXEMPTION = (
 )
 """A cross-module import ``pyproject.toml`` lets through (#766, ADR-003 D12)."""
 
+TASK_CREATE_EXEMPTION = "app.modules.task.service.task_create -> app.modules.dataset.service"
+"""A cross-module import ``pyproject.toml`` lets through (#1199, ADR-003 D12)."""
+
+DATASET_LINEAGE_EXEMPTION = (
+    "app.modules.task.service.dataset_lineage -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1199, ADR-003 D12)."""
+
+DATASET_SOURCES_EXEMPTION = (
+    "app.modules.task.service.dataset_sources -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1199, ADR-003 D12)."""
+
+DATASET_READING_EXEMPTION = (
+    "app.modules.task.service.dataset_reading -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1200, ADR-003 D12)."""
+
+DATASET_IMPORT_PLAN_EXEMPTION = (
+    "app.modules.task.service.dataset_import_plan -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1200, ADR-003 D12)."""
+
+DATASET_UPDATE_EXEMPTION = "app.modules.task.service.dataset_update -> app.modules.dataset.service"
+"""A cross-module import ``pyproject.toml`` lets through (#1200, ADR-003 D12)."""
+
+SETTINGS_UPDATE_EXEMPTION = (
+    "app.modules.task.service.settings_update -> app.modules.dataset.service"
+)
+"""A cross-module import ``pyproject.toml`` lets through (#1200, ADR-003 D12)."""
+
+ITEM_TEXTS_EXEMPTION = "app.modules.task.service.item_texts -> app.modules.dataset.service"
+"""A cross-module import ``pyproject.toml`` lets through (#773, ADR-003 D12)."""
+
+DATASET_EXEMPTIONS = {
+    TASK_CREATE_EXEMPTION: "#1199",
+    DATASET_LINEAGE_EXEMPTION: "#1199",
+    DATASET_SOURCES_EXEMPTION: "#1199",
+    DATASET_READING_EXEMPTION: "#1200",
+    DATASET_IMPORT_PLAN_EXEMPTION: "#1200",
+    DATASET_UPDATE_EXEMPTION: "#1200",
+    SETTINGS_UPDATE_EXEMPTION: "#1200",
+    ITEM_TEXTS_EXEMPTION: "#773",
+}
+"""Every import of the dataset module by the task module that is let through, in the order of
+``pyproject.toml``, and the issue its comment names."""
+
 ACCOUNT_GATE = "Only the account write gate locks account rows"
 ACCOUNT_GATE_EXEMPTION = (
     "app.modules.account.service.account_gate -> app.modules.account.repository.account_lock"
 )
 """The one import of the account row lock ``pyproject.toml`` lets through (#1017)."""
+
+PRIVATE_ITEMS = "Only the private item repository reads protected dataset content"
+SCORING_ACCESS = "Only registered scoring jobs import dataset scoring access"
 
 # Third-party packages each entry owns; must equal that contract's forbidden_modules (design D4).
 ENTRY_THIRD_PARTY: dict[str, set[str]] = {
@@ -103,6 +156,7 @@ def build_tree(root: Path, modules: tuple[str, ...] = ("health", "other")) -> No
     write_operation_log_exemption(root)
     write_task_settings_exemption(root)
     write_account_gate(root)
+    write_dataset_boundary(root)
 
 
 def write_operation_log_exemption(root: Path) -> None:
@@ -162,6 +216,36 @@ def write_account_gate(root: Path) -> None:
         "from app.modules.account.repository.account_lock import AccountRowLock\n",
     )
     write(root, "app/modules/account/tasks.py", "")
+
+
+def write_dataset_boundary(root: Path) -> None:
+    """Add a ``dataset`` whose packages hold the protected model and who may import it.
+
+    ``repository/private_items.py`` is the one importer of ``models/private_items.py``, and
+    ``service/scoring_access.py``, which nobody may import yet, reads through it. The task's
+    submodules of ``DATASET_EXEMPTIONS`` import the public service, as the contract lets them.
+    """
+    for relative, content in {
+        "__init__.py": "",
+        "models/__init__.py": "from app.core.base import Base\n",
+        "models/private_items.py": "class DatasetItemPrivate: ...\n",
+        "repository/__init__.py": "",
+        "repository/private_items.py": (
+            "from app.modules.dataset.models.private_items import DatasetItemPrivate\n"
+        ),
+        "repository/versions.py": "from app.modules.dataset.models import Base\n",
+        "service/__init__.py": "from app.modules.dataset.repository.versions import Base\n",
+        "service/scoring_access.py": (
+            "from app.modules.dataset.repository.private_items import DatasetItemPrivate\n"
+        ),
+    }.items():
+        write(root, f"app/modules/dataset/{relative}", content)
+    for exemption in DATASET_EXEMPTIONS:
+        write(
+            root,
+            exemption.split(" ->")[0].replace(".", "/") + ".py",
+            "import app.modules.dataset.service as dataset_service\n",
+        )
 
 
 def run_lint_imports(cwd: Path) -> subprocess.CompletedProcess[str]:

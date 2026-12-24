@@ -12,7 +12,9 @@ import {
   FIXTURE_TASKS,
   fixtureTaskQueryKey,
   hideFixtureName,
+  holdFixtureReads,
   readFixtureTask,
+  releaseFixtureReads,
   removeFixtureTask,
   resetFixtureTasks,
   restoreFixtureTask,
@@ -116,5 +118,56 @@ describe("useFixtureTask", () => {
     expect(result.current.data?.kind).toBe("visible");
     const query = client.getQueryCache().find({ queryKey: fixtureTaskQueryKey(first.id) });
     expect(query?.state.dataUpdateCount).toBe(1);
+  });
+});
+
+describe("holding the fixture reads", () => {
+  /** Reads the first sample task while reads are held. */
+  function readWhileHeld() {
+    const [first] = FIXTURE_TASKS;
+    if (first === undefined) throw new Error("a fixture task");
+    holdFixtureReads();
+    const view = renderHook(() => useFixtureTask(first.id), {
+      wrapper: wrapperWith(new QueryClient()),
+    });
+    return { ...view, taskId: first.id };
+  }
+
+  /** Lets a read that is not held finish, the first read's short wait included. */
+  async function settle(): Promise<void> {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+  }
+
+  it("answers only once released, with the state of that moment", async () => {
+    const { result, taskId } = readWhileHeld();
+    await settle();
+    expect(result.current.data).toBeUndefined();
+
+    revokeFixtureTask(taskId);
+    releaseFixtureReads();
+
+    await waitFor(() => {
+      expect(result.current.data).toEqual({ kind: "denied" });
+    });
+  });
+
+  it("is let go by resetFixtureTasks too, and later reads are not held", async () => {
+    const { result, taskId } = readWhileHeld();
+    await settle();
+    expect(result.current.data).toBeUndefined();
+
+    resetFixtureTasks();
+
+    await waitFor(() => {
+      expect(result.current.data?.kind).toBe("visible");
+    });
+    const later = renderHook(() => useFixtureTask(taskId), {
+      wrapper: wrapperWith(new QueryClient()),
+    });
+    await waitFor(() => {
+      expect(later.result.current.data?.kind).toBe("visible");
+    });
   });
 });

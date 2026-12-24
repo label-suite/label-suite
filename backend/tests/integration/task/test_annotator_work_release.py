@@ -24,7 +24,16 @@ from app.modules.task.service.annotation_work import AnnotatorWorkRelease
 from app.modules.task.service.member_lapse import MembershipLapse
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
-from tests.support.annotation_work import WHEN, WorkRun, add_record, add_run, add_slot, record, slot
+from tests.support.annotation_work import (
+    WHEN,
+    WorkRun,
+    add_record,
+    add_run,
+    add_slot,
+    made_up,
+    record,
+    slot,
+)
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status, sign_in_member
 from tests.support.task_members import (
@@ -161,7 +170,7 @@ async def _assert_released(db: AsyncSession, work: Work, member: uuid.UUID) -> N
     assert await slot(db, third) is None
     abandoned = await record(db, work.draft)
     assert (abandoned.status, abandoned.author_membership_id) == ("abandoned", member)
-    assert abandoned.answer_payload == {"outputs": [{"value": "half done"}]}
+    assert abandoned.answer_payload == made_up("half done")
 
 
 async def test_disabling_an_annotator_keeps_the_submitted_and_releases_the_rest(

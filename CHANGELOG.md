@@ -12,6 +12,24 @@ The release process is described in [docs/development/workflow/commit-and-releas
 
 - Apache-2.0 `LICENSE`, `NOTICE`, and `CITATION.cff` citation metadata
 - Commit and release conventions in `docs/development/workflow/commit-and-release.md`
+- New Task has a step that classifies the columns of every source file and records its privacy review, and it sends the dataset with the creation
+- A project leader can add, remove or replace the source files of a draft under Basic info, which also gives a dataset to a draft that has none
+
+### Changed
+
+- **BREAKING:** `createTask` refuses a creation without a dataset (`400`, `incomplete_dataset`); a creation made before the upgrade is still recognised when it is sent again within 24 hours
+- **BREAKING:** `updateTaskBasicInfo` and `createTaskBasicInfoImpact` require `listTitle` (`null` for automatic) and refuse a task that has no dataset (`400`, `dataset_required`)
+
+- **Upgrade (production tier): do this first.** Back up the database, `.env` and the `label-suite-uploads` volume; generate a `DATASET_DIGEST_KEY` of at least 32 characters, put it in `.env` and keep it in the backup; make sure the disk has room (about 900 MB kept per near-limit dataset, about 1.2 GB temporary during import); raise the proxy limit for `/api/v1/tasks` to 1,010 MB and the one for `/api/v1/tasks/<task id>/task-dataset` to 610 MB, both with a 300 s timeout, if one sits in front; update the frontend image together with the backend, the backend first. Without the key `docker-compose.prod.yml` refuses to start. Unless both backend images print the same revision for `alembic heads`, the only way back is restoring the pre-upgrade backup. Steps in `docs/development/workflow/local-development.mdx`
+- Rounds published with the stand-in dataset source are removed by the upgrade (Lite tier) and their tasks return to draft; the upgrade stops without changing anything if a round is not recognisable as a stand-in's, or if the production tier has any round
+- Tasks created without a dataset before the upgrade cannot be published until a project leader adds one under Basic info; sample tasks that already exist have to be deleted before `pnpm run sample-tasks` makes them again
+- Answers are prefilled only from datasets imported after this upgrade; for an earlier one, upload its files again under Basic info while the task is a draft
+- Every change of a draft's source files stores another copy of the records it keeps and deletes no earlier version, so the disk only fills up; on the Lite tier the change also needs room for one more copy while it runs
+- **Upgrade: the search of the annotation list needs texts that are prepared once for every task already published.** The `migrate` container does it after the migration and before the backend starts. Stop the old service first (`docker compose down`). It takes one to two minutes for every 400 MB of data, so with several large datasets it may outlast `--wait-timeout 300`: run `docker compose build` and then `docker compose run --rm migrate` alone, and start the service when it has ended (production tier: add `-f docker-compose.prod.yml` to each). If it was interrupted, run it again; it goes on with what is missing. A deployment without the `migrate` container runs `alembic upgrade head` and then `python -m app.scripts.fill_search_texts` itself. If the second command was forgotten, the lists still open but every search of a task published before the upgrade fails with `500`, and the backend log has a line with `searchTexts=missing` that names the command; run it at any time, also while the service is in use. See `docs/development/workflow/local-development.mdx`
+
+### Removed
+
+- `DATASET_SOURCE_STAND_IN_ENABLED` and the stand-in dataset source behind it
 
 ### Internal
 

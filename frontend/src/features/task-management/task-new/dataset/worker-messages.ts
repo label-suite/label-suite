@@ -26,73 +26,32 @@ import {
   type SourceSummary,
   type ValueType,
 } from "./field-profile";
-import {
-  isPlainObject,
-  type AppendContext,
-  type RecordSourceCandidate,
-  type SourcePath,
-} from "./record-source";
+import { isPlainObject, type RecordSourceCandidate, type SourcePath } from "./record-source";
 import {
   CELL_RAW_MAX,
   CELL_TEXT_MAX,
-  CHOSEN_TITLE_MAX,
   KEY_NAME_MAX,
   REF_MAX,
   SHAPE_ROWS,
   TABLE_ROWS,
   TITLE_ROWS,
-  TITLE_TEXT_MAX,
   TURN_KEYS_MAX,
   type CellSummary,
-  type ChosenTitle,
   type PreviewCell,
   type ShapeRow,
   type TableRow,
-  type TitleCell,
-  type TitleRow,
   type TurnKeyFlags,
   type TurnShape,
 } from "./record-views";
 import { isFirstRecord } from "./first-record-check";
 import { readPrefillSummary } from "./prefill-check";
-import type { PrefillFileSummary, PrefillLimits } from "./prefill-scan";
-import { MAX_COLUMNS, count, exact, finite, list, pair, text } from "./message-guards";
+import type { PrefillFileSummary } from "./prefill-scan";
+import { MAX_COLUMNS, MAX_NAME, count, exact, finite, list, pair, text } from "./message-guards";
+import type { SplitCheckResult } from "./split-check";
 import { SUMMARY_BUDGET, summaryWeight } from "./summary-budget";
+import { isTitleRow } from "./title-row-check";
 
-/** What the page sends a Worker. */
-export type DatasetWorkerRequest =
-  | {
-      /** Read the file, check it and summarize one source. */
-      kind: "summarize";
-      /** The job's id; every message back carries it. */
-      requestId: number;
-      file: File;
-      append: AppendContext | null;
-      sourcePath: SourcePath | null;
-    }
-  | {
-      /** Read the file and send one page of the single-file preview's record. */
-      kind: "preview";
-      /** The job's id; every message back carries it. */
-      requestId: number;
-      file: File;
-      sourcePath: SourcePath | null;
-      /** The page, from 0. */
-      page: number;
-    }
-  | {
-      /** Read the file again and summarize its output columns for the prefill. */
-      kind: "prefill";
-      /** The job's id; every message back carries it. */
-      requestId: number;
-      file: File;
-      /** The current record source. */
-      sourcePath: SourcePath;
-      /** The output columns' names; nothing else is read. */
-      outputColumns: string[];
-      /** The bounds of the summary. */
-      limits: PrefillLimits;
-    };
+export type { DatasetWorkerRequest } from "./worker-requests";
 
 /** What a Worker sends back. */
 export type DatasetWorkerMessage =
@@ -100,22 +59,21 @@ export type DatasetWorkerMessage =
   | { type: "analyzing"; requestId: number }
   | { type: "result"; requestId: number; outcome: DatasetReadOutcome }
   | { type: "preview"; requestId: number; page: PreviewPage | null }
-  | { type: "prefill"; requestId: number; summary: PrefillFileSummary | null };
+  | { type: "prefill"; requestId: number; summary: PrefillFileSummary | null }
+  | { type: "splitCheck"; requestId: number; result: SplitCheckResult | null };
 
 /** How many record sources a summary may list (the Worker keeps the best ones). */
 export const MAX_CANDIDATES = MAX_SOURCE_CANDIDATES;
-/** How many columns a summary may describe; a wider dataset is unreadable. */
-export { MAX_COLUMNS };
-/** How many characters a column name or a path step may have. */
-export const MAX_NAME = 1_000;
+/** How many columns a summary may describe (a wider dataset is unreadable), and how long a name may be. */
+export { MAX_COLUMNS, MAX_NAME };
 /** How many steps a record source's path may have. */
 const MAX_PATH = 16;
 
-const BLOCK_REASONS: readonly OutcomeBlockReason[] = [
-  "format",
-  "size",
+/** Why a Worker keeps a file out; a record that is too large also says which one. */
+const BLOCK_REASONS: readonly Exclude<OutcomeBlockReason, "recordSize">[] = [
   "encoding",
   "notJson",
+  "columnLimit",
   "columns",
   "unreadable",
 ];
@@ -149,10 +107,12 @@ function isValueType(value: unknown): value is ValueType {
 
 function isColumn(value: unknown): value is ColumnSummary {
   return (
-    exact(value, ["types", "present", "missing", "missingRefs"]) &&
+    exact(value, ["types", "present", "missing", "emptyLists", "missingRefs"]) &&
     list(value.types, VALUE_TYPES.length, isValueType) &&
     count(value.present) &&
     count(value.missing) &&
+    count(value.emptyLists) &&
+    value.emptyLists <= value.missing &&
     list(value.missingRefs, MISSING_REFS_CAP, isRef)
   );
 }
@@ -179,40 +139,6 @@ function isCell(value: unknown): value is PreviewCell {
 function isTableRow(value: unknown): value is TableRow {
   return list(value, MAX_COLUMNS, (entry): entry is [string, PreviewCell] =>
     pair(entry, MAX_NAME, isCell),
-  );
-}
-
-function isChosen(value: unknown): value is ChosenTitle {
-  if (exact(value, ["kind"])) return value.kind === "blank";
-  return (
-    exact(value, ["kind", "text"]) &&
-    value.kind === "text" &&
-    text(value.text, CHOSEN_TITLE_MAX * 2)
-  );
-}
-
-function isTitleText(value: unknown): value is string {
-  return text(value, TITLE_TEXT_MAX);
-}
-
-function isTitleCell(value: unknown): value is TitleCell {
-  return (
-    exact(value, ["chosen", "text", "turns"]) &&
-    isChosen(value.chosen) &&
-    isTitleText(value.text) &&
-    list(value.turns, TURN_KEYS_MAX, (entry): entry is [string, string] =>
-      pair(entry, KEY_NAME_MAX, isTitleText),
-    )
-  );
-}
-
-function isTitleRow(value: unknown): value is TitleRow {
-  return (
-    exact(value, ["id", "cells"]) &&
-    (value.id === null || isTitleText(value.id)) &&
-    list(value.cells, MAX_COLUMNS, (entry): entry is [string, TitleCell] =>
-      pair(entry, MAX_NAME, isTitleCell),
-    )
   );
 }
 
@@ -284,6 +210,12 @@ function readOutcome(value: unknown): DatasetReadOutcome | null {
     const reason = BLOCK_REASONS.find((known) => known === value.reason);
     return reason === undefined ? null : { status: "blocked", reason };
   }
+  if (exact(value, ["status", "reason", "n"])) {
+    const { status, reason, n } = value;
+    return status === "blocked" && reason === "recordSize" && count(n)
+      ? { status, reason, n }
+      : null;
+  }
   if (!exact(value, ["status", "summary"]) || value.status !== "accepted") return null;
   const summary = readSummary(value.summary);
   return summary === null ? null : { status: "accepted", summary };
@@ -323,6 +255,21 @@ function readPrefill(
   return summary === undefined ? null : { type: "prefill", requestId, summary };
 }
 
+/** The answer about a data split column: a count and a yes or no, never a value. */
+function readSplitCheck(
+  data: Readonly<Record<string, unknown>>,
+  requestId: number,
+): DatasetWorkerMessage | null {
+  if (!exact(data, ["type", "requestId", "result"])) return null;
+  const { result } = data;
+  if (result === null) return { type: "splitCheck", requestId, result };
+  if (!exact(result, ["invalid", "hasTest"])) return null;
+  const { invalid, hasTest } = result;
+  return count(invalid) && typeof hasTest === "boolean"
+    ? { type: "splitCheck", requestId, result: { invalid, hasTest } }
+    : null;
+}
+
 /** Validates a Worker message; null for anything unexpected. */
 export function readWorkerMessage(data: unknown): DatasetWorkerMessage | null {
   if (!isPlainObject(data) || !count(data.requestId)) return null;
@@ -339,6 +286,8 @@ export function readWorkerMessage(data: unknown): DatasetWorkerMessage | null {
     }
     case "prefill":
       return readPrefill(data, requestId);
+    case "splitCheck":
+      return readSplitCheck(data, requestId);
     case "result": {
       if (!exact(data, ["type", "requestId", "outcome"])) return null;
       const outcome = readOutcome(data.outcome);

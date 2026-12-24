@@ -6,48 +6,6 @@
 
 ## Requirements
 
-### Requirement: 讀取任務詳情只回任務的識別、狀態與呼叫者自己的權限
-
-`GET /api/v1/tasks/{taskId}` 成功時 SHALL 回 `200`，`data` 恰有 `id`、`name`、`status`、`annotationStage`、`viewer`；`viewer` 恰有呼叫者在這個任務的生效角色 `roles`（依專案負責人、審核員、標記員的順序、不重複）與 `canEditSettings`、`canManageMembers`、`canManageLifecycle` 三個布林，布林依那一格對生效角色取聯集、在 PRD 上限內。回應帶 `Cache-Control: private, no-store`。
-
-來源：規格 03-03 §誰進得來 第 5、6 條、§資料欄位；規格 06-02 Scenario 06-02-S44；api-contract §getTask；clarification Q4、Q5、Q8。
-
-#### Scenario: 專案負責人看得到六個分頁
-
-- **WHEN** 專案負責人以 `GET /api/v1/tasks/{T}` 讀取草稿任務 T「客服對話意圖標記」，矩陣是初始值
-- **THEN** 回 `200`，`data` 是 `{"id": T, "name": "客服對話意圖標記", "status": "draft", "annotationStage": null, "viewer": {"roles": ["project_leader"], "canEditSettings": true, "canManageMembers": true, "canManageLifecycle": false}}`，沒有其他欄位
-- **AND** 回應標頭有 `Cache-Control: private, no-store`
-
-#### Scenario: 審核員看不到成員管理
-
-- **WHEN** 在任務 T 只有審核員角色的人讀取 T，T 的狀態是 `waiting_iaa_confirmation`
-- **THEN** 回 `200`，`data.annotationStage` 是 `"dry_run"`，`data.viewer` 是 `{"roles": ["reviewer"], "canEditSettings": false, "canManageMembers": false, "canManageLifecycle": false}`，欄位集合與專案負責人拿到的相同
-
-#### Scenario: 同一人有多個角色取聯集
-
-- **WHEN** 某人在任務 T 同時是專案負責人與審核員，讀取 T
-- **THEN** `data.viewer.roles` 是 `["project_leader", "reviewer"]`，`canEditSettings` 與 `canManageMembers` 都是 `true`
-
-#### Scenario: 任務頁面取聯集
-
-- **WHEN** 某人在任務 T 同時是專案負責人與審核員，系統管理員把專案負責人的「檢視任務詳情」那一格關掉，他讀取 T
-- **THEN** 回 `200`，因為審核員那一格仍開著；`viewer.roles` 仍含兩個角色
-
-#### Scenario: 推進那一格未啟用時一律回否
-
-- **WHEN** 專案負責人分別讀取草稿、試標中與正式標記中的任務
-- **THEN** 三次的 `viewer.canManageLifecycle` 都是 `false`
-
-#### Scenario: 專案負責人那幾格被關掉時布林回否
-
-- **WHEN** 系統管理員把專案負責人的「編輯任務設定」與「管理任務成員與任務角色」兩格關掉，專案負責人讀取任務 T
-- **THEN** 回 `200`，`viewer.roles` 是 `["project_leader"]`，`canEditSettings` 與 `canManageMembers` 都是 `false`
-
-#### Scenario: 讀取任務詳情的回應碰不到答案
-
-- **WHEN** 某人在任務 T 同時是標記員與審核員，T 的審核員說明、設定裡的標籤名稱與上傳的說明附件檔名都含 `GOLD-CANARY-6610`，他讀取 T
-- **THEN** 回 `200`，回應本文找不到 `GOLD-CANARY-6610`，`data` 沒有建立者、成員名單、設定、指引、抽樣、資料隔離、資料集或任何標記內容的欄位
-
 ### Requirement: 沒有生效角色的人與不存在的任務得到同一個找不到
 
 讀取任務詳情時，任務不存在、已封存、`taskId` 不是 UUID，或呼叫者在這個任務沒有生效角色（從來不是成員、邀請中、已停用、已移除；沒有任務角色的系統管理員也一樣）SHALL 一律回 `404 NOT_FOUND`，錯誤外層 `data` 為 `null`，回應不因原因而不同，MUST NOT 以 `403` 透露任務存在。
@@ -216,16 +174,16 @@ Scenario 對應：任務不存在時標頭不顯示名稱＝03-03-S14、03-03-S3
 
 ### Requirement: 共用任務標頭
 
-任務詳情載入後，標頭 SHALL 以任務名稱為唯一的 h1，右側以一般文字（不是徽章）顯示階段：草稿、試標階段、正式標記中、已完成，試標中與等待 IAA 確認都是試標階段；h1 下方是麵包屑「任務管理 / 任務名稱」，「任務管理」連到任務列表，第二節是與 h1 同名的純文字（不是連結），照資料原樣顯示、不翻譯、不整理空白；名稱太長時麵包屑單行截斷但取得到完整名稱（滑過提示與 DOM 文字都是完整名稱，同名的 h1 也完整顯示），頁面 MUST NOT 橫向溢出。載入中、找不到任務、無權限面板時麵包屑只有「任務管理」，沒有分隔符與第二節。標頭 MUST NOT 有任何按鈕。
+任務詳情載入後，標頭 SHALL 以任務名稱為唯一的 h1，右側以一般文字（不是徽章）顯示階段：草稿、試標階段、正式標記中、已完成，試標中與等待 IAA 確認都是試標階段，目前這一輪有回合時後面加「· 第 N 回合」，其他狀態 MUST NOT 加；h1 下方是麵包屑「任務管理 / 任務名稱」，「任務管理」連到任務列表，第二節是與 h1 同名的純文字（不是連結），照資料原樣顯示、不翻譯、不整理空白；名稱太長時麵包屑單行截斷但取得到完整名稱（滑過提示與 DOM 文字都是完整名稱，同名的 h1 也完整顯示），頁面 MUST NOT 橫向溢出。載入中、找不到任務、無權限面板時麵包屑只有「任務管理」，沒有分隔符與第二節。標頭 MUST NOT 有任何按鈕。
 
-Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、窄螢幕仍取得到完整編號＝03-03-S334、載入中／找不到／無權限＝03-03-S349、切換語言＝03-03-S350。
+Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、標頭的階段與概覽同源＝03-03-S15、S66、窄螢幕仍取得到完整編號＝03-03-S334、載入中／找不到／無權限＝03-03-S349、切換語言＝03-03-S350。
 
 來源：規格 03-03 §共用任務標頭 第 1–7、9 條與第 3 條補充說明、決議 Q81（取代 Q2、Q56）；驗收 03-03-S12–S15、S334、S349、S350；clarification Q1、Q2、Q5、Q7、Q8（本 change）。
 
 #### Scenario: 標頭顯示任務名稱與階段
 
-- **WHEN** 專案負責人進入狀態為試標中的任務「客服對話意圖標記」
-- **THEN** 唯一的 h1 是「客服對話意圖標記」，它右側的文字是「試標階段」而不是徽章，h1 下方的麵包屑是「任務管理 / 客服對話意圖標記」（第二節與 h1 同名同字、不是連結），「任務管理」連到 `/task-management/task-list`
+- **WHEN** 專案負責人進入狀態為試標中、最新回合是 R2 的任務「客服對話意圖標記」
+- **THEN** 唯一的 h1 是「客服對話意圖標記」，它右側的文字是「試標階段 · 第 2 回合」而不是徽章，h1 下方的麵包屑是「任務管理 / 客服對話意圖標記」（第二節與 h1 同名同字、不是連結），「任務管理」連到 `/task-management/task-list`
 
 #### Scenario: 標頭不放主要操作
 
@@ -235,7 +193,8 @@ Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、窄螢幕仍�
 #### Scenario: 標頭的階段與概覽同源
 
 - **WHEN** 任務狀態依序是草稿、試標中、等待 IAA 確認、正式標記中、已完成，專案負責人每次查看標頭與概覽的四節點
-- **THEN** 標頭依序是「草稿」「試標階段」「試標階段」「正式標記中」「已完成」，概覽目前的節點文字每次都與標頭相同
+- **THEN** 標頭的階段依序是「草稿」「試標階段」「試標階段」「正式標記中」「已完成」，概覽目前的節點文字每次都與標頭的階段相同
+- **AND** 最新回合是 R2 時，標頭在試標中與等待 IAA 確認都接著「· 第 2 回合」、數字卡「目前回合」都是 `R2`；草稿、正式標記中與已完成的標頭沒有回合數
 
 #### Scenario: 窄螢幕仍取得到完整編號
 
@@ -495,7 +454,7 @@ Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、窄螢幕仍�
 
 #### Scenario: 建立成功後前往任務詳情
 
-- **WHEN** 使用者完成新增任務的四步並建立成功，回應的任務是 T
+- **WHEN** 使用者完成新增任務的五個步驟並建立成功，回應的任務是 T
 - **THEN** 到達 T 的任務詳情，h1 是他填的任務名稱，作用中頁籤是 T 的任務詳情頁籤，沒有新增任務頁籤
 
 #### Scenario: 階段小標跟著網址的階段
@@ -527,3 +486,105 @@ Scenario 對應：標頭顯示任務名稱與階段＝03-03-S12、窄螢幕仍�
 
 - **WHEN** 使用者開著任務「客服對話意圖標記」的任務詳情頁籤，登入狀態被動失效後重新登入
 - **THEN** 頁籤列空白，找不到「客服對話意圖標記」；「重開剛關閉的」不能點
+
+### Requirement: 讀取任務詳情只回任務的識別、狀態、回合與呼叫者自己的權限
+
+`GET /api/v1/tasks/{taskId}` 成功時 SHALL 回 `200`，帶 `Cache-Control: private, no-store`，`data` 恰有 `id`、`name`、`status`、`annotationStage`、`currentRoundNo`、`totalItemCount`、`viewer`；`currentRoundNo` 是目前這一輪的最新回合編號，沒有時是 `null`；`totalItemCount` 是綁定的資料集版本的總筆數，沒有資料集時是 `null`；`viewer` 恰有呼叫者在這個任務的生效角色 `roles`（依專案負責人、審核員、標記員的順序、不重複）與 `canEditSettings`、`canManageMembers`、`canManageLifecycle`、`canViewDataset`、`canReplaceDataset` 五個布林；`canManageLifecycle` 是生效角色是否含專案負責人，`canViewDataset` 要編輯任務設定與看資料集兩格都開，`canReplaceDataset` 另外要匯入資料集那一格，其餘依那一格對生效角色取聯集、在 PRD 上限內。
+
+來源：規格 03-03 §誰進得來 第 5、6 條、§資料欄位、§基本資料 第 2 條；規格 06-02 Scenario 06-02-S44；規格 06-02 §五個已登錄、待啟用的鍵 第 4 條；#1146 裁定；#1200 決定第 14 題；api-contract §getTask。
+
+#### Scenario: 專案負責人看得到六個分頁
+
+- **WHEN** 專案負責人以 `GET /api/v1/tasks/{T}` 讀取草稿任務 T「客服對話意圖標記」，它綁定 1,198 筆的資料集，矩陣是初始值
+- **THEN** 回 `200`，`data` 是 `{"id": T, "name": "客服對話意圖標記", "status": "draft", "annotationStage": null, "currentRoundNo": null, "totalItemCount": 1198, "viewer": {"roles": ["project_leader"], "canEditSettings": true, "canManageMembers": true, "canManageLifecycle": true, "canViewDataset": true, "canReplaceDataset": true}}`，沒有其他欄位
+- **AND** 回應標頭有 `Cache-Control: private, no-store`
+
+#### Scenario: 審核員看不到成員管理
+
+- **WHEN** 在任務 T 只有審核員角色的人讀取 T，T 的狀態是 `waiting_iaa_confirmation`、最新回合是 R2
+- **THEN** 回 `200`，`data.annotationStage` 是 `"dry_run"`，`data.currentRoundNo` 是 2，`data.viewer` 是 `{"roles": ["reviewer"], "canEditSettings": false, "canManageMembers": false, "canManageLifecycle": false, "canViewDataset": false, "canReplaceDataset": false}`，欄位集合與專案負責人拿到的相同
+
+#### Scenario: 同一人有多個角色取聯集
+
+- **WHEN** 某人在任務 T 同時是專案負責人與審核員，讀取 T
+- **THEN** `data.viewer.roles` 是 `["project_leader", "reviewer"]`，`canEditSettings`、`canManageMembers` 與 `canManageLifecycle` 都是 `true`
+
+#### Scenario: 任務頁面取聯集
+
+- **WHEN** 某人在任務 T 同時是專案負責人與審核員，系統管理員把專案負責人的「檢視任務詳情」那一格關掉，他讀取 T
+- **THEN** 回 `200`，因為審核員那一格仍開著；`viewer.roles` 仍含兩個角色
+
+#### Scenario: 推進的布林看是不是專案負責人
+
+- **WHEN** 專案負責人分別讀取草稿、試標中與正式標記中的任務；同一批任務再由只有審核員角色的人讀取
+- **THEN** 專案負責人三次的 `viewer.canManageLifecycle` 都是 `true`，審核員三次都是 `false`；「推進任務生命週期」那一格沒有啟用不影響結果
+
+#### Scenario: 專案負責人那幾格被關掉時布林回否
+
+- **WHEN** 系統管理員把專案負責人的「編輯任務設定」與「管理任務成員與任務角色」兩格關掉，專案負責人讀取任務 T
+- **THEN** 回 `200`，`viewer.roles` 是 `["project_leader"]`，`canEditSettings` 與 `canManageMembers` 都是 `false`
+
+#### Scenario: 讀取任務詳情的回應碰不到答案
+
+- **WHEN** 某人在任務 T 同時是標記員與審核員，T 的審核員說明、設定裡的標籤名稱與上傳的說明附件檔名都含 `GOLD-CANARY-6610`，他讀取 T
+- **THEN** 回 `200`，回應本文找不到 `GOLD-CANARY-6610`，`data` 沒有建立者、成員名單、設定、指引、抽樣、資料隔離、樣本、測試集或受保護欄位的筆數、計算狀態或任何標記內容的欄位
+
+#### Scenario: 沒有資料集時總筆數是空值
+
+- **WHEN** 專案負責人讀取還沒有資料集的草稿
+- **THEN** `data.totalItemCount` 是 `null`
+
+#### Scenario: 資料集的兩個布林
+
+- **WHEN** 系統管理員分別只關掉專案負責人的「匯入資料並建立版本」、只關掉「看資料匯入與版本」、只關掉「編輯任務設定」那一格，專案負責人讀取草稿與試標中的任務；審核員也讀取
+- **THEN** `canViewDataset` 依序是 `true`、`false`、`false`，`canReplaceDataset` 都是 `false`；兩種任務狀態的值相同；審核員兩個都是 `false`
+
+### Requirement: 同一個任務改網址時任務詳情留著
+
+同一個任務切分頁、切設定區塊或成員清單換頁時，任務詳情 SHALL 留著：標頭與分頁列不重畫，焦點留在操作的控制項。成員清單換頁成功時，還沒寄出的邀請 Email 與搜尋成員的字 SHALL 留著。切設定區塊 MUST NOT 重讀設定；離開設定分頁再回來 SHALL 重讀。
+
+停用或移除的影響試算還沒回來就換頁時，系統 SHALL 放棄那次試算，MUST NOT 為上一頁的人開確認視窗。顯示找不到任務之後網址改變時 SHALL 重新讀取。沒有專案負責人角色的人每一次到達成員管理的網址，都 SHALL 導回概覽並通知一次。
+
+開著任務詳情時角色被改掉，某個分頁的讀取因此被拒絕時，系統 SHALL 再讀一次任務，照它的答案決定畫面；被拒絕的讀取 MUST NOT 自己重複。
+
+來源：規格 03-03 §六個分頁 第 3 條、§誰進得來 第 2 條、§成員管理 第 19、20 條、§設定分頁的區塊導覽與編輯；03-03-S10、03-03-S80；list-page-stays-mounted clarification P4、P5。
+
+#### Scenario: 成員清單換頁不掉邀請 Email
+
+- **WHEN** 專案負責人在成員管理打好邀請 Email、還沒寄送，再用鍵盤換到成員清單的下一頁
+- **THEN** 清單是下一頁，Email 還在，沒有送出任何邀請
+
+#### Scenario: 切分頁後焦點在分頁上
+
+- **WHEN** 專案負責人用方向鍵從概覽切到設定
+- **THEN** 焦點在「設定」分頁，標頭與分頁列一直在畫面上
+
+#### Scenario: 切區塊不重讀設定
+
+- **WHEN** 專案負責人在設定分頁切到抽樣設定，再切到概覽，之後回到設定
+- **THEN** 切區塊時沒有重讀設定，並播報「已切換到抽樣設定」；回到設定時重讀一次
+
+#### Scenario: 換頁時放棄影響試算
+
+- **WHEN** 專案負責人按第一頁某人的「停用」，試算還沒回來就換到第二頁
+- **THEN** 試算回來之後沒有出現確認視窗，成員狀態沒變；在第二頁按另一人的「停用」照常出現他的確認視窗
+
+#### Scenario: 找不到之後按上一頁重新讀取
+
+- **WHEN** 使用者從任務 T 的概覽切到工時紀錄時讀取回 `404`，畫面是找不到任務；之後他又看得到 T，按瀏覽器的上一頁
+- **THEN** 重新讀取，顯示 T 的概覽
+
+#### Scenario: 再次到達成員管理時再通知
+
+- **WHEN** 只有審核員角色的人被從成員管理導回概覽，之後同一個頁籤的網址又變成同一個任務的成員管理
+- **THEN** 再次停在概覽，並再顯示一次「審核員無權限檢視成員管理，已導回概覽。」
+
+#### Scenario: 開著時被改成審核員再點成員管理
+
+- **WHEN** 專案負責人開著任務詳情，別人把他改成審核員，他不重新整理就點「成員管理」，成員清單的讀取被拒絕
+- **THEN** 停在概覽，顯示一次「審核員無權限檢視成員管理，已導回概覽。」，沒有「成員管理」分頁；成員清單只讀一次，因為被拒絕而多讀的任務最多一次
+
+#### Scenario: 開著時整個被移出再切分頁
+
+- **WHEN** 使用者開著任務詳情，別人把他移出任務，他點「設定」或「概覽」，那個分頁的讀取被拒絕
+- **THEN** 顯示找不到任務的畫面，不停在載入中，之後沒有再送出讀取

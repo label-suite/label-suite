@@ -43,6 +43,7 @@ export function ConfigToolsHost({ options }: ConfigToolsHostProps) {
         {notices.map((notice, i) => (
           <li key={i} data-variant={notice.variant} data-placement={notice.placement}>
             {notice.message}
+            {notice.description === undefined ? null : <p>{notice.description}</p>}
           </li>
         ))}
       </ul>

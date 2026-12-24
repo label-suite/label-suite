@@ -6,6 +6,8 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { storedDataset } from "./basic-info/basic-dataset";
+import { settingsData } from "./settings-fixtures.test-helper";
 import { SETTINGS_CANCEL_ID } from "./settings-focus";
 import {
   getSettingsEdit,
@@ -23,8 +25,7 @@ const VALUES: BasicInfoValues = {
   categoryKeys: [],
   inputTypeKey: null,
   outputTypeKeys: [],
-  fieldRoles: {},
-  threadEnabled: false,
+  data: storedDataset(settingsData()),
 };
 
 function edit(name: string) {

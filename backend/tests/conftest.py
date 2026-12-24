@@ -8,7 +8,7 @@ Under ``pytest -n`` (pytest-xdist) every worker gets its own PostgreSQL database
 no two processes share one (pytest-xdist design D4). At import time the module
 constant ``TEST_DATABASE_URL`` is re-pointed from the configured database
 (``BASE_TEST_DATABASE_URL``) to ``<base database>_<worker id>``, so every fixture and
-test module that imports it follows without change. ``worker_database`` drops any
+test module that imports it follows without change. ``own_postgres_database`` drops any
 leftover of that database, creates it before the worker's first test and drops it after
 the last, over an AUTOCOMMIT connection to the base URL; it touches no other database.
 A database that cannot be created fails every test of the worker instead of skipping
@@ -56,7 +56,7 @@ from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import CLOSED_PORT_REDIS_URL
 
 BASE_TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or None
-"""``TEST_DATABASE_URL`` as configured; under ``-n`` only ``worker_database`` connects to it."""
+"""``TEST_DATABASE_URL`` as configured; under ``-n`` only ``own_postgres_database`` uses it."""
 
 XDIST_WORKER_ID = os.environ.get("PYTEST_XDIST_WORKER") or None
 """This process's xdist worker id (``gw0``, ``gw1``...); ``None`` when the run is not parallel."""
@@ -143,8 +143,12 @@ def low_cost_password_hashing() -> Iterator[None]:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def worker_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+def own_postgres_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Create this xdist worker's PostgreSQL database for the session and drop it after.
+
+    No other fixture may have this name: one in a test module would replace this one there,
+    and a worker that starts with that module would have no database
+    (``tests/lint/test_autouse_fixture_names.py``).
 
     Does nothing on SQLite or without ``-n``. Otherwise it connects to
     ``BASE_TEST_DATABASE_URL`` with AUTOCOMMIT and runs ``owned_worker_database``: it holds
@@ -242,6 +246,9 @@ async def migrated_engine(db_engine: AsyncEngine) -> AsyncEngine:
 
 ALLOWED_ORIGIN = "http://localhost:5173"
 
+TEST_DATASET_DIGEST_KEY = secrets.token_urlsafe(48)
+"""A per-run ``DATASET_DIGEST_KEY`` for the harness, required on the production tier."""
+
 TEST_AUTH_SECRET = secrets.token_urlsafe(48)
 """A per-run ``AUTH_SECRET`` for the harness, generated so no secret is written down
 (Hard Rule 8); the production tier refuses to start without one."""
@@ -264,6 +271,7 @@ def make_test_settings(tmp_path: Path) -> Settings:
         database_url=TEST_DATABASE_URL,
         sqlite_path=tmp_path / "test.db",
         auth_secret=SecretStr(TEST_AUTH_SECRET),
+        dataset_digest_key=SecretStr(TEST_DATASET_DIGEST_KEY),
         redis_url=CLOSED_PORT_REDIS_URL,
         resend_api_key=None,
         mail_from=None,

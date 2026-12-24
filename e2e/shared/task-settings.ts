@@ -83,7 +83,7 @@ export interface TaskPayload {
   } | null;
   /** The record source path. */
   rowSource: string[];
-  /** The declared record count. */
+  /** The declared record count, and how many records the made-up dataset has. */
   datasetRecordCount: number;
   /** Records per trial round. */
   samplingValue: number;
@@ -97,7 +97,7 @@ export interface TaskPayload {
   forceGuideline: boolean;
 }
 
-/** The fields every fixed payload shares: 100 records, 12 per round, no guideline. */
+/** The fields every fixed payload shares: a dataset of 100 records, 12 per round, no guideline. */
 const BASE = {
   listTitle: null,
   threadFields: null,
@@ -246,6 +246,13 @@ export const ITEM_PAIR: TaskPayload = {
   fieldRoles: { question: "input", answer: "input" },
 };
 
+/** The output `type` of `payload`'s configuration, as a list of one. */
+function outputsOf(payload: TaskPayload, type: string): unknown[] {
+  const { outputs } = payload.config;
+  if (!Array.isArray(outputs)) throw new Error("the payload has no outputs");
+  return outputs.filter((output: { type?: unknown }) => output.type === type);
+}
+
 /** The settings a preview configuration below shares: one type of `outputs`, 無法判定 allowed. */
 function previewPayload(
   name: string,
@@ -306,6 +313,48 @@ export const UNIFIED_PREVIEW = previewPayload("整合預覽", [
     config: { relation_types: ["causes"], source_output: "entity_recognition" },
   },
 ]);
+
+/** 多標籤 alone, with the three-level tree of {@link TWO_OUTPUTS}. */
+export const TREE_PREVIEW: TaskPayload = {
+  ...TWO_OUTPUTS,
+  name: "階層標籤預覽",
+  categories: ["classification"],
+  outputTypes: ["multi_label"],
+  config: { input_type: "single_item", outputs: outputsOf(TWO_OUTPUTS, "multi_label") },
+};
+
+/** 自由文字 alone. */
+export const FREE_TEXT_PREVIEW: TaskPayload = {
+  ...TWO_OUTPUTS,
+  name: "自由文字預覽",
+  categories: ["generation"],
+  outputTypes: ["free_text"],
+  config: { input_type: "single_item", outputs: outputsOf(TWO_OUTPUTS, "free_text") },
+};
+
+/** 單維度 alone, from 1 to 9. */
+export const DIMENSION_PREVIEW: TaskPayload = {
+  ...previewPayload("單維度預覽", [
+    { type: "single_dimension", config: { dimension_name: "score", min: 1, max: 9, step: 1 } },
+  ]),
+  categories: ["regression"],
+};
+
+/** 多維度 alone, two dimensions from 1 to 9. */
+export const DIMENSIONS_PREVIEW: TaskPayload = {
+  ...previewPayload("多維度預覽", [
+    {
+      type: "multi_dimension",
+      config: {
+        dimensions: [
+          { name: "valence", min: 1, max: 9, step: 1 },
+          { name: "arousal", min: 1, max: 9, step: 1 },
+        ],
+      },
+    },
+  ]),
+  categories: ["regression"],
+};
 
 /** The unified preview of an item pair whose two items are named 問句 and 答句. */
 export const PAIR_UNIFIED_PREVIEW: TaskPayload = {
@@ -372,24 +421,123 @@ export function pdfFile(name: string, size = 2048): FilePart {
   };
 }
 
+/** The multipart parts of a small made-up dataset, to spread into a create request. */
+export interface DatasetParts {
+  /** The declarations: every column public, reviewed as holding nothing sensitive. */
+  dataset: { files: Record<string, unknown>[] };
+  /** The one source file. */
+  datasetFiles: FilePart;
+}
+
+/** The columns a made-up dataset protects, by what each is; every other one is public. */
+export interface ProtectedColumns {
+  /** The ground truth. */
+  answer?: string;
+  /** The data split. */
+  split?: string;
+  /** Personal or other data. */
+  other?: string;
+}
+
+/** A dataset of `records` in one file, at `rowSource` inside it. */
+export function partsOf(
+  records: readonly Record<string, unknown>[],
+  rowSource: readonly string[],
+  { answer, split, other }: ProtectedColumns = {},
+  fileName = "made-up.json",
+): DatasetParts {
+  const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
+  const content = rowSource.reduceRight<unknown>((inner, key) => ({ [key]: inner }), records);
+  return {
+    dataset: {
+      files: [
+        {
+          classification: {
+            public: columns.filter((column) => ![answer, split, other].includes(column)),
+            answer: answer === undefined ? [] : [answer],
+            split: split === undefined ? [] : [split],
+            other: other === undefined ? [] : [other],
+          },
+          review: {
+            outcome: other === undefined ? "no_sensitive_content" : "sensitive_fields_protected",
+            basis: "The records are made up.",
+            evidenceIndex: null,
+          },
+        },
+      ],
+    },
+    datasetFiles: {
+      name: fileName,
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(content)),
+    },
+  };
+}
+
+/** The part of a payload a made-up dataset has to fit. */
+type DatasetShape = Pick<
+  TaskPayload,
+  "fieldRoles" | "threadFields" | "rowSource" | "datasetRecordCount"
+>;
+
 /**
- * Creates a draft task from `payload` as the project leader signed in on
- * `page`, through `createTask` with the CSRF header; the name gets the
- * journey's tag. `annotatorFile`, when given, is uploaded as the annotators'
- * one guideline attachment, as step four of task creation sends it. Returns
- * the task's id and full name.
+ * A made-up dataset that fits `payload` (dataset-classify design D11): as many
+ * records as it declares, with a text in every column, turns in the dialogue's
+ * column, and nothing in a column whose role is output (Hard Rule 6).
  */
-export async function createConfiguredTask(
+export function madeUpDataset(payload: DatasetShape): DatasetParts {
+  const { fieldRoles, threadFields, rowSource, datasetRecordCount } = payload;
+  const turnsOf = (n: number) => {
+    if (threadFields === null) return null;
+    const { text, speaker, turnId, replyTo } = threadFields;
+    return [1, 2].map((turn) => ({
+      [text]: `第 ${String(n)} 段第 ${String(turn)} 句`,
+      ...(speaker === null ? {} : { [speaker]: turn === 1 ? "A" : "B" }),
+      ...(turnId === null ? {} : { [turnId]: String(turn) }),
+      ...(replyTo === null ? {} : { [replyTo]: turn === 1 ? null : "1" }),
+    }));
+  };
+  const records = Array.from({ length: datasetRecordCount }, (_, index) => {
+    const n = index + 1;
+    const valueOf = (column: string) => {
+      if (column === threadFields?.column) return turnsOf(n);
+      return fieldRoles[column] === "output" ? null : `第 ${String(n)} 筆範例內容`;
+    };
+    const columns = new Set([
+      ...Object.keys(fieldRoles),
+      ...(threadFields === null ? [] : [threadFields.column]),
+    ]);
+    return Object.fromEntries([...columns].map((column) => [column, valueOf(column)]));
+  });
+  return partsOf(records, rowSource);
+}
+
+/** The multipart body of a create request; one field may come several times. */
+export function createForm(
+  payload: Record<string, unknown>,
+  datasetFiles: FilePart,
+  annotatorFiles: readonly FilePart[] = [],
+): FormData {
+  const form = new FormData();
+  form.append("payload", JSON.stringify(payload));
+  const append = (field: string, { name, mimeType, buffer }: FilePart) => {
+    form.append(field, new File([new Uint8Array(buffer)], name, { type: mimeType }));
+  };
+  append("datasetFiles", datasetFiles);
+  for (const file of annotatorFiles) append("annotatorAttachments", file);
+  return form;
+}
+
+/** Sends the create request with its dataset and the annotators' attachments, in order. */
+async function sendTask(
   page: Page,
   payload: TaskPayload,
-  annotatorFile?: FilePart,
+  { dataset, datasetFiles }: DatasetParts,
+  annotatorFiles: readonly FilePart[] = [],
 ): Promise<TestTask> {
   const origin = await apiOrigin(page);
   const name = `${payload.name} ${journeyTag()}`;
-  const parts: Record<string, string | FilePart> = {
-    payload: JSON.stringify({ ...payload, name }),
-  };
-  if (annotatorFile !== undefined) parts.annotatorAttachments = annotatorFile;
+  const parts = createForm({ ...payload, name, dataset }, datasetFiles, annotatorFiles);
   const response = await page.context().request.post(`${origin}${TASKS_API}`, {
     headers: { "X-CSRF-Token": await csrfOf(page), "Idempotency-Key": randomUUID() },
     multipart: parts,
@@ -399,6 +547,57 @@ export async function createConfiguredTask(
     throw new Error("The create response is missing its task ID.");
   }
   return { id: String(data.taskId), name };
+}
+
+/**
+ * Creates a draft task from `payload` as the project leader signed in on
+ * `page`, through `createTask` with the CSRF header; the name gets the
+ * journey's tag. Its dataset is `madeUpDataset(payload)`. `annotatorFiles` are
+ * uploaded as the annotators' guideline attachments, as the last step of New
+ * Task sends them. Returns the task's id and full name.
+ */
+export async function createConfiguredTask(
+  page: Page,
+  payload: TaskPayload,
+  annotatorFiles: FilePart | readonly FilePart[] = [],
+): Promise<TestTask> {
+  const files = [annotatorFiles].flat();
+  return sendTask(page, payload, madeUpDataset(payload), files);
+}
+
+/**
+ * Creates a draft task as {@link createConfiguredTask} does, with `records` as
+ * its dataset; the platform counts them, whatever the payload declares. The
+ * columns in `kept` are imported as protected, from a file named `fileName`.
+ */
+export async function createDatasetTask(
+  page: Page,
+  payload: TaskPayload,
+  records: readonly Record<string, unknown>[],
+  kept: ProtectedColumns = {},
+  fileName?: string,
+): Promise<TestTask> {
+  return sendTask(page, payload, partsOf(records, payload.rowSource, kept, fileName));
+}
+
+/**
+ * Creates a task from `payload` whose records hold `text` in every column but
+ * the outputs', so the label preview, which draws the first record, shows a
+ * text the look and the marks can be measured on.
+ */
+export async function createPreviewTask(
+  page: Page,
+  payload: TaskPayload,
+  text: string,
+): Promise<TestTask> {
+  const record = Object.fromEntries(
+    Object.entries(payload.fieldRoles).map(([name, role]) => [
+      name,
+      role === "output" ? null : text,
+    ]),
+  );
+  const records = Array.from({ length: payload.datasetRecordCount }, () => record);
+  return createDatasetTask(page, payload, records);
 }
 
 /** The path of one of the five settings endpoints of `taskId`. */
@@ -412,7 +611,10 @@ export function settingsApi(
     | "task-label-config"
     | "task-guideline"
     | "task-sampling"
-    | "task-review-roster",
+    | "task-review-roster"
+    | "task-dataset"
+    | "task-dataset-impacts"
+    | "task-label-preview",
 ): string {
   return `${TASKS_API}/${taskId}/${endpoint}`;
 }
@@ -583,7 +785,7 @@ export function countWrites(
   page: Page,
   taskId: string,
   method: "POST" | "PUT",
-  endpoint: "task-basic-info-impacts" | "task-basic-info" | "task-label-config",
+  endpoint: "task-basic-info-impacts" | "task-basic-info" | "task-label-config" | "task-dataset",
 ): () => number {
   let sent = 0;
   page.on("request", (request) => {

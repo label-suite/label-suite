@@ -43,7 +43,7 @@ def _created(response: httpx.Response) -> uuid.UUID:
     assert response.status_code == 201, response.text
     body = response.json()
     assert (body["success"], body["code"]) == (True, "OK")
-    assert set(body["data"]) == {"taskId"}
+    assert set(body["data"]) == {"taskId", "datasetRecordCount"}
     task_id = uuid.UUID(body["data"]["taskId"])
     assert response.headers["location"] == f"/api/v1/tasks/{task_id}"
     return task_id

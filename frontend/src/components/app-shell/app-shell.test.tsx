@@ -4,7 +4,7 @@
  * shell shows arrives through props; these tests hand it what the navigation
  * model will and check what a user sees and can do.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
@@ -948,6 +948,27 @@ describe("where the shell places its notice (role-settings: only 06-02 asks for 
     expect(viewport()?.className).toContain("right-(--space-lg)");
     expect(viewport()?.className).toContain("w-[min(384px,calc(100vw-2*var(--space-lg)))]");
   });
+
+  it.each([{ viewport: "desktop" }, { viewport: "mobile" }] as const)(
+    "puts a top-center notice at the top of the screen, clear of what is at its bottom ($viewport)",
+    ({ viewport: layout }) => {
+      render(
+        <ShellHarness
+          viewport={layout}
+          notice={{ variant: "error", message: "失敗", key: 1, placement: "top-center" }}
+          onNoticeDismiss={vi.fn()}
+        />,
+      );
+
+      expect(viewport()).toHaveAttribute("data-placement", "top-center");
+      const classes = viewport()?.className.split(" ") ?? [];
+      expect(classes).toEqual(
+        expect.arrayContaining(["top-(--space-lg)", "bottom-auto", "left-1/2", "-translate-x-1/2"]),
+      );
+      expect(classes).not.toContain("bottom-(--space-lg)");
+      expect(classes).not.toContain("bottom-25");
+    },
+  );
 });
 
 describe("the shell's notice (error-trace-id design D4)", () => {
@@ -1076,9 +1097,12 @@ describe("disabled items in the shell (sidebar-task-role-disable task 3.2)", () 
     expect(dataset).toHaveAccessibleDescription(
       "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
     );
-    expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
-      "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
-    );
+    // The pointer opens the bubble from a timer, so it has to be waited for.
+    await waitFor(() => {
+      expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent(
+        "資料集分析只開放給專案負責人。你成為任一個任務的專案負責人之後，就能使用。",
+      );
+    });
   });
 
   it("[07-01-S103] shows the hint on a tap in the phone's bottom navigation", async () => {

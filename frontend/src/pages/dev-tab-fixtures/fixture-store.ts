@@ -1,8 +1,8 @@
 /**
  * The tab fixtures' data (workspace-tabs design D9): a few sample tasks held
  * in memory, and the controls of the catalog page that take a task's access
- * away, delete it, restore it, hide its name, or restore it in the background
- * after some seconds. The controls change only this memory store; they never
+ * away, delete it, restore it, hide its name, restore it in the background
+ * after some seconds, or hold every read until it is let go. The controls change only this memory store; they never
  * invalidate or refetch a query, so a page on screen keeps what it shows
  * until it is opened again. The data is sample text only; it holds no answer.
  */
@@ -50,9 +50,29 @@ function stateOf(id: string): FixtureState {
   return states.get(id) ?? { access: "visible", nameUnavailable: false };
 }
 
-/** Puts every task back to visible with its name. */
+/** The reads being held, and the way to let them go; null while reads run freely. */
+let held: { released: Promise<void>; release: () => void } | null = null;
+
+/** Holds every read from now on until {@link releaseFixtureReads}. */
+export function holdFixtureReads(): void {
+  if (held !== null) return;
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  held = { released, release };
+}
+
+/** Lets the held reads go; each answers with the state of that moment. */
+export function releaseFixtureReads(): void {
+  held?.release();
+  held = null;
+}
+
+/** Puts every task back to visible with its name, and lets the held reads go. */
 export function resetFixtureTasks(): void {
   states.clear();
+  releaseFixtureReads();
 }
 
 /** What a fixture page reads about task `id` right now. */
@@ -112,6 +132,7 @@ async function fetchFixtureTask(id: string): Promise<FixtureRead> {
       window.setTimeout(resolve, FIRST_READ_DELAY_MS);
     });
   }
+  if (held !== null) await held.released;
   return readFixtureTask(id);
 }
 

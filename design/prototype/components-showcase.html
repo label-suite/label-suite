@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="assets/tokens.css" />
   <link rel="stylesheet" href="assets/data-palette.css" />
   <link rel="stylesheet" href="pages/shared/date-range-picker.css" />
+  <link rel="stylesheet" href="pages/shared/checkbox.css" />
+  <link rel="stylesheet" href="pages/shared/list-controls.css" />
   <style>
     /* Living styleguide (issue singyichen/label-suite#183). Tokens come exclusively from
        assets/tokens.css — this block styles the showcase chrome only. */
@@ -1064,6 +1066,32 @@
         </div>
       </div>
 
+      <div class="component-card" id="comp-checkbox">
+        <h3>Checkbox</h3>
+        <p class="component-note">Checkbox — 來源 pages/shared/checkbox.css。未勾選 / 已勾選 / error / disabled；外框 --color-border-control、圓角 4px，勾選後填 --color-primary。說明文字是 label，點文字也會勾選。</p>
+        <div class="component-demo component-demo--stack">
+          <div class="checkbox-row">
+            <input class="checkbox" type="checkbox" id="showcaseCheckbox" />
+            <label class="checkbox-label" for="showcaseCheckbox">我已閱讀並同意隱私政策與使用條款</label>
+          </div>
+          <div class="checkbox-row">
+            <input class="checkbox" type="checkbox" id="showcaseCheckboxChecked" checked />
+            <label class="checkbox-label" for="showcaseCheckboxChecked">已勾選</label>
+          </div>
+          <div>
+            <div class="checkbox-row">
+              <input class="checkbox error" type="checkbox" id="showcaseCheckboxError" aria-invalid="true" aria-describedby="showcaseCheckboxErrorMsg" />
+              <label class="checkbox-label" for="showcaseCheckboxError">沒有勾選就送出（error 示例）</label>
+            </div>
+            <p class="field-error" id="showcaseCheckboxErrorMsg">請先勾選同意，才能繼續。</p>
+          </div>
+          <div class="checkbox-row">
+            <input class="checkbox" type="checkbox" id="showcaseCheckboxDisabled" checked disabled />
+            <label class="checkbox-label" for="showcaseCheckboxDisabled">送出中不能改（disabled 示例）</label>
+          </div>
+        </div>
+      </div>
+
       <div class="component-card" id="comp-date-range-picker">
         <h3>Date Range Picker</h3>
         <p class="component-note">§Date Range Picker — 單一控制項框選日期區間（issue singyichen/label-suite#1101），點擊或 Enter/Space 開啟日曆，方向鍵移動日期焦點，Esc 關閉並捨棄未完成選取。</p>
@@ -1378,6 +1406,73 @@
           </div>
         </div>
       </div>
+
+      <div class="component-card" id="comp-listfilter">
+        <h3>List Filter</h3>
+        <p class="component-note">§List Toolbar — 列表的篩選按鈕（pages/shared/list-controls.css，#1368）：還沒選時寫欄位名稱，選了寫選到的值與一顆 ×；桌面高 36px、手機 44px。實際操作看 task-management/task-list。多選與日期區間的實際操作看 task-management/task-detail 的標記結果與工時紀錄（#1432）。</p>
+        <div class="component-demo">
+          <div>
+            <span class="filter"><button class="filter-btn" type="button"><span>狀態</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
+            <p class="component-note">未選</p>
+          </div>
+          <div>
+            <span class="filter"><button class="filter-btn is-hover" type="button"><span>狀態</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
+            <p class="component-note">滑過或展開</p>
+          </div>
+          <div>
+            <span class="filter"><button class="filter-btn is-focus" type="button"><span>狀態</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
+            <p class="component-note">鍵盤焦點</p>
+          </div>
+          <div>
+            <span class="filter is-set"><button class="filter-btn" type="button" aria-label="狀態：試標中"><span>試標中</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button class="filter-remove" type="button" aria-label="清除狀態篩選"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span>
+            <p class="component-note">已選</p>
+          </div>
+          <div>
+            <span class="filter"><button class="filter-btn" type="button" disabled><span>狀態</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
+            <p class="component-note">停用</p>
+          </div>
+        </div>
+        <div class="component-demo">
+          <div>
+            <p class="component-note">單選</p>
+            <div class="filter-panel" role="listbox" aria-label="狀態">
+              <button class="filter-option" type="button" role="option" aria-selected="false"><span>草稿</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+              <button class="filter-option" type="button" role="option" aria-selected="true"><span>試標中</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+              <button class="filter-option" type="button" role="option" aria-selected="false"><span>等待 IAA 確認</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+            </div>
+          </div>
+          <div>
+            <p class="component-note">多選</p>
+            <div class="filter-panel" role="group" aria-label="標記員">
+              <button class="filter-option" type="button" role="checkbox" aria-checked="true"><i class="filter-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></i><span>丁語彤</span></button>
+              <button class="filter-option" type="button" role="checkbox" aria-checked="true"><i class="filter-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></i><span>林佳蓉</span></button>
+              <button class="filter-option" type="button" role="checkbox" aria-checked="false"><i class="filter-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></i><span>張雅筑</span></button>
+            </div>
+          </div>
+          <div>
+            <p class="component-note">日期區間</p>
+            <div class="filter-panel filter-range" role="group" aria-label="日期區間">
+              <div class="filter-range-head"><button type="button" aria-label="上個月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>2026 年 12 月<button type="button" aria-label="下個月"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+              <div class="filter-range-days" id="showcaseFilterRange"></div>
+              <p class="filter-range-help">點選開始日期</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="component-card" id="comp-sorthead">
+        <h3>Sortable Table Head</h3>
+        <p class="component-note">§Data Table — 可以排序的表頭是一顆按鈕（pages/shared/list-controls.css，#1368）：還沒用來排序的是上下箭頭，目前那一欄是主色與方向箭頭，方向寫在 th 的 aria-sort；不能排序的只有文字。表頭 13px、高 42px。</p>
+        <div class="component-demo component-demo--stack" style="overflow-x:auto">
+          <table class="sort-table" aria-label="表頭排序示範">
+            <thead><tr>
+              <th scope="col"><button class="sort-btn" type="button" title="點選排序"><span>任務名稱</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button></th>
+              <th scope="col">狀態</th>
+              <th scope="col" aria-sort="descending"><button class="sort-btn" type="button" title="新到舊"><span>更新時間</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg></button></th>
+            </tr></thead>
+          </table>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -1385,6 +1480,20 @@
 
   <script src="pages/shared/date-range-picker.js"></script>
   <script>
+    /* List Filter: the days of the range panel's sample, 7 to 16 December 2026 (#1368) */
+    (function () {
+      var days = document.getElementById('showcaseFilterRange');
+      '日一二三四五六'.split('').forEach(function (name) { days.appendChild(document.createElement('b')).textContent = name; });
+      days.appendChild(document.createElement('i'));
+      days.appendChild(document.createElement('i'));
+      for (var day = 1; day <= 31; day++) {
+        var button = days.appendChild(document.createElement('button'));
+        button.type = 'button';
+        button.textContent = String(day);
+        if (day === 7 || day === 16) button.className = 'is-end';
+        else if (day > 7 && day < 16) button.className = 'is-between';
+      }
+    })();
     /* Date Range Picker demo (issue singyichen/label-suite#1101) */
     (function () {
       var trigger = document.getElementById('showcaseDateRangeTrigger');

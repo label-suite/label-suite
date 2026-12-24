@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import { TEST_API_BASE_URL, errorBody } from "@/test/envelope-fixtures";
+import { sessionSignal } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
 import { GOOGLE_LINKS_URL, profileErrorResponse } from "@/test/profile-fixtures";
 import {
@@ -30,7 +31,7 @@ import {
 
 import { GoogleCallbackHandler } from "./google-callback-handler";
 import { PublicOnlyRoute } from "./route-guards";
-import { stashTaskInvitation, takeStashedTaskInvitation } from "./task-invitation";
+import { dropTaskInvitation, keepTaskInvitation, keptTaskInvitation } from "./task-invitation";
 
 type Router = ReturnType<typeof createMemoryRouter>;
 
@@ -354,10 +355,10 @@ describe("Google 回程頁不經過守門", () => {
   });
 });
 
-describe("the task invitation stashed before leaving for Google (task-members-settings design D10)", () => {
+describe("a task invitation kept before leaving for Google (invitation-expiry system-design)", () => {
   const ACCEPT_URL = `${TEST_API_BASE_URL}/api/v1/task-invitation-acceptances`;
 
-  /** Counts acceptances, answering accepted. */
+  /** Counts acceptances: this page sends none, the gate after the sign-in does. */
   function countAcceptances(): unknown[] {
     const bodies: unknown[] = [];
     server.use(
@@ -367,7 +368,7 @@ describe("the task invitation stashed before leaving for Google (task-members-se
           success: true,
           code: "OK",
           message: "Success",
-          data: { accepted: true },
+          data: { accepted: true, linkInvalid: false },
           timestamp: "2026-12-17T08:00:00.000Z",
           traceId: "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d",
         });
@@ -390,42 +391,32 @@ describe("the task invitation stashed before leaving for Google (task-members-se
   }
 
   afterEach(() => {
-    window.sessionStorage.clear();
+    dropTaskInvitation();
   });
 
-  it("takes the stashed code and accepts it once before the dashboard", async () => {
+  it("leaves it for the gate after a sign-in", async () => {
     const accepted = countAcceptances();
     signInWorks();
-    stashTaskInvitation("abc123");
-
-    const router = renderCallback("?code=c-1&state=s-1");
-
-    await expectPath(router, "/dashboard/dashboard");
-    expect(accepted).toEqual([{ token: "abc123" }]);
-    expect(takeStashedTaskInvitation()).toBeNull();
-  });
-
-  it("sends no acceptance when nothing was stashed", async () => {
-    const accepted = countAcceptances();
-    signInWorks();
+    keepTaskInvitation("abc123");
 
     const router = renderCallback("?code=c-1&state=s-1");
 
     await expectPath(router, "/dashboard/dashboard");
     expect(accepted).toEqual([]);
+    expect(keptTaskInvitation()?.token).toBe("abc123");
   });
 
-  it("leaves the stash alone in a link flow", async () => {
+  it("leaves it alone in a link flow", async () => {
     const accepted = countAcceptances();
     server.use(signedInHandler());
     countLinks(() => new HttpResponse(null, { status: 204 }));
-    stashTaskInvitation("abc123");
+    keepTaskInvitation("abc123");
 
     const router = renderCallback("?code=c-1&state=link.r4nd0m", { before: "/account/profile" });
 
     await expectPath(router, "/account/login");
     expect(accepted).toEqual([]);
-    expect(takeStashedTaskInvitation()).toBe("abc123");
+    expect(keptTaskInvitation()?.token).toBe("abc123");
   });
 });
 
@@ -547,10 +538,12 @@ describe("連結用途的回程", () => {
     );
     const client = createQueryClient();
     client.setQueryData(["/api/v1/current-profile"], { data: { name: "sentinel" } });
+    const before = sessionSignal(client);
 
     const router = renderCallback(LINK, { before: "/account/profile", client });
 
     await expectPath(router, "/account/login");
+    expect(before.aborted).toBe(true);
     expect(await screen.findByText("login page null")).toBeInTheDocument();
     expect(router.state.historyAction).toBe("REPLACE");
     expect(client.getQueryData(["/api/v1/current-profile"])).toBeUndefined();

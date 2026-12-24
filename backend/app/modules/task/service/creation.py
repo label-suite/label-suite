@@ -7,6 +7,7 @@ read. Every field is built the same way whatever its kind: the declaration alrea
 the response's parameter names (task-new-output-settings design D1).
 """
 
+from collections.abc import Collection
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -14,12 +15,18 @@ from pydantic import TypeAdapter
 from app.modules.task.creation_options import (
     CONFIG_FILE_MAX_BYTES,
     DATASET_FILE_MAX_BYTES,
+    DATASET_FILES_MAX_COUNT,
+    DATASET_MAX_COLUMNS,
+    DATASET_MAX_RECORDS,
     DATASET_MIN_RECORDS,
+    DATASET_RECORD_MAX_BYTES,
+    DATASET_TOTAL_MAX_BYTES,
     GUIDELINE_ATTACHMENT_MAX_BYTES,
     GUIDELINE_ATTACHMENTS_MAX_COUNT,
     GUIDELINE_TEXT_MAX_LENGTH,
     ITEM_NAME_MAX_LENGTH,
     PREFILL_DISTINCT_VALUES_MAX,
+    REVIEW_BASIS_MAX_LENGTH,
     TASK_CREATION_OPTIONS,
     TASK_NAME_MAX_LENGTH,
     InputTypeEntry,
@@ -51,7 +58,7 @@ __all__ = ["TaskCreationService", "get_task_creation_service"]
 _FIELD: TypeAdapter[TaskSettingField] = TypeAdapter(TaskSettingField)
 
 
-def _field(field: FieldEntry, locale: str) -> TaskSettingField:
+def _field(field: FieldEntry, locale: str, always_on_keys: Collection[str]) -> TaskSettingField:
     """Return one declared field in ``locale``, shaped by its kind."""
     payload: dict[str, Any] = {
         "key": field.key,
@@ -66,6 +73,8 @@ def _field(field: FieldEntry, locale: str) -> TaskSettingField:
         },
         "default": field.default_for(locale),
     }
+    if field.kind == "boolean":
+        payload["alwaysOn"] = field.key in always_on_keys
     if field.kind == "label_tree":
         payload.update(
             maxDepth=field.max_depth,
@@ -117,7 +126,7 @@ class TaskCreationService:
             renders_evidence=entry.renders_evidence,
             shows_preview_title=entry.shows_preview_title,
             preview_order=entry.preview_order,
-            fields=[_field(field, locale) for field in fields],
+            fields=[_field(field, locale, entry.always_on_keys) for field in fields],
             rejected_keys=[
                 TaskRejectedKey(key=item.key, message=item.messages[locale])
                 for item in entry.rejected_keys
@@ -205,6 +214,12 @@ class TaskCreationService:
                 guideline_text_max_length=GUIDELINE_TEXT_MAX_LENGTH,
                 guideline_attachments_max_count=GUIDELINE_ATTACHMENTS_MAX_COUNT,
                 guideline_attachment_max_bytes=GUIDELINE_ATTACHMENT_MAX_BYTES,
+                dataset_files_max_count=DATASET_FILES_MAX_COUNT,
+                dataset_total_max_bytes=DATASET_TOTAL_MAX_BYTES,
+                dataset_max_records=DATASET_MAX_RECORDS,
+                dataset_record_max_bytes=DATASET_RECORD_MAX_BYTES,
+                dataset_max_columns=DATASET_MAX_COLUMNS,
+                review_basis_max_length=REVIEW_BASIS_MAX_LENGTH,
             ),
         )
 

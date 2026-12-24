@@ -41,6 +41,12 @@ const LIMITS = {
   guidelineTextMaxLength: 10000,
   guidelineAttachmentsMaxCount: 10,
   guidelineAttachmentMaxBytes: 20971520,
+  datasetFilesMaxCount: 10,
+  datasetTotalMaxBytes: 419_430_400,
+  datasetMaxRecords: 200_000,
+  datasetRecordMaxBytes: 1_048_576,
+  datasetMaxColumns: 1_000,
+  reviewBasisMaxLength: 500,
 };
 
 /** The step-two declarations without the fields, as `output_settings.json` declares them. */
@@ -133,7 +139,10 @@ const SNAP_HINT: Words = [
 const DIMENSION_LABEL: Words = ["維度設定", "Dimension settings"];
 const COLORS = ["#EC4899", "#14B8A6", "#0EA5E9"];
 
-function bypass(locale: Locale): BooleanField {
+/** The output types whose 「允許無法判定」 the platform keeps on. */
+const BYPASS_ALWAYS_ON = ["sequence_tagging", "entity_recognition", "relation_identification"];
+
+function bypass(locale: Locale, alwaysOn: boolean): BooleanField {
   const label: Words = ["允許無法判定 (Bypass)", 'Allow "Unable to determine (Bypass)"'];
   return {
     key: "allow_bypass",
@@ -142,6 +151,7 @@ function bypass(locale: Locale): BooleanField {
     required: false,
     hint: null,
     default: true,
+    alwaysOn,
   };
 }
 
@@ -244,6 +254,7 @@ function outputSettings(locale: Locale): Record<string, TaskOutputSettings> {
           required: false,
           hint: null,
           default: false,
+          alwaysOn: false,
         },
       ],
       rejectedKeys: [],
@@ -416,7 +427,8 @@ function outputSettings(locale: Locale): Record<string, TaskOutputSettings> {
     Object.entries(own).map(([key, entry]) => {
       const extra = declared[key];
       if (extra === undefined) throw new Error(`no stand-in advanced declaration for ${key}`);
-      return [key, { ...entry, fields: [...entry.fields, bypass(locale)], ...extra }];
+      const shared = bypass(locale, BYPASS_ALWAYS_ON.includes(key));
+      return [key, { ...entry, fields: [...entry.fields, shared], ...extra }];
     }),
   );
 }

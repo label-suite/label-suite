@@ -529,7 +529,7 @@ const FLOWS: Flow[] = [
       { id: "s", lane: 0, col: 0, kind: "start", label: [] },
       { id: "n1", lane: 0, col: 0, kind: "action", label: ["進入第一步", "基本資料"] },
       { id: "n2", lane: 0, col: 1, kind: "action", label: ["填名稱與", "資料集"] },
-      { id: "n3", lane: 1, col: 2, kind: "decision", label: ["六件事", "都成立？"] },
+      { id: "n3", lane: 1, col: 2, kind: "decision", label: ["七件事", "都成立？"] },
       { id: "n4", lane: 1, col: 3, kind: "system", end: true, label: ["進入第二步", "欄位分類"] },
     ],
     edges: [
@@ -555,14 +555,14 @@ const FLOWS: Flow[] = [
         highlight: ["a1", "n2"],
       },
       {
-        title: "系統確認六件事都成立",
-        body: "六個條件全部成立才過得去，少一個就不行。",
+        title: "系統確認七件事都成立",
+        body: "七個條件全部成立才過得去，少一個就不行。",
         scenarios: [],
         ref: "主流程 3",
         highlight: ["a2", "n3"],
       },
       {
-        title: "替代：六件事沒有全部成立",
+        title: "替代：七件事沒有全部成立",
         body: "下一步點不下去，使用者留在第一步繼續填；訊息會指出是哪個欄位與怎麼改。",
         scenarios: ["填完第一步才能進第二步", "任務名稱空白時不能前進", "沒選輸出類型時不能前進", "沒有資料集時不能前進", "沒選輸入類型時不能前進", "資料集只有一筆時在第一步擋下", "移除所有檔案後回到不能前進"],
         ref: "A1",

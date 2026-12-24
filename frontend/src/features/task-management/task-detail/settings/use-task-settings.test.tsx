@@ -6,33 +6,45 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  getGetCurrentSessionQueryKey,
   getGetTaskOverviewQueryKey,
   getGetTaskQueryKey,
   getGetTaskSettingsDetailQueryKey,
 } from "@/api/generated/label-suite";
 import { createQueryClient } from "@/app/query-client";
+import { endSession } from "@/lib/session-signal";
 import { server } from "@/test/msw-server";
+import {
+  SESSION_REFRESH_URL,
+  accountErrorResponse,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 
 import { draftOverview } from "../overview/overview-fixtures.test-helper";
 import { TASK_ID, getTaskHandler, taskData } from "../task-detail-fixtures.test-helper";
 import {
   REVISION,
   basicInfoHandler,
+  datasetBody,
+  datasetData,
+  datasetHandler,
   detailHandler,
   impactHandler,
   labelConfigHandler,
   settingsData,
   settingsError,
   settingsOptionsHandler,
+  settingsUrl,
   type SettingsAnswer,
 } from "./settings-fixtures.test-helper";
 import {
   classifySaveError,
-  markSectionSwitch,
   useSaveTaskSettings,
+  useTaskDataset,
   useTaskSettings,
 } from "./use-task-settings";
 
@@ -58,6 +70,7 @@ const BASIC_BODY = {
   inputType: "single_item",
   outputTypes: ["single_label"],
   fieldRoles: { message: "input" as const },
+  listTitle: null,
   threadFields: null,
   acknowledgeResets: false,
 };
@@ -88,7 +101,7 @@ describe("useTaskSettings", () => {
     expect(view.detail.requests()).toHaveLength(1);
   });
 
-  it("reads again on mount after a tab switch, but not after a section switch", async () => {
+  it("reads again on every mount, which only a tab switch causes", async () => {
     const detail = detailHandler(settingsData());
     server.use(detail.handler, settingsOptionsHandler().handler);
     const client = createQueryClient();
@@ -97,12 +110,6 @@ describe("useTaskSettings", () => {
       expect(first.result.current.status).toBe("ready");
     });
     first.unmount();
-
-    markSectionSwitch(TASK_ID);
-    const afterSection = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
-    expect(afterSection.result.current.status).toBe("ready");
-    afterSection.unmount();
-    expect(detail.requests()).toHaveLength(1);
 
     const afterTab = renderHook(() => useTaskSettings(TASK_ID), { wrapper: wrapper(client) });
     await waitFor(() => {
@@ -129,6 +136,171 @@ describe("useTaskSettings when reading again fails", () => {
       expect(again.result.current.status).toBe("failed");
     });
     expect(detail.requests()).toHaveLength(2);
+  });
+});
+
+describe("useTaskDataset", () => {
+  function renderDataset(reading: boolean, ...answers: Parameters<typeof datasetHandler>) {
+    const dataset = datasetHandler(...answers);
+    server.use(dataset.handler);
+    const client = createQueryClient();
+    const view = renderHook(
+      (props: { reading: boolean }) => useTaskDataset(TASK_ID, props.reading),
+      {
+        wrapper: wrapper(client),
+        initialProps: { reading },
+      },
+    );
+    return { ...view, dataset, client };
+  }
+
+  function cached(client: QueryClient): string {
+    return JSON.stringify(
+      client
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    );
+  }
+
+  it("檢視狀態不讀: nothing is asked until the basics are in edit", async () => {
+    const view = renderDataset(false);
+
+    expect(view.result.current.status).toBe("idle");
+    expect(view.dataset.requests()).toHaveLength(0);
+
+    view.rerender({ reading: true });
+    expect(view.result.current.status).toBe("loading");
+    await waitFor(() => {
+      expect(view.result.current).toMatchObject({ status: "ready", dataset: datasetData() });
+    });
+  });
+
+  it("離開編輯就丟掉: the cache holds no file name or record, and the next edit reads again", async () => {
+    const view = renderDataset(true);
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+    expect(cached(view.client)).toContain("complaints.json");
+
+    view.rerender({ reading: false });
+
+    expect(cached(view.client)).not.toContain("complaints.json");
+    expect(cached(view.client)).not.toContain("則訊息");
+    expect(view.result.current).toMatchObject({ status: "idle", dataset: null });
+
+    view.rerender({ reading: true });
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+    expect(view.dataset.requests()).toHaveLength(2);
+    view.unmount();
+    expect(cached(view.client)).not.toContain("complaints.json");
+  });
+
+  it("answers null for a draft without a dataset", async () => {
+    const view = renderDataset(true, null);
+
+    await waitFor(() => {
+      expect(view.result.current).toMatchObject({ status: "ready", dataset: null });
+    });
+  });
+
+  it.each([
+    [500, "INTERNAL_ERROR", "failed"],
+    [403, "PERMISSION_DENIED", "denied"],
+    [409, "TASK_NOT_DRAFT", "notDraft"],
+    [404, "NOT_FOUND", "accessLoss"],
+  ])("reads %i %s as %s", async (status, code, expected) => {
+    const view = renderDataset(true, settingsError(status, code));
+
+    await waitFor(() => {
+      expect(view.result.current.status).toBe(expected);
+    });
+  });
+
+  it("重試 reads again after a failure", async () => {
+    const view = renderDataset(true, settingsError(500, "INTERNAL_ERROR"), datasetData());
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("failed");
+    });
+
+    act(() => {
+      view.result.current.retry();
+    });
+
+    await waitFor(() => {
+      expect(view.result.current.status).toBe("ready");
+    });
+    expect(view.dataset.requests()).toHaveLength(2);
+  });
+});
+
+/** Answers `answer` after `ms`; the fake timers of the test decide when that is. */
+function answersAfter(ms: number, answer: () => Response) {
+  return async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return answer();
+  };
+}
+
+describe("how long a request is waited for", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it("getTaskDataset waits 60 seconds: an answer after 20 shows, none after 60 is a failure", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const url = settingsUrl("task-dataset");
+    const answer = () => HttpResponse.json(datasetBody(datasetData()));
+    server.use(http.get(url, answersAfter(20_000, answer)));
+    const slow = renderHook(() => useTaskDataset(TASK_ID, true), {
+      wrapper: wrapper(createQueryClient()),
+    });
+    await advance(19_000);
+    expect(slow.result.current.status).toBe("loading");
+    await advance(2_000);
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(slow.result.current.status).toBe("ready");
+    });
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    server.use(http.get(url, answersAfter(90_000, answer)));
+    const lost = renderHook(() => useTaskDataset(TASK_ID, true), {
+      wrapper: wrapper(createQueryClient()),
+    });
+    await advance(59_000);
+    expect(lost.result.current.status).toBe("loading");
+    await advance(2_000);
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(lost.result.current.status).toBe("failed");
+    });
+  });
+
+  it("the other settings requests still wait 15 seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const answer = () => settingsError(500, "INTERNAL_ERROR");
+    server.use(http.put(settingsUrl("task-label-config"), answersAfter(20_000, answer)));
+    const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+      wrapper: wrapper(createQueryClient()),
+    });
+
+    const saving = result.current.saveLabelConfig({
+      revision: REVISION,
+      config: { input_type: "single_item", outputs: [] },
+      configFileName: null,
+    });
+    await advance(16_000);
+    vi.useRealTimers();
+
+    expect(await saving).toMatchObject({ ok: false, failure: { lost: "none" } });
   });
 });
 
@@ -177,6 +349,7 @@ describe("useSaveTaskSettings", () => {
       inputType: "single_item",
       outputTypes: ["single_label"],
       fieldRoles: { message: "input" as const },
+      listTitle: null,
       threadFields: null,
     };
     const check = await result.current.checkImpact(draft);
@@ -242,7 +415,100 @@ describe("useSaveTaskSettings", () => {
     });
   });
 
+  describe("a 401", () => {
+    const DRAFT = {
+      revision: REVISION,
+      name: "新名稱",
+      categories: ["classification"],
+      inputType: "single_item",
+      outputTypes: ["single_label"],
+      fieldRoles: { message: "input" as const },
+      listTitle: null,
+      threadFields: null,
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /** Saves and checks the impact with a 401 for both, and the session as `kind` says. */
+    function setup(kind: "signedOut" | "signedIn") {
+      const refused = () => settingsError(401, "AUTH_REQUIRED");
+      // A write is only sent again with the CSRF cookie it was first sent with.
+      vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=sample");
+      server.use(
+        // The client first tries to extend the session, then sends the request again.
+        http.post(SESSION_REFRESH_URL, () =>
+          kind === "signedIn"
+            ? sessionCreatedResponse()
+            : accountErrorResponse("AUTH_REQUIRED", 401),
+        ),
+        basicInfoHandler(refused()).handler,
+        impactHandler(refused()).handler,
+      );
+      const client = createQueryClient();
+      client.setQueryData(getGetCurrentSessionQueryKey(), { kind });
+      const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+        wrapper: wrapper(client),
+      });
+      const askedAgain = () =>
+        client.getQueryState(getGetCurrentSessionQueryKey())?.isInvalidated === true;
+      return { saves: result.current, askedAgain };
+    }
+
+    it.each([
+      ["signedOut", "signedOut"],
+      ["signedIn", "failed"],
+    ] as const)(
+      "at a save, by what the HTTP boundary has found out: %s reads as %s",
+      async (kind, expected) => {
+        const { saves, askedAgain } = setup(kind);
+
+        const outcome = await saves.saveBasicInfo(BASIC_BODY);
+
+        expect(askedAgain()).toBe(false);
+        expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
+      },
+    );
+
+    it.each([
+      ["signedOut", "signedOut"],
+      ["signedIn", "failed"],
+    ] as const)("at the impact check too: %s reads as %s", async (kind, expected) => {
+      const { saves, askedAgain } = setup(kind);
+
+      const outcome = await saves.checkImpact(DRAFT);
+
+      expect(askedAgain()).toBe(false);
+      expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
+    });
+  });
+
+  it.each([
+    ["saved", settingsData()],
+    ["refused", settingsError(409, "TASK_NOT_DRAFT")],
+  ])("writes nothing for a session that is over by the answer (%s)", async (_, answer) => {
+    const save = basicInfoHandler(answer);
+    server.use(save.handler);
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useSaveTaskSettings(TASK_ID), {
+      wrapper: wrapper(client),
+    });
+
+    const saving = result.current.saveBasicInfo(BASIC_BODY);
+    endSession(client);
+
+    expect(await saving).toEqual({ ok: false, failure: { kind: "signedOut", errors: [] } });
+    expect(client.getQueryData(getGetTaskSettingsDetailQueryKey(TASK_ID))).toBeUndefined();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
   it("classifies anything that is not an ApiError as a failure", () => {
-    expect(classifySaveError(new Error("boom"))).toEqual({ kind: "failed", errors: [] });
+    expect(classifySaveError(new Error("boom"))).toEqual({
+      kind: "failed",
+      errors: [],
+      lost: "none",
+    });
   });
 });

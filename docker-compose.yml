@@ -24,12 +24,15 @@ x-backend-image: &backend-image
   image: label-suite-backend:latest
 
 services:
-  # One-off: brings the database to the latest revision before the API starts.
+  # One-off: brings the database to the latest revision before the API starts, then
+  # prepares the search texts of what was published before the platform made them
+  # (container-runtime spec). With nothing to prepare that is a few queries. A failed
+  # migration skips it and fails this container.
   # It reads database settings only - a migration never needs
   # CORS_ALLOWED_ORIGINS (system-design D1).
   migrate:
     <<: *backend-image
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && exec python -m app.scripts.fill_search_texts"]
     environment:
       # Resolved against WORKDIR /app, so this default is the file inside the
       # volume mounted below and the Lite tier needs no edit (system-design D3).
@@ -67,6 +70,10 @@ services:
       # an empty string, which it treats as unset: without AUTH_SECRET the Lite
       # backend generates one and keeps it on the data volume below.
       AUTH_SECRET: ${AUTH_SECRET:-}
+      # The key of every dataset digest, passed to this service only. Unset works the
+      # same way: the backend keeps the one it generates as dataset_digest_key on the
+      # data volume (dataset-import system-design).
+      DATASET_DIGEST_KEY: ${DATASET_DIGEST_KEY:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
@@ -84,10 +91,6 @@ services:
       # (iaa-calculation-interface design D4). Backend and worker only: the
       # scheduler computes nothing. The production file never passes it.
       IAA_STAND_IN_ENABLED: ${IAA_STAND_IN_ENABLED:-false}
-      # Whether every task gets a made-up dataset, a count with no data; off unless
-      # .env turns it on (trial-rounds system-design). Backend only: nothing else
-      # publishes. The production file never passes it.
-      DATASET_SOURCE_STAND_IN_ENABLED: ${DATASET_SOURCE_STAND_IN_ENABLED:-false}
       UPLOAD_STORAGE_ROOT: /app/uploads
     volumes:
       - label-suite-data:/app/data

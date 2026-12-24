@@ -51,7 +51,13 @@ import {
   type TaskPayload,
 } from "../shared/task-settings.ts";
 import { isolationRecords, setTaskMember, setTaskStatus, type TestTask } from "../shared/tasks.ts";
-import { closeCycle, createReadyTask, publishRound, setPool } from "../shared/trial-rounds.ts";
+import {
+  closeCycle,
+  createReadyTask,
+  finishRound,
+  publishRound,
+  setPool,
+} from "../shared/trial-rounds.ts";
 
 const SAVED_GUIDELINE = "標記說明已更新";
 const SAVED_SAMPLING = "抽樣設定已更新";
@@ -359,7 +365,8 @@ test.describe("抽樣設定", () => {
     const count = rowOf(sectionCard(page), "每回合抽樣筆數").getByTestId("settings-row-value");
     await expect(count).toHaveText("每回合 20 筆");
 
-    closeCycle(task.id);
+    finishRound(task.id);
+    await closeCycle(page, task.id);
     await page.reload();
 
     await expect(count).toHaveText("每回合 30 筆");

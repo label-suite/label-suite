@@ -1,27 +1,12 @@
 <div id="workLogPanel" class="hidden">
   <section class="panel" aria-labelledby="workLogFilterTitle">
     <h2 class="panel-title" id="workLogFilterTitle">工時篩選列</h2>
-    <div class="worklog-filter-grid">
-      <div>
-        <label class="field-label" id="workLogDateRangeLabel" for="workLogDateRangeTrigger">日期區間</label>
-        <button type="button" class="date-range-trigger" id="workLogDateRangeTrigger" aria-haspopup="dialog" aria-expanded="false">
-          <span class="date-range-trigger-text"></span>
-        </button>
-      </div>
-      <div>
-        <label class="field-label" id="workLogStageLabel" for="workLogStageSelect">任務階段</label>
-        <select class="input-select" id="workLogStageSelect">
-          <option value="all">全部</option>
-          <option value="dry">Dry Run</option>
-          <option value="official">Official Run</option>
-        </select>
-      </div>
-      <div id="workLogMemberFilterWrap">
-        <label class="field-label" id="workLogMemberLabel" for="workLogMemberSelect">成員</label>
-        <select class="input-select" id="workLogMemberSelect">
-          <option value="all">全部成員</option>
-        </select>
-      </div>
+    <!-- 篩選按鈕與手機的排序按鈕由 shared/list-controls.js 畫（規格 03-03 §工時紀錄 第 1、18、25 條） -->
+    <div class="list-tools" id="workLogFilterTools">
+      <div id="workLogDateFilter"></div>
+      <div id="workLogStageFilter"></div>
+      <div id="workLogMemberFilter"></div>
+      <div id="workLogSortMenu"></div>
     </div>
   </section>
 
@@ -35,7 +20,7 @@
     </div>
     <div class="table-wrap">
       <div class="table-scroll">
-        <table class="member-table" role="table" aria-label="Work log table">
+        <table class="member-table" id="workLogTable" role="table" aria-label="Work log table">
           <thead>
             <tr>
               <th id="thWorkLogDate">日期</th>

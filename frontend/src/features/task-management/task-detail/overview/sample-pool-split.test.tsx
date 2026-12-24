@@ -84,6 +84,22 @@ describe("SamplePoolSplit", () => {
     ]);
   });
 
+  it("separates the thousands of every count", () => {
+    renderPool(
+      waitingOverview({
+        totalItemCount: 12480,
+        usedTrialItemCount: 1248,
+        officialPoolItemCount: 11232,
+        rounds: [roundData({ itemCount: 1248 })],
+      }),
+    );
+
+    expect(screen.getByTestId("overview-split-summary")).toHaveTextContent(
+      /^總筆數 12,480 筆 · 已用試標 1,248 筆 · 可進正式 11,232 筆$/,
+    );
+    expect(legend()).toEqual(["R1 1,248 筆", "正式 11,232 筆"]);
+  });
+
   it("正式標記池用完與超過五個回合", () => {
     const { unmount } = renderPool(
       waitingOverview({

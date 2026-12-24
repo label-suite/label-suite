@@ -50,8 +50,10 @@ from app.modules.task.errors import (
     TaskDeleteForbiddenError,
     TaskNotDraftError,
 )
+from tests.unit.task.test_annotation_errors import CASES as ANNOTATION_ERROR_CASES
 from tests.unit.task.test_task_member_errors import CASES as MEMBER_ERROR_CASES
-from tests.unit.task.test_task_settings_errors import PUBLICATION_CASES
+from tests.unit.task.test_task_settings_errors import CASES as SETTINGS_ERROR_CASES
+from tests.unit.task.test_task_settings_errors import LIFECYCLE_CASES, PUBLICATION_CASES
 
 # --- resolve_locale -------------------------------------------------------------------
 
@@ -306,24 +308,16 @@ EXPECTED_MESSAGES = {
         "The task creation request is too large.",
     ),
     "task.delete_forbidden": ("無權限刪除任務", "No permission to delete this task"),
-    "task.not_draft": (
-        "任務已不是草稿，無法進行這項操作。",
-        "This task is no longer a draft, so this can't be done.",
-    ),
-    "task.settings_conflict": (
-        "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。",
-        "This section was updated while you were editing, so your changes weren't saved.",
-    ),
-    "task.settings_invalid": ("設定內容沒有通過檢查。", "The settings didn't pass the checks."),
-    "task.settings_request_too_large": (
-        "送出的設定超過大小上限。",
-        "The settings sent are larger than allowed.",
-    ),
-    "task.settings_reset_unconfirmed": (
-        "這次儲存會重設其他設定，確認之後才能儲存。",
-        "This save resets other settings, so it needs your confirmation first.",
-    ),
-    **{case[3]: case[4:] for case in [*MEMBER_ERROR_CASES, *PUBLICATION_CASES]},
+    **{
+        case[3]: case[4:]
+        for case in [
+            *MEMBER_ERROR_CASES,
+            *SETTINGS_ERROR_CASES,
+            *PUBLICATION_CASES,
+            *LIFECYCLE_CASES,
+            *ANNOTATION_ERROR_CASES,
+        ]
+    },
 }
 
 

@@ -1,0 +1,72 @@
+"""PostgreSQL ``TRUNCATE`` against the dataset tables (05-03-S37).
+
+``TRUNCATE`` fires no row trigger, so each protected table has a statement trigger of its own.
+Other tables refer to three of the four (``task_run_item`` to the items, ``task`` and
+``task_run_cycle`` to the versions), and PostgreSQL refuses to truncate a table without those
+that refer to it before any trigger runs. The cases here use ``CASCADE``, which takes them
+along. The annotation history is among them and refuses too, so the last test switches its
+trigger off with those of the other dataset tables, to see each one refuse alone. SQLite has no
+``TRUNCATE``.
+"""
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from tests.conftest import TEST_DATABASE_URL
+from tests.integration.dataset_rows import read_rows, write_user, write_version
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.postgres,
+    pytest.mark.skipif(TEST_DATABASE_URL is None, reason="needs TEST_DATABASE_URL (PostgreSQL)"),
+]
+
+PROTECTED = ("dataset_version", "dataset_import_batch", "dataset_item", "dataset_item_private")
+OTHERS_REACHED = ("annotation_history_event",)
+"""Tables outside the dataset that ``CASCADE`` reaches and that refuse on their own account."""
+
+REFUSED = "dataset tables cannot be truncated"
+
+
+@pytest.mark.parametrize("tables", ["dataset", "dataset_item, dataset_item_private", *PROTECTED])
+async def test_a_dataset_table_is_not_truncated(dataset_engine: AsyncEngine, tables: str) -> None:
+    """[05-03-S37] (PostgreSQL, 清空整張表) also when it only arrives through ``CASCADE``."""
+    user_id = await write_user(dataset_engine, "truncate@example.test")
+    await write_version(dataset_engine, user_id, sealed=True)
+    before = await read_rows(dataset_engine)
+
+    with pytest.raises(IntegrityError, match=REFUSED):
+        async with dataset_engine.begin() as conn:
+            await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
+
+    assert await read_rows(dataset_engine) == before
+
+
+@pytest.mark.parametrize("table", PROTECTED)
+async def test_each_table_is_protected_by_its_own_trigger_alone(
+    dataset_engine: AsyncEngine, table: str
+) -> None:
+    """With every other trigger off it is refused; with its own off too, it is emptied."""
+    user_id = await write_user(dataset_engine, "truncate-own@example.test")
+    await write_version(dataset_engine, user_id, sealed=True)
+    before = await read_rows(dataset_engine)
+    truncate = text(f"TRUNCATE {table} CASCADE")
+
+    async with dataset_engine.connect() as conn:
+        for other in (*PROTECTED, *OTHERS_REACHED):
+            if other != table:
+                await conn.execute(
+                    text(f"ALTER TABLE {other} DISABLE TRIGGER {other}_reject_truncate")
+                )
+        with pytest.raises(IntegrityError, match=REFUSED):
+            async with conn.begin_nested():
+                await conn.execute(truncate)
+        await conn.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_reject_truncate"))
+        await conn.execute(truncate)
+        emptied = await conn.scalar(text(f"SELECT count(*) FROM {table}"))  # noqa: S608
+        await conn.rollback()
+
+    assert emptied == 0
+    assert await read_rows(dataset_engine) == before

@@ -5,10 +5,31 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
+import { plainClasses } from "@/test/plain-classes";
+
 import { renderSettings } from "../label-config.test-helper";
 import type { OutputSettingsValue } from "../output-config";
 
+/** The remove buttons use `ghost-error` and leave its colours alone (#1177). */
+function expectRemoveButton(button: HTMLElement | undefined): void {
+  if (button === undefined) throw new Error("no remove button");
+  expect(button).toHaveAttribute("data-variant", "ghost-error");
+  expect(button).toHaveClass("size-8", "p-0");
+  // The one text colour is the variant's.
+  expect(plainClasses(button, /^text-(?!\()/)).toEqual(["text-muted-foreground"]);
+  expect(button).toHaveClass("hover:text-error", "hover:bg-error-bg");
+}
+
 describe("label list", () => {
+  it.each(["single_label", "sequence_tagging", "entity_recognition"])(
+    "draws the remove button of %s red under the pointer",
+    (key) => {
+      renderSettings({ keys: [key] });
+
+      expectRemoveButton(screen.getAllByRole("button", { name: "移除" })[0]);
+    },
+  );
+
   it("adds an unnamed row in the next palette colour and removes a row", async () => {
     const user = userEvent.setup();
     let latest: Record<string, OutputSettingsValue> = {};
@@ -87,6 +108,14 @@ describe("tag list (語意類型標籤列)", () => {
 });
 
 describe("dimensions", () => {
+  it("draws a dimension card's remove button red under the pointer", () => {
+    renderSettings({ keys: ["multi_dimension"] });
+
+    const [remove] = screen.getAllByRole("button", { name: "移除維度" });
+    expectRemoveButton(remove);
+    expect(remove).toHaveClass("absolute");
+  });
+
   it("removes and adds dimension cards", async () => {
     const user = userEvent.setup();
     renderSettings({ keys: ["multi_dimension"] });
@@ -109,6 +138,93 @@ describe("dimensions", () => {
     await user.clear(screen.getByRole("spinbutton", { name: "最小值" }));
 
     expect(latest.single_dimension?.min).toBeNull();
+  });
+});
+
+describe("a field's own message", () => {
+  const messages = () => screen.getAllByTestId("settings-field-error").map((el) => el.textContent);
+  const REQUIRED = "請完成所有必填欄位";
+
+  it("names the hint and the message on a field that has a hint, in that order", () => {
+    renderSettings({
+      keys: ["sequence_tagging"],
+      initial: {
+        sequence_tagging: {
+          entities: [{ name: "PER", color: "#EC4899" }],
+          snap_unit: "",
+          allow_bypass: true,
+        },
+      },
+    });
+    const snap = screen.getByRole("combobox", { name: /選取吸附/ });
+
+    expect(snap).toHaveAttribute("aria-invalid", "true");
+    expect(snap).toHaveAccessibleDescription(/^.+ 請完成所有必填欄位$/);
+    expect(messages()).toEqual([REQUIRED]);
+  });
+
+  it("puts a blank row's message under that row and an empty list's under the list", async () => {
+    const user = userEvent.setup();
+    renderSettings({ keys: ["single_label"] });
+    const name = screen.getByRole("textbox", { name: "標籤選項 2" });
+    await user.clear(name);
+
+    expect(messages()).toEqual([REQUIRED]);
+    expect(
+      within(screen.getAllByRole("listitem")[1] ?? document.body).getByText(REQUIRED),
+    ).toBeInTheDocument();
+    expect(name).toHaveAccessibleDescription(REQUIRED);
+
+    for (let left = 3; left > 0; left -= 1)
+      await user.click(screen.getAllByRole("button", { name: "移除" })[0] ?? document.body);
+
+    expect(messages()).toEqual([REQUIRED]);
+    expect(screen.getByRole("list", { name: /標籤選項/ })).toHaveAccessibleDescription(REQUIRED);
+    expect(screen.getByRole("button", { name: "新增標籤" })).toHaveAccessibleDescription(REQUIRED);
+  });
+
+  it("says a number, an instruction and a switch are wrong where they are", async () => {
+    const user = userEvent.setup();
+    renderSettings({
+      keys: ["free_text"],
+      initial: {
+        free_text: {
+          input_instruction: "字",
+          output_instruction: " ",
+          max_length: 512,
+          allow_bypass: "no",
+        },
+      },
+    });
+    const longest = screen.getByRole("spinbutton", { name: "最大字數" });
+    await user.clear(longest);
+    await user.type(longest, "0");
+
+    expect(messages()).toEqual([REQUIRED, REQUIRED, REQUIRED]);
+    for (const field of [
+      longest,
+      screen.getByRole("textbox", { name: "作答區說明" }),
+      screen.getByRole("switch"),
+    ])
+      expect(field).toHaveAccessibleDescription(new RegExp(`${REQUIRED}$`));
+  });
+
+  it("gives an empty label tree the tree's own sentence only", async () => {
+    const user = userEvent.setup();
+    renderSettings({
+      keys: ["multi_label"],
+      initial: {
+        multi_label: {
+          label_options: [{ id: "a", name: "a", color: "#10B981", children: [] }],
+          max_selections: 0,
+          allow_bypass: true,
+        },
+      },
+    });
+    await user.click(screen.getByRole("button", { name: /^刪除/ }));
+
+    expect(screen.getByTestId("taxonomy-tree-error")).toHaveTextContent("請至少新增一個標籤。");
+    expect(screen.queryByTestId("settings-field-error")).toBeNull();
   });
 });
 

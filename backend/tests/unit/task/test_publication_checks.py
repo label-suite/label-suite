@@ -35,6 +35,8 @@ DRAFT = PublicationFacts(
     annotator_ids=tuple(uuid.UUID(int=n) for n in range(1, 5)),
     reviewers=2,
     arbiters=1,
+    arbiter_listed=True,
+    unselected_reviewers=0,
     dataset=DatasetBinding(VERSION, 100, None),
     used_items=0,
     latest_iaa_status=None,
@@ -82,6 +84,17 @@ def test_awaiting_confirmation_adds_the_computation_to_both_kinds() -> None:
         PublicationCondition("officialPool", True, 1, 80),
         PublicationCondition("iaaComputed", True, None, None),
     )
+
+
+@pytest.mark.parametrize("kind", ["dry_run", "official_run"])
+@pytest.mark.parametrize("reviewers", [0, 2])
+def test_unselected_reviewers_and_a_listed_arbiter_change_no_condition(
+    kind: RunType, reviewers: int
+) -> None:
+    facts = replace(WAITING, reviewers=reviewers, arbiters=0)
+    told = replace(facts, unselected_reviewers=5, arbiter_listed=False)
+
+    assert conditions(kind, told) == conditions(kind, facts)
 
 
 @pytest.mark.parametrize("kind", ["dry_run", "official_run"])
@@ -270,6 +283,7 @@ def test_the_length_is_counted_in_code_points(character: str) -> None:
 def _request(**changes: Any) -> TaskPublicationCreate:
     values: dict[str, Any] = {
         "kind": "dry_run",
+        "cycleNo": 1,
         "latestRoundNo": 1,
         "revisionNotes": {
             "priorRoundFindings": "測試用的前一輪發現",
@@ -287,6 +301,8 @@ def test_the_digest_tells_a_repeat_from_other_content() -> None:
     assert same == request_digest(_request())
     others = [
         _request(kind="official_run"),
+        _request(cycleNo=2),
+        _request(cycleNo=None),
         _request(latestRoundNo=2),
         _request(latestRoundNo=None),
         _request(revisionNotes=None),

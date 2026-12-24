@@ -16,5 +16,55 @@
     "copy": "複製",
     "copied": "已複製",
     "copyLabel": "複製追蹤碼"
+  },
+  "runStage": {
+    "dry_run": "試標",
+    "official_run": "正式標記"
+  },
+  "taskRole": {
+    "project_leader": "專案負責人",
+    "reviewer": "審核員",
+    "annotator": "標記員"
+  },
+  "outputTypes": {
+    "label": "輸出類型：{{names}}",
+    "separator": "、"
+  },
+  "noActionableReview": {
+    "title": "這個任務沒有待你處理的審核",
+    "description": "你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。",
+    "announcement": "這個任務沒有待你處理的審核。你在這個任務的審核工作都完成了。有新的標記送出或你取得仲裁資格時，這裡會再出現。"
+  },
+  "annotation": {
+    "loading": "載入中",
+    "retry": "重試",
+    "breadcrumb": {
+      "label": "頁面路徑",
+      "annotator": "標記作業",
+      "reviewer": "審核作業",
+      "current": "{{task}}（{{stage}}）"
+    },
+    "notFound": {
+      "title": "找不到這個任務",
+      "description": "任務代碼 <identifier/> 不存在，請確認網址或回到儀表板重新選擇任務。",
+      "back": "回儀表板"
+    },
+    "status": {
+      "submitted": "已送出",
+      "saved": "已儲存"
+    },
+    "historyActions": {
+      "draft_saved": "已存草稿",
+      "submitted": "已送出",
+      "modified": "審核修正",
+      "accepted": "審核通過",
+      "adjudicated": "仲裁定案",
+      "exception_resolved": "例外收尾",
+      "excluded": "已排除",
+      "rejected": "審核退回"
+    },
+    "reviewDecisions": {
+      "bypassed": "無法裁決"
+    }
   }
 }

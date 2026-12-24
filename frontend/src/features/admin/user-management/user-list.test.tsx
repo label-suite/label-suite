@@ -12,7 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { server } from "@/test/msw-server";
-import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
+import {
+  CURRENT_SESSION_URL,
+  SAMPLE_ADMIN,
+  SESSION_REFRESH_URL,
+  sessionBody,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 import { i18n } from "@/lib/i18n";
 import {
   ADMIN_ROW,
@@ -422,6 +428,53 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     expect(view.location()).toBe("/admin/user-management?q=other");
     expect(searchBox()).toHaveValue("other");
     expect(listQueries.filter((query) => query.get("q") === "new")).toEqual([]);
+  });
+
+  it("searches an English word that the keyboard keeps open past the pause", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const box = searchBox();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      box.dispatchEvent(
+        new CompositionEvent("compositionupdate", { bubbles: true, data: "apple" }),
+      );
+    });
+    await user.type(box, "apple");
+    await passThePause();
+    await whileThePauseHolds(() => {
+      expect(listQueries.map((query) => query.get("q"))).toEqual([null, "apple"]);
+    });
+    expect(box).toHaveValue("apple");
+  });
+
+  it("選字途中不搜尋: the box waits for the chosen word and sends only that, once", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const box = searchBox();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    });
+    await user.type(box, "ㄊㄞ");
+    await passThePause();
+    expect(box).toHaveValue("ㄊㄞ");
+    expect(listQueries.filter((query) => query.has("q"))).toEqual([]);
+
+    await user.clear(box);
+    await user.type(box, "台");
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    });
+    await passThePause();
+    await whileThePauseHolds(() => {
+      expect(listQueries.map((query) => query.get("q"))).toEqual([null, "台"]);
+    });
   });
 });
 
@@ -913,6 +966,22 @@ describe("loading and failure", () => {
 
     expect(await screen.findByRole("cell", { name: "Rachel Su" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a 401 while the sign-in is good shows the same error with 重試, and hands nothing over", async () => {
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse(SAMPLE_ADMIN)),
+      http.get(USERS_URL, () => userErrorResponse("AUTH_REQUIRED", 401)),
+    );
+    const view = renderUserManagement();
+    const sessionKey = getGetCurrentSessionQueryKey();
+    view.client.setQueryData(sessionKey, { kind: "signedIn", user: SAMPLE_ADMIN });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("平台暫時沒有回應，請稍後再試。");
+    expect(within(alert).getByRole("button", { name: "重試" })).toBeEnabled();
+    expect(screen.getByRole("searchbox")).toBeEnabled();
+    expect(view.client.getQueryState(sessionKey)?.isInvalidated).toBe(false);
   });
 
   it("[06-01-S06] shows no account and no error after a 403, drops the cached lists and rechecks the session", async () => {

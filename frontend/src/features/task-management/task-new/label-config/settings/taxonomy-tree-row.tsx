@@ -10,6 +10,7 @@ import {
 import { useContext, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,6 @@ import { cn } from "@/lib/utils";
 
 import { TaxonomyColorInput } from "./taxonomy-color-input";
 import { TaxonomyRowWrapContext } from "./taxonomy-row-layout";
-import type { TreeNode } from "./taxonomy-tree-model";
 
 /** What a row asks the tree to do. */
 export interface TreeRowActions {
@@ -174,7 +174,11 @@ function RowButtons({ label, first, last, deepest, actions }: RowButtonsProps) {
       >
         <ArrowDown aria-hidden="true" />
       </RowButton>
-      <RowButton label={t("labelConfig.tree.delete", { name: label })} onClick={actions.onDelete}>
+      <RowButton
+        removes
+        label={t("labelConfig.tree.delete", { name: label })}
+        onClick={actions.onDelete}
+      >
         <Trash2 aria-hidden="true" />
       </RowButton>
     </span>
@@ -341,6 +345,8 @@ interface RowButtonProps {
   label: string;
   /** The prototype's test id, when it has one. */
   testId?: string;
+  /** Removes the node, so it turns red under the pointer; false when omitted. */
+  removes?: boolean;
   /** Disabled. */
   disabled?: boolean;
   /** Pressed, with the button itself. */
@@ -350,11 +356,11 @@ interface RowButtonProps {
 }
 
 /** One of the five structure buttons. */
-function RowButton({ label, testId, disabled = false, onClick, children }: RowButtonProps) {
+function RowButton({ label, testId, removes, disabled, onClick, children }: RowButtonProps) {
   return (
     <Button
       type="button"
-      variant="neutral-outline"
+      variant={removes === true ? "neutral-outline-error" : "neutral-outline"}
       size="xs"
       className="size-7 p-0 max-[480px]:size-9"
       aria-label={label}

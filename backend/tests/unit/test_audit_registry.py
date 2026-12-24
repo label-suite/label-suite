@@ -30,6 +30,7 @@ from app.core.audit_registry import (
     AuditRegistry,
     is_forbidden_field_name,
 )
+from app.core.permissions import TASK_ROLES
 from app.modules.task.statuses import TASK_STATUSES
 
 STATUS = AuditFieldSpec("status", pii=False)
@@ -82,12 +83,59 @@ USER_ACTIONS: dict[str, tuple[str, dict[str, tuple[bool, int, frozenset[str] | N
 the two Google link actions of the account's own settings and sign-in."""
 
 
-def test_the_shipped_registry_holds_the_user_matrix_and_task_actions() -> None:
+MEMBER_ACTIONS = ("member.added", "member.deactivated", "member.activated", "member.removed")
+
+
+def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == [
         *USER_ACTIONS,
         "role_permission.updated",
         "task.isolation_changed",
         "task.status_changed",
+        "dataset_version.sealed",
+        "task.archived",
+        *MEMBER_ACTIONS,
+    ]
+
+
+def test_archiving_a_task_registers_an_event_without_a_field() -> None:
+    spec = AUDIT_REGISTRY.get("task.archived")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "event", "required")
+    assert spec.fields == ()
+
+
+@pytest.mark.parametrize("action", MEMBER_ACTIONS)
+def test_a_member_action_registers_the_account_and_the_task_role_only(action: str) -> None:
+    """The strings are compared here, because ``core`` may not import the task module."""
+    spec = AUDIT_REGISTRY.get(action)
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == (
+        "task_membership",
+        "event",
+        "required",
+    )
+    assert {
+        field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
+    } == {"user_id": (False, 36, None), "task_role": (False, 256, frozenset(TASK_ROLES))}
+    assert not any(is_forbidden_field_name(field.name) for field in spec.fields)
+
+
+def test_the_sealing_of_a_dataset_registers_three_numbers_only() -> None:
+    spec = AUDIT_REGISTRY.get("dataset_version.sealed")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == (
+        "dataset_version",
+        "event",
+        "required",
+    )
+    assert [(field.name, field.pii) for field in spec.fields] == [
+        ("version_no", False),
+        ("batch_count", False),
+        ("item_count", False),
     ]
 
 
@@ -150,7 +198,18 @@ def test_the_status_change_registers_only_fixed_values() -> None:
     assert (spec.target_type, spec.kind, spec.task_scope) == ("task", "change", "required")
     assert {field.name: (field.pii, field.allowed_values) for field in spec.fields} == {
         "status": (False, frozenset(TASK_STATUSES)),
-        "reason_code": (False, frozenset({"dry_run_published", "official_run_published"})),
+        "reason_code": (
+            False,
+            frozenset(
+                {
+                    "dry_run_published",
+                    "official_run_published",
+                    "trial_round_completed",
+                    "returned_to_draft",
+                    "official_run_completed",
+                }
+            ),
+        ),
     }
 
 

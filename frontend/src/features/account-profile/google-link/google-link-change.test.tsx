@@ -21,6 +21,7 @@ import { createQueryClient } from "@/app/query-client";
 import { goToExternalUrl } from "@/lib/external-navigation";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { heldVariables } from "@/test/mutation-variables";
 import {
   CURRENT_PASSWORD_URL,
   CURRENT_PROFILE_URL,
@@ -59,6 +60,7 @@ const CHANGE_SAME = "沒有更換 Google 帳號，你選的是目前連結的帳
 const UNAVAILABLE = "平台暫時沒有回應，請稍後再試。";
 
 let notices: ProfileNotice[] = [];
+let client = createQueryClient();
 let changeStarts: unknown[] = [];
 let linkStarts = 0;
 
@@ -112,7 +114,7 @@ function renderPage(
   profile: ProfileData = LINKED_WITH_PASSWORD_PROFILE,
   state: Record<string, unknown> | null = null,
 ): ReturnType<typeof createMemoryRouter> {
-  const client = createQueryClient();
+  client = createQueryClient();
   client.setQueryData(profileQueryKey(SPEC_MEMBER.id), profileBody(profile));
   const router = createMemoryRouter(
     [
@@ -336,6 +338,9 @@ describe("開始更換時驗證現有密碼", () => {
     expect(currentPassword()).toHaveValue(TYPED_WRONG);
     expect(region()).toHaveTextContent(GOOGLE_EMAIL);
     expect(goToExternalUrl).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(heldVariables(client)).toEqual([]);
+    });
   });
 
   it("[01-04-S143] 被擋下時更換 Google 帳號也擋: the pause sentence under the field", async () => {

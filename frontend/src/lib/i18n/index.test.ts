@@ -105,6 +105,18 @@ describe("任務列表的語言檔啟動時就在 (task-list 5.4)", () => {
     expect(instance.t("stages.none", { ns: "taskList", lng: "en" })).toBe("No List Yet");
   });
 
+  it("has the annotation list's two empty states and the quick entry at start-up, in both languages", () => {
+    const instance = mod.initI18n();
+    const read = (key: string, lng: string) => instance.t(key, { ns: "annotationList", lng });
+
+    expect(read("empty.none", "zh-TW")).toBe("目前尚無資料。");
+    expect(read("empty.none", "en")).toBe("No data yet.");
+    expect(read("empty.filtered", "zh-TW")).toBe("找不到符合條件的資料。");
+    expect(read("empty.filtered", "en")).toBe("No matching data.");
+    expect(read("quick.continue", "zh-TW")).toBe("快速繼續");
+    expect(read("quick.continue", "en")).toBe("Quick Resume");
+  });
+
   it("has the profile and admin namespaces loaded in both languages too", () => {
     const instance = mod.initI18n();
 
@@ -120,10 +132,10 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
     const instance = mod.initI18n();
 
     expect(instance.t("subtitle", { ns: "taskNew", lng: "zh-TW" })).toBe(
-      "依序完成四個步驟以建立標記任務",
+      "依序完成五個步驟以建立標記任務",
     );
     expect(instance.t("subtitle", { ns: "taskNew", lng: "en" })).toBe(
-      "Complete four steps to create an annotation task",
+      "Complete five steps to create an annotation task",
     );
     expect(instance.t("leave.title", { ns: "taskNew", lng: "zh-TW" })).toBe("離開此頁面？");
     expect(instance.t("leave.title", { ns: "taskNew", lng: "en" })).toBe("Leave this page?");
@@ -139,6 +151,27 @@ describe("新增任務的語言檔啟動時就在 (task-new-basics 4.1)", () => 
     expect(instance.t("blocked.taskCreate", { ns: "appShell", lng: "en" })).toBe(
       "You don't have permission to create tasks.",
     );
+  });
+});
+
+describe("標記工作區的語言檔啟動時就在 (annotation-workspace-open 7.1)", () => {
+  it.each([
+    ["samples.title", "標記清單", "Samples"],
+    [
+      "question.readOnly",
+      "目前只能閱讀題目，還不能作答。",
+      "For now you can only read the sample. You can't annotate it yet.",
+    ],
+    [
+      "question.incomplete",
+      "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。",
+      "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.",
+    ],
+  ])("has %s at start-up, in both languages", (key, zhTW, en) => {
+    const instance = mod.initI18n();
+
+    expect(instance.t(key, { ns: "annotationWorkspace", lng: "zh-TW" })).toBe(zhTW);
+    expect(instance.t(key, { ns: "annotationWorkspace", lng: "en" })).toBe(en);
   });
 });
 
@@ -393,5 +426,135 @@ describe("registerNamespace", () => {
       register("second");
     }).not.toThrow();
     expect(i18n.t("probe", { ns: "systemHealth" })).toBe("second");
+  });
+});
+
+describe("作答控制項的文字只有一份 (annotation-answering 5.1)", () => {
+  /** The words as `taskNew` had them before the controls moved, letter by letter. */
+  const BEFORE = {
+    "zh-TW": {
+      text: "原始文本",
+      labelTypes: "標籤類型",
+      markedSpans: "已標記清單",
+      overlap: "新圈選範圍與既有標記重疊：{{list}}，請重新選取。",
+      overlapItem: "{{label}}「{{text}}」",
+      entityTypes: "實體類型",
+      entityList: "已標記實體",
+      delete: "刪除",
+      relationType: "關係類型",
+      relationHelp:
+        "在上方文字中反白選取後，依序按下按鈕：實體 → E1/Arg1、關係觸發詞 → Relation、實體 → E2/Arg2，最後按「新增」。",
+      slotE1: "E1：{{value}}",
+      slotRel: "Rel：{{value}}",
+      slotE2: "E2：{{value}}",
+      selection: "目前選取：{{value}}",
+      none: "（無）",
+      empty: "—",
+      stepE1: "E1/Arg1",
+      stepRel: "Relation",
+      stepE2: "E2/Arg2",
+      undo: "退回",
+      add: "新增",
+      selectFirst: "請先在文字中選取",
+      triples: "已建立的三元組",
+      noTriples: "（尚無三元組，請從上方新增）",
+      typeButton: "類型",
+      typeBadge: "類型：{{type}}",
+      valueInput: "{{name}} 數值輸入",
+      answerPlaceholder: "在此輸入回答…",
+      count: "{{count}} / {{max}}",
+      unifiedTitle: "整合預覽",
+      notEntity: "該選取不是資料中的既有實體，請選取已高亮的實體",
+      notMarked: "該選取不是已標記的實體，請先在上方標記實體",
+      selector: {
+        trigger: "選擇標籤",
+        triggerCount: "已選 {{count}} 個 — 選擇標籤",
+        title: "選擇階層標籤",
+        close: "關閉標籤選擇器",
+        search: "搜尋標籤名稱（含上層分類）",
+        options: "可選標籤",
+        noMatch: "找不到符合的標籤。",
+        remove: "移除 {{path}}",
+        added: "已新增 {{name}}，共已選 {{count}} 個",
+        removed: "已移除 {{name}}，共已選 {{count}} 個",
+        overLimit: "最多可選數量（{{max}}）大於可選節點數（{{count}}），視為不限。",
+      },
+      bypass: {
+        label: "無法判定 (Bypass)",
+        prefixed: "{{name}}：無法判定 (Bypass)",
+      },
+    },
+    en: {
+      text: "Text",
+      labelTypes: "Label types",
+      markedSpans: "Marked spans",
+      overlap: "The new selection overlaps existing mark(s): {{list}}. Please reselect.",
+      overlapItem: '{{label}} "{{text}}"',
+      entityTypes: "Entity Type",
+      entityList: "Entity List",
+      delete: "Del",
+      relationType: "Relation Type",
+      relationHelp:
+        "Select text above, then click in order: entity → E1/Arg1, trigger word → Relation, entity → E2/Arg2, then Add.",
+      slotE1: "E1: {{value}}",
+      slotRel: "Rel: {{value}}",
+      slotE2: "E2: {{value}}",
+      selection: "Selection: {{value}}",
+      none: "(none)",
+      empty: "—",
+      stepE1: "E1/Arg1",
+      stepRel: "Relation",
+      stepE2: "E2/Arg2",
+      undo: "Undo",
+      add: "Add",
+      selectFirst: "Select text first",
+      triples: "{{name}}",
+      noTriples: "(No triples yet — add above)",
+      typeButton: "type",
+      typeBadge: "type: {{type}}",
+      valueInput: "{{name}} value input",
+      answerPlaceholder: "Type your answer here…",
+      count: "{{count}} / {{max}}",
+      unifiedTitle: "Unified preview",
+      notEntity: "Selection is not an existing entity — select a highlighted entity",
+      notMarked: "That selection isn't a marked entity. Mark the entity above first.",
+      selector: {
+        trigger: "Choose labels",
+        triggerCount: "{{count}} selected — choose labels",
+        title: "Choose hierarchical labels",
+        close: "Close label selector",
+        search: "Search label names (matches parent categories too)",
+        options: "Available labels",
+        noMatch: "No matching labels.",
+        remove: "Remove {{path}}",
+        added: "Added {{name}}, {{count}} selected",
+        removed: "Removed {{name}}, {{count}} selected",
+        overLimit:
+          "Max selections ({{max}}) exceeds the {{count}} selectable nodes; treated as unlimited.",
+      },
+      bypass: {
+        label: "Unable to determine (Bypass)",
+        prefixed: "{{name}}: Unable to determine (Bypass)",
+      },
+    },
+  };
+
+  it.each(["zh-TW", "en"] as const)(
+    "has the same words as before the move, at start-up, in %s",
+    (lng) => {
+      const instance = mod.initI18n();
+
+      expect(instance.getResourceBundle(lng, "answerControls")).toMatchObject(BEFORE[lng]);
+    },
+  );
+
+  it.each(["taskNew", "annotationWorkspace"])("keeps no second copy in %s", (ns) => {
+    const instance = mod.initI18n();
+
+    for (const lng of ["zh-TW", "en"] as const) {
+      const words = JSON.stringify(instance.getResourceBundle(lng, ns));
+      for (const word of [BEFORE[lng].markedSpans, BEFORE[lng].undo, BEFORE[lng].bypass.prefixed])
+        expect(words).not.toContain(JSON.stringify(word));
+    }
   });
 });

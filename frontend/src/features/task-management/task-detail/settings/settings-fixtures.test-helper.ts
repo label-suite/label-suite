@@ -7,6 +7,7 @@
  * examples; no answers or test-set data (Hard Rule 6). Only tests import it.
  */
 import { http, HttpResponse, type HttpHandler } from "msw";
+import { vi } from "vitest";
 
 import type {
   ErrorDetail,
@@ -15,9 +16,14 @@ import type {
   TaskBasicInfoImpactData,
   TaskBasicInfoImpactDataResponse,
   TaskCreationOptionsData,
+  TaskDatasetContentData,
+  TaskDatasetDataResponse,
+  TaskLabelPreviewDataResponse,
+  TaskLabelPreviewRecordData,
   TaskSettingsDetailData,
   TaskSettingsDetailDataResponse,
 } from "@/api/generated/label-suite.schemas";
+import { sentForms } from "@/test/blob-stream";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 
 import { OPTIONS_EN, OPTIONS_ZH, optionsBody } from "../../task-new/task-new-fixtures.test-helper";
@@ -65,6 +71,7 @@ export function settingsData(
     inputType: "single_item",
     outputTypes: ["single_label", "free_text"],
     fieldRoles: { message: "input", channel: "evidence", intent: "output" },
+    fieldOrder: ["message", "channel", "intent"],
     listTitle: null,
     threadFields: null,
     config: {
@@ -112,6 +119,7 @@ export function settingsData(
     },
     review: { reviewerCount: 0, arbiterCount: 0 },
     resetSettings: [],
+    totalItemCount: null,
     ...overrides,
   };
 }
@@ -250,6 +258,147 @@ export function settingsOptionsHandler(
     if (options instanceof Response) return options.clone();
     const english = request.headers.get("Accept-Language") === "en";
     return HttpResponse.json(optionsBody(options ?? (english ? OPTIONS_EN : OPTIONS_ZH)));
+  });
+  return { handler, requests: () => seen };
+}
+
+/**
+ * The public part of an imported dataset as the editor reads it: two files,
+ * 1,698 records, `id`, `message`, `channel` (one value missing) and `intent`.
+ */
+export function datasetData(
+  overrides: Partial<TaskDatasetContentData> = {},
+): TaskDatasetContentData {
+  const column = (name: string) => ({
+    name,
+    types: ["string" as const],
+    presentCount: 1698,
+    missingCount: 0,
+    emptyListCount: 0,
+    missingRecords: [],
+  });
+  const names = ["id", "message", "channel", "intent"];
+  return {
+    versionNo: 1,
+    itemCount: 1698,
+    rowSource: [],
+    sources: [
+      { ordinal: 1, name: "complaints.json", byteSize: 482_133, itemCount: 1198 },
+      { ordinal: 2, name: "refunds.json", byteSize: 2048, itemCount: 500 },
+    ],
+    columns: names.map(column),
+    records: [1, 2, 3].map((rowNo) => ({
+      sourceOrdinal: 1,
+      rowNo,
+      content: JSON.stringify({
+        id: `c-${String(rowNo)}`,
+        message: `第 ${String(rowNo)} 則訊息`,
+        channel: "app",
+        intent: "",
+      }),
+    })),
+    threadShapes: [1, 2, 3].map(() => ({
+      columns: names.map((name) => ({ name, fields: null })),
+    })),
+    ...overrides,
+  };
+}
+
+/** The `200` envelope of `getTaskDataset`; null for a draft without a dataset. */
+export function datasetBody(dataset: TaskDatasetContentData | null): TaskDatasetDataResponse {
+  return {
+    success: true,
+    code: "OK",
+    message: "Success",
+    data: { dataset },
+    timestamp: "2026-12-23T02:41:07.318Z",
+    traceId: "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  };
+}
+
+/** Answers `getTaskDataset` with each dataset (null for none) or response in turn. */
+export function datasetHandler(
+  ...answers: (TaskDatasetContentData | Response | null)[]
+): RecordingHandler {
+  const seen: Recorded[] = [];
+  const list = answers.length > 0 ? answers : [datasetData()];
+  const handler = http.get(settingsUrl("task-dataset"), () => {
+    const answer = list[Math.min(seen.length, list.length - 1)] ?? null;
+    seen.push({ body: null });
+    return answer instanceof Response ? answer.clone() : HttpResponse.json(datasetBody(answer));
+  });
+  return { handler, requests: () => seen };
+}
+
+/** What one save with files sent. */
+export interface RecordedDatasetSave {
+  /** The parsed `payload` part. */
+  payload: unknown;
+  /** The names of the source files, in order. */
+  files: string[];
+  /** The `X-Expected-Revision` header. */
+  revision: string | null;
+}
+
+/** Answers `updateTaskDataset` in turn and records what each request held. */
+export function datasetSaveHandler(...answers: SettingsAnswer[]): {
+  handler: HttpHandler;
+  requests: () => readonly RecordedDatasetSave[];
+} {
+  const seen: RecordedDatasetSave[] = [];
+  const url = settingsUrl("task-dataset");
+  // Read from the form the page handed to `fetch`, not the intercepted request (see `sentForms`).
+  const sending = vi.spyOn(globalThis, "fetch");
+  const before = sentForms(sending.mock.calls, url).length;
+  const handler = http.put(url, async ({ request }) => {
+    const form = sentForms(sending.mock.calls, url)[before + seen.length];
+    if (form === undefined) throw new Error("a save without its form");
+    const part = form.get("payload");
+    const text = part === null || typeof part === "string" ? (part ?? "null") : await part.text();
+    const payload: unknown = JSON.parse(text);
+    const answer = answers[Math.min(seen.length, answers.length - 1)] ?? settingsData();
+    seen.push({
+      payload,
+      files: form
+        .getAll("datasetFiles")
+        .map((file) => (typeof file === "string" ? file : file.name)),
+      revision: request.headers.get("X-Expected-Revision"),
+    });
+    return answerOf(answer);
+  });
+  return { handler, requests: () => seen };
+}
+
+/** Answers `createTaskDatasetImpact` with each `resets` (or response) in turn. */
+export function datasetImpactHandler(...answers: (ImpactResets | Response)[]): RecordingHandler {
+  const seen: Recorded[] = [];
+  const handler = http.post(settingsUrl("task-dataset-impacts"), async ({ request }) => {
+    const body: unknown = await request.json();
+    const answer = answers[Math.min(seen.length, answers.length - 1)] ?? [];
+    seen.push({ body });
+    return answer instanceof Response ? answer.clone() : HttpResponse.json(impactBody(answer));
+  });
+  return { handler, requests: () => seen };
+}
+
+/** Answers `getTaskLabelPreview` with each record (null for no dataset) or response in turn. */
+export function labelPreviewHandler(
+  ...answers: (TaskLabelPreviewRecordData | Response | null)[]
+): RecordingHandler {
+  const seen: Recorded[] = [];
+  const handler = http.get(settingsUrl("task-label-preview"), () => {
+    const answer = answers[Math.min(seen.length, answers.length - 1)] ?? null;
+    seen.push({ body: null });
+    if (answer instanceof Response) return answer.clone();
+    const body: TaskLabelPreviewDataResponse = {
+      success: true,
+      code: "OK",
+      message: "Success",
+      data: { record: answer },
+      timestamp: "2026-12-23T02:41:07.318Z",
+      traceId: "7d1c2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+    };
+    return HttpResponse.json(body);
   });
   return { handler, requests: () => seen };
 }

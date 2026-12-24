@@ -43,8 +43,8 @@ export interface RenderTaskListOptions {
   state?: unknown;
   /** The tab was opened by this arrival. */
   fresh?: boolean;
-  /** The tab last stopped on the blocked screen. */
-  blocked?: boolean;
+  /** The tab last stopped on the blocked screen; a function answers for each drawing. */
+  blocked?: boolean | (() => boolean);
   /** The query cache; a new one by default. */
   client?: QueryClient;
 }
@@ -71,11 +71,12 @@ export function renderTaskList(options: RenderTaskListOptions = {}): RenderedTas
   }
 
   function Host() {
+    const { blocked = false } = options;
     const [shown, setShown] = useState<(ToastNotice & { key: number }) | null>(null);
     const model = useTaskList({
       owner: "owner-1",
       fresh: options.fresh ?? false,
-      blocked: options.blocked ?? false,
+      blocked: typeof blocked === "function" ? blocked() : blocked,
     });
     const notify = (notice: ToastNotice) => {
       notices.push(notice);

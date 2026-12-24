@@ -9,8 +9,17 @@ the status itself. The conditions, the draw and the assignments are all done bef
 row is added; a refusal and a replay end in a rollback, so they leave no trace, not even the
 task's ``updated_at``. The transaction makes no network call and writes no file.
 
+What the annotation list is searched by has to be there before a run is. Making it takes far
+longer than anybody may wait for the lock, so the transaction only looks whether it is there,
+right before its first row. When some is missing the request lets go of the lock, prepares it in
+transactions of its own (``SearchTextWriter``) and starts again from the lock: whatever was saved
+meanwhile counts. A replay and a refusal are answered before that and prepare nothing. What is
+prepared stays when the publication fails; without a run nobody can find anything by it.
+
 No answer, split or item content passes through here: the dataset item source cannot give
-one (Hard Rule 6). The revision notes are stored on the round and go nowhere else.
+one (Hard Rule 6). A refusal because test records have no answer says how many and, to a
+leader who does not annotate the task, which; they are read only then. The revision notes
+are stored on the round and go nowhere else.
 """
 
 import asyncio
@@ -67,14 +76,16 @@ from app.modules.task.run_selection import (
     rotate_official,
 )
 from app.modules.task.schemas import TaskPublicationCreate, TaskPublicationData
-from app.modules.task.service.dataset_sources import get_dataset_item_source
+from app.modules.task.service.dataset_sources import answer_gap_problems, get_dataset_item_source
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.publication_events import RunPublished, after_run_published
 from app.modules.task.service.publication_facts import PublicationFactsReader
 from app.modules.task.service.refusal import explain_refusal
+from app.modules.task.service.search_texts import SearchTextsMissing, SearchTextWriter
 from app.modules.task.service.status_changes import StatusChange, StatusChangeWriter
 from app.modules.task.statuses import TASK_STATUSES, as_task_status
+from app.modules.task.task_create_rules import CreateProblem
 
 __all__ = ["PublicationOutcome", "TaskPublicationService", "get_task_publication_service"]
 
@@ -169,6 +180,7 @@ class TaskPublicationService:
         self._facts = PublicationFactsReader(db, source)
         self._runs = PublicationRepository(db)
         self._statuses = StatusChangeWriter(db)
+        self._texts = SearchTextWriter(db, source)
 
     async def publish(
         self, grant: AccessGrant, key: uuid.UUID, request: TaskPublicationCreate
@@ -189,18 +201,21 @@ class TaskPublicationService:
             PermissionDeniedError: The caller no longer leads the task.
             TaskPublicationConflictError: ``key`` already published other content.
             TaskPublicationStateChangedError: The status does not allow ``request.kind``, the
-                latest round is not ``request.latest_round_no``, or the database gave up on a
-                concurrent write.
+                current cycle is not ``request.cycle_no``, its latest round is not
+                ``request.latest_round_no``, the settings changed again and again while the
+                publication was being prepared, or the database gave up on a concurrent write.
             TaskPublicationInvalidError: The notes or conditions are not met; ``errors`` lists
                 every one.
             Exception: Anything else, after a rollback, unchanged: a server fault. When the
                 commit itself failed the outcome is unknown, and the same key settles it.
         """
         try:
-            outcome, event = await self._publish(grant, key, request)
+            outcome, event = await self._texts.until_prepared(
+                lambda: self._publish(grant, key, request)
+            )
         except BaseException as exc:
             await self._db.rollback()
-            if is_write_conflict(exc):
+            if isinstance(exc, SearchTextsMissing) or is_write_conflict(exc):
                 raise TaskPublicationStateChangedError from None
             raise
         if event is not None:
@@ -227,12 +242,13 @@ class TaskPublicationService:
         facts = await self._facts.read(task, cycle)
         problems = note_problems(round_no, request.revision_notes)
         problems += condition_problems(conditions(request.kind, facts))
+        problems += await self._answer_gaps(task_id, grant.principal.user_id, facts.dataset)
         if problems:
             raise TaskPublicationInvalidError(errors=problem_details(problems))
         if facts.dataset is None:
             raise LookupError("the conditions passed without a dataset")
 
-        selection = await self._draw(task_id, cycle, facts, facts.dataset, round_no is None)
+        selection = await self._draw(task, cycle, facts, facts.dataset, round_no is None)
         cycle_id, cycle_no = (
             (cycle.id, cycle.cycle_no)
             if cycle is not None
@@ -290,6 +306,21 @@ class TaskPublicationService:
         )
         return PublicationOutcome(data=data, replayed=False), event
 
+    async def _answer_gaps(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, dataset: DatasetBinding | None
+    ) -> list[CreateProblem]:
+        """Return the missing answers when they block the dataset; nothing is read otherwise.
+
+        Whether the caller annotates is decided with the roles held at the lock, which every
+        member change takes, and not with those of the grant. Only somebody who then leads the
+        task and does not annotate it is told which records they are.
+        """
+        if dataset is None or dataset.block_reason != "incomplete_records":
+            return []
+        roles = await TaskRoleReader().active_roles(self._db, task_id, user_id)
+        told = "project_leader" in roles and "annotator" not in roles
+        return await answer_gap_problems(self._db, dataset.version_id, with_positions=told)
+
     async def _lock(self, grant: AccessGrant) -> tuple[uuid.UUID, datetime]:
         """Lock the granted task for its project leader; return it with the time used."""
         if grant.task_id is None:
@@ -316,16 +347,18 @@ class TaskPublicationService:
         Raises:
             TaskPublicationStateChangedError: The task is not where the caller saw it.
         """
+        cycle_no = None if cycle is None else cycle.cycle_no
         latest = None if cycle is None or cycle.latest_round is None else cycle.latest_round
         latest_no = None if latest is None else latest.round_no
         allowed = request.kind in publication_kinds(as_task_status(task.status))
-        if not allowed or request.latest_round_no != latest_no:
+        seen = (request.cycle_no, request.latest_round_no)
+        if not allowed or seen != (cycle_no, latest_no):
             raise TaskPublicationStateChangedError
         return None if request.kind == "official_run" else (latest_no or 0) + 1
 
     async def _draw(
         self,
-        task_id: uuid.UUID,
+        task: TaskSettingsRow,
         cycle: CurrentCycle | None,
         facts: PublicationFacts,
         dataset: DatasetBinding,
@@ -336,8 +369,9 @@ class TaskPublicationService:
         Raises:
             SelectionShortageError: The source's items do not match what it announced; a
                 server fault. Nothing smaller is published and no duplicate is dropped.
+            SearchTextsMissing: They have to be prepared first.
         """
-        item_ids = await self._source.item_ids(self._db, task_id, dataset.version_id)
+        item_ids = await self._source.item_ids(self._db, task.id, dataset.version_id)
         self._check_items(item_ids, dataset)
         if cycle is None:
             used, seed = frozenset[uuid.UUID](), self._seeds()
@@ -346,7 +380,9 @@ class TaskPublicationService:
             seed = await self._runs.seed_of(cycle.id)
         # Up to seconds of pure computing for a large round: a thread keeps the event loop
         # free. Only plain values go in; the session never leaves this task.
-        return await asyncio.to_thread(_select, facts, item_ids, used, seed, official=official)
+        selection = await asyncio.to_thread(_select, facts, item_ids, used, seed, official=official)
+        await self._texts.require(task, dataset, item_ids)
+        return selection
 
     @staticmethod
     def _check_items(item_ids: Sequence[uuid.UUID], dataset: DatasetBinding) -> None:

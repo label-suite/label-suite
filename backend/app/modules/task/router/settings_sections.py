@@ -18,26 +18,23 @@ attachment, never shown inline, and kept out of HTTP caches.
 """
 
 import re
-import urllib.parse
-from collections.abc import Iterator
-from typing import Annotated, Any, BinaryIO
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Request, Response
 from starlette.responses import StreamingResponse
-from starlette.types import Receive, Scope, Send
 
 from app.core.authz import AccessGrant, require_permission
 from app.core.envelope import ok
 from app.core.errors import NotFoundError
 from app.core.permissions import PermissionKey
 from app.core.schemas import ApiResponse, RequestModel
-from app.modules.task.creation_form import (
-    TaskCreateRequestLimits,
-    get_task_create_request_limits,
+from app.modules.task.creation_options import GUIDELINE_ATTACHMENTS_MAX_COUNT
+from app.modules.task.errors import TaskSettingsInvalidError, TaskSettingsRequestTooLargeError
+from app.modules.task.multipart_form import (
+    FormLimits,
+    get_guideline_form_limits,
     guideline_form,
 )
-from app.modules.task.creation_options import GUIDELINE_ATTACHMENTS_MAX_COUNT
-from app.modules.task.errors import TaskSettingsRequestTooLargeError
 from app.modules.task.router.common import (
     ERROR,
     NO_STORE_HEADER,
@@ -48,6 +45,7 @@ from app.modules.task.router.common import (
     no_store,
     read_json_body,
 )
+from app.modules.task.router.guideline_files import FILE_RESPONSES, GuidelineFileResponse
 from app.modules.task.schemas import (
     ATTACHMENT_GROUPS,
     GuidelineGroup,
@@ -86,7 +84,7 @@ REQUIRE_ROSTER = require_permission(
 )
 RosterGrant = Annotated[AccessGrant, Depends(REQUIRE_ROSTER)]
 Guidelines = Annotated[TaskGuidelineUpdateService, Depends(get_task_guideline_update_service)]
-RequestLimits = Annotated[TaskCreateRequestLimits, Depends(get_task_create_request_limits)]
+RequestLimits = Annotated[FormLimits, Depends(get_guideline_form_limits)]
 
 REQUEST_MODELS: tuple[type[RequestModel], ...] = (
     TaskGuidelineFields,
@@ -161,7 +159,11 @@ async def update_task_guideline(
     sent back. Nothing is saved when any check fails.
     """
     async with guideline_form(
-        request, TaskGuidelineFields, limits=limits, too_large=TaskSettingsRequestTooLargeError
+        request,
+        TaskGuidelineFields,
+        limits=limits,
+        too_large=TaskSettingsRequestTooLargeError,
+        invalid=TaskSettingsInvalidError,
     ) as form:
         data = await service.update(grant, form.fields, form.attachments)
     no_store(response, by_language=False)
@@ -230,53 +232,10 @@ async def update_task_review_roster(
     return ok(data, request)
 
 
-class _AttachmentResponse(StreamingResponse):
-    """Streams an open attachment and closes it whatever happens."""
-
-    def __init__(self, stream: BinaryIO, media_type: str, file_name: str, size: int) -> None:
-        self._stream = stream
-
-        def chunks() -> Iterator[bytes]:
-            while chunk := stream.read(64 * 1024):
-                yield chunk
-
-        quoted = urllib.parse.quote(file_name, safe="")
-        super().__init__(
-            chunks(),
-            media_type=media_type,
-            headers={
-                "Content-Disposition": f"attachment; filename*=UTF-8''{quoted}",
-                "Content-Length": str(size),
-                "Cache-Control": "private, no-store",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        try:
-            await super().__call__(scope, receive, send)
-        finally:
-            self._stream.close()
-
-
-_FILE_HEADERS = ("Content-Disposition", "Content-Length", "Cache-Control", "X-Content-Type-Options")
-
-
 @router.get(
     "/tasks/{taskId}/task-guideline-attachments/{versionNo}/{group}/{index}",
     response_class=StreamingResponse,
-    responses={
-        200: {
-            "content": {
-                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
-            },
-            "headers": {key: {"schema": {"type": "string"}} for key in _FILE_HEADERS},
-        },
-        401: ERROR,
-        403: ERROR,
-        404: ERROR,
-        500: ERROR,
-    },
+    responses=FILE_RESPONSES,
 )
 async def get_task_guideline_attachment(
     _task_id: TaskId,
@@ -300,4 +259,4 @@ async def get_task_guideline_attachment(
         raise NotFoundError
     checked: GuidelineGroup = "annotator" if group == "annotator" else "reviewer"
     file = await service.attachment(grant, int(version_no), checked, int(index))
-    return _AttachmentResponse(file.stream, file.media_type, file.file_name, file.byte_size)
+    return GuidelineFileResponse(file, inline=False)

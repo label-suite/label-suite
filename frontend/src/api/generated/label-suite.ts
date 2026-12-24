@@ -27,6 +27,15 @@ import type {
 import type {
   AccountChangeDataPageResponse,
   AccountStatusUpdateRequest,
+  AnnotationItemDataPageResponse,
+  AnnotationSubmissionDataResponse,
+  AnnotationTaskDataResponse,
+  AnnotationTaskOptionDataPageResponse,
+  AnnotationWorkspaceDataResponse,
+  AnnotationWorkspaceItemContentDataResponse,
+  AnnotationWorkspaceItemDataPageResponse,
+  AnnotationWriteDataResponse,
+  AnnotationWriteRequest,
   CreateTaskBody,
   CreateTaskHeaders,
   CreateTaskPublicationHeaders,
@@ -36,6 +45,10 @@ import type {
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
   ErrorResponse,
+  GetAnnotationGuidelineFileParams,
+  GetAnnotationTaskParams,
+  GetAnnotationWorkspaceItemParams,
+  GetAnnotationWorkspaceParams,
   GetCurrentProfileAvatarParams,
   GetCurrentProfileHeaders,
   GetTaskMemberOverviewParams,
@@ -46,8 +59,13 @@ import type {
   GoogleLinkChangeRequest,
   GoogleLinkRequest,
   GoogleSessionRequest,
+  GuidelineConfirmationDataResponse,
+  GuidelineConfirmationUpdate,
   HealthDataResponse,
   ListAccountChangesParams,
+  ListAnnotationItemsParams,
+  ListAnnotationTasksParams,
+  ListAnnotationWorkspaceItemsParams,
   ListRoleMatrixChangesParams,
   ListTasksParams,
   ListUsersParams,
@@ -83,10 +101,18 @@ import type {
   TaskBasicInfoUpdate,
   TaskCreatedDataResponse,
   TaskCreationOptionsDataResponse,
+  TaskCycleClosureCreate,
+  TaskCycleClosureDataResponse,
+  TaskDatasetDataResponse,
+  TaskDatasetImpactDraft,
+  TaskDatasetLineageDataResponse,
   TaskDetailDataResponse,
+  TaskIaaRetryCreate,
+  TaskIaaRetryDataResponse,
   TaskInvitationAcceptanceCreate,
   TaskInvitationAcceptanceDataResponse,
   TaskLabelConfigUpdate,
+  TaskLabelPreviewDataResponse,
   TaskListAccessDataResponse,
   TaskListItemPageResponse,
   TaskMemberDataResponse,
@@ -105,9 +131,13 @@ import type {
   TaskRoleSummaryDataResponse,
   TaskSamplingUpdate,
   TaskSettingsDetailDataResponse,
+  UpdateAnnotationDraftParams,
+  UpdateAnnotationSubmissionParams,
   UpdateCurrentProfileAvatarBody,
   UpdateCurrentProfileAvatarHeaders,
   UpdateCurrentProfileHeaders,
+  UpdateTaskDatasetBody,
+  UpdateTaskDatasetHeaders,
   UpdateTaskGuidelineBody,
   UpdatedUserDataResponse,
   UserCreateRequest,
@@ -136,6 +166,138 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+/**
+ * List the tasks the caller can annotate or review, most recently updated first.
+ *
+ * A task the caller holds both roles in is listed once for each, as an annotator first. Only
+ * tasks that have been published and are not archived are listed, and only for a role the
+ * platform lets work. An annotator gets their own progress in the stage the task is in. The
+ * names of the output types follow the request's language.
+ * @summary List Annotation Tasks
+ */
+export const listAnnotationTasks = (
+    params?: ListAnnotationTasksParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationTaskOptionDataPageResponse>(
+      {url: `/api/v1/annotation-tasks`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListAnnotationTasksQueryKey = (params?: ListAnnotationTasksParams,) => {
+    return [
+    `/api/v1/annotation-tasks`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAnnotationTasksQueryOptions = <TData = Awaited<ReturnType<typeof listAnnotationTasks>>, TError = ErrorType<ErrorResponse>>(params?: ListAnnotationTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnnotationTasksQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnnotationTasks>>> = ({ signal }) => listAnnotationTasks(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnnotationTasks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnnotationTasksQueryResult = NonNullable<Awaited<ReturnType<typeof listAnnotationTasks>>>
+export type ListAnnotationTasksQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the tasks the caller can annotate or review, most recently updated first.
+ *
+ * A task the caller holds both roles in is listed once for each, as an annotator first. Only
+ * tasks that have been published and are not archived are listed, and only for a role the
+ * platform lets work. An annotator gets their own progress in the stage the task is in. The
+ * names of the output types follow the request's language.
+ * @summary List Annotation Tasks
+ */
+export function useListAnnotationTasks<TData = Awaited<ReturnType<typeof listAnnotationTasks>>, TError = ErrorType<ErrorResponse>>(
+ params: undefined |  ListAnnotationTasksParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationTasks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationTasks>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationTasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the tasks the caller can annotate or review, most recently updated first.
+ *
+ * A task the caller holds both roles in is listed once for each, as an annotator first. Only
+ * tasks that have been published and are not archived are listed, and only for a role the
+ * platform lets work. An annotator gets their own progress in the stage the task is in. The
+ * names of the output types follow the request's language.
+ * @summary List Annotation Tasks
+ */
+export function useListAnnotationTasks<TData = Awaited<ReturnType<typeof listAnnotationTasks>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListAnnotationTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationTasks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationTasks>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationTasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the tasks the caller can annotate or review, most recently updated first.
+ *
+ * A task the caller holds both roles in is listed once for each, as an annotator first. Only
+ * tasks that have been published and are not archived are listed, and only for a role the
+ * platform lets work. An annotator gets their own progress in the stage the task is in. The
+ * names of the output types follow the request's language.
+ * @summary List Annotation Tasks
+ */
+export function useListAnnotationTasks<TData = Awaited<ReturnType<typeof listAnnotationTasks>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListAnnotationTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the tasks the caller can annotate or review, most recently updated first.
+ *
+ * A task the caller holds both roles in is listed once for each, as an annotator first. Only
+ * tasks that have been published and are not archived are listed, and only for a role the
+ * platform lets work. An annotator gets their own progress in the stage the task is in. The
+ * names of the output types follow the request's language.
+ * @summary List Annotation Tasks
+ */
+export function useListAnnotationTasks<TData = Awaited<ReturnType<typeof listAnnotationTasks>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListAnnotationTasksParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationTasks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnnotationTasksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Return which sign-in options this deployment offers. Needs no credentials.
@@ -2902,8 +3064,11 @@ export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getT
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const createTaskInvitationAcceptance = (
@@ -2961,8 +3126,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const useCreateTaskInvitationAcceptance = <TError = ErrorType<ErrorResponse>,
@@ -3462,7 +3630,12 @@ export function useListTasks<TData = Awaited<ReturnType<typeof listTasks>>, TErr
 
 
 /**
- * Create a draft task from the four New Task steps, with its guideline attachments.
+ * Create a draft task from the New Task steps, with its dataset and guideline attachments.
+ *
+ * ``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new
+ * creation without them is refused. The platform reads and classifies the files, seals the
+ * version and binds it, all or nothing with the task. The response holds the platform's own
+ * record count and nothing else about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
@@ -3480,7 +3653,13 @@ export const createTask = (
 if(createTaskBody.annotatorAttachments !== undefined) {
  createTaskBody.annotatorAttachments.forEach(value => formData.append(`annotatorAttachments`, value));
  }
+if(createTaskBody.datasetFiles !== undefined) {
+ createTaskBody.datasetFiles.forEach(value => formData.append(`datasetFiles`, value));
+ }
 formData.append(`payload`, createTaskBody.payload instanceof Blob ? createTaskBody.payload : new Blob([createTaskBody.payload], { type: 'application/json' }));
+if(createTaskBody.reviewEvidence !== undefined) {
+ createTaskBody.reviewEvidence.forEach(value => formData.append(`reviewEvidence`, value));
+ }
 if(createTaskBody.reviewerAttachments !== undefined) {
  createTaskBody.reviewerAttachments.forEach(value => formData.append(`reviewerAttachments`, value));
  }
@@ -3531,7 +3710,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateTaskMutationVariables = {data: BodyType<CreateTaskBody>;headers: CreateTaskHeaders}
 
     /**
- * Create a draft task from the four New Task steps, with its guideline attachments.
+ * Create a draft task from the New Task steps, with its dataset and guideline attachments.
+ *
+ * ``payload.dataset`` and ``datasetFiles`` are both needed, one entry for each file; a new
+ * creation without them is refused. The platform reads and classifies the files, seals the
+ * version and binds it, all or nothing with the task. The response holds the platform's own
+ * record count and nothing else about the dataset.
  *
  * The caller becomes the task's project leader. Sending the same creation again within
  * 24 hours returns the task it created without writing anything; sending other content
@@ -3753,6 +3937,1187 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
 
 
 /**
+ * Record that the caller has read the instructions of the round they work in.
+ *
+ * It counts for the account and this version, so it is not asked again on another device or in
+ * another round with the same version. Sending it again changes nothing, and when no
+ * confirmation is asked for nothing is recorded. A version that is not the current one of the
+ * stage, and a task that cannot be seen, are reported as not found. Whether somebody has
+ * confirmed never keeps them from reading or answering an item.
+ * @summary Update Annotation Guideline Confirmation
+ */
+export const updateAnnotationGuidelineConfirmation = (
+    taskId: string,
+    actingRole: 'annotator',
+    guidelineConfirmationUpdate: BodyType<GuidelineConfirmationUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<GuidelineConfirmationDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-confirmation`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: guidelineConfirmationUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationGuidelineConfirmationMutationKey = () => ['updateAnnotationGuidelineConfirmation'] as const;
+
+export const getUpdateAnnotationGuidelineConfirmationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationGuidelineConfirmationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, UpdateAnnotationGuidelineConfirmationMutationVariables> = (props) => {
+          const {taskId,actingRole,data} = props ?? {};
+
+          return  updateAnnotationGuidelineConfirmation(taskId,actingRole,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationGuidelineConfirmationMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>>
+    export type UpdateAnnotationGuidelineConfirmationMutationBody = BodyType<GuidelineConfirmationUpdate>
+    export type UpdateAnnotationGuidelineConfirmationMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationGuidelineConfirmationMutationVariables = {taskId: string;actingRole: 'annotator';data: BodyType<GuidelineConfirmationUpdate>}
+
+    /**
+ * Record that the caller has read the instructions of the round they work in.
+ *
+ * It counts for the account and this version, so it is not asked again on another device or in
+ * another round with the same version. Sending it again changes nothing, and when no
+ * confirmation is asked for nothing is recorded. A version that is not the current one of the
+ * stage, and a task that cannot be seen, are reported as not found. Whether somebody has
+ * confirmed never keeps them from reading or answering an item.
+ * @summary Update Annotation Guideline Confirmation
+ */
+export const useUpdateAnnotationGuidelineConfirmation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>,
+        TError,
+        UpdateAnnotationGuidelineConfirmationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationGuidelineConfirmationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export const getAnnotationGuidelineFile = (
+    taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-files/${index}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationGuidelineFileQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params?: GetAnnotationGuidelineFileParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-files/${index}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationGuidelineFileQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationGuidelineFileQueryKey(taskId,actingRole,index,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>> = ({ signal }) => getAnnotationGuidelineFile(taskId,actingRole,index,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && index !== null && index !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationGuidelineFileQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>>
+export type GetAnnotationGuidelineFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationGuidelineFileQueryOptions(taskId,actingRole,index,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the caller's own items of one annotation stage, in the stage's list order.
+ *
+ * The dry run is the latest round of the current cycle. The total counts the caller's items
+ * that match. The page is empty for a reviewer and for a stage that has not started. A task
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
+ * @summary List Annotation Items
+ */
+export const listAnnotationItems = (
+    taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: ListAnnotationItemsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationItemDataPageResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-items`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListAnnotationItemsQueryKey = (taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params?: ListAnnotationItemsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-items`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAnnotationItemsQueryOptions = <TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: ListAnnotationItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnnotationItemsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnnotationItems>>> = ({ signal }) => listAnnotationItems(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnnotationItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnnotationItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnnotationItems>>>
+export type ListAnnotationItemsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the caller's own items of one annotation stage, in the stage's list order.
+ *
+ * The dry run is the latest round of the current cycle. The total counts the caller's items
+ * that match. The page is empty for a reviewer and for a stage that has not started. A task
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
+ * @summary List Annotation Items
+ */
+export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: ListAnnotationItemsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationItems>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items of one annotation stage, in the stage's list order.
+ *
+ * The dry run is the latest round of the current cycle. The total counts the caller's items
+ * that match. The page is empty for a reviewer and for a stage that has not started. A task
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
+ * @summary List Annotation Items
+ */
+export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: ListAnnotationItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationItems>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items of one annotation stage, in the stage's list order.
+ *
+ * The dry run is the latest round of the current cycle. The total counts the caller's items
+ * that match. The page is empty for a reviewer and for a stage that has not started. A task
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
+ * @summary List Annotation Items
+ */
+export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: ListAnnotationItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items of one annotation stage, in the stage's list order.
+ *
+ * The dry run is the latest round of the current cycle. The total counts the caller's items
+ * that match. The page is empty for a reviewer and for a stage that has not started. A task
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
+ * @summary List Annotation Items
+ */
+export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: ListAnnotationItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnnotationItemsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return a task as one of the caller's roles sees it in one annotation stage.
+ *
+ * An annotator gets the number of their own items, their progress and the item to go on with.
+ * For a reviewer these are null. A task that does not exist, is archived, was never published
+ * or that the caller does not hold the role in is reported as not found.
+ * @summary Get Annotation Task
+ */
+export const getAnnotationTask = (
+    taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: GetAnnotationTaskParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationTaskDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-task`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationTaskQueryKey = (taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params?: GetAnnotationTaskParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-task`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationTaskQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationTask>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: GetAnnotationTaskParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationTaskQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationTask>>> = ({ signal }) => getAnnotationTask(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationTask>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationTask>>>
+export type GetAnnotationTaskQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return a task as one of the caller's roles sees it in one annotation stage.
+ *
+ * An annotator gets the number of their own items, their progress and the item to go on with.
+ * For a reviewer these are null. A task that does not exist, is archived, was never published
+ * or that the caller does not hold the role in is reported as not found.
+ * @summary Get Annotation Task
+ */
+export function useGetAnnotationTask<TData = Awaited<ReturnType<typeof getAnnotationTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: GetAnnotationTaskParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationTask>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationTask>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task as one of the caller's roles sees it in one annotation stage.
+ *
+ * An annotator gets the number of their own items, their progress and the item to go on with.
+ * For a reviewer these are null. A task that does not exist, is archived, was never published
+ * or that the caller does not hold the role in is reported as not found.
+ * @summary Get Annotation Task
+ */
+export function useGetAnnotationTask<TData = Awaited<ReturnType<typeof getAnnotationTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: GetAnnotationTaskParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationTask>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationTask>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationTask>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task as one of the caller's roles sees it in one annotation stage.
+ *
+ * An annotator gets the number of their own items, their progress and the item to go on with.
+ * For a reviewer these are null. A task that does not exist, is archived, was never published
+ * or that the caller does not hold the role in is reported as not found.
+ * @summary Get Annotation Task
+ */
+export function useGetAnnotationTask<TData = Awaited<ReturnType<typeof getAnnotationTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: GetAnnotationTaskParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return a task as one of the caller's roles sees it in one annotation stage.
+ *
+ * An annotator gets the number of their own items, their progress and the item to go on with.
+ * For a reviewer these are null. A task that does not exist, is archived, was never published
+ * or that the caller does not hold the role in is reported as not found.
+ * @summary Get Annotation Task
+ */
+export function useGetAnnotationTask<TData = Awaited<ReturnType<typeof getAnnotationTask>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator' | 'reviewer',
+    params: GetAnnotationTaskParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationTask>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationTaskQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export const getAnnotationWorkspace = (
+    taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWorkspaceDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationWorkspaceQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    params?: GetAnnotationWorkspaceParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationWorkspaceQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationWorkspaceQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationWorkspace>>> = ({ signal }) => getAnnotationWorkspace(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationWorkspaceQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationWorkspace>>>
+export type GetAnnotationWorkspaceQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspace>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the frame of the workspace: the caller's own progress, instructions and item.
+ *
+ * The item to open is the one asked for when it is the caller's own, otherwise the first of
+ * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
+ * @summary Get Annotation Workspace
+ */
+export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: GetAnnotationWorkspaceParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationWorkspaceQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export const listAnnotationWorkspaceItems = (
+    taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWorkspaceItemDataPageResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getListAnnotationWorkspaceItemsQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    params?: ListAnnotationWorkspaceItemsParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAnnotationWorkspaceItemsQueryOptions = <TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnnotationWorkspaceItemsQueryKey(taskId,actingRole,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>> = ({ signal }) => listAnnotationWorkspaceItems(taskId,actingRole,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnnotationWorkspaceItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>>
+export type ListAnnotationWorkspaceItemsQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>,
+          TError,
+          Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * List the caller's own items with a summary, in the stage's list order.
+ *
+ * The position counts the caller's own items from 1. There is no filter and no other order.
+ * Counts in a summary follow the request's language. A task that cannot be seen is reported as
+ * not found.
+ * @summary List Annotation Workspace Items
+ */
+export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    params: ListAnnotationWorkspaceItemsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnnotationWorkspaceItems>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnnotationWorkspaceItemsQueryOptions(taskId,actingRole,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Return one of the caller's own items in full, with the caller's own answer to it.
+ *
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export const getAnnotationWorkspaceItem = (
+    taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWorkspaceItemContentDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationWorkspaceItemQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params?: GetAnnotationWorkspaceItemParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationWorkspaceItemQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationWorkspaceItemQueryKey(taskId,actingRole,datasetItemId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>> = ({ signal }) => getAnnotationWorkspaceItem(taskId,actingRole,datasetItemId,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && datasetItemId !== null && datasetItemId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationWorkspaceItemQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>>
+export type GetAnnotationWorkspaceItemQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one of the caller's own items in full, with the caller's own answer to it.
+ *
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one of the caller's own items in full, with the caller's own answer to it.
+ *
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one of the caller's own items in full, with the caller's own answer to it.
+ *
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one of the caller's own items in full, with the caller's own answer to it.
+ *
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. The answer is
+ * what the caller wrote last, as it is stored, with the revision the next write has to send;
+ * before the first one it has no content but a revision. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Get Annotation Workspace Item
+ */
+export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    params: GetAnnotationWorkspaceItemParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationWorkspaceItem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationWorkspaceItemQueryOptions(taskId,actingRole,datasetItemId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Save the caller's whole answer to one of their own items as a draft.
+ *
+ * It takes the place of what was saved before and need not be complete, but everything in it
+ * has to fit the task's settings and the item. The same content again changes nothing and
+ * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Update Annotation Draft
+ */
+export const updateAnnotationDraft = (
+    taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    annotationWriteRequest: BodyType<AnnotationWriteRequest>,
+    params: UpdateAnnotationDraftParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationWriteDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}/annotation-draft`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: annotationWriteRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationDraftMutationKey = () => ['updateAnnotationDraft'] as const;
+
+export const getUpdateAnnotationDraftMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationDraft>>, TError,UpdateAnnotationDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationDraft>>, TError,UpdateAnnotationDraftMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationDraft>>, UpdateAnnotationDraftMutationVariables> = (props) => {
+          const {taskId,actingRole,datasetItemId,data,params} = props ?? {};
+
+          return  updateAnnotationDraft(taskId,actingRole,datasetItemId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationDraftMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationDraft>>>
+    export type UpdateAnnotationDraftMutationBody = BodyType<AnnotationWriteRequest>
+    export type UpdateAnnotationDraftMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationDraftMutationVariables = {taskId: string;actingRole: 'annotator';datasetItemId: string;data: BodyType<AnnotationWriteRequest>;params: UpdateAnnotationDraftParams}
+
+    /**
+ * Save the caller's whole answer to one of their own items as a draft.
+ *
+ * It takes the place of what was saved before and need not be complete, but everything in it
+ * has to fit the task's settings and the item. The same content again changes nothing and
+ * returns what is stored. An answer that was submitted cannot be saved as a draft any more. An
+ * item that is not the caller's own in this stage and a task that cannot be seen are both
+ * reported as not found.
+ * @summary Update Annotation Draft
+ */
+export const useUpdateAnnotationDraft = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationDraft>>, TError,UpdateAnnotationDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationDraft>>,
+        TError,
+        UpdateAnnotationDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationDraftMutationOptions(options), queryClient);
+    }
+
+/**
+ * Submit the caller's whole answer to one of their own items.
+ *
+ * Every output type needs an answer, or "unable to determine" with a reason; everything that
+ * is missing or does not fit is reported at once. The same content again changes nothing. A
+ * submitted answer can be changed and submitted again, except by somebody who also reviews or
+ * leads the task. The result names the caller's next item that is not submitted yet. An item
+ * that is not the caller's own in this stage and a task that cannot be seen are both reported
+ * as not found.
+ * @summary Update Annotation Submission
+ */
+export const updateAnnotationSubmission = (
+    taskId: string,
+    actingRole: 'annotator',
+    datasetItemId: string,
+    annotationWriteRequest: BodyType<AnnotationWriteRequest>,
+    params: UpdateAnnotationSubmissionParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<AnnotationSubmissionDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-workspace-items/${datasetItemId}/annotation-submission`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: annotationWriteRequest,
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationSubmissionMutationKey = () => ['updateAnnotationSubmission'] as const;
+
+export const getUpdateAnnotationSubmissionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationSubmission>>, TError,UpdateAnnotationSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationSubmission>>, TError,UpdateAnnotationSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationSubmission>>, UpdateAnnotationSubmissionMutationVariables> = (props) => {
+          const {taskId,actingRole,datasetItemId,data,params} = props ?? {};
+
+          return  updateAnnotationSubmission(taskId,actingRole,datasetItemId,data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationSubmission>>>
+    export type UpdateAnnotationSubmissionMutationBody = BodyType<AnnotationWriteRequest>
+    export type UpdateAnnotationSubmissionMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationSubmissionMutationVariables = {taskId: string;actingRole: 'annotator';datasetItemId: string;data: BodyType<AnnotationWriteRequest>;params: UpdateAnnotationSubmissionParams}
+
+    /**
+ * Submit the caller's whole answer to one of their own items.
+ *
+ * Every output type needs an answer, or "unable to determine" with a reason; everything that
+ * is missing or does not fit is reported at once. The same content again changes nothing. A
+ * submitted answer can be changed and submitted again, except by somebody who also reviews or
+ * leads the task. The result names the caller's next item that is not submitted yet. An item
+ * that is not the caller's own in this stage and a task that cannot be seen are both reported
+ * as not found.
+ * @summary Update Annotation Submission
+ */
+export const useUpdateAnnotationSubmission = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationSubmission>>, TError,UpdateAnnotationSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationSubmission>>,
+        TError,
+        UpdateAnnotationSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationSubmissionMutationOptions(options), queryClient);
+    }
+
+/**
  * Save a draft task's basic info: its name, choices, column roles and thread columns.
  *
  * Only callers who may edit the task's settings may save, and only while the task is a
@@ -3913,6 +5278,536 @@ export const useCreateTaskBasicInfoImpact = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getCreateTaskBasicInfoImpactMutationOptions(options), queryClient);
     }
+
+/**
+ * Send a task back to draft, or mark it completed.
+ *
+ * Only the task's project leaders may do either. A task awaiting confirmation goes back to
+ * draft whatever its agreement is; nothing that was published or annotated is deleted. A
+ * task in its official run is completed when every condition is met; the ones that are not
+ * are reported at once. A cycle, a round or a status that is no longer the task's current
+ * one is a conflict, and so is the same request sent twice.
+ * @summary Create Task Cycle Closure
+ */
+export const createTaskCycleClosure = (
+    taskId: string,
+    taskCycleClosureCreate: BodyType<TaskCycleClosureCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskCycleClosureDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-cycle-closures`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskCycleClosureCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskCycleClosureMutationKey = () => ['createTaskCycleClosure'] as const;
+
+export const getCreateTaskCycleClosureMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskCycleClosure>>, TError,CreateTaskCycleClosureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskCycleClosure>>, TError,CreateTaskCycleClosureMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskCycleClosureMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskCycleClosure>>, CreateTaskCycleClosureMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskCycleClosure(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskCycleClosureMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskCycleClosure>>>
+    export type CreateTaskCycleClosureMutationBody = BodyType<TaskCycleClosureCreate>
+    export type CreateTaskCycleClosureMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskCycleClosureMutationVariables = {taskId: string;data: BodyType<TaskCycleClosureCreate>}
+
+    /**
+ * Send a task back to draft, or mark it completed.
+ *
+ * Only the task's project leaders may do either. A task awaiting confirmation goes back to
+ * draft whatever its agreement is; nothing that was published or annotated is deleted. A
+ * task in its official run is completed when every condition is met; the ones that are not
+ * are reported at once. A cycle, a round or a status that is no longer the task's current
+ * one is a conflict, and so is the same request sent twice.
+ * @summary Create Task Cycle Closure
+ */
+export const useCreateTaskCycleClosure = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskCycleClosure>>, TError,CreateTaskCycleClosureMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskCycleClosure>>,
+        TError,
+        CreateTaskCycleClosureMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskCycleClosureMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export const getTaskDataset = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskDatasetDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskDatasetQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-dataset`
+    ] as const;
+    }
+
+
+export const getGetTaskDatasetQueryOptions = <TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskDatasetQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskDataset>>> = ({ signal }) => getTaskDataset(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskDatasetQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskDataset>>>
+export type GetTaskDatasetQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDataset>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDataset>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDataset>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDataset>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return what a draft task's basic info needs of its imported files.
+ *
+ * Only project leaders who may edit the task and view its dataset get it, and only while
+ * the task is a draft. It tells each source file's name and size, the columns that every
+ * file with records has as public ones, the first three records of those columns and the
+ * shape of the first twenty. There is no way to ask for more records. ``dataset`` is null
+ * for a task without a dataset. A task that does not exist, is archived or that the caller
+ * holds no role in is reported as not found.
+ * @summary Get Task Dataset
+ */
+export function useGetTaskDataset<TData = Awaited<ReturnType<typeof getTaskDataset>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDataset>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskDatasetQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Change a draft task's source files and save its whole basic info with them.
+ *
+ * Adding, removing or replacing files and giving a task its first ones all work the same:
+ * the kept files and the new ones become the next version of the dataset, and the task is
+ * bound to it. All of it is saved, or none. Only project leaders who may edit the task, view
+ * its dataset and import one may save, and only while the task is a draft. The revision last
+ * read must be sent back; one that is out of date is refused before the files are received.
+ * The platform's own record count decides the sample of each round.
+ * @summary Update Task Dataset
+ */
+export const updateTaskDataset = (
+    taskId: string,
+    updateTaskDatasetBody: BodyType<UpdateTaskDatasetBody>,
+    headers: UpdateTaskDatasetHeaders,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+      const formData = new FormData();
+if(updateTaskDatasetBody.datasetFiles !== undefined) {
+ updateTaskDatasetBody.datasetFiles.forEach(value => formData.append(`datasetFiles`, value));
+ }
+formData.append(`payload`, updateTaskDatasetBody.payload instanceof Blob ? updateTaskDatasetBody.payload : new Blob([updateTaskDatasetBody.payload], { type: 'application/json' }));
+if(updateTaskDatasetBody.reviewEvidence !== undefined) {
+ updateTaskDatasetBody.reviewEvidence.forEach(value => formData.append(`reviewEvidence`, value));
+ }
+
+      return apiFetch<TaskSettingsDetailDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset`, method: 'PUT',
+      headers: {'Content-Type': 'multipart/form-data', ...headers},
+       data: formData, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateTaskDatasetMutationKey = () => ['updateTaskDataset'] as const;
+
+export const getUpdateTaskDatasetMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskDataset>>, TError,UpdateTaskDatasetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTaskDataset>>, TError,UpdateTaskDatasetMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTaskDatasetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTaskDataset>>, UpdateTaskDatasetMutationVariables> = (props) => {
+          const {taskId,data,headers} = props ?? {};
+
+          return  updateTaskDataset(taskId,data,headers,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTaskDatasetMutationResult = NonNullable<Awaited<ReturnType<typeof updateTaskDataset>>>
+    export type UpdateTaskDatasetMutationBody = BodyType<UpdateTaskDatasetBody>
+    export type UpdateTaskDatasetMutationError = ErrorType<ErrorResponse>
+    export type UpdateTaskDatasetMutationVariables = {taskId: string;data: BodyType<UpdateTaskDatasetBody>;headers: UpdateTaskDatasetHeaders}
+
+    /**
+ * Change a draft task's source files and save its whole basic info with them.
+ *
+ * Adding, removing or replacing files and giving a task its first ones all work the same:
+ * the kept files and the new ones become the next version of the dataset, and the task is
+ * bound to it. All of it is saved, or none. Only project leaders who may edit the task, view
+ * its dataset and import one may save, and only while the task is a draft. The revision last
+ * read must be sent back; one that is out of date is refused before the files are received.
+ * The platform's own record count decides the sample of each round.
+ * @summary Update Task Dataset
+ */
+export const useUpdateTaskDataset = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTaskDataset>>, TError,UpdateTaskDatasetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateTaskDataset>>,
+        TError,
+        UpdateTaskDatasetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTaskDatasetMutationOptions(options), queryClient);
+    }
+
+/**
+ * Report what changing a draft task's source files would reset, without saving it.
+ *
+ * Call it before sending the files: everything that can be told without them is checked.
+ * The same callers, task status and revision as the save apply. Each setting that would
+ * change is listed with its current value and the value after the save; the save still needs
+ * a confirmation when nothing is listed.
+ * @summary Create Task Dataset Impact
+ */
+export const createTaskDatasetImpact = (
+    taskId: string,
+    taskDatasetImpactDraft: BodyType<TaskDatasetImpactDraft>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskBasicInfoImpactDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset-impacts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskDatasetImpactDraft, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskDatasetImpactMutationKey = () => ['createTaskDatasetImpact'] as const;
+
+export const getCreateTaskDatasetImpactMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskDatasetImpact>>, TError,CreateTaskDatasetImpactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskDatasetImpact>>, TError,CreateTaskDatasetImpactMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskDatasetImpactMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskDatasetImpact>>, CreateTaskDatasetImpactMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskDatasetImpact(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskDatasetImpactMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskDatasetImpact>>>
+    export type CreateTaskDatasetImpactMutationBody = BodyType<TaskDatasetImpactDraft>
+    export type CreateTaskDatasetImpactMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskDatasetImpactMutationVariables = {taskId: string;data: BodyType<TaskDatasetImpactDraft>}
+
+    /**
+ * Report what changing a draft task's source files would reset, without saving it.
+ *
+ * Call it before sending the files: everything that can be told without them is checked.
+ * The same callers, task status and revision as the save apply. Each setting that would
+ * change is listed with its current value and the value after the save; the save still needs
+ * a confirmation when nothing is listed.
+ * @summary Create Task Dataset Impact
+ */
+export const useCreateTaskDatasetImpact = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskDatasetImpact>>, TError,CreateTaskDatasetImpactMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskDatasetImpact>>,
+        TError,
+        CreateTaskDatasetImpactMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskDatasetImpactMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export const getTaskDatasetLineage = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskDatasetLineageDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-dataset-lineage`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskDatasetLineageQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-dataset-lineage`
+    ] as const;
+    }
+
+
+export const getGetTaskDatasetLineageQueryOptions = <TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskDatasetLineageQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskDatasetLineage>>> = ({ signal }) => getTaskDatasetLineage(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskDatasetLineageQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskDatasetLineage>>>
+export type GetTaskDatasetLineageQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskDatasetLineage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return which dataset version a task uses and the source files it came from.
+ *
+ * Only the task's project leaders get it, in any task status, and only for the version the
+ * task is bound to now; ``version`` is null for a task without a dataset. Neither digest
+ * can be used to tell whether two tasks have the same content. A task that does not exist,
+ * is archived or that the caller holds no role in is reported as not found.
+ * @summary Get Task Dataset Lineage
+ */
+export function useGetTaskDatasetLineage<TData = Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskDatasetLineage>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskDatasetLineageQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Save a task's guideline: both groups' text and attachments, and whether it is shown.
@@ -4156,6 +6051,87 @@ export function useGetTaskGuidelineAttachment<TData = Awaited<ReturnType<typeof 
 
 
 /**
+ * Compute the agreement of a task's last ended round again.
+ *
+ * Only the task's project leaders may retry, and only a round whose computation failed.
+ * The task's status does not change. Another round, or one that has not failed, is a
+ * conflict. When the computing service cannot be reached the request still succeeds, says
+ * that nothing was queued, and the round has failed again.
+ * @summary Create Task Iaa Retry
+ */
+export const createTaskIaaRetry = (
+    taskId: string,
+    taskIaaRetryCreate: BodyType<TaskIaaRetryCreate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskIaaRetryDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-iaa-retries`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: taskIaaRetryCreate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskIaaRetryMutationKey = () => ['createTaskIaaRetry'] as const;
+
+export const getCreateTaskIaaRetryMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskIaaRetry>>, TError,CreateTaskIaaRetryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskIaaRetry>>, TError,CreateTaskIaaRetryMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskIaaRetryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskIaaRetry>>, CreateTaskIaaRetryMutationVariables> = (props) => {
+          const {taskId,data} = props ?? {};
+
+          return  createTaskIaaRetry(taskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskIaaRetryMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskIaaRetry>>>
+    export type CreateTaskIaaRetryMutationBody = BodyType<TaskIaaRetryCreate>
+    export type CreateTaskIaaRetryMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskIaaRetryMutationVariables = {taskId: string;data: BodyType<TaskIaaRetryCreate>}
+
+    /**
+ * Compute the agreement of a task's last ended round again.
+ *
+ * Only the task's project leaders may retry, and only a round whose computation failed.
+ * The task's status does not change. Another round, or one that has not failed, is a
+ * conflict. When the computing service cannot be reached the request still succeeds, says
+ * that nothing was queued, and the round has failed again.
+ * @summary Create Task Iaa Retry
+ */
+export const useCreateTaskIaaRetry = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskIaaRetry>>, TError,CreateTaskIaaRetryMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskIaaRetry>>,
+        TError,
+        CreateTaskIaaRetryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskIaaRetryMutationOptions(options), queryClient);
+    }
+
+/**
  * Save a draft task's label settings: the whole configuration and its file name.
  *
  * Only callers who may edit the task's settings may save, and only while the task is a
@@ -4235,6 +6211,132 @@ export const useUpdateTaskLabelConfig = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getUpdateTaskLabelConfigMutationOptions(options), queryClient);
     }
+
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export const getTaskLabelPreview = (
+    taskId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskLabelPreviewDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-label-preview`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetTaskLabelPreviewQueryKey = (taskId: string,) => {
+    return [
+    `/api/v1/tasks/${taskId}/task-label-preview`
+    ] as const;
+    }
+
+
+export const getGetTaskLabelPreviewQueryOptions = <TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTaskLabelPreviewQueryKey(taskId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTaskLabelPreview>>> = ({ signal }) => getTaskLabelPreview(taskId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTaskLabelPreviewQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskLabelPreview>>>
+export type GetTaskLabelPreviewQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskLabelPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskLabelPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTaskLabelPreview>>,
+          TError,
+          Awaited<ReturnType<typeof getTaskLabelPreview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return the first record of a draft task's dataset for the label settings' preview.
+ *
+ * The same callers as reading the dataset get it. It holds the columns stored as input or
+ * evidence only, with nothing about the source file. ``record`` is null for a task without
+ * a dataset.
+ * @summary Get Task Label Preview
+ */
+export function useGetTaskLabelPreview<TData = Awaited<ReturnType<typeof getTaskLabelPreview>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTaskLabelPreview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTaskLabelPreviewQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 /**
  * Invite an Email to a task as a reviewer or annotator by mail.
@@ -4390,6 +6492,87 @@ export const useDeleteTaskMemberInvitation = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteTaskMemberInvitationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Send an invitation of a task again, to the same Email with a new link.
+ *
+ * Only callers who may manage the task's members may send it, and only where the platform can
+ * send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+ * working at once; when the mail does not go out, nothing changes. An invitation already
+ * accepted or removed is reported as not found. The link is never in the response. May take
+ * up to about 10 seconds.
+ * @summary Create Task Member Invitation Mail
+ */
+export const createTaskMemberInvitationMail = (
+    taskId: string,
+    invitationId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMemberDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-member-invitations/${invitationId}/task-member-invitation-mails`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskMemberInvitationMailMutationKey = () => ['createTaskMemberInvitationMail'] as const;
+
+export const getCreateTaskMemberInvitationMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMemberInvitationMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, CreateTaskMemberInvitationMailMutationVariables> = (props) => {
+          const {taskId,invitationId} = props ?? {};
+
+          return  createTaskMemberInvitationMail(taskId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMemberInvitationMailMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>>
+
+    export type CreateTaskMemberInvitationMailMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskMemberInvitationMailMutationVariables = {taskId: string;invitationId: string}
+
+    /**
+ * Send an invitation of a task again, to the same Email with a new link.
+ *
+ * Only callers who may manage the task's members may send it, and only where the platform can
+ * send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+ * working at once; when the mail does not go out, nothing changes. An invitation already
+ * accepted or removed is reported as not found. The link is never in the response. May take
+ * up to about 10 seconds.
+ * @summary Create Task Member Invitation Mail
+ */
+export const useCreateTaskMemberInvitationMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskMemberInvitationMail>>,
+        TError,
+        CreateTaskMemberInvitationMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMemberInvitationMailMutationOptions(options), queryClient);
     }
 
 /**
@@ -5030,12 +7213,13 @@ export const useDeleteTaskMembership = <TError = ErrorType<ErrorResponse>,
     }
 
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export const getTaskOverview = (
@@ -5083,12 +7267,13 @@ export type GetTaskOverviewQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5102,12 +7287,13 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5121,12 +7307,13 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5134,12 +7321,13 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return a task's dry-run rounds, its item counts and what can be published next.
+ * Return a task's cycles and dry-run rounds, its item counts and what comes next.
  *
- * Only callers who may view the task's details get it, in any task status. What can be
- * published, with every condition and whether it is met, is returned to the task's
- * project leaders only. A task that does not exist, is archived or that the caller holds
- * no role in is reported as not found.
+ * Only callers who may view the task's details get it, in any task status. What is left of
+ * the work in progress and what can be published, with every condition and whether it is
+ * met, are returned to the task's project leaders only. Reading never moves the task on.
+ * The names of the output types follow the request's language. A task that does
+ * not exist, is archived or that the caller holds no role in is reported as not found.
  * @summary Get Task Overview
  */
 export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOverview>>, TError = ErrorType<ErrorResponse>>(
@@ -5167,7 +7355,7 @@ export function useGetTaskOverview<TData = Awaited<ReturnType<typeof getTaskOver
  * the drawn items, their assignments and the task's new status. Every condition that is
  * not met is reported at once. Sending the same request again under the same key returns
  * what it published without writing anything; other content under the same key is a
- * conflict, and so is a latest round that is no longer the task's latest.
+ * conflict, and so is a cycle or a latest round that is no longer the task's current one.
  * @summary Create Task Publication
  */
 export const createTaskPublication = (
@@ -5230,7 +7418,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * the drawn items, their assignments and the task's new status. Every condition that is
  * not met is reported at once. Sending the same request again under the same key returns
  * what it published without writing anything; other content under the same key is a
- * conflict, and so is a latest round that is no longer the task's latest.
+ * conflict, and so is a cycle or a latest round that is no longer the task's current one.
  * @summary Create Task Publication
  */
 export const useCreateTaskPublication = <TError = ErrorType<ErrorResponse>,

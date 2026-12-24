@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LabelTreeField } from "@/api/generated/label-suite.schemas";
+import { readTree, type TreeNode } from "@/components/answer-controls/answer-settings";
 
 import {
   addChild,
@@ -15,12 +16,10 @@ import {
   newLeaf,
   nextNodeId,
   nodeAt,
-  readTree,
   removeNode,
   treeMessage,
   treeMessageOf,
   updateNode,
-  type TreeNode,
 } from "./taxonomy-tree-model";
 
 const leaf = (id: string, color = "#10B981"): TreeNode => newLeaf(id, id, color);

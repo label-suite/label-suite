@@ -3,7 +3,9 @@ import { request as httpRequest } from "node:http";
 
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
+import { expectSecurityHeadersOnce } from "../shared/entry-headers.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
+import { madeUpDataset, type TaskPayload } from "../shared/task-settings.ts";
 
 /**
  * The public entry point lets the guideline save carry the same uploads as
@@ -22,7 +24,7 @@ const MIB = 1024 * 1024;
 test.use({ trace: "off" });
 
 /** A valid create payload for the shipped creation options (api-contract §createTask). */
-const PAYLOAD = {
+const PAYLOAD: TaskPayload = {
   name: "Public entry guideline",
   categories: ["classification"],
   inputType: "single_item",
@@ -106,9 +108,10 @@ async function draftTask(
   request: APIRequestContext,
   csrf: string,
 ): Promise<{ taskId: string; revision: string }> {
+  const { dataset, datasetFiles } = madeUpDataset(PAYLOAD);
   const created = await request.post(TASKS_PATH, {
     headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() },
-    multipart: { payload: JSON.stringify(PAYLOAD) },
+    multipart: { payload: JSON.stringify({ ...PAYLOAD, dataset }), datasetFiles },
   });
   expect(created.status(), await created.text()).toBe(201);
   const { data } = (await created.json()) as { data: { taskId: string } };
@@ -198,11 +201,9 @@ test("the public entry accepts a 1.5 MiB guideline attachment, which downloads b
   );
   expect(downloaded.status()).toBe(200);
   expect((await downloaded.body()).equals(file)).toBe(true);
-  // The backend sets nosniff on the file itself as well, so the header may carry it twice.
-  const headers = downloaded.headers();
-  expect(headers["x-content-type-options"]).toMatch(/^nosniff(, nosniff)?$/);
-  expect(headers["content-security-policy"]).toContain("default-src 'self'");
-  expect(headers["content-disposition"]).toContain("attachment");
+  // The backend sets nosniff on the file itself as well; only the entry's own line may arrive.
+  await expectSecurityHeadersOnce(request, downloaded);
+  expect(downloaded.headers()["content-disposition"]).toContain("attachment");
 });
 
 test("the public entry stops a guideline upload past 410 MiB itself", async ({

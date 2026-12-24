@@ -13,19 +13,24 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.dataset_items import DatasetBlockReason, DatasetItemSource
-from app.modules.task.models import Task, TaskMembership, TaskTrialRound
-from app.modules.task.service.dataset_sources import StandInDatasetSource
+from app.modules.task.models import (
+    Task,
+    TaskMembership,
+    TaskReviewerRosterMember,
+    TaskTrialRound,
+)
 from tests.support.browser import Browser
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
+from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import (
     FIRST_ROUND,
     LeftBehind,
     ReadyTask,
     add_ready_task,
+    close_account,
     end_round,
     left_behind,
     next_round,
@@ -51,8 +56,8 @@ REASON = "revisionNotes.noChangeReason"
 
 @pytest.fixture
 def source(serve_source: Serve) -> ScriptedDatasetSource:
-    """Serve a dataset of 100 items."""
-    scripted = ScriptedDatasetSource(item_ids(100))
+    """Serve every task its own dataset, with the faults a test sets."""
+    scripted = ScriptedDatasetSource()
     serve_source(scripted)
     return scripted
 
@@ -113,10 +118,9 @@ async def _disable(db: AsyncSession, membership_id: uuid.UUID) -> None:
 
 
 async def test_a_dry_run_may_not_eat_up_the_official_pool(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession, serve_source: Serve
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
 ) -> None:
     """Scenario: 試標不得吃光正式標記池 (the API half of 03-03-S217)."""
-    serve_source(ScriptedDatasetSource(item_ids(100)))
     task = await _waiting(audit_client, audit_db, sampling_value=99)
     await audit_db.execute(update(Task).where(Task.id == task.id).values(sampling_value=1))
     await audit_db.commit()
@@ -190,6 +194,78 @@ async def test_a_missing_arbiter_does_not_stop_a_publication(
     assert (await published(task))["roundNo"] == 1
 
 
+SAME_WORDS = ("account", "disabled", "deleted")
+"""What a refusal over a platform account must not say."""
+
+
+@pytest.mark.parametrize("account", ["disabled", "deleted", "disabled, before the official run"])
+async def test_a_reviewer_whose_account_cannot_be_used_is_not_counted(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    source: ScriptedDatasetSource,
+    account: str,
+) -> None:
+    """Scenario: 帳號已停用的審核員不算在發布檢查裡, (2) to (4); only the arbiter is left."""
+    if account.endswith("official run"):
+        task, body = await _waiting(audit_client, audit_db), official(1)
+    else:
+        task, body = await add_ready_task(audit_client, audit_db), dict(FIRST_ROUND)
+    await close_account(audit_db, task.reviewers[0], deleted=account == "deleted")
+
+    assert await _refused(audit_db, task, body) == [("", "non_arbiter_reviewers_short")]
+    refusal = (await send_publication(task.leader, task.id, body)).text
+    assert not any(word in refusal.lower() for word in SAME_WORDS)
+
+
+async def test_the_same_roster_with_usable_accounts_is_published(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
+) -> None:
+    """Scenario: 帳號已停用的審核員不算在發布檢查裡, (1)."""
+    task = await add_ready_task(audit_client, audit_db, reviewers=1, arbiters=1)
+
+    assert (await published(task))["roundNo"] == 1
+
+
+@pytest.mark.parametrize(
+    ("arbiters", "closed", "codes"),
+    [
+        pytest.param(0, (1,), [], id="one of two"),
+        pytest.param(
+            0, (0, 1), ["reviewers_short", "non_arbiter_reviewers_short"], id="both of them"
+        ),
+        pytest.param(1, (1,), [], id="the arbiter"),
+    ],
+)
+async def test_disabled_accounts_are_taken_off_the_reviewers(
+    audit_client: httpx.AsyncClient,
+    audit_db: AsyncSession,
+    source: ScriptedDatasetSource,
+    arbiters: int,
+    closed: tuple[int, ...],
+    codes: list[str],
+) -> None:
+    """Scenario: 帳號停用的審核員不算人數; the overview says the same as the publication."""
+    task = await add_ready_task(audit_client, audit_db, reviewers=2 - arbiters, arbiters=arbiters)
+    for position in closed:
+        await close_account(audit_db, task.reviewers[position])
+
+    assert await _unmet(task.leader, task.id, "dry_run") == codes
+    if codes:
+        assert await _refused(audit_db, task, FIRST_ROUND) == [("", code) for code in codes]
+    else:
+        assert (await published(task))["roundNo"] == 1
+
+
+async def test_an_annotator_whose_account_is_disabled_still_counts(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
+) -> None:
+    """Scenario: 帳號停用的標記員照舊算人數."""
+    task = await add_ready_task(audit_client, audit_db, annotators=3)
+    await close_account(audit_db, task.annotators[1])
+
+    assert (await published(task))["roundNo"] == 1
+
+
 # --- 最新回合的計算 ---------------------------------------------------------------------
 
 
@@ -225,7 +301,7 @@ async def test_a_second_round_needs_its_notes(
     """Scenarios: 第二回合起要填修訂紀錄; 勾未變更仍要填理由; 修訂紀錄的其他錯誤 (the API halves
     of 03-03-S211 and S213)."""
     task = await _waiting(audit_client, audit_db)
-    missing = {"kind": "dry_run", "latestRoundNo": 1, "revisionNotes": None}
+    missing = {"kind": "dry_run", "cycleNo": 1, "latestRoundNo": 1, "revisionNotes": None}
 
     assert await _refused(audit_db, task, missing) == [
         (FINDINGS, "note_required"),
@@ -263,7 +339,7 @@ async def test_notes_team_and_pool_are_listed_at_once(
     task = await _waiting(audit_client, audit_db)
     await _disable(audit_db, task.annotators[0])
     source.item_count = 40
-    body = {"kind": "dry_run", "latestRoundNo": 1, "revisionNotes": None}
+    body = {"kind": "dry_run", "cycleNo": 1, "latestRoundNo": 1, "revisionNotes": None}
 
     assert await _refused(audit_db, task, body) == [
         (FINDINGS, "note_required"),
@@ -276,34 +352,12 @@ async def test_notes_team_and_pool_are_listed_at_once(
 # --- 資料集 -----------------------------------------------------------------------------
 
 
-async def test_without_a_source_a_declared_count_is_not_a_dataset(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession
-) -> None:
-    """Scenario: 沒有來源時不能發布 (no source is served: the shipped default)."""
-    task = await add_ready_task(audit_client, audit_db, declared=100)
-
-    assert await _refused(audit_db, task, FIRST_ROUND) == [("", "dataset_missing")]
-
-
-async def test_the_stand_in_needs_a_declared_count(
-    audit_client: httpx.AsyncClient, audit_db: AsyncSession, serve_source: Serve
-) -> None:
-    """Scenario: 沒有宣告筆數的任務沒有替身資料集."""
-    serve_source(StandInDatasetSource())
-    task = await add_ready_task(audit_client, audit_db, declared=None)
-
-    overview = (await task.leader.request("GET", overview_path(task.id))).json()["data"]
-
-    assert overview["totalItemCount"] is None
-    assert await _refused(audit_db, task, FIRST_ROUND) == [("", "dataset_missing")]
-
-
 async def test_a_dataset_that_is_not_ready_never_says_why(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, source: ScriptedDatasetSource
 ) -> None:
-    """Scenario: 資料集還沒準備好."""
+    """Scenario: 資料集還沒準備好; a missing answer is in test_task_publication_answer_gaps."""
     task = await add_ready_task(audit_client, audit_db)
-    reasons: tuple[DatasetBlockReason, ...] = ("not_sealed", "withdrawn", "incomplete_records")
+    reasons: tuple[DatasetBlockReason, ...] = ("not_sealed", "withdrawn")
     bodies = []
     for reason in reasons:
         source.block_reason = reason
@@ -312,7 +366,7 @@ async def test_a_dataset_that_is_not_ready_never_says_why(
         bodies.append({k: v for k, v in body.items() if k not in {"traceId", "timestamp"}})
         assert reason not in str(body)
 
-    assert bodies[0] == bodies[1] == bodies[2]
+    assert bodies[0] == bodies[1]
 
 
 @pytest.mark.parametrize("fault", ["a repeated item", "one item short"])
@@ -323,10 +377,9 @@ async def test_items_that_do_not_match_the_count_are_a_server_fault(
     fault: str,
 ) -> None:
     """Scenario: 識別碼重複或少一筆."""
-    items = list(source.items)
-    source.items = [*items[:99], items[0]] if fault == "a repeated item" else items[:99]
-    source.item_count = 100
     task = await add_ready_task(audit_client, audit_db)
+    items = list(task.items)
+    source.items = [*items[:99], items[0]] if fault == "a repeated item" else items[:99]
     before = await _state(audit_db, task.id)
 
     response = await send_publication(task.leader, task.id)
@@ -384,6 +437,19 @@ async def _only_arbiter(db: AsyncSession, task: ReadyTask, source: ScriptedDatas
     await _disable(db, task.reviewers[0])
 
 
+async def _closed_account(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
+    await close_account(db, task.reviewers[0])
+
+
+async def _only_unselected(
+    db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource
+) -> None:
+    await db.execute(
+        delete(TaskReviewerRosterMember).where(TaskReviewerRosterMember.task_id == task.id)
+    )
+    await db.commit()
+
+
 async def _small_pool(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
     source.item_count = 20
 
@@ -393,7 +459,7 @@ async def _not_ready(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetS
 
 
 async def _no_dataset(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
-    source.version_id = uuid.uuid4()
+    source.missing = True
 
 
 async def _not_computed(db: AsyncSession, task: ReadyTask, source: ScriptedDatasetSource) -> None:
@@ -408,6 +474,8 @@ async def _not_computed(db: AsyncSession, task: ReadyTask, source: ScriptedDatas
         _one_annotator_less,
         _no_reviewer,
         _only_arbiter,
+        _closed_account,
+        _only_unselected,
         _small_pool,
         _not_ready,
         _no_dataset,

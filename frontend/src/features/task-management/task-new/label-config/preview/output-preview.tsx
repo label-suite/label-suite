@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 
+import { BypassTick } from "@/components/answer-controls/bypass-tick";
+
 import { BypassArea } from "./bypass-area";
-import { BypassTick } from "./bypass-tick";
 import { BYPASS_KEY, OUTPUT_PREVIEWS, SELF_BYPASS } from "./output-preview-registry";
 import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
 
@@ -12,18 +13,20 @@ import { prefillWhile, type OutputPreviewProps } from "./output-preview-props";
  * the 「無法判定」 tick below it while the panel's switch is on.
  */
 export function OutputPreview(props: OutputPreviewProps) {
-  const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   const { type } = props;
   const Preview = OUTPUT_PREVIEWS[type.declaration.preview];
-  const label = t("labelConfig.bypass.label");
+  const label = tc("bypass.label");
   return (
     <section
       aria-label={type.name}
       data-preview={type.declaration.preview}
-      className="flex flex-col gap-(--space-sm)"
+      className="flex flex-col gap-4.5"
     >
       {type.declaration.showsPreviewTitle ? (
-        <h4 className="text-(length:--text-caption) font-bold text-foreground">{type.name}</h4>
+        <h4 className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground">
+          {type.name}
+        </h4>
       ) : null}
       <BypassArea
         enabled={type.settings[BYPASS_KEY] === true}

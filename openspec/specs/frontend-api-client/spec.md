@@ -70,9 +70,9 @@
 
 ### Requirement: 成功時交出資料與追蹤資訊
 
-收到 `2xx` 且 body 符合成功外層（`success` 為 `true`，`code`、`message`、`timestamp`、`traceId` 為字串，並有 `data` 鍵）時，唯一出口 SHALL 回傳 `{ data, meta: { traceId, timestamp } }`。`data` 為外層的 `data`，`meta` 取自外層同名欄位。外層的 `success`、`code`、`message` 不交給呼叫端。對明確宣告讀取本人圖片的操作，200 且媒體型別為允許的 JPEG、PNG 或 WebP 時，唯一出口 SHALL 將原始位元組及媒體型別交給呼叫端。`204` SHALL 回傳無值且不丟錯誤。
+收到 `2xx` 且 body 符合成功外層（`success` 為 `true`，`code`、`message`、`timestamp`、`traceId` 為字串，並有 `data` 鍵）時，唯一出口 SHALL 回傳 `{ data, meta: { traceId, timestamp } }`。`data` 為外層的 `data`，`meta` 取自外層同名欄位。外層的 `success`、`code`、`message` 不交給呼叫端。讀取檔案的操作 SHALL 自己宣告要收哪些媒體型別：讀取本人圖片的操作只收 JPEG、PNG 與 WebP，只有讀取說明檔案的操作另外收 Markdown。200 且媒體型別在它宣告的範圍內時，唯一出口 SHALL 將原始位元組及媒體型別交給呼叫端。呼叫端可以要求只看標頭：200 且媒體型別是 PDF 時 SHALL 立刻停止接收、不交出內容，也 MUST NOT 當成使用者取消或逾時。`204` SHALL 回傳無值且不丟錯誤。
 
-來源：api-agent-rules A6、A7、ADR-003 D5、既有 client 契約與 [#910](https://github.com/label-suite/label-suite/issues/910)。
+來源：api-agent-rules A6、A7、ADR-003 D5、既有 client 契約與 [#910](https://github.com/label-suite/label-suite/issues/910)；規格 04-02 §說明檔案的三種預覽；[#1280](https://github.com/label-suite/label-suite/issues/1280)。
 
 #### Scenario: 唯一出口成功時回傳資料與追蹤資訊
 
@@ -91,6 +91,16 @@
 - **THEN** 使用設定的基底網址與同一組認證、語言、逾時及取消規則，呼叫端可顯示內容逐 byte 相等的圖片物件；登入過期、拒絕或找不到時沿用既有延續與錯誤分類。
 
 來源：01-04「上傳頭像後側欄立刻更新」，api-agent-rules A6/A7。
+
+#### Scenario: 讀 Markdown 說明檔案
+
+- **WHEN** 讀說明檔案的操作收到 200 `text/markdown; charset=utf-8`；另一次收到 200 `text/html`；讀本人圖片的操作收到 200 `text/markdown`
+- **THEN** 前者交出逐 byte 相等的內容；後兩者都是 `invalidResponse`，沒有交出內容
+
+#### Scenario: 只看 PDF 的標頭
+
+- **WHEN** 以只看標頭的方式讀說明檔案，分別收到 200 `application/pdf`、404 錯誤外層、第一次 401 而延續後 200，以及使用者先取消
+- **THEN** 第一種與第三種成功而且沒有讀內容；第二種的錯誤帶追蹤碼；第四種是取消，不是成功
 
 ### Requirement: 錯誤外層轉成 http 類型的單一錯誤
 
@@ -120,7 +130,7 @@
 
 ### Requirement: 非外層回應轉成 invalidResponse 錯誤
 
-除了明確宣告的成功圖片回應與 204，回應 body 不是 JSON、為空，或是 JSON 但不符合成功或錯誤外層時（含 `2xx`），唯一出口 SHALL 丟出 `kind` 為 `invalidResponse` 的單一錯誤：`status` 為實際狀態碼，`traceId` 取自回應標頭 `X-Correlation-ID`（沒有則 `null`），`code`、`timestamp`、`fieldErrors` 為 `null`；`message` 為英文診斷字串，MUST NOT 含回應 body 原文。
+除了明確宣告的成功檔案回應（圖片、Markdown、只看標頭的 PDF）與 204，回應 body 不是 JSON、為空，或是 JSON 但不符合成功或錯誤外層時（含 `2xx`），唯一出口 SHALL 丟出 `kind` 為 `invalidResponse` 的單一錯誤：`status` 為實際狀態碼，`traceId` 取自回應標頭 `X-Correlation-ID`（沒有則 `null`），`code`、`timestamp`、`fieldErrors` 為 `null`；`message` 為英文診斷字串，MUST NOT 含回應 body 原文。
 
 來源：api-agent-rules A7；`api-contract.md` §錯誤正規化契約、§外層的判定規則；`system-design.md` §唯一出口的處理順序。
 
@@ -181,9 +191,9 @@
 
 ### Requirement: 伺服器資料快取不自動重試
 
-伺服器資料快取的預設 SHALL 不自動重試失敗的查詢，也不自動重送失敗的寫入；每次失敗只完成一次請求（開發模式下 React StrictMode 的雙重掛載會中止第一次請求，被中止的請求不計，見 design.md D6），由使用者或呼叫端決定是否再試。唯一的例外是「登入狀態過期時延續並重送原請求，延續與重送各至多兩次」，見「`AUTH_REQUIRED` 時延續並重送原請求（各至多兩次）」。
+伺服器資料快取的預設 SHALL 不自動重試失敗的查詢，也不自動重送失敗的寫入；每次失敗只完成一次請求（開發模式下 React StrictMode 的雙重掛載會中止第一次請求，被中止的請求不計，見 design.md D6），由使用者或呼叫端決定是否再試。例外只有兩個：登入狀態過期時延續並重送原請求，延續與重送各至多兩次，見「`AUTH_REQUIRED` 時延續並重送原請求（各至多兩次）」；延續後仍不通時重新讀取一次登入狀態，不重送原請求，見「延續後仍不通就重新問登入狀態」。
 
-來源：api-agent-rules A7、A9；clarification Q4；login-auth-guard PL2。
+來源：api-agent-rules A7、A9；clarification Q4；login-auth-guard PL2；session-expired clarification P9。
 
 #### Scenario: 伺服器錯誤後不自動重試
 
@@ -324,3 +334,98 @@
 
 - **WHEN** 開發用健康檢查頁顯示「正常」之後，瀏覽器視窗失去焦點再取得焦點，接著瀏覽器先離線、再恢復連線
 - **THEN** 回焦之後多送出 1 次 `GET /api/v1/health`，恢復連線之後再多送出 1 次
+
+### Requirement: 登入狀態換了就先問是誰
+
+同一個瀏覽器的每個分頁共用 cookie，另一個分頁登入之後，這個分頁的下一個請求就會用新的登入狀態送出。唯一出口 SHALL 記住前端最後一次讀登入狀態時的 `__Host-ls_csrf`；送出請求前與收到回應後，cookie 的值不同就 MUST 先重新讀取登入狀態，同時等待的請求共用同一次。是同一個帳號時照常送出或交出回應；是別的帳號、沒有登入或讀不到時 MUST NOT 送出，也 MUST NOT 把回應交給呼叫端，以取消的錯誤結束。讀登入狀態與延續的請求本身不檢查；沒有這個 cookie 時不檢查，由平台拒絕；登入狀態結束而沒有換成另一段時，呼叫端得到原本的 `401`，不是取消的錯誤，見「延續後仍不通就重新問登入狀態」。這個比對 MUST NOT 用來判斷權限。
+
+來源：規格 07-02 §切換頁籤與狀態還原 第 6 條、Q25；ADR-004 D3；api-agent-rules A6；security-agent-rules S2；dataset-classify design D17；session-expired clarification P9。
+
+#### Scenario: 換了帳號之後不以新帳號送出寫入
+
+- **WHEN** 分頁甲以帳號 A 登入，分頁乙改以帳號 B 登入，分頁甲送出一個寫入請求
+- **THEN** 平台只收到讀登入狀態的請求，沒有收到那個寫入
+
+#### Scenario: 同一個帳號重新登入時照常送出
+
+- **WHEN** 帳號 A 在分頁乙重新登入，分頁甲同時送出兩個請求
+- **THEN** 登入狀態只重新讀取一次，兩個請求都以新的 CSRF token 送出
+
+#### Scenario: 回應前換了帳號就不交出結果
+
+- **WHEN** 分頁甲的請求已送出，平台回應前分頁乙改以帳號 B 登入，平台之後回成功或失敗
+- **THEN** 呼叫端兩種都收到取消的錯誤，沒有收到那個結果
+
+### Requirement: 延續後仍不通就重新問登入狀態
+
+讀取或寫入在延續之後仍以 `401`（`AUTH_REQUIRED`、`ACCOUNT_SESSION_EXPIRED`、`ACCOUNT_SESSION_INVALID`）或 `409 ACCOUNT_REFRESH_CONFLICT` 失敗時，唯一出口 SHALL 先重新讀取一次登入狀態，再把失敗交給呼叫端；同時失敗的請求共用同一次。已經結束時，畫面 SHALL 先換到登入頁，原頁面 MUST NOT 先顯示失敗、無權限或通知。還在時，呼叫端拿到原本的失敗，讀取照常顯示失敗與「重試」，MUST NOT 把 `401` 當成無權限。換成別的帳號時以取消的錯誤結束。
+
+來源：規格 01-05 §業務流程「時間到了自然結束」「安全事件撤銷」、§多個分頁同時延續登入狀態 第 3 條；Scenario「達到絕對上限就要重新登入」「閒置超過限制就要重新登入」「重試仍失敗就帶回登入頁」；規格 03-03 §載入中、空的與載入失敗、Scenario「載入失敗顯示重試」；clarification Q2、Q4、Q12、P4。
+
+#### Scenario: 任務詳情的讀取遇到登入狀態結束
+
+- **WHEN** 任務詳情已載入，登入狀態被撤銷，使用者點「設定」，整頁、設定與選項三個讀取同時失敗
+- **THEN** 登入狀態只因此重新讀取一次，畫面回到 `/account/login`
+- **AND** 過程中沒有出現「任務詳情載入失敗」或「重試」
+
+#### Scenario: 寫入遇到登入狀態結束時不先顯示失敗
+
+- **WHEN** 任務詳情的成員分頁已載入，登入狀態被撤銷，專案負責人停用一位成員
+- **THEN** 那個寫入沒有重送，畫面回到 `/account/login`；換到登入頁之前，成員分頁沒有重讀、沒有失敗畫面、沒有通知
+
+#### Scenario: 分頁的讀取失敗不會反覆送出
+
+- **WHEN** 任務詳情的整頁讀取成功，只有成員清單或概覽的讀取一直回覆 `401`，登入狀態還在
+- **THEN** 那個分頁顯示讀取失敗與「重試」；使用者沒有按「重試」時，沒有再送出整頁或分頁的讀取
+
+#### Scenario: 登入狀態還在時顯示原本的失敗
+
+- **WHEN** 任務詳情的讀取在延續成功並重送之後仍收到 `401 AUTH_REQUIRED`，重新讀取登入狀態回覆 `200`、是同一個帳號
+- **THEN** 畫面留在任務詳情，顯示現有的失敗與「重試」，登入狀態只重新讀取一次
+
+### Requirement: 重新問不到答案時登入狀態不變
+
+依「延續後仍不通就重新問登入狀態」重新讀取登入狀態時，平台沒有回應或這次讀取被取消，而且這個分頁不知道結束的原因時，SHALL 當作不知道：登入狀態、工作頁籤與沒送出的內容 MUST NOT 改變，呼叫端拿到原本的失敗。等候 SHALL 有上限，時間到了也當作不知道。問不到答案之後、得到答案之前，頁面自己再問的那一次與換頁時的檢查也相同。第一次開啟平台，以及沒有這種失敗在先的換頁檢查不適用，照 `auth-guard`「守門查詢失敗時當成未登入」與 `app-shell-sidebar`「側欄不顯示系統內部資訊」。
+
+來源：規格 01-05 §不能通行的登入狀態不說明原因；規格 07-01 Scenario「錯誤訊息不出現系統內部資訊」；clarification Q11、P3、P5。
+
+#### Scenario: 重新問時平台沒有回應就不把人帶走
+
+- **WHEN** 新增任務或使用者管理的讀取在延續後仍收到 `401 AUTH_REQUIRED`，這個分頁不知道原因，重新讀取登入狀態回覆 `503`
+- **THEN** 畫面留在原頁，工作頁籤與沒送出的內容都還在；沒有保留的內容可顯示時，顯示那一頁的讀取失敗與「重試」
+
+#### Scenario: 問不到答案之後換頁也不把人帶走
+
+- **WHEN** 讀取以 `401` 失敗後，重新讀取登入狀態回覆 `503`，使用者接著從側欄換頁，那一次檢查登入狀態仍回覆 `503`
+- **THEN** 使用者到達新的頁面，沒有被帶到登入頁，工作頁籤還在
+
+#### Scenario: 瀏覽器離線時失敗不會一直等
+
+- **WHEN** 讀取以 `401` 失敗後瀏覽器離線，重新讀取登入狀態一直沒有送出
+- **THEN** 等候上限到了之後，頁面顯示原本的讀取失敗與「重試」，登入狀態不變
+
+#### Scenario: 切換頁面時的檢查照舊
+
+- **WHEN** 沒有任何請求失敗，使用者從側欄換頁，那一次檢查登入狀態回覆 `500`
+- **THEN** 畫面回到 `/account/login`，顯示「平台暫時沒有回應，請稍後再試。」
+
+### Requirement: 只有屬於現在這段登入狀態的失敗才重新問
+
+請求送出時的那段登入狀態已經結束、已換成另一段，或使用者正在登出時，它的失敗 MUST NOT 引起重新讀取，也 MUST NOT 改變前端對現在登入狀態的判斷。`403`、`404`、`5xx`、連線失敗、逾時、呼叫端取消，以及登入失敗的 `401`，MUST NOT 引起重新讀取。寫入在重送之前登入狀態的 cookie 已經不見時，SHALL 重新讀取並以原本的 `401` 失敗，MUST NOT 重送。
+
+來源：規格 01-05 §業務流程「時間到了自然結束」、§從這一台登出；規格 07-02 §切換頁籤與狀態還原 第 6 條；clarification Q2、P6、P7。
+
+#### Scenario: 別的失敗不重新問登入狀態
+
+- **WHEN** 任務詳情的讀取分別收到 `403`、`404`、`503`，或連線失敗
+- **THEN** 沒有送出 `GET /api/v1/current-session`，畫面與現在相同
+
+#### Scenario: 重送之前 cookie 不見的寫入不會無聲消失
+
+- **WHEN** 寫入收到 `401 AUTH_REQUIRED`，延續收到 `409 ACCOUNT_REFRESH_CONFLICT`，等候期間三個登入 cookie 被另一個分頁清掉
+- **THEN** 寫入沒有重送，登入狀態重新讀取一次，呼叫端拿到 `401`，畫面回到 `/account/login`
+
+#### Scenario: 上一段登入狀態的失敗太晚才到
+
+- **WHEN** 使用者重新登入之後，前一段登入狀態送出的讀取才以 `401` 失敗
+- **THEN** 前端沒有因此重新讀取登入狀態，也沒有記下原因；使用者留在目前的頁面

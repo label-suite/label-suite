@@ -6,7 +6,7 @@
  * once, and Enter, Space and clicks do nothing. The hint bubble shows on hover
  * and focus on a desktop, and on a tap on a phone for four seconds.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,18 @@ function bubble(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
 }
 
+/**
+ * The bubble once it shows. The pointer opens it from a timer, so a test must
+ * wait for it; focus and a tap open it at once.
+ */
+async function bubbleOnHover(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const shown = bubble();
+    if (shown === null) throw new Error("the hint does not show yet");
+    return shown;
+  });
+}
+
 afterEach(async () => {
   vi.useRealTimers();
   await act(async () => {
@@ -81,9 +93,10 @@ describe("DisabledNavItem on a desktop", () => {
 
     await user.hover(item);
 
-    expect(bubble()).toHaveTextContent(DATASET_HINT);
-    expect(bubble()).toHaveAttribute("data-side", "right");
-    expect(bubble()).toHaveAttribute("aria-hidden", "true");
+    const shown = await bubbleOnHover();
+    expect(shown).toHaveTextContent(DATASET_HINT);
+    expect(shown).toHaveAttribute("data-side", "right");
+    expect(shown).toHaveAttribute("aria-hidden", "true");
 
     await user.unhover(item);
 
@@ -172,8 +185,9 @@ describe("DisabledNavItem on a desktop", () => {
 
     await user.hover(item);
 
-    expect(bubble()).toHaveTextContent(DATASET_HINT);
-    expect(bubble()).toHaveAttribute("data-side", "right");
+    const shown = await bubbleOnHover();
+    expect(shown).toHaveTextContent(DATASET_HINT);
+    expect(shown).toHaveAttribute("data-side", "right");
   });
 
   it("fades only its icon and text, so the focus ring stays clear, and shows no hover fill", () => {

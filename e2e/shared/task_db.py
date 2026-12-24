@@ -6,7 +6,7 @@ choose the creator, the update time, the archive state and the members, so they 
 their tasks the way the backend's own test factory does
 (``backend/tests/factories/tasks.py``): through the ORM, a task with its first
 configuration and guideline versions in one transaction, then the memberships. The
-guideline version is empty, as when step four of task creation is left empty, unless
+guideline version is empty, as when the last step of New Task is left empty, unless
 ``--reviewer-guideline`` puts text in the reviewers' half for an answer-isolation journey;
 the task samples one record per round with data isolation on and no forced guideline. Nothing here
 issues a sign-in cookie; every journey still signs in through the real sign-in page. The
@@ -22,49 +22,101 @@ one account's membership of a task while a journey has the task open (task-detai
 design D11): no member-management page exists yet to do it through. ``set-status`` moves a
 task out of draft (task-settings-edit design D16): no transition endpoint exists yet, so it
 writes only ``task.status`` and ``updated_at``, the way the backend's own tests store a
-status. ``add-invitation`` writes pending invitations and prints their link codes
-(task-members-settings design D19): only for a journey where an already signed-in invitee
-opens the link, or one that needs many rows in the member list, so no mail has to be sent
-for them. Like the backend, it stores only each code's hash.
+status. ``turn-off-bypass`` stores a switch off that the API only stores on (#1159), which
+only a draft from before that rule can hold. ``declare-prefill`` stores the column an output
+type of a draft is prefilled from (annotation-answering A7), which no page or API can set yet.
+``add-invitation`` writes pending invitations
+and prints their link codes (task-members-settings design D19): only for a journey where an
+already signed-in invitee opens the link, or one that needs many rows in the member list, so
+no mail has to be sent for them. Like the backend, it stores only each code's hash.
+``--sent-days-ago`` there, and ``age-invitation`` for one that a real mail went out for, move the
+last time it was sent into the past, so a journey can meet an invitation past its 7 days
+(invitation-expiry task 2.3).
 
-``--record-count`` declares how many records the dataset has, which is what gives a task
-the stand-in dataset; without it a task has none, as before. Trial rounds are published
-through the real API; ``finish-round``, ``close-cycle`` and ``set-pool`` write only what
-nothing can do yet (trial-rounds design D9): ending the latest round with its IAA status,
-going back to draft (both until #1147), and a pool the settings API refuses to leave empty.
-The IAA value ``finish-round`` stores is a fixed made-up number.
+A task gets its dataset through the real API: ``createTask`` carries it. A task made by
+``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
+#1200, whose settings the page can read although it has no dataset (design D11).
+Trial rounds are published and closed through the real API; ``finish-round`` and
+``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
+round with its IAA status, until reviews can be finalized (#781), and a pool the settings
+API refuses to leave empty, which ``set-pool --use-up`` makes by putting every item that is
+left into the latest round's list (dataset-import design D7), as a sealed dataset's total
+can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
+cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
+slots of the run the task is on now (task-lifecycle system-design, test data): the first few
+as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
+member's and at a given time, and every one not submitted as excluded. ``move-items`` and
+``exclude-items`` do that to named items of one member (annotation-workspace-open task 8.1): no
+page reassigns or excludes a single item yet. ``lose-guideline-file`` takes one file of the
+annotators' instructions out of the private storage and leaves the database as it is
+(annotation-workspace-instructions task 7.1): the platform has no way to lose a file.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
-``SQLITE_PATH`` (or ``DATABASE_URL``) in the environment, as account_db.py is. Output is
-one JSON document on standard output.
+``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
+any other file, or with ``DATABASE_URL`` set, the script ends with an error before it loads
+any database code (task-lifecycle spec e2e-testing). Output is one JSON document on
+standard output.
 """
 
 import argparse
 import asyncio
 import hashlib
 import json
+import os
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
-from sqlalchemy import ColumnElement, delete, func, select, update
+
+def _refuse_other_databases() -> None:
+    """End the script unless the environment names a SQLite file of an e2e run.
+
+    Raises:
+        SystemExit: ``DATABASE_URL`` is set, or ``SQLITE_PATH`` is missing or not under
+            ``e2e/test-results/`` once links and ``..`` are resolved.
+    """
+    run_directory = Path(__file__).resolve().parent.parent / "test-results"
+    problem = None
+    if "DATABASE_URL" in os.environ:
+        problem = "DATABASE_URL is set"
+    elif not os.environ.get("SQLITE_PATH"):
+        problem = "SQLITE_PATH is not set"
+    elif run_directory not in Path(os.environ["SQLITE_PATH"]).expanduser().resolve().parents:
+        problem = "SQLITE_PATH is somewhere else"
+    if problem is not None:
+        raise SystemExit(f"task_db.py writes only a SQLite file under {run_directory}: {problem}.")
+
+
+# Before the imports below, so a refused run loads neither the backend nor a database driver.
+_refuse_other_databases()
+
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.audit import AuditEvent
-from app.core.config import DatabaseSettings, load_settings
+from app.core.config import DatabaseSettings, WorkerSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
 from app.core.tokens import hash_token, new_opaque_token
+from app.core.upload_storage import UploadDeleteOutcome, UploadStorage
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
+from app.modules.dataset.service.source import version_item_ids
+from app.modules.task.guideline_attachments import guideline_scope
 from app.modules.task.models import (
+    AnnotationRecord,
     Task,
+    TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskGuidelineVersion,
     TaskMemberInvitation,
     TaskMembership,
+    TaskRun,
     TaskRunCycle,
+    TaskRunItem,
     TaskTrialIaaResult,
     TaskTrialRound,
 )
@@ -113,9 +165,7 @@ def _member(spec: str) -> tuple[str, str, str]:
 async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uuid.UUID:
     """Add one task with its first configuration and guideline versions and its members."""
     creator = await _user_id(db, args.creator)
-    payload: dict[str, object] = {"input_type": "single", "outputs": args.outputs.split(",")}
-    if args.record_count is not None:
-        payload["dataset_record_count"] = args.record_count
+    payload = args.config or {"input_type": "single", "outputs": args.outputs.split(",")}
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
     guideline_id = uuid.uuid4()
@@ -183,6 +233,43 @@ async def _add(db: AsyncSession, args: argparse.Namespace) -> object:
         else [f"{args.name} {n:02d}" for n in range(1, args.count + 1)]
     )
     return [{"id": str(await _add_one(db, args, name)), "name": name} for name in names]
+
+
+_OLD_DRAFT_CONFIG: dict[str, object] = {
+    "categories": ["classification"],
+    "input_type": "single_item",
+    "outputs": ["single_label"],
+    "output_configs": {
+        "single_label": {
+            "label_options": [
+                {"name": "positive", "color": "#10B981"},
+                {"name": "negative", "color": "#EF4444"},
+            ],
+            "allow_bypass": True,
+        }
+    },
+    "field_role_map": {"text": "input", "label": "output"},
+    "list_title": None,
+    "thread_field_map": None,
+    "row_source": [],
+    "dataset_record_count": 100,
+}
+"""What New Task stored before it sent a dataset, as ``OLD_DRAFT_CONFIG`` in
+``backend/tests/factories/tasks.py``."""
+
+
+async def _add_old_draft(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add a draft without a dataset whose settings can be read, led by ``--leader``."""
+    row = argparse.Namespace(
+        creator=args.leader,
+        config=_OLD_DRAFT_CONFIG,
+        updated_at=None,
+        status="draft",
+        archived=False,
+        reviewer_guideline="",
+        member=[f"{args.leader}:project_leader"],
+    )
+    return {"id": str(await _add_one(db, row, args.name)), "name": args.name}
 
 
 async def _show(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -338,11 +425,67 @@ async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "status": args.status}
 
 
+async def _turn_off_bypass(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the switch of ``--output-type`` off in the task's current settings.
+
+    The API stores a switch the platform keeps on as on, so a draft from before that
+    rule (#1159) can only be made here.
+    """
+    task = await _task(db, args.task)
+    version = await db.get(TaskConfigVersion, task.current_config_version_id)
+    stored = None if version is None else version.config_payload["output_configs"]
+    if version is None or stored is None or "allow_bypass" not in stored.get(args.output_type, {}):
+        raise SystemExit(f"the task's settings have no such switch: {args.output_type}")
+    settings = {**stored, args.output_type: {**stored[args.output_type], "allow_bypass": False}}
+    version.config_payload = {**version.config_payload, "output_configs": settings}
+    await db.commit()
+    return {"id": args.task, "off": args.output_type}
+
+
+async def _declare_prefill(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the column ``--output-type`` is prefilled from in a draft's current settings.
+
+    Its role is stored with it: the API refuses a background column in which a record has no
+    value, and such a column is what a journey about a missing value needs.
+    """
+    task = await _task(db, args.task)
+    version = await db.get(TaskConfigVersion, task.current_config_version_id)
+    if version is None or task.status != "draft":
+        raise SystemExit("only a draft's settings can still be written")
+    payload = version.config_payload
+    declared = {**payload.get("prefill_fields", {}), args.output_type: args.column}
+    roles = {**payload["field_role_map"], args.column: args.role}
+    order = [name for name in payload["field_order"] if name != args.column] + [args.column]
+    changed = {"prefill_fields": declared, "field_role_map": roles, "field_order": order}
+    version.config_payload = {**payload, **changed}
+    await db.commit()
+    return {"id": args.task, "declared": declared}
+
+
 async def _task(db: AsyncSession, task_id: str) -> Task:
     task = await db.get(Task, uuid.UUID(task_id))
     if task is None:
         raise SystemExit(f"no task with that id: {task_id}")
     return task
+
+
+def _iaa_values(args: argparse.Namespace, outputs: list[str]) -> dict[str, float | None]:
+    """Return what each output type gets; ``None`` is one that could not be computed.
+
+    ``--value`` names the output types that have a value, and the others then have none;
+    without it ``computed`` gives every one the same made-up number.
+    """
+    if args.iaa != "computed":
+        if args.value:
+            raise SystemExit("--value goes with --iaa computed only")
+        return dict.fromkeys(outputs)
+    if not args.value:
+        return dict.fromkeys(outputs, _MADE_UP_IAA)
+    named = {key: float(number) for key, _, number in (each.partition("=") for each in args.value)}
+    unknown = sorted(set(named) - set(outputs))
+    if unknown:
+        raise SystemExit(f"not an output type of the round: {unknown}; it has {outputs}")
+    return {key: named.get(key) for key in outputs}
 
 
 async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -360,6 +503,9 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     if latest is None:
         raise SystemExit(f"no round in task: {args.task}")
+    cycle = await db.get_one(TaskRunCycle, latest.task_run_cycle_id)
+    config = await db.get_one(TaskConfigVersion, cycle.config_version_id)
+    values = _iaa_values(args, config.config_payload["outputs"])
     now = datetime.now(UTC)
     computed = args.iaa in ("computed", "uncomputable")
     latest.completed_at = latest.completed_at or now
@@ -368,21 +514,23 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     )
     latest.iaa_computation_status = "done" if computed else args.iaa
     if computed:
-        has_value = args.iaa == "computed"
-        entry = {
-            "output_key": "output-0",
-            "status": args.iaa,
-            "value": _MADE_UP_IAA if has_value else None,
-            "uncomputable_reason": None if has_value else "stand_in",
-            "algorithm_version": "stand-in/1",
-        }
+        entries = [
+            {
+                "output_key": key,
+                "status": "uncomputable" if value is None else "computed",
+                "value": value,
+                "uncomputable_reason": "stand_in" if value is None else None,
+                "algorithm_version": "stand-in/1",
+            }
+            for key, value in values.items()
+        ]
         db.add(
             TaskTrialIaaResult(
                 trial_round_id=latest.id,
                 result_schema_version=1,
                 algorithm_version="stand-in/1",
                 input_digest="0" * 64,
-                result_payload={"per_output": [entry]},
+                result_payload={"per_output": entries},
                 computed_at=now,
             )
         )
@@ -392,49 +540,241 @@ async def _finish_round(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "round": latest.round_no, "iaa": args.iaa}
 
 
-async def _close_cycle(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Close the current cycle; the task points at none and is a draft again."""
-    task = await _task(db, args.task)
-    if task.current_run_cycle_id is None:
-        raise SystemExit(f"no open cycle in task: {args.task}")
-    now = datetime.now(UTC)
-    await db.execute(
-        update(TaskRunCycle)
-        .where(TaskRunCycle.id == task.current_run_cycle_id)
-        .values(closed_at=now, close_reason="rejected")
+async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssignment]:
+    """Return the slots of the run the task is on now that nobody submitted or excluded.
+
+    That run is the cycle's official run once it started, and its latest round's dry run
+    before that. The slots come in the order of the list, then by slot number.
+    """
+    run_id = await db.scalar(
+        select(TaskRun.id)
+        .outerjoin(TaskTrialRound, TaskTrialRound.id == TaskRun.trial_round_id)
+        .where(TaskRun.task_run_cycle_id == task.current_run_cycle_id)
+        .order_by((TaskRun.run_type == "official_run").desc(), TaskTrialRound.round_no.desc())
+        .limit(1)
     )
-    task.current_run_cycle_id = None
-    task.status = "draft"
-    task.updated_at = now
-    await db.commit()
-    closed = await db.scalar(
-        select(func.count())
-        .select_from(TaskRunCycle)
-        .where(TaskRunCycle.task_id == task.id, TaskRunCycle.closed_at.is_not(None))
+    if run_id is None:
+        raise SystemExit(f"no run in task: {task.id}")
+    slot = TaskAnnotationAssignment
+    submitted = select(AnnotationRecord.assignment_id).where(
+        AnnotationRecord.run_id == run_id, AnnotationRecord.status == "submitted"
     )
-    return {"id": args.task, "closedCycles": closed}
+    rows = await db.scalars(
+        select(slot)
+        .join(
+            TaskRunItem,
+            and_(
+                TaskRunItem.task_run_id == slot.task_run_id,
+                TaskRunItem.dataset_item_id == slot.dataset_item_id,
+            ),
+        )
+        .where(
+            slot.task_run_id == run_id,
+            slot.id.not_in(submitted),
+            slot.id.not_in(select(TaskAnnotationExclusion.assignment_id)),
+        )
+        .order_by(TaskRunItem.list_position, slot.slot_no)
+    )
+    return list(rows)
 
 
-async def _set_pool(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Store the sample count, the declared record count, or both, bypassing the save rules."""
-    if args.sampling_value is None and args.record_count is None:
-        raise SystemExit("set-pool needs --sampling-value or --record-count")
+async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
+    """Return the id of the active membership the account with ``email`` holds in the task."""
+    user_id = await _user_id(db, email)
+    membership_id = await db.scalar(
+        select(TaskMembership.id).where(
+            TaskMembership.task_id == task.id,
+            TaskMembership.user_id == user_id,
+            TaskMembership.membership_status == "active",
+        )
+    )
+    if membership_id is None:
+        raise SystemExit(f"no active member in task: {email}")
+    return membership_id
+
+
+async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Write the first ``--count`` open slots of the current run as the assignee's records.
+
+    ``--member`` keeps the slots of one account and ``--item`` those of the named items,
+    ``--status draft`` stores them as saved and not submitted, and ``--at`` is the time they
+    were saved or submitted (now by default).
+    """
     task = await _task(db, args.task)
-    if args.sampling_value is not None:
-        task.sampling_value = args.sampling_value
-    if args.record_count is not None:
-        version = await db.get_one(TaskConfigVersion, task.current_config_version_id)
-        version.config_payload = {
-            **version.config_payload,
-            "dataset_record_count": args.record_count,
-        }
-        version.content_digest = _digest(version.config_payload)
+    held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
+    if args.member is not None:
+        mine = await _membership_of(db, task, args.member)
+        held = [each for each in held if each.assignee_membership_id == mine]
+    if args.item:
+        held = [each for each in held if str(each.dataset_item_id) in args.item]
+    if not 1 <= args.count <= len(held):
+        raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
+    now = datetime.fromisoformat(args.at) if args.at is not None else datetime.now(UTC)
+    submitted = args.status == "submitted"
+    for slot in held[: args.count]:
+        db.add(
+            AnnotationRecord(
+                task_id=slot.task_id,
+                run_id=slot.task_run_id,
+                assignment_id=slot.id,
+                author_membership_id=slot.assignee_membership_id,
+                answer_payload={"made_up": True, **({"mark": args.mark} if args.mark else {})},
+                version=1,
+                status="submitted" if submitted else "saved",
+                saved_at=now,
+                submitted_at=now if submitted else None,
+            )
+        )
     await db.commit()
     return {
         "id": args.task,
-        "samplingValue": args.sampling_value,
-        "recordCount": args.record_count,
+        "submitted": args.count if submitted else 0,
+        "saved": 0 if submitted else args.count,
+        "left": len(held) - args.count,
     }
+
+
+def _exclusion(task: Task, slot: TaskAnnotationAssignment) -> TaskAnnotationExclusion:
+    """Return the made-up exclusion of one slot, by the task's creator."""
+    return TaskAnnotationExclusion(
+        assignment_id=slot.id,
+        excluded_by_user_id=task.created_by_user_id,
+        reason="Made up for an e2e journey.",
+    )
+
+
+async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Exclude every slot of the current run that nobody submitted."""
+    task = await _task(db, args.task)
+    slots = await _open_slots(db, task)
+    for slot in slots:
+        db.add(_exclusion(task, slot))
+    await db.commit()
+    return {"id": args.task, "excluded": len(slots)}
+
+
+async def _open_slots_of(
+    db: AsyncSession, task: Task, args: argparse.Namespace
+) -> list[TaskAnnotationAssignment]:
+    """Return the slots ``--member`` holds of every ``--item`` and has not submitted."""
+    mine = await _membership_of(db, task, args.member)
+    held = {
+        str(each.dataset_item_id): each
+        for each in await _open_slots(db, task)
+        if each.assignee_membership_id == mine
+    }
+    missing = [item for item in args.item if item not in held]
+    if missing:
+        raise SystemExit(f"{args.member} has no open slot of: {', '.join(missing)}")
+    return [held[item] for item in args.item]
+
+
+async def _move_items(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Take ``--member``'s slots of every ``--item`` away: to ``--to``, or back to the pool.
+
+    A slot keeps its id, as when the application reassigns it. A person never holds two
+    slots of one item, so one who already has a slot of it is refused.
+    """
+    task = await _task(db, args.task)
+    slots = await _open_slots_of(db, task, args)
+    target = None if args.to is None else await _membership_of(db, task, args.to)
+    if target is not None:
+        slot = TaskAnnotationAssignment
+        taken = await db.scalar(
+            select(func.count())
+            .select_from(slot)
+            .where(
+                slot.task_run_id == slots[0].task_run_id,
+                slot.dataset_item_id.in_([each.dataset_item_id for each in slots]),
+                slot.assignee_membership_id == target,
+            )
+        )
+        if taken:
+            raise SystemExit(f"{args.to} already has a slot of one of these items")
+    for each in slots:
+        each.assignee_membership_id = target
+        each.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"id": args.task, "moved": len(slots)}
+
+
+async def _exclude_items(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Exclude the slots ``--member`` holds of every ``--item``."""
+    task = await _task(db, args.task)
+    slots = await _open_slots_of(db, task, args)
+    for each in slots:
+        db.add(_exclusion(task, each))
+    await db.commit()
+    return {"id": args.task, "excluded": len(slots)}
+
+
+async def _use_up_pool(db: AsyncSession, task: Task) -> int:
+    """Put every item the cycle has not used yet into the latest round's list; return how many."""
+    cycle = await db.get_one(TaskRunCycle, task.current_run_cycle_id)
+    run = await db.scalar(
+        select(TaskRun)
+        .join(TaskTrialRound, TaskTrialRound.id == TaskRun.trial_round_id)
+        .where(TaskRun.task_run_cycle_id == cycle.id)
+        .order_by(TaskTrialRound.round_no.desc())
+        .limit(1)
+    )
+    if run is None:
+        raise SystemExit(f"no round in task: {task.id}")
+    taken = set(
+        await db.scalars(
+            select(TaskRunItem.dataset_item_id).where(TaskRunItem.task_run_cycle_id == cycle.id)
+        )
+    )
+    position = await db.scalar(
+        select(func.max(TaskRunItem.list_position)).where(TaskRunItem.task_run_id == run.id)
+    )
+    left = [
+        item for item in await version_item_ids(db, cycle.dataset_version_id) if item not in taken
+    ]
+    for offset, item_id in enumerate(left, start=1):
+        db.add(
+            TaskRunItem(
+                task_run_id=run.id,
+                dataset_item_id=item_id,
+                task_run_cycle_id=cycle.id,
+                list_position=(position or 0) + offset,
+            )
+        )
+    run.item_count += len(left)
+    # The pool counts what the rounds drew by their sample counts, so the round says so too.
+    latest = await db.get_one(TaskTrialRound, run.trial_round_id)
+    latest.sampling_value += len(left)
+    return len(left)
+
+
+async def _set_pool(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the sample count, or use up the pool, bypassing the save rules."""
+    if args.sampling_value is None and not args.use_up:
+        raise SystemExit("set-pool needs --sampling-value or --use-up")
+    task = await _task(db, args.task)
+    if args.sampling_value is not None:
+        task.sampling_value = args.sampling_value
+    added = await _use_up_pool(db, task) if args.use_up else 0
+    await db.commit()
+    return {"id": args.task, "samplingValue": args.sampling_value, "usedUp": added}
+
+
+async def _lose_guideline_file(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Delete one annotators' attachment of the newest guideline version from the storage."""
+    task_id = uuid.UUID(args.task)
+    version = await db.scalar(
+        select(TaskGuidelineVersion)
+        .where(TaskGuidelineVersion.task_id == task_id)
+        .order_by(TaskGuidelineVersion.version_no.desc())
+        .limit(1)
+    )
+    if version is None or args.index >= len(version.annotator_guideline_assets):
+        raise SystemExit(f"no annotators' file {args.index} of that task: {args.task}")
+    asset = version.annotator_guideline_assets[args.index]
+    storage = UploadStorage(load_settings(WorkerSettings).upload_storage_root)
+    if storage.delete(guideline_scope(task_id), asset["object_key"]) != UploadDeleteOutcome.DELETED:
+        raise SystemExit("the file was not there")
+    return {"id": args.task, "lost": asset["filename"]}
 
 
 async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -442,6 +782,7 @@ async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
     task = await db.get(Task, uuid.UUID(args.task))
     if task is None:
         raise SystemExit(f"no task with that id: {args.task}")
+    sent = _days_ago(args.sent_days_ago)
     written: list[dict[str, str]] = []
     for email in args.email:
         token = new_opaque_token()
@@ -454,11 +795,36 @@ async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
                 task_role=args.role,
                 token_hash=hash_token(token),
                 invited_by_user_id=task.created_by_user_id,
+                created_at=sent,
             )
         )
         written.append({"id": str(invitation_id), "token": token})
     await db.commit()
     return written
+
+
+async def _age_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Move the last time one pending invitation was sent to ``--sent-days-ago``."""
+    invitation = await db.scalar(
+        select(TaskMemberInvitation).where(
+            TaskMemberInvitation.task_id == uuid.UUID(args.task),
+            TaskMemberInvitation.email == normalize_email(args.email),
+            TaskMemberInvitation.task_role == args.role,
+        )
+    )
+    if invitation is None:
+        raise SystemExit(f"no pending invitation of {args.email} as {args.role}")
+    sent = _days_ago(args.sent_days_ago)
+    if invitation.resent_at is None:
+        invitation.created_at = sent
+    else:
+        invitation.resent_at = sent
+    await db.commit()
+    return {"id": str(invitation.id), "sentAt": sent.isoformat()}
+
+
+def _days_ago(days: float) -> datetime:
+    return datetime.now(UTC) - timedelta(days=days)
 
 
 def _add_add_invitation(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -470,7 +836,18 @@ def _add_add_invitation(commands: "argparse._SubParsersAction[argparse.ArgumentP
         "--email", required=True, action="append", help="an invited Email; repeat for more"
     )
     invitation.add_argument("--role", choices=["reviewer", "annotator"], required=True)
+    invitation.add_argument(
+        "--sent-days-ago", type=float, default=0.0, help="how long ago the mail went out"
+    )
     invitation.set_defaults(run=_add_invitation)
+    age = commands.add_parser(
+        "age-invitation", help="move the last time a pending invitation was sent into the past"
+    )
+    age.add_argument("--task", required=True, help="the task's id")
+    age.add_argument("--email", required=True, help="the invited Email")
+    age.add_argument("--role", choices=["reviewer", "annotator"], required=True)
+    age.add_argument("--sent-days-ago", type=float, required=True)
+    age.set_defaults(run=_age_invitation)
 
 
 def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -493,6 +870,20 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     status.add_argument("--task", required=True, help="the task's id")
     status.add_argument("--status", choices=_STATUSES, required=True)
     status.set_defaults(run=_set_status)
+    bypass = commands.add_parser(
+        "turn-off-bypass", help="store one output type's switch off, as before it was fixed"
+    )
+    bypass.add_argument("--task", required=True, help="the task's id")
+    bypass.add_argument("--output-type", required=True, help="the output type's key")
+    bypass.set_defaults(run=_turn_off_bypass)
+    declare = commands.add_parser(
+        "declare-prefill", help="store the column an output type of a draft is prefilled from"
+    )
+    declare.add_argument("--task", required=True, help="the task's id")
+    declare.add_argument("--output-type", required=True, help="the output type's key")
+    declare.add_argument("--column", required=True, help="the column's name")
+    declare.add_argument("--role", choices=["input", "evidence"], default="evidence")
+    declare.set_defaults(run=_declare_prefill)
 
 
 def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -508,15 +899,72 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     )
     finish.add_argument("--task", required=True, help="the task's id")
     finish.add_argument("--iaa", choices=_IAA_STATUSES, required=True)
+    finish.add_argument(
+        "--value",
+        action="append",
+        default=[],
+        help="OUTPUT_TYPE=NUMBER with --iaa computed; an output type not named has no value",
+    )
     finish.set_defaults(run=_finish_round)
-    close = commands.add_parser("close-cycle", help="close the current cycle, back to draft")
-    close.add_argument("--task", required=True, help="the task's id")
-    close.set_defaults(run=_close_cycle)
-    pool = commands.add_parser("set-pool", help="store the sample count and the record count")
+    submit = commands.add_parser("submit-work", help="submit slots of the current run")
+    submit.add_argument("--task", required=True, help="the task's id")
+    submit.add_argument("--count", type=int, required=True, help="how many, from the first")
+    submit.add_argument("--member", help="only the slots of this account's email")
+    submit.add_argument("--item", action="append", help="only the slots of this dataset item")
+    submit.add_argument(
+        "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
+    )
+    submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
+    submit.add_argument(
+        "--at", help="ISO 8601 time with an offset, when they were saved or submitted"
+    )
+    submit.set_defaults(run=_submit_work)
+    exclude = commands.add_parser(
+        "exclude-work", help="exclude the slots of the current run nobody submitted"
+    )
+    exclude.add_argument("--task", required=True, help="the task's id")
+    exclude.set_defaults(run=_exclude_work)
+    pool = commands.add_parser("set-pool", help="store the sample count, or use up the pool")
     pool.add_argument("--task", required=True, help="the task's id")
     pool.add_argument("--sampling-value", type=int)
-    pool.add_argument("--record-count", type=int)
+    pool.add_argument(
+        "--use-up", action="store_true", help="put every item left into the latest round's list"
+    )
     pool.set_defaults(run=_set_pool)
+
+
+def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    for name, run, text in (
+        ("move-items", _move_items, "take named items of one member away"),
+        ("exclude-items", _exclude_items, "exclude named items of one member"),
+    ):
+        named = commands.add_parser(name, help=text)
+        named.add_argument("--task", required=True, help="the task's id")
+        named.add_argument("--member", required=True, help="who holds them now, by email")
+        named.add_argument("--item", action="append", required=True, help="a dataset item's id")
+        if name == "move-items":
+            named.add_argument("--to", help="who gets them; back to the pool when left out")
+        named.set_defaults(run=run)
+
+
+def _add_lose_guideline_file(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    lose = commands.add_parser(
+        "lose-guideline-file", help="take one annotators' file out of the storage"
+    )
+    lose.add_argument("--task", required=True, help="the task's id")
+    lose.add_argument("--index", type=int, default=0, help="its place in the list, from 0")
+    lose.set_defaults(run=_lose_guideline_file)
+
+
+def _add_add_old_draft(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    old_draft = commands.add_parser(
+        "add-old-draft", help="add a draft without a dataset, its settings readable"
+    )
+    old_draft.add_argument("--leader", required=True, help="the creator's and leader's Email")
+    old_draft.add_argument("--name", required=True)
+    old_draft.set_defaults(run=_add_old_draft)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -535,10 +983,9 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument(
         "--reviewer-guideline", default="", help="the reviewers' guideline text of version 1"
     )
-    add.add_argument(
-        "--record-count", type=int, help="the declared record count; no dataset when left out"
-    )
-    add.set_defaults(run=_add)
+    add.set_defaults(run=_add, config=None)
+
+    _add_add_old_draft(commands)
 
     show = commands.add_parser("show", help="read one task back by id")
     show.add_argument("--id", required=True)
@@ -562,6 +1009,8 @@ def _parser() -> argparse.ArgumentParser:
     _add_set_status(commands)
     _add_add_invitation(commands)
     _add_trial_rounds(commands)
+    _add_named_items(commands)
+    _add_lose_guideline_file(commands)
     return parser
 
 

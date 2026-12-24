@@ -12,7 +12,9 @@ The list is data only, in the same shape as ``permissions.py`` and
 change registers its own; user management (spec 06-01) registered seven ``user.*``
 actions, the account's Google link and change registered two more, role settings
 (spec 06-02) registered ``role_permission.updated``, the task settings (spec 03-03)
-registered ``task.isolation_changed`` and publishing (spec 03-03) ``task.status_changed``.
+registered ``task.isolation_changed`` and publishing (spec 03-03) ``task.status_changed``,
+archiving a task (spec 03-01) registered ``task.archived`` and member management
+(spec 03-03) the four ``member.*`` actions.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
 time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
@@ -225,9 +227,37 @@ _TASK_STATUS = AuditFieldSpec(
 _STATUS_REASON = AuditFieldSpec(
     "reason_code",
     pii=False,
-    allowed_values=frozenset({"dry_run_published", "official_run_published"}),
+    allowed_values=frozenset(
+        {
+            "dry_run_published",
+            "official_run_published",
+            "trial_round_completed",
+            "returned_to_draft",
+            "official_run_completed",
+        }
+    ),
 )
 """What moved the task; a fixed code, never the caller's own text."""
+
+_SEALED_VERSION = (
+    AuditFieldSpec("version_no", pii=False),
+    AuditFieldSpec("batch_count", pii=False),
+    AuditFieldSpec("item_count", pii=False),
+)
+"""How large a sealed dataset version is; callers put the numbers in ``details`` only."""
+
+_CHANGED_MEMBER = (
+    AuditFieldSpec("user_id", pii=False, max_length=36),
+    AuditFieldSpec(
+        "task_role",
+        pii=False,
+        allowed_values=frozenset({"project_leader", "reviewer", "annotator"}),
+    ),
+)
+"""Whose membership changed and in which task role; both go in ``details`` only.
+
+A test compares the roles with ``permissions.TASK_ROLES``.
+"""
 
 AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
@@ -262,6 +292,14 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
         "task.status_changed", "task", "change", "required", (_TASK_STATUS, _STATUS_REASON)
     ),
+    AuditActionSpec(
+        "dataset_version.sealed", "dataset_version", "event", "required", _SEALED_VERSION
+    ),
+    AuditActionSpec("task.archived", "task", "event", "required", ()),
+    AuditActionSpec("member.added", "task_membership", "event", "required", _CHANGED_MEMBER),
+    AuditActionSpec("member.deactivated", "task_membership", "event", "required", _CHANGED_MEMBER),
+    AuditActionSpec("member.activated", "task_membership", "event", "required", _CHANGED_MEMBER),
+    AuditActionSpec("member.removed", "task_membership", "event", "required", _CHANGED_MEMBER),
 )
 """Every registered action; each caller's change adds its own entries.
 
@@ -285,6 +323,17 @@ names its task, and neither field is personal data.
 status, once per move: ``status`` goes in ``before`` and ``after`` and the fixed
 ``reason_code`` in ``details``. Neither is personal data, and no count, item or text the
 caller typed is part of it.
+
+``dataset_version.sealed`` is written by the dataset module once per sealed version: three
+numbers in ``details`` and nothing about the files, their columns or the review. None is
+personal data; the entry names the task the dataset is for.
+
+``task.archived`` is written by the task module once when a draft task is archived (spec
+03-01); it carries no field. The four ``member.*`` actions are written by the task module
+once per change of a task's member (spec 03-03): the target is the membership, and
+``details`` holds the member's account identifier and task role. An account identifier is
+not personal data here (spec 06-02 names the Email and the name), and no name, Email,
+reason or number of released items is part of any of the five.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

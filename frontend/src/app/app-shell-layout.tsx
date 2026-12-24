@@ -9,12 +9,14 @@ import {
   useShellViewport,
   useShortcutOverviewKey,
   useSidebarCollapsed,
+  useNoticePlacement,
   useToast,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
 import { avatarOwnerKey, useSavedAvatar } from "@/features/account-profile";
 import { DASHBOARD_HREF, PROFILE_HREF } from "@/lib/route-paths";
 
+import { AccountBoundary } from "./account-boundary";
 import { useSessionCheckOnArrival } from "./session-check";
 import { useSidebarNav } from "./use-sidebar-nav";
 import { useTabCacheRelease } from "./workspace-tabs/use-tab-cache-release";
@@ -29,7 +31,7 @@ import { useWorkspaceTabs } from "./workspace-tabs/use-workspace-tabs";
  * It also wires the workspace tabs (workspace-tabs task 3.2) and hosts the
  * shell's single notice (design D11).
  */
-export function AppShellLayout() {
+function AccountShell() {
   const session = useSessionState();
   const { refetch } = session;
   const { signOut, signingOut } = useSignOut();
@@ -37,7 +39,9 @@ export function AppShellLayout() {
   const { collapsed, toggle } = useSidebarCollapsed(viewport);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const handles = useMatches().map((match) => match.handle);
-  const notice = useToast();
+  const toast = useToast();
+  const place = useNoticePlacement();
+  const notice = toast === null || place === null ? toast : { ...toast, placement: place };
 
   // While this runs, the previous answer keeps the sidebar as it was (D6).
   const refetchSession = useCallback(() => {
@@ -99,8 +103,22 @@ export function AppShellLayout() {
       notice={notice}
       onNoticeDismiss={dismissToast}
     >
-      {/* Not drawn while the tabs and the URL are out of step (design D3). */}
-      {tabs.showPage ? <Outlet key={signedInUser.id} /> : null}
+      {/*
+       * Not drawn while the tabs and the URL are out of step (design D3). The
+       * key gives every tab its own page: two tabs may share one route, and a
+       * page's state must not follow the user from one to the other
+       * (workspace-tab-content design D1).
+       */}
+      {tabs.showPage ? <Outlet key={`${signedInUser.id} ${String(tabs.view.activeId)}`} /> : null}
     </AppShell>
+  );
+}
+
+/** The signed-in shell, page included, which starts anew for another account ({@link AccountBoundary}). */
+export function AppShellLayout() {
+  return (
+    <AccountBoundary>
+      <AccountShell />
+    </AccountBoundary>
   );
 }

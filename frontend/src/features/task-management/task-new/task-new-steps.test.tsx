@@ -1,6 +1,6 @@
 /**
  * The page frame of New Task (ui-design §元件樹, §操作列, §第三步骨架,
- * §任務名稱, §畫面狀態; spec task-creation 「四個步驟的操作列與第三步骨架」
+ * §任務名稱, §畫面狀態; spec task-creation 「各步驟的操作列」
  * 「任務名稱」「建立選項讀取失敗時顯示可重試的面板」). The whole page is
  * exercised in task-new-view.test.tsx.
  */
@@ -38,19 +38,20 @@ function NameHarness() {
 }
 
 describe("header and step progress", () => {
-  it("[03-02-S01] shows 新增任務 and the four steps in order, on step one", () => {
+  it("五個步驟依序顯示: shows 新增任務 and the five steps in order, on step one", () => {
     render(
       <>
         <TaskNewHeader />
-        <StepIndicator current={1} />
+        <StepIndicator current="basicInfo" />
         <BasicInfoCard />
       </>,
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "新增任務" })).toBeInTheDocument();
-    expect(screen.getByText("依序完成四個步驟以建立標記任務")).toBeInTheDocument();
+    expect(screen.getByText("依序完成五個步驟以建立標記任務")).toBeInTheDocument();
     expect(namedSteps().map((step) => step.textContent.replace(/^\d/, ""))).toEqual([
       "基本資料",
+      "欄位分類",
       "標記設定檔",
       "啟動設定",
       "標記說明",
@@ -59,10 +60,10 @@ describe("header and step progress", () => {
     expect(screen.getByRole("heading", { level: 2, name: "基本資料" })).toBeInTheDocument();
   });
 
-  it("第二步過關進第三步: two steps done, 啟動設定 current, and its card", () => {
+  it("標記設定檔過關進啟動設定: three steps done, 啟動設定 current, and its card", () => {
     render(
       <>
-        <StepIndicator current={3} />
+        <StepIndicator current="startup" />
         <StepThreeCard
           startup={{ samplingRaw: "12", edited: false, prefilled: 12, isolationEnabled: true }}
           condition={{ result: "ok", total: 100, max: 99 }}
@@ -72,10 +73,11 @@ describe("header and step progress", () => {
       </>,
     );
 
-    const [first, second, third] = namedSteps();
+    const [first, second, third, fourth] = namedSteps();
     expect(first).toHaveTextContent("基本資料 已完成");
-    expect(second).toHaveTextContent("標記設定檔 已完成");
-    expect(third).toHaveAttribute("aria-current", "step");
+    expect(second).toHaveTextContent("欄位分類 已完成");
+    expect(third).toHaveTextContent("標記設定檔 已完成");
+    expect(fourth).toHaveAttribute("aria-current", "step");
     expect(screen.getByRole("heading", { level: 2, name: "啟動設定" })).toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "每回合抽樣筆數" })).toHaveValue(12);
   });
@@ -84,7 +86,13 @@ describe("header and step progress", () => {
 describe("WizardActionBar", () => {
   it("[03-02-S02] shows only Cancel and Next on step one", () => {
     render(
-      <WizardActionBar step={1} canProceed onCancel={vi.fn()} onBack={vi.fn()} onNext={vi.fn()} />,
+      <WizardActionBar
+        step="basicInfo"
+        canProceed
+        onCancel={vi.fn()}
+        onBack={vi.fn()}
+        onNext={vi.fn()}
+      />,
     );
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
@@ -98,7 +106,7 @@ describe("WizardActionBar", () => {
     const onNext = vi.fn();
     render(
       <WizardActionBar
-        step={1}
+        step="basicInfo"
         canProceed={false}
         onCancel={vi.fn()}
         onBack={vi.fn()}
@@ -116,12 +124,12 @@ describe("WizardActionBar", () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it("[03-02-S04][03-02-S05] has Cancel, Back and a disabled Next on step two; Back goes back", async () => {
+  it("[03-02-S04] 填完第一步才能進第二步: has Cancel, Back and a disabled Next on the classification; Back goes back", async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
     render(
       <WizardActionBar
-        step={2}
+        step="classification"
         canProceed={false}
         onCancel={vi.fn()}
         onBack={onBack}
@@ -202,24 +210,24 @@ describe("TaskNameField", () => {
   });
 });
 
-describe("moving between steps three and four", () => {
+describe("moving between the last steps", () => {
   beforeEach(() => {
     server.use(optionsHandler());
   });
 
-  it("第三步過關進第四步: Next goes to 標記說明 with focus on its title", async () => {
+  it("啟動設定過關進標記說明: Next goes to 標記說明 with focus on its title", async () => {
     const host = await renderTaskNewHost();
-    await reachStep(host, 3);
+    await reachStep(host, "startup");
 
     await host.user.click(screen.getByRole("button", { name: "下一步" }));
 
     expect(screen.getByRole("heading", { level: 2, name: "標記說明" })).toHaveFocus();
-    expect(namedSteps()[3]).toHaveAttribute("aria-current", "step");
+    expect(namedSteps()[4]).toHaveAttribute("aria-current", "step");
   });
 
-  it("從第三步回第二步設定還在: Back keeps the count and isolation", async () => {
+  it("從啟動設定回標記設定檔設定還在: Back keeps the count and isolation", async () => {
     const host = await renderTaskNewHost();
-    await reachStep(host, 3);
+    await reachStep(host, "startup");
     act(() => {
       setSamplingRaw("30");
     });
@@ -233,17 +241,17 @@ describe("moving between steps three and four", () => {
     expect(screen.getByRole("switch", { name: "資料隔離" })).not.toBeChecked();
   });
 
-  it("[03-02-S198] 第四步的下一步變成建立任務: Create task can be pressed with both groups empty", async () => {
+  it("[03-02-S198] 最後一步的下一步變成建立任務: Create task can be pressed with both groups empty", async () => {
     const host = await renderTaskNewHost();
-    await reachStep(host, 4);
+    await reachStep(host, "guidelines");
 
     expect(screen.queryByRole("button", { name: "下一步" })).toBeNull();
     expect(screen.getByRole("button", { name: "建立任務" })).toBeEnabled();
   });
 
-  it("從第四步回第三步內容還在: the guidelines stay after Back and Next", async () => {
+  it("從標記說明回啟動設定內容還在: the guidelines stay after Back and Next", async () => {
     const host = await renderTaskNewHost();
-    await reachStep(host, 4);
+    await reachStep(host, "guidelines");
     act(() => {
       setGuidelineText("annotator", "先讀完整句");
     });

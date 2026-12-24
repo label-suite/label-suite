@@ -20,6 +20,7 @@ import { dialogSizeValues } from "@/components/ui/dialog";
 import { separatorOrientationValues } from "@/components/ui/separator";
 import { sheetSideValues } from "@/components/ui/sheet";
 import { skeletonAnimationValues } from "@/components/ui/skeleton";
+import { statusPillToneValues } from "@/components/ui/status-pill";
 import { toastVariantValues } from "@/components/ui/toast";
 import { server } from "@/test/msw-server";
 
@@ -59,6 +60,7 @@ const PRIMITIVE_SECTIONS: Record<string, string> = {
   "label.tsx": "label",
   "switch.tsx": "switch",
   "badge.tsx": "badge",
+  "status-pill.tsx": "status-pill",
   "chip.tsx": "chip",
   "color-dot.tsx": "color-dot",
   "alert.tsx": "alert",
@@ -116,6 +118,7 @@ const DECLARED: Declared[] = [
   { component: "label", axis: "sample", values: labelSampleValues },
   { component: "switch", axis: "state", values: switchStateValues },
   { component: "badge", axis: "variant", values: badgeVariantValues },
+  { component: "status-pill", axis: "tone", values: statusPillToneValues },
   { component: "chip", axis: "selection", values: chipSelectionValues },
   { component: "color-dot", axis: "sample", values: colorDotSampleValues },
   { component: "alert", axis: "variant", values: alertVariantValues },
@@ -183,6 +186,7 @@ describe("variant catalog (layer 1)", () => {
     ["label sample", variantCatalog.label.sample, labelSampleValues],
     ["switch state", variantCatalog.switch.state, switchStateValues],
     ["badge variant", variantCatalog.badge.variant, badgeVariantValues],
+    ["status-pill tone", variantCatalog.statusPill.tone, statusPillToneValues],
     ["chip selection", variantCatalog.chip.selection, chipSelectionValues],
     ["color-dot sample", variantCatalog.colorDot.sample, colorDotSampleValues],
     ["alert variant", variantCatalog.alert.variant, alertVariantValues],
@@ -206,6 +210,12 @@ describe("variant catalog (layer 1)", () => {
     ["progress sample", variantCatalog.progress.sample, progressSampleValues],
   ] as const)("has exactly the declared %s values", (_label, demos, values) => {
     expect(new Set(Object.keys(demos))).toEqual(new Set(values));
+  });
+});
+
+describe("DevGalleryPage Empty samples (component-gallery, Empty 區塊有整頁樣本)", () => {
+  it("declares the panel, compact, cell and page samples in this order", () => {
+    expect([...emptySampleValues]).toEqual(["panel", "compact", "cell", "page"]);
   });
 });
 
@@ -346,9 +356,10 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     renderGallery();
 
     const counts = {
-      Button: "variant × 12 · size × 5 · 狀態 × 2",
+      Button: "variant × 16 · size × 6 · 狀態 × 2",
       Input: "狀態 × 3",
       Badge: "variant × 7",
+      "Status Pill": `tone × ${String(statusPillToneValues.length)}`,
       Chip: "selection × 2",
       Alert: "variant × 4",
       Card: "header · content · footer",
@@ -362,7 +373,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
     }
   });
 
-  it("新原語各有一個區塊: names each of the twenty-seven sections with an h2, in order", () => {
+  it("新原語各有一個區塊: names each of the twenty-eight sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -371,6 +382,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Label",
       "Switch",
       "Badge",
+      "Status Pill",
       "Chip",
       "Color Dot",
       "Alert",
@@ -405,7 +417,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         (section) => within(section).getAllByRole("heading", { level: 2 })[0]?.textContent,
       ),
     ).toEqual(titles);
-    expect(titles).toHaveLength(27);
+    expect(titles).toHaveLength(28);
     for (const title of titles) {
       const region = screen.getByRole("region", { name: title });
       expect(region.tagName).toBe("SECTION");

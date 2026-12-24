@@ -12,12 +12,14 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 import { assertLocalUrl, isLoopbackHost } from "../sample-tasks/local-guard.mjs";
-import { columnsOf, main, writeOutput } from "../sample-tasks/seed.mjs";
+import { main, payloadOf, writeOutput } from "../sample-tasks/seed.mjs";
 import {
   CONFIG_DIR,
   DATA_DIR,
   buildSampleTasks,
   checkPositions,
+  classificationFor,
+  columnsOf,
   loadCatalogs,
   selectionFor,
   transformConfig,
@@ -67,6 +69,105 @@ describe("buildSampleTasks", () => {
   test("no answer column gets the output role (Hard Rule 6)", () => {
     for (const sample of samples) {
       assert.ok(!Object.values(sample.roles).includes("output"), sample.name);
+    }
+  });
+});
+
+/**
+ * Every column that gives an answer away: the ones docs/product/README.md lists, the reference
+ * texts next to them and the passages a label rests on (system-analysis of #1200).
+ */
+const ANSWERS = {
+  "absa-va": ["gold_triplets", "incomplete_annotations"],
+  "entity-recognition": ["gold_entities"],
+  "free-text": ["reference", "gold_answer"],
+  "medical-ner-re": ["entities", "relation_types", "triples"],
+  mrc: ["answer"],
+  "multi-dim": ["gold_scores"],
+  "multi-label-hierarchical": ["gold_labels"],
+  "multi-label": ["gold_labels"],
+  nli: ["Label", "Evidence"],
+  "relation-identification": ["entities", "relation_types", "triples"],
+  "review-flow-dry-run": ["gold_label"],
+  "review-flow-official-multi": ["gold_label"],
+  "review-flow-official-single": ["gold_label"],
+  "sequence-tagging": ["spans"],
+  "single-dim": ["gold_score"],
+  "single-label": ["gold_label"],
+};
+
+describe("the classification sent with each dataset", () => {
+  test("names every column of the file exactly once", () => {
+    for (const sample of samples) {
+      const { public: open, answer, split, other } = sample.classification;
+      const named = [...open, ...answer, ...split, ...other];
+      assert.deepEqual([...named].sort(), columnsOf(sample.records).sort(), sample.name);
+    }
+  });
+
+  test("protects every gold_ and answer column as the ground truth (Hard Rule 6)", () => {
+    for (const sample of samples) {
+      const { answer, public: open } = sample.classification;
+      assert.deepEqual([...answer].sort(), [...ANSWERS[sample.name]].sort(), sample.name);
+      for (const column of open) {
+        assert.doesNotMatch(column, /gold|answer|label|spans|triple|entit/i, sample.name);
+      }
+    }
+  });
+
+  test("has an answer in every record of the snapshots, an empty list included", () => {
+    // Spec 05-03: a record of the test set has its answer when any answer column holds a value,
+    // and an empty list is one. No sample declares a split, so none has a test set by itself.
+    for (const sample of samples) {
+      const { answer, split } = sample.classification;
+      assert.deepEqual(split, [], sample.name);
+      const given = read(DATA_DIR, sample.name).length;
+      for (const [row, record] of sample.records.slice(0, given).entries()) {
+        const held = answer.map((column) => JSON.stringify(record[column] ?? null));
+        assert.ok(
+          held.some((value) => !["null", '""', "{}"].includes(value)),
+          `${sample.name}, record ${String(row + 1)}`,
+        );
+      }
+    }
+  });
+
+  test("gives a role to public columns only", () => {
+    for (const sample of samples) {
+      for (const column of Object.keys(sample.roles)) {
+        assert.ok(sample.classification.public.includes(column), `${sample.name}: ${column}`);
+      }
+    }
+  });
+
+  test("refuses a column nobody classified instead of making it public", () => {
+    assert.throws(
+      () => classificationFor("single-label", [{ id: 1, text: "a", gold_label: "b", note: "c" }]),
+      /single-label: note/,
+    );
+  });
+
+  test("the payload carries the declarations and no record", () => {
+    for (const sample of samples) {
+      const payload = payloadOf(sample);
+      assert.deepEqual(payload.dataset.files, [
+        {
+          classification: sample.classification,
+          review: {
+            outcome: "no_sensitive_content",
+            basis: "自撰的公開示範資料，沒有個資",
+            evidenceIndex: null,
+          },
+        },
+      ]);
+      assert.equal(payload.datasetRecordCount, sample.records.length);
+      assert.ok(payload.samplingValue >= 1 && payload.samplingValue < sample.records.length);
+      const text = JSON.stringify(payload);
+      const [first] = sample.records;
+      for (const column of sample.classification.answer) {
+        const value = JSON.stringify(first[column]);
+        if (value !== undefined && value.length > 24) assert.ok(!text.includes(value), sample.name);
+      }
     }
   });
 });
