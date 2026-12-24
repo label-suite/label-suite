@@ -129,6 +129,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 8. 點擊一列 → 打開那一筆的詳情（[§回報詳情](#回報詳情)）
 9. <mark>四個篩選都用[規格 03-01 §篩選按鈕](../03-task-management/01-task-list.mdx#篩選按鈕)那種按鈕，沒有「全部」這個選項；還沒選時依序寫「狀態」「類別」「模組」「影響程度」（英文 `Status`、`Category`、`Module`、`Impact`）（[§已確認決議](#已確認決議) Q19）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 10. <mark>**影響程度與回報時間**可以從表頭排序，規則照[規格 03-01 §表頭排序](../03-task-management/01-task-list.mdx#表頭排序)（[§已確認決議](#已確認決議) Q19）。影響程度由輕到重是小問題、可以繞過、無法繼續工作</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+11. <mark>關鍵字、四個篩選、排序、每頁筆數與頁次 → 都寫進網址，頁次從 1 起算；重新整理，或把網址貼給另一位系統管理員，看到的是同一組查詢條件。無效的值改用預設並把網址整理好，頁次照[規格 06-01 §帳號列表](./01-user-management.mdx#帳號列表)第 8 到 10 條；都不留下瀏覽紀錄，頁面不報錯（[§已確認決議](#已確認決議) Q19）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 
 - 每列顯示回報編號、摘要、類別、模組、影響程度、回報者、狀態、回報時間
 - 狀態是「等待送出」的列，另外顯示「已嘗試 \{N\} 次 · 最後失敗 \{時間\}」（Q4）
@@ -352,7 +353,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 | 06-03-S65 | 回報清單點表頭換排序 | <mark>系統管理員在第 2 頁，已選狀態「已送出」；四筆以上的回報包含三種影響程度。分三種，各點一次表頭：(1) 目前是預設排序；(2) 目前依影響程度輕到重；(3) 目前是預設排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 點「影響程度」；(2) 點「影響程度」；(3) 點「回報時間」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 小問題、可以繞過、無法繼續工作；(2) 相反；(3) 回報時間舊到新。三種都回到第 1 頁，狀態仍選著</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 | 06-03-S66 | 回報清單在手機的排序按鈕 | <mark>系統管理員以手機寬度開啟，目前是預設排序；介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>展開排序按鈕</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>按鈕中文是「回報時間：新到舊」，英文是 `Reported At: newest first`，只聽文字時是「排序，回報時間：新到舊」與 `Sort, Reported At: newest first`。選項由上而下有四個，中文是「影響程度：輕到重」「影響程度：重到輕」「回報時間：新到舊」「回報時間：舊到新」，英文是 `Impact: least severe first`、`Impact: most severe first`、`Reported At: newest first`、`Reported At: oldest first`；目前那一個有打勾</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 | 06-03-S67 | 回報清單聽得到排序 | <mark>目前依別的欄位或方向排序，換成下面四種之一：(1) 影響程度：輕到重；(2) 影響程度：重到輕；(3) 回報時間：新到舊；(4) 回報時間：舊到新。每一種的介面語言分中文與英文</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>中文聽到 (1)「已依影響程度排序：輕到重」、(2)「已依影響程度排序：重到輕」、(3)「已依回報時間排序：新到舊」、(4)「已依回報時間排序：舊到新」；英文聽到 (1) `Sorted by Impact: least severe first`、(2) `Sorted by Impact: most severe first`、(3) `Sorted by Reported At: newest first`、(4) `Sorted by Reported At: oldest first`</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
-| 06-03-S68 | 回報清單的排序在網址上 | <mark>網址上的排序分兩種：(1) 影響程度，重到輕；(2) 狀態，那一欄不能排序</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>用那個網址進入</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 依影響程度重到輕；(2) 依回報時間新到舊，網址整理好，頁面不報錯</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| 06-03-S68 | 回報清單的查詢條件在網址上 | <mark>有 120 筆已送出的回報，摘要都含「匯出」；網址分四種：(1) 關鍵字「匯出」、狀態「已送出」、影響程度重到輕、每頁 50 筆、第 2 頁；(2) 依「狀態」排序，那一欄不能排序；(3) 狀態是不存在的值；(4) 頁次是 99</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>用那個網址進入</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>(1) 五個條件都套用，顯示第 51 到 100 筆；(2) 依回報時間新到舊；(3) 沒有套用狀態篩選；(4) 顯示第 1 頁。(2) 到 (4) 的網址都整理好；頁面都不報錯</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
 
 ## 待釐清
 
@@ -511,7 +512,8 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 > 理由：和其他列表操作相同；先處理「無法繼續工作」的時候，不必先篩掉別的。
 > 影響程度第一次點是輕到重，和其他欄位「先由小到大」一致；要先看最嚴重的，再點一次。
-> 落地位置：[§回報清單](#回報清單)第 2 到 5、7、9、10 條、[§邊界情況](#邊界情況edge-case)、06-03-S15、S63、S65～S68。
+> 查詢條件寫進網址，和使用者管理相同；只寫排序的話，重新整理就回不到同一個畫面。
+> 落地位置：[§回報清單](#回報清單)第 2 到 5、7、9 到 11 條、[§邊界情況](#邊界情況edge-case)、06-03-S15、S63、S65～S68。
 > 依據：樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）；欄位照 #1367 的建議表，由主 session 2026-12-24 依維護者的授權裁定，維護者可覆核
 > 來源：[Issue #1367](https://github.com/label-suite/label-suite/issues/1367)
 
@@ -519,7 +521,7 @@ import Spec0603ReportManagementFlow from '@notes/components/spec-06-03-report-ma
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1367](https://github.com/label-suite/label-suite/issues/1367) | 2026-12-24 | 頁首、§規格 › 回報清單（第 2 到 5、7 條，新增第 9、10 條）、§邊界情況、§驗收標準（改寫 `06-03-S15`、`06-03-S63`，新增 `06-03-S65`～`06-03-S68`）、§待釐清、§已確認決議（Q18 補註）；清掉上一輪（#1300）的變更標示 | 四個篩選的第一個選項是「全部…」；只有固定的順序 | 篩選按鈕沒選時寫欄位名稱；影響程度與回報時間可以排序 | **新增 Q19**（做法由維護者裁定 2026-12-23，欄位主 session 依授權裁定 2026-12-24） |
+| [#1367](https://github.com/label-suite/label-suite/issues/1367) | 2026-12-24 | 頁首、§規格 › 回報清單（第 2 到 5、7 條，新增第 9 到 11 條）、§邊界情況、§驗收標準（改寫 `06-03-S15`、`06-03-S63`，新增 `06-03-S65`～`06-03-S68`）、§待釐清、§已確認決議（Q18 補註）；清掉上一輪（#1300）的變更標示 | 四個篩選的第一個選項是「全部…」；只有固定的順序；沒有寫查詢條件在不在網址上 | 篩選按鈕沒選時寫欄位名稱；影響程度與回報時間可以排序；查詢條件都寫進網址 | **新增 Q19**（做法由維護者裁定 2026-12-23，欄位主 session 依授權裁定 2026-12-24） |
 | [#1356](https://github.com/label-suite/label-suite/issues/1356) | 2026-12-23 | §Q&A | 寫回放不會看到本來看不到的資料 | 依規格 07-05 Q29 寫明任務名稱、姓名與 Email 會留在錄製的哪些地方。本頁規則一條未改，不加變更標示 | 無新決議 |
 | [#1300](https://github.com/label-suite/label-suite/issues/1300) | 2026-12-23 | 頁首、§目標、§規格（回報清單 新增第 4 條、原本的第 4～7 條改為第 5～8 條，回報詳情 第 1 條）、§驗收標準（改寫 `06-03-S07`、`06-03-S15`、`06-03-S19`，新增 `06-03-S62`～`06-03-S64`）、§待釐清、§已確認決議；清掉上一輪（#1160）的變更標示 | 清單有三個篩選，看不到模組 | 清單與詳情顯示模組，多一個模組篩選 | **新增 Q18**（維護者裁定 2026-12-23） |
 | [#1160](https://github.com/label-suite/label-suite/issues/1160) | 2026-12-23 | §查看與刪除截圖、§驗收標準（改寫 S53）、§已確認決議 | 未寫系統管理員同時是標記員時的截圖 | 看得到，和其他系統管理員一樣 | Q17 |
