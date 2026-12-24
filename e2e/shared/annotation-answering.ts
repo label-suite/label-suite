@@ -10,7 +10,10 @@
  */
 import type { Page } from "@playwright/test";
 
-import type { AnnotationAnswerData } from "../../frontend/src/api/generated/label-suite.schemas.ts";
+import type {
+  AnnotationAnswerData,
+  ItemFieldData,
+} from "../../frontend/src/api/generated/label-suite.schemas.ts";
 
 import type { PublishedTask } from "./annotation-list-page.ts";
 import {
@@ -173,6 +176,8 @@ export interface AnsweringTask {
    * a record without a value in a background column is refused at creation.
    */
   declared?: Readonly<Record<string, string>>;
+  /** The column that holds a dialogue, and what its parts are called; absent, there is none. */
+  thread?: TaskPayload["threadFields"];
   /** The columns imported as protected. */
   kept?: ProtectedColumns;
   /** The team; two annotators, a reviewer and an arbiter by default. */
@@ -244,7 +249,7 @@ function payloadOf(task: AnsweringTask): TaskPayload {
     },
     fieldRoles,
     listTitle: null,
-    threadFields: null,
+    threadFields: task.thread ?? null,
     rowSource: [],
     datasetRecordCount: records.length,
     samplingValue: records.length - 1,
@@ -276,8 +281,8 @@ export async function answeringTask(leaderPage: Page, task: AnsweringTask): Prom
 export interface ItemContent {
   /** The platform id of the item. */
   datasetItemId: string;
-  /** Its texts. */
-  fields: { name: string; role: "input" | "evidence"; text: string }[];
+  /** Its texts; `turns` where the text is a dialogue. */
+  fields: ItemFieldData[];
   /** What each output type starts with. */
   prefills: { outputType: string; value: { shape: string; value: unknown } }[];
   /** The person's own answer. */
