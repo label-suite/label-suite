@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/sheet";
 
 import { GallerySection } from "./gallery-section";
+import { FilterToolbarSample, ListFilterSection, SortHeadSection } from "./list-control-sections";
 import { BreadcrumbSection, ContentTabsSection } from "./navigation-sections";
 import { catalogEntries, galleryItem, variantCatalog } from "./variant-catalog";
 
@@ -76,7 +77,7 @@ export function SheetSection() {
   );
 }
 
-/** The List Toolbar section: a search box, one select and an action at the end. */
+/** The List Toolbar section: the stacked toolbar, and the two of the filter buttons. */
 export function ListToolbarSection() {
   const { t } = useTranslation(NAMESPACE);
 
@@ -86,24 +87,31 @@ export function ListToolbarSection() {
       title={t("sections.list-toolbar")}
       meta={t("listToolbar.meta")}
     >
-      {catalogEntries(variantCatalog.listToolbar.sample).map(([sample]) => (
-        <ListToolbar key={sample} data-gallery-item={galleryItem("list-toolbar", "sample", sample)}>
-          <ListToolbarSearch
-            aria-label={t("listToolbar.search")}
-            placeholder={t("listToolbar.placeholder")}
-          />
-          <NativeSelect aria-label={t("listToolbar.select")} defaultValue="">
-            <option value="">{t("listToolbar.all")}</option>
-            <option value="one">{t("listToolbar.option")}</option>
-          </NativeSelect>
-          <ListToolbarActions>
-            <Button type="button">
-              <Plus aria-hidden="true" />
-              {t("listToolbar.action")}
-            </Button>
-          </ListToolbarActions>
-        </ListToolbar>
-      ))}
+      {catalogEntries(variantCatalog.listToolbar.sample).map(([sample]) =>
+        sample === "filters" ? (
+          <ListToolbar
+            key={sample}
+            data-gallery-item={galleryItem("list-toolbar", "sample", sample)}
+          >
+            <ListToolbarSearch
+              aria-label={t("listToolbar.search")}
+              placeholder={t("listToolbar.placeholder")}
+            />
+            <NativeSelect aria-label={t("listToolbar.select")} defaultValue="">
+              <option value="">{t("listToolbar.all")}</option>
+              <option value="one">{t("listToolbar.option")}</option>
+            </NativeSelect>
+            <ListToolbarActions>
+              <Button type="button">
+                <Plus aria-hidden="true" />
+                {t("listToolbar.action")}
+              </Button>
+            </ListToolbarActions>
+          </ListToolbar>
+        ) : (
+          <FilterToolbarSample key={sample} sample={sample} />
+        ),
+      )}
     </GallerySection>
   );
 }
@@ -185,7 +193,8 @@ export function PaginationSection() {
 
 /**
  * The five sections above in page order, after Skeleton · Empty, with
- * Breadcrumb between Sheet and Content Tabs.
+ * Breadcrumb between Sheet and Content Tabs, List Filter after List Toolbar
+ * and Sortable Table Head after Data Table.
  */
 export function ListPrimitiveSections() {
   return (
@@ -194,7 +203,9 @@ export function ListPrimitiveSections() {
       <BreadcrumbSection />
       <ContentTabsSection />
       <ListToolbarSection />
+      <ListFilterSection />
       <DataTableSection />
+      <SortHeadSection />
       <PaginationSection />
     </>
   );

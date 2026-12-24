@@ -32,7 +32,9 @@
     "breadcrumb": "Breadcrumb",
     "content-tabs": "Content Tabs",
     "list-toolbar": "List Toolbar",
+    "list-filter": "List Filter",
     "data-table": "Data Table",
+    "sort-head": "Sortable Table Head",
     "pagination": "Pagination"
   },
   "count": {
@@ -165,6 +167,30 @@
     "all": "全部",
     "option": "選項一",
     "action": "新增"
+  },
+  "listControls": {
+    "status": "狀態",
+    "statuses": {
+      "draft": "草稿",
+      "trial": "試標中",
+      "iaa": "等待 IAA 確認"
+    },
+    "annotator": "標記員",
+    "date": "日期",
+    "taskName": "任務名稱",
+    "updated": "更新時間",
+    "sortMeta": "點表頭換排序；資料列固定，不會重排",
+    "table": "可排序的範例表格",
+    "rows": {
+      "a": "新聞分類",
+      "b": "醫療報告標記",
+      "c": "客服對話意圖"
+    },
+    "clear": "清除篩選",
+    "search": "搜尋任務範例",
+    "placeholder": "搜尋任務名稱…",
+    "action": "新增任務",
+    "phoneOnly": "只在 768px 以下出現"
   },
   "dataTable": {
     "meta": "儲存格不換行，外層可橫向捲動並可用鍵盤聚焦",
