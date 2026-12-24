@@ -10,7 +10,7 @@ transaction.
 """
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
@@ -29,13 +29,14 @@ from app.modules.task.models import (
 )
 
 __all__ = [
+    "LIST_POSITION",
+    "SLOT_NO",
     "ReviewLoad",
     "ReviewUnitColumns",
     "ReviewUnitRepository",
     "ReviewUnitRow",
     "ReviewUnitState",
     "UnitStateCounts",
-    "in_list_order",
     "review_units",
     "unit_state",
 ]
@@ -91,6 +92,39 @@ class ReviewLoad:
     completed: int
 
 
+def _list_position() -> ColumnElement[int]:
+    """Return where the item of a unit stands in the list of its run.
+
+    It is asked through the cycle, in which an item is in one run at most: the other key of the
+    list, by run and position, would let the database go through the whole list for every unit.
+    """
+    unit = AnnotationReviewUnit
+    cycle = select(TaskRun.task_run_cycle_id).where(TaskRun.id == unit.run_id).correlate(unit)
+    return (
+        select(TaskRunItem.list_position)
+        .where(
+            TaskRunItem.task_run_cycle_id == cycle.scalar_subquery(),
+            TaskRunItem.dataset_item_id == unit.dataset_item_id,
+        )
+        .correlate(unit)
+        .scalar_subquery()
+    )
+
+
+def _slot_no() -> ColumnElement[int]:
+    """Return the number of a unit's slot within the item."""
+    unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+    own = select(slot.slot_no).where(slot.id == unit.assignment_id)
+    return own.correlate(unit).scalar_subquery()
+
+
+# Units are ordered by these two. They are looked up for each unit by a whole key, and never by a
+# join: of a run PostgreSQL has no statistics of it takes every table for one row, and may then
+# join each unit with all the others (7.1).
+LIST_POSITION = _list_position().label("list_position")
+SLOT_NO = _slot_no().label("slot_no")
+
+
 def _state(unit: type[AnnotationReviewUnit]) -> ColumnElement[ReviewUnitState]:
     """Return the state of a row of ``unit``; the only condition there is for it."""
     return case(
@@ -114,27 +148,30 @@ def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewU
 
 
 def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
-    unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+    unit, record = AnnotationReviewUnit, AnnotationRecord
+    author = (
+        select(record.author_membership_id)
+        .where(
+            record.run_id == unit.run_id,
+            record.assignment_id == unit.assignment_id,
+            record.status == "submitted",
+        )
+        .correlate(unit)
+        .scalar_subquery()
+    )
     return (
-        in_list_order(
-            select(
-                unit.assignment_id,
-                slot.dataset_item_id,
-                TaskRunItem.list_position,
-                slot.slot_no,
-                AnnotationRecord.author_membership_id,
-                unit.reviewer_membership_id,
-                _state(unit),
-                unit.review_version > 0,
-            )
+        select(
+            unit.assignment_id,
+            unit.dataset_item_id,
+            LIST_POSITION,
+            SLOT_NO,
+            author,
+            unit.reviewer_membership_id,
+            _state(unit),
+            unit.review_version > 0,
         )
-        .join(
-            AnnotationRecord,
-            (AnnotationRecord.run_id == unit.run_id)
-            & (AnnotationRecord.assignment_id == unit.assignment_id)
-            & (AnnotationRecord.status == "submitted"),
-        )
-        .where(unit.task_id == task_id)
+        .where(unit.task_id == task_id, author.is_not(None))
+        .order_by(LIST_POSITION, SLOT_NO)
     )
 
 
@@ -243,10 +280,11 @@ class ReviewUnitRepository:
         """
         unit = AnnotationReviewUnit
         reviewed = case((unit.review_version > 0, 1), else_=0)
+        runs = await self._current_runs(task_id)
         rows = await self._session.execute(
             select(unit.reviewer_membership_id, func.count(), func.sum(reviewed))
             .where(
-                unit.run_id.in_(_current_runs(task_id)),
+                unit.run_id.in_(runs),
                 unit.reviewer_membership_id.in_(membership_ids),
             )
             .group_by(unit.reviewer_membership_id)
@@ -264,11 +302,12 @@ class ReviewUnitRepository:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         unit = AnnotationReviewUnit
+        runs = await self._current_runs(task_id)
         count = await self._session.scalar(
             select(func.count())
             .select_from(unit)
             .where(
-                unit.run_id.in_(_current_runs(task_id)),
+                unit.run_id.in_(runs),
                 unit.reviewer_membership_id.is_(None),
                 unit.review_version == 0,
             )
@@ -293,29 +332,16 @@ class ReviewUnitRepository:
         )
         return cast("CursorResult[Any]", found).rowcount == 1
 
+    async def _current_runs(self, task_id: uuid.UUID) -> Sequence[uuid.UUID]:
+        """Return the runs of the cycle the task points at.
 
-def in_list_order[*Row](statement: Select[*Row]) -> Select[*Row]:
-    """Join the slot and the run's list to a statement about units, in the order of the list."""
-    unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
-    return (
-        statement.join_from(unit, slot, slot.id == unit.assignment_id)
-        .join(
-            TaskRunItem,
-            (TaskRunItem.task_run_id == slot.task_run_id)
-            & (TaskRunItem.dataset_item_id == slot.dataset_item_id),
+        Not the open one: completing a task closes its cycle and keeps pointing at it, and its
+        reviewers' work must still be there to see. They are read on their own, because within
+        the statement about the units PostgreSQL may go through the units of every task.
+        """
+        found = await self._session.scalars(
+            select(TaskRun.id)
+            .join(Task, Task.current_run_cycle_id == TaskRun.task_run_cycle_id)
+            .where(Task.id == task_id)
         )
-        .order_by(TaskRunItem.list_position, slot.slot_no)
-    )
-
-
-def _current_runs(task_id: uuid.UUID) -> Select[uuid.UUID]:
-    """The runs of the cycle the task points at.
-
-    Not the open one: completing a task closes its cycle and keeps pointing at it, and its
-    reviewers' work must still be there to see.
-    """
-    return (
-        select(TaskRun.id)
-        .join(Task, Task.current_run_cycle_id == TaskRun.task_run_cycle_id)
-        .where(Task.id == task_id)
-    )
+        return found.all()

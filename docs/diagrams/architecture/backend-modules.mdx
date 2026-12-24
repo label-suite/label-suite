@@ -4709,6 +4709,7 @@ classDiagram
 - **離開草稿之後加入的審核員**自動排到名冊最後，不是仲裁者；草稿時由專案負責人勾選。
 - **交接**：只動他待審的單位，那些單位的決策草稿同時失效；送出過審核的單位不換人。
 - **狀態只有一段運算式**：`repository/review_units.py` 的 `unit_state`，值是 `pending`、`disputed`、`finalized`，沒有單位時是空的。定稿記在 `settled_at`，由造成定稿的那個動作寫一次。列舉與排序也只有同一個檔案的 `review_units`。
+- **關於單位的句子不接表**：清單位置、名額編號與作者，每個單位各自以完整的鍵去查（清單位置經過週期，因為另一個鍵會讓資料庫走完整份清單）；負荷與未指派先讀出那一輪的執行再數。PostgreSQL 還沒有統計過新的執行時，每張表都當成只有一列，接表會變成逐列比對。`tests/integration/task/test_review_assignment_statistics.py` 在這個狀態下逐句數走過的列。
 - **數字**：`REVIEW_PROGRESS` 是 `RecordedReviews`，`RecordedWorkload` 的待審、已完成與未指派都由這張表數，範圍是任務指著的那一輪；待仲裁與例外是 0。
 - **隔離**：不讀標準答案、切分與作答內容。決策草稿只有本人讀得到：model 只准 `repository/review_drafts.py` import，它的每一個公開方法都必填 `reviewer_membership_id`（`tests/lint/test_review_draft_access.py`）。標記員送出的回應看不出有沒有審核員；洩漏掃描在標記員的每一個頁面找審核員的識別碼。log 只有人數。
 - **鎖一個單位**：`lock_unit` 是把 `review_version` 寫回原值的 `UPDATE`，因為 SQLite 忽略 `SELECT … FOR UPDATE`，兩個視窗會讀到同一個版本。鎖住單位之後新增的列，外鍵只能指向單位，或者先鎖名額。

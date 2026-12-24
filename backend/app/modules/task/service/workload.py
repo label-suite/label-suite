@@ -5,7 +5,7 @@ numbers in the disable and remove confirmations all read ``TASK_WORKLOAD``, so t
 from one derivation. The shipped source is ``RecordedWorkload`` (submission-tables design
 D7): open annotations are read from the annotation work tables, the review numbers and the
 reviews nobody has from the review units, one statement each. Disputes and exceptions stay
-zero until arbitration (#781, #1259) fills them in here without changing member management.
+zero until arbitration (#1350, #1259) fills them in here without changing member management.
 """
 
 import uuid

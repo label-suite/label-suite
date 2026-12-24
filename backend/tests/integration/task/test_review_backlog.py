@@ -33,16 +33,17 @@ from app.modules.task.service.review_backlog import (
 from app.modules.task.work_states import RunType
 from tests.conftest import make_test_database_settings, make_test_settings
 from tests.support.annotation_list import ok_data
-from tests.support.annotation_work import WHEN, add_record
+from tests.support.annotation_work import WHEN, WorkRun, add_record
 from tests.support.annotation_writes import label
 from tests.support.history import add_slot_on
 from tests.support.iaa import worker_app
 from tests.support.leak_scan import sent_statements
 from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
-from tests.support.publications import close_account
+from tests.support.publications import close_account, end_round
 from tests.support.registration import serve
 from tests.support.review_floor import Floor, add_floor, pile_up
+from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
@@ -300,6 +301,27 @@ async def test_a_job_for_a_run_that_is_over_changes_nothing(
     await asyncio.to_thread(worker.tasks[ASSIGN_WAITING_REVIEWS_TASK].apply, args=args)
 
     assert await floor.pending() == {None: 1}
+
+
+async def test_a_job_for_a_round_that_is_over_leaves_it_when_the_next_one_runs(
+    client: httpx.AsyncClient, account_db: AsyncSession, worker: LabelSuiteCelery
+) -> None:
+    """Scenario: 背景工作來晚了，那一回合已經結束."""
+    floor = await add_floor(client, account_db, kind="dry_run", pending=[None], slots=0)
+    await end_round(account_db, floor.ready.id)
+    holder = floor.annotators[0].member
+    following = await add_trial_round(account_db, floor.ready.id, holders=[holder])
+    await account_db.execute(update(Task).values(status="dry_run_in_progress"))
+    work = WorkRun(floor.ready.id, following.cycle_id, following.run_id)
+    await add_record(account_db, work, following.slots[0], holder, "submitted")
+    job = worker.tasks[ASSIGN_WAITING_REVIEWS_TASK]
+
+    for run_id, given in ((floor.work.run_id, None), (following.run_id, 0)):
+        args = (str(floor.ready.id), str(run_id))
+        assert (await asyncio.to_thread(job.apply, args=args)).successful()
+
+        assert await floor.given(following.slots[0]) == [given]
+        assert await floor.given(floor.prepared[0]) == [None], "its round is over"
 
 
 async def test_the_daily_work_catches_up_with_every_task(

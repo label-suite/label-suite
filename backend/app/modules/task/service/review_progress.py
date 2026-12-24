@@ -1,7 +1,7 @@
 """What the reviews leave open of a run (annotation-review-assignment D5, D6).
 
 ``RecordedReviews`` is ``REVIEW_PROGRESS``: it counts the review units, by the one expression that
-says what state a unit is in. Exceptions stay zero until #781 records them.
+says what state a unit is in. Exceptions stay zero until #1350 records them.
 """
 
 import uuid

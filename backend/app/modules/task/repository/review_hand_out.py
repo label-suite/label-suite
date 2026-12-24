@@ -20,7 +20,7 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskRun,
 )
-from app.modules.task.repository.review_units import in_list_order
+from app.modules.task.repository.review_units import LIST_POSITION, SLOT_NO
 from app.modules.task.review_distribution import Granularity, ItemReview, WaitingUnit
 
 __all__ = ["BATCH", "PORTION", "ReviewHandOutRepository", "WaitingRun"]
@@ -110,18 +110,22 @@ class ReviewHandOutRepository:
     def runs_with_waiting(self, after: WaitingRun | None, limit: int) -> list[WaitingRun]:
         """Return the next runs of current cycles with a unit nobody has, the oldest first.
 
+        Each run is asked on its own for one such unit, never by a join with all the units.
+
         Args:
             after: The last one of the page before; ``None`` for the first page.
             limit: How many at most.
         """
         unit = AnnotationReviewUnit
-        waits = select(unit.assignment_id).where(
-            unit.run_id == TaskRun.id, unit.reviewer_membership_id.is_(None)
+        waits = (
+            select(unit.assignment_id)
+            .where(unit.run_id == TaskRun.id, unit.reviewer_membership_id.is_(None))
+            .limit(1)
         )
         query = (
             select(TaskRun.task_id, TaskRun.id, TaskRun.created_at)
             .join(Task, Task.current_run_cycle_id == TaskRun.task_run_cycle_id)
-            .where(waits.exists())
+            .where(waits.scalar_subquery().is_not(None))
             .order_by(TaskRun.created_at, TaskRun.id)
             .limit(limit)
         )
@@ -136,8 +140,9 @@ class ReviewHandOutRepository:
         """Return the units of the run nobody has, in list order; at most ``limit`` of them."""
         unit = AnnotationReviewUnit
         rows = self._session.execute(
-            in_list_order(select(unit.assignment_id, unit.dataset_item_id))
+            select(unit.assignment_id, unit.dataset_item_id)
             .where(unit.run_id == run_id, unit.reviewer_membership_id.is_(None))
+            .order_by(LIST_POSITION, SLOT_NO)
             .limit(limit)
         )
         return [WaitingUnit(*row) for row in rows.tuples()]
@@ -158,18 +163,16 @@ class ReviewHandOutRepository:
 
     def item_reviews(self, run_id: uuid.UUID, item_ids: Sequence[uuid.UUID]) -> list[ItemReview]:
         """Return the units of these items that somebody has; those of one item in list order."""
-        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
-        query = in_list_order(
-            select(slot.dataset_item_id, unit.reviewer_membership_id, unit.reviewed_at)
-        ).where(
-            unit.run_id == run_id,
-            slot.task_run_id == run_id,
-            unit.reviewer_membership_id.is_not(None),
+        unit = AnnotationReviewUnit
+        query = (
+            select(unit.dataset_item_id, unit.reviewer_membership_id, unit.reviewed_at)
+            .where(unit.run_id == run_id, unit.reviewer_membership_id.is_not(None))
+            .order_by(SLOT_NO)
         )
         found: list[ItemReview] = []
         for start in range(0, len(item_ids), BATCH):
             batch = item_ids[start : start + BATCH]
-            rows = self._session.execute(query.where(slot.dataset_item_id.in_(batch)))
+            rows = self._session.execute(query.where(unit.dataset_item_id.in_(batch)))
             found += [
                 ItemReview(item_id, reviewer, reviewed_at)
                 for item_id, reviewer, reviewed_at in rows.tuples()

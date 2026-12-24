@@ -99,7 +99,7 @@ class RecordedStandings:
     """Who reviews what, for the annotation history; a ``ReviewStandingSource``.
 
     Only ``reviews`` is ever told: the unit is the viewer's, or his account reviewed it. Nobody
-    can arbitrate or rule yet (#781, #1259), so these stay ``False``.
+    can arbitrate or rule yet (#1350, #1259), so these stay ``False``.
     """
 
     async def standings(
