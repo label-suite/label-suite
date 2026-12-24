@@ -792,6 +792,8 @@ stateDiagram-v2
 
 **前提**：PostgreSQL 以 `log_error_verbosity=terse` 與 `log_parameter_max_length=0` 啟動，由 #1199 在正式層的 `docker-compose.prod.yml` 設定；本單不改它，但依賴它。用預設值時，違反限制會另外印出**整列**，裡面有請求人與條件快照（`planner` 已在 `postgres:16` 量過），上面的保證就不成立。自己架 PostgreSQL 的部署也要這樣設。
 
+PostgreSQL 自己的紀錄由 `tasks.md` 8.1 的步驟手動檢查，驗收時重跑，不在 CI：測試讀不到容器的紀錄。
+
 所以負向測試有兩組，PostgreSQL 那一輪以同樣的兩個設定啟動。第一組在條件快照、檔案內容、使用方的例外文字各放一個記號，並記下姓名與 Email，走完每一種成功與拒絕，**再讓 worker 收尾的兩句在 PostgreSQL 上各失敗一次**，找所有的回應、標頭、應用程式的紀錄、稽核表與 PostgreSQL 的紀錄，都沒有這些。第二組找物件鍵、摘要、檔名與帳號代號，範圍不含 PostgreSQL 的紀錄，帳號代號也不含稽核表的行為人欄位：
 
 | 誰                                                                           | 預期                                                |

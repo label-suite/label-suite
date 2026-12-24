@@ -1,14 +1,11 @@
 """One audit record for each download that was let through, none for a refusal (6.3; S9)."""
 
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import timedelta
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.audit import AuditActor
@@ -16,6 +13,7 @@ from app.core.clock import utc_now
 from app.modules.task.export_files import ExportFileStore
 from app.modules.task.service import TaskExportService
 from tests.support.browser import Browser
+from tests.support.failing_writes import no_audit_records
 from tests.support.task_authz import assert_status
 from tests.support.task_exports import (
     BODY,
@@ -111,34 +109,6 @@ async def test_a_refused_download_leaves_no_record(
     assert await audits(db) == []
 
 
-@asynccontextmanager
-async def _no_audit_records(engine: AsyncEngine) -> AsyncIterator[None]:
-    """Let the database itself refuse every new audit record."""
-    if engine.dialect.name == "sqlite":
-        create = [
-            "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events"
-            " BEGIN SELECT RAISE(ABORT, 'refused'); END"
-        ]
-        drop = ["DROP TRIGGER refuse_audit"]
-    else:
-        create = [
-            "CREATE FUNCTION refuse_audit() RETURNS trigger LANGUAGE plpgsql"
-            " AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$",
-            "CREATE TRIGGER refuse_audit BEFORE INSERT ON audit_events"
-            " FOR EACH ROW EXECUTE FUNCTION refuse_audit()",
-        ]
-        drop = ["DROP TRIGGER refuse_audit ON audit_events", "DROP FUNCTION refuse_audit()"]
-    async with engine.begin() as conn:
-        for statement in create:
-            await conn.execute(text(statement))
-    try:
-        yield
-    finally:
-        async with engine.begin() as conn:
-            for statement in drop:
-                await conn.execute(text(statement))
-
-
 async def test_a_download_that_cannot_be_recorded_delivers_nothing(
     audit_client: httpx.AsyncClient,
     audit_db: AsyncSession,
@@ -150,7 +120,7 @@ async def test_a_download_that_cannot_be_recorded_delivers_nothing(
     before = await record(audit_db, export_id)
     other = await signed_in(audit_client, "other-one@example.com")
 
-    async with _no_audit_records(migrated_engine):
+    async with no_audit_records(migrated_engine):
         response = await other.request("GET", export_path(task.task_id, export_id))
         assert_status(response, 500, "INTERNAL_ERROR")
 

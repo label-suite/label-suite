@@ -83,11 +83,11 @@
 
 ## 8. 不外流與設定驅動
 
-- [ ] 8.1 不外流的三級（D17）。有外流就在這個 task 修：
+- [x] 8.1 不外流的三級（D17）。有外流就在這個 task 修：
   - 新增 `tests/integration/task/test_task_export_isolation.py`：「標記員取不到匯出內容」「記號只出現在成功的檔案裡」（含帳號代號、姓名與 Email）「應用程式不寫儲存位置、摘要與檔名」。先故意把物件鍵、再把條件快照寫進一行紀錄，確認兩邊各自轉紅再還原。兩輪通過
   - 新增 `tests/integration/task/test_task_export_database_log.py`（「背景工作收尾出錯時資料庫的紀錄」「背景工作寫稽核出錯時資料庫的紀錄」）：甲的匯出，讓標成可下載的那一句先因為別的連線拿著鎖而逾時，再因為測試加的 CHECK 而失敗；乙的匯出，用測試的觸發器擋下寫稽核的那一句。甲、乙的帳號代號、姓名、Email 與各個記號都用固定的字串。案例本身斷言三筆都是失敗 `store_failed`，應用程式的紀錄沒有甲、乙的帳號代號。SQLite 略過
   - 資料庫自己的紀錄：另起一個 `docker run -d --name export-log-769 -e POSTGRES_PASSWORD=… -p … postgres:16 -c log_error_verbosity=terse -c log_parameter_max_length=0`，以 `TEST_DATABASE_URL` 指向它只跑上面那一檔；`docker logs export-log-769 2>&1` 找得到失敗的 `UPDATE task_export` 與 `INSERT INTO audit_events`（證明兩種都真的有記到），找不到條件快照、內容、姓名與 Email 的固定字串，也找不到甲的帳號代號；乙的可以有。pytest 讀不到容器的紀錄，所以這一步不在 CI，指令與輸出寫進檢查點留言，驗收時重跑一次。結束只移除這個容器 [@backend-developer]
-- [ ] 8.2 新增 `tests/integration/task/test_task_export_any_output_type.py`（「虛構的輸出類型走完全程」）與 `tests/unit/task/test_export_boundaries.py`：讀匯出相關檔案的 import，不得有輸出類型、任務設定與標記的模組，也不得比較 `export_format` 的值（`export_rules.py` 的固定值清單除外）。先暫時加一個違規的 import 確認轉紅。驗證：前者兩輪、後者一輪通過 [@backend-developer]
+- [x] 8.2 新增 `tests/integration/task/test_task_export_any_output_type.py`（「虛構的輸出類型走完全程」）與 `tests/unit/task/test_export_boundaries.py`：讀匯出相關檔案的 import，不得有輸出類型、任務設定與標記的模組，也不得比較 `export_format` 的值（`export_rules.py` 的固定值清單除外）。先暫時加一個違規的 import 確認轉紅。驗證：前者兩輪、後者一輪通過 [@backend-developer]
 
 ## 9. 部署文件
 
