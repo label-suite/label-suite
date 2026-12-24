@@ -102,6 +102,7 @@ def _question(
     item_id: uuid.UUID, content: AnsweringContent, answer: OwnAnswer
 ) -> AnnotationWorkspaceItemContentData:
     """Turn what was read of an item into the response; it takes a while for a large one."""
+    fields = item_fields(content.columns, content.values)
     return AnnotationWorkspaceItemContentData(
         dataset_item_id=item_id,
         fields=[
@@ -112,7 +113,7 @@ def _question(
                 text=each.text,
                 turns=None if each.turns is None else [_turn(turn) for turn in each.turns],
             )
-            for each in item_fields(content.columns, content.values)
+            for each in fields
         ],
         prefills=[
             AnnotationWorkspacePrefillData.model_validate(
@@ -121,7 +122,7 @@ def _question(
                     "value": {"shape": each.shape, "value": each.value},
                 }
             )
-            for each in prefills_of(content)
+            for each in prefills_of(content, fields)
         ],
         answer=answer_data(answer),
     )
@@ -293,6 +294,7 @@ class AnnotationWorkspaceService:
                 row.dataset_version_id,
                 wanted,
                 self._catalog.declarations() if is_complete else {},
+                self._catalog.unplaced_spans(),
             )
         try:
             return await asyncio.to_thread(_question, wanted, content, answer)

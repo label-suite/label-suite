@@ -7,7 +7,7 @@ does not match them.
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,7 @@ from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.prefill_sources import prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
+from app.modules.task.workspace_settings import WorkspaceCatalog
 
 CASES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parents[2] / "contracts" / "prefill_source_cases.json").read_text("utf-8")
@@ -24,6 +25,7 @@ CASES: list[dict[str, Any]] = json.loads(
 DECLARATIONS = {
     key: OUTPUT_SETTINGS_CATALOG.declaration(key) for key in sorted(OUTPUT_TYPE_CATALOG.keys())
 }
+UNPLACED = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG).unplaced_spans()
 ENTITIES, RELATIONS, LABEL = "entity_recognition", "relation_identification", "single_label"
 
 
@@ -35,6 +37,7 @@ class Facts:
     complete: bool = True
     sound: bool = True
     objects: bool = False
+    unplaced: bool = False
 
 
 SPANS, TRIPLES = Facts("spans", objects=True), Facts("triples", objects=True)
@@ -42,7 +45,10 @@ TEXT, THREAD = Facts("label"), Facts("other", objects=True)
 
 
 def settings(
-    outputs: list[str], roles: Mapping[str, str], declared: Mapping[str, str] | None = None
+    outputs: list[str],
+    roles: Mapping[str, str],
+    declared: Mapping[str, str] | None = None,
+    thread: str | None = None,
 ) -> StoredSettings:
     payload: dict[str, Any] = {
         "categories": [],
@@ -50,6 +56,8 @@ def settings(
         "outputs": outputs,
         "field_role_map": dict(roles),
     }
+    if thread is not None:
+        payload["thread_field_map"] = {"column": thread, "text": "text"}
     if declared is not None:
         payload["prefill_fields"] = dict(declared)
     return StoredSettings.from_payload(
@@ -58,7 +66,7 @@ def settings(
 
 
 def sources(config: StoredSettings, facts: Mapping[str, Facts]) -> list[tuple[str, str]]:
-    return list(prefill_sources(config, facts, DECLARATIONS).items())
+    return list(prefill_sources(config, facts, DECLARATIONS, unplaced=UNPLACED).items())
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
@@ -68,7 +76,7 @@ def test_every_shared_case_has_the_expected_sources(case: dict[str, Any]) -> Non
     config = settings(case["outputTypes"], {"text": "input", **dict.fromkeys(columns, "output")})
     facts = {"text": TEXT, **{name: Facts(**each) for name, each in columns.items()}}
 
-    found = dict(prefill_sources(config, facts, DECLARATIONS))
+    found = dict(prefill_sources(config, facts, DECLARATIONS, unplaced=UNPLACED))
 
     assert found == case["expected"]["sources"]
     assert list(found) == [key for key in case["outputTypes"] if key in found]
@@ -167,3 +175,55 @@ def test_an_output_type_nobody_declares_has_no_source() -> None:
     config = settings(["no_such_type"], {"text": "input", "y": "output"})
 
     assert sources(config, {"text": TEXT, "y": TEXT}) == []
+
+
+NOWHERE = Facts("other", objects=True, unplaced=True)
+"""A column of entities some of which have only a type and a text."""
+TALK = {"talk": "input", "ref": "evidence"}
+
+
+def test_entities_without_a_place_prefill_only_a_dialogue_that_declares_them() -> None:
+    """Scenarios: 沒有起訖的實體只定位到唯一的一處; 一般文字的任務不變; 以前匯入的對話串資料集."""
+    declared = {ENTITIES: "ref"}
+    facts = {"talk": THREAD, "ref": NOWHERE}
+
+    assert UNPLACED == {ENTITIES}
+    assert sources(settings([ENTITIES], TALK, declared, "talk"), facts) == [(ENTITIES, "ref")]
+    assert sources(settings([ENTITIES], TALK, declared), facts) == []
+    counted_before = {**facts, "ref": Facts("other", objects=True)}
+    assert sources(settings([ENTITIES], TALK, declared, "talk"), counted_before) == []
+    lacking = {**facts, "ref": Facts("other", complete=False, objects=True, unplaced=True)}
+    assert sources(settings([ENTITIES], TALK, declared, "talk"), lacking) == []
+
+
+def test_they_never_prefill_what_needs_a_place_or_takes_relations() -> None:
+    facts = {"talk": THREAD, "ref": NOWHERE, "out": NOWHERE}
+    roles = {**TALK, "out": "output"}
+
+    assert sources(settings([RELATIONS], TALK, {RELATIONS: "ref"}, "talk"), facts) == []
+    assert sources(settings(["sequence_tagging"], roles, None, "talk"), facts) == []
+
+
+@pytest.mark.parametrize("held", [SPANS, NOWHERE, TRIPLES])
+def test_the_column_of_the_dialogue_itself_is_never_a_source(held: Facts) -> None:
+    """Scenario: 宣告的欄位就是對話串欄位: its turns may have members nobody points at."""
+    for output in (ENTITIES, RELATIONS):
+        config = settings([output], TALK, {output: "talk"}, "talk")
+        assert sources(config, {"talk": held, "ref": SPANS}) == []
+
+
+def test_an_output_type_nobody_ships_goes_by_what_it_registers() -> None:
+    """Scenario: 虛構的輸出類型在對話串上: its marks may lack a place because it says so."""
+    marks, links = DECLARATIONS[ENTITIES], DECLARATIONS[RELATIONS]
+    assert links.entity_source is not None
+    source = replace(links.entity_source, output_type="made_up_marks")
+    declarations = {
+        "made_up_marks": replace(marks, key="made_up_marks"),
+        "made_up_links": replace(links, key="made_up_links", entity_source=source),
+    }
+    config = settings(["made_up_marks"], TALK, {"made_up_marks": "ref"}, "talk")
+    facts = {"talk": THREAD, "ref": NOWHERE}
+
+    for unplaced in (frozenset({"made_up_marks"}), frozenset[str]()):
+        found = prefill_sources(config, facts, declarations, unplaced=unplaced)
+        assert found == dict.fromkeys(unplaced, "ref")

@@ -90,8 +90,15 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
     },
     AnnotationWorkspacePrefillData: {"outputType": False, "value": False},
     PrefillPositionData: {"segment": True, "start": False, "end": False},
-    PrefillSpanData: {"segment": True, "start": False, "end": False, "label": False},
-    PrefillPartData: {"text": False, "position": True},
+    PrefillSpanData: {
+        "label": False,
+        "text": True,
+        "segment": True,
+        "utterance": True,
+        "start": True,
+        "end": True,
+    },
+    PrefillPartData: {"text": False, "position": True, "utterance": True},
     PrefillTripleData: {
         "first": False,
         "relation": False,

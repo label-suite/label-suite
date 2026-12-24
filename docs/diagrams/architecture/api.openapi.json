@@ -4069,7 +4069,7 @@
       },
       "PrefillPartData": {
         "additionalProperties": false,
-        "description": "One part of a relation; never searched for in the text when it has no position.",
+        "description": "One part of a relation; never searched for in the text when it has no position.\n\nAttributes:\n    text: Its words.\n    position: Where it is, or ``None``.\n    utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.",
         "properties": {
           "position": {
             "anyOf": [
@@ -4084,11 +4084,24 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "utterance": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utterance"
           }
         },
         "required": [
           "text",
-          "position"
+          "position",
+          "utterance"
         ],
         "title": "PrefillPartData",
         "type": "object"
@@ -4160,11 +4173,18 @@
       },
       "PrefillSpanData": {
         "additionalProperties": false,
-        "description": "A marked piece of text with its label.",
+        "description": "A marked piece of text with its label.\n\nOnly the declared column of a dialogue can give an entity without a place. The page looks for\nits text; nothing here does.\n\nAttributes:\n    label: Its label.\n    text: Its words, only when it has no place.\n    segment: Which input it is in, as in ``PrefillPositionData``.\n    utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.\n    start: The character it starts at, in its turn or text; ``None`` without a place.\n    end: The character after the last one; ``None`` exactly when ``start`` is.",
         "properties": {
           "end": {
-            "title": "End",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
           },
           "label": {
             "title": "Label",
@@ -4182,15 +4202,47 @@
             "title": "Segment"
           },
           "start": {
-            "title": "Start",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "utterance": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utterance"
           }
         },
         "required": [
+          "label",
+          "text",
           "segment",
+          "utterance",
           "start",
-          "end",
-          "label"
+          "end"
         ],
         "title": "PrefillSpanData",
         "type": "object"

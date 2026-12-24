@@ -52,6 +52,15 @@ class WorkspaceCatalog:
         """Return what every output type declares, by its key."""
         return {key: self.settings.declaration(key) for key in self.types.keys()}
 
+    def unplaced_spans(self) -> frozenset[str]:
+        """Return the output types whose answers mark the text but may leave a place out."""
+        formats = {key: self.types.answer_format(key) for key in self.types.keys()}
+        return frozenset(
+            key
+            for key, each in formats.items()
+            if each.presentation == "spans" and not each.positions_required
+        )
+
 
 @dataclass(frozen=True)
 class SettingsGap:
