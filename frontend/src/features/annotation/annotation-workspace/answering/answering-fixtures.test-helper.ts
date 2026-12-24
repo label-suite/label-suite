@@ -8,6 +8,7 @@
 import type {
   AnnotationWorkspaceOutputTypeData,
   ItemFieldData,
+  ItemTurnData,
 } from "@/api/generated/label-suite.schemas";
 
 type Output = AnnotationWorkspaceOutputTypeData;
@@ -182,13 +183,17 @@ export function input(
   return { name, role: "input", format, text, turns: null };
 }
 
-/** An input field that is a dialogue, one turn for each text. */
-export function dialogue(name: string, texts: readonly string[]): ItemFieldData {
-  const turns = texts.map((text, index) => ({
-    text,
+/** An input field that is a dialogue; a turn is its text, or what differs from a bare one. */
+export function dialogue(
+  name: string,
+  given: readonly (string | Partial<ItemTurnData>)[],
+): ItemFieldData {
+  const turns = given.map((turn, index) => ({
+    text: "",
     speaker: null,
     number: String(index + 1),
     replyTo: null,
+    ...(typeof turn === "string" ? { text: turn } : turn),
   }));
   return { name, role: "input", format: "turns", text: "", turns };
 }

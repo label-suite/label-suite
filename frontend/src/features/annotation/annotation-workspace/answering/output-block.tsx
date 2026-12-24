@@ -13,11 +13,12 @@ import { MissingContent } from "../missing-content";
 import { countText } from "../numbers";
 import type { OutputFault } from "../submission/answer-faults";
 import { BypassReason } from "../submission/bypass-reason";
-import { sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
+import { isMarkable, sourcesOf, type AnswerItem, type OutputType } from "./answer-blocks";
 import { placedSpans, withPlaced } from "./answer-values";
 import { controlOf, isOpen } from "./output-controls";
 import { labelsFor, mayOverlap, relationTypesFor } from "./output-rules";
 import { skippedText } from "./prefill-notes";
+import { UnmarkableItem, UnmarkableUnified } from "./unmarkable-item";
 import { useControlWords } from "./use-control-words";
 import type { ItemAnswer, OutputAnswer } from "./use-item-answer";
 
@@ -212,7 +213,7 @@ export const OutputBlock = memo(
     const fault = faults?.get(output.key);
     const { t } = useTranslation(["annotationWorkspace", "answerControls"]);
     const id = useId();
-    const { Control, disablesItself = false } = controlOf(output);
+    const { Control, disablesItself = false, marksText = false } = controlOf(output);
     const own = answerOf(answer, output);
     const open = isOpen(output, item);
     const tick = tickOf(`${id}-area`, own, answer);
@@ -223,19 +224,23 @@ export const OutputBlock = memo(
     if (open) {
       body = (
         <BypassRegion tick={tick} wrap={!disablesItself} readOnly={readOnly}>
-          <Control
-            output={output}
-            item={item}
-            answer={own}
-            onChange={(value) => {
-              answer.change(output.key, value);
-            }}
-            questionShown={questionShown}
-            announced={announced}
-            announce={announce}
-            notes={<SkippedNotes answers={[own]} item={item} />}
-            readOnly={readOnly}
-          />
+          {marksText && !isMarkable(item) ? (
+            <UnmarkableItem item={item} announced={announced} readOnly={readOnly} />
+          ) : (
+            <Control
+              output={output}
+              item={item}
+              answer={own}
+              onChange={(value) => {
+                answer.change(output.key, value);
+              }}
+              questionShown={questionShown}
+              announced={announced}
+              announce={announce}
+              notes={<SkippedNotes answers={[own]} item={item} />}
+              readOnly={readOnly}
+            />
+          )}
         </BypassRegion>
       );
     }
@@ -294,34 +299,41 @@ export const UnifiedBlock = memo(
       tick: tickOf(`${id}-${name}`, own, answer, follower),
       allowsBypass: output.allowsBypass,
     });
+    const parts = {
+      entity: part(entity, entities, "entities", relation.key),
+      linkedNote: withheld ? linked : undefined,
+      relation: part(relation, triples, "relations"),
+    };
     return (
       <MarkedBlock faults={[entity, relation].flatMap(({ key }) => faults?.get(key) ?? [])}>
-        <EntityRelationControl
-          {...words}
-          touchSettle
-          readOnly={readOnly}
-          refuseOverlap={!mayOverlap(entity)}
-          framed={false}
-          headingLevel={3}
-          items={sourcesOf(item)}
-          labels={labelsFor(entity)}
-          entities={placedSpans(marked)}
-          onEntities={(spans) => {
-            answer.change(entity.key, withPlaced(marked, spans));
-          }}
-          types={relationTypesFor(relation)}
-          triples={triples.value.triples}
-          onTriples={(next) => {
-            answer.change(relation.key, { kind: "triples", triples: next });
-          }}
-          snap={snapSetting(entity.fields, entity.settings)}
-          locale={i18n.language}
-          omitted={<MissingContent fields={item.missing} announced={announced} />}
-          notes={<SkippedNotes answers={[entities, triples]} item={item} />}
-          entity={part(entity, entities, "entities", relation.key)}
-          linkedNote={withheld ? linked : undefined}
-          relation={part(relation, triples, "relations")}
-        />
+        {isMarkable(item) ? (
+          <EntityRelationControl
+            {...words}
+            {...parts}
+            touchSettle
+            readOnly={readOnly}
+            refuseOverlap={!mayOverlap(entity)}
+            framed={false}
+            headingLevel={3}
+            items={sourcesOf(item)}
+            labels={labelsFor(entity)}
+            entities={placedSpans(marked)}
+            onEntities={(spans) => {
+              answer.change(entity.key, withPlaced(marked, spans));
+            }}
+            types={relationTypesFor(relation)}
+            triples={triples.value.triples}
+            onTriples={(next) => {
+              answer.change(relation.key, { kind: "triples", triples: next });
+            }}
+            snap={snapSetting(entity.fields, entity.settings)}
+            locale={i18n.language}
+            omitted={<MissingContent fields={item.missing} announced={announced} />}
+            notes={<SkippedNotes answers={[entities, triples]} item={item} />}
+          />
+        ) : (
+          <UnmarkableUnified {...parts} item={item} announced={announced} readOnly={readOnly} />
+        )}
         <ReasonOf
           own={entities}
           answer={answer}

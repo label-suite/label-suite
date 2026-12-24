@@ -35,6 +35,7 @@
     "unscored": "尚未評分",
     "noEntities": "這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。",
     "notInTalk": "這一項要在對話串上標記，目前還不能作答。",
+    "dialogueNotSet": "還沒設定對話串欄位，不能在這裡標記。請勾選「無法判定 (Bypass)」並在理由寫明，再回報專案負責人。",
     "unanswered": "這一項還沒作答，完成後才能送出",
     "scoreRefused": "預填的分數 {{score}} 不在 {{min}}–{{max}} 內，請重新評分",
     "spanOutside": "第 {{item}} 筆〈{{label}}〉的位置超出原始文本，請刪除後重標",
@@ -67,10 +68,14 @@
     "missingTurn": "預標記 offset ({{start}}, {{end}}) 沒有記是哪一則發言，已略過該筆。",
     "unknownSegment": "預標記 offset ({{start}}, {{end}}) 記的段落不存在，已略過該筆。"
   },
+  "dialogue": {
+    "reply": "跨發言 · 回應 #{{n}}"
+  },
   "question": {
     "input": "原始文本",
     "evidence": "背景參考 (Evidence)",
     "empty": "沒有內容",
+    "rawTurns": "原始 JSON（尚未設定對話串欄位）",
     "missingContent": "這筆資料缺少「{{field}}」的內容，無法送出，請回報專案負責人",
     "loadError": "這一筆載入失敗",
     "readOnly": "目前只能閱讀題目，還不能作答。",

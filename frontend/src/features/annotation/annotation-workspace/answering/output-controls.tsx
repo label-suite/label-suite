@@ -8,7 +8,7 @@ import type { ComponentType } from "react";
 
 import type { AnnotationWorkspaceOutputTypeDataPreview } from "@/api/generated/label-suite.schemas";
 
-import { isMarkable, type AnswerItem, type OutputType } from "./answer-blocks";
+import { waitsForControl, type AnswerItem, type OutputType } from "./answer-blocks";
 import type { AnswerKind } from "./answer-values";
 import {
   ChoiceAnswer,
@@ -54,7 +54,7 @@ export function controlOf({ preview }: OutputType): OutputControl {
 
 /** Whether the output type can be answered for this item. */
 export function isOpen(output: OutputType, item: AnswerItem): boolean {
-  return isMarkable(item) || controlOf(output).marksText !== true;
+  return !waitsForControl(item) || controlOf(output).marksText !== true;
 }
 
 /** Whether anything can be answered for this item; false leaves only the question to read. */

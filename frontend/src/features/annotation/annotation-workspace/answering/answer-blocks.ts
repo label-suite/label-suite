@@ -67,9 +67,14 @@ function placesOf(inputs: readonly ItemFieldData[], itemNames: readonly string[]
   return itemNames.length > 0 ? "segment" : "text";
 }
 
-/** Whether a text can be marked here; the turns of a dialogue wait for their control (#1318). */
-export function isMarkable({ places }: Pick<AnswerItem, "places">): boolean {
-  return places === "text" || places === "segment";
+/** Whether the item is a dialogue, whose turns cannot be marked before their control is here (#1318). */
+export function waitsForControl({ places }: Pick<AnswerItem, "places">): boolean {
+  return places === "utterance";
+}
+
+/** Whether anything in the item can be marked. */
+export function isMarkable(item: Pick<AnswerItem, "places">): boolean {
+  return item.places !== "none" && !waitsForControl(item);
 }
 
 /** The texts to mark; of a pair without one side, the place where they would be. */
@@ -85,9 +90,9 @@ export function sourcesOf({ texts, places, names, missing }: AnswerItem): Source
 
 /** The blocks in the settings' order; two in one stand where the first of them does. */
 export function blocksOf(outputs: readonly OutputType[], item: AnswerItem): AnswerBlock[] {
-  const relation = isMarkable(item)
-    ? outputs.find(({ entitySource }) => outputs.some(({ key }) => key === entitySource))
-    : undefined;
+  const relation = waitsForControl(item)
+    ? undefined
+    : outputs.find(({ entitySource }) => outputs.some(({ key }) => key === entitySource));
   const entity = outputs.find(({ key }) => key === relation?.entitySource);
   if (relation === undefined || entity === undefined) {
     return outputs.map((output) => ({ key: output.key, output }));

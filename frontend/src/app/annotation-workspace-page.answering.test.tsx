@@ -26,6 +26,7 @@ import {
   FREE_TEXT,
   SCORE,
   SINGLE,
+  dialogue,
   input,
 } from "@/features/annotation/annotation-workspace/answering/answering-fixtures.test-helper";
 import {
@@ -104,7 +105,7 @@ describe("還不能作答的說明", () => {
 
   it("對話串的任務: says that it can only be read when everything is marked in it, without a card", async () => {
     backend.outputTypes = [ENTITY];
-    backend.fields = () => [input("turns", '[{"text": "CANARY-嗨"}]', "raw_turns")];
+    backend.fields = () => [dialogue("turns", ["CANARY-嗨"])];
     openAt(workspaceUrl(1));
 
     expect(await screen.findByText(READ_ONLY)).toBeVisible();

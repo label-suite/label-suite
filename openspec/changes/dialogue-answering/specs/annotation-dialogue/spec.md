@@ -236,7 +236,7 @@
 
 ### Requirement: 沒有標示的要說有幾個
 
-沒有起訖的實體，以及任務允許重疊時和已畫出來的相交的實體，SHALL 不畫、留在答案與清單裡，並各寫一行數量。沒有起訖的，那一筆是對話串或一段文字都要數；重疊只有對話串這樣數。兩句是「有 {n} 個標記無法定位到單一發言位置，未標示」（英文 `{n} mark(s) could not be located to a single turn position and are not shown`）與「有 {n} 個標記與同一發言內的其他標記重疊，未標示」（英文 `{n} mark(s) overlap another mark in the same turn and are not shown`）。重疊 SHALL 依起點、相同時依清單的順序一個一個畫。數量 SHALL 從現在的答案算，刪除之後立刻跟著變；沒有就不寫。
+沒有起訖的實體，以及任務允許重疊時和已畫出來的相交的實體，SHALL 不畫、留在答案與清單裡，並各寫一行數量。沒有起訖的，那一筆是對話串或一段文字都要數；重疊只有對話串這樣數。有起訖而記的那一則不存在的，SHALL 也算無法定位，MUST NOT 默默略過。兩句是「有 {n} 個標記無法定位到單一發言位置，未標示」（英文 `{n} mark(s) could not be located to a single turn position and are not shown`）與「有 {n} 個標記與同一發言內的其他標記重疊，未標示」（英文 `{n} mark(s) overlap another mark in the same turn and are not shown`）。重疊 SHALL 依起點、相同時依清單的順序一個一個畫。數量 SHALL 從現在的答案算，刪除之後立刻跟著變；沒有就不寫。
 
 來源：規格 04-02 §對話串資料的整合預覽 第 13、14 條、Q101、Q105；04-02-S128、S129、S440、S441、S449、S450、S461、S467。
 

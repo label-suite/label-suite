@@ -50,11 +50,11 @@ describe("questionParts", () => {
 });
 
 describe("canAnswer", () => {
-  it("is false only when everything is to be marked in a conversation", () => {
+  it("is false only when everything is to be marked in a conversation; a list nobody can read has its 「無法判定」", () => {
     expect(canAnswer([ENTITY, RELATION], single)).toBe(true);
     expect(canAnswer([SINGLE, ENTITY], talk)).toBe(true);
     expect(canAnswer([ENTITY, RELATION], talk)).toBe(false);
-    expect(canAnswer([ENTITY, RELATION], raw)).toBe(false);
+    expect(canAnswer([ENTITY, RELATION], raw)).toBe(true);
     expect(canAnswer([ENTITY], answerItem([input("list", '[["嗨"]]', "json")], []))).toBe(true);
   });
 });
