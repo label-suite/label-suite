@@ -19,6 +19,8 @@
  *   `PREVIEW_TURNS_MAX` turns. Built per column, not per role, so changing a
  *   role in step one never reads the file again.
  */
+import { textLength } from "@/components/answer-controls/text-positions";
+
 import { boundedJson } from "./bounded-json";
 import { isPlainObject, type DatasetRecord } from "./record-source";
 
@@ -233,7 +235,7 @@ function turnTexts(value: readonly unknown[]): [string, string][] {
   return turnKeys(value).map((key) => {
     let joined = "";
     for (const turn of value) {
-      const text = isPlainObject(turn) ? turn[key] : undefined;
+      const text = isPlainObject(turn) ? ownField(turn, key) : undefined;
       if (typeof text !== "string" || text.trim() === "") continue;
       joined = joined === "" ? text : `${joined} ${text}`;
       if (joined.length > TITLE_TEXT_MAX) break;
@@ -264,24 +266,28 @@ function isScalarOrEmpty(value: unknown): boolean {
   );
 }
 
+/** The turn's own sub-field; `turn["constructor"]` would read the built-in of a turn without it. */
+function ownField(turn: DatasetRecord, key: string): unknown {
+  return Object.hasOwn(turn, key) ? turn[key] : undefined;
+}
+
 function turnShape(value: unknown): TurnShape {
   if (!Array.isArray(value) || value.length === 0) return null;
   const turns = value.filter(isPlainObject);
   if (turns.length !== value.length) return null;
   return {
-    keys: turnKeys(turns).map((key) => [
-      key,
-      {
-        text: turns.every((turn) => typeof turn[key] === "string"),
-        turnId: turns.every(
-          (turn) => typeof turn[key] === "string" || typeof turn[key] === "number",
-        ),
-        scalar: turns.every((turn) => isScalarOrEmpty(turn[key])),
-        filled: turns.some(
-          (turn) => turn[key] !== undefined && turn[key] !== null && turn[key] !== "",
-        ),
-      },
-    ]),
+    keys: turnKeys(turns).map((key) => {
+      const values = turns.map((turn) => ownField(turn, key));
+      return [
+        key,
+        {
+          text: values.every((item) => typeof item === "string"),
+          turnId: values.every((item) => typeof item === "string" || typeof item === "number"),
+          scalar: values.every(isScalarOrEmpty),
+          filled: values.some((item) => item !== undefined && item !== null && item !== ""),
+        },
+      ];
+    }),
   };
 }
 
@@ -333,7 +339,9 @@ function firstRecordCell(value: unknown): FirstRecordCell {
   if (value === undefined || value === null) return { kind: "empty" };
   if (typeof value === "string") {
     const text = headOf(value, PREVIEW_TEXT_MAX);
-    return { kind: "text", text, length: value.length, truncated: text.length < value.length };
+    // In characters, as the dataset's positions are, and over the whole text.
+    const length = textLength(value);
+    return { kind: "text", text, length, truncated: text.length < value.length };
   }
   // Never the whole JSON: a huge nested value would cost the Worker its memory.
   const { text, truncated } = boundedJson(value, PREVIEW_TEXT_MAX);

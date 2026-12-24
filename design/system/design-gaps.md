@@ -17,7 +17,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `design/prototype/components-showcase.html`，看 `#comp-buttons` 的「刪除任務」：**透明底、紅字、灰框**。再開 `pages/task-management/task-list.html`，叫出刪除確認：**紅底白字實心**。兩顆都是 `class="btn-danger"`。 |
 | **受影響範圍** | [Button](components/button.md)、[Modal](modal.md 的 `.btn.btn-danger`)；`components-showcase`、b2 的 `task-list`／`task-new`／`task-detail`／`user-management`／`role-settings`、b3 的 `annotation-workspace` |
-| **依據** | `components-showcase.html:180`「`/* Danger Button — destructive actions (logout, delete) */ .btn-danger { background: transparent; color: #B91C1C; border: 1px solid #E2E8F0; }`」 vs `pages/shared/modal.css:77`–`:80`「`/* Solid destructive confirm …, MASTER §Buttons "Danger (solid)". Single definition for all pages. */ .btn-danger { … background: var(--color-error); color: var(--color-on-cta); }`」。showcase **沒有**載入 `modal.css`（它只 `<link>` `tokens.css`、`data-palette.css` 與 `date-range-picker.css`，`:11`–`:13`），六個使用頁面**全部**載入——所以 styleguide 上那個樣式沒有任何出貨頁面會渲出來。 |
+| **依據** | `components-showcase.html:181`「`/* Danger Button — destructive actions (logout, delete) */ .btn-danger { background: transparent; color: #B91C1C; border: 1px solid #E2E8F0; }`」 vs `pages/shared/modal.css:77`–`:80`「`/* Solid destructive confirm …, MASTER §Buttons "Danger (solid)". Single definition for all pages. */ .btn-danger { … background: var(--color-error); color: var(--color-on-cta); }`」。showcase **沒有**載入 `modal.css`（它只 `<link>` `tokens.css`、`data-palette.css` 與 `date-range-picker.css`，`:11`–`:13`），六個使用頁面**全部**載入——所以 styleguide 上那個樣式沒有任何出貨頁面會渲出來。 |
 | **待決問題** | **已裁定（2026-11-17）**：以 `modal.css` 的實心版為正典，showcase 那份記為 livingstyleguide 與出貨不符。原題保留：若原始 MASTER 本來就是外框版，則是 `modal.css` 改錯了方向，要不要回頭對原始版本？ |
 
 ### G-02 正典區塊大量寫死色值，`tokens.css` 沒有對應 token
@@ -43,20 +43,20 @@
 
 **狀態（#437）**：`white` 關鍵字已處理。`design/prototype/` 的 CSS、HTML、JS 原有 25 處獨立的 `white`（不算 `--color-white`、`white-space` 這類字串），其中 15 處是實際上色、10 處是註解與文案；上色的 15 處全部換掉。現在剩 11 處 `white`，都不是上色：`tokens.css` 的註解 7 處（含 #437 新增的一處）、`dashboard.components.css:379`、`:383` 的註解 3 處、`dataset-analysis-detail.html:753` 的畫面文案 1 處。寫死的 `#fff` 原有 2 處（不算 `modal.css:78` 的註解），換掉側欄通知徽章那處，剩 `account/profile.html:179`：頭像遮罩上的上傳圖示，遮罩固定是 48% 黑，白色在兩種主題都對。改法分三類：
 
-- **主色填色上的字與圖形**改 `--color-on-cta`：Toggle Switch 開啟時的圓鈕（`task-config.css:248`、`components-showcase.html:342`、`account/profile.html:649`）、分類預覽勾選框（`task-config.css:233`）、輸出類型序號徽章（`:490`）、選取 chip 的勾與圓點（`:561`–`:564`，showcase `:525`–`:537`）。帳號頁與個人資料頁 spinner 的其餘三邊由半透明白改成 `--color-on-cta` 的 `color-mix()`。
-- **版面底色**改 `--color-white`：關係抽取預覽列（`task-config.css:439`、`:445`）、統一預覽框（`:480`）、任務列表按鈕焦點環的外圈（`task-list.html:69`）。
-- **新增兩個 token**：`--color-toggle-thumb`（關閉時的圓鈕，淺色 `#FFFFFF`、深色 `#E2E8F0`；`task-config.css:246`、showcase `components-showcase.html:340`、`account/profile.html:642`）與 `--color-on-badge-notify`（側欄通知數字，兩種主題都是 `#FFFFFF`，對 `--color-badge-notify` 6.47:1，`sidebar.css:762`）。
+- **主色填色上的字與圖形**改 `--color-on-cta`：Toggle Switch 開啟時的圓鈕（`task-config.css:248`、`components-showcase.html:343`、`account/profile.html:649`）、分類預覽勾選框（`task-config.css:233`）、輸出類型序號徽章（`:490`）、選取 chip 的勾與圓點（`:561`–`:564`，showcase `:525`–`:537`）。帳號頁與個人資料頁 spinner 的其餘三邊由半透明白改成 `--color-on-cta` 的 `color-mix()`。
+- **版面底色**改 `--color-white`：關係抽取預覽列（`task-config.css:439`、`:445`）、統一預覽框（`:480`）、任務列表按鈕焦點環的外圈（`task-list.html:70`）。
+- **新增兩個 token**：`--color-toggle-thumb`（關閉時的圓鈕，淺色 `#FFFFFF`、深色 `#E2E8F0`；`task-config.css:246`、showcase `components-showcase.html:341`、`account/profile.html:642`）與 `--color-on-badge-notify`（側欄通知數字，兩種主題都是 `#FFFFFF`，對 `--color-badge-notify` 6.47:1，`sidebar.css:762`）。
 
-淺色畫面逐頁比對與改前像素相同；深色下上述元件改成深墨或 slate-200，不再是白。`rgba()` 的半透明白（原型狀態切換列，見 [Proto Toggle Bar](components/proto-toggle-bar.md)；`task-detail.html:1922` 的內陰影）與 CSS 裡 data-URI SVG 的 `white`（#438）不在本單範圍。#438 盤點時原型的 data-URI 裡沒有 `white`，這句指的應是下拉箭頭寫死的筆畫色，處理見下段。
+淺色畫面逐頁比對與改前像素相同；深色下上述元件改成深墨或 slate-200，不再是白。`rgba()` 的半透明白（原型狀態切換列，見 [Proto Toggle Bar](components/proto-toggle-bar.md)；`task-detail.html:1897` 的內陰影）與 CSS 裡 data-URI SVG 的 `white`（#438）不在本單範圍。#438 盤點時原型的 data-URI 裡沒有 `white`，這句指的應是下拉箭頭寫死的筆畫色，處理見下段。
 
 **狀態（#438）**：深色主題的色差補齊，淺色只改兩處（下拉箭頭、Toggle Switch 關閉時的軌道，見下）。本段列的是修正後的行號。
 
-- **主色的 `rgba(99,102,241,…)` 改 `color-mix(in srgb, var(--color-primary) N%, transparent)`**，N 照原本的透明度：列表頁焦點環（`list-page.css:30`、`:39`，12%）、showcase 輸入框焦點環（`components-showcase.html:306`，12%）、showcase 頭像框線（`:915`，20%）、`dataset-analysis-list.html:90` 的列焦點（18%）、`annotation-workspace.html:144`、`:914`、`:937`（20%）。淺色計算值與改前相同，深色跟著深色主色換。其他頁的 `rgba()` 焦點環（`task-config.css`、`task-new.html`、`task-detail.html`、`user-management.html`、`role-settings.html`、`sidebar.css`、`account/profile.html`、帳號頁、`task-list.html`）不在本單範圍，#442 已處理（見下段）。
-- **`task-detail.html:1922` 的內陰影**改 `color-mix(in srgb, var(--color-white) 92%, transparent)`：淺色同值，深色變成卡片底色的 92%，不再是一條亮白線。
-- **下拉選單箭頭**：data-URI SVG 讀不到 `var()`，`<select>` 又沒有偽元素可以改用 mask，所以每個主題各寫一份 URI，筆畫色對齊 `--color-ink-muted`（淺色 `#5E6B7F`、深色 `#9CA3AF`）。共 9 條規則：`list-page.css:34`、`:103`（深色 `:108`–`:109`）、`user-management.html:79`、`:138`、`:164`（深色 `:171`–`:173`）、`dashboard.components.css:392`（深色 `:398`）、`task-detail.html:257`、`:670`（深色 `:263`、`:676`）、`task-new.html:68`（深色 `:73`）。淺色由 `#94A3B8` 改 `#5E6B7F`：舊色 #420 起已不是 token，對白底只有 2.56:1；新色 5.40:1。這是淺色的可見改變，維護者若要保留舊色可以只還原淺色那一份。
-- **Toggle Switch 關閉時的軌道**由 `--color-border` 改 `--color-border-control`（`components-showcase.html:339`、`task-config.css:245`、`account/profile.html:631`）。圓鈕 `--color-toggle-thumb` 疊在舊軌道上淺色只有 1.23:1，達不到 UI 元件的 3:1；改軌道而不改圓鈕，因為軌道對頁面底色也要 3:1（白底 3.55、頁底 3.23:1），圓鈕對新軌道淺色 3.55、深色 4.26:1。這是淺色的可見改變（軌道由 `#E2E8F0` 變 `#7C899D`）。`token-usage.json` 補了這一組對比，`tokens.json` 的未達清單仍是原本 8 組。
-- **showcase 頭像**：首字 `.avatar-preview` 改 `--color-on-cta`（`components-showcase.html:932`）；上傳遮罩的圖示改寫死 `#fff`（`:947`），理由同 `account/profile.html:179`：遮罩在兩種主題都是黑色半透明，白色兩邊都對。所以寫死的 `#fff` 現在是 2 處。
-- **showcase 色點外框**：`.entity-color-dot`、`.annotation-preview-color` 淺色的黑色半透明不變，深色加一條覆寫改 `--color-ink` 的 18%（`components-showcase.html:742`–`:744`），對齊 `task-config.css` 的做法。
+- **主色的 `rgba(99,102,241,…)` 改 `color-mix(in srgb, var(--color-primary) N%, transparent)`**，N 照原本的透明度：列表頁焦點環（`list-page.css:30`、`:39`，12%）、showcase 輸入框焦點環（`components-showcase.html:307`，12%）、showcase 頭像框線（`:916`，20%）、`dataset-analysis-list.html:88` 的列焦點（18%）、`annotation-workspace.html:144`、`:949`、`:978`（20%）。淺色計算值與改前相同，深色跟著深色主色換。其他頁的 `rgba()` 焦點環（`task-config.css`、`task-new.html`、`task-detail.html`、`user-management.html`、`role-settings.html`、`sidebar.css`、`account/profile.html`、帳號頁、`task-list.html`）不在本單範圍，#442 已處理（見下段）。
+- **`task-detail.html:1897` 的內陰影**改 `color-mix(in srgb, var(--color-white) 92%, transparent)`：淺色同值，深色變成卡片底色的 92%，不再是一條亮白線。
+- **下拉選單箭頭**：data-URI SVG 讀不到 `var()`，`<select>` 又沒有偽元素可以改用 mask，所以每個主題各寫一份 URI，筆畫色對齊 `--color-ink-muted`（淺色 `#5E6B7F`、深色 `#9CA3AF`）。共 8 條規則：`list-page.css:34`、`:103`（深色 `:108`–`:109`）、`user-management.html:141`、`:167`（深色 `:174`–`:175`）、`dashboard.components.css:392`（深色 `:398`）、`task-detail.html:256`、`:649`（深色 `:262`、`:655`）、`task-new.html:68`（深色 `:73`）。淺色由 `#94A3B8` 改 `#5E6B7F`：舊色 #420 起已不是 token，對白底只有 2.56:1；新色 5.40:1。這是淺色的可見改變，維護者若要保留舊色可以只還原淺色那一份。
+- **Toggle Switch 關閉時的軌道**由 `--color-border` 改 `--color-border-control`（`components-showcase.html:340`、`task-config.css:245`、`account/profile.html:631`）。圓鈕 `--color-toggle-thumb` 疊在舊軌道上淺色只有 1.23:1，達不到 UI 元件的 3:1；改軌道而不改圓鈕，因為軌道對頁面底色也要 3:1（白底 3.55、頁底 3.23:1），圓鈕對新軌道淺色 3.55、深色 4.26:1。這是淺色的可見改變（軌道由 `#E2E8F0` 變 `#7C899D`）。`token-usage.json` 補了這一組對比，`tokens.json` 的未達清單仍是原本 8 組。
+- **showcase 頭像**：首字 `.avatar-preview` 改 `--color-on-cta`（`components-showcase.html:933`）；上傳遮罩的圖示改寫死 `#fff`（`:948`），理由同 `account/profile.html:179`：遮罩在兩種主題都是黑色半透明，白色兩邊都對。所以寫死的 `#fff` 現在是 2 處。
+- **showcase 色點外框**：`.entity-color-dot`、`.annotation-preview-color` 淺色的黑色半透明不變，深色加一條覆寫改 `--color-ink` 的 18%（`components-showcase.html:743`–`:745`），對齊 `task-config.css` 的做法。
 - **`dataset-analysis-detail.html:10`** 補載 `assets/data-palette.css`：實體色點的 `--data-entity-N` 原本在這頁是空值（淺色計算出 `#6366F1`，深色 `#818CF8`）。
 
 沒有新增 token。Playwright 逐頁比對改前改後（showcase、任務／標記／資料集分析三個清單頁、資料集分析詳情、使用者管理、儀表板、任務詳情兩個視圖、新增任務、個人資料、標記工作區，淺深各一次）：淺色只有上面列的箭頭、軌道、showcase 輸入框文字色（瀏覽器預設黑 → `--color-ink`）與新的 `.btn-secondary:hover` 有差；焦點環、頭像框線、內陰影、工作區框線的計算值與改前相同。
@@ -64,12 +64,12 @@
 **狀態（#442）**：其餘頁面寫死的主色與錯誤色 `rgba()` 改成 token 的 `color-mix()`，N 照原本的透明度。本段列的是修正後的行號。
 
 - **主色 `rgba(99,102,241,…)`**：`design/prototype/` 原有 34 處，現在只剩 `design/system/tokens/tokens.css:140` 的 `--shadow-card`：它本身就是 token 定義，深色另有一份（`design/system/tokens/tokens.css:257`），而 tokens 建置會略過 `color-mix()` 值，所以留著。其餘 33 處分三類：
-  - **焦點環** 26 處：帳號四頁（`login.html:252`、`register.html:213`、`forgot-password.html:222`、`reset-password.html:227`）、`account/profile.html:210`、`user-management.html:75`、`:83`、`:159`、`:168`、`dashboard.components.css:397`、`task-config.css:162`、`:172`、`:195`、`:217`、`:226`、`:253`、`:391`、`task-detail.html:283`、`:1324`、`:1371`、`task-new.html:66`、`:69`、`:75`，都是 12%；`account/profile.html:650` 的 Toggle Switch 是 25%；`sidebar.css:318` 的側欄工具鈕與 `task-list.html:69` 的 `.btn` 是 18%。
+  - **焦點環** 25 處：帳號四頁（`login.html:252`、`register.html:213`、`forgot-password.html:222`、`reset-password.html:227`）、`account/profile.html:210`、`user-management.html:73`、`:162`、`:171`、`dashboard.components.css:397`、`task-config.css:162`、`:172`、`:195`、`:217`、`:226`、`:253`、`:391`、`task-detail.html:282`、`:1299`、`:1346`、`task-new.html:66`、`:69`、`:75`，都是 12%；`account/profile.html:650` 的 Toggle Switch 是 25%；`sidebar.css:318` 的側欄工具鈕與 `task-list.html:70` 的 `.btn` 是 18%。
   - **框線** 6 處：`task-config.css:370` 的 schema 展開箭頭（28%）、`:389` schema 卡 hover（45%）、`:390` `.is-on`（38%）、`:446` 與 `:488` 兩個關係徽章（30%）、`sidebar.css:398` 側欄頭像（16%）。
   - **底色** 1 處：`role-settings.html:154` 系統權限格 `.sys-bg`（2.5%）。
-- **錯誤色 `rgba(185,28,28,…)`** 8 處改 `color-mix(in srgb, var(--color-error) N%, transparent)`：帳號四頁錯誤輸入框的環（`login.html:256`、`register.html:217`、`forgot-password.html:226`、`reset-password.html:231`，8%）、`account/profile.html:215`（10%）、`task-detail.html:1339` 底色（8%）、`:1570` 框線（26%）、`:1573` 底色（6%）。
+- **錯誤色 `rgba(185,28,28,…)`** 8 處改 `color-mix(in srgb, var(--color-error) N%, transparent)`：帳號四頁錯誤輸入框的環（`login.html:256`、`register.html:217`、`forgot-password.html:226`、`reset-password.html:231`，8%）、`account/profile.html:215`（10%）、`task-detail.html:1314` 底色（8%）、`:1545` 框線（26%）、`:1548` 底色（6%）。
 - **刪掉兩條深色覆寫**：`task-config.css` 兩個關係徽章原本各有一條深色覆寫，寫死深色主色的 `rgba(129,140,248,0.3)`。框線改用 token 後深色自動跟著換，兩條覆寫刪掉，`task-config.css` 因此少兩行。色點的深色覆寫 `rgba(226,232,240,0.18)` 改 `--color-ink` 的 18%（`task-config.css:580`–`:581`），和 showcase 的做法一致。
-- **showcase 的 `.page-size-select`**：補上文字色 `--color-ink` 與兩種主題各一份的下拉箭頭（`components-showcase.html:632`–`:634`，深色 `:637`），對齊 `list-page.css`。原本沒有箭頭，文字是瀏覽器預設的黑。這是淺色的可見改變。
+- **showcase 的 `.page-size-select`**：補上文字色 `--color-ink` 與兩種主題各一份的下拉箭頭（`components-showcase.html:633`–`:635`，深色 `:638`），對齊 `list-page.css`。原本沒有箭頭，文字是瀏覽器預設的黑。這是淺色的可見改變。
 
 沒有新增 token。考慮過直接用現成 token：關係徽章的 30% 框線改 `--color-primary-border`、`.sys-bg` 改 `--color-primary-soft-bg`，但兩者都會改變淺色的計算值，所以照原透明度用 `color-mix()`。Playwright 逐頁比對改前改後（showcase 與 `pages/` 下全部畫面，任務詳情以 `task_role=project_leader` 走過六個分頁，淺深各一次）：淺色除了 showcase 的 `.page-size-select`，元素計算值與聚焦狀態都和改前相同，像素差最多 1（`color-mix()` 與 `rgba()` 的透明度量化不同）；深色下焦點環、頭像框線、schema 卡與關係徽章框線、`.sys-bg` 改跟深色主色 `#818CF8`，錯誤環與錯誤底色改跟深色錯誤色 `#F87171`。
 
@@ -106,11 +106,11 @@
 | **依據** | `pages/shared/input.css:21`「`box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);`」 vs `components-showcase.html:301`「`box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);`」。同樣寫死的還有 `pages/shared/list-page.css:30`、`:39`。另外正典多出 `.input.error`（`components-showcase.html:304`）、`.input[readonly]`（`components-showcase.html:309`）、`.field-hint`（`components-showcase.html:318`）、`.field-error`（`components-showcase.html:325`）四條，`input.css` 一條都沒有。 |
 | **待決問題** | 正典多出的四條要不要搬進 `input.css`？`color-mix` 與 `rgba` 哪一個是目標寫法？ |
 
-**狀態（#438）**：焦點環已統一。showcase 的 `.input:focus` 與 `list-page.css` 的兩條改成和 `input.css` 相同的 `color-mix(in srgb, var(--color-primary) 12%, transparent)`（`components-showcase.html:306`、`list-page.css:30`、`:39`）。showcase 的 `.input` 另補了底色與文字色（`components-showcase.html:297`–`:298`），原本沒有，深色下是瀏覽器預設的白底黑字；底色用 `--color-white`，**不是** `input.css` 的 `--color-surface`，兩份的底色差異照舊，正典多出的四條也還沒搬，上面兩題的第一題仍待決。上文的行號指的是修正前。
+**狀態（#438）**：焦點環已統一。showcase 的 `.input:focus` 與 `list-page.css` 的兩條改成和 `input.css` 相同的 `color-mix(in srgb, var(--color-primary) 12%, transparent)`（`components-showcase.html:307`、`list-page.css:30`、`:39`）。showcase 的 `.input` 另補了底色與文字色（`components-showcase.html:298`–`:299`），原本沒有，深色下是瀏覽器預設的白底黑字；底色用 `--color-white`，**不是** `input.css` 的 `--color-surface`，兩份的底色差異照舊，正典多出的四條也還沒搬，上面兩題的第一題仍待決。上文的行號指的是修正前。
 
 **狀態（#442）**：出貨頁面自己重寫的輸入框焦點環也改成同一個 `color-mix(in srgb, var(--color-primary) 12%, transparent)`（帳號四頁、`account/profile.html`、`user-management.html`、`dashboard.components.css`、`task-config.css`、`task-detail.html`、`task-new.html`，行號見 G-02 的 #442 段）。原型裡已沒有寫死的主色焦點環；第二題實際上已統一成 `color-mix`。第一題（正典多出的四條要不要搬進 `input.css`）仍待決。
 
-**b3 核對**：`annotation-workspace` 的「無法判定」理由與審核理由用正典 `.input`／`.input-textarea`；但專案負責人例外處置的理由輸入框是 inline 樣式（`annotation-workspace.config.js:5624`–`:5632`，`--color-border`、`--radius-sm`、`--color-surface`），沒有用 `.input`。
+**b3 核對**：`annotation-workspace` 的「無法判定」理由與審核理由用正典 `.input`／`.input-textarea`；但專案負責人例外處置的理由輸入框是 inline 樣式（`annotation-workspace.config.js:6047`–`:6055`，`--color-border`、`--radius-sm`、`--color-surface`），沒有用 `.input`。
 
 ### G-07 Alert Banner 只有 error，但出貨頁面需要更多
 
@@ -118,7 +118,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `components-showcase.html` 的 `#comp-banner`：只有一種紅色。再開 `pages/admin/user-management.html`，它自己多寫了一個黃色的。`pages/account/register.html` 另有 `.banner--success` 與 `.banner--error` 兩種，`account/profile.html` 又有 `.info-banner`。 |
 | **受影響範圍** | [Alert Banner](components/alert-banner.md)；`components-showcase`、`account/register`、`account/profile`、b2 的 `admin/user-management` |
-| **依據** | 正典：`components-showcase.html:389`–`:399`，`.alert-banner` 把 `--color-error-*` 直接寫在基底上，沒有修飾子。出貨：`pages/admin/user-management.html:182`「`.alert-banner.warning { background: var(--color-warning…`」。章節名叫「Error / Alert Banner」，實作只有 Error。 |
+| **依據** | 正典：`components-showcase.html:390`–`:400`，`.alert-banner` 把 `--color-error-*` 直接寫在基底上，沒有修飾子。出貨：`pages/admin/user-management.html:184`「`.alert-banner.warning { background: var(--color-warning…`」。章節名叫「Error / Alert Banner」，實作只有 Error。 |
 | **待決問題** | 要不要把 banner 補成四色（success／info／warning／error），和 [Toast](components/toast.md) 一致？`register` 的 `.banner--*` 與 `user-management` 的 `.alert-banner.warning` 哪一種命名當基準？ |
 
 ### G-12 `.page-btn.active` 的文字色，正典與出貨用不同 token
@@ -138,7 +138,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/account/login.html`，看 Google 鈕與帳密欄之間那條帶「或」的線。再開 `components-showcase.html` 的 `#comp-divider` 第二個樣本。外觀接近，做法不同。 |
 | **受影響範圍** | [Divider](components/divider.md)；`account/login` |
-| **依據** | 正典：`components-showcase.html:1297`「`§Divider — 水平線 / 文字分隔（僅登入頁 OAuth 與帳號登入之間）…`」，CSS 是 `.divider-text` ＋ 兩個 `<hr class="divider-hr">`（`:845`–`:847`）。實作：`pages/account/login.html:186` 的 `.divider` 用 `::before`／`::after`（`:194`），markup 是 `<div class="divider"><span id="dividerText">或</span></div>`（`:415`）。`.divider-hr` 全 prototype 只有 showcase 用。 |
+| **依據** | 正典：`components-showcase.html:1298`「`§Divider — 水平線 / 文字分隔（僅登入頁 OAuth 與帳號登入之間）…`」，CSS 是 `.divider-text` ＋ 兩個 `<hr class="divider-hr">`（`:846`–`:848`）。實作：`pages/account/login.html:186` 的 `.divider` 用 `::before`／`::after`（`:194`），markup 是 `<div class="divider"><span id="dividerText">或</span></div>`（`:415`）。`.divider-hr` 全 prototype 只有 showcase 用。 |
 | **待決問題** | 正典要不要改成 `::before`／`::after` 的做法（少兩個 DOM 節點），還是 `login.html` 改用正典？ |
 
 **b4 核對**：`dataset-analysis-detail` 又有一份做法，`hr.panel-divider`（`dataset-analysis-detail.html:55`，用 `--color-border-muted`），用在 `stats-single_dim.html:27`；也不是正典的 `.divider-hr`。
@@ -147,9 +147,9 @@
 
 | 欄 | 內容 |
 | :--- | :--- |
-| **重現方式** | 把 `components-showcase.html:976` 那條 chrome 規則註解掉再開頁，`#comp-metric` 的標籤與數值會擠在同一行。 |
+| **重現方式** | 把 `components-showcase.html:977` 那條 chrome 規則註解掉再開頁，`#comp-metric` 的標籤與數值會擠在同一行。 |
 | **受影響範圍** | [Metric KPI Tile](components/metric.md)；`components-showcase`、b2 的 `dashboard`、`task-detail` 三個 panel、b4 的 `dataset-analysis-detail` |
-| **依據** | 出貨：`pages/shared/metric.css:9`「`.metric span { display: block; … }`」、`:19`「`.metric strong { display: block; … }`」，另有正典沒有的 `.metric-desc`（`:27`）與 `.metric-lg`（`:35`）。正典：`components-showcase.html:822`、`:830` 都沒有 `display: block`，showcase 只好在非正典區塊補：`:974`–`:977`「`/* Shipped dashboard.layout.css gives .metric span/strong display:block; MASTER §Metric KPI Tile omits it — mirrored here as chrome so the canonical block above stays verbatim. */`」。 |
+| **依據** | 出貨：`pages/shared/metric.css:9`「`.metric span { display: block; … }`」、`:19`「`.metric strong { display: block; … }`」，另有正典沒有的 `.metric-desc`（`:27`）與 `.metric-lg`（`:35`）。正典：`components-showcase.html:823`、`:831` 都沒有 `display: block`，showcase 只好在非正典區塊補：`:975`–`:978`「`/* Shipped dashboard.layout.css gives .metric span/strong display:block; MASTER §Metric KPI Tile omits it — mirrored here as chrome so the canonical block above stays verbatim. */`」。 |
 | **待決問題** | 正典要不要補上 `display: block` 與那兩個 shipped 的變體？ |
 
 ### G-26 `.task-table` 這個名字和它的用途對不上
@@ -278,7 +278,7 @@
 
 **狀態（#423）**：原型已修正；規格由 #434 對齊（`01-task-list.mdx` Q22）。`task-list.html` 刪除確認的遮罩點擊關閉整段刪除；另在遮罩的 `mousedown` 取消預設動作，因為 `modal-focus.js` 的 Esc 監聽掛在視窗上，焦點一掉到 `body` Esc 就失效。淺深色實測：點遮罩不關、焦點留在「取消」，Esc、「取消」、「刪除」都能關。規格 `01-task-list.mdx` §刪除任務 第 5 條與 A1 替代流程原本寫「點視窗外面 → 視窗關閉」，#434 已改成點視窗外不關閉。上文的行號指的是修正前。
 
-**複核（#608，交付包 `b16b294`）**：規格 `01-task-list.mdx` §刪除任務 第 5 條與業務流程 A1 已寫「點視窗外面**不關閉**視窗」（Q22）；原型 `task-list.html:1509`–`:1514` 的遮罩 `mousedown` 處理仍在，兩邊一致，沒有新落差。
+**複核（#608，交付包 `b16b294`）**：規格 `01-task-list.mdx` §刪除任務 第 5 條與業務流程 A1 已寫「點視窗外面**不關閉**視窗」（Q22）；原型 `task-list.html:1464`–`:1469` 的遮罩 `mousedown` 處理仍在，兩邊一致，沒有新落差。
 
 ### G-46 指引閘門按 Esc 就能不確認直接開始
 
@@ -291,9 +291,9 @@
 | **依據** | `annotation-workspace.config.js:6845`–`:6850` 開閘門時傳 `onClose: hideGuidelineModal`，`hideGuidelineModal`（`:6818`–`:6822`）只關彈窗、不寫確認紀錄；`pages/shared/modal-focus.js:42`–`:44` 在 Esc 時呼叫 `onClose`。規格 [`04-annotation/02-annotation-workspace.mdx`](../../docs/specs/04-annotation/02-annotation-workspace.mdx) §指引閘門 第 3 條「開關開著時，進場顯示說明彈窗，**使用者按確認按鈕才開始**」。 |
 | **待決問題** | **已裁定（2026-11-18）**：閘門忽略 Esc，只能按確認，保留返回清單的出口。修正於 #423。原題保留：閘門要不要忽略 Esc（只能按確認）？若 Esc 可以關，關掉之後算不算「開始」——要不要擋住作答？ |
 
-**狀態（#423）**：已修正。閘門開啟時傳給 `modal-focus.js` 的 `onClose` 改成空函式，Esc 只被取消、不關彈窗；只有確認鈕會關閉並寫確認紀錄。原本閘門沒有確認以外的出口，所以在確認鈕左邊加了 `.btn-secondary`「返回標記清單／Back to annotation list」，走 `buildListReturnUrl()`，不寫確認紀錄，下次進來照樣顯示。淺深色實測：按 Esc（焦點在彈窗內、Tab 之後再按）彈窗都還在；返回鈕回到 `annotation-list.html?task_id=…&role=…&run_type=…`；確認鈕關閉彈窗。`modal-focus.js` 預設把焦點放在第一個可聚焦元素，也就是返回鈕；依維護者裁定（2026-11-18），開啟後再把焦點移到確認鈕 `confirmBtn`（`annotation-workspace.config.js:7608`），初始焦點落在主要動作上。上文的行號指的是修正前。規格由 #434 對齊（`02-annotation-workspace.mdx` §指引閘門 第 3 條、Q16）。
+**狀態（#423）**：已修正。閘門開啟時傳給 `modal-focus.js` 的 `onClose` 改成空函式，Esc 只被取消、不關彈窗；只有確認鈕會關閉並寫確認紀錄。原本閘門沒有確認以外的出口，所以在確認鈕左邊加了 `.btn-secondary`「返回標記清單／Back to annotation list」，走 `buildListReturnUrl()`，不寫確認紀錄，下次進來照樣顯示。淺深色實測：按 Esc（焦點在彈窗內、Tab 之後再按）彈窗都還在；返回鈕回到 `annotation-list.html?task_id=…&role=…&run_type=…`；確認鈕關閉彈窗。`modal-focus.js` 預設把焦點放在第一個可聚焦元素，也就是返回鈕；依維護者裁定（2026-11-18），開啟後再把焦點移到確認鈕 `confirmBtn`（`annotation-workspace.config.js:8127`），初始焦點落在主要動作上。上文的行號指的是修正前。規格由 #434 對齊（`02-annotation-workspace.mdx` §指引閘門 第 3 條、Q16）。
 
-**複核（#608，交付包 `b16b294`）**：規格 §指引閘門 第 3 條寫「彈窗只有兩個出口：『確認』……『返回標記清單』……按 Esc、點視窗外面都**不關閉**彈窗。彈窗打開時焦點在『確認』」，業務流程另加 A3。原型：`onClose` 是空函式（`annotation-workspace.config.js:7602`–`:7605`），開啟後以 `confirmBtn.focus()` 聚焦確認鈕（`:7608`），返回鈕走 `buildListReturnUrl()` 且不寫確認紀錄（`:7625`–`:7631`），`#wsGuidelineModal` 沒有點遮罩關閉的處理（同檔其他三個說明預覽彈窗才有：`closeGuidelineImageModal`、`closeGuidelinePdfModal`、`closeGuidelineMdModal`，`:7389`、`:7401`、`:7413`）。兩邊一致，沒有新落差。
+**複核（#608，交付包 `b16b294`）**：規格 §指引閘門 第 3 條寫「彈窗只有兩個出口：『確認』……『返回標記清單』……按 Esc、點視窗外面都**不關閉**彈窗。彈窗打開時焦點在『確認』」，業務流程另加 A3。原型：`onClose` 是空函式（`annotation-workspace.config.js:8121`–`:8124`），開啟後以 `confirmBtn.focus()` 聚焦確認鈕（`:8127`），返回鈕走 `buildListReturnUrl()` 且不寫確認紀錄（`:8144`–`:8150`），`#wsGuidelineModal` 沒有點遮罩關閉的處理（同檔其他三個說明預覽彈窗才有：`closeGuidelineImageModal`、`closeGuidelinePdfModal`、`closeGuidelineMdModal`，`:7919`、`:7931`、`:7944`）。兩邊一致，沒有新落差。
 
 ### G-47 送出被擋時，畫面看不出是哪一個區塊擋住
 
@@ -423,7 +423,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-detail.html?task_id=NOPE`，看找不到的面板；再開 `pages/task-management/task-detail.html?sim_403=1`（任務要查得到，`sim_403` 才生效）看無權限的面板：實線框、白底、文字靠左。再開 `pages/annotation/annotation-list.html?task_id=NOPE`：同樣是「標題、說明、回去處的連結」，卻是虛線框、淺灰底、文字置中。用螢幕閱讀器各開一次：任務詳情的面板會被當成警示朗讀，標記清單的不會。 |
 | **受影響範圍** | [Card](components/card.md)、[Empty State](components/empty-state.md)；`task-management/task-detail`（`#sim-403`、`taskNotFound`）、`annotation/annotation-list`（`#state-task-not-found`、`#state-no-task`）；[規格 07-03](../../docs/specs/07-shared/03-denied-and-not-found.mdx) §畫面的組成 |
-| **依據** | 任務詳情：`task-detail.html:2092`「`<div id="taskNotFound" class="panel hidden" role="alert" aria-live="polite">`」、`:2107`「`<div id="taskForbidden" class="panel hidden" role="alert" aria-live="polite" data-testid="task-forbidden-pane">`」；`.panel` 定義在 `shared/card.css:8`–`:15`「`border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-white); padding: var(--space-lg);`」。標記清單：`annotation-list.html:557`「`<section class="empty-state empty-state-panel hidden" id="taskNotFound" data-testid="list-task-not-found"></section>`」；`shared/empty-state.css:4`「`.empty-state { text-align: center; }`」、`:24`–`:29`「`.empty-state-panel { padding: 20px; border: 1px dashed var(--color-border); border-radius: var(--radius-lg); background: var(--color-slate-50); }`」。規格 07-03 §畫面的組成：「兩種畫面用同一個骨架，使用者才不必在每個模組重新學一次。」§不在本頁範圍 第 3 條：「**空狀態**（有權限、那一筆也在，只是還沒有內容）與**載入失敗**都不是這兩種畫面」。[State Panel](components/state-panel.md) §用到它的畫面 只註明兩者是「各自的實作」，沒有登記這個差異。 |
+| **依據** | 任務詳情：`task-detail.html:2066`「`<div id="taskNotFound" class="panel hidden" role="alert" aria-live="polite">`」、`:2081`「`<div id="taskForbidden" class="panel hidden" role="alert" aria-live="polite" data-testid="task-forbidden-pane">`」；`.panel` 定義在 `shared/card.css:8`–`:15`「`border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-white); padding: var(--space-lg);`」。標記清單：`annotation-list.html:610`「`<section class="empty-state empty-state-panel hidden" id="taskNotFound" data-testid="list-task-not-found"></section>`」；`shared/empty-state.css:4`「`.empty-state { text-align: center; }`」、`:24`–`:29`「`.empty-state-panel { padding: 20px; border: 1px dashed var(--color-border); border-radius: var(--radius-lg); background: var(--color-slate-50); }`」。規格 07-03 §畫面的組成：「兩種畫面用同一個骨架，使用者才不必在每個模組重新學一次。」§不在本頁範圍 第 3 條：「**空狀態**（有權限、那一筆也在，只是還沒有內容）與**載入失敗**都不是這兩種畫面」。[State Panel](components/state-panel.md) §用到它的畫面 只註明兩者是「各自的實作」，沒有登記這個差異。 |
 | **待決問題** | 已裁定（2026-11-27，#721 clarification Q7）：以任務詳情的 Card 為準（實線框、白底、靠左），不用 Empty State 面板，因為 07-03 明說這兩種畫面不是空狀態；到達時焦點移到標題，不用 `role="alert"`，避免讀兩次。原型不改；標記清單的實作（#773）照 Card 做，與自己的原型不同。原題保留：兩種畫面共用一個骨架時，容器以哪一個原型為準？朗讀要照任務詳情的 `role="alert"`，還是照標記清單不加？ |
 
 ### G-70 序列標註預覽的拒絕回饋用了 tokens.css 沒有的 `--color-danger*`
@@ -445,7 +445,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一步選「多標籤」進第二步，在「標籤選項」樹上給 `emotion` 新增一個子節點，再點 `emotion` 的「刪除」：跳出「刪除標籤分支？」確認視窗後，點視窗外的遮罩，視窗關閉。 |
 | **受影響範圍** | `task-management/task-new`（`#state-step2`）、`task-management/task-detail`（同一個 `#taxonomyDeleteModal`）；[Modal](components/modal.md)、[`ux-conventions.md`](ux-conventions.md) UXC-10；前端第二步的 `TaxonomyDeleteDialog`（點遮罩不關） |
-| **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:312`–`:313` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1256`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
+| **依據** | 原型：`pages/task-management/task-new.html:1707`「`el('taxonomyDeleteModal').addEventListener('click', function(e) { if (e.target === el('taxonomyDeleteModal')) hideTaxonomyDeleteModal(); });`」，`task-detail.config.js:312`–`:313` 同一段。UXC-10 要求破壞性確認不因點遮罩而關，`user-management.html:1296`「`/* UXC-10: a destructive confirmation must not dismiss on overlay click */`」。規格 [03-02](../../docs/specs/03-task-management/02-task-new.mdx) §階層標籤的編輯與選取 第 7 條沒有寫遮罩的行為；本單 spec delta「刪除階層標籤的節點」寫「可以取消，點遮罩不關」。 |
 | **待決問題** | 主 session 依 UXC-10 與 G-45 的裁定決定（2026-12-15，#761 clarification Q21）：前端照 UXC-10，點遮罩不關、Esc 與「取消」才關；原型不改。原題保留：原型這兩處要不要改成點遮罩不關？屬**畫面修正**，走 Ready gate。 |
 
 ### G-72 共用輸入框的提示文字顏色與聚焦外圈濃度和原型不同
@@ -467,7 +467,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `components-showcase.html`，只用鍵盤 Tab 走一遍。多數控制項聚焦時沒有任何可見變化。 |
 | **受影響範圍** | 本批次 **32 個元件裡至少 11 個**：[Button](components/button.md)、[Toggle Switch](components/toggle-switch.md)、[Chip](components/chip.md)、[Pagination](components/pagination.md)、[Breadcrumb](components/breadcrumb.md)、[Accordion](components/accordion.md)、[State Panel](components/state-panel.md)、[Desktop Content Tabs](components/content-tabs.md)、[Modal](components/modal.md)、[Language Toggle](components/lang-toggle.md)、[Password Eye Toggle](components/password-eye-toggle.md)、[Proto Toggle Bar](components/proto-toggle-bar.md) |
-| **依據** | 以 `:focus` 逐段掃描：`shared/button.css` ＋ `components-showcase.html:151`–`:291`（Button）**0**；`:337`–`:342`（Toggle）**0**；`:475`–`:586`（Chip）**0**；`:588`–`:637`（Pagination 正典）**0**，`shared/list-page.css` 全檔只有 2 個 `:focus`，都在工具列（`:30`、`:39`），`.page-btn` **0**；`components-showcase.html:639`–`:657`（Breadcrumb）**0**；`:750`–`:798`（Accordion）**0**；`:852`–`:907`（State Panel）**0**；`shared/content-tabs.css` 全檔 **0**；`shared/modal.css` 全檔 **0**。做對的只有三個：[Avatar](components/avatar.md)（`components-showcase.html:923` `.avatar-wrap:focus-visible`）、[Date Range Picker](components/date-range-picker.md)（`shared/date-range-picker.css:8`、`:33`）、[List Toolbar](components/list-toolbar.md)（`list-page.css:30`、`:39`，但用 `box-shadow` ＋ `outline: none`）。 |
+| **依據** | 以 `:focus` 逐段掃描：`shared/button.css` ＋ `components-showcase.html:152`–`:292`（Button）**0**；`:338`–`:343`（Toggle）**0**；`:476`–`:587`（Chip）**0**；`:589`–`:638`（Pagination 正典）**0**，`shared/list-page.css` 全檔只有 2 個 `:focus`，都在工具列（`:30`、`:39`），`.page-btn` **0**；`components-showcase.html:640`–`:658`（Breadcrumb）**0**；`:751`–`:799`（Accordion）**0**；`:853`–`:908`（State Panel）**0**；`shared/content-tabs.css` 全檔 **0**；`shared/modal.css` 全檔 **0**。做對的只有三個：[Avatar](components/avatar.md)（`components-showcase.html:924` `.avatar-wrap:focus-visible`）、[Date Range Picker](components/date-range-picker.md)（`shared/date-range-picker.css:8`、`:33`）、[List Toolbar](components/list-toolbar.md)（`list-page.css:30`、`:39`，但用 `box-shadow` ＋ `outline: none`）。 |
 | **待決問題** | 要不要在 `tokens.css` 加一組 focus ring token，讓所有元件共用一條規則？`outline` 與 `box-shadow` 哪一種當基準（前者在高對比模式下才看得見）？ |
 
 ### G-06 `.btn-loading`／`.btn-disabled` 只擋滑鼠，不擋鍵盤
@@ -476,7 +476,7 @@
 | :--- | :--- |
 | **重現方式** | 在 `components-showcase.html` 的 `#comp-buttons`，Tab 到「建立中…」那顆（`.btn-loading`），按 Enter。 |
 | **受影響範圍** | [Button](components/button.md)、[UXC-06](ux-conventions.md#uxc-06-送出中的載入態與重複送出防護) |
-| **依據** | `components-showcase.html:214`「`.btn-loading { opacity: 0.7; cursor: not-allowed; pointer-events: none; }`」、`:221`「`.btn-disabled, button[disabled] { opacity: 0.4; cursor: not-allowed; pointer-events: none; }`」。`pointer-events: none` 不影響鍵盤；只有 `button[disabled]` 那一半真的擋得住，`.btn-loading` 與 `.btn-disabled` 兩個 class 單獨用時擋不住。UXC-06 的引用（`account/profile.html:1605`）明寫「double-submission guard」。 |
+| **依據** | `components-showcase.html:215`「`.btn-loading { opacity: 0.7; cursor: not-allowed; pointer-events: none; }`」、`:222`「`.btn-disabled, button[disabled] { opacity: 0.4; cursor: not-allowed; pointer-events: none; }`」。`pointer-events: none` 不影響鍵盤；只有 `button[disabled]` 那一半真的擋得住，`.btn-loading` 與 `.btn-disabled` 兩個 class 單獨用時擋不住。UXC-06 的引用（`account/profile.html:1608`）明寫「double-submission guard」。 |
 | **待決問題** | 要改成加 `disabled` 屬性嗎？`.btn-loading` 的語意是「按鈕還在、只是忙」，加 `disabled` 會讓它退出 Tab 順序，可能不是想要的。 |
 
 ### G-08 Toast 的 error 不自動消失，又不搶焦點
@@ -485,7 +485,7 @@
 | :--- | :--- |
 | **重現方式** | 在 `components-showcase.html` 的 `#comp-toast` 按「Error（手動關閉）」。toast 會一直留著。用鍵盤 Tab 找它的關閉鈕，要一路走到頁尾。 |
 | **受影響範圍** | [Toast](components/toast.md)、[Empty State](components/empty-state.md) |
-| **依據** | `components-showcase.html:1535`「`var TOAST_DURATIONS = { success: 3000, info: 5000, warning: 8000, error: 0 };`」、`:1579`「`if (duration) toastTimer = setTimeout(hideToast, duration);`」。`#toast` 容器在 `:1411`，是 `<body>` 的最後一個元素，帶 `aria-live="polite" aria-atomic="true"`（朗讀沒問題，**焦點順序有問題**）。`showToast()`（`:1549`–`:1580`）沒有任何 `focus()`。另 [Empty State](components/empty-state.md) 完全沒有 live region，清單篩到空時不會被朗讀。 |
+| **依據** | `components-showcase.html:1617`「`var TOAST_DURATIONS = { success: 3000, info: 5000, warning: 8000, error: 0 };`」、`:1661`「`if (duration) toastTimer = setTimeout(hideToast, duration);`」。`#toast` 容器在 `:1479`，是 `<body>` 的最後一個元素，帶 `aria-live="polite" aria-atomic="true"`（朗讀沒問題，**焦點順序有問題**）。`showToast()`（`:1631`–`:1662`）沒有任何 `focus()`。另 [Empty State](components/empty-state.md) 完全沒有 live region，清單篩到空時不會被朗讀。 |
 | **待決問題** | error toast 要不要把焦點移進去（或至少做成 `role="alertdialog"`）？空狀態要不要加 `role="status"`？ |
 
 ### G-21 五個共用元件沒有任何可重現的樣本
@@ -494,10 +494,12 @@
 | :--- | :--- |
 | **重現方式** | 開 `components-showcase.html` 從頭看到尾：找不到空狀態、分頁列（內容分頁，非 Pagination）、modal、清單工具列、資料表格。再開 b1 的九個畫面：同樣找不到。 |
 | **受影響範圍** | [Empty State](components/empty-state.md)、[Desktop Content Tabs](components/content-tabs.md)、[Modal](components/modal.md)、[List Toolbar](components/list-toolbar.md)、[Data Table](components/data-table.md) |
-| **依據** | `components-showcase.html:142`–`:146` 列出 `MASTER.md` 正典區塊涵蓋的 15 個 `§`，這五個都不在內。`account/profile` 經由 `sidebar.css:1` 的 `@import url("./empty-state.css")` 拿到空狀態樣式，但 `profile.html` 全檔 `empty-state` 出現 **0 次**。 |
+| **依據** | `components-showcase.html:143`–`:147` 列出 `MASTER.md` 正典區塊涵蓋的 15 個 `§`，這五個都不在內。`account/profile` 經由 `sidebar.css:1` 的 `@import url("./empty-state.css")` 拿到空狀態樣式，但 `profile.html` 全檔 `empty-state` 出現 **0 次**。 |
 | **待決問題** | 要不要把這五個補進 `components-showcase.html`？那會動到 `design/prototype/`，屬**畫面修正**，要走 Ready gate。在那之前，這五份元件規格的「可重現樣本」欄只能指向 b2–b4 的畫面。 |
 
 **b2 補上**：Empty State、Content Tabs、Modal、List Toolbar、Data Table 在 b2 都有了可重現的樣本，各元件檔的 §可重現樣本 已補。
+
+**#1368 補上**：List Toolbar 的篩選按鈕與 Data Table 的排序表頭進了 showcase（`#comp-listfilter`，`components-showcase.html:1410`；`#comp-sorthead`，`components-showcase.html:1463`）；其餘三個還沒有。
 
 ### G-31 三頁的送出中狀態沒有被收為視圖
 
@@ -516,7 +518,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/task-management/task-new.html`，第一到第三步填妥後按「下一步」：出現第四步「標記說明」。交付包只有 `#state-step1`～`#state-step3`。 |
 | **受影響範圍** | [Step Indicator](components/step-indicator.md)、[Modal](components/modal.md)、[Skeleton](components/skeleton.md)；`task-management/task-new`、`task-detail`、`admin/user-management`、`admin/role-settings` |
-| **依據** | `task-new.html:446` 的 `step4Panel`，步驟條 `.step-indicator` 畫了四格（`:242`–`:262`）。同樣找得到但沒有視圖 ID 的：`task-new` 的 `taxonomyDeleteModal`（`:545`）與頂端錯誤橫幅 `bannerError`（`:236`）；`task-detail` 的載入骨架 `loadingSkeleton`（`task-detail.html:2075`–`:2088`）與 `taskNotFound`（`:2092`）；`user-management` 的 `editModal`（`user-management.html:531`）；`role-settings` 的 `#dirtyModal`（`role-settings.html:1118`）與 `storedInvalidBanner`（`:436`）；兩頁共用的異動紀錄抽屜 `auditDrawer`（`shared/audit-drawer.js:36`）。 |
+| **依據** | `task-new.html:446` 的 `step4Panel`，步驟條 `.step-indicator` 畫了四格（`:242`–`:262`）。同樣找得到但沒有視圖 ID 的：`task-new` 的 `taxonomyDeleteModal`（`:545`）與頂端錯誤橫幅 `bannerError`（`:236`）；`task-detail` 的載入骨架 `loadingSkeleton`（`task-detail.html:2049`–`:2062`）與 `taskNotFound`（`:2066`）；`user-management` 的 `editModal`（`user-management.html:526`）；`role-settings` 的 `#dirtyModal`（`role-settings.html:1118`）與 `storedInvalidBanner`（`:436`）；兩頁共用的異動紀錄抽屜 `auditDrawer`（`shared/audit-drawer.js:36`）。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這些視圖。**已於 #418 處理**：交付包第四次重跑補上九個視圖：`task-management/task-new#state-step4`、`#modal-taxonomy-delete`；`task-management/task-detail#state-loading`、`#state-task-not-found`；`admin/user-management#modal-edit`、`#modal-audit-log`；`admin/role-settings#modal-dirty`、`#modal-audit-log`、`#state-stored-invalid`。`task-new` 的頂端錯誤橫幅叫不出來（驗證不過時「下一步」已停用，`showBannerError()` 走不到），記進交付包的「無法重現」為 `task-management/task-new#state-banner-error`，畫面要不要改仍待決。原題保留：要不要在下一次重跑 `design-handoff` 時補上這些視圖？本 skill 不替它們取 ID。 |
 
 **補記（#854，`503bafa`）**：#418 收進交付包的九個視圖，畫面檔一直還寫「交付包沒有列」；第十四次重跑後核對時已寫進 [`admin/role-settings`](pages/admin-role-settings.md)、[`admin/user-management`](pages/admin-user-management.md)、[`task-management/task-new`](pages/task-management-task-new.md)、[`task-management/task-detail`](pages/task-management-task-detail.md) 的「視圖與元件」表。仍沒有視圖的只剩 `task-management/task-new#state-banner-error`（交付包列為無法重現）。
@@ -527,7 +529,7 @@
 | :--- | :--- |
 | **重現方式** | 在 b1 的九個畫面上找 UXC-03／04／05／09／10 的行為：找不到。 |
 | **受影響範圍** | [`ux-conventions.md`](ux-conventions.md) |
-| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:2260`、`:2313`；UXC-04 → `annotation-workspace.config.js:820`、`:3515`；UXC-05 → 同 `:820`；UXC-09 → `annotation-list.html:2194`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1256`。 |
+| **依據** | 引用位置全在別批：UXC-03 → `admin/role-settings.html:1861`、`:1879`，`annotation-workspace.config.js:2425`、`:2478`；UXC-04 → `annotation-workspace.config.js:887`、`:3751`；UXC-05 → 同 `:887`；UXC-09 → `annotation-list.html:2197`；UXC-10 → `task-config.engine.js:22`、`:6203`，`task-new.html:544`，`user-management.html:1296`。 |
 | **待決問題** | 無（由 b2／b3 補完即可）。登記在此是為了讓 `ux-conventions.md` 的空缺有下落。 |
 
 **b2 補上**：UXC-03、09、10 已寫進 [`ux-conventions.md`](ux-conventions.md)；UXC-04、05 待 b3。
@@ -542,7 +544,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-workspace.html?role=reviewer`，打開審核流程抽屜；作答後按「儲存草稿」看右上的通知。再開 `pages/annotation/annotation-list.html?task_id=<試標中的任務>`，以標記員身分看試標歷史回饋卡。三者都沒有視圖 ID。 |
 | **受影響範圍** | [Modal](components/modal.md)、[Toast](components/toast.md)；`annotation/annotation-workspace`、`annotation/annotation-list` |
-| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1325`，`annotation-workspace.config.js:6391` 起）；通知 `#toast`（`annotation-workspace.html:1460`，`showToast`，`annotation-workspace.config.js:520`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:555`，`renderDryRunFeedback`，`:2542`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
+| **依據** | 審核流程抽屜 `wsReviewFlowDrawer`（`annotation-workspace.html:1401`，`annotation-workspace.config.js:6815` 起）；通知 `#toast`（`annotation-workspace.html:1539`，`showToast`，`annotation-workspace.config.js:561`）；試標歷史回饋卡 `#dryRunFeedbackCard`（`annotation-list.html:608`，`renderDryRunFeedback`，`:2606`）。交付包的 `annotation-list` 九個視圖、`annotation-workspace` 十三個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這些視圖。**已於 #418 處理**：交付包第四次重跑補上三個視圖：`annotation/annotation-workspace#modal-review-flow`、`#toast-saved`，`annotation/annotation-list#state-dry-run-feedback`。審核流程抽屜要該筆先有一次送出才叫得出來，步驟寫在 `how`。原題保留：要不要在下一次重跑 `design-handoff` 時補上這些視圖？本 skill 不替它們取 ID。 |
 
 **補記（#854，`503bafa`）**：#418 收進交付包的三個視圖，已寫進 [`annotation/annotation-workspace`](pages/annotation-annotation-workspace.md) 與 [`annotation/annotation-list`](pages/annotation-annotation-list.md) 的「視圖與元件」表；本條沒有剩下的項目。
@@ -555,10 +557,10 @@
 | :--- | :--- |
 | **重現方式** | `dataset-analysis-list`：讓資料腳本載入失敗（`state.loadFailed`），表格只剩一列錯誤與重試鈕。`dataset-analysis-detail`：讓任一個 partial 的請求失敗，那個分頁顯示「載入失敗」面板與重試鈕。兩者都沒有網址參數可以觸發，也沒有視圖 ID。 |
 | **受影響範圍** | [Data Table](components/data-table.md)、[Card](components/card.md)、[Button](components/button.md)；`dataset/dataset-analysis-list`、`dataset/dataset-analysis-detail` |
-| **依據** | 清單：`createErrorMessage`（`dataset-analysis-list.view.js:178`），條件 `dataset-analysis-list.model.js:121`，樣式 `.error-title`（`dataset-analysis-list.html:168`）。詳情：`renderPanelLoadError(mountId, 'load')`（`dataset-analysis-detail.html:1517`），`aria-live="polite"`（`:1524`）。同一個函式以 `'calc'` 呼叫時就是交付包有列的 `#param-q-state-report-failed`，`'load'` 這一支沒有列。交付包 `dataset-analysis-list` 四個視圖、`dataset-analysis-detail` 二十六個視圖都不含它們。 |
+| **依據** | 清單：`createErrorMessage`（`dataset-analysis-list.view.js:177`），條件 `dataset-analysis-list.model.js:136`，樣式 `.error-title`（`dataset-analysis-list.html:166`）。詳情：`renderPanelLoadError(mountId, 'load')`（`dataset-analysis-detail.html:1517`），`aria-live="polite"`（`:1524`）。同一個函式以 `'calc'` 呼叫時就是交付包有列的 `#param-q-state-report-failed`，`'load'` 這一支沒有列。交付包 `dataset-analysis-list` 四個視圖、`dataset-analysis-detail` 二十六個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這兩個視圖；原型先加 `?error=1` 示範開關，於 #422 處理。原題保留：要不要在下一次重跑 `design-handoff` 時補上這兩個視圖？沒有網址參數能觸發，要不要先在原型加一個示範開關（屬畫面修正，走 Ready gate）？ |
 
-**狀態（#422）**：原型已加 `?error=1` 示範開關。`dataset-analysis-list.html?error=1` 讓 `state.loadFailed` 為真（`dataset-analysis-list.model.js:232`），只剩錯誤列與重試鈕；`dataset-analysis-detail.html?task_id=<id>&error=1` 讓統計與品質兩個 partial 都顯示載入失敗面板。參數只在載入時讀取，`syncUrl` 不會帶著它，所以重試（重新載入）會恢復，和真實的重試一致。視圖 ID 要等下次重跑 `design-handoff` 才補，這裡不處理。
+**狀態（#422）**：原型已加 `?error=1` 示範開關。`dataset-analysis-list.html?error=1` 讓 `state.loadFailed` 為真（`dataset-analysis-list.model.js:289`），只剩錯誤列與重試鈕；`dataset-analysis-detail.html?task_id=<id>&error=1` 讓統計與品質兩個 partial 都顯示載入失敗面板。參數只在載入時讀取，`syncUrl` 不會帶著它，所以重試（重新載入）會恢復，和真實的重試一致。視圖 ID 要等下次重跑 `design-handoff` 才補，這裡不處理。
 
 **交付包（#608 複核，`b16b294`）**：兩個視圖都已收為 `#param-error`（`dataset/dataset-analysis-list#param-error`、`dataset/dataset-analysis-detail#param-error`），畫面檔已補上。
 
@@ -572,7 +574,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/account/profile.html`，點 Email 旁的「變更」、輸入新信箱按「下一步」：停在「驗證信已寄送」。之後沒有任何畫面能模擬「點了信裡已過期或已失效的連結」。再開 `pages/account/verify-email.html`，按原型狀態列的「已過期」：面板寫「連結無法使用，請重新申請」，但按鈕是「重新註冊」，那是註冊流程的面板，沒有「回個人設定」或「前往登入」。 |
 | **受影響範圍** | `account/profile#state-default`（換 Email 流程沒有失效落點的視圖）、`account/verify-email`；[State Panel](components/state-panel.md)；規格 01-04 §換 Email 第 9 條、§業務流程「用驗證連結換掉 Email」的 E1、§邊界情況、§驗收標準 |
-| **依據** | 原型：`profile.html` 的 `setState`（`:1514`–`:1525`）只有 `skeleton`、`emailChange`、`emailSent` 與一般狀態，換 Email 走到 `emailSent`（`:1681`）就結束；`verify-email.html:341`–`:350` 的 `#tokenErrorPanel` 只有一個連到 `register.html` 的「重新註冊」。規格 [`01-account/04-profile.mdx`](../../docs/specs/01-account/04-profile.mdx) §換 Email 第 9 條：「連結過期、已經失效，或被新請求蓋掉 → 不換 Email，顯示與規格 01-03 §連結無法使用、規格 01-02 §註冊成功**同一套**的一次性連結失效面板，訊息不分原因，一律是『連結無法使用，請重新申請』」；同條子項：「面板上的按鈕看使用者**當時有沒有登入**：已登入顯示『回個人設定』→ 前往這一頁；未登入顯示『前往登入』→ 前往登入頁」（Q19，維護者 2026-11-23）。 |
+| **依據** | 原型：`profile.html` 的 `setState`（`:1517`–`:1528`）只有 `skeleton`、`emailChange`、`emailSent` 與一般狀態，換 Email 走到 `emailSent`（`:1684`）就結束；`verify-email.html:341`–`:350` 的 `#tokenErrorPanel` 只有一個連到 `register.html` 的「重新註冊」。規格 [`01-account/04-profile.mdx`](../../docs/specs/01-account/04-profile.mdx) §換 Email 第 9 條：「連結過期、已經失效，或被新請求蓋掉 → 不換 Email，顯示與規格 01-03 §連結無法使用、規格 01-02 §註冊成功**同一套**的一次性連結失效面板，訊息不分原因，一律是『連結無法使用，請重新申請』」；同條子項：「面板上的按鈕看使用者**當時有沒有登入**：已登入顯示『回個人設定』→ 前往這一頁；未登入顯示『前往登入』→ 前往登入頁」（Q19，維護者 2026-11-23）。 |
 | **待決問題** | 這個失效面板要不要在原型畫出來（屬**畫面修正**，走 Ready gate）？要畫的話放在哪一頁、用什麼示範開關分出「已登入」與「未登入」兩種按鈕？交付包要不要替它收一個視圖？ |
 
 ### G-59 連結 Google 帳號時在 Google 那一側取消或不通過，原型沒有那個狀態
@@ -594,7 +596,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/admin/user-management.html`，按「新增使用者」填一個一般信箱並儲存：toast「使用者已建立」＋「設定密碼信已寄出」。改填 `@mail-fail.test` 結尾的信箱：toast「設定密碼信寄送失敗」＋「帳號未建立，請稍後再試」。列表裡尚未設定密碼的帳號（Rachel Su、Kevin Chen）只多一顆「重發設定密碼信」，沒有任何「信未寄出」標記。全頁沒有能模擬「沒有設定寄信服務」的開關。 |
 | **受影響範圍** | `admin/user-management#state-default`、`#modal-invite`、`#toast-action`；[Data Table](components/data-table.md)、[Toast](components/toast.md)、[Badge](components/badge.md)；規格 06-01 §規格 的「帳號列表」「新增帳號」「重發設定密碼信」、§卡控機制、§邊界情況、§驗收標準 |
-| **依據** | 原型：只有「已設定寄信服務但寄不出去」這一種故障，`MAIL_FAILURE_DOMAIN = '@mail-fail.test'`（`user-management.html:948`–`:951`），經 `simulateMailFailure`，新增時 `:1289`–`:1290` 擋下不建立、重發時 `:1351`–`:1354` 不生效；列上依 `passwordSet` 只決定要不要出「重發」（`:1099`）。規格 [`06-admin/01-user-management.mdx`](../../docs/specs/06-admin/01-user-management.mdx) §規格 › 帳號列表：「**尚未設定密碼、而且這個部署沒有設定寄信服務**的帳號，那一列多一個『信未寄出』的標記」；› 新增帳號：「**這個部署沒有設定寄信服務時**：帳號**照樣建立**……畫面在『使用者已建立』之外再告知系統管理員**信沒有寄出、這個部署沒有設定寄信服務、請從紀錄取出連結轉給對方**」；› 重發設定密碼信：「**這個部署沒有設定寄信服務時**：重發**仍然生效**……**不顯示『設定密碼信寄送失敗』**」；驗收標準三列「沒有設定寄信服務時新增帳號」「沒有設定寄信服務時重發」「信未寄出的標記只出現在尚未設定密碼的列」。 |
+| **依據** | 原型：只有「已設定寄信服務但寄不出去」這一種故障，`MAIL_FAILURE_DOMAIN = '@mail-fail.test'`（`user-management.html:955`–`:958`），經 `simulateMailFailure`，新增時 `:1329`–`:1330` 擋下不建立、重發時 `:1391`–`:1394` 不生效；列上依 `passwordSet` 只決定要不要出「重發」（`:1136`）。規格 [`06-admin/01-user-management.mdx`](../../docs/specs/06-admin/01-user-management.mdx) §規格 › 帳號列表：「**尚未設定密碼、而且這個部署沒有設定寄信服務**的帳號，那一列多一個『信未寄出』的標記」；› 新增帳號：「**這個部署沒有設定寄信服務時**：帳號**照樣建立**……畫面在『使用者已建立』之外再告知系統管理員**信沒有寄出、這個部署沒有設定寄信服務、請從紀錄取出連結轉給對方**」；› 重發設定密碼信：「**這個部署沒有設定寄信服務時**：重發**仍然生效**……**不顯示『設定密碼信寄送失敗』**」；驗收標準三列「沒有設定寄信服務時新增帳號」「沒有設定寄信服務時重發」「信未寄出的標記只出現在尚未設定密碼的列」。 |
 | **待決問題** | 這個狀態與「信未寄出」標記要不要在原型畫出來（屬**畫面修正**，走 Ready gate）？要畫的話用什麼示範開關切換「沒有設定寄信服務」？標記長什麼樣（沿用哪一種徽章）？交付包要不要替它收視圖？ |
 
 **補記（#854，`503bafa`）**：三個帳號頁已用 `?sim_no_mail=1` 模擬「沒有設定寄信服務」（#683、#704，視圖 `account/login#sim-no-mail`、`account/register#sim-no-mail`、`account/profile#sim-no-mail`）；`user-management.html` 仍不讀這個參數，本條的重現方式與待決問題不變。若要沿用同一個開關，屬上面那一題的答案，本 skill 不判斷。
@@ -607,7 +609,7 @@
 | :--- | :--- |
 | **重現方式** | 開 `pages/annotation/annotation-list.html?entry=nav&role=annotator`：不帶任務，列出每個任務×角色一張的任務卡。再開 `pages/annotation/annotation-list.html?entry=nav&role=reviewer&view=empty`：顯示「目前沒有可處理的標記任務」與「回儀表板」。兩者都沒有視圖 ID。 |
 | **受影響範圍** | [Card](components/card.md)、[Empty State](components/empty-state.md)、[Button](components/button.md)；`annotation/annotation-list` |
-| **依據** | 原型：`#taskPicker`（`annotation-list.html:571`）、`#taskPickerEmpty`（`:572`），由 `renderTaskPicker`（`:2868`）依 `entryNav`（`:1370`）與 `demoEmpty`（`:1373`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
+| **依據** | 原型：`#taskPicker`（`annotation-list.html:624`）、`#taskPickerEmpty`（`:625`），由 `renderTaskPicker`（`:2900`）依 `entryNav`（`:1333`）與 `demoEmpty`（`:1336`）產生。規格 [`04-annotation/01-annotation-list.mdx`](../../docs/specs/04-annotation/01-annotation-list.mdx) §路由上下文與回退 第 11 條：「網址**沒帶任務**、但**帶著入口標記**時：**不顯示**第 6 條的訊息，改為列出使用者有標記員或審核員角色的任務讓他挑」；第 12 條：「第 11 條一個可挑的任務都沒有時：顯示這一頁的空狀態，**不退回儀表板**」。交付包的 `annotation-list` 視圖不含它們，`#state-no-task` 的條件也還沒有排除 `entry=nav`。 |
 | **待決問題** | 要不要在下一次重跑 `design-handoff` 時補上這兩個視圖，並把 `#state-no-task` 的條件改成「不帶 `task_id`、也不帶 `entry=nav`」？本 skill 不替它們取 ID。 |
 
 **交付包（#854，`503bafa`）**：第十四次重跑收為 `annotation/annotation-list#param-entry-nav` 與 `#param-view-empty`，`#state-no-task` 的重現步驟改成「不帶 `task_id`、也不帶 `entry=nav`」。畫面檔與 [Card](components/card.md)、[Badge](components/badge.md)、[Progress Bar](components/progress-bar.md)、[Button](components/button.md)、[Empty State](components/empty-state.md) 的使用畫面已補上。這次重跑由維護者在 #854 明確授權（2026-11-30）。
@@ -629,69 +631,69 @@
 
 ### G-09 Toast 沒有 hover 暫停
 
-滑鼠停在 toast 上不會暫停計時器（`components-showcase.html:1579` 只有 `setTimeout`，沒有 `mouseenter`）。success 的 3 秒對長訊息可能不夠讀完。
+滑鼠停在 toast 上不會暫停計時器（`components-showcase.html:1661` 只有 `setTimeout`，沒有 `mouseenter`）。success 的 3 秒對長訊息可能不夠讀完。
 
 ### G-10 同一個元件在出貨頁面有多份獨立實作
 
 [Toast](components/toast.md)：`#toast` 在 9 個頁面各有一份（b2 六個、b3 一個、b4 兩個），加上 `account/profile` 自己的 `.toast*`。[Skeleton](components/skeleton.md)：`dashboard.components.css`、`dashboard.js`、`task-detail.html`、`shared/sidebar.js`、`shared/modal.css` 各自提到。待 b2–b4 逐一核對是否與正典相同。
 
-**b2 核對**：Skeleton 的 `dashboard.components.css:340`–`:354`（shimmer）與 `task-detail.html:90`–`:112`（pulse）都是正典的逐字複製；Toast 的 b2 五份裡兩份（`admin/*`）照 UXC-07、三份（`task-management/*`）不照 → G-39。另找到：Toggle Switch 在 `task-detail` 被重新定義（G-42）、卡片四份（G-41）、異動紀錄抽屜兩份（G-38）、Badge 在 b2 六頁都各自重寫（`user-management.html:103`、`role-settings.html:366`、`task-list.html:96`、`task-detail.html:145`、`dashboard.layout.css:258`）。b3、b4 的部分待那兩批。
+**b2 核對**：Skeleton 的 `dashboard.components.css:340`–`:354`（shimmer）與 `task-detail.html:89`–`:111`（pulse）都是正典的逐字複製；Toast 的 b2 五份裡兩份（`admin/*`）照 UXC-07、三份（`task-management/*`）不照 → G-39。另找到：Toggle Switch 在 `task-detail` 被重新定義（G-42）、卡片四份（G-41）、異動紀錄抽屜兩份（G-38）、Badge 在 b2 六頁都各自重寫（`user-management.html:106`、`role-settings.html:366`、`task-list.html:97`、`task-detail.html:144`、`dashboard.layout.css:258`）。b3、b4 的部分待那兩批。
 
-**b3 核對**：Toast 的 b3 那一份（`annotation-workspace.html:1108`–`:1151`，`TOAST_DURATIONS` 在 `annotation-workspace.config.js:514`–`:534`）照 UXC-07。另找到：結果標籤的 hex 在 `annotation-list` 與 `annotation-workspace` 各寫一份（G-02）、卡片第五份（G-41）、`.mini-btn` 第三與第四份（G-37）、Progress Bar 兩頁各重寫一份（`annotation-list.html:212`–`:224` 的 `.progress`、`annotation-workspace.html:334`–`:345` 的 `.progress-track`）、Status Pill 換名複製（`annotation-list.html:329`–`:340`）。Skeleton 在 `shared/sidebar.js`、`shared/modal.css` 的那幾處只是字面上的「skeleton」，不是這個元件。b4 的部分待 b4。
+**b3 核對**：Toast 的 b3 那一份（`annotation-workspace.html:1153`–`:1199`，`TOAST_DURATIONS` 在 `annotation-workspace.config.js:554`–`:576`）照 UXC-07。另找到：結果標籤的 hex 在 `annotation-list` 與 `annotation-workspace` 各寫一份（G-02）、卡片第五份（G-41）、`.mini-btn` 第三與第四份（G-37）、Progress Bar 兩頁各重寫一份（`annotation-list.html:219`–`:231` 的 `.progress`、`annotation-workspace.html:347`–`:358` 的 `.progress-track`）、Status Pill 換名複製（`annotation-list.html:336`–`:347`）。Skeleton 在 `shared/sidebar.js`、`shared/modal.css` 的那幾處只是字面上的「skeleton」，不是這個元件。b4 的部分待 b4。
 
-**b4 核對**：Toast 的 b4 兩份——`dataset-analysis-list` 照 UXC-07（`TOAST_DURATIONS`，`dataset-analysis-list.js:25`）；`dataset-analysis-detail` 只有 markup 與關閉鈕，沒有任何程式顯示它 → G-55。另找到：卡片第六份（`dataset-analysis-detail.html:50` 的 `.panel`，G-41）、徽章 `.badge` 再重寫兩份（`dataset-analysis-list.html:123`–`:147`、`dataset-analysis-detail.html:58`–`:63`）、表格樣式 `.annotator-table`（`:139`–`:143`）、分隔線 `.panel-divider`（`:55`，G-18）、進度條兩份（`dataset-analysis-list.html:111`–`:120` 的 `.progress-track`、`dataset-analysis-detail.html:83`–`:86` 的 `.iaa-bar-*`）、圓點 `.t-dot`（`:89`–`:92`，G-14）。
+**b4 核對**：Toast 的 b4 兩份——`dataset-analysis-list` 照 UXC-07（`TOAST_DURATIONS`，`dataset-analysis-list.js:27`）；`dataset-analysis-detail` 只有 markup 與關閉鈕，沒有任何程式顯示它 → G-55。另找到：卡片第六份（`dataset-analysis-detail.html:50` 的 `.panel`，G-41）、徽章 `.badge` 再重寫兩份（`dataset-analysis-list.html:121`–`:145`、`dataset-analysis-detail.html:58`–`:63`）、表格樣式 `.annotator-table`（`:139`–`:143`）、分隔線 `.panel-divider`（`:55`，G-18）、進度條兩份（`dataset-analysis-list.html:109`–`:118` 的 `.progress-track`、`dataset-analysis-detail.html:83`–`:86` 的 `.iaa-bar-*`）、圓點 `.t-dot`（`:89`–`:92`，G-14）。
 
-**#438 補記**：下拉選單的箭頭樣式在 6 個檔各寫一份（9 條規則），#438 給每一條加了深色版，所以現在是 18 條；之後改箭頭要一起改。showcase 新增的 `.btn-secondary:hover`（`components-showcase.html:178`）照抄 `pages/shared/button.css`，正典與出貨的第二按鈕 hover 才一致。
+**#438 補記**：下拉選單的箭頭樣式在 6 個檔各寫一份（9 條規則），#438 給每一條加了深色版，所以現在是 18 條；之後改箭頭要一起改。showcase 新增的 `.btn-secondary:hover`（`components-showcase.html:179`）照抄 `pages/shared/button.css`，正典與出貨的第二按鈕 hover 才一致。
 
-**#442 補記**：showcase 的 `.page-size-select` 補上了下拉箭頭，一張 `data:image/svg+xml` 背景圖（`components-showcase.html:634`，深色 `:637`），箭頭規則因此由 18 條變 20 條。同一個 3px 焦點環在 10 個出貨檔各寫一份（行號見 G-02 的 #442 段），#442 只把色值換成 token，沒有合併成共用規則。
+**#442 補記**：showcase 的 `.page-size-select` 補上了下拉箭頭，一張 `data:image/svg+xml` 背景圖（`components-showcase.html:635`，深色 `:638`），箭頭規則因此由 18 條變 20 條。同一個 3px 焦點環在 10 個出貨檔各寫一份（行號見 G-02 的 #442 段），#442 只把色值換成 token，沒有合併成共用規則。
 
 **#854 補記**：`account/register#sim-no-mail` 的說明卡 `.closed-notice`（`register.html:278`–`:287`、markup `:539`）在表單被取代時出現，依 [State Panel](components/state-panel.md) 的分工屬那一個元件，但沒有用 `.state-panel`，也沒有圖示與 success／error 語意，是又一份獨立實作。要不要收回 State Panel、還是當成另一個元件？**已裁定（2026-11-30，#854）**：收回 [State Panel](components/state-panel.md)，記為它的「說明卡」變體；[`pages/account-register.md`](pages/account-register.md) 與元件檔已照改。class 與正典不同這一點仍屬 G-03。
 
 ### G-11 §Chip 其實是兩個元件
 
-正典把「可點的選取器」（`.task-type-chip`，`role="checkbox"`／`"radio"`）與「唯讀標籤」（`.ar-classif-chip` 等四種）收進同一章節。前者對應 shadcn 的 `ToggleGroup`，後者對應 `Badge`。依據：`components-showcase.html:1184` 的說明自己就寫「語意狀態請改用 Status Badge」。
+正典把「可點的選取器」（`.task-type-chip`，`role="checkbox"`／`"radio"`）與「唯讀標籤」（`.ar-classif-chip` 等四種）收進同一章節。前者對應 shadcn 的 `ToggleGroup`，後者對應 `Badge`。依據：`components-showcase.html:1185` 的說明自己就寫「語意狀態請改用 Status Badge」。
 
 **b4 核對**：`dataset-analysis-detail` 的 `.cause-chip`（`dataset-analysis-detail.html:155`）是唯讀標籤，又一個屬於「後者」的實作。
 
 ### G-13 Breadcrumb 的「最深兩層」與實際用法不符
 
-正典說明寫「最深兩層」（`components-showcase.html:1237`），但同一頁的 Review Status Track 樣本用了三層（`:1250`–`:1255`）。`annotation-list.html:57` 與 `annotation-workspace.html:59` 的註解另提到一個「compact form」，正典沒有對應的 class。
+正典說明寫「最深兩層」（`components-showcase.html:1238`），但同一頁的 Review Status Track 樣本用了三層（`:1251`–`:1256`）。`annotation-list.html:57` 與 `annotation-workspace.html:59` 的註解另提到一個「compact form」，正典沒有對應的 class。
 
-**b3 核對**：兩頁的 `#entryBreadcrumb` 都用三層（工作區的第三層是樣本，帶 `aria-current`，`annotation-workspace.config.js:1856`），沒有另一個 compact class，所謂 compact form 只存在於註解。
+**b3 核對**：兩頁的 `#entryBreadcrumb` 都用三層（工作區的第三層是樣本，帶 `aria-current`，`annotation-workspace.config.js:2012`），沒有另一個 compact class，所謂 compact form 只存在於註解。
 
 ### G-14 Color Dot 的語意只靠顏色
 
-`title` 屬性在觸控裝置上看不到（`components-showcase.html:1278`、`:1291`），而顏色是唯一的訊號。對照組：[Review Status Track](components/review-status-track.md) 刻意做了文字前綴與線寬兩種非顏色訊號（`:1249`）。
+`title` 屬性在觸控裝置上看不到（`components-showcase.html:1279`、`:1292`），而顏色是唯一的訊號。對照組：[Review Status Track](components/review-status-track.md) 刻意做了文字前綴與線寬兩種非顏色訊號（`:1250`）。
 
 **b4 核對**：`dataset-analysis-detail` 的 `.t-dot`（`dataset-analysis-detail.html:88`–`:91`）不是正典 `.color-dot`，但同樣只靠顏色；旁邊有文字標籤時才不成問題，各 partial 的用法不一。
 
 ### G-15 Accordion 有兩個 class 只出現在 markup
 
-`.output-accordion-number`（`components-showcase.html:1324`）與 `.output-accordion-title`（`:1325`）在正典 CSS 區塊 `.output-accordion`（`:750`–`:798`）裡沒有任何規則。
+`.output-accordion-number`（`components-showcase.html:1325`）與 `.output-accordion-title`（`:1326`）在正典 CSS 區塊 `.output-accordion`（`:751`–`:799`）裡沒有任何規則。
 
 ### G-17 Avatar 的尺寸三個數字各不相同，而且少一個動作
 
-showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），它的 CSS 是 `width: 80px`（`:921`），出貨的 `profile.html:150` `.avatar-preview` 是 72px。另外 `profile.html:767` 有「移除頭像」（`.avatar-remove-btn`），正典的上傳契約 `§Avatar upload contract`（`components-showcase.html:1623`–`:1659`）沒有這個動作。
+showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），它的 CSS 是 `width: 80px`（`:922`），出貨的 `profile.html:150` `.avatar-preview` 是 72px。另外 `profile.html:767` 有「移除頭像」（`.avatar-remove-btn`），正典的上傳契約 `§Avatar upload contract`（`components-showcase.html:1705`–`:1741`）沒有這個動作。
 
 ### G-20 Review Status Track 的軌道標籤沒有 ARIA 關聯
 
-`.review-track-branch`（`components-showcase.html:1261`、`:1262`、`:1265`）沒有被任何 `aria-describedby`／`aria-labelledby` 接到節點上，螢幕閱讀器讀到三個節點加三段散落的文字。
+`.review-track-branch`（`components-showcase.html:1262`、`:1263`、`:1266`）沒有被任何 `aria-describedby`／`aria-labelledby` 接到節點上，螢幕閱讀器讀到三個節點加三段散落的文字。
 
 ### G-22 Content Tabs 沒有 tablist 語意
 
 `shared/content-tabs.css` 不提供 `role="tablist"`／`role="tab"`／`aria-selected`，也沒有方向鍵巡覽；且窄視窗下 `scrollbar-width: none`（`:40`）隱藏捲軸，滑鼠使用者沒有「還有更多分頁」的提示。
 
-**b2 核對**：三個使用頁面**自己補上了**語意——`admin/user-management`（`user-management.html:285`–`:287`）與 `admin/role-settings`（`role-settings.html:465`–`:467`）在 `<a>` 上加 `role="tablist"`／`role="tab"`／`aria-selected`；`task-detail` 另有方向鍵巡覽（`task-detail.html:14873`–`:14889`）。共用的 `content-tabs.css` 本身仍不提供，缺口不變。
+**b2 核對**：三個使用頁面**自己補上了**語意——`admin/user-management`（`user-management.html:285`–`:287`）與 `admin/role-settings`（`role-settings.html:465`–`:467`）在 `<a>` 上加 `role="tablist"`／`role="tab"`／`aria-selected`；`task-detail` 另有方向鍵巡覽（`task-detail.html:14964`–`:14980`）。共用的 `content-tabs.css` 本身仍不提供，缺口不變。
 
-**b3 核對**：`annotation-workspace` 的 `.admin-tabs--panel`（`annotation-workspace.html:1419`–`:1421`）是兩顆 `<button>`，**沒有補上**語意，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:7434`–`:7452`）。
+**b3 核對**：`annotation-workspace` 的 `.admin-tabs--panel`（`annotation-workspace.html:1496`–`:1498`）是兩顆 `<button>`，**沒有補上**語意，只能點（`setupGuidelineTabs`，`annotation-workspace.config.js:7965`–`:7983`）。
 
 **b4 核對**：`dataset-analysis-detail` 的 `.admin-tabs`（`dataset-analysis-detail.html:292`–`:294`）**自己補上了** `role="tablist"`／`tab`／`tabpanel` 與 `aria-selected`、`aria-controls`，但沒有方向鍵，只能點（`:1956`–`:1961`）。
 
 ### G-23 覆蓋層有兩套焦點處理
 
-[Modal](components/modal.md) 用共用的 `shared/modal-focus.js`（`:1`–`:88`）；[App Shell](components/app-shell.md) 的 `#shortcutHelpModal`（`sidebar.js:2316`）與 `#notificationDropdown`（`:2593`）整套自建，`sidebar.js` 全檔 `LabelSuiteModalFocus` 出現 **0 次**。另外 `modal.css`／`modal-focus.js` 都不保證 `role="dialog"`／`aria-modal`／`aria-labelledby`，也沒有點遮罩關閉。
+[Modal](components/modal.md) 用共用的 `shared/modal-focus.js`（`:1`–`:88`）；[App Shell](components/app-shell.md) 的 `#shortcutHelpModal`（`sidebar.js:2343`）與 `#notificationDropdown`（`:2620`）整套自建，`sidebar.js` 全檔 `LabelSuiteModalFocus` 出現 **0 次**。另外 `modal.css`／`modal-focus.js` 都不保證 `role="dialog"`／`aria-modal`／`aria-labelledby`，也沒有點遮罩關閉。
 
-**b3 核對**：`annotation-workspace` 的五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7052`、`:7076`、`:7241`、`:6411`、`:7602`），也都帶 `role="dialog"`、`aria-modal`；這一頁不受本條影響。但共用模組把 Esc 一律接到 `onClose`，造成 G-46。
+**b3 核對**：`annotation-workspace` 的五個 overlay 全部接 `modal-focus.js`（`annotation-workspace.config.js:7507`、`:7531`、`:7721`、`:6835`、`:8121`），也都帶 `role="dialog"`、`aria-modal`；這一頁不受本條影響。但共用模組把 Esc 一律接到 `onClose`，造成 G-46。
 
 ### G-24 側欄的 token 清單未逐條核對
 
@@ -699,25 +701,27 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 **b2 已逐條核對**：`sidebar.css` 用到 40 個 `--*` token，38 個在 `tokens.css`。另外兩個 `--navbar-mobile-height`、`--navbar-mobile-top-height`（`sidebar.css:940`–`:946`，窄視窗規則）**不在 `tokens.css`**，由宿主頁面自己定義：b2 六頁裡五頁寫在頁內 `<style>`，`dashboard` 寫在 `dashboard.layout.css:6`；b1 的 `account/profile` 也有。`annotation-workspace` 沒有定義，待 b3 核對它的窄視窗版面。`sidebar.css` 另有 19 處寫死 hex、12 處寫死 rgba → G-02。`components/app-shell.md` 提到的 `--z-dropdown` 在 `sidebar.css` 沒有用到（只用 `--z-sticky`）。
 
-**b3 核對**：`annotation-list` 自己定義了那兩個變數 `--navbar-mobile-height`／`--navbar-mobile-top-height`（`annotation-list.html:17`–`:19`）；`annotation-workspace` **沒有**（全檔 0 次），而 `sidebar.css:937`–`:946` 的窄視窗規則用到它們且沒有後備值。另外 `sidebar.css` 的規則寫在 `max-width: 768px`，工作區的抽屜斷點是 767px 以下（`annotation-workspace.html:1025` 起），差一個像素。#418 起 `sidebar.css` 也改成 `max-width: 767px`，這一個像素的落差已經沒有了。
+**b3 核對**：`annotation-list` 自己定義了那兩個變數 `--navbar-mobile-height`／`--navbar-mobile-top-height`（`annotation-list.html:17`–`:19`）；`annotation-workspace` **沒有**（全檔 0 次），而 `sidebar.css:937`–`:946` 的窄視窗規則用到它們且沒有後備值。另外 `sidebar.css` 的規則寫在 `max-width: 768px`，工作區的抽屜斷點是 767px 以下（`annotation-workspace.html:1068` 起），差一個像素。#418 起 `sidebar.css` 也改成 `max-width: 767px`，這一個像素的落差已經沒有了。
 
-**b4 核對**：b4 兩頁都自己定義了那兩個變數（`dataset-analysis-list.html:21`、`dataset-analysis-detail.html:24`）。全站只剩 `annotation-workspace` 沒有。
+**b4 核對**：b4 兩頁都自己定義了那兩個變數（`dataset-analysis-list.html:23`、`dataset-analysis-detail.html:24`）。全站只剩 `annotation-workspace` 沒有。
 
 **#1286 核對**：`annotation-workspace` 也定義了 `--navbar-mobile-height` 與 `--navbar-mobile-top-height`（`annotation-workspace.html:24`–`:25`），登入後每一頁都有。在那之前 `body` 的上下內距沒有作用，麵包屑被品牌列蓋住、抽屜的把手被底部導覽蓋住。
 
 ### G-25 `MASTER.md` 的 terminology note 還不存在
 
-`sidebar.css:1075` 與 `sidebar.js:865` 都引用 `MASTER.md` 的 terminology note 來區分「工作頁籤」與「Content Tabs」。本批次建立 `MASTER.md` 時已在 §命名約定 寫入該節，但**內容是從這兩處註解反推的**，不是原件。
+`sidebar.css:1075` 與 `sidebar.js:879` 都引用 `MASTER.md` 的 terminology note 來區分「工作頁籤」與「Content Tabs」。本批次建立 `MASTER.md` 時已在 §命名約定 寫入該節，但**內容是從這兩處註解反推的**，不是原件。
 
-### G-27 Data Table 沒有排序指示，橫捲容器鍵盤到不了
+### G-27 Data Table 的橫捲容器鍵盤到不了（排序指示已補）
 
-`shared/list-page.css:49`–`:72` 的 `.task-table` 不提供 `aria-sort` 或排序樣式，但 `ap_sort` 這類排序參數確實存在（見 `docs/prototype/navigation.mdx` §網址參數）。`.task-table-wrap` 沒有 `tabindex="0"`，所以鍵盤無法捲動它。
+`shared/list-page.css:49`–`:72` 的 `.task-table` 原本不提供 `aria-sort` 或排序樣式。**這一半已修正（#1368）**：任務列表、使用者管理與任務詳情的四張清單（成員、成員進度、標記結果、工時紀錄，後三張在 #1432）、資料集分析列表（#1433）、回報管理（#1434）可以從表頭排序，樣式與 `aria-sort` 在 `shared/list-controls.css`、`shared/list-controls.js`；#1367 列出的清單都已改完。
+
+**還在的一半**：`.task-table-wrap` 沒有 `tabindex="0"`，所以鍵盤無法捲動它。
 
 ### G-30 `account/profile` 是唯一沒有 `prefers-reduced-motion` 的帳號頁
 
 五個登出帳號頁**各自都有**（`login.html:346`、`register.html:333`、`forgot-password.html:311`、`reset-password.html:408`、`verify-email.html:281`），規則是 `*, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }`，`*` 蓋得住 [Spinner](components/spinner.md) 的 `animation: spin 0.7s linear infinite`（`login.html:315`）。
 
-**`account/profile.html` 一條都沒有**，而它是 b1 動畫最多的一頁：`skeleton` 相關 class 出現 49 處。它的骨架動畫不受減少動態保護。`components-showcase.html:979`–`:981` 的那條只涵蓋 showcase 自己。
+**`account/profile.html` 一條都沒有**，而它是 b1 動畫最多的一頁：`skeleton` 相關 class 出現 49 處。它的骨架動畫不受減少動態保護。`components-showcase.html:980`–`:982` 的那條只涵蓋 showcase 自己。
 
 > 本條原本寫反了（寫成「五個帳號頁都沒有」），自審時以逐頁掃描更正。
 
@@ -739,7 +743,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 > b2 新增。延伸 G-23。
 
-`admin/user-management`、`admin/role-settings`、`task-management/task-new` 三頁全檔 `modal-focus`／`ModalFocus` 0 次；`task-detail` 八個 modal 在 b2 時只有四個接上；現在全部接上，`LabelSuiteModalFocus.open` 在 `task-detail.html:6845`、`:7926`、`:9674`、`:10310`、`:11457`、`:14017`、`:14397`、`:14451`（`:7926` 是 #1093 加的儲存影響確認，`:11457` 是 #1149 加的排除作業確認），類別刪除與資料集預覽在 `task-config.engine.js:6216`、`:6143`。只有 `task-list` 全部接上 `modal-focus.js`（`task-list.html:916`）。沒接的那些開啟後焦點不進視窗、關閉後不回觸發鈕，Esc 由各頁自己的 `keydown` 處理。
+`admin/user-management`、`admin/role-settings`、`task-management/task-new` 三頁全檔 `modal-focus`／`ModalFocus` 0 次；`task-detail` 八個 modal 在 b2 時只有四個接上；現在全部接上，`LabelSuiteModalFocus.open` 在 `task-detail.html:6845`、`:7926`、`:9802`、`:10461`、`:11582`、`:14124`、`:14488`、`:14542`（`:7926` 是 #1093 加的儲存影響確認，`:11582` 是 #1149 加的排除作業確認），類別刪除與資料集預覽在 `task-config.engine.js:6216`、`:6143`。只有 `task-list` 全部接上 `modal-focus.js`（`task-list.html:897`）。沒接的那些開啟後焦點不進視窗、關閉後不回觸發鈕，Esc 由各頁自己的 `keydown` 處理。
 
 **b3 核對**：`annotation-workspace` 全部接上（見 G-23 的 b3 核對）。
 
@@ -761,11 +765,11 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 > b3 新增。
 
-`annotation-workspace.html:1325` 的 `#wsReviewFlowDrawerClose` 裡只有一個 `aria-hidden` 的 svg，沒有 `aria-label`，`annotation-workspace.config.js:6475` 取得它之後也沒有補上。同頁另外三個預覽的關閉鈕都有（`:1402`、`:1417`、`:1433`）。螢幕閱讀器只會讀出「按鈕」。
+`annotation-workspace.html:1401` 的 `#wsReviewFlowDrawerClose` 裡只有一個 `aria-hidden` 的 svg，沒有 `aria-label`，`annotation-workspace.config.js:6899` 取得它之後也沒有補上。同頁另外三個預覽的關閉鈕都有（`:1496`、`:1512`、`:1528`）。螢幕閱讀器只會讀出「按鈕」。
 
 **已裁定（2026-11-18）**：修正：補 `aria-label`。修正於 #422。
 
-**狀態（#422）**：已修正。`#wsReviewFlowDrawerClose` 在 markup 上加了 `aria-label="關閉流程與目前狀態"`（`annotation-workspace.html:1329`）。前提的更正：`annotation-workspace.config.js` 在執行期早就用 `flowDrawerCloseAria` 設定這個名稱（`:7689` 一帶），所以螢幕閱讀器實際讀得到；缺的是靜態 markup。這次補的是靜態那一份，與執行期的字串一致。
+**狀態（#422）**：已修正。`#wsReviewFlowDrawerClose` 在 markup 上加了 `aria-label="關閉流程與目前狀態"`（`annotation-workspace.html:1405`）。前提的更正：`annotation-workspace.config.js` 在執行期早就用 `flowDrawerCloseAria` 設定這個名稱（`:8208` 一帶），所以螢幕閱讀器實際讀得到；缺的是靜態 markup。這次補的是靜態那一份，與執行期的字串一致。
 
 ### G-50 作答控制項不屬任何元件，樣式全是 inline 與寫死 hex
 
@@ -777,7 +781,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 **狀態（#420）**：已修正。`task-config.css` 新增 `.chip` 一族（`.chip`、`.is-active`、`.chip--lg`、`.chip--bypass`、`.chip-mark`），引擎改設這些 class，不再用 inline `cssText` 組外觀。每個標籤自己的顏色是任務資料，經 `--chip-color` 傳入；後備值改取 `ENTITY_COLORS`，選中時的白字改 `--color-on-cta`。上色前一律經 `entityPaintColor()`（`task-config.data.js`）：預設色盤的顏色換成 `var(--data-entity-N)`，深色主題才換得到 `data-palette.css` 的深色組；標註底色原本是色碼接 `'33'`，改成 `entityWashColor()` 的 `color-mix(… 20%, transparent)`，透明度相同。引擎全檔已沒有 hex。這組 `.chip` 只在 `task-config.css`，[Chip](components/chip.md) 的正典 `.task-type-chip` 沒有改；兩者要不要合併仍待決。上文的行號指的是修正前。
 
-**前端現況**：`.chip` 在前端對應 `AnswerChip`（`frontend/src/features/task-management/task-new/label-config/preview/answer-chip.tsx`），三種形態（一般、較大、無法判定）由 `plain`、`large`、`bypass` 三組 class 區分，每個標籤的顏色經 `--chip-color` 傳入。一般 chip 的圓角原型是 6px，沒有 6px 的 token，取 `--radius-md`（8px），為已核可例外。它是 `features/task-management/task-new/label-config/preview/` 內的元件，沒有併入 `components/ui/chip.tsx`；與 `.task-type-chip` 要不要合併仍待決。
+**前端現況**：`.chip` 在前端對應 `AnswerChip`（`frontend/src/components/answer-controls/answer-chip.tsx`），三種形態（一般、較大、無法判定）由 `plain`、`large`、`bypass` 三組 class 區分，每個標籤的顏色經 `--chip-color` 傳入。一般 chip 的圓角原型是 6px，沒有 6px 的 token，取 `--radius-md`（8px），為已核可例外。它在 `components/answer-controls/`，由新增任務、任務詳情與標記工作區共用，沒有併入 `components/ui/chip.tsx`；與 `.task-type-chip` 要不要合併仍待決。
 
 ### G-55 `dataset-analysis-detail` 的 toast 沒有任何程式會顯示它
 
@@ -818,8 +822,8 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1391`），�
 
 | 編號 | 原本寫的 | 為什麼不成立 |
 | :--- | :--- | :--- |
-| G-16 | Accordion 的 header 是 `div[role=button]`，showcase 沒有腳本，所以 Enter／Space 按不動 | **有腳本**：`components-showcase.html:1609`–`:1621` 綁了 `click` 與 `keydown`，攔 `Enter` 與 `Space`（`:1616`）並同步 `aria-expanded`（`:1612`）。寫下時沒有去看 `<script>` 區塊。 |
+| G-16 | Accordion 的 header 是 `div[role=button]`，showcase 沒有腳本，所以 Enter／Space 按不動 | **有腳本**：`components-showcase.html:1691`–`:1703` 綁了 `click` 與 `keydown`，攔 `Enter` 與 `Space`（`:1698`）並同步 `aria-expanded`（`:1694`）。寫下時沒有去看 `<script>` 區塊。 |
 | G-32 | Password Eye Toggle 的 `aria-label` 不隨狀態更新 | **會更新**：`pages/account/login.html:636`–`:642` 切換 `input.type` 時一併改寫 `aria-label`，`:620` 在換語言時也依目前狀態重算。 |
-| G-35 | `account/profile` 的頭像骨架（72px）比實際頭像（80px）小，違反 UXC-08 | **兩者都是 72px**：`profile.html:150` 的 `.avatar-preview` 與 `:575` 的 `.skel-avatar` 相同。80px 只存在於 showcase 的 demo（`components-showcase.html:921`，註解標 `md:w-20 — desktop demo size`）。 |
+| G-35 | `account/profile` 的頭像骨架（72px）比實際頭像（80px）小，違反 UXC-08 | **兩者都是 72px**：`profile.html:150` 的 `.avatar-preview` 與 `:575` 的 `.skel-avatar` 相同。80px 只存在於 showcase 的 demo（`components-showcase.html:922`，註解標 `md:w-20 — desktop demo size`）。 |
 
-同一輪自審還修正了兩條**寫錯但仍成立**的：Alert Banner 原寫「樣本沒有 `role="alert"`」（實際有，`components-showcase.html:1142`）與「全 prototype 0 個修飾子」（實際有一個，`pages/admin/user-management.html:182` 的 `.alert-banner.warning`）——後者反而讓 G-07 更有力；Toast 原寫「沒有 `aria-live`」（實際容器有，`components-showcase.html:1411`），改成焦點順序的問題。
+同一輪自審還修正了兩條**寫錯但仍成立**的：Alert Banner 原寫「樣本沒有 `role="alert"`」（實際有，`components-showcase.html:1143`）與「全 prototype 0 個修飾子」（實際有一個，`pages/admin/user-management.html:184` 的 `.alert-banner.warning`）——後者反而讓 G-07 更有力；Toast 原寫「沒有 `aria-live`」（實際容器有，`components-showcase.html:1479`），改成焦點順序的問題。

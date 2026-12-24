@@ -1,9 +1,9 @@
 /**
- * Focus and announcements that outlive the page's remount (ui-design
- * §響應式與 a11y; spec 03-03 §設定分頁 第 4、15、16 條). The workspace shell
- * remounts the page on every address change, so a section switch loses the
- * focus a click or an arrow gave and the live region that would announce it.
- * The switch asks here first; whatever is drawn next takes the request once.
+ * Focus and announcements asked for before what they are about is drawn
+ * (ui-design §響應式與 a11y; spec 03-03 §設定分頁 第 4、15、16 條). A section
+ * switch, 「放棄變更」 or 「繼續編輯」 replaces the element that had the focus,
+ * and the announcement belongs to the section shown next. The action asks here
+ * first; whatever is drawn next takes the request once.
  */
 import type { SettingsSection } from "./use-settings-section";
 

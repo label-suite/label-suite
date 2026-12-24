@@ -3,6 +3,7 @@
   "title": "Dashboard",
   "subtitle": "Track task progress and team collaboration at a glance",
   "loading": "Loading",
+  "invitationInvalid": "This invitation is no longer valid. Please ask the project leader to resend it.",
   "error": {
     "title": "Failed to load dashboard",
     "description": "Task membership data could not be loaded. Please try again.",

@@ -360,18 +360,45 @@ e2e 預設跑法自起的後端 SHALL 帶 `IAA_STAND_IN_ENABLED=true`，讓試�
 - **WHEN** 以 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080` 讀取 e2e 設定檔
 - **THEN** 設定中沒有任何自起的伺服器，也沒有任何地方帶 `IAA_STAND_IN_ENABLED`
 
-### Requirement: e2e 自起的後端打開資料集替身
+### Requirement: e2e 的任務帶真的資料集
 
-e2e 預設跑法自起的後端 SHALL 帶 `DATASET_SOURCE_STAND_IN_ENABLED=true`，讓草稿能發布試標回合；這個值 SHALL 寫在 e2e 設定檔，MUST NOT 讀自 `.env` 或執行時的環境。`E2E_TARGET=compose` 時 MUST NOT 對容器傳入這個值。
+需要發布試標的 e2e 旅程 SHALL 用經過同一套匯入與定版寫入的資料集，內容都是編造的；MUST NOT 直接插入資料集的資料列，也 MUST NOT 依賴任何假的資料來源設定。
 
-來源：testing-agent-rules T8；ADR-007 D4；主規格 `runtime-config`「資料集替身只在非正式層可開啟」。
+來源：testing-agent-rules T8；規格 05-03 Q20；ADR-007 D4。
 
-#### Scenario: e2e 自起的後端打開資料集替身
+#### Scenario: 準備好的任務可以發布
 
-- **WHEN** 不設 `E2E_TARGET`，讀取 e2e 設定檔解析後的後端伺服器環境；再把執行時的環境設成 `DATASET_SOURCE_STAND_IN_ENABLED=false` 讀一次
-- **THEN** 兩次都是 `true`
+- **WHEN** 測試準備一個 100 筆、抽樣 20 筆、人數足夠的草稿任務，由畫面發布 R1
+- **THEN** 發布成功，概覽是 `20 / 100`
 
-#### Scenario: 對準容器入口時不帶資料集替身的設定
+#### Scenario: 設定檔沒有替身
 
-- **WHEN** 以 `E2E_TARGET=compose E2E_BASE_URL=http://localhost:8080` 讀取 e2e 設定檔
-- **THEN** 設定中沒有任何地方帶 `DATASET_SOURCE_STAND_IN_ENABLED`
+- **WHEN** 不設與設成 `E2E_TARGET=compose` 各讀一次 e2e 設定檔解析後的環境
+- **THEN** 都沒有 `DATASET_SOURCE_STAND_IN_ENABLED`
+
+### Requirement: 準備任務資料的指令只寫 e2e 自己的資料庫
+
+直接寫入資料庫來準備任務資料的 e2e 指令 SHALL 只接受 e2e 執行目錄底下的 SQLite 檔；環境有 `DATABASE_URL`，或檔案在別處時 SHALL 以錯誤結束、什麼都不寫。這些指令 MUST NOT 是產品的一部分，也 MUST NOT 有對應的端點或環境變數開關。
+
+來源：testing-agent-rules T8；`AGENTS.md` Hard Rule 6。
+
+#### Scenario: 指到別的資料庫時拒絕
+
+- **WHEN** 環境有 `DATABASE_URL`，另一次 SQLite 檔在執行目錄以外，各執行一個準備資料的指令
+- **THEN** 兩次都以非零結束碼與說明結束，指定的資料庫沒有改變
+
+#### Scenario: 產品程式沒有準備資料的指令
+
+- **WHEN** 檢查後端的產品程式與介面描述
+- **THEN** 沒有引用這些指令，也沒有寫入回合完成、提交或排除的測試專用路徑
+
+### Requirement: 沒有資料集的舊草稿由測試工具準備
+
+需要沒有資料集的草稿時，e2e SHALL 由測試工具直接準備；MUST NOT 為了測試保留不帶資料集的建立入口。瀏覽器走不出來的回應（筆數不同、結果不明）SHALL 只在網路邊界替換，平台那一半由後端測試以真的檔案驗。
+
+來源：testing-agent-rules T4、T8；system-design §測試怎麼接；clarification P9。
+
+#### Scenario: 舊草稿準備得出來
+
+- **WHEN** 測試準備一個沒有資料集的草稿，專案負責人打開它
+- **THEN** 檢視狀態的資料集是 `—`，發布的條件寫「這個任務還沒有資料集」；以 API 不帶資料集建立任務則是 `400`

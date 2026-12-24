@@ -9,6 +9,9 @@ service dependency.
 """
 
 import asyncio
+import copy
+import hashlib
+import io
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
@@ -18,21 +21,37 @@ from typing import Annotated
 import httpx
 import pytest
 from fastapi import Depends, FastAPI, Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.core.db import get_db
 from app.core.upload_storage import UploadStorage
 from app.modules.task.creation_options import TASK_CREATION_OPTIONS
+from app.modules.task.models import TaskCreationRequest
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.repository import TaskCreationRepository
+from app.modules.task.schemas import TaskCreateDatasetFile, TaskCreateFields
 from app.modules.task.service import TaskCreateService, get_task_create_service
+from app.modules.task.service.task_create_payload import request_content
 from app.modules.task.task_create_rules import TaskCreateRules
 from tests.support.browser import Browser
 from tests.support.profile import assert_error
-from tests.support.task_create import MARKDOWN, PDF, FilePart, payload, row_counts, send_create
+from tests.support.task_authz import assert_status
+from tests.support.task_create import (
+    MARKDOWN,
+    PDF,
+    FilePart,
+    config_for,
+    fitting_file,
+    payload,
+    row_counts,
+    send_create,
+    with_dataset,
+)
 from tests.support.task_list import sign_in
+from tests.support.task_settings import category_of, store_fragments
 
 pytestmark = pytest.mark.integration
 
@@ -75,7 +94,12 @@ def _serve(
     ) -> TaskCreateService:
         root = request.app.state.settings.upload_storage_root
         return TaskCreateService(
-            db, storage=UploadStorage(root), rules=RULES, requests=repository(db), clock=clock
+            db,
+            storage=UploadStorage(root),
+            rules=RULES,
+            requests=repository(db),
+            datasets=request.app.state.dataset_import_service,
+            clock=clock,
         )
 
     # nosemgrep: label-suite-test-dependency-overrides -- T6 the clock and a failing write
@@ -106,7 +130,7 @@ async def test_the_same_content_again_returns_the_first_task(
     again = await send_create(member, files=FILES, key=key)
 
     assert _task_id(again, 200) == first
-    assert again.json()["data"] == {"taskId": first}
+    assert again.json()["data"] == {"taskId": first, "datasetRecordCount": 100}
     assert "location" not in again.headers
     assert await row_counts(account_db) == before
     assert sorted(p for p in (tmp_path / "uploads").rglob("*") if p.is_file()) == files
@@ -124,6 +148,70 @@ async def test_other_content_with_the_same_key_is_a_conflict(
 
     counts = await row_counts(account_db)
     assert counts["task"] == 1
+
+
+async def test_a_replay_is_compared_with_what_was_sent_not_with_what_was_stored(
+    member: Browser, account_db: AsyncSession
+) -> None:
+    """Scenario: 重送以送來的內容比對."""
+    chosen = ["entity_recognition"]
+    config = config_for("single_item", chosen)
+    on = payload(categories=[category_of(chosen[0])], outputTypes=chosen, config=config)
+    off = copy.deepcopy(on)
+    off["config"]["outputs"][0]["config"]["allow_bypass"] = False
+    key = str(uuid.uuid4())
+    first = _task_id(await send_create(member, off, key=key))
+
+    assert _task_id(await send_create(member, off, key=key), 200) == first
+    _conflict(await send_create(member, on, key=key), first)
+
+    assert (await row_counts(account_db))["task"] == 1
+
+
+async def test_a_creation_from_before_a_rule_is_still_answered(
+    app: FastAPI, member: Browser, account_db: AsyncSession
+) -> None:
+    """A task whose step was accepted before the step limit: its request can be sent again.
+
+    The rule refuses such a request now, so the task is created with a step that fits, and its
+    settings and digest are then stored as the build before the rule stored them.
+    """
+    chosen = ["single_dimension"]
+    fits = payload(
+        categories=[category_of(chosen[0])],
+        outputTypes=chosen,
+        config=config_for("single_item", chosen),
+    )
+    refused = copy.deepcopy(fits)
+    refused["config"]["outputs"][0]["config"]["step"] = 7
+    key = str(uuid.uuid4())
+    first = _task_id(await send_create(member, fits, key=key))
+    await store_fragments(account_db, uuid.UUID(first), single_dimension={"step": 7})
+    record = (await account_db.scalars(select(TaskCreationRequest))).one()
+    file = fitting_file(refused)
+    sent = TaskCreateDatasetFile(
+        index=0,
+        filename=file.name,
+        byte_size=len(file.content),
+        sha256=hashlib.sha256(file.content).hexdigest(),
+        stream=io.BytesIO(file.content),
+    )
+    fields = TaskCreateFields.model_validate(with_dataset(refused)[0])
+    record.request_digest = app.state.dataset_import_service.request_digest(
+        record.user_id, key, request_content(fields, (), (sent,))
+    )
+    await account_db.commit()
+    before = await row_counts(account_db)
+
+    again = await send_create(member, refused, key=key)
+    new = await send_create(member, refused)
+
+    assert _task_id(again, 200) == first
+    body = assert_status(new, 400, "TASK_CREATE_INVALID")
+    assert [(e["field"], e["code"]) for e in body["errors"]] == [
+        ("payload.config.outputs.0.config.step", "step_exceeds_range")
+    ]
+    assert await row_counts(account_db) == before
 
 
 async def test_other_content_is_a_conflict_even_when_it_breaks_a_rule(member: Browser) -> None:

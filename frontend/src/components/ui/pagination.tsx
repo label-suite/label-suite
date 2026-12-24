@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { useLayoutEffect, useRef, type FocusEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -10,7 +11,9 @@ import { cn } from "@/lib/utils";
  * At most five page numbers are shown, with an ellipsis for the gaps
  * (components-showcase.html:1182). The page numbers are computed here once,
  * not by each list page. The current page is solid primary with the CTA
- * foreground (G-12); every button has a focus ring (G-05).
+ * foreground (G-12); every button has a focus ring (G-05). Focus stays on the
+ * pressed button; when the first or last page disables it, the current page
+ * takes the focus.
  */
 
 /** One slot of the page-number row: a page number or a gap. */
@@ -93,6 +96,49 @@ export interface PaginationControlsProps {
   className?: string;
 }
 
+/** Previous or next, pressed while it had the focus. */
+interface PressedStep {
+  /** The button. */
+  button: HTMLButtonElement;
+  /** The page it asked for. */
+  target: number;
+}
+
+/**
+ * Hands the focus of a pressed previous or next button to the current page
+ * once the page it asked for has disabled it, unless the user went elsewhere
+ * meanwhile. A disabled button loses the focus to the page's body, where a
+ * keyboard user would start over (list-page-stays-mounted system-design
+ * §捲動與焦點).
+ */
+function useFocusAfterStep(page: number, pages: number) {
+  const group = useRef<HTMLDivElement>(null);
+  const pressed = useRef<PressedStep | null>(null);
+
+  useLayoutEffect(() => {
+    if (pressed.current === null) return;
+    const { button, target } = pressed.current;
+    if (target !== page || !button.disabled) return;
+    pressed.current = null;
+    const { activeElement } = document;
+    if (activeElement !== button && activeElement !== document.body) return;
+    group.current
+      ?.querySelector<HTMLElement>("[aria-current='page']")
+      ?.focus({ preventScroll: true });
+  }, [page, pages]);
+
+  return {
+    group,
+    notePress: (button: HTMLButtonElement, target: number) => {
+      pressed.current = document.activeElement === button ? { button, target } : null;
+    },
+    /** The user left the button; being disabled does not count as leaving. */
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      if (!event.currentTarget.disabled) pressed.current = null;
+    },
+  };
+}
+
 /** The right group: previous, the page numbers with gaps, next. */
 function PaginationControls({
   page,
@@ -103,12 +149,14 @@ function PaginationControls({
   className,
 }: PaginationControlsProps) {
   const pages = Math.max(1, pageCount);
+  const { group, notePress, onBlur } = useFocusAfterStep(page, pages);
   const go = (target: number) => {
     if (target !== page && target >= 1 && target <= pages) onPageChange(target);
   };
 
   return (
     <div
+      ref={group}
       data-slot="pagination-controls"
       className={cn("flex items-center gap-(--space-xs)", className)}
     >
@@ -117,7 +165,9 @@ function PaginationControls({
         aria-label={previousLabel}
         disabled={page <= 1}
         className={pageButtonClasses}
-        onClick={() => {
+        onBlur={onBlur}
+        onClick={(event) => {
+          notePress(event.currentTarget, page - 1);
           go(page - 1);
         }}
       >
@@ -152,7 +202,9 @@ function PaginationControls({
         aria-label={nextLabel}
         disabled={page >= pages}
         className={pageButtonClasses}
-        onClick={() => {
+        onBlur={onBlur}
+        onClick={(event) => {
+          notePress(event.currentTarget, page + 1);
           go(page + 1);
         }}
       >

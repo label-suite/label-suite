@@ -31,13 +31,28 @@ from app.core.audit import AuditEvent
 from app.core.db import Base, create_engine
 from app.modules.account.models import User
 from tests.conftest import TEST_DATABASE_URL, make_test_database_settings, run_alembic
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
 from tests.integration.conftest import AUDIT_PRIOR_REVISION, reset_audit_schema
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
 
 TABLE = "audit_events"
 WHEN = datetime(2026, 12, 4, 8, 30, 15, 123456, tzinfo=UTC)
+TABLES_BELOW = {
+    "alembic_version",
+    "users",
+    "account_session",
+    "account_refresh_token",
+    "account_registration_request",
+    "account_password_token",
+    "account_password_reset_request",
+    "account_notification_preference",
+    "account_email_change_request",
+    "account_avatar_reclaim_candidate",
+    "account_avatar_orphan_scan_cursor",
+    "admin_role_permission",
+    "admin_role_permission_version",
+}
+"""Every table at the revision below the audit log; no later revision can change this list."""
 SQLITE_TRIGGERS = {
     "audit_events_reject_id_reuse",
     "audit_events_reject_non_positive_id",
@@ -275,19 +290,7 @@ async def test_downgrade_drops_only_the_audit_table_and_its_triggers(
     rows_after = await _count(audit_engine)
     await _assert_a_new_row_is_protected(audit_engine)
 
-    assert down_tables == before - {
-        TABLE,
-        "user_deletion_request",
-        "task",
-        "task_config_version",
-        "task_membership",
-        "task_guideline_version",
-        "task_creation_request",
-        "task_reviewer_roster_member",
-        "task_member_invitation",
-        *ANNOTATION_WORK_TABLES,
-        "task_trial_iaa_result",
-    }
+    assert down_tables == TABLES_BELOW
     assert down_triggers == set()
     assert down_functions == 0
     assert kept == [(user_id,)]

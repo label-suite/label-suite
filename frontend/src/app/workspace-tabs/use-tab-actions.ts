@@ -32,6 +32,8 @@ export interface TabActionsOptions {
   snapshot: WorkspaceTabsSnapshot;
   /** The page on screen is the active tab's page. */
   inStep: boolean;
+  /** The current path and query; a change drops the close being asked about. */
+  url: string;
   /** Which layout; decides where focus goes after a menu action. */
   viewport: ShellViewport;
   /** Closes the overview menu. */
@@ -56,6 +58,8 @@ export interface TabActions {
 interface PendingClose {
   /** The tab to close. */
   tabId: string;
+  /** Its address when the close was asked for: the content the close is about. */
+  url: string;
   /** The tab to go back to after confirming. */
   returnToId: string | null;
 }
@@ -64,8 +68,8 @@ interface PendingClose {
  * Calls a page's confirmation, settling as cancelled if the page goes away
  * before answering, so the close flow is never left waiting: when no
  * confirmation is registered for the tab any more, or when `cancel` is
- * called (the page left the screen, even if a new instance of it then
- * registered again, as after a same-path POP).
+ * called: the page left the screen, even if a new instance of it then
+ * registered again, or it stayed and its address changed, as after Back.
  */
 function askWhileRegistered(
   tabId: string,
@@ -122,6 +126,7 @@ function useCloseFlow(
   effects: TabEffects,
   snapshot: WorkspaceTabsSnapshot,
   inStep: boolean,
+  url: string,
 ): CloseFlow {
   const pending = useRef<PendingClose | null>(null);
   const confirming = useRef(false);
@@ -163,11 +168,20 @@ function useCloseFlow(
     if (!inStep) cancelAsk.current?.();
   }, [inStep]);
 
+  // The page may stay while its content changes: the user was asked about the
+  // content that is gone, so the answer must not close what is there now
+  // (workspace-tab-content design D6). Kept before the effect that asks, which
+  // runs on the same change when the shell switched to the tab first.
+  useEffect(() => {
+    cancelAsk.current?.();
+  }, [url]);
+
   useEffect(() => {
     const waiting = pending.current;
     if (waiting === null || !inStep) return;
-    if (snapshot.state.activeId !== waiting.tabId) {
-      // The user went elsewhere before the page could ask: the close is dropped.
+    if (snapshot.state.activeId !== waiting.tabId || url !== waiting.url) {
+      // The user went elsewhere, or to other content of the same tab, before
+      // the page could ask: the close is dropped.
       pending.current = null;
       return;
     }
@@ -181,14 +195,19 @@ function useCloseFlow(
       pending.current = null;
       void confirmThenClose(waiting.tabId, waiting.returnToId, true);
     }
-  }, [snapshot, inStep, finish, confirmThenClose]);
+  }, [snapshot, inStep, url, finish, confirmThenClose]);
 
   return { finish, confirmThenClose, pending, confirming };
 }
 
 export function useTabActions(options: TabActionsOptions): TabActions {
-  const { effects, snapshot, inStep, viewport, closeOverview } = options;
-  const { finish, confirmThenClose, pending, confirming } = useCloseFlow(effects, snapshot, inStep);
+  const { effects, snapshot, inStep, url, viewport, closeOverview } = options;
+  const { finish, confirmThenClose, pending, confirming } = useCloseFlow(
+    effects,
+    snapshot,
+    inStep,
+    url,
+  );
   const menuFocus = useCallback(
     (target: ShellFocusTarget): ShellFocusTarget =>
       viewport === "desktop" || target.type === "emptyTitle" ? target : { type: "overviewTrigger" },
@@ -214,7 +233,11 @@ export function useTabActions(options: TabActionsOptions): TabActions {
         void confirmThenClose(id, null, false);
         return;
       }
-      pending.current = { tabId: request.tabId, returnToId: request.returnToId };
+      pending.current = {
+        tabId: request.tabId,
+        url: request.navigateTo,
+        returnToId: request.returnToId,
+      };
       effects.commit(request.state);
       effects.go(request.navigateTo);
     },

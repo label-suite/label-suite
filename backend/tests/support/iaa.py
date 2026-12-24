@@ -46,6 +46,7 @@ from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
 from tests.support.annotation_work import add_run
 from tests.support.mail import CLOSED_PORT_REDIS_URL
+from tests.support.output_entries import LABELS_ANSWER
 
 __all__ = [
     "ENDED",
@@ -301,6 +302,7 @@ def scripted_selector(
                 "group": "single",
                 "name": {"zh-TW": "名稱", "en": "Name"},
                 "iaa_metric": None,
+                **LABELS_ANSWER,
                 "iaa_calculator": "scripted",
             }
             for key in keys

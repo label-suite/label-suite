@@ -13,6 +13,7 @@ import {
   findTab,
   getWorkspaceTabsSnapshot,
   loadWorkspaceTabs,
+  pageStays,
   readWorkspaceTabDeclaration,
   reconcileLocation,
   useTabShortcuts,
@@ -21,6 +22,7 @@ import {
 } from "@/features/app-shell";
 import { DASHBOARD_HREF } from "@/lib/route-paths";
 
+import { hadUnsentTaskNew } from "../account-change";
 import { modelContext, usePendingFocus, useTabEffects, type TabEffects } from "./tab-effects";
 import { useTabActions, type TabActions } from "./use-tab-actions";
 import { useTabView } from "./tab-view";
@@ -41,21 +43,34 @@ export function noteSidebarLink(href: string): void {
 export interface WorkspaceTabsWiring {
   /** What the shell draws. */
   view: ShellWorkspaceTabs;
-  /** The page may be drawn: the location has been judged and is the active tab's. */
+  /** The page may be drawn: the location has been judged, or `pageStays` keeps the page. */
   showPage: boolean;
+}
+
+/** How far {@link useReconcile} has come. */
+interface Judgement {
+  /** This mount has judged a location. */
+  judged: boolean;
+  /**
+   * The tab the page on screen belongs to since the last judgement; null
+   * while the tab layer still has to navigate itself
+   * (list-page-stays-mounted system-design §一條規則).
+   */
+  pageTabId: string | null;
 }
 
 /**
  * Judges each location once per owner with reconcileLocation (design D3) and
  * applies the result; the first judgement of this mount applies the open rule.
- * Returns whether this mount has judged any location yet.
+ * Its answer changes in the same screen update as the tabs do.
  */
-function useReconcile(ownerId: string | null, effects: TabEffects): boolean {
+function useReconcile(ownerId: string | null, effects: TabEffects): Judgement {
   const location = useLocation();
   const navigationType = useNavigationType();
   const matches = useMatches();
   const url = location.pathname + location.search;
   const [judged, setJudged] = useState(false);
+  const [pageTabId, setPageTabId] = useState<string | null>(null);
   const judgedOnce = useRef(false);
   const lastJudged = useRef<string | null>(null);
 
@@ -65,7 +80,10 @@ function useReconcile(ownerId: string | null, effects: TabEffects): boolean {
     const judgement = `${ownerId} ${location.key}`;
     if (lastJudged.current === judgement) return;
     lastJudged.current = judgement;
-    if (getWorkspaceTabsSnapshot().ownerId !== ownerId) loadWorkspaceTabs(ownerId);
+    if (getWorkspaceTabsSnapshot().ownerId !== ownerId) {
+      const left = loadWorkspaceTabs(ownerId);
+      if (hadUnsentTaskNew(left)) effects.notify("accountChanged");
+    }
     const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
     if (declaration !== null) {
       const { state, singleTab } = getWorkspaceTabsSnapshot();
@@ -88,11 +106,12 @@ function useReconcile(ownerId: string | null, effects: TabEffects): boolean {
       effects.commit(result.state);
       if (result.notice !== null) effects.notify(result.notice);
       effects.go(result.navigateTo);
+      setPageTabId(result.navigateTo === null ? result.state.activeId : null);
     }
     setJudged(true);
   }, [location.key, ownerId, matches, url, navigationType, effects]);
 
-  return judged;
+  return { judged, pageTabId };
 }
 
 /**
@@ -182,19 +201,39 @@ export function useWorkspaceTabs(
   }, [closeDialogs]);
   const liveScrollY = useRef(0);
   const effects = useTabEffects({ closeOverlays, liveScrollY });
-  const judged = useReconcile(ownerId, effects);
-  const declared = readWorkspaceTabDeclaration(useMatches().map((match) => match.handle)) !== null;
+  const { judged, pageTabId } = useReconcile(ownerId, effects);
+  const matches = useMatches();
+  const navigationType = useNavigationType();
+  const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
-  // The page shows once this mount has judged a location and the URL is the
-  // active tab's (a same-URL navigation keeps it mounted). A route without a
-  // declaration (none should exist; the router test fails on one) draws as is.
-  const showPage = judged && (!declared || (active !== undefined && active.url === url));
-  const empty = judged && declared && snapshot.state.activeId === null;
+  // The page shows once this mount has judged a location and `pageStays`
+  // allows it: the URL is the active tab's, or the change will only rewrite
+  // the tab the page belongs to, so the page keeps its focus and its text
+  // while the tab takes the new URL. A route without a declaration (none
+  // should exist; the router test fails on one) draws as is.
+  const showPage =
+    judged &&
+    (declaration === null ||
+      pageStays({
+        state: snapshot.state,
+        arrival: { url, declaration, params: matches[matches.length - 1]?.params ?? {} },
+        pageTabId,
+        sidebarLink: sidebarTarget === url,
+        navigationType,
+      }));
+  const empty = judged && declaration !== null && snapshot.state.activeId === null;
   useScrollKeeping(showPage, active, liveScrollY);
   usePendingFocus(effects, `${url} ${String(snapshot.state.activeId)} ${String(empty)}`);
 
-  const actions = useTabActions({ effects, snapshot, inStep: showPage, viewport, closeOverview });
+  const actions = useTabActions({
+    effects,
+    snapshot,
+    inStep: showPage,
+    url,
+    viewport,
+    closeOverview,
+  });
   useTabShortcuts(viewport, useShortcutHandlers(actions));
   const view = useTabView({
     snapshot,

@@ -86,3 +86,7 @@ class TaskCreationRepository:
         await self._session.flush()
         self._session.add_all([config, guideline, leader, request])
         await self._session.flush()
+
+    async def dataset_version_of(self, task_id: uuid.UUID) -> uuid.UUID | None:
+        """Return the dataset version a task is bound to, or ``None``."""
+        return await self._session.scalar(select(Task.dataset_version_id).where(Task.id == task_id))

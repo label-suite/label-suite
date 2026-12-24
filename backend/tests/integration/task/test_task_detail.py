@@ -16,17 +16,34 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.statuses import TaskStatus
-from tests.factories.tasks import add_task
+from tests.factories.tasks import add_draft_without_dataset, add_task
+from tests.support.bound_dataset import bind_dataset
 from tests.support.browser import Browser
 from tests.support.task_authz import assert_status
-from tests.support.task_list import Role, add_creator, sign_in
+from tests.support.task_list import Role, add_creator, set_task_cell, sign_in, user_id_of
+from tests.support.task_settings import set_status
 from tests.support.trial_rounds import add_trial_round
 
 pytestmark = pytest.mark.integration
 
 NAME = "客服對話意圖標記"
-DATA_FIELDS = {"id", "name", "status", "annotationStage", "currentRoundNo", "viewer"}
-VIEWER_FIELDS = {"roles", "canEditSettings", "canManageMembers", "canManageLifecycle"}
+DATA_FIELDS = {
+    "id",
+    "name",
+    "status",
+    "annotationStage",
+    "currentRoundNo",
+    "totalItemCount",
+    "viewer",
+}
+VIEWER_FIELDS = {
+    "roles",
+    "canEditSettings",
+    "canManageMembers",
+    "canManageLifecycle",
+    "canViewDataset",
+    "canReplaceDataset",
+}
 
 
 def detail_path(task_id: uuid.UUID | str) -> str:
@@ -54,6 +71,7 @@ async def test_a_project_leader_reads_a_draft(
 ) -> None:
     """Scenario: 專案負責人看得到六個分頁 (the response)."""
     task_id = await _task(account_db)
+    await bind_dataset(account_db, task_id, rows=1_198)
     leader = await sign_in(client, account_db, "a@example.com", Role(task_id, "project_leader"))
 
     response = await _read(leader, task_id, headers={"Accept-Language": "zh-TW"})
@@ -64,11 +82,14 @@ async def test_a_project_leader_reads_a_draft(
         "status": "draft",
         "annotationStage": None,
         "currentRoundNo": None,
+        "totalItemCount": 1_198,
         "viewer": {
             "roles": ["project_leader"],
             "canEditSettings": True,
             "canManageMembers": True,
             "canManageLifecycle": True,
+            "canViewDataset": True,
+            "canReplaceDataset": True,
         },
     }
     body = response.json()
@@ -76,6 +97,18 @@ async def test_a_project_leader_reads_a_draft(
     assert response.headers["Cache-Control"] == "private, no-store"
     assert response.headers["Content-Language"] == "en"
     assert "Accept-Language" not in response.headers.get("Vary", "")
+
+
+async def test_a_declared_count_is_not_the_total(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 沒有資料集時總筆數是空值."""
+    leader = await sign_in(client, account_db, "a@example.com")
+    task_id = (
+        await add_draft_without_dataset(account_db, await user_id_of(account_db, "a@example.com"))
+    ).id
+
+    assert _data(await _read(leader, task_id))["totalItemCount"] is None
 
 
 async def test_a_reviewer_gets_the_same_fields_and_no_action(
@@ -98,6 +131,8 @@ async def test_a_reviewer_gets_the_same_fields_and_no_action(
         "canEditSettings": False,
         "canManageMembers": False,
         "canManageLifecycle": False,
+        "canViewDataset": False,
+        "canReplaceDataset": False,
     }
 
 
@@ -120,6 +155,35 @@ async def test_a_leader_who_also_reviews_gets_the_union(
     assert data["viewer"]["roles"] == ["project_leader", "reviewer"]
     assert (data["viewer"]["canEditSettings"], data["viewer"]["canManageMembers"]) == (True, True)
     assert data["viewer"]["canManageLifecycle"] is True
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("dataset.ingestion.create", (True, False)),
+        ("dataset.ingestion.view", (False, False)),
+        ("task.detail.edit", (False, False)),
+    ],
+)
+async def test_what_the_caller_may_do_with_the_dataset(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    matrix_db: AsyncEngine,
+    cell: str,
+    expected: tuple[bool, bool],
+) -> None:
+    """Scenario: 資料集的兩個布林."""
+    task_id = await _task(account_db)
+    leader = await sign_in(client, account_db, "a@example.com", Role(task_id, "project_leader"))
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
+    await set_task_cell(matrix_db, "project_leader", cell, False)
+
+    statuses: tuple[TaskStatus, ...] = ("draft", "dry_run_in_progress")
+    for status in statuses:
+        await set_status(account_db, task_id, status)
+        for browser, allowed in ((leader, expected), (reviewer, (False, False))):
+            viewer = _data(await _read(browser, task_id))["viewer"]
+            assert (viewer["canViewDataset"], viewer["canReplaceDataset"]) == allowed
 
 
 async def test_undeclared_query_parameters_are_ignored(

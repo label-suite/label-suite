@@ -1,4 +1,4 @@
-"""Saving a task's basic info (spec task-settings "儲存基本資料整個區塊一次寫入並依新選擇調整標記
+"""Saving a task's basic info (spec task-settings "儲存基本資料一次寫入整個區塊並依新選擇調整標記
 設定", "一次儲存全有或全無且過時的版本被拒"; api-contract §updateTaskBasicInfo).
 
 The whole section is written at once: the name, the three choices, the column roles and
@@ -25,10 +25,13 @@ from tests.support.task_list import stored_task
 from tests.support.task_settings import (
     RULES,
     basic_info_path,
+    category_of,
     create_task,
     detail_path,
+    label_config_path,
     read_detail,
     send,
+    store_fragments,
     version_count,
 )
 
@@ -47,6 +50,7 @@ def _body(detail: dict[str, Any], **changes: Any) -> dict[str, Any]:
         "outputTypes": detail["outputTypes"],
         "fieldRoles": detail["fieldRoles"],
         "threadFields": detail["threadFields"],
+        "listTitle": detail["listTitle"],
         "acknowledgeResets": False,
     }
     body.update(changes)
@@ -171,8 +175,10 @@ async def test_a_new_input_type_resets_the_item_names(
 @pytest.mark.parametrize(
     ("changes", "field", "code"),
     [
-        ({"fieldRoles": {**ROLES, "new": "evidence"}}, "fieldRoles", "not_a_column"),
-        ({"fieldRoles": {**ROLES, "title": "output"}}, "fieldRoles", "list_title_column"),
+        ({"fieldRoles": {**ROLES, "new": "evidence"}}, "fieldRoles.4", "not_a_column"),
+        ({"fieldRoles": {**ROLES, "title": "output"}}, "listTitle", "role_not_allowed"),
+        ({"listTitle": "note"}, "listTitle", "not_a_column"),
+        ({"fieldRoles": {**ROLES, "title": "unused"}}, "listTitle", "list_title_column"),
         (
             {"inputType": "item_pair", "acknowledgeResets": True},
             "fieldRoles",
@@ -180,14 +186,14 @@ async def test_a_new_input_type_resets_the_item_names(
         ),
     ],
 )
-async def test_column_problems_are_refused_under_field_roles(
+async def test_column_problems_are_refused_without_the_name(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     changes: dict[str, Any],
     field: str,
     code: str,
 ) -> None:
-    """Scenarios: 欄位用途只能在已存的欄位之間改; 清單標題那一欄不能改成輸出;
+    """Scenarios: 欄位不在可公開的範圍; 清單標題和用途一起存;
     輸入欄位數不合輸入類型."""
     leader, task_id = await create_task(client, account_db, fieldRoles=ROLES, listTitle="title")
     before = await read_detail(leader, task_id)
@@ -196,8 +202,37 @@ async def test_column_problems_are_refused_under_field_roles(
 
     body = assert_status(response, 400, "TASK_SETTINGS_INVALID")
     assert (field, code) in [(e["field"], e["code"]) for e in body["errors"]]
-    for column in ("new", "title"):
-        assert all(column not in e["field"] for e in body["errors"])
+    for column in ("new", "title", "note"):
+        assert all(column != e["field"] for e in body["errors"])
+    assert await read_detail(leader, task_id) == before
+
+
+async def test_the_list_title_is_saved_with_the_roles(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 清單標題和用途一起存."""
+    leader, task_id = await create_task(client, account_db, fieldRoles=ROLES, listTitle="title")
+
+    for title in ("text", None):
+        response = await _save(leader, task_id, listTitle=title)
+
+        assert response.status_code == 200, response.text
+        assert (await read_detail(leader, task_id))["listTitle"] == title
+
+
+async def test_a_page_that_does_not_know_the_list_title_yet_is_refused(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 沒有更新的舊畫面送出."""
+    leader, task_id = await create_task(client, account_db)
+    before = await read_detail(leader, task_id)
+    body = _body(before, name="A better name")
+    del body["listTitle"]
+
+    response = await send(leader, "PUT", basic_info_path(task_id), body)
+
+    error = assert_status(response, 422, "VALIDATION_FAILED")
+    assert [(e["field"], e["code"]) for e in error["errors"]] == [("listTitle", "missing")]
     assert await read_detail(leader, task_id) == before
 
 
@@ -252,6 +287,35 @@ async def test_a_name_only_save_writes_the_task_without_a_version(
     assert await version_count(account_db, task_id) == 1
 
 
+async def test_an_old_switch_that_reads_as_on_is_no_change_of_the_settings(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 只差在這個值時不多設定版本."""
+    chosen = ["sequence_tagging"]
+    leader, task_id = await create_task(
+        client,
+        account_db,
+        categories=[category_of(chosen[0])],
+        outputTypes=chosen,
+        config=config_for("single_item", chosen),
+    )
+    await store_fragments(account_db, task_id, sequence_tagging={"allow_bypass": False})
+    version = (await stored_task(account_db, task_id)).current_config_version_id
+
+    renamed = await _save(leader, task_id, name="A better name")
+    read = await read_detail(leader, task_id)
+    body = {"revision": read["revision"], "config": read["config"], "configFileName": None}
+    unchanged = await send(leader, "PUT", label_config_path(task_id), body)
+
+    assert renamed.status_code == 200, renamed.text
+    assert unchanged.status_code == 200, unchanged.text
+    assert unchanged.json()["data"] == read
+    assert read["name"] == "A better name"
+    assert read["config"] == config_for("single_item", chosen)
+    assert await version_count(account_db, task_id) == 1
+    assert (await stored_task(account_db, task_id)).current_config_version_id == version
+
+
 async def test_a_reset_without_acknowledgement_writes_nothing(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
@@ -272,3 +336,46 @@ async def test_a_reset_without_acknowledgement_writes_nothing(
     assert (await stored_task(account_db, task_id)).sampling_value == 12
     assert await version_count(account_db, task_id) == 1
     assert (await leader.request("GET", detail_path(task_id))).status_code == 200
+
+
+TURNS = {
+    "column": "turns",
+    "text": "text",
+    "speaker": "speaker",
+    "turnId": None,
+    "replyTo": None,
+}
+
+
+async def test_a_dialogue_task_can_be_renamed(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 對話串任務改名稱存得起來."""
+    leader, task_id = await create_task(
+        client, account_db, fieldRoles={"turns": "input"}, threadFields=TURNS
+    )
+
+    response = await _save(leader, task_id, name="Renamed")
+
+    assert response.status_code == 200, response.text
+    stored = await read_detail(leader, task_id)
+    assert (stored["name"], stored["threadFields"]) == ("Renamed", TURNS)
+
+
+async def test_a_thread_column_that_goes_unused_is_the_only_problem(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 對話串的欄位改成不使用."""
+    roles = {"turns": "input", "note": "evidence"}
+    leader, task_id = await create_task(client, account_db, fieldRoles=roles, threadFields=TURNS)
+    before = await read_detail(leader, task_id)
+
+    response = await _save(leader, task_id, fieldRoles={"turns": "unused", "note": "input"})
+
+    assert response.status_code == 400, response.text
+    body = response.json()
+    assert body["code"] == "TASK_SETTINGS_INVALID"
+    assert [(e["field"], e["code"]) for e in body["errors"]] == [
+        ("threadFields.column", "not_a_column")
+    ]
+    assert await read_detail(leader, task_id) == before

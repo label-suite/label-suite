@@ -1,0 +1,135 @@
+{
+  "pageName": "Annotate",
+  "heading": "Annotate - {{task}} ({{stage}}) - {{place}}",
+  "place": "Sample {{position}} of {{total}}",
+  "samples": {
+    "title": "Samples",
+    "count": "{{total}} items",
+    "countOne": "{{total}} item",
+    "turns": "{{total}} turns",
+    "turnsOne": "{{total}} turn",
+    "speakers": "{{total}} speakers",
+    "speakersOne": "{{total}} speaker",
+    "pending": "Pending",
+    "loadError": "Couldn't load the samples"
+  },
+  "navigation": {
+    "previous": "Previous",
+    "next": "Next",
+    "progress": "{{done}} / {{total}} submitted",
+    "progressName": "Submission progress",
+    "collapseGuide": "Collapse guidelines",
+    "expandGuide": "Expand guidelines"
+  },
+  "announce": {
+    "selected": "Selected “{{text}}”",
+    "added": "Added {{label}} “{{text}}”, {{n}} in total",
+    "deleted": "Deleted {{label}} “{{text}}”, {{n}} in total",
+    "tripleAdded": "Triple added, {{n}} in total",
+    "tripleDeleted": "Triple deleted, {{n}} in total",
+    "both": "{{first}}. {{second}}"
+  },
+  "answer": {
+    "ofOutput": "{{name}}: {{sentence}}",
+    "limit": "You have selected the maximum of {{n}}. Remove one before adding another.",
+    "unscored": "Not scored yet",
+    "noEntities": "This item has no entities to connect. Select \"Unable to determine (Bypass)\".",
+    "notInTalk": "This item is marked on the conversation, which you can't do yet.",
+    "unanswered": "Answer this item before submitting",
+    "scoreRefused": "The prefilled score {{score}} is not within {{min}}–{{max}}. Score it again.",
+    "spanOutside": "Item {{item}} “{{label}}” falls outside the text. Delete it and mark it again.",
+    "spanOutsideNamed": "Item {{item}} “{{label}}” falls outside the text of “{{segment}}”. Delete it and mark it again.",
+    "spanWithoutText": "Item {{item}} “{{label}}” refers to a text that does not exist. Delete it and mark it again.",
+    "overlap": "The new selection overlaps existing marks: {{list}}. Select again.",
+    "overlapItem": "{{label}} “{{text}}”",
+    "separator": ", ",
+    "snapNotice": "This browser cannot detect word boundaries, so a selection stops where you release it — align it to the word yourself.",
+    "keyboardHelp": "Move with the arrow keys, hold Shift to select, press Enter to finish or Esc to cancel.",
+    "duplicate": "This triple is already in the list",
+    "cascade": "Triples deleted because they used it: {{n}}",
+    "textLimit": "You have reached the {{max}}-character limit"
+  },
+  "bypassReason": {
+    "label": "Reason for marking this undecidable",
+    "help": "This reason is written into the history on submit, visible to the reviewer.",
+    "linked": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}.",
+    "linkedCleared": "{{relation}} is marked undecidable too and shares the reason given for {{entity}}. Triples cleared: {{n}}.",
+    "missing": "Give a reason for marking this undecidable"
+  },
+  "prefill": {
+    "mismatched": "Pre-annotations that do not match the task settings and were not loaded: {{n}}",
+    "pastEnd": "Pre-annotation ({{start}}–{{end}}) falls outside the text and was not loaded.",
+    "pastEndNamed": "Pre-annotation ({{start}}–{{end}}) in \"{{name}}\" falls outside the text and was not loaded.",
+    "overlap": "Pre-annotation ({{start}}–{{end}}) overlaps an earlier one and was not loaded.",
+    "invalidRange": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped.",
+    "invalidRangeNamed": "Pre-annotation offset ({{start}}, {{end}}) in \"{{name}}\" falls outside the text and was skipped.",
+    "missingSegment": "Pre-annotation offset ({{start}}, {{end}}) does not say which text it belongs to and was skipped.",
+    "unknownSegment": "Pre-annotation offset ({{start}}, {{end}}) refers to a text that does not exist and was skipped."
+  },
+  "question": {
+    "input": "Text",
+    "evidence": "Background reference (Evidence)",
+    "empty": "No content",
+    "missingContent": "This item has no content in “{{field}}”, so it cannot be submitted. Tell the project leader.",
+    "loadError": "Couldn't load this sample",
+    "readOnly": "For now you can only read the sample. You can't annotate it yet.",
+    "incomplete": "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader."
+  },
+  "guide": {
+    "title": "Guidelines & Files",
+    "task": "Task Guideline",
+    "instructions": "Instructions"
+  },
+  "loadError": {
+    "title": "Couldn't load the annotation workspace",
+    "description": "Retry, or come back to this page later."
+  },
+  "denied": {
+    "title": "Can't open the annotation workspace",
+    "description": "Your current permissions don't allow access to this page. Contact your platform operator to check the permission settings.",
+    "back": "Back to dashboard"
+  },
+  "shortcuts": {
+    "group": "Annotation workspace",
+    "previous": "Previous sample",
+    "next": "Next sample",
+    "save": "Save draft",
+    "submit": "Submit"
+  },
+  "actions": {
+    "region": "Save and submit",
+    "save": "Save draft",
+    "submit": "Submit"
+  },
+  "saveState": {
+    "never": "Not saved yet",
+    "changed": "Unsaved changes",
+    "saved": "Last saved at {{time}}"
+  },
+  "notice": {
+    "of": "Sample {{position}}: {{message}}",
+    "saved": "Saved",
+    "submitted": "Submitted",
+    "conflict": "This item has a newer save from another tab, so nothing was saved this time. Reload, compare, and merge your changes by hand.",
+    "notStored": "Your latest input was not saved.",
+    "alreadySubmitted": "This item has been submitted. To change it, edit your answer and press “Submit” again.",
+    "closed": "This round has ended. You can no longer change or submit this item.",
+    "unsure": "No response, so it may not have been saved. Your input is still here. Please try again.",
+    "invalid": "This answer does not match the task settings and was not saved.",
+    "tooLarge": "This item's answer is too large and was not saved. Shorten it and try again.",
+    "incomplete": "Please answer every output before submitting",
+    "reasonMissing": "Please give a reason for marking the following output types undecidable: {{list}}",
+    "finalAhead": "You also review or manage this task, so you can't change this item after you submit it.",
+    "final": "This item has been submitted and can't be changed, because you can see, or have seen, other people's answers in this task. Any mistake is corrected in review."
+  },
+  "unsaved": {
+    "title": "Discard unsaved annotations?",
+    "description": "Unsaved items: {{n}} ({{list}}). They will be lost if you close this tab.",
+    "descriptionOne": "Unsaved items: {{n}} ({{list}}). This will be lost if you close this tab.",
+    "item": "Sample {{position}}",
+    "separator": ", ",
+    "more": " and more",
+    "cancel": "Cancel",
+    "discard": "Discard changes"
+  }
+}

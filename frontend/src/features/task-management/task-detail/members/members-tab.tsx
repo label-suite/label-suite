@@ -48,7 +48,7 @@ function MembersDenied() {
 
 /**
  * The member management tab (ui-design §元件樹 MembersTab, §畫面狀態; spec
- * task-members 「成員管理分頁由上而下是加入成員、目前成員清單與審核指派」「成員
+ * task-members 「成員管理分頁由上而下是加入成員、成員清單與審核指派」「成員
  * 管理的載入中、載入失敗與沒有未儲存變更」): its own read's skeleton, its own
  * load error with the page's Retry, the page's lost-permission handling, and
  * once read, the cards from top to bottom. Nothing typed here counts as an
@@ -86,6 +86,7 @@ function MembersContent({ task, onRetry, onAccessLoss, notify }: MembersTabProps
         paging={read.paging}
         pages={pages}
         canManageMembers={task.viewer.canManageMembers}
+        invitationAvailable={overview.invitationAvailable}
         actions={actions}
         notify={notify}
         onAccessLoss={onAccessLoss}

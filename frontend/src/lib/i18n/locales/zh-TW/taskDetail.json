@@ -49,17 +49,18 @@
   },
   "overview": {
     "title": "任務狀態與執行控制",
+    "figure": "{{count, number}}",
     "decision": {
       "draft": {
         "title": "尚未建立試標回合",
         "description": "先建立第一個試標回合，確認一致性門檻是否合理，再決定是否進入正式標記。"
       },
       "dryRun": {
-        "title": "試標回合進行中，全員送出後進入等待 IAA 確認",
-        "description": "本回合尚未全員送出，暫不提供新增下一回合；全數送出後任務會進入等待 IAA 確認，再決定下一步。"
+        "title": "試標回合進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認",
+        "description": "本回合的標註、審核、仲裁與例外處置還沒有全部完成，暫不提供新增下一回合；都完成後任務會進入等待 IAA 確認，再決定下一步。"
       },
       "dryRunRound": {
-        "title": "R{{round}} 進行中，全員送出後進入等待 IAA 確認"
+        "title": "R{{round}} 進行中，標註、審核、仲裁與例外處置都完成後進入等待 IAA 確認"
       },
       "waitingIaa": {
         "title": "試標回合已結束，請決定下一步",
@@ -75,29 +76,32 @@
       },
       "passed": {
         "title": "R{{round}} 已達標，可啟動正式標記",
-        "description": "系統將以尚未進入試標的剩餘 {{count}} 筆樣本建立正式標記池，避免與前面回合混用。"
+        "description": "系統將以尚未進入試標的剩餘 {{count, number}} 筆樣本建立正式標記池，避免與前面回合混用。"
       },
       "belowTarget": {
         "title": "R{{round}} 未達標，可開始正式標記或新增試標回合",
-        "description": "目前僅使用了 {{used}} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增試標回合 R{{next}} 再抽新樣本。"
+        "description": "目前僅使用了 {{used, number}} 筆試標樣本，IAA 未達標僅供參考：可直接開始正式標記，或新增試標回合 R{{next}} 再抽新樣本。"
       },
       "undetermined": {
         "title": "R{{round}} 尚無法判定是否達標",
-        "description": "目前沒有足夠的標記資料可計算一致性，待標記員完成後即可判定是否達標。"
+        "description": "這一回合的標記資料不足以計算一致性。可以直接開始正式標記，或再試標一回合。"
       },
       "official": {
         "title": "正式標記進行中",
         "description": "正式標記池已從未參與試標的剩餘樣本建立，持續完成後即可結束任務。"
       },
       "officialCount": {
-        "title": "正式標記進行中，共 {{count}} 筆"
+        "title": "正式標記進行中，共 {{count, number}} 筆"
       },
       "completed": {
         "title": "正式標記已完成",
         "description": "此任務已走完整個草稿、試標、正式標記流程，可回顧所有回合與正式標記結果。"
       },
       "completedCount": {
-        "title": "正式標記已完成，共 {{count}} 筆"
+        "title": "正式標記已完成，共 {{count, number}} 筆"
+      },
+      "noTarget": {
+        "description": "這個任務的輸出類型沒有目標門檻，所以不判定是否達標。可以直接開始正式標記，或再試標一回合。"
       }
     },
     "metrics": {
@@ -106,19 +110,22 @@
       "trialUsed": "已用試標",
       "officialPool": "正式標記池",
       "empty": "—",
-      "notComputable": "無法計算"
+      "notComputable": "無法計算",
+      "notApplicable": "不適用",
+      "passedCount": "{{passed, number}}/{{total, number}} 達標",
+      "trialUsedCount": "{{used, number}} / {{total, number}}"
     },
     "samplePool": {
       "title": "樣本池分配",
       "totalUnknown": "總筆數 —",
-      "summaryTotal": "總筆數 {{count}} 筆",
-      "summaryUsed": "已用試標 {{count}} 筆",
-      "summaryOfficial": "可進正式 {{count}} 筆",
+      "summaryTotal": "總筆數 {{count, number}} 筆",
+      "summaryUsed": "已用試標 {{count, number}} 筆",
+      "summaryOfficial": "可進正式 {{count, number}} 筆",
       "summarySeparator": " · ",
       "ratioLabel": "資料分配比例",
-      "legendRound": "<label>R{{n}}</label> <count>{{count}} 筆</count>",
-      "legendOfficial": "<label>正式</label> <count>{{count}} 筆</count>",
-      "legendTotal": "<label>總筆數</label> <count>{{count}} 筆</count>"
+      "legendRound": "<label>R{{n}}</label> <count>{{count, number}} 筆</count>",
+      "legendOfficial": "<label>正式</label> <count>{{count, number}} 筆</count>",
+      "legendTotal": "<label>總筆數</label> <count>{{count, number}} 筆</count>"
     },
     "nextStep": {
       "draft": {
@@ -127,7 +134,7 @@
       },
       "dryRun": {
         "title": "下一步：完成本回合",
-        "description": "本回合的標註、必要審核與必要仲裁全部完成後才能新增下一回合"
+        "description": "本回合的標註、必要審核、必要仲裁與例外處置全部完成後才能新增下一回合"
       },
       "waitingIaa": {
         "title": "下一步：開始正式標記，或再試標一回合",
@@ -139,17 +146,15 @@
       },
       "completed": "任務已完成，無待執行動作",
       "readOnly": "{{label}}（唯讀）",
-      "reviewerHint": "只有專案負責人能操作",
-      "leaderHint": "推進操作尚未開放",
-      "backToDraftHint": "退回草稿尚未開放",
-      "conditionsUnavailable": "這個動作需要的條件尚未開放。"
+      "reviewerHint": "只有專案負責人能操作"
     },
     "actions": {
       "addRoundNumbered": "新增試標回合 R{{n}}",
       "addRound": "新增試標回合",
       "startOfficial": "開始正式標記",
       "markComplete": "標記完成",
-      "backToDraft": "退回草稿"
+      "backToDraft": "退回草稿",
+      "retryIaa": "重試計算"
     },
     "conditions": {
       "groups": {
@@ -167,26 +172,52 @@
       "labels": {
         "officialPool": "正式標記池有剩餘",
         "poolAfterSampling": "抽樣後正式標記池仍有剩餘",
-        "annotators": "啟用中標記者 ≥ {{count}}",
+        "annotators": "啟用中標記者 ≥ {{count, number}}",
         "reviewers": "啟用中審核員 ≥ 1",
-        "iaaReminder": "IAA 提醒"
+        "iaaReminder": "IAA 提醒",
+        "iaaBelowTarget": "IAA 未達目標",
+        "iaaUndetermined": "IAA 無法判定",
+        "iaaComputed": "IAA 計算完成",
+        "assignedWork": "沒有未指派的作業",
+        "submittedWork": "標註全部送出",
+        "reviewsFinalized": "審核單位全部定稿",
+        "disputesResolved": "爭議都已仲裁",
+        "exceptionsResolved": "最終例外池已處置",
+        "qualityReady": "品質指標就緒"
       },
       "values": {
-        "itemsLeft": "剩餘 {{count}} 筆",
-        "members": "目前 {{count}} 位",
-        "iaaReminder": "第一回合結束後才會計算，不阻擋發布"
+        "itemsLeft": "剩餘 {{count, number}} 筆",
+        "members": "目前 {{count, number}} 位",
+        "iaaReminder": "第一回合結束後才會計算，不阻擋發布",
+        "iaaBelowTarget": "IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
+        "iaaBelowTargetNamed": "{{type}}：IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
+        "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
+        "done": "已完成"
       },
       "gaps": {
         "noDataset": "這個任務還沒有資料集",
         "datasetNotReady": "資料集還沒有準備好，暫時不能發布",
         "draftPool": "依目前抽樣數，發布後正式標記池將剩 0 筆，請調降抽樣數",
-        "trialPool": "每回合抽樣 {{n}} 筆，超過目前可用的 {{max}} 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。",
+        "trialPool": "每回合抽樣 {{n, number}} 筆，超過目前可用的 {{max, number}} 筆，至少要留 1 筆給正式標記。要再試標，請先退回草稿。",
         "officialPool": "正式標記池剩餘 0 筆，無法開始正式標記",
-        "annotators": "標記員還差 {{count}} 位",
-        "reviewers": "審核員還差 {{count}} 位",
+        "annotators": "標記員還差 {{count, number}} 位",
+        "reviewers": "審核員還差 {{count, number}} 位",
         "nonArbiterReviewers": "至少需 1 位未被指定為仲裁者的啟用中審核員",
         "iaaPending": "IAA 計算中，完成後才能繼續",
-        "iaaFailed": "IAA 計算失敗，請重試計算"
+        "iaaFailed": "IAA 計算失敗，請重試計算",
+        "assignedWork": "尚有 {{count, number}} 筆作業未指派",
+        "submittedWork": "尚有 {{count, number}} 筆標註未送出",
+        "reviewsFinalized": "尚有 {{count, number}} 個審核單位未定稿",
+        "disputesResolvedTrial": "尚有 {{count, number}} 個審核單位處於爭議中，須完成仲裁",
+        "disputesResolved": "尚有 {{count, number}} 個審核單位處於爭議中",
+        "exceptionsResolved": "最終例外池尚有 {{count, number}} 項待處置",
+        "noReviewsTrial": "尚無審核資料，所有審核單位須定稿後才能完成本回合",
+        "noReviews": "尚無審核資料，所有審核單位須定稿後才能結案",
+        "noDisputesTrial": "尚無審核資料，爭議須仲裁完畢後才能完成本回合",
+        "noDisputes": "尚無審核資料，爭議須仲裁完畢後才能結案",
+        "noCount": "目前沒有資料可以計算",
+        "qualityPending": "品質指標仍在計算中，完成後才能標記完成",
+        "qualityFailed": "品質指標計算失敗，無法標記完成"
       }
     },
     "rounds": {
@@ -212,10 +243,12 @@
       "cycles": {
         "inProgress": "第 {{n}} 輪試標（進行中）",
         "sentBack": "第 {{n}} 輪試標（已退回：{{reason}}）",
-        "sentBackPlain": "第 {{n}} 輪試標（已退回）"
+        "sentBackPlain": "第 {{n}} 輪試標（已退回）",
+        "ended": "第 {{n}} 輪試標"
       },
       "emptyDraft": "尚未建立任何試標回合。先建立 R1 再開始追蹤一致性。",
-      "empty": "尚未建立任何試標回合。"
+      "empty": "尚未建立任何試標回合。",
+      "notMeasured": "不適用—由審核員評估"
     },
     "publish": {
       "succeeded": {
@@ -232,7 +265,7 @@
         "priorRoundFindings": "請填寫前一輪發現摘要。",
         "guidelineChangeSummary": "請填寫指引異動摘要，或勾選「本輪未變更指引」並說明理由。",
         "noChangeReason": "勾選「本輪未變更指引」時，請填寫未變更理由。",
-        "tooLong": "最多 10,000 字，目前 {{count}} 字，請刪減後再建立。",
+        "tooLong": "最多 10,000 字，目前 {{count, number}} 字，請刪減後再建立。",
         "invalidCharacters": "內容有無法儲存的字元，請重新輸入這一欄。"
       },
       "cancel": "取消",
@@ -253,6 +286,44 @@
         "unchanged": "本輪未變更指引",
         "submit": "建立 R{{n}}",
         "incomplete": "修訂紀錄未完成，無法新增試標回合 R{{n}}：{{fields}}"
+      },
+      "missingAnswers": {
+        "title_one": "測試集有 {{n}} 筆沒有標準答案，不能發布試標。",
+        "title_other": "測試集有 {{n}} 筆沒有標準答案，不能發布試標。",
+        "fix": "請在來源檔補上答案，再到「設定」的「基本資料」移除原本的檔案、重新上傳。",
+        "listedFirst_one": "以下是前 {{n}} 筆。檔案順序和「基本資料」的檔案清單相同，筆數照檔案原本的位置數。",
+        "listedFirst_other": "以下是前 {{n}} 筆。檔案順序和「基本資料」的檔案清單相同，筆數照檔案原本的位置數。",
+        "listedAll_one": "以下是這 {{n}} 筆。檔案順序和「基本資料」的檔案清單相同，筆數照檔案原本的位置數。",
+        "listedAll_other": "以下是這 {{n}} 筆。檔案順序和「基本資料」的檔案清單相同，筆數照檔案原本的位置數。",
+        "file": "第 {{n}} 個檔案",
+        "rows_one": "第 {{rows}} 筆",
+        "rows_other": "第 {{rows}} 筆",
+        "separator": "、",
+        "annotator": "你也是這個任務的標記員，所以不列出是哪幾筆。"
+      }
+    },
+    "lifecycle": {
+      "succeeded": {
+        "returned_to_draft": "任務已退回草稿",
+        "completed": "任務已標記完成"
+      },
+      "changed": {
+        "returned_to_draft": "任務剛剛有變動，這次沒有退回草稿。畫面已更新，請確認後再試一次。",
+        "completed": "任務剛剛有變動，這次沒有標記完成。畫面已更新，請確認後再試一次。",
+        "iaa_retry": "任務剛剛有變動，這次沒有重試計算。畫面已更新，請確認後再試一次。"
+      },
+      "noResult": {
+        "returned_to_draft": "沒有收到退回草稿的結果。請再按一次，不會重複退回。",
+        "completed": "沒有收到標記完成的結果。請再按一次，不會重複處理。",
+        "iaa_retry": "沒有收到重試計算的結果。請再按一次，不會同時算兩次。"
+      },
+      "notQueued": "計算服務目前無法使用，這次沒有開始計算。請稍後再重試。",
+      "conditionsUnmet": "結案前置條件尚未滿足，無法標記完成：{{reasons}}",
+      "backToDraft": {
+        "title": "退回草稿？",
+        "description": "這會關閉目前這一輪試標並把任務退回草稿。已經發布的回合、樣本清單、作業指派與排除證據都不會被刪除或改寫；下一次發布試標會開新的一輪，回合從 R1 重新算。",
+        "reason": "退回原因（選填）",
+        "reasonTooLong": "最多 500 字，目前 {{count, number}} 字，請刪減後再退回。"
       }
     }
   },
@@ -290,8 +361,7 @@
       "taskType": "大分類：{{categories}}；輸入類型：{{inputType}}；輸出類型：{{outputTypes}}",
       "nameSeparator": "、",
       "deletedUser": "已刪除的使用者 #{{code}}",
-      "datasetNote": "資料集的檔案清單、追加與移除要等資料集匯入開放後才能使用。",
-      "fieldRolesNote": "資料集內容不在平台上，這裡只列欄位名稱與用途。",
+      "datasetTotal": "{{n}} 筆",
       "fieldColumn": "欄位",
       "fieldRole": "角色",
       "errors": {
@@ -299,8 +369,20 @@
         "selectionIncomplete": "請至少選擇大分類、輸入類型與輸出類型各一項。",
         "datasetRequired": "至少要有一個資料集。",
         "inputCount_one": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位",
-        "inputCount_other": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位",
-        "listTitleColumn": "清單標題使用的欄位「{{column}}」不能改成 Output 或不使用"
+        "inputCount_other": "輸入類型為「{{name}}」時，欄位預覽中必須恰好選擇 {{count}} 個 Input 欄位"
+      },
+      "dataset": {
+        "imported": "已匯入",
+        "newFile": "新檔案",
+        "none": "這個任務還沒有資料集。上傳檔案，再完成欄位分類與個資審查，就能補上。",
+        "cannotImport": "你沒有匯入資料集的權限，不能追加或移除檔案。",
+        "cannotSave": "這個任務要先有資料集才能儲存基本資料，請洽系統管理員。",
+        "cannotView": "你沒有查看資料集的權限。",
+        "loadFailed": "讀不到已匯入的檔案。",
+        "retry": "重試",
+        "columnSeparator": "」、「",
+        "lostRole": "新檔案沒有「{{column}}」，原本的用途已拿掉。其他欄位的用途都保留。",
+        "rolesReset": "檔案已移除，欄位用途已重設，請重新確認。"
       }
     },
     "labeling": {
@@ -315,14 +397,17 @@
       "tagSeparator": "，",
       "yes": "是",
       "no": "否",
-      "previewNote": "資料集內容不在平台上，預覽使用範例文本。",
       "entityNotice": "{{name}}需要資料集裡已有實體才能建立關係。若要自己標出實體，請在基本資料同時選擇「{{source}}」。",
       "apply": "套用",
       "applied": "已套用至 Visual，請按儲存送出",
       "uploaded": "設定檔已載入，請先按「套用」，再按「儲存」。",
       "templateLoaded": "範本已載入，請先按「套用」，再按「儲存」。",
       "unapplied": "設定內容改過還沒套用，請先按「套用」再按「儲存」。",
-      "formatLocked": "設定內容改過還沒套用，先按「套用」才能切換寫法。"
+      "formatLocked": "設定內容改過還沒套用，先按「套用」才能切換寫法。",
+      "preview": {
+        "none": "這個任務還沒有資料集，先用範例文本預覽。",
+        "failed": "讀不到資料集的第一筆，先用範例文本預覽。"
+      }
     },
     "selectionPlace": "基本資料",
     "leave": {
@@ -358,7 +443,10 @@
       "failed": "儲存失敗，變更都沒有生效。內容還在，可以再按一次「儲存」。",
       "notDraft": "任務已經不是草稿，這個區塊不能再改，這次的變更沒有儲存。",
       "conflict": "這個區塊在你編輯時已經被更新，這次的變更沒有儲存。請按「取消」放棄變更，再重新編輯。",
-      "tooLarge": "設定內容太大，無法儲存。請縮減內容後再按一次「儲存」。"
+      "tooLarge": "設定內容太大，無法儲存。請縮減內容後再按一次「儲存」。",
+      "leftDraft": "任務已經不是草稿，不能再編輯。這裡顯示目前存著的設定。",
+      "unknown": "還沒有收到儲存的結果，平台可能還在處理。請稍後再按一次「儲存」確認。",
+      "unreadable": "沒有收到儲存的結果，也讀不到目前的設定。請確認網路後再按一次「儲存」。"
     },
     "guideline": {
       "rows": {
@@ -481,15 +569,11 @@
       "notSent": "邀請沒有寄出，請稍後再試。",
       "unavailable": "這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。"
     },
-    "roles": {
-      "project_leader": "專案負責人",
-      "reviewer": "審核員",
-      "annotator": "標記員"
-    },
     "statuses": {
       "active": "啟用",
       "disabled": "停用",
-      "invited": "邀請中"
+      "invited": "邀請中",
+      "invitation_expired": "邀請已過期"
     },
     "list": {
       "title": "目前成員清單",
@@ -514,7 +598,10 @@
       "removeLabel": "移除{{name}}（{{role}}）",
       "disableLabel": "停用{{name}}（{{role}}）",
       "enableLabel": "啟用{{name}}（{{role}}）",
-      "lastLeader": "最後一位專案負責人不能停用或移除"
+      "resend": "重寄邀請",
+      "resendLabel": "重寄邀請給{{name}}（{{role}}）",
+      "lastLeader": "最後一位專案負責人不能停用或移除",
+      "resendUnavailable": "這個平台沒有設定寄信服務，無法重寄邀請。"
     },
     "pagination": {
       "label": "成員清單分頁",
@@ -540,6 +627,11 @@
       "annotatorShortfallRemove": "移除後啟用中的標記員少於 {{min}} 位，之後發布會被擋下。",
       "reviewerShortfallDisable": "停用後沒有人能收新的審核工作，之後發布會被擋下。",
       "reviewerShortfallRemove": "移除後沒有人能收新的審核工作，之後發布會被擋下。",
+      "invitation": "要移除寄給 {{email}} 的{{role}}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。",
+      "invitationRole": {
+        "annotator": "標記員",
+        "reviewer": "審核員"
+      },
       "cancel": "取消",
       "disable": "停用",
       "remove": "移除"
@@ -547,6 +639,7 @@
     "notices": {
       "updated": "成員設定已更新",
       "invited": "邀請已寄出，等待對方接受後加入任務",
+      "resent": "邀請已重寄，先前的連結已失效",
       "addFailed": "加入失敗，請稍後再試。",
       "duplicate": "他已經是這個任務的{{role}}，清單已更新。",
       "changed": "這位成員的狀態已經改變，清單已更新。",

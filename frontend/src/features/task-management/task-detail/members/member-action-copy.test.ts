@@ -11,7 +11,12 @@ import type {
 } from "@/api/generated/label-suite.schemas";
 import { i18n } from "@/lib/i18n";
 
-import { memberActionCopy, type CopyLine, type MemberDialogAction } from "./member-action-copy";
+import {
+  invitationRemovalCopy,
+  memberActionCopy,
+  type CopyLine,
+  type MemberDialogAction,
+} from "./member-action-copy";
 
 const NONE: TaskMembershipImpactData = {
   openAnnotations: 0,
@@ -155,4 +160,33 @@ describe("memberActionCopy", () => {
     expect(removal).toMatch(/removal/);
     expect(removal).not.toBe(en("members.dialog.annotatorShortfallDisable", { min: 3 }));
   });
+});
+
+describe("invitationRemovalCopy", () => {
+  it.each([
+    ["zh-TW", "標記員", "標記員"],
+    ["en", "Annotator", "annotator"],
+  ] as const)(
+    "asks with one sentence, nothing about work (%s)",
+    (lng, roleName, roleInSentence) => {
+      const result = invitationRemovalCopy({ email: "a@e.org", roleName, roleInSentence });
+      const say = (copyLine: CopyLine) =>
+        i18n.t(copyLine.key, { ns: "taskDetail", lng, ...copyLine.values });
+
+      expect([say(result.title), ...result.body.map(say), say(result.confirm)]).toEqual(
+        lng === "en"
+          ? [
+              "Remove a@e.org (Annotator)?",
+              "Remove the annotator invitation sent to a@e.org? The link in the email will no longer let them join this task.",
+              "Remove",
+            ]
+          : [
+              "移除a@e.org（標記員）？",
+              "要移除寄給 a@e.org 的標記員邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。",
+              "移除",
+            ],
+      );
+      expect(result.warnings).toEqual([]);
+    },
+  );
 });

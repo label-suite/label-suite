@@ -14,6 +14,7 @@ import type {
 import type { FirstRecordCell } from "../../dataset/record-views";
 import { EMPTY_DIALOGUE } from "../../field-preview/dialogue-detect";
 import type { PreviewRecord } from "../preview-text";
+import { previewRecord } from "../label-config.test-helper";
 import { checkPrefillPositions, inputCells } from "./check-prefill-positions";
 
 const span = (start: number, end: number, label: string): PrefillSpan => ({
@@ -72,6 +73,19 @@ describe("checkPrefillPositions", () => {
 
     expect(result.rejected).toEqual([]);
     expect(result.accepted).toEqual(spans(span(550, 560, "LOC")));
+  });
+
+  it("終點等於字元數時通過，多一就拒絕: the end is compared in characters", () => {
+    const cells = inputCells(
+      previewRecord({ text: "\u{1F44D}\u{1F3FD}今天天氣很好" }, { text: "input" }),
+    );
+
+    const result = checkPrefillPositions(spans(span(6, 8, "A"), span(6, 9, "B")), 1, cells);
+
+    expect(result.accepted).toEqual(spans(span(6, 8, "A")));
+    expect(result.rejected).toEqual([
+      { column: "spans", segment: null, start: 6, end: 9, reason: "outOfRange" },
+    ]);
   });
 
   it("rejects a position of 1.5 and a negative start", () => {

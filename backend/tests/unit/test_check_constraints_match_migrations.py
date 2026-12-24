@@ -22,6 +22,16 @@ from app.core.auth import SystemRole
 from app.core.permissions import SYSTEM_ROLES
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
+from app.modules.dataset.models import DatasetImportBatch, DatasetItem, DatasetVersion
+from app.modules.dataset.models.private_items import DatasetItemPrivate
+from app.modules.dataset.value_sets import (
+    DATASET_VERSION_STATES,
+    DECLARED_SPLITS,
+    REVIEW_OUTCOMES,
+    DatasetVersionState,
+    DeclaredSplit,
+    ReviewOutcome,
+)
 from app.modules.task.models import (
     MEMBERSHIP_STATUSES,
     AnnotationHistoryEvent,
@@ -30,9 +40,11 @@ from app.modules.task.models import (
     Submission,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskCreationRequest,
     TaskGuidelineVersion,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskRun,
     TaskRunCycle,
@@ -54,6 +66,17 @@ ANNOTATION_WORK_MIGRATION = (
     VERSIONS_DIR / "20261218_0613_4ae0a68be1b3_add_annotation_work_tables.py"
 )
 TRIAL_IAA_MIGRATION = VERSIONS_DIR / "20261222_0927_45b142204bb3_add_trial_iaa_result_table.py"
+EXCLUSION_MIGRATION = VERSIONS_DIR / "20261223_1010_a7d3e5f1b208_add_task_annotation_exclusion.py"
+HISTORY_MIGRATION = VERSIONS_DIR / "20261223_2230_b4e8d1c60a27_protect_annotation_history.py"
+INVITATION_EXPIRY_MIGRATION = (
+    VERSIONS_DIR / "20261224_1200_c3f1a9d07e52_add_task_invitation_expiry.py"
+)
+DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
+DATASET_TABLES = tuple(
+    model.__table__
+    for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
+)
+"""The dataset tables that have a CHECK; every one of them is compared below."""
 ANNOTATION_WORK_TABLES = tuple(
     model.__table__
     for model in (
@@ -68,7 +91,7 @@ ANNOTATION_WORK_TABLES = tuple(
         AnnotationHistoryEvent,
     )
 )
-"""The nine annotation work tables; every CHECK of theirs is compared below."""
+"""The nine annotation work tables; every CHECK the models still have is compared below."""
 
 
 def _is_check_constraint_call(node: ast.Call) -> bool:
@@ -186,16 +209,35 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             "ck_task_member_invitation_task_role_allowed",
         ),
         (
+            TaskMemberInvitationTrace.__table__,
+            INVITATION_EXPIRY_MIGRATION,
+            "ck_task_member_invitation_trace_task_role_allowed",
+        ),
+        (
+            TaskMemberInvitationTrace.__table__,
+            INVITATION_EXPIRY_MIGRATION,
+            "ck_task_member_invitation_trace_outcome_allowed",
+        ),
+        (
             TaskTrialIaaResult.__table__,
             TRIAL_IAA_MIGRATION,
             "ck_task_trial_iaa_result_result_schema_version_positive",
+        ),
+        (
+            TaskAnnotationExclusion.__table__,
+            EXCLUSION_MIGRATION,
+            "ck_task_annotation_exclusion_reason_not_empty",
         ),
         # Sorted by name: ``Table.constraints`` is a set, and pytest-xdist workers must
         # collect the same parameters in the same order.
         *sorted(
             (
-                (table, ANNOTATION_WORK_MIGRATION, str(constraint.name))
-                for table in ANNOTATION_WORK_TABLES
+                (table, migration, str(constraint.name))
+                for tables, migration in (
+                    (ANNOTATION_WORK_TABLES, ANNOTATION_WORK_MIGRATION),
+                    (DATASET_TABLES, DATASET_MIGRATION),
+                )
+                for table in tables
                 for constraint in table.constraints
                 if isinstance(constraint, CheckConstraint)
             ),
@@ -211,6 +253,14 @@ def test_the_model_check_text_equals_the_migration_text(
     )
 
 
+def test_the_lead_time_pair_is_gone_from_the_model_and_dropped_by_a_later_revision() -> None:
+    names = {constraint.name for constraint in AnnotationHistoryEvent.__table__.constraints}
+    dropped = "ck_annotation_history_event_lead_time_pair"
+
+    assert dropped not in names
+    assert f'"{dropped}"' in HISTORY_MIGRATION.read_text(encoding="utf-8")
+
+
 def test_the_system_role_tuple_and_type_hold_the_same_values() -> None:
     assert set(SYSTEM_ROLES) == set(get_args(SystemRole))
 
@@ -223,12 +273,23 @@ def test_the_membership_status_tuple_and_type_hold_the_same_values() -> None:
     assert set(MEMBERSHIP_STATUSES) == set(get_args(MembershipStatus))
 
 
-def test_every_annotation_work_check_is_compared() -> None:
+def test_the_dataset_tuples_and_types_hold_the_same_values() -> None:
+    assert DATASET_VERSION_STATES == get_args(DatasetVersionState.__value__)
+    assert DECLARED_SPLITS == get_args(DeclaredSplit.__value__)
+    assert REVIEW_OUTCOMES == get_args(ReviewOutcome.__value__)
+
+
+@pytest.mark.parametrize(
+    ("tables", "expected"), [(ANNOTATION_WORK_TABLES, 27), (DATASET_TABLES, 12)]
+)
+def test_every_check_of_the_table_groups_is_compared(
+    tables: tuple[Table, ...], expected: int
+) -> None:
     checks = [
         constraint
-        for table in ANNOTATION_WORK_TABLES
+        for table in tables
         for constraint in table.constraints
         if isinstance(constraint, CheckConstraint)
     ]
 
-    assert len(checks) == 28
+    assert len(checks) == expected

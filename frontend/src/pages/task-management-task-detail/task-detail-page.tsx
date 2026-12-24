@@ -140,7 +140,7 @@ export function TaskDetailPage() {
         blocked={blocked}
         settingsKey={settingsKey}
         guardLeave={leave.guardLeave}
-        onAccessLoss={detail.retryAll}
+        onAccessLoss={detail.recheckAccess}
         notify={showToast}
       />
       <SettingsLeaveDialog {...leave.dialog} />

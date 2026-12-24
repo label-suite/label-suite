@@ -26,6 +26,7 @@ import {
   SESSION_REFRESH_URL,
   SPEC_MEMBER,
   sessionBody,
+  sessionCreatedResponse,
 } from "@/test/session-fixtures";
 
 import { PERMISSION_LABEL_IDS } from "./matrix-labels";
@@ -67,6 +68,14 @@ afterEach(async () => {
 });
 
 describe("the loaded matrix", () => {
+  it("draws every box for the theme: an unchosen one is not a bright square in the dark", async () => {
+    server.use(roleMatrixHandler());
+    renderRoleSettings();
+
+    for (const box of within(await matrixTable()).getAllByRole("checkbox"))
+      expect(box).toHaveClass("dark:scheme-dark");
+  });
+
   it("[06-02-S03] splits the role columns into 系統角色 and 任務角色", async () => {
     server.use(roleMatrixHandler());
     renderRoleSettings();
@@ -724,27 +733,27 @@ describe("refused for lack of access (clarification Q22, design D16)", () => {
     expect(view.notices).toEqual([]);
   });
 
-  it("treats a 401 the boundary could not recover as a loss of access: no error, no notice, no denied screen", async () => {
-    let rechecked = false;
+  it("a 401 while the sign-in is good is a failed read with 重試: nothing is rechecked, no denied screen", async () => {
+    const user = userEvent.setup();
+    let rechecks = 0;
     server.use(
       http.get(ROLE_MATRIX_URL, () => roleMatrixError("AUTH_REQUIRED")),
-      http.post(SESSION_REFRESH_URL, () => roleMatrixError("AUTH_REQUIRED")),
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse(SAMPLE_ADMIN)),
       http.get(CURRENT_SESSION_URL, () => {
-        rechecked = true;
-        return roleMatrixError("AUTH_REQUIRED");
+        rechecks += 1;
+        return HttpResponse.json(sessionBody(SAMPLE_ADMIN));
       }),
     );
     const view = renderRoleSettings();
 
-    await waitFor(() => {
-      expect(rechecked).toBe(true);
-    });
-    await act(async () => {
-      await delay(50);
-    });
+    const banner = await screen.findByRole("alert");
+    expect(rechecks).toBe(0);
     expect(screen.queryByRole("heading", { name: "無法開啟角色權限設定" })).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
     expect(view.notices).toEqual([]);
+
+    server.use(roleMatrixHandler());
+    await user.click(within(banner).getByRole("button", { name: "重試" }));
+    expect(await matrixTable()).toBeInTheDocument();
   });
 });
 

@@ -18,7 +18,7 @@ from app.modules.task.models import TaskMembership
 from app.modules.task.publication_checks import PublicationFacts
 from app.modules.task.repository import TaskSettingsRepository, TrialRoundRepository
 from app.modules.task.service.publication_facts import PublicationFactsReader
-from tests.support.dataset_source import ScriptedDatasetSource, item_ids
+from tests.support.dataset_source import ScriptedDatasetSource
 from tests.support.publications import ReadyTask, add_ready_task
 from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
@@ -44,7 +44,7 @@ async def _set(db: AsyncSession, membership_id: uuid.UUID, **values: object) -> 
 
 @pytest.fixture
 def source() -> ScriptedDatasetSource:
-    return ScriptedDatasetSource(item_ids(100))
+    return ScriptedDatasetSource()
 
 
 async def test_a_draft_is_read_with_its_settings_team_and_dataset(
@@ -112,17 +112,14 @@ async def test_only_the_current_cycle_counts_and_its_dataset_is_the_frozen_one(
     client: httpx.AsyncClient, account_db: AsyncSession, source: ScriptedDatasetSource
 ) -> None:
     task = await add_ready_task(client, account_db)
-    frozen = source.version_id
-    await add_trial_round(account_db, task.id, item_count=30, dataset_version_id=frozen)
+    await add_trial_round(account_db, task.id, item_count=30)
     await close_current_cycle(account_db, task.id)
     assert (await _facts(account_db, task.id, source)).used_items == 0
 
-    await add_trial_round(
-        account_db, task.id, item_count=20, ended=True, iaa_status="done", dataset_version_id=frozen
-    )
+    await add_trial_round(account_db, task.id, item_count=20, ended=True, iaa_status="done")
     await add_trial_round(account_db, task.id, item_count=7, ended=True, iaa_status="failed")
     facts = await _facts(account_db, task.id, source)
     assert (facts.used_items, facts.latest_iaa_status, facts.pool) == (27, "failed", 73)
 
-    source.version_id = uuid.uuid4()
+    source.missing = True
     assert (await _facts(account_db, task.id, source)).dataset is None

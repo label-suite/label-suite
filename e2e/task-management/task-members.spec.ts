@@ -17,15 +17,18 @@
  */
 import { randomBytes } from "node:crypto";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { createAccount, type TestAccount } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
+import { switchLanguage } from "../shared/prototype-look.ts";
 import { detailUrl } from "../shared/task-detail-page.ts";
 import { DESKTOP, toast } from "../shared/task-list-page.ts";
 import {
   CARDS,
+  INVITATION_WORDS,
+  LANGUAGES,
   LAST_LEADER,
   LIST_COLUMNS,
   SEARCH_COLUMNS,
@@ -45,6 +48,7 @@ import {
   openMembers,
   roleSelect,
   rowButton,
+  rowsNamed,
   search,
   searchBox,
   searchEntry,
@@ -233,16 +237,49 @@ test.describe("the list and its pages", () => {
     );
   });
 
-  test("[03-03-S176] 邀請中的人只能移除", async ({ page }) => {
-    const { task } = await leaderWith(page);
-    const email = `invited-${tag()}@example.com`;
-    addInvitations(task.id, [email], "annotator");
-    await openMembers(page, task);
+  for (const language of LANGUAGES) {
+    const words = INVITATION_WORDS[language];
 
-    const row = memberRow(page, email, "標記員");
-    await expect(cellsOf(row).nth(4)).toHaveText("邀請中");
-    await expect(row.getByRole("button")).toHaveText(["移除"]);
-  });
+    test(`[03-03-S176] 邀請中的人只能重寄或移除 (${language})`, async ({ page }) => {
+      const { task } = await leaderWith(page);
+      const email = `invited-${tag()}@example.com`;
+      addInvitations(task.id, [email], "annotator");
+      await openMembers(page, task);
+      if (language === "en") await switchLanguage(page, "en");
+
+      const row = rowsNamed(page, email, language);
+      await expect(cellsOf(row).nth(4)).toHaveText(words.invited);
+      await expect(row.getByRole("button")).toHaveText([words.remove, words.resend]);
+    });
+
+    test(`[03-03-S403] 邀請過期後的狀態與操作 (${language})`, async ({ page }) => {
+      const { task } = await leaderWith(page);
+      joined(task, "annotator", "過期旁的標記員");
+      joined(task, "reviewer", "過期旁的審核員");
+      const expired = `expired-${tag()}@example.com`;
+      const waiting = `waiting-${tag()}@example.com`;
+      addInvitations(task.id, [expired], "annotator", 8);
+      addInvitations(task.id, [waiting], "annotator", 1);
+      await openMembers(page, task);
+      await expect(memberPagination(page)).toContainText("共 5 筆");
+      await expect(memberRows(page)).toHaveCount(5);
+      if (language === "en") await switchLanguage(page, "en");
+
+      const row = rowsNamed(page, expired, language);
+      await expect(cellsOf(row).nth(4)).toHaveText(words.expired);
+      await expect(row.getByRole("button")).toHaveText([words.remove, words.resend]);
+      for (const button of await row.getByRole("button").all()) await expect(button).toBeEnabled();
+      // One neutral look for both states; the text alone tells them apart.
+      const other = rowsNamed(page, waiting, language);
+      await expect(cellsOf(other).nth(4)).toHaveText(words.invited);
+      const look = (status: Locator) =>
+        status.locator("[data-slot='badge']").evaluate((badge) => {
+          const { color, backgroundColor, borderColor } = getComputedStyle(badge);
+          return { color, backgroundColor, borderColor };
+        });
+      expect(await look(cellsOf(row).nth(4))).toEqual(await look(cellsOf(other).nth(4)));
+    });
+  }
 
   test("[03-03-S177] 操作欄的順序固定", async ({ page }) => {
     const { task } = await leaderWith(page);

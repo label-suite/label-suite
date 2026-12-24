@@ -1,16 +1,11 @@
 """Integration tests for the task-group revisions' structure (task-layer-authz design D6, D7).
 
 Covers the ``database-migration`` scenarios "升到最新後有三張任務表且沒有資料", "三張任務表的
-約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the two tables
-and four ``task`` columns of the task-creation revision ``be8c6af4c475`` (task-new-create
-design D10) and to the two tables, two ``task`` columns and membership parent key of the
-task-member revision ``5fc62f3609c4`` (task-members-settings), and checks that the models
-and the migrations do not drift, the nine annotation work tables of revision
-``4ae0a68be1b3`` (submission-tables) included, with their partial index predicates, and
-the IAA result table of revision ``45b142204bb3`` and the ``task`` column of revision
-``8d09a515c4bb`` and that of revision ``e2c94b7d10a6``. The revision chain and the
-task-creation round trip are checked in ``tests/integration/test_migrations.py``; the
-annotation work tables' constraints in ``test_annotation_work_schema.py``.
+約束名稱在兩種資料庫相同" and "三張表在兩種資料庫都能升級也能還原", extended to the tables and
+``task`` columns the later task-group revisions add, up to ``a7c3e5190b42``, and checks that
+the models and the migrations do not drift, partial index predicates included. The revision
+chain and the task-creation round trip are checked in ``test_migrations.py``, the annotation
+work tables' constraints in ``test_annotation_work_schema.py``.
 
 PostgreSQL runs share one database: every test starts from base and leaves an empty head.
 """
@@ -51,7 +46,6 @@ from app.modules.task.models import (
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES
 from tests.integration.conftest import clear_accounts
 
 pytestmark = pytest.mark.integration
@@ -105,6 +99,7 @@ TASK_COLUMNS = {
     "reset_setting_keys",
     "target_agreement_overrides",
     "current_run_cycle_id",
+    "dataset_version_id",
 }
 CONSTRAINT_NAMES = {
     "task": {
@@ -112,12 +107,14 @@ CONSTRAINT_NAMES = {
         "fk_task_created_by_user_id_users",
         "fk_task_archived_by_user_id_users",
         *DEFERRED_FKS,
+        "fk_task_dataset_version_id_dataset_version",
         "ck_task_status_allowed",
         "ck_task_sampling_value_positive",
         "ck_task_min_annotators_minimum",
         "ck_task_name_length",
         "ck_task_archived_pair",
         "ix_task_updated_at_id",
+        "uq_task_dataset_version_id",
     },
     "task_config_version": {
         "pk_task_config_version",
@@ -373,6 +370,8 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
     """
     async with async_sessionmaker(task_engine, expire_on_commit=False)() as db:
         user = await add_user(db, email="task-schema@example.test", plain=None)
+    async with task_engine.connect() as conn:
+        at_head = await conn.run_sync(_table_names)
     await run_alembic(task_engine, "downgrade", CEILING_FIX_REVISION)
     now = datetime.now(UTC)
     task_id, version_id = uuid.uuid4(), uuid.uuid4()
@@ -438,5 +437,5 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    assert again == before | TASK_TABLES | ANNOTATION_WORK_TABLES | {"task_trial_iaa_result"}
+    assert again == at_head
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)

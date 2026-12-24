@@ -135,6 +135,8 @@ import ArchitectureBackendLayers from '@notes/components/architecture-backend-la
 | Refresh token（不透明 UUID） | 7 天滑動 | `httpOnly`、`Secure`、`SameSite=Lax` | 每次使用輪替，一次性；**輪替之前先從資料庫讀 `is_active`，帳號已停用就拒絕、不發新 token** |
 | CSRF token（`HMAC(secret, sid)`） | 與 session 同壽 | `__Host-` 前綴、`Secure`、`SameSite=Lax`、**非 `httpOnly`** | 登入時發，refresh 時重發 |
 
+表上的效期是 token 本身的。cookie 的保留時間另計：access 與 CSRF 的 cookie 留到登入狀態結束，refresh 的 cookie 再多留 30 天，讓延續說得出登入已過期；過期的 token 一樣不能用。
+
 refresh 的停用檢查是第二道防線，第一道是 [security-agent-rules.mdx 的 S4](rules/security-agent-rules.mdx#s4-遮蔽與-allowlist-在後端) 的 session 與快取失效規則；這一道是為了萬一那一步漏了或失敗。
 
 JWT payload 只放 `sub`、`sid`、`credential_version`、`role`、`iat`、`exp`；`role` 只供顯示，授權不看它。
@@ -255,6 +257,7 @@ import TaskConfigToAnnotation from '@notes/components/task-config-to-annotation'
 | 正式 | PostgreSQL 16 | 多人、並發寫入、部署 | 設 `DATABASE_URL` |
 
 Lite 層的資料放在持久化的具名 volume `label-suite-data`（掛在 `/app/data`），由 `migrate`、`backend` 與 `worker` 掛載，worker 寫的資料 API 才讀得到。
+資料庫檔用 WAL：有人在寫入時讀取照常，寫入一次一個，後到的最多等 60 秒；細節見 [backend-modules.mdx 的 §資料庫雙層](../diagrams/architecture/backend-modules.mdx#資料庫雙層)。
 
 :::note{title="驅動與設定存放" collapsible}
 同一層的 API 與 worker 用不同驅動，因為 Celery 跑在同步執行緒裡，不能用 async engine：
@@ -546,6 +549,8 @@ Compose 是預設 runtime，Nginx 是唯一公開入口；監控本期不做，�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | refresh 的 cookie 比登入狀態多留 30 天，token 的效期不變（[§認證與授權](#認證與授權)） | 三個 cookie 與登入狀態同時到期 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
+| 2026-12-23 | Lite 層的資料庫檔改用 WAL，等另一個寫入者最多 60 秒（[§資料庫雙層](#資料庫雙層)） | 不開 WAL，大的匯入寫入期間讀取會失敗 | [#1199](https://github.com/label-suite/label-suite/issues/1199) |
 | 2026-12-22 | 評估後不採用 React Router 的 transitions，維持 `useTransitions={false}`（主 session 依維護者當天的授權決定；理由見 [ADR-005 D7](adr/005-frontend-architecture.mdx#d7-路由更新不用-react-transitions)） | 2026-12-11 先關閉、是否採用另行評估的暫時做法 | [#1042](https://github.com/label-suite/label-suite/issues/1042) |
 | 2026-12-16 | 公開入口的 Nginx 對建立任務放寬請求大小到 410 MiB 且不暫存請求，部署文件記下上限與邊緣代理的配合（[§部署與維運](#部署與維運)） | Nginx 對 `/api/v1/` 沿用預設 1 MiB，帶大附件的建立在部署環境被擋下 | [#762](https://github.com/label-suite/label-suite/issues/762) |
 | 2026-12-16 | 項目對輸入的 span 與三元組帶位置的兩端另帶段落編號 `segment`（[§任務設定](#任務設定input_type-加-outputs)） | 項目對的 span 位置一律算在第一個輸入欄位的暫時做法 | [#1079](https://github.com/label-suite/label-suite/issues/1079) |

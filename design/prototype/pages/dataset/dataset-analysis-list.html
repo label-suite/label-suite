@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="../shared/sidebar.css" />
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/list-page.css" />
+  <link rel="stylesheet" href="../shared/list-controls.css" />
   <script src="../../assets/theme-fouc.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -64,9 +65,6 @@
       color: var(--color-ink); margin: 0 0 4px;
     }
     .page-main-subtitle { font-size: 14px; line-height: 1.8; color: var(--color-text-soft); margin: 0; }
-
-    /* Page-owned sizes on top of shared/list-page.css */
-    .filter-select { min-width: 160px; }
 
     /* ── Table panel ────────────────────────────────────────── */
     .table-container {
@@ -220,11 +218,6 @@
     @media (max-width: 767px) {
       .layout { padding: var(--space-md) var(--space-md) var(--space-xl); }
       .page-header { flex-direction: column; align-items: flex-start; }
-      .toolbar { flex-direction: column; align-items: stretch; }
-      .toolbar-left { flex-direction: column; align-items: stretch; width: 100%; }
-      .search-wrap { width: 100%; min-width: 0; max-width: 100%; }
-      .filter-select { width: 100%; min-width: 0; }
-      .clear-btn.hide-clear { display: none; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; } .skeleton { animation: none; } }
   </style>
@@ -286,26 +279,17 @@
         <span id="switchTaskNoticeText"></span>
       </div>
 
-      <div class="toolbar" role="search" aria-label="資料集分析篩選">
-        <div class="toolbar-left">
-          <select class="filter-select" id="outputTypeFilter" aria-label="依輸出類型篩選">
-            <option value="">全部輸出類型</option>
-          </select>
-          <select class="filter-select" id="iaaStatusFilter" aria-label="依 IAA 狀態篩選">
-            <option value="">全部 IAA 狀態</option>
-          </select>
-          <button class="clear-btn hide-clear" id="clearFiltersBtn" aria-label="清除篩選">
-            <svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-            <span id="clearFiltersLabel">清除篩選</span>
-          </button>
-          <div class="search-wrap">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            <input type="search" class="search-input" id="searchInput" placeholder="搜尋" aria-label="搜尋" />
-          </div>
+      <!-- 篩選按鈕、手機的排序按鈕由 shared/list-controls.js 畫（規格 05-01 §找到要分析的任務，共用規則 03-01） -->
+      <div class="list-tools" id="toolbar" role="search" aria-label="資料集分析篩選">
+        <div id="outputTypeFilter"></div>
+        <div id="iaaStatusFilter"></div>
+        <div id="sortMenu"></div>
+        <button class="clear-filters" type="button" id="clearFiltersBtn" hidden>清除篩選</button>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="search" class="search-input" id="searchInput" placeholder="搜尋" aria-label="搜尋" />
         </div>
       </div>
 
@@ -359,6 +343,7 @@
 
   <script src="../../assets/theme.js"></script>
   <script src="../../assets/analytics.js"></script>
+  <script src="../shared/list-controls.js"></script>
   <script src="./dataset-analysis-list.data.js"></script>
   <script src="./dataset-analysis-list.i18n.js"></script>
   <script src="./dataset-analysis-list.model.js"></script>

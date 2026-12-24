@@ -122,7 +122,8 @@ async def test_a_failed_sampling_read_back_keeps_the_values_and_writes_no_audit_
 
     assert_status(response, 500, "INTERNAL_ERROR")
     assert await read_detail(leader, task_id) == before
-    assert await _count(audit_db, AuditEvent, AuditEvent.task_id == task_id) == 0
+    changes = AuditEvent.action != "dataset_version.sealed"
+    assert await _count(audit_db, AuditEvent, AuditEvent.task_id == task_id, changes) == 0
 
 
 def _fail_find_member(monkeypatch: pytest.MonkeyPatch, from_call: int) -> None:

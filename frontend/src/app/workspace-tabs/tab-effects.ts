@@ -15,6 +15,7 @@ import {
 } from "@/components/app-shell/workspace-tab-ids";
 import {
   TAB_CAP,
+  clearFresh,
   commitWorkspaceTabs,
   getWorkspaceTabsSnapshot,
   rememberScroll,
@@ -27,6 +28,9 @@ import {
 
 /** Where focus goes: a model target, or the overview trigger (phone, design D6). */
 export type ShellFocusTarget = FocusTarget | { type: "overviewTrigger" };
+
+/** A notice of the tab layer: a tab rule's, close all's, or another account's arrival. */
+export type ShellNotice = TabNotice | "closeAllSkipped" | "accountChanged";
 
 /** A fresh model context: now, and random tab ids. */
 export function modelContext(): ModelContext {
@@ -62,14 +66,14 @@ export interface TabEffectsOptions {
 export interface TabEffects {
   /** The URL the tab layer itself navigated to last; consumed by the next judgement. */
   expectedUrl: { current: string | null };
-  /** Commits `next`, remembering the scroll of the tab being left. */
+  /** Commits `next`; a tab being left keeps its scroll and is no longer just opened. */
   commit: (next: WorkspaceTabsState) => void;
   /** Replace-navigates to `url` as the tab layer. */
   go: (url: string | null) => void;
   /** Moves focus to `target` once it is on screen. */
   focus: (target: ShellFocusTarget) => void;
   /** Shows a tab notice; `count` is close all's skipped count. */
-  notify: (notice: TabNotice | "closeAllSkipped", count?: number) => void;
+  notify: (notice: ShellNotice, count?: number) => void;
   /** The focus target not yet applied, or null. */
   pendingFocus: ShellFocusTarget | null;
   /** Forgets the pending focus target once applied. */
@@ -111,11 +115,11 @@ export function useTabEffects({ closeOverlays, liveScrollY }: TabEffectsOptions)
     (next: WorkspaceTabsState) => {
       const { state } = getWorkspaceTabsSnapshot();
       const leaving = state.activeId;
-      const withScroll =
+      const left =
         leaving !== null && next.activeId !== leaving
-          ? rememberScroll(next, leaving, liveScrollY.current)
+          ? clearFresh(rememberScroll(next, leaving, liveScrollY.current), leaving)
           : next;
-      if (withScroll !== state) commitWorkspaceTabs(withScroll);
+      if (left !== state) commitWorkspaceTabs(left);
     },
     [liveScrollY],
   );
@@ -130,8 +134,12 @@ export function useTabEffects({ closeOverlays, liveScrollY }: TabEffectsOptions)
   );
 
   const notify = useCallback(
-    (notice: TabNotice | "closeAllSkipped", count = 0) => {
+    (notice: ShellNotice, count = 0) => {
       closeOverlays();
+      if (notice === "accountChanged") {
+        showToast({ variant: "warning", message: t("accountChanged") });
+        return;
+      }
       if (notice === "capBlocked") {
         showToast({
           variant: "warning",

@@ -46,7 +46,7 @@
 
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
-| `sim_no_mail` | `login.html:576`、`register.html:668`、`profile.html:1683`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
+| `sim_no_mail` | `login.html:576`、`register.html:668`、`profile.html:1686`（#683、#704） | `navigation.mdx` §網址參數 的 `sim_*` 表與各頁專屬表都沒有 |
 | `sim_google_no_account` | `login.html:585`（#705） | 同上 |
 
 兩個都是 `sim_` 模擬旗標，規格 01-01 §用 Google 帳號登入 也點名了 `?sim_google_no_account=1`，但契約沒有跟上。維護者 2026-11-30 裁定在同一張 PR 補進 `navigation.mdx`（1.3.2：§模擬旗標 `sim_*` 表與 §各頁專屬 的三列帳號頁），交付包因此釘在補完的那個 commit，**兩個方向各 0 筆**。四個視圖已收為 `#sim-no-mail`（login、register、profile）與 `account/login#sim-google-no-account`。
@@ -60,11 +60,11 @@
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
 | `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
-| `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
-| `page` | `task-list.html:1534`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
-| `blocked` | `task-list.html:258`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
-| `can_create` | `task-list.html:1551`（#1063，只認 `0`） | **沒有** |
-| `view` | `task-list.html:1524`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
+| `report` | `report-management.html:207`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
+| `page` | `task-list.html:1507`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
+| `blocked` | `task-list.html:253`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
+| `can_create` | `task-list.html:1524`（#1063，只認 `0`） | **沒有** |
+| `view` | `task-list.html:1493`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
 | `offset` | `task-list.html` 已經不讀（#1063 改成 `page`） | **契約有、程式沒有**：同一列仍列 `offset` |
 
 `/task-management/task-list` 這幾筆都出自 #1063，它改了程式卻沒有改 `navigation.mdx`。**建議**把 §各頁專屬 的 task-list 那一列改成 `page`（取代 `offset`）、補上 `blocked`、`can_create` 與 `view` 的兩個新值，並在「不靠網址的兩種狀態」的頁內原型開關補上這一頁的原型狀態切換列（`normal`、`skeleton`、`no-create`、`blocked-dataset`、`blocked-create`、`denied`，每一個都另有網址叫法）。本 skill 不改那份文件；`params` 欄照程式記，五個視圖已收為 `task-management/task-list#param-view-skeleton`、`#param-view-denied`、`#param-can-create-0`、`#param-blocked-dataset-analysis`、`#param-blocked-task-create`。
@@ -77,7 +77,7 @@
 
 第十三次重跑時的結果是兩個方向各 0 筆。
 
-第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:232` 與 `dataset-analysis-detail.html:1411` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
+第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:289` 與 `dataset-analysis-detail.html:1411` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
 
 第八次重跑時（第九版）這一筆已關閉：`navigation.mdx` 的兩列資料集分析頁補上了 `error`，兩個方向又是各 0 筆。
 
@@ -86,9 +86,9 @@
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
 | `task-detail.html:5626` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
-| `annotation-workspace.config.js:1805` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
+| `annotation-workspace.config.js:1941` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:1931` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
-| `sidebar.js:914` | 列舉既有鍵 | 0 |
+| `sidebar.js:928` | 列舉既有鍵 | 0 |
 
 兩輪的修法：[PR #400](https://github.com/label-suite/label-suite/pull/400) 把那 22 個名字補進 `navigation.mdx` 的契約，本版把掃描法改成兩步，所以 `params` 欄現在才是真的全集——`task-management/task-detail` 從 11 個變 **25** 個、`annotation/annotation-workspace` 從 9 個變 **13** 個。
 
@@ -140,7 +140,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 `manifest.json` 一共指到 **675 個檔案路徑**（`loads` 339、`views[].evidence` 315、`screens[].file` 21），逐一確認存在，**0 筆缺失**。`loads` 一向收畫面間接載入的檔：`sidebar.js` 在掛側欄的 11 個畫面上注入 `issue-report.css` 與 `issue-report.js`（`loadIssueReportModule()`，`sidebar.js:145`），所以那 11 個畫面的 `loads` 都多這兩個檔；`admin/report-management` 是直接引用。`loads` 裡有兩個檔不在 `design/prototype/`：token 正本 `design/system/tokens/tokens.css` 與 `data-palette.css`，由 prototype 的兩個入口檔 `@import` 進來（#967），所以也算畫面載入的檔。
 
-> **注入片段的素材路徑是相對於宿主文件寫的，不是相對於片段自己的目錄。** `task-detail.panels/work-log.html:89` 寫 `../../assets/icons/clock.svg`，那個相對路徑只有從 `pages/task-management/` 解得開。本檔第一版用片段自己的目錄當基準，所以 `clock.svg` 與 `file-text.svg`（`annotation-results.html:171`）被靜默丟掉，連帶讓下面那個「全文搜不到」的斷言變成假的。獨立審查抓到，已修。
+> **注入片段的素材路徑是相對於宿主文件寫的，不是相對於片段自己的目錄。** `task-detail.panels/work-log.html:74` 寫 `../../assets/icons/clock.svg`，那個相對路徑只有從 `pages/task-management/` 解得開。本檔第一版用片段自己的目錄當基準，所以 `clock.svg` 與 `file-text.svg`（`annotation-results.html:140`）被靜默丟掉，連帶讓下面那個「全文搜不到」的斷言變成假的。獨立審查抓到，已修。
 
 ### 本次抽取沒有碰到的 27 個檔
 
@@ -172,7 +172,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 ### 2. `annotation/annotation-workspace#state-task-goal-and-instruction`
 
 - **卡在哪一步**：右欄「任務說明」區只算繪**任務名稱**——`annotation-workspace.config.js` 的 `setText('guidelineSummaryText', taskName)`，而 `taskName` 取自 `currentProfile.nameZh`／`nameEn`。
-- **規格**：[04-02 §右欄：說明與檔案、操作紀錄](../../../docs/specs/04-annotation/02-annotation-workspace.mdx#右欄說明與檔案操作紀錄) 第 6 條要求這一區「**依序承載三件事**：名稱、任務目標、操作指引」。
+- **規格**：[04-02 §右欄：說明與檔案、操作紀錄](../../../docs/specs/04-annotation/02-annotation-workspace.mdx#右欄說明與檔案操作紀錄) 第 6 條要求這一區「**依序承載三件事**：名稱、任務目標、操作指引」（打包當時的規則；#1294 起是名稱與操作指引兩件，不放任務目標）。
 - **缺到什麼程度**：不只是沒有版位——那兩段的**內容在 prototype 裡不存在**，任務資料上也沒有對應欄位。所以這不是「叫不出來」，是「沒有東西可以叫」。
 
 ### 3. `task-management/task-new#state-banner-error`
@@ -217,21 +217,21 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 視圖 | 證據（摘要） |
 | :--- | :--- |
-| `#state-theme-dark` | 主題鈕 `sidebar.js:2288`／`:2250`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:491`–`:494` 提前 return），其餘 5 個帳號頁走 `:497`／`:501` |
-| `#state-lang-en` | `#langToggle` `sidebar.js:2242`／`#mobileLangToggle` `:2246` → `applyGlobalLanguage()` `:554` |
-| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:642` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:2985` |
+| `#state-theme-dark` | 主題鈕 `sidebar.js:2315`／`:2277`；載入 `theme.js` 的 12 頁走它的 `setChoice()`（`sidebar.js:505`–`:508` 提前 return），其餘 5 個帳號頁走 `:511`／`:515` |
+| `#state-lang-en` | `#langToggle` `sidebar.js:2269`／`#mobileLangToggle` `:2273` → `applyGlobalLanguage()` `:568` |
+| `#state-sidebar-collapsed` | **桌機**（`sidebar.js:656` 的 `min-width: 768px`）收合 → `body.sidebar-collapsed` `:3047` |
 | `#state-mobile` | `sidebar.css` 的 `@media (max-width: 767px)`：另一套版面，另有 `#mobileLangToggle`／`#mobileThemeToggleBtn`／`#mobileIssueReportBtn`／`#mobileLogoutBtn` |
-| `#state-user-chip` | `#userAvatar` `sidebar.js:2305`、`#userName`、`#roleIndicator` `:2308`；頭像取自 `label-suite-profile-avatar` `:58` |
-| `#state-logout` | `#logoutBtn` `sidebar.js:2311`／`#mobileLogoutBtn` `:2266`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2533`） |
-| `#modal-notification` | `#notificationDropdown` `sidebar.js:2593`、`#notifMarkAllBtn` `:2608`、`#notificationBadge` |
-| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2316`，開關在 `:2542` |
-| `#role-super-admin` | `sidebar.js:665` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:788` |
-| `#state-admin-submenu-open` | `sidebar.js:668`–`:670` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:855`） |
-| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2152`–`:2154`，#610） |
-| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1707`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
-| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:945`）：`:952`／`:955` 設 `stageBadge` → `data-stage-badge` `:1435` |
-| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2285`／`#mobileIssueReportBtn` `:2263` 不畫、回報視窗不載入 `:2510` |
-| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2639`，`visibleNotifs()` `:2757` 依角色過濾，`renderNotif()` `:2805` |
+| `#state-user-chip` | `#userAvatar` `sidebar.js:2332`、`#userName`、`#roleIndicator` `:2335`；頭像取自 `label-suite-profile-avatar` `:58` |
+| `#state-logout` | `#logoutBtn` `sidebar.js:2338`／`#mobileLogoutBtn` `:2293`，一次清掉 7 個 storage 鍵，再加問題回報的 3 個 sessionStorage 鍵（`:2560`） |
+| `#modal-notification` | `#notificationDropdown` `sidebar.js:2620`、`#notifMarkAllBtn` `:2635`、`#notificationBadge` |
+| `#modal-shortcut` | `#shortcutHelpModal` `sidebar.js:2343`，開關在 `:2569` |
+| `#role-super-admin` | `sidebar.js:679` 在不是 `super_admin` 時隱藏 `#navAdminItem` `:802` |
+| `#state-admin-submenu-open` | `sidebar.js:682`–`:684` 的 `System Administration` 子選單：桌機且未收合才展開成三個連結（第三個是回報管理，`#navAdminSubReports` `:869`） |
+| `#state-active-task-type` | `labelsuite.activeTaskType` `sidebar.js:7` 決定標記作業那一項的標籤與 `#roleIndicator`；那一項的連結另帶 `entry=nav`（`sidebar.js:2179`–`:2181`，#610） |
+| `#state-workspace-tabs` | 頁籤列 `workspace-tab-bar` `sidebar.js:1722`、總覽選單、重開、全部關閉與三種通知；6 個 sessionStorage 鍵 |
+| `#param-ap-stage` | **任務詳情**才讀（`pageKind`，`sidebar.js:959`）：`:966`／`:969` 設 `stageBadge` → `data-stage-badge` `:1450` |
+| `#param-tracker-off` | `isIssueTrackerConfigured()` `sidebar.js:65`：`?tracker=off` 記進 sessionStorage，`#issueReportBtn` `:2312`／`#mobileIssueReportBtn` `:2290` 不畫、回報視窗不載入 `:2537` |
+| `#role-super-admin-report-notification` | 系統管理員才看得到的通知「有新的問題回報」：模擬通知 `report-R-0043` `sidebar.js:2666`，`visibleNotifs()` `:2802` 依角色過濾，`renderNotif()` `:2852` |
 
 ### 為什麼它自成一個條目
 
@@ -326,8 +326,8 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 檔 | 改了什麼 | 單 |
 | :--- | :--- | :--- |
-| `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:960` 註解改 `limit / page` | #1089 |
-| `annotation/annotation-list.html` | 同上；`:1401` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
+| `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:996` 註解改 `limit / page` | #1089 |
+| `annotation/annotation-list.html` | 同上；`:1364` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
 | `annotation/annotation-workspace.config.js` | `LIST_VIEW_STATE_KEYS` 的 `offset` 換成 `page`（行號不變） | #1089 |
 | `dataset/dataset-analysis-list.model.js`、`.js` | 讀 `page` 換算內部的 `state.offset`、寫 `page`（行號不變） | #1089 |
 | `components-showcase.html` | 分頁註記改 `limit/page`（行號不變） | #1089 |

@@ -20,6 +20,7 @@ export {
   type ChipTitle,
   type ChipTone,
   type ChipValue,
+  type IdentityParam,
   type IdentityRule,
   type WorkspaceTabDeclaration,
 } from "./workspace-tabs/declaration";
@@ -32,7 +33,7 @@ export {
   type CloseRequest,
   type CloseResult,
 } from "./workspace-tabs/close-tab";
-export { identityKey } from "./workspace-tabs/identity";
+export { identityKey, isSameParamsTab } from "./workspace-tabs/identity";
 export {
   openOrSwitch,
   type Arrival,
@@ -40,8 +41,10 @@ export {
   type OpenOutcome,
 } from "./workspace-tabs/open-tab";
 export {
+  pageStays,
   reconcileLocation,
   type NavigationKind,
+  type PageStaysInput,
   type ReconcileInput,
   type ReconcileResult,
   type TabNotice,
@@ -75,6 +78,7 @@ export {
 } from "./workspace-tabs/store";
 export {
   activateTab,
+  clearFresh,
   rememberScroll,
   setBlocked,
   setTaskName,
@@ -136,6 +140,8 @@ export { useShellViewport } from "./use-shell-viewport";
 export {
   dismissToast,
   showToast,
+  useNoticePlacement,
+  useNoticesAt,
   useToast,
   type ToastEntry,
   type ToastRequest,

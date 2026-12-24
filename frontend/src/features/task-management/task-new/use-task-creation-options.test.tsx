@@ -5,13 +5,14 @@
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { delay, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { createQueryClient } from "@/app/query-client";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
+import { SESSION_REFRESH_URL, sessionCreatedResponse } from "@/test/session-fixtures";
 
 import {
   OPTIONS_EN,
@@ -69,6 +70,56 @@ describe("useTaskCreationOptions", () => {
 
     await waitFor(() => {
       expect(result.current.status).toBe("denied");
+    });
+  });
+
+  describe("a 401 while the sign-in is still good", () => {
+    const refused = () => optionsErrorResponse("AUTH_REQUIRED", 401);
+
+    it("is a failed read that can be retried, not a lost permission", async () => {
+      server.use(
+        http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()),
+        optionsHandler(refused),
+      );
+      const { result } = mount(createQueryClient());
+      await waitFor(() => {
+        expect(result.current.status).toBe("error");
+      });
+
+      server.use(optionsHandler());
+      act(() => {
+        result.current.retry();
+      });
+
+      await waitFor(() => {
+        expect(result.current.status).toBe("ready");
+      });
+    });
+
+    it("keeps the options already shown", async () => {
+      const handler = optionsHandler((_, n) =>
+        n === 1 ? HttpResponse.json(optionsBody(OPTIONS_ZH)) : refused(),
+      );
+      server.use(
+        http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()),
+        handler,
+      );
+      const { result } = mount(createQueryClient());
+      await waitFor(() => {
+        expect(result.current.status).toBe("ready");
+      });
+
+      act(() => {
+        result.current.retry();
+      });
+      await waitFor(() => {
+        // Once more after the renewal, and answered.
+        expect(handler.count()).toBe(3);
+        expect(result.current.settled).toBe(true);
+      });
+
+      expect(result.current.status).toBe("ready");
+      expect(result.current.options).toEqual(OPTIONS_ZH);
     });
   });
 

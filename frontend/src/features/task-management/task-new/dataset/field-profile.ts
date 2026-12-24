@@ -1,7 +1,10 @@
 /**
  * Column profiling (task-new-basics design D2; spec task-creation 「欄位預覽」
  * 「欄位用途與缺值回饋」). Missing follows clarification Q13: no key, null,
- * blank text, an empty array or object; 0 and false are values.
+ * blank text, an empty array or object; 0 and false are values. An output's
+ * empty list is a value (Q54), but a file is read before anyone says what a
+ * column is for, so the empty lists are counted beside the missing records and
+ * `outputCounts` alone turns the two into an output's numbers.
  *
  * The Worker walks every record of one file once and returns a compact
  * `SourceSummary`: per column the types seen, how many records have a value,
@@ -48,6 +51,8 @@ export interface ColumnSummary {
   present: number;
   /** Records without a value. */
   missing: number;
+  /** How many of the missing records hold an empty list `[]`. */
+  emptyLists: number;
   /** The first missing records, at most `MISSING_REFS_CAP`. */
   missingRefs: RecordRef[];
 }
@@ -81,12 +86,16 @@ export interface SourceSummary {
 export interface FieldProfile {
   /** The summary type of its values. */
   type: FieldType;
-  /** Records with a value: an output's pre-annotation coverage. */
+  /** Records with a value. */
   present: number;
-  /** Records without a value. */
+  /** Records without a value, an empty list among them. */
   missing: number;
+  /** How many of the missing records hold an empty list `[]`. */
+  emptyLists: number;
   /** The first missing records' `id` or `#row`, at most `MISSING_REFS_CAP`. */
   missingRefs: string[];
+  /** The counts are not known for every record, so nothing may be said about them. */
+  partial?: true;
 }
 
 /** The profile of the merged dataset. */
@@ -131,6 +140,28 @@ export function isMissingValue(value: unknown): boolean {
   return false;
 }
 
+/**
+ * An output column's records with and without a value: its empty lists count as
+ * values, whatever output type the column goes to (spec 03-02 第 16 條, Q54).
+ * The coverage, the note about missing values and the prefill all read this.
+ */
+export function outputCounts(profile: Pick<FieldProfile, "present" | "missing" | "emptyLists">): {
+  present: number;
+  missing: number;
+} {
+  const { present, missing, emptyLists } = profile;
+  return { present: present + emptyLists, missing: missing - emptyLists };
+}
+
+/** The columns every record has a value in, were they outputs; the only ones that prefill. */
+export function completeColumns(profile: DatasetProfile | null): ReadonlySet<string> {
+  return new Set(
+    [...(profile?.fields ?? [])].flatMap(([column, field]) =>
+      outputCounts(field).missing === 0 ? [column] : [],
+    ),
+  );
+}
+
 function valueType(value: unknown): ValueType {
   if (Array.isArray(value)) return "array";
   if (isPlainObject(value)) return "object";
@@ -170,7 +201,10 @@ export function summarizeRecords(
   const tallies = new Map<string, Tally>(
     columns.map((column) => [
       column,
-      { types: new Set(), summary: { types: [], present: 0, missing: 0, missingRefs: [] } },
+      {
+        types: new Set(),
+        summary: { types: [], present: 0, missing: 0, emptyLists: 0, missingRefs: [] },
+      },
     ]),
   );
   const objectArrays = new Set<string>();
@@ -180,9 +214,11 @@ export function summarizeRecords(
     if (firstRefs.length < MISSING_REFS_CAP)
       firstRefs.push(recordRef(record, index + 1, hasIdColumn));
     for (const [column, tally] of tallies) {
-      const value = record[column];
+      // Own keys only: `record["constructor"]` would read the built-in of a record without it.
+      const value = Object.hasOwn(record, column) ? record[column] : undefined;
       if (isMissingValue(value)) {
         tally.summary.missing += 1;
+        if (Array.isArray(value)) tally.summary.emptyLists += 1;
         if (tally.summary.missingRefs.length < MISSING_REFS_CAP) {
           tally.summary.missingRefs.push(recordRef(record, index + 1, hasIdColumn));
         }
@@ -226,6 +262,7 @@ interface MergeTally {
   types: Set<ValueType>;
   present: number;
   missing: number;
+  emptyLists: number;
   refs: string[];
 }
 
@@ -254,7 +291,10 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
     }
   }
   const tallies = new Map<string, MergeTally>(
-    columns.map((column) => [column, { types: new Set(), present: 0, missing: 0, refs: [] }]),
+    columns.map((column) => [
+      column,
+      { types: new Set(), present: 0, missing: 0, emptyLists: 0, refs: [] },
+    ]),
   );
   const views: RecordViews = { tableRows: [], titleRows: [], shapeRows: [] };
   const objectArrays = new Set<string>();
@@ -269,6 +309,7 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
       } else {
         tally.present += field.present;
         tally.missing += field.missing;
+        tally.emptyLists += field.emptyLists;
         for (const type of field.types) tally.types.add(type);
         addRefs(tally.refs, field.missingRefs, offset, field.missing);
       }
@@ -286,6 +327,7 @@ export function mergeSummaries(summaries: readonly SourceSummary[]): MergedSumma
         type: summaryType(tally.types),
         present: tally.present,
         missing: tally.missing,
+        emptyLists: tally.emptyLists,
         missingRefs: tally.refs,
       },
     ]),

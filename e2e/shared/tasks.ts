@@ -95,8 +95,6 @@ export interface NewTask {
   members?: readonly NewMember[];
   /** How many such tasks; with more than one each name ends with its two-digit number. */
   count?: number;
-  /** The declared record count, which gives the task the stand-in dataset; no dataset without it. */
-  recordCount?: number;
   /** The reviewers' guideline text of version 1, which annotators must never receive; empty by default. */
   reviewerGuideline?: string;
 }
@@ -117,7 +115,6 @@ export function createTasks(task: NewTask): TestTask[] {
   if (task.updatedAt !== undefined) args.push("--updated-at", task.updatedAt);
   if (task.archived === true) args.push("--archived");
   if (task.count !== undefined) args.push("--count", String(task.count));
-  if (task.recordCount !== undefined) args.push("--record-count", String(task.recordCount));
   if (task.reviewerGuideline !== undefined)
     args.push("--reviewer-guideline", task.reviewerGuideline);
   for (const member of task.members ?? []) {
@@ -240,6 +237,15 @@ export function setTaskStatus(taskId: string, status: TaskStatus): void {
   runHelper(["set-status", "--task", taskId, "--status", status]);
 }
 
+/**
+ * Stores 「允許無法判定」 of `outputType` off in the current settings of task
+ * `taskId`, as a draft from before the platform kept it on (#1159): the API
+ * stores it on, whatever is sent.
+ */
+export function turnOffBypass(taskId: string, outputType: string): void {
+  runHelper(["turn-off-bypass", "--task", taskId, "--output-type", outputType]);
+}
+
 /** One stored change of a task's data isolation. */
 export interface IsolationRecord {
   /** Isolation before the change. */
@@ -269,15 +275,18 @@ export interface WrittenInvitation {
  * order (task-members-settings design D19). Only for a journey where an
  * already signed-in invitee opens the link, or one that needs many rows in the
  * member list, so no mail is sent; every other invitation goes through the
- * real page and the mail stub.
+ * real page and the mail stub. `sentDaysAgo` puts the time they were sent in
+ * the past (invitation-expiry task 2.3).
  */
 export function addInvitations(
   taskId: string,
   emails: readonly string[],
   role: Exclude<TaskRole, "project_leader">,
+  sentDaysAgo = 0,
 ): WrittenInvitation[] {
   const args = ["add-invitation", "--task", taskId, "--role", role];
   for (const email of emails) args.push("--email", email);
+  if (sentDaysAgo > 0) args.push("--sent-days-ago", String(sentDaysAgo));
   const answer = runHelper(args);
   if (
     !Array.isArray(answer) ||
@@ -303,8 +312,40 @@ export function addInvitation(
   taskId: string,
   email: string,
   role: Exclude<TaskRole, "project_leader">,
+  sentDaysAgo = 0,
 ): WrittenInvitation {
-  const [written] = addInvitations(taskId, [email], role);
+  const [written] = addInvitations(taskId, [email], role, sentDaysAgo);
   if (written === undefined) throw new Error("task_db.py wrote no invitation.");
   return written;
+}
+
+/**
+ * Moves the last time the pending invitation of `email` as `role` was sent to
+ * `sentDaysAgo` days ago (shared/task_db.py `age-invitation`), so the link of a
+ * real mail can be past its 7 days.
+ */
+export function ageInvitation(
+  taskId: string,
+  email: string,
+  role: Exclude<TaskRole, "project_leader">,
+  sentDaysAgo: number,
+): void {
+  runHelper([
+    "age-invitation",
+    ...["--task", taskId, "--email", email, "--role", role],
+    ...["--sent-days-ago", String(sentDaysAgo)],
+  ]);
+}
+
+/**
+ * A draft from before a task had a dataset, led by `leader` (shared/task_db.py
+ * `add-old-draft`): its settings can be read, and it only declares a record
+ * count. Every other task a journey saves or publishes carries a dataset.
+ */
+export function createOldDraft(leader: TestAccount, name: string): TestTask {
+  const answer = runHelper(["add-old-draft", "--leader", leader.email, "--name", name]);
+  if (typeof answer !== "object" || answer === null || !("id" in answer)) {
+    throw new Error("task_db.py answered something other than the old draft.");
+  }
+  return { id: String(answer.id), name };
 }

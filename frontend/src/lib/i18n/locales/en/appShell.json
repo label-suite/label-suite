@@ -67,6 +67,7 @@
     "profileLink": "Go to Profile"
   },
   "signOut": "Sign out",
+  "accountChanged": "Another account is now signed in. Unsent content from the previous account was cleared.",
   "workspaceTabs": {
     "tablist": "Workspace tabs",
     "closeTab": "Close {{title}}",

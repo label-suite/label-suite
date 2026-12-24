@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+import shutil
 import stat
 from pathlib import Path
 from typing import BinaryIO
@@ -12,6 +14,8 @@ SEGMENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 """Canonical lower-case namespace or owner directory name."""
 DEVICE_NAME = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])")
 """Reserved device names that a segment must never equal."""
+BATCH_NAME = re.compile(r"[0-9a-f]{32}")
+"""A batch directory name."""
 OBJECT_KEY = re.compile(r"([0-9a-f]{32})-([0-9a-f]{32})")
 """An object key: the batch directory name, a hyphen, and the published file name."""
 STAGED_DIRECTORY = ".staged"
@@ -50,6 +54,45 @@ def check_upload_directories(root: Path, leaf: Path, *, create: bool = False) ->
             or (directory.is_relative_to(root) and not _is_private(info))
         ):
             raise UnsafeUploadPath
+
+
+def remove_upload_batch(root: Path, directory: Path) -> bool:
+    """Remove one whole batch directory without following a link.
+
+    Args:
+        root: The storage root.
+        directory: The batch directory, ``<root>/<namespace>/<owner>/<batch>``.
+
+    Returns:
+        ``True`` when it was removed, ``False`` when it, or its owner, was already gone.
+
+    Raises:
+        OSError: A directory on the way is unsafe, or the removal failed part-way; calling
+            again removes what is left.
+    """
+    try:
+        check_upload_directories(root, directory)
+    except FileNotFoundError:
+        if os.path.lexists(directory):
+            raise
+        return False
+    shutil.rmtree(directory)
+    return True
+
+
+def prune_empty_batch(published: Path, batch: Path) -> None:
+    """Remove a batch whose last published file is gone; keep one that still has files.
+
+    Raises:
+        OSError: A directory could not be removed for another reason than being in use.
+    """
+    try:
+        published.rmdir()
+    except OSError as error:
+        if error.errno not in {errno.ENOTEMPTY, errno.EEXIST}:
+            raise
+        return
+    batch.rmdir()
 
 
 def _open_descriptor(path: Path, flags: int) -> int:

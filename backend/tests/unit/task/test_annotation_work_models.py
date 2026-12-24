@@ -39,6 +39,7 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "ix_task_run_cycle_task_id_open",
         "fk_task_run_cycle_task_id_task",
         "fk_task_run_cycle_config_version",
+        "fk_task_run_cycle_dataset_version_id_dataset_version",
         "ck_task_run_cycle_cycle_no_positive",
         "ck_task_run_cycle_closed_pair",
         "ck_task_run_cycle_close_reason_allowed",
@@ -86,6 +87,7 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "uq_task_run_item_run_id_list_position",
         "fk_task_run_item_task_run_id_task_run",
         "fk_task_run_item_task_run_cycle",
+        "fk_task_run_item_dataset_item_id_dataset_item",
         "ck_task_run_item_list_position_positive",
     },
     "task_annotation_assignment": {
@@ -123,6 +125,7 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "pk_annotation_history_event",
         "uq_annotation_history_event_run_assignment_event_no",
         "ix_annotation_history_event_occurred_at",
+        "ix_annotation_history_event_account_session_id",
         "fk_annotation_history_event_assignment",
         "fk_annotation_history_event_actor_membership",
         "fk_annotation_history_event_account_session",
@@ -130,7 +133,6 @@ EXPECTED_NAMES: dict[str, set[str]] = {
         "ck_annotation_history_event_action_allowed",
         "ck_annotation_history_event_snapshot_for_answer_changes",
         "ck_annotation_history_event_one_source_at_most",
-        "ck_annotation_history_event_lead_time_pair",
         "ck_annotation_history_event_lead_time_nonnegative",
     },
 }

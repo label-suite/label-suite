@@ -4,8 +4,8 @@
  * location change, then applies the result: the new state, a replace
  * navigation when one is needed, and the notice to show.
  */
-import { pathOf } from "./identity";
-import { findSameTab, openOrSwitch, type Arrival, type OpenOutcome } from "./open-tab";
+import { isSameParamsTab, pathOf } from "./identity";
+import { arriveAt, findSameTab, openOrSwitch, type Arrival, type OpenOutcome } from "./open-tab";
 import {
   displayFor,
   findTab,
@@ -13,6 +13,7 @@ import {
   withActive,
   withFresh,
   type ModelContext,
+  type WorkspaceTab,
   type WorkspaceTabsState,
 } from "./tab-model";
 
@@ -82,7 +83,37 @@ function fromOpen(outcome: OpenOutcome, silentSwitch: boolean): ReconcileResult 
   };
 }
 
-/** Row 3: the active tab's path with another query. */
+/**
+ * Whether the location is still the active tab's page: the same identity when
+ * it is told apart by named params, whose task may be in the query, and the
+ * same path otherwise (workspace-tab-content design D4).
+ */
+function staysOnPage(active: WorkspaceTab, arrival: Arrival): boolean {
+  return typeof arrival.declaration.identity === "string"
+    ? pathOf(arrival.url) === pathOf(active.url)
+    : isSameParamsTab(active, arrival.declaration, arrival.url);
+}
+
+/**
+ * Row 1: the open rule. A whole page load that lands on an open page told
+ * apart by named params counts as just opened, so the page can leave when it
+ * cannot be entered (workspace-tab-content design D5); a judgement made only
+ * because no tab is active does not.
+ */
+function firstJudgement(input: ReconcileInput, context: ModelContext): ReconcileResult {
+  const { arrival } = input;
+  const outcome = openOrSwitch(input.state, arrival, context, {
+    singleTab: input.singleTab === true,
+  });
+  const result = fromOpen(outcome, true);
+  const arrived =
+    input.firstInMount &&
+    outcome.type === "switched" &&
+    typeof arrival.declaration.identity !== "string";
+  return arrived ? { ...result, state: withFresh(result.state, outcome.tabId) } : result;
+}
+
+/** Row 3: the active tab's page with other content. */
 function withinActivePath(
   input: ReconcileInput,
   activeId: string,
@@ -99,10 +130,7 @@ function withinActivePath(
       notice: "switchedToExisting",
     };
   }
-  const taskId = taskIdFor(arrival.declaration, arrival.params, arrival.url);
-  const tabs = state.tabs.map((each) =>
-    each.id === activeId ? { ...each, url: arrival.url, display, taskId } : each,
-  );
+  const tabs = state.tabs.map((each) => (each.id === activeId ? arriveAt(each, arrival) : each));
   return { action: "update", state: { ...state, tabs }, navigateTo: null, notice: null };
 }
 
@@ -110,9 +138,9 @@ function withinActivePath(
  * Decides one location change (design D3, rows in order):
  * 1. the first judgement of this mount, or no active tab: the open rule;
  * 2. the tab layer's own navigation: mark that tab active;
- * 3. the active tab's path with another query, unless a sidebar link was
+ * 3. the active tab's page with another query, unless a sidebar link was
  *    followed: update it, or switch on a clash;
- * 4. a POP to another path: go back to the active tab;
+ * 4. a POP to another page: go back to the active tab;
  * 5. anything else: the open rule.
  */
 export function reconcileLocation(input: ReconcileInput, context: ModelContext): ReconcileResult {
@@ -120,7 +148,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   const options = { singleTab: input.singleTab === true };
   const active = findTab(state, state.activeId);
   if (input.firstInMount || active === undefined) {
-    return fromOpen(openOrSwitch(state, arrival, context, options), true);
+    return firstJudgement(input, context);
   }
   if (input.expectedUrl !== null && input.expectedUrl === arrival.url) {
     const target = state.tabs.find((each) => each.url === arrival.url);
@@ -136,7 +164,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
   if (arrival.url === active.url) {
     return { action: "none", state, navigateTo: null, notice: null };
   }
-  if (pathOf(arrival.url) === pathOf(active.url) && input.sidebarLink !== true) {
+  if (staysOnPage(active, arrival) && input.sidebarLink !== true) {
     return withinActivePath(input, active.id, context);
   }
   // In the single-tab mode there is no other tab to protect: a POP opens like any page change.
@@ -144,4 +172,59 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
     return { action: "redirect", state, navigateTo: active.url, notice: null };
   }
   return fromOpen(openOrSwitch(state, arrival, context, options), true);
+}
+
+/** What {@link pageStays} reads. */
+export interface PageStaysInput {
+  /** The tabs, which may not have taken the new location yet. */
+  state: WorkspaceTabsState;
+  /** The location now, with its declaration and params. */
+  arrival: Arrival;
+  /**
+   * The tab the page on screen belongs to since the last judgement; null
+   * while the tab layer still has to navigate itself.
+   */
+  pageTabId: string | null;
+  /** The location was reached by a plain click on a sidebar link. */
+  sidebarLink: boolean;
+  /** How the location was reached. */
+  navigationType: NavigationKind;
+}
+
+/**
+ * Whether the page may be drawn at this location, judged or not
+ * (list-page-stays-mounted system-design §一條規則). At the active tab's own
+ * address it always may. At another one it stays only when reconcileLocation
+ * is sure to do no more than rewrite the tab the page belongs to: the same
+ * tab, path and task, no other tab open at that view state, no sidebar link,
+ * and no blocked screen, which has to be checked anew. The task is read from
+ * both addresses; a route parameter is the same on the same path. A page told
+ * apart by named params stays by its own identity instead of path and task
+ * (workspace-tab-content design D1), and keeps its blocked screen while it
+ * replaces its own address: refused at the next item, it goes back to the one
+ * it came from, which is not a person asking again.
+ */
+export function pageStays({
+  state,
+  arrival,
+  pageTabId,
+  sidebarLink,
+  navigationType,
+}: PageStaysInput): boolean {
+  const { url, declaration, params } = arrival;
+  const active = findTab(state, state.activeId);
+  if (active === undefined) return false;
+  if (active.url === url) return true;
+  if (pageTabId !== active.id || sidebarLink) return false;
+  const blocked = state.blockedIds.includes(active.id);
+  if (typeof declaration.identity !== "string") {
+    const asked = blocked && navigationType !== "REPLACE";
+    return !asked && isSameParamsTab(active, declaration, url);
+  }
+  return (
+    !blocked &&
+    pathOf(url) === pathOf(active.url) &&
+    taskIdFor(declaration, params, url) === taskIdFor(declaration, params, active.url) &&
+    findSameTab(state, displayFor(declaration, url), url, active.id) === undefined
+  );
 }

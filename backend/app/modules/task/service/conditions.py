@@ -12,6 +12,10 @@ stays editable while the task waits for IAA confirmation.
 cell that advances a task is registered but not enabled. It decides on the roles step 3
 checked and reads nothing; the write that follows checks again that the caller still leads
 the task (trial-rounds system-design §權限檢查點).
+
+``TASK_PUBLISHED`` is "the task was published at least once": before that an annotator or a
+reviewer finds nothing, so it is "not found" like a task that does not exist, and
+``require_acting_permission`` asks it before it answers "forbidden" (annotation-list-shell).
 """
 
 from dataclasses import dataclass, field
@@ -21,14 +25,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authz import AccessContext, ConditionKind, PermissionDeniedError
 from app.core.errors import AppError, NotFoundError
 from app.modules.task.errors import TaskGuidelineLockedError, TaskNotDraftError
-from app.modules.task.repository import TaskRepository
+from app.modules.task.repository import AnnotationTaskRepository, TaskRepository
 from app.modules.task.statuses import TaskStatus
 
 __all__ = [
     "TASK_DRAFT_ONLY",
     "TASK_GUIDELINE_WRITABLE",
     "TASK_LEADER_ONLY",
+    "TASK_PUBLISHED",
     "TaskLeaderCondition",
+    "TaskPublishedCondition",
     "TaskStatusCondition",
 ]
 
@@ -96,6 +102,34 @@ class TaskLeaderCondition:
             raise PermissionDeniedError
 
 
+@dataclass(frozen=True)
+class TaskPublishedCondition:
+    """The task of a task-scoped operation must have been published at least once.
+
+    Attributes:
+        kind: Always ``task_state``.
+    """
+
+    kind: ConditionKind = field(default="task_state")
+
+    async def check(self, context: AccessContext, db: AsyncSession) -> None:
+        """Return when the task has any run; otherwise raise.
+
+        Args:
+            context: The step-4 input; its ``task_id`` names the task.
+            db: The request's session; only read.
+
+        Raises:
+            ValueError: The context is not task-scoped (a route wiring error).
+            NotFoundError: The task was never published.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        if context.task_id is None:
+            raise ValueError("TaskPublishedCondition needs a task-scoped operation")
+        if not await AnnotationTaskRepository(db).is_published(context.task_id):
+            raise NotFoundError
+
+
 TASK_DRAFT_ONLY = TaskStatusCondition(frozenset({"draft"}), TaskNotDraftError)
 """Only a draft: the basic info, label settings, sampling and review roster writes."""
 
@@ -106,3 +140,6 @@ TASK_GUIDELINE_WRITABLE = TaskStatusCondition(
 
 TASK_LEADER_ONLY = TaskLeaderCondition()
 """Only the task's project leader, whatever the task's status: publishing."""
+
+TASK_PUBLISHED = TaskPublishedCondition()
+"""Published at least once, also when it is a draft again: whatever annotators and reviewers do."""

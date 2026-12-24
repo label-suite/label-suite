@@ -4,7 +4,8 @@
 task's ``updated_at``, which takes the row lock on PostgreSQL and the write lock on SQLite,
 so two changes to one task's members run one after the other and the last-leader rule
 cannot be raced. It is also the moment-of-write check of the caller's authorization: a
-caller disabled or removed in between is refused. The other writes are
+caller disabled or removed in between is refused. ``lock_member`` then locks the one
+membership a change is about, before its time is read. The other writes are
 conditional too and report whether they changed a row. Nothing here commits: the caller
 owns the transaction.
 """
@@ -51,7 +52,9 @@ class TaskMemberWriteRepository:
         Args:
             task_id: The task.
             leader_user_id: The caller, who must be an effective project leader of the
-                task; ``None`` asks only that the task is open (accepting an invitation).
+                task; ``None`` asks only that the task is open: accepting an invitation, archiving
+                as a system administrator, or a closing action, which looks at the caller's
+                own role itself.
             now: The new ``updated_at``.
 
         Returns:
@@ -75,6 +78,24 @@ class TaskMemberWriteRepository:
             select(Task.id).where(Task.id == task_id, leads_task(leader_user_id))
         )
         return still_leads is not None
+
+    async def lock_member(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> None:
+        """Lock one membership of the task, before the time of a change to it is read.
+
+        The member may hold the row to submit an answer, and does not hold the task's. The lock
+        is ``FOR NO KEY UPDATE``: it holds back every change of the row, but no new row whose
+        foreign key points at it, which could deadlock with work being assigned to the member.
+        SQLite has no row locks; there ``lock_task`` already holds the write lock. A membership
+        that is not there locks nothing, and the caller finds that out when it reads the row.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        await self._session.execute(
+            select(TaskMembership.id)
+            .where(TaskMembership.id == membership_id, TaskMembership.task_id == task_id)
+            .with_for_update(key_share=True)
+        )
 
     async def add_active(
         self, task_id: uuid.UUID, user_id: uuid.UUID, task_role: TaskRole, now: datetime

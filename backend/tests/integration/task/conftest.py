@@ -10,7 +10,7 @@ answers the provider's API at the network boundary; ``mail_app`` lets a test rea
 app it serves. ``work_engine`` is the test database at an empty head, for the annotation
 work schema tests that write rows directly. ``serve_defaults`` serves the harness app with other
 default agreement thresholds registered; ``serve_source`` serves it with another dataset item
-source, because no dataset can be imported yet.
+source, for the faults an imported dataset never has.
 """
 
 from collections.abc import AsyncIterator, Callable, Iterator, Mapping
@@ -19,7 +19,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.main import create_app
@@ -30,10 +29,12 @@ from app.modules.task.models import (
     Submission,
     Task,
     TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
     TaskGuidelineVersion,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
@@ -48,10 +49,12 @@ from tests.conftest import run_alembic
 from tests.integration.conftest import clear_accounts, reset_audit_schema
 from tests.support.agreement import catalog_with
 from tests.support.lockout import FakeLoginFailureStore
+from tests.support.protected_tables import delete_rows, empty_history
 from tests.support.registration import mail_settings, serve
 from tests.support.resend import FakeResend
 
 TASK_TABLES = (
+    TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,
     Submission,
@@ -62,6 +65,7 @@ TASK_TABLES = (
     TaskTrialRound,
     TaskRunCycle,
     TaskReviewerRosterMember,
+    TaskMemberInvitationTrace,
     TaskMemberInvitation,
     TaskMembership,
     TaskCreationRequest,
@@ -76,8 +80,7 @@ async def _reset(engine: AsyncEngine) -> None:
     """Empty the task tables, then reset the audit schema and the accounts."""
     await run_alembic(engine, "upgrade", "head")
     async with engine.begin() as conn:
-        for model in TASK_TABLES:
-            await conn.execute(delete(model))
+        await delete_rows(conn, TASK_TABLES)
     await reset_audit_schema(engine)
 
 
@@ -130,6 +133,7 @@ async def mail_client(
 @pytest.fixture
 async def work_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
     """Yield the test database at an empty head and leave it at an empty head."""
+    await empty_history(db_engine)
     await run_alembic(db_engine, "downgrade", "base")
     await run_alembic(db_engine, "upgrade", "head")
     try:
@@ -159,9 +163,9 @@ def serve_source(app: FastAPI) -> Iterator[Callable[[DatasetItemSource], None]]:
     """Yield a function that serves the app with another dataset item source."""
 
     def serve(source: DatasetItemSource) -> None:
-        # nosemgrep: label-suite-test-dependency-overrides -- T4 no dataset can be imported yet
+        # nosemgrep: label-suite-test-dependency-overrides -- T4 a fault no real dataset has
         app.dependency_overrides[get_dataset_item_source] = lambda: source
 
     yield serve
-    # nosemgrep: label-suite-test-dependency-overrides -- T4 no dataset can be imported yet
+    # nosemgrep: label-suite-test-dependency-overrides -- T4 a fault no real dataset has
     app.dependency_overrides.pop(get_dataset_item_source, None)

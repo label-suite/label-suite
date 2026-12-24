@@ -26,7 +26,7 @@ export interface AddMembersPanelProps {
 
 /**
  * 「加入成員」 (ui-design §元件樹 AddMembersPanel; spec task-members 「成員管理
- * 分頁由上而下是加入成員、目前成員清單與審核指派」): the title and subtitle, then
+ * 分頁由上而下是加入成員、成員清單與審核指派」): the title and subtitle, then
  * only the two entries — the search, wider, on the left and the Email invite
  * on the right from 768px, one above the other below. There is no list of
  * candidates to browse.

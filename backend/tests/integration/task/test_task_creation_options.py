@@ -73,6 +73,12 @@ LIMITS = {
     "guidelineTextMaxLength": 10000,
     "guidelineAttachmentsMaxCount": 10,
     "guidelineAttachmentMaxBytes": 20971520,
+    "datasetFilesMaxCount": 10,
+    "datasetTotalMaxBytes": 419_430_400,
+    "datasetMaxRecords": 200_000,
+    "datasetRecordMaxBytes": 1_048_576,
+    "datasetMaxColumns": 1_000,
+    "reviewBasisMaxLength": 500,
 }
 
 
@@ -302,7 +308,7 @@ async def test_every_output_type_carries_its_settings_declaration(
         "default": "請閱讀以下內容",
     }
     assert {key: s["previewOrder"] for key, s in settings.items()} == PREVIEW_ORDER
-    assert all(s["fields"][-1] == BYPASS_ZH for s in settings.values())
+    assert all(BYPASS_ZH.items() <= s["fields"][-1].items() for s in settings.values())
 
 
 async def test_the_settings_declaration_keeps_each_kind_shape(

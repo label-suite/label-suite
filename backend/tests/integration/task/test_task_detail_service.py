@@ -113,11 +113,14 @@ async def test_a_project_leader_reads_a_draft_with_the_initial_matrix(
         "status": "draft",
         "annotationStage": None,
         "currentRoundNo": None,
+        "totalItemCount": None,
         "viewer": {
             "roles": ["project_leader"],
             "canEditSettings": True,
             "canManageMembers": True,
             "canManageLifecycle": True,
+            "canViewDataset": True,
+            "canReplaceDataset": True,
         },
     }
 
@@ -139,6 +142,8 @@ async def test_a_reviewer_gets_every_boolean_false(
         "canEditSettings": False,
         "canManageMembers": False,
         "canManageLifecycle": False,
+        "canViewDataset": False,
+        "canReplaceDataset": False,
     }
 
 
@@ -156,6 +161,8 @@ async def test_a_leader_who_also_reviews_gets_both_roles_in_order(
         "canEditSettings": True,
         "canManageMembers": True,
         "canManageLifecycle": True,
+        "canViewDataset": True,
+        "canReplaceDataset": True,
     }
 
 
@@ -175,6 +182,8 @@ async def test_closing_the_leader_edit_and_members_cells_turns_both_off(
         "canEditSettings": False,
         "canManageMembers": False,
         "canManageLifecycle": True,
+        "canViewDataset": False,
+        "canReplaceDataset": False,
     }
 
 

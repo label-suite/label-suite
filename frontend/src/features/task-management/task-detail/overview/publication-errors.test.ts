@@ -76,6 +76,41 @@ describe("classifyPublicationError", () => {
     });
   });
 
+  it("groups the records without an answer by file, in the platform's order, and leaves the readiness out", () => {
+    const failure = classifyPublicationError(
+      invalid(
+        refusal("dataset_not_ready"),
+        refusal("missing_answer_total", "dataset.missingAnswerTotal.60"),
+        refusal("missing_answer", "dataset.files.1.records.3"),
+        refusal("missing_answer", "dataset.files.1.records.12"),
+        refusal("missing_answer", "dataset.files.2.records.1"),
+      ),
+    );
+
+    expect(failure).toEqual({
+      kind: "refused",
+      notes: [],
+      conditions: [],
+      missingAnswers: {
+        total: 60,
+        files: [
+          { ordinal: 1, rows: [3, 12] },
+          { ordinal: 2, rows: [1] },
+        ],
+      },
+    });
+    // The card says it, so there is no notice besides; another condition still has one.
+    expect(publicationNotice(failure, "dry_run", draftOverview(), zhText)).toBeNull();
+    const both = invalid(
+      refusal("missing_answer_total", "dataset.missingAnswerTotal.1"),
+      refusal("annotators_short"),
+    );
+    const short = draftOverview({
+      publications: [draftOption({ annotators: { met: false, actual: 2 } })],
+    });
+    expect(notice(both, "dry_run", short)).toMatchObject({ variant: "error" });
+  });
+
   it.each([
     ["an unknown code only", invalid(refusal("from_the_future"))],
     ["no item at all", http(400, "TASK_PUBLICATION_INVALID")],
@@ -321,8 +356,9 @@ describe("noteErrorText", () => {
 });
 
 describe("keepsRevisionNotes", () => {
+  const R1_SEEN = { cycleNo: 1, latestRoundNo: 1 };
   const kept = (error: unknown, overview: TaskOverviewData) =>
-    keepsRevisionNotes(classifyPublicationError(error), 1, overview);
+    keepsRevisionNotes(classifyPublicationError(error), R1_SEEN, overview);
   const CONFLICT = http(409, "TASK_PUBLICATION_CONFLICT");
 
   it("keeps the dialog after a refusal and after no result", () => {
@@ -336,8 +372,14 @@ describe("keepsRevisionNotes", () => {
     expect(kept(CONFLICT, waitingOverview({ currentRoundNo: 2 }))).toBe(false);
   });
 
+  it("停在前一輪的畫面不能發布: the notes for R1 of cycle 1 are not for R1 of cycle 2", () => {
+    const next = roundData({ cycleNo: 2 });
+    const overview = waitingOverview({ currentCycleNo: 2, rounds: [roundData(), next] });
+    expect(kept(CONFLICT, overview)).toBe(false);
+  });
+
   it("keeps it when nobody could read whether the task moved on", () => {
-    expect(keepsRevisionNotes(classifyPublicationError(CONFLICT), 1, null)).toBe(true);
+    expect(keepsRevisionNotes(classifyPublicationError(CONFLICT), R1_SEEN, null)).toBe(true);
   });
 
   it("closes it when access is lost", () => {

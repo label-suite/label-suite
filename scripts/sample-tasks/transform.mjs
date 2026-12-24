@@ -1,4 +1,4 @@
-// transform.mjs — turns the docs/product/ snapshots into the 16 sample tasks the New Task page accepts today (#1104).
+// transform.mjs — turns the docs/product/ snapshots into the 16 sample tasks `createTask` accepts today (#1104).
 //
 // The snapshots in docs/product/task-configs/ and docs/product/example-data/ come from the original
 // project and are never edited: this module reads them and returns transformed copies, which
@@ -14,7 +14,7 @@
 // - entity-recognition, medical-ner-re and relation-identification: an entity's type becomes label,
 //   a triple becomes { e1, rel, e2, relation_type }, and every end turns from inclusive to exclusive.
 //
-// The New Task choices (categories, output types, input type) are derived from the backend's own
+// The first step's choices (categories, output types, input type) are derived from the backend's own
 // catalogs, so a renamed category or output type is picked up here without a code change.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,8 +55,8 @@ const ADDED_FIELDS = {
 
 /**
  * Each sample's column roles. Exactly one input column for 單一項目 and two for 項目對; every
- * column not named stays 未使用. Answer columns are never given the output role (Hard Rule 6):
- * these files carry the answers, and an output column would be read as pre-annotations.
+ * column not named stays 未使用. Answer columns get no role at all (Hard Rule 6): they are sent as
+ * protected ground truth, and only a public column may have a role.
  */
 export const COLUMN_ROLES = {
   "absa-va": { text: "input" },
@@ -76,6 +76,71 @@ export const COLUMN_ROLES = {
   "single-dim": { text: "input" },
   "single-label": { text: "input" },
 };
+
+/**
+ * Each dataset's columns by kind; every column has to be in one of the two lists. The answers are
+ * the columns docs/product/README.md lists, together with what gives an answer away: free-text's
+ * second summary, absa-va's list of unfinished annotations and the passage nli's label rests on.
+ */
+const COLUMN_KINDS = {
+  "absa-va": {
+    public: ["id", "utterances", "text"],
+    answer: ["gold_triplets", "incomplete_annotations"],
+  },
+  "entity-recognition": { public: ["id", "text"], answer: ["gold_entities"] },
+  "free-text": { public: ["id", "text"], answer: ["reference", "gold_answer"] },
+  "medical-ner-re": {
+    public: ["id", "text"],
+    answer: ["entities", "relation_types", "triples"],
+  },
+  mrc: {
+    public: ["article_id", "angle", "instruction", "background", "question"],
+    answer: ["answer"],
+  },
+  "multi-dim": { public: ["id", "source", "translation"], answer: ["gold_scores"] },
+  "multi-label-hierarchical": { public: ["id", "text"], answer: ["gold_labels"] },
+  "multi-label": { public: ["id", "text"], answer: ["gold_labels"] },
+  nli: {
+    public: ["ID", "Title", "Premise", "Hypothesis", "Source ID", "Source URL"],
+    answer: ["Label", "Evidence"],
+  },
+  "relation-identification": {
+    public: ["id", "text"],
+    answer: ["entities", "relation_types", "triples"],
+  },
+  "review-flow-dry-run": { public: ["id", "text"], answer: ["gold_label"] },
+  "review-flow-official-multi": { public: ["id", "text"], answer: ["gold_label"] },
+  "review-flow-official-single": { public: ["id", "text"], answer: ["gold_label"] },
+  "sequence-tagging": { public: ["id", "text"], answer: ["spans"] },
+  "single-dim": { public: ["id", "text"], answer: ["gold_score"] },
+  "single-label": { public: ["id", "text"], answer: ["gold_label"] },
+};
+
+/** Every column of `records`, in first-seen order. */
+export function columnsOf(records) {
+  return [...new Set(records.flatMap((record) => Object.keys(record)))];
+}
+
+/**
+ * The classification sent with one dataset, as `createTask` takes it.
+ *
+ * @param {string} name the file name without `.json`
+ * @param {object[]} records the transformed records
+ * @returns {{ public: string[], answer: string[], split: string[], other: string[] }}
+ * @throws {Error} when a column is in neither list, so a new column is never sent as public
+ */
+export function classificationFor(name, records) {
+  const kinds = COLUMN_KINDS[name];
+  const columns = columnsOf(records);
+  const unknown = columns.filter(
+    (column) => !kinds.public.includes(column) && !kinds.answer.includes(column),
+  );
+  if (unknown.length > 0) {
+    throw new Error(`${name}: ${unknown.join(", ")}: neither public nor an answer`);
+  }
+  const of = (list) => list.filter((column) => columns.includes(column));
+  return { public: of(kinds.public), answer: of(kinds.answer), split: [], other: [] };
+}
 
 /**
  * absa-va's second record, written for these samples: a short self-authored YouTube-style thread
@@ -263,7 +328,7 @@ export function taskNameFor(name) {
  * Every sample: a configuration file paired with the data file of the same name. A data file
  * without a configuration (review-flow-iaa-failed) is left out.
  *
- * @returns {{ name: string, taskName: string, config: object, records: object[], roles: Record<string, string>, selection: ReturnType<typeof selectionFor> }[]}
+ * @returns {{ name: string, taskName: string, config: object, records: object[], roles: Record<string, string>, classification: ReturnType<typeof classificationFor>, selection: ReturnType<typeof selectionFor> }[]}
  */
 export function buildSampleTasks({
   configDir = CONFIG_DIR,
@@ -274,12 +339,14 @@ export function buildSampleTasks({
   return names.map((name) => {
     const read = (dir) => JSON.parse(readFileSync(join(dir, `${name}.json`), "utf8"));
     const config = transformConfig(name, read(configDir));
+    const records = transformRecords(name, read(dataDir));
     return {
       name,
       taskName: taskNameFor(name),
       config,
-      records: transformRecords(name, read(dataDir)),
+      records,
       roles: COLUMN_ROLES[name],
+      classification: classificationFor(name, records),
       selection: selectionFor(config, catalogs),
     };
   });

@@ -64,7 +64,10 @@ describe("ReviewSettingsEditor", () => {
     expect(within(group("審核員")).getAllByRole("checkbox")).toHaveLength(3);
     const arbiters = within(group("仲裁者")).getAllByRole("checkbox");
     expect(arbiters.map((box) => box.closest("label")?.textContent)).toEqual(["R1", "R2"]);
-    expect(within(group("仲裁者")).getByRole("checkbox", { name: "R1" })).toBeChecked();
+    const arbiter = within(group("仲裁者")).getByRole("checkbox", { name: "R1" });
+    expect(arbiter).toBeChecked();
+    // Drawn for the theme: an unchosen box is not a bright square in the dark.
+    expect(arbiter).toHaveClass("dark:scheme-dark");
   });
 
   it("unticks the arbiter with the reviewer and says so in a status line", async () => {

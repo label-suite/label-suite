@@ -93,6 +93,8 @@ docker compose run --rm -it backend python -m app.scripts.create_seeder --email 
 
 正式層在 `docker compose` 後面加 `-f docker-compose.prod.yml`。這支指令的行為見 [§建立第一位系統管理員](#建立第一位系統管理員)。只有要清除資料時才使用 `docker compose down -v`，正式層同樣加 `-f docker-compose.prod.yml`。此操作會刪除選定專案的資料庫與上傳 volume，該層的帳號和上傳檔案也會一起刪除。
 
+Lite 層請一次只匯入一個很大的資料集（幾百 MB、接近二十萬筆）。同時送出兩個時，後到的那一個可能等太久而失敗；它不會留下任何東西，等前一個完成後再送一次就好。
+
 登入的 cookie 只在 HTTPS 或 `localhost` 上存得進瀏覽器，所以 Lite 層要用 `http://localhost:8080` 開，不要用區網位址；原因見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)的「登入 cookie 的前提」列。
 
 兩層的 `scheduler` 每天在 `DAILY_JOBS_UTC_TIME`（UTC，預設 `18:00`）觸發一次已登記的每日工作；不想等到那個時刻，可以手動觸發（正式層同樣加 `-f docker-compose.prod.yml`），結束碼與輸出見 [§每日工作](#每日工作)：
@@ -104,6 +106,146 @@ docker compose logs worker | grep dailyJob=                                     
 
 Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)的「Compose 最低版本」列。
 `8080` 被占用時改 `.env` 的 `FRONTEND_PORT`，並把同一個埠加進 `CORS_ALLOWED_ORIGINS`。
+
+## 備份與升級
+
+升級正式層前先備份；升級後出問題，一律可行的回頭路是還原升級前的備份；只換回舊映像的條件見 [§前後端一起更新](#前後端一起更新)。
+
+### 兩個 volume 各放什麼
+
+| volume（正式層的預設名稱） | 放什麼 | 備份方式 |
+| :--- | :--- | :--- |
+| `label-suite-prod_pg-data` | PostgreSQL 的資料：帳號、任務、資料集的列與摘要 | 用 `pg_dump`，不要直接複製檔案 |
+| `label-suite-prod_label-suite-uploads` | 私有的上傳檔案：頭像、指引檔，以及資料集的來源檔 | 打包整個 volume |
+
+`pg_dump` 不含上傳的檔案，也不含 `.env`；`DATASET_DIGEST_KEY` 只在 `.env`，所以備份要三樣一起：資料庫、`label-suite-uploads`、`.env`。`beat-state` 不必備份。Lite 層的兩個 volume 是 `label-suite_label-suite-data`（資料庫檔、`auth_secret`、`dataset_digest_key`）與 `label-suite_label-suite-uploads`，兩個都要備份。
+
+### 升級的五步
+
+1. 備份資料庫、`.env` 與 `label-suite-uploads`，指令見下方。
+2. 產生至少 32 字元的 `DATASET_DIGEST_KEY`，寫進 `.env`，並把更新後的 `.env` 再存進備份。之後不要更換。
+3. 確認磁碟還有空間：每個接近上限的資料集永久約 900 MB（來源檔加資料庫），匯入時暫存約 1.2 GB。每次更換草稿的來源檔，保留的紀錄會再存一份，舊版本不刪，所以磁碟只增不減；Lite 層更換期間另外要留一份新版本大小的空間，完成後釋出。
+4. 前面另有代理的，把建立任務那個路徑（`/api/v1/tasks`）的上限放寬到 1,010 MB，更換來源檔的路徑（`/api/v1/tasks/<任務 ID>/task-dataset`）放寬到 610 MB；兩個都不要先把請求存成檔案再轉送，等待至少 300 秒。用外部 PostgreSQL 的，自己設 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`，讓寫入失敗時資料庫的紀錄不帶被拒絕的內容。
+5. 更新映像並重啟。前端映像要一起更新，因為入口的上限在前端映像裡，而且前後端的三個端點要相符，見 [§前後端一起更新](#前後端一起更新)。
+
+Lite 層不必做第 2、4 步。
+
+升級會有三個結果，先讀過再動手：
+
+- 用替身發布過的任務，其回合會被清掉，任務回到草稿，沒有資料集；任務的設定、成員、指引與稽核紀錄都還在。這只會發生在 Lite 層。
+- 遷移認得出每一輪都是替身產生的才會清；有認不出來的回合，或正式層有任何回合時，升級會停下並說明原因，什麼都不改。
+- 升級前沒有帶資料集就建立的任務，現在還是沒有資料集：看得到、改得了標記設定與標記說明，但不能發布，也存不了「基本資料」。專案負責人開任務詳情的「任務設定」，編輯「基本資料」，加入來源檔、完成欄位分類與個資審查再儲存，就補上了。只有草稿能補。
+- 已經建好的範例任務（`pnpm run sample-tasks`）不會自動換成有資料集的：指令看到同名任務就略過。先在任務列表刪除 `[範例]` 開頭的那幾個，再跑一次。
+
+升級停下時，`up` 會失敗並說 `migrate` 容器以結束碼 1 結束，後端與前端不會啟動；原因在 `docker compose -f docker-compose.prod.yml logs migrate`，訊息開頭是 `there are N publication cycle(s), which cannot come from the stand-in dataset on PostgreSQL`（正式層），或 `N of M publication cycle(s) were not made by the stand-in dataset`（Lite 層）。遷移在動任何資料之前就停了，資料庫還在升級前的版本。照 [§回滾](#回滾還原升級前的備份) 還原備份，再回報維護者；不要自己刪回合。
+
+### 前後端一起更新
+
+三個端點的請求和舊版不相容：
+
+| 端點 | 改變 |
+| :--- | :--- |
+| `POST /api/v1/tasks`（`createTask`） | 一定要帶資料集：`payload.dataset` 與同樣個數的 `datasetFiles`。沒有帶是 `400 TASK_CREATE_INVALID`、`incomplete_dataset`；24 小時內以同樣內容重送升級前的建立，仍回原本的任務 |
+| `PUT /api/v1/tasks/<任務 ID>/task-basic-info`（`updateTaskBasicInfo`） | 多一個必填的 `listTitle`，自動時是 `null`；沒有資料集的任務回 `400 TASK_SETTINGS_INVALID`、`dataset_required` |
+| `POST /api/v1/tasks/<任務 ID>/task-basic-info-impacts`（`createTaskBasicInfoImpact`） | 同上 |
+
+- 自己寫的腳本有呼叫這三個端點的，一起改。
+- 兩個映像要一起換；分開換時先後端、再前端，和隨附的編排相同。中間那段時間，已經開著的舊畫面按「建立任務」會得到 `400`、存「基本資料」會得到 `422`，已填的內容都留在畫面上，重新整理後再繼續。
+- 更新後核對一次：建立一個帶資料集的任務、更換一次來源檔、發布，再替一個沒有資料集的草稿補上。
+
+更換來源檔本身沒有改資料表。新舊兩個後端映像的 revision 相同時，要退回升級前的版本，前後端一起換回舊映像就好，不必還原備份；不同時照 [§回滾](#回滾還原升級前的備份)還原備份：
+
+```bash
+# 兩行印出的 revision 要相同，才能往下做
+docker run --rm label-suite-backend:before-upgrade alembic heads
+docker run --rm label-suite-backend:latest alembic heads
+
+docker compose -f docker-compose.prod.yml down
+docker tag label-suite-backend:before-upgrade label-suite-backend:latest
+docker tag label-suite-frontend:before-upgrade label-suite-frontend:latest
+docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 300
+```
+
+更換過來源檔的任務照常可讀、可發布；更換與欄位分類的畫面沒有了，從畫面建立的任務又沒有資料集。
+
+### 備份指令
+
+在 `.env` 所在的目錄執行；`backup/` 換成你放備份的位置：
+
+```bash
+mkdir -p backup && cp .env backup/env
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > backup/db.dump
+docker run --rm -v label-suite-prod_label-suite-uploads:/data:ro -v "$PWD/backup":/backup alpine tar czf /backup/uploads.tgz -C /data .
+docker tag label-suite-backend:latest label-suite-backend:before-upgrade
+docker tag label-suite-frontend:latest label-suite-frontend:before-upgrade
+```
+
+最後兩行把升級前的映像留下一個標籤，回滾時用得到。升級就是取得新的程式碼後：
+
+```bash
+docker compose -f docker-compose.prod.yml up --build -d --wait --wait-timeout 300
+```
+
+### 回滾：還原升級前的備份
+
+升級後才做的事（新的任務、資料集、帳號）都會消失，所以有問題要早點決定。
+
+1. 停掉整套服務：`docker compose -f docker-compose.prod.yml down`。
+2. 還原升級前的資料庫、`label-suite-uploads` 與 `.env`：
+
+   ```bash
+   cp backup/env .env
+   docker volume rm label-suite-prod_pg-data label-suite-prod_label-suite-uploads
+   docker compose -f docker-compose.prod.yml up -d --wait db
+   docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' < backup/db.dump
+   docker run --rm -v label-suite-prod_label-suite-uploads:/data -v "$PWD/backup":/backup alpine tar xzf /backup/uploads.tgz -C /data
+   ```
+
+3. 用舊映像啟動，再做健康檢查：
+
+   ```bash
+   docker tag label-suite-backend:before-upgrade label-suite-backend:latest
+   docker tag label-suite-frontend:before-upgrade label-suite-frontend:latest
+   docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 300
+   curl http://localhost:8080/api/v1/health
+   ```
+
+換一台機器還原（例如原機器壞了）同樣照這幾步，只是不必刪 volume：在新機器放好 `.env`，先只起 `db`（`up -d --wait db`）還原資料庫，還原上傳檔案，再起其餘服務。備份裡有 `DATASET_DIGEST_KEY`，所以同一個識別的重送仍會回到原本的任務。
+
+不提供兩種做法：舊映像配新的資料表版本，因為兩份編排檔都先跑 `migrate`，舊映像不認得新的 revision，整套起不來；降版，因為有資料集時遷移會停下，定版的資料不能刪。
+
+### Lite 層的備份、升級與回滾
+
+Lite 層沒有 `db` 服務：資料庫是 `label-suite_label-suite-data` 裡的 SQLite 檔，`auth_secret` 與 `dataset_digest_key` 也在同一個 volume，上傳檔案在 `label-suite_label-suite-uploads`。SQLite 檔不能邊寫邊複製，旁邊還會有 `-wal` 與 `-shm` 兩個檔（最近的寫入可能只在 `-wal` 裡），所以不要只複製資料庫檔：先停服務，再打包兩個 volume；升級的五步裡第 2、4 步不必做，其餘與正式層相同，指令不加 `-f docker-compose.prod.yml`。
+
+```bash
+# 備份
+docker compose down
+mkdir -p backup && cp .env backup/env
+docker run --rm -v label-suite_label-suite-data:/data:ro -v "$PWD/backup":/backup alpine tar czf /backup/data.tgz -C /data .
+docker run --rm -v label-suite_label-suite-uploads:/data:ro -v "$PWD/backup":/backup alpine tar czf /backup/uploads.tgz -C /data .
+docker tag label-suite-backend:latest label-suite-backend:before-upgrade
+docker tag label-suite-frontend:latest label-suite-frontend:before-upgrade
+
+# 升級
+docker compose up --build -d --wait --wait-timeout 300
+```
+
+回滾與換一台機器還原，都是停掉服務、把兩個 volume 還原成備份、用舊映像啟動；換機器時 volume 是空的，不必先刪：
+
+```bash
+docker compose down
+cp backup/env .env
+docker volume rm label-suite_label-suite-data label-suite_label-suite-uploads   # 換機器時省略
+docker run --rm -v label-suite_label-suite-data:/data -v "$PWD/backup":/backup alpine tar xzf /backup/data.tgz -C /data
+docker run --rm -v label-suite_label-suite-uploads:/data -v "$PWD/backup":/backup alpine tar xzf /backup/uploads.tgz -C /data
+docker tag label-suite-backend:before-upgrade label-suite-backend:latest   # 換機器時省略
+docker tag label-suite-frontend:before-upgrade label-suite-frontend:latest # 換機器時省略
+docker compose up -d --no-build --wait --wait-timeout 300
+curl http://localhost:8080/api/v1/health
+```
+
+`dataset_digest_key` 在備份裡，所以還原後同一個識別的重送仍會回到原本的任務。
 
 ## 前後端分開起
 
@@ -252,7 +394,7 @@ PostgreSQL 與 Redis 兩輪都不應有任何測試被跳過；CI 會用 `script
 
 ## 環境變數
 
-必填的有三個：`CORS_ALLOWED_ORIGINS` 沒設，兩層都起不來；`POSTGRES_PASSWORD` 與 `AUTH_SECRET` 沒設，正式層起不來（Lite 層不讀 `POSTGRES_PASSWORD`，`AUTH_SECRET` 可以不設）。`.env.example` 列出所有會被讀的變數，後端程式碼只讀其中標示「後端」的幾個；建立第一位系統管理員的指令不需要另外的變數。
+必填的有四個：`CORS_ALLOWED_ORIGINS` 沒設，兩層都起不來；`POSTGRES_PASSWORD`、`AUTH_SECRET` 與 `DATASET_DIGEST_KEY` 沒設，正式層起不來（Lite 層不讀 `POSTGRES_PASSWORD`，另兩個可以不設）。`.env.example` 列出所有會被讀的變數，後端程式碼只讀其中標示「後端」的幾個；建立第一位系統管理員的指令不需要另外的變數。
 
 | 變數 | 用途 | 預設值 | 誰讀 |
 | :--- | :--- | :--- | :--- |
@@ -276,7 +418,7 @@ PostgreSQL 與 Redis 兩輪都不應有任何測試被跳過；CI 會用 `script
 | `REDIS_URL` | 背景工作的佇列位址：`redis://` 或 `rediss://` 加主機，可帶埠、帳密與查詢字串，不帶資料庫編號（佇列固定用 DB 0、結果用 DB 1） | `redis://localhost:6379`；兩份編排檔固定為 `redis://redis:6379`，不讀它，所以 `.env.example` 把它註解掉 | 後端、worker（容器外跑時） |
 | `CELERY_TASK_ALWAYS_EAGER` | 為 `true` 時背景工作在後端行程內執行，不經 Redis 與 worker；與 `DATABASE_URL` 同時設時後端與 worker 拒絕啟動；編排檔不傳它，容器裡不得設。用法見 [§想走真佇列時](#想走真佇列時) | `false`；`.env.example` 給 `true`，只有 `pnpm run dev` 與以 `--env-file` 帶入 `.env` 的 `run_daily_jobs` 讀 | 後端、worker、`scripts/dev.mjs` |
 | `IAA_STAND_IN_ENABLED` | 為 `true` 時試標回合的 IAA 由替身計算：每種輸出類型都回「無法計算」，不給任何數值，只讓任務能走過「等待 IAA 確認」，不是真正的一致性結果。沒有真正的算法又沒開替身時，回合記為算失敗 `calculator_unavailable`。設了 `DATABASE_URL` 而為 `true` 時後端與 worker 拒絕啟動，錯誤訊息點名 `IAA_STAND_IN_ENABLED`。用法見 [§想走真佇列時](#想走真佇列時) | `false`；`.env.example` 也是 `false`，要用時自己改成 `true` | 後端、worker、Lite 編排檔（傳給 `backend` 與 `worker`；`scheduler` 與正式層編排檔不傳） |
-| `DATASET_SOURCE_STAND_IN_ENABLED` | 為 `true` 時每個宣告過筆數的任務都有一份假的資料集：只有筆數與識別碼，沒有任何內容或答案，讓本機可以發布試標與正式標記。沒打開時任務沒有資料集，草稿不能發布。打開後發布的任務停在試標中，往下走要等 [#1147](https://github.com/label-suite/label-suite/issues/1147)；要重試就另建一個任務。設了 `DATABASE_URL` 時不可打開，後端會拒絕啟動，錯誤訊息點名 `DATASET_SOURCE_STAND_IN_ENABLED` | `false`；`.env.example` 也是 `false`，要用時自己改成 `true` | 後端、Lite 編排檔（只傳給 `backend`；`worker`、`scheduler` 與正式層編排檔不傳） |
+| `DATASET_DIGEST_KEY` | 資料集檔案與內容的摘要用的密鑰，至少 32 字元，要和 `AUTH_SECRET` 分開。摘要用來認出「同一份檔案」與「同一個版本」，沒有它就核對不了。**遺失或更換之後，已有的資料集版本再也核對不了摘要，24 小時內的重送會被當成衝突**；資料、發布與計分不受影響，而且沒有任何東西會自動發現，所以要和資料庫、上傳檔案一起備份。設定後不要更換。產生方式例：`openssl rand -base64 48` | 正式層必填：`docker-compose.prod.yml` 沒有它或為空字串就不建任何容器，設了 `DATABASE_URL` 的後端也拒絕啟動。Lite 層可以不設：後端第一次啟動時產生一把，存成 `SQLITE_PATH` 同目錄的 `dataset_digest_key`（權限 `0600`，在資料 volume 裡）。`.env.example` 刻意留空 | 後端（兩份編排檔只傳給 `backend`；`worker`、`scheduler`、`migrate` 不需要） |
 | `DAILY_JOBS_UTC_TIME` | 每日工作的觸發時刻，**以 UTC 計**，格式 `HH:MM`（`00:00`～`23:59`），所有每日工作共用；不合法時拒絕啟動。改值後要重啟 `scheduler` 才生效，新時刻今天已過、上次觸發在昨天時，重啟後會立刻補觸發一次 | `18:00`（台灣時間 02:00）；空字串等同沒設 | `scheduler`（兩份編排檔只傳給它）；容器外起的 beat |
 | `FRONTEND_PORT` | 前端容器在主機上公開的埠，是兩層唯一公開的埠 | `8080` | 兩份編排檔 |
 | `DEV_SEED_ADMIN_EMAIL`、`DEV_SEED_ADMIN_NAME`、`DEV_SEED_ADMIN_PASSWORD` | `pnpm run dev` 啟動前建立本機 Seeder 管理員；三個一起填才生效，行為見 [§讓 `pnpm run dev` 自動建立本機管理員](#讓-pnpm-run-dev-自動建立本機管理員) | 不填；`.env.example` 刻意留空 | `scripts/dev.mjs` |

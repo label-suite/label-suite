@@ -83,7 +83,7 @@ export interface TaskPayload {
   } | null;
   /** The record source path. */
   rowSource: string[];
-  /** The declared record count. */
+  /** The declared record count, and how many records the made-up dataset has. */
   datasetRecordCount: number;
   /** Records per trial round. */
   samplingValue: number;
@@ -97,7 +97,7 @@ export interface TaskPayload {
   forceGuideline: boolean;
 }
 
-/** The fields every fixed payload shares: 100 records, 12 per round, no guideline. */
+/** The fields every fixed payload shares: a dataset of 100 records, 12 per round, no guideline. */
 const BASE = {
   listTitle: null,
   threadFields: null,
@@ -421,22 +421,109 @@ export function pdfFile(name: string, size = 2048): FilePart {
   };
 }
 
+/** The multipart parts of a small made-up dataset, to spread into a create request. */
+export interface DatasetParts {
+  /** The declarations: every column public, reviewed as holding nothing sensitive. */
+  dataset: { files: Record<string, unknown>[] };
+  /** The one source file. */
+  datasetFiles: FilePart;
+}
+
+/** The columns a made-up dataset protects, by what each is; every other one is public. */
+export interface ProtectedColumns {
+  /** The ground truth. */
+  answer?: string;
+  /** The data split. */
+  split?: string;
+  /** Personal or other data. */
+  other?: string;
+}
+
+/** A dataset of `records` in one file, at `rowSource` inside it. */
+export function partsOf(
+  records: readonly Record<string, unknown>[],
+  rowSource: readonly string[],
+  { answer, split, other }: ProtectedColumns = {},
+  fileName = "made-up.json",
+): DatasetParts {
+  const columns = [...new Set(records.flatMap((record) => Object.keys(record)))];
+  const content = rowSource.reduceRight<unknown>((inner, key) => ({ [key]: inner }), records);
+  return {
+    dataset: {
+      files: [
+        {
+          classification: {
+            public: columns.filter((column) => ![answer, split, other].includes(column)),
+            answer: answer === undefined ? [] : [answer],
+            split: split === undefined ? [] : [split],
+            other: other === undefined ? [] : [other],
+          },
+          review: {
+            outcome: other === undefined ? "no_sensitive_content" : "sensitive_fields_protected",
+            basis: "The records are made up.",
+            evidenceIndex: null,
+          },
+        },
+      ],
+    },
+    datasetFiles: {
+      name: fileName,
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(content)),
+    },
+  };
+}
+
+/** The part of a payload a made-up dataset has to fit. */
+type DatasetShape = Pick<
+  TaskPayload,
+  "fieldRoles" | "threadFields" | "rowSource" | "datasetRecordCount"
+>;
+
 /**
- * Creates a draft task from `payload` as the project leader signed in on
- * `page`, through `createTask` with the CSRF header; the name gets the
- * journey's tag. `annotatorFile`, when given, is uploaded as the annotators'
- * one guideline attachment, as step four of task creation sends it. Returns
- * the task's id and full name.
+ * A made-up dataset that fits `payload` (dataset-classify design D11): as many
+ * records as it declares, with a text in every column, turns in the dialogue's
+ * column, and nothing in a column whose role is output (Hard Rule 6).
  */
-export async function createConfiguredTask(
+export function madeUpDataset(payload: DatasetShape): DatasetParts {
+  const { fieldRoles, threadFields, rowSource, datasetRecordCount } = payload;
+  const turnsOf = (n: number) => {
+    if (threadFields === null) return null;
+    const { text, speaker, turnId, replyTo } = threadFields;
+    return [1, 2].map((turn) => ({
+      [text]: `第 ${String(n)} 段第 ${String(turn)} 句`,
+      ...(speaker === null ? {} : { [speaker]: turn === 1 ? "A" : "B" }),
+      ...(turnId === null ? {} : { [turnId]: String(turn) }),
+      ...(replyTo === null ? {} : { [replyTo]: turn === 1 ? null : "1" }),
+    }));
+  };
+  const records = Array.from({ length: datasetRecordCount }, (_, index) => {
+    const n = index + 1;
+    const valueOf = (column: string) => {
+      if (column === threadFields?.column) return turnsOf(n);
+      return fieldRoles[column] === "output" ? null : `第 ${String(n)} 筆範例內容`;
+    };
+    const columns = new Set([
+      ...Object.keys(fieldRoles),
+      ...(threadFields === null ? [] : [threadFields.column]),
+    ]);
+    return Object.fromEntries([...columns].map((column) => [column, valueOf(column)]));
+  });
+  return partsOf(records, rowSource);
+}
+
+/** Sends the create request with its dataset, and an annotators' attachment when given. */
+async function sendTask(
   page: Page,
   payload: TaskPayload,
+  { dataset, datasetFiles }: DatasetParts,
   annotatorFile?: FilePart,
 ): Promise<TestTask> {
   const origin = await apiOrigin(page);
   const name = `${payload.name} ${journeyTag()}`;
   const parts: Record<string, string | FilePart> = {
-    payload: JSON.stringify({ ...payload, name }),
+    payload: JSON.stringify({ ...payload, name, dataset }),
+    datasetFiles,
   };
   if (annotatorFile !== undefined) parts.annotatorAttachments = annotatorFile;
   const response = await page.context().request.post(`${origin}${TASKS_API}`, {
@@ -450,6 +537,56 @@ export async function createConfiguredTask(
   return { id: String(data.taskId), name };
 }
 
+/**
+ * Creates a draft task from `payload` as the project leader signed in on
+ * `page`, through `createTask` with the CSRF header; the name gets the
+ * journey's tag. Its dataset is `madeUpDataset(payload)`. `annotatorFile`,
+ * when given, is uploaded as the annotators' one guideline attachment, as the
+ * last step of New Task sends it. Returns the task's id and full name.
+ */
+export async function createConfiguredTask(
+  page: Page,
+  payload: TaskPayload,
+  annotatorFile?: FilePart,
+): Promise<TestTask> {
+  return sendTask(page, payload, madeUpDataset(payload), annotatorFile);
+}
+
+/**
+ * Creates a draft task as {@link createConfiguredTask} does, with `records` as
+ * its dataset; the platform counts them, whatever the payload declares. The
+ * columns in `kept` are imported as protected, from a file named `fileName`.
+ */
+export async function createDatasetTask(
+  page: Page,
+  payload: TaskPayload,
+  records: readonly Record<string, unknown>[],
+  kept: ProtectedColumns = {},
+  fileName?: string,
+): Promise<TestTask> {
+  return sendTask(page, payload, partsOf(records, payload.rowSource, kept, fileName));
+}
+
+/**
+ * Creates a task from `payload` whose records hold `text` in every column but
+ * the outputs', so the label preview, which draws the first record, shows a
+ * text the look and the marks can be measured on.
+ */
+export async function createPreviewTask(
+  page: Page,
+  payload: TaskPayload,
+  text: string,
+): Promise<TestTask> {
+  const record = Object.fromEntries(
+    Object.entries(payload.fieldRoles).map(([name, role]) => [
+      name,
+      role === "output" ? null : text,
+    ]),
+  );
+  const records = Array.from({ length: payload.datasetRecordCount }, () => record);
+  return createDatasetTask(page, payload, records);
+}
+
 /** The path of one of the five settings endpoints of `taskId`. */
 export function settingsApi(
   taskId: string,
@@ -461,7 +598,10 @@ export function settingsApi(
     | "task-label-config"
     | "task-guideline"
     | "task-sampling"
-    | "task-review-roster",
+    | "task-review-roster"
+    | "task-dataset"
+    | "task-dataset-impacts"
+    | "task-label-preview",
 ): string {
   return `${TASKS_API}/${taskId}/${endpoint}`;
 }
@@ -632,7 +772,7 @@ export function countWrites(
   page: Page,
   taskId: string,
   method: "POST" | "PUT",
-  endpoint: "task-basic-info-impacts" | "task-basic-info" | "task-label-config",
+  endpoint: "task-basic-info-impacts" | "task-basic-info" | "task-label-config" | "task-dataset",
 ): () => number {
   let sent = 0;
   page.on("request", (request) => {

@@ -6,9 +6,25 @@ from here, not from the submodules. Nothing here commits: the service that owns 
 transaction does.
 """
 
+from app.modules.task.repository.annotation_tasks import (
+    AnnotationTaskPage,
+    AnnotationTaskRepository,
+    AnnotationTaskRow,
+)
 from app.modules.task.repository.annotation_work import (
     AnnotationRecordRow,
     AnnotationWorkRepository,
+)
+from app.modules.task.repository.annotation_workspace import AnnotationWorkspaceRepository
+from app.modules.task.repository.annotation_writes import (
+    AnnotationWriteRepository,
+    LockedSlot,
+    RecordValues,
+)
+from app.modules.task.repository.annotator_share import (
+    AnnotatorShareRepository,
+    RunPosition,
+    ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
 from app.modules.task.repository.iaa_jobs import (
@@ -53,10 +69,12 @@ from app.modules.task.repository.rosters import (
 )
 from app.modules.task.repository.rounds import (
     CurrentCycle,
+    CycleRow,
     LatestRound,
     TrialRoundRepository,
     TrialRoundRow,
 )
+from app.modules.task.repository.run_progress import RunProgressRepository, SlotCounts
 from app.modules.task.repository.sections import (
     ISOLATION_CHANGED,
     GuidelineRow,
@@ -72,14 +90,27 @@ from app.modules.task.repository.settings import (
 
 __all__ = [
     "AnnotationRecordRow",
+    "AnnotationTaskPage",
+    "AnnotationTaskRepository",
+    "AnnotationTaskRow",
     "AnnotationWorkRepository",
+    "AnnotationWriteRepository",
+    "LockedSlot",
+    "RecordValues",
+    "AnnotationWorkspaceRepository",
+    "AnnotatorShareRepository",
+    "RunPosition",
+    "ShareItemRow",
     "AsyncIaaJobRepository",
     "CurrentCycle",
+    "CycleRow",
     "CycleValues",
     "PublicationRepository",
     "PublishedRun",
     "RoundValues",
+    "RunProgressRepository",
     "RunValues",
+    "SlotCounts",
     "ISOLATION_CHANGED",
     "IaaJobContext",
     "IaaJobRepository",

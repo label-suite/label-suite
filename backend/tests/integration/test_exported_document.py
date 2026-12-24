@@ -133,14 +133,16 @@ def test_the_password_link_operations_follow_the_contract(
     assert "201" not in operation["responses"]
 
 
-OPERATION_COUNT = 68
+OPERATION_COUNT = 84
 """Health, the thirteen sign-in and account-flow operations, the thirteen profile settings,
 the eight user-management operations, the three role-settings operations, the
 dashboard entry access, the four task-list operations, the task creation options,
-creating a task, reading a task's detail and its overview, publishing, the two
+creating a task, reading a task's detail, its overview and its dataset lineage, a draft's
+dataset (the two reads, the impact check and the replacement), publishing, the two
 task-settings reads, the basic-info impact check and saving the basic info and the label
 settings, the guideline, sampling and review roster sections (five), member management
-(eight), accepting an invitation and the task role summary."""
+(nine), accepting an invitation, the task role summary, the annotation list and the
+annotation workspace (three each) and saving and submitting an answer."""
 
 
 def test_the_api_has_the_expected_number_of_operations(exported: dict[str, Any]) -> None:
@@ -205,7 +207,7 @@ TASK_CREATE_FIELDS = [
     "reviewerGuidelineText",
     "forceGuideline",
 ]
-"""The ``TaskCreateFields`` of api-contract §createTask, all required."""
+"""The required ``TaskCreateFields`` of api-contract §createTask; ``dataset`` is optional."""
 
 
 def test_the_create_task_payload_models_are_components(exported: dict[str, Any]) -> None:
@@ -218,7 +220,7 @@ def test_the_create_task_payload_models_are_components(exported: dict[str, Any])
         "$ref": "#/components/schemas/TaskCreateFields"
     }
     fields = components["TaskCreateFields"]
-    assert set(fields["properties"]) == set(TASK_CREATE_FIELDS)
+    assert set(fields["properties"]) == {*TASK_CREATE_FIELDS, "dataset"}
     assert fields["required"] == TASK_CREATE_FIELDS
     assert fields["additionalProperties"] is False
     thread = components["TaskThreadFields"]
@@ -228,6 +230,23 @@ def test_the_create_task_payload_models_are_components(exported: dict[str, Any])
     assert {"$ref": "#/components/schemas/TaskThreadFields"} in fields["properties"][
         "threadFields"
     ]["anyOf"]
+
+
+def test_a_creation_describes_the_dataset_it_takes(exported: dict[str, Any]) -> None:
+    components = exported["components"]["schemas"]
+    body = exported["paths"]["/api/v1/tasks"]["post"]["requestBody"]["content"][
+        "multipart/form-data"
+    ]["schema"]
+
+    assert body["required"] == ["payload"]
+    for part in ("datasetFiles", "reviewEvidence"):
+        assert body["properties"][part]["maxItems"] == 10
+    kinds = components["TaskDatasetClassification"]
+    assert kinds["required"] == ["public", "answer", "split", "other"]
+    assert components["TaskDatasetReview"]["required"] == ["outcome", "basis", "evidenceIndex"]
+    for name in ("TaskCreateDataset", "TaskCreateDatasetFileFields", "TaskDatasetReview"):
+        assert components[name]["additionalProperties"] is False
+    assert set(components["TaskCreatedData"]["required"]) == {"taskId", "datasetRecordCount"}
 
 
 def _reached(schemas: dict[str, Any], start: object) -> set[str]:

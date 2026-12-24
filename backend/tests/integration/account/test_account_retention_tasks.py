@@ -4,7 +4,8 @@ Spec ``account-retention`` "每天清除一次，正常跑完時最多多留一�
 且不經 API": each task runs through ``Task.apply(..., throw=True)`` on a Celery app built by
 ``create_celery_app`` over the migrated test database, on both tiers, exactly as the
 worker runs it (``CELERY_TASK_ALWAYS_EAGER`` cannot be combined with ``DATABASE_URL``).
-The tasks use the default policy, clock and reference checker.
+The tasks use the default policy and clock; the source of session references is registered the
+way ``app.worker`` registers the real one.
 """
 
 import json
@@ -68,6 +69,7 @@ def worker(tmp_path: Path, account_db: AsyncSession) -> Iterator[LabelSuiteCeler
             log_level="INFO",
         )
     )
+    app.conf.session_reference_sources = ("tests.support.retention:NothingReferenced",)
     try:
         yield app
         db = database_of(app)

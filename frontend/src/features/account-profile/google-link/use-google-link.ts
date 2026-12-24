@@ -84,6 +84,17 @@ function failureOf(
   return { notice: "unavailable" };
 }
 
+/** The two starts, neither kept once it is answered: the requests hold the typed password. */
+function useStarts() {
+  const linkMutation = useCreateGoogleLinkAuthorization({ mutation: { gcTime: 0 } });
+  const changeMutation = useCreateGoogleLinkChangeAuthorization({ mutation: { gcTime: 0 } });
+  const forget = () => {
+    linkMutation.reset();
+    changeMutation.reset();
+  };
+  return { linkMutation, changeMutation, forget };
+}
+
 /**
  * Holds the link's step and sends the start.
  *
@@ -96,8 +107,7 @@ export function useGoogleLink(
 ): GoogleLink {
   const { t } = useTranslation("profile");
   const reportAccessLoss = useReportAccessLoss();
-  const linkMutation = useCreateGoogleLinkAuthorization();
-  const changeMutation = useCreateGoogleLinkChangeAuthorization();
+  const { linkMutation, changeMutation, forget } = useStarts();
   const purpose: GoogleLinkPurpose = googleLinked ? "change" : "link";
   const { notice, traceId, setNotice } = useGoogleLinkNotice();
   const [step, setStep] = useState<GoogleLinkStep>("idle");
@@ -142,6 +152,7 @@ export function useGoogleLink(
         );
         setStep(back);
       },
+      onSettled: forget,
     };
     if (currentPassword === undefined) {
       linkMutation.mutate({ data: {} }, callbacks);

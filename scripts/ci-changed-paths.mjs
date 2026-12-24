@@ -53,6 +53,7 @@ const COMPOSE_EXACT = new Set([
   // The compose job starts both tiers from it (email-celery-worker design D11).
   ".env.example",
   "frontend/nginx.conf",
+  "scripts/check-dataset-db-log.sh",
   "scripts/check-security-headers.sh",
   "e2e/playwright.config.ts",
 ]);
@@ -100,13 +101,15 @@ export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES 
 /**
  * Global triggers the backend jobs also read. A change to one already runs the backend group, but
  * the pass record (scripts/ci-backend-inputs.mjs) must hash them too: the workflow that runs the
- * tests, the Node version the gate script runs on, the .gitignore ruff honours, and the two
- * scripts that decide the group and compute the hash.
+ * tests, the Node version the gate script runs on, the .gitignore ruff honours, the critical-path
+ * list a lint test compares with the program, and the two scripts that decide the group and
+ * compute the hash.
  */
 const BACKEND_GLOBAL_INPUTS = [
   ".github/workflows/ci.yml",
   ".nvmrc",
   ".gitignore",
+  "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
   "scripts/ci-backend-inputs.mjs",
 ];
@@ -126,7 +129,7 @@ export const BACKEND_RECORD_INPUTS = {
  */
 const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
 const CODE_PREFIXES = ["backend/", "frontend/"];
-/** The token source, read by the frontend's token extraction and by the dashboard e2e journey. */
+/** The token source, read by the frontend's token extraction, the dashboard e2e journey and the scripts tests. */
 const DESIGN_TOKENS = "design/system/tokens/";
 /** The style comparisons and the prototype server they use; the e2e-checks job runs their browser tests. */
 const STYLE_COMPARISON = [
@@ -175,7 +178,8 @@ const TABLE = {
       "backend/app/modules/task/creation_options.json",
       "backend/app/modules/task/output_types.json",
     ],
-    prefixes: ["scripts/", ...SAMPLE_SNAPSHOTS],
+    // compare-prototype-styles.test.mjs scans the whole prototype for the tokens it uses.
+    prefixes: ["scripts/", "design/prototype/", DESIGN_TOKENS, ...SAMPLE_SNAPSHOTS],
   },
   hooks: {
     exact: ["AGENTS.md", "CLAUDE.md"],
@@ -183,12 +187,21 @@ const TABLE = {
       "scripts/",
       ".claude/",
       ".codex/",
+      ".agents/",
       ".semgrep/",
       "backend/",
       "frontend/",
       "e2e/",
       "docs/",
     ],
+  },
+  // macOS runs the hooks job only for the files that hold the checkers and their tests; for a
+  // change to documents, the back end or the front end it repeats what ubuntu already proved,
+  // and GitHub often has no macOS machine to give (issue #1353). The global triggers and an
+  // undecidable base answer true here like everywhere else.
+  hooks_macos: {
+    exact: ["AGENTS.md", "CLAUDE.md"],
+    prefixes: ["scripts/", ".claude/", ".codex/", ".agents/", ".semgrep/"],
   },
 };
 

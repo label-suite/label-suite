@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 import type { ChosenOutputType } from "../step-two-state";
+import { useProblemMessage } from "../use-step-two-reason-message";
 import { ConfigField } from "./config-field";
-import type { FieldProblem } from "./field-a11y";
+import { samePath, type MessageAt, type PanelProblems } from "./field-a11y";
 
 /** Props of {@link OutputTypePanel}. */
 export interface OutputTypePanelProps {
@@ -15,30 +16,34 @@ export interface OutputTypePanelProps {
   dependsOn: string | null;
   /** Sets one key of this type's settings. */
   onChange: (key: string, value: unknown) => void;
-  /** Where the blocker points. */
-  blocker: FieldProblem;
+  /** Every panel's problems. */
+  problems: PanelProblems;
 }
 
 /**
  * One output type's panel (ui-design §設定面板): the title row is the round
  * number badge, the name and the chevron, with 「依賴：…」 below it when the
  * type depends on another; the body is the declared fields in order, the
- * shared Bypass switch last. While the panel holds the step's blocking
- * problem, its title describes itself with the blocker line, so the problem
+ * shared Bypass switch last. Each field tells its own problem below itself.
+ * While the panel holds the problem the line below the panels tells, its title describes itself with the blocker line, so the problem
  * is announced even when the panel is collapsed and its field is hidden.
  */
-export function OutputTypePanel({ type, dependsOn, onChange, blocker }: OutputTypePanelProps) {
+export function OutputTypePanel({ type, dependsOn, onChange, problems }: OutputTypePanelProps) {
   const { t } = useTranslation("taskNew");
-  const own: FieldProblem = {
-    problem: blocker.problem?.outputType === type.key ? blocker.problem : null,
-    blockerId: blocker.blockerId,
+  const problemMessage = useProblemMessage();
+  // The problems of one field come in the code order: the first is the one told.
+  const messageAt: MessageAt = (path) => {
+    const found = problems.all.find(
+      (problem) => problem.outputType === type.key && samePath(problem.path, path),
+    );
+    return found === undefined ? null : problemMessage(found, type);
   };
 
   return (
     <AccordionItem value={type.key}>
       <AccordionTrigger
         data-testid="output-accordion-toggle"
-        aria-describedby={own.problem === null ? undefined : own.blockerId}
+        aria-describedby={problems.first?.outputType === type.key ? problems.blockerId : undefined}
       >
         <span
           aria-hidden="true"
@@ -66,7 +71,7 @@ export function OutputTypePanel({ type, dependsOn, onChange, blocker }: OutputTy
             outputType={type.key}
             settings={type.settings}
             onChange={onChange}
-            blocker={own}
+            messageAt={messageAt}
           />
         ))}
       </AccordionContent>

@@ -10,7 +10,9 @@ row is added; a refusal and a replay end in a rollback, so they leave no trace, 
 task's ``updated_at``. The transaction makes no network call and writes no file.
 
 No answer, split or item content passes through here: the dataset item source cannot give
-one (Hard Rule 6). The revision notes are stored on the round and go nowhere else.
+one (Hard Rule 6). A refusal because test records have no answer says how many and, to a
+leader who does not annotate the task, which; they are read only then. The revision notes
+are stored on the round and go nowhere else.
 """
 
 import asyncio
@@ -67,7 +69,7 @@ from app.modules.task.run_selection import (
     rotate_official,
 )
 from app.modules.task.schemas import TaskPublicationCreate, TaskPublicationData
-from app.modules.task.service.dataset_sources import get_dataset_item_source
+from app.modules.task.service.dataset_sources import answer_gap_problems, get_dataset_item_source
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.publication_events import RunPublished, after_run_published
@@ -75,6 +77,7 @@ from app.modules.task.service.publication_facts import PublicationFactsReader
 from app.modules.task.service.refusal import explain_refusal
 from app.modules.task.service.status_changes import StatusChange, StatusChangeWriter
 from app.modules.task.statuses import TASK_STATUSES, as_task_status
+from app.modules.task.task_create_rules import CreateProblem
 
 __all__ = ["PublicationOutcome", "TaskPublicationService", "get_task_publication_service"]
 
@@ -189,8 +192,8 @@ class TaskPublicationService:
             PermissionDeniedError: The caller no longer leads the task.
             TaskPublicationConflictError: ``key`` already published other content.
             TaskPublicationStateChangedError: The status does not allow ``request.kind``, the
-                latest round is not ``request.latest_round_no``, or the database gave up on a
-                concurrent write.
+                current cycle is not ``request.cycle_no``, its latest round is not
+                ``request.latest_round_no``, or the database gave up on a concurrent write.
             TaskPublicationInvalidError: The notes or conditions are not met; ``errors`` lists
                 every one.
             Exception: Anything else, after a rollback, unchanged: a server fault. When the
@@ -227,6 +230,7 @@ class TaskPublicationService:
         facts = await self._facts.read(task, cycle)
         problems = note_problems(round_no, request.revision_notes)
         problems += condition_problems(conditions(request.kind, facts))
+        problems += await self._answer_gaps(task_id, grant.principal.user_id, facts.dataset)
         if problems:
             raise TaskPublicationInvalidError(errors=problem_details(problems))
         if facts.dataset is None:
@@ -290,6 +294,21 @@ class TaskPublicationService:
         )
         return PublicationOutcome(data=data, replayed=False), event
 
+    async def _answer_gaps(
+        self, task_id: uuid.UUID, user_id: uuid.UUID, dataset: DatasetBinding | None
+    ) -> list[CreateProblem]:
+        """Return the missing answers when they block the dataset; nothing is read otherwise.
+
+        Whether the caller annotates is decided with the roles held at the lock, which every
+        member change takes, and not with those of the grant. Only somebody who then leads the
+        task and does not annotate it is told which records they are.
+        """
+        if dataset is None or dataset.block_reason != "incomplete_records":
+            return []
+        roles = await TaskRoleReader().active_roles(self._db, task_id, user_id)
+        told = "project_leader" in roles and "annotator" not in roles
+        return await answer_gap_problems(self._db, dataset.version_id, with_positions=told)
+
     async def _lock(self, grant: AccessGrant) -> tuple[uuid.UUID, datetime]:
         """Lock the granted task for its project leader; return it with the time used."""
         if grant.task_id is None:
@@ -316,10 +335,12 @@ class TaskPublicationService:
         Raises:
             TaskPublicationStateChangedError: The task is not where the caller saw it.
         """
+        cycle_no = None if cycle is None else cycle.cycle_no
         latest = None if cycle is None or cycle.latest_round is None else cycle.latest_round
         latest_no = None if latest is None else latest.round_no
         allowed = request.kind in publication_kinds(as_task_status(task.status))
-        if not allowed or request.latest_round_no != latest_no:
+        seen = (request.cycle_no, request.latest_round_no)
+        if not allowed or seen != (cycle_no, latest_no):
             raise TaskPublicationStateChangedError
         return None if request.kind == "official_run" else (latest_no or 0) + 1
 

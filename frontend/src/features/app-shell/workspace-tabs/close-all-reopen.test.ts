@@ -8,7 +8,16 @@ import { closeAll } from "./close-all";
 import { closeTab } from "./close-tab";
 import { reopenTab } from "./reopen-tab";
 import { setBlocked } from "./tab-flags";
-import { closedUrls, context, ids, plainTabs, stateOf, tab } from "./tab-fixtures.test-helper";
+import {
+  ITEM_WORKSPACE,
+  closedUrls,
+  context,
+  ids,
+  itemUrl,
+  plainTabs,
+  stateOf,
+  tab,
+} from "./tab-fixtures.test-helper";
 import type { WorkspaceTabsState } from "./tab-model";
 
 /** A–E with B and D unsaved, C active. */
@@ -150,6 +159,23 @@ describe("reopenTab", () => {
     expect(result.state.tabs).toHaveLength(2);
     expect(result.state.recentlyClosed).toEqual([]);
     expect(result.focus).toEqual({ type: "tab", tabId: "P2" });
+  });
+
+  it("重開時同一個頁籤已開著就停在目前那一筆", () => {
+    const workspace = { declaration: ITEM_WORKSPACE };
+    const closed = closeTab(
+      stateOf([tab("A", "/p/A"), tab("W2", itemUrl("2"), workspace)], "A"),
+      "W2",
+      context(),
+    ).state;
+    const state = { ...closed, tabs: [...closed.tabs, tab("W5", itemUrl("5"), workspace)] };
+
+    const result = reopenTab(state, context());
+
+    expect(result).toMatchObject({ type: "switched", navigateTo: itemUrl("5") });
+    if (result.type !== "switched") return;
+    expect(result.state.activeId).toBe("W5");
+    expect(result.state.tabs.map((each) => each.url)).toEqual(["/p/A", itemUrl("5")]);
   });
 
   it("清單空時不能重開", () => {
