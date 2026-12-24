@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SortableHead } from "@/components/list-controls/sortable-head";
 import {
   DataTable,
   DataTableBody,
@@ -23,19 +24,22 @@ export interface TaskTableProps {
 /**
  * The task table (task-list ui-design §元件樹 TaskTable): the six column
  * headers always drawn, so the skeleton, the empty states and the load error
- * all keep them (spec 03-01 §空狀態與載入失敗). The body is the caller's.
+ * all keep them (spec 03-01 §空狀態與載入失敗). The task name and the update
+ * time sort the list. The body is the caller's.
  */
 export function TaskTable({ busy, children }: TaskTableProps) {
   const { t } = useTranslation("taskList");
 
   return (
     // A size container, so a message row can keep its content within the visible width.
-    <DataTable label={t("table.label")} busy={busy} containerClassName="@container">
+    <DataTable label={t("table.label")} busy={busy} sortable containerClassName="@container">
       <DataTableHeader>
         <DataTableRow>
-          {TASK_COLUMNS.map((column) => (
-            <DataTableHead key={column}>{t(`table.${column}`)}</DataTableHead>
-          ))}
+          {TASK_COLUMNS.map((column) => {
+            if (column === "name") return <SortableHead key={column} column="task_name" />;
+            if (column === "updatedAt") return <SortableHead key={column} column="updated_at" />;
+            return <DataTableHead key={column}>{t(`table.${column}`)}</DataTableHead>;
+          })}
         </DataTableRow>
       </DataTableHeader>
       <DataTableBody>{children}</DataTableBody>

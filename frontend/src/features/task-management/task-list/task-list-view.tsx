@@ -7,6 +7,7 @@ import { taskDetailHref } from "@/lib/route-paths";
 
 import { DeleteTaskDialog } from "./delete-task-dialog";
 import { TaskListHeader } from "./task-list-header";
+import { TaskListSorting } from "./task-list-sorting";
 import { TaskListToolbar } from "./task-list-toolbar";
 import { TaskTableCard } from "./task-table-card";
 import { NOTICE_PLACEMENT, useDeleteTask, type Notify } from "./use-delete-task";
@@ -117,13 +118,14 @@ interface DeleteTarget {
 export function TaskListView({ model, notify, notice }: TaskListViewProps) {
   const [target, setTarget] = useState<DeleteTarget | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const deletedRef = useRef(false);
   const params = {
     ...model.params,
-    // Both 「清除篩選」 go away once pressed; the table is there throughout.
+    // Both 「清除篩選」 go away once pressed; the search box is there throughout (S91).
     clearFilters: () => {
       model.params.clearFilters();
-      tableRegion(cardRef.current)?.focus({ preventScroll: true });
+      searchRef.current?.focus();
     },
   };
   const removeTask = useDeleteTask({
@@ -142,32 +144,35 @@ export function TaskListView({ model, notify, notice }: TaskListViewProps) {
     <>
       <TaskListHeader />
       {notice}
-      <TaskListToolbar
-        text={params.text}
-        outputType={params.params.outputType}
-        runStage={params.params.runStage}
-        status={params.params.status}
-        catalog={model.catalog}
-        showClear={params.showClear}
-        canCreateTask={model.canCreateTask}
-        onTextChange={params.setText}
-        composition={params.composition}
-        onOutputTypeChange={params.setOutputType}
-        onRunStageChange={params.setRunStage}
-        onStatusChange={params.setStatus}
-        onClear={params.clearFilters}
-      />
-      <TaskTableCard
-        area={model.area}
-        params={params}
-        catalog={model.catalog}
-        canCreateTask={model.canCreateTask}
-        onOpen={open}
-        onDelete={(task, button) => {
-          setTarget({ task, button });
-        }}
-        cardRef={cardRef}
-      />
+      <TaskListSorting sort={params.params.sort} onSort={params.setSort}>
+        <TaskListToolbar
+          text={params.text}
+          outputType={params.params.outputType}
+          runStage={params.params.runStage}
+          status={params.params.status}
+          catalog={model.catalog}
+          showClear={params.showClear}
+          canCreateTask={model.canCreateTask}
+          onTextChange={params.setText}
+          composition={params.composition}
+          onOutputTypeChange={params.setOutputType}
+          onRunStageChange={params.setRunStage}
+          onStatusChange={params.setStatus}
+          onClear={params.clearFilters}
+          searchRef={searchRef}
+        />
+        <TaskTableCard
+          area={model.area}
+          params={params}
+          catalog={model.catalog}
+          canCreateTask={model.canCreateTask}
+          onOpen={open}
+          onDelete={(task, button) => {
+            setTarget({ task, button });
+          }}
+          cardRef={cardRef}
+        />
+      </TaskListSorting>
       {target === null ? null : (
         <DeleteTaskDialog
           name={target.task.name}
