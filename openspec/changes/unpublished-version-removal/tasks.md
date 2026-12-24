@@ -50,7 +50,7 @@
 - [x] 2.1 新的 migration `backend/alembic/versions/<日期>_<識別碼>_allow_deleted_dataset_versions.py`（`down_revision` 用 1.1 記下的 head）與 `DS/models/versions.py`、`DS/value_sets.py`、`TK/models/run_items.py`：兩欄、狀態、兩條 CHECK、`digest_salt` 可空、索引，步驟照 sd §資料模型異動；docstring 寫影響的列數、可以重跑、怎麼回復、與重建 `task` 或 `task_run_cycle` 的人要先拿掉再加回保護。同一個 task 讓 `DS/repository/imports.py` 的 `add_draft` 收匯入的人，`DS/service/importing.py` 與 `DS/service/drafts.py` 傳 `ImportContext.account_id`；直接寫版本列的測試輔助補上這一欄。測試：新的 `BT/integration/test_dataset_version_removal_migration.py`（「有資料時可以升、降、再升」的結構、列與外鍵、「補上匯入的人」「結構不是預期的樣子時不改動」「狀態與欄位不合的版本寫不進去」），`BT/unit/test_check_constraints_match_migrations.py`，`BT/integration/dataset/test_drafts.py` 與 `test_importing.py` 各加匯入的人；既有各降版測試的步數與目標一起改，降到 #774 之前先用它的 `empty_history`。驗證：兩輪通過；`uv run alembic heads` 只有一個；`BT/integration/test_migrations.py` 與所有 `*_migration.py` 通過 [@backend-developer]
 - [x] 2.2 同一個 migration 換上兩種資料庫的保護（sd §狀態與資料庫的保護，四個條件由資料庫自己查）。測試：新的 `BT/integration/dataset/test_content_deleted_protection.py`（「資料庫只放行符合條件的刪除」「不改狀態就不能刪底下的東西」「內容已刪除之後不能再改」，每一種各一例，含 `TRUNCATE` 與取代寫入）、新的 `BT/integration/dataset/test_content_deleted_races.py`（只有 PostgreSQL：「正要用到它時不刪」），既有的 `test_sealed_immutable.py`、`test_sealed_races.py`、`test_sealed_truncate.py` 維持通過；`BT/integration/test_dataset_version_removal_migration.py` 加「有內容已刪除的版本時拒絕降版」與「有資料時可以升、降、再升」的保護在每一步之後都有效。驗證：兩輪通過；逐一拿掉四個條件，各有一例失敗 [@backend-developer]
 - [x] 2.3 依實作校正 `AR/data-table-dictionary.mdx` 與 `AR/database-schema.er.json`：這幾欄、狀態、保護與索引標為已落地並寫上 revision，兩份的決策紀錄列改成已落地；`task_item_search_text` 的外鍵寫明是刪除內容時唯一靠連帶刪除的一處與理由（clarification P12）。驗證：`pnpm check:er`、`pnpm check:specs`、`pnpm exec prettier --check` 這兩個檔案通過 [@backend-developer]
-- [ ] 2.4 群組檢查：「後端檢查」通過，`BT/integration/dataset` 與 `BT/integration/task` 的 `test_task_create_dataset*.py`、`test_task_dataset*.py` 兩輪通過，「契約核對」零差異 [@backend-developer]
+- [x] 2.4 群組檢查：「後端檢查」通過，`BT/integration/dataset` 與 `BT/integration/task` 的 `test_task_create_dataset*.py`、`test_task_dataset*.py` 兩輪通過，「契約核對」零差異 [@backend-developer]
 
 ## 3. 刪除一個版本
 
@@ -58,14 +58,14 @@
 - [x] 3.2 失敗整個退回：新的 `BT/integration/task/test_replaced_version_removal_failures.py`：每一個寫入點與 commit 各失敗一次、第二個檔案刪不掉、`test_a_forgotten_row_undoes_the_removal` 分別漏刪三種列；每一次之後版本仍是已定版、資料都在，再做一次就完成，稽核只有一筆。驗證：兩輪通過；拿掉「再數一次」那一步，漏刪的測試失敗 [@backend-developer]
 - [x] 3.3 同時發生：新的 `BT/integration/task/test_replaced_version_removal_races.py`：「同時刪除兩次」「連續換檔時共用的檔案不會多刪或漏刪」「刪除與發布同時」。驗證：兩輪通過；拿掉資料集的鎖，至少一則失敗 [@backend-developer]
 - [x] 3.4 改寫和新規則相反的既有斷言：`BT/integration/dataset/test_discarding.py`（「被引用時不得刪除」「版本下架在定案前不得刪除」改用還綁著與有回合用過的版本，S42、S45）、`BT/integration/dataset/test_drafts.py`（S40：第 1 版有回合用過，直接呼叫 `remove` 之後仍相同）、`BT/integration/task/test_task_dataset_update.py`（S67）。驗證：兩輪通過 [@backend-developer]
-- [ ] 3.5 群組檢查：「後端檢查」通過，`BT/integration/dataset` 與 `BT/integration/task/test_*dataset*.py`、`test_replaced_version_*.py` 兩輪通過，「契約核對」零差異 [@backend-developer]
+- [x] 3.5 群組檢查：「後端檢查」通過，`BT/integration/dataset` 與 `BT/integration/task/test_*dataset*.py`、`test_replaced_version_*.py` 兩輪通過，「契約核對」零差異 [@backend-developer]
 
 ## 4. 換檔之後送出，與每日清理
 
 - [x] 4.1 背景工作與送出：`TK/tasks.py` 加 `remove_replaced_dataset`，`TK/service/dataset_removal.py` 加 `DatasetRemovalSender`，`TK/service/dataset_update.py` 在 commit 之後、檔案留下之後送出；第一次補上資料集時不送。執行紀錄的格式照 sd §稽核與執行紀錄。測試：S72 改成由換檔送出的訊息執行；`test_replaced_version_removal_failures.py` 加「舊版本刪不掉時換檔照樣成功」（送不出去、執行時失敗）與「換檔失敗時不刪舊版本」；新的 `BT/unit/task/test_dataset_removal.py`（紀錄的固定格式、送出失敗只有一行、訊息只有識別碼）。驗證：兩輪通過；背景工作在行程內執行時換檔仍是 `200` [@backend-developer]
 - [x] 4.2 每日清理：`TK/service/dataset_removal.py` 的 `sweep`（從傳入的起點繞一圈、170 秒的預算、有失敗時 `WARNING`）、`TK/tasks.py` 的 `remove_replaced_datasets`（起點隨機）、`backend/app/worker.py` 的 `DAILY_JOBS`。測試：新的 `BT/integration/task/test_replaced_version_sweep.py`：`test_the_daily_run_removes_what_was_left`（S74，兩個參數：刪檔案失敗過的、這條規則之前換掉的）、「每日清理不碰其他版本」「一直失敗的版本不擋住別人」「沒有東西要刪」；`BT/unit/task/test_dataset_removal.py` 加時間預算、繞一圈時每個版本至多一次、一個失敗接著做下一個；`BT/unit/test_worker_assembly.py`。驗證：兩輪通過；S74 從 `DAILY_JOBS` 找到工作來執行，拿掉登記就失敗；`BT/integration/dataset/test_drafts.py`（S40）與 `test_discarding.py`（S42）在 3.4 的 `remove` 之外再加跑 `remove_replaced_datasets`，版本與檔案仍不變；`uv run python -m app.scripts.run_daily_jobs --job remove_replaced_datasets` 結束碼 0 [@backend-developer]
 - [x] 4.3 依實作校正 `AR/backend-modules.mdx` 的 §dataset（換掉而且沒有用過的版本）、§03-03 換資料集（成功之後刪掉舊版本）與 §每日排程，拿掉這幾處的「規劃中」。驗證：`pnpm check:specs` 與 prettier 通過，文件裡的檔案路徑都存在 [@backend-developer]
-- [ ] 4.4 群組檢查：「後端檢查」通過，`BT/integration/task`、`BT/integration/dataset` 與 `BT/unit` 兩輪通過，「契約核對」零差異 [@backend-developer]
+- [x] 4.4 群組檢查：「後端檢查」通過，`BT/integration/task`、`BT/integration/dataset` 與 `BT/unit` 兩輪通過，「契約核對」零差異 [@backend-developer]
 
 ## 5. 讀取
 
@@ -74,7 +74,7 @@
 - [x] 5.3 `BT/integration/task/test_deleted_version_refused.py::test_a_deleted_version_can_neither_be_bound_nor_published`（S41 的 (2)）：直接準備內容已刪除的版本，綁定更新 0 列、發布是 `400 TASK_PUBLICATION_INVALID` 而且 `errors` 有 `dataset_not_ready`；另試以它開後繼版本與再定版。草稿那一種留在 `test_bound_dataset_source.py`。驗證：兩輪通過；把綁定或發布任一處的條件放寬成「不是草稿」就失敗 [@backend-developer]
 - [x] 5.4 發布的備妥（D5；clarification P11）：`TK/service/search_texts.py` 的 `fill` 包在 `whole_version` 裡，`until_prepared` 把 `DatasetVersionGoneError` 當成設定改過。測試：新的 `BT/integration/task/test_publication_version_races.py`，以 `BT/support/pause.py` 停在備妥的讀取中間與寫入之前，另一位專案負責人換檔而且舊版本刪除：發布的回答是既有的版本衝突或照新版本發布，不是 `5xx`；每一次都換檔時，試完既有的次數回 `409`；`fill_search_texts` 指令補回合凍結的版本時，同一個任務退回草稿、換兩次檔並刪除中間那個版本，指令照樣補完。先看過紅燈。驗證：兩輪通過；拿掉 `whole_version` 就失敗（等 5.1） [@backend-developer]
 - [x] 5.5 依實作校正 `AR/backend-modules.mdx` 的「讀完再確認」與「讀到一半被換掉」，拿掉剩下的「規劃中」，決策紀錄列改成已落地。驗證：`pnpm check:specs` 與 prettier 通過；`git grep -n "規劃中" -- docs/diagrams/architecture/backend-modules.mdx` 沒有本單的項目 [@backend-developer]
-- [ ] 5.6 群組檢查：「後端檢查」通過，`BT/integration/task`、`BT/integration/dataset` 兩輪通過，「契約核對」零差異 [@backend-developer]
+- [x] 5.6 群組檢查：「後端檢查」通過，`BT/integration/task`、`BT/integration/dataset` 兩輪通過，「契約核對」零差異 [@backend-developer]
 
 ## 6. 洩漏、量測與登記
 

@@ -957,6 +957,8 @@ function printCase(name, one) {
     console.log(
       `  removal: ${one.result}, ${one.megabytes.toFixed(0)} MB, ${items} records, ${texts} search texts, ${runItems} run items; writing ${cell(one.hold)} s of ${cell(one.total)} s; the change answered after ${cell(one.change)} s`,
     );
+    const slow = (one.steps ?? []).filter(([, seconds]) => seconds >= 0.1);
+    console.log(`  steps: ${slow.map(([what, s]) => `${what} ${fixed(s)} s`).join(", ")}`);
   }
   if (one.triggers)
     console.log(
