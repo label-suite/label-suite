@@ -209,6 +209,22 @@ def test_with_the_same_people_it_is_one_long_text() -> None:
         assert _measure(texts).result() == _measure([(before, joined)]).result()
 
 
+def test_what_nobody_marked_may_be_put_together() -> None:
+    """The turns of a dialogue without a mark are added as one text."""
+    draw = random.Random(1318)  # noqa: S311
+    for _ in range(100):
+        who = range(3)
+        texts = [
+            (length, dict(zip(who, answers.values(), strict=True)))
+            for length, answers in _texts(draw, (3,))
+        ]
+        bare = [draw.randrange(50) for _ in range(4)]
+        apart: list[Text] = [(length, dict.fromkeys(who, ())) for length in bare]
+
+        together: Text = (sum(bare), dict.fromkeys(who, ()))
+        assert _measure([*texts, *apart]).result() == _measure([*texts, together]).result()
+
+
 class _Counted(int):
     """A position that counts how often it is compared with another."""
 

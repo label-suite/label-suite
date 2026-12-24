@@ -9,6 +9,7 @@ Only the answers, the frozen settings and the lengths of public texts are read. 
 code and nothing is logged here (Hard Rule 6).
 """
 
+from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
@@ -44,14 +45,10 @@ from app.modules.task.service.iaa_text_lengths import IaaTextLengths
 from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.workspace_settings import WorkspaceOutput
 
-__all__ = ["ANSWER_OUT_OF_TEXT", "UNSUPPORTED_POSITION", "answer_calculators"]
+__all__ = ["ANSWER_OUT_OF_TEXT", "answer_calculators"]
 
 ANSWER_OUT_OF_TEXT = "answer_out_of_text"
 """The failure code of a round with a stored place that its text does not have."""
-
-UNSUPPORTED_POSITION = "unsupported_position"
-"""The failure code of a round with a sequence marked in an utterance, whose length nobody can
-measure until conversations can be marked (#1318)."""
 
 
 class _Reading(Protocol):
@@ -100,7 +97,11 @@ class _Entries:
 
 
 class _Sequences:
-    """The unitizing Alpha: every input text of an item is a text of its own."""
+    """The unitizing Alpha: every input and every turn of a dialogue is a text of its own.
+
+    The texts of an item nobody marked are added as one, which changes no value: what is not
+    marked only counts by its length. A dialogue may have very many turns.
+    """
 
     def __init__(self, db: Session, request: IaaRequest, limit: int) -> None:
         self._measure = UnitizingAlpha(limit=limit)
@@ -110,34 +111,37 @@ class _Sequences:
         lengths = self._lengths.of(page.item_ids)
         for item, answers in page.answers:
             marked = {
-                person: _by_segment(answer_entries("spans", value), lengths[item])
+                person: _by_text(answer_entries("spans", value), lengths[item])
                 for person, value in answers.items()
             }
-            for segment, length in enumerate(lengths[item]):
-                self._measure.add(length, {who: spans[segment] for who, spans in marked.items()})
+            rest = sum(lengths[item])
+            for index in sorted(set().union(*marked.values())):
+                length = lengths[item][index]
+                rest -= length
+                self._measure.add(length, {who: own.get(index, ()) for who, own in marked.items()})
+            self._measure.add(rest, dict.fromkeys(marked, ()))
 
     def result(self) -> MeasureResult:
         return self._measure.result()
 
 
-def _by_segment(
+def _by_text(
     entries: Sequence[Mapping[str, Any]], lengths: Sequence[int]
-) -> list[list[tuple[int, int, str]]]:
-    """Return the spans of one annotator in order, text by text.
+) -> dict[int, list[tuple[int, int, str]]]:
+    """Return the spans of one annotator in order, by the place of their text from 0.
 
     Raises:
-        PermanentIaaError: A span is in an utterance, or outside the texts. Nothing is left out
-            for it: an answer that does not fit its item means that either was changed.
+        PermanentIaaError: A span is outside the texts. Nothing is left out for it: an answer
+            that does not fit its item means that either was changed.
     """
-    texts: list[list[tuple[int, int, str]]] = [[] for _ in lengths]
+    texts: defaultdict[int, list[tuple[int, int, str]]] = defaultdict(list)
     for span in entries:
-        if "utterance" in span:
-            raise PermanentIaaError(UNSUPPORTED_POSITION)
-        segment = span.get("segment", 0)
-        if segment >= len(lengths) or span["end"] > lengths[segment]:
+        # A segment is counted from 0 and an utterance from 1 (``answer_values``).
+        index = span["utterance"] - 1 if "utterance" in span else span.get("segment", 0)
+        if index >= len(lengths) or span["end"] > lengths[index]:
             raise PermanentIaaError(ANSWER_OUT_OF_TEXT)
-        texts[segment].append((span["start"], span["end"], span["label"]))
-    return [sorted(spans) for spans in texts]
+        texts[index].append((span["start"], span["end"], span["label"]))
+    return {index: sorted(spans) for index, spans in texts.items()}
 
 
 def _settings(config: Mapping[str, Any]) -> StoredSettings:

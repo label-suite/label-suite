@@ -2,7 +2,8 @@
 
 It goes the way the check of a submission goes, so that a place that was accepted is inside the
 text here too: all columns an annotator sees become text together, because whether JSON is indented
-depends on all of them, and only then the inputs are taken. Their order is that of the segments.
+depends on all of them, and only then the texts are taken that places are in: those of the
+inputs in the order of the segments, or every turn of a dialogue.
 """
 
 import uuid
@@ -11,6 +12,7 @@ from collections.abc import Collection, Mapping
 from sqlalchemy.orm import Session
 
 import app.modules.dataset.service as dataset_service
+from app.modules.task.answer_check import answered_item
 from app.modules.task.item_fields import content_columns, item_fields
 from app.modules.task.task_settings_rules import StoredSettings
 
@@ -28,9 +30,13 @@ class IaaTextLengths:
     def __init__(self, db: Session, config: StoredSettings) -> None:
         self._db = db
         self._columns = content_columns(config)
+        self._is_pair = bool(config.item_names)
 
     def of(self, item_ids: Collection[uuid.UUID]) -> Mapping[uuid.UUID, tuple[int, ...]]:
-        """Return the lengths of the input texts of each item, segment 0 first.
+        """Return the lengths of the texts of each item, segment 0 or the first turn first.
+
+        An item in which nothing can be marked has none: a dialogue without words, or one the
+        settings do not say how to read.
 
         Args:
             item_ids: At most 100 items.
@@ -45,5 +51,5 @@ class IaaTextLengths:
         return found
 
     def _measure(self, values: Mapping[str, object]) -> tuple[int, ...]:
-        fields = item_fields(self._columns, values)
-        return tuple(len(field.text) for field in fields if field.role == "input")
+        item = answered_item(item_fields(self._columns, values), is_pair=self._is_pair)
+        return () if item.places == "none" else tuple(map(len, item.texts))

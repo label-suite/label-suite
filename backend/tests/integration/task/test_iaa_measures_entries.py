@@ -2,7 +2,6 @@
 
 Spec ``iaa-measures`` 「實體與關係以兩兩比對的 F1 計算」, 「序列標註以字元長度加權的單位化 Alpha
 計算」, 「存下的作答不合理時算失敗」 and 「對話串的序列標註不把整串當成一段」.
-#1318 is not there yet, so a sequence that is marked in an utterance ends the round.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
@@ -212,16 +211,55 @@ async def test_a_place_outside_the_text_ends_the_round(
     assert state.result is None
 
 
-async def test_a_sequence_in_an_utterance_ends_the_round(
-    worker: LabelSuiteCelery, account_db: AsyncSession
-) -> None:
-    """Scenario: 還不能在對話串上標記時 (#1318 turns this into one text per utterance)."""
+def _talk(*turns: str) -> dict[str, Any]:
+    """Return a dataset of two items, both this dialogue, with its settings."""
+    talk = [{"text": text, "speaker": "Ann"} for text in turns]
+    thread = {"column": "talk", "text": "text", "speaker": "speaker"}
+    return {
+        "records": [{"talk": talk}] * 2,
+        "roles": {"talk": "input"},
+        "config": {"thread_field_map": {**thread, "turn_id": None, "reply_to": None}},
+    }
+
+
+async def test_every_turn_is_a_text(worker: LabelSuiteCelery, account_db: AsyncSession) -> None:
+    """Scenario: 對話串的每一則各是一段; by hand the same as a pair marked on both sides."""
     item = {"a": _marked((0, 4), utterance=1), "b": _marked((0, 4), utterance=2)}
 
-    state = await _computed(worker, account_db, SEQUENCE, [item, item])
+    entry = only(await _computed(worker, account_db, SEQUENCE, [item, item], **_talk(TEN, TEN)))
 
-    assert (state.status, state.job.failure_code) == ("failed", "unsupported_position")
-    assert state.result is None
+    assert entry["value"] == -0.225
+
+
+async def test_the_length_of_a_dialogue_is_that_of_its_turns(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    """By hand, turns of 4, 6, 3 and 7 characters, 20 for each of two items.
+
+    ``a`` marks 0-4 of the second turn and ``b`` 2-4 of it, twice. Both cover 80 characters:
+    12 marked and 68 not. They agree on 2 + 16 characters of an item, so on 72 of the 80 (once
+    for each of them), and what a unit agrees with itself is 2 * (16 + 16 + 4 + 18) = 108. So
+    the value is 1 - 8 * (6400 - 108) / (80 * (6400 - 144 - 4624)) = 1 - 50336 / 130560.
+    """
+    item = {"a": _marked((0, 4), utterance=2), "b": _marked((2, 4), utterance=2)}
+    talk = _talk("Hi A", "012345", "Yes", "Bye now")
+
+    entry = only(await _computed(worker, account_db, SEQUENCE, [item, item], **talk))
+
+    assert entry["value"] == 0.614460784314
+
+
+async def test_a_place_outside_its_turn_ends_the_round(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    """The dialogue is long enough for it, and the third turn is not there."""
+    for place in (_marked((3, 5), utterance=1), _marked((0, 1), utterance=3)):
+        item = {"a": place, "b": _marked((0, 1), utterance=1)}
+
+        state = await _computed(worker, account_db, SEQUENCE, [item, item], **_talk("four", TEN))
+
+        assert (state.status, state.job.failure_code) == ("failed", "answer_out_of_text")
+        assert state.result is None
 
 
 @pytest.mark.parametrize("key", [ENTITY, SEQUENCE])
