@@ -25,7 +25,7 @@ BREAKING 只影響標記工作區這一頁，同一張單一起改；沒有別�
 ## 共用契約
 
 - envelope、cookie 身分、CSRF、`Cache-Control: private, no-store` 與授權順序不變
-- 語言與 `Content-Language` 照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)；題目與作答是資料，原樣給，不翻譯
+- 語言與 `Content-Language` 照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)；題目與作答是資料，原樣給，不翻譯
 - 位置的單位是 Unicode 碼位，`end` 不含在內；對話串從那一則文字的開頭算
 
 ## getAnnotationWorkspaceItem

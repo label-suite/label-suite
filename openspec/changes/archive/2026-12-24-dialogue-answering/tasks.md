@@ -99,7 +99,7 @@
 
 ## 8. 關卡：第一次審查
 
-- [ ] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`；再由主 session 以 `codex exec` 審查群組 1 到 7，特別看：沒有指到的子欄位漏不漏、編號換成第幾則、哪裡還用名稱判斷、兩邊檢查是不是同一份案例、新增任務有沒有變、會不會兩兩比較。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer]
+- [ ] 8.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`；再由主 session 以 `codex exec` 審查群組 1 到 7，特別看：沒有指到的子欄位漏不漏、編號換成第幾則、哪裡還用名稱判斷、兩邊檢查是不是同一份案例、新增任務有沒有變、會不會兩兩比較。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 9**（D11） [@backend-developer] （Codex 審查已完成，結果貼在 PR 1451，沒有未解決的發現；CI 還沒全綠，由主 session 在合併前確認，所以留著）
 
 ## 9. 前端乙：接進標記工作區
 
@@ -122,12 +122,12 @@
 
 - [x] 11.1 正式量（D5）：新增 `scripts/measure-dialogue-view.mjs`，對正式建置開 25、500、20,000 則，量收到回應到可以圈選、放開滑鼠到標記畫好、切換兩種顯示，每個 5 次取中位數、另記最長；一個標記區塊對照 D5 的上限，並和 1.3 的 0.76、0.07、0.20 秒並列，比它慢的寫出原因；兩塊只記數字，和 1.46、0.16、0.33 秒並列；驗「兩萬則的最後一則」。不進 CI。1.3 沒有查到的在這裡補：真的按 `Ctrl+F` 找最後一則的字、一則 100,000 字的紀錄標一筆、Firefox 與 WebKit 各做一次標記與搜尋（只看做不做得完，另記秒數）、手機（沒有真的裝置就用模擬，並寫進「沒有查到的」）。電腦空閒時量，先記平均負載。驗證：數字、機器與指令寫進 PR，留給 `acceptance.md`；**超過 D5 的上限就停下回報，不截斷** [@frontend-developer]
 - [x] 11.2 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/dialogue-answering/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異；量不到的照 ui §版面與控制項對照 逐格看，1440 與 390、淺色與深色、中文與英文。再跑一次 6.1 的兩支 E2E，確認新增任務沒有變。驗證：結束碼與輸出回報（等 11.1） [@frontend-developer]
-- [ ] 11.3 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9 到 11，特別看：標到的是不是那一則、什麼時候沒說就少了標記、沒有設定對話串時有沒有漏說或多說、焦點與鍵盤、很長的對話會不會整串重畫。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（等 11.2；D11） [@frontend-developer]
+- [ ] 11.3 **第二次審查。** 本機檢查與 CI 同 8.1；主 session 以 `codex exec` 審查群組 9 到 11，特別看：標到的是不是那一則、什麼時候沒說就少了標記、沒有設定對話串時有沒有漏說或多說、焦點與鍵盤、很長的對話會不會整串重畫。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（等 11.2；D11） [@frontend-developer] （同 8.1）
 
 ## 12. 整體檢查
 
 - [x] 12.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,03-02`、`pnpm exec openspec validate dialogue-answering --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/`。2026-12-24 做完：#1280 與 #1338 還沒進 `main`，先併它們的 `4b4bc674f`；`docs/specs/` 只有 #1338 帶進來的兩份索引的進度 [@backend-developer]
-- [ ] 12.2 推上 PR 後，以 CI 證明整套測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 12.1） [@backend-developer]
+- [ ] 12.2 推上 PR 後，以 CI 證明整套測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 12.1） [@backend-developer] （留著：由主 session 在合併前以 PR 1451 的 CI 確認）
 
 ## 48 條的主責測試
 

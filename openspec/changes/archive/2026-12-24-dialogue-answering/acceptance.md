@@ -345,6 +345,8 @@ TOTAL: 17 element(s), 0 difference(s), 0 data colour(s), 28 exception(s), 0 erro
 | ui-design W5 | 沒有文字的發言             | 寫「沒有內容」；整串都沒有時只寫一次 | 不適用                                                                                                                       |
 | ui-design W6 | 連點三下                   | 選到整則                             | 不適用                                                                                                                       |
 
+待確認單是 #1470；真的手機也由它看。
+
 補寫的字（規格與原型都沒有）：無。N1 到 N4 已由 #1403 寫進規格。
 
 ### Hard Rule 必驗項
