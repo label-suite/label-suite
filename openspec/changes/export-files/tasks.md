@@ -30,7 +30,7 @@
 
 ## 2. 清理程式搬到共用層（獨立提交）
 
-- [ ] 2.1 新增 `backend/app/core/upload_sweep.py`（`StaleBatchSweeper`、`SweepPolicy`、`SweepOutcome`、`ReferenceReader`），把 `backend/app/modules/dataset/service/orphan_files.py` 的迴圈搬過去；`OrphanFileService`、`OrphanFilePolicy`、`OrphanFileOutcome` 的名稱、參數與結果的形狀不變（D10）。先寫失敗的 `tests/unit/test_upload_sweep.py`：有人用到的留下、上限只算成功的、刪不掉的跳過而後面照刪、時間在每一批之前都看（假的計時器每讀一次往前走：同一頁刪了兩批就到時間，第三批還在而且標明沒做完）、列舉故障計入失敗、`references` 丟例外時那一頁一批都不刪、界線不合法被拒絕。校正 `backend-modules.mdx` §`core/` 各模組 的那一列。驗證：該檔通過；`tests/integration/dataset/test_orphan_files.py` 兩輪通過；`git diff --exit-code -- backend/tests/integration/dataset backend/tests/unit/dataset` 沒有差異；「後端檢查」通過，**單獨提交** [@backend-developer]
+- [x] 2.1 新增 `backend/app/core/upload_sweep.py`（`StaleBatchSweeper`、`SweepPolicy`、`SweepOutcome`、`ReferenceReader`），把 `backend/app/modules/dataset/service/orphan_files.py` 的迴圈搬過去；`OrphanFileService`、`OrphanFilePolicy`、`OrphanFileOutcome` 的名稱、參數與結果的形狀不變（D10）。先寫失敗的 `tests/unit/test_upload_sweep.py`：有人用到的留下、上限只算成功的、刪不掉的跳過而後面照刪、時間在每一批之前都看（假的計時器每讀一次往前走：同一頁刪了兩批就到時間，第三批還在而且標明沒做完）、列舉故障計入失敗、`references` 丟例外時那一頁一批都不刪、界線不合法被拒絕。校正 `backend-modules.mdx` §`core/` 各模組 的那一列。驗證：該檔通過；`tests/integration/dataset/test_orphan_files.py` 兩輪通過；`git diff --exit-code -- backend/tests/integration/dataset backend/tests/unit/dataset` 沒有差異；「後端檢查」通過，**單獨提交** [@backend-developer]
 
 ## 3. 儲存檢查與稽核登錄
 
