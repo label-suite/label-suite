@@ -2,7 +2,7 @@
  * A dialogue, one turn a row (dialogue-answering ui-design §和新增任務共用什麼).
  * Without a look it is what the New Task page always drew, class by class.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { DialogueThread, type ThreadTurn } from "./dialogue-thread";
@@ -59,5 +59,133 @@ describe("DialogueThread as the New Task page draws it", () => {
     expect(last).not.toHaveAttribute("data-testid");
     rerender(<DialogueThread turns={TURNS} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
+/** A turn as the workspace gives it. */
+function turn(given: Partial<ThreadTurn> = {}): ThreadTurn {
+  return { number: "1", speaker: "王小明", text: "你好", indented: false, ...given };
+}
+
+/** Draws turns the way the annotation workspace does. */
+function renderFull(turns: readonly ThreadTurn[]) {
+  return render(<DialogueThread look="full" turns={turns} empty="沒有內容" />);
+}
+
+/** The colour an avatar mixes its two from. */
+function avatarColours(): string[] {
+  return screen
+    .getAllByTestId("dialogue-avatar")
+    .map((avatar) => avatar.style.getPropertyValue("--avatar-color"));
+}
+
+describe("DialogueThread as the annotation workspace draws it", () => {
+  it("[04-02-S121] 同一發言者同一顏色: H, B and D differ, both turns of H are the same", () => {
+    renderFull(["H", "B", "D", "H"].map((speaker) => turn({ speaker })));
+    const [first, second, third, fourth] = avatarColours();
+    expect(first).toBe(fourth);
+    expect(new Set([first, second, third]).size).toBe(3);
+  });
+
+  it("換到另一筆顏色也不變: a speaker's colour does not follow his place", () => {
+    const { unmount } = renderFull([turn(), turn({ speaker: "陳大文" })]);
+    const [before] = avatarColours();
+    unmount();
+    renderFull([turn({ speaker: "陳大文" }), turn({ speaker: "Lin" }), turn()]);
+    expect(avatarColours()[2]).toBe(before);
+  });
+
+  it("[04-02-S122] 沒有發言者就不顯示頭像, and no empty place for it: the number and the text are there", () => {
+    renderFull([turn({ speaker: null, number: "7" })]);
+    const row = screen.getByTestId("dialogue-thread-row");
+    expect(screen.queryByTestId("dialogue-avatar")).toBeNull();
+    expect(screen.queryByTestId("dialogue-speaker")).toBeNull();
+    expect(row.children).toHaveLength(1);
+    expect(row).toHaveTextContent(/^#7你好$/);
+  });
+
+  it("writes the first character of the name, blanks aside, and hides the avatar from a screen reader", () => {
+    renderFull([
+      turn({ speaker: "  小明" }),
+      turn({ speaker: "👩‍🏫老師" }),
+      turn({ speaker: "𠮷野" }),
+    ]);
+    const avatars = screen.getAllByTestId("dialogue-avatar");
+    expect(avatars.map((avatar) => avatar.textContent)).toEqual(["小", "👩", "𠮷"]);
+    for (const avatar of avatars) {
+      expect(avatar).toHaveAttribute("aria-hidden", "true");
+      expect(avatar).toHaveClass("size-7", "shrink-0", "rounded-full");
+    }
+    expect(screen.getAllByTestId("dialogue-speaker")[0]?.textContent).toBe("  小明");
+  });
+
+  it("is an ordered list without a frame on one subtle ground, one turn a row", () => {
+    renderFull([turn({ text: "第一行\n第二行" }), turn({ number: "2" })]);
+    const list = screen.getByRole("list");
+    expect(list.tagName).toBe("OL");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    const ground = screen.getByTestId("dialogue-block");
+    expect(ground).toHaveClass("bg-surface-subtle", "rounded-(--radius-md)", "px-3", "py-2.5");
+    expect(ground.className).not.toMatch(/\bborder/);
+    const [text] = screen.getAllByTestId("dialogue-text");
+    expect(text?.textContent).toBe("第一行\n第二行");
+    expect(text).toHaveClass("whitespace-pre-wrap", "[overflow-wrap:anywhere]");
+    expect(text?.className).not.toMatch(/truncate|line-clamp/);
+  });
+
+  it("moves a turn that replies one step in and says to whom, in the page's words", () => {
+    renderFull([
+      turn(),
+      turn({ number: "2", indented: true, reply: "跨發言 · 回應 #1" }),
+      turn({ number: "3", indented: true, reply: "跨發言 · 回應 #2" }),
+    ]);
+    const rows = screen.getAllByTestId("dialogue-thread-row");
+    expect(rows.map((row) => row.classList.contains("pl-(--space-xl)"))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(screen.getAllByTestId("dialogue-reply-tag").map((tag) => tag.textContent)).toEqual([
+      "跨發言 · 回應 #1",
+      "跨發言 · 回應 #2",
+    ]);
+    expect(rows[1]).toHaveTextContent(/^王王小明#2跨發言 · 回應 #1你好$/);
+  });
+
+  it("很長的名字與編號: both break anywhere, the reply moves to the next line, the avatar keeps its size", () => {
+    renderFull([
+      turn({ speaker: "n".repeat(40), number: "9".repeat(40), reply: "跨發言 · 回應 #1" }),
+    ]);
+    const head = screen.getByTestId("dialogue-speaker").parentElement;
+    expect(head).toHaveClass("flex", "flex-wrap");
+    for (const part of ["dialogue-speaker", "dialogue-utt-id", "dialogue-reply-tag"]) {
+      expect(screen.getByTestId(part)).toHaveClass("min-w-0", "[overflow-wrap:anywhere]");
+    }
+    expect(screen.getByTestId("dialogue-speaker").textContent).toBe("n".repeat(40));
+    expect(screen.getByTestId("dialogue-utt-id").textContent).toBe(`#${"9".repeat(40)}`);
+  });
+
+  it("沒有文字的發言寫沒有內容: only a text without a character, blanks are a text", () => {
+    renderFull([turn({ text: "" }), turn({ text: "   " })]);
+    const [none, blanks] = screen.getAllByTestId("dialogue-text");
+    expect(none).toHaveTextContent("沒有內容");
+    expect(none).toHaveAttribute("data-empty", "true");
+    expect(none).toHaveClass("text-muted-foreground");
+    expect(blanks?.textContent).toBe("   ");
+    expect(blanks).not.toHaveAttribute("data-empty");
+  });
+
+  it("整串沒有文字只寫一次沒有內容: no row at all for a dialogue without turns", () => {
+    renderFull([]);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.getByTestId("dialogue-block").textContent).toBe("沒有內容");
+  });
+
+  it("takes names, numbers and texts as text and nothing else", () => {
+    const hostile = "<img src=x onerror=alert(1)> https://example.com";
+    renderFull([turn({ speaker: hostile, number: hostile, text: hostile })]);
+    const row = screen.getByTestId("dialogue-thread-row");
+    expect(row.querySelector("img, a")).toBeNull();
+    expect(screen.getByTestId("dialogue-text").textContent).toBe(hostile);
   });
 });
