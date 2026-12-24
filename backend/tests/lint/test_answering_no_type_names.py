@@ -1,9 +1,9 @@
-"""Nothing that shows or prefills an answer knows an output type by its name (Hard Rule 5).
+"""Nothing that shows, prefills or takes an answer knows an output type by its name (Hard Rule 5).
 
-Change annotation-answering D6. No text in these files may be the key of an output type. One
-interaction is called like one, ``free_text``, so the table from interactions to controls may
-spell out the interactions, and only as keys of an object: comparing with one is a branch
-there too.
+Changes annotation-answering D6 and annotation-submission D7. No text in these files may be the
+key of an output type. One interaction is called like one, ``free_text``, so the table from
+interactions to controls may spell out the interactions, and only as keys of an object: comparing
+with one is a branch there too.
 """
 
 import ast
@@ -21,11 +21,23 @@ BACKEND = (
     "backend/app/modules/dataset/column_facts.py",
     "backend/app/modules/dataset/repository/column_facts.py",
     "backend/app/modules/dataset/service/column_facts.py",
+    "backend/app/modules/task/answer_check.py",
+    "backend/app/modules/task/answer_formats.py",
+    "backend/app/modules/task/answer_lock_rules.py",
+    "backend/app/modules/task/answer_revision.py",
+    "backend/app/modules/task/answer_settings.py",
+    "backend/app/modules/task/answer_values.py",
     "backend/app/modules/task/prefill_sources.py",
+    "backend/app/modules/task/repository/annotation_writes.py",
+    "backend/app/modules/task/router/annotation_writes.py",
+    "backend/app/modules/task/schemas/annotation_answers.py",
     "backend/app/modules/task/schemas/annotation_prefills.py",
     "backend/app/modules/task/schemas/annotation_workspace.py",
     "backend/app/modules/task/service/annotation_workspace.py",
+    "backend/app/modules/task/service/annotation_writes.py",
+    "backend/app/modules/task/service/answer_lock.py",
     "backend/app/modules/task/service/item_texts.py",
+    "backend/app/modules/task/service/own_answer.py",
     "backend/app/modules/task/workspace_settings.py",
 )
 WORKSPACE = "frontend/src/features/annotation/annotation-workspace"

@@ -271,6 +271,64 @@
         "title": "AccountStatusUpdateRequest",
         "type": "object"
       },
+      "AnnotationAnswerData": {
+        "additionalProperties": false,
+        "description": "The annotator's own answer to an item.\n\nAttributes:\n    revision: What to send with the next write; there is one before the first answer too.\n    status: What the annotator has done with the item.\n    saved_at: When the answer was last written; ``None`` before the first time.\n    outputs: The answer as stored, in the settings' order; ``None`` before the first time.\n    changeable_after_submission: Whether the annotator can change it once it is submitted.\n        Only the annotator's own roles in the task decide.",
+        "properties": {
+          "changeableAfterSubmission": {
+            "title": "Changeableaftersubmission",
+            "type": "boolean"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AnnotationOutputData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "savedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savedat"
+          },
+          "status": {
+            "enum": [
+              "submitted",
+              "saved",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "status",
+          "savedAt",
+          "outputs",
+          "changeableAfterSubmission"
+        ],
+        "title": "AnnotationAnswerData",
+        "type": "object"
+      },
       "AnnotationItemData": {
         "additionalProperties": false,
         "description": "One of the annotator's own items.\n\nAttributes:\n    dataset_item_id: The item's ID; identifies the row.\n    sample_id: The text the item is shown by; one kind for the whole list.\n    status: What the annotator has done with it.\n    submitted_at: When it was submitted (UTC); ``None`` unless it was.",
@@ -415,6 +473,137 @@
           "traceId"
         ],
         "title": "AnnotationItemDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationOutputData": {
+        "additionalProperties": false,
+        "description": "The answer to one output type; all four keys are always there.\n\nAttributes:\n    output_type: The ``key`` of an output type of the frame.\n    value: The answer; ``null`` when it was bypassed or not begun.\n    bypassed: Whether it is \"unable to determine\".\n    bypass_reason: Why; an empty text when it was not bypassed.",
+        "properties": {
+          "bypassReason": {
+            "title": "Bypassreason",
+            "type": "string"
+          },
+          "bypassed": {
+            "title": "Bypassed",
+            "type": "boolean"
+          },
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerLabelsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerScoresData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerSpansData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerRelationsData"
+              },
+              {
+                "$ref": "#/components/schemas/AnswerTextData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "value",
+          "bypassed",
+          "bypassReason"
+        ],
+        "title": "AnnotationOutputData",
+        "type": "object"
+      },
+      "AnnotationSubmissionData": {
+        "additionalProperties": false,
+        "description": "What is stored after a submission, and where to go on.\n\nAttributes:\n    next_item_id: The annotator's next item that is not submitted, going on from the start\n        after the last; ``None`` when all are.",
+        "properties": {
+          "nextItemId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextitemid"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "title": "Savedat",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "saved",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "savedAt",
+          "revision",
+          "nextItemId"
+        ],
+        "title": "AnnotationSubmissionData",
+        "type": "object"
+      },
+      "AnnotationSubmissionDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationSubmissionData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationSubmissionDataResponse",
         "type": "object"
       },
       "AnnotationTaskData": {
@@ -763,6 +952,82 @@
         "title": "AnnotationWorkStatsData",
         "type": "object"
       },
+      "AnnotationWorkspaceAnswerRulesData": {
+        "additionalProperties": false,
+        "description": "What the answer to an output type is judged by, as registered for it.\n\nEach ``*_setting`` is the key of one of ``fields``; no other field of the same kind counts.\n\nAttributes:\n    max_paths: The most labels one answer may have; ``None`` when ``selection_setting`` or\n        nothing limits them.\n    positions_required: Whether every marked piece of the text needs its place.\n    overlap_setting: The switch that lets marked pieces overlap; ``None`` when they never\n        may.\n    label_setting: The labels, or the types of a relation, to choose from; ``None`` when\n        there are none.\n    length_setting: The most characters of a text; ``None`` when there is no limit.\n    selection_setting: The most labels one answer may have, 0 for any number; ``None``\n        when no setting limits them.",
+        "properties": {
+          "labelSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labelsetting"
+          },
+          "lengthSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lengthsetting"
+          },
+          "maxPaths": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maxpaths"
+          },
+          "overlapSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlapsetting"
+          },
+          "positionsRequired": {
+            "title": "Positionsrequired",
+            "type": "boolean"
+          },
+          "selectionSetting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selectionsetting"
+          }
+        },
+        "required": [
+          "maxPaths",
+          "positionsRequired",
+          "overlapSetting",
+          "labelSetting",
+          "lengthSetting",
+          "selectionSetting"
+        ],
+        "title": "AnnotationWorkspaceAnswerRulesData",
+        "type": "object"
+      },
       "AnnotationWorkspaceCurrentItemData": {
         "additionalProperties": false,
         "description": "The item to open.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    position: Its place among the annotator's own items, from 1.",
@@ -885,8 +1150,11 @@
       },
       "AnnotationWorkspaceItemContentData": {
         "additionalProperties": false,
-        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.\n    prefills: What the answers start with, one entry per output type that is prefilled, in\n        the task's order: the same output types for every item of the run. One without a\n        prefill is just not there.",
+        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.\n    prefills: What the answers start with, one entry per output type that is prefilled, in\n        the task's order: the same output types for every item of the run. One without a\n        prefill is just not there.\n    answer: The annotator's own answer so far. Once it has any ``outputs``, they are what\n        to go on with and no prefill is.",
         "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AnnotationAnswerData"
+          },
           "datasetItemId": {
             "format": "uuid",
             "title": "Datasetitemid",
@@ -910,7 +1178,8 @@
         "required": [
           "datasetItemId",
           "fields",
-          "prefills"
+          "prefills",
+          "answer"
         ],
         "title": "AnnotationWorkspaceItemContentData",
         "type": "object"
@@ -1126,11 +1395,14 @@
       },
       "AnnotationWorkspaceOutputTypeData": {
         "additionalProperties": false,
-        "description": "One output type with what is needed to answer it.\n\nAttributes:\n    preview: The interaction; the page picks a control by it and by nothing else.\n    shows_preview_title: Whether its name is shown above it.\n    renders_input: Whether it shows the question itself.\n    renders_evidence: Whether it shows the reference itself.\n    entity_source: The output type its entities can come from, or ``None``.\n    allows_bypass: Whether it can be answered with \"unable to determine\".\n    fields: Its declared settings fields, without the one behind ``allows_bypass``.\n    settings: The frozen values by the keys of ``fields``; an optional one may be missing.",
+        "description": "One output type with what is needed to answer it.\n\nAttributes:\n    preview: The interaction; the page picks a control by it and by nothing else.\n    shows_preview_title: Whether its name is shown above it.\n    renders_input: Whether it shows the question itself.\n    renders_evidence: Whether it shows the reference itself.\n    entity_source: The output type its entities can come from, or ``None``.\n    allows_bypass: Whether it can be answered with \"unable to determine\".\n    fields: Its declared settings fields, without the one behind ``allows_bypass``.\n    settings: The frozen values by the keys of ``fields``; an optional one may be missing.\n    answer_rules: What an answer is judged by.",
         "properties": {
           "allowsBypass": {
             "title": "Allowsbypass",
             "type": "boolean"
+          },
+          "answerRules": {
+            "$ref": "#/components/schemas/AnnotationWorkspaceAnswerRulesData"
           },
           "entitySource": {
             "anyOf": [
@@ -1205,7 +1477,8 @@
           "entitySource",
           "allowsBypass",
           "fields",
-          "settings"
+          "settings",
+          "answerRules"
         ],
         "title": "AnnotationWorkspaceOutputTypeData",
         "type": "object"
@@ -1308,6 +1581,335 @@
           "dimensionKeys"
         ],
         "title": "AnnotationWorkspaceSettingData",
+        "type": "object"
+      },
+      "AnnotationWriteData": {
+        "additionalProperties": false,
+        "description": "What is stored after a write; the same when the content was stored already.\n\nAttributes:\n    status: Whether it is a draft or submitted.\n    saved_at: When it was last written.\n    revision: What to send with the next write.",
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "title": "Savedat",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "saved",
+              "submitted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "savedAt",
+          "revision"
+        ],
+        "title": "AnnotationWriteData",
+        "type": "object"
+      },
+      "AnnotationWriteDataResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnotationWriteData"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "success": {
+            "title": "Success",
+            "type": "boolean"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "traceId": {
+            "title": "Traceid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "code",
+          "message",
+          "data",
+          "timestamp",
+          "traceId"
+        ],
+        "title": "AnnotationWriteDataResponse",
+        "type": "object"
+      },
+      "AnnotationWriteRequest": {
+        "additionalProperties": false,
+        "description": "An annotator's whole answer to one item, to be saved or submitted.\n\nAttributes:\n    revision: The ``revision`` the item was read with, or the last write gave.\n    started_at: When the item was opened, by the platform's clock; the same for every write\n        until it is opened again.\n    lead_time_ms: How long the page was visible since then; ``null`` when it was not\n        measured. A number that cannot be right counts as not measured.\n    outputs: One entry per output type of the frame, in its order.",
+        "properties": {
+          "leadTimeMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leadtimems"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationOutputData"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "revision": {
+            "maxLength": 128,
+            "title": "Revision",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "startedAt",
+          "leadTimeMs",
+          "outputs"
+        ],
+        "title": "AnnotationWriteRequest",
+        "type": "object"
+      },
+      "AnswerLabelsData": {
+        "additionalProperties": false,
+        "description": "The chosen labels, each as its path from the root.",
+        "properties": {
+          "paths": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "title": "AnswerLabelsData",
+        "type": "object"
+      },
+      "AnswerMarkData": {
+        "additionalProperties": false,
+        "description": "A piece of the text, as a part of a relation.\n\nAttributes:\n    text: Its words.\n    label: Its entity type; absent when it is not known.\n    start: Its first character, counted in Unicode code points; absent without a place.\n    end: One past its last character; there exactly when ``start`` is.\n    segment: Which text of a pair it is in, from 0; only for a pair and with a place.\n    utterance: Which turn of a conversation it is in, from 1; only for a conversation, in\n        which nothing can be marked yet.",
+        "properties": {
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "segment": {
+            "minimum": 0.0,
+            "title": "Segment",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "utterance": {
+            "minimum": 1.0,
+            "title": "Utterance",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnswerMarkData",
+        "type": "object"
+      },
+      "AnswerRelationData": {
+        "additionalProperties": false,
+        "description": "One relation; ``type`` is absent when none was chosen.",
+        "properties": {
+          "object": {
+            "$ref": "#/components/schemas/AnswerMarkData"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/AnswerMarkData"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/AnswerMarkData"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "relation",
+          "object"
+        ],
+        "title": "AnswerRelationData",
+        "type": "object"
+      },
+      "AnswerRelationsData": {
+        "additionalProperties": false,
+        "description": "The relations.",
+        "properties": {
+          "triples": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerRelationData"
+            },
+            "title": "Triples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "triples"
+        ],
+        "title": "AnswerRelationsData",
+        "type": "object"
+      },
+      "AnswerScoreData": {
+        "additionalProperties": false,
+        "description": "The score of one dimension.",
+        "properties": {
+          "dimension": {
+            "title": "Dimension",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dimension",
+          "value"
+        ],
+        "title": "AnswerScoreData",
+        "type": "object"
+      },
+      "AnswerScoresData": {
+        "additionalProperties": false,
+        "description": "The scores that were given, at least one.",
+        "properties": {
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerScoreData"
+            },
+            "minItems": 1,
+            "title": "Scores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scores"
+        ],
+        "title": "AnswerScoresData",
+        "type": "object"
+      },
+      "AnswerSpanData": {
+        "additionalProperties": false,
+        "description": "A marked piece of the text that is an answer of its own.\n\nAttributes:\n    label: Its label or entity type.",
+        "properties": {
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "segment": {
+            "minimum": 0.0,
+            "title": "Segment",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "utterance": {
+            "minimum": 1.0,
+            "title": "Utterance",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "label"
+        ],
+        "title": "AnswerSpanData",
+        "type": "object"
+      },
+      "AnswerSpansData": {
+        "additionalProperties": false,
+        "description": "The marked pieces of the text.",
+        "properties": {
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSpanData"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "spans"
+        ],
+        "title": "AnswerSpansData",
+        "type": "object"
+      },
+      "AnswerTextData": {
+        "additionalProperties": false,
+        "description": "A free text.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "AnswerTextData",
         "type": "object"
       },
       "BooleanField": {
@@ -14969,7 +15571,7 @@
     },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}": {
       "get": {
-        "description": "Return one of the caller's own items in full, with what its answers start with.\n\nEvery item of a run has the same inputs and references in the same order, as text; one\nwithout a value is empty. The prefills are the dataset's own values and are for the same\noutput types in every item of a run; nothing says why an output type has none. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
+        "description": "Return one of the caller's own items in full, with the caller's own answer to it.\n\nEvery item of a run has the same inputs and references in the same order, as text; one\nwithout a value is empty. The prefills are the dataset's own values and are for the same\noutput types in every item of a run; nothing says why an output type has none. The answer is\nwhat the caller wrote last, as it is stored, with the revision the next write has to send;\nbefore the first one it has no content but a revision. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
         "operationId": "getAnnotationWorkspaceItem",
         "parameters": [
           {
@@ -15114,6 +15716,390 @@
           }
         },
         "summary": "Get Annotation Workspace Item",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-draft": {
+      "put": {
+        "description": "Save the caller's whole answer to one of their own items as a draft.\n\nIt takes the place of what was saved before and need not be complete, but everything in it\nhas to fit the task's settings and the item. The same content again changes nothing and\nreturns what is stored. An answer that was submitted cannot be saved as a draft any more. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
+        "operationId": "updateAnnotationDraft",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item's ID.",
+            "in": "path",
+            "name": "datasetItemId",
+            "required": true,
+            "schema": {
+              "description": "The item's ID.",
+              "title": "Datasetitemid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationWriteDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Annotation Draft",
+        "tags": [
+          "task"
+        ]
+      }
+    },
+    "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}/annotation-submission": {
+      "put": {
+        "description": "Submit the caller's whole answer to one of their own items.\n\nEvery output type needs an answer, or \"unable to determine\" with a reason; everything that\nis missing or does not fit is reported at once. The same content again changes nothing. A\nsubmitted answer can be changed and submitted again, except by somebody who also reviews or\nleads the task. The result names the caller's next item that is not submitted yet. An item\nthat is not the caller's own in this stage and a task that cannot be seen are both reported\nas not found.",
+        "operationId": "updateAnnotationSubmission",
+        "parameters": [
+          {
+            "description": "The task ID.",
+            "in": "path",
+            "name": "taskId",
+            "required": true,
+            "schema": {
+              "description": "The task ID.",
+              "format": "uuid",
+              "title": "Taskid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The caller's task role to act in.",
+            "in": "path",
+            "name": "actingRole",
+            "required": true,
+            "schema": {
+              "const": "annotator",
+              "description": "The caller's task role to act in.",
+              "title": "Actingrole",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The item's ID.",
+            "in": "path",
+            "name": "datasetItemId",
+            "required": true,
+            "schema": {
+              "description": "The item's ID.",
+              "title": "Datasetitemid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The annotation stage.",
+            "in": "query",
+            "name": "runType",
+            "required": true,
+            "schema": {
+              "description": "The annotation stage.",
+              "enum": [
+                "dry_run",
+                "official_run"
+              ],
+              "title": "Runtype",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotationWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationSubmissionDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "Cache-Control": {
+                "description": "The caller's tasks and permissions must not be stored by HTTP caches.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Method Not Allowed"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Acceptable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Annotation Submission",
         "tags": [
           "task"
         ]

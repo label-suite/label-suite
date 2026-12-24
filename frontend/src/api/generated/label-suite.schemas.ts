@@ -125,6 +125,150 @@ export interface AccountStatusUpdateRequest {
   status: AccountStatusUpdateRequestStatus;
 }
 
+export type AnnotationAnswerDataStatus = typeof AnnotationAnswerDataStatus[keyof typeof AnnotationAnswerDataStatus];
+
+
+export const AnnotationAnswerDataStatus = {
+  submitted: 'submitted',
+  saved: 'saved',
+  pending: 'pending',
+} as const;
+
+/**
+ * The chosen labels, each as its path from the root.
+ */
+export interface AnswerLabelsData {
+  paths: string[][];
+}
+
+/**
+ * The score of one dimension.
+ */
+export interface AnswerScoreData {
+  dimension: string;
+  value: number;
+}
+
+/**
+ * The scores that were given, at least one.
+ */
+export interface AnswerScoresData {
+  /** @minItems 1 */
+  scores: AnswerScoreData[];
+}
+
+/**
+ * A marked piece of the text that is an answer of its own.
+ *
+ * Attributes:
+ *     label: Its label or entity type.
+ */
+export interface AnswerSpanData {
+  /** @minimum 1 */
+  end?: number;
+  label: string;
+  /** @minimum 0 */
+  segment?: number;
+  /** @minimum 0 */
+  start?: number;
+  /** @minLength 1 */
+  text: string;
+  /** @minimum 1 */
+  utterance?: number;
+}
+
+/**
+ * The marked pieces of the text.
+ */
+export interface AnswerSpansData {
+  spans: AnswerSpanData[];
+}
+
+/**
+ * A piece of the text, as a part of a relation.
+ *
+ * Attributes:
+ *     text: Its words.
+ *     label: Its entity type; absent when it is not known.
+ *     start: Its first character, counted in Unicode code points; absent without a place.
+ *     end: One past its last character; there exactly when ``start`` is.
+ *     segment: Which text of a pair it is in, from 0; only for a pair and with a place.
+ *     utterance: Which turn of a conversation it is in, from 1; only for a conversation, in
+ *         which nothing can be marked yet.
+ */
+export interface AnswerMarkData {
+  /** @minimum 1 */
+  end?: number;
+  label?: string;
+  /** @minimum 0 */
+  segment?: number;
+  /** @minimum 0 */
+  start?: number;
+  /** @minLength 1 */
+  text: string;
+  /** @minimum 1 */
+  utterance?: number;
+}
+
+/**
+ * One relation; ``type`` is absent when none was chosen.
+ */
+export interface AnswerRelationData {
+  object: AnswerMarkData;
+  relation: AnswerMarkData;
+  subject: AnswerMarkData;
+  type?: string;
+}
+
+/**
+ * The relations.
+ */
+export interface AnswerRelationsData {
+  triples: AnswerRelationData[];
+}
+
+/**
+ * A free text.
+ */
+export interface AnswerTextData {
+  text: string;
+}
+
+/**
+ * The answer to one output type; all four keys are always there.
+ *
+ * Attributes:
+ *     output_type: The ``key`` of an output type of the frame.
+ *     value: The answer; ``null`` when it was bypassed or not begun.
+ *     bypassed: Whether it is "unable to determine".
+ *     bypass_reason: Why; an empty text when it was not bypassed.
+ */
+export interface AnnotationOutputData {
+  bypassReason: string;
+  bypassed: boolean;
+  outputType: string;
+  value: AnswerLabelsData | AnswerScoresData | AnswerSpansData | AnswerRelationsData | AnswerTextData | null;
+}
+
+/**
+ * The annotator's own answer to an item.
+ *
+ * Attributes:
+ *     revision: What to send with the next write; there is one before the first answer too.
+ *     status: What the annotator has done with the item.
+ *     saved_at: When the answer was last written; ``None`` before the first time.
+ *     outputs: The answer as stored, in the settings' order; ``None`` before the first time.
+ *     changeable_after_submission: Whether the annotator can change it once it is submitted.
+ *         Only the annotator's own roles in the task decide.
+ */
+export interface AnnotationAnswerData {
+  changeableAfterSubmission: boolean;
+  outputs: AnnotationOutputData[] | null;
+  revision: string;
+  savedAt: string | null;
+  status: AnnotationAnswerDataStatus;
+}
+
 export type AnnotationItemDataStatus = typeof AnnotationItemDataStatus[keyof typeof AnnotationItemDataStatus];
 
 
@@ -169,6 +313,37 @@ export interface AnnotationItemDataPage {
 export interface AnnotationItemDataPageResponse {
   code: string;
   data: AnnotationItemDataPage;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type AnnotationSubmissionDataStatus = typeof AnnotationSubmissionDataStatus[keyof typeof AnnotationSubmissionDataStatus];
+
+
+export const AnnotationSubmissionDataStatus = {
+  saved: 'saved',
+  submitted: 'submitted',
+} as const;
+
+/**
+ * What is stored after a submission, and where to go on.
+ *
+ * Attributes:
+ *     next_item_id: The annotator's next item that is not submitted, going on from the start
+ *         after the last; ``None`` when all are.
+ */
+export interface AnnotationSubmissionData {
+  nextItemId: string | null;
+  revision: string;
+  savedAt: string;
+  status: AnnotationSubmissionDataStatus;
+}
+
+export interface AnnotationSubmissionDataResponse {
+  code: string;
+  data: AnnotationSubmissionData;
   message: string;
   success: boolean;
   timestamp: string;
@@ -330,6 +505,32 @@ export interface AnnotationTaskOptionDataPageResponse {
 }
 
 /**
+ * What the answer to an output type is judged by, as registered for it.
+ *
+ * Each ``*_setting`` is the key of one of ``fields``; no other field of the same kind counts.
+ *
+ * Attributes:
+ *     max_paths: The most labels one answer may have; ``None`` when ``selection_setting`` or
+ *         nothing limits them.
+ *     positions_required: Whether every marked piece of the text needs its place.
+ *     overlap_setting: The switch that lets marked pieces overlap; ``None`` when they never
+ *         may.
+ *     label_setting: The labels, or the types of a relation, to choose from; ``None`` when
+ *         there are none.
+ *     length_setting: The most characters of a text; ``None`` when there is no limit.
+ *     selection_setting: The most labels one answer may have, 0 for any number; ``None``
+ *         when no setting limits them.
+ */
+export interface AnnotationWorkspaceAnswerRulesData {
+  labelSetting: string | null;
+  lengthSetting: string | null;
+  maxPaths: number | null;
+  overlapSetting: string | null;
+  positionsRequired: boolean;
+  selectionSetting: string | null;
+}
+
+/**
  * The item to open.
  *
  * Attributes:
@@ -409,9 +610,11 @@ export type AnnotationWorkspaceOutputTypeDataSettings = { [key: string]: unknown
  *     allows_bypass: Whether it can be answered with "unable to determine".
  *     fields: Its declared settings fields, without the one behind ``allows_bypass``.
  *     settings: The frozen values by the keys of ``fields``; an optional one may be missing.
+ *     answer_rules: What an answer is judged by.
  */
 export interface AnnotationWorkspaceOutputTypeData {
   allowsBypass: boolean;
+  answerRules: AnnotationWorkspaceAnswerRulesData;
   entitySource: string | null;
   fields: AnnotationWorkspaceSettingData[];
   group: string;
@@ -631,8 +834,11 @@ export interface AnnotationWorkspacePrefillData {
  *     prefills: What the answers start with, one entry per output type that is prefilled, in
  *         the task's order: the same output types for every item of the run. One without a
  *         prefill is just not there.
+ *     answer: The annotator's own answer so far. Once it has any ``outputs``, they are what
+ *         to go on with and no prefill is.
  */
 export interface AnnotationWorkspaceItemContentData {
+  answer: AnnotationAnswerData;
   datasetItemId: string;
   fields: ItemFieldData[];
   prefills: AnnotationWorkspacePrefillData[];
@@ -701,6 +907,56 @@ export interface AnnotationWorkspaceItemDataPageResponse {
   success: boolean;
   timestamp: string;
   traceId: string;
+}
+
+export type AnnotationWriteDataStatus = typeof AnnotationWriteDataStatus[keyof typeof AnnotationWriteDataStatus];
+
+
+export const AnnotationWriteDataStatus = {
+  saved: 'saved',
+  submitted: 'submitted',
+} as const;
+
+/**
+ * What is stored after a write; the same when the content was stored already.
+ *
+ * Attributes:
+ *     status: Whether it is a draft or submitted.
+ *     saved_at: When it was last written.
+ *     revision: What to send with the next write.
+ */
+export interface AnnotationWriteData {
+  revision: string;
+  savedAt: string;
+  status: AnnotationWriteDataStatus;
+}
+
+export interface AnnotationWriteDataResponse {
+  code: string;
+  data: AnnotationWriteData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+/**
+ * An annotator's whole answer to one item, to be saved or submitted.
+ *
+ * Attributes:
+ *     revision: The ``revision`` the item was read with, or the last write gave.
+ *     started_at: When the item was opened, by the platform's clock; the same for every write
+ *         until it is opened again.
+ *     lead_time_ms: How long the page was visible since then; ``null`` when it was not
+ *         measured. A number that cannot be right counts as not measured.
+ *     outputs: One entry per output type of the frame, in its order.
+ */
+export interface AnnotationWriteRequest {
+  leadTimeMs: number | null;
+  outputs: AnnotationOutputData[];
+  /** @maxLength 128 */
+  revision: string;
+  startedAt: string;
 }
 
 /**
@@ -4481,6 +4737,32 @@ export type GetAnnotationWorkspaceItemRunType = typeof GetAnnotationWorkspaceIte
 
 
 export const GetAnnotationWorkspaceItemRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type UpdateAnnotationDraftParams = {
+  /** The annotation stage. */
+  runType: UpdateAnnotationDraftRunType;
+};
+
+export type UpdateAnnotationDraftRunType = typeof UpdateAnnotationDraftRunType[keyof typeof UpdateAnnotationDraftRunType];
+
+
+export const UpdateAnnotationDraftRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+export type UpdateAnnotationSubmissionParams = {
+  /** The annotation stage. */
+  runType: UpdateAnnotationSubmissionRunType;
+};
+
+export type UpdateAnnotationSubmissionRunType = typeof UpdateAnnotationSubmissionRunType[keyof typeof UpdateAnnotationSubmissionRunType];
+
+
+export const UpdateAnnotationSubmissionRunType = {
   dry_run: 'dry_run',
   official_run: 'official_run',
 } as const;

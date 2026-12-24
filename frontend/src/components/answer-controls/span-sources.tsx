@@ -36,6 +36,8 @@ export interface SpanSourcesProps {
   keyboardSelect?: string;
   /** What stands in the place of a text that could not be brought back, in the page's words. */
   omitted?: ReactNode;
+  /** Only to be read: a selection is the browser's own and counts for nothing. */
+  readOnly?: boolean;
   /** Each selectable text's data-testid. */
   testId?: string;
 }
@@ -70,12 +72,13 @@ export function SpanSources({
   touchSettle = false,
   keyboardSelect,
   omitted = null,
+  readOnly = false,
   testId,
 }: SpanSourcesProps) {
   const { t } = useTranslation("answerControls");
   const root = useRef<HTMLDivElement>(null);
   const held = useTouchSettle({
-    enabled: touchSettle,
+    enabled: touchSettle && !readOnly,
     root,
     onSelect,
     onEnd: () => {
@@ -91,13 +94,17 @@ export function SpanSources({
           text={source.text}
           segment={segment}
           marks={marks.filter((mark) => mark.segment === segment)}
-          highlight={highlight?.segment === segment ? highlight : null}
-          onSelect={(range) => {
-            onSelect({ ...range, segment });
-          }}
+          highlight={!readOnly && highlight?.segment === segment ? highlight : null}
+          onSelect={
+            readOnly
+              ? undefined
+              : (range) => {
+                  onSelect({ ...range, segment });
+                }
+          }
           testId={testId}
           held={held}
-          keyboardSelect={keyboardSelect}
+          keyboardSelect={readOnly ? undefined : keyboardSelect}
           label={name === null ? t("text") : `${t("text")} ${name}`}
         />
       )}
@@ -109,7 +116,7 @@ export function SpanSources({
       ref={root}
       className="flex min-w-0 flex-col gap-(--space-sm)"
       onMouseUp={(event) => {
-        dropCrossing(event.currentTarget);
+        if (!readOnly) dropCrossing(event.currentTarget);
       }}
     >
       {blocks}

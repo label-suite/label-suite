@@ -1,7 +1,7 @@
 """Validating a request body of the task module as its model (router helper).
 
 JSON bodies and the ``payload`` part of a form are read the same way. A problem names declared
-places only (``declared_loc``). After the shape, the texts a task would store are searched for
+places only (``declared_loc``). After the shape, the texts that would be stored are searched for
 what the database cannot hold (AGENTS Hard Rule 9): PostgreSQL refuses ``U+0000`` in
 ``jsonb``, ``text`` and ``varchar`` while SQLite would store it, so both tiers answer the same
 ``422`` and neither a server fault. A lone surrogate, which neither can encode, never gets
@@ -29,9 +29,10 @@ _FIELDS = {
     "row_source",
     "annotator_guideline_text",
     "reviewer_guideline_text",
+    "outputs",
 }
-"""The request fields that become part of a task, next to the names in ``field_roles``; other
-texts have rules of their own."""
+"""The request fields that become part of a task, next to the names in ``field_roles``, or of an
+annotator's answer; other texts have rules of their own."""
 
 
 def _unstorable(value: object, path: _Path) -> Iterator[_Path]:

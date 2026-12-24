@@ -56,3 +56,12 @@ export const NOTICE_POSITION_BOTTOM_END = {
   mobile:
     "bottom-25 right-(--space-lg) left-auto translate-x-0 w-[min(384px,calc(100vw-2*var(--space-lg)))]",
 } as const;
+
+/**
+ * Where a `top-center` notice sits: at the top of the screen in its middle, in
+ * every layout (prototype annotation/annotation-workspace.html
+ * `.toast-container`). The annotation workspace asks for it, because at the
+ * bottom an error, which stays, would cover the buttons that save
+ * (annotation-submission ui-design D7).
+ */
+export const NOTICE_POSITION_TOP_CENTER = "top-(--space-lg) bottom-auto left-1/2";

@@ -11,6 +11,11 @@
  */
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
+import type { ApiResponse } from "@/api/mutator";
+import type {
+  AnnotationWorkspaceItemContentData,
+  AnnotationWorkspaceItemDataPageResponse,
+} from "@/api/generated/label-suite.schemas";
 import {
   ANNOTATION_WORKSPACE_PATH,
   readTaskAddress,
@@ -18,6 +23,8 @@ import {
   type AnnotationRunType,
   type TaskAddress,
 } from "@/lib/annotation-address";
+
+import type { FrameAnswer } from "./workspace-rules";
 
 /** Marks every key of the workspace. */
 const ROOT = "annotationWorkspace";
@@ -166,4 +173,90 @@ export function keepItems(
       predicate: ({ queryKey }) => !kept.has(queryKey.at(-1)),
     });
   }
+}
+
+/** One item as it was read or, after a write, as it is stored. */
+export interface ItemReading extends Pick<
+  ApiResponse<{ data: AnnotationWorkspaceItemContentData }>,
+  "data" | "meta"
+> {
+  /** When the platform's answer came, as `performance.now()` gives it. */
+  receivedAt: number;
+}
+
+/** What a write changed, for the reads that show it. */
+export interface Written {
+  /** The item with the answer that is stored now. */
+  item: ItemReading;
+  /** It was not submitted before and is now, so his progress goes on by one. */
+  isFirstSubmission: boolean;
+}
+
+/**
+ * Puts what is stored now in the place of what was read of an item. A read
+ * under way may have been answered before the write, so it is given up; so is
+ * the copy that was read ahead. An item that is not kept any more stays away.
+ *
+ * @param client The app's query cache.
+ * @param scope The task, the role and the stage.
+ * @param item The item as it is now.
+ * @param settle Runs in the same turn as the change, so both are drawn together.
+ */
+export async function putItem(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  item: ItemReading,
+  settle?: () => void,
+): Promise<void> {
+  const { datasetItemId } = item.data;
+  const queryKey = itemKey(scope, datasetItemId);
+  await client.cancelQueries({ queryKey, exact: true });
+  client.removeQueries({ queryKey: aheadKey(scope, datasetItemId), exact: true });
+  settle?.();
+  if (client.getQueryState(queryKey) !== undefined) client.setQueryData(queryKey, item);
+}
+
+/**
+ * Shows a write in the left column and in the progress at once, in every
+ * language. A page that is being read is read again, for its answer may be
+ * older than the write; the frame is always read again by who calls this.
+ */
+export function showWritten(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  { item, isFirstSubmission }: Written,
+): void {
+  const { datasetItemId, answer } = item.data;
+  const queue = [...scopeKey(scope), "queue"];
+  client.setQueriesData<ApiResponse<AnnotationWorkspaceItemDataPageResponse>>(
+    { queryKey: queue },
+    (page) => {
+      if (page === undefined) return undefined;
+      const items = page.data.items.map((row) =>
+        row.datasetItemId === datasetItemId ? { ...row, status: answer.status } : row,
+      );
+      return { ...page, data: { ...page.data, items } };
+    },
+  );
+  void client.invalidateQueries({
+    queryKey: queue,
+    predicate: ({ state }) => state.fetchStatus === "fetching",
+  });
+  if (!isFirstSubmission) return;
+  client.setQueriesData<FrameAnswer>({ queryKey: [...scopeKey(scope), "frame"] }, (answered) => {
+    if (answered === undefined) return undefined;
+    const { frame } = answered;
+    const submittedCount = Math.min(frame.submittedCount + 1, frame.itemCount);
+    return { ...answered, frame: { ...frame, submittedCount } };
+  });
+}
+
+/** Forgets what was read of an item, so that the page waits for what it is now. */
+export async function startItemOver(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  datasetItemId: string,
+): Promise<void> {
+  client.removeQueries({ queryKey: aheadKey(scope, datasetItemId), exact: true });
+  await client.resetQueries({ queryKey: itemKey(scope, datasetItemId), exact: true });
 }

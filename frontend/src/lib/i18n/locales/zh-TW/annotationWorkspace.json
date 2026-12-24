@@ -30,6 +30,7 @@
     "both": "{{first}}；{{second}}"
   },
   "answer": {
+    "ofOutput": "{{name}}：{{sentence}}",
     "limit": "已達最多可選數量（{{n}}），請先移除一個再選",
     "unscored": "尚未評分",
     "noEntities": "這筆資料沒有可以連的實體，請勾選「無法判定 (Bypass)」。",
@@ -48,6 +49,13 @@
     "cascade": "已一併刪除用到它的 {{n}} 筆三元組",
     "textLimit": "已達字數上限 {{max}} 字"
   },
+  "bypassReason": {
+    "label": "無法判定的理由",
+    "help": "理由會隨標記送出寫入歷程，審核員可見",
+    "linked": "{{relation}}一併記為無法判定，共用{{entity}}的理由。",
+    "linkedCleared": "{{relation}}一併記為無法判定，共用{{entity}}的理由；已建立的 {{n}} 筆三元組已清除。",
+    "missing": "請填寫無法判定的理由"
+  },
   "prefill": {
     "mismatched": "有 {{n}} 個預標記和任務設定不符，未帶入",
     "pastEnd": "預標記（{{start}}–{{end}}）超出原始文本範圍，未帶入",
@@ -64,7 +72,6 @@
     "empty": "沒有內容",
     "missingContent": "這筆資料缺少「{{field}}」的內容，無法送出，請回報專案負責人",
     "loadError": "這一筆載入失敗",
-    "notSaved": "目前可以試著作答，還不能儲存或送出；換到別筆、切到別的頁籤或重新整理就會清掉。",
     "readOnly": "目前只能閱讀題目，還不能作答。",
     "incomplete": "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。"
   },
@@ -85,6 +92,44 @@
   "shortcuts": {
     "group": "工作區",
     "previous": "上一筆",
-    "next": "下一筆"
+    "next": "下一筆",
+    "save": "儲存草稿",
+    "submit": "送出標記"
+  },
+  "actions": {
+    "region": "儲存與送出",
+    "save": "儲存草稿",
+    "submit": "送出標記"
+  },
+  "saveState": {
+    "never": "尚未儲存",
+    "changed": "尚未儲存的變更",
+    "saved": "上次儲存於 {{time}}"
+  },
+  "notice": {
+    "of": "樣本 {{position}}：{{message}}",
+    "saved": "已儲存",
+    "submitted": "標記已送出",
+    "conflict": "這一筆在其他分頁已有較新的儲存，這次沒有存入。請重新載入，比對後再手動合併你的修改。",
+    "notStored": "剛才的內容沒有存入。",
+    "alreadySubmitted": "這一筆已經送出。要修改的話，改好之後再按一次「送出標記」。",
+    "closed": "這一回合已經結束，不能再修改或送出。",
+    "unsure": "沒有收到回應，不確定有沒有存入。你填的內容還在，請再按一次。",
+    "invalid": "這一項的內容不符合任務設定，沒有存入。",
+    "tooLarge": "這一筆的內容太大，沒有存入。請減少一些再試一次。",
+    "incomplete": "請完成所有標記項目後再送出",
+    "reasonMissing": "請填寫以下輸出類型「無法判定」的理由：{{list}}",
+    "finalAhead": "你在這個任務也負責審核或管理，這一筆送出之後就不能再改。",
+    "final": "這一筆已經送出，不能再改，因為你在這個任務看得到或看過其他人的答案。有錯會在審核時修正。"
+  },
+  "unsaved": {
+    "title": "放棄還沒儲存的標記？",
+    "description": "還沒儲存的有 {{n}} 筆：{{list}}。關閉後這些內容就沒了。",
+    "descriptionOne": "還沒儲存的有 {{n}} 筆：{{list}}。關閉後這些內容就沒了。",
+    "item": "樣本 {{position}}",
+    "separator": "、",
+    "more": " 等",
+    "cancel": "取消",
+    "discard": "放棄變更"
   }
 }

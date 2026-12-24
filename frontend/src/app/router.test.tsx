@@ -1262,7 +1262,7 @@ describe("createAppRouter in a production build", () => {
           { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
         ],
       },
-      reportsUnsaved: false,
+      reportsUnsaved: true,
     });
   });
 

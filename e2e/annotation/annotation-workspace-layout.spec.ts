@@ -9,6 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { DESKTOP, PHONE, TABLET, signedInPerson } from "../shared/annotation-list-page.ts";
 import {
+  annotationCard,
   currentRow,
   drawerHandle,
   guidelineColumn,
@@ -21,6 +22,7 @@ import {
   readOwnItems,
   readableTask,
   sampleColumn,
+  saveButton,
   workspaceAddress,
   type OwnItem,
 } from "../shared/annotation-workspace-page.ts";
@@ -126,10 +128,12 @@ for (const [name, size] of [
       window.scrollTo(0, document.documentElement.scrollHeight);
     });
     await expect.poll(() => shown.evaluate(() => window.scrollY)).toBeGreaterThan(size.height);
-    // The last line of the question is not covered by the drawer or the navigation.
-    const note = shown.getByRole("note");
-    await expect(note).toBeInViewport({ ratio: 1 });
-    await note.click();
+    // What is last under the question is covered neither by the row that saves nor by the drawer.
+    const last = annotationCard(shown).getByRole("button").last();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.click();
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+    await expect(saveButton(shown)).toBeInViewport({ ratio: 1 });
     await expect(nextButton(shown)).toBeInViewport({ ratio: 1 });
     await nextButton(shown).click();
 

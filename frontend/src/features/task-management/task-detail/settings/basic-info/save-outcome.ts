@@ -9,8 +9,7 @@ import type {
   TaskDatasetContentData,
   TaskSettingsDetailData,
 } from "@/api/generated/label-suite.schemas";
-
-import { sameValue } from "../settings-edit-store";
+import { sameValue } from "@/lib/same-value";
 
 /** How the save's result was lost. */
 export interface LostSave {

@@ -6,9 +6,8 @@ import { colorFor } from "./answer-settings";
 import { ControlHeading, type ControlHeadingLevel } from "./control-heading";
 import { MarkedSpanList } from "./marked-span-list";
 import { drawnMarks, type OverlapMessage } from "./overlap-refusal";
-import { SnapNote } from "./snap-note";
+import { SelectionNotes } from "./selection-notes";
 import { nameOf, type SourceItem, textsAt } from "./source-text";
-import { SpanRejection } from "./span-rejection";
 import type { LabelledSpan } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { TypeChips } from "./type-chips";
@@ -45,6 +44,8 @@ export interface SequenceControlProps {
   keyboardSelect?: string;
   /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
   onAnnounce?: Announce;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /**
@@ -58,11 +59,11 @@ export interface SequenceControlProps {
  * way. A mark past the shown cut of a text is only listed.
  */
 export function SequenceControl(props: SequenceControlProps) {
-  const { items, labels, marks, omitted, notes, headingLevel = 5 } = props;
+  const { items, labels, marks, omitted, notes, headingLevel = 5, readOnly = false } = props;
   const { t } = useTranslation("answerControls");
   const texts = textsAt(items, marks);
   const marking = useSequenceMarks(props);
-  const drawn = drawnMarks(marks, labels, marking.pending, marking.refusal);
+  const drawn = drawnMarks(marks, labels, marking.pending, readOnly ? null : marking.refusal);
 
   return (
     <div {...SPAN_CONTROL} className="flex flex-col gap-3">
@@ -79,22 +80,22 @@ export function SequenceControl(props: SequenceControlProps) {
           marks={drawn.marks}
           highlight={drawn.highlight}
           onSelect={marking.onSelect}
+          readOnly={readOnly}
           testId="sequence-source-text"
         />
       </div>
-      <SnapNote snap={props.snap} locale={props.locale}>
-        {props.snapNotice}
-      </SnapNote>
-      <SpanRejection refusal={marking.refusal} items={items} message={props.overlapMessage} />
+      <SelectionNotes {...props} refusal={marking.refusal} />
       {notes}
-      <TypeChips
-        headingLevel={headingLevel}
-        title={t("labelTypes")}
-        labels={labels}
-        pressed={() => false}
-        onPress={marking.onType}
-        testId="sequence-label-option"
-      />
+      {readOnly ? null : (
+        <TypeChips
+          headingLevel={headingLevel}
+          title={t("labelTypes")}
+          labels={labels}
+          pressed={() => false}
+          onPress={marking.onType}
+          testId="sequence-label-option"
+        />
+      )}
       <MarkedSpanList
         headingLevel={headingLevel}
         title={t("markedSpans")}
@@ -104,7 +105,7 @@ export function SequenceControl(props: SequenceControlProps) {
           itemName: nameOf(items, mark.segment),
           color: colorFor(labels, mark.label),
         }))}
-        onDelete={marking.onDelete}
+        onDelete={readOnly ? undefined : marking.onDelete}
         keepsFocus={props.onAnnounce !== undefined}
       />
     </div>

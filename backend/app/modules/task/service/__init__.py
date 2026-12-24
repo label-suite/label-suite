@@ -17,6 +17,10 @@ from app.modules.task.service.annotation_workspace import (
     AnnotationWorkspaceService,
     get_annotation_workspace_service,
 )
+from app.modules.task.service.annotation_writes import (
+    AnnotationWriteService,
+    get_annotation_write_service,
+)
 from app.modules.task.service.annotator_work import (
     AnnotatorWork,
     AnnotatorWorkReader,
@@ -124,6 +128,7 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "AnnotationWriteService",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
     "TaskDatasetReadingService",
@@ -187,6 +192,7 @@ __all__ = [
     "get_annotation_item_service",
     "get_annotation_task_service",
     "get_annotation_workspace_service",
+    "get_annotation_write_service",
     "get_closing_action_runner",
     "get_task_archive_service",
     "get_task_create_service",

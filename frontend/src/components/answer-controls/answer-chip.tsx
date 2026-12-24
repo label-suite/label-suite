@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,12 @@ export interface AnswerChipProps {
   bypass?: boolean;
   /** The id of the area the chip disables. */
   controls?: string;
+  /** It cannot be pressed now, and says so, but keeps its look and the focus. */
+  locked?: boolean;
+  /** The id of what says why it cannot be pressed. */
+  describedBy?: string;
+  /** Drawn as a text of the same look, not a button, so that its words can be selected. */
+  readOnly?: boolean;
   /** Pressed. */
   onClick: () => void;
   /** The prototype's data-testid. */
@@ -38,6 +45,28 @@ const FORM_CLASSES = {
 const MARK_CLASSES =
   "inline-flex size-3.5 shrink-0 items-center justify-center border-2 border-current";
 
+/** The mark of a chip that has one: a dot in a circle, or a check in a box. */
+function ChipMark({
+  radio,
+  bypass,
+  pressed,
+}: Required<Pick<AnswerChipProps, "radio" | "bypass" | "pressed">>) {
+  return (
+    <>
+      {radio ? (
+        <span aria-hidden="true" className={cn(MARK_CLASSES, "rounded-full")}>
+          {pressed ? <span className="size-1.5 rounded-full bg-current" /> : null}
+        </span>
+      ) : null}
+      {bypass ? (
+        <span aria-hidden="true" className={cn(MARK_CLASSES, "rounded-(--radius-sm)")}>
+          {pressed ? <Check className="size-2.5" /> : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * An answer chip of the previews (ui-design §元件與 design token「作答 chip」;
  * the prototype's `.chip`, design-gaps G-50, not merged into Chip): a
@@ -54,36 +83,45 @@ export function AnswerChip({
   large = false,
   bypass = false,
   controls,
+  locked = false,
+  describedBy,
+  readOnly = false,
   onClick,
   testId,
 }: AnswerChipProps) {
+  const { t } = useTranslation("answerControls");
   const form = bypass ? "bypass" : large ? "large" : "plain";
+  const look = cn(
+    "inline-flex max-w-full items-center wrap-anywhere rounded-(--radius-md) border-2 border-(--chip-color) leading-(--leading-body-zh)",
+    FORM_CLASSES[form],
+    pressed ? "bg-(--chip-color) text-primary-foreground" : "bg-transparent text-(--chip-color)",
+  );
+  if (readOnly) {
+    return (
+      <span data-testid={testId} style={cssVar("--chip-color", color)} className={look}>
+        <ChipMark radio={radio} bypass={bypass} pressed={pressed} />
+        {children}
+        {pressed ? <span className="sr-only select-none"> {t("chosen")}</span> : null}
+      </span>
+    );
+  }
   return (
     <button
       type="button"
       aria-pressed={pressed}
       aria-controls={controls}
+      aria-disabled={locked ? true : undefined}
+      aria-describedby={describedBy}
       data-testid={testId}
       style={cssVar("--chip-color", color)}
-      onClick={onClick}
+      onClick={locked ? undefined : onClick}
       className={cn(
-        "inline-flex max-w-full cursor-pointer items-center wrap-anywhere rounded-(--radius-md) border-2 border-(--chip-color) leading-(--leading-body-zh) transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
-        FORM_CLASSES[form],
-        pressed
-          ? "bg-(--chip-color) text-primary-foreground"
-          : "bg-transparent text-(--chip-color)",
+        look,
+        "cursor-pointer transition-colors duration-(--dur-fast) outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid motion-reduce:transition-none",
+        locked && "cursor-not-allowed",
       )}
     >
-      {radio ? (
-        <span aria-hidden="true" className={cn(MARK_CLASSES, "rounded-full")}>
-          {pressed ? <span className="size-1.5 rounded-full bg-current" /> : null}
-        </span>
-      ) : null}
-      {bypass ? (
-        <span aria-hidden="true" className={cn(MARK_CLASSES, "rounded-(--radius-sm)")}>
-          {pressed ? <Check className="size-2.5" /> : null}
-        </span>
-      ) : null}
+      <ChipMark radio={radio} bypass={bypass} pressed={pressed} />
       {children}
     </button>
   );

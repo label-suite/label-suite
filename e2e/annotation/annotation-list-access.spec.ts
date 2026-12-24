@@ -27,9 +27,9 @@ import {
   signedInPerson,
   trail,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { createTask, setTaskMember } from "../shared/tasks.ts";
-import { submitWork } from "../shared/trial-rounds.ts";
 
 /** A mark in the other annotator's answer. */
 const OTHER_MARK = "OTHERMARK-7f3a";
@@ -221,8 +221,11 @@ test("別人的姓名與受保護、答案欄位不在回應、畫面、網址�
 }) => {
   const { team, task } = await publishedTask(page, 10, {}, {}, [], true);
   const [mine, other] = [team.annotators[0]!, team.annotators[1]!];
-  // The other annotator's work: submitted, with a mark in the answer, at a time of her own.
-  submitWork(task.id, 5, { member: other, mark: OTHER_MARK, at: "2026-12-21T03:30:00+00:00" });
+  // The other annotator's work: some submitted, some saved, each with a mark in the answer.
+  const others = await signedInPerson(browser, other);
+  await doWork(others.page, { taskId: task.id }, 4, { mark: OTHER_MARK });
+  await doWork(others.page, { taskId: task.id }, 1, { mark: OTHER_MARK, status: "draft" });
+  const { submittedAt } = (await readItems(others.page, { taskId: task.id })).items[0]!;
   const person = await signedInPerson(browser, mine);
   const bodies: string[] = [];
   person.page.on("response", async (response) => {
@@ -242,11 +245,10 @@ test("別人的姓名與受保護、答案欄位不在回應、畫面、網址�
     DATASET_MARKS.answer,
     DATASET_MARKS.public,
     OTHER_MARK,
-    "made_up",
+    submittedAt!,
     other.name,
     other.id,
     team.reviewer.name,
-    "2026-12-21",
   ];
   const shown = await person.page.locator("body").innerText();
   const stored = await person.page.evaluate(() =>

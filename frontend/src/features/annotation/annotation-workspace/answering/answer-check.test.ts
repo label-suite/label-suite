@@ -72,7 +72,7 @@ describe("每一種怎樣算已作答", () => {
   });
 });
 
-describe("[04-02-S103] 沒標任何範圍要擋", () => {
+describe("沒標任何範圍要擋", () => {
   it.each([
     [
       { kind: "spans", spans: [] },
@@ -88,7 +88,7 @@ describe("[04-02-S103] 沒標任何範圍要擋", () => {
   });
 });
 
-describe("[04-02-S102] 範圍起訖不合法要擋", () => {
+describe("範圍起訖不合法要擋", () => {
   const good = mark(0, 2, { label: "地名" });
   const second = (bad: AnswerSpan): AnswerValue => ({ kind: "spans", spans: [good, bad] });
   const outside = "第 2 筆〈人名〉的位置超出原始文本，請刪除後重標";

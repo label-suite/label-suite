@@ -41,6 +41,7 @@ __all__ = [
     "add_record",
     "add_run",
     "add_slot",
+    "made_up",
     "record",
     "slot",
 ]
@@ -86,6 +87,20 @@ class RecordState:
     answer_payload: dict[str, Any]
     submitted_at: datetime | None
     abandoned_at: datetime | None
+
+
+def made_up(answer: str) -> dict[str, Any]:
+    """Return a stored answer of one label, for a test that only tells answers apart."""
+    return {
+        "outputs": [
+            {
+                "kind": "single_label",
+                "value": {"paths": [[answer]]},
+                "bypassed": False,
+                "bypass_reason": "",
+            }
+        ]
+    }
 
 
 async def add_run(db: AsyncSession, task_id: uuid.UUID, *, closed: bool = False) -> WorkRun:
@@ -247,7 +262,7 @@ async def add_record(
         run_id=run.run_id,
         assignment_id=assignment_id,
         author_membership_id=author,
-        answer_payload={"outputs": [{"value": answer}]},
+        answer_payload=made_up(answer),
         version=1,
         status=status,
         saved_at=at,

@@ -180,6 +180,16 @@ EXPECTED_OPERATION_TAGS = {
         "GET",
         "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}",
     ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
+        "/annotation-draft",
+    ): ["task"],
+    (
+        "PUT",
+        "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}"
+        "/annotation-submission",
+    ): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset-lineage"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-dataset"): ["task"],
     ("GET", "/api/v1/tasks/{taskId}/task-label-preview"): ["task"],

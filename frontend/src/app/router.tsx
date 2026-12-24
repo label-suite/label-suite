@@ -63,22 +63,13 @@ import { GoogleCallbackPage } from "@/pages/google-callback";
 import { TaskDetailPage } from "@/pages/task-management-task-detail";
 import { TaskListPage } from "@/pages/task-management-task-list";
 
+import { ANNOTATION_WORKSPACE_SHORTCUT_GROUP } from "./annotation-workspace-shortcuts";
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
 import { TaskInvitationGate } from "./task-invitation-gate";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
-
-/** The keys of the annotation workspace in the shortcut overview; #1317 adds saving and submitting. */
-const ANNOTATION_WORKSPACE_SHORTCUT_GROUP = {
-  id: "annotationWorkspace",
-  titleKey: "annotationWorkspace:shortcuts.group",
-  shortcuts: [
-    { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
-    { keys: ["Alt", "→"], labelKey: "annotationWorkspace:shortcuts.next" },
-  ],
-};
 
 /** The developer-only routes: two lazy pages, outside the guards. */
 function devRoutes(): RouteObject[] {
@@ -203,7 +194,7 @@ function annotationListRoute(): RouteObject {
 /**
  * The annotation workspace (annotation-workspace-open ui-design §頁面與路由;
  * spec 07-02 Q23): one tab for a task and a role, whatever the stage and the
- * item; it has nothing unsaved yet (#1317).
+ * item. It is marked while an answer in it is not saved.
  */
 function annotationWorkspaceRoute(): RouteObject {
   return {
@@ -233,7 +224,7 @@ function annotationWorkspaceRoute(): RouteObject {
             { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
           ],
         },
-        reportsUnsaved: false,
+        reportsUnsaved: true,
       },
     },
   };

@@ -4,7 +4,6 @@
  * its data: what may be out of date is never shown as the latest.
  */
 import type {
-  AnnotationWorkspaceItemContentData,
   AnnotationWorkspaceItemData,
   AnnotationWorkspaceItemDataPage,
 } from "@/api/generated/label-suite.schemas";
@@ -18,6 +17,7 @@ import type {
   QueueState,
   WorkspaceScreen,
 } from "./workspace-model";
+import type { ItemReading } from "./annotation-workspace-cache";
 import type { Refusal, Stage } from "./use-workspace-stage";
 import type { WorkspaceCourse } from "./workspace-course";
 import { agrees, standingOf, type FrameAnswer, type Standing } from "./workspace-rules";
@@ -38,7 +38,7 @@ export type FrameRead = Read<FrameAnswer>;
 /** One page's read. */
 export type PageRead = Read<{ data: AnnotationWorkspaceItemDataPage }>;
 /** The item's read. */
-export type ItemRead = Read<{ data: AnnotationWorkspaceItemContentData }>;
+export type ItemRead = Read<ItemReading>;
 
 /** A read that is final and is of this language and this item, not one that stands in for it. */
 export function isFinal(read: Read<unknown>): boolean {
@@ -139,8 +139,7 @@ export function foldQuestion({ stage, answer, sample, item, retry }: QuestionPar
   }
   if (data === undefined || (item.isError && !failed)) return { kind: "loading" };
   const { outputTypes, itemNames } = answer.frame;
-  const { fields, prefills } = data.data;
-  return { kind: "ready", fields, prefills, outputTypes, itemNames, confirmed: isFinal(item) };
+  return { kind: "ready", reading: data, outputTypes, itemNames, confirmed: isFinal(item) };
 }
 
 /**

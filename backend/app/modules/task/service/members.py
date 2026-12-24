@@ -9,8 +9,11 @@ removing call each handler of ``member_lapse.MEMBERSHIP_LAPSE_HANDLERS`` in the 
 transaction; any exception rolls the whole change back. Every real change adds one record to
 the shared audit log through ``MemberEventWriter``, after its row was written and in the same
 transaction (spec 03-03 §成員異動的稽核); a change that is refused or changes nothing adds none.
-The service owns the transaction: it commits a change and rolls back on any failure. Time
-comes from the injected clock, read once per change.
+The service owns the transaction: it commits a change and rolls back on any failure.
+
+Time comes from the injected clock. A change of a membership's status locks that row as well and
+reads its time only then, so it is never dated before a submission it had to wait for: whether a
+submitted answer may still be changed is decided by comparing the two (annotation-submission D3).
 """
 
 import uuid
@@ -61,7 +64,8 @@ class TaskMemberService(TaskMemberReads):
     Args:
         db: The request's session; written and committed by the changes.
         mail_configured: Whether the deployment can send invitations.
-        clock: The time of a change or of a read of the list; read once for each.
+        clock: The time: read once for a whole read of the list, so all its invitations are judged
+            alike; for a change of a member's status only after both rows are locked.
         recorder: Writes the audit record; given by tests only, to let it fail.
     """
 
@@ -145,7 +149,7 @@ class TaskMemberService(TaskMemberReads):
                 rollback.
         """
         try:
-            task_id, now = await self._lock(grant)
+            task_id, now = await self._lock_member(grant, membership_id)
             row = await self._member(task_id, membership_id)
             if row.status == status:
                 data = await self._row(task_id, membership_id)
@@ -183,7 +187,7 @@ class TaskMemberService(TaskMemberReads):
                 rollback.
         """
         try:
-            task_id, now = await self._lock(grant)
+            task_id, now = await self._lock_member(grant, membership_id)
             row = await self._member(task_id, membership_id)
             await self._refuse_last_leader(task_id, row)
             if not await self._writes.mark_removed(task_id, membership_id, now):
@@ -242,6 +246,14 @@ class TaskMemberService(TaskMemberReads):
                 refusal=NotFoundError,
             )
         return grant.task_id, now
+
+    async def _lock_member(
+        self, grant: AccessGrant, membership_id: uuid.UUID
+    ) -> tuple[uuid.UUID, datetime]:
+        """Lock the granted task, then the membership; return the task and the time after that."""
+        task_id, _ = await self._lock(grant)
+        await self._writes.lock_member(task_id, membership_id)
+        return task_id, self._clock()
 
     async def _row(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> TaskMemberData:
         """Read one membership back as a member row, inside the change's transaction."""

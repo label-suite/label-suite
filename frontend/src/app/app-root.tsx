@@ -1,8 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation } from "react-router";
 
+import {
+  hasUnsavedAnswers,
+  pruneUnsavedAnswers,
+  subscribeUnsavedAnswers,
+} from "@/features/annotation";
 import {
   clearWorkspaceTabs,
   dismissToast,
@@ -71,6 +76,10 @@ function useNoticesOfTheSignIn(accountId: string | null | undefined): void {
  * that is gone, the typed revision notes included, whichever page is shown
  * when the session ends (Hard Rule 6).
  *
+ * It forgets the annotations nobody saved the same way, and while there are
+ * any it has the browser ask before a reload, whichever page is shown
+ * (annotation-submission design D5): they are in memory only.
+ *
  * The first account read after a full page load, and every change of account
  * after that, deletes New Task's reload saves of any other account; once
  * nobody is signed in, every save goes (task-new-create design D3; Hard Rule
@@ -122,11 +131,25 @@ export function AppRoot() {
     () =>
       subscribeWorkspaceTabs(() => {
         const { tabs } = getWorkspaceTabsSnapshot().state;
-        pruneUnsavedWork(tabs.map((tab) => tab.id));
+        const live = tabs.map((tab) => tab.id);
+        pruneUnsavedWork(live);
+        pruneUnsavedAnswers(live);
         if (!tabs.some((tab) => tab.display.kind === "taskNew")) clearTaskNewDraft();
       }),
     [],
   );
+
+  const answersUnsaved = useSyncExternalStore(subscribeUnsavedAnswers, () => hasUnsavedAnswers());
+  useEffect(() => {
+    if (!answersUnsaved) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+    };
+  }, [answersUnsaved]);
 
   useEffect(() => {
     if (pathname !== mark.current.checkedPathname) {

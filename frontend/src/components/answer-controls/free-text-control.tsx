@@ -33,6 +33,8 @@ export interface FreeTextControlProps {
   limitMessage?: string;
   /** How the count is written, given the limit or null; the previews' way when absent. */
   counter?: (count: number, max: number | null) => string;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /** Props of {@link AnswerBox}. */
@@ -44,6 +46,7 @@ interface AnswerBoxProps extends FreeTextControlProps {
 /** The answer box, its count and, at the limit, the page's sentence. */
 function AnswerBox(props: AnswerBoxProps) {
   const { value, onChange, maxLength, disabled = false, limitMessage, labelledBy } = props;
+  const { readOnly = false } = props;
   const { t } = useTranslation("answerControls");
   const limited = useLimitedText(value, onChange, maxLength);
   const characters = textLength(value);
@@ -72,16 +75,16 @@ function AnswerBox(props: AnswerBoxProps) {
         className="border-[1.5px] px-3 py-2.5"
         data-testid="generation-answer-input"
         aria-labelledby={labelledBy}
-        placeholder={t("answerPlaceholder")}
-        value={limited.shown}
+        placeholder={readOnly ? undefined : t("answerPlaceholder")}
+        value={readOnly ? value : limited.shown}
         disabled={disabled}
-        {...handlers}
+        {...(readOnly ? { readOnly } : handlers)}
       />
       {limitMessage === undefined ? (
         count
       ) : (
         <div className="flex items-baseline justify-end gap-(--space-sm)">
-          {maxLength !== null && characters >= maxLength ? (
+          {!readOnly && maxLength !== null && characters >= maxLength ? (
             <p role="status" className="min-w-0 text-(length:--text-label) text-muted-foreground">
               {limitMessage}
             </p>

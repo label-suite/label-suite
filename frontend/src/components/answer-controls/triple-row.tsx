@@ -25,6 +25,8 @@ export interface TripleRowProps {
   place: RowPlace | undefined;
   /** What is wrong with the type just chosen; null for nothing. */
   error: string | null;
+  /** Without 「類型」 and 「刪除」. */
+  readOnly?: boolean;
 }
 
 /** The 「類型」 menu of a triple: exactly the current semantic types (S102). */
@@ -77,6 +79,7 @@ export function TripleRow({
   onDelete,
   place,
   error,
+  readOnly = false,
 }: TripleRowProps) {
   const { t } = useTranslation("answerControls");
   return (
@@ -97,21 +100,23 @@ export function TripleRow({
           {t("typeBadge", { type: triple.type })}
         </span>
       ) : null}
-      <span className="ml-auto flex items-center gap-2.5">
-        {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
-        <Button
-          type="button"
-          variant="error-outline"
-          size="2xs"
-          {...REMOVES}
-          onClick={(event) => {
-            onDelete(event.currentTarget);
-          }}
-        >
-          {t("delete")}
-        </Button>
-      </span>
-      {error === null ? null : (
+      {readOnly ? null : (
+        <span className="ml-auto flex items-center gap-2.5">
+          {types.length > 0 ? <TypeMenu triple={triple} types={types} onType={onType} /> : null}
+          <Button
+            type="button"
+            variant="error-outline"
+            size="2xs"
+            {...REMOVES}
+            onClick={(event) => {
+              onDelete(event.currentTarget);
+            }}
+          >
+            {t("delete")}
+          </Button>
+        </span>
+      )}
+      {error === null || readOnly ? null : (
         <p role="alert" className="basis-full text-error">
           {error}
         </p>
