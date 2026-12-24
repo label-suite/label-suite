@@ -20,9 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import AuditEvent
 from app.core.permissions import TaskRole
+from app.modules.account.models import User
 from app.modules.task.models import (
     Task,
     TaskAnnotationAssignment,
+    TaskMembership,
     TaskReviewerRosterMember,
     TaskRun,
     TaskRunCycle,
@@ -46,6 +48,7 @@ __all__ = [
     "StoredRun",
     "add_ready_task",
     "add_team",
+    "close_account",
     "end_round",
     "left_behind",
     "next_round",
@@ -178,6 +181,18 @@ async def add_team(
     )
     await db.commit()
     return team, roster
+
+
+async def close_account(db: AsyncSession, membership_id: uuid.UUID) -> None:
+    """Disable the platform account of a member, who stays active in the task."""
+    owner = select(TaskMembership.user_id).where(TaskMembership.id == membership_id)
+    await db.execute(
+        update(User)
+        .where(User.id == owner.scalar_subquery())
+        .values(is_active=False)
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
 
 
 async def add_ready_task(

@@ -1,9 +1,11 @@
 """Reading what the conditions of publishing are decided from (system-design §分層與類別).
 
 ``PublicationFactsReader`` serves the overview and the publication, so both decide from the
-same reads. Who counts is the member status in the task: an annotator whose platform account
-is disabled but who is still active in the task counts, and is assigned work (#1146
-ruling). It only reads; the publication calls it after it has locked the task.
+same reads. An annotator counts by the member status in the task alone: one whose platform
+account is disabled but who is still active in the task counts, and is assigned work (#1146
+ruling). A reviewer counts only when their account can be used too (``ready_reviewers``); whether
+the roster lists an arbiter at all looks at the task alone. It only reads; the publication calls
+it after it has locked the task.
 """
 
 import uuid
@@ -18,6 +20,7 @@ from app.modules.task.repository import (
     TaskMembershipRepository,
     TaskSettingsRow,
 )
+from app.modules.task.service.ready_roster import ready_reviewers
 from app.modules.task.statuses import as_task_status
 
 __all__ = ["PublicationFactsReader"]
@@ -51,14 +54,18 @@ class PublicationFactsReader:
             Exception: Whatever a read raises, unchanged.
         """
         latest = None if cycle is None else cycle.latest_round
-        roster = await self._rosters.counts(task.id)
+        active = await self._rosters.effective(task.id)
+        ready = await ready_reviewers(self._db, active)
+        selected = [row for row in ready if row.selected]
         return PublicationFacts(
             status=as_task_status(task.status),
             sampling_value=task.sampling_value,
             min_annotators=task.min_annotators,
             annotator_ids=await self._members.active_ids(task.id, "annotator"),
-            reviewers=roster.reviewers,
-            arbiters=roster.arbiters,
+            reviewers=len(selected),
+            arbiters=sum(row.arbiter for row in selected),
+            arbiter_listed=any(row.selected and row.arbiter for row in active),
+            unselected_reviewers=len(ready) - len(selected),
             dataset=await self.dataset(task.id, cycle),
             used_items=0 if cycle is None else cycle.used_items,
             latest_iaa_status=None if latest is None else latest.iaa_status,
