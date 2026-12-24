@@ -653,10 +653,11 @@ import PluginView from '@/components/PluginView.astro';
 | | `moved{}` | 從可公開搬走的每一欄各一個摘要，所以搬動時不必重讀既有的受保護內容 |
 | `missing_answer_rows` | — | 正整數清單，由小到大 |
 | `public_column_facts` | `{欄位名}` | 這個檔案每一個可公開的欄位一項，和 `classification_manifest.public[]` 恰好相同；沒有紀錄的檔案是空物件。欄位從可公開改成受保護時，同一個交易拿掉那一項 |
-| | `{欄位名}.shape` | 整欄的形狀：`label`、`number`、`label_list`、`label_paths`、`number_map`、`spans`、`unplaced_spans`（規劃中：實體的清單，至少有一個只有標籤與文字、沒有位置）、`triples`、`mixed_lists`（一層清單與路徑混用）、`other`（其他或混用）、`empty`（沒有任何值，或有值的都是空清單；空清單不算形狀） |
+| | `{欄位名}.shape` | 整欄的形狀：`label`、`number`、`label_list`、`label_paths`、`number_map`、`spans`、`triples`、`mixed_lists`（一層清單與路徑混用）、`other`（其他或混用）、`empty`（沒有任何值，或有值的都是空清單；空清單不算形狀） |
 | | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條，但空清單 `[]` 算有值（只用來判斷預填，不影響輸入與背景參考的缺值） |
 | | `{欄位名}.sound` | 標籤清單與路徑裡沒有不是字串的段，也沒有空的路徑；其他形狀一律為真 |
 | | `{欄位名}.objects` | 有任何一筆的值是含物件的清單，用來認出「輸入是物件陣列」 |
+| | `{欄位名}.unplaced` | （規劃中）可有可無，成立時才寫 `true`，沒有就是否：形狀是 `other`，而整欄都是實體的清單，至少有一個只有標籤與文字、沒有位置 |
 
 `public_column_facts` 由 Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）以原生的 `ADD COLUMN` 加上，兩種資料庫都不重建這張表，觸發器因此都還在，也照樣擋這一欄。升版不補算：那之前匯入的檔案是空值，重新上傳才有。`downgrade` 只做 `DROP COLUMN`，算好的事實會遺失。
 
@@ -1782,7 +1783,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | 在對話串上作答（規劃，待實作後校正）：`answer_payload` 的 `utterance` 在沒有位置時，來源記了才有，理由是猜一則會記錯；`public_column_facts` 的 `shape` 加 `unplaced_spans`，以前匯入的不補算；沒有 migration，表、欄、索引與限制都不變 | 輸入是對話串時，有沒有位置都一定要有 `utterance` | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後校正）：`answer_payload` 的 `utterance` 在沒有位置時，來源記了才有，理由是猜一則會記錯；`public_column_facts` 的每一欄加可有可無的 `unplaced`，形狀的值不變，理由是舊程式也讀得懂；以前匯入的不補算；沒有 migration，表、欄、索引與限制都不變 | 輸入是對話串時，有沒有位置都一定要有 `utterance` | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | `annotation_record` 由存草稿與送出寫入，已依實作校正：`version`、`saved_at`、`submitted_at` 誰更新、`answer_payload` 的形狀與 `task_membership.updated_at` 只記狀態改變都和規劃相同；停用與移除成員在鎖住那一列之後才讀時鐘；沒有 migration，表、欄、索引與限制都不變 | 這幾欄的「規劃」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；`config_payload` 的 `prefill_fields{}` 也已落地：每一條寫新設定版本的路原樣帶過去；表、欄、索引與單欄 FK 的數目不變 | 兩者的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | 因期限到而結束的 `account_refresh_token` 過 30 天再清除，不論有沒有 `revoked_at`，表、欄與 ER 都不變；理由是查得到憑證，延續才回得出登入已過期 | 過 1 天再清除，有 `revoked_at` 的一律當天清除 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
