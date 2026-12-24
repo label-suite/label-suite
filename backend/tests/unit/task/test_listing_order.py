@@ -28,6 +28,12 @@ ALIKE = {
     "the newer one": (BY_NAME, {"updated_at": NOW + timedelta(milliseconds=1)}, {}),
     "the smaller name": (BY_UPDATE, {"name": "丁"}, {"name": "陳"}),
     "digits before letters": (BY_UPDATE, {"name": "2026"}, {"name": "Alpha"}),
+    "letters whatever their case": (BY_UPDATE, {"name": "alpha"}, {"name": "BETA"}),
+    "the name before the output types": (
+        BY_UPDATE,
+        {"name": "alpha", "outputs": ("single_label",)},
+        {"name": "BETA", "outputs": ("multi_label",)},
+    ),
     "the output types": (
         BY_NAME + BY_UPDATE,
         {"outputs": ("multi_label",)},

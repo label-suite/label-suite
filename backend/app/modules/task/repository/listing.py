@@ -1,10 +1,10 @@
 """Task-list reads, the task detail read and the draft archive (repository layer; B1, B4, B5).
 
-``TaskRepository.page`` reads one page of the task list. Whether a task has an output type
-is "the ``outputs`` subtree, as text, contains ``"key"``": a key is lower-case letters and
-underscores, so the quotes keep one key from matching a longer key that contains it, and the
-test is the same SQL on SQLite and PostgreSQL even though their subtree text differs
-(task-list design 決策 4). Task names are compared through ``lower()``, which SQLite
+``TaskRepository.matching`` reads the tasks of the list; the service orders them.
+Whether a task has an output type is "the ``outputs`` subtree, as text, contains ``"key"``": a
+key is lower-case letters and underscores, so the quotes keep one key from matching a longer key
+that contains it, and the test is the same SQL on SQLite and PostgreSQL even though their subtree
+text differs (task-list design 決策 4). Task names are compared through ``lower()``, which SQLite
 applies to ASCII letters only (system-design T4). Nothing here commits: the caller owns
 the transaction.
 """
@@ -19,7 +19,6 @@ from typing import Any
 from sqlalchemy import (
     ColumnElement,
     CursorResult,
-    Select,
     String,
     and_,
     cast,
@@ -40,7 +39,6 @@ __all__ = [
     "ArchiveTarget",
     "TaskFilters",
     "TaskKeyword",
-    "TaskPage",
     "TaskDetailRow",
     "TaskRepository",
     "TaskRow",
@@ -115,19 +113,6 @@ class TaskRow:
     leads: bool = False
 
 
-@dataclass(frozen=True)
-class TaskPage:
-    """One page of the list and the number of matching tasks.
-
-    Attributes:
-        rows: The page, newest ``updated_at`` first, ``id`` descending on a tie.
-        total: How many tasks match the conditions.
-    """
-
-    rows: tuple[TaskRow, ...]
-    total: int
-
-
 def _outputs() -> ColumnElement[Any]:
     return TaskConfigVersion.config_payload["outputs"]
 
@@ -145,6 +130,17 @@ def _keyword(keyword: TaskKeyword) -> ColumnElement[bool]:
         func.lower(Task.name).like(keyword.pattern, escape=LIKE_ESCAPE),
         Task.status.in_(sorted(keyword.statuses)),
         _any_output(keyword.output_types),
+    )
+
+
+def _leads(scope: TaskScope) -> ColumnElement[bool]:
+    """Whether the caller leads the task; never told of an administrator, who needs no role."""
+    if scope.member_id is None:
+        return false()
+    return exists().where(
+        TaskMembership.task_id == Task.id,
+        TaskMembership.task_role == "project_leader",
+        active_membership(scope.member_id),
     )
 
 
@@ -208,58 +204,44 @@ class TaskRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    def _matching(
-        self, columns: Select[Any], scope: TaskScope, filters: TaskFilters
-    ) -> Select[Any]:
-        return columns.join(
-            TaskConfigVersion,
-            and_(
-                TaskConfigVersion.id == Task.current_config_version_id,
-                TaskConfigVersion.task_id == Task.id,
-            ),
-        ).where(*_conditions(scope, filters))
+    async def matching(self, scope: TaskScope, filters: TaskFilters) -> list[TaskRow]:
+        """Return every open task under the conditions, in no order.
 
-    async def page(
-        self, scope: TaskScope, filters: TaskFilters, limit: int, offset: int
-    ) -> TaskPage:
-        """Return one page of open tasks and the total, both under the same conditions.
+        It is one statement with the scope in it, so a task the caller may not see never leaves
+        the database, and how many there are is the number of rows.
 
         Args:
             scope: Whose tasks to read.
             filters: The conditions, all applied together.
-            limit: The page size.
-            offset: How many matches to skip; past the end gives an empty page.
 
         Returns:
-            The page and the total; only the output types are read of the configuration.
+            The tasks; only the output types are read of the configuration.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        total = await self._session.scalar(
-            self._matching(select(func.count()).select_from(Task), scope, filters)
-        )
         result = await self._session.execute(
-            self._matching(
-                select(Task.id, Task.name, Task.status, Task.updated_at, _outputs()),
-                scope,
-                filters,
+            select(Task.id, Task.name, Task.status, Task.updated_at, _outputs(), _leads(scope))
+            .join(
+                TaskConfigVersion,
+                and_(
+                    TaskConfigVersion.id == Task.current_config_version_id,
+                    TaskConfigVersion.task_id == Task.id,
+                ),
             )
-            .order_by(Task.updated_at.desc(), Task.id.desc())
-            .limit(limit)
-            .offset(offset)
+            .where(*_conditions(scope, filters))
         )
-        rows = tuple(
+        return [
             TaskRow(
                 id=task_id,
                 name=name,
                 status=status,
                 outputs=_output_keys(outputs),
                 updated_at=updated_at,
+                leads=bool(leads),
             )
-            for task_id, name, status, updated_at, outputs in result.all()
-        )
-        return TaskPage(rows=rows, total=total or 0)
+            for task_id, name, status, updated_at, outputs, leads in result.all()
+        ]
 
     async def archive_draft(self, task_id: uuid.UUID, actor_id: uuid.UUID, now: datetime) -> bool:
         """Archive the task in one conditional ``UPDATE`` when it is an open draft.

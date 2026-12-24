@@ -1,8 +1,9 @@
 """Sorting and paging of ``GET /api/v1/tasks`` (spec task-list "依更新時間由新到舊分頁";
 api-contract §分頁與 A3).
 
-The list is ordered by ``updated_at`` descending with the task ``id`` descending as the
-unique tie-breaker, so paging neither repeats nor skips a task. The page is the shared
+The newest update comes first; tasks alike are ordered by what is seen in them and only then by
+``id``, so paging neither repeats nor skips a task (``test_task_list_sorting.py`` has the other
+orders). The page is the shared
 ``PaginatedResponse``; an offset past the end is an empty ``200`` page. Runs on SQLite and
 on PostgreSQL.
 """
@@ -31,25 +32,29 @@ async def _admin_with(db: AsyncSession, client: httpx.AsyncClient, count: int) -
     return await sign_in(client, db, "admin@example.com", system_role="super_admin")
 
 
-async def test_newest_update_comes_first_and_ties_break_by_id(
+async def test_the_newest_update_comes_first_and_then_what_is_seen(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[03-01-S16] (ordering half) Newest first; equal times by ``id``, no repeat across pages."""
+    """[03-01-S16] (ordering half) Newest first; equal times by name, no repeat across pages."""
     creator = await add_creator(account_db)
     t1 = await add_task(account_db, created_by=creator, updated_at=DAY)
     t2 = await add_task(account_db, created_by=creator, updated_at=DAY + timedelta(days=8))
     t3 = await add_task(account_db, created_by=creator, updated_at=DAY + timedelta(days=4))
-    tied = [
-        (await add_task(account_db, created_by=creator, updated_at=DAY - timedelta(days=1))).id
-        for _ in range(5)
-    ]
+    tied = {
+        name: (
+            await add_task(
+                account_db, created_by=creator, name=name, updated_at=DAY - timedelta(days=1)
+            )
+        ).id
+        for name in ("陳", "beta", "丁", "2026", "Alpha")
+    }
     admin = await sign_in(client, account_db, "admin@example.com", system_role="super_admin")
 
     first = await list_tasks(admin, limit=4)
     second = await list_tasks(admin, limit=4, offset=4)
 
-    expected = [t2.id, t3.id, t1.id, *sorted(tied, key=lambda i: i.hex, reverse=True)]
-    assert item_ids(first) + item_ids(second) == expected
+    by_name = [tied[name] for name in ("2026", "Alpha", "beta", "丁", "陳")]
+    assert item_ids(first) + item_ids(second) == [t2.id, t3.id, t1.id, *by_name]
     assert item(first, t2.id)["updatedAt"] == "2026-12-09T08:00:00.000Z"
 
 
