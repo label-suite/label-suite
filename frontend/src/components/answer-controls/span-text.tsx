@@ -31,6 +31,8 @@ export interface SpanTextProps {
   label?: string;
   /** Makes it a tab stop the keyboard selects in, and says how; absent, only a drag selects. */
   keyboardSelect?: string;
+  /** It is a turn of a dialogue, which has the ground, and takes the mouse for all of them. */
+  inDialogue?: boolean;
 }
 
 /**
@@ -76,7 +78,9 @@ export function SpanText(props: SpanTextProps) {
       {...keyboard.handlers}
       onMouseUp={onMouseUp}
       className={cn(
-        "rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground",
+        props.inDialogue === true
+          ? "rounded-(--radius-sm) [overflow-wrap:anywhere] whitespace-pre-wrap"
+          : "rounded-(--radius-md) bg-surface-subtle px-3 py-2.5 text-(length:--text-caption) leading-loose whitespace-pre-wrap break-words text-foreground",
         keyboardSelect !== undefined &&
           "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
       )}

@@ -54,6 +54,8 @@ export interface FullThreadProps<Drawing> {
   drawText?: (turn: TurnText, drawing: Drawing | undefined) => ReactNode;
   /** What each turn is drawn with, by its index; the same value, the turn is not drawn again. */
   drawings?: ReadonlyMap<number, Drawing>;
+  /** What comes after the turns, on the same ground. */
+  children?: ReactNode;
 }
 
 /** Props of {@link DialogueThread}. */
@@ -109,7 +111,13 @@ function PreviewThread({ turns, more }: PreviewThreadProps) {
  * Every turn on one subtle ground (dialogue-answering ui-design §一則發言,
  * §很長的對話): all of them are in the page, however many.
  */
-function FullThread<Drawing>({ turns, empty, drawText, drawings }: FullThreadProps<Drawing>) {
+function FullThread<Drawing>({
+  turns,
+  empty,
+  drawText,
+  drawings,
+  children,
+}: FullThreadProps<Drawing>) {
   return (
     <div
       data-testid="dialogue-block"
@@ -131,6 +139,7 @@ function FullThread<Drawing>({ turns, empty, drawText, drawings }: FullThreadPro
           ))}
         </ol>
       )}
+      {children}
     </div>
   );
 }

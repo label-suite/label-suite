@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { SourceMark } from "./span-sources";
-import { NO_TURN_MARKS, turnMarks } from "./turn-marks";
+import type { SourceHighlight, SourceMark } from "./span-sources";
+import { NO_TURN_DRAWINGS, NO_TURN_MARKS, turnDrawings, turnMarks } from "./turn-marks";
 
 /** A mark in turn `segment`. */
 function mark(segment: number | null, start = 0, given: Partial<SourceMark> = {}): SourceMark {
@@ -62,5 +62,41 @@ describe("turnMarks", () => {
   it("has nothing left of a turn whose last mark is gone", () => {
     const before = turnMarks([mark(0), mark(1)], NO_TURN_MARKS);
     expect([...turnMarks([mark(1)], before).keys()]).toEqual([1]);
+  });
+});
+
+describe("turnDrawings", () => {
+  const drawings = (
+    marks: readonly SourceMark[],
+    highlight: SourceHighlight | null,
+    before = NO_TURN_DRAWINGS,
+  ) => turnDrawings({ marks, highlight }, before);
+  const lit = (segment: number, end = 2): SourceHighlight => ({
+    segment,
+    start: 0,
+    end,
+    tone: "pending",
+  });
+
+  it("puts the marks and the selection of a turn together, and leaves out the plain turns", () => {
+    const now = drawings([mark(0), mark(3)], lit(3));
+    expect([...now.keys()]).toEqual([0, 3]);
+    expect(now.get(0)).toEqual({ marks: [mark(0)], highlight: null });
+    expect(now.get(3)).toEqual({ marks: [mark(3)], highlight: lit(3) });
+    expect(drawings([], lit(7)).get(7)).toEqual({ marks: [], highlight: lit(7) });
+  });
+
+  it("is the very same when nothing changed, so that nothing is drawn again", () => {
+    const before = drawings([mark(0), mark(1)], lit(5));
+    expect(drawings([mark(0), mark(1)], lit(5), before)).toBe(before);
+  });
+
+  it("changes the turns the selection left and came to, and no other", () => {
+    const before = drawings([mark(0), mark(1), mark(2)], lit(1));
+    const after = drawings([mark(0), mark(1), mark(2)], lit(2), before);
+    expect(after.get(0)).toBe(before.get(0));
+    expect(after.get(1)).toEqual({ marks: [mark(1)], highlight: null });
+    expect(after.get(2)?.highlight).toEqual(lit(2));
+    expect(drawings([mark(0), mark(1), mark(2)], lit(2, 9), after).get(2)).not.toBe(after.get(2));
   });
 });

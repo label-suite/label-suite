@@ -3,6 +3,8 @@
  * text for a single item, one named text per input column for an item pair.
  * The order is the segments' order.
  */
+import type { ThreadTurn } from "@/components/sample-content/dialogue-thread";
+
 import type { SpanRange } from "./span-rules";
 import { indexesOf, positionToIndex } from "./text-positions";
 
@@ -17,10 +19,15 @@ export interface SourceItemName {
 /** What a span preview marks up. */
 export type SourceText = { kind: "text"; text: string } | { kind: "omitted" };
 
+/** Who says a turn of a dialogue, what number it has and to whom it replies. */
+export type SourceTurn = Omit<ThreadTurn, "text">;
+
 /** One input text to mark up. */
 export interface SourceItem extends SourceItemName {
   /** Its text, or that it could not be brought back. */
   source: SourceText;
+  /** Which turn of a dialogue it is; absent for any other text. */
+  turn?: SourceTurn;
 }
 
 /** Where each segment stands in a list of items, looked up once for the list. */
@@ -83,4 +90,12 @@ export function nameOf(items: readonly SourceItemName[], segment: number | null)
 export function textOf(items: readonly SourceItem[], segment: number | null): string {
   const source = itemOf(items, segment)?.source;
   return source?.kind === "text" ? source.text : "";
+}
+
+/** The items as the turns a dialogue is drawn with. */
+export function threadTurns(items: readonly SourceItem[]): ThreadTurn[] {
+  return items.map(({ segment, turn, source }) => ({
+    ...(turn ?? { number: String((segment ?? 0) + 1), speaker: null, indented: false }),
+    text: source.kind === "text" ? source.text : "",
+  }));
 }

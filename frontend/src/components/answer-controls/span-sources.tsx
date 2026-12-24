@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DialogueSources, type DialogueWords } from "./dialogue-sources";
 import type { SourceItem } from "./source-text";
 import type { SpanRange } from "./span-rules";
 import { SegmentBlock } from "@/components/sample-content/segment-block";
@@ -41,6 +42,10 @@ export interface SpanSourcesProps {
   readOnly?: boolean;
   /** Each selectable text's data-testid. */
   testId?: string;
+  /** The texts are the turns of a dialogue, and what the page says in it. */
+  dialogue?: DialogueWords;
+  /** In a dialogue, why the control refused the last selection; elsewhere it stands under the texts. */
+  rejection?: ReactNode;
 }
 
 /**
@@ -56,6 +61,13 @@ function dropCrossing(container: HTMLElement): void {
   if (texts.some((text) => range.intersectsNode(text))) selection.removeAllRanges();
 }
 
+/** The texts a span control marks up: the turns of a dialogue, or one or two blocks of text. */
+export function SpanSources(props: SpanSourcesProps) {
+  const { dialogue } = props;
+  if (dialogue === undefined) return <TextSources {...props} />;
+  return <DialogueSources {...props} words={dialogue} />;
+}
+
 /**
  * The texts a span preview marks up (ui-design §兩塊原文, §圈選; design D4):
  * one block for a single item, two named blocks one above the other for an
@@ -64,7 +76,7 @@ function dropCrossing(container: HTMLElement): void {
  * A drag that leaves its text adds nothing, says nothing and leaves no
  * selection behind.
  */
-export function SpanSources({
+function TextSources({
   items,
   marks,
   highlight,
