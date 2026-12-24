@@ -7,7 +7,12 @@ import {
   useAnnotationWorkspace,
   workspaceNotify,
 } from "@/features/annotation";
-import { reportCurrentTaskRoles, showToast, useWorkspaceTabsSnapshot } from "@/features/app-shell";
+import {
+  reportCurrentTaskRoles,
+  showToast,
+  useNoticesAt,
+  useWorkspaceTabsSnapshot,
+} from "@/features/app-shell";
 
 import { useWorkspaceTabMarks } from "./use-workspace-tab-marks";
 import { useWorkspaceUnsaved } from "./use-workspace-unsaved";
@@ -20,6 +25,8 @@ import { useWorkspaceUnsaved } from "./use-workspace-unsaved";
  */
 export function AnnotationWorkspacePage() {
   const { t } = useTranslation("annotationWorkspace");
+  // The buttons that save stand where the shell puts its notices.
+  useNoticesAt("top-center");
   const tabId = useWorkspaceTabsSnapshot().state.activeId ?? "";
   const page = useMemo(() => ({ tabId, notify: workspaceNotify(showToast) }), [tabId]);
   const model = useAnnotationWorkspace(page);

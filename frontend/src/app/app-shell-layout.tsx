@@ -9,6 +9,7 @@ import {
   useShellViewport,
   useShortcutOverviewKey,
   useSidebarCollapsed,
+  useNoticePlacement,
   useToast,
 } from "@/features/app-shell";
 import { useSessionState, useSignOut } from "@/features/auth";
@@ -38,7 +39,9 @@ function AccountShell() {
   const { collapsed, toggle } = useSidebarCollapsed(viewport);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const handles = useMatches().map((match) => match.handle);
-  const notice = useToast();
+  const toast = useToast();
+  const place = useNoticePlacement();
+  const notice = toast === null || place === null ? toast : { ...toast, placement: place };
 
   // While this runs, the previous answer keeps the sidebar as it was (D6).
   const refetchSession = useCallback(() => {

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Save } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -69,6 +69,22 @@ function SaveStatus({ state, id }: { state: SaveState; id: string }): ReactNode 
 }
 
 /**
+ * The words for who cannot see the line above the buttons: what it says once it
+ * changes while the item is open, and nothing of what stood there already,
+ * which the buttons themselves tell.
+ */
+function useChangedNote(note: string | null): string {
+  const [words, setWords] = useState("");
+  const last = useRef(note);
+  useEffect(() => {
+    if (note === last.current) return;
+    last.current = note;
+    setWords(note ?? "");
+  }, [note]);
+  return words;
+}
+
+/**
  * The row at the bottom of the middle column (annotation-submission ui-design
  * §操作列): what is saved, and the two buttons. A button that is off keeps the
  * focus and is described by the line above it, so that who cannot see the line
@@ -80,6 +96,7 @@ export function ActionRow(props: ActionRowProps) {
   const id = useId();
   const row = useRef<HTMLElement>(null);
   useScrollRoom(row, "bottom");
+  const changed = useChangedNote(note);
   const noteId = note === null ? undefined : `${id}-note`;
   const stateId = `${id}-state`;
   const isBusy = writing !== null;
@@ -93,6 +110,9 @@ export function ActionRow(props: ActionRowProps) {
         ACTION_PLACE,
       )}
     >
+      <p role="status" data-testid="ws-action-status" className="sr-only">
+        {changed}
+      </p>
       {note === null ? null : (
         <p
           id={noteId}

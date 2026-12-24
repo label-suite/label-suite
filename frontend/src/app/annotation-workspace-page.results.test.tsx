@@ -476,6 +476,9 @@ describe("回合已經結束", () => {
     backend.changeable = false;
     await openChanged();
     expect(note()).toMatch(/^你在這個任務也負責審核或管理/);
+    // It is there before it has something to say, and says nothing of what stood there already.
+    const live = within(screen.getByTestId("ws-action-row")).getByRole("status");
+    expect(live).toBeEmptyDOMElement();
     backend.answerWrite = () => refusal("ANNOTATION_ROUND_CLOSED", 409);
     await userEvent.click(submitButton());
 
@@ -483,6 +486,7 @@ describe("回合已經結束", () => {
       expect(note()).toBe(N3);
     });
     expect(notice()).toBeNull();
+    expect(live).toHaveTextContent(N3);
     expect(screen.getAllByTestId("ws-action-note")).toHaveLength(1);
     for (const each of [saveButton(), submitButton()]) {
       expect(each).toHaveAttribute("aria-disabled", "true");
@@ -497,6 +501,7 @@ describe("回合已經結束", () => {
     await press("下一筆");
     await screen.findByText("CANARY-題目 2");
     expect(note()).not.toBe(N3);
+    expect(within(screen.getByTestId("ws-action-row")).getByRole("status")).toBeEmptyDOMElement();
   });
 });
 
@@ -597,6 +602,32 @@ describe("結果回來時已經在別筆", () => {
     });
     expect(chosen()).toEqual(["negative"]);
     expect(writesOf(backend)).toHaveLength(1);
+  });
+});
+
+describe("送出的結果回來時已經離開工作區", () => {
+  it.each([
+    ["還有下一筆", [] as number[]],
+    ["全部送完", [2, 3, 4, 5]],
+  ])("%s: he is taken nowhere, and is told which item it was", async (_name, submitted) => {
+    for (const n of submitted) backend.submitted.add(n);
+    await openChanged();
+    const release = backend.hold(({ part }) => part === "submission");
+    await userEvent.click(submitButton());
+    await act(() => currentRouter().navigate(DASHBOARD_PATH));
+    await waitFor(() => {
+      expect(screen.queryByTestId("ws-root")).toBeNull();
+    });
+    act(release);
+
+    await noticed("樣本 1：標記已送出", "success");
+    await settled();
+    expect(currentUrl()).toBe(DASHBOARD_PATH);
+    const tab = screen.getByRole("tab", { name: /CANARY-任務甲/ });
+    await userEvent.click(tab);
+    await settled();
+    expect(currentQuery().get("sample_id")).toBe(idOf(1));
+    expect(note()).toBe(N1);
   });
 });
 
