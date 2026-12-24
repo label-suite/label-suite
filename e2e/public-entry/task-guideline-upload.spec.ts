@@ -77,6 +77,40 @@ function expectSecurityHeaders(headers: Record<string, string | string[] | undef
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
 }
 
+/** The names of the headers the entry sets on every response (spec security-headers). */
+const SECURITY_HEADERS = [
+  "content-security-policy",
+  "x-frame-options",
+  "x-content-type-options",
+  "referrer-policy",
+  "cross-origin-opener-policy",
+  "permissions-policy",
+  "server",
+];
+
+/** Every line of the security headers as it was sent, a repeated one twice. */
+function securityHeaderLines(response: APIResponse): string[] {
+  return response
+    .headersArray()
+    .map(({ name, value }) => `${name.toLowerCase()}: ${value}`)
+    .filter((line) => SECURITY_HEADERS.some((name) => line.startsWith(`${name}: `)))
+    .sort();
+}
+
+/**
+ * `response` has each security header on exactly one line, with the value the
+ * page shell has: scripts/check-security-headers.sh compares that one character
+ * for character, and is the only place the values are written.
+ */
+async function expectSecurityHeadersOnce(
+  request: APIRequestContext,
+  response: APIResponse,
+): Promise<void> {
+  const shell = securityHeaderLines(await request.get("/"));
+  expect(shell).toHaveLength(SECURITY_HEADERS.length);
+  expect(securityHeaderLines(response)).toEqual(shell);
+}
+
 /** The backend's JSON 413 for a body past 2 MiB, with the security headers. */
 async function expectJsonTooLarge(response: APIResponse): Promise<void> {
   expect(response.status()).toBe(413);
@@ -200,11 +234,9 @@ test("the public entry accepts a 1.5 MiB guideline attachment, which downloads b
   );
   expect(downloaded.status()).toBe(200);
   expect((await downloaded.body()).equals(file)).toBe(true);
-  // The backend sets nosniff on the file itself as well, so the header may carry it twice.
-  const headers = downloaded.headers();
-  expect(headers["x-content-type-options"]).toMatch(/^nosniff(, nosniff)?$/);
-  expect(headers["content-security-policy"]).toContain("default-src 'self'");
-  expect(headers["content-disposition"]).toContain("attachment");
+  // The backend sets nosniff on the file itself as well; only the entry's own line may arrive.
+  await expectSecurityHeadersOnce(request, downloaded);
+  expect(downloaded.headers()["content-disposition"]).toContain("attachment");
 });
 
 test("the public entry stops a guideline upload past 410 MiB itself", async ({
