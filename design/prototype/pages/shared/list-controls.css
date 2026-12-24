@@ -1,6 +1,6 @@
 /* Shared list controls: filter buttons, the clear action and sorting from the table head
  * (spec 03-01 §篩選按鈕, §表頭排序; label-suite/label-suite#1368). Behaviour is in list-controls.js.
- * task-list, user-management and the member list of task-detail use it; a page that still has
+ * task-list, user-management and task-detail use it; a page that still has
  * `.filter-select` (list-page.css) keeps it until its own list changes over.
  * Link it BEFORE the page's own <style>. Only existing tokens are used. */
 
@@ -59,6 +59,7 @@
 .filter-range button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .filter-range .is-between { border-radius: 0; background: var(--color-primary-soft-bg); color: var(--color-primary-strong); }
 .filter-range .is-end { background: var(--color-primary); color: var(--color-on-cta); font-weight: 600; }
+.filter-range .is-today:not(.is-end) { text-decoration: underline; text-underline-offset: 4px; }
 .filter-range-help { margin: 6px 4px 2px; font-size: 13px; color: var(--color-ink-muted); }
 
 /* ── Sorting from the table head ────────────────────────────── */

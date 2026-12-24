@@ -1051,7 +1051,7 @@
         const matchesStatus = status ? user.status === status : user.status !== 'deleted';
         return matchesKeyword && matchesStatus && (!role || user.role === role);
       });
-      return ListControls.sortRows(users, { kind: column.kind, dir: sort.dir, value: column.value, tie: (a, b) => (a.id < b.id ? -1 : 1) });
+      return ListControls.sortRows(users, { kind: column.kind, dir: sort.dir, value: column.value, tie: (a, b) => b.createdAt.localeCompare(a.createdAt) || ListControls.compareNames(displayName(a), displayName(b)) || (a.email || '').localeCompare(b.email || '') });
     }
 
     function makeCell(text, className) {
