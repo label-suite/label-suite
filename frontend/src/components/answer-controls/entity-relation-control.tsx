@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Separator } from "@/components/ui/separator";
@@ -12,9 +12,8 @@ import { EntityParts } from "./entity-parts";
 import { drawnEntities, type OverlapMessage } from "./overlap-refusal";
 import { RelationBuilder } from "./relation-builder";
 import { entityAt, type TextSlot, type Triple, usesPlace } from "./relation-triples";
-import { SnapNote } from "./snap-note";
+import { SelectionNotes } from "./selection-notes";
 import { type SourceItem, textAt } from "./source-text";
-import { SpanRejection } from "./span-rejection";
 import { type LabelledSpan, sameRange, type SpanRange } from "./span-rules";
 import { SpanSources } from "./span-sources";
 import { useEntityMarks } from "./use-entity-marks";
@@ -84,6 +83,13 @@ export interface EntityRelationControlProps {
   cascadeMessage?: (count: number) => string;
   /** Hears what was selected, marked and deleted, and keeps the focus near a deleted row. */
   onAnnounce?: Announce;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
+  /**
+   * Says that the relations are 「無法判定」 with the entities. It is given while
+   * they are: the relations' tick is then ticked and cannot be taken back alone.
+   */
+  linkedNote?: string;
 }
 
 /**
@@ -127,6 +133,40 @@ function useUnifiedMarks(props: EntityRelationControlProps) {
   return { marking, selection, onSelect, onDelete, deleted };
 }
 
+/** Props of {@link EntitySide}. */
+interface EntitySideProps {
+  /** It is off by itself, and the sentence under it is not. */
+  off: boolean;
+  /** What is in it is read-only already, and can still be read. */
+  readOnly: boolean | undefined;
+  /** The text and the entities. */
+  children: ReactNode;
+}
+
+/** The text and the entities; `off`, they fade and nothing in them works. */
+function EntitySide({ off, readOnly, children }: EntitySideProps) {
+  if (!off) return children;
+  return (
+    <div inert={readOnly !== true} className="flex flex-col gap-3 opacity-50">
+      {children}
+    </div>
+  );
+}
+
+/** What is said in the place of the relations while they are off with the entities. */
+function LinkedNote({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p
+      id={id}
+      role="status"
+      data-testid="bypass-linked-note"
+      className="text-(length:--text-meta) leading-(--leading-body-zh) text-info"
+    >
+      {children}
+    </p>
+  );
+}
+
 /**
  * The shared text (an item pair's two), the entity part and the relation part.
  * One drag is both the entity selection and the relation draft's selection
@@ -134,41 +174,44 @@ function useUnifiedMarks(props: EntityRelationControlProps) {
  * over with the entity tick; the relation part also on its own, leaving the
  * entities (S129).
  */
-function UnifiedBody(props: EntityRelationControlProps) {
-  const { items, labels, entities, snap, locale, relation, headingLevel, cascadeMessage } = props;
+function UnifiedBody({ noteId, ...props }: EntityRelationControlProps & { noteId: string }) {
+  const { items, labels, entities, relation, headingLevel, cascadeMessage, readOnly } = props;
   const { t } = useTranslation("answerControls");
   const { marking, selection, onSelect, onDelete, deleted } = useUnifiedMarks(props);
   const drawn = drawnEntities(entities, labels, marking, props.refuseOverlap);
+  const linked = props.linkedNote !== undefined;
   return (
     <div {...SPAN_CONTROL} className="flex flex-col gap-3">
-      <SpanSources
-        touchSettle={props.touchSettle}
-        keyboardSelect={props.keyboardSelect}
-        onSelectionEnd={marking.onSelectionEnd}
-        items={items}
-        marks={drawn.marks}
-        highlight={drawn.highlight}
-        onSelect={onSelect}
-        omitted={props.omitted}
-        testId="sequence-source-text"
-      />
-      <SnapNote snap={snap} locale={locale}>
-        {props.snapNotice}
-      </SnapNote>
-      <SpanRejection refusal={marking.refusal} items={items} message={props.overlapMessage} />
-      {props.notes}
-      <EntityParts
-        items={items}
-        labels={labels}
-        entities={entities}
-        marking={marking}
-        onDelete={onDelete}
-        keepsFocus={props.onAnnounce !== undefined}
-        note={deleted > 0 ? cascadeMessage?.(deleted) : null}
-        headingLevel={headingLevel}
-      />
+      <EntitySide off={linked} readOnly={readOnly}>
+        <SpanSources
+          touchSettle={props.touchSettle}
+          keyboardSelect={props.keyboardSelect}
+          onSelectionEnd={marking.onSelectionEnd}
+          items={items}
+          marks={drawn.marks}
+          highlight={drawn.highlight}
+          onSelect={onSelect}
+          omitted={props.omitted}
+          testId="sequence-source-text"
+          readOnly={readOnly}
+        />
+        <SelectionNotes {...props} refusal={marking.refusal} />
+        {props.notes}
+        <EntityParts
+          items={items}
+          labels={labels}
+          entities={entities}
+          marking={marking}
+          onDelete={onDelete}
+          keepsFocus={props.onAnnounce !== undefined}
+          readOnly={readOnly}
+          note={deleted > 0 ? cascadeMessage?.(deleted) : null}
+          headingLevel={headingLevel}
+        />
+      </EntitySide>
       {props.framed === false ? null : <Separator />}
-      <BypassRegion tick={relation.tick}>
+      {linked ? <LinkedNote id={noteId}>{props.linkedNote}</LinkedNote> : null}
+      <BypassRegion tick={{ ...relation.tick, on: relation.tick.on || linked }} readOnly={readOnly}>
         <RelationBuilder
           name={relation.name}
           types={props.types}
@@ -190,6 +233,7 @@ function UnifiedBody(props: EntityRelationControlProps) {
           }
           duplicateMessage={props.duplicateMessage}
           onAnnounce={props.onAnnounce}
+          readOnly={readOnly}
           headingLevel={headingLevel}
         />
       </BypassRegion>
@@ -203,7 +247,8 @@ function UnifiedBody(props: EntityRelationControlProps) {
  * list, a rule, the relation part, then one row with each type's prefixed
  * 「無法判定」 tick (S127). The entity tick disables the whole block, relation
  * part included (S128); the relation tick only the relation part (S129). What
- * a tick clears is the caller's. The block has a card frame of its own, the
+ * a tick clears is the caller's. With `linkedNote` the two parts are off one by
+ * one, so that the sentence between them can be read. The block has a card frame of its own, the
  * prototype's `.preview-unified`, which no other control has; a tick fades
  * what is in the frame, never the frame.
  */
@@ -211,7 +256,15 @@ export function EntityRelationControl(props: EntityRelationControlProps) {
   const { headingLevel = 5, framed = true } = props;
   const { t } = useTranslation("answerControls");
   const title = t("unifiedTitle");
-  const ticks = [props.entity, props.relation].filter((part) => part.allowsBypass);
+  const noteId = useId();
+  const linked = props.linkedNote !== undefined;
+  const ticks = [
+    { ...props.entity, locked: false },
+    { ...props.relation, locked: linked },
+  ].filter(
+    ({ allowsBypass, tick, locked }) =>
+      allowsBypass && (props.readOnly !== true || tick.on || locked),
+  );
   return (
     <section
       aria-label={title}
@@ -223,16 +276,19 @@ export function EntityRelationControl(props: EntityRelationControlProps) {
     >
       <ControlHeading level={headingLevel === 5 ? 4 : 2}>{title}</ControlHeading>
       <div className="flex flex-col gap-3">
-        <BypassRegion tick={props.entity.tick}>
-          <UnifiedBody {...props} />
+        <BypassRegion tick={props.entity.tick} wrap={!linked} readOnly={props.readOnly}>
+          <UnifiedBody {...props} noteId={noteId} />
         </BypassRegion>
         {ticks.length > 0 ? (
           <BypassRow ruled={framed}>
-            {ticks.map(({ name, tick }) => (
+            {ticks.map(({ name, tick, locked }) => (
               <BypassChip
                 key={tick.id}
                 label={t("bypass.prefixed", { name })}
-                pressed={tick.on}
+                pressed={tick.on || locked}
+                locked={locked}
+                readOnly={props.readOnly}
+                describedBy={locked ? noteId : undefined}
                 controls={tick.id}
                 onToggle={tick.onToggle}
               />

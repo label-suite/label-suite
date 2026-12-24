@@ -70,3 +70,11 @@ export const DRAWER_ROOM = {
   closed: "max-md:pb-[calc(52px+var(--space-lg))]",
   open: "max-md:pb-[calc(50dvh+var(--space-lg))]",
 } as const;
+
+/**
+ * The row that saves and submits stays at the bottom of the screen and takes
+ * up the column's padding; on a phone it is above the closed drawer's handle
+ * and the bottom navigation, and under the drawer when that is open.
+ */
+export const ACTION_PLACE =
+  "sticky bottom-0 z-(--z-raised) -mx-(--space-lg) mt-auto -mb-(--space-lg) max-md:bottom-[calc(84px+52px)] md:@max-[639px]/workspace:-mx-(--space-md) md:@max-[639px]/workspace:-mb-(--space-md) md:@max-[639px]/workspace:px-(--space-md)";

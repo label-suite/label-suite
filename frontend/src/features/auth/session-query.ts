@@ -12,13 +12,24 @@
  * of bouncing between the sign-in page and the dashboard. Session lifetimes
  * are never computed here; the backend decides (spec 01-05 Q11).
  */
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { notifyManager, useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { isApiError, traceIdOf } from "@/api/api-error";
 import { getCurrentSession, getGetCurrentSessionQueryKey } from "@/api/generated/label-suite";
 import { SessionUserDataRole, type SessionUserData } from "@/api/generated/label-suite.schemas";
-import { currentSessionValue, rememberSession, watchSessionWith } from "@/api/session-watch";
+import { forgetSessionEnd, sessionEndCode } from "@/api/session-end";
+import {
+  currentSessionValue,
+  isLeaving,
+  isUnanswered,
+  knownSession,
+  leaveSession,
+  rememberSession,
+  sessionReplaced,
+  watchSessionWith,
+} from "@/api/session-watch";
 import { announceAccountChange } from "@/lib/account-change";
+import { clearListFocus } from "@/lib/list-focus";
 import { endSession } from "@/lib/session-signal";
 
 import { noticeForSessionError, type LoginNotice } from "./notice";
@@ -53,13 +64,26 @@ function isSystemRole(role: unknown): role is SessionUserDataRole {
   return SYSTEM_ROLES.includes(role);
 }
 
+/** Signed out with nothing to say: signed out on purpose, or nobody was signed in. */
+const SIGNED_OUT: SessionState = { kind: "signedOut", notice: null, traceId: null };
+
 /**
  * Asks the backend; maps every refusal or failure except a cancel, and a 200
- * with an unknown system role, to "signed out".
+ * with an unknown system role, to "signed out". One failure changes nothing:
+ * no response when it is only asked again because a request failed
+ * (session-expired design D4), since the sign-in may still be good.
+ *
+ * @param signal Cancels the question.
+ * @param previous The answer the cache holds.
  */
-async function fetchSessionState(signal: AbortSignal): Promise<SessionState> {
+async function fetchSessionState(
+  signal: AbortSignal,
+  previous: SessionState | undefined,
+): Promise<SessionState> {
   // Taken before asking: a sign-in while the answer is on its way is noticed later.
   const session = currentSessionValue();
+  const asked = knownSession();
+  const endCode = sessionEndCode();
   try {
     const response = await getCurrentSession({ skipSessionWatch: true }, signal);
     const { user } = response.data;
@@ -67,20 +91,26 @@ async function fetchSessionState(signal: AbortSignal): Promise<SessionState> {
     const role: unknown = user.role;
     if (!isSystemRole(role)) {
       rememberSession(null);
-      return { kind: "signedOut", notice: null, traceId: null };
+      return SIGNED_OUT;
     }
     rememberSession(session);
+    // A reason that became known while this answer was on its way is newer than the answer.
+    if (sessionEndCode() === endCode) forgetSessionEnd();
     return { kind: "signedIn", user };
   } catch (error: unknown) {
     if (isApiError(error) && error.kind === "aborted") {
       throw error;
     }
+    const notice = isLeaving(asked) ? null : noticeForSessionError(error, sessionEndCode());
+    const noAnswer = notice === "unavailable";
+    if (noAnswer && previous?.kind === "signedIn" && isUnanswered() && !sessionReplaced()) {
+      return previous;
+    }
     rememberSession(null);
-    const notice = noticeForSessionError(error);
     return {
       kind: "signedOut",
       notice,
-      traceId: notice === "unavailable" ? traceIdOf(error) : null,
+      traceId: noAnswer ? traceIdOf(error) : null,
     };
   }
 }
@@ -95,7 +125,10 @@ export function sessionQueryOptions() {
   return {
     queryKey: sessionQueryKey,
     queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
-      const next = await fetchSessionState(signal);
+      const next = await fetchSessionState(
+        signal,
+        client.getQueryData<SessionState>(sessionQueryKey),
+      );
       const previous = client.getQueryData<SessionState>(sessionQueryKey);
       if (previous?.kind !== "signedIn") return next;
       // The account decides, not the session: a person who signed in again in another
@@ -141,13 +174,13 @@ export async function reloadSessionState(queryClient: QueryClient): Promise<Sess
 /**
  * Records that the sign-in page has shown the guard's sentence, so reopening
  * the page in the same visit does not show it again. Only a signed-out entry
- * with a sentence is touched.
+ * with a sentence is touched; the reason is forgotten in any case.
  */
 export function clearSessionNotice(queryClient: QueryClient): void {
+  forgetSessionEnd();
   const current = queryClient.getQueryData<SessionState>(sessionQueryKey);
   if (current?.kind === "signedOut" && current.notice !== null) {
-    const cleared: SessionState = { kind: "signedOut", notice: null, traceId: null };
-    queryClient.setQueryData(sessionQueryKey, cleared);
+    queryClient.setQueryData(sessionQueryKey, SIGNED_OUT);
   }
 }
 
@@ -157,10 +190,11 @@ export function clearSessionNotice(queryClient: QueryClient): void {
  * request (ui-design §畫面狀態 › 暫時落點：登出).
  */
 export function markSignedOut(queryClient: QueryClient): void {
+  leaveSession();
   rememberSession(null);
+  forgetSessionEnd();
   removeQueriesOtherThanSession(queryClient);
-  const signedOut: SessionState = { kind: "signedOut", notice: null, traceId: null };
-  queryClient.setQueryData(sessionQueryKey, signedOut);
+  queryClient.setQueryData(sessionQueryKey, SIGNED_OUT);
 }
 
 /**
@@ -168,7 +202,8 @@ export function markSignedOut(queryClient: QueryClient): void {
  * what it sent, so nothing of the account that was signed in stays behind
  * (sign-out; a verification link that signs a new account in, self-register
  * design D13). Its session ends first, so an answer still on its way is not
- * written afterwards. A request under way is not cancelled by this.
+ * written afterwards. A focus request no list has taken yet goes too. A
+ * request under way is not cancelled by this.
  */
 export function removeQueriesOtherThanSession(queryClient: QueryClient): void {
   endSession(queryClient);
@@ -176,16 +211,51 @@ export function removeQueriesOtherThanSession(queryClient: QueryClient): void {
     predicate: (query) => query.queryKey[0] !== sessionQueryKey[0],
   });
   queryClient.getMutationCache().clear();
+  clearListFocus();
+}
+
+/**
+ * Resolves once the screen shows the session query's answer: nothing asks any
+ * more, and the notification of the last answer has been handed out. TanStack
+ * Query notifies in a later timer, so the answer itself is there too early.
+ */
+async function sessionDrawn(queryClient: QueryClient): Promise<void> {
+  const idle = () => (queryClient.getQueryState(sessionQueryKey)?.fetchStatus ?? "idle") === "idle";
+  await new Promise<void>((resolve) => {
+    if (idle()) {
+      resolve();
+      return;
+    }
+    const stop = queryClient.getQueryCache().subscribe(() => {
+      if (!idle()) return;
+      stop();
+      resolve();
+    });
+  });
+  await new Promise<void>((resolve) => {
+    notifyManager.schedule(resolve);
+  });
 }
 
 /**
  * Asks who is signed in whenever a request finds another session in the
- * browser than the one asked about (`api/session-watch.ts`); the root registers it once.
+ * browser than the one asked about, or stays refused (`api/session-watch.ts`);
+ * the root registers it once. A cancelled question leaves the old answer in the
+ * cache, so the same account counts only while the browser's session is the
+ * one known.
  */
 export function watchSession(queryClient: QueryClient): () => void {
-  return watchSessionWith(async () => {
-    const before = queryClient.getQueryData<SessionState>(sessionQueryKey);
-    const now = await reloadSessionState(queryClient);
-    return before?.kind === "signedIn" && now.kind === "signedIn" && now.user.id === before.user.id;
-  });
+  const cached = () => queryClient.getQueryData<SessionState>(sessionQueryKey);
+  return watchSessionWith(
+    async () => {
+      const before = cached();
+      await reloadSessionState(queryClient);
+      await sessionDrawn(queryClient);
+      const now = cached();
+      const same =
+        before?.kind === "signedIn" && now?.kind === "signedIn" && now.user.id === before.user.id;
+      return same && !sessionReplaced();
+    },
+    () => sessionDrawn(queryClient),
+  );
 }

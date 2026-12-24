@@ -15,6 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.modules.task.models import Task
+from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
+from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.schemas import FieldRole
+from app.modules.task.service.item_texts import ItemTextReader
+from app.modules.task.workspace_settings import WorkspaceCatalog
 from tests.support.annotation_prefills import (
     LABEL,
     MARK,
@@ -31,6 +36,7 @@ from tests.support.annotation_prefills import (
 )
 from tests.support.annotation_workspace import QUEUE, Workspace
 from tests.support.bound_dataset import write_dataset
+from tests.support.frozen_settings import settings_of
 from tests.support.public_items import store_public_text
 
 pytestmark = pytest.mark.integration
@@ -102,6 +108,24 @@ async def test_only_the_listed_content_gets_out(
     assert spans["value"]["value"] == [{**MARK, "segment": -1, "label": "a�"}]
     assert links["value"]["value"][0]["first"]["text"] == "a�"
     assert "CANARY" not in response.text
+
+
+async def test_every_character_of_a_text_is_kept(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 只給列出的內容, the texts: ``U+0000``, blanks and an empty one stay as they are."""
+    label = "a\x00b "
+    triple = {"e1": part("\x00"), "rel": "", "e2": part("")}
+    records = [{"text": "t", "label": label, "links": [triple]}] * 2
+    roles = {"text": "input", "label": "output", "links": "output"}
+    mine = await prefilled(client, account_db, records, [LABEL, RELATIONS], roles)
+
+    [told, _] = await told_by(mine)
+
+    assert told[LABEL] == {"shape": "label", "value": label}
+    [link] = told[RELATIONS]["value"]
+    texts = [link[name]["text"] for name in ("first", "relation", "second")]
+    assert texts == ["\x00", "", ""]
 
 
 async def test_a_prefilled_number_is_a_number_and_a_shown_one_its_spelling(
@@ -198,6 +222,37 @@ async def test_only_what_is_shown_or_prefills_is_read(
     assert "dataset_item_private" not in everything
     assert "classification_manifest" not in everything
     assert sum("public_column_facts" in each for each in without) == 1
+
+
+async def test_an_output_column_that_prefills_nothing_is_not_taken_out_of_the_item(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 題目拿得到的: an unused output column is not read.
+
+    The database gives the whole public half of an item, so no statement can show it. What the
+    reader hands on has to have the used columns alone.
+    """
+    record = {"text": "t", "ref": "r", "good": "a", "two": 1, "unused": "x"}
+    mine = await prefilled(client, account_db, [record, {**record, "two": "mixed"}], [LABEL], {})
+    task = await account_db.get_one(Task, mine.task.id, populate_existing=True)
+    assert task.dataset_version_id is not None
+    roles: dict[str, FieldRole] = {
+        "text": "input",
+        "ref": "evidence",
+        "good": "output",
+        "two": "output",
+    }
+    declarations = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG).declarations()
+
+    content = await ItemTextReader(account_db).answering(
+        settings_of(roles, outputs=[LABEL]),
+        task.dataset_version_id,
+        mine.task.items[0],
+        declarations,
+    )
+
+    assert content.sources == {LABEL: "good"}
+    assert content.values == {"text": "t", "ref": "r", "good": "a"}
 
 
 async def test_nothing_of_a_prefill_is_logged(

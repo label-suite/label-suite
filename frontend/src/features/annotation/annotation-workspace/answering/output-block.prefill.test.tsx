@@ -123,7 +123,7 @@ describe("位置", () => {
   });
 });
 
-describe("[04-02-S321] 不合法的預填不帶入", () => {
+describe("不合法的預填不帶入", () => {
   const fields = [input("text", TWENTY)];
   const outside = [
     "預標記（18–25）超出原始文本範圍，未帶入",
@@ -253,7 +253,7 @@ describe("和設定不符的整頁說一次", () => {
 });
 
 describe("評分的預填", () => {
-  it("[04-02-S317] 預填的非級距小數照樣接受", () => {
+  it("預填的非級距小數照樣接受", () => {
     const { answer } = renderCard([SCORE], {
       prefills: [given(SCORE, { shape: "number", value: 3.4 })],
     });
@@ -266,7 +266,7 @@ describe("評分的預填", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("[04-02-S89] 預填值不合法要擋: says so at once, moves nothing, and is gone once it is scored", () => {
+  it("預填值不合法要擋: says so at once, moves nothing, and is gone once it is scored", () => {
     const { answer } = renderCard([SCORE], {
       prefills: [given(SCORE, { shape: "number", value: 9 })],
     });

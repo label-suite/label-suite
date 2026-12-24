@@ -69,13 +69,15 @@ import { AppShellLayout } from "./app-shell-layout";
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
 
-/** The keys of the annotation workspace in the shortcut overview; #1317 adds saving and submitting. */
+/** The keys of the annotation workspace in the shortcut overview. */
 const ANNOTATION_WORKSPACE_SHORTCUT_GROUP = {
   id: "annotationWorkspace",
   titleKey: "annotationWorkspace:shortcuts.group",
   shortcuts: [
     { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
     { keys: ["Alt", "→"], labelKey: "annotationWorkspace:shortcuts.next" },
+    { keys: ["Ctrl/Cmd", "S"], labelKey: "annotationWorkspace:shortcuts.save" },
+    { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:shortcuts.submit" },
   ],
 };
 
@@ -178,6 +180,8 @@ const TASK_DETAIL_PATH = "/task-management/task-detail";
 /**
  * The annotation list (annotation-list-shell ui-design §頁面與路由): no chip, no
  * task name in the tab, one tab per full view state, and no unsaved work.
+ * Its task is declared so that picking another one starts the page anew
+ * (list-page-stays-mounted system-design §一條規則).
  */
 function annotationListRoute(): RouteObject {
   return {
@@ -188,6 +192,7 @@ function annotationListRoute(): RouteObject {
       workspaceTab: {
         kind: "annotationList",
         title: "workspaceTabs.pageName.annotationList",
+        taskIdParam: { query: "task_id" },
         iconNavKey: "annotation",
         identity: "viewState",
         reportsUnsaved: false,
@@ -199,7 +204,7 @@ function annotationListRoute(): RouteObject {
 /**
  * The annotation workspace (annotation-workspace-open ui-design §頁面與路由;
  * spec 07-02 Q23): one tab for a task and a role, whatever the stage and the
- * item; it has nothing unsaved yet (#1317).
+ * item. It is marked while an answer in it is not saved.
  */
 function annotationWorkspaceRoute(): RouteObject {
   return {
@@ -229,7 +234,7 @@ function annotationWorkspaceRoute(): RouteObject {
             { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
           ],
         },
-        reportsUnsaved: false,
+        reportsUnsaved: true,
       },
     },
   };

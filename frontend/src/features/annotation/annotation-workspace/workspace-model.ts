@@ -6,10 +6,10 @@
 import type {
   AnnotationWorkspaceItemData,
   AnnotationWorkspaceOutputTypeData,
-  AnnotationWorkspacePrefillData,
-  ItemFieldData,
 } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
+
+import type { ItemReading } from "./annotation-workspace-cache";
 
 /** A part that could not be read. */
 export interface PartFailed {
@@ -30,10 +30,8 @@ export type QuestionState =
     }
   | {
       kind: "ready";
-      /** The item's fields, whole, in the task's order. */
-      fields: readonly ItemFieldData[];
-      /** What the output types start with; one that starts empty is not there, and why is not said. */
-      prefills: readonly AnnotationWorkspacePrefillData[];
+      /** The item: its fields, whole, what it is prefilled with, and his own answer. */
+      reading: ItemReading;
       /** The task's output types with their settings, in order. */
       outputTypes: readonly AnnotationWorkspaceOutputTypeData[];
       /** The names of a pair's texts; empty when the item is not a pair. */
@@ -93,8 +91,10 @@ export interface OpenWorkspace {
 /** What the page draws under the breadcrumb. */
 export type WorkspaceScreen =
   | {
-      /** It cannot be opened with this address: the page goes to the list. */
+      /** It cannot be opened with this address, or all of it is submitted: the page goes to the list. */
       kind: "leave";
+      /** All of it is submitted, so what he changed since in other items may stay in the tab. */
+      isDone?: boolean;
     }
   | { kind: "loading" }
   | {

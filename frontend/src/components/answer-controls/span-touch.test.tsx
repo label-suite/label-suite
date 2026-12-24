@@ -180,6 +180,23 @@ describe("選好之後再調整就換掉那一筆", () => {
     expect(rows()).toEqual(["ORG台積電"]);
   });
 
+  it("is still the same one after a touch that began nothing: the browser says so all the same", () => {
+    render(<Entities />);
+    fireEvent.click(chip("ORG"));
+    longPress(text(), 0, 2);
+    wait(800);
+    fingerDown(text());
+    fingerSelects(text(), 0, 3);
+    fingerUp(text());
+    // Chromium makes up a mouse press for a touch, whose selectstart changes no selection.
+    fireEvent.mouseDown(text());
+    fingerSelects(text(), 0, 3, { fresh: true });
+    wait(800);
+
+    expect(rows()).toEqual(["ORG台積電"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("does not repeat itself for a selection that did not change", () => {
     render(<Entities />);
     fireEvent.click(chip("ORG"));
@@ -269,6 +286,38 @@ describe("選取結束之後是新的一筆", () => {
     expect(rows()).toEqual(["ORG台積電", "ORG董事長"]);
     expect(spans()).toEqual(["台積電", "董事長"]);
   });
+
+  it("a second long press at the same place is one too: marked again once the first is deleted", () => {
+    render(<Entities />);
+    fireEvent.click(chip("ORG"));
+    longPress(text(), 0, 3);
+    wait(800);
+    fingerTap(chip("刪除"), { keeps: true });
+    expect(rows()).toEqual([]);
+    longPress(text(), 0, 3);
+    wait(800);
+
+    expect(rows()).toEqual(["ORG台積電"]);
+  });
+
+  it.each(["touchEnd", "touchCancel"] as const)(
+    "a second long press at the same place, ended by %s, is refused for the mark that is there",
+    (as) => {
+      render(<Entities />);
+      fireEvent.click(chip("ORG"));
+      longPress(text(), 0, 3);
+      wait(800);
+      expect(screen.queryByRole("alert")).toBeNull();
+      fingerDown(text());
+      if (as === "touchCancel") fingerUp(text(), as);
+      fingerSelects(text(), 0, 3, { fresh: true });
+      if (as === "touchEnd") fingerUp(text(), as);
+      wait(800);
+
+      expect(rows()).toEqual(["ORG台積電"]);
+      expect(screen.getByRole("alert")).toHaveTextContent("ORG「台積電」");
+    },
+  );
 
   it("both ends moved at once: a second one, because it cannot be told apart", () => {
     render(<Entities />);

@@ -12,12 +12,14 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.core.schemas import ResponseModel
+from app.modules.task.schemas.annotation_answers import AnnotationAnswerData
 from app.modules.task.schemas.annotation_list import AnnotationItemStatus
 from app.modules.task.schemas.annotation_prefills import AnnotationWorkspacePrefillData
 from app.modules.task.schemas.creation_options import FieldKind, PreviewKind, TaskDimensionKeys
 from app.modules.task.schemas.listing import OutputTypeOption
 
 __all__ = [
+    "AnnotationWorkspaceAnswerRulesData",
     "AnnotationWorkspaceCurrentItemData",
     "AnnotationWorkspaceData",
     "AnnotationWorkspaceItemContentData",
@@ -62,6 +64,32 @@ class AnnotationWorkspaceSettingData(ResponseModel):
     dimension_keys: TaskDimensionKeys | None
 
 
+class AnnotationWorkspaceAnswerRulesData(ResponseModel):
+    """What the answer to an output type is judged by, as registered for it.
+
+    Each ``*_setting`` is the key of one of ``fields``; no other field of the same kind counts.
+
+    Attributes:
+        max_paths: The most labels one answer may have; ``None`` when ``selection_setting`` or
+            nothing limits them.
+        positions_required: Whether every marked piece of the text needs its place.
+        overlap_setting: The switch that lets marked pieces overlap; ``None`` when they never
+            may.
+        label_setting: The labels, or the types of a relation, to choose from; ``None`` when
+            there are none.
+        length_setting: The most characters of a text; ``None`` when there is no limit.
+        selection_setting: The most labels one answer may have, 0 for any number; ``None``
+            when no setting limits them.
+    """
+
+    max_paths: Annotated[int, Field(ge=1)] | None
+    positions_required: bool
+    overlap_setting: str | None
+    label_setting: str | None
+    length_setting: str | None
+    selection_setting: str | None
+
+
 class AnnotationWorkspaceOutputTypeData(OutputTypeOption):
     """One output type with what is needed to answer it.
 
@@ -74,6 +102,7 @@ class AnnotationWorkspaceOutputTypeData(OutputTypeOption):
         allows_bypass: Whether it can be answered with "unable to determine".
         fields: Its declared settings fields, without the one behind ``allows_bypass``.
         settings: The frozen values by the keys of ``fields``; an optional one may be missing.
+        answer_rules: What an answer is judged by.
     """
 
     preview: PreviewKind
@@ -84,6 +113,7 @@ class AnnotationWorkspaceOutputTypeData(OutputTypeOption):
     allows_bypass: bool
     fields: list[AnnotationWorkspaceSettingData]
     settings: dict[str, object]
+    answer_rules: AnnotationWorkspaceAnswerRulesData
 
 
 class AnnotationWorkspaceData(ResponseModel):
@@ -159,8 +189,11 @@ class AnnotationWorkspaceItemContentData(ResponseModel):
         prefills: What the answers start with, one entry per output type that is prefilled, in
             the task's order: the same output types for every item of the run. One without a
             prefill is just not there.
+        answer: The annotator's own answer so far. Once it has any ``outputs``, they are what
+            to go on with and no prefill is.
     """
 
     dataset_item_id: uuid.UUID
     fields: list[ItemFieldData]
     prefills: list[AnnotationWorkspacePrefillData]
+    answer: AnnotationAnswerData

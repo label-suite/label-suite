@@ -44,19 +44,27 @@ type _Check = tuple[Callable[[object], bool], str]
 
 _MAX_PATHS: _Check = (_is_count_or_null, "is not a positive integer or null")
 _POSITIONS: _Check = (_is_boolean, "is not a boolean")
-_OVERLAP: _Check = (_is_field_or_null, "is not a settings field key or null")
+_FIELD: _Check = (_is_field_or_null, "is not a settings field key or null")
 
 _RULES: Mapping[Presentation, Mapping[str, _Check]] = {
-    "labels": {"max_paths": _MAX_PATHS},
+    "labels": {"max_paths": _MAX_PATHS, "label_setting": _FIELD},
     "scores": {},
-    "spans": {"positions_required": _POSITIONS, "overlap_setting": _OVERLAP},
-    "relations": {},
-    "text": {},
+    "spans": {
+        "positions_required": _POSITIONS,
+        "overlap_setting": _FIELD,
+        "label_setting": _FIELD,
+    },
+    "relations": {"label_setting": _FIELD},
+    "text": {"length_setting": _FIELD},
 }
 """The rules of each shape, every one of them required, with what a wrong value is not."""
 
-SETTINGS_RULES: Mapping[str, str] = {"overlap_setting": "boolean"}
-"""The rules whose value is a settings field, each with the kind the field must have.
+SETTINGS_RULES: Mapping[str, tuple[str, ...]] = {
+    "overlap_setting": ("boolean",),
+    "label_setting": ("label_list", "label_tree", "tag_list"),
+    "length_setting": ("number",),
+}
+"""The rules whose value is a settings field, each with the kinds the field may have.
 
 ``output_settings_parts.check_answer_rules`` checks them against the declared fields.
 """
@@ -73,12 +81,19 @@ class AnswerFormat:
         positions_required: ``spans``: whether every span needs ``start`` and ``end``.
         overlap_setting: ``spans``: the settings field that says whether spans may overlap;
             ``None`` when they never may.
+        label_setting: ``labels``, ``spans`` and ``relations``: the settings field with the
+            labels, or the types of a relation, to choose from; ``None`` when there are none,
+            and then none is accepted.
+        length_setting: ``text``: the settings field with the most characters; ``None`` when
+            there is no limit.
     """
 
     presentation: Presentation
     max_paths: int | None = None
     positions_required: bool = False
     overlap_setting: str | None = None
+    label_setting: str | None = None
+    length_setting: str | None = None
 
 
 def answer_format_problems(entry: Mapping[str, Any]) -> list[str]:

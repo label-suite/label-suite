@@ -2,8 +2,8 @@
  * The three reads the profile settings page waits for (ui-design.md §資料來源,
  * §畫面狀態 整頁): the caller's profile, the notification preferences and the
  * deployment's sign-in options, and what the page draws from them. A refused
- * read (`401`, or `403 PERMISSION_DENIED`) only reports to the shared access
- * recheck; the page draws what its outcome says, never what one error says
+ * read (`403 PERMISSION_DENIED`) only reports to the shared access recheck, a
+ * `401` is a failed read (the HTTP boundary has asked for the session); the page draws what its outcome says, never what one error says
  * (profile-permission-narrowing design D7).
  *
  * Neither read refetches on window focus or reconnect, so a permission change
@@ -12,7 +12,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
-import { isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import {
   getGetCurrentSessionQueryKey,
   getGetNotificationPreferencesQueryKey,
@@ -54,7 +54,7 @@ export function useProfileData(
       await queryClient.query({ ...profileQueryOptions(owner), staleTime: 0 });
       return true;
     } catch (error) {
-      if (isAccessLoss(error)) return false;
+      if (classifyRejection(error) === "denied") return false;
       throw error;
     }
   }, [queryClient, owner]);
@@ -84,7 +84,9 @@ export function useProfileData(
   // Shared with the sign-in page's cache: the deployment's switches do not change.
   const options = useGetAuthOptions({ query: { staleTime: Number.POSITIVE_INFINITY } });
 
-  const refused = isAccessLoss(profile.error) || isAccessLoss(preferences.error);
+  const refused = [profile.error, preferences.error].some(
+    (error) => classifyRejection(error) === "denied",
+  );
   useEffect(() => {
     if (refused) report();
   }, [refused, report]);

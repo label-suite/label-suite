@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -49,6 +49,8 @@ export function SpanText(props: SpanTextProps) {
       onSelect?.(range);
     },
   });
+  const [wasHelped, setWasHelped] = useState(false);
+  if (keyboard.cursor !== null && !wasHelped) setWasHelped(true);
   const onMouseUp = () => {
     const container = ref.current;
     const selection = window.getSelection();
@@ -105,8 +107,14 @@ export function SpanText(props: SpanTextProps) {
       {paragraph}
       <p
         id={help}
-        hidden={keyboard.cursor === null}
-        className="text-(length:--text-label) text-muted-foreground"
+        // It keeps its room: a line that goes when the text loses the focus would
+        // move the types below it between the press and the release of the mouse.
+        // Without a mouse it takes none until it was shown once.
+        className={cn(
+          "text-(length:--text-label) text-muted-foreground",
+          keyboard.cursor === null && "invisible",
+          !wasHelped && "pointer-coarse:hidden",
+        )}
       >
         {keyboardSelect}
       </p>

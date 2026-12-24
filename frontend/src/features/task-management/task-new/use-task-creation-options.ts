@@ -6,7 +6,8 @@
  * language; while a new language is read the previous names stay (S60).
  *
  * - `loading`: nothing to show yet (first arrival).
- * - `denied`: the read was refused for a lost permission (`isAccessLoss`).
+ * - `denied`: the read was refused for a lost permission (`403 PERMISSION_DENIED`). A `401`
+ *   is not one: the HTTP boundary has asked for the session by then, so it is a failure.
  * - `error`: any other failure with nothing kept to show.
  * - `ready`: options to show, possibly from the last read while this one fails.
  */
@@ -14,7 +15,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { isAccessLoss } from "@/api/api-error";
+import { classifyRejection } from "@/api/api-error";
 import {
   getGetTaskCreationOptionsQueryKey,
   useGetTaskCreationOptions,
@@ -58,7 +59,7 @@ export function useTaskCreationOptions(): TaskCreationOptionsState {
   const { error, refetch } = query;
 
   let status: CreationOptionsStatus = "loading";
-  if (isAccessLoss(error)) status = "denied";
+  if (classifyRejection(error) === "denied") status = "denied";
   else if (options !== null) status = "ready";
   else if (error !== null) status = "error";
 

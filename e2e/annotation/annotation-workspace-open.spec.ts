@@ -17,17 +17,14 @@ import {
   infoCard,
   listAddress,
   listTable,
-  openAnnotationList,
   readItems,
   signedInPerson,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import {
-  GUIDELINE_TEXT,
-  NOT_SAVED_NOTE,
   crumb,
   currentRow,
   expectPlace,
-  guidelineColumn,
   nextButton,
   openWorkspace,
   progressText,
@@ -47,60 +44,12 @@ import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { member } from "../shared/task-list-page.ts";
 import { createTask } from "../shared/tasks.ts";
-import {
-  excludeItems,
-  finishRound,
-  moveItems,
-  publishRound,
-  submitWork,
-} from "../shared/trial-rounds.ts";
+import { excludeItems, finishRound, moveItems, publishRound } from "../shared/trial-rounds.ts";
 import { expectTitles, urlIs } from "../shared/workspace-tabs.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await signIn(page, member("標記工作區負責人"));
-});
-
-test("[04-02-S01] 桌機三欄就位: a row of the list opens the list, the question and the guidelines side by side", async ({
-  browser,
-  page,
-}) => {
-  const { team, task } = await readableTask(page);
-  const person = await signedInPerson(browser, team.annotators[0]!);
-  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
-
-  await listTable(person.page)
-    .getByRole("link", { name: /^編輯 / })
-    .nth(2)
-    .click();
-
-  await expectPlace(person.page, 3, 10);
-  await expect(sampleColumn(person.page)).toBeInViewport();
-  await expect(questionText(person.page)).toBeInViewport();
-  const guide = guidelineColumn(person.page);
-  await expect(guide).toBeInViewport();
-  await expect(guide).toContainText(task.name);
-  await expect(guide.getByTestId("ws-instructions-text")).toHaveText(GUIDELINE_TEXT);
-  const [list, question, right] = await Promise.all(
-    [sampleColumn(person.page), questionCard(person.page), guide].map(
-      async (part) => (await part.boundingBox())!,
-    ),
-  );
-  // Side by side: each one ends before the next begins, and all three share a height.
-  for (const [one, following] of [
-    [list!, question!],
-    [question!, right!],
-  ] as const) {
-    expect(one.width).toBeGreaterThan(0);
-    expect(one.x + one.width).toBeLessThanOrEqual(following.x);
-    expect(one.y).toBeLessThan(following.y + following.height);
-    expect(following.y).toBeLessThan(one.y + one.height);
-  }
-  // No page header: the one title is for screen readers.
-  const title = await person.page.getByRole("heading", { level: 1 }).boundingBox();
-  expect(title!.height).toBeLessThanOrEqual(1);
-  await expect(person.page.getByText(NOT_SAVED_NOTE)).toBeVisible();
-  await expect(person.page.getByRole("button", { name: /儲存草稿|送出標記/ })).toHaveCount(0);
 });
 
 test("[04-02-S02] 網址帶的那一筆就是作用中的那一筆: the 55th of 60 is marked, in sight, and its text is shown", async ({
@@ -193,9 +142,10 @@ test("[04-02-S08] 筆數仍按回合顯示: in the second round four of ten are 
   page,
 }) => {
   const { team, task } = await readableTask(page, { payload: { datasetRecordCount: 200 } });
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 10);
   finishRound(task.id);
   await publishRound(page, task.id);
-  const person = await signedInPerson(browser, team.annotators[0]!);
   const all = await readOwnItems(person.page, { taskId: task.id });
   expect(all).toHaveLength(10);
   // Five go back to the pool and one is excluded: neither is hers any more.
@@ -244,8 +194,9 @@ test("[04-02-S11] 進度摘要（標記員）: three of her ten, whatever the ot
     mine,
     all.slice(10).map((item) => item.datasetItemId),
   );
-  submitWork(task.id, 3, { member: mine });
-  submitWork(task.id, 5, { member: other });
+  await doWork(person.page, { taskId: task.id }, 3);
+  const others = await signedInPerson(browser, other);
+  await doWork(others.page, { taskId: task.id }, 5);
 
   await openWorkspace(person.page, workspaceAddress({ taskId: task.id }, all[4]!.datasetItemId));
 

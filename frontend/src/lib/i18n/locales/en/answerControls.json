@@ -31,6 +31,7 @@
   "unifiedTitle": "Unified preview",
   "notEntity": "Selection is not an existing entity — select a highlighted entity",
   "notMarked": "That selection isn't a marked entity. Mark the entity above first.",
+  "chosen": "Selected",
   "selector": {
     "trigger": "Choose labels",
     "triggerCount": "{{count}} selected — choose labels",

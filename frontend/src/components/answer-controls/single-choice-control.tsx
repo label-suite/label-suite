@@ -11,13 +11,21 @@ export interface SingleChoiceControlProps {
   value: string | null;
   /** Another label was chosen; null when the chosen one was pressed again. */
   onChange: (value: string | null) => void;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /**
  * One label at most (ui-design §八種預覽互動「單一標籤」): a row of large chips
  * with a round mark; pressing the chosen one clears it.
  */
-export function SingleChoiceControl({ label, options, value, onChange }: SingleChoiceControlProps) {
+export function SingleChoiceControl({
+  label,
+  options,
+  value,
+  onChange,
+  readOnly,
+}: SingleChoiceControlProps) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-(--space-sm)">
       {options.map((option) => (
@@ -27,6 +35,7 @@ export function SingleChoiceControl({ label, options, value, onChange }: SingleC
           pressed={value === option.name}
           radio
           large
+          readOnly={readOnly}
           onClick={() => {
             onChange(value === option.name ? null : option.name);
           }}

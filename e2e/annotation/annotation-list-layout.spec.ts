@@ -24,6 +24,7 @@ import {
   publishedTask,
   signedInPerson,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import { member } from "../shared/task-list-page.ts";
 import { submitWork } from "../shared/trial-rounds.ts";
 
@@ -52,9 +53,9 @@ test("[04-01-S33] 窄螢幕不撐高: at 375 every row is as tall as the others,
   page,
 }) => {
   const { team, task } = await publishedTask(page, 8);
-  submitWork(task.id, 2, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
-  submitWork(task.id, 1, { member: team.annotators[0]!, status: "draft" });
   const person = await signedInPerson(browser, team.annotators[0]!, PHONE);
+  await doWork(person.page, { taskId: task.id }, 2);
+  await doWork(person.page, { taskId: task.id }, 1, { status: "draft" });
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 

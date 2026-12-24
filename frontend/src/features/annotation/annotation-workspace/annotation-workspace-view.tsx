@@ -29,9 +29,16 @@ import { QuestionArea } from "./question-area";
 import { SampleColumn } from "./sample-column";
 import { SampleNavigation } from "./sample-navigation";
 import type { AnnotationWorkspaceModel } from "./use-annotation-workspace";
-import { useSampleShortcuts } from "./use-sample-shortcuts";
+import type { AnswerWrites } from "./submission/use-answer-writes";
+import { useScrollRoom } from "./use-scroll-room";
+import { useSampleShortcuts, type SampleShortcut } from "./use-sample-shortcuts";
 import { useStickyTops } from "./use-sticky-tops";
-import { useArrival, useWorkspaceFocus, type RetryTarget } from "./use-workspace-attention";
+import {
+  useArrival,
+  useLedOn,
+  useWorkspaceFocus,
+  type RetryTarget,
+} from "./use-workspace-attention";
 import { WorkspaceBreadcrumb, type WorkspaceTrail } from "./workspace-breadcrumb";
 import { WorkspaceLoadError } from "./workspace-load-error";
 import type { OpenWorkspace, WorkspaceScreen } from "./workspace-model";
@@ -132,8 +139,10 @@ function Refusal({ kind, taskId, focus }: RefusalProps) {
 interface WorkspaceColumnsProps {
   /** The open workspace; null while its frame is read. */
   open: OpenWorkspace | null;
-  /** 「上一筆」 and 「下一筆」, which the keys press. */
-  buttons: Record<"previous" | "next", RefObject<HTMLButtonElement | null>>;
+  /** The buttons the keys press. */
+  buttons: Readonly<Record<SampleShortcut, RefObject<HTMLButtonElement | null>>>;
+  /** Saves and submits. */
+  writes: AnswerWrites;
   /** The question's title, which may get the focus. */
   questionTitle: RefObject<HTMLHeadingElement | null>;
   /** Tells that 「重試」 of a part was pressed. */
@@ -187,7 +196,8 @@ function retrying<Part extends { kind: string; retry?: () => void }>(
  * lives here, so moving on never changes it; the skeleton has the same
  * layout, so nothing jumps when the frame arrives.
  */
-function WorkspaceColumns({ open, buttons, questionTitle, onRetry }: WorkspaceColumnsProps) {
+function WorkspaceColumns(props: WorkspaceColumnsProps) {
+  const { open, buttons, writes, questionTitle, onRetry } = props;
   const [search] = useSearchParams();
   const [guideOpen, setGuideOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -229,6 +239,9 @@ function WorkspaceColumns({ open, buttons, questionTitle, onRetry }: WorkspaceCo
               question={retrying(shown.question, () => {
                 onRetry("question");
               })}
+              position={open?.position ?? null}
+              writes={writes}
+              buttons={buttons}
               titleRef={questionTitle}
             />
           </div>
@@ -268,12 +281,17 @@ export function AnnotationWorkspaceView({ model, leaving }: AnnotationWorkspaceV
   const question = useRef<HTMLHeadingElement>(null);
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const save = useRef<HTMLButtonElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  const buttons = { previous, next, save, submit };
   const { trail, place, heading } = usePlaceWords(screen, model.task);
   const words = useArrival(screen, place);
   const ask = useWorkspaceFocus(screen, { root, title, question });
   const wasOpen = useWasOpen(screen.kind);
   useStickyTops(root, bar);
-  useSampleShortcuts(previous, next);
+  useScrollRoom(bar, "top");
+  useSampleShortcuts(buttons);
+  useLedOn(screen, model.ledTo, ask);
 
   const opening = screen.kind === "loading" || screen.kind === "leave";
   const refused = screen.kind === "notFound" || screen.kind === "denied";
@@ -294,7 +312,8 @@ export function AnnotationWorkspaceView({ model, leaving }: AnnotationWorkspaceV
       {screen.kind === "open" || opening ? (
         <WorkspaceColumns
           open={screen.kind === "open" ? screen : null}
-          buttons={{ previous, next }}
+          buttons={buttons}
+          writes={model.writes}
           questionTitle={question}
           onRetry={ask}
         />

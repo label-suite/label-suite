@@ -277,20 +277,20 @@ def check_answer_rules(
 ) -> None:
     """Check every answer rule whose value is a settings field against the declared fields.
 
-    The field must be one of the output type's own, not a shared one, and of the kind
-    ``SETTINGS_RULES`` asks for. An output type the catalog does not list is reported elsewhere.
+    The field must be one of the output type's own, not a shared one, and of a kind
+    ``SETTINGS_RULES`` allows. An output type the catalog does not list is reported elsewhere.
     """
     for key, entry in entries.items():
         if not catalog.is_known(key):
             continue
         kinds: dict[str, str] = {field.key: field.kind for field in entry.fields}
         answer = catalog.answer_format(key)
-        for rule, kind in SETTINGS_RULES.items():
+        for rule, allowed in SETTINGS_RULES.items():
             named = getattr(answer, rule)
-            if named is not None and kinds.get(named) != kind:
+            if named is not None and kinds.get(named) not in allowed:
                 problems.append(
                     f"output type {key!r} answer rule {rule} {named!r} is not one of its own "
-                    f"{kind} field keys"
+                    f"{' or '.join(allowed)} field keys"
                 )
 
 

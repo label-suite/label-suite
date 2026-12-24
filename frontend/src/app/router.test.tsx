@@ -1261,7 +1261,7 @@ describe("createAppRouter in a production build", () => {
           { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
         ],
       },
-      reportsUnsaved: false,
+      reportsUnsaved: true,
     });
   });
 
@@ -1539,6 +1539,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     expect(readWorkspaceTabDeclaration([list?.handle])).toEqual({
       kind: "annotationList",
       title: "workspaceTabs.pageName.annotationList",
+      taskIdParam: { query: "task_id" },
       iconNavKey: "annotation",
       identity: "viewState",
       reportsUnsaved: false,

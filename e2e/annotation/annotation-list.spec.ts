@@ -27,6 +27,7 @@ import {
   signedInPerson,
   trail,
 } from "../shared/annotation-list-page.ts";
+import { doWork } from "../shared/annotation-work.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { urlIs } from "../shared/workspace-tabs.ts";
 import { runHelper } from "../shared/tasks.ts";
@@ -58,10 +59,10 @@ test("[04-01-S02] 儀表板非快速區進來是清單: an address that names th
 }) => {
   const { team, task } = await publishedTask(page);
   // Work of the trial round, which the official run's numbers must not count.
-  submitWork(task.id, 2, { member: team.annotators[0]! });
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 2);
   finishRound(task.id);
   await startOfficialRun(page, task.id);
-  const person = await signedInPerson(browser, team.annotators[0]!);
   const official = { taskId: task.id, runType: "official_run" } as const;
   const own = await readItems(person.page, official, 20);
   expect(own.total).toBeGreaterThan(0);
@@ -184,8 +185,8 @@ test("[04-01-S19] 任務資訊卡的內容: the name, the summary, the tags, bot
   page,
 }) => {
   const { team, task } = await publishedTask(page);
-  submitWork(task.id, 4, { member: team.annotators[0]!, at: "2026-12-20T02:00:00+00:00" });
   const person = await signedInPerson(browser, team.annotators[0]!);
+  await doWork(person.page, { taskId: task.id }, 4);
 
   await openAnnotationList(person.page, listAddress({ taskId: task.id }));
 

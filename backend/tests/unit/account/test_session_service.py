@@ -14,13 +14,13 @@ from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import DatabaseSettings
 from app.core.db import Base, create_engine
 from app.core.tokens import AccessTokenCodec, TokenKeys, csrf_value_for, hash_token
-from app.modules.account.models import AccountSession, User
+from app.modules.account.models import AccountRefreshToken, AccountSession, User
 from app.modules.account.service import (
     RefreshConflictError,
     SessionExpiredError,
@@ -59,6 +59,13 @@ async def _signed_in(db: AsyncSession, user: User, at: datetime = NOW) -> tuple[
 
 
 async def _age(db: AsyncSession, user: User, *, started: datetime, last_seen: datetime) -> None:
+    """Move the sessions and, as a renewal at ``last_seen`` would, the end of their tokens."""
+    mine = select(AccountSession.id).where(AccountSession.user_id == user.id)
+    await db.execute(
+        update(AccountRefreshToken)
+        .where(AccountRefreshToken.session_id.in_(mine))
+        .values(expires_at=min(last_seen + timedelta(days=7), started + timedelta(days=90)))
+    )
     await db.execute(
         update(AccountSession)
         .where(AccountSession.user_id == user.id)
@@ -118,6 +125,66 @@ async def test_refresh_rotates_the_token_and_moves_the_idle_line(db: AsyncSessio
     assert new.expires_at == later + timedelta(days=7)
     assert row.last_seen_at == later
     assert issued.session_id == row.id
+
+
+@pytest.mark.parametrize("day", [0, 5, 86], ids=["sign-in", "idle-line", "ninety-days"])
+async def test_the_newest_token_ends_exactly_with_its_session(db: AsyncSession, day: int) -> None:
+    """So refusing a token past its own limit never ends a sign-in early."""
+    user = await add_user(db)
+    raw, _ = await _signed_in(db, user)
+    renewed_at = NOW + timedelta(days=day)
+    if day:
+        await _age(db, user, started=NOW, last_seen=renewed_at - timedelta(days=1))
+        await _service(db).refresh(raw, renewed_at)
+        renewed_at += timedelta(seconds=10)
+        raw = (await _service(db).refresh(raw, renewed_at)).refresh_token
+
+    (row,) = await sessions_of(db, user.id)
+    end = min(row.started_at + timedelta(days=90), row.last_seen_at + timedelta(days=7))
+    assert row.last_seen_at == renewed_at
+    assert max(token.expires_at for token in await tokens_of(db, row.id)) == end
+    await _service(db).refresh(raw, end - timedelta(microseconds=1))
+
+
+async def test_an_unused_token_past_its_own_limit_is_refused_and_changes_nothing(
+    db: AsyncSession,
+) -> None:
+    user = await add_user(db)
+    user_id = user.id
+    raw, _ = await _signed_in(db, user)
+    kept = (await _service(db).refresh(raw, NOW + timedelta(minutes=20))).refresh_token
+    sibling = (
+        await _service(db).refresh(raw, NOW + timedelta(minutes=20, seconds=5))
+    ).refresh_token
+    extended_at = NOW + timedelta(days=5)
+    kept = (await _service(db).refresh(kept, extended_at)).refresh_token
+    (row,) = await sessions_of(db, user.id)
+    before = {token.id for token in await tokens_of(db, row.id)}
+    sibling_ends = NOW + timedelta(days=7, minutes=20, seconds=5)
+
+    with pytest.raises(SessionExpiredError):
+        await _service(db).refresh(sibling, sibling_ends)
+
+    (row,) = await sessions_of(db, user_id)
+    assert (row.last_seen_at, row.revoked_at) == (extended_at, None)
+    tokens = await tokens_of(db, row.id)
+    assert {token.id for token in tokens} == before
+    (refused,) = [token for token in tokens if token.token_hash == hash_token(sibling)]
+    assert refused.consumed_at is None
+    await _service(db).refresh(kept, sibling_ends)
+
+
+async def test_a_used_token_past_its_own_limit_is_still_a_reuse(db: AsyncSession) -> None:
+    user = await add_user(db)
+    raw, _ = await _signed_in(db, user)
+    kept = (await _service(db).refresh(raw, NOW + timedelta(days=5))).refresh_token
+    await _service(db).refresh(kept, NOW + timedelta(days=6))
+
+    with pytest.raises(SessionInvalidError):
+        await _service(db).refresh(raw, NOW + timedelta(days=8))
+
+    (row,) = await sessions_of(db, user.id)
+    assert row.revoked_at == NOW + timedelta(days=8)
 
 
 async def test_unknown_refresh_token_is_invalid(db: AsyncSession) -> None:

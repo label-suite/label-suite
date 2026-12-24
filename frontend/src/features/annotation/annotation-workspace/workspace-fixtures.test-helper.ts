@@ -10,12 +10,16 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 
 import type {
+  AnnotationOutputData,
+  AnnotationSubmissionDataResponse,
   AnnotationWorkspaceDataResponse,
   AnnotationWorkspaceItemContentDataResponse,
   AnnotationWorkspaceItemData,
   AnnotationWorkspaceItemDataPageResponse,
   AnnotationWorkspaceOutputTypeData,
   AnnotationWorkspacePrefillData,
+  AnnotationWriteDataResponse,
+  AnnotationWriteRequest,
   ItemFieldData,
 } from "@/api/generated/label-suite.schemas";
 import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
@@ -39,8 +43,8 @@ export function idOf(n: number): string {
   return `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 }
 
-/** Which of the three reads. */
-export type Part = "frame" | "queue" | "item";
+/** Which of the three reads, or of the two writes. */
+export type Part = "frame" | "queue" | "item" | "draft" | "submission";
 
 /** A request the stand-in was sent. */
 export interface Asked {
@@ -54,15 +58,59 @@ export interface Asked {
   language: string;
   /** Path and query. */
   url: string;
+  /** What a write sent. */
+  sent: AnnotationWriteRequest | null;
+}
+
+/** The stored answer to an item. */
+export interface Stored {
+  status: "saved" | "submitted";
+  savedAt: string;
+  /** Which version it is. */
+  version: number;
+  outputs: AnnotationOutputData[];
 }
 
 /** How a read is refused or fails. */
-export type Trouble = "notFound" | "denied" | "broken" | "signedOut";
+export type Trouble =
+  | "notFound"
+  | "denied"
+  | "broken"
+  | "signedOut"
+  /** The connection breaks before an answer comes. */
+  | "offline"
+  /** A refusal of a write, by its code. */
+  | "ANNOTATION_VERSION_CONFLICT"
+  | "ANNOTATION_ROUND_CLOSED"
+  | "ANNOTATION_ALREADY_SUBMITTED"
+  | "ANNOTATION_SUBMISSION_FINAL"
+  | "ANNOTATION_REQUEST_TOO_LARGE";
+
+/** A refusal of a write; its trace id is the one of the test's error. */
+export function refusal(code: string, status: number, errors?: { field: string; code: string }[]) {
+  return HttpResponse.json(
+    {
+      ...ENVELOPE,
+      success: false,
+      code,
+      message: code,
+      data: null,
+      traceId: "9c1d7e2a",
+      ...(errors === undefined
+        ? {}
+        : { errors: errors.map((each) => ({ location: "body", message: each.code, ...each })) }),
+    },
+    { status },
+  );
+}
 
 function troubleResponse(trouble: Trouble): Response {
   if (trouble === "notFound") return errorResponse("NOT_FOUND", 404);
   if (trouble === "denied") return errorResponse("PERMISSION_DENIED", 403);
   if (trouble === "signedOut") return errorResponse("AUTH_REQUIRED", 401);
+  if (trouble === "offline") return HttpResponse.error();
+  if (trouble === "ANNOTATION_REQUEST_TOO_LARGE") return refusal(trouble, 413);
+  if (trouble !== "broken") return refusal(trouble, 409);
   return errorResponse("INTERNAL_ERROR", 500);
 }
 
@@ -77,6 +125,18 @@ export interface WorkspaceBackend {
   itemNames: string[];
   /** The run's numbers he has submitted. */
   submitted: Set<number>;
+  /** The stored answers, by the run's number. A write is stored here. */
+  stored: Map<number, Stored>;
+  /** The round; another one gives every item another revision. */
+  round: string;
+  /** Whether a submitted item may be changed: he has no other role in the task. */
+  changeable: boolean;
+  /** The platform's time now. */
+  now: string;
+  /** Answers a write instead of the stand-in's own rules; undefined leaves it to them. */
+  answerWrite: ((asked: Asked) => Response | undefined) | null;
+  /** Writes are stored, but their answers are lost on the way. */
+  losesAnswers: boolean;
   /** Every read is refused or fails like this. */
   access: Trouble | null;
   /** One kind of read is refused or fails, or one item, by its id. */
@@ -125,6 +185,14 @@ const SINGLE_LABEL: AnnotationWorkspaceOutputTypeData = {
   rendersEvidence: false,
   entitySource: null,
   allowsBypass: true,
+  answerRules: {
+    labelSetting: "label_options",
+    lengthSetting: null,
+    maxPaths: 1,
+    overlapSetting: null,
+    positionsRequired: false,
+    selectionSetting: null,
+  },
   fields: [{ key: "label_options", kind: "label_list", dimensionKeys: null }],
   settings: { label_options: [{ name: "positive", color: "#10B981" }] },
 };
@@ -134,6 +202,62 @@ export function workspaceBackend(count: number): WorkspaceBackend {
   const gates: { matches: (asked: Asked) => boolean; open: Promise<void> }[] = [];
 
   /** Records the request, words the answer now, and gives it when no gate holds it any more. */
+  function revisionOf(n: number): string {
+    return `${backend.round}:${String(n)}:${String(backend.stored.get(n)?.version ?? 0)}`;
+  }
+
+  /** Why the platform would not store a write; null when it would. */
+  function refusalOf(
+    n: number,
+    part: "draft" | "submission",
+    isSame: boolean,
+    { revision }: AnnotationWriteRequest,
+  ): Trouble | null {
+    const wasSubmitted = backend.submitted.has(n) || backend.stored.get(n)?.status === "submitted";
+    if (wasSubmitted && !backend.changeable && !(isSame && part === "submission"))
+      return "ANNOTATION_SUBMISSION_FINAL";
+    if (wasSubmitted && part === "draft") return "ANNOTATION_ALREADY_SUBMITTED";
+    return !isSame && revision !== revisionOf(n) ? "ANNOTATION_VERSION_CONFLICT" : null;
+  }
+
+  /** Stores a write as the platform does; what is wrong with an answer is the platform's own tests' business. */
+  function store(part: "draft" | "submission", id: string, sent: AnnotationWriteRequest): Response {
+    const n = backend.share.find((own) => idOf(own) === id);
+    if (n === undefined || !sent.revision.startsWith(`${backend.round}:`))
+      return troubleResponse("notFound");
+    const before = backend.stored.get(n);
+    const isSame = JSON.stringify(before?.outputs) === JSON.stringify(sent.outputs);
+    const refused = refusalOf(n, part, isSame, sent);
+    if (refused !== null) return troubleResponse(refused);
+    const status: Stored["status"] = part === "draft" ? "saved" : "submitted";
+    const stored =
+      before !== undefined && isSame && before.status === status
+        ? before
+        : ({
+            status,
+            savedAt: backend.now,
+            version: (before?.version ?? 0) + 1,
+            outputs: sent.outputs,
+          } as const);
+    backend.stored.set(n, stored);
+    if (status === "submitted") backend.submitted.add(n);
+    const at = backend.share.indexOf(n);
+    const next = [...backend.share.slice(at + 1), ...backend.share.slice(0, at)].find(
+      (own) => !backend.submitted.has(own),
+    );
+    const written = { status, savedAt: stored.savedAt, revision: revisionOf(n) };
+    const envelope = { ...ENVELOPE, timestamp: backend.now };
+    const nextItemId = next === undefined ? null : idOf(next);
+    return HttpResponse.json(
+      part === "submission"
+        ? ({
+            ...envelope,
+            data: { ...written, nextItemId },
+          } satisfies AnnotationSubmissionDataResponse)
+        : ({ ...envelope, data: written } satisfies AnnotationWriteDataResponse),
+    );
+  }
+
   async function reply(asked: Asked, answer: () => Response): Promise<Response> {
     backend.asked.push(asked);
     const ofItem = asked.part === "item" ? backend.trouble.get(asked.id ?? "") : undefined;
@@ -156,8 +280,22 @@ export function workspaceBackend(count: number): WorkspaceBackend {
       offset: Number(url.searchParams.get("offset") ?? 0),
       language: request.headers.get("Accept-Language") ?? "",
       url: `${url.pathname}${url.search}`,
+      sent: null,
     };
     return reply(asked, () => answer(asked));
+  }
+
+  async function write(
+    part: "draft" | "submission",
+    request: Request,
+    id: string,
+  ): Promise<Response> {
+    const sent = (await request.clone().json()) as AnnotationWriteRequest;
+    return read(part, request, id, (asked) => {
+      asked.sent = sent;
+      const answer = backend.answerWrite?.(asked) ?? store(part, id, sent);
+      return backend.losesAnswers ? HttpResponse.error() : answer;
+    });
   }
 
   const backend: WorkspaceBackend = {
@@ -167,6 +305,12 @@ export function workspaceBackend(count: number): WorkspaceBackend {
     outputTypes: [SINGLE_LABEL],
     itemNames: [],
     submitted: new Set(),
+    stored: new Map(),
+    round: "round-1",
+    changeable: true,
+    now: "2026-12-23T06:05:00.000Z",
+    answerWrite: null,
+    losesAnswers: false,
     access: null,
     trouble: new Map(),
     total: null,
@@ -224,7 +368,9 @@ export function workspaceBackend(count: number): WorkspaceBackend {
             data: {
               items: backend.share.slice(offset, offset + limit).map((n, index) =>
                 rowOf(n, offset + index + 1, {
-                  status: backend.submitted.has(n) ? "submitted" : "pending",
+                  status: backend.submitted.has(n)
+                    ? "submitted"
+                    : (backend.stored.get(n)?.status ?? "pending"),
                   summary: `CANARY-${language.startsWith("en") ? "summary" : "摘要"} ${String(n)}`,
                 }),
               ),
@@ -246,11 +392,30 @@ export function workspaceBackend(count: number): WorkspaceBackend {
           if (n === undefined) return troubleResponse("notFound");
           const body: AnnotationWorkspaceItemContentDataResponse = {
             ...ENVELOPE,
-            data: { datasetItemId: id, fields: backend.fields(n), prefills: backend.prefills(n) },
+            timestamp: backend.now,
+            data: {
+              datasetItemId: id,
+              fields: backend.fields(n),
+              prefills: backend.prefills(n),
+              answer: {
+                revision: revisionOf(n),
+                status: backend.stored.get(n)?.status ?? "pending",
+                savedAt: backend.stored.get(n)?.savedAt ?? null,
+                outputs: backend.stored.get(n)?.outputs ?? null,
+                changeableAfterSubmission: backend.changeable,
+              },
+            },
           };
           return HttpResponse.json(body);
         });
       }),
+      http.put(`${BASE}/annotation-workspace-items/:datasetItemId/annotation-draft`, (context) =>
+        write("draft", context.request, String(context.params.datasetItemId)),
+      ),
+      http.put(
+        `${BASE}/annotation-workspace-items/:datasetItemId/annotation-submission`,
+        (context) => write("submission", context.request, String(context.params.datasetItemId)),
+      ),
     ],
   };
   return backend;

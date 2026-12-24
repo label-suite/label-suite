@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 import { cssVar } from "./css-vars";
 import type { TextRange } from "./span-rules";
+import { piecesOf } from "./text-pieces";
 import { besideOf, type Cursor } from "./text-lines";
 import { indexesOf } from "./text-positions";
 
@@ -21,51 +22,6 @@ export interface TextMark extends TextRange {
 export interface TextHighlight extends TextRange {
   /** `pending` waits for a type; `error` was refused (M4, `--color-error*`). */
   tone: "pending" | "error";
-}
-
-/** A mark with where it is in the string. */
-interface PlacedMark {
-  /** The mark. */
-  mark: TextMark;
-  /** Its string indexes. */
-  at: TextRange;
-}
-
-/** A stretch of the text that is drawn alike. */
-interface Piece {
-  /** Its first string index. */
-  start: number;
-  /** One past its last. */
-  end: number;
-  /** The mark on top of it, the last given; null for none. */
-  mark: TextMark | null;
-}
-
-/** The text cut wherever a mark or one of `edges` starts or ends, in one pass over the marks. */
-function piecesOf(length: number, marks: readonly PlacedMark[], edges: readonly number[]): Piece[] {
-  const drawn = marks.map((placed, order) => ({ ...placed, order }));
-  const starting = drawn
-    .filter(({ at }) => at.start < at.end)
-    .sort((a, b) => a.at.start - b.at.start);
-  const points = [
-    ...new Set([0, length, ...edges, ...drawn.flatMap(({ at }) => [at.start, at.end])]),
-  ];
-  points.sort((a, b) => a - b);
-  let next = 0;
-  let open: typeof drawn = [];
-  return points.slice(0, -1).map((start, index) => {
-    open = open.filter(({ at }) => at.end > start);
-    for (let mark = starting[next]; mark !== undefined && mark.at.start <= start;) {
-      open.push(mark);
-      next += 1;
-      mark = starting[next];
-    }
-    const top = open.reduce<(typeof drawn)[number] | null>(
-      (last, each) => (last === null || each.order > last.order ? each : last),
-      null,
-    );
-    return { start, end: points[index + 1] ?? start, mark: top?.mark ?? null };
-  });
 }
 
 /** Props of {@link SpanPieces}. */

@@ -4,7 +4,7 @@ description: 'main 上後端會回的每一個錯誤碼：HTTP 狀態、i18n 訊
 category: '架構'
 tags: [架構, 後端, API, 錯誤碼]
 createdAt: '2026-11-23'
-updatedAt: '2026-12-23'
+updatedAt: '2026-12-24'
 ---
 
 # 錯誤碼
@@ -74,8 +74,8 @@ updatedAt: '2026-12-23'
 | :--- | :--- | :--- | :--- | :--- |
 | `ACCOUNT_INVALID_CREDENTIALS` | `401` | `account.invalid_credentials` | `PasswordLoginService.login`；比對密碼之後經帳號寫入入口以讀到的憑證重查，不成立時 rollback 後丟出 | [`createSession`](/view/diagrams/architecture/api.openapi#op/createSession)：帳號不存在、密碼不符、停用、已匿名化、沒有本地密碼或 Email 正規化後超過 254 字，全部同一個碼，比對密碼之後、建立登入狀態之前憑證被改、帳號被停用或刪除也是它（不建立登入狀態、不設 cookie）；被擋住的期間回 `ACCOUNT_LOGIN_LOCKED`，不回它 |
 | `ACCOUNT_LOGIN_LOCKED` | `429` | `account.login_locked` | `LoginLockoutService.admit`，由 `PasswordLoginService.login` 在查帳號之前呼叫 | [`createSession`](/view/diagrams/architecture/api.openapi#op/createSession)：同一個正規化 Email 加同一個來源位址已累計 10 次嘗試、距第 10 次未滿 30 分鐘；不論密碼對不對、Email 有沒有帳號、有沒有本地密碼、是否停用或已匿名化，狀態、header 與 body 都相同（`timestamp`、`traceId` 除外）。不查資料庫、不驗密碼、不設也不清 cookie、不帶 `Retry-After`；這一次不計入、不延長。計數服務連不上時放行，不回這個碼；`422` 與 Google 登入不經過計數。訊息 zh-TW 為「登入嘗試次數過多，請 30 分鐘後再試」，英文為 `Too many sign-in attempts. Try again in 30 minutes.` |
-| `ACCOUNT_SESSION_EXPIRED` | `401` | `account.session_expired` | `SessionService.refresh` | [`createSessionRefresh`](/view/diagrams/architecture/api.openapi#op/createSessionRefresh)：已過 90 天或 7 天；同時撤銷這段登入狀態並清掉三個 session cookie |
-| `ACCOUNT_SESSION_INVALID` | `401` | `account.session_invalid` | `SessionService.refresh`；帳號寫入入口重查到帳號停用、已刪除或不存在時 rollback 後丟出 | [`createSessionRefresh`](/view/diagrams/architecture/api.openapi#op/createSessionRefresh)：帶著 refresh cookie 但不能用：token 查不到、登入狀態已失效、帳號停用或已匿名化，或寬限期外重用（疑似被盜用，同時撤銷這個帳號全部的登入狀態），不分原因；回應清掉三個 session cookie；沒有 cookie 時回 `AUTH_REQUIRED` |
+| `ACCOUNT_SESSION_EXPIRED` | `401` | `account.session_expired` | `SessionService.refresh` | [`createSessionRefresh`](/view/diagrams/architecture/api.openapi#op/createSessionRefresh)：已過 90 天或 7 天；同時撤銷這段登入狀態並清掉三個 session cookie。登入狀態已撤銷、而撤銷時已超過期限的也是它，沒用過的 token 過了自己的效期、登入狀態由較新的 token 延續著的也是，這兩種都不寫入任何東西 |
+| `ACCOUNT_SESSION_INVALID` | `401` | `account.session_invalid` | `SessionService.refresh`；帳號寫入入口重查到帳號停用、已刪除或不存在時 rollback 後丟出 | [`createSessionRefresh`](/view/diagrams/architecture/api.openapi#op/createSessionRefresh)：帶著 refresh cookie 但不能用：token 查不到、登入狀態還沒過期就已失效、帳號停用或已匿名化，或寬限期外重用（疑似被盜用，同時撤銷這個帳號全部的登入狀態），不分原因；回應清掉三個 session cookie；沒有 cookie 時回 `AUTH_REQUIRED` |
 | `ACCOUNT_REFRESH_CONFLICT` | `409` | `account.refresh_conflict` | `SessionService.refresh` | [`createSessionRefresh`](/view/diagrams/architecture/api.openapi#op/createSessionRefresh)：同一張 token 在寬限期內被用到第三次以上；什麼都不改，cookie 不動 |
 | `ACCOUNT_GOOGLE_UNAVAILABLE` | `409` | `account.google_unavailable` | `GoogleOidcFlow.begin`、`identify`（`service/google_flow.py`，登入與連結共用），經 `GoogleLoginService.begin`、`complete`、`GoogleLinkService.begin` 與 `GoogleAccountChangeService.begin` 丟出；`GoogleLinkService.complete` 把它轉成 `ACCOUNT_GOOGLE_LINK_FAILED`，`GoogleAccountChangeService.complete` 把它轉成 `ACCOUNT_GOOGLE_CHANGE_FAILED` | [`getGoogleAuthorization`](/view/diagrams/architecture/api.openapi#op/getGoogleAuthorization)、[`createGoogleSession`](/view/diagrams/architecture/api.openapi#op/createGoogleSession)、[`createGoogleLinkAuthorization`](/view/diagrams/architecture/api.openapi#op/createGoogleLinkAuthorization)、[`createGoogleLinkChangeAuthorization`](/view/diagrams/architecture/api.openapi#op/createGoogleLinkChangeAuthorization)：部署沒有設定 Google |
 | `ACCOUNT_GOOGLE_FLOW_INVALID` | `400` | `account.google_flow_invalid` | `GoogleOidcFlow.identify`（用途 `login`），經 `GoogleLoginService.complete` 丟出 | [`createGoogleSession`](/view/diagrams/architecture/api.openapi#op/createGoogleSession)：流程 cookie 不在、簽章不對或已過期、用途是連結或更換、`state` 不符、換 token 或驗 `id_token` 失敗；沒有用途欄的流程 cookie 當成登入用途；回應清掉流程 cookie |
@@ -177,9 +177,9 @@ updatedAt: '2026-12-23'
 - 每一個檔案的每一種代碼最多列前 20 筆，整個回應最多 200 項。
 - `getTaskDatasetLineage` 回既有的 `AUTH_REQUIRED`、`PERMISSION_DENIED`、`NOT_FOUND`。
 
-### 標記作答的寫入（規劃中）
+### task 的標記作答
 
-本節是規劃，實作後併入 [§task](#task) 並依程式校正。會回它們的只有 `updateAnnotationDraft` 與 `updateAnnotationSubmission`。六個都什麼都沒寫入，不帶送來的內容、設定的名稱或識別碼；前端依碼顯示自己語言檔的文字。
+會回它們的只有 [`updateAnnotationDraft`](/view/diagrams/architecture/api.openapi#op/updateAnnotationDraft) 與 [`updateAnnotationSubmission`](/view/diagrams/architecture/api.openapi#op/updateAnnotationSubmission)，由 `service/annotation_writes.py` 丟出；最後一個由 router 讀 body 時丟。六個都什麼都沒寫入，不帶送來的內容、設定的名稱或識別碼；前端依碼顯示自己語言檔的文字。
 
 | 碼 | HTTP | 訊息鍵 | 產生的位置 |
 | :--- | :--- | :--- | :--- |
@@ -191,6 +191,11 @@ updatedAt: '2026-12-23'
 | `ANNOTATION_REQUEST_TOO_LARGE` | `413` | `annotation.request_too_large` | body 超過 5 MiB |
 
 兩個端點也會回 `AUTH_REQUIRED`、`CSRF_FAILED`、`PERMISSION_DENIED`、`NOT_FOUND`（任務看不到與不是自己的那一筆相同，先於 `400`）、`VALIDATION_FAILED`。
+
+- 兩個端點也會回 `INTERNAL_ERROR`；那時不確定有沒有存入，相同內容再送一次就知道。
+- `errors[].field` 用請求的鍵名，例如 `outputs.1.value.spans.0`、`outputs.0.bypassReason`；規則代碼與固定的英文在 `service/problems.py` 的 `ANSWER_PROBLEM_MESSAGES`。
+- 相同內容的重送先於四個 `409`，所以是原本的 `200`；四個 `409` 的先後是回合結束、不能再改、已經送出、版本不符。
+- 作答裡的 `U+0000` 是 `422 VALIDATION_FAILED`、代碼 `invalid_characters`，位置到 `outputs.<第幾項>.value` 為止。
 
 ### 換資料集
 
@@ -236,7 +241,9 @@ updatedAt: '2026-12-23'
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-23 | 標記作答的寫入（規劃，待實作後依程式校正）：新增六個碼；沒有重送鍵，同內容重送得到原本的 `200`；不是自己的那一筆是 `NOT_FOUND`，不說原因（[§標記作答的寫入（規劃中）](#標記作答的寫入規劃中)） | 標記作答沒有寫入的端點 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
+| 2026-12-24 | 標記作答的寫入已落地並依實作校正：六個碼、HTTP 狀態與訊息鍵和規劃相同；補上四個 `409` 的先後，與沒有這種輸出類型時位置寫成 `outputType`（[§task 的標記作答](#task-的標記作答)） | 規劃列與「規劃中」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
+| 2026-12-24 | 因過期而撤銷的登入狀態再延續仍回 `ACCOUNT_SESSION_EXPIRED`，撤銷時還沒過期的才回 `ACCOUNT_SESSION_INVALID`；理由是兩個分頁同時發現逾時，說明要相同 | 已撤銷的一律回 `ACCOUNT_SESSION_INVALID` | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
+| 2026-12-23 | 標記作答的寫入（規劃，待實作後依程式校正）：新增六個碼；沒有重送鍵，同內容重送得到原本的 `200`；不是自己的那一筆是 `NOT_FOUND`，不說原因（[§task 的標記作答](#task-的標記作答)） | 標記作答沒有寫入的端點 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 建立任務不帶資料集已改成拒絕並依實作校正：`400 TASK_CREATE_INVALID` 的 `incomplete_dataset`，重送先認；不再有 `payload.datasetRecordCount` 的 `too_few_records`（[§帶資料集的建立](#帶資料集的建立)） | §換資料集 的「規劃中」；沒有資料集也能建立任務 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 換資料集與基本資料的欄位檢查已落地並依實作校正：代碼、位置與規劃相同；上傳期間被移出任務、降成別的角色或被發布，各回自己的碼，不回 `TASK_SETTINGS_CONFLICT`（[§換資料集](#換資料集)） | 同日規劃列的「待實作後依程式校正」；基本資料的欄位只能是存著的 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |
 | 2026-12-23 | 編輯時的兩個讀取、四個端點的授權與清單標題的規則已落地：沒有新的錯誤碼，清單標題的問題在 `listTitle`，建立任務與基本資料的儲存相同（[§換資料集](#換資料集)） | 清單標題的問題在 `fieldRoles`；建立任務收沒有用途的任何欄位當清單標題 | [#1200](https://github.com/label-suite/label-suite/issues/1200) |

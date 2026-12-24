@@ -7,7 +7,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getWorkspaceTabsSnapshot } from "@/features/app-shell";
 import {
@@ -260,6 +260,14 @@ function workKey(): string {
 const refused = () => overviewError(401, "AUTH_REQUIRED");
 
 describe("the session ending while publishing", () => {
+  // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+  beforeEach(() => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    return () => {
+      vi.restoreAllMocks();
+    };
+  });
+
   it.each([
     ["at publishing", true, false],
     ["at the reading afterwards", false, true],

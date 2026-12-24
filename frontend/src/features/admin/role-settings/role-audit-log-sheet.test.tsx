@@ -29,8 +29,10 @@ import {
 import {
   CURRENT_SESSION_URL,
   SAMPLE_ADMIN,
+  SESSION_REFRESH_URL,
   SPEC_MEMBER,
   sessionBody,
+  sessionCreatedResponse,
 } from "@/test/session-fixtures";
 
 import { renderRoleSettings } from "./render-role-settings.test-helper";
@@ -694,6 +696,20 @@ describe("the drawer and the rest of the page", () => {
     });
     expect(historyReads[0]).toBe("?limit=20&offset=0");
     expect(actors(drawer)[0]).toBe("操作者：Admin Chen");
+  });
+
+  it("stays open with the error and 重試 on a 401 while the sign-in is good", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse(SAMPLE_ADMIN)),
+      http.get(ROLE_MATRIX_CHANGES_URL, () => roleMatrixError("AUTH_REQUIRED")),
+    );
+    renderRoleSettings();
+
+    const drawer = await openDrawer(user);
+
+    expect(await within(drawer).findByRole("button", { name: "重試" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "無法開啟角色權限設定" })).toBeNull();
   });
 
   it("closes and shows the denied screen on a 403 while still an admin, with no notice", async () => {

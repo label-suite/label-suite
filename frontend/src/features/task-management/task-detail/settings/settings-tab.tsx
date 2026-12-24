@@ -21,7 +21,7 @@ import { SettingsSectionNav } from "./settings-section-nav";
 import { SettingsSkeleton } from "./settings-skeleton";
 import type { GuardLeave } from "./use-section-editor";
 import { useSettingsSection, type SettingsSection } from "./use-settings-section";
-import { markSectionSwitch, useTaskSettings } from "./use-task-settings";
+import { useTaskSettings } from "./use-task-settings";
 
 /** Props of {@link SettingsTab}. */
 export interface SettingsTabProps {
@@ -88,7 +88,6 @@ export function SettingsTab({
   };
   const choose = (next: SettingsSection) => {
     guardLeave(() => {
-      markSectionSwitch(task.id);
       queueSectionAnnouncement(next);
       requestSettingsFocus(sectionNavId(next));
       selectSection(next);

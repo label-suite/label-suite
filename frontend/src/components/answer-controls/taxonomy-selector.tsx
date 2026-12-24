@@ -54,6 +54,8 @@ export interface TaxonomySelectorProps {
   phoneSheet?: boolean;
   /** Moves the focus to the next chosen label once one is removed, or to the trigger. */
   keepsFocus?: boolean;
+  /** Only to be looked at: it can be read and selected, and nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /** Props of {@link SelectorNotes}. */
@@ -135,8 +137,8 @@ function SheetAnchor() {
 interface SelectedTagsProps {
   /** The chosen nodes, in the order chosen. */
   nodes: readonly SelectorNode[];
-  /** The remove button of the node `id`, at `index`, was pressed. */
-  onRemove: (id: string, button: HTMLElement, index: number) => void;
+  /** The remove button of the node `id` was pressed; absent, they have none. */
+  onRemove?: (id: string, button: HTMLElement) => void;
 }
 
 /** The chosen labels above the trigger; nothing without any. */
@@ -144,14 +146,18 @@ function SelectedTags({ nodes, onRemove }: SelectedTagsProps) {
   if (nodes.length === 0) return null;
   return (
     <div {...ROWS} className="flex flex-wrap gap-(--space-xs)">
-      {nodes.map(({ id, name, path }, index) => (
+      {nodes.map(({ id, name, path }) => (
         <TaxonomySelectedTag
           key={id}
           name={name}
           path={path}
-          onRemove={(button) => {
-            onRemove(id, button, index);
-          }}
+          onRemove={
+            onRemove === undefined
+              ? undefined
+              : (button) => {
+                  onRemove(id, button);
+                }
+          }
         />
       ))}
     </div>
@@ -184,6 +190,17 @@ function SelectorTrigger({ count, ref }: SelectorTriggerProps) {
   );
 }
 
+/** The chosen labels and what is wrong with them, with nothing to choose or remove. */
+function ChosenLabels({ nodes, selected, errors }: TaxonomySelectorProps) {
+  const chosen = selected.flatMap((id) => nodes.find((node) => node.id === id) ?? []);
+  return (
+    <div className="flex flex-col gap-(--space-sm)">
+      <SelectedTags nodes={chosen} />
+      <SelectorNotes errors={errors} hint={null} limitNote={null} />
+    </div>
+  );
+}
+
 /**
  * The multi-label preview's selector (ui-design §階層選擇器; spec
  * task-label-config 「階層選擇器」): the selected pills, a trigger shaped like
@@ -195,6 +212,11 @@ function SelectorTrigger({ count, ref }: SelectorTriggerProps) {
  * caller wants the trigger reachable there too (`phoneSheet`).
  */
 export function TaxonomySelector(props: TaxonomySelectorProps) {
+  return props.readOnly === true ? <ChosenLabels {...props} /> : <LabelChooser {...props} />;
+}
+
+/** The selector while labels can be chosen; its panel and its search are its own. */
+function LabelChooser(props: TaxonomySelectorProps) {
   const {
     nodes,
     selected,
@@ -228,8 +250,8 @@ export function TaxonomySelector(props: TaxonomySelectorProps) {
     <div className="flex flex-col gap-(--space-sm)">
       <SelectedTags
         nodes={chosen.map((id) => byId.get(id)).filter((node) => node !== undefined)}
-        onRemove={(id, button, index) => {
-          if (props.keepsFocus === true) leave(button, index, trigger.current);
+        onRemove={(id, button) => {
+          if (props.keepsFocus === true) leave(button, trigger.current);
           toggle(id);
         }}
       />
