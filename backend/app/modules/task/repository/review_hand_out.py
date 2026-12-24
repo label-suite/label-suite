@@ -23,13 +23,10 @@ from app.modules.task.models import (
 from app.modules.task.repository.review_units import LIST_POSITION, SLOT_NO
 from app.modules.task.review_distribution import Granularity, ItemReview, WaitingUnit
 
-__all__ = ["BATCH", "PORTION", "ReviewHandOutRepository", "WaitingRun"]
+__all__ = ["BATCH", "ReviewHandOutRepository", "WaitingRun"]
 
 BATCH = 500
 """How many units or items one statement names at most."""
-
-PORTION = 2_000
-"""How many units one transaction of the background work hands out at most."""
 
 
 @dataclass(frozen=True, slots=True)

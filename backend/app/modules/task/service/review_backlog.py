@@ -34,7 +34,6 @@ from app.modules.task.repository import (
     ReviewHandOutRepository,
     read_current_cycle,
     read_task_status,
-    review_hand_out,
 )
 from app.modules.task.service.review_assignment import tell_of_new_reviews
 from app.modules.task.service.review_hand_out import can_review, hand_out_waiting
@@ -43,6 +42,7 @@ from app.modules.task.statuses import as_task_status
 
 __all__ = [
     "ASSIGN_WAITING_REVIEWS_TASK",
+    "BacklogLimits",
     "REVIEW_BACKLOG_LOGGER",
     "ReviewBacklogQueue",
     "ReviewBacklogService",
@@ -53,18 +53,28 @@ __all__ = [
 ASSIGN_WAITING_REVIEWS_TASK = "app.modules.task.tasks.assign_waiting_reviews"
 """The registered name of the job."""
 
-MAX_PORTIONS_PER_PASS = 50
-"""How many portions the daily work hands out at most, over all runs."""
-
-PASS_SECONDS = 240.0
-"""How long it begins new portions; well below the 300 seconds maintenance work may take."""
-
 RUNS_PER_PAGE = 100
 """How many runs it reads at a time."""
 
 REVIEW_BACKLOG_LOGGER = "app.modules.task.review_backlog"
 
 _log = logging.getLogger(REVIEW_BACKLOG_LOGGER)
+
+
+@dataclass(frozen=True, slots=True)
+class BacklogLimits:
+    """How much the background work does before it lets others have their turn.
+
+    Attributes:
+        portion: How many units one transaction hands out at most.
+        portions_per_pass: How many portions the daily work hands out at most, over all runs.
+        pass_seconds: How long the daily work begins new portions; well below the 300 seconds
+            maintenance work may take.
+    """
+
+    portion: int = 2_000
+    portions_per_pass: int = 50
+    pass_seconds: float = 240.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,10 +120,12 @@ class ReviewBacklogService:
 
     Args:
         db: The job's sync session.
+        limits: How much to do at a time.
     """
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, limits: BacklogLimits | None = None) -> None:
         self._db = db
+        self._limits = limits or BacklogLimits()
         self._units = ReviewHandOutRepository(db)
 
     def clear(self, run: ReviewRun) -> int:
@@ -160,8 +172,9 @@ class ReviewBacklogService:
         running = running_run(status, read_current_cycle(self._db, run.task_id))
         if running is None or running.id != run.run_id:
             return 0, ()
-        limit = review_hand_out.PORTION
-        given, reviewers = hand_out_waiting(self._db, run.task_id, running, limit=limit)
+        given, reviewers = hand_out_waiting(
+            self._db, run.task_id, running, limit=self._limits.portion
+        )
         return given, tuple(reviewers)
 
     def clear_all(self) -> int:
@@ -178,8 +191,8 @@ class ReviewBacklogService:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The runs could not be read.
         """
-        news, left = _News(), MAX_PORTIONS_PER_PASS
-        until = time.monotonic() + PASS_SECONDS
+        news, left = _News(), self._limits.portions_per_pass
+        until = time.monotonic() + self._limits.pass_seconds
         runs: Iterable[ReviewRun] = self._waiting_runs()
         try:
             while True:

@@ -9,6 +9,7 @@ The jobs run here as the worker runs them: a message that was really published i
 import asyncio
 import logging
 import threading
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -20,15 +21,15 @@ from fastapi import FastAPI
 from sqlalchemy import Engine, event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.core.celery_app import LabelSuiteCelery
+from app.core.celery_app import LabelSuiteCelery, worker_session
 from app.main import create_app
 from app.modules.account.models import User
 from app.modules.task.models import AnnotationReviewUnit, TaskMembership, TaskRun
-from app.modules.task.repository import review_hand_out
-from app.modules.task.service import review_backlog
+from app.modules.task.repository import ReviewHandOutRepository, review_hand_out
 from app.modules.task.service.review_backlog import (
     ASSIGN_WAITING_REVIEWS_TASK,
     REVIEW_BACKLOG_LOGGER,
+    BacklogLimits,
 )
 from app.modules.task.work_states import RunType
 from tests.conftest import make_test_database_settings, make_test_settings
@@ -42,6 +43,7 @@ from tests.support.lockout import FakeLoginFailureStore
 from tests.support.mail import PublishSpy
 from tests.support.publications import close_account
 from tests.support.registration import serve
+from tests.support.review_backlog import clear_run, daily_pass
 from tests.support.review_floor import Floor, add_floor, pile_up
 
 pytestmark = pytest.mark.integration
@@ -205,13 +207,12 @@ async def test_a_backlog_of_thousands_does_not_touch_a_submission(
     app: FastAPI,
     sent: PublishSpy,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 積欠幾千個時送出不受影響.
 
     It changes one unit and brings back no other; the job hands the rest out in portions.
     """
-    waiting = 3_600
+    waiting = 3_600  # two portions
     floor = await add_floor(client, account_db)
     await pile_up(floor, waiting)
     changed: list[int] = []
@@ -230,7 +231,6 @@ async def test_a_backlog_of_thousands_does_not_touch_a_submission(
 
     assert changed == [1]
     assert (await floor.pending())[None] == waiting
-    monkeypatch.setattr(review_hand_out, "PORTION", 1_000)
     await _work(worker, sent)
     pending = await floor.pending()
     assert None not in pending
@@ -244,25 +244,21 @@ async def test_two_jobs_at_once_give_every_unit_once_and_evenly(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 兩件背景工作同時執行.
 
     The job twice at once, on two real connections: nothing is given twice.
     """
     floor = await add_floor(client, account_db, pending=[None] * 30, slots=0)
-    monkeypatch.setattr(review_hand_out, "PORTION", 4)
-    job = worker.tasks[ASSIGN_WAITING_REVIEWS_TASK]
-    args = (str(floor.ready.id), str(floor.work.run_id))
     together, given = threading.Barrier(2), []
 
     def count(_conn: Any, cursor: Any, statement: str, *_: Any) -> None:
         if "annotation_review_unit SET reviewer" in statement:
             given.append(cursor.rowcount)
 
-    def run() -> Any:
+    def run() -> int:
         together.wait(10)
-        return job.apply(args=args)
+        return clear_run(worker, floor, BacklogLimits(portion=4))
 
     event.listen(Engine, "after_cursor_execute", count)
     try:
@@ -270,8 +266,7 @@ async def test_two_jobs_at_once_give_every_unit_once_and_evenly(
     finally:
         event.remove(Engine, "after_cursor_execute", count)
 
-    assert all(each.successful() for each in done)
-    assert sum(given) == 30
+    assert sum(done) == sum(given) == 30
     assert await floor.pending() == dict.fromkeys(floor.reviewers, 10)
 
 
@@ -319,7 +314,6 @@ async def test_a_daily_pass_is_bounded_and_the_next_one_goes_on(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 每日工作一次做不完時留給下一次.
 
@@ -337,20 +331,16 @@ async def test_a_daily_pass_is_bounded_and_the_next_one_goes_on(
             update(TaskRun).where(TaskRun.id == floor.work.run_id).values(created_at=opened)
         )
     await db.commit()
-    monkeypatch.setattr(review_hand_out, "PORTION", 2)
-    monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 4)
 
-    async def passed() -> list[int]:
-        result = await asyncio.to_thread(worker.tasks[DAILY].apply)
-        assert result.successful(), result.traceback
+    async def passed(portions: int, seconds: float = 60.0) -> list[int]:
+        limits = BacklogLimits(portion=2, portions_per_pass=portions, pass_seconds=seconds)
+        await asyncio.to_thread(daily_pass, worker, limits)
         return [(await floor.pending()).get(None, 0) for floor in (stuck, *runs)]
 
     # One portion each, the oldest first, and then again.
-    assert await passed() == [1, 1, 3, 3]
-    assert await passed() == [1, 0, 0, 1]
-    monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 100)
-    monkeypatch.setattr(review_backlog, "PASS_SECONDS", 0.0)
-    assert await passed() == [1, 0, 0, 1]
+    assert await passed(4) == [1, 1, 3, 3]
+    assert await passed(4) == [1, 0, 0, 1]
+    assert await passed(100, seconds=0.0) == [1, 0, 0, 1], "no time left"
     job = worker.tasks[DAILY]
     assert (job.soft_time_limit, job.time_limit) == (270, 300)
 
@@ -359,7 +349,6 @@ async def test_an_old_run_that_refills_does_not_hold_up_a_younger_one(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 一直重新積欠的執行不擋住別的.
 
@@ -374,11 +363,10 @@ async def test_an_old_run_that_refills_does_not_hold_up_a_younger_one(
         .values(created_at=WHEN - timedelta(days=9))
     )
     await db.commit()
-    monkeypatch.setattr(review_hand_out, "PORTION", 2)
-    monkeypatch.setattr(review_backlog, "MAX_PORTIONS_PER_PASS", 2)
+    limits = BacklogLimits(portion=2, portions_per_pass=2)
 
     async def left() -> list[int]:
-        assert (await asyncio.to_thread(worker.tasks[DAILY].apply)).successful()
+        await asyncio.to_thread(daily_pass, worker, limits)
         return [(await floor.pending()).get(None, 0) for floor in (old, young)]
 
     assert await left() == [3, 2]
@@ -390,7 +378,6 @@ async def test_a_portion_of_a_trial_only_reads_its_own_items(
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """However many items of the run have reviews already, a portion brings back only its own."""
     db = account_db
@@ -402,8 +389,6 @@ async def test_a_portion_of_a_trial_only_reads_its_own_items(
         added = await add_slot_on(db, slot, other.member)
         await add_record(db, floor.work, added, other.member, "submitted")
         floor.holders[added] = other
-    monkeypatch.setattr(review_hand_out, "PORTION", 5)
-    monkeypatch.setattr(review_hand_out, "BATCH", 3)
     named: list[int] = []
 
     def count(_conn: Any, _cursor: Any, statement: str, *_: Any) -> None:
@@ -413,15 +398,33 @@ async def test_a_portion_of_a_trial_only_reads_its_own_items(
 
     event.listen(Engine, "before_cursor_execute", count)
     try:
-        args = (str(floor.ready.id), str(floor.work.run_id))
-        done = await asyncio.to_thread(worker.tasks[ASSIGN_WAITING_REVIEWS_TASK].apply, args=args)
+        given = await asyncio.to_thread(clear_run, worker, floor, BacklogLimits(portion=5))
     finally:
         event.remove(Engine, "before_cursor_execute", count)
 
-    assert done.successful(), done.traceback
-    # Portions of 5, 5 and 2 items, in batches of 3.
-    assert [each + 1 for each in named] == [3, 2, 3, 2, 2]
+    assert given == 12
+    assert [each + 1 for each in named] == [5, 5, 2]
     assert await floor.pending() == dict.fromkeys(floor.reviewers, 12)
+
+
+async def test_the_reviews_of_more_items_than_one_statement_names_are_all_found(
+    client: httpx.AsyncClient, account_db: AsyncSession, worker: LabelSuiteCelery
+) -> None:
+    floor = await add_floor(
+        client, account_db, kind="dry_run", reviewers=2, pending=[JIA, YI, JIA], slots=0
+    )
+    first, *others = [await floor.item_of(slot) for slot in floor.prepared]
+    asked = [first, *(uuid.uuid4() for _ in range(review_hand_out.BATCH)), *others]
+
+    with worker_session(worker) as db:
+        found = ReviewHandOutRepository(db).item_reviews(floor.work.run_id, asked)
+
+    jia, yi = floor.reviewers
+    assert {(each.item_id, each.reviewer) for each in found} == {
+        (first, jia),
+        (others[0], yi),
+        (others[1], jia),
+    }
 
 
 # --- 工作在網頁行程裡跑的時候 ----------------------------------------------------------

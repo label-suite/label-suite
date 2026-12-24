@@ -19,12 +19,12 @@ from sqlalchemy import Connection, Engine, event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery
-from app.modules.task.repository import review_hand_out
-from app.modules.task.service.review_backlog import ASSIGN_WAITING_REVIEWS_TASK
+from app.modules.task.service.review_backlog import ASSIGN_WAITING_REVIEWS_TASK, BacklogLimits
 from tests.conftest import make_test_database_settings
 from tests.factories.accounts import add_user
 from tests.support.iaa import worker_app
 from tests.support.pause import Pause
+from tests.support.review_backlog import clear_run
 from tests.support.review_floor import Floor, add_floor
 from tests.support.task_lock import WAIT_SECONDS, until_one_waits
 
@@ -83,11 +83,10 @@ async def test_a_job_that_fails_halfway_keeps_what_it_gave_and_can_be_started_ag
     client: httpx.AsyncClient,
     account_db: AsyncSession,
     worker: LabelSuiteCelery,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Scenario: 背景工作做到一半失敗後再做一次."""
     floor = await add_floor(client, account_db, reviewers=2, pending=[None] * 10, slots=0)
-    monkeypatch.setattr(review_hand_out, "PORTION", 4)
+    limits = BacklogLimits(portion=4)
     portions = 0
 
     def fail(_conn: Connection, statement: str) -> None:
@@ -96,11 +95,10 @@ async def test_a_job_that_fails_halfway_keeps_what_it_gave_and_can_be_started_ag
         if portions == 2 and statement.startswith(ASSIGN):
             raise RuntimeError("the process was killed")
 
-    with _before(fail):
-        result = await asyncio.to_thread(_job, worker, floor)
+    with _before(fail), pytest.raises(RuntimeError, match="the process was killed"):
+        await asyncio.to_thread(clear_run, worker, floor, limits)
     halfway = await floor.units()
 
-    assert not result.successful()
     given = {slot: who for slot, who in halfway.items() if who is not None}
     assert set(given) == set(floor.prepared[:4])
     assert (await asyncio.to_thread(_job, worker, floor)).successful()
