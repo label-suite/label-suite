@@ -274,7 +274,9 @@ class HistoryRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        event = AnnotationHistoryEvent
+        slot, event = TaskAnnotationAssignment, AnnotationHistoryEvent
+        # Slot by slot: a list of slots would let PostgreSQL go through the events of the whole
+        # run while its statistics are old. The outer joins keep it from starting elsewhere.
         rows = await self._session.execute(
             select(
                 event.id,
@@ -288,10 +290,14 @@ class HistoryRepository:
                 event.lead_time_ms,
                 event.occurred_at,
             )
-            .join(TaskMembership, TaskMembership.id == event.actor_membership_id)
-            .where(event.run_id.in_(set(units.values())), event.assignment_id.in_(units))
+            .select_from(slot)
+            .outerjoin(
+                event, and_(event.run_id == slot.task_run_id, event.assignment_id == slot.id)
+            )
+            .outerjoin(TaskMembership, TaskMembership.id == event.actor_membership_id)
+            .where(slot.id.in_(units))
         )
-        return [EventHeader(**row._asdict()) for row in rows]
+        return [EventHeader(**row._asdict()) for row in rows if row.id is not None]
 
     async def contents(self, event_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, EventContent]:
         """Return the content of the events, by event. Ask only for what a viewer may see.
