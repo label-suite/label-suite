@@ -9939,7 +9939,7 @@ function interpolate(template, payload) {
     if (state.memberPage > totalPages) state.memberPage = 1;
 
     var startIndex = (state.memberPage - 1) * state.memberPageSize;
-    /* 專案負責人固定在最前面，不論依哪一欄、哪個方向；比出來相同的列照加入清單的先後。 */
+    /* 專案負責人固定在最前面，不論依哪一欄、哪個方向；比出來相同的列先加入的在前，再依姓名、Email 與角色，都是看得到的內容。 */
     var sort = window.LabelSuiteListControls.readSort(state.memberSort, MEMBER_SORT_COLUMNS);
     var sortColumn = MEMBER_SORT_COLUMNS.filter(function(column) { return column.key === sort.key; })[0];
     var pageMembers = window.LabelSuiteListControls.sortRows(TASK_MEMBERS.map(function(member, index) {
@@ -9948,7 +9948,7 @@ function interpolate(template, payload) {
       kind: sortColumn.kind,
       dir: sort.dir,
       value: function(item) { return sortColumn.value(item.member); },
-      tie: function(a, b) { return a.index - b.index; },
+      tie: function(a, b) { return compareText(a.member.joinedAt || '', b.member.joinedAt || '') || window.LabelSuiteListControls.compareNames(getMemberDisplayName(a.member), getMemberDisplayName(b.member)) || compareText(a.member.email, b.member.email) || compareText(a.member.taskRole, b.member.taskRole); },
       first: function(item) { return item.member.taskRole === 'project_leader'; }
     }).slice(startIndex, startIndex + state.memberPageSize);
 

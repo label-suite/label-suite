@@ -54,10 +54,16 @@ function compareText(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 /* ── 標記進度 › 成員進度表 ───────────────────────────────────── */
 function getProgressRoleOrder(member) { return member.role === 'reviewer' ? 1 : 0; }
 
+/* 那一列其他格子寫的字；審核員的數字畫面上是「—」。 */
+function getShownProgress(member) {
+  if (member.role === 'reviewer') return '';
+  return [member.completed, member.pending, formatProgressSpeed(member.avgSpeed), Date.parse(member.lastSubmitted) ? member.lastSubmitted : '—', getQualityLabel(member)].join('|');
+}
+
 function getSortedProgressMembers(members) {
   return sortForScreen(members, PROGRESS_SORT_COLUMNS, state.progressSort, function(a, b) {
     return getProgressRoleOrder(a) - getProgressRoleOrder(b) || window.LabelSuiteListControls.compareNames(a.name, b.name) ||
-      b.completed - a.completed || a.pending - b.pending || compareText(String(b.lastSubmitted), String(a.lastSubmitted));
+      compareText(getShownProgress(a), getShownProgress(b));
   });
 }
 
@@ -100,11 +106,18 @@ function addDemoResults(samples) {
 }
 
 /* ── 工時紀錄 ───────────────────────────────────────────────── */
+/* 那一列其他格子寫的字；全部相同的列沒有先後可言。 */
+function getShownWorkLog(entry) {
+  return [getTaskRoleLabel(getTaskRoleByEmail(entry.memberEmail)), formatWorkLogLoginLogout(entry), formatWorkLogOnlineDuration(entry),
+    formatWorkLogDuration(entry.durationHours), formatWorkLogCount(entry.annotatedCount), formatWorkLogCount(entry.reviewedCount),
+    formatWorkLogCount(entry.arbitratedCount), formatWorkLogSpeedLines(entry).join(), getWorkLogStageLabel(entry.stage)].join('|');
+}
+
 function getSortedWorkLog(entries) {
   return sortForScreen(entries, getWorkLogSortColumns(), state.workLogSort, function(a, b) {
     return compareText(b.date, a.date) || compareText(b.loginAt || '', a.loginAt || '') ||
       window.LabelSuiteListControls.compareNames(a.memberName, b.memberName) ||
-      compareText(JSON.stringify(a), JSON.stringify(b));
+      compareText(getShownWorkLog(a), getShownWorkLog(b));
   });
 }
 
