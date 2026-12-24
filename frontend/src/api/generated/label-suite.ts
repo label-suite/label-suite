@@ -3927,7 +3927,10 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export const listAnnotationItems = (
@@ -3986,7 +3989,10 @@ export type ListAnnotationItemsQueryError = ErrorType<ErrorResponse>
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -4006,7 +4012,10 @@ export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnn
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -4026,7 +4035,10 @@ export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnn
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
@@ -4040,7 +4052,10 @@ export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnn
  *
  * The dry run is the latest round of the current cycle. The total counts the caller's items
  * that match. The page is empty for a reviewer and for a stage that has not started. A task
- * that cannot be seen is reported as not found.
+ * that cannot be seen is reported as not found. A search looks at all of the caller's items: at
+ * the ID or the position, the status in the request's language, the time of completion on the
+ * device's clock, the summary and every input column. It must hold together with the status and
+ * changes nothing of the order.
  * @summary List Annotation Items
  */
 export function useListAnnotationItems<TData = Awaited<ReturnType<typeof listAnnotationItems>>, TError = ErrorType<ErrorResponse>>(
