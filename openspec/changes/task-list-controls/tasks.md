@@ -19,7 +19,7 @@
 ## 1. 契約（照順序）
 
 - [ ] 1.1 `listTasks` 收 `sort`：`TASK/schemas/listing.py` 加 `TaskListSort` 與預設值，`TaskListQuery` 加 `sort`；`TASK/router/listing.py` 宣告參數；`TASK/schemas/__init__.py` 匯出。這時還不影響順序（D4）。先寫 `BT/integration/task/test_task_list_query.py`：「名單以外的排序被拒絕」四種，`errors` 的 `code` 是 `literal_error`；四個值各回 `200`；沒帶時和 `updated_at.desc` 相同。`BT/integration/task/test_task_list_authz.py`：「沒有權限時先回 403」與未登入的 `401`。重新產生 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`（`cd backend && uv run python -m app.scripts.export_openapi`），確認和 api-contract 一致；不改 `frontend/`。驗證：兩個測試檔兩輪、`BT/unit/test_openapi.py`、「後端檢查」 [@backend-developer]
-- [ ] 1.2 重新產生前端用戶端：`pnpm --filter frontend api:generate`，只提交 `frontend/src/api/generated/`；確認 `ListTasksParams` 有可省略的 `sort`，四個值和 api-contract 相同。驗證：「前端檢查」（等 1.1） [@frontend-developer]
+- [x] 1.2 重新產生前端用戶端：`pnpm --filter frontend api:generate`，只提交 `frontend/src/api/generated/`；確認 `ListTasksParams` 有可省略的 `sort`，四個值和 api-contract 相同。驗證：「前端檢查」（等 1.1） [@frontend-developer]
 
 ## 2. 後端：真的排序（可和第 3、4 組平行）
 
