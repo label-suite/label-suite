@@ -61,7 +61,7 @@
 
 #### Scenario: 兩個標記分頁的參數在別的分頁保留
 
-- **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&tab=work-log&ap_sort=submitted_desc&ar_status=submitted`
+- **WHEN** 專案負責人打開 `/task-management/task-detail?task_id=T&tab=work-log&ap_sort=last_submitted.desc&ar_status=submitted`
 - **THEN** 停在工時紀錄，兩個參數都還在
 
 ### Requirement: 尚未開放的分頁只顯示一句暫時說明
