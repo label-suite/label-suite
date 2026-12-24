@@ -51,7 +51,7 @@
 
 ## 6. 整合檢查
 
-- [ ] 6.1 把 `origin/main` 合進分支，衝突時兩邊的內容都留：#1338 可能改 `TL/`、`frontend-routes.mdx`、`backend-modules.mdx` 與產生的檔案，產生的檔案以 `pnpm api:sync` 重做、不手改；共用檔案在對方那邊有意義上的不同時停下來回報。跑「後端檢查」、「前端檢查」、`pnpm check:specs`、`pnpm exec openspec validate task-list-controls --strict`；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案（前置的單還沒合併時，以它們的分支比）；`uv.lock`、`pnpm-lock.yaml` 沒有因本單改變。完整的測試以 PR 的 CI 確認（等 2.6、5.3、5.4、5.5） [@frontend-developer]
+- [ ] 6.1 把 `origin/main` 合進分支，衝突時兩邊的內容都留：#1338 可能改 `TL/`、`frontend-routes.mdx`、`backend-modules.mdx` 與產生的檔案，產生的檔案以 `pnpm api:sync` 重做、不手改；共用檔案在對方那邊有意義上的不同時停下來回報。跑「後端檢查」、「前端檢查」、`pnpm check:specs`、`pnpm exec openspec validate task-list-controls --strict`；`git diff --name-only origin/main...HEAD` 沒有「不碰」的檔案（前置的單還沒合併時，以它們的分支比）；`uv.lock`、`pnpm-lock.yaml` 沒有因本單改變。完整的測試以 PR 的 CI 確認（等 2.6、5.3、5.4、5.5）（留著：由主 session 在合併前以 pull request 的 CI 確認） [@frontend-developer]
 
 ## Workflow follow-up
 
