@@ -158,11 +158,6 @@ describe("標記工作區的語言檔啟動時就在 (annotation-workspace-open 
   it.each([
     ["samples.title", "標記清單", "Samples"],
     [
-      "question.readOnly",
-      "目前只能閱讀題目，還不能作答。",
-      "For now you can only read the sample. You can't annotate it yet.",
-    ],
-    [
       "question.incomplete",
       "任務設定不完整，沒有可作答的項目，暫時無法送出標記。請聯絡專案負責人。",
       "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader.",

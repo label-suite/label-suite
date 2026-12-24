@@ -67,6 +67,25 @@ describe("ConditionList", () => {
     expect(text("condition-value")).toEqual(["80 筆", "2 位", "尚未指派"]);
   });
 
+  it("has nothing after the label where there is no value to give: no empty element, no blank", () => {
+    render(
+      <ConditionList
+        groups={[
+          {
+            key: "thisAction",
+            title: "這個動作需要",
+            items: [{ id: "assigned", status: "met", label: "沒有未指派的作業" }],
+          },
+        ]}
+      />,
+    );
+
+    const row = screen.getByRole("listitem");
+    expect(within(row).queryByTestId("condition-value")).toBeNull();
+    expect(row.textContent).toMatch(/已滿足 沒有未指派的作業$/);
+    for (const span of row.querySelectorAll("span")) expect(span.textContent).not.toBe("");
+  });
+
   describe("a row with a button", () => {
     const RETRY = [
       {

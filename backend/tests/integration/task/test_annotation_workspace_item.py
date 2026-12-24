@@ -5,7 +5,6 @@ The datasets go through the real import, except for the values it would refuse.
 """
 
 import io
-import json
 import logging
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -32,6 +31,7 @@ from tests.support.annotation_workspace import (
     part_path,
 )
 from tests.support.bound_dataset import write_dataset
+from tests.support.dialogue import turn
 from tests.support.public_items import store_public_text
 from tests.support.trial_rounds import add_trial_round
 
@@ -113,12 +113,13 @@ async def test_a_question_has_its_inputs_and_references_in_full(
     assert data == {
         "datasetItemId": str(item),
         "fields": [
-            {"name": "review", "role": "input", "format": "text", "text": text},
+            {"name": "review", "role": "input", "format": "text", "text": text, "turns": None},
             {
                 "name": "restaurant",
                 "role": "evidence",
                 "format": "json",
                 "text": '{\n  "city": "臺北",\n  "tags": [\n    "a"\n  ]\n}',
+                "turns": None,
             },
         ],
         "prefills": [],
@@ -176,12 +177,9 @@ async def test_what_is_marked_is_not_read_told_or_logged(
 
     shown = [each.json()["data"]["fields"] for each in questions]
     assert [len(fields) for fields in shown] == [1] * 5
-    assert json.loads(shown[0][0]["text"]) == [
-        {"no": 1, "who": "A", "text": "hi"},
-        {"no": 2, "text": "you"},
-        {},
-    ]
-    assert [(each[0]["format"], each[0]["text"]) for each in shown[1:]] == [("text", "")] * 4
+    assert [each[0]["format"] for each in shown] == ["turns", "text", "turns", "turns", "text"]
+    assert shown[0][0]["turns"] == [turn("hi", "A"), turn("you", number="2"), turn("", number="3")]
+    assert [(each[0]["text"], each[0]["turns"] or []) for each in shown[1:]] == [("", [])] * 4
     rows = others[1].json()["data"]["items"]
     assert [(row["summary"], row["turnCount"]) for row in rows] == [("3 items", None)] + [
         (None, None)

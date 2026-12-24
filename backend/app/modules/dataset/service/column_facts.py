@@ -10,13 +10,8 @@ from collections.abc import Callable, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.dataset.column_facts import (
-    ClassifiedValue,
-    ColumnFacts,
-    classify_value,
-    merge_facts,
-    read_facts,
-)
+from app.modules.dataset.column_facts import ColumnFacts, merge_facts, read_facts
+from app.modules.dataset.prefill_values import ClassifiedValue, classify_value
 from app.modules.dataset.repository.column_facts import ColumnFactsRepository
 from app.modules.dataset.service.public_values import NumberText
 
@@ -49,25 +44,37 @@ async def version_column_facts(
     return merge_facts([read_facts(facts) for facts in filled])
 
 
-def _plain(value: object) -> object:
-    """Return the value with every number as the import saw it, a ``float`` and no spelling."""
+def _plain(value: object, *, in_list: bool = False) -> object:
+    """Return the value with every number as the import saw it, a ``float`` and no spelling.
+
+    Only the number of a turn keeps its spelling, because it is compared as a text. A piece of
+    text is always in a list; a member of that name anywhere else is a number like any other.
+    """
     if isinstance(value, NumberText):
         return float(value)
     if isinstance(value, list):
-        return [_plain(item) for item in value]
+        return [_plain(item, in_list=True) for item in value]
     if isinstance(value, dict):
-        return {name: _plain(member) for name, member in value.items()}
+        return {
+            name: str(member)
+            if in_list and name == "utterance" and isinstance(member, NumberText)
+            else _plain(member, in_list=in_list)
+            for name, member in value.items()
+        }
     return value
 
 
-def read_prefill(value: object, text: Callable[[str], str] = str) -> ClassifiedValue | None:
+def read_prefill(
+    value: object, text: Callable[[str], str] = str, *, unplaced: bool = False
+) -> ClassifiedValue | None:
     """Return one value of ``public_values`` in its shape, with nothing else in it.
 
     Args:
         value: The value; ``None`` when the item has none.
         text: What makes a text fit for a response.
+        unplaced: Whether the facts of its column say that entities may lack a place.
 
     Returns:
         ``None`` when there is no value or no output type could take it.
     """
-    return classify_value(_plain(value), text)
+    return classify_value(_plain(value), text, unplaced=unplaced)

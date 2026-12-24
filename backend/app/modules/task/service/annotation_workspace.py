@@ -31,6 +31,7 @@ from app.modules.task.guideline_confirmation_rules import (
 )
 from app.modules.task.item_fields import item_fields
 from app.modules.task.item_summary import ItemSummary
+from app.modules.task.item_turns import ItemTurn
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
 from app.modules.task.output_types import OutputTypeCatalog, get_output_type_catalog
 from app.modules.task.repository import (
@@ -51,6 +52,7 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceSettingData,
     GuidelineFileData,
     ItemFieldData,
+    ItemTurnData,
     TaskDimensionKeys,
 )
 from app.modules.task.service.annotation_tasks import (
@@ -90,15 +92,28 @@ def _as_id(value: str) -> uuid.UUID | None:
         return None
 
 
+def _turn(turn: ItemTurn) -> ItemTurnData:
+    return ItemTurnData(
+        text=turn.text, speaker=turn.speaker, number=turn.number, reply_to=turn.reply_to
+    )
+
+
 def _question(
     item_id: uuid.UUID, content: AnsweringContent, answer: OwnAnswer
 ) -> AnnotationWorkspaceItemContentData:
     """Turn what was read of an item into the response; it takes a while for a large one."""
+    fields = item_fields(content.columns, content.values)
     return AnnotationWorkspaceItemContentData(
         dataset_item_id=item_id,
         fields=[
-            ItemFieldData(name=each.name, role=each.role, format=each.format, text=each.text)
-            for each in item_fields(content.columns, content.values)
+            ItemFieldData(
+                name=each.name,
+                role=each.role,
+                format=each.format,
+                text=each.text,
+                turns=None if each.turns is None else [_turn(turn) for turn in each.turns],
+            )
+            for each in fields
         ],
         prefills=[
             AnnotationWorkspacePrefillData.model_validate(
@@ -107,7 +122,7 @@ def _question(
                     "value": {"shape": each.shape, "value": each.value},
                 }
             )
-            for each in prefills_of(content)
+            for each in prefills_of(content, fields)
         ],
         answer=answer_data(answer),
     )
@@ -279,6 +294,7 @@ class AnnotationWorkspaceService:
                 row.dataset_version_id,
                 wanted,
                 self._catalog.declarations() if is_complete else {},
+                self._catalog.unplaced_spans(),
             )
         try:
             return await asyncio.to_thread(_question, wanted, content, answer)

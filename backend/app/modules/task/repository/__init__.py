@@ -28,14 +28,20 @@ from app.modules.task.repository.annotator_share import (
 )
 from app.modules.task.repository.creation import TaskCreationRepository
 from app.modules.task.repository.guideline_confirmations import GuidelineConfirmationRepository
-from app.modules.task.repository.iaa_jobs import (
-    AsyncIaaJobRepository,
+from app.modules.task.repository.iaa_answers import (
+    IaaAnswerPage,
+    IaaAnswerRepository,
+    IaaAnswerRow,
+)
+from app.modules.task.repository.iaa_attempts import IaaAttemptRepository
+from app.modules.task.repository.iaa_job_values import (
     IaaJobContext,
-    IaaJobRepository,
     IaaJobValues,
     IaaResultValues,
     IaaRunRow,
 )
+from app.modules.task.repository.iaa_jobs import AsyncIaaJobRepository, IaaJobRepository
+from app.modules.task.repository.iaa_recompute import IaaRecomputeRepository
 from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (
     LIKE_ESCAPE,
@@ -114,9 +120,14 @@ __all__ = [
     "RunValues",
     "SlotCounts",
     "ISOLATION_CHANGED",
+    "IaaAnswerPage",
+    "IaaAnswerRepository",
+    "IaaAnswerRow",
+    "IaaAttemptRepository",
     "IaaJobContext",
     "IaaJobRepository",
     "IaaJobValues",
+    "IaaRecomputeRepository",
     "IaaResultValues",
     "IaaRunRow",
     "LIKE_ESCAPE",

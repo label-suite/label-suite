@@ -658,6 +658,7 @@ import PluginView from '@/components/PluginView.astro';
 | | `{欄位名}.complete` | 每一筆都有值；怎樣算有值照 [03-02 §欄位預覽與欄位的用途](../../specs/03-task-management/02-task-new.mdx#欄位預覽與欄位的用途) 第 9 條，但空清單 `[]` 算有值（只用來判斷預填，不影響輸入與背景參考的缺值） |
 | | `{欄位名}.sound` | 標籤清單與路徑裡沒有不是字串的段，也沒有空的路徑；其他形狀一律為真 |
 | | `{欄位名}.objects` | 有任何一筆的值是含物件的清單，用來認出「輸入是物件陣列」 |
+| | `{欄位名}.unplaced` | 可有可無，成立時才寫 `true`，沒有就是否：形狀是 `other`，而整欄都是實體的清單，至少有一個只有標籤與文字、沒有位置 |
 
 `public_column_facts` 由 Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）以原生的 `ADD COLUMN` 加上，兩種資料庫都不重建這張表，觸發器因此都還在，也照樣擋這一欄。升版不補算：那之前匯入的檔案是空值，重新上傳才有。`downgrade` 只做 `DROP COLUMN`，算好的事實會遺失。
 
@@ -1109,17 +1110,17 @@ import PluginView from '@/components/PluginView.astro';
 
 | 鍵 | 內容 | 規格來源 |
 | :--- | :--- | :--- |
-| `per_output[]` | 每一種**列入計算**的輸出類型一筆，順序同任務設定的 `outputs[]`；沒有任何一種列入時是空陣列 | [05-02](../../specs/05-dataset/02-analysis-detail.mdx#資料欄位) 的逐型 IAA |
+| `per_output[]` | 每一種**列入計算**的輸出類型一筆，順序同任務設定的 `outputs[]`；沒有自動指標的類型不列入，沒有任何一種列入時是空陣列 | [05-02](../../specs/05-dataset/02-analysis-detail.mdx#資料欄位) 的逐型 IAA |
 | `per_output[].output_key` | 輸出類型的識別 | 同 `task_config_version` 的 `outputs[]` |
 | `per_output[].status` | `computed` 或 `uncomputable` | 同上：「無法計算」是**結果的一種**，不是計算失敗 |
 | `per_output[].value` | 主指標數值；只有 `computed` 時有值，`uncomputable` 時是 `null` | 同上：**不得回退成 `0.00`**，所以存「數值＋狀態」兩個東西 |
 | `per_output[].uncomputable_reason` | 算不出來的原因代碼；`uncomputable` 時必有，`computed` 時是 `null` | 同上：**「無法計算」不計入達標型別數，但仍進分母**。替身的原因固定是 `stand_in` |
 | `per_output[].algorithm_version` | 算這一種輸出類型的演算法識別 | 讓計算可重現 |
-| `per_output[].small_sample` | 小樣本旗標 | 同上：完成標記員數少於 5 時為真 |
 | `per_output[].std` | 標記員兩兩之間一致性的標準差；只有一組（兩位標記員）時是 `null` | [03-03](../../specs/03-task-management/03-task-detail.mdx#概覽) 試標回合表的 `Std` |
-| `per_output[].method_note` | 計算方法說明 | 同上：**每一份報告的必要元素之一** |
+| `per_output[].annotator_count`、`per_output[].item_count` | 有有效作答的標記員數與樣本數；替身是 `null` | [05-02](../../specs/05-dataset/02-analysis-detail.mdx#資料欄位)：小樣本提示由讀的人從人數推出 |
+| `per_output[].targets[]` | 多標籤的每一條路徑（`path`）或評分的每一個維度（`dimension`）：`status`（`computed`、`uncomputable`、`excluded`）、`value`、`uncomputable_reason`，標籤另有被選了幾次 `positive_count`；其他類型是空陣列 | 同上：逐標籤的值與被排除的稀有標籤。**還沒有任何角色讀得到** |
 
-`small_sample`、`std`、`method_note` 三個鍵由算出真正數值的功能寫入，讀的人遇到沒有鍵就當成沒有值，屆時把 `result_schema_version` 加一。**指標名稱與門檻不存在這裡**：同一回合的 `task_sample_snapshot.target_agreement_overrides` 已經留存，要用時從那裡讀，不得改讀當下的登錄表。
+`std`、人數、樣本數與 `targets[]` 是第 2 版的鍵；讀的人遇到沒有鍵就當成沒有值，所以第 1 版的結果照樣讀得懂。結果不指出是哪一筆樣本或哪一位標記員。**指標名稱與門檻不存在這裡**：同一回合的 `task_sample_snapshot.target_agreement_overrides` 已經留存，要用時從那裡讀，不得改讀當下的登錄表。
 
 | | |
 | :--- | :--- |
@@ -1283,7 +1284,7 @@ import PluginView from '@/components/PluginView.astro';
 | `celery_task_id` | 佇列的 `task_id` | `varchar` | **可空** | — | [§非同步任務](../../development/architecture.mdx#非同步任務)：端點回 `task_id`。不叫 `task_id`，因為那個名字已是任務作用域；試標 IAA 送進佇列時指定的值等於本列的 `id`，worker 取走時寫入，還沒被取走時為空 |
 | `failure_code` | 安全失敗代碼 | `varchar(64)` | **可空** | **CHECK** `status='failed' → failure_code IS NOT NULL` | 同 `task_export.failure_code`：**不存內部路徑或答案**（答案部分見 `AGENTS.md` 硬性規則 6）；固定字彙見 [backend-modules §試標 IAA 計算](./backend-modules.mdx#試標-iaa-計算) |
 | `created_at` | 收到時間 | `timestamptz` | NOT NULL | — | — |
-| `started_at` | 開始計算時間 | `timestamptz` | **可空** | — | 入列時為空；worker 開始時寫一次（**提案**） |
+| `started_at` | 開始計算時間 | `timestamptz` | **可空** | — | 入列時為空；worker 每次開始計算時寫入，自動重試會改寫（**提案**） |
 | `finished_at` | 結束時間 | `timestamptz` | **可空** | **CHECK** `status IN ('done','failed') → finished_at IS NOT NULL` | 同 `task_export.exported_at`：未完成不冒稱已結束 |
 
 | | |
@@ -1409,7 +1410,7 @@ import PluginView from '@/components/PluginView.astro';
 | `label` | 字串 | 範圍：一定有（標籤或實體類型）。主體與客體：知道實體類型時才有，存的時候抄自那個實體，只供顯示、不進合併鍵。關係觸發詞：沒有 | 同上第 7、9 條；[03-03 §標記結果](../../specs/03-task-management/03-task-detail.mdx#標記結果) 第 19 條 |
 | `start`、`end` | 整數，`0 <= start < end` | 兩個一起有或一起沒有。序列標註一定有；實體與三元組的三個部分，來源帶了位置才有，**不得用文字回推** | [04-02 §關係識別](../../specs/04-annotation/02-annotation-workspace.mdx#關係識別) 第 13–15 條 |
 | `segment` | 整數，從 0 起算 | 輸入是項目對，**而且有位置**時一定有；其他情況沒有 | [04-02 §項目對任務的位置](../../specs/04-annotation/02-annotation-workspace.mdx#項目對任務的位置) 第 1、6 條 |
-| `utterance` | 整數，從 1 起算 | 輸入是對話串時一定有，**有沒有位置都要**；其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
+| `utterance` | 整數，從 1 起算 | 輸入是對話串，而且有位置時一定有；沒有位置時，來源記了才有。其他情況沒有 | [04-02 §對話串資料的整合預覽](../../specs/04-annotation/02-annotation-workspace.mdx#對話串資料的整合預覽) 第 6、7 條 |
 
 - 三元組的 `type` 是選填的關係類型，沒指定就不放
 - `utterance` 記這一則在那筆資料裡排第幾則，不記發言編號：發言編號是資料集給的，可能重複，兩則就分不開。畫面與匯出要發言編號時，由凍結的資料換回來
@@ -1832,9 +1833,12 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | `task_trial_iaa_result.result_payload` 改為第 2 版：加標準差、有效標記員數與樣本數，以及逐標籤、逐維度的 `targets[]`；小樣本由讀的人從人數推出，計算方法由算法識別推出，不重複存；`submission.started_at` 每次嘗試都改寫；沒有 migration，表、欄與限制都不變 | `small_sample` 與 `method_note` 兩個還沒寫過的鍵；開始時間只寫一次 | [#1419](https://github.com/label-suite/label-suite/issues/1419) |
 | 2026-12-24 | `task_guideline_confirmation` 已落地並依實作校正：Alembic revision `d8b4f6a21c95`（接在 `d1a7c4e90b35` 之後）只建這一張空的表；指向指引版本的外鍵明確命名為 `fk_task_guideline_confirmation_guideline_version`，因為照慣例命名會超過 PostgreSQL 的 63 個字元；表、欄、索引與單欄 FK 的數目不變；已落地 39 → 40 張 | 這張表的規劃標記 | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 清單搜尋用的文字已落地並依實作校正：`task_item_search_text` 以 Alembic revision `d1a7c4e90b35`（接在 `c3f1a9d07e52` 之後）只建這一張空表，不寫資料；複合主鍵改成資料在前、設定版本在後，因為刪除資料集的項目時每一筆都要由外鍵找到它的字；降版只刪推導的字；加 `named_by_id`，清單的請求才不必看過別人的資料；同一個 revision 在 `annotation_history_event` 加一個索引，最後動作只讀自己的事件，花的時間才不隨別人的動作變；表與單欄 FK 的數目不變 | 規劃標記；複合主鍵以設定版本在前；欄 438 → 439 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 邀請 7 天有效與重寄，以 Alembic revision `c3f1a9d07e52` 落地：`task_member_invitation` 加可空的 `resent_at`，期限由寄出時間推出；新增 `task_member_invitation_trace` 四欄，記不再有效的連結，不含個資、不清理；理由是舊連結要分得出「已在任務裡」與「已失效」 | 整列不可變、沒有期限、連結用過就沒有紀錄；表 49 → 50、欄 428 → 433、單欄 FK 52 → 53；`task` 組 8 → 9 張；已落地 37 → 38 張 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
+| 2026-12-24 | 在對話串上作答的 `utterance` 與 `unplaced` 已落地並依實作校正：兩者和規劃相同；沒有 migration，表、欄、索引與限制都不變 | 規劃列與「規劃中」 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後校正）：`answer_payload` 的 `utterance` 在沒有位置時，來源記了才有，理由是猜一則會記錯；`public_column_facts` 的每一欄加可有可無的 `unplaced`，形狀的值不變，理由是舊程式也讀得懂；以前匯入的不補算；沒有 migration，表、欄、索引與限制都不變 | 輸入是對話串時，有沒有位置都一定要有 `utterance` | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | `annotation_record` 由存草稿與送出寫入，已依實作校正：`version`、`saved_at`、`submitted_at` 誰更新、`answer_payload` 的形狀與 `task_membership.updated_at` 只記狀態改變都和規劃相同；停用與移除成員在鎖住那一列之後才讀時鐘；沒有 migration，表、欄、索引與限制都不變 | 這幾欄的「規劃」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；`config_payload` 的 `prefill_fields{}` 也已落地：每一條寫新設定版本的路原樣帶過去；表、欄、索引與單欄 FK 的數目不變 | 兩者的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | 因期限到而結束的 `account_refresh_token` 過 30 天再清除，不論有沒有 `revoked_at`，表、欄與 ER 都不變；理由是查得到憑證，延續才回得出登入已過期 | 過 1 天再清除，有 `revoked_at` 的一律當天清除 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |

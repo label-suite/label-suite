@@ -42,6 +42,8 @@ from tests.support.frozen_settings import default_fragments
 from tests.support.large_contents import (
     LINKS,
     RELATIONS,
+    TALK_THREAD,
+    dialogue_contents,
     facts_of,
     large_contents,
     triples_content,
@@ -62,6 +64,7 @@ __all__ = [
 _DIGEST = "0" * 64
 _EVERY = 100
 """How many items there are to each one of a share of its own."""
+_TEXT = "made-up text " * 20
 
 
 @dataclass(frozen=True)
@@ -117,6 +120,7 @@ async def _dataset(
     items: Sequence[uuid.UUID],
     contents: Iterable[str],
     columns: Sequence[str],
+    text: str = _TEXT,
 ) -> uuid.UUID:
     """Write one sealed version of one file with these items and public columns."""
     more: dict[str, Any] = {name: [] for name in columns if name == LINKS}
@@ -174,7 +178,7 @@ async def _dataset(
                 "id": item,
                 "dataset_import_batch_id": batch_id,
                 "source_row_no": row,
-                "public_payload": {"id": f"ITEM-{row}", "text": "made-up text " * 20, **more},
+                "public_payload": {"id": f"ITEM-{row}", "text": text, **more},
                 "created_at": WHEN,
             }
             for row, item in enumerate(items, start=1)
@@ -198,6 +202,8 @@ async def add_large_task(
     contents: Iterable[str] = (),
     prefilled: bool = False,
     shown: bool = False,
+    text: str = _TEXT,
+    talks: bool = False,
     searchable: bool = True,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
@@ -209,10 +215,14 @@ async def add_large_task(
         contents: The public halves of the first ones, as JSON; a short text for the others.
         prefilled: Whether every item has a list of triples its answers start with.
         shown: Whether those are a reference in the question and a declared source.
+        text: The text of every item that ``contents`` does not give.
+        talks: Whether its text is a dialogue whose turns are marked.
         searchable: Whether its search texts are prepared, as publishing does.
     """
     roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
     outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
+    if talks:
+        outputs = ["sequence_tagging"]
     task = await add_task(
         db,
         created_by=user_id,
@@ -224,12 +234,13 @@ async def add_large_task(
             "output_configs": default_fragments(*outputs),
             "field_role_map": roles,
             **({"prefill_fields": {RELATIONS: LINKS}} if shown else {}),
+            **({"thread_field_map": TALK_THREAD} if talks else {}),
         },
     )
     member = await add_membership(db, task_id=task.id, user_id=user_id)
     ids = [uuid.uuid4() for _ in range(items)]
     columns = ["id", "text", *([LINKS] if prefilled else [])]
-    version_id = await _dataset(db, user_id, ids, contents, columns)
+    version_id = await _dataset(db, user_id, ids, contents, columns, text)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
     if searchable:
@@ -318,6 +329,15 @@ async def add_large_run(
     return row.run_id
 
 
+def _contents_of(case: Case) -> Iterable[str]:
+    """Return the public halves the first items of a case have."""
+    if case.large:
+        return large_contents()
+    if case.talks:
+        return dialogue_contents()
+    return (triples_content(),) if case.prefilled else ()
+
+
 async def _load(case: Case | None, email: str) -> list[str]:
     """Write a case for the account with ``email``, or the records of what is there already."""
     engine = create_engine(DatabaseSettings())
@@ -337,16 +357,14 @@ async def _load(case: Case | None, email: str) -> list[str]:
             ]
             made: list[str] = []
             for _ in range(case.tasks):
-                contents: Iterable[str] = large_contents() if case.large else ()
-                if case.prefilled:
-                    contents = (triples_content(),)
                 task = await add_large_task(
                     db,
                     user_id,
                     items=case.items,
-                    contents=contents,
+                    contents=_contents_of(case),
                     prefilled=case.prefilled,
                     shown=case.shown,
+                    talks=case.talks,
                 )
                 run_id = await add_large_run(
                     db,
@@ -363,8 +381,8 @@ async def _load(case: Case | None, email: str) -> list[str]:
                 if case.mine is not None:
                     own = [item for place, item in enumerate(task.items) if is_own(place)]
                     made.append(str(own[-1]))
-                if case.large or case.prefilled:
-                    made += [str(item) for item in task.items[:3]]
+                if case.large or case.prefilled or case.talks:
+                    made += [str(item) for item in task.items[:4]]
             return made
     finally:
         await engine.dispose()

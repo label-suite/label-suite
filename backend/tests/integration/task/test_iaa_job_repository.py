@@ -15,8 +15,14 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.celery_app import LabelSuiteCelery, worker_session
-from app.modules.task.models import TaskTrialRound
-from app.modules.task.repository import IaaJobRepository, IaaResultValues
+from app.core.clock import utc_now
+from app.modules.task.iaa_calculation import ATTEMPT_LIMIT
+from app.modules.task.models import Submission, TaskTrialRound
+from app.modules.task.repository import (
+    IaaAttemptRepository,
+    IaaJobRepository,
+    IaaResultValues,
+)
 from app.modules.task.work_states import SUBMISSION_STATUSES
 from tests.conftest import make_test_database_settings
 from tests.support.iaa import (
@@ -68,15 +74,105 @@ async def test_a_job_starts_only_while_it_has_not_ended(
     job_id = await add_job(account_db, case, status=status, failure_code=_failure(status))
 
     with worker_session(worker) as db:
-        started = IaaJobRepository(db).start(job_id, "message-1", NOW)
+        started = IaaAttemptRepository(db).start(job_id, "message-1")
         db.commit()
 
     job = (await round_state(account_db, case)).job
-    assert started is (status in ("pending", "running"))
-    assert job.status == ("running" if started else status)
-    assert job.celery_task_id == ("message-1" if started else None)
-    # The start time is written once: a retry keeps the first one.
-    assert job.started_at == {"pending": NOW}.get(status, REQUESTED)
+    # The one that runs began days ago, longer than an attempt can take.
+    may = status in ("pending", "running")
+    assert (started is not None) is may
+    assert job.status == ("running" if may else status)
+    assert job.celery_task_id == ("message-1" if may else None)
+    # What it returns is what is stored: the attempt is known by it.
+    assert job.started_at == (started if may else REQUESTED)
+    if started is not None:
+        assert abs(started - utc_now()) < timedelta(seconds=30)
+
+
+async def _began(db: AsyncSession, job_id: uuid.UUID, seconds: int) -> None:
+    """Move the start of the attempt that runs back by this many seconds."""
+    job = await db.get_one(Submission, job_id, populate_existing=True)
+    assert job.started_at is not None
+    job.started_at -= timedelta(seconds=seconds)
+    await db.commit()
+
+
+@pytest.mark.parametrize(
+    ("message", "earlier", "seconds", "taken"),
+    [
+        pytest.param("message-1", (), 290, False, id="the same message while it runs"),
+        pytest.param("message-1", (), 300, True, id="the same message after its worker is gone"),
+        pytest.param("message-1#1", ("message-1",), 60, True, id="its retry"),
+        pytest.param("message-2", (), 60, False, id="another message"),
+    ],
+)
+async def test_a_running_job_is_taken_over_by_its_retry_or_after_the_limit(
+    worker: LabelSuiteCelery,
+    account_db: AsyncSession,
+    message: str,
+    earlier: tuple[str, ...],
+    seconds: int,
+    taken: bool,
+) -> None:
+    """Only the database tells the time: neither worker says what its own clock shows."""
+    job_id = await add_job(account_db, await _case(account_db))
+    with worker_session(worker) as db:
+        attempts = IaaAttemptRepository(db)
+        first = attempts.start(job_id, "message-1")
+        db.commit()
+        await _began(account_db, job_id, seconds)
+
+        second = attempts.start(job_id, message, earlier=earlier)
+        db.commit()
+
+    assert first is not None
+    assert (second is not None) is taken
+    assert second is None or second > first - timedelta(seconds=seconds)
+
+
+async def test_an_attempt_that_was_taken_over_neither_completes_nor_fails_the_job(
+    worker: LabelSuiteCelery, account_db: AsyncSession
+) -> None:
+    case = await _case(account_db)
+    job_id = await add_job(account_db, case)
+    with worker_session(worker) as db:
+        jobs, attempts = IaaJobRepository(db), IaaAttemptRepository(db)
+        lost = attempts.start(job_id, "message-1")
+        db.commit()
+        assert lost is not None
+        lost -= ATTEMPT_LIMIT
+        await _began(account_db, job_id, 300)
+        now = attempts.start(job_id, "message-1")
+        db.commit()
+        assert now is not None
+        context = jobs.context(job_id)
+        assert context is not None
+
+        assert attempts.fail_attempt(job_id, lost, "internal_error", LATER) is False
+        # One that could not even begin knows no more than that somebody runs it.
+        assert attempts.fail_attempt(job_id, None, "internal_error", LATER) is False
+        assert jobs.complete(context, _values(), LATER, started_at=lost) is False
+        assert jobs.complete(context, _values(), LATER, started_at=now) is True
+
+
+@pytest.mark.parametrize(("status", "seconds"), [("pending", 0), ("running", 300)])
+async def test_an_attempt_that_could_not_begin_fails_a_job_nobody_runs(
+    worker: LabelSuiteCelery, account_db: AsyncSession, status: str, seconds: int
+) -> None:
+    case = await _case(account_db)
+    job_id = await add_job(account_db, case)
+    with worker_session(worker) as db:
+        attempts = IaaAttemptRepository(db)
+        if status == "running":
+            assert attempts.start(job_id, "message-1") is not None
+            db.commit()
+            await _began(account_db, job_id, seconds)
+
+        assert attempts.fail_attempt(job_id, None, "retries_exhausted", NOW) is True
+        db.commit()
+
+    state = await round_state(account_db, case)
+    assert (state.status, state.job.status) == ("failed", "failed")
 
 
 async def test_the_context_holds_the_round_and_the_config_frozen_by_its_cycle(
@@ -111,7 +207,7 @@ async def test_a_job_completes_only_when_it_runs_and_its_round_waits(
         repo = IaaJobRepository(db)
         context = repo.context(job_id)
         assert context is not None
-        completed = repo.complete(context, _values(), NOW)
+        completed = repo.complete(context, _values(), NOW, started_at=REQUESTED)
         if completed:
             db.commit()
         else:
@@ -138,7 +234,7 @@ async def test_a_second_result_replaces_the_first(
             repo = IaaJobRepository(db)
             context = repo.context(job_id)
             assert context is not None
-            assert repo.complete(context, _values(version), at)
+            assert repo.complete(context, _values(version), at, started_at=REQUESTED)
             db.commit()
         if attempt == 1:
             await _reopen(account_db, case)

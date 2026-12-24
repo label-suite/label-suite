@@ -243,6 +243,8 @@ describe("沒完成", () => {
       start,
       end,
       label,
+      text: null,
+      utterance: null,
     });
     backend.prefills = () => [
       { outputType: SINGLE.key, value: { shape: "label", value: "positive" } },
@@ -255,23 +257,6 @@ describe("沒完成", () => {
     expect(screen.getByText(/超出原始文本範圍，未帶入/)).toBeVisible();
 
     await sendsNow();
-  });
-
-  it("對話串的項目還不能送出: a draft can be saved; what is marked in the talk holds the rest back", async () => {
-    backend.outputTypes = [SINGLE, ENTITY];
-    backend.fields = () => [input("turns", '[{"text": "嗨"}]', "json")];
-    await open();
-    await userEvent.click(choice("negative"));
-    await userEvent.click(saveButton());
-    await noticed("已儲存", "success");
-    await heldBack();
-
-    await noticed(COMPLETE_FIRST, "warning");
-    expect(marked()).toEqual(["實體辨識"]);
-    expect(faults()).toEqual([]);
-    expect(block("實體辨識")).toHaveTextContent("這一項要在對話串上標記，目前還不能作答。");
-    expect(within(block("實體辨識")).queryByRole("button")).toBeNull();
-    expect(block("實體辨識")).toHaveFocus();
   });
 });
 

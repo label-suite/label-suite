@@ -30,7 +30,7 @@ ROLES = {"text": "input", "y": "output"}
 async def test_a_column_is_not_a_source_because_of_its_name(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[04-02-S133] Scenario: 預填只讀宣告的欄位, with a text and with a list of objects."""
+    """Scenario: 預填只讀宣告的欄位, with a text and with a list of objects."""
     for number, text in enumerate(("t", [{"text": "hi"}])):
         records = [{"text": text, "entities": [SPAN]}] * 2
         mine = await prefilled(
@@ -56,7 +56,7 @@ async def test_a_column_is_not_a_source_because_of_its_name(
 async def test_a_declared_column_that_may_not_be_used_is_nottold_by(
     client: httpx.AsyncClient, account_db: AsyncSession, role: str | None, declared: str
 ) -> None:
-    """[04-02-S134][04-02-S135] The output column of the same shape does not take its place."""
+    """[04-02-S134] The output column of the same shape does not take its place."""
     records = [{"text": "t", "marks": [{**SPAN, "label": "CANARY"}], "fits": [SPAN]}] * 2
     roles = {"text": "input", "fits": "output"} | ({} if role is None else {"marks": role})
     mine = await prefilled(

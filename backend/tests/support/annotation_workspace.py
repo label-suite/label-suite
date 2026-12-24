@@ -90,7 +90,8 @@ class Workspace:
     async def fields(self, item: object) -> list[tuple[str, str, str, str]]:
         """Return the fields of a question as name, role, format and text."""
         fields = (await self.question(item))["fields"]
-        assert all(set(each) == {"name", "role", "format", "text"} for each in fields)
+        keys = {"name", "role", "format", "text", "turns"}
+        assert all(set(each) == keys for each in fields)
         return [(each["name"], each["role"], each["format"], each["text"]) for each in fields]
 
 

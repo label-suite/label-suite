@@ -47,17 +47,41 @@ class PrefillPositionData(ResponseModel):
     end: JsonNumber
 
 
-class PrefillSpanData(PrefillPositionData):
-    """A marked piece of text with its label."""
+class PrefillSpanData(ResponseModel):
+    """A marked piece of text with its label.
+
+    Only the declared column of a dialogue can give an entity without a place. The page looks for
+    its text; nothing here does.
+
+    Attributes:
+        label: Its label.
+        text: Its words, only when it has no place.
+        segment: Which input it is in, as in ``PrefillPositionData``.
+        utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
+        start: The character it starts at, in its turn or text; ``None`` without a place.
+        end: The character after the last one; ``None`` exactly when ``start`` is.
+    """
 
     label: str
+    text: str | None
+    segment: int | None
+    utterance: Annotated[int, Field(ge=1)] | None
+    start: JsonNumber | None
+    end: JsonNumber | None
 
 
 class PrefillPartData(ResponseModel):
-    """One part of a relation; never searched for in the text when it has no position."""
+    """One part of a relation; never searched for in the text when it has no position.
+
+    Attributes:
+        text: Its words.
+        position: Where it is, or ``None``.
+        utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
+    """
 
     text: str
     position: PrefillPositionData | None
+    utterance: Annotated[int, Field(ge=1)] | None
 
 
 class PrefillTripleData(ResponseModel):

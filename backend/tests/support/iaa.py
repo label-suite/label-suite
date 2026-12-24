@@ -301,7 +301,7 @@ def scripted_selector(
                 "key": key,
                 "group": "single",
                 "name": {"zh-TW": "名稱", "en": "Name"},
-                "iaa_metric": None,
+                "iaa_metric": {"name": {"zh-TW": "指標", "en": "Metric"}},
                 **LABELS_ANSWER,
                 "iaa_calculator": "scripted",
             }

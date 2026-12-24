@@ -584,7 +584,11 @@ async function measureSide(context, { origin, prefix, view, side, theme, errors,
   const at = `${view.name} [${theme}] ${side}`;
   const fail = (what) => errors.push(`${at}: ${what}`);
   try {
-    const response = await page.goto(`${origin}${prefix}${url}`, { waitUntil: "networkidle" });
+    // Not `timeoutMs`: that is how long to look for something on a page that is there.
+    const response = await page.goto(`${origin}${prefix}${url}`, {
+      waitUntil: "networkidle",
+      timeout: TIMEOUT_MS,
+    });
     if (response?.status() !== 200) {
       fail(`${prefix}${url} answered HTTP ${response?.status() ?? 0}`);
       return null;
