@@ -20,8 +20,9 @@
 // as under xvfb-run) the keys are really pressed in a window; else window.find() stands in for it,
 // and that is said.
 //
-// Exit codes: 0 every limit holds; 1 a limit is exceeded or a number is missing; 2 usage; 3 the
-// measuring itself failed.
+// Exit codes: 0 every limit holds, and so does every check of --more; 1 one of them does not, or a
+// number is missing; 2 usage; 3 the measuring itself failed. A browser that is not installed is
+// left out, and that is said.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -71,6 +72,38 @@ export function judge(measured, asked = Object.keys(LIMITS).map(Number)) {
       return [`${what}, ${part}: ${median.toFixed(2)} s, the limit is ${limit} s`];
     });
   });
+}
+
+/** The checks without a limit that failed, one line each. */
+export function problemsOf(checks) {
+  return checks.filter(({ isOk }) => !isOk).map(({ what }) => `${what}: no`);
+}
+
+/** 0 only when there is no problem at all. */
+export function exitCodeOf(problems) {
+  return problems.length === 0 ? 0 : 1;
+}
+
+/** Whether a browser did not start because it is not there; any other reason is a problem. */
+export function isNotInstalled({ message }) {
+  return message.includes("Executable doesn't exist");
+}
+
+const PATIENCE_MS = 60_000;
+
+/** `waited`, or a failure that names what never happened. */
+export async function inTime(waited, what, patience = PATIENCE_MS) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${what}: did not happen in ${patience / 1000} s`));
+    }, patience);
+  });
+  try {
+    return await Promise.race([waited, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const TYPES = [
@@ -300,15 +333,18 @@ function watch(itemId) {
 const ADDRESS = `/annotation/annotation-workspace?task_id=${TASK}&sample_id=${ITEM}&role=annotator&run_type=dry_run`;
 const VIEW = { width: 1440, height: 900 };
 
-/** Opens the item in a browser of its own state and waits until it can be marked. */
-async function open(browser, server, options = {}, before = async () => {}) {
+/** Opens the item, called `what`, in a browser of its own state and waits until it can be marked. */
+async function open(browser, server, what, options = {}, before = async () => {}) {
   const context = await browser.newContext({ locale: "zh-TW", viewport: VIEW, ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(180_000);
   await page.addInitScript(watch, ITEM);
   await before(page);
   await page.goto(`${server.origin}${ADDRESS}`);
-  const ready = await page.evaluate(() => window.measured.ready);
+  const ready = await inTime(
+    page.evaluate(() => window.measured.ready),
+    `${what}, ready`,
+  );
   return { context, page, ready };
 }
 
@@ -317,23 +353,6 @@ const turnText = (page, place) =>
   block(page)
     .getByTestId("dialogue-text")
     .nth(place - 1);
-
-const PATIENCE_MS = 60_000;
-
-/** `seconds`, or a failure that says what never happened. */
-async function inTime(seconds, what) {
-  let timer;
-  const late = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`${what} did not happen in ${PATIENCE_MS / 1000} s`));
-    }, PATIENCE_MS);
-  });
-  try {
-    return await Promise.race([seconds, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** Where characters `from` and `to` of a turn begin on the screen, once it stands still. */
 async function pointsOf(page, place, from, to) {
@@ -429,7 +448,11 @@ async function measureAll(browser, server, sizes, times) {
     const found = { ready: [], mark: [], view: [] };
     const load = loadavg()[0];
     for (let time = 0; time < times; time += 1) {
-      const { context, page, ready } = await open(browser, server);
+      const { context, page, ready } = await open(
+        browser,
+        server,
+        `${turns} turns, ${blocks} blocks`,
+      );
       const rows = await page.getByTestId("dialogue-thread-row").count();
       if (rows !== turns * blocks) throw new Error(`${rows} rows, not ${turns * blocks}`);
       found.ready.push(ready);
@@ -464,7 +487,10 @@ async function search(page, hasKeys) {
     ])
       spawnSync("xdotool", keys, { input: LAST });
   } else {
-    const found = await page.evaluate((words) => window.find(words), LAST);
+    const found = await inTime(
+      page.evaluate((words) => window.find(words), LAST),
+      "the search for the last turn",
+    );
     if (!found) return { found: false, seconds: NaN };
   }
   const places = await block(page).getByTestId("dialogue-text").count();
@@ -477,13 +503,16 @@ async function search(page, hasKeys) {
   return { found: false, seconds: NaN };
 }
 
-/** The last of 20,000 turns: found, scrolled to, marked; and a drag into it from the one before. */
+/**
+ * The last of 20,000 turns: found, scrolled to, marked; and a drag into it from the one before.
+ * Returns what had to be so.
+ */
 async function lastTurn(playwright, server, chromium) {
   const hasKeys =
     process.env.DISPLAY !== undefined && spawnSync("xdotool", ["version"]).status === 0;
   server.show(itemOf({ turns: MOST }), 1);
   const browser = hasKeys ? await playwright.chromium.launch({ headless: false }) : chromium;
-  const { context, page } = await open(browser, server);
+  const { context, page } = await open(browser, server, "the last turn");
   const how = hasKeys ? "Ctrl+F, really pressed" : "window.find(), not the keys";
   const { found, seconds } = await search(page, hasKeys);
   console.log(`last of 20,000 turns: found by ${how}: ${found} (${seconds.toFixed(2)} s)`);
@@ -506,12 +535,16 @@ async function lastTurn(playwright, server, chromium) {
   console.log(`a drag from the turn before it: refused, in sight over the action row: ${isOver}`);
   await context.close();
   if (hasKeys) await browser.close();
+  return [
+    { what: `the last turn is found by ${how}`, isOk: found },
+    { what: "the refusal is in sight over the action row", isOk: isOver },
+  ];
 }
 
 /** One turn of 100,000 characters, which has no limit. */
 async function longTurn(browser, server) {
   server.show(itemOf({ turns: 1, long: 100_000 }), 1);
-  const { context, page, ready } = await open(browser, server);
+  const { context, page, ready } = await open(browser, server, "a long turn");
   const seconds = await mark(page, 1);
   console.log(
     `a turn of 100,000 characters: ready in ${ready.toFixed(2)} s, marked in ${seconds.toFixed(2)} s`,
@@ -531,7 +564,7 @@ async function phone(playwright, browser, server) {
     await session.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   };
   const device = playwright.devices["Pixel 7"];
-  const { context, page, ready } = await open(browser, server, device, slow);
+  const { context, page, ready } = await open(browser, server, "the phone", device, slow);
   await block(page).getByRole("button", { name: "ORG", exact: true }).click();
   const [from] = await pointsOf(page, 2, 1, 6);
   const seconds = page.evaluate(() => {
@@ -558,25 +591,31 @@ async function phone(playwright, browser, server) {
   await context.close();
 }
 
-/** Firefox and WebKit: only whether it can be done, with the seconds of one time. */
+/**
+ * Firefox and WebKit: only whether it can be done, with the seconds of one time. Returns what had
+ * to be so; nothing for a browser that is not installed.
+ */
 async function other(playwright, server, name) {
   let browser;
   try {
     browser = await playwright[name].launch();
-  } catch {
+  } catch (error) {
+    if (!isNotInstalled(error)) return [{ what: `${name} starts`, isOk: false }];
     console.log(`${name}: not installed, not looked at`);
-    return;
+    return [];
   }
   try {
     server.show(itemOf({ turns: MOST }), 1);
-    const { page, ready } = await open(browser, server);
+    const { page, ready } = await open(browser, server, name);
     const marked = await mark(page, 2);
     const { found, seconds } = await search(page, false);
     console.log(
       `${name} ${browser.version()}, 20,000 turns: ready in ${ready.toFixed(2)} s, marked in ${marked.toFixed(2)} s, found by window.find(): ${found} (${seconds.toFixed(2)} s)`,
     );
+    return [{ what: `the last turn is found in ${name}`, isOk: found }];
   } catch (error) {
-    console.log(`${name}: could not be done: ${error.message.split("\n")[0]}`);
+    console.log(`${name}: ${error.message.split("\n")[0]}`);
+    return [{ what: `a dialogue can be opened, marked and searched in ${name}`, isOk: false }];
   } finally {
     await browser.close();
   }
@@ -625,16 +664,18 @@ async function main(argv) {
     const [{ model }] = cpus();
     console.log(`Chromium ${browser.version()}, ${cpus().length} x ${model}, ${process.platform}`);
     const measured = await measureAll(browser, server, sizes, times);
+    const checks = [];
     if (values.more) {
-      await lastTurn(playwright, server, browser);
+      checks.push(...(await lastTurn(playwright, server, browser)));
       await longTurn(browser, server);
       await phone(playwright, browser, server);
-      for (const name of ["firefox", "webkit"]) await other(playwright, server, name);
+      for (const name of ["firefox", "webkit"])
+        checks.push(...(await other(playwright, server, name)));
     }
-    const problems = judge(measured, sizes);
+    const problems = [...judge(measured, sizes), ...problemsOf(checks)];
     for (const problem of problems) console.log(`FAIL: ${problem}`);
     if (problems.length === 0) console.log("OK: every limit holds");
-    return problems.length === 0 ? 0 : 1;
+    return exitCodeOf(problems);
   } catch (error) {
     console.error(`the measuring failed: ${error.message}`);
     return 3;

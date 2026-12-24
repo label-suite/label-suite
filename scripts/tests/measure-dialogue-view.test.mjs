@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { LIMITS, itemOf, judge, summaryOf } from "../measure-dialogue-view.mjs";
+import {
+  LIMITS,
+  exitCodeOf,
+  inTime,
+  isNotInstalled,
+  itemOf,
+  judge,
+  problemsOf,
+  summaryOf,
+} from "../measure-dialogue-view.mjs";
 
 const fine = { ready: [1, 2, 3], mark: [0.01, 0.02, 0.03], view: [0.1, 0.2, 0.3] };
 const measured = (more = {}) => [
@@ -52,4 +61,31 @@ test("an item has every turn, and a stored mark in one of four, for each block",
     for (const { text, start, end, utterance } of value.spans)
       assert.equal(fields[0].turns[utterance - 1].text.slice(start, end), text);
   }
+});
+
+test("a check that failed is a problem, and with any problem the run fails", () => {
+  const checks = [
+    { what: "the last turn is found", isOk: true },
+    { what: "the sentence is over the action row", isOk: false },
+  ];
+  assert.deepEqual(problemsOf(checks), ["the sentence is over the action row: no"]);
+  assert.deepEqual(problemsOf([]), []);
+  assert.equal(exitCodeOf([]), 0);
+  assert.equal(exitCodeOf(problemsOf(checks)), 1);
+  assert.equal(exitCodeOf(["20,000 turns, mark: 0.31 s, the limit is 0.3 s"]), 1);
+});
+
+test("only a browser that is not installed may be left out", () => {
+  assert.equal(
+    isNotInstalled(new Error("browserType.launch: Executable doesn't exist at /x")),
+    true,
+  );
+  assert.equal(isNotInstalled(new Error("browserType.launch: Target closed")), false);
+});
+
+test("what never happens ends the wait, by its name", async () => {
+  await assert.rejects(inTime(new Promise(() => {}), "20,000 turns, ready", 10), {
+    message: "20,000 turns, ready: did not happen in 0.01 s",
+  });
+  assert.equal(await inTime(Promise.resolve(2), "ready", 1_000), 2);
 });
