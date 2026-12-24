@@ -31,7 +31,9 @@
     "breadcrumb": "Breadcrumb",
     "content-tabs": "Content Tabs",
     "list-toolbar": "List Toolbar",
+    "list-filter": "List Filter",
     "data-table": "Data Table",
+    "sort-head": "Sortable Table Head",
     "pagination": "Pagination"
   },
   "count": {
@@ -163,6 +165,30 @@
     "all": "All",
     "option": "Option one",
     "action": "Add"
+  },
+  "listControls": {
+    "status": "Status",
+    "statuses": {
+      "draft": "Draft",
+      "trial": "Dry Run in Progress",
+      "iaa": "Awaiting IAA Confirmation"
+    },
+    "annotator": "Annotator",
+    "date": "Date",
+    "taskName": "Task Name",
+    "updated": "Updated",
+    "sortMeta": "Click a head to sort; the rows are fixed and do not move",
+    "table": "Sortable sample table",
+    "rows": {
+      "a": "News topics",
+      "b": "Medical entities",
+      "c": "Support intents"
+    },
+    "clear": "Clear filters",
+    "search": "Search sample tasks",
+    "placeholder": "Search task names…",
+    "action": "New Task",
+    "phoneOnly": "Only below 768px"
   },
   "dataTable": {
     "meta": "Cells never wrap; the container scrolls sideways and takes keyboard focus",

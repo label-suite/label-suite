@@ -37,11 +37,13 @@ import {
   emptySampleValues,
   inputStateValues,
   labelSampleValues,
+  listFilterSampleValues,
   listToolbarSampleValues,
   metricSampleValues,
   paginationSampleValues,
   popoverSampleValues,
   progressSampleValues,
+  sortHeadSampleValues,
   switchStateValues,
   textareaSampleValues,
   tooltipSampleValues,
@@ -132,7 +134,9 @@ const DECLARED: Declared[] = [
   { component: "breadcrumb", axis: "sample", values: breadcrumbSampleValues },
   { component: "content-tabs", axis: "sample", values: contentTabsSampleValues },
   { component: "list-toolbar", axis: "sample", values: listToolbarSampleValues },
+  { component: "list-filter", axis: "sample", values: listFilterSampleValues },
   { component: "data-table", axis: "sample", values: dataTableSampleValues },
+  { component: "sort-head", axis: "sample", values: sortHeadSampleValues },
   { component: "pagination", axis: "sample", values: paginationSampleValues },
   { component: "skeleton", axis: "animation", values: skeletonAnimationValues },
   { component: "empty", axis: "sample", values: emptySampleValues },
@@ -199,6 +203,8 @@ describe("variant catalog (layer 1)", () => {
     ["breadcrumb sample", variantCatalog.breadcrumb.sample, breadcrumbSampleValues],
     ["content-tabs sample", variantCatalog.contentTabs.sample, contentTabsSampleValues],
     ["list-toolbar sample", variantCatalog.listToolbar.sample, listToolbarSampleValues],
+    ["list-filter sample", variantCatalog.listFilter.sample, listFilterSampleValues],
+    ["sort-head sample", variantCatalog.sortHead.sample, sortHeadSampleValues],
     ["data-table sample", variantCatalog.dataTable.sample, dataTableSampleValues],
     ["pagination sample", variantCatalog.pagination.sample, paginationSampleValues],
     ["skeleton animation", variantCatalog.skeleton.animation, skeletonAnimationValues],
@@ -362,13 +368,14 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       Toast: "variant × 4",
       無權限與找不到: "樣本 × 3",
       "Content Tabs": `樣本 × ${String(contentTabsSampleValues.length)}`,
+      "List Filter": "樣本 × 6",
     };
     for (const [section, count] of Object.entries(counts)) {
       expect(within(screen.getByRole("region", { name: section })).getByText(count)).toBeVisible();
     }
   });
 
-  it("新原語各有一個區塊: names each of the twenty-seven sections with an h2, in order", () => {
+  it("新原語各有一個區塊: names each of the twenty-nine sections with an h2, in order", () => {
     renderGallery();
 
     const titles = [
@@ -394,7 +401,9 @@ describe("DevGalleryPage completeness (layer 2)", () => {
       "Breadcrumb",
       "Content Tabs",
       "List Toolbar",
+      "List Filter",
       "Data Table",
+      "Sortable Table Head",
       "Pagination",
       "無權限與找不到",
       "追蹤碼",
@@ -411,7 +420,7 @@ describe("DevGalleryPage completeness (layer 2)", () => {
         (section) => within(section).getAllByRole("heading", { level: 2 })[0]?.textContent,
       ),
     ).toEqual(titles);
-    expect(titles).toHaveLength(27);
+    expect(titles).toHaveLength(29);
     for (const title of titles) {
       const region = screen.getByRole("region", { name: title });
       expect(region.tagName).toBe("SECTION");
