@@ -62,6 +62,8 @@ async def add_large_records(
     db: AsyncSession,
     run_id: uuid.UUID,
     done: Callable[[int], AnnotationRecordStatus | None] = _ten,
+    *,
+    history: bool = True,
 ) -> None:
     """Let everybody work on a run nobody touched yet, and commit; each did one thing per item.
 
@@ -70,6 +72,7 @@ async def add_large_records(
         run_id: The run.
         done: What was done with the item at each place in the list, from 1; ``None`` for one
             that was not started.
+        history: Whether the history tells it, too; without it the caller writes its own.
     """
     slots = await db.execute(
         select(
@@ -107,6 +110,7 @@ async def add_large_records(
             for slot, task_id, holder, _, status in touched
         ),
     )
+    told = touched if history else []
     await write_rows(
         db,
         AnnotationHistoryEvent,
@@ -124,7 +128,7 @@ async def add_large_records(
                 "result_snapshot": _ANSWER if status == "submitted" else None,
                 "occurred_at": WHEN,
             }
-            for slot, task_id, holder, _, status in touched
+            for slot, task_id, holder, _, status in told
         ),
     )
     await db.commit()

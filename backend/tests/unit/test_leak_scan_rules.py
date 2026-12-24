@@ -16,7 +16,7 @@ BATCH = "dataset_import_batch"
 MANIFEST = f"{BATCH}.classification_manifest"
 READS_PUBLIC = (
     *("getTaskDataset", "getTaskLabelPreview"),
-    *("listAnnotationItems", "createTaskPublication"),
+    "createTaskPublication",
 )
 """The operations that have to know which columns are public."""
 
