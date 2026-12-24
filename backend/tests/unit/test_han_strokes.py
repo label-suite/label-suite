@@ -55,4 +55,4 @@ def test_only_han_characters_are_in_it() -> None:
     strokes = _strokes()
 
     assert "〇" in strokes
-    assert not strokes.keys() & set("。、，１Ａ1a⼀々豈")
+    assert not strokes.keys() & set("。、，１Ａ1a\u2f00々\ue000\uf900")

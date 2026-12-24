@@ -27,8 +27,8 @@
 
 ## 3. 共用的排序
 
-- [ ] 3.1 `CORE/list_sorting.py` 的 `SortColumn`（可以選的欄位，方向由 `sort` 決定）、`SortKey`（同分的一項，方向寫死）與 `ListSorting`：sd §比較的順序 的六項；建立時比對名單與欄位的兩個方向；`sort` 不改動傳入的列；NaN 是程式錯誤（D4）。`value` 回一般字串時由 mypy 擋下。先寫失敗的 `BT/unit/test_list_sorting.py`：spec「沒有值的列在兩個方向都排最後」「同分時的先後固定，只看得到的內容決定」與「名單與能排的欄位對不上」的 Scenario；固定在前的列沒有值時仍在前；同分的欄位各有方向、不隨選的方向改變、沒有值在後；看得出不同的兩列換了識別碼先後也不變；名單以外的值是 `ValueError`；每一組輸入打亂多次結果相同；資料不變時切頁合起來不重複也不漏。型別的那一條放在 `BT/support/` 的一個小檔，用 `# type: ignore` 標出預期的錯誤，標記變成多餘時 `mypy --strict` 就會失敗。驗證：該檔；「後端檢查」（D4；sd §分層與類別；等 2.1） [@backend-developer]
-- [ ] 3.2 同檔的 `SqlKey` 與 `sql_order(key, ties, row_id)`：主要與同分的每一項都是 `SqlKey`（欄位、是否由大到小），沒有值一律在後，最後是識別碼由小到大；只放行日期、時間、數字與識別碼的型別（D2）。先在 `BT/unit/test_list_sorting.py` 加失敗的測試：文字、JSON、型別不明的運算式放在主要或同分的欄位都是 `TypeError`；包一層的型別（`UtcDateTime`）與 `CASE` 的名次可以；兩種資料庫編出來的 SQL 都寫明沒有值在後。超過 400 行時把它移到 `CORE/list_sorting_sql.py`。驗證：該檔；「後端檢查」（D2；等 3.1） [@backend-developer]
+- [x] 3.1 `CORE/list_sorting.py` 的 `SortColumn`（可以選的欄位，方向由 `sort` 決定）、`SortKey`（同分的一項，方向寫死）與 `ListSorting`：sd §比較的順序 的六項；建立時比對名單與欄位的兩個方向；`sort` 不改動傳入的列；NaN 是程式錯誤（D4）。`value` 回一般字串時由 mypy 擋下。先寫失敗的 `BT/unit/test_list_sorting.py`：spec「沒有值的列在兩個方向都排最後」「同分時的先後固定，只看得到的內容決定」與「名單與能排的欄位對不上」的 Scenario；固定在前的列沒有值時仍在前；同分的欄位各有方向、不隨選的方向改變、沒有值在後；看得出不同的兩列換了識別碼先後也不變；名單以外的值是 `ValueError`；每一組輸入打亂多次結果相同；資料不變時切頁合起來不重複也不漏。型別的那一條放在 `BT/support/` 的一個小檔，用 `# type: ignore` 標出預期的錯誤，標記變成多餘時 `mypy --strict` 就會失敗。驗證：該檔；「後端檢查」（D4；sd §分層與類別；等 2.1） [@backend-developer]
+- [x] 3.2 同檔的 `SqlKey` 與 `sql_order(key, ties, row_id)`：主要與同分的每一項都是 `SqlKey`（欄位、是否由大到小），沒有值一律在後，最後是識別碼由小到大；只放行日期、時間、數字與識別碼的型別（D2）。先在 `BT/unit/test_list_sorting.py` 加失敗的測試：文字、JSON、型別不明的運算式放在主要或同分的欄位都是 `TypeError`；包一層的型別（`UtcDateTime`）與 `CASE` 的名次可以；兩種資料庫編出來的 SQL 都寫明沒有值在後。超過 400 行時把它移到 `CORE/list_sorting_sql.py`。驗證：該檔；「後端檢查」（D2；等 3.1） [@backend-developer]
 
 ## 4. 在兩種資料庫上證明
 

@@ -50,14 +50,14 @@ def test_names_are_in_the_written_order(expected: Sequence[str]) -> None:
 @pytest.mark.parametrize(
     "same",
     [
-        ("Alpha", "alpha", "Ａｌｐｈａ", "Al​pha", "﻿Alpha", "Alpha️"),
-        ("é", "é", "É", "e​́"),
+        ("Alpha", "alpha", "Ａｌｐｈａ", "Al\u200bpha", "\ufeffAlpha", "Alpha\ufe0f"),
+        ("é", "e\u0301", "É", "e\u200b\u0301"),
         ("①", "1", "１"),
-        ("", "​", "‍️­", "\x00\x7f\x9f"),
-        ("❤", "❤️"),
-        ("が", "が"),
+        ("", "\u200b", "\u200d\ufe0f\u00ad", "\x00\x7f\x9f"),
+        ("❤", "❤\ufe0f"),
+        ("が", "か\u3099"),
         ("Straße", "STRASSE"),
-        ("郎", "郎"),
+        ("郎", "\uf92c"),
     ],
 )
 def test_names_that_differ_in_what_does_not_count_are_equal(same: Sequence[str]) -> None:

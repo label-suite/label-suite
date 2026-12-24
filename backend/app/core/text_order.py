@@ -38,8 +38,10 @@ _UNKNOWN_HAN = "\U000f0000"
 
 _DIGITS = frozenset("0123456789")
 _LETTERS = frozenset("abcdefghijklmnopqrstuvwxyz")
-_VISIBLE_FORMATS = re.compile("[؀-؅۝܏࢐࢑࣢\U000110bd\U000110cd]")
-_FILLERS = re.compile("[͏ᅟᅠ឴឵᠋-᠍᠏︀-️\U000e0100-\U000e01ef]")
+_VISIBLE_FORMATS = re.compile("[\u0600-\u0605\u06dd\u070f\u0890\u0891\u08e2\U000110bd\U000110cd]")
+_FILLERS = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+)
 """Characters without a width that Unicode does not count among the format characters."""
 _UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
 _WHOLE_NUMBER = re.compile("[0-9]+")
@@ -109,7 +111,7 @@ def _plain(value: str) -> str:
     seen = "".join(character for character in text if not _is_unseen(character))
     # What stood on both sides of an unseen character may be one character now.
     text = text if len(seen) == len(text) else unicodedata.normalize("NFKC", seen)
-    return _UNSTORABLE.sub("�", text)
+    return _UNSTORABLE.sub("\ufffd", text)
 
 
 def text_key(value: str) -> TextKey:
@@ -159,4 +161,4 @@ def sample_id_key(value: str) -> SampleIdKey:
 
 def exact_key(value: str) -> TextKey:
     """Return the text itself by the codes of its characters, only for the end of the ties."""
-    return TextKey(_UNSTORABLE.sub("�", value))
+    return TextKey(_UNSTORABLE.sub("\ufffd", value))
