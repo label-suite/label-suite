@@ -7,7 +7,16 @@
  * src/app/router.test.tsx.
  */
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  configure,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Profiler, useSyncExternalStore, type ReactNode } from "react";
@@ -24,11 +33,16 @@ import type { SessionUserData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import {
   blockedNoticeState,
+  dismissToast,
   NO_TASK_ROLE,
+  showToast,
   TaskRoleSourceProvider,
+  useToast,
   type TaskRoleSourceState,
+  type ToastEntry,
 } from "@/features/app-shell";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { clearInvalidInvitation, markInvalidInvitation } from "@/lib/invalid-invitation";
 import {
   DASHBOARD_ENTRY_ACCESS_URL,
   dashboardEntryAccessBody,
@@ -852,5 +866,105 @@ describe("the real task-role read failing and retried (task-members-settings des
       expect(screen.getByRole("button", { name: "重試" })).toHaveFocus();
     });
     expect(screen.getByRole("alert")).toHaveTextContent(ERROR_TITLE);
+  });
+});
+
+describe("失效的邀請連結在儀表板說明一次", () => {
+  const SENTENCE = {
+    "zh-TW": "邀請已失效，請聯絡專案負責人重寄。",
+    en: "This invitation is no longer valid. Please ask the project leader to resend it.",
+  } as const;
+  const WARNING = { variant: "warning", message: "先來的通知" } as const;
+
+  /** The shell's one notice now; the shell itself is not drawn here. */
+  function noticeNow(): ToastEntry | null {
+    const { result, unmount } = renderHook(() => useToast());
+    unmount();
+    return result.current;
+  }
+
+  const FAILED: TaskRoleSourceState = { status: "error", retry: () => undefined };
+
+  beforeEach(() => {
+    server.use(signedInHandler(SPEC_MEMBER), dashboardEntryAccessHandler());
+  });
+
+  afterEach(() => {
+    configure({ reactStrictMode: false });
+    clearInvalidInvitation();
+    dismissToast();
+  });
+
+  it.each([
+    ["the skeleton", LOADING, "zh-TW"],
+    ["a failed load", FAILED, "zh-TW"],
+    ["a layout", READY, "zh-TW"],
+    ["a layout, in English", READY, "en"],
+  ] as const)("shows an error beside %s", async (_beside, state, language) => {
+    await changeInterfaceLanguage(language);
+    markInvalidInvitation();
+
+    await renderPage(scriptedSource(state));
+
+    expect(noticeNow()).toMatchObject({
+      variant: "error",
+      message: SENTENCE[language],
+      placement: "bottom-end",
+    });
+    await changeInterfaceLanguage("zh-TW");
+  });
+
+  it("says nothing without a link that stopped working", async () => {
+    await renderPage(scriptedSource(READY));
+
+    expect(noticeNow()).toBeNull();
+  });
+
+  it("已有別的通知時等它不見", async () => {
+    showToast(WARNING);
+    markInvalidInvitation();
+    await renderPage(scriptedSource(READY));
+    expect(noticeNow()?.message).toBe(WARNING.message);
+
+    act(() => {
+      dismissToast();
+    });
+    expect(noticeNow()?.message).toBe(SENTENCE["zh-TW"]);
+
+    act(() => {
+      dismissToast();
+    });
+    expect(noticeNow()).toBeNull();
+  });
+
+  it("keeps it for the next visit when its turn had not come", async () => {
+    showToast(WARNING);
+    markInvalidInvitation();
+    await renderPage(scriptedSource(READY));
+    cleanup();
+    dismissToast();
+    expect(noticeNow()).toBeNull();
+
+    await renderPage(scriptedSource(READY));
+
+    expect(noticeNow()?.message).toBe(SENTENCE["zh-TW"]);
+  });
+
+  it("shows it once, though the page mounts twice in StrictMode and again later", async () => {
+    configure({ reactStrictMode: true });
+    markInvalidInvitation();
+    const before = noticeNow();
+    await renderPage(scriptedSource(READY));
+    const shown = noticeNow();
+    expect(before).toBeNull();
+    expect(shown?.message).toBe(SENTENCE["zh-TW"]);
+
+    act(() => {
+      dismissToast();
+    });
+    cleanup();
+    await renderPage(scriptedSource(READY));
+
+    expect(noticeNow()).toBeNull();
   });
 });

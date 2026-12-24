@@ -30,7 +30,7 @@ from tests.integration.revision_rows import write_rows
 
 pytestmark = pytest.mark.integration
 
-BEFORE = "c6f2a9d41b73"
+BEFORE = "c3f1a9d07e52"
 REVISION = "d1a7c4e90b35"
 TABLE = TaskItemSearchText.__tablename__
 COLUMNS = [

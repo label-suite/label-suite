@@ -49,6 +49,7 @@ LANDED_TABLES: frozenset[str] = frozenset(
         "task_creation_request",
         "task_reviewer_roster_member",
         "task_member_invitation",
+        "task_member_invitation_trace",
         "task_run_cycle",
         "task_trial_round",
         "task_sample_snapshot",

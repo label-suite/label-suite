@@ -12,14 +12,18 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tests.support.resend import FakeResend
 from tests.support.task_authz import assert_status
+from tests.support.task_list import user_id_of
 from tests.support.task_members import (
+    add_invitation,
     add_member,
     impact_path,
     invitation_path,
     invitations_path,
     membership_path,
     memberships_path,
+    resend_path,
     status_path,
 )
 from tests.support.task_settings import create_task
@@ -105,3 +109,26 @@ async def test_the_invitation_never_echoes_the_email_or_a_code(
     assert_status(path, 404, "NOT_FOUND")
     for response in (malformed, too_long, extra, path):
         assert CANARY not in response.text
+
+
+async def test_sending_an_invitation_again_never_echoes_what_it_was_asked_for(
+    mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
+) -> None:
+    """Neither the path's value nor the invited Email, with a mail service that can fail."""
+    leader, task_id = await create_task(mail_client, audit_db)
+    inviter = await user_id_of(audit_db, "leader@example.com")
+    email = f"{CANARY}@example.com".lower()
+    invitation = await add_invitation(audit_db, task_id, email, "reviewer", inviter)
+    resend.script(500)
+    missing = uuid.uuid4()
+
+    malformed = await leader.request("POST", resend_path(task_id, CANARY), csrf=True)
+    unknown = await leader.request("POST", resend_path(task_id, missing), csrf=True)
+    not_sent = await leader.request("POST", resend_path(task_id, invitation.id), csrf=True)
+
+    assert_status(malformed, 404, "NOT_FOUND")
+    assert_status(unknown, 404, "NOT_FOUND")
+    assert_status(not_sent, 503, "TASK_MEMBER_INVITATION_NOT_SENT")
+    for response in (malformed, unknown, not_sent):
+        assert CANARY.lower() not in response.text.lower()
+        assert str(missing) not in response.text and str(invitation.id) not in response.text

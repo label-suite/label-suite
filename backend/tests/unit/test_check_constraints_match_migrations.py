@@ -45,6 +45,7 @@ from app.modules.task.models import (
     TaskGuidelineVersion,
     TaskItemSearchText,
     TaskMemberInvitation,
+    TaskMemberInvitationTrace,
     TaskMembership,
     TaskRun,
     TaskRunCycle,
@@ -69,6 +70,9 @@ TRIAL_IAA_MIGRATION = VERSIONS_DIR / "20261222_0927_45b142204bb3_add_trial_iaa_r
 EXCLUSION_MIGRATION = VERSIONS_DIR / "20261223_1010_a7d3e5f1b208_add_task_annotation_exclusion.py"
 SEARCH_TEXT_MIGRATION = VERSIONS_DIR / "20261224_0740_d1a7c4e90b35_add_item_search_text.py"
 HISTORY_MIGRATION = VERSIONS_DIR / "20261223_2230_b4e8d1c60a27_protect_annotation_history.py"
+INVITATION_EXPIRY_MIGRATION = (
+    VERSIONS_DIR / "20261224_1200_c3f1a9d07e52_add_task_invitation_expiry.py"
+)
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
 DATASET_TABLES = tuple(
     model.__table__
@@ -205,6 +209,16 @@ def model_check_text(table: Table, constraint_name: str) -> str:
             TaskMemberInvitation.__table__,
             TASK_MEMBER_MIGRATION,
             "ck_task_member_invitation_task_role_allowed",
+        ),
+        (
+            TaskMemberInvitationTrace.__table__,
+            INVITATION_EXPIRY_MIGRATION,
+            "ck_task_member_invitation_trace_task_role_allowed",
+        ),
+        (
+            TaskMemberInvitationTrace.__table__,
+            INVITATION_EXPIRY_MIGRATION,
+            "ck_task_member_invitation_trace_outcome_allowed",
         ),
         (
             TaskTrialIaaResult.__table__,

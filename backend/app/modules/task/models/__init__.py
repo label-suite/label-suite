@@ -23,7 +23,12 @@ from app.modules.task.models.creation_requests import TaskCreationRequest
 from app.modules.task.models.exclusions import TaskAnnotationExclusion
 from app.modules.task.models.guideline_versions import TaskGuidelineVersion
 from app.modules.task.models.history_events import AnnotationHistoryEvent
-from app.modules.task.models.invitations import ASSIGNABLE_TASK_ROLES, TaskMemberInvitation
+from app.modules.task.models.invitations import (
+    ASSIGNABLE_TASK_ROLES,
+    InvitationOutcome,
+    TaskMemberInvitation,
+    TaskMemberInvitationTrace,
+)
 from app.modules.task.models.item_search_texts import TaskItemSearchText
 from app.modules.task.models.memberships import (
     MEMBERSHIP_STATUSES,
@@ -45,6 +50,7 @@ __all__ = [
     "MEMBERSHIP_STATUSES",
     "AnnotationHistoryEvent",
     "AnnotationRecord",
+    "InvitationOutcome",
     "MembershipStatus",
     "Submission",
     "Task",
@@ -55,6 +61,7 @@ __all__ = [
     "TaskGuidelineVersion",
     "TaskItemSearchText",
     "TaskMemberInvitation",
+    "TaskMemberInvitationTrace",
     "TaskMembership",
     "TaskReviewerRosterMember",
     "TaskRun",

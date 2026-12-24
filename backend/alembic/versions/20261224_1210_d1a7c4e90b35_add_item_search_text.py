@@ -21,8 +21,8 @@ tables, so it can be re-parented.
 Data loss: none. The downgrade drops derived texts, which the command makes again.
 
 Revision ID: d1a7c4e90b35
-Revises: c6f2a9d41b73
-Create Date: 2026-12-24 07:40:00.000000
+Revises: c3f1a9d07e52
+Create Date: 2026-12-24 12:10:00.000000
 """
 
 from collections.abc import Sequence
@@ -32,7 +32,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d1a7c4e90b35"
-down_revision: str | Sequence[str] | None = "c6f2a9d41b73"
+down_revision: str | Sequence[str] | None = "c3f1a9d07e52"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
