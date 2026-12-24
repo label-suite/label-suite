@@ -3,9 +3,9 @@
 The member list's open annotations and review load, the review assignment counts and the
 numbers in the disable and remove confirmations all read ``TASK_WORKLOAD``, so they come
 from one derivation. The shipped source is ``RecordedWorkload`` (submission-tables design
-D7): open annotations are read from the annotation work tables, one ``GROUP BY`` per call;
-the review numbers and the three review pools stay zero and read nothing until the review
-tables land, when that change fills them in here without changing member management.
+D7): open annotations are read from the annotation work tables, the review numbers and the
+reviews nobody has from the review units, one statement each. Disputes and exceptions stay
+zero until arbitration (#781, #1259) fills them in here without changing member management.
 """
 
 import uuid
@@ -15,7 +15,11 @@ from typing import Protocol, runtime_checkable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.repository import AnnotationWorkRepository
+from app.modules.task.repository import (
+    AnnotationWorkRepository,
+    ReviewLoad,
+    ReviewUnitRepository,
+)
 
 __all__ = ["TASK_WORKLOAD", "OpenWork", "RecordedWorkload", "ReviewPools", "TaskWorkloadReader"]
 
@@ -65,15 +69,13 @@ class TaskWorkloadReader(Protocol):
         ...
 
 
-_EMPTY_POOLS = ReviewPools(unassigned_reviews=0, disputes_pending=0, exceptions_pending=0)
-
-
 class RecordedWorkload:
-    """The workload source over the recorded annotation work; only reads.
+    """The workload source over the recorded annotation work and reviews; only reads.
 
     A membership's open annotations are its slots in a cycle that is not closed that have
-    no submitted record and were not excluded. Reviews are not recorded yet, so
-    every review number and pool is zero without a query.
+    no submitted record and were not excluded. Its reviews are those of the cycle the task
+    points at, every round since it was last a draft, so they are still there once the task is
+    completed.
     """
 
     async def open_work(
@@ -85,14 +87,27 @@ class RecordedWorkload:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         counts = await AnnotationWorkRepository(db).open_annotation_counts(task_id, membership_ids)
+        if not counts:
+            return {}
+        loads = await ReviewUnitRepository(db).loads(task_id, counts)
+        none = ReviewLoad(pending=0, completed=0)
         return {
-            membership_id: OpenWork(open_annotations=count, pending_reviews=0, completed_reviews=0)
+            membership_id: OpenWork(
+                open_annotations=count,
+                pending_reviews=loads.get(membership_id, none).pending,
+                completed_reviews=loads.get(membership_id, none).completed,
+            )
             for membership_id, count in counts.items()
         }
 
     async def review_pools(self, db: AsyncSession, task_id: uuid.UUID) -> ReviewPools:
-        """Return empty review pools without reading."""
-        return _EMPTY_POOLS
+        """Return the reviews nobody has; nothing waits for an arbiter or the pool yet.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unassigned = await ReviewUnitRepository(db).unassigned_count(task_id)
+        return ReviewPools(unassigned_reviews=unassigned, disputes_pending=0, exceptions_pending=0)
 
 
 TASK_WORKLOAD: TaskWorkloadReader = RecordedWorkload()
