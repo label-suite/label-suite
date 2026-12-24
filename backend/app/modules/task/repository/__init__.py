@@ -32,14 +32,13 @@ from app.modules.task.repository.iaa_answers import (
     IaaAnswerRepository,
     IaaAnswerRow,
 )
-from app.modules.task.repository.iaa_jobs import (
-    AsyncIaaJobRepository,
+from app.modules.task.repository.iaa_job_values import (
     IaaJobContext,
-    IaaJobRepository,
     IaaJobValues,
     IaaResultValues,
     IaaRunRow,
 )
+from app.modules.task.repository.iaa_jobs import AsyncIaaJobRepository, IaaJobRepository
 from app.modules.task.repository.iaa_recompute import IaaRecomputeRepository
 from app.modules.task.repository.invitations import TaskInvitationRepository
 from app.modules.task.repository.listing import (

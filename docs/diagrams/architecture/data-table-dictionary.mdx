@@ -1258,7 +1258,7 @@ import PluginView from '@/components/PluginView.astro';
 | `celery_task_id` | 佇列的 `task_id` | `varchar` | **可空** | — | [§非同步任務](../../development/architecture.mdx#非同步任務)：端點回 `task_id`。不叫 `task_id`，因為那個名字已是任務作用域；試標 IAA 送進佇列時指定的值等於本列的 `id`，worker 取走時寫入，還沒被取走時為空 |
 | `failure_code` | 安全失敗代碼 | `varchar(64)` | **可空** | **CHECK** `status='failed' → failure_code IS NOT NULL` | 同 `task_export.failure_code`：**不存內部路徑或答案**（答案部分見 `AGENTS.md` 硬性規則 6）；固定字彙見 [backend-modules §試標 IAA 計算](./backend-modules.mdx#試標-iaa-計算) |
 | `created_at` | 收到時間 | `timestamptz` | NOT NULL | — | — |
-| `started_at` | 開始計算時間 | `timestamptz` | **可空** | — | 入列時為空；worker 開始時寫一次（**提案**） |
+| `started_at` | 開始計算時間 | `timestamptz` | **可空** | — | 入列時為空；worker 每次開始計算時寫入，自動重試會改寫（**提案**） |
 | `finished_at` | 結束時間 | `timestamptz` | **可空** | **CHECK** `status IN ('done','failed') → finished_at IS NOT NULL` | 同 `task_export.exported_at`：未完成不冒稱已結束 |
 
 | | |

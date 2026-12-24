@@ -15,8 +15,8 @@ from sqlalchemy.orm import Session
 from app.modules.task.iaa_calculation import IaaRound
 from app.modules.task.models import Submission, TaskRun, TaskRunCycle, TaskTrialIaaResult
 from app.modules.task.models import TaskTrialRound as Round
+from app.modules.task.repository.iaa_job_values import IaaJobValues
 from app.modules.task.repository.iaa_jobs import (
-    IaaJobValues,
     changed,
     cycle_of_round,
     job_columns,

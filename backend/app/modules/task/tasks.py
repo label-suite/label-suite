@@ -29,6 +29,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.celery_app import settings_of, worker_session
 from app.modules.task.iaa_calculation import (
+    ATTEMPT_LIMIT,
     COMPUTE_ROUND_IAA_TASK,
     IAA_LOGGER_NAME,
     NOT_RECORDED,
@@ -71,7 +72,7 @@ MAX_RETRIES = len(RETRY_COUNTDOWNS)
 """Retries after the first attempt; at most four attempts in all."""
 
 SOFT_TIME_LIMIT_SECONDS = 270
-TIME_LIMIT_SECONDS = 300
+TIME_LIMIT_SECONDS = int(ATTEMPT_LIMIT.total_seconds())
 
 _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
@@ -106,7 +107,9 @@ def compute_round_iaa(self: Task[Any, Any], submission_id: str) -> None:
     selector = selector_for(settings)
     try:
         with worker_session(self.app) as db:
-            outcome = IaaComputationService(db, selector).run(job_id, self.request.id)
+            outcome = IaaComputationService(db, selector).run(
+                job_id, self.request.id, retries=self.request.retries
+            )
     except PermanentIaaError as error:
         _fail(self, job_id, selector, error.reason, "failed", error.__cause__)
         return

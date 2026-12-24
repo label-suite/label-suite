@@ -13,8 +13,7 @@ transaction.
 
 import typing
 import uuid
-from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 
@@ -27,15 +26,15 @@ from sqlalchemy import (
     Update,
     and_,
     func,
-    literal,
+    or_,
     select,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
-from app.core.db import UtcDateTime, dialect_insert
-from app.modules.task.iaa_calculation import IaaRound, IaaTicket
+from app.core.db import dialect_insert
+from app.modules.task.iaa_calculation import ATTEMPT_LIMIT, IaaRound, IaaTicket
 from app.modules.task.models import (
     Submission,
     TaskConfigVersion,
@@ -44,14 +43,16 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.repository.iaa_job_values import (
+    IaaJobContext,
+    IaaJobValues,
+    IaaResultValues,
+    IaaRunRow,
+)
 
 __all__ = [
     "AsyncIaaJobRepository",
-    "IaaJobContext",
     "IaaJobRepository",
-    "IaaJobValues",
-    "IaaResultValues",
-    "IaaRunRow",
     "changed",
     "cycle_of_round",
     "job_columns",
@@ -62,70 +63,6 @@ __all__ = [
 
 _KEY_PATTERN = "iaa:%"
 """Matches every key ``attempt_key`` builds."""
-
-
-@dataclass(frozen=True)
-class IaaRunRow:
-    """A trial round with the dry run and the config version it was published with.
-
-    Attributes:
-        round: The identifiers of the four.
-        ended_at: When the round ended; ``None`` while it is still being annotated.
-    """
-
-    round: IaaRound
-    ended_at: datetime | None
-
-
-@dataclass(frozen=True)
-class IaaJobValues:
-    """A new waiting job.
-
-    Attributes:
-        round: The round to compute.
-        membership_id: The member whose action triggered it.
-        idempotency_key: ``attempt_key`` of this attempt; unique within the run.
-        request_digest: Hex SHA-256 of the request; holds no answer.
-        created_at: When it was requested.
-    """
-
-    round: IaaRound
-    membership_id: uuid.UUID
-    idempotency_key: str
-    request_digest: str
-    created_at: datetime
-
-
-@dataclass(frozen=True)
-class IaaJobContext:
-    """What one job computes; plain values, still readable after a rollback.
-
-    Attributes:
-        submission_id: The job.
-        round: The round and the run and config version it was published with.
-        config_payload: The config version frozen by the round's publish cycle.
-    """
-
-    submission_id: uuid.UUID
-    round: IaaRound
-    config_payload: Mapping[str, Any]
-
-
-@dataclass(frozen=True)
-class IaaResultValues:
-    """The result row of one round, without its key and time.
-
-    Attributes:
-        result_schema_version: The format version of ``result_payload``.
-        algorithm_version: The identifiers of the algorithms used.
-        input_digest: Hex SHA-256 of what the result was computed from; holds no answer.
-        result_payload: One entry per computed output type.
-    """
-
-    result_schema_version: int
-    algorithm_version: str
-    input_digest: str
-    result_payload: dict[str, Any]
 
 
 def changed(result: object) -> bool:
@@ -342,25 +279,42 @@ class IaaJobRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def start(self, submission_id: uuid.UUID, celery_task_id: str | None, at: datetime) -> bool:
-        """Mark a job that has not ended as running; a retry keeps the first start time.
+    def start(
+        self,
+        submission_id: uuid.UUID,
+        celery_task_id: str | None,
+        at: datetime,
+        *,
+        earlier: Collection[str] = (),
+    ) -> bool:
+        """Mark a job as running unless another attempt is computing it.
 
         Args:
             submission_id: The job.
             celery_task_id: The id of the message that delivered it.
             at: When this attempt started.
+            earlier: The ids of the attempts this one follows; they ended when they sent it.
 
         Returns:
-            Whether the job may run; ``False`` when it has ended or does not exist.
+            Whether the job may run; ``False`` when it has ended, does not exist or was begun
+            less than ``ATTEMPT_LIMIT`` ago by an attempt that is not among ``earlier``.
         """
         result = self._session.execute(
             update(Submission)
-            .where(Submission.id == submission_id, Submission.status.in_(("pending", "running")))
-            .values(
-                status="running",
-                celery_task_id=celery_task_id,
-                started_at=func.coalesce(Submission.started_at, literal(at, UtcDateTime())),
+            .where(
+                Submission.id == submission_id,
+                or_(
+                    Submission.status == "pending",
+                    and_(
+                        Submission.status == "running",
+                        or_(
+                            Submission.started_at <= at - ATTEMPT_LIMIT,
+                            Submission.celery_task_id.in_(earlier),
+                        ),
+                    ),
+                ),
             )
+            .values(status="running", celery_task_id=celery_task_id, started_at=at)
             .execution_options(synchronize_session=False)
         )
         return changed(result)
@@ -397,21 +351,29 @@ class IaaJobRepository:
             config_payload=row.config_payload,
         )
 
-    def complete(self, context: IaaJobContext, result: IaaResultValues, at: datetime) -> bool:
+    def complete(
+        self, context: IaaJobContext, result: IaaResultValues, at: datetime, *, started_at: datetime
+    ) -> bool:
         """Finish the job and its round and store the result, in that order.
 
         Args:
             context: The job as read before computing.
             result: The complete result of the round.
             at: When the computation finished.
+            started_at: What this attempt wrote with ``start``.
 
         Returns:
-            Whether everything was written. On ``False`` the job is no longer running or its
-            round no longer waits, and the caller must roll back.
+            Whether everything was written. On ``False`` the job is no longer running,
+            another attempt took it over or its round no longer waits, and the caller must roll
+            back.
         """
         job = self._session.execute(
             update(Submission)
-            .where(Submission.id == context.submission_id, Submission.status == "running")
+            .where(
+                Submission.id == context.submission_id,
+                Submission.status == "running",
+                Submission.started_at == started_at,
+            )
             .values(status="done", finished_at=at)
             .execution_options(synchronize_session=False)
         )

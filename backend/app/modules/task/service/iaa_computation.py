@@ -64,6 +64,11 @@ def _as_iaa_error(error: Exception) -> TransientIaaError | PermanentIaaError:
     return PermanentIaaError(INTERNAL_ERROR)
 
 
+def _attempt_id(message_id: str | None, retries: int) -> str | None:
+    """Return what tells an attempt from the others: a retry has the id of its message."""
+    return f"{message_id}#{retries}" if message_id and retries else message_id
+
+
 def _digest(parts: Sequence[str]) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
 
@@ -116,7 +121,9 @@ class IaaComputationService:
         self._clock = clock
         self._jobs = IaaJobRepository(db)
 
-    def run(self, submission_id: uuid.UUID, celery_task_id: str | None) -> IaaRunOutcome:
+    def run(
+        self, submission_id: uuid.UUID, celery_task_id: str | None, *, retries: int = 0
+    ) -> IaaRunOutcome:
         """Compute the job's round and store the complete result.
 
         Side effects:
@@ -125,11 +132,13 @@ class IaaComputationService:
 
         Args:
             submission_id: The job.
-            celery_task_id: The id of the message being handled.
+            celery_task_id: The id of the message being handled; its retries have the same.
+            retries: How many attempts came before this one.
 
         Returns:
-            ``DONE``, or ``STALE`` when the job had ended before this attempt started or
-            ended while it was computing; a stale attempt changes nothing.
+            ``DONE``, or ``STALE`` when the job had ended before this attempt started, is being
+            computed by another one, or ended or was taken over while it was computing; a stale
+            attempt changes nothing.
 
         Raises:
             TransientIaaError: The calculator asked for a retry, the soft time limit was
@@ -139,7 +148,7 @@ class IaaComputationService:
                 The caller records the failure with ``fail``.
         """
         try:
-            return self._run(submission_id, celery_task_id)
+            return self._run(submission_id, celery_task_id, retries)
         except Exception as error:
             known = _as_iaa_error(error)
             if known is error:
@@ -163,8 +172,14 @@ class IaaComputationService:
         self._db.commit()
         return failed
 
-    def _run(self, submission_id: uuid.UUID, celery_task_id: str | None) -> IaaRunOutcome:
-        started = self._jobs.start(submission_id, celery_task_id, self._clock())
+    def _run(
+        self, submission_id: uuid.UUID, celery_task_id: str | None, retries: int
+    ) -> IaaRunOutcome:
+        *earlier, message = [_attempt_id(celery_task_id, number) for number in range(retries + 1)]
+        started_at = self._clock()
+        started = self._jobs.start(
+            submission_id, message, started_at, earlier=[each for each in earlier if each]
+        )
         self._db.commit()
         if not started:
             return IaaRunOutcome.STALE
@@ -174,7 +189,7 @@ class IaaComputationService:
         self._db.rollback()
         result = self._compute(context)
         self._db.rollback()
-        if not self._jobs.complete(context, result, self._clock()):
+        if not self._jobs.complete(context, result, self._clock(), started_at=started_at):
             self._db.rollback()
             return IaaRunOutcome.STALE
         self._db.commit()

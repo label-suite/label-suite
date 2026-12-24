@@ -15,11 +15,13 @@ import re
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any, Literal, Protocol
 
 from sqlalchemy.orm import Session
 
 __all__ = [
+    "ATTEMPT_LIMIT",
     "CALCULATOR_UNAVAILABLE",
     "COMPUTE_ROUND_IAA_TASK",
     "IAA_LOGGER_NAME",
@@ -43,6 +45,9 @@ __all__ = [
 
 COMPUTE_ROUND_IAA_TASK = "app.modules.task.tasks.compute_round_iaa"
 """The registered name of the Celery task that computes one round."""
+
+ATTEMPT_LIMIT = timedelta(seconds=300)
+"""The hard time limit of one attempt: whatever worker began it earlier is gone."""
 
 IAA_LOGGER_NAME = "app.modules.task.iaa"
 """The logger every IAA line is written to: job id, outcome, attempt, reason, exception type."""

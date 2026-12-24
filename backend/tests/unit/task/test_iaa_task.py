@@ -40,13 +40,13 @@ class _Jobs:
     def __init__(self, session: Session) -> None:
         pass
 
-    def start(self, *_: Any) -> bool:
+    def start(self, *_: Any, **__: Any) -> bool:
         return True
 
     def context(self, *_: Any) -> IaaJobContext:
         return CONTEXT
 
-    def complete(self, *_: Any) -> bool:
+    def complete(self, *_: Any, **__: Any) -> bool:
         return True
 
     def fail_job(self, submission_id: uuid.UUID, sources: Any, code: str, at: Any) -> bool:
