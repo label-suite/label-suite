@@ -8,7 +8,7 @@
  */
 import { textLength } from "@/components/answer-controls/text-positions";
 
-import { isMarkable, type AnswerItem, type OutputType } from "../answering/answer-blocks";
+import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import { controlOf } from "../answering/output-controls";
 import { rulesOf } from "../answering/output-rules";
 import { entriesOf, entryErrors, type AnswerError } from "./entry-faults";
@@ -98,16 +98,12 @@ function outputErrors(judged: Judged): AnswerError[] {
 }
 
 function judgedAnew(judged: Judged): AnswerError[] {
-  const { where, sent, asked, item, action } = judged;
+  const { where, sent, asked, item } = judged;
   const isBegun =
     sent.value !== null &&
     Object.values(sent.value).some((each: unknown[] | string) => each.length);
-  if (
-    !isMarkable(item) &&
-    controlOf(asked).marksText === true &&
-    (action === "submission" || isBegun)
-  )
-    return [{ field: where, code: "not_answerable_yet" }];
+  if (item.places === "none" && controlOf(asked).marksText === true && isBegun)
+    return [{ field: where, code: "not_markable" }];
   return sent.bypassed ? bypassErrors(judged) : valueErrors(judged);
 }
 

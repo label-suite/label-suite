@@ -64,6 +64,7 @@
     "invalidRange": "預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。",
     "invalidRangeNamed": "「{{name}}」的預標記 offset ({{start}}, {{end}}) 超出文本範圍，已略過該筆。",
     "missingSegment": "預標記 offset ({{start}}, {{end}}) 沒有記是哪一段文字，已略過該筆。",
+    "missingTurn": "預標記 offset ({{start}}, {{end}}) 沒有記是哪一則發言，已略過該筆。",
     "unknownSegment": "預標記 offset ({{start}}, {{end}}) 記的段落不存在，已略過該筆。"
   },
   "question": {

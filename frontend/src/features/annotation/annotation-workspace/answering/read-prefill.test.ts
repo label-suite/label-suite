@@ -40,6 +40,8 @@ const at = (start: number, end: number, segment: number | null = null): PrefillP
 const span = (start: number, end: number, label = "ORG", segment: number | null = null) => ({
   ...at(start, end, segment),
   label,
+  text: null,
+  utterance: null,
 });
 const spans = (...value: ReturnType<typeof span>[]): PrefillValueData => ({
   shape: "spans",
@@ -47,9 +49,9 @@ const spans = (...value: ReturnType<typeof span>[]): PrefillValueData => ({
 });
 function triple(more: Partial<PrefillTripleData> = {}): PrefillTripleData {
   return {
-    first: { text: "左心耳", position: null },
-    relation: { text: "位於", position: null },
-    second: { text: "左心房", position: null },
+    first: { text: "左心耳", position: null, utterance: null },
+    relation: { text: "位於", position: null, utterance: null },
+    second: { text: "左心房", position: null, utterance: null },
     relationType: null,
     ...more,
   };
@@ -185,7 +187,7 @@ describe("範圍", () => {
       pairRules,
     );
 
-    expect(found.value).toEqual({ kind: "spans", spans: [span(0, 2, "ORG", 1)] });
+    expect(found.value).toEqual({ kind: "spans", spans: [{ ...at(0, 2, 1), label: "ORG" }] });
     expect(found.skipped.map(({ reason }) => reason)).toEqual([
       "missingSegment",
       "unknownSegment",
@@ -304,9 +306,9 @@ describe("三元組", () => {
 
   it("leaves a triple out whole for the first bad place among its parts", () => {
     const bad = triple({
-      first: { text: "CANARY-a", position: at(0, 3) },
-      relation: { text: "CANARY-r", position: at(18, 25) },
-      second: { text: "CANARY-b", position: at(9, 2) },
+      first: { text: "CANARY-a", position: at(0, 3), utterance: null },
+      relation: { text: "CANARY-r", position: at(18, 25), utterance: null },
+      second: { text: "CANARY-b", position: at(9, 2), utterance: null },
     });
     const found = read("triples", triples(bad, triple()));
 
@@ -317,7 +319,7 @@ describe("三元組", () => {
   it("takes the words at a place, not the ones the data has for it", () => {
     const found = read(
       "triples",
-      triples(triple({ first: { text: "別的字", position: at(0, 2, 5) } })),
+      triples(triple({ first: { text: "別的字", position: at(0, 2, 5), utterance: null } })),
     );
 
     expect(found.value).toMatchObject({
@@ -327,8 +329,8 @@ describe("三元組", () => {
 
   it("lets the two ends of a pair stand in different texts", () => {
     const across = triple({
-      first: { text: "前提", position: at(0, 2, 0) },
-      second: { text: "假設", position: at(0, 2, 1) },
+      first: { text: "前提", position: at(0, 2, 0), utterance: null },
+      second: { text: "假設", position: at(0, 2, 1), utterance: null },
     });
 
     expect(readPrefill("triples", triples(across), pairRules).value).toMatchObject({
@@ -351,7 +353,10 @@ describe("三元組", () => {
   it.each(["first", "relation", "second"] as const)(
     "leaves a triple out when its %s part has no text, and counts it once",
     (part) => {
-      const blank = triple({ [part]: { text: "", position: null }, relationType: "CANARY-type" });
+      const blank = triple({
+        [part]: { text: "", position: null, utterance: null },
+        relationType: "CANARY-type",
+      });
 
       expect(read("triples", triples(blank, triple()))).toMatchObject({
         value: { triples: [{ e1: { text: "左心耳" } }] },
@@ -362,7 +367,7 @@ describe("三元組", () => {
   );
 
   it("keeps a part without a text of its own when its place has one", () => {
-    const placed = triple({ first: { text: "", position: at(0, 2) } });
+    const placed = triple({ first: { text: "", position: at(0, 2), utterance: null } });
 
     expect(read("triples", triples(placed))).toMatchObject({
       value: { triples: [{ e1: { text: "一二" } }] },

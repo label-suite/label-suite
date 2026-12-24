@@ -9,12 +9,11 @@
  */
 import type {
   AnnotationWorkspacePrefillData,
-  PrefillPositionData,
   PrefillPartData,
+  PrefillSpanData,
   PrefillTripleData,
 } from "@/api/generated/label-suite.schemas";
 import type { PositionProblem } from "@/components/answer-controls/prefill-position";
-import type { PlacedText } from "@/components/answer-controls/relation-triples";
 import { type SpanRange } from "@/components/answer-controls/span-rules";
 import { textLength } from "@/components/answer-controls/text-positions";
 
@@ -23,11 +22,14 @@ import {
   relationKey,
   type AnswerKind,
   type AnswerNode,
+  type AnswerPart,
+  type AnswerSpan,
   type PlacedSpan,
   type AnswerTriple,
   type AnswerValue,
 } from "./answer-values";
-import { cutter, placeProblem, type PlacedTexts } from "./dialogue-values";
+import { hasPlace, namedTurn, wordFinder } from "./dialogue-prefill";
+import { cutter, placeProblem, segmentOf, type PlacedTexts } from "./dialogue-values";
 
 /** What an output type is prefilled with, told apart by its shape. */
 export type PrefillValueData = AnnotationWorkspacePrefillData["value"];
@@ -60,9 +62,9 @@ export interface OutputRules extends PlacedTexts {
 
 /** One pre-annotation that was left out for its place. */
 export interface SkippedPrefill {
-  /** Why. */
-  reason: PositionProblem | "overlap";
-  /** Which text of a pair it says it is in; null when it is not a pair or does not say. */
+  /** Why. In a dialogue, a place that does not say its text misses its turn. */
+  reason: PositionProblem | "missingTurn" | "overlap";
+  /** Which text it says it is in; null when there is one only or it does not say. */
   segment: number | null;
   /** Its first character. */
   start: number;
@@ -146,6 +148,14 @@ function readNumberMap(
   return readScores(scores, rules, unknown + missing);
 }
 
+/** A place as the data gives it: a part of a pair from 0, or a turn of a dialogue from 1. */
+interface GivenPlace {
+  segment: number | null;
+  utterance: number | null;
+  start: number;
+  end: number;
+}
+
 /** Looks at places one after the other, and remembers the ones left out. */
 class Places {
   readonly skipped: SkippedPrefill[] = [];
@@ -158,19 +168,26 @@ class Places {
   }
 
   /** The place as the controls use it: one text needs no name. */
-  range({ segment, start, end }: PrefillPositionData): SpanRange {
-    return { segment: this.rules.places === "text" ? null : segment, start, end };
+  range({ segment, utterance, start, end }: GivenPlace): SpanRange {
+    const { places } = this.rules;
+    const named = { segment: segment ?? undefined, utterance: utterance ?? undefined };
+    return { segment: places === "text" ? null : segmentOf(named, places), start, end };
   }
 
   /** Whether the place may be used; one that may not is remembered with its reason. */
-  allows(position: PrefillPositionData): boolean {
-    const reason = placeProblem(position, this.lengths, this.rules.places);
-    if (reason !== null) this.skip(reason, position);
-    return reason === null;
+  allows(range: SpanRange): boolean {
+    const { places } = this.rules;
+    const reason = placeProblem(range, this.lengths, places);
+    if (reason === null) return true;
+    this.skip(
+      places === "utterance" && reason === "missingSegment" ? "missingTurn" : reason,
+      range,
+    );
+    return false;
   }
 
-  skip(reason: SkippedPrefill["reason"], position: PrefillPositionData): void {
-    this.skipped.push({ reason, ...this.range(position) });
+  skip(reason: SkippedPrefill["reason"], { segment, start, end }: SpanRange): void {
+    this.skipped.push({ reason, segment, start, end });
   }
 }
 
@@ -234,24 +251,35 @@ function isFree({ characters, blocks }: TakenText, start: number, end: number): 
   return true;
 }
 
-function readSpans(
-  given: readonly (PrefillPositionData & { label: string })[],
-  rules: OutputRules,
-): PrefillStart {
+function readSpans(given: readonly PrefillSpanData[], rules: OutputRules): PrefillStart {
   const places = new Places(rules);
   const labels = new Set(rules.labels);
+  const find = wordFinder(given, labels, rules);
   const taken = rules.allowsOverlap ? new KnownSpans() : new ApartSpans(places.lengths);
-  const spans: PlacedSpan[] = [];
+  const unplaced = new Set<string>();
+  const spans: AnswerSpan[] = [];
   let mismatched = 0;
   for (const item of given) {
-    if (!places.allows(item)) continue;
-    if (!labels.has(item.label)) {
+    const range = hasPlace(item) ? places.range(item) : null;
+    if (range !== null && !places.allows(range)) continue;
+    const { label } = item;
+    const text = item.text ?? "";
+    // An answer cannot be stored with a mark that has neither a place nor words.
+    if (!labels.has(label) || (range === null && text === "")) {
       mismatched += 1;
       continue;
     }
-    const span = { ...places.range(item), label: item.label };
+    const place = range ?? find(text);
+    if (place === undefined) {
+      const kept = { label, text, ...namedTurn(item.utterance, rules) };
+      const key = JSON.stringify([label, text, kept.utterance]);
+      if (!unplaced.has(key)) spans.push(kept);
+      unplaced.add(key);
+      continue;
+    }
+    const span = { ...place, label };
     if (taken.add(span)) spans.push(span);
-    else if (!rules.allowsOverlap) places.skip("overlap", item);
+    else if (!rules.allowsOverlap) places.skip("overlap", span);
   }
   return starting({ kind: "spans", spans }, rules, { skipped: places.skipped, mismatched });
 }
@@ -260,18 +288,19 @@ function readTriples(given: readonly PrefillTripleData[], rules: OutputRules): P
   const places = new Places(rules);
   const cut = cutter(rules);
   const types = new Set(rules.relationTypes);
-  /** The words at the part's place; without a place, the ones the data has. */
-  const read = ({ text, position }: PrefillPartData): PlacedText => {
-    if (position === null) return { text, position: null };
-    const range = places.range(position);
-    return { text: cut(range), position: range };
-  };
   const triples = new Map<string, AnswerTriple>();
   let mismatched = 0;
   for (const { first, relation, second, relationType } of given) {
-    const parts = [first, relation, second];
-    if (!parts.every(({ position }) => position === null || places.allows(position))) continue;
-    const [e1, rel, e2] = [read(first), read(relation), read(second)];
+    const parts = [first, relation, second].map((part) => rangeOfPart(part, places));
+    if (!parts.every((range) => range === null || places.allows(range))) continue;
+    /** The words at the part's place; without a place, the ones the data has. */
+    const read = ({ text, utterance }: PrefillPartData, index: number): AnswerPart => {
+      const position = parts[index] ?? null;
+      return position === null
+        ? { text, position, ...namedTurn(utterance, rules) }
+        : { text: cut(position), position };
+    };
+    const [e1, rel, e2] = [read(first, 0), read(relation, 1), read(second, 2)];
     const known = relationType === null || types.has(relationType);
     // An answer cannot be stored with a part that has no text.
     const blank = [e1, rel, e2].some(({ text }) => text === "");
@@ -285,6 +314,10 @@ function readTriples(given: readonly PrefillTripleData[], rules: OutputRules): P
     skipped: places.skipped,
     mismatched,
   });
+}
+
+function rangeOfPart({ position, utterance }: PrefillPartData, places: Places): SpanRange | null {
+  return position === null ? null : places.range({ ...position, utterance });
 }
 
 /** The kinds of values each shape can fill; an empty list fills none. */

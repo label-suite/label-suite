@@ -8,9 +8,7 @@ import { describe, expect, it } from "vitest";
 import checkList from "../../../../../../backend/tests/contracts/answer_check_cases.json";
 import caseList from "../../../../../../backend/tests/contracts/answer_value_cases.json";
 
-import type { ItemFieldData } from "@/api/generated/label-suite.schemas";
-
-import { answerItem } from "./answer-blocks";
+import { itemOf } from "./answer-cases.test-helper";
 import {
   emptyValue,
   fromStored,
@@ -248,6 +246,7 @@ describe("存下的答案讀進來再存回去", () => {
 });
 
 describe("對話串的作答", () => {
+  const MARKED = ["sequence_tagging", "entity_recognition", "relation_identification"];
   const talk: AnswerContext = {
     ...context,
     texts: ["今天天氣很好", "😀台積電", ""],
@@ -326,28 +325,21 @@ describe("對話串的作答", () => {
     expect(toStored(fromStored("spans", stored, none), none)).toStrictEqual(stored);
   });
 
-  const items = checkList.dialogueItems as Record<string, { fields: ItemFieldData[] }>;
-  const answers = checkList.dialogueCases
+  const answers = checkList.cases
     .filter(({ errors }) => errors.submission.length === 0)
     .flatMap(({ name, item, outputs }) =>
-      (outputs as unknown as { outputType: string; value: StoredValue | null }[]).map(
-        ({ outputType, value }) => ({
+      (outputs as unknown as { outputType: string; value: StoredValue | null }[])
+        .filter(({ outputType }) => MARKED.includes(outputType))
+        .map(({ outputType, value }) => ({
           name: `${name}: ${outputType}`,
-          item: answerItem(items[item]?.fields ?? [], item.includes("pair") ? ["", ""] : []),
+          item: itemOf(item),
           value,
-        }),
-      ),
+        })),
     );
 
-  it.each(answers)("$name reads back and is stored the same", ({ item, value }) => {
-    const texts = item.texts;
-    const of: AnswerContext = { ...context, texts, places: item.places };
-    const kind: AnswerKind =
-      value !== null && "triples" in value
-        ? "triples"
-        : value !== null && "paths" in value
-          ? "choice"
-          : "spans";
+  it.each(answers)("$name is read back and stored the same", ({ item, value }) => {
+    const of: AnswerContext = { ...context, texts: item.texts, places: item.places };
+    const kind = value !== null && "triples" in value ? "triples" : "spans";
 
     expect(toStored(fromStored(kind, value, of), of)).toStrictEqual(value);
   });

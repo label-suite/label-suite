@@ -137,7 +137,10 @@ describe("整合預覽", () => {
       prefills: [
         {
           outputType: ENTITY.key,
-          value: { shape: "spans", value: [{ segment: null, start: 0, end: 3, label: "ORG" }] },
+          value: {
+            shape: "spans",
+            value: [{ segment: null, start: 0, end: 3, label: "ORG", text: null, utterance: null }],
+          },
         },
       ],
     });
@@ -245,6 +248,7 @@ describe("只有關係識別", () => {
     const part = (text: string, start: number, end: number) => ({
       text,
       position: { segment: null, start, end },
+      utterance: null,
     });
     renderCard([RELATION], {
       prefills: [
@@ -255,13 +259,13 @@ describe("只有關係識別", () => {
             value: [
               {
                 first: part("台積電", 0, 3),
-                relation: { text: "董事長", position: null },
+                relation: { text: "董事長", position: null, utterance: null },
                 second: part("魏哲家", 6, 9),
                 relationType: null,
               },
               {
                 first: part("台積電", 0, 3),
-                relation: { text: "出席", position: null },
+                relation: { text: "出席", position: null, utterance: null },
                 second: part("論壇", 13, 15),
                 relationType: "causes",
               },
@@ -285,6 +289,7 @@ describe("只有關係識別", () => {
     const at = (start: number, end: number) => ({
       text: "x",
       position: { segment: null, start, end },
+      utterance: null,
     });
     renderCard([RELATION], {
       prefills: [
@@ -295,7 +300,7 @@ describe("只有關係識別", () => {
             value: [
               {
                 first: at(0, 3),
-                relation: { text: "r", position: null },
+                relation: { text: "r", position: null, utterance: null },
                 second: at(6, 9),
                 relationType: null,
               },
@@ -371,6 +376,7 @@ describe("無法判定", () => {
     const at = (text: string, start: number, end: number) => ({
       text,
       position: { segment: null, start, end },
+      utterance: null,
     });
     const both = {
       prefills: [
@@ -378,7 +384,7 @@ describe("無法判定", () => {
           outputType: ENTITY.key,
           value: {
             shape: "spans" as const,
-            value: [{ segment: null, start: 0, end: 3, label: "ORG" }],
+            value: [{ segment: null, start: 0, end: 3, label: "ORG", text: null, utterance: null }],
           },
         },
         {
@@ -388,7 +394,7 @@ describe("無法判定", () => {
             value: [
               {
                 first: at("台積電", 0, 3),
-                relation: { text: "r", position: null },
+                relation: { text: "r", position: null, utterance: null },
                 second: at("魏哲家", 6, 9),
                 relationType: null,
               },
@@ -619,7 +625,7 @@ describe("工作區自己的句子", () => {
         outputType: output.key,
         value: {
           shape: "spans" as const,
-          value: [{ segment: null, start: 0, end: 3, label: "ORG" }],
+          value: [{ segment: null, start: 0, end: 3, label: "ORG", text: null, utterance: null }],
         },
       },
     ],
@@ -672,6 +678,7 @@ describe("工作區自己的句子", () => {
     const at = (text: string, start: number, end: number) => ({
       text,
       position: { segment: null, start, end },
+      utterance: null,
     });
     const { answer, said } = renderCard([ENTITY, RELATION], {
       prefills: [
@@ -683,8 +690,8 @@ describe("工作區自己的句子", () => {
             value: [
               {
                 first: at("台積電", 0, 3),
-                relation: { text: "r", position: null },
-                second: { text: "x", position: null },
+                relation: { text: "r", position: null, utterance: null },
+                second: { text: "x", position: null, utterance: null },
                 relationType: null,
               },
             ],

@@ -2,14 +2,12 @@
   "about": [
     "One list of answers checked by the platform and by the browser (annotation-submission D7).",
     "backend/tests/unit/task/test_answer_check.py runs every case; the browser's check reads the same file.",
-    "tasks: the stored output types in order and the stored settings of each. items: the texts of the input fields; a place in a pair names one by its index.",
+    "tasks: the stored output types in order and the stored settings of each. items: the fields as getAnnotationWorkspaceItem gives them; two inputs are a pair. A place in a pair names one by its index from 0, a place in a dialogue its turn from 1.",
     "cases: outputs is the whole answer as the browser sends it. errors has everything that is wrong when it is saved as a draft and when it is submitted; their order means nothing. stored is there only when what is stored differs from what was sent.",
     "madeUpTypes: output types nobody ships, each like a shipped one but for its fields and answerRules, which are written as getAnnotationWorkspace gives them. Several of their fields have the same kind, so only the registered one is right. madeUpCases: answers to them, in the form of cases.",
     "What only concerns the shape is in answer_value_cases.json and not repeated here.",
     "start and end count Unicode code points, and end is not included.",
-    "All content is made up. A text that begins with CANARY- must not come back in any error.",
-    "Until the browser reads fields (#1318, task 7.2): fields of each item is what getAnnotationWorkspaceItem gives, and texts, isPair and isConversation say the same for the browser of today. The cases of the item \"a conversation\" are only the browser's of today; the platform takes such an answer by dialogueCases.",
-    "dialogueItems and dialogueCases: dialogues, lists that the settings do not say how to read and other lists, in the form of items and cases. They join those once the browser runs them too."
+    "All content is made up. A text that begins with CANARY- must not come back in any error."
   ],
   "tasks": {
     "one label": {
@@ -455,9 +453,6 @@
   },
   "items": {
     "a text": {
-      "texts": ["Ann met 👍🏽 Bob 😀 in Rome."],
-      "isPair": false,
-      "isConversation": false,
       "fields": [
         {
           "name": "field-0",
@@ -469,9 +464,6 @@
       ]
     },
     "a pair": {
-      "texts": ["Ann met Bob.", "They met in Rome 😀 today."],
-      "isPair": true,
-      "isConversation": false,
       "fields": [
         {
           "name": "field-0",
@@ -490,9 +482,6 @@
       ]
     },
     "a pair without its second text": {
-      "texts": ["Ann met Bob.", " \n"],
-      "isPair": true,
-      "isConversation": false,
       "fields": [
         {
           "name": "field-0",
@@ -510,13 +499,126 @@
         }
       ]
     },
-    "a conversation": {
-      "texts": ["[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]"],
-      "isPair": false,
-      "isConversation": true,
+    "a dialogue": {
       "fields": [
         {
-          "name": "field-0",
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "Ann met Bob.",
+              "speaker": "A",
+              "number": "7",
+              "replyTo": null
+            },
+            {
+              "text": "They met 😀 in Rome.",
+              "speaker": "B",
+              "number": "7",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "42",
+              "speaker": "A",
+              "number": "x",
+              "replyTo": "7"
+            }
+          ]
+        }
+      ]
+    },
+    "a dialogue without any text": {
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    "a dialogue that is one text": {
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met Bob.",
+          "turns": null
+        }
+      ]
+    },
+    "a list of objects nobody can read": {
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a list of lists": {
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[\n  [\n    \"甲\"\n  ],\n  [\n    \"乙\"\n  ]\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a list of texts": {
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[\n  \"甲\",\n  \"乙\"\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a pair with a list of objects": {
+      "fields": [
+        {
+          "name": "a",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met Bob.",
+          "turns": null
+        },
+        {
+          "name": "b",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a pair with a list of objects and nothing": {
+      "fields": [
+        {
+          "name": "a",
+          "role": "input",
+          "format": "text",
+          "text": "",
+          "turns": null
+        },
+        {
+          "name": "b",
           "role": "input",
           "format": "raw_turns",
           "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
@@ -2929,146 +3031,6 @@
       }
     },
     {
-      "name": "a label for a conversation",
-      "task": "one label",
-      "item": "a conversation",
-      "outputs": [
-        {
-          "outputType": "single_label",
-          "value": {
-            "paths": [["positive"]]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [],
-        "submission": []
-      }
-    },
-    {
-      "name": "marks in a conversation",
-      "task": "tagging",
-      "item": "a conversation",
-      "outputs": [
-        {
-          "outputType": "sequence_tagging",
-          "value": {
-            "spans": [
-              {
-                "label": "PER",
-                "text": "Ann",
-                "start": 0,
-                "end": 3
-              }
-            ]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0",
-            "code": "not_answerable_yet"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0",
-            "code": "not_answerable_yet"
-          }
-        ]
-      }
-    },
-    {
-      "name": "marks in a conversation, not begun",
-      "task": "tagging",
-      "item": "a conversation",
-      "outputs": [
-        {
-          "outputType": "sequence_tagging",
-          "value": null,
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [],
-        "submission": [
-          {
-            "field": "outputs.0",
-            "code": "not_answerable_yet"
-          }
-        ]
-      }
-    },
-    {
-      "name": "marks in a conversation, bypassed",
-      "task": "tagging",
-      "item": "a conversation",
-      "outputs": [
-        {
-          "outputType": "sequence_tagging",
-          "value": null,
-          "bypassed": true,
-          "bypassReason": "Not possible yet"
-        }
-      ],
-      "errors": {
-        "draft": [],
-        "submission": [
-          {
-            "field": "outputs.0",
-            "code": "not_answerable_yet"
-          }
-        ]
-      }
-    },
-    {
-      "name": "a relation in a conversation",
-      "task": "relations",
-      "item": "a conversation",
-      "outputs": [
-        {
-          "outputType": "relation_identification",
-          "value": {
-            "triples": [
-              {
-                "subject": {
-                  "text": "Ann"
-                },
-                "relation": {
-                  "text": "met"
-                },
-                "object": {
-                  "text": "Bob"
-                }
-              }
-            ]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0",
-            "code": "not_answerable_yet"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0",
-            "code": "not_answerable_yet"
-          }
-        ]
-      }
-    },
-    {
       "name": "entities and relations are answered each on their own",
       "task": "entities and relations",
       "item": "a text",
@@ -3507,456 +3469,7 @@
           }
         ]
       }
-    }
-  ],
-  "madeUpTypes": {
-    "made_up_labels": {
-      "like": "multi_label",
-      "fields": [
-        {
-          "key": "hidden_options",
-          "kind": "label_tree"
-        },
-        {
-          "key": "options",
-          "kind": "label_tree"
-        },
-        {
-          "key": "hint_count",
-          "kind": "number"
-        },
-        {
-          "key": "most",
-          "kind": "number"
-        }
-      ],
-      "answerRules": {
-        "maxPaths": null,
-        "positionsRequired": false,
-        "overlapSetting": null,
-        "labelSetting": "options",
-        "lengthSetting": null,
-        "selectionSetting": "most"
-      }
     },
-    "made_up_marks": {
-      "like": "entity_recognition",
-      "fields": [
-        {
-          "key": "old_entities",
-          "kind": "label_list"
-        },
-        {
-          "key": "entities",
-          "kind": "label_list"
-        },
-        {
-          "key": "show_all",
-          "kind": "boolean"
-        },
-        {
-          "key": "may_overlap",
-          "kind": "boolean"
-        }
-      ],
-      "answerRules": {
-        "maxPaths": null,
-        "positionsRequired": true,
-        "overlapSetting": "may_overlap",
-        "labelSetting": "entities",
-        "lengthSetting": null,
-        "selectionSetting": null
-      }
-    },
-    "made_up_text": {
-      "like": "free_text",
-      "fields": [
-        {
-          "key": "hint_length",
-          "kind": "number"
-        },
-        {
-          "key": "longest",
-          "kind": "number"
-        }
-      ],
-      "answerRules": {
-        "maxPaths": null,
-        "positionsRequired": false,
-        "overlapSetting": null,
-        "labelSetting": null,
-        "lengthSetting": "longest",
-        "selectionSetting": null
-      }
-    }
-  },
-  "madeUpCases": [
-    {
-      "name": "made-up labels: one of the registered field",
-      "task": "made-up labels",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_labels",
-          "value": {
-            "paths": [["day"]]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [],
-        "submission": []
-      }
-    },
-    {
-      "name": "made-up labels: one of the other field",
-      "task": "made-up labels",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_labels",
-          "value": {
-            "paths": [["CANARY-hidden"]]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0.value.paths.0",
-            "code": "unknown_option"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0.value.paths.0",
-            "code": "unknown_option"
-          }
-        ]
-      }
-    },
-    {
-      "name": "made-up labels: more than the registered most",
-      "task": "made-up labels",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_labels",
-          "value": {
-            "paths": [["day"], ["night"]]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0",
-            "code": "too_many"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0",
-            "code": "too_many"
-          }
-        ]
-      }
-    },
-    {
-      "name": "made-up marks: they overlap where the registered switch is on",
-      "task": "made-up marks",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_marks",
-          "value": {
-            "spans": [
-              {
-                "label": "person",
-                "text": "Ann",
-                "start": 0,
-                "end": 3
-              },
-              {
-                "label": "place",
-                "text": "Ann met",
-                "start": 0,
-                "end": 7
-              }
-            ]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [],
-        "submission": []
-      }
-    },
-    {
-      "name": "made-up marks: a label of the other field",
-      "task": "made-up marks",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_marks",
-          "value": {
-            "spans": [
-              {
-                "label": "CANARY-old",
-                "text": "Ann",
-                "start": 0,
-                "end": 3
-              }
-            ]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0.value.spans.0",
-            "code": "unknown_option"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0.value.spans.0",
-            "code": "unknown_option"
-          }
-        ]
-      }
-    },
-    {
-      "name": "made-up marks: a place is required",
-      "task": "made-up marks",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_marks",
-          "value": {
-            "spans": [
-              {
-                "label": "person",
-                "text": "Ann"
-              }
-            ]
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0.value.spans.0",
-            "code": "invalid_shape"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0.value.spans.0",
-            "code": "invalid_shape"
-          }
-        ]
-      }
-    },
-    {
-      "name": "made-up text: longer than the other number",
-      "task": "made-up text",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_text",
-          "value": {
-            "text": "1234567890"
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [],
-        "submission": []
-      }
-    },
-    {
-      "name": "made-up text: longer than the registered number",
-      "task": "made-up text",
-      "item": "a text",
-      "outputs": [
-        {
-          "outputType": "made_up_text",
-          "value": {
-            "text": "12345678901"
-          },
-          "bypassed": false,
-          "bypassReason": ""
-        }
-      ],
-      "errors": {
-        "draft": [
-          {
-            "field": "outputs.0",
-            "code": "too_long"
-          }
-        ],
-        "submission": [
-          {
-            "field": "outputs.0",
-            "code": "too_long"
-          }
-        ]
-      }
-    }
-  ],
-  "dialogueItems": {
-    "a dialogue": {
-      "isPair": false,
-      "fields": [
-        {
-          "name": "talk",
-          "role": "input",
-          "format": "turns",
-          "text": "",
-          "turns": [
-            {
-              "text": "Ann met Bob.",
-              "speaker": "A",
-              "number": "7",
-              "replyTo": null
-            },
-            {
-              "text": "They met 😀 in Rome.",
-              "speaker": "B",
-              "number": "7",
-              "replyTo": null
-            },
-            {
-              "text": "",
-              "speaker": null,
-              "number": "3",
-              "replyTo": null
-            },
-            {
-              "text": "42",
-              "speaker": "A",
-              "number": "x",
-              "replyTo": "7"
-            }
-          ]
-        }
-      ]
-    },
-    "a dialogue without any text": {
-      "isPair": false,
-      "fields": [
-        {
-          "name": "talk",
-          "role": "input",
-          "format": "turns",
-          "text": "",
-          "turns": []
-        }
-      ]
-    },
-    "a dialogue that is one text": {
-      "isPair": false,
-      "fields": [
-        {
-          "name": "talk",
-          "role": "input",
-          "format": "text",
-          "text": "Ann met Bob.",
-          "turns": null
-        }
-      ]
-    },
-    "a list of objects nobody can read": {
-      "isPair": false,
-      "fields": [
-        {
-          "name": "talk",
-          "role": "input",
-          "format": "raw_turns",
-          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
-          "turns": null
-        }
-      ]
-    },
-    "a list of lists": {
-      "isPair": false,
-      "fields": [
-        {
-          "name": "talk",
-          "role": "input",
-          "format": "json",
-          "text": "[\n  [\n    \"甲\"\n  ],\n  [\n    \"乙\"\n  ]\n]",
-          "turns": null
-        }
-      ]
-    },
-    "a list of texts": {
-      "isPair": false,
-      "fields": [
-        {
-          "name": "talk",
-          "role": "input",
-          "format": "json",
-          "text": "[\n  \"甲\",\n  \"乙\"\n]",
-          "turns": null
-        }
-      ]
-    },
-    "a pair with a list of objects": {
-      "isPair": true,
-      "fields": [
-        {
-          "name": "a",
-          "role": "input",
-          "format": "text",
-          "text": "Ann met Bob.",
-          "turns": null
-        },
-        {
-          "name": "b",
-          "role": "input",
-          "format": "raw_turns",
-          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
-          "turns": null
-        }
-      ]
-    },
-    "a pair with a list of objects and nothing": {
-      "isPair": true,
-      "fields": [
-        {
-          "name": "a",
-          "role": "input",
-          "format": "text",
-          "text": "",
-          "turns": null
-        },
-        {
-          "name": "b",
-          "role": "input",
-          "format": "raw_turns",
-          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
-          "turns": null
-        }
-      ]
-    }
-  },
-  "dialogueCases": [
     {
       "name": "dialogue: at the beginning and at the end of a turn, after an emoji and in a number",
       "task": "tagging",
@@ -5518,6 +5031,316 @@
           {
             "field": "outputs",
             "code": "input_missing"
+          }
+        ]
+      }
+    }
+  ],
+  "madeUpTypes": {
+    "made_up_labels": {
+      "like": "multi_label",
+      "fields": [
+        {
+          "key": "hidden_options",
+          "kind": "label_tree"
+        },
+        {
+          "key": "options",
+          "kind": "label_tree"
+        },
+        {
+          "key": "hint_count",
+          "kind": "number"
+        },
+        {
+          "key": "most",
+          "kind": "number"
+        }
+      ],
+      "answerRules": {
+        "maxPaths": null,
+        "positionsRequired": false,
+        "overlapSetting": null,
+        "labelSetting": "options",
+        "lengthSetting": null,
+        "selectionSetting": "most"
+      }
+    },
+    "made_up_marks": {
+      "like": "entity_recognition",
+      "fields": [
+        {
+          "key": "old_entities",
+          "kind": "label_list"
+        },
+        {
+          "key": "entities",
+          "kind": "label_list"
+        },
+        {
+          "key": "show_all",
+          "kind": "boolean"
+        },
+        {
+          "key": "may_overlap",
+          "kind": "boolean"
+        }
+      ],
+      "answerRules": {
+        "maxPaths": null,
+        "positionsRequired": true,
+        "overlapSetting": "may_overlap",
+        "labelSetting": "entities",
+        "lengthSetting": null,
+        "selectionSetting": null
+      }
+    },
+    "made_up_text": {
+      "like": "free_text",
+      "fields": [
+        {
+          "key": "hint_length",
+          "kind": "number"
+        },
+        {
+          "key": "longest",
+          "kind": "number"
+        }
+      ],
+      "answerRules": {
+        "maxPaths": null,
+        "positionsRequired": false,
+        "overlapSetting": null,
+        "labelSetting": null,
+        "lengthSetting": "longest",
+        "selectionSetting": null
+      }
+    }
+  },
+  "madeUpCases": [
+    {
+      "name": "made-up labels: one of the registered field",
+      "task": "made-up labels",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "made-up labels: one of the other field",
+      "task": "made-up labels",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["CANARY-hidden"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.paths.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up labels: more than the registered most",
+      "task": "made-up labels",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_labels",
+          "value": {
+            "paths": [["day"], ["night"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "too_many"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "too_many"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up marks: they overlap where the registered switch is on",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              },
+              {
+                "label": "place",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "made-up marks: a label of the other field",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "CANARY-old",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "unknown_option"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "unknown_option"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up marks: a place is required",
+      "task": "made-up marks",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "made-up text: longer than the other number",
+      "task": "made-up text",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_text",
+          "value": {
+            "text": "1234567890"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "made-up text: longer than the registered number",
+      "task": "made-up text",
+      "item": "a text",
+      "outputs": [
+        {
+          "outputType": "made_up_text",
+          "value": {
+            "text": "12345678901"
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "too_long"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "too_long"
           }
         ]
       }

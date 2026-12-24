@@ -37,15 +37,18 @@ const span = (start: number, end: number, segment: number | null = null, label =
   start,
   end,
   label,
+  text: null,
+  utterance: null,
 });
 const spans = (...value: ReturnType<typeof span>[]): Value => ({ shape: "spans", value });
 const part = (start: number, end: number, segment: number | null = null) => ({
   text: "CANARY-part",
   position: { segment, start, end },
+  utterance: null,
 });
 const triple = (first: ReturnType<typeof part>, second: ReturnType<typeof part>) => ({
   first,
-  relation: { text: "關係", position: null },
+  relation: { text: "關係", position: null, utterance: null },
   second,
   relationType: null,
 });

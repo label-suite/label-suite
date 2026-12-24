@@ -116,7 +116,9 @@ function MarkedBlock({ name, faults, children }: MarkedBlockProps) {
 function SkippedNotes({ answers, item }: SkippedNotesProps) {
   const { t } = useTranslation("annotationWorkspace");
   const skipped = answers.flatMap(({ prefilled, start }) => (prefilled ? start.skipped : []));
-  return <PrefillErrorList sentences={skipped.map((each) => skippedText(each, item.names, t))} />;
+  return (
+    <PrefillErrorList sentences={skipped.map((each) => skippedText(each, item.placeNames, t))} />
+  );
 }
 
 /**

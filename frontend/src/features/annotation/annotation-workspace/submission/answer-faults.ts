@@ -49,7 +49,7 @@ function wordsOf(
   const known = checkOutput({ value, bypassed, refusedScores, ...rules }).problems.filter(
     ({ kind }) => kind === "spanOutside" || kind === "spanWithoutText",
   );
-  const words = known.map((problem) => problemText(problem, item.names, t));
+  const words = known.map((problem) => problemText(problem, item.placeNames, t));
   // A place of a relation, words that differ and everything the page cannot make have one sentence.
   const isTold = errors.every(({ code }) => POSITIONS.has(code)) && known.length > 0;
   return isTold ? words : [...words, t("notice.invalid")];
@@ -78,8 +78,7 @@ export function faultsOf(
     if (own.length === 0 || answer === undefined) return;
     const has = (code: AnswerError["code"]) => own.some((error) => error.code === code);
     const others = own.filter(
-      ({ code }) =>
-        code !== "required" && code !== "bypass_reason_required" && code !== "not_answerable_yet",
+      ({ code }) => code !== "required" && code !== "bypass_reason_required",
     );
     const { dimensions } = rulesOf(output, item);
     const values = answer.value.kind === "scores" ? answer.value.values : [];
@@ -92,7 +91,7 @@ export function faultsOf(
     const words = others.length === 0 ? [] : wordsOf(others, output, answer, item, t);
     faults.set(output.key, {
       name: output.name,
-      isUnanswered: (has("required") && said === null) || has("not_answerable_yet"),
+      isUnanswered: has("required") && said === null,
       lacksReason: has("bypass_reason_required"),
       sentences: [...new Set([...unanswered, ...words])].slice(0, MOST_SENTENCES),
       said: has("required") ? said : null,

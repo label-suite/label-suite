@@ -29,6 +29,11 @@ export interface AnswerItem extends PlacedTexts {
   evidence: readonly ItemFieldData[];
   /** The small titles of a pair's texts; empty when it is not a pair. */
   names: readonly string[];
+  /**
+   * What the page calls each text where it names one: a part of a pair by its
+   * title, a turn by the number it shows. Empty when there is one text.
+   */
+  placeNames: readonly string[];
   /** The fields of a pair that have no content. */
   missing: readonly string[];
 }
@@ -44,12 +49,14 @@ export function answerItem(
 ): AnswerItem {
   const inputs = inputFields(fields);
   const turns = inputs.find((field) => field.format === "turns")?.turns ?? null;
+  const names = segmentNames(inputs, itemNames);
   return {
     texts: (turns ?? inputs).map(({ text }) => text),
     places: turns === null ? placesOf(inputs, itemNames) : "utterance",
     inputs,
     evidence: fields.filter(({ role }) => role === "evidence"),
-    names: segmentNames(inputs, itemNames),
+    names,
+    placeNames: turns?.map(({ number }) => `#${number}`) ?? names,
     missing: missingInputs(inputs, itemNames),
   };
 }

@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 
 import caseList from "../../../../../../backend/tests/contracts/answer_check_cases.json";
 
-import { answerItem, type OutputType } from "../answering/answer-blocks";
-import { EIGHT, SEQUENCE, SINGLE, input } from "../answering/answering-fixtures.test-helper";
-import { controlOf } from "../answering/output-controls";
+import { answerItem } from "../answering/answer-blocks";
+import { itemOf, outputsOf } from "../answering/answer-cases.test-helper";
+import { SEQUENCE, SINGLE, dialogue, input } from "../answering/answering-fixtures.test-helper";
 import { checkSentAnswer, type AnswerError } from "./check-sent-answer";
 import { linkedAnswer } from "./sent-answer";
 import type { StoredOutput } from "./stored-answer";
@@ -25,70 +25,16 @@ interface AnswerCase {
   stored?: readonly StoredOutput[];
 }
 
-interface CaseList {
-  tasks: Record<string, { outputs: string[]; settings: Record<string, OutputType["settings"]> }>;
-  items: Record<string, { texts: string[]; isPair: boolean; isConversation: boolean }>;
-  cases: readonly AnswerCase[];
-  /** Output types nobody ships: like a shipped one, but with several fields of the same kind. */
-  madeUpTypes: Record<
-    string,
-    {
-      like: string;
-      fields: { key: string; kind: string }[];
-      answerRules: OutputType["answerRules"];
-    }
-  >;
-  madeUpCases: readonly AnswerCase[];
-}
+const { cases, madeUpCases } = caseList as unknown as Record<
+  "cases" | "madeUpCases",
+  readonly AnswerCase[]
+>;
 
-const { tasks, items, cases, madeUpTypes, madeUpCases }: CaseList = caseList;
-
-/** The platform gives no output types at all when the settings are incomplete. */
-const INCOMPLETE = "one label, without any label";
 /**
  * The browser has only the task's output types, never the list of all of them,
  * so it cannot tell one that nobody knows from one the task does not have.
  */
 const NOBODY_KNOWS = "an output type nobody knows";
-
-const shipped = (key: string) => EIGHT.find((each) => each.key === key);
-
-function madeUp(key: string): OutputType | undefined {
-  const made = madeUpTypes[key];
-  const like = shipped(made?.like ?? "");
-  if (made === undefined || like === undefined) return undefined;
-  const fields = made.fields.map((field) => ({
-    ...field,
-    kind: field.kind as OutputType["fields"][number]["kind"],
-    dimensionKeys: null,
-  }));
-  return { ...like, key, fields, answerRules: made.answerRules };
-}
-
-/** The task's output types as `getAnnotationWorkspace` gives them. */
-function outputsOf(name: string): OutputType[] {
-  const task = tasks[name];
-  if (task === undefined) throw new Error(`no task ${name}`);
-  if (name === INCOMPLETE) return [];
-  return task.outputs.map((key) => {
-    const output = shipped(key) ?? madeUp(key);
-    if (output === undefined) throw new Error(`no output type ${key}`);
-    const settings = task.settings[key] ?? {};
-    const marks = controlOf(output).marksText === true;
-    return { ...output, settings, allowsBypass: marks || settings.allow_bypass === true };
-  });
-}
-
-function itemOf(name: string) {
-  const item = items[name];
-  if (item === undefined) throw new Error(`no item ${name}`);
-  return answerItem(
-    item.texts.map((text, i) =>
-      input(`field-${String(i)}`, text, item.isConversation ? "raw_turns" : "text"),
-    ),
-    item.isPair ? ["first", "second"] : [],
-  );
-}
 
 const inOrder = (errors: readonly { field: string; code: string }[]) =>
   errors.map(({ field, code }) => `${field} ${code}`).sort();
@@ -142,6 +88,23 @@ it("looks at a hundred thousand ranges one by one, not each with each", () => {
   const errors = checkSentAnswer(sent, [SEQUENCE], answerItem([input("t", text)], []), "draft");
 
   expect(errors).toEqual([]);
+  expect(performance.now() - begun).toBeLessThan(5_000);
+});
+
+it("looks at the marks of ten thousand turns one by one", () => {
+  const texts = Array.from({ length: 10_000 }, (_each, index) => `第${String(index)}則`);
+  const item = answerItem([dialogue("talk", texts)], []);
+  const spans = texts.map((_each, index) => ({
+    label: "PER",
+    text: "第",
+    start: 0,
+    end: 1,
+    utterance: 10_000 - index,
+  }));
+  const sent = [{ outputType: SEQUENCE.key, value: { spans }, bypassed: false, bypassReason: "" }];
+  const begun = performance.now();
+
+  expect(checkSentAnswer(sent, [SEQUENCE], item, "submission")).toEqual([]);
   expect(performance.now() - begun).toBeLessThan(5_000);
 });
 

@@ -804,12 +804,25 @@ export interface NumberMapPrefill {
 
 /**
  * A marked piece of text with its label.
+ *
+ * Only the declared column of a dialogue can give an entity without a place. The page looks for
+ * its text; nothing here does.
+ *
+ * Attributes:
+ *     label: Its label.
+ *     text: Its words, only when it has no place.
+ *     segment: Which input it is in, as in ``PrefillPositionData``.
+ *     utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
+ *     start: The character it starts at, in its turn or text; ``None`` without a place.
+ *     end: The character after the last one; ``None`` exactly when ``start`` is.
  */
 export interface PrefillSpanData {
-  end: number;
+  end: number | null;
   label: string;
   segment: number | null;
-  start: number;
+  start: number | null;
+  text: string | null;
+  utterance: number | null;
 }
 
 /**
@@ -837,10 +850,16 @@ export interface PrefillPositionData {
 
 /**
  * One part of a relation; never searched for in the text when it has no position.
+ *
+ * Attributes:
+ *     text: Its words.
+ *     position: Where it is, or ``None``.
+ *     utterance: Which turn of a dialogue it is in, from 1; ``None`` when that is not known.
  */
 export interface PrefillPartData {
   position: PrefillPositionData | null;
   text: string;
+  utterance: number | null;
 }
 
 /**

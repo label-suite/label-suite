@@ -74,7 +74,7 @@ describe("rulesOf", () => {
     };
 
     expect(rulesOf(made, single)).toMatchObject({ labels: ["y"], allowsOverlap: false });
-    const spans = [{ segment: null, start: 0, end: 2, label: "x" }];
+    const spans = [{ segment: null, start: 0, end: 2, label: "x", text: null, utterance: null }];
     const [start] = startsOf([made], single, [
       { outputType: made.key, value: { shape: "spans", value: spans } },
     ]);

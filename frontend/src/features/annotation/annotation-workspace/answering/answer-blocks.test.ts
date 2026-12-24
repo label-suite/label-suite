@@ -45,6 +45,13 @@ describe("answerItem", () => {
     expect(answerItem([field("x"), { ...TURNS, role: "evidence" }], []).places).toBe("text");
   });
 
+  it("calls a text by its name in a pair, and a turn by its number", () => {
+    expect(answerItem([field("a"), field("b")], ["前提", ""]).placeNames).toEqual(["前提", "b"]);
+    expect(talk.placeNames).toEqual(["#1", "#2", "#3"]);
+    expect(talk.names).toEqual([]);
+    expect(single.placeNames).toEqual([]);
+  });
+
   it("marks nothing in a pair with a list of objects on one side", () => {
     const raw = field("b", { format: "raw_turns", text: '[{"a": 1}]' });
 

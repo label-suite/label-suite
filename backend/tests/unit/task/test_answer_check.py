@@ -39,13 +39,11 @@ from tests.support.output_entries import ANSWER_FORMATS
 CASES: dict[str, Any] = json.loads(
     (Path(__file__).parents[2] / "contracts" / "answer_check_cases.json").read_text("utf-8")
 )
+PREFILLS: dict[str, Any] = json.loads(
+    (Path(__file__).parents[2] / "contracts" / "dialogue_prefill_cases.json").read_text("utf-8")
+)
 SHIPPED = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
 MANY = 100_000
-OLD_ITEM = "a conversation"
-"""What the browser of today still judges by a rule of its own (#1318, task 7.2)."""
-ITEMS: dict[str, Any] = CASES["items"] | CASES["dialogueItems"]
-SHARED = [each for each in CASES["cases"] if each["item"] != OLD_ITEM]
-DIALOGUES: list[dict[str, Any]] = CASES["dialogueCases"]
 
 
 def _rules(task: dict[str, Any], catalog: WorkspaceCatalog = SHIPPED) -> AnswerRules:
@@ -76,7 +74,8 @@ def _item(item: dict[str, Any]) -> AnsweredItem:
         )
         for each in item["fields"]
     ]
-    return answered_item(fields, is_pair=item["isPair"])
+    is_pair = sum(each.role == "input" for each in fields) > 1
+    return answered_item(fields, is_pair=is_pair)
 
 
 def _sent(outputs: list[dict[str, Any]]) -> list[SentOutput]:
@@ -105,9 +104,7 @@ def _faults(checked: CheckedAnswer) -> list[tuple[str, str]]:
 
 
 @pytest.mark.parametrize("action", ["draft", "submission"])
-@pytest.mark.parametrize(
-    "case", [pytest.param(each, id=each["name"]) for each in [*SHARED, *DIALOGUES]]
-)
+@pytest.mark.parametrize("case", [pytest.param(each, id=each["name"]) for each in CASES["cases"]])
 def test_every_answer_of_the_shared_list(case: dict[str, Any], action: str) -> None:
     """Scenarios: 對照設定與題目; 對照對話串的每一則; 對話串收得下的作答; 繞過畫面在原始內容上
     標記; 沒有物件的清單可以在原文上圈選, and those the names of the cases tell."""
@@ -115,13 +112,27 @@ def test_every_answer_of_the_shared_list(case: dict[str, Any], action: str) -> N
 
     rules = _rules(CASES["tasks"][case["task"]], _made_up())
     checked = check_answer(
-        _sent(case["outputs"]), rules, _item(ITEMS[case["item"]]), draft=action == "draft"
+        _sent(case["outputs"]), rules, _item(CASES["items"][case["item"]]), draft=action == "draft"
     )
 
     assert _faults(checked) == sorted((e["field"], e["code"]) for e in case["errors"][action])
     assert case["outputs"] == before
     if not checked.errors:
         assert checked.payload == _stored(case.get("stored", case["outputs"]))
+
+
+@pytest.mark.parametrize(
+    "case", [pytest.param(each, id=each["name"]) for each in PREFILLS["cases"]]
+)
+def test_what_the_page_makes_of_a_prefill_can_be_stored(case: dict[str, Any]) -> None:
+    """Scenario: 恰好出現一次就定位, as far as the platform goes: it takes what the page found."""
+    task = CASES["tasks"][case["task"]]
+    [output_type] = task["outputs"]
+    sent = [SentOutput(output_type, case["answer"], False, "")]
+
+    checked = check_answer(sent, _rules(task), _item(PREFILLS["items"][case["item"]]), draft=True)
+
+    assert checked.errors == ()
 
 
 def _snake(name: str) -> str:
@@ -191,10 +202,10 @@ def test_the_browser_is_given_what_the_check_uses() -> None:
 def test_nothing_of_an_answer_is_in_an_error_or_its_text() -> None:
     """Also not when the whole result ends up in a log."""
     seen = 0
-    for case in [*SHARED, *DIALOGUES]:
+    for case in CASES["cases"]:
         for draft in (True, False):
             rules = _rules(CASES["tasks"][case["task"]], _made_up())
-            item = _item(ITEMS[case["item"]])
+            item = _item(CASES["items"][case["item"]])
             checked = check_answer(_sent(case["outputs"]), rules, item, draft=draft)
             seen += len(checked.errors)
             assert "CANARY-" not in repr(checked)
@@ -207,16 +218,16 @@ def test_nothing_of_an_answer_is_in_an_error_or_its_text() -> None:
 def test_the_shared_list_covers_every_code_and_every_output_type() -> None:
     told = {
         error["code"]
-        for case in [*SHARED, *DIALOGUES]
+        for case in CASES["cases"]
         for each in case["errors"].values()
         for error in each
     }
     complete = {
         output["outputType"]
-        for case in SHARED
+        for case in CASES["cases"]
         if not case["errors"]["submission"]
         for output in case["outputs"]
-        if not output["bypassed"]
+        if not output["bypassed"] and output["outputType"] not in CASES["madeUpTypes"]
     }
 
     assert told == set(get_args(AnswerErrorCode.__value__))
@@ -342,15 +353,6 @@ def test_ten_thousand_marks_of_a_long_dialogue_are_looked_at_one_by_one() -> Non
 
     assert checked.errors == ()
     assert took < 5
-
-
-def test_the_old_and_the_new_way_to_write_an_item_say_the_same() -> None:
-    """Until the browser reads ``fields``, two forms stand side by side (D10)."""
-    for item in CASES["items"].values():
-        inputs = [each for each in item["fields"] if each["role"] == "input"]
-        assert [each["text"] for each in inputs] == item["texts"]
-        assert (_item(item).places == "none") is item["isConversation"]
-        assert (_item(item).places == "segment") is item["isPair"]
 
 
 def test_a_reference_is_never_answered() -> None:
