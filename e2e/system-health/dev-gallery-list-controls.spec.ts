@@ -10,18 +10,19 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { DESKTOP, PHONE, boxOf, expectNoSideScroll } from "../shared/task-list-page.ts";
 
-/** Every request the page sent to the backend API. */
-let apiRequests: string[] = [];
+/** Every request each page sent to the backend API: every test has a page of its own. */
+const apiRequests = new WeakMap<Page, string[]>();
 
 test.beforeEach(({ page }) => {
-  apiRequests = [];
+  const requests: string[] = [];
+  apiRequests.set(page, requests);
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/api/v1/")) apiRequests.push(request.url());
+    if (new URL(request.url()).pathname.startsWith("/api/v1/")) requests.push(request.url());
   });
 });
 
-test.afterEach(() => {
-  expect(apiRequests, "the gallery asks the backend for nothing").toEqual([]);
+test.afterEach(({ page }) => {
+  expect(apiRequests.get(page), "the gallery asks the backend for nothing").toEqual([]);
 });
 
 async function openGallery(page: Page, size: { width: number; height: number }): Promise<void> {
@@ -187,6 +188,64 @@ test("面板在按鈕下方: at 1470 it starts where the button does", async ({ 
     expect(open.width).toBe(292);
   }).toPass({ timeout: 5_000 });
 });
+
+/** The frame the keyboard's focus draws on the day that has it, and what it stands on. */
+async function frameOf(day: Locator) {
+  return day.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const channels = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const luminance = (colour: string) => {
+      const [red = 0, green = 0, blue = 0] = channels(colour).map((value) => {
+        const part = value / 255;
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    const [frame, ground] = [luminance(style.outlineColor), luminance(style.backgroundColor)];
+    return {
+      shown: element.matches(":focus-visible"),
+      style: style.outlineStyle,
+      width: style.outlineWidth,
+      offset: style.outlineOffset,
+      ground: style.backgroundColor,
+      contrast: (Math.max(frame, ground) + 0.05) / (Math.min(frame, ground) + 0.05),
+    };
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`鍵盤焦點在區間兩端看得到: the frame stands out from the day in ${theme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await openGallery(page, DESKTOP);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const [from, to] = ["2026-12-07", "2026-12-16"].map((name) =>
+      page.getByRole("button", { name, exact: true }),
+    ) as [Locator, Locator];
+    await openByKeys(page, filter(page, "dateRange"), from);
+
+    for (const end of [from, to]) {
+      if (end === to) {
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("ArrowRight");
+      }
+      await expect(end).toBeFocused();
+      const frame = await frameOf(end);
+      expect(frame).toMatchObject({ shown: true, style: "solid", width: "2px", offset: "-4px" });
+      expect(frame.ground).not.toBe("rgba(0, 0, 0, 0)");
+      // WCAG 2.2 §1.4.11: 3 to 1 against what it stands on.
+      expect(frame.contrast).toBeGreaterThanOrEqual(3);
+      // It is drawn inside the day, and the whole day is inside the panel, so nothing cuts it off.
+      const [day, open] = [await boxOf(end), await boxOf(panel(page))];
+      expect(day.x).toBeGreaterThanOrEqual(open.x);
+      expect(day.y).toBeGreaterThanOrEqual(open.y);
+      expect(day.x + day.width).toBeLessThanOrEqual(open.x + open.width);
+      expect(day.y + day.height).toBeLessThanOrEqual(open.y + open.height);
+    }
+  });
+}
 
 /** The parts of the filter toolbar that are there, from its start to its end. */
 function partsOf(page: Page) {
