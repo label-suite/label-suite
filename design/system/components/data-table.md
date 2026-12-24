@@ -64,6 +64,8 @@
 
 本批次**沒有可重現的視圖**：b1 的九個畫面都沒有表格。最近的樣本在 b2 的 `task-management/task-list#state-default`。→ `../design-gaps.md` G-21
 
+**#1368 補上**：`components-showcase#state-default` 的 Sortable Table Head（`components-showcase.html:1463`）。
+
 **b2 補上**：`task-management/task-list#state-default`、`admin/role-settings#state-default`（可鍵盤捲動的矩陣）、`task-management/task-detail#tab-member-management`。
 
 ## shadcn 對照
@@ -78,7 +80,7 @@
 
 | 畫面 | 怎麼用 |
 | :--- | :--- |
-| 無（b1） | — |
+| `components-showcase#state-default` | 可以排序的表頭（`#comp-sorthead`，`components-showcase.html:1463`） |
 | `task-management/task-list`（`#state-default`、`#role-task-role`） | `.task-table`，本頁 `<style>` 又定義一次（`task-list.html:81`–`:83`） |
 | `admin/user-management#state-default` | 本頁的表格（`user-management.html:321`–`:424`） |
 | `admin/role-settings#state-default` | `.matrix-table`（`role-settings.html:88`），sticky 首欄與表頭（`:111`、`:140`），外層 `role="region" tabindex="0"`——**鍵盤可捲**，與 G-27 相反 |

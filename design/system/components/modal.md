@@ -108,7 +108,7 @@
 | `task-management/task-list#sim-delete-error` | `#deleteTaskModal`（`task-list.html:377`–`:385`）；**有接** `modal-focus.js`（`:897`、`:906`）；點遮罩不關（UXC-10，#423 起）→ `../design-gaps.md` G-45 |
 | `task-management/task-new`（`#modal-dataset-preview`、`#modal-leave-confirm`） | `datasetPreviewModal`（`.modal-xl`，`task-new.html:557`）、`leaveModal`（`:533`）、`taxonomyDeleteModal`（`:545`）；**沒有接** `modal-focus.js` |
 | `task-management/task-detail`（`#tab-*`、`#param-status`、`#param-section-labeling`） | 十一個 modal（`task-detail.html:2128`–`:2286`、`annotation-results.html:138`），全部接了 `modal-focus.js` → `../design-gaps.md` G-43 |
-| `admin/user-management`（`#modal-invite`、`#toast-action`） | `addModal`（`user-management.html:473`）、`editModal`（`:526`）、`disableModal`（`:577`），帶 `role="dialog"`／`aria-modal`；**沒有接** `modal-focus.js` |
+| `admin/user-management`（`#modal-invite`、`#toast-action`） | `addModal`（`user-management.html:473`）、`editModal`（`:526`）、`disableModal`（`:577`），帶 `role="dialog"`／`aria-modal`；**有接** `modal-focus.js`（`:642`） |
 | `admin/role-settings`（離開確認，交付包未列） | `#dirtyModal`（`role-settings.html:1117`）；**沒有接** `modal-focus.js` |
 | `annotation/annotation-list`（指南視窗，交付包未列） | `#guidelineWindow`（`annotation-list.html:695`）：試標歷史回饋的指南引用；**有接** `modal-focus.js`（`open`，`guideline-window.js:206`），焦點落在引用的那一段，沒有引用時落在「關閉」，Esc 與點遮罩都關閉（#1343） |
 | `annotation/annotation-workspace`（關閉審核頁籤，交付包未列） | `#wsReviewCloseModal`（`annotation-workspace.html:1381`）：`role="alertdialog"`，**有接** `modal-focus.js`（`openReviewCloseDialog`，`annotation-workspace.config.js:4328`），焦點先落在「取消」，Esc 等於「取消」，點遮罩不關（#1345） |

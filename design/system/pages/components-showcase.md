@@ -13,7 +13,7 @@
 
 ## 視圖與元件
 
-只有一個視圖，但它展示 **21 個元件**。
+只有一個視圖，但它展示 **23 個元件**。
 
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
@@ -41,6 +41,8 @@
 | `#comp-metric` | 1353 | [Metric KPI Tile](../components/metric.md) |
 | `#comp-statepanel` | 1365 | [State Panel](../components/state-panel.md)（success ／ error） |
 | `#comp-avatar` | 1389 | [Avatar](../components/avatar.md)，**可實際選檔** |
+| `#comp-listfilter` | 1410 | [List Toolbar](../components/list-toolbar.md) 的篩選按鈕：五種狀態、三種面板（#1368） |
+| `#comp-sorthead` | 1463 | [Data Table](../components/data-table.md) 可以排序的表頭（#1368） |
 
 另有六個 token 區塊（`#palette` `:997` 起，依序是 Palette、State Colors、Typography、Spacing、Radius、Z-index，止於 `:1030`——`:1030` 已是 `#components`），**在執行期從 `assets/tokens.css` 即時列舉**（`:1508`–`:1613`），不是手寫清單——所以 token 一改，這一頁自動跟上。
 
@@ -62,4 +64,4 @@
 - 正典區塊宣告涵蓋 15 個 `§` 章節（`:144`–`:147`），加上標為「token-rendered」的 Divider、State Panel、Avatar 與 Status Badges，共 20 個元件；Checkbox（#1243）另外 `<link>` 進來，不在正典區塊。
 - **它和出貨的共用 CSS 已經分歧**：`.btn-danger`（G-01）、`.input`（G-04，#438 起 focus ring 一致，底色仍不同）、`.metric`（G-19）三處。`.page-btn.active`（G-12）原本也是，#438 把出貨的 `list-page.css` 改成和正典一樣的 `--color-on-cta`。
 - **三個 variant 只活在這裡**：`.btn-oauth`、`.btn-language`、`.input[readonly]`，沒有任何出貨頁面使用。
-- 五個共用元件**沒有進正典區塊**：[Empty State](../components/empty-state.md)、[Desktop Content Tabs](../components/content-tabs.md)、[Modal](../components/modal.md)、[List Toolbar](../components/list-toolbar.md)、[Data Table](../components/data-table.md)——所以 styleguide 上看不到它們（G-21）。
+- 五個共用元件**沒有進正典區塊**：[Empty State](../components/empty-state.md)、[Desktop Content Tabs](../components/content-tabs.md)、[Modal](../components/modal.md)、[List Toolbar](../components/list-toolbar.md)、[Data Table](../components/data-table.md)——前三個在 styleguide 上看不到（G-21）；後兩個從 #1368 起有樣本，樣式從 `pages/shared/list-controls.css` 連結進來。

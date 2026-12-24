@@ -499,6 +499,8 @@
 
 **b2 補上**：Empty State、Content Tabs、Modal、List Toolbar、Data Table 在 b2 都有了可重現的樣本，各元件檔的 §可重現樣本 已補。
 
+**#1368 補上**：List Toolbar 的篩選按鈕與 Data Table 的排序表頭進了 showcase（`#comp-listfilter`，`components-showcase.html:1410`；`#comp-sorthead`，`components-showcase.html:1463`）；其餘三個還沒有。
+
 ### G-31 三頁的送出中狀態沒有被收為視圖
 
 | 欄 | 內容 |

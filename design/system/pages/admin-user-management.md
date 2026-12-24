@@ -6,7 +6,7 @@
 
 側欄「使用者管理」。頁內分頁可切到 `admin/role-settings`。
 
-載入：`assets/tokens.css`、`pages/shared/modal.css`、`pages/shared/sidebar.css`、`pages/shared/button.css`、`pages/shared/empty-state.css`、`pages/shared/content-tabs.css`、`pages/shared/sidebar.js`。**沒有載入 `pages/shared/modal-focus.js`**，而且本頁又在 `<style>` 補寫了 modal 的規則（`:144`–`:145`）。交付包 `#modal-invite` 的說明寫「`shared/modal.css` 不在本頁」，與 `<link>` 不符——以檔案為準。
+載入：`assets/tokens.css`、`pages/shared/modal.css`、`pages/shared/sidebar.css`、`pages/shared/button.css`、`pages/shared/empty-state.css`、`pages/shared/content-tabs.css`、`pages/shared/audit-drawer.css`、`pages/shared/list-controls.css`（#1368）；腳本 `pages/shared/sidebar.js`、`pages/shared/modal-focus.js`、`pages/shared/list-controls.js`（#1368）、`pages/shared/audit-drawer.js`。本頁又在 `<style>` 補寫了 modal 的規則（`:146`）。交付包 `#modal-invite` 的說明寫「`shared/modal.css` 不在本頁」，與 `<link>` 不符——以檔案為準。
 
 ## 視圖與元件
 

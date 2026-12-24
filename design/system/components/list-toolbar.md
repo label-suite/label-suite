@@ -86,6 +86,8 @@
 
 本批次**沒有可重現的視圖**：showcase 不含工具列，b1 的九個畫面也沒有一個載入 `list-page.css`。最近的樣本在 b2 的 `task-management/task-list#state-filtered-empty`。→ `../design-gaps.md` G-21
 
+**#1368 補上**：`components-showcase#state-default` 的 List Filter（`components-showcase.html:1410`）。
+
 **b2 補上**：`task-management/task-list#state-default` 與 `#state-filtered-empty`（`list-page.css` 加本頁重寫）。
 
 ## shadcn 對照
@@ -100,7 +102,7 @@
 
 | 畫面 | 怎麼用 |
 | :--- | :--- |
-| 無（b1） | — |
+| `components-showcase#state-default` | 篩選按鈕的五種狀態與三種面板（`#comp-listfilter`，`components-showcase.html:1410`） |
 | `task-management/task-list`（`#state-default`、`#state-filtered-empty`） | 篩選按鈕：工具列 markup `.list-tools`（`task-list.html:304`–`:322`）；`list-page.css` 只剩搜尋框、表格與空狀態的 `.clear-btn` |
 | `admin/user-management#state-default` | 篩選按鈕：`.list-tools`（`user-management.html:293`），搜尋框的外觀是本頁自己的 `.search-wrap`（`user-management.html:61`），不是 `list-page.css` |
 | `task-management/task-detail#tab-member-management` | 只有手機的排序按鈕：`.list-tools--sort-only`（`member-management.html:60`），沒有篩選 |

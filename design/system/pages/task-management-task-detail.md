@@ -6,14 +6,14 @@
 
 `task-management/task-list` 點任務名稱。
 
-載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`date-range-picker.css`、`empty-state.css`、`content-tabs.css`、`metric.css`、`task-config.css`；腳本 `sidebar.js`、`date-range-picker.js`、`modal-focus.js`、`span-tagging-export.js`、`task-config.engine.js`、`own-annotation.js`、`task-detail.config.js`、`task-detail.labeling.js`（#1304）、`task-detail.dataset.js` 與 `task-detail.dataset.css`（#1409）、`task-detail.next-step.js` 與 `task-detail.next-step.css`（#1413） 等。六個分頁的內容由 `fetchPanelPartial` 從 `task-detail.panels/*.html` 載入（`:5213`–`:5276`）。
+載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/modal.css`、`sidebar.css`、`button.css`、`date-range-picker.css`、`empty-state.css`、`content-tabs.css`、`metric.css`、`task-config.css`；腳本 `sidebar.js`、`date-range-picker.js`、`modal-focus.js`、`span-tagging-export.js`、`task-config.engine.js`、`own-annotation.js`、`task-detail.config.js`、`task-detail.labeling.js`（#1304）、`task-detail.dataset.js` 與 `task-detail.dataset.css`（#1409）、`task-detail.next-step.js` 與 `task-detail.next-step.css`（#1413）、`pages/shared/list-controls.js` 與 `pages/shared/list-controls.css`（#1368） 等。六個分頁的內容由 `fetchPanelPartial` 從 `task-detail.panels/*.html` 載入（`:5213`–`:5276`）。
 
 ## 視圖與元件
 
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
 | `#tab-overview` | `?tab=overview`（預設） | [App Shell](../components/app-shell.md)、[Breadcrumb](../components/breadcrumb.md)（`:2062`–`:2067`）、[Content Tabs](../components/content-tabs.md)（`.admin-tabs`，`:2073`–`:2085`）、[Card](../components/card.md)（本頁的 `.panel`，`:125`）、[Metric](../components/metric.md)（`overview.html`，4 處）、[Badge](../components/badge.md)（`task-detail.html:145`–`:166`） |
-| `#tab-member-management` | `?tab=member-management` | [Data Table](../components/data-table.md)（`.member-table`，`member-management.html:19`、`:63`、`:116`）、[Pagination](../components/pagination.md)、[Modal](../components/modal.md)（`memberAction`，`task-detail.html:2286`） |
+| `#tab-member-management` | `?tab=member-management` | [Data Table](../components/data-table.md)（`.member-table`，`member-management.html:19`、`:63`、`:116`）、[List Toolbar](../components/list-toolbar.md)（只有手機的排序按鈕，`member-management.html:60`）、[Pagination](../components/pagination.md)、[Modal](../components/modal.md)（`memberAction`，`task-detail.html:2286`） |
 | `#tab-annotation-progress` | `?tab=annotation-progress` | [Metric](../components/metric.md)（6 處）、[Data Table](../components/data-table.md)（`annotation-progress.html:34`、`:81`、`:120`、`:149`）、[Pagination](../components/pagination.md)（`:48`、`:162`）、[Empty State](../components/empty-state.md)（`empty-state-panel`，`:103`）、[Modal](../components/modal.md)（`excludeAssignment`，`task-detail.html:2267`） |
 | `#tab-annotation-results` | `?tab=annotation-results` | [Data Table](../components/data-table.md)（`annotation-results.html:51`、`:98`）、[Pagination](../components/pagination.md)（`:66`、`:115`）、[Empty State](../components/empty-state.md)（`:170`）、[Modal](../components/modal.md)（`arExportModal`，`:138`） |
 | `#tab-work-log` | `?tab=work-log` | [Date Range Picker](../components/date-range-picker.md)（`work-log.html:7`）、[Data Table](../components/data-table.md)（`:38`）、[Metric](../components/metric.md)（4 處）、[Empty State](../components/empty-state.md)（`:88`） |
