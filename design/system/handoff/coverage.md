@@ -60,7 +60,7 @@
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
 | `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
-| `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
+| `report` | `report-management.html:207`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
 | `page` | `task-list.html:1507`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
 | `blocked` | `task-list.html:253`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
 | `can_create` | `task-list.html:1524`（#1063，只認 `0`） | **沒有** |
@@ -77,7 +77,7 @@
 
 第十三次重跑時的結果是兩個方向各 0 筆。
 
-第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:232` 與 `dataset-analysis-detail.html:1411` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
+第七次重跑時（第八版）多了一筆：[Issue #422](https://github.com/label-suite/label-suite/issues/422) 在 `dataset-analysis-list.model.js:289` 與 `dataset-analysis-detail.html:1411` 新增 `error`（只認 `1`），**程式有、契約沒有**。建議把它補進 `navigation.mdx` §網址參數 的兩列資料集分析頁（本 skill 不改那份文件）。兩個視圖已收為 `#param-error`。
 
 第八次重跑時（第九版）這一筆已關閉：`navigation.mdx` 的兩列資料集分析頁補上了 `error`，兩個方向又是各 0 筆。
 
@@ -86,7 +86,7 @@
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
 | `task-detail.html:5626` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
-| `annotation-workspace.config.js:1941` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
+| `annotation-workspace.config.js:1979` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:1931` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:928` | 列舉既有鍵 | 0 |
 
