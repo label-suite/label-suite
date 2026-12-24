@@ -6,8 +6,9 @@ writes it and however often somebody is interrupted.
 """
 
 import asyncio
+import itertools
 import json
-import threading
+import time
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -17,9 +18,7 @@ import pytest
 from sqlalchemy import Engine, event, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.modules.task.item_summary import SearchEntry
 from app.modules.task.models import Task
-from app.modules.task.service import item_texts
 from app.modules.task.service.search_texts import SearchTextSource, SearchTextWriter
 from tests.factories.accounts import add_user
 from tests.factories.datasets import SourceFile, source_file
@@ -216,24 +215,24 @@ async def test_a_record_that_cannot_be_read_is_a_fault_without_its_content(
     )
 
 
-async def test_others_are_answered_while_a_record_is_read(
-    account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Making a text waits here for something only the event loop can do. On the loop itself it
-    would wait in vain, and so would every other request of the process."""
-    source, _ = await _source(account_db, [_file(3)])
-    loop, answered = asyncio.get_running_loop(), threading.Event()
-    waited: list[bool] = []
-    make = item_texts.search_entry
+async def test_others_are_answered_while_records_are_read(account_db: AsyncSession) -> None:
+    """Twenty large records take a while. If the event loop decoded them, whoever else asks would
+    wait for nearly the whole of it at once."""
+    words = [f"word {n}" for n in range(75_000)]
+    file = source_file([{"text": words, "no": n} for n in range(20)], public=["text", "no"])
+    source, _ = await _source(account_db, [file])
+    turns: list[float] = []
 
-    def slow(*args: Any, **more: Any) -> SearchEntry:
-        answered.clear()
-        loop.call_soon_threadsafe(answered.set)
-        waited.append(answered.wait(timeout=5))
-        return make(*args, **more)
+    async def somebody_else() -> None:
+        while True:
+            turns.append(time.perf_counter())
+            await asyncio.sleep(0)
 
-    monkeypatch.setattr(item_texts, "search_entry", slow)
+    asking = asyncio.create_task(somebody_else())
+    await asyncio.sleep(0)
     await SearchTextWriter(account_db).fill(source)
+    asking.cancel()
 
-    assert waited == [True] * 3
-    assert len(await stored_texts(account_db, source.config_version_id)) == 3
+    longest = max(later - earlier for earlier, later in itertools.pairwise(turns))
+    assert longest < (turns[-1] - turns[0]) / 2
+    assert len(await stored_texts(account_db, source.config_version_id)) == 20
