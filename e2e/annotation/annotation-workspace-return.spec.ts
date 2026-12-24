@@ -3,8 +3,8 @@
  * task 8.4; spec 04-01 §任務資訊卡, §清單檢視狀態往返工作區): which item 「快速繼續」
  * opens, that the list's view goes with the person and comes back with him, and
  * by which ways. Everything is reached by clicking; only the completion state and
- * the search text of a view come from the address, since their controls are
- * #775's. Waits are web-first assertions or expect.poll; there is no fixed sleep.
+ * the search text of a view come from the address: choosing them by hand is
+ * annotation-list-search.spec.ts's. The word is in every item, so it hides none. Waits are web-first assertions or expect.poll; there is no fixed sleep.
  */
 import type { Browser, Page } from "@playwright/test";
 
@@ -39,7 +39,7 @@ import { finishRound, publishRound, startOfficialRun, submitWork } from "../shar
 import { expectTitles, tab, urlIs } from "../shared/workspace-tabs.ts";
 
 /** The four view states: pending, a search text, 50 a page, the second page. */
-const VIEW = "&status=pending&q=%E5%AE%A2%E6%9C%8D&limit=50&page=2";
+const VIEW = "&status=pending&q=%E7%AF%84%E4%BE%8B&limit=50&page=2";
 /** How many items the round of {@link openView} lists, and how many of them are submitted. */
 const LISTED = 60;
 const SUBMITTED = 2;
@@ -107,7 +107,7 @@ async function openView(browser: Browser, leaderPage: Page): Promise<OpenedView>
 
   await openAnnotationList(
     page,
-    listAddress({ taskId: task.id, more: "&status=pending&q=%E5%AE%A2%E6%9C%8D" }),
+    listAddress({ taskId: task.id, more: "&status=pending&q=%E7%AF%84%E4%BE%8B" }),
   );
   await pageBar(page).getByRole("combobox", { name: "每頁筆數" }).selectOption("50");
   await pageBar(page).getByRole("button", { name: "下一頁" }).click();
@@ -147,7 +147,7 @@ test("[04-01-S04] 清單上的快速繼續同行為: it opens the workspace on t
   );
 });
 
-test("[04-01-S22] 檢視狀態帶進工作區: the four values go along, and the open tab moves to the item just clicked", async ({
+test("檢視狀態帶進工作區: the four values go along, and the open tab moves to the item just clicked", async ({
   browser,
   page,
 }) => {

@@ -2,8 +2,8 @@
  * The annotation list, from the way in to the page bar, in a real browser against
  * the real backend (annotation-list-shell 9.2; spec 04-01 §進入標記模組, §任務資訊卡,
  * §分頁). A task is made the product's way and its first trial round published;
- * the annotator's own session reads the list. The workspace is #1279's, so a row's
- * and the quick entry's link are checked, not followed. Waits are web-first
+ * the annotator's own session reads the list. The quick entry's link is checked,
+ * not followed. Waits are web-first
  * assertions or expect.poll; there is no fixed sleep.
  */
 import { expect, test } from "../shared/fixtures/index.ts";
@@ -17,6 +17,7 @@ import {
   heading,
   infoCard,
   listAddress,
+  listRows,
   listTable,
   openAnnotationList,
   pageBar,
@@ -27,6 +28,7 @@ import {
   signedInPerson,
   trail,
 } from "../shared/annotation-list-page.ts";
+import { currentRow, workspaceAddress } from "../shared/annotation-workspace-page.ts";
 import { member, mainNav } from "../shared/task-list-page.ts";
 import { urlIs } from "../shared/workspace-tabs.ts";
 import { runHelper } from "../shared/tasks.ts";
@@ -373,13 +375,53 @@ test("清除篩選之後的焦點: the filter that finds nothing is cleared and 
     person.page,
     listAddress({ taskId: task.id, more: "&status=submitted" }),
   );
-  await expect(person.page.getByText("找不到符合條件的資料。")).toBeVisible();
+  const empty = person.page.locator("[data-slot=empty]");
+  await expect(empty.getByText("找不到符合條件的資料。")).toBeVisible();
 
-  await person.page.getByRole("button", { name: "清除篩選" }).press("Enter");
+  await empty.getByRole("button", { name: "清除篩選" }).press("Enter");
 
   await expect(listTable(person.page).locator("tbody tr")).toHaveCount(10);
   await expect(person.page).toHaveURL(urlIs(listAddress({ taskId: task.id })));
   await expect(person.page.getByRole("region", { name: "標記清單", exact: true })).toBeFocused();
+});
+
+test("[04-01-S61] 點資料列進工作區: a click on the row opens the workspace on that item, with the task, the stage and the role", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const { items } = await readItems(person.page, { taskId: task.id });
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  await listRows(person.page).nth(2).getByRole("cell").nth(2).click();
+
+  await expect(person.page).toHaveURL(
+    urlIs(workspaceAddress({ taskId: task.id }, items[2]!.datasetItemId)),
+  );
+  await expect(currentRow(person.page)).toHaveAttribute(
+    "data-dataset-item-id",
+    items[2]!.datasetItemId,
+  );
+});
+
+test("[04-01-S62] 點編輯進工作區: 「編輯」 of the row goes to the same place", async ({
+  browser,
+  page,
+}) => {
+  const { team, task } = await publishedTask(page, 4);
+  const person = await signedInPerson(browser, team.annotators[0]!);
+  const { items } = await readItems(person.page, { taskId: task.id });
+  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
+
+  await listRows(person.page)
+    .nth(2)
+    .getByRole("link", { name: /^編輯 / })
+    .click();
+
+  await expect(person.page).toHaveURL(
+    urlIs(workspaceAddress({ taskId: task.id }, items[2]!.datasetItemId)),
+  );
 });
 
 test("重試之後的焦點: a retry that fails again stays on 「重試」, one that works goes to the table, or to the task's name", async ({
