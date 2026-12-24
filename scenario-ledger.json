@@ -5107,18 +5107,6 @@
       "status": "partial",
       "issue": 1228,
       "note": "The annotation-submission change (#1317) verifies that the state of saving is drawn only in the annotator's action row (action-row.test.tsx); a reviewer who really opens the workspace goes to #1228."
-    },
-    {
-      "id": "03-03-S507",
-      "status": "moved",
-      "issue": 1456,
-      "note": "Added by a spec change (#1454); no test yet. #1456 takes the word off the met rows."
-    },
-    {
-      "id": "03-03-S508",
-      "status": "moved",
-      "issue": 1456,
-      "note": "Added by a spec change (#1454); no test yet. #1456 takes the word off the met rows."
     }
   ]
 }
