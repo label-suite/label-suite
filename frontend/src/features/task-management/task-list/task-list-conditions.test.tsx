@@ -133,7 +133,7 @@ const NO_MATCH = "找不到符合條件的任務";
 
 /** The skeleton stands where the rows go. */
 function expectLoading(): void {
-  expect(screen.getByRole("status")).toHaveTextContent("載入中");
+  expect(screen.getByText("載入中", { selector: "[role='status']" })).toBeInTheDocument();
 }
 
 describe("原來沒有列時換條件", () => {

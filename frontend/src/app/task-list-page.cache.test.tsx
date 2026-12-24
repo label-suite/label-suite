@@ -65,7 +65,7 @@ describe("task list caches end with their tabs", () => {
     expect(cachedListParams(client)).toEqual([]);
     await user.click(screen.getByRole("link", { name: "任務管理" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("載入中");
+    expect(await screen.findByText("載入中", { selector: "[role='status']" })).toBeInTheDocument();
     expect(screen.queryByText(STALE.name)).not.toBeInTheDocument();
     await act(async () => {
       gate.release();
