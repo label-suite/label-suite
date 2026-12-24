@@ -115,6 +115,8 @@ TOTAL: 17 element(s), 0 difference(s), 0 data colour(s), 14 exception(s), 0 erro
 | `ui-design.md` W1 | 預覽視窗               | 三種都是 760px；原型圖片 520、Markdown 720、PDF 860 | 寬度，和主題無關                 |
 | `ui-design.md` W2 | 返回標記清單、我已閱讀 | 字重 500；原型 600                                  | 600／500，淺色與深色相同         |
 
+待確認單是 #1466，下一節的兩項也列在那裡。
+
 ### 要請維護者親自看的
 
 1. **真的 Safari 看 PDF**：Playwright 的 WebKit 說自己能顯示 PDF，視窗卻是空白。這是已知的，不算缺陷，但沒有人在真的 Safari 看過。做法：Safari 打開一個有 PDF 說明的任務，點那個檔案。要看到內容；空白，或檔案自己下載，就要改做法

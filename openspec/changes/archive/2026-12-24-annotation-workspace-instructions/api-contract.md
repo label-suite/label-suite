@@ -27,7 +27,7 @@ operationId 由方法、路徑最後一段與回應的形狀算出，不和既�
 
 ## 共用契約
 
-- **語言**：照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`。畫面只看 `code` 與 `traceId`。
+- **語言**：照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。成功的 `message` 固定是 `Success`、`Content-Language: en`；錯誤的 `message` 依 `Accept-Language`。畫面只看 `code` 與 `traceId`。
 - **標頭**：都帶 `Cache-Control: private, no-store`，沒有 `ETag`。
 - **CSRF**：`PUT` 由既有的 middleware 檢查，端點不另外處理。
 - **組別與版本不由請求指定**：給標記員那一組、釘住的那一版。`guidelineId` 是前端從外框讀到的那一個，只用來比對「畫面上的還是不是這一版」，不同就是 `404`，不會因此換成別的版本。沒有組別與版本號的參數，沒宣告的 query 會被忽略。

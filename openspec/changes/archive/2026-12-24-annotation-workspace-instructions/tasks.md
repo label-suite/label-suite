@@ -74,7 +74,7 @@
 
 ## 5. 關卡：第一次審查
 
-- [ ] 5.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，含完整的 E2E、`compose` 與 `coverage`；再由主 session 以 `codex exec` 審查群組 1 到 4，特別看標記員拿得到哪一組哪一版、相同的 `404`、內嵌的名單、位址的判斷與兩個全站的檔案。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 6**（D11） [@backend-developer]
+- [ ] 5.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，含完整的 E2E、`compose` 與 `coverage`；再由主 session 以 `codex exec` 審查群組 1 到 4，特別看標記員拿得到哪一組哪一版、相同的 `404`、內嵌的名單、位址的判斷與兩個全站的檔案。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 6**（D11） [@backend-developer] （留著：由主 session 在合併前以 PR 1446 的 CI 確認）
 
 ## 6. 前端：清單、預覽與彈窗（依序）
 
@@ -91,13 +91,13 @@
 
 ## 8. 原型對照與第二次審查
 
-- [ ] 8.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。用真的 Safari 開一次 PDF：說能顯示卻是空白或自動下載就停下回報，附上看到的，由維護者決定（D4）；手邊有 iPhone 也在真機開一次；沒有就記下「沒有驗到」。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer]
-- [ ] 8.2 **第二次審查。** 本機檢查與 CI 同 5.1；主 session 以 `codex exec` 審查群組 6 到 8，特別看失去角色與換版本時殘留什麼、彈窗擋不擋得住、焦點，以及 PDF 測試是不是真的看到內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer]
+- [x] 8.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-workspace-instructions/style-map.json --frontend <網址>`，沒有登記外的差異；量不到的照 ui §版面與控制項對照 逐條看，淺色與深色、中文與英文各一次。用真的 Safari 開一次 PDF：說能顯示卻是空白或自動下載就停下回報，附上看到的，由維護者決定（D4）；手邊有 iPhone 也在真機開一次；沒有就記下「沒有驗到」。依實作校正 `docs/diagrams/architecture/frontend-routes.mdx`，拿掉本單的「規劃」。驗證：比對的結束碼 0，回報輸出；`pnpm check:specs` [@frontend-developer] （真的 Safari 由待確認單 #1466 看）
+- [x] 8.2 **第二次審查。** 本機檢查與 CI 同 5.1；主 session 以 `codex exec` 審查群組 6 到 8，特別看失去角色與換版本時殘留什麼、彈窗擋不擋得住、焦點，以及 PDF 測試是不是真的看到內容。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D11） [@frontend-developer] （Codex 六輪的結果都貼在 PR 1446；CI 見 9.2）
 
 ## 9. 整體檢查
 
-- [ ] 9.1 併入最新的 `origin/main`，本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02`、`pnpm exec openspec validate annotation-workspace-instructions --strict`；`git diff --name-only origin/main...HEAD` 沒有 `design/prototype/`、`design/system/tokens/`，`docs/specs/` 只有 ops 之後要改的索引 [@backend-developer]
-- [ ] 9.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [ ] 9.1 併入最新的 `origin/main`，本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02`、`pnpm exec openspec validate annotation-workspace-instructions --strict`；`git diff --name-only origin/main...HEAD` 沒有 `design/prototype/`、`design/system/tokens/`，`docs/specs/` 只有 ops 之後要改的索引 [@backend-developer] （留著：由主 session 在合併前以 PR 1446 的 CI 確認）
+- [ ] 9.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer] （留著：由主 session 在合併前以 PR 1446 的 CI 確認）
 
 ## 40 條的主責測試
 
