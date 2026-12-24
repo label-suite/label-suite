@@ -205,6 +205,16 @@ class TrialRoundRepository:
             official_run_id=row.official_run_id,
         )
 
+    async def task_status(self, task_id: uuid.UUID) -> str:
+        """Return the stored status of a task that exists, which says what of a cycle is running.
+
+        Raises:
+            sqlalchemy.exc.NoResultFound: There is no such task.
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        found = await self._session.execute(select(Task.status).where(Task.id == task_id))
+        return found.scalar_one()
+
     async def rounds(self, task_id: uuid.UUID) -> list[TrialRoundRow]:
         """Return every trial round of the task, by cycle and then by round.
 

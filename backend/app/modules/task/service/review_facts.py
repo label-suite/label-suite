@@ -1,6 +1,7 @@
 """What the rest of the review work asks about a unit (annotation-review-assignment api-contract).
 
-Every function takes the caller's session, only reads and never commits. None of them returns a
+Every function takes the caller's session and never commits; ``lock_unit`` writes the same value
+back, the others only read. None of them returns a
 decision, a reason or a correction, or says that there is a draft.
 """
 
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.repository import ReviewUnitRepository, ReviewUnitRow
 
-__all__ = ["ReviewLock", "find_unit", "review_lock", "reviewed_by"]
+__all__ = ["ReviewLock", "find_unit", "lock_unit", "review_lock", "reviewed_by"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +42,25 @@ async def find_unit(
         Exception: Whatever the read raises, unchanged.
     """
     return await ReviewUnitRepository(db).find(task_id, assignment_id)
+
+
+async def lock_unit(
+    db: AsyncSession, task_id: uuid.UUID, assignment_id: uuid.UUID
+) -> ReviewUnitRow | None:
+    """Lock a unit of the task and return it as it is then, ``None`` without one.
+
+    Whoever writes about a unit locks it first, and only then looks whose it is and whether it is
+    pending. On its own, for saving a draft, it has to be the first statement of the transaction.
+    Whoever did not lock the slot before must not add a row afterwards whose foreign key points at
+    the slot, only one that points at the unit, or the two can wait for each other.
+
+    Raises:
+        Exception: Whatever the database raises, unchanged.
+    """
+    units = ReviewUnitRepository(db)
+    if not await units.lock(task_id, assignment_id):
+        return None
+    return await units.find(task_id, assignment_id)
 
 
 async def reviewed_by(

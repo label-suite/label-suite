@@ -3,16 +3,19 @@
 The one place that says what state a unit is in and the one list of a run's units. ``unit_state``
 is an SQL expression any statement about slots can select, filter or group by, and ``review_units``
 the only order units are listed in; the totals count with the same expression. None of it holds a
-decision, a reason or a correction, or says that there is a draft. Nothing here commits: the caller
-owns the transaction.
+decision, a reason or a correction, or says that there is a draft.
+
+Handing units out begins with ``lock_run``, the last lock of its transaction but for the units
+themselves: whoever holds it must not ask for a task, a membership or a slot any more. Nothing here
+commits: the caller owns the transaction.
 """
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal, cast
 
-from sqlalchemy import ColumnElement, Select, case, func, select
+from sqlalchemy import ColumnElement, CursorResult, Select, case, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -25,6 +28,7 @@ from app.modules.task.models import (
     TaskRun,
     TaskRunItem,
 )
+from app.modules.task.review_distribution import Granularity, ItemReview, WaitingUnit
 
 __all__ = [
     "ReviewLoad",
@@ -36,6 +40,9 @@ __all__ = [
     "review_units",
     "unit_state",
 ]
+
+BATCH = 500
+"""How many units one statement names at most."""
 
 type ReviewUnitState = Literal["pending", "disputed", "finalized"]
 """How far a review unit is: nobody reviewed it, somebody did, or it is settled."""
@@ -113,21 +120,17 @@ def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewU
 def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
     unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
     return (
-        select(
-            unit.assignment_id,
-            slot.dataset_item_id,
-            TaskRunItem.list_position,
-            slot.slot_no,
-            AnnotationRecord.author_membership_id,
-            unit.reviewer_membership_id,
-            _state(unit),
-            unit.review_version > 0,
-        )
-        .join(slot, slot.id == unit.assignment_id)
-        .join(
-            TaskRunItem,
-            (TaskRunItem.task_run_id == slot.task_run_id)
-            & (TaskRunItem.dataset_item_id == slot.dataset_item_id),
+        _in_list_order(
+            select(
+                unit.assignment_id,
+                slot.dataset_item_id,
+                TaskRunItem.list_position,
+                slot.slot_no,
+                AnnotationRecord.author_membership_id,
+                unit.reviewer_membership_id,
+                _state(unit),
+                unit.review_version > 0,
+            )
         )
         .join(
             AnnotationRecord,
@@ -136,7 +139,6 @@ def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
             & (AnnotationRecord.status == "submitted"),
         )
         .where(unit.task_id == task_id)
-        .order_by(TaskRunItem.list_position, slot.slot_no)
     )
 
 
@@ -256,6 +258,167 @@ class ReviewUnitRepository:
             )
         )
         return count or 0
+
+    async def lock_run(self, run_id: uuid.UUID) -> None:
+        """Lock the run, so that its units are handed out by one transaction after the other.
+
+        Whoever waited reads the roster and the units in later statements, and sees what the
+        others did. The lock is ``FOR NO KEY UPDATE``, which holds back nobody who adds work to
+        the run. SQLite has no row locks; there the transaction is the only writer already.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        await self._session.execute(
+            select(TaskRun.id).where(TaskRun.id == run_id).with_for_update(key_share=True)
+        )
+
+    async def lock(self, task_id: uuid.UUID, assignment_id: uuid.UUID) -> bool:
+        """Lock one unit of the task by writing back what is there; return whether it exists.
+
+        It is a write because SQLite ignores ``FOR UPDATE``, and two windows would both read the
+        same version of what they are about to change.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        unit = AnnotationReviewUnit
+        found = await self._session.execute(
+            update(unit)
+            .where(unit.assignment_id == assignment_id, unit.task_id == task_id)
+            .values(review_version=unit.review_version)
+            .execution_options(synchronize_session=False)
+        )
+        return cast("CursorResult[Any]", found).rowcount == 1
+
+    async def add(self, task_id: uuid.UUID, run_id: uuid.UUID, assignment_id: uuid.UUID) -> None:
+        """Add the unit of a slot that was submitted for the first time; nobody has it.
+
+        Raises:
+            sqlalchemy.exc.IntegrityError: The slot has a unit already.
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        await self._session.execute(
+            insert(AnnotationReviewUnit).values(
+                assignment_id=assignment_id, task_id=task_id, run_id=run_id, review_version=0
+            )
+        )
+
+    async def waiting(self, run_id: uuid.UUID) -> list[WaitingUnit]:
+        """Return the pending units of the run nobody has, in list order.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        rows = await self._session.execute(
+            _in_list_order(select(unit.assignment_id, slot.dataset_item_id)).where(
+                unit.run_id == run_id, unit.reviewer_membership_id.is_(None)
+            )
+        )
+        return [WaitingUnit(*row) for row in rows.tuples()]
+
+    async def pending_load(self, run_id: uuid.UUID, *, by: Granularity) -> dict[uuid.UUID, int]:
+        """Return how many pending units, or items with one, each reviewer has in the run.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        amount = func.count() if by == "unit" else func.count(slot.dataset_item_id.distinct())
+        query = select(unit.reviewer_membership_id, amount).select_from(unit)
+        if by == "item":
+            query = query.join(slot, slot.id == unit.assignment_id)
+        rows = await self._session.execute(
+            query.where(
+                unit.run_id == run_id,
+                unit.reviewer_membership_id.is_not(None),
+                unit.review_version == 0,
+            ).group_by(unit.reviewer_membership_id)
+        )
+        return {who: count for who, count in rows.tuples() if who is not None}
+
+    async def item_reviews(self, run_id: uuid.UUID) -> list[ItemReview]:
+        """Return the units somebody has of the items with a unit nobody has, in list order.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+        open_unit, open_slot = aliased(unit), aliased(slot)
+        items = (
+            select(open_slot.dataset_item_id)
+            .join(open_unit, open_unit.assignment_id == open_slot.id)
+            .where(open_unit.run_id == run_id, open_unit.reviewer_membership_id.is_(None))
+        )
+        rows = await self._session.execute(
+            _in_list_order(
+                select(slot.dataset_item_id, unit.reviewer_membership_id, unit.reviewed_at)
+            ).where(
+                unit.run_id == run_id,
+                unit.reviewer_membership_id.is_not(None),
+                slot.dataset_item_id.in_(items),
+            )
+        )
+        return [
+            ItemReview(item_id, reviewer, reviewed_at)
+            for item_id, reviewer, reviewed_at in rows.tuples()
+            if reviewer is not None
+        ]
+
+    async def assign(self, reviewer: uuid.UUID, assignment_ids: Sequence[uuid.UUID]) -> None:
+        """Make these units, which nobody has, the reviewer's.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        unit = AnnotationReviewUnit
+        for start in range(0, len(assignment_ids), BATCH):
+            await self._session.execute(
+                update(unit)
+                .where(
+                    unit.assignment_id.in_(assignment_ids[start : start + BATCH]),
+                    unit.reviewer_membership_id.is_(None),
+                )
+                .values(reviewer_membership_id=reviewer)
+                .execution_options(synchronize_session=False)
+            )
+
+    async def release(self, run_id: uuid.UUID, membership_id: uuid.UUID) -> list[uuid.UUID]:
+        """Take the reviewer off their pending units of the run and return these.
+
+        A unit a review was sent of stays theirs.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        unit = AnnotationReviewUnit
+        released = await self._session.scalars(
+            update(unit)
+            .where(
+                unit.run_id == run_id,
+                unit.reviewer_membership_id == membership_id,
+                unit.review_version == 0,
+            )
+            .values(reviewer_membership_id=None)
+            .returning(unit.assignment_id)
+            .execution_options(synchronize_session=False)
+        )
+        return list(released)
+
+
+def _in_list_order[*Row](statement: Select[*Row]) -> Select[*Row]:
+    """Join the slot and the run's list to a statement about units, in the order of the list."""
+    unit, slot = AnnotationReviewUnit, TaskAnnotationAssignment
+    return (
+        statement.join_from(unit, slot, slot.id == unit.assignment_id)
+        .join(
+            TaskRunItem,
+            (TaskRunItem.task_run_id == slot.task_run_id)
+            & (TaskRunItem.dataset_item_id == slot.dataset_item_id),
+        )
+        .order_by(TaskRunItem.list_position, slot.slot_no)
+    )
 
 
 def _current_runs(task_id: uuid.UUID) -> Select[uuid.UUID]:

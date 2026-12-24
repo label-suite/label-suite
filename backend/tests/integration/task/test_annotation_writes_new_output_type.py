@@ -25,6 +25,7 @@ from app.modules.task.service.annotation_workspace import get_output_settings_ca
 from tests.support.annotation_list import set_config
 from tests.support.annotation_writes import Desk, add_desk, output, stored
 from tests.support.frozen_settings import default_fragments
+from tests.support.review_units import unit_holder
 from tests.support.task_authz import assert_status
 from tests.support.trial_rounds import add_trial_round, close_current_cycle
 
@@ -86,7 +87,7 @@ async def _desk(client: httpx.AsyncClient, db: AsyncSession) -> Desk:
 async def test_a_made_up_output_type_goes_all_the_way(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """Scenario: 虛構的輸出類型走完全程."""
+    """Scenario: 虛構的輸出類型走完全程 (and review-assignment 新增輸出類型不影響分派)."""
     desk = await _desk(client, account_db)
     marks = output(MARKS, {"spans": [{"label": "target", **ANN}, {"label": "aspect", **BOB}]})
     links = output(LINKS, {"triples": [{"subject": ANN, "relation": MET, "object": BOB}]})
@@ -109,6 +110,7 @@ async def test_a_made_up_output_type_goes_all_the_way(
     snapshot = (await desk.events())[-1].result_snapshot
     assert snapshot is not None
     assert [each["kind"] for each in snapshot["outputs"]] == [MARKS, LINKS]
+    assert await unit_holder(account_db, desk.round.slots[0]) == desk.mine.task.reviewers[0]
 
 
 @pytest.mark.usefixtures("invented")

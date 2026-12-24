@@ -61,6 +61,7 @@ from app.modules.task.repository.publications import (
     RoundValues,
     RunValues,
 )
+from app.modules.task.repository.review_drafts import ReviewDraftRepository
 from app.modules.task.repository.review_units import (
     ReviewLoad,
     ReviewUnitColumns,
@@ -132,6 +133,7 @@ __all__ = [
     "MemberPage",
     "MemberRow",
     "GuidelineRow",
+    "ReviewDraftRepository",
     "ReviewLoad",
     "ReviewRosterRepository",
     "ReviewUnitColumns",
