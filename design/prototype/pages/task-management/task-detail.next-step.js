@@ -7,13 +7,14 @@
  *   sim_reviewers=unselected        任務裡有兩位審核員，都沒有勾選
  *   sim_reviewers=arbiters          兩位裡勾選了一位，他也是仲裁者
  *   sim_reviewers=account_disabled  兩位裡勾選了一位，他的平台帳號已停用
+ *   sim_reviewers=account_deleted   只有一位，已勾選，他的平台帳號已刪除
  *   sim_sampling=all                每回合抽樣筆數等於總筆數
  */
 
 /* ── 誰能審核 ─────────────────────────────────────────────────────
-   任務裡啟用中的審核員，扣掉平台帳號已停用或刪除的人。畫面只寫人數，不提帳號，也不說原本有誰。 */
+   任務裡啟用中的審核員，扣掉平台帳號已停用或刪除的人（`accountStatus`，沒寫就是啟用）。畫面只寫人數，不提帳號，也不說原本有誰。 */
 function getAbleReviewerIds(ids) {
-  var able = getActiveReviewerMembers().filter(function(member) { return !member.accountDisabled; }).map(function(member) { return member.id; });
+  var able = getActiveReviewerMembers().filter(function(member) { return (member.accountStatus || 'active') === 'active'; }).map(function(member) { return member.id; });
   return ids ? ids.filter(function(id) { return able.indexOf(id) >= 0; }) : able;
 }
 
@@ -77,11 +78,12 @@ document.addEventListener('click', function(event) {
 function applyNextStepDemo(params) {
   if (params.get('sim_sampling') === 'all') TASK_DATA.samplingValue = TASK_DATA.datasetTotal;
   var demo = params.get('sim_reviewers');
-  if (['none', 'unselected', 'arbiters', 'account_disabled'].indexOf(demo) < 0) return;
+  if (['none', 'unselected', 'arbiters', 'account_disabled', 'account_deleted'].indexOf(demo) < 0) return;
   var first = getActiveReviewerMembers()[0];
-  TASK_DATA.reviewerIds = demo === 'arbiters' || demo === 'account_disabled' ? [first.id] : [];
+  TASK_DATA.reviewerIds = demo === 'none' || demo === 'unselected' ? [] : [first.id];
   TASK_DATA.arbiterIds = demo === 'arbiters' ? [first.id] : [];
-  var kept = demo === 'none' ? [] : getActiveReviewerMembers().slice(0, 2);
+  var kept = demo === 'none' ? [] : getActiveReviewerMembers().slice(0, demo === 'account_deleted' ? 1 : 2);
   TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return member.taskRole !== 'reviewer' || kept.indexOf(member) >= 0; });
-  if (demo === 'account_disabled') first.accountDisabled = true;
+  if (demo === 'account_disabled') first.accountStatus = 'disabled';
+  if (demo === 'account_deleted') first.accountStatus = 'deleted';
 }
