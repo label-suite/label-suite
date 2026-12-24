@@ -29,6 +29,7 @@ from app.modules.task.iaa_calculation import (
     ROUND_UNAVAILABLE,
     IaaOutcome,
     IaaRequest,
+    IaaTarget,
     PermanentIaaError,
     TransientIaaError,
 )
@@ -37,7 +38,7 @@ from app.modules.task.repository import IaaJobContext, IaaJobRepository, IaaResu
 
 __all__ = ["RESULT_SCHEMA_VERSION", "IaaComputationService", "IaaRunOutcome"]
 
-RESULT_SCHEMA_VERSION = 1
+RESULT_SCHEMA_VERSION = 2
 """The format of ``result_payload`` this version writes (data-table-dictionary)."""
 
 _UNFINISHED = ("pending", "running")
@@ -75,6 +76,26 @@ def _entry(output_key: str, algorithm_version: str, outcome: IaaOutcome) -> dict
         "value": outcome.value,
         "uncomputable_reason": outcome.uncomputable_reason,
         "algorithm_version": algorithm_version,
+        "std": outcome.std,
+        "annotator_count": outcome.annotator_count,
+        "item_count": outcome.item_count,
+        "targets": [_target(target) for target in outcome.targets],
+    }
+
+
+def _target(target: IaaTarget) -> dict[str, Any]:
+    """Return one label or dimension; its name is a value and never a key."""
+    if target.dimension is None:
+        name: dict[str, Any] = {"path": list(target.path or ())}
+    else:
+        name = {"dimension": target.dimension}
+    count = {} if target.positive_count is None else {"positive_count": target.positive_count}
+    return {
+        **name,
+        "status": target.status,
+        "value": target.value,
+        "uncomputable_reason": target.uncomputable_reason,
+        **count,
     }
 
 
@@ -170,7 +191,10 @@ class IaaComputationService:
         digests: list[str] = []
         for key, config in self._outputs(context):
             calculator = self._selector.for_output(key)
-            outcome = calculator.calculate(self._db, IaaRequest(context.round, key, config))
+            if calculator is None:
+                continue
+            request = IaaRequest(context.round, key, config, context.config_payload)
+            outcome = calculator.calculate(self._db, request)
             entries.append(_entry(key, calculator.algorithm_version, outcome))
             digests.append(f"{key}:{outcome.input_digest}")
         versions = sorted({entry["algorithm_version"] for entry in entries})

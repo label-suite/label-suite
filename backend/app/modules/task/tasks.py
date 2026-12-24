@@ -36,8 +36,8 @@ from app.modules.task.iaa_calculation import (
     TransientIaaError,
     exc_type_name,
 )
-from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
-from app.modules.task.service import IaaComputationService, IaaOverdueService
+from app.modules.task.iaa_calculators import IaaCalculatorSelector
+from app.modules.task.service import IaaComputationService, IaaOverdueService, selector_for
 
 __all__ = [
     "FAIL_OVERDUE_IAA_JOBS_TASK",

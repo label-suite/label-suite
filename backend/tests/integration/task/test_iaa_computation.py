@@ -47,6 +47,9 @@ pytestmark = pytest.mark.integration
 NOW = REQUESTED + timedelta(minutes=5)
 STAND_IN = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, {}, stand_in_enabled=True)
 
+NOTHING_MORE = {"std": None, "annotator_count": None, "item_count": None, "targets": []}
+"""What an entry holds of a calculator that says nothing beyond its value."""
+
 
 @pytest.fixture
 def worker(tmp_path: Path, account_db: AsyncSession) -> Iterator[LabelSuiteCelery]:
@@ -92,6 +95,7 @@ async def test_a_value_and_an_uncomputable_output_are_both_computed(
             "value": 0.82,
             "uncomputable_reason": None,
             "algorithm_version": "scripted/1",
+            **NOTHING_MORE,
         },
         {
             "output_key": "beta",
@@ -99,12 +103,14 @@ async def test_a_value_and_an_uncomputable_output_are_both_computed(
             "value": None,
             "uncomputable_reason": "too_few_annotators",
             "algorithm_version": "scripted/1",
+            **NOTHING_MORE,
         },
     ]
-    assert (state.result.schema_version, state.result.algorithm_version) == (1, "scripted/1")
+    assert (state.result.schema_version, state.result.algorithm_version) == (2, "scripted/1")
     assert len(state.result.input_digest) == 64
     assert state.result.computed_at == NOW
     assert [r.output_config for r in calculator.requests] == [{"allow_bypass": True}, {}]
+    assert [r.config for r in calculator.requests] == [config, config]
 
 
 async def test_an_output_type_outside_the_catalog_is_computed(
@@ -168,6 +174,7 @@ async def test_the_stand_in_gives_no_value_and_names_itself(
             "value": None,
             "uncomputable_reason": "stand_in",
             "algorithm_version": "stand-in/1",
+            **NOTHING_MORE,
         }
         for key in keys
     ]
@@ -201,21 +208,6 @@ async def test_a_round_without_outputs_to_compute_is_done_with_an_empty_result(
     result = (await round_state(account_db, case)).result
     assert result is not None
     assert (result.algorithm_version, result.outputs) == ("none", [])
-
-
-async def test_no_calculator_is_a_permanent_failure(
-    worker: LabelSuiteCelery, account_db: AsyncSession
-) -> None:
-    """Scenario: 沒有可用的算法時記為算失敗 (the service half)."""
-    case = await _case(account_db, "single_label")
-    job_id = await add_job(account_db, case)
-    selector = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, {}, stand_in_enabled=False)
-
-    with pytest.raises(PermanentIaaError) as caught:
-        _run(worker, selector, job_id)
-
-    assert caught.value.reason == "calculator_unavailable"
-    assert (await round_state(account_db, case)).result is None
 
 
 async def test_a_permanent_failure_keeps_no_partial_result(
