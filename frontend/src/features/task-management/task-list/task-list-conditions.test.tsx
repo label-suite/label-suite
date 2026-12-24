@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { server } from "@/test/msw-server";
 import { CURRENT_SESSION_URL, sessionBody } from "@/test/session-fixtures";
 
+import { chooseFilter } from "./filters.test-helper";
 import { LIST_PATH, renderTaskList } from "./render-task-list.test-helper";
 import {
   CATALOG_URL,
@@ -134,10 +135,6 @@ function expectLoading(): void {
   expect(screen.getByRole("status")).toHaveTextContent("載入中");
 }
 
-function statusFilter(): HTMLElement {
-  return screen.getByRole("combobox", { name: "依狀態篩選" });
-}
-
 describe("原來沒有列時換條件", () => {
   it("清除篩選時不先說尚無任務: the skeleton until the tasks are there", async () => {
     const slow = held();
@@ -194,14 +191,13 @@ describe("原來沒有列時換條件", () => {
       await slow.wait;
       return listing("已完成的任務");
     });
-    const user = userEvent.setup();
     renderTaskList();
     await screen.findByRole("link", { name: "最早的任務" });
-    await user.selectOptions(statusFilter(), "draft");
+    await chooseFilter("狀態", "草稿");
     await screen.findByText(FAILED);
     const seen = watch("最早的任務");
 
-    await user.selectOptions(statusFilter(), "completed");
+    await chooseFilter("狀態", "已完成");
     await waitFor(() => {
       expectLoading();
     });
@@ -226,7 +222,7 @@ describe("原來沒有列時換條件", () => {
     renderTaskList();
     await user.click(await screen.findByRole("button", { name: "重試" }));
 
-    await user.selectOptions(statusFilter(), "draft");
+    await chooseFilter("狀態", "草稿");
     expectLoading();
     expect(screen.queryByText(FAILED)).toBeNull();
     slow.release();
@@ -243,12 +239,11 @@ describe("原來沒有列時換條件", () => {
           : HttpResponse.json(catalogBody(CATALOG_ZH)),
       ),
     );
-    const user = userEvent.setup();
     renderTaskList();
     await screen.findByText(FAILED);
 
     down = false;
-    await user.selectOptions(statusFilter(), "draft");
+    await chooseFilter("狀態", "草稿");
     expect(await screen.findByRole("link", { name: "名單回來後的任務" })).toBeVisible();
   });
 });
@@ -265,12 +260,11 @@ describe("權限重查的結果只對當時的條件有效", () => {
         return draft && n === 1 ? viewDenied() : taskErrorResponse("DATABASE_UNAVAILABLE", 503);
       }),
     );
-    const user = userEvent.setup();
     renderTaskList({ url: `${LIST_PATH}?status=draft` });
     await screen.findByText(FAILED);
 
     down = false;
-    await user.selectOptions(statusFilter(), "completed");
+    await chooseFilter("狀態", "已完成");
     expect(await screen.findByRole("link", { name: "平台恢復後的任務" })).toBeVisible();
   });
 
@@ -278,16 +272,15 @@ describe("權限重查的結果只對當時的條件有效", () => {
     const { asked } = serveByStatus((status, n) =>
       n === 1 ? viewDenied() : listing(`任務 ${status ?? "全部"} ${String(n)}`),
     );
-    const user = userEvent.setup();
     renderTaskList({ url: `${LIST_PATH}?status=draft` });
     await screen.findByRole("link", { name: "任務 draft 2" });
 
-    await user.selectOptions(statusFilter(), "completed");
+    await chooseFilter("狀態", "已完成");
     await screen.findByRole("link", { name: "任務 completed 3" });
-    await user.selectOptions(statusFilter(), "draft");
+    await chooseFilter("狀態", "草稿");
     expect(await screen.findByRole("link", { name: "任務 draft 4" })).toBeVisible();
 
-    await user.selectOptions(statusFilter(), "completed");
+    await chooseFilter("狀態", "已完成");
     expect(await screen.findByRole("link", { name: "任務 completed 5" })).toBeVisible();
     expect(asked()).toEqual(["draft", "draft", "completed", "draft", "completed"]);
   });
@@ -301,7 +294,6 @@ describe("權限重查的結果只對當時的條件有效", () => {
         closed ? viewDenied() : HttpResponse.json(catalogBody(CATALOG_ZH)),
       ),
     );
-    const user = userEvent.setup();
     const first = renderTaskList();
     await screen.findByRole("link", { name: "還看得到" });
     first.unmount();
@@ -317,19 +309,18 @@ describe("權限重查的結果只對當時的條件有效", () => {
     await screen.findByText(FAILED);
 
     down = false;
-    await user.selectOptions(statusFilter(), "completed");
+    await chooseFilter("狀態", "已完成");
     expect(await screen.findByText("access denied")).toBeVisible();
   });
 
   it("shows no permission when the new conditions are refused as well", async () => {
     let closed = false;
     serveByStatus((_status, n) => (n === 1 || closed ? viewDenied() : listing("還看得到")));
-    const user = userEvent.setup();
     renderTaskList({ url: `${LIST_PATH}?status=draft` });
     await screen.findByRole("link", { name: "還看得到" });
 
     closed = true;
-    await user.selectOptions(statusFilter(), "completed");
+    await chooseFilter("狀態", "已完成");
     expect(await screen.findByText("access denied")).toBeVisible();
   });
 });
@@ -343,14 +334,13 @@ describe("切回之後讀取失敗再改篩選", () => {
       await slow.wait;
       return listing("權限恢復後的任務");
     });
-    const user = userEvent.setup();
     renderTaskList({ blocked: () => blocked });
     await screen.findByText(FAILED);
     // The error is a final result: the page has lifted the tab's mark.
     blocked = false;
     const seen = watch("access denied");
 
-    await user.selectOptions(statusFilter(), "draft");
+    await chooseFilter("狀態", "草稿");
     await waitFor(() => {
       expectLoading();
     });

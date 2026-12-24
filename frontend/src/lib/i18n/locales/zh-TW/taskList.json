@@ -5,12 +5,6 @@
     "label": "任務搜尋與篩選",
     "searchPlaceholder": "搜尋",
     "search": "搜尋任務名稱、輸出類型、標記階段與狀態",
-    "outputTypeFilter": "依輸出類型篩選",
-    "stageFilter": "依標記階段篩選",
-    "statusFilter": "依狀態篩選",
-    "allOutputTypes": "全部輸出類型",
-    "allStages": "全部標記階段",
-    "allStatuses": "全部狀態",
     "clearFilters": "清除篩選",
     "newTask": "新增任務"
   },
