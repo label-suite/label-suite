@@ -224,24 +224,6 @@
           "frontend": "[data-testid=unassigned-row] >> nth=0 >> [data-testid=exclude]"
         },
         {
-          "name": "排序名稱",
-          "prototype": "#progressSortLabel",
-          "frontend": "[data-testid=member-progress-card] >> label"
-        },
-        {
-          "name": "排序選單",
-          "prototype": "#memberProgressSort",
-          "frontend": "[data-testid=member-progress-card] >> select",
-          "exceptions": [
-            {
-              "id": "W3",
-              "properties": {
-                "padding": "7px 32px 7px 10px"
-              }
-            }
-          ]
-        },
-        {
           "name": "成員姓名",
           "prototype": "#memberProgressTableBody >> tr >> nth=0 >> .member-name",
           "frontend": "[data-testid=member-progress-row] >> nth=0 >> [data-testid=member-name]"
@@ -273,6 +255,21 @@
               }
             }
           ]
+        },
+        {
+          "name": "成員進度表頭（可排序的表）",
+          "prototype": "#thProgressRole",
+          "frontend": "[data-testid=member-progress-card] >> th >> nth=1"
+        },
+        {
+          "name": "成員進度排序鈕（目前）",
+          "prototype": "#thProgressCompleted >> .sort-btn",
+          "frontend": "[data-testid=member-progress-card] >> th[aria-sort] >> button"
+        },
+        {
+          "name": "成員進度排序鈕（其他欄）",
+          "prototype": "#thProgressPending >> .sort-btn",
+          "frontend": "[data-testid=member-progress-card] >> th >> nth=3 >> button"
         }
       ]
     },
@@ -556,21 +553,6 @@
       },
       "elements": [
         {
-          "name": "篩選欄位名稱",
-          "prototype": "#arStageFilterLabel",
-          "frontend": "[data-testid=result-filters] >> label >> nth=0"
-        },
-        {
-          "name": "篩選選單",
-          "prototype": "#arStageSelect",
-          "frontend": "[data-testid=result-filters] >> select >> nth=0"
-        },
-        {
-          "name": "標記員多選鈕",
-          "prototype": "#arAnnotatorTrigger",
-          "frontend": "[data-testid=annotator-filter]"
-        },
-        {
           "name": "結果樣本 ID",
           "prototype": "#arResultTableBody >> .ar-id-cell >> nth=0",
           "frontend": "[data-testid=result-row] >> nth=0 >> [data-testid=result-item-id]"
@@ -643,6 +625,31 @@
               }
             }
           ]
+        },
+        {
+          "name": "篩選卡片標題",
+          "prototype": "#arFilterTitle",
+          "frontend": "[data-testid=result-filters] >> h2"
+        },
+        {
+          "name": "篩選鈕（未選）",
+          "prototype": "#arStageFilter >> .filter-btn",
+          "frontend": "[data-testid=result-filters] >> [data-slot=filter-trigger] >> nth=0"
+        },
+        {
+          "name": "結果表頭（不能排序）",
+          "prototype": "#thArStatus",
+          "frontend": "[data-testid=result-table] >> th >> nth=2"
+        },
+        {
+          "name": "結果排序鈕（目前）",
+          "prototype": "#thArCompletedAt >> .sort-btn",
+          "frontend": "[data-testid=result-table] >> th[aria-sort] >> button"
+        },
+        {
+          "name": "結果排序鈕（其他欄）",
+          "prototype": "#thArSampleId >> .sort-btn",
+          "frontend": "[data-testid=result-table] >> th >> nth=1 >> button"
         }
       ]
     },
@@ -676,7 +683,7 @@
         {
           "name": "評分標記值（範圍內）",
           "prototype": "#arResultTableBody >> .result-tag-green >> nth=0",
-          "frontend": "[data-testid=result-answer] >> [data-band=inside] >> nth=0"
+          "frontend": "[data-testid=result-answer] >> [data-band=within] >> nth=0"
         },
         {
           "name": "評分統計",
@@ -913,6 +920,11 @@
           "name": "表頭格",
           "prototype": "#thUnassignedStage",
           "frontend": "[data-testid=unassigned-card] >> th >> nth=0"
+        },
+        {
+          "name": "成員進度手機排序鈕",
+          "prototype": "#progressSortMenu >> .filter-btn",
+          "frontend": "[data-testid=member-progress-card] >> [data-slot=sort-menu-trigger]"
         }
       ]
     },
@@ -944,14 +956,144 @@
       },
       "elements": [
         {
-          "name": "篩選選單",
-          "prototype": "#arStageSelect",
-          "frontend": "[data-testid=result-filters] >> select >> nth=0"
-        },
-        {
           "name": "子列標記值",
           "prototype": "#arResultTableBody >> .annotator-result-tag >> nth=0",
           "frontend": "[data-testid=result-answer] >> nth=0 >> [data-testid=answer-value] >> nth=0"
+        },
+        {
+          "name": "篩選鈕（未選）",
+          "prototype": "#arStageFilter >> .filter-btn",
+          "frontend": "[data-testid=result-filters] >> [data-slot=filter-trigger] >> nth=0"
+        },
+        {
+          "name": "結果手機排序鈕",
+          "prototype": "#arSortMenu >> .filter-btn",
+          "frontend": "[data-testid=result-filters] >> [data-slot=sort-menu-trigger]"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 篩選已選 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T001&status=official_run_in_progress&tab=annotation-results&ar_stage=official"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[範例] 試標進行中']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-filters] >> [data-slot=filter-trigger] >> nth=0"
+          },
+          {
+            "click": "[data-slot=popover-content] >> [role=option] >> nth=0"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "篩選鈕（已選）",
+          "prototype": "#arStageFilter >> .filter-btn",
+          "frontend": "[data-testid=result-filters] >> [data-slot=filter-trigger] >> nth=0"
+        },
+        {
+          "name": "篩選的 ×",
+          "prototype": "#arStageFilter >> .filter-remove",
+          "frontend": "[data-testid=result-filters] >> [data-slot=filter-remove]"
+        }
+      ]
+    },
+    {
+      "name": "標記結果 自己還沒送出 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014&tab=annotation-results&sim_own_pending=dry-02-one-divergent",
+        "steps": [
+          {
+            "click": "#arResultTableBody >> tr:has-text('dry-02-one-divergent') >> .ar-expand-btn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[驗收] 自己也在標記']"
+          },
+          {
+            "click": "role=tab[name='標記結果']"
+          },
+          {
+            "click": "[data-testid=result-row]:has([data-testid=answers-withheld]) >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "送出後顯示（統計）",
+          "prototype": "#arResultTableBody >> tr:has-text('dry-02-one-divergent') >> .own-pending-text",
+          "frontend": "[data-testid=result-row] >> [data-testid=answers-withheld] >> nth=0"
+        },
+        {
+          "name": "送出後顯示（標記值）",
+          "prototype": "#arResultTableBody >> .annotator-row >> .own-pending-text >> nth=0",
+          "frontend": "[data-testid=result-answer] >> [data-testid=answers-withheld] >> nth=0"
+        },
+        {
+          "name": "自己還沒送出的說明",
+          "prototype": "#arResultTableBody >> [data-testid=own-pending-note]",
+          "frontend": "[data-testid=own-pending-note]"
+        },
+        {
+          "name": "自己草稿的標記值",
+          "prototype": "#arResultTableBody >> .annotator-row:not(:has(.own-pending-text)) >> .annotator-result-tag",
+          "frontend": "[data-testid=result-answer]:not(:has([data-testid=answers-withheld])) >> [data-testid=answer-value] >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "成員標記細項 自己還沒送出 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&task_id=T014&tab=annotation-progress&ap_stage=r1&sim_own_pending=dry-02-one-divergent",
+        "steps": [
+          {
+            "click": "#memberProgressTableBody >> .btn-view-detail >> nth=0"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          {
+            "click": "main >> role=link[name='[驗收] 自己也在標記']"
+          },
+          {
+            "click": "role=tab[name='標記進度']"
+          },
+          {
+            "click": "[data-testid=member-progress-row]:has(button) >> nth=0 >> role=button"
+          }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "細項的送出後顯示",
+          "prototype": "#memberDetailTableBody >> .own-pending-text >> nth=0",
+          "frontend": "[data-testid=member-detail-row] >> [data-testid=answers-withheld] >> nth=0"
+        },
+        {
+          "name": "細項的說明",
+          "prototype": "#memberDetailOwnPending",
+          "frontend": "[data-testid=member-detail] >> [data-testid=own-pending-note]"
         }
       ]
     }
