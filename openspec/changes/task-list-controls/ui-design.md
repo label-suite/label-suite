@@ -39,7 +39,7 @@ TaskListView                沿用 TL/task-list-view.tsx
 └─ ListSorting              data-table.md：沿用 LC/list-sorting.tsx，包住工具列與表格卡片
    ├─ TaskListToolbar       list-toolbar.md：沿用 TL/task-list-toolbar.tsx；UI/list-toolbar.tsx 的 layout="filters"
    │  ├─ TaskListFilters    沿用 TL/task-list-filters.tsx，裡面換成三個 LC/single-filter.tsx
-   │  ├─ SortMenu           list-toolbar.md：沿用 LC/sort-menu.tsx，只在 768 以下出現
+   │  ├─ SortMenu           list-toolbar.md：沿用 LC/sort-menu.tsx，只在小於 768px 時出現
    │  ├─ ListToolbarClear   list-toolbar.md：沿用 UI/list-toolbar.tsx
    │  ├─ ListToolbarSearch  list-toolbar.md：沿用 UI/list-toolbar.tsx
    │  └─ 「新增任務」       button.md：沿用 UI/button.tsx（cta），放 ListToolbarActions
@@ -62,7 +62,7 @@ TaskListView                沿用 TL/task-list-view.tsx
 
 - 「清除篩選」不再用隱形的按鈕佔位；沒有條件時整顆不畫（原型相同）
 - 搜尋框不再自己限寬 280px；排列給的上限是 260px
-- 「新增任務」外層拿掉 420px 以下撐滿的樣式，改成 768 以下外層自己佔一行、按鈕靠右。不這樣做，手機上它會擠到排序按鈕旁邊；原型是單獨一行
+- 「新增任務」外層拿掉 420px 以下撐滿的樣式，改成小於 768px 時外層自己佔一行、按鈕靠右。不這樣做，手機上它會擠到排序按鈕旁邊；原型是單獨一行
 - 刪掉只給舊下拉選單用的字：三個「全部…」與三個「依…篩選」，中英文都刪。沒有新的字
 
 `NativeSelect` 還有別的頁在用，不動。
