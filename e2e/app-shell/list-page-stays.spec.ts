@@ -217,6 +217,23 @@ test("在列表按上一頁離開又被導回: the list is back at its page, the
   await page.keyboard.type("paged", KEY_GAP);
   await expect(page).toHaveURL(listUrl("?keyword=paged"));
   await expect(page.getByRole("searchbox")).toHaveValue("paged");
+
+  // Letters the search has not applied yet stay as well, on a list opened from the dashboard again.
+  await mainNav(page).getByRole("link", { name: "儀表板" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "儀表板" })).toBeVisible();
+  await mainNav(page).getByRole("link", { name: "任務管理" }).click();
+  await page.getByRole("button", { name: "下一頁" }).click();
+  await expect(page).toHaveURL(listUrl("?page=2"));
+  const strip = await tabTitles(page);
+  const box = page.getByRole("searchbox");
+  await box.click();
+  await page.keyboard.type("pag");
+  await page.goBack();
+  await expect(box).toHaveValue("pag");
+  await expect(box).toBeFocused();
+  await expect(page).toHaveURL(listUrl("?keyword=pag"));
+  await expect(box).toHaveValue("pag");
+  expect(await tabTitles(page)).toEqual(strip);
 });
 
 test("使用者管理打字: every letter and the focus stay", async ({ page }) => {
