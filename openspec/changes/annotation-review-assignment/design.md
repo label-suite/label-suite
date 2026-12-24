@@ -169,4 +169,4 @@
 | #1258                     | `REVIEW_PROGRESS`、`task-members` 的同一條、字典                                              | 本單先（Q7）             | 它接 `unit_state`                                     |
 | #776、#1228、#1319、#1229 | 用本單的介面                                                                                  | 本單先                   | —                                                     |
 
-遷移接開工時 `origin/main` 唯一的 head，以 `cd backend && uv run alembic heads` 找，不照本文的編號。現在本分支是 `c6f2a9d41b73`（#778）；#1312 的 `c3f1a9d07e52` 與 #1338 的 `d1a7c4e90b35` 都接在它後面，#1280 還會有一個。合併前有新的，就把本單的 `down_revision` 改接它並重跑遷移測試，不寫 merge revision。
+遷移接開工時 `origin/main` 唯一的 head，以 `cd backend && uv run alembic heads` 找，不照本文的編號。本單接在 #1280 的 `d8b4f6a21c95` 後面（#1312、#1338、#1280 都先合併）。再有新的，就把 `down_revision` 改接它並重跑遷移測試，不寫 merge revision。

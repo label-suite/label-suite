@@ -443,7 +443,7 @@ sequenceDiagram
 | `annotation_review_decision`            | 只改字典                                        | `review_submission_id` 換成 `assignment_id`，外鍵改指單位；標明需要時才建                                                 | —                                               | —                                | —                            |
 | `task_reviewer_roster_member`           | 資料                                            | 上線時補排後來加入的人                                                                                                    | —                                               | 降版不還原：分不出來，留著也無害 | 無                           |
 
-一個 revision，接開工時 `alembic heads` 印出的唯一 head；現在是 #778 的 `c6f2a9d41b73`，#1312、#1338、#1280 都還會加（`design.md` §合併順序）。
+一個 revision，`e5a8c1d74f20`，接在 #1280 的 `d8b4f6a21c95` 後面（`design.md` §合併順序）。
 
 **升版**：建三張表、索引、觸發器，然後補資料，影響的列數最多是全部已送出的紀錄：
 
