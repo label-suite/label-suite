@@ -22,6 +22,10 @@ type Given<Tag extends keyof React.JSX.IntrinsicElements> = ComponentProps<Tag> 
 const SCROLLS =
   "mb-(--space-sm) overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
+/** Columns keep room for a few words and break none, so a table that is too wide scrolls. */
+const CELL =
+  "min-w-20 border border-border px-2 py-1 text-left align-top [overflow-wrap:break-word]";
+
 /** The size goes by the level in the file; the element's own level by the page. */
 function Heading({ node, children, id }: Given<"h3">): ReactNode {
   const Tag = (node?.tagName ?? "h3") as "h3";
@@ -117,15 +121,12 @@ const COMPONENTS: Components = {
     </div>
   ),
   th: ({ children, style }) => (
-    <th
-      style={style}
-      className="border border-border bg-muted px-2 py-1 text-left align-top font-semibold"
-    >
+    <th style={style} className={cn(CELL, "bg-muted font-semibold")}>
       {children}
     </th>
   ),
   td: ({ children, style }) => (
-    <td style={style} className="border border-border px-2 py-1 text-left align-top">
+    <td style={style} className={CELL}>
       {children}
     </td>
   ),
