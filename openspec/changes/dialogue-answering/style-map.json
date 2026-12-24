@@ -1,0 +1,252 @@
+{
+  "views": [
+    {
+      "name": "對話串 1440",
+      "width": 1440,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T013&sample_id=absa-001&sim_state=dialogue_prefill"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 對話串( [0-9a-f]+)?（標記員）/]"
+          },
+          {
+            "click": "role=link[name=/^編輯 /] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "對話串的底",
+          "prototype": "[data-testid=ws-input-content]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-block]"
+        },
+        {
+          "name": "顯示按鈕（按下）",
+          "prototype": "[data-testid=dialogue-view-entities]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-view-entities]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "13px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "顯示按鈕（沒按）",
+          "prototype": "[data-testid=dialogue-view-plain]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-view-plain]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "13px"
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "頭像",
+          "prototype": "[data-testid=dialogue-avatar] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-avatar] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "13px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "發言者",
+          "prototype": "[data-testid=dialogue-speaker] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-speaker] >> nth=0"
+        },
+        {
+          "name": "發言編號",
+          "prototype": "[data-testid=dialogue-utt-id] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-utt-id] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回應標記",
+          "prototype": "[data-testid=dialogue-reply-tag] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-reply-tag] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "發言文字",
+          "prototype": "[data-testid=dialogue-text] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-text] >> nth=0"
+        },
+        {
+          "name": "實體的位置",
+          "prototype": "[data-testid=ws-er-entity-item] >> nth=0 >> span >> nth=2",
+          "frontend": "[data-testid=ws-annotation-card] >> li:has([style*='--badge-color']) >> nth=0 >> [data-testid=span-position]",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "對話串 390",
+      "width": 390,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T013&sample_id=absa-001&sim_state=dialogue_prefill"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=list-task-picker] >> role=link[name=/ 對話串( [0-9a-f]+)?（標記員）/]"
+          },
+          {
+            "click": "role=link[name=/^編輯 /] >> nth=0"
+          }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "對話串的底（手機）",
+          "prototype": "[data-testid=ws-input-content]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-block]"
+        },
+        {
+          "name": "顯示按鈕（按下）（手機）",
+          "prototype": "[data-testid=dialogue-view-entities]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-view-entities]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "13px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "顯示按鈕（沒按）（手機）",
+          "prototype": "[data-testid=dialogue-view-plain]",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-view-plain]",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "13px"
+              }
+            },
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "頭像（手機）",
+          "prototype": "[data-testid=dialogue-avatar] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-avatar] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "font-size": "13px"
+              }
+            }
+          ]
+        },
+        {
+          "name": "發言者（手機）",
+          "prototype": "[data-testid=dialogue-speaker] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-speaker] >> nth=0"
+        },
+        {
+          "name": "發言編號（手機）",
+          "prototype": "[data-testid=dialogue-utt-id] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-utt-id] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "回應標記（手機）",
+          "prototype": "[data-testid=dialogue-reply-tag] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-reply-tag] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E2",
+              "properties": {
+                "color": {
+                  "light": "rgb(94 107 127)",
+                  "dark": "rgb(156 163 175)"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "發言文字（手機）",
+          "prototype": "[data-testid=dialogue-text] >> nth=0",
+          "frontend": "[data-testid=ws-annotation-card] >> [data-testid=dialogue-text] >> nth=0"
+        }
+      ]
+    }
+  ]
+}
