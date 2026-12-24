@@ -7,8 +7,10 @@
  * shell left behind. The id is random and says nothing else; it never stands
  * for permission.
  */
+import { useLayoutEffect } from "react";
 import type { Location } from "react-router";
 
+import { findTab, getWorkspaceTabsSnapshot, ownsEntry } from "@/features/app-shell";
 import { isRecord } from "@/lib/type-guards";
 
 /** The field on an entry's state; the router keeps to `usr`, `key` and `idx`. */
@@ -16,6 +18,17 @@ const TAB_ID = "tabId";
 
 /** Whether the browser's history is this app's: its router was made after the watch began. */
 let watching = false;
+
+/** What the shell on screen gives the guard. */
+interface Guard {
+  /** The signed-in account the tabs are for. */
+  ownerId: string;
+  /** The active page's last scroll position, as the shell keeps it. */
+  liveScrollY: { current: number };
+}
+
+/** Set while the shell is on screen; without it Back and Forward are the router's alone. */
+let guard: Guard | null = null;
 
 /** The current entry's state; empty when the browser has none. */
 function currentState(): Record<string, unknown> {
@@ -44,9 +57,55 @@ function isCurrentEntry(location: Location): boolean {
   return watching && key === location.key && currentUrl() === location.pathname + location.search;
 }
 
-/** Watches Back and Forward from now on, once; call it before the router is made. */
+/**
+ * Back or Forward arrived at an entry. One the active tab may not go to never
+ * reaches the router: the entry becomes the active tab's own address, and the
+ * page, its focus and everything typed stay as they are. The browser may have
+ * scrolled to where the entry was left, so the shell's position is put back.
+ */
+function onPopState(event: PopStateEvent): void {
+  if (guard === null) return;
+  const { ownerId, liveScrollY } = guard;
+  const { state, singleTab, ownerId: tabsOf } = getWorkspaceTabsSnapshot();
+  const active = findTab(state, state.activeId);
+  if (singleTab || tabsOf !== ownerId || active === undefined) return;
+  if (ownsEntry(state, currentUrl(), currentOwner())) return;
+
+  event.stopImmediatePropagation();
+  const y = liveScrollY.current;
+  try {
+    const entry = { ...currentState(), usr: null, [TAB_ID]: active.id };
+    window.history.replaceState(entry, "", active.url);
+  } catch {
+    // Refused: only the address bar is the entry's until the next navigation. The
+    // router would be refused too, and could then not draw the page at all.
+  }
+  requestAnimationFrame(() => {
+    window.scrollTo(0, y);
+  });
+}
+
+/**
+ * Watches Back and Forward from now on, once. Call it before the router is
+ * made: the browser tells listeners in the order they came, and only the first
+ * can keep the router from hearing of an entry.
+ */
 export function watchTabHistory(): void {
+  if (watching) return;
   watching = true;
+  window.addEventListener("popstate", onPopState);
+}
+
+/** Keeps Back and Forward inside the active tab while the shell of `ownerId` is on screen. */
+export function useTabHistoryGuard(ownerId: string | null, liveScrollY: { current: number }): void {
+  useLayoutEffect(() => {
+    if (ownerId === null) return;
+    const mine: Guard = { ownerId, liveScrollY };
+    guard = mine;
+    return () => {
+      if (guard === mine) guard = null;
+    };
+  }, [ownerId, liveScrollY]);
 }
 
 /** The tab the entry at `location` belongs to; null when it has none or is not the current entry. */

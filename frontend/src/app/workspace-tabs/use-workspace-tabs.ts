@@ -25,6 +25,7 @@ import { DASHBOARD_HREF } from "@/lib/route-paths";
 import { hadUnsentTaskNew } from "../account-change";
 import { modelContext, usePendingFocus, useTabEffects, type TabEffects } from "./tab-effects";
 import { useTabActions, type TabActions } from "./use-tab-actions";
+import { markEntry, readEntryTab, useTabHistoryGuard } from "./tab-history";
 import { useTabView } from "./tab-view";
 
 /** The URL a plain sidebar click is about to reach, until that location is judged. */
@@ -97,6 +98,7 @@ function useReconcile(ownerId: string | null, effects: TabEffects): Judgement {
           expectedUrl: effects.expectedUrl.current,
           singleTab,
           sidebarLink: sidebarTarget === url,
+          entryTabId: readEntryTab(location),
         },
         modelContext(),
       );
@@ -106,10 +108,12 @@ function useReconcile(ownerId: string | null, effects: TabEffects): Judgement {
       effects.commit(result.state);
       if (result.notice !== null) effects.notify(result.notice);
       effects.go(result.navigateTo);
-      setPageTabId(result.navigateTo === null ? result.state.activeId : null);
+      const pageTab = result.navigateTo === null ? result.state.activeId : null;
+      setPageTabId(pageTab);
+      if (pageTab !== null) markEntry(location, pageTab);
     }
     setJudged(true);
-  }, [location.key, ownerId, matches, url, navigationType, effects]);
+  }, [location, ownerId, matches, url, navigationType, effects]);
 
   return { judged, pageTabId };
 }
@@ -202,6 +206,7 @@ export function useWorkspaceTabs(
   const liveScrollY = useRef(0);
   const effects = useTabEffects({ closeOverlays, liveScrollY });
   const { judged, pageTabId } = useReconcile(ownerId, effects);
+  useTabHistoryGuard(ownerId, liveScrollY);
   const matches = useMatches();
   const navigationType = useNavigationType();
   const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
