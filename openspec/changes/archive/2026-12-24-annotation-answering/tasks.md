@@ -109,7 +109,7 @@
 
 ## 6. 關卡：第一次審查
 
-- [ ] 6.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查群組 1 到 5 的差異，特別看：標記員拿得到哪些設定與欄位、六種沒有預填的回應、整欄的紀錄有沒有碰到受保護的欄位、新增任務的行為有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 7**（D10） [@backend-developer]
+- [x] 6.1 併入最新的 `origin/main`，跑「後端檢查」「前端檢查」、`pnpm api:sync` 零差異、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`，推上草稿 PR，CI 全部 `success`，`coverage` job 的 `answer-isolation` 前後端都不低於 90%；再由主 session 以 `codex exec` 審查群組 1 到 5 的差異，特別看：標記員拿得到哪些設定與欄位、六種沒有預填的回應、整欄的紀錄有沒有碰到受保護的欄位、新增任務的行為有沒有變。Critical 與 High 由寫那段程式的角色修好、重審。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High；**通過之前不開始群組 7**（D10） [@backend-developer] （Codex 審查共六輪，最後一輪沒有 blocking finding；CI 見 12.2）
 
 ## 7. 前端：答案的規則（還沒有畫面）
 
@@ -147,12 +147,12 @@
 ## 11. 原型對照與第二次審查
 
 - [x] 11.1 校正 `style-map.json` 的前端 selector，啟動自己的前後端，跑 `node scripts/compare-prototype-impl.mjs openspec/changes/annotation-answering/style-map.json --frontend <網址>`，除了 ui 兩張例外表沒有其他差異；W5 到 W12 的數值改成實際量到的，尤其是已選標籤的框色。量不到的照 ui §版面與控制項對照 與 §畫面狀態 的表逐格看，1440 與 390、淺色與深色、中文與英文。驗證：結束碼 0，回報輸出與看過的格子 [@frontend-developer]
-- [ ] 11.2 **第二次審查。** 本機檢查與 CI 同 6.1；主 session 以 `codex exec` 審查群組 7 到 11 的差異，特別看：字元與索引的換算、預填只帶一次、換筆時殘留什麼、每一塊的狀態判斷、鍵盤焦點、新增任務有沒有給到工作區的 prop。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer]
+- [x] 11.2 **第二次審查。** 本機檢查與 CI 同 6.1；主 session 以 `codex exec` 審查群組 7 到 11 的差異，特別看：字元與索引的換算、預填只帶一次、換筆時殘留什麼、每一塊的狀態判斷、鍵盤焦點、新增任務有沒有給到工作區的 prop。驗證：PR 上有審查留言，沒有未解決的 Critical 或 High（D10） [@frontend-developer] （同一次審查的六輪之內，最後一輪沒有 blocking finding；CI 見 12.2）
 
 ## 12. 整體檢查
 
-- [ ] 12.1 併入最新的 `origin/main`，照 D11 對齊；別的單在這段期間合併而改到同一批檔案時，重跑群組 2 到 4 的測試。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-02,04-02`、`pnpm exec openspec validate annotation-answering --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
-- [ ] 12.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer]
+- [x] 12.1 併入最新的 `origin/main`，照 D11 對齊；別的單在這段期間合併而改到同一批檔案時，重跑群組 2 到 4 的測試。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 03-02,04-02`、`pnpm exec openspec validate annotation-answering --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer] （整套以 CI 51432621685 證明，在 `a2731b5bc`；最後的 head 由主 session 在合併前看）
+- [x] 12.2 推上 PR 後，以 CI 證明本機沒有跑的全部測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend` 與 E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關 [@backend-developer] （CI [51432621685](https://github.com/label-suite/label-suite/actions/runs/51432621685)，`a2731b5bc`，35 個 job 全部成功，含 macOS；最後的 head 由主 session 在合併前看）
 
 ## 75 條的主責測試
 

@@ -1575,8 +1575,8 @@
     {
       "id": "03-02-S254",
       "status": "partial",
-      "issue": 778,
-      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content. The prefilled labels go to #778, the title and summary in the list to #1338, the reviewer's item content to #1228 and the results to #1258."
+      "issue": 1338,
+      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py). The title and summary in the list go to #1338, the reviewer's item content to #1228 and the results to #1258."
     },
     {
       "id": "03-03-S370",
@@ -2520,52 +2520,16 @@
       "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
     },
     {
-      "id": "04-02-S316",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
       "id": "04-02-S317",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S318",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S319",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S320",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that a prefilled decimal off the step is taken (test_workspace_prefill.py, output-block.prefill.test.tsx); submitting it and the stored 3.4 go to #1317."
     },
     {
       "id": "04-02-S321",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S322",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S323",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1221); no test yet. #778 builds the answer controls and their prefill."
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that an invalid prefill is not taken over (output-block.prefill.test.tsx); that the rest can really be submitted goes to #1317."
     },
     {
       "id": "04-02-S324",
@@ -2826,12 +2790,6 @@
       "note": "Added by a spec change (#1236); no test yet. #1350 builds arbitration and the exception pool."
     },
     {
-      "id": "04-02-S366",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1236); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
       "id": "02-01-S108",
       "status": "moved",
       "issue": 736,
@@ -3088,12 +3046,6 @@
       "status": "moved",
       "issue": 736,
       "note": "Added by a spec change (#1267); no test yet. #736 builds the annotator layout of the dashboard."
-    },
-    {
-      "id": "04-02-S373",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1267); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "05-02-S214",
@@ -3421,9 +3373,10 @@
     },
     {
       "id": "04-02-S05",
+      "owner": "unit",
       "status": "partial",
       "issue": 1317,
-      "note": "The annotation-workspace-open change (#1279) verifies the message and that no default control appears (question-card.test.tsx); the blocked submission goes to #1317."
+      "note": "The annotation-workspace-open change (#1279) verifies the message and that no default control appears (question-card.test.tsx); the annotation-answering change (#778) verifies the same when a required setting is missing (test_workspace_settings.py); the blocked submission goes to #1317. Several layers carry this ID; unit owns it because the Then is the message on the page, shown by annotation-workspace-page.answering.test.tsx."
     },
     {
       "id": "04-02-S29",
@@ -3478,22 +3431,16 @@
       "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
     },
     {
-      "id": "04-02-S385",
-      "status": "moved",
-      "issue": 778,
-      "note": "Added by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill. Extended by a spec change (#1320): an empty list counts as a value."
-    },
-    {
       "id": "04-02-S103",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill."
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that no marked range is told as unanswered (answer-check.test.ts); the blocked submission goes to #1317."
     },
     {
       "id": "04-02-S146",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill. Extended by a spec change (#1320): an empty list counts as a value."
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that the controls start from the prefilled values (annotation-answering-prefill.spec.ts); submitting them as they are and the blocked submission go to #1317."
     },
     {
       "id": "04-02-S140",
@@ -3662,18 +3609,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Rewritten by a spec change (#1294); no test yet. #1229 builds submitting a review and the finalized card."
-    },
-    {
-      "id": "04-02-S106",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1294); no test yet. #778 builds the answer controls and their prefill. Extended by a spec change (#1320): an empty list counts as a value."
-    },
-    {
-      "id": "04-02-S107",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "03-03-S400",
@@ -3905,24 +3840,6 @@
       "status": "partial",
       "issue": 740,
       "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #740 clears the name from the notices; the rest of the row is verified."
-    },
-    {
-      "id": "04-02-S95",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S104",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1382); no test yet. #778 builds the answer controls and their prefill."
-    },
-    {
-      "id": "04-02-S109",
-      "status": "moved",
-      "issue": 778,
-      "note": "Rewritten by a spec change (#1307); no test yet. #778 builds the answer controls and their prefill."
     },
     {
       "id": "04-02-S389",
@@ -4561,6 +4478,198 @@
       "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
     },
     {
+      "id": "04-02-S121",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S125",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S129",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S440",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S441",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S442",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S443",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S444",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S445",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S446",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S447",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S448",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S449",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S450",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S451",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S452",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S453",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S454",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S455",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S456",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S457",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S458",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S459",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S460",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S461",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S462",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S463",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S464",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S465",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S466",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S467",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "03-02-S280",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
       "id": "04-02-S243",
       "status": "moved",
       "issue": 1229,
@@ -4620,10 +4729,100 @@
       "note": "Both layers fully verify the Then; e2e owns it because a real server refuses the unknown task and the browser shows its code with the way back; the frontend test checks the same with MSW."
     },
     {
-      "id": "04-02-S01",
+      "id": "04-02-S75",
       "status": "partial",
-      "issue": 778,
-      "note": "The annotation-workspace-open change (#1279) verifies the three columns side by side without a page header (annotation-workspace-open.spec.ts); the answer controls in the middle column go to #778."
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies the message and that no pair is shown (question-card.test.tsx); the blocked submission goes to #1317."
+    },
+    {
+      "id": "04-02-S89",
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that an out-of-range prefilled score has to be scored again (output-block.prefill.test.tsx); the blocked submission goes to #1317."
+    },
+    {
+      "id": "04-02-S92",
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that the middle point does not count as an answer (score-control.test.tsx); the blocked submission goes to #1317."
+    },
+    {
+      "id": "04-02-S102",
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies the check of the start and the end (answer-check.test.ts); reading a draft back and the blocked submission go to #1317."
+    },
+    {
+      "id": "04-02-S110",
+      "status": "partial",
+      "issue": 1317,
+      "note": "The annotation-answering change (#778) verifies that a triple without a relation type can be added (relation-answering.test.tsx); submitting it and the stored empty type go to #1317."
+    },
+    {
+      "id": "04-02-S133",
+      "owner": "integration",
+      "status": "partial",
+      "issue": 1318,
+      "note": "The annotation-answering change (#778) verifies that only the declared column is read (test_workspace_prefill_declared.py); the screen with a conversation as input goes to #1318. Integration owns it because the response of the platform decides what is prefilled; the unit test covers the rule alone."
+    },
+    {
+      "id": "04-02-S135",
+      "owner": "integration",
+      "status": "partial",
+      "issue": 1318,
+      "note": "The annotation-answering change (#778) verifies that a declared column without a role gives no prefill (test_workspace_prefill_declared.py); the screen with a conversation as input goes to #1318. Integration owns it because the response of the platform decides what is prefilled; the unit test covers the rule alone."
+    },
+    {
+      "id": "04-02-S101",
+      "status": "partial",
+      "issue": 784,
+      "note": "The annotation-answering change (#778) verifies that the answer is the same without word snapping (sequence-control.test.tsx); the agreement goes to #784 and the comparison of differences to #1229."
+    },
+    {
+      "id": "04-02-S113",
+      "status": "partial",
+      "issue": 1351,
+      "note": "The annotation-answering change (#778) verifies a triple without positions in the list (relation-answering.test.tsx); the difference between two records goes to #1351."
+    },
+    {
+      "id": "04-02-S134",
+      "owner": "integration",
+      "note": "The integration test verifies the response the annotator gets; integration owns it because the platform decides what is prefilled. The unit test covers the rule alone."
+    },
+    {
+      "id": "04-02-S136",
+      "owner": "integration",
+      "note": "The integration test verifies the response the annotator gets; integration owns it because the platform decides what is prefilled. The unit test covers the rule alone."
+    },
+    {
+      "id": "04-02-S366",
+      "owner": "integration",
+      "note": "The integration test verifies the response the annotator gets; integration owns it because the platform decides what is prefilled. The unit test covers the rule alone."
+    },
+    {
+      "id": "04-02-S112",
+      "owner": "unit",
+      "note": "The front-end test (read-prefill.test.ts) verifies that no place is guessed; unit owns it because the Then is what the control starts from. The integration test verifies that the platform sends the triple as it is in the data."
+    },
+    {
+      "id": "04-02-S300",
+      "owner": "unit",
+      "note": "The front-end test (read-prefill.test.ts) verifies that no place is guessed; unit owns it because the Then is what the control starts from. The integration test verifies that the platform sends the triple as it is in the data."
+    },
+    {
+      "id": "04-02-S301",
+      "owner": "unit",
+      "note": "The front-end test (output-block.prefill.test.tsx) verifies the text the mark stands in; unit owns it because the Then is what is on the screen. The integration test verifies that the platform sends the segment as it is in the data."
+    },
+    {
+      "id": "04-02-S302",
+      "owner": "unit",
+      "note": "The front-end test (output-block.prefill.test.tsx) verifies the text the mark stands in; unit owns it because the Then is what is on the screen. The integration test verifies that the platform sends the segment as it is in the data."
+    },
+    {
+      "id": "04-02-S385",
+      "owner": "e2e",
+      "note": "The e2e test verifies all kinds on the screen; e2e owns it because the Then is what the annotator sees. The integration test verifies a task with two files."
     }
   ]
 }
