@@ -349,6 +349,9 @@ export function workspaceBackend(count: number): WorkspaceBackend {
               itemCount: backend.share.length,
               submittedCount: backend.share.filter((n) => backend.submitted.has(n)).length,
               guidelineText: backend.guidelineText,
+              guidelineId: null,
+              guidelineFiles: [],
+              guidelineConfirmationRequired: false,
               currentItem:
                 opened === undefined
                   ? null
