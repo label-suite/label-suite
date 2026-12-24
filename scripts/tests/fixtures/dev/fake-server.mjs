@@ -1,12 +1,14 @@
 // A stand-in for uvicorn or Vite in the dev.mjs tests.
 //
-//   node fake-server.mjs <pid file> [--exit <code> <delay ms>] [--grandchild <pid file>]
+//   node fake-server.mjs <pid file> [--grandchild <pid file>] [--exit <code> <pid file>...]
 //
-// Writes its pid to the pid file, then either exits with <code> after <delay ms>
-// or keeps running until a signal ends it. With --grandchild it first starts a
-// long-running child of its own (like pnpm starting Vite) and writes that pid too.
+// Writes its pid to the pid file, then keeps running until a signal ends it. With
+// --grandchild it first starts a long-running child of its own (like pnpm starting
+// Vite), which writes its pid too. With --exit it ends with <code> as soon as every
+// other pid file is written: ended any earlier, a server the test wants to see
+// ended may never have started. It gives up after a minute, with code 98.
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const [pidFile, ...rest] = process.argv.slice(2);
@@ -23,8 +25,12 @@ if (grandchildAt !== -1) {
 writeFileSync(pidFile, String(process.pid));
 
 if (exitAt !== -1) {
-  const code = Number(rest[exitAt + 1]);
-  setTimeout(() => process.exit(code), Number(rest[exitAt + 2]));
+  const [code, ...others] = rest.slice(exitAt + 1);
+  const isWritten = (file) => existsSync(file) && readFileSync(file, "utf8") !== "";
+  setInterval(() => {
+    if (others.every(isWritten)) process.exit(Number(code));
+  }, 25);
+  setTimeout(() => process.exit(98), 60_000);
 } else {
   setInterval(() => {}, 1000);
 }
