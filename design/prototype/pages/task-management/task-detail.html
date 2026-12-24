@@ -2705,7 +2705,7 @@
       samplingErrorAgreementTpl: '{type}：目標門檻要介於 0 到 1。',
       samplingResetTag: '已重設為預設值',
       samplingSmallSampleNote: '樣本數過小時，IAA 指標僅為描述性估計，不具統計推論意義。',
-      samplingErrorAnnotators: '最少標記者數需 >= 2。',
+      samplingErrorAnnotators: '最少標記者數需 >= 1。', singleAnnotatorNote: '只有 1 位標記員時，無法計算標記員之間的一致性（IAA）。',
       memberListTitle: '目前成員清單',
       memberListSubtitle: '任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。',
       memberAddTitle: '加入成員',
@@ -3470,7 +3470,7 @@
       samplingErrorAgreementTpl: '{type}: target threshold must be between 0 and 1.',
       samplingResetTag: 'Reset to default',
       samplingSmallSampleNote: 'With so few samples, the IAA is only a descriptive estimate and supports no statistical inference.',
-      samplingErrorAnnotators: 'Minimum annotators must be >= 2.',
+      samplingErrorAnnotators: 'Minimum annotators must be >= 1.', singleAnnotatorNote: 'With only 1 annotator, agreement between annotators (IAA) can\'t be computed.',
       memberListTitle: 'Current members',
       memberListSubtitle: 'Task role is fixed at join time. Existing members cannot switch role mid-task; remove and re-add to change role.',
       memberAddTitle: 'Add members',
@@ -5415,7 +5415,7 @@ function interpolate(template, payload) {
        opt-in pattern as reviewerIds above. getTrialRounds() returns this
        array as-is once non-empty, so TASK_DATA.trialRound (left at 0 by
        resetRunProgressData()) never matters for these profiles. */
-    if (profile && profile.trialRounds) TASK_DATA.trialRounds = cloneData(profile.trialRounds);
+    if (profile && profile.trialRounds) TASK_DATA.trialRounds = cloneData(profile.trialRounds); if (profile && profile.minAnnotators) TASK_DATA.minAnnotators = profile.minAnnotators;
     /* Q29: paired with persistTrialRunState(); a profile with no cycle is from
        before this existed and stays on cycle 1. */
     if (profile && profile.trialCycle) TASK_DATA.trialCycle = profile.trialCycle;
@@ -5759,7 +5759,7 @@ function interpolate(template, payload) {
     if (params.get('sim_bypass_off') === '1') {
       TASK_DATA.outputs.forEach(function(output) { output.config = Object.assign({}, output.config, { allow_bypass: false }); });
     }
-    if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */
+    if (params.get('sim_no_arbiter') === '1') profile.arbiterIds = []; LabelSuiteTaskDataset.applyDemo(profile); /* sim_no_dataset、sim_missing_answers */ applySingleAnnotatorDemo(params);
     var second = TASK_DATA.datasetRecords[1];
     var prefill = params.get('sim_prefill');
     if (!second || (prefill !== 'missing' && prefill !== 'empty')) return;
@@ -6436,8 +6436,8 @@ function interpolate(template, payload) {
     if (!TASK_DATA.targetAgreementOverrides || typeof TASK_DATA.targetAgreementOverrides !== 'object') {
       TASK_DATA.targetAgreementOverrides = {};
     }
-    if (!Number.isFinite(Number(TASK_DATA.minAnnotators)) || Number(TASK_DATA.minAnnotators) < 2) {
-      TASK_DATA.minAnnotators = defs.minAnnotators;
+    if (!Number.isInteger(Number(TASK_DATA.minAnnotators)) || Number(TASK_DATA.minAnnotators) < 1) {
+      TASK_DATA.minAnnotators = 2; /* 03-03 §抽樣設定 第 22 條（Q124）：預設 2 */
     }
   }
 
@@ -6668,7 +6668,7 @@ function interpolate(template, payload) {
       return {
         type: out.type,
         target: out.target,
-        agreement: live.computable ? live.alpha : scripted,
+        agreement: Number(round.annotators) === 1 ? null : live.computable ? live.alpha : scripted, /* 一筆只有一位標記員，沒有可以比較的對象 */
         std: Number(round.annotators) > 2 ? scenario.std : null
       };
     });
@@ -7005,7 +7005,7 @@ function interpolate(template, payload) {
     if (!Number.isInteger(count) || count < 1) errors.samplingValue = t('samplingErrorInvalid');
     else if (count >= TASK_DATA.datasetTotal) errors.samplingValue = t('samplingErrorOutOfRange');
     var minAnnotators = Number(data.minAnnotators);
-    if (!Number.isInteger(minAnnotators) || minAnnotators < 2) errors.minAnnotators = t('samplingErrorAnnotators');
+    if (!Number.isInteger(minAnnotators) || minAnnotators < 1) errors.minAnnotators = t('samplingErrorAnnotators');
     var overrides = data.targetAgreementOverrides || {};
     for (var outputType in overrides) {
       if (!Object.prototype.hasOwnProperty.call(overrides, outputType)) continue;
@@ -7146,7 +7146,7 @@ function interpolate(template, payload) {
       smallSampleNote.classList.toggle('hidden', !(Number.isFinite(shownSampleCount) && shownSampleCount < 5));
     }
     renderSamplingIaaSummaryList();
-    setText('valueMinAnnotatorsControl', String(TASK_DATA.minAnnotators));
+    setText('valueMinAnnotatorsControl', String(TASK_DATA.minAnnotators)); renderSingleAnnotatorNote('minAnnotatorsViewNote', TASK_DATA.minAnnotators);
     setText('valueIsolationControl', TASK_DATA.isolationEnabled ? t('isolationOn') : t('isolationOff'));
     renderIsolationAuditValue();
 
@@ -7296,7 +7296,7 @@ function interpolate(template, payload) {
     }
     renderSamplingIaaEditRows();
     var minAnnotatorsInput = document.getElementById('minAnnotatorsInput');
-    if (minAnnotatorsInput) minAnnotatorsInput.value = Number.isFinite(numericMinAnnotators) ? String(Math.floor(numericMinAnnotators)) : '';
+    if (minAnnotatorsInput) minAnnotatorsInput.value = typeof data.minAnnotatorsRaw === 'string' ? data.minAnnotatorsRaw : (Number.isFinite(numericMinAnnotators) ? String(Math.floor(numericMinAnnotators)) : ''); renderSingleAnnotatorNote('minAnnotatorsEditNote', data.minAnnotators);
 
     var samplingInput = document.getElementById('samplingValue');
     if (samplingInput) samplingInput.value = Number.isFinite(numericSamplingValue) ? String(Math.floor(numericSamplingValue)) : '';
@@ -7545,7 +7545,7 @@ function interpolate(template, payload) {
       if (agreement.verdict === 'undetermined') {
         /* issue singyichen/label-suite#1348 D3: both buttons stay enabled, so say what pressing them means. */
         groups.push(nextStepGroup('reminder', [nextStepRow('iaa-undetermined', 'info', t('nextStepCondIaaUndetermined'),
-          interpolate(t('publishUndeterminedNote'), { round: currentRound.round }), 'publishUndeterminedNote')]));
+          isSingleAnnotatorRound(currentRound) ? t('singleAnnotatorNote') : interpolate(t('publishUndeterminedNote'), { round: currentRound.round }), 'publishUndeterminedNote')]));
       } else if (agreement.verdict === 'failed') {
         groups.push(nextStepGroup('reminder', agreement.below.map(function(out) {
           return nextStepRow('iaa-advisory', 'info', t('nextStepCondIaaAdvisory'),
@@ -7600,7 +7600,7 @@ function interpolate(template, payload) {
         draftPoolKey
           ? nextStepRow('pool', 'unmet', t('nextStepCondPool'), getPublishPoolBlockMessage('dry'), 'publishPoolReason')
           : nextStepRow('pool', 'met', t('nextStepCondPool'), interpolate(t('nextStepPoolLeftTpl'), { count: getReserveAfterSampling(Number(TASK_DATA.samplingValue) || 0) }))
-      ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t('nextStepIaaLaterValue'))])];
+      ].concat(getMemberRows())), nextStepGroup('reminder', [nextStepRow('iaa-later', 'info', t('nextStepCondIaaLater'), t(isSingleAnnotatorDraft() ? 'singleAnnotatorNote' : 'nextStepIaaLaterValue'))])];
       /* Q29: the same count as every other label and as publishDryRun(), so a
          task sent back to draft cannot show one number and publish another. */
       buttonsHtml = '<button class="btn btn-primary" type="button" id="publishDryRunBtn"' + nextStepGateAttrs(nextStepUnmetIds(groups, ['required']), false, Boolean(LabelSuiteTaskDataset.publishBlockKey()) && nextStepUnmetIds(groups, ['required']).length === 1) + '>' + t('publishDryRun') + ' R' + nextRound + '</button>';
@@ -8202,7 +8202,7 @@ function interpolate(template, payload) {
       samplingMode: 'by_count',
       samplingValue: Number.isFinite(Number(TASK_DATA.samplingValue)) ? Number(TASK_DATA.samplingValue) : 10,
       targetAgreementOverrides: Object.assign({}, TASK_DATA.targetAgreementOverrides || {}),
-      minAnnotators: Number.isFinite(Number(TASK_DATA.minAnnotators)) ? Number(TASK_DATA.minAnnotators) : 3,
+      minAnnotators: Number.isFinite(Number(TASK_DATA.minAnnotators)) ? Number(TASK_DATA.minAnnotators) : 2,
       isolationEnabled: TASK_DATA.isolationEnabled,
       isolationLastActor: TASK_DATA.isolationLastActor,
       isolationLastUpdated: TASK_DATA.isolationLastUpdated,
@@ -10738,7 +10738,7 @@ function interpolate(template, payload) {
       var order = startedHere || !getSampleBank().length ? active : ['kioleemg12', '113450022', 'mina07', 'derek_yeh'];
       return samples.map(function(sample, index) { return order.length ? [order[index % order.length]] : []; });
     }
-    return samples.map(function(sample) {
+    return samples.map(function(sample, index) { if (annotatorCount === 1) return active.length ? [active[index % active.length]] : [];
       return startedHere || !sample.annotations.length
         ? active.slice(0, annotatorCount || Number(TASK_DATA.minAnnotators) || 3)
         : sample.annotations.map(function(annotation) { return annotation.annotator; });
@@ -15407,10 +15407,10 @@ function interpolate(template, payload) {
     if (minAnnotatorsInput) {
       minAnnotatorsInput.addEventListener('input', function(e) {
         if (!state.samplingEditMode || !state.samplingDraft) return;
-        var digits = String(e.target.value || '').replace(/[^\d]/g, '');
-        e.target.value = digits;
-        /* #766 B4：填 1 要擋下並顯示錯誤，不得悄悄改成 2。 */
-        state.samplingDraft.minAnnotators = digits === '' ? NaN : Math.floor(Number(digits));
+        var typed = String(e.target.value || '').trim();
+        state.samplingDraft.minAnnotatorsRaw = typed;
+        /* §抽樣設定 第 22 條：0、小數、不是數字都留著原字，儲存時才擋，不得悄悄改成別的數。 */
+        state.samplingDraft.minAnnotators = /^\d+$/.test(typed) ? Number(typed) : NaN; renderSingleAnnotatorNote('minAnnotatorsEditNote', state.samplingDraft.minAnnotators);
         clearSamplingFieldError('minAnnotators', 'minAnnotatorsInput', 'minAnnotatorsError'); markSamplingDirty();
       });
     }
