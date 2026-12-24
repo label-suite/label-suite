@@ -21,6 +21,7 @@ from app.modules.dataset.service import (
     ColumnNeeds,
     DatasetImportService,
     DatasetProblem,
+    DatasetVersionGoneError,
     FileClassification,
     FilePlan,
     FileReview,
@@ -235,6 +236,8 @@ class DatasetChangeChecker:
         try:
             row, stored = await self.load(grant, draft.revision)
             kept = await kept_files(self._db, row.dataset_version_id, change.kept_sources)
+        except DatasetVersionGoneError:
+            raise TaskSettingsConflictError from None
         finally:
             await self._db.rollback()
         problems = self._check(
@@ -266,10 +269,22 @@ class DatasetChangeChecker:
 
         Raises:
             NotFoundError, PermissionDeniedError, TaskNotDraftError, TaskSettingsConflictError:
-                The task is not as the caller read it; the first reason that holds.
+                The task is not as the caller read it; the first reason that holds. So it is
+                when its files were replaced while the ones that stay were looked at.
             TaskSettingsInvalidError: With every problem of the same step.
             TaskSettingsResetUnconfirmedError: The caller did not confirm the save.
         """
+        try:
+            return await self._received(grant, revision, form, locale)
+        except DatasetVersionGoneError:
+            try:
+                await self._writer.explain(grant, _task_id(grant))
+            finally:
+                await self._db.rollback()
+
+    async def _received(
+        self, grant: AccessGrant, revision: str, form: TaskDatasetForm, locale: str
+    ) -> DatasetChange:
         fields, sources = form.fields, form.fields.dataset.kept_sources
         try:
             row, stored = await self._load_again(grant, revision)

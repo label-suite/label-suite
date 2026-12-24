@@ -26,6 +26,7 @@ from app.core.db import get_db
 from app.core.errors import NotFoundError
 from app.modules.dataset.service import (
     MAX_CONCURRENT_SCANS,
+    DatasetVersionGoneError,
     check_version,
     usable_columns,
 )
@@ -185,6 +186,8 @@ class TaskSettingsUpdateService:
         try:
             row, stored = await self._load(grant, draft.revision)
             planned = await self._planned(draft, row, stored, locale)
+        except DatasetVersionGoneError:
+            raise TaskSettingsConflictError from None
         finally:
             await self._db.rollback()
         return impact_data(planned.resets)
@@ -242,9 +245,16 @@ class TaskSettingsUpdateService:
             if planned.resets.resets and not update.acknowledge_resets:
                 raise TaskSettingsResetUnconfirmedError
             return await self._write(grant, row, update.name, payload, planned.resets)
+        except DatasetVersionGoneError:
+            await self._db.rollback()
         except BaseException:
             await self._db.rollback()
             raise
+        # The files were replaced while they were looked at: say what the task is like now.
+        try:
+            await self._writer.explain(grant, row.id)
+        finally:
+            await self._db.rollback()
 
     async def _planned(
         self, draft: TaskBasicInfoDraft, row: TaskSettingsRow, stored: StoredSettings, locale: str

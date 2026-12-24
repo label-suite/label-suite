@@ -221,6 +221,8 @@ ignore_imports = [
     "app.modules.task.service.dataset_import_plan -> app.modules.dataset.service",
     # Replacing a draft's files reads the kept ones and writes, seals and binds the next version (#1200, ADR-003 D12).
     "app.modules.task.service.dataset_update -> app.modules.dataset.service",
+    # A read that finds its version replaced starts again with the new one (#1295, ADR-003 D12).
+    "app.modules.task.service.dataset_rereading -> app.modules.dataset.service",
     # What a change of the files leaves behind is deleted; the task module knows who uses a version (#1295, ADR-003 D12).
     "app.modules.task.service.dataset_removal -> app.modules.dataset.service",
     # Saving the basic info checks the columns and values of the imported files that stay (#1200, ADR-003 D12).

@@ -4,12 +4,14 @@ The module has no endpoint, so none of them is an ``AppError``: the caller turns
 own response. None carries a column name, a file name or a value, not even for a log.
 """
 
+import uuid
 from collections.abc import Sequence
 from typing import Literal
 
 from app.modules.dataset.classification import DatasetProblem
 
 __all__ = [
+    "DatasetVersionGoneError",
     "DatasetContentLeftError",
     "DatasetDraftError",
     "DatasetImportRefusedError",
@@ -76,3 +78,15 @@ class DatasetContentLeftError(Exception):
 
     def __init__(self) -> None:
         super().__init__("something of the dataset version is left")
+
+
+class DatasetVersionGoneError(Exception):
+    """A version lost its content while it was read; nothing that was read may be used.
+
+    Attributes:
+        version_id: The version.
+    """
+
+    def __init__(self, version_id: uuid.UUID) -> None:
+        super().__init__("the dataset version has no content any more")
+        self.version_id = version_id

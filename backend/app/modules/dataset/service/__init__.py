@@ -19,6 +19,7 @@ from app.modules.dataset.errors import (
     DatasetDraftError,
     DatasetImportRefusedError,
     DatasetNotSealableError,
+    DatasetVersionGoneError,
 )
 from app.modules.dataset.import_plan import (
     FilePlan,
@@ -69,6 +70,7 @@ from app.modules.dataset.service.version_preview import (
     first_public_record,
     version_preview,
 )
+from app.modules.dataset.service.whole_version import whole_version
 from app.modules.dataset.stored_files import StoredFiles
 
 __all__ = [
@@ -101,6 +103,8 @@ __all__ = [
     "DatasetProblem",
     "DatasetProblemCode",
     "DatasetContentLeftError",
+    "DatasetVersionGoneError",
+    "whole_version",
     "DatasetReplacementService",
     "ReplacedVersionService",
     "VersionUsage",

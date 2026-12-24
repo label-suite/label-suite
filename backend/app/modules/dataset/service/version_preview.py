@@ -32,6 +32,7 @@ from app.modules.dataset.repository import (
     SourceFacts,
 )
 from app.modules.dataset.service.importing import WRITE_BATCH_BYTES, WRITE_BATCH_ROWS
+from app.modules.dataset.service.whole_version import whole_version
 
 __all__ = [
     "MAX_CONCURRENT_SCANS",
@@ -162,9 +163,16 @@ async def version_preview(db: AsyncSession, version_id: uuid.UUID) -> VersionPre
         The preview, or ``None`` when there is no such version.
 
     Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
-    contents = PublicContentRepository(db)
+    async with whole_version(db, version_id):
+        return await _preview(PublicContentRepository(db), version_id)
+
+
+async def _preview(
+    contents: PublicContentRepository, version_id: uuid.UUID
+) -> VersionPreview | None:
     version_no = await contents.version_no(version_id)
     if version_no is None:
         return None
@@ -199,11 +207,13 @@ async def first_public_record(
         The record, or ``None`` when the version has none.
 
     Raises:
+        DatasetVersionGoneError: The version lost its content meanwhile.
         sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
     """
     contents = PublicContentRepository(db)
-    batches = await contents.batches(version_id)
-    row = await contents.first_item(batches[0].batch_id) if batches else None
+    async with whole_version(db, version_id):
+        batches = await contents.batches(version_id)
+        row = await contents.first_item(batches[0].batch_id) if batches else None
     if row is None:
         return None
     kept = tuple(name for name in shared_public_columns(batches) if name in columns)
