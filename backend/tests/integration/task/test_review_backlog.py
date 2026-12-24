@@ -140,6 +140,7 @@ async def test_a_queue_that_is_down_leaves_the_submission_stored(
     caplog: pytest.LogCaptureFixture,
     error: type[Exception],
 ) -> None:
+    """Scenario: 佇列不能用時送出照樣成立."""
     floor = await add_floor(client, account_db, reviewers=1, pending=[None], slots=2)
     sent.error = error("CANARY-broker")
 
@@ -206,7 +207,10 @@ async def test_a_backlog_of_thousands_does_not_touch_a_submission(
     worker: LabelSuiteCelery,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """It changes one unit and brings back no other; the job hands the rest out in portions."""
+    """Scenario: 積欠幾千個時送出不受影響.
+
+    It changes one unit and brings back no other; the job hands the rest out in portions.
+    """
     waiting = 3_600
     floor = await add_floor(client, account_db)
     await pile_up(floor, waiting)
@@ -242,7 +246,10 @@ async def test_two_jobs_at_once_give_every_unit_once_and_evenly(
     worker: LabelSuiteCelery,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The job twice at once, on two real connections: nothing is given twice."""
+    """Scenario: 兩件背景工作同時執行.
+
+    The job twice at once, on two real connections: nothing is given twice.
+    """
     floor = await add_floor(client, account_db, pending=[None] * 30, slots=0)
     monkeypatch.setattr(review_hand_out, "PORTION", 4)
     job = worker.tasks[ASSIGN_WAITING_REVIEWS_TASK]
@@ -301,7 +308,10 @@ async def test_the_daily_work_catches_up_with_every_task(
     worker: LabelSuiteCelery,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """What no submission came after; and items of a trial still go to one reviewer."""
+    """Scenario: 每日工作補上漏掉的.
+
+    What no submission came after; and items of a trial still go to one reviewer.
+    """
     official = await add_floor(client, account_db, pending=[None] * 4, slots=0)
     trial = await add_floor(
         client, account_db, kind="dry_run", pending=[None], slots=0, annotators=2, name="b"
@@ -325,7 +335,10 @@ async def test_a_daily_pass_is_bounded_and_the_next_one_goes_on(
     worker: LabelSuiteCelery,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The oldest run first; one that nobody can review takes no turn from the others."""
+    """Scenario: 每日工作一次做不完時留給下一次.
+
+    The oldest run first; one that nobody can review takes no turn from the others.
+    """
     db = account_db
     stuck = await add_floor(client, db, reviewers=0, pending=[None], slots=0, name="s")
     runs = [
@@ -362,7 +375,10 @@ async def test_an_old_run_that_refills_does_not_hold_up_a_younger_one(
     worker: LabelSuiteCelery,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The old run has more than a pass can do, again on the next day, and the other is cleared."""
+    """Scenario: 一直重新積欠的執行不擋住別的.
+
+    The old run has more than a pass can do, again on the next day, and the other is cleared.
+    """
     db = account_db
     old = await add_floor(client, db, reviewers=1, pending=[None] * 5, name="o")
     young = await add_floor(client, db, reviewers=1, pending=[None] * 4, slots=0, name="y")
@@ -443,7 +459,10 @@ async def lite(
 async def test_in_process_the_job_runs_after_the_response(
     lite: httpx.AsyncClient, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The annotator waits for nothing of it: the whole response is out before it begins."""
+    """Scenario: 工作在網頁行程裡執行時也在回應之後.
+
+    The annotator waits for nothing of it: the whole response is out before it begins.
+    """
     order: list[str] = []
     transport = lite._transport
     assert isinstance(transport, httpx.ASGITransport)

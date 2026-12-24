@@ -127,7 +127,10 @@ async def test_the_reviewers_change_while_a_job_hands_out(
     worker: LabelSuiteCelery,
     change: Change,
 ) -> None:
-    """The job has the run and has decided; the change waits, and sees what was given."""
+    """Scenario: 背景工作和審核員異動同時發生.
+
+    The job has the run and has decided; the change waits, and sees what was given.
+    """
     floor = await add_floor(client, account_db, reviewers=2, pending=[None] * 6, slots=0)
     user = await add_user(account_db, email="new@example.com")
     decided, asked, go_on = threading.Event(), threading.Event(), threading.Event()
@@ -165,7 +168,10 @@ async def test_a_job_starts_while_the_reviewers_change(
     worker: LabelSuiteCelery,
     change: Change,
 ) -> None:
-    """The change has the run; the job waits, and decides by the reviewers there are then."""
+    """Scenario: 背景工作和審核員異動同時發生.
+
+    The change has the run; the job waits, and decides by the reviewers there are then.
+    """
     floor = await add_floor(client, account_db, reviewers=2, pending=[None] * 6, slots=0)
     user = await add_user(account_db, email="new@example.com")
     asked = threading.Event()

@@ -40,7 +40,7 @@ async def test_a_disabled_account_gets_nothing_new_and_keeps_what_it_has(
 async def test_leaving_the_task_hands_over_what_the_account_had(
     client: httpx.AsyncClient, account_db: AsyncSession, deleted: bool
 ) -> None:
-    """[04-02-S426][04-02-S427] Scenarios: 平台帳號停用的審核員不接新的 (4); the deleted one."""
+    """[04-02-S426][04-02-S427] Scenario: 平台帳號刪除的審核員不接新的 (and (4) of the first)."""
     floor = await _floor(client, account_db, deleted=deleted)
     if deleted:
         await floor.submit(0)
