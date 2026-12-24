@@ -128,7 +128,8 @@
 | S91、S92、S93、S105、S106、S107、S111、S112                            | `IT/test_annotation_item_activity.py`                                             | 3.2  |
 | S68、S69、S70、S71、S87、S103、S104、S115、S223                        | `IT/test_annotation_item_search.py`                                               | 3.4  |
 | S36、S63、S64                                                          | `IT/test_annotation_items.py`                                                     | 3.5  |
-| S35、S195                                                              | `IT/test_annotation_item_isolation.py`                                            | 3.5  |
+| S35                                                                    | `IT/test_annotation_item_isolation.py`                                            | 3.5  |
+| S195                                                                   | `IT/test_annotation_list_isolation.py`                                            | 3.5  |
 | S110                                                                   | `FE/features/annotation/history-actions.test.ts`                                  | 4.3  |
 | S108、S109                                                             | `FE/features/annotation/history-action-pill.test.tsx`                             | 4.3  |
 | S94、S95                                                               | `FE/features/annotation/last-activity.test.tsx`                                   | 4.3  |
