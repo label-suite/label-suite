@@ -26,9 +26,9 @@
 
 ## 1. 不是元件的部分
 
-- [ ] 1.1 `frontend/src/lib/date.ts` 加日曆日的計算：加減天數、換月（沒有那一天就到月底）、一個月的格子從星期幾開始與有幾天、裝置的今天（D5）。先寫 `frontend/src/lib/date.test.ts`：跨月、跨年、閏年二月、1 月 31 日的下個月；三個時區（`Asia/Taipei`、`America/New_York`、`Pacific/Kiritimati`）與夏令時間切換那兩天都不差一天；匯出清單那一則加上新的函式。驗證：該檔通過，既有的格式測試不改 [@frontend-developer]
-- [ ] 1.2 新增 `frontend/src/lib/list-sort.ts`：排序值的型別、八種值的種類、網址的讀與寫（ui §列表要給什麼「排序值」）。先寫 `frontend/src/lib/list-sort.test.ts`：list-controls「無效的排序用預設」「預設不寫進網址」「欄位名稱裡有點」。驗證：該檔通過 [@frontend-developer]
-- [ ] 1.3 新增語言檔 `I18N/locales/zh-TW/listControls.json` 與 `I18N/locales/en/listControls.json`（ui §畫面上的字，月份與星期也在裡面），在 `I18N/index.ts` 註冊並改檔頭的組數；新增 `LC/words.ts`：方向的字的鍵、第一次點的方向、中文欄位名稱前後留一格（D5）。先寫 `I18N/locales.test.ts` 的清單、`I18N/index.test.ts` 的啟動時就在，與 `LC/words.test.ts`：「八種方向的字」中英文、「欄位名稱是英數時留一格」。驗證：三個檔案通過 [@frontend-developer]
+- [x] 1.1 `frontend/src/lib/date.ts` 加日曆日的計算：加減天數、換月（沒有那一天就到月底）、一個月的格子從星期幾開始與有幾天、裝置的今天（D5）。先寫 `frontend/src/lib/date.test.ts`：跨月、跨年、閏年二月、1 月 31 日的下個月；三個時區（`Asia/Taipei`、`America/New_York`、`Pacific/Kiritimati`）與夏令時間切換那兩天都不差一天；匯出清單那一則加上新的函式。驗證：該檔通過，既有的格式測試不改 [@frontend-developer]
+- [x] 1.2 新增 `frontend/src/lib/list-sort.ts`：排序值的型別、八種值的種類、網址的讀與寫（ui §列表要給什麼「排序值」）。先寫 `frontend/src/lib/list-sort.test.ts`：list-controls「無效的排序用預設」「預設不寫進網址」「欄位名稱裡有點」。驗證：該檔通過 [@frontend-developer]
+- [x] 1.3 新增語言檔 `I18N/locales/zh-TW/listControls.json` 與 `I18N/locales/en/listControls.json`（ui §畫面上的字，月份與星期也在裡面），在 `I18N/index.ts` 註冊並改檔頭的組數；新增 `LC/words.ts`：方向的字的鍵、第一次點的方向、中文欄位名稱前後留一格（D5）。先寫 `I18N/locales.test.ts` 的清單、`I18N/index.test.ts` 的啟動時就在，與 `LC/words.test.ts`：「八種方向的字」中英文、「欄位名稱是英數時留一格」。驗證：三個檔案通過 [@frontend-developer]
 
 ## 2. 篩選
 
