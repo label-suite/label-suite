@@ -3345,7 +3345,55 @@
       "id": "04-02-S25",
       "status": "moved",
       "issue": 1228,
-      "note": "Handed over by the split of #777 (#1281); no test yet. #1228 is the first change that opens a review unit."
+      "note": "Rewritten by a spec change (#1407); no test yet. #1228 is the first change that opens a review unit."
+    },
+    {
+      "id": "07-02-S89",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S90",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S91",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S92",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S93",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S94",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S95",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
+    },
+    {
+      "id": "07-02-S96",
+      "status": "moved",
+      "issue": 1396,
+      "note": "Added by a spec change (#1407); no test yet. #1396 keeps Back and Forward inside the active tab."
     },
     {
       "id": "04-02-S26",
