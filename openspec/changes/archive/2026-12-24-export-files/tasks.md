@@ -97,11 +97,11 @@
 ## 10. 量測與總檢查
 
 - [x] 10.1 在兩種 compose 各量一次接近 1 GB 的下載，步驟照 sd §接近 1 GB 的驗收。Lite 用 `docker compose -p label-suite-769 …`，正式層用 `docker compose -p label-suite-769-prod -f docker-compose.prod.yml …`；兩份編排用同一個網段，**一次只起一套**，也先確認維護者沒有在跑自己的那一套。每一套：背景工作存好剛好 1,073,741,824 個位元組的檔案、多 1 個位元組的是 `too_large` 而且沒有檔案、經 Nginx 收完並比對 SHA-256、改成滿 30 日後觸發清理再下載。量測的腳本全文、第一個位元組、全部時間、清理時間與 worker、backend 的記憶體高點寫進 sd §接近 1 GB 的驗收，並改掉 §量測 的「沒有量」。結束只用 `down -v` 清掉這兩個專案名稱。驗證：spec「接近 1 GB 的檔案經過公開入口」兩套都成立；第一個位元組超過 60 秒就停下回報 [@backend-developer]
-- [ ] 10.2 總檢查：`cd backend && uv run pytest -m 'not redis and not lint'`；PostgreSQL 同一組加 `TEST_DATABASE_URL`，0 skipped；「後端檢查」；`pnpm api:sync` 之後沒有差異；`pnpm check:specs && pnpm check:er && pnpm check:scenarios`；`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`；`pnpm exec openspec validate export-files --strict`；`git diff --exit-code origin/main -- docs/specs design scenario-ledger.json`。驗證：全部通過，回報 pytest 的摘要 [@backend-developer]
+- [ ] 10.2 總檢查：`cd backend && uv run pytest -m 'not redis and not lint'`；PostgreSQL 同一組加 `TEST_DATABASE_URL`，0 skipped；「後端檢查」；`pnpm api:sync` 之後沒有差異；`pnpm check:specs && pnpm check:er && pnpm check:scenarios`；`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build`；`pnpm exec openspec validate export-files --strict`；`git diff --exit-code origin/main -- docs/specs design scenario-ledger.json`。驗證：全部通過，回報 pytest 的摘要 [@backend-developer] （留著：完整的測試由主 session 在合併前以 pull request 的 CI 確認）
 
 ## Workflow follow-up
 
 - `code-reviewer`（Codex）審查之後由 `acceptance-verifier` 逐條驗收；接近 1 GB 的案例引用 10.1 的腳本重跑一次，寫進 `acceptance.md`。
-- 規格 03-03-S278 到 S281 留在 #1260；S415 到 S417、S440 到 S447 也一樣；design §#1260 的義務 由主 session 貼到 #1260。
+- 規格 03-03-S278 到 S281 留在 #1260；S415 到 S417、S440 到 S447 也一樣；design §#1260 的義務 由主 session 貼到 #1260。結果：歸檔時由 `ops` 寫進 #1260 的本文。
 - 歸檔時 `permission-authorization` 的那一條以當時的主規格為底，只加那一個例外。
 - 規格 03-03 的 `index.mdx` 進度不因本單改變：驗收列都由 #1260 結清。
