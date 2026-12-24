@@ -200,6 +200,27 @@ describe("where it opens", () => {
   });
 });
 
+describe("the keyboard's frame on a day", () => {
+  it("is drawn inside both ends in the colour of their text, and at the edge of other days", async () => {
+    const { user } = setup(WEEK);
+    await user.click(trigger());
+
+    for (const end of ["2026-12-07", "2026-12-16"]) {
+      expect(day(end)).toHaveClass(
+        "focus-visible:outline-primary-foreground",
+        "focus-visible:-outline-offset-4",
+      );
+      expect(day(end)).not.toHaveClass("focus-visible:outline-ring");
+    }
+    for (const other of ["2026-12-10", "2026-12-20"]) {
+      expect(day(other)).toHaveClass(
+        "focus-visible:outline-ring",
+        "focus-visible:-outline-offset-2",
+      );
+    }
+  });
+});
+
 describe("鍵盤操作日期區間", () => {
   /** 起點: 2026-12-07 was picked, and nothing yet for the other end. */
   const STARTED = true;

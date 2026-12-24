@@ -102,7 +102,9 @@ function DayButton({ day, place, pressed, isToday, current, onPick, onReach }: D
         CONTROL,
         place === undefined && "hover:bg-muted",
         place === "between" && "rounded-none bg-accent text-primary",
-        place === "end" && "bg-ring font-semibold text-primary-foreground",
+        // The frame of the other days has the colour of an end, so an end has its own, further in.
+        place === "end" &&
+          "bg-ring font-semibold text-primary-foreground focus-visible:-outline-offset-4 focus-visible:outline-primary-foreground",
         isToday && place !== "end" && "underline underline-offset-4",
       )}
     >
