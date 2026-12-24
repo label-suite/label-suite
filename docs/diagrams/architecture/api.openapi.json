@@ -14511,7 +14511,7 @@
     },
     "/api/v1/tasks": {
       "get": {
-        "description": "List the tasks the caller may see, most recently updated first.\n\nA platform member sees the tasks they take part in; a system administrator sees every\ntask. Archived tasks are never listed. The keyword ignores case and is matched in the\nrequest's language; percent signs, underscores and backslashes are plain characters.",
+        "description": "List the tasks the caller may see, by default most recently updated first.\n\nA platform member sees the tasks they take part in; a system administrator sees every\ntask. Archived tasks are never listed. The keyword ignores case and is matched in the\nrequest's language; percent signs, underscores and backslashes are plain characters.\nNames are ordered the same way in every language: digits, English, then Chinese by strokes.",
         "operationId": "listTasks",
         "parameters": [
           {
@@ -14578,6 +14578,24 @@
               ],
               "description": "Keep one status.",
               "title": "Status"
+            }
+          },
+          {
+            "description": "The column to order by and its direction.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "updated_at.desc",
+              "description": "The column to order by and its direction.",
+              "enum": [
+                "task_name.asc",
+                "task_name.desc",
+                "updated_at.asc",
+                "updated_at.desc"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {
