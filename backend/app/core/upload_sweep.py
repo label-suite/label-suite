@@ -30,8 +30,11 @@ from app.core.upload_storage import (
 
 __all__ = ["ReferenceReader", "StaleBatchSweeper", "SweepOutcome", "SweepPolicy"]
 
-type ReferenceReader = Callable[[Collection[str]], Collection[str]]
-"""Returns every object key the given owners refer to now; it ends its own transaction."""
+type ReferenceReader = Callable[[Sequence[StaleUploadBatch]], Collection[str]]
+"""Returns the object keys in the given batches that are referred to now; more keys do no harm.
+
+It ends its own transaction. An owner may have any number of files, so a reader that can asks for
+those of the batches only."""
 
 _LEAST_AGE = timedelta(hours=24)
 
@@ -118,7 +121,7 @@ class StaleBatchSweeper:
 
         Args:
             namespaces: Where to look, one after the other.
-            references: Asked once per page about its owners.
+            references: Asked once per page about its batches.
 
         Raises:
             Exception: Whatever ``references`` raises; nothing of that page is deleted.
@@ -164,7 +167,7 @@ class StaleBatchSweeper:
         """Delete the unused batches of a page; return whether a bound left one behind."""
         if not batches:
             return False
-        keys = references(frozenset(batch.owner_key for batch in batches))
+        keys = references(batches)
         used = {key.partition("-")[0] for key in keys}
         for batch in batches:
             self._seen += 1

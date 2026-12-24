@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from anyio import CapacityLimiter
-from sqlalchemy import Engine, event, func, select
+from sqlalchemy import Engine, event, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.audit import AuditActor, AuditEntry, AuditRecorder
@@ -18,7 +18,8 @@ from app.core.clock import utc_now
 from app.core.worker_db import WorkerDatabase
 from app.modules.task.errors import TaskExportExpiredError
 from app.modules.task.export_files import ExportFileStore
-from app.modules.task.models import TaskExportRun
+from app.modules.task.models import TaskExport, TaskExportRun
+from app.modules.task.repository import TaskExportCleanupRepository
 from app.modules.task.service import (
     ExportCleanupOutcome,
     TaskExportCleanupService,
@@ -31,6 +32,7 @@ from tests.support.task_exports import (
     BODY,
     ExportTask,
     add_export,
+    archive,
     audits,
     export_task,
     exports,
@@ -39,7 +41,10 @@ from tests.support.task_exports import (
     record,
     session_of,
     stored,
+    unarchive,
 )
+from tests.support.task_lock import until_one_waits
+from tests.support.thread_pause import held_at, meeting_at
 
 pytestmark = pytest.mark.integration
 
@@ -90,6 +95,9 @@ async def test_every_state_is_cleaned_up_once(
     """Scenario: 每日清掉到期的檔案與滿一年的記錄."""
     db, files, now = audit_db, ExportFileStore(root), utc_now()
     former = await add_former_leader(db, task, "former@example.com")
+    closed = await export_task(db, "archived")
+    archived = await add_export(db, closed, files)
+    await archive(db, closed)
     fresh = await add_export(db, task, files)
     revoked = await add_export(db, task, files, requested_by=former)
     expired = await add_export(db, task, files, at=now - MONTH)
@@ -97,30 +105,29 @@ async def test_every_state_is_cleaned_up_once(
     old = await add_export(db, task, files, at=now - YEAR)
     old_failure = await add_export(db, task, failure_code="too_large", at=now - YEAR)
     overdue = await add_export(db, task, at=now - timedelta(hours=1))
-    everything = [fresh, revoked, expired, stopped, old, old_failure, overdue]
+    everything = [fresh, revoked, archived, expired, stopped, old, old_failure, overdue]
     await _audited(db, task, everything)
     before = {each: await record(db, each) for each in everything}
 
     first = _clean(worker, root)
-    after = {each: await record(db, each) for each in await exports(db)}
-    kept = stored(root)
+    after, kept = {each: await record(db, each) for each in await exports(db)}, stored(root)
     second = _clean(worker, root)
 
     assert first == ExportCleanupOutcome(
         overdue=1, files=3, records=2, orphans=0, failed=0, complete=True
     )
-    assert set(after) == {fresh, revoked, expired, stopped, overdue}
-    for untouched in (fresh, revoked):
+    assert set(after) == {fresh, revoked, archived, expired, stopped, overdue}
+    for untouched in (fresh, revoked, archived):
         assert after[untouched] == before[untouched]
     for cleared in (expired, stopped):
         assert after[cleared] == before[cleared] | {"artifact_ref": None}
     assert (after[overdue]["status"], after[overdue]["failure_code"]) == ("failed", "overdue")
-    assert len(kept) == 2
-    assert await db.scalar(select(func.count()).select_from(TaskExportRun)) == 5
+    assert len(kept) == 3
+    assert await db.scalar(select(func.count()).select_from(TaskExportRun)) == 6
     assert second == NOTHING
     assert {each: await record(db, each) for each in await exports(db)} == after
     assert stored(root) == kept
-    assert len(await audits(db)) == 7
+    assert len(await audits(db)) == 8
 
 
 async def _download(
@@ -198,29 +205,149 @@ async def test_only_old_files_without_a_record_are_deleted(
     assert await _download(migrated_engine, task, root, ready) == BODY
 
 
-async def test_two_runs_at_once_end_as_one(
-    audit_db: AsyncSession, task: ExportTask, worker: WorkerDatabase, root: Path
-) -> None:
-    """Scenario: 兩個清理同時跑.
+async def _two_runs(
+    engine: AsyncEngine, worker: WorkerDatabase, root: Path, stop_after: str
+) -> list[ExportCleanupOutcome]:
+    """Run twice, the second waiting for a row the first has changed and not committed.
 
-    When both delete the same directory at the same moment, one of them counts it as failed; the
-    other one has finished the job, so nothing is left.
+    SQLite has one writer at a time, so there the second run comes after the first.
     """
+    if engine.dialect.name == "sqlite":
+        return [_clean(worker, root), _clean(worker, root)]
+    async with asyncio.timeout(60):
+        async with held_at(stop_after, after=True) as held:
+            first = asyncio.create_task(asyncio.to_thread(_clean, worker, root))
+            await held.reached.wait()
+            second = asyncio.create_task(asyncio.to_thread(_clean, worker, root))
+            await until_one_waits(engine)
+            assert not first.done()
+            assert not second.done()
+            held.go_on.set()
+            return [await first, await second]
+
+
+@pytest.mark.parametrize(
+    "stop_after",
+    [
+        "UPDATE task_export SET completed_at",
+        "UPDATE task_export SET artifact_ref",
+        "DELETE FROM task_export",
+    ],
+)
+async def test_two_runs_at_once_end_as_one(
+    audit_db: AsyncSession,
+    migrated_engine: AsyncEngine,
+    task: ExportTask,
+    worker: WorkerDatabase,
+    root: Path,
+    stop_after: str,
+) -> None:
+    """Scenario: 兩個清理同時跑: overlapping in each of the steps that change records."""
     db, files, now = audit_db, ExportFileStore(root), utc_now()
-    expired = [await add_export(db, task, files, at=now - MONTH) for _ in range(6)]
-    overdue = [await add_export(db, task, at=now - timedelta(hours=1)) for _ in range(6)]
-    for _ in range(6):
-        await add_export(db, task, files, at=now - YEAR)
-        leave_batch(root, task.task_id, 25)
+    expired = [await add_export(db, task, files, at=now - MONTH) for _ in range(3)]
+    overdue = [await add_export(db, task, at=now - timedelta(hours=1)) for _ in range(3)]
+    for _ in range(3):
+        await add_export(db, task, at=now - YEAR, failure_code="too_large")
 
-    outcomes = await asyncio.gather(
-        *(asyncio.to_thread(_clean, worker, root) for _ in range(2)), return_exceptions=True
-    )
+    outcomes = await _two_runs(migrated_engine, worker, root, stop_after)
 
-    assert all(isinstance(each, ExportCleanupOutcome) and each.error is None for each in outcomes)
+    done = [(each.overdue, each.files, each.records) for each in outcomes]
+    assert [sum(counts) for counts in zip(*done, strict=True)] == [3, 3, 3]
+    assert all((each.failed, each.complete, each.error) == (0, True, None) for each in outcomes)
     rows = {each: await record(db, each) for each in await exports(db)}
     assert set(rows) == {*expired, *overdue}
     assert all(rows[each]["artifact_ref"] is None for each in expired)
     assert {rows[each]["failure_code"] for each in overdue} == {"overdue"}
     assert stored(root) == []
     assert _clean(worker, root) == NOTHING
+
+
+async def test_two_runs_that_found_the_same_unused_file_end_as_one(
+    task: ExportTask, worker: WorkerDatabase, root: Path
+) -> None:
+    """Scenario: 兩個清理同時跑: both have listed the file before either deletes it.
+
+    When both delete the directory at the same moment, one may count it as failed; the other one
+    has finished the job.
+    """
+    directory = leave_batch(root, task.task_id, 25)
+
+    with meeting_at("SELECT task_export.artifact_ref"):
+        outcomes = await asyncio.gather(
+            *(asyncio.to_thread(_clean, worker, root) for _ in range(2))
+        )
+
+    assert all(each.error is None for each in outcomes)
+    assert sum(each.orphans for each in outcomes) >= 1
+    assert not directory.exists()
+    assert _clean(worker, root) == NOTHING
+
+
+@pytest.mark.parametrize("when", ["before", "during", "after"])
+async def test_an_export_of_an_archived_task_is_kept(
+    audit_db: AsyncSession,
+    migrated_engine: AsyncEngine,
+    task: ExportTask,
+    worker: WorkerDatabase,
+    root: Path,
+    when: str,
+) -> None:
+    """Scenario: 封存解除之後又能下載: until it expires, archiving costs neither file nor record."""
+    fresh = await add_export(audit_db, task, ExportFileStore(root))
+    age(await batch_of(audit_db, root, fresh), 25)
+    before, kept = await record(audit_db, fresh), stored(root)
+
+    if when == "before":
+        await archive(audit_db, task)
+    if when == "during":
+        async with held_at("SELECT task_export.id, task_export.task_id") as held:
+            running = asyncio.create_task(asyncio.to_thread(_clean, worker, root))
+            await asyncio.wait_for(held.reached.wait(), 30)
+            await archive(audit_db, task)
+            held.go_on.set()
+            outcome = await running
+    else:
+        outcome = _clean(worker, root)
+    if when == "after":
+        await archive(audit_db, task)
+    again = _clean(worker, root)
+
+    assert outcome == again == NOTHING
+    assert await record(audit_db, fresh) == before
+    assert stored(root) == kept
+    await unarchive(audit_db, task)
+    assert await _download(migrated_engine, task, root, fresh) == BODY
+
+
+async def test_only_the_references_of_the_files_at_hand_are_read(
+    audit_db: AsyncSession, task: ExportTask, worker: WorkerDatabase, root: Path
+) -> None:
+    """A task may have any number of exports; the run reads no more than it has files to judge."""
+    files = ExportFileStore(root)
+    used = await add_export(audit_db, task, files)
+    directory = await batch_of(audit_db, root, used)
+    age(directory, 25)
+    unused = leave_batch(root, task.task_id, 25)
+    template = await record(audit_db, used)
+    many = [
+        template
+        | {
+            "id": uuid.uuid4(),
+            "request_idempotency_key": uuid.uuid4(),
+            "artifact_ref": f"{uuid.uuid4().hex}-{uuid.uuid4().hex}",
+        }
+        for _ in range(1_200)
+    ]
+    await audit_db.execute(insert(TaskExport), many)
+    await audit_db.commit()
+
+    with worker.session() as db:
+        found = TaskExportCleanupRepository(db).stored_refs(
+            {task.task_id}, {directory.name, unused.name}
+        )
+    outcome = _clean(worker, root)
+
+    assert found == {template["artifact_ref"]}
+    assert (outcome.orphans, outcome.files, outcome.complete) == (1, 0, True)
+    assert directory.exists()
+    assert not unused.exists()

@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from app.core.upload_listing import UploadListing
+from app.core.upload_listing import StaleUploadBatch, UploadListing
 from app.core.upload_storage import (
     UploadDeleteOutcome,
     UploadPolicy,
@@ -53,13 +53,13 @@ def _batches(*keys: str) -> set[str]:
 
 
 class _References:
-    """Answers with these keys and notes which owners it was asked about."""
+    """Answers with these keys and notes which batches it was asked about."""
 
     def __init__(self, *keys: str) -> None:
-        self.keys, self.asked = keys, list[tuple[str, ...]]()
+        self.keys, self.asked = keys, list[tuple[tuple[str, str], ...]]()
 
-    def __call__(self, owner_keys: Collection[str]) -> Collection[str]:
-        self.asked.append(tuple(owner_keys))
+    def __call__(self, batches: Collection[StaleUploadBatch]) -> Collection[str]:
+        self.asked.append(tuple((each.owner_key, each.batch) for each in batches))
         return self.keys
 
 
@@ -94,7 +94,10 @@ def test_what_is_referred_to_or_new_stays_and_the_rest_goes(root: Path) -> None:
     assert outcome == SweepOutcome(seen=3, deleted=2, failed=0, complete=True)
     assert _left(root) == _batches(used, new)
     assert _left(root, OTHER) == _batches(other)
-    assert references.asked == [(OWNER,)]
+    [asked] = references.asked
+    assert {owner for owner, _ in asked} == {OWNER}
+    assert len(asked) == 3
+    assert _batches(used) < {batch for _, batch in asked}
 
 
 def test_every_namespace_is_swept_and_a_second_run_finds_nothing(root: Path) -> None:

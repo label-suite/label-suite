@@ -20,7 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, MonotonicClock, utc_now
-from app.core.upload_listing import UploadListing
+from app.core.upload_listing import StaleUploadBatch, UploadListing
 from app.core.upload_storage import UploadStorage, UploadStorageError
 from app.core.upload_sweep import StaleBatchSweeper, SweepPolicy
 from app.modules.task.export_files import EXPORT_NAMESPACE, ExportFileStore
@@ -247,11 +247,13 @@ class TaskExportCleanupService:
         self._complete = self._complete and swept.complete
         return swept.deleted
 
-    def _references(self, owner_keys: Collection[str]) -> Collection[str]:
-        """Return the files the exports of these tasks refer to."""
-        task_ids = {_task_id(owner_key) for owner_key in owner_keys}
+    def _references(self, batches: Collection[StaleUploadBatch]) -> Collection[str]:
+        """Return the files in these batches that an export refers to."""
+        task_ids = {_task_id(each.owner_key) for each in batches}
         try:
-            return self._cleanup.stored_refs({each for each in task_ids if each is not None})
+            return self._cleanup.stored_refs(
+                {each for each in task_ids if each is not None}, {each.batch for each in batches}
+            )
         finally:
             self._db.rollback()
 

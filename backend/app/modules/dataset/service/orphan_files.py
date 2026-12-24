@@ -15,7 +15,7 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock, MonotonicClock, utc_now
-from app.core.upload_listing import UploadListing
+from app.core.upload_listing import StaleUploadBatch, UploadListing
 from app.core.upload_storage import UploadStorage
 from app.core.upload_sweep import StaleBatchSweeper, SweepPolicy
 from app.modules.dataset.repository import StoredReferenceRepository
@@ -106,8 +106,8 @@ class OrphanFileService:
         done = self._sweeper.sweep((SOURCE_NAMESPACE, REVIEW_NAMESPACE), self._object_keys)
         return OrphanFileOutcome(done.seen, done.deleted, done.failed, done.complete)
 
-    def _object_keys(self, owner_keys: Collection[str]) -> Collection[str]:
-        owners = {_dataset_id(owner_key) for owner_key in owner_keys}
+    def _object_keys(self, batches: Collection[StaleUploadBatch]) -> Collection[str]:
+        owners = {_dataset_id(batch.owner_key) for batch in batches}
         try:
             return self._references.object_keys({owner for owner in owners if owner is not None})
         finally:

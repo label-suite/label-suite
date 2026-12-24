@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, CursorResult, and_, delete, not_, or_, select, update
+from sqlalchemy import ColumnElement, CursorResult, and_, delete, func, not_, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.task.export_rules import overdue_limit
@@ -21,6 +21,9 @@ from app.modules.task.models import TaskExport
 from app.modules.task.repository.export_conditions import export_is_visible
 
 __all__ = ["StoppedFile", "TaskExportCleanupRepository"]
+
+_BATCH_LENGTH = 32
+"""A stored key starts with its batch, 32 hexadecimal digits."""
 
 
 @dataclass(frozen=True)
@@ -110,11 +113,15 @@ class TaskExportCleanupRepository:
         )
         return int(typing.cast("CursorResult[Any]", deleted).rowcount)
 
-    def stored_refs(self, task_ids: Collection[uuid.UUID]) -> set[str]:
-        """Return every file the exports of these tasks refer to."""
+    def stored_refs(self, task_ids: Collection[uuid.UUID], batches: Collection[str]) -> set[str]:
+        """Return the files in these batches that an export of these tasks refers to.
+
+        A task may have any number of exports, so only these are read: one per batch at most.
+        """
         refs = self._session.scalars(
             select(TaskExport.artifact_ref).where(
-                TaskExport.task_id.in_(task_ids), TaskExport.artifact_ref.is_not(None)
+                TaskExport.task_id.in_(task_ids),
+                func.substr(TaskExport.artifact_ref, 1, _BATCH_LENGTH).in_(batches),
             )
         )
         return {ref for ref in refs if ref is not None}

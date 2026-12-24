@@ -4995,7 +4995,7 @@ sequenceDiagram
 | 檔案 | `export_files.py` | `ExportFileStore`：命名空間 `task-export`，擁有者是任務；不碰資料庫 |
 | Task | `tasks.py` | `clean_up_task_exports()` 走 `default` |
 | Repository | `repository/exports.py` | `AsyncTaskExportRepository`：開始、找一筆、鎖住、來源已刪除、已封存任務的角色；`TaskExportRepository`：讀一筆、收尾與各種失敗，兩端都用。兩個共用同一組 SQL 建構函式 |
-| Repository | `repository/export_cleanup.py` | `TaskExportCleanupRepository`：清理要找的四種資料、清掉檔案的引用、刪記錄；「滿一年」取 `export_is_visible` 的相反 |
+| Repository | `repository/export_cleanup.py` | `TaskExportCleanupRepository`：清理要找的四種資料、清掉檔案的引用、刪記錄；查引用時只讀手上那幾批的，不讀整個任務；「滿一年」取 `export_is_visible` 的相反 |
 | Repository | `repository/export_conditions.py` | 條件 `export_is_visible(now)`、`export_is_listed(now)`、`export_is_revoked()`，只寫在這裡 |
 | Models | `models/exports.py` | `TaskExport`、`TaskExportRun` |
 
@@ -5314,7 +5314,7 @@ backend/
 | `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以 `object_key` 精確刪除一個物件。不 import `upload_listing.py` | `UploadStorage`（`begin`、`open`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`UploadDeleteOutcome`、`UploadValidationError`、`UploadNotFoundError`、`UploadStorageError`。`delete_batch(scope, batch)` 刪一整批，含還沒定稿的；找不到算完成 |
 | `upload_listing.py` | 私有命名空間已定稿物件的有界唯讀列舉，見 [§共用上傳儲存](#共用上傳儲存)；只 import `upload_paths.py` 與 `upload_storage.py` 的例外 | `UploadListing`（`list_page`）、`UploadNamespace`、`UploadListCursor`（含 `batch_end`、`owner_end`）、`StoredUploadObject`、`UploadListPage`、`ScanDirectory`、`MAX_LIST_LIMIT`（1000）、`MAX_ENTRY_BUDGET`（200000）。`list_stale_batches(namespace, cutoff, after, limit, entry_budget)` 列出 `cutoff` 之前最後修改的整批（`StaleUploadBatch`、`StaleUploadBatchPage`），含只有 `.staged` 的批次；修改時間取批次目錄與它下面兩個目錄中最晚的 |
 | `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
-| `upload_sweep.py` | 刪掉太舊而沒有人指到的整批檔案：逐頁列出，把那一頁的擁有者交給呼叫端，問它們目前指到哪些物件鍵，刪掉其餘的；最短 24 小時，批數只算刪成功的，每刪一批之前都看時間。儲存故障只計數、不丟出；呼叫端查引用時丟的例外原樣往上，那一頁一批都不刪 | `StaleBatchSweeper`（`sweep(namespaces, references)`）、`SweepPolicy`、`SweepOutcome`、`ReferenceReader` |
+| `upload_sweep.py` | 刪掉太舊而沒有人指到的整批檔案：逐頁列出，把那一頁的整批交給呼叫端，問裡面有哪些物件鍵目前有人指到（能只查這幾批的就只查這幾批），刪掉其餘的；最短 24 小時，批數只算刪成功的，每刪一批之前都看時間。儲存故障只計數、不丟出；呼叫端查引用時丟的例外原樣往上，那一頁一批都不刪 | `StaleBatchSweeper`（`sweep(namespaces, references)`）、`SweepPolicy`、`SweepOutcome`、`ReferenceReader` |
 | `upload_health.py` | 確認儲存根目錄在而且安全，讓呼叫端分得出「儲存不能用」與「檔案不見」；命名空間與擁有者那兩層不在不算錯，在的話也要安全。只看目錄，不建立、不改變；不能用時丟 `UploadStorageError`，不帶路徑 | `check_available(root, scope)` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域；以經過時間算預算的類別另接 `MonotonicClock`，預設 `time.monotonic`。日曆月的回推也放這裡，帳號紀錄與稽核個資兩套 13 個月共用同一個算法 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名）、`MonotonicClock`（`Callable[[], float]` 的別名，只用兩次讀數的差）、`months_before(moment, months)`（往回推日曆月、保留時刻；目標月沒有那一天時取該月最後一天） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
