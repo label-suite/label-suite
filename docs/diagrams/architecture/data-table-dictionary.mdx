@@ -1,6 +1,6 @@
 ---
 title: '候選資料表字典與關聯限制'
-description: '50 張候選資料表、431 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、資料集組的 5 張、任務組的 8 張、發布與執行組的 9 張與標記組的 2 張已落地，其餘仍是規劃結構。'
+description: '50 張候選資料表、431 欄的逐欄字典：英文識別碼、中文業務意義、型別、可空性、鍵與限制、規格來源，以及寫入者、讀取權限、不可變與版本界線、複合關聯與敏感邊界。帳號組的 11 張、系統管理組的權限矩陣 2 張、稽核紀錄 1 張、資料集組的 5 張、任務組的 8 張、發布與執行組的 9 張、標記組的 2 張與審核組的 3 張已落地，其餘仍是規劃結構。'
 category: '架構'
 tags: [架構, 資料模型, 字典, 關聯限制]
 createdAt: '2026-11-11'
@@ -13,10 +13,10 @@ import PluginView from '@/components/PluginView.astro';
 
 [候選資料表 ER 圖](/view/diagrams/architecture/database-schema.er)由本文件產生，兩邊不一致時是圖要重新產生。複合 FK 與只能在應用層擋的限制只記在這裡：各組的「組的關聯與限制」小節（[`admin`](#admin-組的關聯與限制)、[`dataset`](#dataset-組的關聯與限制)、[`run`](#run-組的關聯與限制)、[`annotation` 與 `review`](#annotation-與-review-組的關聯與限制)），以及 `task_reviewer_roster_member` 與 `task_trial_round` 自己的限制表；**圖上沒有線不代表沒有限制**。
 
-:::warning{title="還有十二張表沒有落地"}
-目前三十八張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（第一至六批十八欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`）與 `task_annotation_exclusion`（Alembic revision `a7d3e5f1b208`），以及 `task` 組的 `task_member_invitation_trace`（Alembic revision `c3f1a9d07e52`，同一個 revision 補上 `task_member_invitation` 的 `resent_at`），這三組的 ORM model 都在 `backend/app/modules/task/models/`；以及 `dataset` 組的五張（Alembic revision `a7c3e5190b42`，同一個 revision 補上 `task` 的第六批一欄），ORM model 在 `backend/app/modules/dataset/models/`。**其餘 12 張仍是候選設計**，沒有 revision 也沒有 model。
+:::warning{title="還有九張表沒有落地"}
+目前四十一張已落地：`account` 組的 `users`、`account_session`、`account_refresh_token`（Alembic revision `7bf0f909ce8f`）、`account_registration_request`（Alembic revision `35fe8f207552`）與 `account_password_token`、`account_password_reset_request`（Alembic revision `93afc46933b9`）、`account_notification_preference`（Alembic revision `31d64e7c8477`）、`account_email_change_request`（Alembic revision `4b4000eee523`）、`account_avatar_reclaim_candidate`（Alembic revision `6ce3b91e00c7`）、`account_avatar_orphan_scan_cursor`（Alembic revision `01a3ae43a139`）、`user_deletion_request`（Alembic revision `504d4e0682a9`），ORM model 都在 `backend/app/modules/account/models/`；以及 `admin` 組的 `admin_role_permission`、`admin_role_permission_version`（Alembic revision `4180e5b4471c`，ORM model 在 `backend/app/modules/admin/models.py`）與 `audit_events`（Alembic revision `bf7c320e6b58`，ORM model 在 `backend/app/core/audit.py`）；以及 `task` 組的 `task`（第一至六批十八欄）、`task_config_version`、`task_membership`（Alembic revision `c5917723a094`）與 `task_guideline_version`、`task_creation_request`（Alembic revision `be8c6af4c475`，同一個 revision 補上 `task` 的第二批四欄）與 `task_reviewer_roster_member`、`task_member_invitation`（Alembic revision `5fc62f3609c4`，同一個 revision 補上 `task` 的第三批兩欄與 `task_membership` 的唯一索引 `uq_task_membership_task_id_id`），以及 `run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission` 與 `annotation` 組的 `annotation_record`、`annotation_history_event`（Alembic revision `4ae0a68be1b3`），以及 `run` 組的 `task_trial_iaa_result`（Alembic revision `45b142204bb3`）與 `task_annotation_exclusion`（Alembic revision `a7d3e5f1b208`），以及 `task` 組的 `task_member_invitation_trace`（Alembic revision `c3f1a9d07e52`，同一個 revision 補上 `task_member_invitation` 的 `resent_at`），以及 `review` 組的 `annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`（Alembic revision `e5a8c1d74f20`），這四組的 ORM model 都在 `backend/app/modules/task/models/`；以及 `dataset` 組的五張（Alembic revision `a7c3e5190b42`，同一個 revision 補上 `task` 的第六批一欄），ORM model 在 `backend/app/modules/dataset/models/`。**其餘 9 張仍是候選設計**，沒有 revision 也沒有 model。
 
-表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那三十八張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
+表落地之後，由 `dba` 在該表標題下方加一行 `` **已落地**：Alembic revision `<revision id>` ``，ER 圖的表說明同步加上同一行；`pnpm check:er` 比對兩邊的標記，並確認每個 revision 真的在 `backend/alembic/versions/` 裡。**沒有這一行的表就是還沒落地**——目前有這一行的是上面那四十一張。標記只是索引，結構的最終依據仍是 Alembic revision 與資料庫 metadata。prototype 的 `localStorage` 與 fixture 也不是資料表。
 :::
 
 <PluginView src="diagrams/architecture/database-schema.er.json" caption="候選資料表 ER 圖（50 張表，從本文件產生）" />
@@ -36,7 +36,7 @@ import PluginView from '@/components/PluginView.astro';
 
 ### 規模
 
-字典收 **50 張候選表、431 欄、54 個單欄 FK**；其中 38 張已落地，其餘是規劃結構。
+字典收 **50 張候選表、431 欄、54 個單欄 FK**；其中 41 張已落地，其餘是規劃結構。
 
 | 項目 | 數 | 說明 |
 | :--- | ---: | :--- |
@@ -44,7 +44,7 @@ import PluginView from '@/components/PluginView.astro';
 | 欄位 | **431 欄** | 只收持久與內嵌；推導值列在各組的§不進表的推導值。算式見[附錄](#附錄統計與驗收對照) |
 | 單欄 FK | **54** | 畫在 ER 圖上 |
 | 複合 FK | 不寫條數 | 逐條在各組的§關聯與限制；為什麼不寫條數見[附錄](#附錄統計與驗收對照)的「計數方式」 |
-| 已落地 | **38 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至六批十八欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`、`task_annotation_exclusion`、`dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`；落地的標法見開頭的警示框 |
+| 已落地 | **41 張** | `users`、`account_session`、`account_refresh_token`、`account_registration_request`、`account_password_token`、`account_password_reset_request`、`account_notification_preference`、`account_email_change_request`、`account_avatar_reclaim_candidate`、`account_avatar_orphan_scan_cursor`、`user_deletion_request`、`admin_role_permission`、`admin_role_permission_version`、`audit_events`、`task`（第一至六批十八欄）、`task_config_version`、`task_guideline_version`、`task_membership`、`task_reviewer_roster_member`、`task_member_invitation`、`task_member_invitation_trace`、`task_creation_request`、`task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`、`annotation_record`、`annotation_history_event`、`task_trial_iaa_result`、`task_annotation_exclusion`、`annotation_review_unit`、`annotation_review_draft`、`annotation_review_submission_revision`、`dataset`、`dataset_version`、`dataset_import_batch`、`dataset_item`、`dataset_item_private`；落地的標法見開頭的警示框 |
 
 ### 收錄原則
 
@@ -1429,6 +1429,8 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_review_draft` — 審核員私有草稿
 
+**已落地**：Alembic revision `e5a8c1d74f20`
+
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | 私有草稿主鍵 | `uuid` | NOT NULL | **PK** | — |
@@ -1450,7 +1452,9 @@ import PluginView from '@/components/PluginView.astro';
 
 ### `annotation_review_unit` — 審核單位
 
-**規劃結構，還沒有落地。** 一位標記員對一筆資料的作答，第一次送出時成立一列：歸哪一位審核員、送出過幾次審核、有沒有定稿都在這裡。**有這一列就是單位成立**；草稿、作廢的紀錄、被排除的名額都沒有。
+**已落地**：Alembic revision `e5a8c1d74f20`
+
+一位標記員對一筆資料的作答，第一次送出時成立一列：歸哪一位審核員、送出過幾次審核、有沒有定稿都在這裡。**有這一列就是單位成立**；草稿、作廢的紀錄、被排除的名額都沒有。
 
 結構由別頁的規則決定，沒有自己的條文（[盤點總帳 D11](./data-field-inventory.mdx#五裁定紀錄與待裁決)）。
 
@@ -1463,7 +1467,7 @@ import PluginView from '@/components/PluginView.astro';
 | `reviewed_at` | 最近一次送出審核的時間 | `timestamptz` | **可空** | CHECK `(review_version = 0) = (reviewed_at IS NULL)` | 空值＝還沒送出過審核 |
 | `settled_at` | 定稿時間 | `timestamptz` | **可空** | CHECK `settled_at IS NULL OR review_version > 0` | 空值＝還沒定稿。由造成定稿的那個動作在同一個交易寫一次，之後不清空 |
 
-索引 `(run_id, reviewer_membership_id, review_version)`。
+索引 `ix_annotation_review_unit_run_reviewer_version`：`(run_id, reviewer_membership_id, review_version)`。
 
 | | |
 | :--- | :--- |
@@ -1473,6 +1477,8 @@ import PluginView from '@/components/PluginView.astro';
 | **保留** | 永不刪除 |
 
 ### `annotation_review_submission_revision` — 不可變的修訂快照
+
+**已落地**：Alembic revision `e5a8c1d74f20`
 
 **每次正式提交一份完整快照。`decision_payload` 是已提交決策的唯一權威紀錄。**
 
@@ -1489,7 +1495,7 @@ import PluginView from '@/components/PluginView.astro';
 
 | | |
 | :--- | :--- |
-| **不可變** | **整列不可變，由觸發器擋**（兩種資料庫）。這是「改判不得改變仲裁所依據的來源」的落點 |
+| **不可變** | **整列不可變，由觸發器擋**（兩種資料庫）：修改、刪除、PostgreSQL 的清空，以及 SQLite 沿用既有 `id`、單位與次數或隱藏列號的取代式新增。這是「改判不得改變仲裁所依據的來源」的落點 |
 
 ### `annotation_review_decision` — 逐輸出審核決策
 
@@ -1821,11 +1827,11 @@ import PluginView from '@/components/PluginView.astro';
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 審核的指派與單位狀態，以 Alembic revision `e5a8c1d74f20` 落地；升版時替已送出的補單位、分派，並補排後來加入的審核員：`annotation_review_submission` 換成 `annotation_review_unit`，標記員第一次送出就成立一列，記歸誰、送出過幾次審核與定稿時間；修訂加 `answer_version`；草稿的外鍵指向單位、不指向名額，也不記整份的版本，逐輸出類型記在 `decision_payload`；修訂以觸發器擋修改；`annotation_review_decision` 等需要時才建；ER 同步 | 審核送出才有一列，沒有地方記指派與受審的版本；欄 433 → 431、本專案新增欄位 27 → 29、單欄 FK 53 → 54；已落地 38 → 41 張；落在 DB 的限制 37 → 39 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |
 | 2026-12-24 | 邀請 7 天有效與重寄，以 Alembic revision `c3f1a9d07e52` 落地：`task_member_invitation` 加可空的 `resent_at`，期限由寄出時間推出；新增 `task_member_invitation_trace` 四欄，記不再有效的連結，不含個資、不清理；理由是舊連結要分得出「已在任務裡」與「已失效」 | 整列不可變、沒有期限、連結用過就沒有紀錄；表 49 → 50、欄 428 → 433、單欄 FK 52 → 53；`task` 組 8 → 9 張；已落地 37 → 38 張 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
 | 2026-12-24 | `annotation_record` 由存草稿與送出寫入，已依實作校正：`version`、`saved_at`、`submitted_at` 誰更新、`answer_payload` 的形狀與 `task_membership.updated_at` 只記狀態改變都和規劃相同；停用與移除成員在鎖住那一列之後才讀時鐘；沒有 migration，表、欄、索引與限制都不變 | 這幾欄的「規劃」 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | `dataset_import_batch.public_column_facts` 已落地並依實作校正：Alembic revision `c6f2a9d41b73`（接在 `b4e8d1c60a27` 之後）只加這一個可空的欄位，不重建表、不補算；`config_payload` 的 `prefill_fields{}` 也已落地：每一條寫新設定版本的路原樣帶過去；表、欄、索引與單欄 FK 的數目不變 | 兩者的規劃標記 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | 因期限到而結束的 `account_refresh_token` 過 30 天再清除，不論有沒有 `revoked_at`，表、欄與 ER 都不變；理由是查得到憑證，延續才回得出登入已過期 | 過 1 天再清除，有 `revoked_at` 的一律當天清除 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
-| 2026-12-23 | 審核的指派與單位狀態（規劃，待 #1327 以 Alembic 落地後校正）：`annotation_review_submission` 換成 `annotation_review_unit`，標記員第一次送出就成立一列，記歸誰、送出過幾次審核與定稿時間；修訂加 `answer_version`；草稿的外鍵指向單位、不指向名額，也不記整份的版本，逐輸出類型記在 `decision_payload`；修訂以觸發器擋修改；`annotation_review_decision` 等需要時才建；ER 同步 | 審核送出才有一列，沒有地方記指派與受審的版本；欄 423 → 421、本專案新增欄位 26 → 28、單欄 FK 50 → 51；落在 DB 的限制 37 → 39 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |
 | 2026-12-23 | `annotation_record` 的三個時間與版本寫明誰更新（規劃，待實作後校正）：`saved_at` 是最近一次寫入，含送出；`submitted_at` 是第一次送出的時間，改過再送不變；`version` 每次真的寫入加一；`task_membership.updated_at` 只記狀態的變更，更新最後活動不動它；ER 的說明同步；表、欄、索引與限制都不變 | `submitted_at` 是「正式提交時間」，沒有寫再送一次時怎麼變 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的預填（規劃，待 Alembic 落地後校正）：`dataset_import_batch` 加可空的 `public_column_facts`，記每個可公開欄位的整欄形狀與是不是每一筆都有值，因為資料集可到幾百 MB，不能每開一筆就掃描；`task_config_version.config_payload` 加 `prefill_fields{}`，不需要 migration；表、單欄 FK 與索引都不變 | 沒有地方記整份資料集有沒有缺值；宣告的預填欄位沒有存放的位置；欄 427 → 428、本專案新增欄位 26 → 27 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 標記歷程的寫入與讀取：`annotation_history_event` 以 Alembic revision `b4e8d1c60a27`（接在 `a7d3e5f1b208` 之後）拿掉「起算時間與耗時同時有或同時沒有」的 CHECK，改以組合分辨量到、量不到、沒有自己的耗時；加 `account_session_id` 的索引；兩層資料庫以觸發器擋修改與刪除；寫明唯一的寫入者與讀取者、改過答案的通過、無法裁決與例外收尾也要留快照；`task_trial_round.completed_at` 寫明就是揭露的依據；`answer_payload` 寫明標記員提交時只有空白的「無法判定」理由也算沒填；ER 同步 | CHECK `ck_annotation_history_event_lead_time_pair`；「歷程只能追加」由應用層擋；落在 DB 的限制維持 37 條、應用層維持 27 條，表、欄與單欄 FK 的數目不變 | [#774](https://github.com/label-suite/label-suite/issues/774) |
