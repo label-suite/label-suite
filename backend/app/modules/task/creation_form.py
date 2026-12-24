@@ -7,11 +7,12 @@ a rule and not a shape (``task_dataset_rules``), so a request with half a datase
 ``400``, not a ``422``.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
 from fastapi import Request
 
+from app.core.schemas import RequestModel
 from app.modules.task.creation_options import (
     DATASET_FILE_MAX_BYTES,
     DATASET_FILES_MAX_COUNT,
@@ -39,7 +40,12 @@ from app.modules.task.schemas import (
 
 __all__ = [
     "TASK_CREATE_PAYLOAD_MAX_BYTES",
+    "dataset_file_groups",
+    "file_part_schema",
+    "received_dataset_files",
     "get_task_create_request_limits",
+    "multipart_body_schema",
+    "review_evidence_schema",
     "task_create_form",
     "task_create_limits",
     "task_create_multipart_schema",
@@ -48,6 +54,26 @@ __all__ = [
 
 TASK_CREATE_PAYLOAD_MAX_BYTES = PAYLOAD_MAX_BYTES
 """The largest ``payload`` part of a create request, in bytes."""
+
+
+def dataset_file_groups(
+    *,
+    dataset_max_bytes: int = DATASET_TOTAL_MAX_BYTES,
+    dataset_file_max_bytes: int = DATASET_FILE_MAX_BYTES,
+    evidence_max_bytes: int = GUIDELINE_ATTACHMENT_MAX_BYTES,
+) -> tuple[FileGroups, FileGroups]:
+    """Return the source files' and the supporting documents' parts with their limits.
+
+    Args:
+        dataset_max_bytes: The most bytes of all source files together.
+        dataset_file_max_bytes: The largest source file.
+        evidence_max_bytes: The largest supporting document.
+    """
+    count = DATASET_FILES_MAX_COUNT
+    return (
+        FileGroups((DATASET_FILES,), count, dataset_max_bytes, dataset_file_max_bytes),
+        FileGroups((REVIEW_EVIDENCE,), count, count * evidence_max_bytes, evidence_max_bytes),
+    )
 
 
 def task_create_limits(
@@ -68,17 +94,10 @@ def task_create_limits(
     return FormLimits(
         (
             attachment_groups(attachment_max_bytes),
-            FileGroups(
-                (DATASET_FILES,),
-                DATASET_FILES_MAX_COUNT,
-                dataset_max_bytes,
-                dataset_file_max_bytes,
-            ),
-            FileGroups(
-                (REVIEW_EVIDENCE,),
-                DATASET_FILES_MAX_COUNT,
-                DATASET_FILES_MAX_COUNT * attachment_max_bytes,
-                attachment_max_bytes,
+            *dataset_file_groups(
+                dataset_max_bytes=dataset_max_bytes,
+                dataset_file_max_bytes=dataset_file_max_bytes,
+                evidence_max_bytes=attachment_max_bytes,
             ),
         ),
         payload_max_bytes,
@@ -90,43 +109,68 @@ def get_task_create_request_limits() -> FormLimits:
     return task_create_limits()
 
 
-def task_create_multipart_schema() -> dict[str, object]:
-    """Describe the streamed request body and the required ``Idempotency-Key`` header.
+def file_part_schema(count: int, description: str) -> dict[str, object]:
+    """Return the OpenAPI schema of a repeatable file part."""
+    return {
+        "type": "array",
+        "items": {"type": "string", "format": "binary"},
+        "maxItems": count,
+        "description": description,
+    }
 
-    ``payload`` refers to the ``TaskCreateFields`` component, which the router
-    registers through ``OPENAPI_COMPONENT_MODELS``.
+
+def multipart_body_schema(
+    model: type[RequestModel], groups: Mapping[str, object]
+) -> dict[str, object]:
+    """Describe a streamed multipart body: a JSON ``payload`` of ``model`` and file parts.
+
+    Args:
+        model: The model of ``payload``; the router registers it as a component through
+            ``OPENAPI_COMPONENT_MODELS``.
+        groups: The schema of each file part, by its name.
     """
-
-    def files(count: int, description: str) -> dict[str, object]:
-        return {
-            "type": "array",
-            "items": {"type": "string", "format": "binary"},
-            "maxItems": count,
-            "description": description,
-        }
-
-    properties: dict[str, object] = {
-        "payload": {
-            "type": "string",
-            "contentMediaType": "application/json",
-            "contentSchema": {"$ref": "#/components/schemas/TaskCreateFields"},
+    payload: dict[str, object] = {
+        "type": "string",
+        "contentMediaType": "application/json",
+        "contentSchema": {"$ref": f"#/components/schemas/{model.__name__}"},
+    }
+    return {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {"payload": payload, **groups},
+                    "required": ["payload"],
+                },
+                "encoding": {"payload": {"contentType": "application/json"}},
+            }
         },
     }
+
+
+def review_evidence_schema() -> dict[str, object]:
+    """Return the OpenAPI schema of the supporting documents of the reviews."""
+    return file_part_schema(
+        DATASET_FILES_MAX_COUNT,
+        "Supporting documents; each is named by exactly one review's evidenceIndex.",
+    )
+
+
+def task_create_multipart_schema() -> dict[str, object]:
+    """Describe the streamed request body and the required ``Idempotency-Key`` header."""
     groups: dict[str, object] = {
-        DATASET_FILES: files(
+        DATASET_FILES: file_part_schema(
             DATASET_FILES_MAX_COUNT,
-            "JSON source files in source order; sent together with payload.dataset or not at all.",
+            "JSON source files in source order, one for each entry of payload.dataset.files.",
         ),
-        REVIEW_EVIDENCE: files(
-            DATASET_FILES_MAX_COUNT,
-            "Supporting documents; each is named by exactly one review's evidenceIndex.",
-        ),
+        REVIEW_EVIDENCE: review_evidence_schema(),
         **{
-            group: files(GUIDELINE_ATTACHMENTS_MAX_COUNT, "Guideline attachments.")
+            group: file_part_schema(GUIDELINE_ATTACHMENTS_MAX_COUNT, "Guideline attachments.")
             for group in ATTACHMENT_GROUPS
         },
     }
-    properties.update(groups)
     return {
         "parameters": [
             {
@@ -137,24 +181,14 @@ def task_create_multipart_schema() -> dict[str, object]:
                 "schema": {"type": "string", "format": "uuid"},
             }
         ],
-        "requestBody": {
-            "required": True,
-            "content": {
-                "multipart/form-data": {
-                    "schema": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": properties,
-                        "required": ["payload"],
-                    },
-                    "encoding": {"payload": {"contentType": "application/json"}},
-                }
-            },
-        },
+        "requestBody": multipart_body_schema(TaskCreateFields, groups),
     }
 
 
-def _dataset_files(files: tuple[ReceivedFile, ...]) -> tuple[TaskCreateDatasetFile, ...]:
+def received_dataset_files(
+    files: tuple[ReceivedFile, ...],
+) -> tuple[TaskCreateDatasetFile, ...]:
+    """Return the files of one part as the services take them."""
     return tuple(
         TaskCreateDatasetFile(
             index=file.index,
@@ -189,6 +223,6 @@ async def task_create_form(
         yield TaskCreateForm(
             fields=fields,
             attachments=guideline_attachments(files),
-            dataset_files=_dataset_files(files[DATASET_FILES]),
-            review_evidence=_dataset_files(files[REVIEW_EVIDENCE]),
+            dataset_files=received_dataset_files(files[DATASET_FILES]),
+            review_evidence=received_dataset_files(files[REVIEW_EVIDENCE]),
         )

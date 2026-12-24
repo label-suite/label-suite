@@ -3,7 +3,7 @@
 §getTaskSettingsOptions).
 
 The task is created through ``POST /api/v1/tasks``, so the settings read a real
-``config_payload``. The detail is an explicit allowlist of seventeen keys, the same for a
+``config_payload``. The detail is an explicit allowlist of nineteen keys, the same for a
 project leader and a reviewer; the options are the creation options of the same language,
 whatever the caller's ``task.create`` cell. Real login, real authorization and the real
 matrix.
@@ -15,15 +15,21 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.modules.task.statuses import TaskStatus
 from tests.support.profile import set_cell, set_user
 from tests.support.task_create import config_for
 from tests.support.task_list import Role, sign_in, user_id_of
 from tests.support.task_settings import (
     DETAIL_KEYS,
+    category_of,
     create_task,
     detail_path,
+    fragments,
     options_path,
     read_detail,
+    set_status,
+    store_fragments,
+    stored_payload,
 )
 
 pytestmark = pytest.mark.integration
@@ -58,6 +64,7 @@ async def test_a_leader_and_a_reviewer_read_the_same_allowlist(
     assert first["inputType"] == "single_item"
     assert first["outputTypes"] == ["single_label"]
     assert first["fieldRoles"] == {"text": "input", "title": "evidence", "label": "output"}
+    assert first["fieldOrder"] == ["text", "title", "label"]
     assert first["listTitle"] == "title"
     assert first["threadFields"] is None
     assert first["config"] == config_for("single_item", ["single_label"])
@@ -90,6 +97,35 @@ async def test_a_task_never_given_a_config_file_name_reads_null(
     leader, task_id = await create_task(client, account_db)
 
     assert (await read_detail(leader, task_id))["configFileName"] is None
+
+
+@pytest.mark.parametrize("status", ["draft", "official_run_in_progress"])
+async def test_a_stored_switch_that_is_always_on_reads_as_on(
+    client: httpx.AsyncClient, account_db: AsyncSession, status: TaskStatus
+) -> None:
+    """Scenario: 已發布的任務也讀成開啟 (and a draft)."""
+    chosen = ["sequence_tagging", "single_label"]
+    leader, task_id = await create_task(
+        client,
+        account_db,
+        categories=[category_of(key) for key in chosen],
+        outputTypes=chosen,
+        config=config_for("single_item", chosen),
+    )
+    off = {"allow_bypass": False}
+    await store_fragments(account_db, task_id, sequence_tagging=off, single_label=off)
+    await set_status(account_db, task_id, status)
+    before = await stored_payload(account_db, task_id)
+    reviewer = await sign_in(client, account_db, "r@example.com", Role(task_id, "reviewer"))
+
+    for browser in (leader, reviewer):
+        read = fragments((await read_detail(browser, task_id))["config"])
+        assert read["sequence_tagging"]["allow_bypass"] is True
+        assert read["single_label"]["allow_bypass"] is False
+
+    after = await stored_payload(account_db, task_id)
+    assert after == before
+    assert after["output_configs"]["sequence_tagging"]["allow_bypass"] is False
 
 
 async def test_a_deleted_creator_is_named_by_the_short_code_only(

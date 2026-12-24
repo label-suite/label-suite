@@ -57,9 +57,10 @@ export const popoverSampleValues = ["basic"] as const;
 export const tooltipSampleValues = ["help", "navHint"] as const;
 /**
  * The Empty samples: the panel-sized empty state, the compact one-line notice
- * and the table-cell size (empty-state.md `.empty-state-cell`).
+ * the table-cell size (empty-state.md `.empty-state-cell`) and the whole-area
+ * size (`.empty-state-page`).
  */
-export const emptySampleValues = ["panel", "compact", "cell"] as const;
+export const emptySampleValues = ["panel", "compact", "cell", "page"] as const;
 /** The Progress sample: one named bar at a fixed value (task-new-basics D8). */
 export const progressSampleValues = ["bar"] as const;
 /** The Breadcrumb sample: a link, the separator `/` and the current page (task-detail-overview D9). */
@@ -230,7 +231,7 @@ export const variantCatalog = {
     animation: { pulse: {}, shimmer: {} } satisfies Record<SkeletonAnimation, Demo>,
   },
   empty: {
-    sample: { panel: {}, compact: {}, cell: {} } satisfies Record<EmptySample, Demo>,
+    sample: { panel: {}, compact: {}, cell: {}, page: {} } satisfies Record<EmptySample, Demo>,
   },
   progress: {
     sample: { bar: {} } satisfies Record<ProgressSample, Demo>,

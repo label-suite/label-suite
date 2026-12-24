@@ -185,6 +185,7 @@ class BooleanField(_SettingField):
 
     kind: Literal["boolean"]
     default: bool
+    always_on: bool  # it cannot be turned off
 
 
 class NumberField(_SettingField):

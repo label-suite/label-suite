@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { TaskMemberData } from "@/api/generated/label-suite.schemas";
+import { TaskRoleBadge } from "@/components/task-role-badge";
 import {
   DataTable,
   DataTableBody,
@@ -12,7 +13,6 @@ import {
 import { formatLocalDateTime } from "@/lib/date";
 
 import { NO_VALUE, memberDisplayName, memberRowAccess } from "./member-row-access";
-import { MemberRoleBadge } from "./member-role-badge";
 import { MemberRowActions, type MemberRowBusy } from "./member-row-actions";
 import { MemberStatusBadge } from "./member-status-badge";
 
@@ -62,6 +62,7 @@ export function MemberListTable({
   onToggle,
 }: MemberListTableProps) {
   const { t } = useTranslation("taskDetail");
+  const roleName = (role: TaskMemberData["taskRole"]) => t(`taskRole.${role}`, { ns: "common" });
   const nameOf = (row: TaskMemberData) =>
     memberDisplayName(row, (code) => t("members.list.deletedUser", { code }));
 
@@ -89,7 +90,7 @@ export function MemberListTable({
                 {row.email ?? NO_VALUE}
               </DataTableCell>
               <DataTableCell>
-                <MemberRoleBadge role={row.taskRole} />
+                <TaskRoleBadge role={row.taskRole} label={roleName(row.taskRole)} />
               </DataTableCell>
               <DataTableCell>
                 {load === null
@@ -109,7 +110,7 @@ export function MemberListTable({
               <DataTableCell>
                 <MemberRowActions
                   rowId={row.id}
-                  label={{ name, role: t(`members.roles.${row.taskRole}`) }}
+                  label={{ name, role: roleName(row.taskRole) }}
                   access={memberRowAccess(row, canManageMembers)}
                   busy={pending?.rowId === row.id ? pending.button : null}
                   onRemove={() => {

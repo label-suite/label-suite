@@ -41,6 +41,7 @@ __all__ = [
     "add_record",
     "add_run",
     "add_slot",
+    "made_up",
     "record",
     "slot",
 ]
@@ -86,6 +87,20 @@ class RecordState:
     answer_payload: dict[str, Any]
     submitted_at: datetime | None
     abandoned_at: datetime | None
+
+
+def made_up(answer: str) -> dict[str, Any]:
+    """Return a stored answer of one label, for a test that only tells answers apart."""
+    return {
+        "outputs": [
+            {
+                "kind": "single_label",
+                "value": {"paths": [[answer]]},
+                "bypassed": False,
+                "bypass_reason": "",
+            }
+        ]
+    }
 
 
 async def add_run(db: AsyncSession, task_id: uuid.UUID, *, closed: bool = False) -> WorkRun:
@@ -225,6 +240,7 @@ async def add_record(
     status: AnnotationRecordStatus = "saved",
     *,
     answer: str = "draft",
+    at: datetime = WHEN,
 ) -> uuid.UUID:
     """Write and commit one record of a slot.
 
@@ -233,8 +249,9 @@ async def add_record(
         run: The slot's run.
         assignment_id: The slot.
         author: The annotator membership that wrote it.
-        status: ``saved``, ``submitted`` or ``abandoned``; the matching time is ``WHEN``.
+        status: ``saved``, ``submitted`` or ``abandoned``; the matching time is ``at``.
         answer: A made-up answer, so a test can tell two records apart.
+        at: When it was saved, and submitted or abandoned.
 
     Returns:
         The record's id.
@@ -245,12 +262,12 @@ async def add_record(
         run_id=run.run_id,
         assignment_id=assignment_id,
         author_membership_id=author,
-        answer_payload={"outputs": [{"value": answer}]},
+        answer_payload=made_up(answer),
         version=1,
         status=status,
-        saved_at=WHEN,
-        submitted_at=WHEN if status == "submitted" else None,
-        abandoned_at=WHEN if status == "abandoned" else None,
+        saved_at=at,
+        submitted_at=at if status == "submitted" else None,
+        abandoned_at=at if status == "abandoned" else None,
     )
     db.add(row)
     await db.commit()

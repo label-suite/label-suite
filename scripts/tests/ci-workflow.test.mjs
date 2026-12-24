@@ -211,6 +211,48 @@ describe("conditional jobs read their own changes output (issue #823)", () => {
   });
 });
 
+// Issue #1353: macOS joins the hooks matrix only for tool files, or when `changes` failed.
+describe("hooks matrix keeps macOS for tool files (issue #1353)", () => {
+  /** Evaluate the matrix expression the way Actions does; `&&` and `||` behave the same in JS. */
+  function matrixFor(result, hooksMacos) {
+    const raw = String(job("hooks").strategy.matrix.os);
+    const match = /^\$\{\{ (.*) \}\}$/.exec(raw);
+    assert.ok(match, `hooks matrix os is not one expression: ${raw}`);
+    const js = match[1]
+      .replaceAll("needs.changes.outputs.hooks_macos", "hooksMacos")
+      .replaceAll("needs.changes.result", "result")
+      .replace("fromJSON(", "JSON.parse(");
+    return new Function("result", "hooksMacos", `return ${js};`)(result, hooksMacos);
+  }
+
+  const ALL = ["ubuntu-latest", "macos-latest", "windows-latest"];
+
+  test("changes exposes hooks_macos from the paths step", () => {
+    assert.match(
+      String(job("changes").outputs.hooks_macos),
+      /steps\.paths\.outputs\.hooks_macos\b/,
+    );
+  });
+
+  test("a tool-file change (hooks_macos true) runs all three systems", () => {
+    assert.deepEqual(matrixFor("success", "true"), ALL);
+  });
+
+  test("a change without tool files runs ubuntu and Windows only", () => {
+    assert.deepEqual(matrixFor("success", "false"), ["ubuntu-latest", "windows-latest"]);
+  });
+
+  test("a changes job that did not succeed runs all three systems, whatever the output", () => {
+    for (const result of ["failure", "cancelled", "skipped"]) {
+      assert.deepEqual(matrixFor(result, ""), ALL, result);
+    }
+  });
+
+  test("the job keeps its condition", () => {
+    assert.equal(job("hooks").if, changesCondition("hooks"));
+  });
+});
+
 describe("C4: the backend-sqlite parts", () => {
   const pytest =
     /pytest -n auto -m "not redis and not lint" --cov=app --cov-branch --junitxml=test-results\/junit-sqlite\.xml @test-results\/part-files\.txt$/;
@@ -458,11 +500,11 @@ describe("C4: the parts of the database rounds (issue #1168)", () => {
   for (const round of ["backend-sqlite", "backend-postgres"]) {
     const name = `${round}-parts`;
 
-    test(`${name}: three parts under their own names, and a failing one cancels no other`, () => {
+    test(`${name}: four parts under their own names, and a failing one cancels no other`, () => {
       const found = job(name);
       assert.equal(found.name, `${round} (\${{ matrix.part }})`);
-      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3] } });
-      assert.equal(found["timeout-minutes"], 30);
+      assert.deepEqual(found.strategy, { "fail-fast": false, matrix: { part: [1, 2, 3, 4] } });
+      assert.equal(found["timeout-minutes"], 40);
       assert.equal("continue-on-error" in found, false);
     });
 
@@ -825,7 +867,7 @@ describe("the backend pass record (issue #1039)", () => {
 
   test("the other SQLite parts run their tests on a miss, without the checks of part 1", () => {
     const { once, checks } = JOBS["backend-sqlite-parts"];
-    for (const part of [2, 3]) {
+    for (const part of [2, 3, 4]) {
       const steps = plan("backend-sqlite-parts", { hit: false, sameRepo: true, part });
       for (const pattern of once) assert.equal(runsCommand(steps, pattern), false);
       for (const pattern of checks) assert.ok(runsCommand(steps, pattern), String(pattern));
@@ -953,9 +995,10 @@ describe("C8: the e2e parts (issue #1165)", () => {
     ]);
   });
 
-  test("a failing part does not cancel the others, and each has twenty-five minutes", () => {
+  test("a failing part does not cancel the others, each part has 40 minutes and the checks job 25", () => {
     assert.equal(job("e2e-parts").strategy["fail-fast"], false);
-    assert.equal(job("e2e-parts")["timeout-minutes"], 25);
+    assert.equal(job("e2e-parts")["timeout-minutes"], 40);
+    assert.equal(job("e2e-checks")["timeout-minutes"], 25);
   });
 
   test("no part carries the check name e2e", () => {
@@ -1162,12 +1205,12 @@ describe("C7: changes and compose", () => {
     assert.equal("needs" in job("changes"), false);
   });
 
-  test("compose needs changes, reads its output, and has a 20 minute timeout", () => {
+  test("compose needs changes, reads its output, and has a 35 minute timeout", () => {
     const found = job("compose");
     const needs = [].concat(found.needs ?? []);
     assert.ok(needs.includes("changes"));
     assert.match(String(found.if), /needs\.changes\.outputs\.compose/);
-    assert.equal(found["timeout-minutes"], 20);
+    assert.equal(found["timeout-minutes"], 35);
     assert.equal("continue-on-error" in found, false);
   });
 
@@ -1609,7 +1652,7 @@ describe("the deployment settings of datasets", () => {
     }
   });
 
-  test("only the route that creates a task accepts 1010m; no other limit is raised", () => {
+  test("only the routes that take source files accept them; no other limit is raised", () => {
     // Spec container-runtime "其他路徑的上限沒有放寬". A location without a line keeps nginx's 1m.
     const limits = {};
     let location = "server";
@@ -1623,8 +1666,11 @@ describe("the deployment settings of datasets", () => {
       "= /api/v1/current-profile-avatar": "6m",
       "= /api/v1/tasks": "1010m",
       "~ ^/api/v1/tasks/[^/]+/task-guideline$": "410m",
-      "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
+      "~ ^/api/v1/tasks/[^/]+/task-dataset$": "610m",
+      "~ ^/api/v1/tasks/[^/]+/(task-basic-info|task-basic-info-impacts|task-dataset-impacts|task-label-config|task-sampling|task-review-roster|task-memberships(/[^/]+)?|task-membership-statuses/[^/]+|task-member-invitations(/[^/]+)?)$":
         "3m",
+      "~ ^/api/v1/tasks/[^/]+/acting-roles/[^/]+/annotation-workspace-items/[^/]+/annotation-(draft|submission)$":
+        "6m",
       "= /api/v1/task-invitation-acceptances": "3m",
     });
   });
@@ -1908,9 +1954,9 @@ describe("C2: the workflow reruns when a label is added or removed", () => {
 });
 
 describe("C3: coverage", () => {
-  // Seven named files: coverage combine fails when one of them is missing.
+  // Nine named files: coverage combine fails when one of them is missing.
   const combine =
-    /^uv run coverage combine \.coverage\.sqlite\.1 \.coverage\.sqlite\.2 \.coverage\.sqlite\.3 \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.redis$/;
+    /^uv run coverage combine \.coverage\.sqlite\.1 \.coverage\.sqlite\.2 \.coverage\.sqlite\.3 \.coverage\.sqlite\.4 \.coverage\.postgres\.1 \.coverage\.postgres\.2 \.coverage\.postgres\.3 \.coverage\.postgres\.4 \.coverage\.redis$/;
 
   test("needs exactly changes and the four checks it judges", () => {
     assert.deepEqual([...job("coverage").needs].sort(), [
@@ -2247,12 +2293,11 @@ describe("C9: scripts-tests-windows", () => {
 });
 
 describe("hooks: three platforms, Windows under bash (#830)", () => {
-  test("the matrix is ubuntu, macOS and Windows", () => {
-    assert.deepEqual(job("hooks").strategy?.matrix?.os, [
-      "ubuntu-latest",
-      "macos-latest",
-      "windows-latest",
-    ]);
+  // The expression itself is evaluated in "hooks matrix keeps macOS for tool files" (issue #1353).
+  test("the matrix lists ubuntu, macOS and Windows, macOS only behind hooks_macos", () => {
+    const os = String(job("hooks").strategy?.matrix?.os);
+    assert.match(os, /\["ubuntu-latest","macos-latest","windows-latest"\]/);
+    assert.match(os, /\["ubuntu-latest","windows-latest"\]/);
     assert.equal(job("hooks").strategy?.["fail-fast"], false);
   });
 

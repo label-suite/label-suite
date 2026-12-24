@@ -17,11 +17,18 @@ import type {
   TaskPublicationCreate,
   TaskPublicationData,
 } from "@/api/generated/label-suite.schemas";
+import { sameValue } from "@/lib/same-value";
 
-import { sameValue } from "../settings/settings-edit-store";
 import { publicationFailure, type PublicationFailure } from "./publication-errors";
 import { getPublishWork, updatePublishWork } from "./publish-store";
 import { useOverviewAction } from "./use-overview-action";
+
+/**
+ * How long a publication is waited for: 5 minutes instead of the usual 15
+ * seconds (dataset-classify design D15). Drawing a round from a dataset near
+ * its limits takes the platform longer than that, and succeeds.
+ */
+export const PUBLICATION_TIMEOUT_MS = 300_000;
 
 /** What is published: the kind, the cycle and the latest round on screen and the revision notes. */
 export type PublishRequest = TaskPublicationCreate;
@@ -47,7 +54,10 @@ export interface PublishTask {
 /** The publishing action for `taskId`, whose state is the work under `key`. */
 export function usePublishTask(key: string, taskId: string): PublishTask {
   // Not kept once the page is gone: the request holds the revision notes (Hard Rule 6).
-  const { mutateAsync } = useCreateTaskPublication({ mutation: { gcTime: 0 } });
+  const { mutateAsync } = useCreateTaskPublication({
+    mutation: { gcTime: 0 },
+    request: { timeoutMs: PUBLICATION_TIMEOUT_MS },
+  });
   const { sending, run } = useOverviewAction(key, taskId);
 
   const send = (pathId: string, request: PublishRequest) => {

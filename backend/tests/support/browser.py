@@ -5,8 +5,10 @@ back over ``http://testserver``. ``Browser`` keeps its own cookie dictionary ins
 it applies each ``Set-Cookie`` (``Max-Age=0`` deletes) and sends the cookies as an
 explicit ``Cookie`` header, so each ``Browser`` is one device and two of them are two
 devices. ``csrf=True`` copies the CSRF cookie into ``X-CSRF-Token`` as the frontend does.
+``advance`` lets time pass in the browser, which drops the cookies whose ``Max-Age`` is over.
 """
 
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -57,6 +59,19 @@ class Browser:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self.client = client
         self.cookies: dict[str, str] = {}
+        self.max_ages: dict[str, timedelta] = {}
+        """How long each cookie a response set still lives."""
+
+    def advance(self, by: timedelta) -> None:
+        """Let ``by`` pass in this browser and drop every cookie that is then over.
+
+        Only the browser's time moves; the test moves the rows of the database itself.
+        Every cookie must come from a response, so that its ``Max-Age`` is known.
+        """
+        for name in list(self.cookies):
+            self.max_ages[name] -= by
+            if self.max_ages[name] <= timedelta(0):
+                del self.cookies[name], self.max_ages[name]
 
     async def request(
         self, method: str, path: str, *, csrf: bool = False, **kwargs: Any
@@ -72,8 +87,10 @@ class Browser:
         for name, (value, attributes) in set_cookies(response).items():
             if attributes.get("max-age") == "0":
                 self.cookies.pop(name, None)
+                self.max_ages.pop(name, None)
             else:
                 self.cookies[name] = value
+                self.max_ages[name] = timedelta(seconds=int(attributes["max-age"]))
         return response
 
     async def sign_in(self, email: str = "user@example.com", plain: str = PLAIN) -> httpx.Response:

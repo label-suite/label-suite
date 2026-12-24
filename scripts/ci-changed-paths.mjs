@@ -101,13 +101,15 @@ export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES 
 /**
  * Global triggers the backend jobs also read. A change to one already runs the backend group, but
  * the pass record (scripts/ci-backend-inputs.mjs) must hash them too: the workflow that runs the
- * tests, the Node version the gate script runs on, the .gitignore ruff honours, and the two
- * scripts that decide the group and compute the hash.
+ * tests, the Node version the gate script runs on, the .gitignore ruff honours, the critical-path
+ * list a lint test compares with the program, and the two scripts that decide the group and
+ * compute the hash.
  */
 const BACKEND_GLOBAL_INPUTS = [
   ".github/workflows/ci.yml",
   ".nvmrc",
   ".gitignore",
+  "critical-coverage.json",
   "scripts/ci-changed-paths.mjs",
   "scripts/ci-backend-inputs.mjs",
 ];
@@ -185,12 +187,21 @@ const TABLE = {
       "scripts/",
       ".claude/",
       ".codex/",
+      ".agents/",
       ".semgrep/",
       "backend/",
       "frontend/",
       "e2e/",
       "docs/",
     ],
+  },
+  // macOS runs the hooks job only for the files that hold the checkers and their tests; for a
+  // change to documents, the back end or the front end it repeats what ubuntu already proved,
+  // and GitHub often has no macOS machine to give (issue #1353). The global triggers and an
+  // undecidable base answer true here like everywhere else.
+  hooks_macos: {
+    exact: ["AGENTS.md", "CLAUDE.md"],
+    prefixes: ["scripts/", ".claude/", ".codex/", ".agents/", ".semgrep/"],
   },
 };
 

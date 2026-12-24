@@ -43,7 +43,8 @@ export function useGuidelineSave(): GuidelineSave {
   const { task, options, editKey } = useSettingsContext();
   const write = useSettingsWriter(task.id);
   const apply = useSectionSave("guideline");
-  const { mutateAsync } = useUpdateTaskGuideline();
+  // Not kept once it is answered: the request holds the attachments.
+  const { mutateAsync, reset } = useUpdateTaskGuideline({ mutation: { gcTime: 0 } });
   const [saving, setSaving] = useState(false);
 
   const send = async ({ revision, draft }: GuidelineSaveSource) => {
@@ -56,7 +57,7 @@ export function useGuidelineSave(): GuidelineSave {
           annotatorAttachments: draft.annotator.added.map((entry) => entry.file),
           reviewerAttachments: draft.reviewer.added.map((entry) => entry.file),
         },
-      }),
+      }).finally(reset),
     );
     setSaving(false);
     const left = apply(result);

@@ -6,8 +6,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
+
 import { chosenOf, defaultValues, previewRecord } from "../label-config.test-helper";
-import type { TreeNode } from "../settings/taxonomy-tree-model";
 import { LabelPreviewPanel } from "./label-preview-panel";
 
 const RECORD = previewRecord({ text: "原文內容" }, { text: "input" });
@@ -69,6 +70,12 @@ describe("TaxonomySelector", () => {
     expect(within(dialog).queryByRole("button", { name: /展開|收合/ })).toBeNull();
     const [, joy] = screen.getAllByTestId("taxonomy-preview-option");
     expect(joy?.getAttribute("style")).toContain("--indent: 24px");
+  });
+
+  it("draws its boxes for the theme: an unchosen one is not a bright square in the dark", async () => {
+    await open();
+
+    expect(box("surprise")).toHaveClass("dark:scheme-dark");
   });
 
   it("[03-02-S105] ticking a branch does not tick its children", async () => {

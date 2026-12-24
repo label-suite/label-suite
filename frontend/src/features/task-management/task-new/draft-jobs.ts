@@ -3,14 +3,20 @@
  * revised): every file already read must be summarized under the chosen
  * record source. A file without that summary is read again by a fresh Worker
  * and shows as queued until it answers; the page never derives it from a
- * parsed file of its own. Step two's dataset prefill reads every read file
+ * parsed file of its own. The label settings' dataset prefill reads every read file
  * again for its Output columns (#761).
  */
+import type { DatasetJob } from "./dataset/dataset-worker-client";
 import type { TaskCreationOptionsData } from "@/api/generated/label-suite.schemas";
 
 import { PREFILL_ERRORS_MAX, type PrefillLimits } from "./dataset/prefill-scan";
 import { sourceKey, type SourcePath } from "./dataset/record-source";
-import { currentRoles, type DraftFile, type TaskNewDraft } from "./draft-transitions";
+import {
+  currentRoles,
+  type DatasetDraft,
+  type DraftFile,
+  type TaskNewDraft,
+} from "./draft-transitions";
 import { columnsWithRole } from "./field-role";
 
 /** One summary to ask for. */
@@ -36,10 +42,10 @@ function needsSummary(file: DraftFile, key: string): boolean {
  * The summaries the chosen source still lacks and not yet asked for; those
  * files are marked queued. Returns the draft unchanged when there are none.
  */
-export function missingSummaries(
-  draft: TaskNewDraft,
+export function missingSummaries<D extends DatasetDraft>(
+  draft: D,
   pending: ReadonlySet<string>,
-): { draft: TaskNewDraft; jobs: SummaryJob[] } {
+): { draft: D; jobs: SummaryJob[] } {
   const path = draft.sourcePath;
   if (path === null) return { draft, jobs: [] };
   const key = sourceKey(path);
@@ -99,4 +105,9 @@ export function prefillLimits(options: TaskCreationOptionsData | null): PrefillL
     distinctValuesMax: options?.limits.prefillDistinctValuesMax ?? 500,
     errorsMax: PREFILL_ERRORS_MAX,
   };
+}
+
+/** True for a job that reads the file into the dataset, so its row shows how far it is. */
+export function readsFile(job: DatasetJob): boolean {
+  return job.kind === "read" || job.kind === "summarize";
 }

@@ -1,19 +1,20 @@
 """The daily purge's data access, on the worker's sync session (design D8, D11, D12).
 
 Every method only reads and writes; ``AccountRetentionService`` commits each batch. The
-conditions compare columns with values only, so SQLite and PostgreSQL agree without date
-arithmetic in SQL, and a bounded delete is written ``DELETE ... WHERE id IN (SELECT id
-... ORDER BY id LIMIT :n)`` (``user_id`` for the pending Email changes, keyed by account)
-because neither database takes ``DELETE ... LIMIT``. Deleting a session deletes its
-refresh tokens first, in the same transaction, without relying on ``ON DELETE CASCADE``.
+conditions compare columns with values or with each other, so SQLite and PostgreSQL agree
+without date arithmetic in SQL, and a bounded delete is written ``DELETE ... WHERE id IN
+(SELECT id ... ORDER BY ... LIMIT :n)`` (``user_id`` for the pending Email changes,
+keyed by account) because neither database takes ``DELETE ... LIMIT``. Deleting a session
+deletes its refresh tokens first, in the same transaction, without relying on
+``ON DELETE CASCADE``.
 """
 
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy.orm import Session, aliased
 
 from app.modules.account.models import (
     AccountEmailChangeRequest,
@@ -104,21 +105,31 @@ class RetentionRepository:
     ) -> int:
         """Delete up to ``limit`` refresh tokens whose session has ended; return the count.
 
-        A session has ended when it was revoked, started at or before ``started_before``
-        or was last seen at or before ``seen_before``. Tokens of active sessions, used
-        ones included, are never touched: reuse detection needs them.
+        Due are the tokens of a session that was revoked before its limit, started at or
+        before ``started_before`` or was last seen at or before ``seen_before``. A session
+        revoked because it had expired waits for the last two, so that another tab still
+        hears "expired". Tokens of active sessions, used ones included, are never touched:
+        reuse detection needs them.
+
+        The newest token of a session expires with the session, so "revoked before its
+        limit" is "some token expires after ``revoked_at``". Deleting in the order of
+        ``expires_at`` keeps that token until the last, whatever the batch size.
         """
+        newer = aliased(AccountRefreshToken)
+        revoked_before_its_limit = exists().where(
+            newer.session_id == AccountSession.id, newer.expires_at > AccountSession.revoked_at
+        )
         due = (
             select(AccountRefreshToken.id)
             .join(AccountSession, AccountSession.id == AccountRefreshToken.session_id)
             .where(
                 or_(
-                    AccountSession.revoked_at.is_not(None),
+                    revoked_before_its_limit,
                     AccountSession.started_at <= started_before,
                     AccountSession.last_seen_at <= seen_before,
                 )
             )
-            .order_by(AccountRefreshToken.id)
+            .order_by(AccountRefreshToken.expires_at, AccountRefreshToken.id)
             .limit(limit)
         )
         result = self._session.execute(

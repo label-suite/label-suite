@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Badge, badgeVariantValues } from "./badge";
+import { Badge, TASK_BADGE_SHAPE, badgeVariantValues } from "./badge";
 
 describe("Badge", () => {
   it("declares exactly the success, warning, error, info, neutral, role and official variants", () => {
@@ -49,5 +49,9 @@ describe("Badge", () => {
   it("is neutral when no variant is given", () => {
     render(<Badge>Draft</Badge>);
     expect(screen.getByText("Draft")).toHaveAttribute("data-variant", "neutral");
+  });
+
+  it("exports the task badges' small-radius shape, not the pill", () => {
+    expect(TASK_BADGE_SHAPE).toBe("rounded-(--radius-sm)");
   });
 });

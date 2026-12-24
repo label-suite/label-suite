@@ -2969,6 +2969,7 @@
       memberActionDisableReviewerPendingTpl: '{n} 筆待審會退回，由系統重新分派。',
       memberActionDisableReviewerAfter: '停用期間會移出審核設定的名單，重新啟用時恢復。',
       memberActionDisableReviewerNoneLeft: '停用後沒有人能收新的審核工作，之後發布會被擋下。',
+      memberActionRemoveInviteTpl: '要移除寄給 {email} 的{role}邀請嗎？移除之後，信裡的連結就不能再用來加入這個任務。',
       memberActionRemoveAnnotatorKept: '已送出的標記會保留並計入統計。',
       memberActionRemoveAnnotatorPendingTpl: '{n} 筆還沒送出的作業會改為未指派，草稿一併作廢。',
       memberActionRemoveAnnotatorAfter: '其他任務角色不受影響。',
@@ -3054,6 +3055,10 @@
       toastExportJsonMin: '已建立 JSON-MIN 匯出',
       arExportStatusExpired: '已過期',
       arExportStatusProcessing: '處理中',
+      arExportStatusFailed: '匯出失敗',
+      arExportRefusedFailed: '這筆匯出沒有完成，無法下載，請重新匯出',
+      arExportRefusedTooLarge: '匯出檔超過 1 GB，沒有產生檔案。請減少回合或縮小篩選範圍後再匯出。',
+      arExportRefusedProcessing: '檔案還在處理中，目前無法下載',
       arExportRefusedExpired: '檔案已超過 30 日保存期限，無法下載，請重新匯出',
       arExportRefusedRevoked: '這筆匯出已被撤銷，無法下載',
       arExportRefusedSourceDeleted: '這筆匯出的來源資料已刪除，無法下載',
@@ -3717,6 +3722,7 @@
       memberActionDisableReviewerPendingTpl: '{n} pending reviews go back and are reassigned by the system. ',
       memberActionDisableReviewerAfter: 'While disabled they are taken off the review settings lists, and restored on re-enabling. ',
       memberActionDisableReviewerNoneLeft: 'After this, no one can receive new review work, and publishing will be blocked.',
+      memberActionRemoveInviteTpl: 'Remove the {role} invitation sent to {email}? The link in the email will no longer let them join this task.',
       memberActionRemoveAnnotatorKept: 'Submitted annotations are kept and still count toward statistics. ',
       memberActionRemoveAnnotatorPendingTpl: '{n} unsubmitted assignments become unassigned, and their drafts are voided. ',
       memberActionRemoveAnnotatorAfter: 'Their other task roles are not affected.',
@@ -3792,9 +3798,9 @@
       thArExportOps: 'Actions',
       arExportTypeFull: 'Full export',
       arExportTypeFiltered: 'Filtered export',
-      arExportScopeAll: 'All tasks',
+      arExportScopeAll: 'Whole task',
       arExportScopeAnnotators: 'Selected annotators',
-      arStageBoth: 'Dry + Official',
+      arStageBoth: 'Dry Run + Official Run',
       arExportDownload: 'Download',
       arExportBlockedByStatus: 'Export is available after the task is completed',
       arExportHistoryEmpty: 'No exports yet',
@@ -3802,6 +3808,10 @@
       toastExportJsonMin: 'JSON-MIN export created',
       arExportStatusExpired: 'Expired',
       arExportStatusProcessing: 'Processing',
+      arExportStatusFailed: 'Failed',
+      arExportRefusedFailed: 'This export did not finish, so it cannot be downloaded. Please export again',
+      arExportRefusedTooLarge: 'The export is over 1 GB, so no file was created. Select fewer rounds or narrow the filters, then export again.',
+      arExportRefusedProcessing: 'The file is still being prepared and cannot be downloaded yet',
       arExportRefusedExpired: 'The file is past its 30-day retention period and cannot be downloaded. Please export again',
       arExportRefusedRevoked: 'This export has been revoked and cannot be downloaded',
       arExportRefusedSourceDeleted: 'The source data of this export has been deleted, so it cannot be downloaded',
@@ -3916,14 +3926,21 @@
      exists once a task is completed (Q40), so they are shown on a task simulated
      as completed with `?status=completed`; seedArExportHistory() turns each into a
      record with a stored file built from that task's own results. `daysAgo` is
-     relative to today, because 「已過期」 is worked out from the 30-day limit. */
+     relative to today, because 「已過期」 is worked out from the 30-day limit.
+     `failure` is why a background export has no file (第 53–56 條). A record is
+     revoked because the person who exported it is no longer an active project
+     leader here (第 48 條), so those two name a leader who has been removed. */
+  var REMOVED_LEADER_NAME = '張雅婷';
   var DEFAULT_EXPORT_HISTORY = [
     { daysAgo: 0, format: 'json-min', rounds: 'all', state: 'processing' },
+    { daysAgo: 0.05, format: 'json', rounds: 'official', state: 'failed', failure: 'failed' },
+    { daysAgo: 0.1, format: 'json', rounds: 'all', state: 'failed', failure: 'too_large' },
     { daysAgo: 1, format: 'json', rounds: 'all' },
     { daysAgo: 2, format: 'json-min', rounds: 'dry', oneAnnotator: true },
-    { daysAgo: 5, format: 'json', rounds: 'official', refusal: 'revoked' },
+    { daysAgo: 5, format: 'json', rounds: 'official', refusal: 'revoked', exportedBy: REMOVED_LEADER_NAME },
     { daysAgo: 8, format: 'json', rounds: 'dry', refusal: 'source_deleted' },
     { daysAgo: 12, format: 'json-min', rounds: 'official', refusal: 'integrity_failed' },
+    { daysAgo: 31, format: 'json-min', rounds: 'all', refusal: 'revoked', exportedBy: REMOVED_LEADER_NAME },
     { daysAgo: 45, format: 'json', rounds: 'all' }
   ];
 
@@ -9613,6 +9630,12 @@ function interpolate(template, payload) {
     return new Date(INVITE_NOW.replace(' ', 'T')) - new Date(sentAt.replace(' ', 'T')) >= INVITE_VALID_DAYS * 24 * 60 * 60 * 1000;
   }
 
+  /* 還沒接受邀請的人一律顯示受邀的 Email，有沒有平台帳號都一樣：顯示姓名就等於說那個 Email 有帳號
+     （§成員管理 第 29 條，Q116）。接受之後才是姓名。 */
+  function getMemberDisplayName(member) {
+    return member.status === 'invited' ? member.email : member.name;
+  }
+
   function buildResendButton(member, index) {
     var button = document.createElement('button');
     button.className = 'mini-btn';
@@ -9658,7 +9681,7 @@ function interpolate(template, payload) {
   }
 
   /* 原型專用：`sim_invites=1` 多兩筆還沒接受的邀請，一筆寄出 3 天、一筆寄出 8 天。只在這一頁，不寫進瀏覽器。
-     過期的那一位有平台帳號，用「搜尋平台成員」以審核員把他加入，那一筆邀請就消失。 */
+     過期的那一位有平台帳號（姓名 Alex Wang 要到接受之後才看得到），用「搜尋平台成員」以審核員把他加入，那一筆邀請就消失。 */
   function addDemoInvites() {
     if (new URLSearchParams(window.location.search).get('sim_invites') !== '1') return;
     TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return !member.isDemo; }).concat([
@@ -9952,7 +9975,7 @@ function interpolate(template, payload) {
         return td;
       }
 
-      tr.appendChild(tdWithClass(member.name, 'member-name'));
+      tr.appendChild(tdWithClass(getMemberDisplayName(member), 'member-name'));
       tr.appendChild(tdWithClass(member.email, 'member-email'));
 
       var tdRole = document.createElement('td');
@@ -10423,10 +10446,14 @@ function interpolate(template, payload) {
       });
       if (!remaining.length) parts.push(t('memberAction' + verb + 'ReviewerNoneLeft'));
     }
+    /* §移除與停用的後果 第 9 條（Q111）：還沒接受邀請的人沒有作業，用自己的句子。 */
+    if (member.status === 'invited') {
+      parts = [interpolate(t('memberActionRemoveInviteTpl'), { email: member.email, role: state.lang === 'en' ? member.taskRole : roleLabel })];
+    }
     return {
       type: type,
       index: index,
-      title: interpolate(t(type === 'remove' ? 'memberActionRemoveTitleTpl' : 'memberActionDisableTitleTpl'), { name: member.name, role: roleLabel }),
+      title: interpolate(t(type === 'remove' ? 'memberActionRemoveTitleTpl' : 'memberActionDisableTitleTpl'), { name: getMemberDisplayName(member), role: roleLabel }),
       message: parts.filter(Boolean).join(''),
       confirmLabel: t(type === 'remove' ? 'actionRemove' : 'actionDisable')
     };
@@ -13953,7 +13980,8 @@ function interpolate(template, payload) {
      explicitly when it means hide, while clause 2 and the 卡控 say only
      「不開放」 for an incomplete task; clause 6 requires the record table to
      show 「尚未執行過匯出」 rather than nothing; and clause 14 lists what makes
-     a past export downloadable, where the task's status is not a condition. */
+     a past export downloadable, where the task's status is not a condition,
+     with one exception: an archived task revokes every export (第 48 條). */
   function isTaskCompletedForExport() {
     return TASK_DATA.status === 'completed';
   }
@@ -13970,7 +13998,9 @@ function interpolate(template, payload) {
      Re-downloading a past record is deliberately NOT gated by status --
      clause 14 lists the download conditions and the task's status is not one
      of them, and clause 11 says a re-download hands back the original file,
-     so gating it would withdraw what the source grants. */
+     so gating it would withdraw what the source grants. The exception is an
+     archived task, whose exports are all revoked (第 48 條); this page does not
+     open an archived task, so only the rule is written here. */
   function renderArExportStatusGate() {
     var blocked = canExportResults() && !isTaskCompletedForExport();
     var hint = document.getElementById('arExportStatusHint');
@@ -14030,6 +14060,13 @@ function interpolate(template, payload) {
     };
   }
 
+  /* §匯出 第 53 條: a row that is still processing or has failed has no file and
+     no count; its time is when the export was asked for. */
+  function withoutExportFile(record) {
+    record.file = null;
+    record.count = null;
+  }
+
   function getDefaultSeqOptions() {
     var seq = window.LabelSuiteSpanTaggingExport;
     return taskHasSequenceTaggingOutput()
@@ -14054,11 +14091,12 @@ function interpolate(template, payload) {
         reviewStatusScope: 'all',
         lang: 'zh',
         exportedAt: new Date(Date.now() - seed.daysAgo * 86400000).toISOString(),
-        exportedBy: getExportedByName()
+        exportedBy: seed.exportedBy || getExportedByName()
       };
       var seqOptions = getDefaultSeqOptions();
       var record = buildArExportRecord(seed.format, conditions, seqOptions, buildArExportFile(seed.format, conditions, seqOptions));
-      return Object.assign(record, { state: seed.state || '', refusal: seed.refusal || '' });
+      if (seed.state) withoutExportFile(record);
+      return Object.assign(record, { state: seed.state || '', refusal: seed.failure || seed.refusal || '' });
     });
   }
 
@@ -14068,8 +14106,10 @@ function interpolate(template, payload) {
   function performArExport(format, conditions, seqOptions, file) {
     var background = new URLSearchParams(window.location.search).get('sim_export_background') === '1';
     var record = buildArExportRecord(format, conditions, seqOptions, file);
-    if (background) record.state = 'processing';
-    else downloadArExportFile(record.file);
+    if (background) {
+      record.state = 'processing';
+      withoutExportFile(record);
+    } else downloadArExportFile(record.file);
     TASK_DATA.exportHistory.unshift(record);
     state.arExportPage = 1;
     renderArExportHistory();
@@ -14318,9 +14358,14 @@ function interpolate(template, payload) {
     return Date.now() - Date.parse(record.conditionsSnapshot.exported_at) > EXPORT_FILE_RETENTION_DAYS * 86400000;
   }
 
-  /* §匯出 第 13–16 條: the permission of this moment first, then the file. */
+  /* §匯出 第 13–16、49、54、59 條: the permission of this moment first, then
+     whether there is a file at all, then revoked before expired: when both hold,
+     only the revocation is named. */
   var EXPORT_REFUSAL_KEYS = {
     no_permission: 'arExportRefusedPermission',
+    processing: 'arExportRefusedProcessing',
+    failed: 'arExportRefusedFailed',
+    too_large: 'arExportRefusedTooLarge',
     expired: 'arExportRefusedExpired',
     revoked: 'arExportRefusedRevoked',
     source_deleted: 'arExportRefusedSourceDeleted',
@@ -14329,14 +14374,14 @@ function interpolate(template, payload) {
 
   function getArExportRefusal(record) {
     if (!hasExportPermissionNow()) return 'no_permission';
-    if (isArExportExpired(record)) return 'expired';
+    if (record.state === 'processing') return 'processing';
+    if (record.state !== 'failed' && record.refusal !== 'revoked' && isArExportExpired(record)) return 'expired';
     return record.refusal || '';
   }
 
   /* §匯出 第 11、12 條（#770 G9）：交付匯出當下存的那一份，不開對話框、不套用目前的
      篩選，也不新增紀錄。 */
   function redownloadArExportRecord(record) {
-    if (record.state === 'processing') return;
     var refusal = getArExportRefusal(record);
     if (refusal) {
       showToast(t(EXPORT_REFUSAL_KEYS[refusal]), true);
@@ -14367,7 +14412,7 @@ function interpolate(template, payload) {
       var typeLabel = record.exportType === 'filtered' ? t('arExportTypeFiltered') : t('arExportTypeFull');
       var stageLabel = getArExportStageLabel(record.stage);
       var scopeText = t(record.annotators.length ? 'arExportScopeAnnotators' : 'arExportScopeAll');
-      [record.exportedAt, typeLabel, stageLabel, formatCount(record.count), scopeText, record.exportedBy].forEach(function(text, i) {
+      [record.exportedAt, typeLabel, stageLabel, record.count === null ? '—' : formatCount(record.count), scopeText, record.exportedBy].forEach(function(text, i) {
         var td = document.createElement('td');
         td.textContent = text;
         if (i === 3) td.style.textAlign = 'right';
@@ -14389,13 +14434,13 @@ function interpolate(template, payload) {
       var ops = document.createElement('div');
       ops.className = 'ar-export-ops';
       ops.appendChild(dlBtn);
-      /* #770 G10: both states switch the button off. An expired one is only
-         aria-disabled, so pressing it still says why (S280). */
-      var statusKey = record.state === 'processing' ? 'arExportStatusProcessing'
-        : (isArExportExpired(record) ? 'arExportStatusExpired' : '');
+      /* #770 G10: processing is disabled (第 53 條); expired only aria-disabled, so pressing still says why
+         (S280); a failed row keeps the button. A revoked one is not also called expired (第 59 條). */
+      var statusKey = { processing: 'arExportStatusProcessing', failed: 'arExportStatusFailed' }[record.state] ||
+        (record.refusal !== 'revoked' && isArExportExpired(record) ? 'arExportStatusExpired' : '');
       if (statusKey) {
         if (record.state === 'processing') dlBtn.disabled = true;
-        else dlBtn.setAttribute('aria-disabled', 'true');
+        else if (record.state !== 'failed') dlBtn.setAttribute('aria-disabled', 'true');
         var statusBadge = document.createElement('span');
         statusBadge.className = 'badge badge-draft';
         statusBadge.textContent = t(statusKey);

@@ -6,9 +6,11 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { paletteColor } from "@/components/answer-controls/entity-palette";
+
+import { completeColumns, mergeSummaries, summarizeRecords } from "../../dataset/field-profile";
 import { OPTIONS_ZH } from "../../task-new-fixtures.test-helper";
 import type { ConfigDraft } from "../config-document";
-import { paletteColor } from "../entity-palette";
 import { defaultSettings } from "../output-config";
 import { taskConfigCatalog } from "../validate-task-config";
 import { mergePrefillSummaries } from "./merge-prefill";
@@ -33,10 +35,30 @@ function draftOf(outputTypeKeys: string[], inputTypeKey = "single_item"): Config
   };
 }
 
-function plan(records: Record<string, unknown>[], columns: string[], chosen: string[]) {
-  const merged = mergePrefillSummaries([fileOf(records, columns)], PREFILL_LIMITS);
+/** The columns the plans below read, all taken as complete. */
+const EVERY_COLUMN: ReadonlySet<string> = new Set(["labels", "sentiment"]);
+
+/** The columns with a value in every record of `files`, as the field preview counts them. */
+function completeIn(...files: Record<string, unknown>[][]): ReadonlySet<string> {
+  const summaries = files.map((records) => {
+    const summary = summarizeRecords(records);
+    if (summary === null) throw new Error("the records exceed the summary budget");
+    return summary;
+  });
+  return completeColumns(mergeSummaries(summaries).profile);
+}
+
+function planFiles(files: Record<string, unknown>[][], columns: string[], chosen: string[]) {
+  const merged = mergePrefillSummaries(
+    files.map((records) => fileOf(records, columns)),
+    PREFILL_LIMITS,
+  );
   const draft = draftOf(chosen);
-  return { result: planPrefill(merged, draft, CATALOG), draft };
+  return { result: planPrefill(merged, draft, CATALOG, completeIn(...files)), draft };
+}
+
+function plan(records: Record<string, unknown>[], columns: string[], chosen: string[]) {
+  return planFiles([records], columns, chosen);
 }
 
 const end = (start: number, finish: number, text: string) => ({ start, end: finish, text });
@@ -195,7 +217,7 @@ describe("planPrefill: seeding", () => {
     const draft = draftOf(["single_label"]);
     const before = structuredClone(draft);
 
-    planPrefill(merged, draft, CATALOG);
+    planPrefill(merged, draft, CATALOG, EVERY_COLUMN);
 
     expect(draft).toEqual(before);
   });
@@ -301,7 +323,7 @@ describe("planPrefill: data errors and the check", () => {
     const merged = mergePrefillSummaries([first, second], PREFILL_LIMITS);
     const draft = draftOf(["multi_label"]);
 
-    const result = planPrefill(merged, draft, CATALOG);
+    const result = planPrefill(merged, draft, CATALOG, EVERY_COLUMN);
 
     expect(result.outputSettings).toBeNull();
     expect(result.problems).toContainEqual({
@@ -309,6 +331,104 @@ describe("planPrefill: data errors and the check", () => {
       code: "too_many_nodes",
       outputType: "multi_label",
     });
+  });
+});
+
+describe("planPrefill: an output column with a record without a value (Q52, Q54)", () => {
+  const names = (result: ReturnType<typeof plan>["result"], type: string, key: string) =>
+    (result.outputSettings?.[type]?.[key] as { name: string }[]).map((item) => item.name);
+
+  it.each<[string, Record<string, unknown>]>([
+    ["null", { sentiment: null }],
+    ["{}", { sentiment: {} }],
+    ["a blank text", { sentiment: " " }],
+    ["no such field", {}],
+  ])("takes the settings but no value when one record has %s", (_name, gap) => {
+    const { result } = plan(
+      [{ sentiment: "正向" }, { sentiment: "負向" }, gap],
+      ["sentiment"],
+      ["single_label"],
+    );
+
+    expect(names(result, "single_label", "label_options")).toEqual(["正向", "負向"]);
+    expect(result.seeded).toEqual([["single_label", "label_options"]]);
+    expect(result.sources).toEqual([["single_label", "sentiment"]]);
+    expect(result.firstValues).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("只有另一個檔案缺值也整欄不預填, with the options of both files", () => {
+    const { result } = planFiles(
+      [
+        [{ sentiment: "正向" }, { sentiment: "正向" }],
+        [{ sentiment: "負向" }, { text: "沒有那一欄" }],
+      ],
+      ["sentiment"],
+      ["single_label"],
+    );
+
+    expect(names(result, "single_label", "label_options")).toEqual(["正向", "負向"]);
+    expect(result.firstValues).toEqual([]);
+  });
+
+  it("有缺值又有資料錯誤時維持預設且不擋: no settings, no value, no error", () => {
+    const records = [{ labels: ["joy"] }, { labels: [["emotion", "joy"]] }, {}];
+    const { result, draft } = plan(records, ["labels"], ["multi_label"]);
+
+    expect(result.outputSettings).toEqual(draft.outputSettings);
+    expect(result.firstValues).toEqual([]);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("有缺值時不檢查選取的數量: the tree is taken, the counts are not", () => {
+    const { result } = plan(
+      [{ labels: ["a"] }, { labels: ["b"] }, { labels: ["a", "b", "c"] }, { labels: null }],
+      ["labels"],
+      ["multi_label"],
+    );
+
+    expect(names(result, "multi_label", "label_options")).toEqual(["a", "b", "c"]);
+    expect(result.selectionCounts).toEqual([]);
+  });
+
+  it("有缺值的欄位仍占著它的輸出類型: the complete column does not take its place", () => {
+    const { result, draft } = plan(
+      [
+        { label_a: "x", label_b: "y" },
+        { label_a: null, label_b: "y" },
+      ],
+      ["label_a", "label_b"],
+      ["single_label"],
+    );
+
+    expect(result.sources).toEqual([]);
+    expect(result.outputSettings).toEqual(draft.outputSettings);
+  });
+
+  it("零算有值: 0 in the first record is its value", () => {
+    const { result } = plan([{ score: 0 }, { score: 3 }], ["score"], ["single_dimension"]);
+
+    expect(result.firstValues).toEqual([["single_dimension", { shape: "number", value: 0 }]]);
+  });
+
+  it("空清單不影響形狀與設定: an empty list is a value of no shape", () => {
+    const { result } = plan(
+      [{ labels: [] }, { labels: [["emotion", "joy"]] }, { labels: [["topic"]] }],
+      ["labels"],
+      ["multi_label"],
+    );
+
+    expect(names(result, "multi_label", "label_options")).toEqual(["emotion", "topic"]);
+    expect(result.firstValues).toEqual([["multi_label", null]]);
+    expect(result.selectionCounts).toHaveLength(1);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("每一筆都是空清單時沒有東西可以帶入", () => {
+    const { result, draft } = plan([{ spans: [] }, { spans: [] }], ["spans"], ["sequence_tagging"]);
+
+    expect(result.sources).toEqual([]);
+    expect(result.outputSettings).toEqual(draft.outputSettings);
   });
 });
 
@@ -341,7 +461,7 @@ describe("planPrefill: types and columns it cannot use", () => {
       outputTypeKeys: ["single_label", "no_such_type"],
     };
 
-    const result = planPrefill(merged, draft, CATALOG);
+    const result = planPrefill(merged, draft, CATALOG, EVERY_COLUMN);
 
     expect(result.sources).toEqual([["single_label", "sentiment"]]);
   });
@@ -364,7 +484,7 @@ describe("planPrefill: types and columns it cannot use", () => {
     );
     const draft: ConfigDraft = { ...draftOf(["single_label"]), outputSettings: {} };
 
-    const result = planPrefill(merged, draft, CATALOG);
+    const result = planPrefill(merged, draft, CATALOG, EVERY_COLUMN);
 
     expect(result.seeded).toEqual([]);
     expect(result.errors).toEqual([]);

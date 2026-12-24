@@ -17,6 +17,14 @@ import {
   readRouteDeclaration,
   readWorkspaceTabDeclaration,
 } from "@/features/app-shell";
+import {
+  taskOption,
+  tasksPageHandler,
+} from "@/features/annotation/annotation-list/annotation-fixtures.test-helper";
+import {
+  workspaceBackend,
+  workspaceUrl,
+} from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { LANGUAGE_STORAGE_KEY, i18n, readStoredLanguage } from "@/lib/i18n";
 import { HEALTH_URL, errorBody, healthOkHandler } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
@@ -1223,6 +1231,40 @@ describe("createAppRouter in a production build", () => {
     });
   });
 
+  it("正式建置含標記清單: an annotator stays on the list and sees its title", async () => {
+    server.use(signedInHandler(SPEC_MEMBER), tasksPageHandler({ items: [taskOption()] }));
+    const url = "/annotation/annotation-list?entry=nav";
+
+    const current = openAt(url);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "標記清單" })).toBeInTheDocument();
+    expect(`${current.state.location.pathname}${current.state.location.search}`).toBe(url);
+  });
+
+  it("正式建置含標記工作區: an annotator stays on his item and sees the left column", async () => {
+    server.use(signedInHandler(SPEC_MEMBER), ...workspaceBackend(3).handlers);
+    const url = workspaceUrl(2);
+
+    const current = openAt(url);
+
+    expect(await screen.findByText("CANARY-題目 2")).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "標記清單" })).toBeInTheDocument();
+    expect(`${current.state.location.pathname}${current.state.location.search}`).toBe(url);
+    const page = (matchRoutes(current.routes, "/annotation/annotation-workspace") ?? []).at(-1);
+    expect(readRouteDeclaration([page?.route.handle])).toEqual({ navKey: "annotation" });
+    expect(readWorkspaceTabDeclaration([page?.route.handle])).toMatchObject({
+      kind: "annotationWorkspace",
+      taskIdParam: { query: "task_id" },
+      identity: {
+        params: [
+          "task_id",
+          { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
+        ],
+      },
+      reportsUnsaved: true,
+    });
+  });
+
   it.each([
     "/dev/health",
     "/dev/gallery",
@@ -1408,8 +1450,9 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .find(drawsShell);
     const children = shell?.children ?? [];
     const [landing, profile] = children;
-    // The third to fifth children, the task list, New Task and Task Detail, are checked in their own tests.
-    const [adminGuard, ...fixtures] = children.slice(5);
+    // The third to fifth children, the task list, New Task and Task Detail, are checked in their own tests,
+    // and so are the sixth and seventh, the annotation list and workspace.
+    const [adminGuard, ...fixtures] = children.slice(7);
     expect([landing?.path, readRouteDeclaration([landing?.handle])]).toEqual([
       "/dashboard/dashboard",
       { navKey: "dashboard" },
@@ -1480,6 +1523,29 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
     });
   });
 
+  it("declares the annotation list's sidebar item and workspace tab (annotation-list-shell 8.1)", () => {
+    const current = createAppRouter();
+    router = current;
+
+    const shell = current.routes
+      .flatMap((route) => route.children ?? [])
+      .flatMap((route) => route.children ?? [])
+      .find(drawsShell);
+    const list = shell?.children?.[5];
+    expect([list?.path, readRouteDeclaration([list?.handle])]).toEqual([
+      "/annotation/annotation-list",
+      { navKey: "annotation" },
+    ]);
+    expect(readWorkspaceTabDeclaration([list?.handle])).toEqual({
+      kind: "annotationList",
+      title: "workspaceTabs.pageName.annotationList",
+      taskIdParam: { query: "task_id" },
+      iconNavKey: "annotation",
+      identity: "viewState",
+      reportsUnsaved: false,
+    });
+  });
+
   it("puts the role settings page beside user management under the system-admin guard", () => {
     const current = createAppRouter();
     router = current;
@@ -1488,7 +1554,7 @@ describe("the shell's routes (sidebar-nav design D4, clarification P3)", () => {
       .flatMap((route) => route.children ?? [])
       .flatMap((route) => route.children ?? [])
       .find(drawsShell);
-    const adminGuard = shell?.children?.[5];
+    const adminGuard = shell?.children?.[7];
     const roleSettings = adminGuard?.children?.[1];
     expect([roleSettings?.path, readRouteDeclaration([roleSettings?.handle])]).toEqual([
       "/admin/role-settings",

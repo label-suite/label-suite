@@ -87,6 +87,7 @@ def test_every_kind_and_every_code_is_covered() -> None:
         "too_long",
         "min_not_below_max",
         "step_not_positive",
+        "step_exceeds_range",
         "too_few_items",
         "rejected_key",
         "retired_key",
@@ -159,8 +160,8 @@ def test_the_shape_and_order_of_the_problem_list() -> None:
     ]
 
 
-@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
-def test_a_non_finite_number_is_wrong_type(value: float) -> None:
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, 10**400])
+def test_a_number_a_double_cannot_hold_is_wrong_type(value: float) -> None:
     number = _case("number: the minimum itself has no problem")
     dimension = _case("dimension: a valid dimension has no problem")
 

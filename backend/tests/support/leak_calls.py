@@ -17,8 +17,12 @@ To register a new endpoint (#1200 and later):
 3. A new path parameter gets a value in ``Target.path``.
 4. An endpoint of a task goes into ``LEADER_DOES`` too, so that the scan notices when its call
    stops succeeding.
-5. Never add an exception to what the scan looks for. The only one is the refused publication
-   (spec 05-03 Q21), and it is decided there.
+5. Add no exception to what the scan looks for. The ones there are belong to single operations
+   and are decided in ``leak_scan``, each with a counter-example that is still caught: creating
+   a task and changing its files write the protected half, the refused publication asks which
+   answers are missing (spec 05-03 Q21), and ``getTaskDataset`` tells the name and size of the
+   source files (spec 05-03-S68). Reading and saving the basic info of a draft also have to know
+   which columns are public, and ``listAnnotationItems`` whether ``id`` is one.
 """
 
 import re
@@ -56,6 +60,7 @@ class Target:
         member: The membership of an annotator nobody needs.
         invitation: A pending invitation of the task.
         spare: An account without any part in the task.
+        item: An item of the task, one of the caller's own when they have any.
     """
 
     db: AsyncSession
@@ -66,6 +71,7 @@ class Target:
     member: uuid.UUID
     invitation: uuid.UUID
     spare: uuid.UUID
+    item: uuid.UUID
 
     @property
     def path(self) -> dict[str, str]:
@@ -78,6 +84,8 @@ class Target:
             "invitationId": str(self.invitation),
             "membershipId": str(self.member),
             "userId": str(self.spare),
+            "actingRole": "annotator",
+            "datasetItemId": str(self.item),
         }
 
     async def settings(self) -> dict[str, Any]:
@@ -135,7 +143,8 @@ def _query(**params: str | int) -> Build:
     return build
 
 
-_KEPT = ("revision", "name", "categories", "inputType", "outputTypes", "fieldRoles", "threadFields")
+_CHOICES = ("name", "categories", "inputType", "outputTypes")
+_KEPT = ("revision", *_CHOICES, "fieldRoles", "listTitle", "threadFields")
 
 
 async def _basic_info(target: Target) -> Request:
@@ -147,6 +156,34 @@ async def _basic_info(target: Target) -> Request:
 async def _basic_info_impact(target: Target) -> Request:
     stored = await target.settings()
     return {"json": {key: stored[key] for key in _KEPT}}
+
+
+async def _dataset(target: Target) -> Request:
+    """Replace the dataset by a marked file, with the basic info as stored."""
+    stored = await target.settings()
+    files, roles = canary_request()
+    kept = {key: stored[key] for key in _CHOICES}
+    fields = {
+        **kept,
+        "fieldRoles": roles,
+        "listTitle": None,
+        "threadFields": None,
+        "rowSource": [],
+        "dataset": {"keptSources": [], **dataset_fields(files)},
+        "acknowledgeResets": True,
+    }
+    return {
+        "files": form_parts(fields, dataset_parts(files)),
+        "headers": {"X-Expected-Revision": stored["revision"]},
+    }
+
+
+async def _dataset_impact(target: Target) -> Request:
+    stored = await target.settings()
+    kept = {key: stored[key] for key in (*_CHOICES, "revision", "fieldRoles")}
+    change = {"keptSources": [], "newFileCount": 1, "newRecordCount": 3, "newByteSize": 4096}
+    rest: Request = {"listTitle": None, "threadFields": None, "rowSource": [], "dataset": change}
+    return {"json": {**kept, **rest}}
 
 
 async def _label_config(target: Target) -> Request:
@@ -207,6 +244,20 @@ async def _sign_in(target: Target) -> Request:
     return {"json": {"email": target.caller_email, "password": PLAIN}}
 
 
+async def _answer(_target: Target) -> Request:
+    """Answer the item with a revision nobody has, so that a stranger is refused."""
+    output = {"value": {"paths": [["CANARY"]]}, "bypassed": False, "bypassReason": ""}
+    return {
+        "params": {"runType": "dry_run"},
+        "json": {
+            "revision": f"{uuid.UUID(int=1317).hex}:-:0",
+            "startedAt": "2026-12-24T01:00:00.000Z",
+            "leadTimeMs": 1000,
+            "outputs": [{"outputType": "single_label", **output}],
+        },
+    }
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -228,6 +279,8 @@ CALLS: Mapping[str, Build] = {
     "getTask": nothing,
     "getTaskOverview": nothing,
     "getTaskDatasetLineage": nothing,
+    "getTaskDataset": nothing,
+    "getTaskLabelPreview": nothing,
     "getTaskSettingsDetail": nothing,
     "getTaskSettingsOptions": nothing,
     "getTaskGuidelineAttachment": nothing,
@@ -235,6 +288,12 @@ CALLS: Mapping[str, Build] = {
     "getTaskMemberOverview": nothing,
     "getTaskMemberSearch": _query(keyword="example", taskRole="annotator"),
     "getTaskMembershipImpact": nothing,
+    "listAnnotationTasks": _query(limit=100),
+    "getAnnotationTask": _query(runType="dry_run"),
+    "listAnnotationItems": _query(runType="dry_run"),
+    "getAnnotationWorkspace": _query(runType="dry_run"),
+    "listAnnotationWorkspaceItems": _query(runType="dry_run"),
+    "getAnnotationWorkspaceItem": _query(runType="dry_run"),
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
@@ -245,6 +304,8 @@ CALLS: Mapping[str, Build] = {
     "createTaskBasicInfoImpact": _basic_info_impact,
     "updateTaskBasicInfo": _basic_info,
     "updateTaskLabelConfig": _label_config,
+    "createTaskDatasetImpact": _dataset_impact,
+    "updateTaskDataset": _dataset,
     "updateTaskSampling": _sampling,
     "updateTaskGuideline": _guideline,
     "updateTaskReviewRoster": _roster,
@@ -256,6 +317,9 @@ CALLS: Mapping[str, Build] = {
     "createTaskInvitationAcceptance": _token,
     "createTaskPublication": _publication,
     "createTaskIaaRetry": _retry,
+    # An annotator's answer, once there is something to answer.
+    "updateAnnotationDraft": _answer,
+    "updateAnnotationSubmission": _answer,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),
@@ -296,6 +360,8 @@ LEADER_DOES = frozenset(
         "getTask",
         "getTaskOverview",
         "getTaskDatasetLineage",
+        "getTaskDataset",
+        "getTaskLabelPreview",
         "getTaskSettingsDetail",
         "getTaskSettingsOptions",
         "getTaskGuidelineAttachment",
@@ -303,9 +369,12 @@ LEADER_DOES = frozenset(
         "getTaskMemberOverview",
         "getTaskMemberSearch",
         "getTaskMembershipImpact",
+        "listAnnotationTasks",
         "createTask",
         "createTaskBasicInfoImpact",
+        "createTaskDatasetImpact",
         "updateTaskBasicInfo",
+        "updateTaskDataset",
         "updateTaskLabelConfig",
         "updateTaskSampling",
         "updateTaskGuideline",

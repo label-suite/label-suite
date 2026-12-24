@@ -18,6 +18,8 @@ export interface MemoryDatabase extends DraftDatabase {
   entries: Map<string, unknown>;
   /** Called before each put; throw to fail it. */
   beforePut: (key: string, value: SavedEntry) => void;
+  /** Called before each delete; throw to fail it. */
+  beforeDelete: (key: string) => void;
   /** How many times the whole database was deleted. */
   deleted: number;
 }
@@ -33,6 +35,11 @@ export function memoryDatabase(): MemoryDatabase {
       return Promise.resolve();
     },
     delete: (key) => {
+      try {
+        database.beforeDelete(key);
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error("refused"));
+      }
       entries.delete(key);
       return Promise.resolve();
     },
@@ -41,6 +48,7 @@ export function memoryDatabase(): MemoryDatabase {
   const database: MemoryDatabase = {
     entries,
     beforePut: () => undefined,
+    beforeDelete: () => undefined,
     deleted: 0,
     open: () => Promise.resolve(store),
     deleteDatabase: () => {
@@ -102,10 +110,14 @@ export function tabDeps(
   database: MemoryDatabase,
   channel: (name: string) => ChannelPort,
   id: string,
-): DraftPersistenceDeps & { tabIds: ReturnType<typeof memoryTabIds> } {
+): DraftPersistenceDeps & {
+  tabIds: ReturnType<typeof memoryTabIds>;
+  marks: ReturnType<typeof memoryTabIds>;
+} {
   return {
     database,
     tabIds: memoryTabIds(),
+    marks: memoryTabIds(),
     channel,
     makeId: () => id,
     now: () => 1_000,

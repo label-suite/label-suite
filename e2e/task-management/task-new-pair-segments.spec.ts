@@ -12,11 +12,18 @@ import { PAIR_TEXTS, pairUpload, type DatasetSpan } from "../shared/fixtures/pai
 import { signIn } from "../shared/fixtures/roles.ts";
 import { checkPairStack, markedRows } from "../shared/label-preview-styles.ts";
 import { DESKTOP, PHONE, boxOf, expectNoSideScroll, member } from "../shared/task-list-page.ts";
-import { action, nameField, openNew, roleOf, upload } from "../shared/task-new-page.ts";
+import {
+  action,
+  nameField,
+  openNew,
+  roleOf,
+  toLabelConfig,
+  upload,
+} from "../shared/task-new-page.ts";
 
 test.describe.configure({ timeout: 120_000 });
 
-/** Enters step two with an item pair and the 序列 types `types`; `spans` is an Output column. */
+/** Enters the label settings with an item pair and the 序列 types `types`; `spans` is an Output column. */
 async function enterPair(
   page: Page,
   types: readonly string[],
@@ -32,8 +39,7 @@ async function enterPair(
   await page.getByRole("radio", { name: "項目對" }).click();
   for (const column of Object.keys(PAIR_TEXTS)) await roleOf(page, column).selectOption("input");
   if (spans !== undefined) await roleOf(page, "spans").selectOption("output");
-  await action(page, "下一步").click();
-  await expect(page.getByRole("heading", { level: 2, name: "標記設定檔" })).toBeFocused();
+  await toLabelConfig(page);
   await expect(page.getByText("正在從資料集帶入預設值…")).toHaveCount(0);
 }
 

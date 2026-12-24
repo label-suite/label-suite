@@ -1,0 +1,92 @@
+"""The refusals of a write of an answer (annotation-submission api-contract §錯誤)."""
+
+import typing
+
+import pytest
+
+from app.core.errors import AppError
+from app.modules.task.answer_check import AnswerError, AnswerErrorCode
+from app.modules.task.errors import (
+    AnnotationAlreadySubmittedError,
+    AnnotationInvalidError,
+    AnnotationRequestTooLargeError,
+    AnnotationRoundClosedError,
+    AnnotationSubmissionFinalError,
+    AnnotationVersionConflictError,
+)
+from app.modules.task.service.problems import ANSWER_PROBLEM_MESSAGES, answer_error_details
+
+CASES: list[tuple[type[AppError], int, str, str, str, str]] = [
+    (
+        AnnotationInvalidError,
+        400,
+        "ANNOTATION_INVALID",
+        "annotation.invalid",
+        "有作答還沒完成或不符合任務設定，這次沒有存入。",
+        "Some answers are missing or don't fit this task, so nothing was saved.",
+    ),
+    (
+        AnnotationVersionConflictError,
+        409,
+        "ANNOTATION_VERSION_CONFLICT",
+        "annotation.version_conflict",
+        "這一筆已經在別的視窗更新，這次的內容沒有存入。",
+        "This item was updated in another window, so your input wasn't saved.",
+    ),
+    (
+        AnnotationRoundClosedError,
+        409,
+        "ANNOTATION_ROUND_CLOSED",
+        "annotation.round_closed",
+        "這一回合已經結束，不能再修改或送出。",
+        "This round has ended. You can no longer change or submit.",
+    ),
+    (
+        AnnotationSubmissionFinalError,
+        409,
+        "ANNOTATION_SUBMISSION_FINAL",
+        "annotation.submission_final",
+        "這一筆已經送出，不能再改。",
+        "This item has been submitted and can no longer be changed.",
+    ),
+    (
+        AnnotationAlreadySubmittedError,
+        409,
+        "ANNOTATION_ALREADY_SUBMITTED",
+        "annotation.already_submitted",
+        "這一筆已經送出，沒有另存草稿。",
+        "This item has already been submitted, so no draft was saved.",
+    ),
+    (
+        AnnotationRequestTooLargeError,
+        413,
+        "ANNOTATION_REQUEST_TOO_LARGE",
+        "annotation.request_too_large",
+        "作答內容超過大小上限，這次沒有存入。",
+        "The answer is larger than allowed, so nothing was saved.",
+    ),
+]
+"""Every error with its status, code, message key and message in both languages."""
+
+
+@pytest.mark.parametrize(("error", "status", "code", "key", "_zh_tw", "_en"), CASES)
+def test_each_error_has_the_code_and_status_of_the_contract(
+    error: type[AppError], status: int, code: str, key: str, _zh_tw: str, _en: str
+) -> None:
+    """``test_i18n.py`` compares the messages."""
+    assert (error.status_code, error.code, error.message_key) == (status, code, key)
+
+
+def test_every_code_has_a_fixed_message() -> None:
+    assert set(ANSWER_PROBLEM_MESSAGES) == set(typing.get_args(AnswerErrorCode.__value__))
+
+
+def test_an_error_names_its_place_its_code_and_the_fixed_message() -> None:
+    [detail] = answer_error_details([AnswerError("outputs.0.bypassReason", "too_long")])
+
+    assert detail.model_dump() == {
+        "location": "body",
+        "field": "outputs.0.bypassReason",
+        "code": "too_long",
+        "message": "Is longer than allowed",
+    }

@@ -10,6 +10,7 @@ import {
 import { useContext, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { TreeNode } from "@/components/answer-controls/answer-settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,6 @@ import { cn } from "@/lib/utils";
 
 import { TaxonomyColorInput } from "./taxonomy-color-input";
 import { TaxonomyRowWrapContext } from "./taxonomy-row-layout";
-import type { TreeNode } from "./taxonomy-tree-model";
 
 /** What a row asks the tree to do. */
 export interface TreeRowActions {

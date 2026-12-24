@@ -214,6 +214,16 @@ ignore_imports = [
     "app.modules.task.service.dataset_lineage -> app.modules.dataset.service",
     # Publishing and the overview read the items of the version the task is bound to (#1199, ADR-003 D12).
     "app.modules.task.service.dataset_sources -> app.modules.dataset.service",
+    # Editing a draft reads the public part of its imported files and the label preview (#1200, ADR-003 D12).
+    "app.modules.task.service.dataset_reading -> app.modules.dataset.service",
+    # Creating a task and replacing its files describe an import to the dataset module the same way (#1200, ADR-003 D12).
+    "app.modules.task.service.dataset_import_plan -> app.modules.dataset.service",
+    # Replacing a draft's files reads the kept ones and writes, seals and binds the next version (#1200, ADR-003 D12).
+    "app.modules.task.service.dataset_update -> app.modules.dataset.service",
+    # Saving the basic info checks the columns and values of the imported files that stay (#1200, ADR-003 D12).
+    "app.modules.task.service.settings_update -> app.modules.dataset.service",
+    # The lists of a run name an item by its public id, or by its position (#773, ADR-003 D12).
+    "app.modules.task.service.item_texts -> app.modules.dataset.service",
 ]
 
 [[tool.importlinter.contracts]]

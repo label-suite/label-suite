@@ -13,12 +13,10 @@ PostgreSQL's own log is checked by ``scripts/check-dataset-db-log.sh``.
 import io
 import json
 import logging
-import os
 import tempfile
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator, Sequence
-from dataclasses import dataclass, replace
-from datetime import timedelta
+from collections.abc import AsyncIterator, Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -30,49 +28,46 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.celery_app import create_celery_app
-from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.permissions import TaskRole
-from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset import tasks as dataset_tasks
 from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
-from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task
-from tests.factories.accounts import add_user
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
-from tests.support.browser import Browser
-from tests.support.leak_calls import (
-    CALLS,
-    LEADER_DOES,
-    Target,
-    operations,
-    unregistered,
-)
+from tests.support.annotation_list import set_task
+from tests.support.dataset_change import Draft
+from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
 from tests.support.leak_scan import (
+    FILE_NAME,
     Scan,
     Watch,
-    forbidden_statement,
     found_in,
     marked_file,
     said,
     secrets_of,
     worker_messages,
 )
-from tests.support.publications import ReadyTask, add_team, published, send_publication
-from tests.support.task_create import PDF, FilePart
+from tests.support.leak_scene import (
+    DOCUMENT,
+    PAGES_OF_ANNOTATORS,
+    PEOPLE,
+    PREFILLED,
+    ROLES,
+    WRITES_OF_ANNOTATORS,
+    Scene,
+    annotate,
+    call_everything,
+    leave_an_orphan,
+    marked_task,
+    plain_task,
+    shape_of,
+    target_of,
+)
+from tests.support.publications import published, send_publication
 from tests.support.task_create_dataset import send_dataset
-from tests.support.task_list import Role, sign_in, user_id_of
-from tests.support.task_members import add_invitation
+from tests.support.task_list import Role, sign_in
 
 pytestmark = pytest.mark.integration
-
-DOCUMENT: dict[str, Any] = json.loads(
-    (Path(__file__).parents[2] / "openapi.json").read_text(encoding="utf-8")
-)
-ATTACHMENT: FilePart = ("annotatorAttachments", "guide.pdf", PDF)
-UNUSED = [CANARIES[f"{kind}_column"] for kind in ("answer", "split", "other")]
-ROLES = {"text": "input", **dict.fromkeys(UNUSED, "unused")}
 
 
 @pytest.fixture
@@ -120,102 +115,10 @@ def watch(
         yield Watch(app.state.engine.sync_engine, db, spool, log, caplog, messages)
 
 
-@dataclass(frozen=True)
-class Scene:
-    """Two tasks with marked datasets, made by ``owner`` through the real endpoint."""
-
-    owner: Browser
-    ready: ReadyTask
-    short: ReadyTask
-
-
-async def _task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
-    """Create a task with its dataset, two annotators and a spare one, and a review roster."""
-    created = await send_dataset(
-        owner, [marked_file(5, missing)], fieldRoles=ROLES, attachments=[ATTACHMENT]
-    )
-    assert created.status_code == 201, created.text
-    task_id = uuid.UUID(created.json()["data"]["taskId"])
-    team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
-    return ReadyTask(task_id, owner, team, roster)
-
-
 @pytest.fixture
 async def scene(http: httpx.AsyncClient, db: AsyncSession) -> Scene:
     owner = await sign_in(http, db, "owner@example.com")
-    return Scene(owner, await _task(owner, db), await _task(owner, db, missing=[2, 4]))
-
-
-@dataclass(frozen=True)
-class Person:
-    """A kind of caller: the roles in both tasks and the system role."""
-
-    roles: tuple[TaskRole, ...] = ()
-    system: str = "user"
-
-    @property
-    def leads(self) -> bool:
-        return "project_leader" in self.roles
-
-
-PEOPLE = {
-    "leader": Person(("project_leader",)),
-    "leader who annotates": Person(("project_leader", "annotator")),
-    "reviewer": Person(("reviewer",)),
-    "annotator": Person(("annotator",)),
-    "nobody": Person(),
-    "super admin": Person(system="super_admin"),
-}
-
-
-async def _target(db: AsyncSession, task: ReadyTask, caller_email: str) -> Target:
-    owner_id = await user_id_of(db, "owner@example.com")
-    pending = await add_invitation(
-        db, task.id, f"{uuid.uuid4().hex}@example.com", "annotator", owner_id
-    )
-    spare = await add_user(db, email=f"{uuid.uuid4().hex}@example.com")
-    return Target(
-        db=db,
-        owner=task.leader,
-        task_id=task.id,
-        caller_email=caller_email,
-        roster=task.reviewers[0],
-        member=task.annotators[2],
-        invitation=pending.id,
-        spare=spare.id,
-    )
-
-
-async def _call_everything(scan: Scan, ready: Target, short: Target) -> str:
-    """Call every operation, the writes also with a body they refuse.
-
-    Returns:
-        The body answered to the publication of ``short``, whose test data lacks answers.
-    """
-    known = {operation.id: operation for operation in operations(DOCUMENT)}
-    ordered = [known[name] for name in CALLS]
-    reads = [operation for operation in ordered if operation.method == "GET"]
-    writes = [operation for operation in ordered if operation.method != "GET"]
-    last = next(i for i, each in enumerate(writes) if each.id == "deleteTask")
-
-    for target in (ready, short):
-        for operation in reads:
-            await scan.call(operation, target, await CALLS[operation.id](target))
-    for operation in writes[:last]:
-        request = await CALLS[operation.id](ready)
-        await scan.call(operation, ready, request)
-        if request:
-            await scan.call(operation, ready, {"json": {"unexpected": "field"}})
-    refused = await scan.call(
-        known["createTaskPublication"], short, await CALLS["createTaskPublication"](short)
-    )
-    for operation in reads:
-        await scan.call(operation, ready, await CALLS[operation.id](ready))
-    # Only a draft can be deleted, and ``ready`` has published a round by now.
-    await scan.call(known["deleteTask"], short, {})
-    for operation in writes[last:]:
-        await scan.call(operation, ready, await CALLS[operation.id](ready))
-    return refused
+    return Scene(owner, await marked_task(owner, db), await marked_task(owner, db, missing=[2, 4]))
 
 
 # --- 每一個操作都要有呼叫方式 -----------------------------------------------------------
@@ -245,7 +148,7 @@ async def test_an_endpoint_that_gives_a_canary_away_is_named(
     await db.execute(leaked)
     await db.commit()
     scan = Scan(scene.owner, db, watch.engine)
-    target = await _target(db, scene.ready, "owner@example.com")
+    target = await target_of(db, scene.ready, "owner@example.com")
 
     for operation in operations(DOCUMENT):
         if operation.id in {"getTask", "getTaskOverview", "listTasks"}:
@@ -259,7 +162,7 @@ async def test_a_secret_made_during_the_scan_is_named(
 ) -> None:
     """The scan knows what the request itself made: here a header holds the new task's salt."""
     scan = Scan(scene.owner, db, watch.engine)
-    target = await _target(db, scene.ready, "owner@example.com")
+    target = await target_of(db, scene.ready, "owner@example.com")
     [operation] = [each for each in operations(DOCUMENT) if each.id == "createTask"]
     known = set((await secrets_of(db)).values())
 
@@ -293,7 +196,7 @@ async def test_a_secret_deleted_by_the_request_itself_is_named(
     db.add(draft)
     await db.commit()
     scan = Scan(scene.owner, db, watch.engine)
-    target = await _target(db, scene.ready, "owner@example.com")
+    target = await target_of(db, scene.ready, "owner@example.com")
     [operation] = [each for each in operations(DOCUMENT) if each.id == "getTask"]
 
     async def delete_and_give_away(response: httpx.Response) -> None:
@@ -316,22 +219,49 @@ async def test_a_canary_outside_the_responses_is_named_with_its_place(watch: Wat
     assert await watch.leaks() == ["log: basis", "worker: other", "left behind: kept.tmp"]
 
 
-def test_a_query_of_the_protected_half_is_found() -> None:
-    allowed = (
-        "SELECT dataset_import_batch.missing_answer_count > ? FROM dataset_import_batch",
-        "SELECT dataset_import_batch.source_digest FROM dataset_import_batch",
+@pytest.mark.parametrize(
+    ("operation_id", "said_too_much", "leaks"),
+    [
+        ("getTask", FILE_NAME, ["file name", "SOURCE-NAME"]),
+        ("getTaskLabelPreview", FILE_NAME, ["file name", "SOURCE-NAME"]),
+        ("getTaskDataset", CANARIES["other"], ["other"]),
+        ("getTaskDataset", CANARIES["answer_column"], ["answer_column"]),
+        ("getTaskDataset", "source_name", ["source_name"]),
+    ],
+    ids=[
+        "the-name-elsewhere",
+        "the-name-in-the-preview",
+        "a-value",
+        "a-column",
+        "a-word-that-hints",
+    ],
+)
+async def test_the_file_name_excuses_nothing_else(
+    http: httpx.AsyncClient,
+    db: AsyncSession,
+    scene: Scene,
+    watch: Watch,
+    operation_id: str,
+    said_too_much: str,
+    leaks: list[str],
+) -> None:
+    """The dataset read may tell the file's name and nothing more; no other read may."""
+    [operation] = [each for each in operations(DOCUMENT) if each.id == operation_id]
+    target = await target_of(db, scene.ready, "owner@example.com")
+    clean = Scan(scene.owner, db, watch.engine)
+    assert FILE_NAME in await clean.call(
+        next(each for each in operations(DOCUMENT) if each.id == "getTaskDataset"), target, {}
     )
-    refused = (
-        "SELECT dataset_item_private.hidden_answer FROM dataset_item_private",
-        "SELECT sum(dataset_import_batch.missing_answer_count) FROM dataset_import_batch",
-        "SELECT dataset_import_batch.missing_answer_rows FROM dataset_import_batch",
-        "SELECT dataset_import_batch.source_ref FROM dataset_import_batch",
-        "SELECT dataset_import_batch.review_basis FROM dataset_import_batch",
-        "SELECT dataset_version.digest_salt FROM dataset_version",
-    )
+    assert clean.leaks == []
 
-    assert not any(forbidden_statement(each) for each in allowed)
-    assert all(forbidden_statement(each) for each in refused)
+    async def give_away(response: httpx.Response) -> None:
+        response.headers["X-Trace"] = said_too_much
+
+    http.event_hooks["response"].append(give_away)
+    scan = Scan(scene.owner, db, watch.engine)
+    await scan.call(operation, target, {})
+
+    assert scan.leaks == [f"{operation_id}: {leak}" for leak in leaks]
 
 
 # --- 六種人對每一個操作各呼叫一次 -------------------------------------------------------
@@ -351,10 +281,10 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
     email = "caller@example.com"
     roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
     caller = await sign_in(http, db, email, *roles, system_role=person.system)
-    ready, short = [await _target(db, task, email) for task in (scene.ready, scene.short)]
+    ready, short = [await target_of(db, task, email) for task in (scene.ready, scene.short)]
     scan = Scan(caller, db, watch.engine)
 
-    refused = await _call_everything(scan, ready, short)
+    refused = await call_everything(scan, ready, short)
 
     assert scan.leaks == []
     assert await watch.leaks() == []
@@ -375,21 +305,53 @@ async def test_nobody_reads_the_protected_half_from_any_endpoint(
         assert not found_in(refused, {})
 
 
+SIZE = 1_357_913
+"""The size of a changed file: seven digits that no other number of an answer has."""
+
+
+@pytest.mark.parametrize("kind", ["reviewer", "annotator"])
+async def test_a_member_learns_nothing_of_a_changed_dataset(
+    http: httpx.AsyncClient,
+    db: AsyncSession,
+    matrix_db: AsyncEngine,
+    scene: Scene,
+    watch: Watch,
+    kind: str,
+) -> None:
+    """[03-02-S254] Scenario: 標記員與審核員拿不到受保護的資料 (what exists today; items are
+    #1279 and #1228, prefilled labels #778, the lists #1338 and the results #1258)."""
+    person, file = PEOPLE[kind], marked_file(5)
+    larger = replace(file, content=file.content.ljust(SIZE))
+    changed = await Draft(scene.owner, scene.ready.id).replace([1], [larger], fieldRoles=ROLES)
+    assert changed.status_code == 200, changed.text
+    email = "caller@example.com"
+    roles = [Role(task.id, role) for task in (scene.ready, scene.short) for role in person.roles]
+    caller = await sign_in(http, db, email, *roles)
+    ready, short = [await target_of(db, task, email) for task in (scene.ready, scene.short)]
+    scan = Scan(caller, db, watch.engine, secrets={"file size": str(SIZE)})
+
+    detail = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}/task-settings-detail")
+    await call_everything(scan, ready, short)
+
+    assert scan.leaks == []
+    assert await watch.leaks() == []
+    if kind == "reviewer":
+        data = detail.json()["data"]
+        assert data["fieldRoles"] == {"text": "input"}
+        assert data["fieldOrder"] == ["text"]
+        assert found_in(said(detail), await secrets_of(db)) == []
+    else:
+        assert detail.status_code == 403
+
+
 # --- 標記員到得了的地方 -----------------------------------------------------------------
-
-
-def _shape(value: Any) -> Any:
-    """Return the keys of a body at every depth, without its values."""
-    if isinstance(value, dict):
-        return {name: _shape(child) for name, child in value.items()}
-    return [_shape(child) for child in value[:1]] if isinstance(value, list) else None
 
 
 async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
-    """[05-03-S22][05-03-S48] Scenarios: 標記員讀不到答案; 不得因部署方式降低保護 (the rounds on
-    SQLite and PostgreSQL expect the same codes and keys)."""
+    """[05-03-S48] Scenarios: 不得因部署方式降低保護 (the rounds on SQLite and PostgreSQL expect the
+    same codes and keys); 標記員讀不到答案, for the rest of the platform."""
     plain = await send_dataset(
         scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
     )
@@ -402,12 +364,53 @@ async def test_an_assigned_annotator_sees_what_a_task_without_a_dataset_shows(
     for path in ("/api/v1/tasks", "/api/v1/dashboard-entry-access"):
         seen, usual = [await each.request("GET", path) for each in (caller, other)]
         assert (seen.status_code, usual.status_code) == (200, 200)
-        assert _shape(seen.json()["data"]) == _shape(usual.json()["data"])
+        assert shape_of(seen.json()["data"]) == shape_of(usual.json()["data"])
         assert found_in(said(seen), secrets) == []
     for name in ("", "/task-overview", "/task-settings-detail", "/task-dataset-lineage"):
         refused = await caller.request("GET", f"/api/v1/tasks/{scene.ready.id}{name}")
         assert refused.status_code == 403
         assert found_in(said(refused), secrets) == []
+
+
+async def test_an_assigned_annotator_reads_their_pages_like_any_other(
+    http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
+) -> None:
+    """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
+    test set answer an assigned annotator, with the keys of a task without one (#773, #1279). The
+    answers of both start with a column of the dataset (#778), and both take a draft and a
+    submission (#1317)."""
+    marked = await marked_task(scene.owner, db, prefilled=True)
+    shapes = []
+    for task in (marked, await plain_task(scene.owner, db)):
+        email = f"{task.id.hex}@example.com"
+        caller = await sign_in(http, db, email, Role(task.id, "annotator"))
+        # Every item goes to all four annotators, so the caller has one.
+        await set_task(db, task.id, min_annotators=4)
+        await published(task)
+        target = await target_of(db, task, email)
+        scan = Scan(caller, db, watch.engine)
+        told = {}
+        for operation in operations(DOCUMENT):
+            if operation.id in PAGES_OF_ANNOTATORS:
+                body = await scan.call(operation, target, await CALLS[operation.id](target))
+                told[operation.id] = json.loads(body)["data"]
+        await annotate(scan, target, told)
+        assert set(scan.statuses.values()) == {200}
+        assert scan.leaks == []
+        assert set(told) == PAGES_OF_ANNOTATORS | set(WRITES_OF_ANNOTATORS)
+        for listed in ("listAnnotationItems", "listAnnotationWorkspaceItems"):
+            assert told[listed]["total"] == len(told[listed]["items"]) == 1
+        for counted in ("getAnnotationTask", "getAnnotationWorkspace"):
+            assert told[counted]["itemCount"] == 1
+        question = told["getAnnotationWorkspaceItem"]
+        [field], [prefill] = question["fields"], question["prefills"]
+        assert (field["text"] != "", prefill["value"]["value"]) == (True, "positive")
+        assert PREFILLED not in json.dumps(told)
+        assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == field["text"]
+        shapes.append(shape_of(told))
+
+    assert shapes[0] == shapes[1]
+    assert await watch.leaks() == []
 
 
 async def test_the_public_half_holds_public_columns_only(db: AsyncSession, scene: Scene) -> None:
@@ -453,18 +456,6 @@ def _failing_write(engine: Engine) -> Callable[[], None]:
     return lambda: event.remove(engine, "before_cursor_execute", fail)
 
 
-def _leave_an_orphan(root: Path) -> None:
-    """Store a marked file no batch refers to, and age every stored file by a day and an hour."""
-    batch = UploadStorage(root).begin(UploadScope(SOURCE_NAMESPACE, uuid.uuid4().hex))
-    anything = UploadPolicy(4096, {".json": "application/json"}, lambda _stream, _type: True)
-    batch.stage(io.BytesIO(marked_file().content), marked_file().name, anything)
-    batch.publish()
-    moment = (utc_now() - timedelta(hours=25)).timestamp()
-    namespace = root / SOURCE_NAMESPACE
-    for path in (*sorted(namespace.rglob("*"), reverse=True), namespace):
-        os.utime(path, (moment, moment))
-
-
 async def test_no_record_of_any_outcome_holds_protected_content(
     app: FastAPI, scene: Scene, watch: Watch
 ) -> None:
@@ -479,7 +470,7 @@ async def test_no_record_of_any_outcome_holds_protected_content(
     restore()
     await published(scene.ready)
     blocked = await send_publication(owner, scene.short.id)
-    _leave_an_orphan(settings.upload_storage_root)
+    leave_an_orphan(settings.upload_storage_root)
     worker = create_celery_app(settings)
     try:
         worker.tasks[dataset_tasks.SWEEP_ORPHAN_DATASET_FILES].apply(throw=True)

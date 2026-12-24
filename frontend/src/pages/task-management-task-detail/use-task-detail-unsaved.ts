@@ -11,10 +11,13 @@
  * - The breadcrumb, tab switches, section switches and 「取消」 go through the
  *   same guard; a sidebar click or another workspace tab does not ask, and
  *   the edit is still there on return.
+ * - A change of the tab's address takes an open question away as 「取消」
+ *   would: the shell drops the close it was about (spec workspace-tabs
+ *   「內容換了就取消還沒回答的關閉」), and the page stays on screen.
  * - Edits of workspace tabs that no longer exist are dropped on mount and
  *   whenever the tab list changes.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 import {
   registerUnsavedConfirm,
@@ -33,9 +36,9 @@ import {
 export function useTaskDetailUnsaved(key: string): SettingsLeave {
   const leave = useSettingsLeave(key);
   const dirty = useSyncExternalStore(subscribeUnsavedWork, () => hasUnsavedWork(key));
-  const tabIds = useWorkspaceTabsSnapshot()
-    .state.tabs.map((tab) => tab.id)
-    .join("\n");
+  const { tabs, activeId } = useWorkspaceTabsSnapshot().state;
+  const tabIds = tabs.map((tab) => tab.id).join("\n");
+  const address = tabs.find((tab) => tab.id === activeId)?.url;
 
   useEffect(() => {
     reportUnsaved(dirty);
@@ -43,6 +46,16 @@ export function useTaskDetailUnsaved(key: string): SettingsLeave {
 
   const { ask } = leave;
   useEffect(() => registerUnsavedConfirm(ask), [ask]);
+
+  const keepEditing = useEffectEvent(() => {
+    if (leave.dialog.open) leave.dialog.onKeepEditing();
+  });
+  const askedAt = useRef(address);
+  useEffect(() => {
+    if (askedAt.current === address) return;
+    askedAt.current = address;
+    keepEditing();
+  }, [address]);
 
   useEffect(() => {
     if (!dirty) return;

@@ -5,9 +5,42 @@ import-linter still treats ``app.modules.task.schemas`` as one layer. Callers im
 here, not from the submodules.
 
 Every response lists its fields explicitly (security-agent-rules S4); nothing returns an
-ORM object, and no schema carries an answer of any kind (Hard Rule 6).
+ORM object, and no schema carries a ground-truth answer (Hard Rule 6). The only one with an
+annotation is ``AnnotationAnswerData``, the annotator's own.
 """
 
+from app.modules.task.schemas.annotation_answers import (
+    ANNOTATION_REQUEST_MAX_BYTES,
+    AnnotationAnswerData,
+    AnnotationOutputData,
+    AnnotationSubmissionData,
+    AnnotationWriteData,
+    AnnotationWriteRequest,
+)
+from app.modules.task.schemas.annotation_list import (
+    MAX_ANNOTATION_PAGE,
+    ActingRole,
+    AnnotationItemData,
+    AnnotationItemStatus,
+    AnnotationTaskData,
+    AnnotationTaskOptionData,
+    AnnotationWorkStatsData,
+)
+from app.modules.task.schemas.annotation_prefills import (
+    AnnotationWorkspacePrefillData,
+)
+from app.modules.task.schemas.annotation_workspace import (
+    AnnotationWorkspaceAnswerRulesData,
+    AnnotationWorkspaceCurrentItemData,
+    AnnotationWorkspaceData,
+    AnnotationWorkspaceItemContentData,
+    AnnotationWorkspaceItemData,
+    AnnotationWorkspaceOutputTypeData,
+    AnnotationWorkspaceSettingData,
+    ItemFieldData,
+    ItemFieldFormat,
+    ItemFieldRole,
+)
 from app.modules.task.schemas.creation_options import (
     BooleanField,
     ChoiceField,
@@ -38,6 +71,26 @@ from app.modules.task.schemas.creation_options import (
     TaskSettingChoice,
     TaskSettingField,
     TextField,
+)
+from app.modules.task.schemas.dataset import (
+    ColumnValueType,
+    TaskDatasetChange,
+    TaskDatasetColumnData,
+    TaskDatasetContentData,
+    TaskDatasetData,
+    TaskDatasetFileData,
+    TaskDatasetForm,
+    TaskDatasetImpactChange,
+    TaskDatasetImpactDraft,
+    TaskDatasetMissingRecordData,
+    TaskDatasetRecordData,
+    TaskDatasetSettings,
+    TaskDatasetThreadColumnData,
+    TaskDatasetThreadFieldData,
+    TaskDatasetThreadShapeData,
+    TaskDatasetUpdateFields,
+    TaskLabelPreviewData,
+    TaskLabelPreviewRecordData,
 )
 from app.modules.task.schemas.dataset_lineage import (
     TaskDatasetLineageData,
@@ -161,6 +214,48 @@ from app.modules.task.schemas.task_create import (
 )
 
 __all__ = [
+    "ANNOTATION_REQUEST_MAX_BYTES",
+    "AnnotationAnswerData",
+    "AnnotationOutputData",
+    "AnnotationSubmissionData",
+    "AnnotationWriteData",
+    "AnnotationWriteRequest",
+    "ColumnValueType",
+    "TaskDatasetChange",
+    "TaskDatasetColumnData",
+    "TaskDatasetContentData",
+    "TaskDatasetData",
+    "TaskDatasetFileData",
+    "TaskDatasetForm",
+    "TaskDatasetImpactChange",
+    "TaskDatasetImpactDraft",
+    "TaskDatasetMissingRecordData",
+    "TaskDatasetRecordData",
+    "TaskDatasetSettings",
+    "TaskDatasetThreadColumnData",
+    "TaskDatasetThreadFieldData",
+    "TaskDatasetThreadShapeData",
+    "TaskDatasetUpdateFields",
+    "TaskLabelPreviewData",
+    "TaskLabelPreviewRecordData",
+    "MAX_ANNOTATION_PAGE",
+    "ActingRole",
+    "AnnotationItemData",
+    "AnnotationItemStatus",
+    "AnnotationTaskData",
+    "AnnotationTaskOptionData",
+    "AnnotationWorkStatsData",
+    "AnnotationWorkspaceAnswerRulesData",
+    "AnnotationWorkspaceCurrentItemData",
+    "AnnotationWorkspaceData",
+    "AnnotationWorkspaceItemContentData",
+    "AnnotationWorkspaceItemData",
+    "AnnotationWorkspaceOutputTypeData",
+    "AnnotationWorkspacePrefillData",
+    "AnnotationWorkspaceSettingData",
+    "ItemFieldData",
+    "ItemFieldFormat",
+    "ItemFieldRole",
     "AgreementResult",
     "OutputAgreementStatus",
     "ProgressConditionKey",

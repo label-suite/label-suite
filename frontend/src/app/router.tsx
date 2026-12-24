@@ -34,13 +34,17 @@ import {
   VERIFY_EMAIL_PATH,
 } from "@/features/auth";
 import { WORKSPACE_TAB_SHORTCUT_GROUP } from "@/features/app-shell";
+import { ANNOTATION_WORKSPACE_PATH } from "@/lib/annotation-address";
 import {
+  ANNOTATION_LIST_PATH,
   PROFILE_HREF,
   ROLE_SETTINGS_HREF,
   TASK_LIST_HREF,
   TASK_NEW_HREF,
   USER_MANAGEMENT_HREF,
 } from "@/lib/route-paths";
+import { AnnotationListPage } from "@/pages/annotation-annotation-list";
+import { AnnotationWorkspacePage } from "@/pages/annotation-annotation-workspace";
 import { ForgotPasswordPage } from "@/pages/account-forgot-password";
 import { ProfilePage } from "@/pages/account-profile";
 import { RoleSettingsPage } from "@/pages/admin-role-settings";
@@ -64,6 +68,18 @@ import { AppShellLayout } from "./app-shell-layout";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
+
+/** The keys of the annotation workspace in the shortcut overview. */
+const ANNOTATION_WORKSPACE_SHORTCUT_GROUP = {
+  id: "annotationWorkspace",
+  titleKey: "annotationWorkspace:shortcuts.group",
+  shortcuts: [
+    { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
+    { keys: ["Alt", "→"], labelKey: "annotationWorkspace:shortcuts.next" },
+    { keys: ["Ctrl/Cmd", "S"], labelKey: "annotationWorkspace:shortcuts.save" },
+    { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:shortcuts.submit" },
+  ],
+};
 
 /** The developer-only routes: two lazy pages, outside the guards. */
 function devRoutes(): RouteObject[] {
@@ -160,6 +176,69 @@ function taskManagementRoutes(): RouteObject[] {
 
 /** The task detail page's path; `taskDetailHref` adds the task id to it. */
 const TASK_DETAIL_PATH = "/task-management/task-detail";
+
+/**
+ * The annotation list (annotation-list-shell ui-design §頁面與路由): no chip, no
+ * task name in the tab, one tab per full view state, and no unsaved work.
+ * Its task is declared so that picking another one starts the page anew
+ * (list-page-stays-mounted system-design §一條規則).
+ */
+function annotationListRoute(): RouteObject {
+  return {
+    path: ANNOTATION_LIST_PATH,
+    element: <AnnotationListPage />,
+    handle: {
+      navKey: "annotation",
+      workspaceTab: {
+        kind: "annotationList",
+        title: "workspaceTabs.pageName.annotationList",
+        taskIdParam: { query: "task_id" },
+        iconNavKey: "annotation",
+        identity: "viewState",
+        reportsUnsaved: false,
+      },
+    },
+  };
+}
+
+/**
+ * The annotation workspace (annotation-workspace-open ui-design §頁面與路由;
+ * spec 07-02 Q23): one tab for a task and a role, whatever the stage and the
+ * item. It is marked while an answer in it is not saved.
+ */
+function annotationWorkspaceRoute(): RouteObject {
+  return {
+    path: ANNOTATION_WORKSPACE_PATH,
+    element: <AnnotationWorkspacePage />,
+    handle: {
+      navKey: "annotation",
+      shortcutGroups: [ANNOTATION_WORKSPACE_SHORTCUT_GROUP],
+      workspaceTab: {
+        kind: "annotationWorkspace",
+        title: {
+          chip: {
+            param: "role",
+            values: {
+              annotator: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+              reviewer: { key: "workspaceTabs.chip.review", tone: "info" },
+            },
+            fallback: { key: "workspaceTabs.chip.annotate", tone: "neutral" },
+          },
+          kindNameKey: "workspaceTabs.kindName.annotationWorkspace",
+        },
+        taskIdParam: { query: "task_id" },
+        iconNavKey: "annotation",
+        identity: {
+          params: [
+            "task_id",
+            { name: "role", values: ["annotator", "reviewer"], default: "annotator" },
+          ],
+        },
+        reportsUnsaved: true,
+      },
+    },
+  };
+}
 
 /**
  * The system administration pages, behind the system-admin guard
@@ -277,6 +356,8 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
               },
             },
             ...taskManagementRoutes(),
+            annotationListRoute(),
+            annotationWorkspaceRoute(),
             adminRoutes(),
             ...devShellRoutes,
           ],

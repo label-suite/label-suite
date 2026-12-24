@@ -6,9 +6,14 @@ status condition, so an open task's members change in any status. Every change l
 task row first (``TaskMemberWriteRepository.lock_task``), so the last-leader rule and the
 duplicate check cannot be raced, and the task's ``revision`` moves on. Disabling and
 removing call each handler of ``member_lapse.MEMBERSHIP_LAPSE_HANDLERS`` in the same
-transaction; any exception rolls the whole change back. The service owns the transaction:
-it commits a change and rolls back on any failure. Time comes from the injected clock, read
-once per change.
+transaction; any exception rolls the whole change back. Every real change adds one record to
+the shared audit log through ``MemberEventWriter``, after its row was written and in the same
+transaction (spec 03-03 §成員異動的稽核); a change that is refused or changes nothing adds none.
+The service owns the transaction: it commits a change and rolls back on any failure.
+
+Time comes from the injected clock. A change of a membership's status locks that row as well and
+reads its time only then, so it is never dated before a submission it had to wait for: whether a
+submitted answer may still be changed is decided by comparing the two (annotation-submission D3).
 """
 
 import uuid
@@ -19,6 +24,7 @@ from fastapi import Depends, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditRecorder
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
@@ -39,6 +45,7 @@ from app.modules.task.schemas import TaskMemberData, TaskMembershipCreate
 from app.modules.task.service import member_directory, member_lapse, workload
 from app.modules.task.service.member_lapse import LapseKind, MembershipLapse
 from app.modules.task.service.member_reads import TaskMemberReads, is_last_leader, member_data
+from app.modules.task.service.membership_events import MemberAction, MemberEventWriter
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.refusal import explain_refusal
 from app.modules.task.statuses import TASK_STATUSES
@@ -56,14 +63,23 @@ class TaskMemberService(TaskMemberReads):
     Args:
         db: The request's session; written and committed by the changes.
         mail_configured: Whether the deployment can send invitations.
-        clock: The time of a change; read once per change.
+        clock: The time of a change.
+        recorder: Writes the audit record; given by tests only, to let it fail.
     """
 
-    def __init__(self, db: AsyncSession, *, mail_configured: bool, clock: Clock = utc_now) -> None:
+    def __init__(
+        self,
+        db: AsyncSession,
+        *,
+        mail_configured: bool,
+        clock: Clock = utc_now,
+        recorder: AuditRecorder | None = None,
+    ) -> None:
         super().__init__(db, mail_configured=mail_configured)
         self._clock = clock
         self._writes = TaskMemberWriteRepository(db)
         self._invitations = TaskInvitationRepository(db)
+        self._events = MemberEventWriter(db, recorder=recorder)
 
     async def add(self, grant: AccessGrant, request: TaskMembershipCreate) -> TaskMemberData:
         """Add an account to the task as an active member with one role.
@@ -76,7 +92,8 @@ class TaskMemberService(TaskMemberReads):
             PermissionDeniedError: The caller is no longer the task's project leader.
             TaskMemberAccountUnavailableError: No such account, or it is disabled or deleted.
             TaskMemberDuplicateError: The account already holds the role in the task.
-            Exception: Whatever the database raises, after a rollback, unchanged.
+            Exception: Whatever the database or the audit log raises, after a rollback,
+                unchanged.
         """
         try:
             task_id, now = await self._lock(grant)
@@ -94,6 +111,15 @@ class TaskMemberService(TaskMemberReads):
             except IntegrityError:
                 raise TaskMemberDuplicateError from None
             await self._invitations.delete_matching(task_id, account.email, request.task_role)
+            self._events.record(
+                "member.added",
+                grant.principal,
+                task_id=task_id,
+                membership_id=membership_id,
+                user_id=request.user_id,
+                task_role=request.task_role,
+                now=now,
+            )
             data = await self._row(task_id, membership_id)
             await self._db.commit()
             return data
@@ -114,10 +140,11 @@ class TaskMemberService(TaskMemberReads):
                 or the caller lost every role.
             PermissionDeniedError: The caller is no longer the task's project leader.
             TaskLastLeaderError: The row is the task's last active project leader.
-            Exception: Whatever the database or a handler raises, after a rollback.
+            Exception: Whatever the database, the audit log or a handler raises, after a
+                rollback.
         """
         try:
-            task_id, now = await self._lock(grant)
+            task_id, now = await self._lock_member(grant, membership_id)
             row = await self._member(task_id, membership_id)
             if row.status == status:
                 data = await self._row(task_id, membership_id)
@@ -125,7 +152,12 @@ class TaskMemberService(TaskMemberReads):
                 return data
             if status == "disabled":
                 await self._refuse_last_leader(task_id, row)
-            await self._writes.set_status(task_id, membership_id, row.status, status, now)
+            if not await self._writes.set_status(task_id, membership_id, row.status, status, now):
+                raise LookupError("a membership read under the task's lock was not changed")
+            action: MemberAction = (
+                "member.deactivated" if status == "disabled" else "member.activated"
+            )
+            self._record(action, grant, task_id, row, now)
             if status == "disabled":
                 await self._lapse(task_id, row, "disabled", now)
             data = await self._row(task_id, membership_id)
@@ -146,13 +178,16 @@ class TaskMemberService(TaskMemberReads):
                 task's, or the caller lost every role.
             PermissionDeniedError: The caller is no longer the task's project leader.
             TaskLastLeaderError: The row is the task's last active project leader.
-            Exception: Whatever the database or a handler raises, after a rollback.
+            Exception: Whatever the database, the audit log or a handler raises, after a
+                rollback.
         """
         try:
-            task_id, now = await self._lock(grant)
+            task_id, now = await self._lock_member(grant, membership_id)
             row = await self._member(task_id, membership_id)
             await self._refuse_last_leader(task_id, row)
-            await self._writes.mark_removed(task_id, membership_id, now)
+            if not await self._writes.mark_removed(task_id, membership_id, now):
+                raise LookupError("a membership read under the task's lock was not changed")
+            self._record("member.removed", grant, task_id, row, now)
             if row.task_role == "reviewer":
                 await self._rosters.delete_for(task_id, membership_id)
             await self._lapse(task_id, row, "removed", now)
@@ -195,6 +230,14 @@ class TaskMemberService(TaskMemberReads):
             )
         return grant.task_id, now
 
+    async def _lock_member(
+        self, grant: AccessGrant, membership_id: uuid.UUID
+    ) -> tuple[uuid.UUID, datetime]:
+        """Lock the granted task, then the membership; return the task and the time after that."""
+        task_id, _ = await self._lock(grant)
+        await self._writes.lock_member(task_id, membership_id)
+        return task_id, self._clock()
+
     async def _row(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> TaskMemberData:
         """Read one membership back as a member row, inside the change's transaction."""
         row = await self._member(task_id, membership_id)
@@ -206,6 +249,27 @@ class TaskMemberService(TaskMemberReads):
             work = (await workload.TASK_WORKLOAD.open_work(self._db, task_id, {row.id}))[row.id]
         leaders = await self._memberships.active_count(task_id, "project_leader")
         return member_data(row, account, work, last_active_leader=is_last_leader(row, leaders))
+
+    def _record(
+        self,
+        action: MemberAction,
+        grant: AccessGrant,
+        task_id: uuid.UUID,
+        row: MemberRow,
+        now: datetime,
+    ) -> None:
+        """Add the audit record of the change of ``row`` that has just been written."""
+        if row.user_id is None:
+            raise LookupError("a membership names no account")
+        self._events.record(
+            action,
+            grant.principal,
+            task_id=task_id,
+            membership_id=row.id,
+            user_id=row.user_id,
+            task_role=_task_role(row.task_role),
+            now=now,
+        )
 
     async def _refuse_last_leader(self, task_id: uuid.UUID, row: MemberRow) -> None:
         if row.task_role != "project_leader" or row.status != "active":

@@ -28,6 +28,7 @@ from app.modules.task.output_types import (
     OutputTypeCatalogError,
 )
 from tests.support.mail import worker_settings
+from tests.support.output_entries import LABELS_ANSWER
 
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 
@@ -50,6 +51,7 @@ def _entry(key: str, **extra: Any) -> dict[str, Any]:
         "group": "single",
         "name": {"zh-TW": "名稱", "en": "Name"},
         "iaa_metric": None,
+        **LABELS_ANSWER,
         **extra,
     }
 
@@ -90,7 +92,8 @@ def test_a_shipped_name_without_an_implementation_fails_at_import() -> None:
     probe = (
         "from app.modules.task import output_types\n"
         "entry = {'key': 'alpha', 'group': 'single', 'iaa_calculator': 'missing',\n"
-        "         'name': {'zh-TW': 'a', 'en': 'a'}, 'iaa_metric': None}\n"
+        "         'name': {'zh-TW': 'a', 'en': 'a'}, 'iaa_metric': None,\n"
+        f"         **{dict(LABELS_ANSWER)!r}}}\n"
         "output_types.OUTPUT_TYPE_CATALOG = output_types.OutputTypeCatalog.from_entries([entry])\n"
         "print('patched')\n"
         "import app.modules.task.iaa_calculators\n"

@@ -6,7 +6,7 @@ choose the creator, the update time, the archive state and the members, so they 
 their tasks the way the backend's own test factory does
 (``backend/tests/factories/tasks.py``): through the ORM, a task with its first
 configuration and guideline versions in one transaction, then the memberships. The
-guideline version is empty, as when step four of task creation is left empty, unless
+guideline version is empty, as when the last step of New Task is left empty, unless
 ``--reviewer-guideline`` puts text in the reviewers' half for an answer-isolation journey;
 the task samples one record per round with data isolation on and no forced guideline. Nothing here
 issues a sign-in cookie; every journey still signs in through the real sign-in page. The
@@ -22,14 +22,17 @@ one account's membership of a task while a journey has the task open (task-detai
 design D11): no member-management page exists yet to do it through. ``set-status`` moves a
 task out of draft (task-settings-edit design D16): no transition endpoint exists yet, so it
 writes only ``task.status`` and ``updated_at``, the way the backend's own tests store a
-status. ``add-invitation`` writes pending invitations and prints their link codes
-(task-members-settings design D19): only for a journey where an already signed-in invitee
-opens the link, or one that needs many rows in the member list, so no mail has to be sent
-for them. Like the backend, it stores only each code's hash.
+status. ``turn-off-bypass`` stores a switch off that the API only stores on (#1159), which
+only a draft from before that rule can hold. ``declare-prefill`` stores the column an output
+type of a draft is prefilled from (annotation-answering A7), which no page or API can set yet.
+``add-invitation`` writes pending invitations
+and prints their link codes (task-members-settings design D19): only for a journey where an
+already signed-in invitee opens the link, or one that needs many rows in the member list, so
+no mail has to be sent for them. Like the backend, it stores only each code's hash.
 
-``add-dataset`` gives a task a dataset through the application's real import: the same
-service that creating a task with a dataset uses reads, splits, stores and seals made-up
-records, and the sealed version is bound to the task. A task made by ``add`` has none.
+A task gets its dataset through the real API: ``createTask`` carries it. A task made by
+``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
+#1200, whose settings the page can read although it has no dataset (design D11).
 Trial rounds are published and closed through the real API; ``finish-round`` and
 ``set-pool`` write only what nothing can do yet (trial-rounds design D9): ending the latest
 round with its IAA status, until reviews can be finalized (#781), and a pool the settings
@@ -38,7 +41,10 @@ left into the latest round's list (dataset-import design D7), as a sealed datase
 can no longer be changed. The IAA values ``finish-round`` stores, one per output type of the
 cycle's configuration, are made-up numbers. ``submit-work`` and ``exclude-work`` write only
 slots of the run the task is on now (task-lifecycle system-design, test data): the first few
-as submitted with a made-up answer, and every one not submitted as excluded.
+as submitted (or, with ``--status draft``, saved) with a made-up answer, optionally only one
+member's and at a given time, and every one not submitted as excluded. ``move-items`` and
+``exclude-items`` do that to named items of one member (annotation-workspace-open task 8.1): no
+page reassigns or excludes a single item yet.
 
 Run from ``backend/`` with ``uv run python <this file> <command> ...`` and the run's
 ``SQLITE_PATH`` in the environment. The file has to lie under ``e2e/test-results/``; with
@@ -50,9 +56,7 @@ standard output.
 import argparse
 import asyncio
 import hashlib
-import io
 import json
-import logging
 import os
 import sys
 import uuid
@@ -82,27 +86,18 @@ def _refuse_other_databases() -> None:
 # Before the imports below, so a refused run loads neither the backend nor a database driver.
 _refuse_other_databases()
 
-from pydantic import SecretStr
 from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.audit import AuditActor, AuditEvent
-from app.core.config import SECRET_MIN_LENGTH, DatabaseSettings, load_settings
-from app.core.dataset_digest_key import KEY_FILE_NAME
+from app.core.audit import AuditEvent
+from app.core.config import DatabaseSettings, load_settings
 from app.core.db import create_engine
 from app.core.email_identity import normalize_email
 from app.core.permissions import PERMISSION_REGISTRY
-from app.core.stored_secret import StoredSecretSpec, resolve_stored_secret
 from app.core.tokens import hash_token, new_opaque_token
-from app.core.upload_storage import UploadStorage
 from app.modules.account.models import User
 from app.modules.admin.models import AdminRolePermission
-from app.modules.dataset.classification import ColumnNeeds, FileClassification, FileReview
-from app.modules.dataset.import_plan import FilePlan, ImportPlan, UploadedFile
-from app.modules.dataset.service import DatasetImportService
-from app.modules.dataset.service.importing import ImportContext
 from app.modules.dataset.service.source import version_item_ids
-from app.modules.task.guideline_attachments import GUIDELINE_ATTACHMENT_POLICY
 from app.modules.task.models import (
     AnnotationRecord,
     Task,
@@ -163,7 +158,7 @@ def _member(spec: str) -> tuple[str, str, str]:
 async def _add_one(db: AsyncSession, args: argparse.Namespace, name: str) -> uuid.UUID:
     """Add one task with its first configuration and guideline versions and its members."""
     creator = await _user_id(db, args.creator)
-    payload: dict[str, object] = {"input_type": "single", "outputs": args.outputs.split(",")}
+    payload = args.config or {"input_type": "single", "outputs": args.outputs.split(",")}
     task_id = uuid.uuid4()
     version_id = uuid.uuid4()
     guideline_id = uuid.uuid4()
@@ -233,58 +228,41 @@ async def _add(db: AsyncSession, args: argparse.Namespace) -> object:
     return [{"id": str(await _add_one(db, args, name)), "name": name} for name in names]
 
 
-def _made_up_file(rows: int) -> tuple[UploadedFile, ImportPlan]:
-    """Return ``rows`` made-up records and the declarations that import them."""
-    content = json.dumps([{"text": f"第 {n} 句範例文字"} for n in range(1, rows + 1)]).encode()
-    file = UploadedFile(
-        "made-up.json", io.BytesIO(content), len(content), hashlib.sha256(content).hexdigest()
-    )
-    review = FileReview("deidentified_before_upload", "The content is made up.")
-    plan = ImportPlan(
-        (), (FilePlan(FileClassification(("text",), (), (), ()), review, None),), ColumnNeeds()
-    )
-    return file, plan
+_OLD_DRAFT_CONFIG: dict[str, object] = {
+    "categories": ["classification"],
+    "input_type": "single_item",
+    "outputs": ["single_label"],
+    "output_configs": {
+        "single_label": {
+            "label_options": [
+                {"name": "positive", "color": "#10B981"},
+                {"name": "negative", "color": "#EF4444"},
+            ],
+            "allow_bypass": True,
+        }
+    },
+    "field_role_map": {"text": "input", "label": "output"},
+    "list_title": None,
+    "thread_field_map": None,
+    "row_source": [],
+    "dataset_record_count": 100,
+}
+"""What New Task stored before it sent a dataset, as ``OLD_DRAFT_CONFIG`` in
+``backend/tests/factories/tasks.py``."""
 
 
-async def _add_dataset(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Import ``--rows`` made-up records for a task through the real import and bind the version.
-
-    The import seals the version in the same transaction, as creating a task does, so the
-    task ends up with a sealed dataset and its public and protected halves where the
-    application puts them.
-    """
-    if args.rows < 1:
-        raise SystemExit("add-dataset needs --rows of at least 1")
-    task = await _task(db, args.task)
-    if task.dataset_version_id is not None:
-        raise SystemExit(f"task already has a dataset: {args.task}")
-    # The backend's own defaults for the storage root and the Lite-tier key file, read
-    # without the full settings, which would ask for a CORS origin this helper never uses.
-    configured = os.environ.get("DATASET_DIGEST_KEY")
-    key = resolve_stored_secret(
-        load_settings(DatabaseSettings),
-        StoredSecretSpec(
-            variable="DATASET_DIGEST_KEY",
-            file_name=KEY_FILE_NAME,
-            min_length=SECRET_MIN_LENGTH,
-            configured=SecretStr(configured) if configured else None,
-            logger=logging.getLogger(__name__),
-        ),
+async def _add_old_draft(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Add a draft without a dataset whose settings can be read, led by ``--leader``."""
+    row = argparse.Namespace(
+        creator=args.leader,
+        config=_OLD_DRAFT_CONFIG,
+        updated_at=None,
+        status="draft",
+        archived=False,
+        reviewer_guideline="",
+        member=[f"{args.leader}:project_leader"],
     )
-    storage = UploadStorage(Path(os.environ.get("UPLOAD_STORAGE_ROOT", "./data/uploads")))
-    service = DatasetImportService(storage, key, GUIDELINE_ATTACHMENT_POLICY)
-    file, plan = _made_up_file(args.rows)
-    creator = await db.get_one(User, task.created_by_user_id)
-    actor = AuditActor.user(creator.id, creator.role)
-    context = ImportContext(creator.id, actor, task.id, datetime.now(UTC))
-    dataset_id = uuid.uuid4()
-    with await service.prepare([file], plan) as prepared:
-        stored = await service.store(prepared, [], dataset_id)
-        sealed = await service.write(db, prepared, stored, dataset_id, context)
-        task.dataset_version_id = sealed.version_id
-        await db.commit()
-        stored.retain()
-    return {"id": args.task, "versionId": str(sealed.version_id), "items": sealed.item_count}
+    return {"id": str(await _add_one(db, row, args.name)), "name": args.name}
 
 
 async def _show(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -440,6 +418,43 @@ async def _set_status(db: AsyncSession, args: argparse.Namespace) -> object:
     return {"id": args.task, "status": args.status}
 
 
+async def _turn_off_bypass(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the switch of ``--output-type`` off in the task's current settings.
+
+    The API stores a switch the platform keeps on as on, so a draft from before that
+    rule (#1159) can only be made here.
+    """
+    task = await _task(db, args.task)
+    version = await db.get(TaskConfigVersion, task.current_config_version_id)
+    stored = None if version is None else version.config_payload["output_configs"]
+    if version is None or stored is None or "allow_bypass" not in stored.get(args.output_type, {}):
+        raise SystemExit(f"the task's settings have no such switch: {args.output_type}")
+    settings = {**stored, args.output_type: {**stored[args.output_type], "allow_bypass": False}}
+    version.config_payload = {**version.config_payload, "output_configs": settings}
+    await db.commit()
+    return {"id": args.task, "off": args.output_type}
+
+
+async def _declare_prefill(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Store the column ``--output-type`` is prefilled from in a draft's current settings.
+
+    Its role is stored with it: the API refuses a background column in which a record has no
+    value, and such a column is what a journey about a missing value needs.
+    """
+    task = await _task(db, args.task)
+    version = await db.get(TaskConfigVersion, task.current_config_version_id)
+    if version is None or task.status != "draft":
+        raise SystemExit("only a draft's settings can still be written")
+    payload = version.config_payload
+    declared = {**payload.get("prefill_fields", {}), args.output_type: args.column}
+    roles = {**payload["field_role_map"], args.column: args.role}
+    order = [name for name in payload["field_order"] if name != args.column] + [args.column]
+    changed = {"prefill_fields": declared, "field_role_map": roles, "field_order": order}
+    version.config_payload = {**payload, **changed}
+    await db.commit()
+    return {"id": args.task, "declared": declared}
+
+
 async def _task(db: AsyncSession, task_id: str) -> Task:
     task = await db.get(Task, uuid.UUID(task_id))
     if task is None:
@@ -556,13 +571,39 @@ async def _open_slots(db: AsyncSession, task: Task) -> list[TaskAnnotationAssign
     return list(rows)
 
 
+async def _membership_of(db: AsyncSession, task: Task, email: str) -> uuid.UUID:
+    """Return the id of the active membership the account with ``email`` holds in the task."""
+    user_id = await _user_id(db, email)
+    membership_id = await db.scalar(
+        select(TaskMembership.id).where(
+            TaskMembership.task_id == task.id,
+            TaskMembership.user_id == user_id,
+            TaskMembership.membership_status == "active",
+        )
+    )
+    if membership_id is None:
+        raise SystemExit(f"no active member in task: {email}")
+    return membership_id
+
+
 async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
-    """Submit the first ``--count`` slots of the current run, each as its assignee."""
+    """Write the first ``--count`` open slots of the current run as the assignee's records.
+
+    ``--member`` keeps the slots of one account and ``--item`` those of the named items,
+    ``--status draft`` stores them as saved and not submitted, and ``--at`` is the time they
+    were saved or submitted (now by default).
+    """
     task = await _task(db, args.task)
     held = [each for each in await _open_slots(db, task) if each.assignee_membership_id]
+    if args.member is not None:
+        mine = await _membership_of(db, task, args.member)
+        held = [each for each in held if each.assignee_membership_id == mine]
+    if args.item:
+        held = [each for each in held if str(each.dataset_item_id) in args.item]
     if not 1 <= args.count <= len(held):
         raise SystemExit(f"--count has to be from 1 to {len(held)}, the slots still to submit")
-    now = datetime.now(UTC)
+    now = datetime.fromisoformat(args.at) if args.at is not None else datetime.now(UTC)
+    submitted = args.status == "submitted"
     for slot in held[: args.count]:
         db.add(
             AnnotationRecord(
@@ -570,15 +611,29 @@ async def _submit_work(db: AsyncSession, args: argparse.Namespace) -> object:
                 run_id=slot.task_run_id,
                 assignment_id=slot.id,
                 author_membership_id=slot.assignee_membership_id,
-                answer_payload={"made_up": True},
+                answer_payload={"made_up": True, **({"mark": args.mark} if args.mark else {})},
                 version=1,
-                status="submitted",
+                status="submitted" if submitted else "saved",
                 saved_at=now,
-                submitted_at=now,
+                submitted_at=now if submitted else None,
             )
         )
     await db.commit()
-    return {"id": args.task, "submitted": args.count, "left": len(held) - args.count}
+    return {
+        "id": args.task,
+        "submitted": args.count if submitted else 0,
+        "saved": 0 if submitted else args.count,
+        "left": len(held) - args.count,
+    }
+
+
+def _exclusion(task: Task, slot: TaskAnnotationAssignment) -> TaskAnnotationExclusion:
+    """Return the made-up exclusion of one slot, by the task's creator."""
+    return TaskAnnotationExclusion(
+        assignment_id=slot.id,
+        excluded_by_user_id=task.created_by_user_id,
+        reason="Made up for an e2e journey.",
+    )
 
 
 async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
@@ -586,13 +641,62 @@ async def _exclude_work(db: AsyncSession, args: argparse.Namespace) -> object:
     task = await _task(db, args.task)
     slots = await _open_slots(db, task)
     for slot in slots:
-        db.add(
-            TaskAnnotationExclusion(
-                assignment_id=slot.id,
-                excluded_by_user_id=task.created_by_user_id,
-                reason="Made up for an e2e journey.",
+        db.add(_exclusion(task, slot))
+    await db.commit()
+    return {"id": args.task, "excluded": len(slots)}
+
+
+async def _open_slots_of(
+    db: AsyncSession, task: Task, args: argparse.Namespace
+) -> list[TaskAnnotationAssignment]:
+    """Return the slots ``--member`` holds of every ``--item`` and has not submitted."""
+    mine = await _membership_of(db, task, args.member)
+    held = {
+        str(each.dataset_item_id): each
+        for each in await _open_slots(db, task)
+        if each.assignee_membership_id == mine
+    }
+    missing = [item for item in args.item if item not in held]
+    if missing:
+        raise SystemExit(f"{args.member} has no open slot of: {', '.join(missing)}")
+    return [held[item] for item in args.item]
+
+
+async def _move_items(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Take ``--member``'s slots of every ``--item`` away: to ``--to``, or back to the pool.
+
+    A slot keeps its id, as when the application reassigns it. A person never holds two
+    slots of one item, so one who already has a slot of it is refused.
+    """
+    task = await _task(db, args.task)
+    slots = await _open_slots_of(db, task, args)
+    target = None if args.to is None else await _membership_of(db, task, args.to)
+    if target is not None:
+        slot = TaskAnnotationAssignment
+        taken = await db.scalar(
+            select(func.count())
+            .select_from(slot)
+            .where(
+                slot.task_run_id == slots[0].task_run_id,
+                slot.dataset_item_id.in_([each.dataset_item_id for each in slots]),
+                slot.assignee_membership_id == target,
             )
         )
+        if taken:
+            raise SystemExit(f"{args.to} already has a slot of one of these items")
+    for each in slots:
+        each.assignee_membership_id = target
+        each.updated_at = datetime.now(UTC)
+    await db.commit()
+    return {"id": args.task, "moved": len(slots)}
+
+
+async def _exclude_items(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Exclude the slots ``--member`` holds of every ``--item``."""
+    task = await _task(db, args.task)
+    slots = await _open_slots_of(db, task, args)
+    for each in slots:
+        db.add(_exclusion(task, each))
     await db.commit()
     return {"id": args.task, "excluded": len(slots)}
 
@@ -704,6 +808,20 @@ def _add_set_status(commands: "argparse._SubParsersAction[argparse.ArgumentParse
     status.add_argument("--task", required=True, help="the task's id")
     status.add_argument("--status", choices=_STATUSES, required=True)
     status.set_defaults(run=_set_status)
+    bypass = commands.add_parser(
+        "turn-off-bypass", help="store one output type's switch off, as before it was fixed"
+    )
+    bypass.add_argument("--task", required=True, help="the task's id")
+    bypass.add_argument("--output-type", required=True, help="the output type's key")
+    bypass.set_defaults(run=_turn_off_bypass)
+    declare = commands.add_parser(
+        "declare-prefill", help="store the column an output type of a draft is prefilled from"
+    )
+    declare.add_argument("--task", required=True, help="the task's id")
+    declare.add_argument("--output-type", required=True, help="the output type's key")
+    declare.add_argument("--column", required=True, help="the column's name")
+    declare.add_argument("--role", choices=["input", "evidence"], default="evidence")
+    declare.set_defaults(run=_declare_prefill)
 
 
 def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -729,16 +847,21 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
     submit = commands.add_parser("submit-work", help="submit slots of the current run")
     submit.add_argument("--task", required=True, help="the task's id")
     submit.add_argument("--count", type=int, required=True, help="how many, from the first")
+    submit.add_argument("--member", help="only the slots of this account's email")
+    submit.add_argument("--item", action="append", help="only the slots of this dataset item")
+    submit.add_argument(
+        "--status", choices=("submitted", "draft"), default="submitted", help="how they are stored"
+    )
+    submit.add_argument("--mark", help="a mark written into the made-up answer, to tell it apart")
+    submit.add_argument(
+        "--at", help="ISO 8601 time with an offset, when they were saved or submitted"
+    )
     submit.set_defaults(run=_submit_work)
     exclude = commands.add_parser(
         "exclude-work", help="exclude the slots of the current run nobody submitted"
     )
     exclude.add_argument("--task", required=True, help="the task's id")
     exclude.set_defaults(run=_exclude_work)
-    dataset = commands.add_parser("add-dataset", help="import made-up records and bind them")
-    dataset.add_argument("--task", required=True, help="the task's id")
-    dataset.add_argument("--rows", type=int, default=100, help="how many records")
-    dataset.set_defaults(run=_add_dataset)
     pool = commands.add_parser("set-pool", help="store the sample count, or use up the pool")
     pool.add_argument("--task", required=True, help="the task's id")
     pool.add_argument("--sampling-value", type=int)
@@ -746,6 +869,29 @@ def _add_trial_rounds(commands: "argparse._SubParsersAction[argparse.ArgumentPar
         "--use-up", action="store_true", help="put every item left into the latest round's list"
     )
     pool.set_defaults(run=_set_pool)
+
+
+def _add_named_items(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    for name, run, text in (
+        ("move-items", _move_items, "take named items of one member away"),
+        ("exclude-items", _exclude_items, "exclude named items of one member"),
+    ):
+        named = commands.add_parser(name, help=text)
+        named.add_argument("--task", required=True, help="the task's id")
+        named.add_argument("--member", required=True, help="who holds them now, by email")
+        named.add_argument("--item", action="append", required=True, help="a dataset item's id")
+        if name == "move-items":
+            named.add_argument("--to", help="who gets them; back to the pool when left out")
+        named.set_defaults(run=run)
+
+
+def _add_add_old_draft(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    old_draft = commands.add_parser(
+        "add-old-draft", help="add a draft without a dataset, its settings readable"
+    )
+    old_draft.add_argument("--leader", required=True, help="the creator's and leader's Email")
+    old_draft.add_argument("--name", required=True)
+    old_draft.set_defaults(run=_add_old_draft)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -764,7 +910,9 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument(
         "--reviewer-guideline", default="", help="the reviewers' guideline text of version 1"
     )
-    add.set_defaults(run=_add)
+    add.set_defaults(run=_add, config=None)
+
+    _add_add_old_draft(commands)
 
     show = commands.add_parser("show", help="read one task back by id")
     show.add_argument("--id", required=True)
@@ -788,6 +936,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_set_status(commands)
     _add_add_invitation(commands)
     _add_trial_rounds(commands)
+    _add_named_items(commands)
     return parser
 
 

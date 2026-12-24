@@ -5,6 +5,28 @@ import-linter still treats ``app.modules.task.service`` as one layer. Callers im
 here, not from the submodules.
 """
 
+from app.modules.task.service.annotation_items import (
+    AnnotationItemService,
+    get_annotation_item_service,
+)
+from app.modules.task.service.annotation_tasks import (
+    AnnotationTaskService,
+    get_annotation_task_service,
+)
+from app.modules.task.service.annotation_workspace import (
+    AnnotationWorkspaceService,
+    get_annotation_workspace_service,
+)
+from app.modules.task.service.annotation_writes import (
+    AnnotationWriteService,
+    get_annotation_write_service,
+)
+from app.modules.task.service.annotator_work import (
+    AnnotatorWork,
+    AnnotatorWorkReader,
+    ShareKey,
+    WorkStats,
+)
 from app.modules.task.service.archiving import TaskArchiveService, get_task_archive_service
 from app.modules.task.service.closing_actions import (
     ClosingActionRunner,
@@ -14,13 +36,23 @@ from app.modules.task.service.conditions import (
     TASK_DRAFT_ONLY,
     TASK_GUIDELINE_WRITABLE,
     TASK_LEADER_ONLY,
+    TASK_PUBLISHED,
     TaskLeaderCondition,
+    TaskPublishedCondition,
     TaskStatusCondition,
 )
 from app.modules.task.service.creation import TaskCreationService, get_task_creation_service
 from app.modules.task.service.dataset_lineage import (
     TaskDatasetLineageService,
     get_task_dataset_lineage_service,
+)
+from app.modules.task.service.dataset_reading import (
+    TaskDatasetReadingService,
+    get_task_dataset_reading_service,
+)
+from app.modules.task.service.dataset_update import (
+    TaskDatasetUpdateService,
+    get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
 from app.modules.task.service.guideline_update import (
@@ -29,6 +61,14 @@ from app.modules.task.service.guideline_update import (
     build_task_guideline_update_service,
     get_task_guideline_update_service,
 )
+from app.modules.task.service.history_reader import (
+    MAX_ACTIVITY_UNITS,
+    REVIEW_STANDINGS,
+    HistoryReader,
+    NoReviewStandings,
+    ReviewStandingSource,
+)
+from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
@@ -83,13 +123,26 @@ from app.modules.task.service.task_create import (
 )
 
 __all__ = [
+    "AnnotationWriteService",
     "TaskDatasetLineageService",
     "get_task_dataset_lineage_service",
+    "TaskDatasetReadingService",
+    "get_task_dataset_reading_service",
+    "TaskDatasetUpdateService",
+    "get_task_dataset_update_service",
     "MAX_TASK_IDS",
     "REVIEW_PROGRESS",
     "TASK_DRAFT_ONLY",
     "TASK_GUIDELINE_WRITABLE",
     "TASK_LEADER_ONLY",
+    "TASK_PUBLISHED",
+    "AnnotationItemService",
+    "AnnotationTaskService",
+    "AnnotationWorkspaceService",
+    "AnnotatorWork",
+    "AnnotatorWorkReader",
+    "ShareKey",
+    "WorkStats",
     "ClosingActionRunner",
     "GuidelineAttachmentFile",
     "IaaComputationService",
@@ -116,6 +169,7 @@ __all__ = [
     "TaskMemberService",
     "TaskOverviewService",
     "TaskPublicationService",
+    "TaskPublishedCondition",
     "TaskRoleReader",
     "TaskRoleSummaryService",
     "TaskSectionUpdateService",
@@ -128,6 +182,10 @@ __all__ = [
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
+    "get_annotation_item_service",
+    "get_annotation_task_service",
+    "get_annotation_workspace_service",
+    "get_annotation_write_service",
     "get_closing_action_runner",
     "get_task_archive_service",
     "get_task_create_service",
@@ -144,4 +202,10 @@ __all__ = [
     "get_task_member_service",
     "get_task_settings_service",
     "get_task_settings_update_service",
+    "record_history",
+    "MAX_ACTIVITY_UNITS",
+    "REVIEW_STANDINGS",
+    "HistoryReader",
+    "NoReviewStandings",
+    "ReviewStandingSource",
 ]

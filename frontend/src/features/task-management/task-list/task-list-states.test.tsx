@@ -10,17 +10,29 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { server } from "@/test/msw-server";
+import {
+  CURRENT_SESSION_URL,
+  SESSION_REFRESH_URL,
+  sessionBody,
+  sessionCreatedResponse,
+} from "@/test/session-fixtures";
 
 import { renderTaskList, LIST_PATH } from "./render-task-list.test-helper";
 import {
+  CATALOG_EN,
   CATALOG_URL,
+  CATALOG_ZH,
   accessHandler,
+  catalogBody,
   catalogHandler,
   listHandler,
   pageBody,
   pageHandler,
+  requestLanguage,
+  taskErrorBody,
   taskErrorResponse,
   taskItem,
+  viewDenied,
 } from "./task-list-fixtures.test-helper";
 
 const HEADERS = ["任務名稱", "輸出類型", "標記階段", "狀態", "更新時間", "操作"];
@@ -167,6 +179,68 @@ describe("第一次載入、空狀態與載入失敗", () => {
     expect(screen.queryByText("尚無任務")).not.toBeInTheDocument();
     expect(screen.queryByText(/backend message/)).not.toBeInTheDocument();
     expect(pagination()).toBeNull();
+  });
+
+  it("a 401 while the sign-in is good is a failed read with Retry, for the list and for the catalog", async () => {
+    const user = userEvent.setup();
+    let listRefused = true;
+    let catalogRefused = false;
+    const refused = () =>
+      HttpResponse.json(
+        { ...taskErrorBody("INTERNAL_ERROR"), code: "AUTH_REQUIRED" },
+        { status: 401 },
+      );
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()),
+      http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody())),
+      accessHandler(true),
+      http.get(CATALOG_URL, ({ request }) =>
+        catalogRefused
+          ? refused()
+          : HttpResponse.json(
+              catalogBody(requestLanguage(request) === "en" ? CATALOG_EN : CATALOG_ZH),
+            ),
+      ),
+      listHandler(() =>
+        listRefused
+          ? refused()
+          : HttpResponse.json(pageBody({ items: [taskItem({ name: "重試後的任務" })] })),
+      ),
+    );
+    const first = renderTaskList();
+    expect(await screen.findByText("任務列表載入失敗")).toBeVisible();
+
+    listRefused = false;
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    expect(await screen.findByRole("link", { name: "重試後的任務" })).toBeVisible();
+
+    first.unmount();
+    catalogRefused = true;
+    renderTaskList();
+    expect(await screen.findByText("任務列表載入失敗")).toBeVisible();
+    expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
+  });
+
+  it("a 403 whose recheck then answers a 401 is a failed read, not the blocked page", async () => {
+    const list = listHandler((_, n) =>
+      n === 1
+        ? viewDenied()
+        : HttpResponse.json(
+            { ...taskErrorBody("INTERNAL_ERROR"), code: "AUTH_REQUIRED" },
+            { status: 401 },
+          ),
+    );
+    server.use(
+      http.post(SESSION_REFRESH_URL, () => sessionCreatedResponse()),
+      http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody())),
+      catalogHandler(),
+      accessHandler(true),
+      list,
+    );
+    renderTaskList();
+
+    expect(await screen.findByText("任務列表載入失敗")).toBeVisible();
+    expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
   });
 
   it("[03-01-S35] 載入失敗後重試: Retry shows loading, then the list loads", async () => {

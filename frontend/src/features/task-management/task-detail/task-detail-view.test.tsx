@@ -13,6 +13,7 @@ import type { TaskDetailData } from "@/api/generated/label-suite.schemas";
 import { createQueryClient } from "@/app/query-client";
 import { server } from "@/test/msw-server";
 
+import { storedDataset } from "./settings/basic-info/basic-dataset";
 import { TASK_ID, TASK_NAME, taskData } from "./task-detail-fixtures.test-helper";
 import { renderInRouter } from "./task-detail-render.test-helper";
 import {
@@ -22,6 +23,7 @@ import {
   startSettingsEdit,
 } from "./settings/settings-edit-store";
 import {
+  settingsData,
   detailHandler,
   settingsOptionsHandler,
   settingsUrl,
@@ -157,8 +159,7 @@ describe("TaskDetailView", () => {
         categoryKeys: [],
         inputTypeKey: null,
         outputTypeKeys: [],
-        fieldRoles: {},
-        threadEnabled: false,
+        data: storedDataset(settingsData()),
       };
       const key = settingsEditKey("tab-1", TASK_ID);
       startSettingsEdit(key, {
