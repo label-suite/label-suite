@@ -13,9 +13,10 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.clock import utc_now
 from app.core.permissions import TaskRole
 from app.modules.task.models import TaskMembership, TaskReviewerRosterMember
 from tests.factories.tasks import add_membership
@@ -289,6 +290,41 @@ async def test_a_role_that_ends_before_the_submission_leaves_it_open(
     [record] = await desk.records()
     assert record.submitted_at is not None
     assert await _changed_at(account_db, reviewer) < record.submitted_at
+    assert (await desk.wrote("submission", label("neutral")))["status"] == "submitted"
+
+
+@pytest.mark.parametrize("how", ["disabled", "removed"])
+async def test_a_submission_that_waits_for_a_role_to_end_is_dated_after_it(
+    client: httpx.AsyncClient, account_db: AsyncSession, engine: AsyncEngine, how: str
+) -> None:
+    """Scenario: 停用角色與送出同時發生: the submission began first, but the role was locked.
+
+    The role is locked and ended on a connection of its own, because an end that is stopped has
+    read its clock already. SQLite has no lock of a row to wait for, so there it ends first.
+    """
+    desk = await add_desk(client, account_db)
+    reviewer = await _role(desk)
+    row = TaskMembership.id == reviewer
+
+    async with engine.connect() as ending:
+        sending = None
+        if engine.dialect.name != "sqlite":
+            await ending.execute(
+                select(TaskMembership.id).where(row).with_for_update(key_share=True)
+            )
+            sending = asyncio.create_task(desk.send("submission", label()))
+            await until_one_waits(engine)
+        now = utc_now()
+        await ending.execute(
+            update(TaskMembership).where(row).values(membership_status=how, updated_at=now)
+        )
+        await ending.commit()
+    sent = await asyncio.wait_for(sending or desk.send("submission", label()), WAIT_SECONDS)
+
+    assert sent.status_code == 200, sent.text
+    [record] = await desk.records()
+    assert record.submitted_at is not None
+    assert record.submitted_at > now
     assert (await desk.wrote("submission", label("neutral")))["status"] == "submitted"
 
 

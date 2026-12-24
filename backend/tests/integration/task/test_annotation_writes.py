@@ -409,6 +409,33 @@ async def test_no_write_locks_the_task(
         assert locking
 
 
+async def test_a_write_locks_the_other_roles_then_reads_the_clock_then_locks_the_slot(
+    app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """The order of design D2 and D3, which whoever locks the same rows has to keep as well.
+
+    A role that ended while the write waited for it would else be dated after the answer.
+    """
+    desk = await add_desk(client, account_db)
+    read_at: list[int] = []
+
+    with sent_statements(app.state.engine.sync_engine) as sent:
+
+        def clock() -> datetime:
+            read_at.append(len(sent))
+            return utc_now()
+
+        with served_at(app, clock):
+            await desk.wrote("submission", label())
+
+    [touched] = [n for n, each in enumerate(sent) if each.startswith("UPDATE task_membership ")]
+    after = list(enumerate(sent))[touched + 1 :]
+    [roles] = [n for n, each in after if each.startswith("SELECT task_membership.membership_st")]
+    slot = min(n for n, each in after if each.startswith("SELECT task_annotation_assignment.id"))
+    # A reading at ``n`` came after the first ``n`` statements.
+    assert roles < read_at[-1] <= slot
+
+
 async def test_the_next_item_is_looked_for_after_the_commit(
     app: FastAPI, client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
