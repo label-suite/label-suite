@@ -32,7 +32,7 @@ from app.modules.task.service.review_backlog import (
     BacklogLimits,
 )
 from app.modules.task.work_states import RunType
-from tests.conftest import make_test_database_settings, make_test_settings
+from tests.conftest import make_test_database_settings, make_test_settings, run_alembic
 from tests.support.annotation_list import ok_data
 from tests.support.annotation_work import WHEN, add_record
 from tests.support.annotation_writes import label
@@ -431,29 +431,33 @@ async def test_the_reviews_of_more_items_than_one_statement_names_are_all_found(
 
 
 @pytest.fixture
-async def lite(
-    tmp_path: Path, account_db: AsyncSession, migrated_engine: AsyncEngine
-) -> AsyncIterator[httpx.AsyncClient]:
-    """Serve the app with in-process jobs, which only the Lite tier may have."""
-    if migrated_engine.dialect.name != "sqlite":
-        pytest.skip("in-process jobs are for the Lite tier only")
-    app = create_app(
-        make_test_settings(tmp_path).model_copy(update={"celery_task_always_eager": True})
+async def lite(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, AsyncSession]]:
+    """Serve the app with in-process jobs, and yield a session on its database.
+
+    Only the Lite tier may have such jobs, so it is a SQLite of its own in the PostgreSQL round too.
+    """
+    settings = make_test_settings(tmp_path).model_copy(
+        update={"celery_task_always_eager": True, "database_url": None}
     )
+    app = create_app(settings)
     app.state.login_failure_store = FakeLoginFailureStore()
     async with serve(app) as http:
-        yield http
+        engine: AsyncEngine = app.state.engine
+        await run_alembic(engine, "upgrade", "head")
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            yield http, db
 
 
 async def test_in_process_the_job_runs_after_the_response(
-    lite: httpx.AsyncClient, account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    lite: tuple[httpx.AsyncClient, AsyncSession],
 ) -> None:
     """Scenario: 工作在網頁行程裡執行時也在回應之後.
 
     The annotator waits for nothing of it: the whole response is out before it begins.
     """
+    http, db = lite
     order: list[str] = []
-    transport = lite._transport
+    transport = http._transport
     assert isinstance(transport, httpx.ASGITransport)
     served: Callable[..., Any] = transport.app
 
@@ -465,7 +469,7 @@ async def test_in_process_the_job_runs_after_the_response(
 
         await served(scope, receive, tell)
 
-    floor = await add_floor(lite, account_db, reviewers=1, pending=[None], slots=1)
+    floor = await add_floor(http, db, reviewers=1, pending=[None], slots=1)
     request = await floor.sending(floor.slots[0])
     transport.app = watched
 
@@ -482,5 +486,5 @@ async def test_in_process_the_job_runs_after_the_response(
 
     assert order == ["answered", "job"]
     assert await floor.given(floor.prepared[0], floor.slots[0]) == [JIA, JIA]
-    units = await account_db.scalar(select(func.count()).select_from(AnnotationReviewUnit))
+    units = await db.scalar(select(func.count()).select_from(AnnotationReviewUnit))
     assert units == 2
