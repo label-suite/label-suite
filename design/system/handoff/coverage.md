@@ -61,10 +61,10 @@
 | :--- | :--- | :--- |
 | `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
 | `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
-| `page` | `task-list.html:1534`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
-| `blocked` | `task-list.html:258`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
-| `can_create` | `task-list.html:1551`（#1063，只認 `0`） | **沒有** |
-| `view` | `task-list.html:1524`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
+| `page` | `task-list.html:1507`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
+| `blocked` | `task-list.html:253`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
+| `can_create` | `task-list.html:1524`（#1063，只認 `0`） | **沒有** |
+| `view` | `task-list.html:1493`：多認 `skeleton` 與 `denied`（#1063） | 那一列仍寫「只認 `empty` 與 `error`」 |
 | `offset` | `task-list.html` 已經不讀（#1063 改成 `page`） | **契約有、程式沒有**：同一列仍列 `offset` |
 
 `/task-management/task-list` 這幾筆都出自 #1063，它改了程式卻沒有改 `navigation.mdx`。**建議**把 §各頁專屬 的 task-list 那一列改成 `page`（取代 `offset`）、補上 `blocked`、`can_create` 與 `view` 的兩個新值，並在「不靠網址的兩種狀態」的頁內原型開關補上這一頁的原型狀態切換列（`normal`、`skeleton`、`no-create`、`blocked-dataset`、`blocked-create`、`denied`，每一個都另有網址叫法）。本 skill 不改那份文件；`params` 欄照程式記，五個視圖已收為 `task-management/task-list#param-view-skeleton`、`#param-view-denied`、`#param-can-create-0`、`#param-blocked-dataset-analysis`、`#param-blocked-task-create`。
@@ -85,7 +85,7 @@
 
 | 位置 | 名字從哪來 | 宣告新參數 |
 | :--- | :--- | ---: |
-| `task-detail.html:5679` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
+| `task-detail.html:5681` | `URL_VIEW_STATE` | **19**（第十九版以前是 16） |
 | `annotation-workspace.config.js:1941` | `LIST_VIEW_STATE_KEYS` ＋ `LIST_IDENTITY_KEYS` | **6** |
 | `dataset-analysis-detail.html:1931` | `PROTOTYPE_ONLY_PARAMS` | 0（`s_state` 已在表上） |
 | `sidebar.js:928` | 列舉既有鍵 | 0 |
@@ -326,7 +326,7 @@ PRD §Site Map 另外**四份**列為「不是獨立頁面」的規格**都有�
 
 | 檔 | 改了什麼 | 單 |
 | :--- | :--- | :--- |
-| `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:960` 註解改 `limit / page` | #1089 |
+| `admin/user-management.html` | 讀 `page`（`^[1-9]\d*$`，不合的值忽略）、寫 `page`（大於 1 才寫）；`:996` 註解改 `limit / page` | #1089 |
 | `annotation/annotation-list.html` | 同上；`:1364` 註解改 `limit/page`。第 1098 行之後的行號下移 2 行；`writeListStateParams()` 另加一行 `params.delete('offset')`，網址上殘留的舊 `offset` 不會留著 | #1089 |
 | `annotation/annotation-workspace.config.js` | `LIST_VIEW_STATE_KEYS` 的 `offset` 換成 `page`（行號不變） | #1089 |
 | `dataset/dataset-analysis-list.model.js`、`.js` | 讀 `page` 換算內部的 `state.offset`、寫 `page`（行號不變） | #1089 |

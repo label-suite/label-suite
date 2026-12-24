@@ -88,7 +88,7 @@
 | 導覽列 `.sample-nav`（`:309`） | 停在題目區最上面；「下一筆」右邊是收合說明的圓鈕（`#wsGuidelineCollapseBtn`，`:1449`），箭頭指向說明要去的方向，名稱跟著開合與語言換（`labelGuidelineCollapse`，`annotation-workspace.config.js:7960`）。工作區不到 640px 時，審核員與專案負責人的進度文字換到第二列 |
 | 左欄清單 `.sample-item` | 導覽區裡的編號清單與連結（`buildSampleRow`，`annotation-workspace.config.js:3276`），整份一個 Tab 停留點；上下方向鍵、Home、End 移動（`setupSampleListKeys`，`:3341`），Enter 才換筆，換筆後焦點留在那一列（`renderSampleList`，`:3323`）。三種角色共用 |
 | `.content-card` | `pages/shared/card.css` 的別名，本頁不再重寫（#423）→ [Card](../components/card.md)、G-41 |
-| `.review-track*`（`:485`–`:506`） | 自稱「CSS verbatim」，核對後 11 條規則與 `components-showcase.html:659`–`:723` 逐字相同 → [Review Status Track](../components/review-status-track.md) |
+| `.review-track*`（`:485`–`:506`） | 自稱「CSS verbatim」，核對後 11 條規則與 `components-showcase.html:660`–`:724` 逐字相同 → [Review Status Track](../components/review-status-track.md) |
 | `.mini-btn-active-approve`／`-modify`／`-bypass`、`.rv-choice-group` | 審核三向決策的選中狀態，疊在正典 `pages/shared/button.css` 的 `.mini-btn` 上；#423 起本頁不再重寫 `.mini-btn` 本體與 `-danger` → G-37 |
 | `.progress-track`／`.progress-fill`（`:347`–`:358`） | 與 Progress Bar 同尺寸同 token，只換了 class 名 |
 | `.toast*`（`:1153`–`:1199`） | [Toast](../components/toast.md)：分級存續時間照 UXC-07（`TOAST_DURATIONS`，`annotation-workspace.config.js:556`–`:576`） |
