@@ -1021,22 +1021,27 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') }}
     runs-on: ubuntu-latest
-    # The slowest part takes about 13 min on a slow runner, and runner speed
+    # Four parts took 21, 25, 21 and about 30 min on 2026-12-24, and more
+    # journeys are coming (#1353), so the journeys run in six parts. Runner speed
     # varies up to 1.83x (#1122). Installing Chromium takes 20 to 30 s and took
-    # 12.5 min on 2026-12-23 (#1353).
+    # 12.5 min on 2026-12-23.
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: 1
-            select: --project=chromium --shard=1/4
+            select: --project=chromium --shard=1/6
           - part: 2
-            select: --project=chromium --shard=2/4
+            select: --project=chromium --shard=2/6
           - part: 3
-            select: --project=chromium --shard=3/4
+            select: --project=chromium --shard=3/6
           - part: 4
-            select: --project=chromium --shard=4/4
+            select: --project=chromium --shard=4/6
+          - part: 5
+            select: --project=chromium --shard=5/6
+          - part: 6
+            select: --project=chromium --shard=6/6
           - part: matrix
             select: --project=matrix-corrupt
             without_chromium: "true"

@@ -198,7 +198,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 - **反例**：`page.locator('.task-row > td:nth-child(3)')`；`await page.waitForTimeout(3000)`；在每個 spec 開頭走一次登入表單
 - **檢查方式**：CI 的 `e2e-checks` job 跑 `pnpm --filter e2e test:static`，`e2e/static/e2e-static-checks.mjs` 在 `*.spec.ts` 與 `shared/**` 裡找 `waitForTimeout(`、`setTimeout(`、`sleep(` 這類固定等待，並在 `e2e/` 中 `playwright.config.ts` 以外的每個檔案找 `localhost`、`127.0.0.1` 與埠號，命中即失敗。CSS locator **待建置**；一個 spec 一條旅程、不各自重新登入沒有機械檢查，靠審查
 - **畫面樣式與原型一致**：不在旅程裡逐項斷言，由 `scripts/compare-prototype-impl.mjs` 比對，做法見 [F6](frontend-agent-rules.mdx#f6-視覺基準與-design-token-的映射)。它不屬三層測試；CI 只跑這支腳本自己的單元與瀏覽器測試，那兩者通過不代表某個畫面和原型一致，證據是 `acceptance.md` 附的比對輸出
-- **CI 的分份**：旅程分成五份平行跑，每份有自己的資料庫，所以 spec 不得依賴其他 spec 檔先跑過或留下的資料；`test.skip` 會讓 `e2e` 因為「清單上的測試沒有跑」而失敗（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)）
+- **CI 的分份**：旅程分成七份平行跑，每份有自己的資料庫，所以 spec 不得依賴其他 spec 檔先跑過或留下的資料；`test.skip` 會讓 `e2e` 因為「清單上的測試沒有跑」而失敗（作法見 [agent-hook-contract §H7](agent-hook-contract.mdx#h7-ci重跑必要檢查)）
 :::
 
 ### T9 開發前要落實的自動 gate
@@ -381,6 +381,7 @@ E2E 用語意選擇器與條件式等待，一個 spec 一條旅程，設定集�
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | CI 的旅程由五份改為七份：`chromium` 六份加矩陣一份（[T8](#t8-e2e-的選擇器設定與等待)） | 旅程分五份 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | 關鍵路徑 90% 分支覆蓋加第三項「答案隔離」，並由架構 lint 測試擋下漏列的後端檔案（[T9](#t9-開發前要落實的自動-gate)、[T10](#t10-覆蓋率)）；理由見 [ADR-006 的 D4](../adr/006-task-config-and-answer-isolation.mdx#d4-答案隔離涵蓋標記員能到達的每個出口) | 只有「認證」「授權與權限檢查」兩項，答案隔離標「尚未檢查」 | [#1279](https://github.com/label-suite/label-suite/issues/1279)、[#111](https://github.com/label-suite/label-suite/issues/111) |
 | 2026-12-23 | E2E 每份上限由 25 分鐘改為 40 分鐘（[T8](#t8-e2e-的選擇器設定與等待)） | 每份上限 25 分鐘 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
 | 2026-12-23 | CI 的兩個資料庫輪各改為四份平行跑，覆蓋率合併九個後端檔（[T4](#t4-integration-的真實邊界)、[T10](#t10-覆蓋率)） | 各三份、合併七個後端檔 | [#1353](https://github.com/label-suite/label-suite/issues/1353) |
