@@ -78,9 +78,9 @@ export const DATASET_MARKS = {
   testItem: "CANARY-TESTITEM-",
 } as const;
 
-/** True when the `n`-th record of a `marked` dataset, from 1, is in the test part: nine of ten are. */
+/** True when the `n`-th record of a `marked` dataset, from 1, is in the test part: every second is. */
 export function isTestRecord(n: number): boolean {
-  return n % 10 !== 0;
+  return n % 2 === 0;
 }
 
 /**

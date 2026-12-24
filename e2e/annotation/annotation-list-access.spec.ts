@@ -297,6 +297,83 @@ function splitHints(value: unknown, path = ""): string[] {
   ]);
 }
 
+/** Every key in a value with its place, once and in order; `[]` stands for any place of a list. */
+function keysOf(value: unknown, path = ""): string[] {
+  if (typeof value !== "object" || value === null) return [];
+  const own = Array.isArray(value)
+    ? value.flatMap((each) => keysOf(each, `${path}[]`))
+    : Object.entries(value).flatMap(([key, each]) => [
+        `${path}.${key}`,
+        ...keysOf(each, `${path}.${key}`),
+      ]);
+  return [...new Set(own)].sort();
+}
+
+/** The keys of an answer whose `data` has `keys`. */
+function answerKeys(...keys: string[]): string[] {
+  const envelope = [".code", ".data", ".message", ".success", ".timestamp", ".traceId"];
+  return [...envelope, ...keys.map((key) => `.data.${key}`)].sort();
+}
+
+const PAGE_KEYS = ["hasMore", "items", "limit", "nextOffset", "offset", "total", "totalPages"];
+const ROW_KEYS = [
+  "datasetItemId",
+  "lastAction",
+  "lastActivityAt",
+  "sampleId",
+  "status",
+  "submittedAt",
+  "summary",
+];
+const CARD_KEYS = [
+  "actingRole",
+  "cycleNo",
+  "itemCount",
+  "outputTypes",
+  "outputTypes[].group",
+  "outputTypes[].key",
+  "outputTypes[].name",
+  "resumeDatasetItemId",
+  "roundNo",
+  "runType",
+  "taskId",
+  "taskName",
+  "workStats",
+  "workStats.allSubmitted",
+  "workStats.averageMinutesPerItem",
+  "workStats.completionRate",
+  "workStats.submittedToday",
+];
+
+/**
+ * All that the page may get, by the end of the address: a key that is not here is a leak or a
+ * change of the contract, and somebody has to look at it.
+ */
+const ANSWER_KEYS: Readonly<Record<string, readonly string[]>> = {
+  "annotation-items": answerKeys(...PAGE_KEYS, ...ROW_KEYS.map((key) => `items[].${key}`)),
+  "annotation-task": answerKeys(...CARD_KEYS),
+  "current-session": answerKeys(
+    "user",
+    ...["avatarUrl", "email", "id", "name", "role"].map((key) => `user.${key}`),
+  ),
+  "task-role-summary": answerKeys("heldRoles"),
+};
+
+/** The names of every header an answer may have. */
+const HEADER_NAMES: readonly string[] = [
+  "access-control-allow-credentials",
+  "access-control-allow-origin",
+  "access-control-expose-headers",
+  "cache-control",
+  "content-language",
+  "content-length",
+  "content-type",
+  "date",
+  "server",
+  "vary",
+  "x-correlation-id",
+];
+
 /** One answer of the platform, whole. */
 interface Answer {
   /** Its address. */
@@ -324,22 +401,61 @@ function keepAnswers(page: Page): () => Promise<Answer[]> {
   return () => Promise.all(answers);
 }
 
+/** How many items are hers; the dataset has a hundred, every second one in the test part. */
+const OWN = 30;
+/** The parameters that name where she is; with the task, the page's own words. */
+const PLACE = { role: "annotator", run_type: "dry_run" };
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const TABS = ".session.labelsuite.workspaceTabs";
+/** All that is kept in the browser: the shell's open tabs. The page itself keeps nothing. */
+const STORED_KEYS: readonly string[] = [
+  ".cookies",
+  ".local",
+  ".session",
+  TABS,
+  ...["activeId", "ownerId", "recentlyClosed", "tabs", "version"].map((key) => `${TABS}.${key}`),
+  ...[
+    "display",
+    "display.iconNavKey",
+    "display.identity",
+    "display.kind",
+    "display.reportsUnsaved",
+    "display.title",
+    "display.title.pageNameKey",
+    "id",
+    "lastActiveAt",
+    "scrollY",
+    "taskId",
+    "taskName",
+    "unsaved",
+    "url",
+  ].map((key) => `${TABS}.tabs[].${key}`),
+].sort();
+
+/** The whole addresses of some links. */
+function hrefsOf(links: Element[]): string[] {
+  return links.map((link) => (link as HTMLAnchorElement).href);
+}
+
 test("測試集看不出來: neither the split nor a mark of a test item is on the page, in an answer, a header, the address or the storage, and searching for them finds what a word that does not exist finds", async ({
   browser,
   page,
 }) => {
-  const { team, task } = await publishedTask(page, 10, {}, {}, [], true);
+  const { team, task } = await publishedTask(page, OWN, {}, {}, [], true);
   const mine = team.annotators[0]!;
   const person = await signedInPerson(browser, mine);
   // The dashboard she signed in to is left first: an answer still on its way would lose its body.
   await person.page.goto("about:blank");
   const answers = keepAnswers(person.page);
-  await openAnnotationList(person.page, listAddress({ taskId: task.id }));
-  await expect(listRows(person.page)).toHaveCount(10);
+  const address = listAddress({ taskId: task.id, more: "&limit=50" });
+  await openAnnotationList(person.page, address);
+  await expect(listRows(person.page)).toHaveCount(OWN);
   const summaries = await person.page.getByTestId("summary-text").allInnerTexts();
   const inTest = summaries.map((text) => isTestRecord(Number(/^PUBMARK-(\d+)/.exec(text)?.[1])));
-  // The round really lists items of the test part; nine of ten records are in it.
-  expect(inTest).toContain(true);
+  // Hers are neither all items nor all in the test part, so a count tells which one it counts.
+  const testItems = inTest.filter(Boolean).length;
+  expect(testItems).toBeGreaterThan(0);
+  expect(testItems).toBeLessThan(OWN);
 
   const region = person.page.getByRole("region", { name: "標記清單", exact: true });
   const drawn = (await region.evaluate((each) => each.outerHTML)).replace(
@@ -367,24 +483,97 @@ test("測試集看不出來: neither the split nor a mark of a test item is on t
   };
   const nothing = await search("這個詞不存在");
   const { split, testItem, protected: closed } = DATASET_MARKS;
-  for (const word of [split, testItem, "test", "測試", "train", closed]) {
+  const words = [split, testItem, closed, "test", "測試", "train", "is_test", "test_set", "split"];
+  for (const word of words) {
     expect(await search(word), word).toEqual(nothing);
-    // The word she typed is in the address, and nothing else of it.
-    expect(new URL(person.page.url()).searchParams.get("q")).toBe(word);
+    const here = Object.fromEntries(new URL(person.page.url()).searchParams);
+    expect(here).toEqual({ ...PLACE, task_id: task.id, limit: "50", q: word });
   }
   await searchBox(person.page).fill("");
-  await expect(listRows(person.page)).toHaveCount(10);
-
-  await expect(person.page).toHaveURL(urlIs(listAddress({ taskId: task.id })));
+  await expect(listRows(person.page)).toHaveCount(OWN);
+  await expect(person.page).toHaveURL(urlIs(address));
+  for (const link of await region.locator("a").evaluateAll(hrefsOf)) {
+    const { sample_id: item, ...rest } = Object.fromEntries(new URL(link).searchParams);
+    expect(item).toMatch(UUID);
+    expect(rest).toEqual({ ...PLACE, task_id: task.id, limit: "50" });
+  }
   const got = await answers();
   expect(got.filter(({ url }) => url.includes("/annotation-items")).length).toBeGreaterThan(7);
   for (const { url, headers, body } of got) {
-    const { pathname } = new URL(url);
+    const { pathname, searchParams } = new URL(url);
+    const kind = pathname.split("/").at(-1) ?? "";
+    const keys = keysOf(JSON.parse(body));
+    const searched = kind === "annotation-items" && searchParams.has("search");
+    expect(keys, pathname).toEqual(
+      searched ? answerKeys(...PAGE_KEYS) : (ANSWER_KEYS[kind] ?? "an answer nobody listed"),
+    );
+    expect(HEADER_NAMES, `headers of ${pathname}`).toEqual(
+      expect.arrayContaining(Object.keys(headers)),
+    );
     // Her own name holds one of the words: 測試標記員.
     const own = JSON.parse(body.replaceAll(mine.name, "")) as unknown;
     expect(splitHints(own), pathname).toEqual([]);
     expect(splitHints(headers), `headers of ${pathname}`).toEqual([]);
   }
+  const read = got
+    .filter(({ url }) => url.includes("/annotation-items") && !url.includes("search="))
+    .map(({ body }) => (JSON.parse(body) as { data: { items: Record<string, unknown>[] } }).data);
+  for (const { items, ...counts } of read) {
+    expect(counts).toEqual({
+      total: OWN,
+      limit: 50,
+      offset: 0,
+      totalPages: 1,
+      hasMore: false,
+      nextOffset: null,
+    });
+    // Nobody has worked on them, so nothing but the id, the place and the text differs.
+    expect(items).toEqual(
+      items.map((_, index) => ({
+        datasetItemId: expect.stringMatching(UUID) as unknown,
+        sampleId: String(index + 1),
+        summary: expect.stringMatching(/^PUBMARK-(\d+) 第 \1 句範例文字$/) as unknown,
+        status: "pending",
+        submittedAt: null,
+        lastAction: null,
+        lastActivityAt: null,
+      })),
+    );
+  }
+  const card = got.find(({ url }) => url.includes("/annotation-task?"));
+  expect(JSON.parse(card?.body ?? "{}")).toMatchObject({
+    data: {
+      itemCount: OWN,
+      cycleNo: 1,
+      roundNo: 1,
+      workStats: {
+        allSubmitted: false,
+        averageMinutesPerItem: null,
+        completionRate: 0,
+        submittedToday: 0,
+      },
+    },
+  });
+
+  const stored = await person.page.evaluate(() => ({
+    local: { ...window.localStorage },
+    session: Object.fromEntries(
+      Object.entries({ ...window.sessionStorage }).map(([key, value]) => [
+        key,
+        JSON.parse(String(value)) as unknown,
+      ]),
+    ),
+    cookies: document.cookie.split("; ").map((each) => each.split("=")[0]),
+  }));
+  expect(keysOf(stored)).toEqual(STORED_KEYS);
+  expect(stored.cookies).toEqual(["__Host-ls_csrf"]);
+  expect(stored.session).toMatchObject({
+    "labelsuite.workspaceTabs": {
+      recentlyClosed: [],
+      tabs: [{ url: "/dashboard/dashboard" }, { url: address, taskName: null }],
+    },
+  });
+  expect(splitHints(stored)).toEqual([]);
   const places = {
     "the page": await person.page.content(),
     "the address": person.page.url(),
