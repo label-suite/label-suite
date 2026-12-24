@@ -1,0 +1,137 @@
+{
+  "views": [
+    {
+      "name": "user list, nothing filtered",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/user-management.html"
+      },
+      "frontend": {
+        "url": "/admin/user-management"
+      },
+      "elements": [
+        {
+          "name": "filter button, nothing chosen",
+          "prototype": "#statusFilter .filter-btn",
+          "frontend": "main >> [data-slot=list-toolbar] >> [data-slot=filter-trigger] >> nth=1"
+        },
+        {
+          "name": "search box",
+          "prototype": "#searchInput",
+          "frontend": "main >> [data-slot=list-toolbar] >> input[type=search]"
+        },
+        {
+          "name": "head of a plain column",
+          "prototype": "#colStatus",
+          "frontend": "main >> th >> nth=3"
+        },
+        {
+          "name": "head of a sortable column",
+          "prototype": "#colName",
+          "frontend": "main >> th >> nth=0"
+        },
+        {
+          "name": "sort button of a head",
+          "prototype": "#colName .sort-btn",
+          "frontend": "main >> th >> nth=0 >> button"
+        },
+        {
+          "name": "sort button of the head sorted by",
+          "prototype": "#colCreatedAt .sort-btn",
+          "frontend": "main >> th[aria-sort] >> button"
+        }
+      ]
+    },
+    {
+      "name": "user list, a status chosen",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/user-management.html?status=active"
+      },
+      "frontend": {
+        "url": "/admin/user-management?status=active"
+      },
+      "elements": [
+        {
+          "name": "filter button, chosen",
+          "prototype": "#statusFilter .filter-btn",
+          "frontend": "main >> [data-slot=list-toolbar] >> [data-slot=filter-trigger] >> nth=1"
+        },
+        {
+          "name": "clear all button",
+          "prototype": "#toolbarClearBtn",
+          "frontend": "main >> [data-slot=list-toolbar] >> [data-slot=list-toolbar-clear]"
+        }
+      ]
+    },
+    {
+      "name": "user list, the status panel",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/admin/user-management.html?status=active",
+        "steps": [
+          {
+            "click": "#statusFilter .filter-btn"
+          }
+        ]
+      },
+      "frontend": {
+        "url": "/admin/user-management?status=active",
+        "steps": [
+          {
+            "click": "main >> [data-slot=list-toolbar] >> [data-slot=filter-trigger] >> nth=1"
+          }
+        ]
+      },
+      "elements": [
+        {
+          "name": "filter panel",
+          "prototype": "#statusFilter .filter-panel",
+          "frontend": "[data-slot=popover-content]"
+        },
+        {
+          "name": "option, chosen",
+          "prototype": "#statusFilter [aria-selected=true]",
+          "frontend": "[data-slot=popover-content] [aria-selected=true]"
+        },
+        {
+          "name": "option, not chosen",
+          "prototype": "#statusFilter [role=option] >> nth=2",
+          "frontend": "[data-slot=popover-content] [role=option] >> nth=2"
+        }
+      ]
+    },
+    {
+      "name": "user list on a phone",
+      "width": 390,
+      "prototype": {
+        "url": "pages/admin/user-management.html?status=active"
+      },
+      "frontend": {
+        "url": "/admin/user-management?status=active"
+      },
+      "elements": [
+        {
+          "name": "search box on a phone",
+          "prototype": "#searchInput",
+          "frontend": "main >> [data-slot=list-toolbar] >> input[type=search]"
+        },
+        {
+          "name": "filter button, chosen, on a phone",
+          "prototype": "#statusFilter .filter-btn",
+          "frontend": "main >> [data-slot=list-toolbar] >> [data-slot=filter-trigger] >> nth=1"
+        },
+        {
+          "name": "sort button on a phone",
+          "prototype": "#sortMenu .filter-btn",
+          "frontend": "main >> [data-slot=list-toolbar] >> [data-slot=sort-menu-trigger]"
+        },
+        {
+          "name": "clear all button on a phone",
+          "prototype": "#toolbarClearBtn",
+          "frontend": "main >> [data-slot=list-toolbar] >> [data-slot=list-toolbar-clear]"
+        }
+      ]
+    }
+  ]
+}
