@@ -12,6 +12,8 @@ from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
+    Integer,
+    Select,
     SQLColumnExpression,
     String,
     and_,
@@ -20,6 +22,7 @@ from sqlalchemy import (
     delete,
     exists,
     func,
+    literal_column,
     or_,
     select,
     update,
@@ -207,18 +210,39 @@ class SearchTextRepository:
             and_(text.summary_count.is_not(None), self._has(counted, needle)),
         )
         slot = TaskAnnotationAssignment
-        found = await self._session.scalars(
-            select(slot.dataset_item_id)
-            .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
-            .outerjoin(text, prepared_text(config_version_id))
+
+        def own[*Row](statement: Select[*Row]) -> Select[*Row]:
+            return (
+                statement.select_from(slot)
+                .outerjoin(
+                    TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id
+                )
+                .outerjoin(text, prepared_text(config_version_id))
+                .where(*own_slots([share]))
+            )
+
+        if self._is_sqlite:
+            # The key gives the rows of the texts without reading one. SQLite sorts them for
+            # ``IN`` and reads the texts in the order they are stored in; one by one in the
+            # order of the slots it takes several times as long for a large share.
+            row = literal_column(f"{text.__tablename__}.rowid", Integer)
+            rows = own(select(row)).correlate(None)
+            found = await self._session.scalars(
+                select(text.dataset_item_id).where(row.in_(rows), matches)
+            )
+        else:
             # A plain condition on the text would let the database start from the texts.
-            .where(*own_slots([share]), case((matches, True), else_=False))
-        )
+            found = await self._session.scalars(
+                own(select(slot.dataset_item_id)).where(case((matches, True), else_=False))
+            )
         return set(found)
 
+    @property
+    def _is_sqlite(self) -> bool:
+        return self._session.get_bind().dialect.name == "sqlite"
+
     def _has(self, text: SQLColumnExpression[str], needle: str) -> ColumnElement[bool]:
-        sqlite = self._session.get_bind().dialect.name == "sqlite"
-        place = func.instr(text, needle) if sqlite else func.strpos(text, needle)
+        place = func.instr(text, needle) if self._is_sqlite else func.strpos(text, needle)
         return place > 0
 
     async def published(self) -> list[PublishedVersion]:
