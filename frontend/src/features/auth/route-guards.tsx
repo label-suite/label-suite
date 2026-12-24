@@ -5,6 +5,11 @@
  *
  * All of them read the same "current session" query. Until it answers, only
  * the page background is drawn, so no page flashes before a redirect.
+ *
+ * A guard stays on screen from one of its pages to the next, and `<Navigate>`
+ * sends the visitor on only as it mounts. Its key is the history entry's, so an
+ * entry reached before the last redirect was drawn is sent on too, instead of
+ * leaving an empty page (public-route-redirect design D1).
  */
 import { useLayoutEffect, useRef } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
@@ -21,11 +26,12 @@ export function PageBackdrop() {
 /** Shows its child routes to signed-in people; sends everyone else to sign-in. */
 export function RequireAuthRoute() {
   const session = useSessionState();
+  const { key } = useLocation();
   if (session.data === undefined) {
     return <PageBackdrop />;
   }
   if (session.data.kind === "signedOut") {
-    return <Navigate replace to={LOGIN_PATH} />;
+    return <Navigate key={key} replace to={LOGIN_PATH} />;
   }
   return <Outlet />;
 }
@@ -60,12 +66,13 @@ function useTaskInvitationKept(): void {
  */
 export function PublicOnlyRoute() {
   const session = useSessionState();
+  const { key } = useLocation();
   useTaskInvitationKept();
   if (session.data === undefined) {
     return <PageBackdrop />;
   }
   if (session.data.kind === "signedIn") {
-    return <Navigate replace to={LANDING_PATH} />;
+    return <Navigate key={key} replace to={LANDING_PATH} />;
   }
   return <Outlet />;
 }
@@ -89,11 +96,12 @@ export function RootRedirect() {
  */
 export function RequireSystemAdminRoute() {
   const session = useSessionState();
+  const { key } = useLocation();
   if (session.data === undefined) {
     return <PageBackdrop />;
   }
   if (session.data.kind !== "signedIn" || session.data.user.role !== "super_admin") {
-    return <Navigate replace to={LANDING_PATH} />;
+    return <Navigate key={key} replace to={LANDING_PATH} />;
   }
   return <Outlet />;
 }

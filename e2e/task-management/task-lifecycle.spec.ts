@@ -207,11 +207,11 @@ test.describe("while a round is under way", () => {
     await expect(nextStep(page).getByText(TRIAL_REASON, { exact: true })).toBeVisible();
     await expect(button).toHaveAccessibleDescription(new RegExp(`^${TRIAL_REASON}`));
     await expect(nextStep(page).getByRole("listitem")).toHaveText([
-      "已滿足 沒有未指派的作業 已完成",
+      "已滿足 沒有未指派的作業",
       "未滿足 標註全部送出 尚有 20 筆標註未送出",
       "未滿足 審核單位全部定稿 尚無審核資料，所有審核單位須定稿後才能完成本回合",
       "未滿足 爭議都已仲裁 尚無審核資料，爭議須仲裁完畢後才能完成本回合",
-      "已滿足 最終例外池已處置 已完成",
+      "已滿足 最終例外池已處置",
     ]);
   });
 
@@ -239,11 +239,11 @@ test.describe("while a round is under way", () => {
 
     await expect(header(page).getByText("試標階段 · 第 1 回合", { exact: true })).toBeVisible();
     await expect(nextStep(page).getByRole("listitem")).toHaveText([
-      "已滿足 沒有未指派的作業 已完成",
-      "已滿足 標註全部送出 已完成",
+      "已滿足 沒有未指派的作業",
+      "已滿足 標註全部送出",
       "未滿足 審核單位全部定稿 尚有 1 個審核單位未定稿",
-      "已滿足 爭議都已仲裁 已完成",
-      "已滿足 最終例外池已處置 已完成",
+      "已滿足 爭議都已仲裁",
+      "已滿足 最終例外池已處置",
     ]);
     expect((await readOverview(page, task.id)).status).toBe("dry_run_in_progress");
   });
@@ -487,11 +487,11 @@ test.describe("completing the task", () => {
     const task = await finishedRun(page);
     await page.getByRole("banner").getByTestId("lang-toggle").click();
     await expect(nextStep(page).getByRole("listitem")).toHaveText([
-      "Met All annotations submitted Done",
-      "Met All review units finalized Done",
-      "Met All disputes arbitrated Done",
-      "Met Final exception pool handled Done",
-      "Met Quality metrics ready Done",
+      "Met All annotations submitted",
+      "Met All review units finalized",
+      "Met All disputes arbitrated",
+      "Met Final exception pool handled",
+      "Met Quality metrics ready",
     ]);
 
     await action(page, "Mark complete").click();

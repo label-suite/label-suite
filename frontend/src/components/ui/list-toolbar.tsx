@@ -12,16 +12,57 @@ import { Input } from "./input";
  * under them (user-management ui-design §斷點; maintainer 2026-12-04). The selects are
  * native, drawn with the Input outline (no shadcn Select, ui-design §元件樹);
  * their chevron is a Lucide icon, so it follows the theme without a colour
- * value in a data URI (G-02, G-04).
+ * value in a data URI (G-02, G-04). A list whose filters are the buttons of
+ * components/list-controls asks for another layout.
  */
 
-/** The toolbar row: stacked on a phone, one wrapping line from 768px. */
-function ListToolbar({ className, ...props }: React.ComponentProps<"div">) {
+/**
+ * The rows a toolbar can be. `stacked`, when nothing is asked for: stacked on a
+ * phone, one wrapping line from 768px. `filters`: filter buttons at the start,
+ * the search box (260px at most) and the main button at the end; on a phone the
+ * search box stands on a line of its own above them. What is in it takes the
+ * row's height, 36px or 44px on a phone. `sort-only`: a row a phone alone has,
+ * for a list with nothing but the sort button.
+ */
+const layoutClasses = {
+  stacked: "flex flex-col items-stretch gap-(--space-sm) md:flex-row md:flex-wrap md:items-center",
+  filters: cn(
+    "flex flex-wrap items-center gap-(--space-sm)",
+    "[&_[data-slot=input]]:h-11 [&_[data-slot=input]]:text-(length:--text-body) md:[&_[data-slot=input]]:h-9 md:[&_[data-slot=input]]:text-(length:--text-caption)",
+    "[&_[data-slot=button]]:h-11 [&_[data-slot=button]]:px-3.5 md:[&_[data-slot=button]]:h-9",
+    "[&>[data-slot=list-toolbar-search]]:order-first [&>[data-slot=list-toolbar-search]]:basis-full",
+    "md:[&>[data-slot=list-toolbar-search]]:order-none md:[&>[data-slot=list-toolbar-search]]:ml-auto md:[&>[data-slot=list-toolbar-search]]:min-w-0 md:[&>[data-slot=list-toolbar-search]]:grow-0 md:[&>[data-slot=list-toolbar-search]]:basis-65",
+    "[&>[data-slot=button]]:ml-auto md:[&>[data-slot=list-toolbar-search]~[data-slot=button]]:ml-0",
+    "[&>[data-slot=list-toolbar-actions]]:ml-auto md:[&>[data-slot=list-toolbar-search]~[data-slot=list-toolbar-actions]]:ml-0",
+  ),
+  "sort-only": "flex flex-wrap items-center gap-(--space-sm) md:hidden",
+} satisfies Record<"stacked" | "filters" | "sort-only", string>;
+
+/** Props of {@link ListToolbar}. */
+export interface ListToolbarProps extends React.ComponentProps<"div"> {
+  /** Another row than the stacked one. */
+  layout?: "filters" | "sort-only";
+}
+
+/** The toolbar row. */
+function ListToolbar({ className, layout, ...props }: ListToolbarProps) {
   return (
     <div
       data-slot="list-toolbar"
+      className={cn(layoutClasses[layout ?? "stacked"], className)}
+      {...props}
+    />
+  );
+}
+
+/** Clears every filter at once; the list decides when it is there, what it clears and where the focus goes. */
+function ListToolbarClear({ className, ...props }: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="list-toolbar-clear"
       className={cn(
-        "flex flex-col items-stretch gap-(--space-sm) md:flex-row md:flex-wrap md:items-center",
+        "h-11 cursor-pointer rounded-(--radius-md) px-(--space-sm) text-(length:--text-caption) whitespace-nowrap text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/45 md:h-9",
         className,
       )}
       {...props}
@@ -108,4 +149,4 @@ function NativeSelect({ className, wrapperClassName, size = "md", ...props }: Na
   );
 }
 
-export { ListToolbar, ListToolbarActions, ListToolbarSearch, NativeSelect };
+export { ListToolbar, ListToolbarActions, ListToolbarClear, ListToolbarSearch, NativeSelect };

@@ -191,8 +191,7 @@
         "iaaReminder": "Computed after the first round ends; does not block publishing",
         "iaaBelowTarget": "IAA {{alpha}} is below the target {{target}}; reminder only, nothing is blocked",
         "iaaBelowTargetNamed": "{{type}}: IAA {{alpha}} is below the target {{target}}; reminder only, nothing is blocked",
-        "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round",
-        "done": "Done"
+        "iaaUndetermined": "R{{round}} IAA cannot determine whether the target is met. You can start the official run directly, or add another trial round"
       },
       "links": {
         "basic": "Go to Task basics",
