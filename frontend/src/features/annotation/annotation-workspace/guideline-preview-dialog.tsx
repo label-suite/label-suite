@@ -1,0 +1,144 @@
+import { Download } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useBlobImage } from "@/lib/use-blob-image";
+import { cn } from "@/lib/utils";
+
+import { MarkdownDocument } from "../markdown/markdown-document";
+import { GUIDELINE_BOX } from "./dimensions";
+import type { GuidelineFileKind } from "./guideline-files-context";
+import {
+  useGuidelineFile,
+  type GuidelineFileState,
+  type OpenedGuidelineFile,
+} from "./use-guideline-file";
+import type { OpenGuidelines } from "./workspace-model";
+
+/** Props of {@link GuidelinePreviewDialog}. */
+export interface GuidelinePreviewDialogProps {
+  /** What the workspace is open with. */
+  guidelines: OpenGuidelines;
+  /** The file, and the version it was opened from. */
+  opened: OpenedGuidelineFile;
+  /** How it is shown. */
+  kind: Exclude<GuidelineFileKind, "other">;
+  /** The row that was pressed; it gets the focus back. */
+  row: HTMLElement;
+  /** He closed it. */
+  onClose: () => void;
+  /** It cannot be opened; with the trace ID of the read, if an answer came. */
+  onFailed: (traceId: string | null) => void;
+}
+
+/**
+ * Whether the browser shows a PDF in a frame. One that does not would download
+ * the file by itself as soon as the frame has an address, so only a clear yes
+ * counts (annotation-workspace-instructions design D4).
+ */
+function canShowPdf({ pdfViewerEnabled }: Partial<Pick<Navigator, "pdfViewerEnabled">>): boolean {
+  return pdfViewerEnabled ?? false;
+}
+
+function Picture({ blob, name }: { blob: Blob; name: string }) {
+  const show = useBlobImage(blob);
+  return (
+    <img
+      ref={show}
+      alt={name}
+      className="mx-auto block max-h-130 max-w-full rounded-(--radius-sm) object-contain"
+    />
+  );
+}
+
+function Pdf({ url, name }: { url: string; name: string }) {
+  const { t } = useTranslation("annotationWorkspace");
+  if (canShowPdf(navigator)) {
+    return <iframe src={url} title={name} className="h-[70vh] w-full border-0" />;
+  }
+  return (
+    <div className="flex flex-col items-start gap-(--space-md) text-(length:--text-caption)">
+      <p>{t("guide.noViewer")}</p>
+      <Button asChild variant="outline">
+        <a href={url} download>
+          <Download aria-hidden="true" />
+          {t("guide.download")}
+        </a>
+      </Button>
+    </div>
+  );
+}
+
+function Content({ state, name }: { state: GuidelineFileState; name: string }): ReactNode {
+  switch (state.kind) {
+    case "loading":
+    case "failed":
+      return <Skeleton className="h-40 w-full" />;
+    case "image":
+      return <Picture blob={state.blob} name={name} />;
+    case "pdf":
+      return <Pdf url={state.url} name={name} />;
+    case "markdown":
+      return (
+        <div
+          role="region"
+          aria-label={name}
+          tabIndex={0}
+          data-testid="guideline-markdown"
+          className={cn(GUIDELINE_BOX, "max-h-[70vh]")}
+        >
+          <MarkdownDocument text={state.text} size={state.size} topLevel={3} />
+        </div>
+      );
+  }
+}
+
+/**
+ * One file of the instructions over the workspace (spec 04-02 §說明檔案的三種預覽).
+ * It opens at the press, before anything is read; closing it gives the reading
+ * up. With the focus inside a PDF the keys belong to the browser's viewer, so
+ * Esc closes it only from outside.
+ */
+export function GuidelinePreviewDialog(props: GuidelinePreviewDialogProps) {
+  const { guidelines, opened, kind, row, onClose, onFailed } = props;
+  const { t } = useTranslation("annotationWorkspace");
+  const state = useGuidelineFile(guidelines, opened);
+  const name = opened.file.fileName;
+
+  const traceId = state.kind === "failed" ? state.traceId : null;
+  const isFailed = state.kind === "failed";
+  const latest = useRef(onFailed);
+  latest.current = onFailed;
+  useEffect(() => {
+    if (isFailed) latest.current(traceId);
+  }, [isFailed, traceId]);
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent
+        size="lg"
+        closeLabel={t(`guide.close.${kind}`)}
+        aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (row.isConnected) row.focus();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle className="[overflow-wrap:anywhere]">
+            {kind === "image" ? t("guide.task") : name}
+          </DialogTitle>
+        </DialogHeader>
+        <Content state={state} name={name} />
+      </DialogContent>
+    </Dialog>
+  );
+}

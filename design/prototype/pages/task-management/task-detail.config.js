@@ -99,7 +99,7 @@ function onChipSelectionChange() {
    Step 1 dataset + field-role table render pre-filled without a real upload. */
 function seedDatasetFromProfile(profile) {
   var records = Array.isArray(profile.datasetRecords) ? profile.datasetRecords : [];
-  state._datasetRoots = [records];
+  state._datasetRoots = records.length || profile.datasetFileName ? [records] : [];
   state.datasetFiles = [];
   state.fieldRoleMap = {};
   state._roleMapBySource = {};
@@ -113,7 +113,7 @@ function seedDatasetFromProfile(profile) {
   /* issue singyichen/label-suite#1338: the engine's own render-time revert rule validates this. */
   state.listTitleField = profile.list_title_field ?? null;
   state.listTitleReverted = false;
-  state.datasetFiles.push({
+  if (state._datasetRoots.length) state.datasetFiles.push({ imported: true,
     name: profile.datasetFileName || 'dataset.json',
     size: JSON.stringify(records).length,
   });
@@ -353,7 +353,44 @@ function bindTaskConfigEvents() {
     var keptBypass = describeKeptBypass(el('codeEditor').value);
     if (saveCodeToVisual(false)) {
       if (state._pendingConfigFileName) state._appliedConfigFileName = state._pendingConfigFileName;
-      showToast(keptBypass || t('settingsCodeAppliedToast'), keptBypass ? 'warning' : 'success');
+      showToast(t('settingsCodeAppliedToast') + (keptBypass ? '\n' + keptBypass : ''), keptBypass ? 'warning' : 'success');
     }
   });
+}
+
+/* ── 只有 1 位標記員（03-03 §抽樣設定 第 22、23 條、§概覽 第 36 條、Q124，#1405） ──
+   那一句只是說明，不擋任何操作。示範：`sim_min_annotators=1` 存著的最少標記者數是 1；
+   `sim_annotators=1` 啟用中的標記員只留第一位；等待 IAA 確認再加 `sim_iaa=one-annotator`。 */
+function applySingleAnnotatorDemo(params) {
+  if (params.get('sim_min_annotators') === '1') TASK_DATA.minAnnotators = 1;
+  if (params.get('sim_annotators') !== '1') return;
+  var kept = getActiveAnnotatorMembers()[0];
+  TASK_MEMBERS = TASK_MEMBERS.filter(function(member) { return member.taskRole !== 'annotator' || member.status !== 'active' || member === kept; });
+}
+
+function renderSingleAnnotatorNote(id, value) {
+  var single = Number(value) === 1;
+  setText(id, single ? t('singleAnnotatorNote') : '');
+  if (el(id)) el(id).classList.toggle('hidden', !single);
+}
+
+/* 只有自由文字的任務本來就沒有 IAA，照舊。 */
+function hasMeasuredOutput(round) {
+  return getRoundOutputs(round).some(function(out) { return out.measured; });
+}
+
+function isSingleAnnotatorDraft() {
+  return Number(TASK_DATA.minAnnotators) === 1 && getActiveAnnotatorMembers().length === 1 && hasMeasuredOutput({});
+}
+
+/* 回合的「標記者」是 1，而且送出過標記的只有一位：好幾位各標不同筆時，那一句不成立。 */
+function isSingleAnnotatorRound(round) {
+  if (Number(round.annotators) !== 1 || !hasMeasuredOutput(round)) return false;
+  var people = {};
+  TASK_RUNS.filter(function(run) { return run.id === 'r' + Number(round.round); }).forEach(function(run) {
+    run.samples.forEach(function(sample) {
+      sample.annotations.forEach(function(annotation) { if (annotation.submittedAt) people[annotation.annotator] = true; });
+    });
+  });
+  return Object.keys(people).length === 1;
 }

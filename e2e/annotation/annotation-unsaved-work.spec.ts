@@ -11,6 +11,7 @@ import { OUTPUTS, answeringTask, questions } from "../shared/annotation-answerin
 import { DESKTOP, signedInPerson } from "../shared/annotation-list-page.ts";
 import {
   SAVED_AT,
+  actionRow,
   annotationCard,
   answerBlock,
   bypassTick,
@@ -29,7 +30,13 @@ import {
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn } from "../shared/fixtures/roles.ts";
 import { mainNav, member, toast } from "../shared/task-list-page.ts";
-import { closeTab, expectActive, expectTitles, tab } from "../shared/workspace-tabs.ts";
+import {
+  closeTab,
+  expectActive,
+  expectTitles,
+  openOverview,
+  tab,
+} from "../shared/workspace-tabs.ts";
 
 const CHANGED = "尚未儲存的變更";
 /** Words that are in no other place of the page, to be looked for. */
@@ -93,8 +100,11 @@ test("[04-02-S399] 取消就留著，放棄才關閉", async ({ browser, page })
   await test.step("a press beside the dialog is 「取消」 as well", async () => {
     await closeTab(own.page, own.title);
     await expect(unsavedDialog(own.page)).toBeVisible();
-    await own.page.mouse.click(5, 5);
-    await expect(unsavedDialog(own.page)).toHaveCount(0);
+    // The dialog hears a press beside it only a moment after it is drawn.
+    await expect(async () => {
+      await own.page.mouse.click(5, 5);
+      await expect(unsavedDialog(own.page)).toHaveCount(0, { timeout: 500 });
+    }).toPass();
     await expect(textBox(own.page)).toHaveValue(TYPED);
   });
 
@@ -108,10 +118,30 @@ test("[04-02-S399] 取消就留著，放棄才關閉", async ({ browser, page })
     await expect(textBox(own.page)).toHaveValue(TYPED);
   });
 
+  await test.step("from the menu of the open pages the focus goes back to its button", async () => {
+    const menu = await openOverview(own.page);
+    await menu.getByRole("button", { name: `關閉 ${own.title}`, exact: true }).click();
+    await expect(keepButton(own.page)).toBeFocused();
+    await own.page.keyboard.press("Escape");
+    await expect(unsavedDialog(own.page)).toHaveCount(0);
+    await expect(own.page.getByRole("button", { name: /^已開啟 \d+ 頁$/ })).toBeFocused();
+  });
+
+  await test.step("the shell's own notice covers neither button", async () => {
+    const menu = await openOverview(own.page);
+    await menu.getByRole("button", { name: "全部關閉", exact: true }).click();
+    await expect(toast(own.page)).toContainText("1 個頁籤有未儲存變更，沒有關閉。");
+    const notice = await toast(own.page).boundingBox();
+    const row = await actionRow(own.page).boundingBox();
+    if (notice === null || row === null) throw new Error("not drawn");
+    expect(notice.y + notice.height).toBeLessThan(row.y);
+  });
+
   await test.step("(2) 放棄變更", async () => {
     await closeTab(own.page, own.title);
     await discardButton(own.page).click();
-    await expectTitles(own.page, ["儀表板"]);
+    // 「全部關閉」 has taken the other one.
+    await expectTitles(own.page, []);
     await openToAnswer(own.page, own.addressOf(3));
     await expect(textBox(own.page)).toHaveValue(DRAFT);
     await expect(saveState(own.page)).toHaveText(SAVED_AT);

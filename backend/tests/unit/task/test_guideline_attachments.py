@@ -17,10 +17,14 @@ from app.modules.task.guideline_attachments import (
     GUIDELINE_ATTACHMENT_EXTENSIONS,
     GUIDELINE_ATTACHMENT_POLICY,
     guideline_scope,
+    may_be_inline,
+    served_media_type,
     upload_problem_code,
 )
 from tests.support.avatars import JPEG, WEBP, png
 from tests.support.task_create import MARKDOWN, PDF
+
+MEDIA_TYPES = ("application/pdf", "image/png", "image/jpeg", "image/webp", "text/markdown")
 
 
 @pytest.fixture
@@ -107,3 +111,23 @@ def test_the_scope_is_the_task_guideline_namespace_of_the_task() -> None:
     scope = guideline_scope(task_id)
 
     assert (scope.namespace, scope.owner_key) == ("task-guideline", task_id.hex)
+
+
+@pytest.mark.parametrize("media_type", MEDIA_TYPES)
+def test_a_known_type_is_served_as_it_is_stored(media_type: str) -> None:
+    assert served_media_type(media_type) == media_type
+
+
+@pytest.mark.parametrize(
+    "stored", ["text/html", "image/svg+xml", "Application/PDF", "application/pdf ", ""]
+)
+def test_any_other_type_is_served_as_plain_bytes(stored: str) -> None:
+    """Scenario: 不認得的類型."""
+    assert served_media_type(stored) == "application/octet-stream"
+
+
+def test_only_a_pdf_may_be_shown_in_the_page() -> None:
+    """A list of what may, so that a type that is accepted later is not shown by itself."""
+    asked = {*MEDIA_TYPES, "application/octet-stream", "text/html", "image/svg+xml"}
+
+    assert {each for each in asked if may_be_inline(each)} == {"application/pdf"}

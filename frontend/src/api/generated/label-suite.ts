@@ -45,6 +45,7 @@ import type {
   EmailChangeResendRequest,
   EmailChangeVerificationRequest,
   ErrorResponse,
+  GetAnnotationGuidelineFileParams,
   GetAnnotationTaskParams,
   GetAnnotationWorkspaceItemParams,
   GetAnnotationWorkspaceParams,
@@ -58,6 +59,8 @@ import type {
   GoogleLinkChangeRequest,
   GoogleLinkRequest,
   GoogleSessionRequest,
+  GuidelineConfirmationDataResponse,
+  GuidelineConfirmationUpdate,
   HealthDataResponse,
   ListAccountChangesParams,
   ListAnnotationItemsParams,
@@ -3061,8 +3064,11 @@ export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getT
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const createTaskInvitationAcceptance = (
@@ -3120,8 +3126,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const useCreateTaskInvitationAcceptance = <TError = ErrorType<ErrorResponse>,
@@ -3915,6 +3924,249 @@ export function useGetTask<TData = Awaited<ReturnType<typeof getTask>>, TError =
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTaskQueryOptions(taskId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+/**
+ * Record that the caller has read the instructions of the round they work in.
+ *
+ * It counts for the account and this version, so it is not asked again on another device or in
+ * another round with the same version. Sending it again changes nothing, and when no
+ * confirmation is asked for nothing is recorded. A version that is not the current one of the
+ * stage, and a task that cannot be seen, are reported as not found. Whether somebody has
+ * confirmed never keeps them from reading or answering an item.
+ * @summary Update Annotation Guideline Confirmation
+ */
+export const updateAnnotationGuidelineConfirmation = (
+    taskId: string,
+    actingRole: 'annotator',
+    guidelineConfirmationUpdate: BodyType<GuidelineConfirmationUpdate>,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<GuidelineConfirmationDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-confirmation`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: guidelineConfirmationUpdate, signal
+    },
+      options);
+    }
+
+
+
+
+export const getUpdateAnnotationGuidelineConfirmationMutationKey = () => ['updateAnnotationGuidelineConfirmation'] as const;
+
+export const getUpdateAnnotationGuidelineConfirmationMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAnnotationGuidelineConfirmationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, UpdateAnnotationGuidelineConfirmationMutationVariables> = (props) => {
+          const {taskId,actingRole,data} = props ?? {};
+
+          return  updateAnnotationGuidelineConfirmation(taskId,actingRole,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAnnotationGuidelineConfirmationMutationResult = NonNullable<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>>
+    export type UpdateAnnotationGuidelineConfirmationMutationBody = BodyType<GuidelineConfirmationUpdate>
+    export type UpdateAnnotationGuidelineConfirmationMutationError = ErrorType<ErrorResponse>
+    export type UpdateAnnotationGuidelineConfirmationMutationVariables = {taskId: string;actingRole: 'annotator';data: BodyType<GuidelineConfirmationUpdate>}
+
+    /**
+ * Record that the caller has read the instructions of the round they work in.
+ *
+ * It counts for the account and this version, so it is not asked again on another device or in
+ * another round with the same version. Sending it again changes nothing, and when no
+ * confirmation is asked for nothing is recorded. A version that is not the current one of the
+ * stage, and a task that cannot be seen, are reported as not found. Whether somebody has
+ * confirmed never keeps them from reading or answering an item.
+ * @summary Update Annotation Guideline Confirmation
+ */
+export const useUpdateAnnotationGuidelineConfirmation = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>, TError,UpdateAnnotationGuidelineConfirmationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAnnotationGuidelineConfirmation>>,
+        TError,
+        UpdateAnnotationGuidelineConfirmationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAnnotationGuidelineConfirmationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export const getAnnotationGuidelineFile = (
+    taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<Blob>(
+      {url: `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-files/${index}`, method: 'GET',
+        params,
+        responseType: 'blob', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetAnnotationGuidelineFileQueryKey = (taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params?: GetAnnotationGuidelineFileParams,) => {
+    return [
+    `/api/v1/tasks/${taskId}/acting-roles/${actingRole}/annotation-guideline-files/${index}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnnotationGuidelineFileQueryOptions = <TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnnotationGuidelineFileQueryKey(taskId,actingRole,index,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>> = ({ signal }) => getAnnotationGuidelineFile(taskId,actingRole,index,params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: taskId !== null && taskId !== undefined && actingRole !== null && actingRole !== undefined && index !== null && index !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnnotationGuidelineFileQueryResult = NonNullable<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>>
+export type GetAnnotationGuidelineFileQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>,
+          TError,
+          Awaited<ReturnType<typeof getAnnotationGuidelineFile>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Return one file of the instructions for annotators, as it was uploaded.
+ *
+ * The files are those of the version the caller's round or official run was published with. The
+ * version sent has to be that one: after a change of the round nothing of another version is
+ * returned in its place. A PDF may be shown inside a page; every other type is a download, and
+ * a type that is not supported is sent as plain bytes. A file that does not exist, one the
+ * caller may not read and a task that cannot be seen are all reported as not found.
+ * @summary Get Annotation Guideline File
+ */
+export function useGetAnnotationGuidelineFile<TData = Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError = ErrorType<ErrorResponse>>(
+ taskId: string,
+    actingRole: 'annotator',
+    index: string,
+    params: GetAnnotationGuidelineFileParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnnotationGuidelineFile>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnnotationGuidelineFileQueryOptions(taskId,actingRole,index,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -6225,6 +6477,87 @@ export const useDeleteTaskMemberInvitation = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteTaskMemberInvitationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Send an invitation of a task again, to the same Email with a new link.
+ *
+ * Only callers who may manage the task's members may send it, and only where the platform can
+ * send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+ * working at once; when the mail does not go out, nothing changes. An invitation already
+ * accepted or removed is reported as not found. The link is never in the response. May take
+ * up to about 10 seconds.
+ * @summary Create Task Member Invitation Mail
+ */
+export const createTaskMemberInvitationMail = (
+    taskId: string,
+    invitationId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMemberDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-member-invitations/${invitationId}/task-member-invitation-mails`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskMemberInvitationMailMutationKey = () => ['createTaskMemberInvitationMail'] as const;
+
+export const getCreateTaskMemberInvitationMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMemberInvitationMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, CreateTaskMemberInvitationMailMutationVariables> = (props) => {
+          const {taskId,invitationId} = props ?? {};
+
+          return  createTaskMemberInvitationMail(taskId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMemberInvitationMailMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>>
+
+    export type CreateTaskMemberInvitationMailMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskMemberInvitationMailMutationVariables = {taskId: string;invitationId: string}
+
+    /**
+ * Send an invitation of a task again, to the same Email with a new link.
+ *
+ * Only callers who may manage the task's members may send it, and only where the platform can
+ * send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+ * working at once; when the mail does not go out, nothing changes. An invitation already
+ * accepted or removed is reported as not found. The link is never in the response. May take
+ * up to about 10 seconds.
+ * @summary Create Task Member Invitation Mail
+ */
+export const useCreateTaskMemberInvitationMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskMemberInvitationMail>>,
+        TError,
+        CreateTaskMemberInvitationMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMemberInvitationMailMutationOptions(options), queryClient);
     }
 
 /**

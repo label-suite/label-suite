@@ -13,6 +13,7 @@ import {
   getWorkspaceTabsSnapshot,
   type WorkspaceTab,
 } from "@/features/app-shell";
+import { dropTaskInvitation } from "@/features/auth";
 import {
   clearTaskNewDraft,
   hasUnsentTaskNew,
@@ -39,6 +40,8 @@ export function dropPreviousAccount(): boolean {
   pruneUnsavedAnswers([]);
   clearTaskNewDraft();
   clearListFocus();
+  // An invitation link the previous account opened is not the new one's to use.
+  dropTaskInvitation();
   return dropped;
 }
 

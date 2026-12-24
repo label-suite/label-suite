@@ -24,6 +24,11 @@ from app.core.db import get_db, read_snapshot
 from app.core.errors import NotFoundError
 from app.core.schemas import PaginatedResponse
 from app.modules.task.answer_settings import published_rules
+from app.modules.task.guideline_attachments import served_media_type
+from app.modules.task.guideline_confirmation_rules import (
+    AnnotatorGuideline,
+    confirmation_required,
+)
 from app.modules.task.item_fields import item_fields
 from app.modules.task.item_summary import ItemSummary
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG, OutputSettingsCatalog
@@ -44,6 +49,7 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceOutputTypeData,
     AnnotationWorkspacePrefillData,
     AnnotationWorkspaceSettingData,
+    GuidelineFileData,
     ItemFieldData,
     TaskDimensionKeys,
 )
@@ -107,6 +113,18 @@ def _question(
     )
 
 
+def _files(guideline: AnnotatorGuideline) -> list[GuidelineFileData]:
+    """Return the annotators' files, with nothing of how and where they are stored."""
+    return [
+        GuidelineFileData(
+            index=index,
+            file_name=str(asset["filename"]),
+            media_type=served_media_type(str(asset["media_type"])),
+        )
+        for index, asset in enumerate(guideline.assets)
+    ]
+
+
 class AnnotationWorkspaceService:
     """Answers for one granted annotator; reads only.
 
@@ -147,7 +165,8 @@ class AnnotationWorkspaceService:
         """
         now = self._clock()
         items = submitted = 0
-        guideline, current = "", None
+        guideline: AnnotatorGuideline | None = None
+        current: AnnotationWorkspaceCurrentItemData | None = None
         async with read_snapshot(self._db):
             row = await find_granted_task(self._tasks, grant)
             run_id = row.run_id(run_type)
@@ -157,15 +176,20 @@ class AnnotationWorkspaceService:
                 items, submitted = work.item_count, work.by_status["submitted"]
                 if items:
                     current = await self._current(share, wanted)
-                    guideline = await self._workspace.annotator_guideline(run_id)
+                    guideline = await self._workspace.annotator_guideline(
+                        run_id, grant.principal.user_id
+                    )
         return AnnotationWorkspaceData(
             task_name=row.name,
             output_types=self._output_types(row, locale),
             item_names=frozen_settings(row).item_names,
             item_count=items,
             submitted_count=submitted,
-            guideline_text=guideline,
+            guideline_text="" if guideline is None else guideline.text,
             current_item=current,
+            guideline_id=None if guideline is None else guideline.version_id,
+            guideline_files=[] if guideline is None else _files(guideline),
+            guideline_confirmation_required=confirmation_required(guideline),
         )
 
     async def items(

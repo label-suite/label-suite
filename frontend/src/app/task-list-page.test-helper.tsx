@@ -50,6 +50,11 @@ let router: AppRouter | undefined;
 /** Opens `path` in a fresh browser tab with `client`, through the real router. */
 export function openAt(path: string, client: QueryClient = createQueryClient()): AppRouter {
   window.history.replaceState(null, "", path);
+  return openHere(client);
+}
+
+/** Loads the page anew at the address the browser is on, as a reload does: its history entry stays. */
+export function openHere(client: QueryClient = createQueryClient()): AppRouter {
   router = createAppRouter();
   render(<App router={router} queryClient={client} />);
   return router;

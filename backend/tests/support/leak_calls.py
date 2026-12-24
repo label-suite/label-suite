@@ -258,6 +258,18 @@ async def _answer(_target: Target) -> Request:
     }
 
 
+GUIDELINE = uuid.UUID(int=1280)
+"""A guideline version nobody has, for somebody without a round to look at."""
+
+
+async def _guideline_file(target: Target) -> Request:
+    return {"params": {"runType": "dry_run", "guidelineId": str(GUIDELINE)}}
+
+
+async def _confirmation(target: Target) -> Request:
+    return {"json": {"runType": "dry_run", "guidelineId": str(GUIDELINE)}}
+
+
 _token = _json(token="not-a-token")  # noqa: S106 - a made-up link value
 _google = _json(code="not-a-code", state="not-a-state")
 
@@ -294,6 +306,7 @@ CALLS: Mapping[str, Build] = {
     "getAnnotationWorkspace": _query(runType="dry_run"),
     "listAnnotationWorkspaceItems": _query(runType="dry_run"),
     "getAnnotationWorkspaceItem": _query(runType="dry_run"),
+    "getAnnotationGuidelineFile": _guideline_file,
     "getRoleMatrix": nothing,
     "listRoleMatrixChanges": nothing,
     "listUsers": nothing,
@@ -313,6 +326,8 @@ CALLS: Mapping[str, Build] = {
     "updateTaskMembershipStatus": _json(status="disabled"),
     "deleteTaskMembership": nothing,
     "createTaskMemberInvitation": _json(email="invited@example.com", taskRole="annotator"),
+    # Refused with 409: the scan runs without a mail service, like the invitation above.
+    "createTaskMemberInvitationMail": nothing,
     "deleteTaskMemberInvitation": nothing,
     "createTaskInvitationAcceptance": _token,
     "createTaskPublication": _publication,
@@ -320,6 +335,7 @@ CALLS: Mapping[str, Build] = {
     # An annotator's answer, once there is something to answer.
     "updateAnnotationDraft": _answer,
     "updateAnnotationSubmission": _answer,
+    "updateAnnotationGuidelineConfirmation": _confirmation,
     # Accounts and settings of the platform.
     "updateRoleMatrix": _json(version=1, cells=[]),
     "createUser": _json(email="made@example.com", name="Made", role="user"),

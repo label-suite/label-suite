@@ -521,6 +521,14 @@ describe("開著時失去角色", () => {
 });
 
 describe("登入在平台上結束", () => {
+  // Signed in, the browser has the session's cookie; the HTTP boundary goes by it.
+  beforeEach(() => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("__Host-ls_csrf=session-1");
+    return () => {
+      vi.restoreAllMocks();
+    };
+  });
+
   /** Answers the session as good until the workspace has asked for `part`, and as ended after. */
   function endsAfter(part: "frame" | "queue" | "item"): void {
     server.use(

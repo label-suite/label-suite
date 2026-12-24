@@ -18,7 +18,8 @@ stand, and write the answer and its event.
 After the event, before the commit, is the place where #1327 assigns the review. The next item is
 looked for after the commit: in a list of 200,000 with only the last one left it takes over a
 second, and on SQLite everybody would wait for that (D6). Two windows that submit the last two items
-at once may therefore both find nothing left.
+at once may therefore both find nothing left. When the search fails, the same content sent again
+looks once more and tells that everything is submitted, which nobody was told the first time.
 """
 
 import asyncio
@@ -136,11 +137,11 @@ class _Question:
 
 @dataclass(frozen=True, slots=True)
 class _Kept:
-    """The answer as it is stored after a write, and whether it had not been submitted before."""
+    """The answer as it is stored after a write, and whether that changed a submitted one."""
 
     slot: LockedSlot
     record: AnnotationRecordRow
-    is_first: bool
+    is_change: bool
 
 
 def _is_conversation(value: object) -> bool:
@@ -172,7 +173,7 @@ class AnnotationWriteService:
         clock: The current time. It is read before the caller's role is locked, for the last
             activity, and once after it, for the answer and its event.
         locks: Says why an answer cannot be written.
-        all_submitted: What is told once an annotator has submitted everything.
+        all_submitted: What is told, at least once, that an annotator has submitted everything.
     """
 
     def __init__(
@@ -234,7 +235,7 @@ class AnnotationWriteService:
             following = await self._following(question, kept.slot, action)
         finally:
             await self._db.rollback()
-        if action == "submission" and kept.is_first and following is None:
+        if action == "submission" and not kept.is_change and following is None:
             await self._tell(kept.slot)
         return WriteOutcome(
             status=_WANTED[action],
@@ -333,7 +334,7 @@ class AnnotationWriteService:
         status = _WANTED[action]
         if record is not None and (record.status, record.answer_payload) == (status, payload):
             await self._db.rollback()
-            return _Kept(slot, record, is_first=False)
+            return _Kept(slot, record, is_change=False)
         if lock is not None:
             raise _REFUSALS[lock]
         if action == "draft" and record is not None and record.status == "submitted":
@@ -343,7 +344,8 @@ class AnnotationWriteService:
         written = await self._writes.write_record(slot, record, RecordValues(payload, status, now))
         await self._remember(grant, slot, written, body, now)
         await self._db.commit()
-        return _Kept(slot, written, is_first=record is None or record.submitted_at is None)
+        changed = record is not None and record.submitted_at is not None
+        return _Kept(slot, written, is_change=changed)
 
     async def _lock_of(
         self,
@@ -404,7 +406,8 @@ class AnnotationWriteService:
         """Return the next item that is not submitted, as committed by now; no lock is held.
 
         When this fails the answer is stored all the same. The caller is told that it is not
-        certain, and the same content sent again finds it stored and looks once more.
+        certain, and the same content sent again finds it stored, looks once more and tells that
+        everything is submitted.
         """
         if action == "draft":
             return None

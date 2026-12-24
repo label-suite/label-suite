@@ -9,8 +9,9 @@
  *
  * No journey talks to Google: the Google round trip is stubbed the way
  * google-callback.spec.ts does it, with a real session of the invitee as the
- * completion's answer, so the stashed code is accepted on the callback page.
- * Waits are web-first assertions or expect.poll.
+ * completion's answer; the code the sign-in page kept for the browser tab is
+ * accepted after the callback, on the way to the dashboard. Links that no
+ * longer work are task-invitation-expiry.spec.ts's. Waits are web-first assertions or expect.poll.
  */
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 

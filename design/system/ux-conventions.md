@@ -33,7 +33,7 @@
 遵守它的元件（兩個以上）：
 
 - [Spinner](components/spinner.md)：取代送出鈕的文字，帶 `aria-label="載入中"`（`design/prototype/pages/account/login.html:715`）
-- [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:215`）
+- [Button](components/button.md)：`.btn-loading` 以 `opacity: .7` ＋ `pointer-events: none` 表示送出中（`design/prototype/components-showcase.html:216`）
 
 引用處：`design/prototype/pages/account/profile.html:362`（「UXC-06 / MASTER Loading state: opacity-70 + spinner while pending」）、`:1608`（「loading state + double-submission guard while the (simulated) request runs」）、`:1651`。
 
@@ -50,27 +50,27 @@
 | warning | 8000ms |
 | error | **0 ＝ 只能手動關** |
 
-依據：`design/prototype/components-showcase.html:1535`（`TOAST_DURATIONS`），`:1579` 的 `if (duration)` 讓 `0` 落到「不設計時器」。單一實例靠 `:1576` 的 `replaceChildren()`——是覆蓋，不是佇列。
+依據：`design/prototype/components-showcase.html:1617`（`TOAST_DURATIONS`），`:1661` 的 `if (duration)` 讓 `0` 落到「不設計時器」。單一實例靠 `:1658` 的 `replaceChildren()`——是覆蓋，不是佇列。
 
 遵守它的元件：[Toast](components/toast.md) 本身，以及 [App Shell](components/app-shell.md) 的通知（待 b2 核對是否同一套）。
 
-**b2 核對**：`admin/role-settings`（`role-settings.html:2077`）與 `admin/user-management`（`user-management.html:1470`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
+**b2 核對**：`admin/role-settings`（`role-settings.html:2077`）與 `admin/user-management`（`user-management.html:1511`）照抄 `TOAST_DURATIONS`，遵守；`task-management/task-list`（3000 ms）、`task-new`（3500 ms）、`task-detail`（2400 ms）原本一律固定秒數、錯誤也會自己消失，**不遵守** → [`design-gaps.md`](design-gaps.md) G-39；#423 起三頁都改用 `TOAST_DURATIONS`，error 只能手動關，已遵守。App Shell 的通知是 `sidebar.js` 的下拉選單，不是 toast，不適用。
 
 **b3 核對**：`annotation/annotation-workspace` 照抄 `TOAST_DURATIONS`（`annotation-workspace.config.js:554`–`:576`），遵守。`annotation-list` 沒有 toast。
 
 **b4 核對**：`dataset/dataset-analysis-list` 照抄 `TOAST_DURATIONS`（`design/prototype/pages/dataset/dataset-analysis-list.js:25`），遵守。`dataset/dataset-analysis-detail` 原本有 toast 的 markup 與關閉鈕，卻沒有任何程式顯示它；#423 已刪掉，本頁不用 toast，不適用 → [`design-gaps.md`](design-gaps.md) G-55。
 
-這是 prototype 引用最多的一條 `UXC-07`：42 處裡獨佔 **20 處**，其中 4 處在 `components-showcase.html`（`:145`、`:403`、`:1151`、`:1534`），`:145` 甚至把它寫進正典 CSS 區塊的標頭。
+這是 prototype 引用最多的一條 `UXC-07`：42 處裡獨佔 **20 處**，其中 4 處在 `components-showcase.html`（`:146`、`:404`、`:1152`、`:1616`），`:146` 甚至把它寫進正典 CSS 區塊的標頭。
 
 ## UXC-08：Skeleton 尺寸要貼合載入後的內容
 
 骨架的尺寸要照著載入後真正會出現的東西量，**以防 layout shift**。
 
-依據：`design/prototype/components-showcase.html:1162`（「尺寸須貼合載入後內容以防 layout shift（UXC-08）」）。
+依據：`design/prototype/components-showcase.html:1163`（「尺寸須貼合載入後內容以防 layout shift（UXC-08）」）。
 
 遵守它的元件：
 
-- [Skeleton](components/skeleton.md)：A variant 的 `.skeleton-line.title` 220×20、`.body` 12px、`.body.short` 65%；B variant 的 `.skel-avatar` 72×72、`.skel-input` 42px、`.skel-btn` 90×40（`components-showcase.html:450`–`:452`、`:465`–`:468`）
+- [Skeleton](components/skeleton.md)：A variant 的 `.skeleton-line.title` 220×20、`.body` 12px、`.body.short` 65%；B variant 的 `.skel-avatar` 72×72、`.skel-input` 42px、`.skel-btn` 90×40（`components-showcase.html:451`–`:453`、`:466`–`:469`）
 - [Avatar](components/avatar.md)：`account/profile` 的 `.avatar-preview` 與 `.skel-avatar` **都是 72×72**（`profile.html:150`、`:575`），骨架和載入後的頭像一樣大——這是本批次找到最乾淨地遵守 UXC-08 的一處
 
 **這條約定解釋了為什麼 Skeleton 的尺寸不該 token 化**：它們是逐處量出來的，不是設計刻度。
@@ -79,7 +79,7 @@
 
 清單頁的 `q`／`keyword`、`status`、`limit`／`page` 這類狀態寫進網址，重新整理與分享連結都能回到同一個畫面；頁碼式表格記頁次 `page`（從 1 起算），不記 `offset`（API 的 `offset` 由前端共用 hook 換算，見 [F4](../../docs/development/rules/frontend-agent-rules.mdx#f4-狀態的三個去處)）。
 
-依據：`design/prototype/pages/admin/user-management.html:960`（「URL state (UXC-11): q / role / status / limit / page」）、`pages/annotation/annotation-list.html:1364`（「filter/search/pagination live in the URL (limit/page…」）、`components-showcase.html:1208`（「行為契約見 UXC-11（limit/page、URL 同步）」）。
+依據：`design/prototype/pages/admin/user-management.html:996`（「URL state (UXC-11): q / role / status / sort / limit / page」）、`pages/annotation/annotation-list.html:1364`（「filter/search/pagination live in the URL (limit/page…」）、`components-showcase.html:1209`（「行為契約見 UXC-11（limit/page、URL 同步）」）。
 
 遵守它的元件：[Pagination](components/pagination.md)、[List Toolbar](components/list-toolbar.md)。兩者在 b1 都**沒有可重現的視圖**（showcase 只展示版面、不展示網址行為），所以這一條在本批次只記到契約層。
 
@@ -97,7 +97,7 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1117`；`cancelEdit` 在 `isDirty` 時先開它，`:1877`–`:1883`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:2169`）
+- [Modal](components/modal.md)：`admin/role-settings` 的 `#dirtyModal`（`design/prototype/pages/admin/role-settings.html:1117`；`cancelEdit` 在 `isDirty` 時先開它，`:1877`–`:1883`）；`task-management/task-new` 的 `leaveModal`（`task-new.html:533`）；`task-management/task-detail` 的 `settingsLeave`（`task-detail.html:2131`）
 - [Alert Banner](components/alert-banner.md)：`admin/role-settings` 的 `.dirty-banner`（`role-settings.html:387`）在離開之前就先把「有未儲存的變更」說出來
 
 瀏覽器層：`role-settings.html:1859`–`:1863`、`task-new.html:1711`。**`task-detail` 沒有 `beforeunload`**——它只擋頁內切換（`task-detail.html` 全檔 `beforeunload` 0 次）。
@@ -110,10 +110,10 @@
 
 遵守它的元件：
 
-- [Empty State](components/empty-state.md)：`admin/user-management` 篩到 0 列時是 `empty-state-page` ＋「清除篩選」（`design/prototype/pages/admin/user-management.html:455`–`:467`）
-- [Data Table](components/data-table.md)：`task-management/task-list` 把空狀態放成表格裡的一列，`createEmptyRow(isNoResults)`（`task-list.html:1060`–`:1087`）依參數換文案，只有 `isNoResults` 為真才加清除鈕；兩種情況都保留表頭
+- [Empty State](components/empty-state.md)：`admin/user-management` 篩到 0 列時是 `empty-state-page` ＋「清除篩選」（`design/prototype/pages/admin/user-management.html:450`–`:462`）
+- [Data Table](components/data-table.md)：`task-management/task-list` 把空狀態放成表格裡的一列，`createEmptyRow(isNoResults)`（`task-list.html:1041`–`:1068`）依參數換文案，只有 `isNoResults` 為真才加清除鈕；兩種情況都保留表頭
 
-依據的規格：[`03-task-management/01-task-list.mdx` §空狀態與載入失敗](../../docs/specs/03-task-management/01-task-list.mdx)（三種情況的文案表，且「不放第二顆新增任務」）。第三種「載入失敗」**絕對不能顯示成空資料**，`task-list` 用另一列錯誤列（`createErrorRow`，`task-list.html:1097`–`:1135`）處理。
+依據的規格：[`03-task-management/01-task-list.mdx` §空狀態與載入失敗](../../docs/specs/03-task-management/01-task-list.mdx)（三種情況的文案表，且「不放第二顆新增任務」）。第三種「載入失敗」**絕對不能顯示成空資料**，`task-list` 用另一列錯誤列（`createErrorRow`，`task-list.html:1078`–`:1116`）處理。
 
 **b3 核對**：`annotation/annotation-list` 遵守。`renderEmptyState`（`design/prototype/pages/annotation/annotation-list.html:2199`–`:2216`）用同一個 `empty-state-page` 容器，只依「本來有沒有資料」換文案（「找不到符合條件的資料。」／「目前尚無資料。」），只有前者加清除篩選。對應規格 [`04-annotation/01-annotation-list.mdx` §空的與找不到](../../docs/specs/04-annotation/01-annotation-list.mdx) 第 4–6 條。
 
@@ -125,10 +125,10 @@
 
 遵守它的元件：
 
-- [Modal](components/modal.md)：`admin/user-management` 只讓新增與編輯可以點遮罩關閉，停用確認不行（`design/prototype/pages/admin/user-management.html:1249`–`:1254`）；停用確認開著時 Enter 送出（`:1261`–`:1264`）。`admin/role-settings` 的 `#dirtyModal` 同樣 Esc 取消、Enter 確認（`role-settings.html:1865`–`:1874`）。刪除分類分支的確認（`task-config.engine.js:6203`–`:6218`，`task-new.html:545` 的 `role="alertdialog"`）把焦點放在「刪除」鈕 `taxonomyDeleteConfirmBtn` 上（`task-config.engine.js:6218`），文案寫明一併刪除的子節點數
-- [Button](components/button.md)：確認動作一律用 `.btn-danger`（`user-management.html:604`、`role-settings.html:1131`、`task-list.html:396`–`:404`）
+- [Modal](components/modal.md)：`admin/user-management` 只讓新增與編輯可以點遮罩關閉，停用確認不行（`design/prototype/pages/admin/user-management.html:1289`–`:1294`）；停用確認開著時 Enter 送出（`:1301`–`:1304`）。`admin/role-settings` 的 `#dirtyModal` 同樣 Esc 取消、Enter 確認（`role-settings.html:1865`–`:1874`）。刪除分類分支的確認（`task-config.engine.js:6203`–`:6218`，`task-new.html:545` 的 `role="alertdialog"`）把焦點放在「刪除」鈕 `taxonomyDeleteConfirmBtn` 上（`task-config.engine.js:6218`），文案寫明一併刪除的子節點數
+- [Button](components/button.md)：確認動作一律用 `.btn-danger`（`user-management.html:599`、`role-settings.html:1131`、`task-list.html:377`–`:385`）
 
-**與規格不一致**：`task-management/task-list` 的刪除任務確認原本點遮罩會關；維護者 2026-11-18 裁定刪除任務也適用本約定，#423 已改成點遮罩不關（`task-list.html:1509`–`:1516`）。規格已由 #434 對齊（[`01-task-list.mdx` §刪除任務](../../docs/specs/03-task-management/01-task-list.mdx) 第 5 條與 A1 替代流程：點視窗外不關閉，Q22）→ [`design-gaps.md`](design-gaps.md) G-45。
+**與規格不一致**：`task-management/task-list` 的刪除任務確認原本點遮罩會關；維護者 2026-11-18 裁定刪除任務也適用本約定，#423 已改成點遮罩不關（`task-list.html:1464`–`:1471`）。規格已由 #434 對齊（[`01-task-list.mdx` §刪除任務](../../docs/specs/03-task-management/01-task-list.mdx) 第 5 條與 A1 替代流程：點視窗外不關閉，Q22）→ [`design-gaps.md`](design-gaps.md) G-45。
 
 ## UXC-04：送出才驗證，不是檢查就驗證
 

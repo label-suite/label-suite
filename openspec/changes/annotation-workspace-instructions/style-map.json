@@ -1,0 +1,180 @@
+{
+  "views": [
+    {
+      "name": "說明檔案清單 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T001&sample_id=sent-001"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          { "click": "[data-testid=annotation-row-edit] >> nth=0" }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "檔案列",
+          "prototype": "#wsGuidelineFileList >> .guideline-file-item >> nth=0",
+          "frontend": "[data-testid=ws-guideline-file-item] >> nth=0"
+        },
+        {
+          "name": "圖片圖示",
+          "prototype": "#wsGuidelineFileList >> .guideline-file-icon.img >> nth=0",
+          "frontend": "[data-testid=ws-guideline-file-item][data-kind=image] >> nth=0 >> [data-testid=ws-guideline-file-icon]"
+        },
+        {
+          "name": "Markdown 圖示",
+          "prototype": "#wsGuidelineFileList >> .guideline-file-icon.md >> nth=0",
+          "frontend": "[data-testid=ws-guideline-file-item][data-kind=markdown] >> nth=0 >> [data-testid=ws-guideline-file-icon]"
+        },
+        {
+          "name": "PDF 圖示",
+          "prototype": "#wsGuidelineFileList >> .guideline-file-icon.pdf >> nth=0",
+          "frontend": "[data-testid=ws-guideline-file-item][data-kind=pdf] >> nth=0 >> [data-testid=ws-guideline-file-icon]"
+        },
+        {
+          "name": "檔名",
+          "prototype": "#wsGuidelineFileList >> .guideline-file-name >> nth=0",
+          "frontend": "[data-testid=ws-guideline-file-item] >> nth=0 >> [data-testid=ws-guideline-file-name]"
+        },
+        {
+          "name": "預覽提示",
+          "prototype": "#wsGuidelineFileList >> .guideline-file-action >> nth=0",
+          "frontend": "[data-testid=ws-guideline-file-item] >> nth=0 >> [data-testid=ws-guideline-file-action]",
+          "exceptions": [{ "id": "E2", "properties": { "font-size": "12px" } }]
+        }
+      ]
+    },
+    {
+      "name": "Markdown 預覽 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T001&sample_id=sent-001",
+        "steps": [{ "click": "#wsGuidelineFileList >> .guideline-file-item >> nth=1" }]
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          { "click": "[data-testid=annotation-row-edit] >> nth=0" },
+          { "click": "[data-testid=ws-guideline-file-item][data-kind=markdown] >> nth=0" }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "預覽視窗",
+          "prototype": "#wsGuidelineMdModal >> .modal",
+          "frontend": "[data-slot=dialog-content]"
+        },
+        {
+          "name": "預覽視窗標題",
+          "prototype": "#wsGuidelineMdModalTitleText",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "預覽視窗關閉鈕",
+          "prototype": "#wsGuidelineMdModalClose",
+          "frontend": "[data-slot=dialog-content] >> role=button >> nth=0"
+        },
+        {
+          "name": "Markdown 內容框",
+          "prototype": "#wsGuidelineMdModalBody",
+          "frontend": "[data-testid=guideline-markdown]"
+        },
+        {
+          "name": "Markdown 標題",
+          "prototype": "#wsGuidelineMdModalBody >> h1 >> nth=0",
+          "frontend": "[data-testid=guideline-markdown] >> role=heading >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "進場先讀說明 1470",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/annotation/annotation-workspace.html?role=annotator&run_type=dry_run&task_id=T014&sample_id=1&sim_state=guideline_gate"
+      },
+      "frontend": {
+        "url": "/annotation/annotation-list?entry=nav",
+        "steps": [
+          {
+            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+          },
+          { "click": "[data-testid=annotation-row-edit] >> nth=0" }
+        ],
+        "path": "/annotation/annotation-workspace"
+      },
+      "elements": [
+        {
+          "name": "進場彈窗",
+          "prototype": "#wsGuidelineModal >> .modal",
+          "frontend": "[data-slot=dialog-content]"
+        },
+        {
+          "name": "進場彈窗標題",
+          "prototype": "#wsGuidelineModalTitleText",
+          "frontend": "[data-slot=dialog-title]"
+        },
+        {
+          "name": "進場彈窗內容框",
+          "prototype": "#wsGuidelineModalBody",
+          "frontend": "[data-testid=ws-guideline-gate-body]"
+        },
+        {
+          "name": "檔名小標",
+          "prototype": "#wsGuidelineModalBody >> .guideline-md-file-name >> nth=0",
+          "frontend": "[data-testid=ws-guideline-gate-file-name] >> nth=0",
+          "exceptions": [
+            {
+              "id": "E1",
+              "properties": {
+                "color": { "light": "rgb(94 107 127)", "dark": "rgb(156 163 175)" }
+              }
+            }
+          ]
+        },
+        {
+          "name": "返回標記清單",
+          "prototype": "#wsGuidelineModalBack",
+          "frontend": "[data-testid=ws-guideline-gate-back]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "background-color": { "light": "rgb(255 255 255)", "dark": "rgb(22 22 31)" },
+                "border-color": { "light": "rgb(199 210 254)", "dark": "rgb(55 48 163)" }
+              }
+            },
+            { "id": "W2", "properties": { "font-weight": "500" } }
+          ]
+        },
+        {
+          "name": "我已閱讀",
+          "prototype": "#wsGuidelineModalConfirm",
+          "frontend": "[data-testid=ws-guideline-gate-confirm]",
+          "exceptions": [
+            {
+              "id": "E4",
+              "properties": {
+                "padding": "0px 16px",
+                "border-width": "1px",
+                "border-style": "solid",
+                "border-color": "transparent"
+              }
+            },
+            { "id": "W2", "properties": { "font-weight": "500" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

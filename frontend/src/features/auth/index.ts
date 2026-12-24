@@ -31,6 +31,13 @@ export {
   watchSession,
   type SessionState,
 } from "./session-query";
+export {
+  acceptTaskInvitation,
+  dropTaskInvitation,
+  keepTaskInvitation,
+  keptTaskInvitation,
+  type TaskInvitationAnswer,
+} from "./task-invitation";
 export { useForgetSession, useSignOut, type SignOut } from "./use-sign-out";
 export { VerifyEmailChangeView } from "./email-verification/verify-email-change-view";
 export { VerifyEmailView } from "./email-verification/verify-email-view";

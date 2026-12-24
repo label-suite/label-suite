@@ -543,6 +543,34 @@ export interface AnnotationWorkspaceCurrentItemData {
   position: number;
 }
 
+export type GuidelineFileDataMediaType = typeof GuidelineFileDataMediaType[keyof typeof GuidelineFileDataMediaType];
+
+
+export const GuidelineFileDataMediaType = {
+  'application/pdf': 'application/pdf',
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+  'text/markdown': 'text/markdown',
+  'application/octet-stream': 'application/octet-stream',
+} as const;
+
+/**
+ * One file of the instructions for annotators.
+ *
+ * Attributes:
+ *     index: Its place in the group, from 0; it is opened by that.
+ *     file_name: The original file name, only to be shown.
+ *     media_type: What it is served as; decides how it is shown. The last one stands for a
+ *         type that cannot be shown.
+ */
+export interface GuidelineFileData {
+  fileName: string;
+  /** @minimum 0 */
+  index: number;
+  mediaType: GuidelineFileDataMediaType;
+}
+
 /**
  * The four settings keys a ``dimension`` field spreads into.
  */
@@ -642,9 +670,17 @@ export interface AnnotationWorkspaceOutputTypeData {
  *         when there are none and when the annotator has no item.
  *     current_item: The item asked for when it is the annotator's own, else their first one;
  *         ``None`` without any item.
+ *     guideline_id: Which version the instructions are; sent back when a file is opened or the
+ *         reading is confirmed. ``None`` when the annotator has no item.
+ *     guideline_files: The files that belong to the instructions, in upload order.
+ *     guideline_confirmation_required: Whether the annotator has to confirm having read this
+ *         version before starting; nothing says why not.
  */
 export interface AnnotationWorkspaceData {
   currentItem: AnnotationWorkspaceCurrentItemData | null;
+  guidelineConfirmationRequired: boolean;
+  guidelineFiles: GuidelineFileData[];
+  guidelineId: string | null;
   guidelineText: string;
   /** @minimum 0 */
   itemCount: number;
@@ -1311,6 +1347,46 @@ export interface GoogleSessionRequest {
      * @maxLength 512
      */
   state: string;
+}
+
+/**
+ * What holds after a confirmation.
+ *
+ * Attributes:
+ *     guideline_confirmation_required: Always false; the same field as in the workspace.
+ */
+export const GuidelineConfirmationDataValue = {
+  guidelineConfirmationRequired: false,
+} as const;
+export type GuidelineConfirmationData = typeof GuidelineConfirmationDataValue;
+
+export interface GuidelineConfirmationDataResponse {
+  code: string;
+  data: GuidelineConfirmationData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type GuidelineConfirmationUpdateRunType = typeof GuidelineConfirmationUpdateRunType[keyof typeof GuidelineConfirmationUpdateRunType];
+
+
+export const GuidelineConfirmationUpdateRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * What an annotator has read.
+ *
+ * Attributes:
+ *     run_type: The annotation stage.
+ *     guideline_id: The version the page showed; it must still be the one of the stage.
+ */
+export interface GuidelineConfirmationUpdate {
+  guidelineId: string;
+  runType: GuidelineConfirmationUpdateRunType;
 }
 
 /**
@@ -3332,13 +3408,17 @@ export interface TaskInvitationAcceptanceCreate {
 }
 
 /**
- * Whether the invitation was accepted; never which task.
+ * What came of an invitation's link; never which task, or why it no longer works.
  *
  * Attributes:
- *     accepted: The caller's current Email was invited and the task is open.
+ *     accepted: The link works and the caller's current Email was invited.
+ *     link_invalid: The link no longer works and the caller does not hold its role in its
+ *         task. Never true together with ``accepted``; when both are false there is nothing to
+ *         say, which does not tell "already in the task" from "someone else's link".
  */
 export interface TaskInvitationAcceptanceData {
   accepted: boolean;
+  linkInvalid: boolean;
 }
 
 export interface TaskInvitationAcceptanceDataResponse {
@@ -3524,6 +3604,7 @@ export const TaskMemberDataStatus = {
   active: 'active',
   disabled: 'disabled',
   invited: 'invited',
+  invitation_expired: 'invitation_expired',
 } as const;
 
 export type TaskMemberDataTaskRole = typeof TaskMemberDataTaskRole[keyof typeof TaskMemberDataTaskRole];
@@ -3559,9 +3640,10 @@ export interface TaskReviewLoadData {
  *     deleted_code: The deleted account's code; ``None`` otherwise.
  *     email: The account's or the invited Email; ``None`` for a deleted account.
  *     task_role: The task role.
- *     status: ``active``, ``disabled`` or ``invited``.
+ *     status: ``active`` or ``disabled``; ``invited`` or ``invitation_expired`` for an
+ *         invitation, judged when the platform reads it.
  *     review_load: A reviewer's load; ``None`` for every other row.
- *     joined_at: When the membership began, or when the invitation was sent (UTC).
+ *     joined_at: When the membership began, or when the invitation was first sent (UTC).
  *     last_activity_at: When the member last worked in the task; ``None`` before.
  *     last_active_leader: Whether this is the task's last active project leader.
  */
@@ -4634,6 +4716,21 @@ export type CreateTaskBody = {
      */
   reviewerAttachments?: (Blob | File)[];
 };
+
+export type GetAnnotationGuidelineFileParams = {
+  /** The annotation stage. */
+  runType: GetAnnotationGuidelineFileRunType;
+  /** The version the workspace was opened with. */
+  guidelineId: string;
+};
+
+export type GetAnnotationGuidelineFileRunType = typeof GetAnnotationGuidelineFileRunType[keyof typeof GetAnnotationGuidelineFileRunType];
+
+
+export const GetAnnotationGuidelineFileRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
 
 export type ListAnnotationItemsParams = {
   /** The annotation stage. */
