@@ -192,6 +192,29 @@ class ReviewRosterRepository:
         )
         await self._session.flush()
 
+    async def append(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> None:
+        """Put a reviewer who is not on the roster at its end, not as an arbiter.
+
+        The end is after the kept rows of disabled reviewers too. The caller has locked the task.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        last = await self._session.scalar(
+            select(func.max(TaskReviewerRosterMember.sort_order)).where(
+                TaskReviewerRosterMember.task_id == task_id
+            )
+        )
+        self._session.add(
+            TaskReviewerRosterMember(
+                task_id=task_id,
+                reviewer_membership_id=membership_id,
+                can_arbitrate=False,
+                sort_order=0 if last is None else last + 1,
+            )
+        )
+        await self._session.flush()
+
     async def delete_for(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> None:
         """Delete the roster row of one membership, if it has one.
 
