@@ -37,6 +37,7 @@ from app.modules.task.work_states import RunType
 from tests.factories.accounts import add_user
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership, add_task
 from tests.support.bound_dataset import bind_dataset
+from tests.support.review_units import pending_unit
 from tests.support.trial_rounds import (
     add_official_run,
     add_trial_round,
@@ -271,7 +272,10 @@ async def add_slot_on(db: AsyncSession, slot_id: uuid.UUID, holder: uuid.UUID | 
 
 
 async def submit_slot(db: AsyncSession, slot_id: uuid.UUID, *, status: str = "submitted") -> None:
-    """Store a record of the slot by whoever holds it now, without any event, and commit."""
+    """Store a record of the slot by whoever holds it now, without any event, and commit.
+
+    A submitted one gets its review unit, which nobody has.
+    """
     slot = await db.get_one(TaskAnnotationAssignment, slot_id, populate_existing=True)
     db.add(
         AnnotationRecord(
@@ -287,6 +291,8 @@ async def submit_slot(db: AsyncSession, slot_id: uuid.UUID, *, status: str = "su
             submitted_at=AT if status == "submitted" else None,
         )
     )
+    if status == "submitted":
+        db.add(pending_unit(slot.task_id, slot.task_run_id, slot_id))
     await db.commit()
 
 

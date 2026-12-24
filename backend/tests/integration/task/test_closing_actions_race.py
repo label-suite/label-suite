@@ -44,6 +44,7 @@ from tests.support.closing import (
 )
 from tests.support.iaa import worker_app
 from tests.support.mail import PublishSpy
+from tests.support.review_units import pending_unit
 from tests.support.task_lock import WAIT_SECONDS, held_task, start_waiting, touch
 from tests.support.task_members import json_request, status_path
 
@@ -281,6 +282,8 @@ async def _submission(db: AsyncSession, task: RunningTask, slot: int) -> None:
             submitted_at=WHEN,
         )
     )
+    db.add(pending_unit(task.id, task.work.run_id, task.slots[slot]))
+    await db.flush()
 
 
 @two_writers
