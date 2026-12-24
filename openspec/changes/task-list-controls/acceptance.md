@@ -99,7 +99,7 @@ TOTAL: 15 element(s), 0 difference(s), 0 data colour(s), 0 exception(s), 0 error
 | :------------------------------------------ | :------------------------------------------------------------------ |
 | 任務列表的後端測試                          | SQLite 150 passed（含單元）；PostgreSQL 85 passed                   |
 | 任務列表的前端測試                          | 通過：13 檔、218 passed                                             |
-| 任務列表的 Playwright 旅程（Chromium）      | 通過：88 passed（五個檔案）；`task-list-matrix` 還在跑              |
+| 任務列表的 Playwright 旅程（Chromium）      | 通過：六個檔案共 105 passed（含每次的帳號準備）                     |
 | ruff、mypy、lint-imports、前端 lint 與型別  | 通過                                                                |
 | 重新匯出 `openapi.json`                     | 沒有差異                                                            |
 | `openspec validate --strict`、`check:specs` | 通過                                                                |
