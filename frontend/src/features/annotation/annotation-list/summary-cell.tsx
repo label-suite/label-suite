@@ -80,7 +80,7 @@ export function SummaryCell({ id, text, minWidthClassName = "min-w-50" }: Summar
           data-testid="list-text-toggle"
           aria-expanded={expanded}
           aria-label={t(expanded ? "table.collapseName" : "table.expandName", { id })}
-          className="mt-1 block min-h-6 cursor-pointer rounded-(--radius-sm) text-(length:--text-label) font-semibold text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="mt-1 block min-h-6 cursor-pointer text-(length:--text-label) font-semibold text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
           onClick={toggle}
         >
           {t(expanded ? "table.collapse" : "table.expand")}
