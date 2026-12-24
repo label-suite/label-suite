@@ -7,16 +7,17 @@ import itertools
 import random
 import uuid
 from collections.abc import AsyncIterator, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import BigInteger, Column, Date, MetaData, Table, Uuid, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.core.db import UtcDateTime
 from app.core.list_sorting import ListSorting, SortColumn, SortKey, SqlKey, sql_order
 from app.main import create_app
 from tests.conftest import make_test_settings
@@ -236,5 +237,63 @@ async def test_a_database_gives_the_order_the_program_gives(
         read = (await connection.execute(select(ITEMS))).all()
 
     assert by_database == expected
-    in_order = in_memory.sort(read, "at.desc" if by_time else "at.asc")
+    in_order = await in_memory.sort(read, "at.desc" if by_time else "at.asc")
     assert [row.id.int for row in in_order] == expected
+
+
+VALUES = Table(
+    "probe_sorted_values",
+    MetaData(),
+    Column("id", Uuid, primary_key=True),
+    Column("at", UtcDateTime),
+    Column("day", Date),
+    Column("size", BigInteger),
+    Column("code", Uuid),
+)
+TAIPEI = timezone(timedelta(hours=8))
+LOWEST_FIRST: dict[str, list[Any]] = {
+    # By the clock on the wall these would be in another order.
+    "at": [
+        datetime(999, 12, 31, tzinfo=UTC),
+        datetime(2026, 12, 9, 7, 30, tzinfo=TAIPEI),
+        datetime(2026, 12, 9, 0, 0, tzinfo=UTC),
+        datetime(2026, 12, 9, 0, 0, 0, 1, tzinfo=UTC),
+        datetime(2026, 12, 9, 8, 0, 1, tzinfo=TAIPEI),
+        datetime(2026, 12, 8, 20, 0, 2, tzinfo=timezone(timedelta(hours=-4, minutes=-30))),
+    ],
+    "day": [date(999, 1, 1), date(2025, 12, 31), date(2026, 2, 28), date(2026, 10, 1)],
+    "size": [-(2**62), -10, -9, 0, 9, 10, 2**62],
+    "code": [uuid.UUID(int=each) for each in (0, 9, 10, 2**127 - 1, 2**127, 2**128 - 1)],
+}
+
+
+@pytest.mark.parametrize(("name", "expected"), LOWEST_FIRST.items())
+async def test_every_type_that_is_let_through_has_one_order(
+    db_engine: AsyncEngine, name: str, expected: list[Any]
+) -> None:
+    """Real rows of each type, without a value as well, on either database and in memory."""
+    column = VALUES.c[name]
+    in_memory = ListSorting[Any](
+        ("it.asc", "it.desc"),
+        {"it": SortColumn(lambda row: getattr(row, name))},
+        (),
+        row_id=lambda row: row.id,
+    )
+    rows = [{"id": uuid.uuid4(), name: value} for value in _mixed([*expected, None])]
+    async with db_engine.begin() as connection:
+        await connection.run_sync(VALUES.metadata.drop_all)
+        await connection.run_sync(VALUES.metadata.create_all)
+        await connection.execute(VALUES.insert(), rows)
+    try:
+        for is_descending in (False, True):
+            order = sql_order(SqlKey(column, is_descending), [], VALUES.c.id)
+            written = [*(reversed(expected) if is_descending else expected), None]
+            async with db_engine.connect() as connection:
+                by_database = (await connection.scalars(select(column).order_by(*order))).all()
+                read = (await connection.execute(select(VALUES))).all()
+            assert by_database == written
+            sorted_here = await in_memory.sort(read, "it.desc" if is_descending else "it.asc")
+            assert [getattr(row, name) for row in sorted_here] == written
+    finally:
+        async with db_engine.begin() as connection:
+            await connection.run_sync(VALUES.metadata.drop_all)

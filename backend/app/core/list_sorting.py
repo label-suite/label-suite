@@ -2,14 +2,15 @@
 
 A list names what it can be sorted by, how a row's value is read, and what decides between rows
 alike: every other column that is seen, in an order and direction of its own. ``ListSorting``
-sorts rows in memory, up to 5,000 of them; ``sql_order`` gives a longer list the same order in the
-database, for dates, times, numbers and identifiers only.
+sorts rows in memory and is meant for up to 5,000 of them; ``sql_order`` gives a longer list the
+same order in the database, for points in time, days, whole numbers and identifiers only.
 
 What a user sends only ever picks one of the listed choices (Hard Rule 9). No value may come from
 a column that is not shown: the protected ``id``, the order in the source file, an answer or the
 split would show in the order (Hard Rule 6).
 """
 
+import asyncio
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -17,18 +18,35 @@ from datetime import date, time, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Date, DateTime, Float, Integer, Numeric, Time, TypeDecorator, Uuid
+from sqlalchemy import Date, Integer, Uuid
 from sqlalchemy.sql.elements import ColumnElement, SQLCoreOperations
 
+from app.core.db import UtcDateTime
 from app.core.text_order import SampleIdKey, TextKey
 
-__all__ = ["ListSorting", "SortColumn", "SortKey", "SortValue", "SqlKey", "sql_order"]
+__all__ = [
+    "DIRECT_ROWS",
+    "ListSorting",
+    "SortColumn",
+    "SortKey",
+    "SortValue",
+    "SqlKey",
+    "sql_order",
+]
 
 type SortValue = TextKey | SampleIdKey | int | float | Decimal | date | time | timedelta | uuid.UUID
 """What rows are compared by. A plain text is none: it needs a key of ``text_order`` first."""
 
-_SORTED_ALIKE = (Date, DateTime, Time, Integer, Numeric, Float, Uuid)
-"""The types both databases sort as Python does."""
+DIRECT_ROWS = 5_000
+"""How many rows are sorted on the event loop; it stops for less than 100 ms then (D1)."""
+
+_SORTED_ALIKE = (UtcDateTime, Date, Integer, Uuid)
+"""The types whose stored values both databases sort as Python does.
+
+A plain ``DateTime`` or ``Time`` is none: SQLite drops the offset and PostgreSQL does not. Nor is
+a number with a fraction: NaN is no value in SQLite and the largest one in PostgreSQL. Durations
+are stored as whole milliseconds.
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,12 +114,14 @@ class ListSorting[R]:
         self._row_id = row_id
         self._pinned = pinned
 
-    def sort(self, rows: Iterable[R], choice: str) -> list[R]:
+    async def sort(self, rows: Iterable[R], choice: str) -> list[R]:
         """Return the rows in order, in a new list.
 
         The order is: pinned rows, rows with a value before those without, the lower group, the
-        value in the chosen direction, each tie in its own, and the identifier. For up to 5,000
-        rows it may be called on the event loop.
+        value in the chosen direction, each tie in its own, and the identifier.
+
+        More than ``DIRECT_ROWS`` rows are sorted in a thread, so that a list that grew does not
+        stop every other request. What reads a row's value must therefore not touch the session.
 
         Raises:
             ValueError: The choice is not listed, or a value is NaN, which has no place in any
@@ -109,6 +129,12 @@ class ListSorting[R]:
         """
         if choice not in self._orders:
             raise ValueError("the order asked for is not one of the choices")
+        given = list(rows)
+        if len(given) > DIRECT_ROWS:
+            return await asyncio.to_thread(self._sorted, given, choice)
+        return self._sorted(given, choice)
+
+    def _sorted(self, rows: list[R], choice: str) -> list[R]:
         column, is_descending = self._orders[choice]
         # A sort keeps rows alike as they are, so what decides last goes first.
         ordered = sorted(rows, key=self._row_id)
@@ -158,8 +184,6 @@ class SqlKey:
 def _checked(value: SQLCoreOperations[Any]) -> SQLCoreOperations[Any]:
     """Return the expression when both databases sort its type alike."""
     kind = getattr(value, "type", None)
-    while isinstance(kind, TypeDecorator):
-        kind = kind.impl_instance
     if not isinstance(kind, _SORTED_ALIKE):
         raise TypeError(f"a value of type {kind!r} cannot be sorted by the database")
     return value
@@ -179,9 +203,9 @@ def sql_order(
         Each value with rows without one last, then the identifier from low to high.
 
     Raises:
-        TypeError: One of them is no date, time, number or identifier, or of no known type. A
-            text is never sorted by a database: a list that needs one either sorts in memory or
-            stores a key.
+        TypeError: One of them is no ``UtcDateTime``, day, whole number or identifier, or of no
+            known type. A text is never sorted by a database: a list that needs one either
+            sorts in memory or stores a key.
     """
     order = []
     for each in (key, *ties):

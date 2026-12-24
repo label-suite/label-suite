@@ -107,7 +107,7 @@ async def list_sorted_items(
     c = ITEMS.c
     async with read_snapshot(db):
         rows = (await db.execute(select(c.id, c.name, c.created_at, c.amount, c.due_on))).all()
-        ordered = SORTING.sort(rows, params.sort)
+        ordered = await SORTING.sort(rows, params.sort)
         ids = [row.id for row in ordered[params.offset : params.offset + params.limit]]
         shown = await db.execute(select(c.id, c.name, c.amount).where(c.id.in_(ids)))
         by_id = {row.id: row for row in shown}

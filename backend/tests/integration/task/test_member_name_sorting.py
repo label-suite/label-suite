@@ -85,7 +85,7 @@ async def _page(db: AsyncSession, task_id: uuid.UUID, offset: int) -> tuple[list
     with sent_statements(engine.engine) as sent:
         accounts = await member_directory.accounts(db, user_ids)
     rows = [Member(user_id, accounts[user_id].name or "") for user_id in user_ids]
-    ordered = BY_NAME.sort(rows, "name.asc")
+    ordered = await BY_NAME.sort(rows, "name.asc")
     return [member.name for member in ordered[offset : offset + 100]], len(sent)
 
 
