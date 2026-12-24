@@ -452,7 +452,7 @@ describe("語言切換", () => {
     });
     server.use(catalogHandler(), accessHandler(true), list);
     const view = renderTaskList({
-      url: `${LIST_PATH}?keyword=task&status=draft&sort=task_name.asc&page=3`,
+      url: `${LIST_PATH}?keyword=task&output_type=single_label&status=draft&sort=task_name.asc&page=3`,
     });
     await screen.findByRole("link", { name: "任務 41" });
 
@@ -462,11 +462,14 @@ describe("語言切換", () => {
 
     await waitFor(() => {
       expect(view.location()).toBe(
-        `${LIST_PATH}?keyword=task&status=draft&sort=task_name.asc&page=2`,
+        `${LIST_PATH}?keyword=task&output_type=single_label&status=draft&sort=task_name.asc&page=2`,
       );
     });
     expect(await screen.findByText("30 records · Page 2 / 2")).toBeVisible();
     expect(screen.getByRole("searchbox")).toHaveValue("task");
+    expect(filterButton("Output Types")).toHaveTextContent(/^Single Label$/);
+    expect(filterButton("Status")).toHaveTextContent(/^Draft$/);
+    expect(lastQuery(list).get("outputType")).toBe("single_label");
     expect(lastQuery(list).get("status")).toBe("draft");
     expect(lastQuery(list).get("sort")).toBe("task_name.asc");
     expect(screen.getByRole("columnheader", { name: "Task Name" })).toHaveAttribute(
