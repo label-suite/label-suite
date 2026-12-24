@@ -8,7 +8,7 @@
  */
 import { textLength } from "@/components/answer-controls/text-positions";
 
-import type { AnswerItem, OutputType } from "../answering/answer-blocks";
+import { isMarkable, type AnswerItem, type OutputType } from "../answering/answer-blocks";
 import { controlOf } from "../answering/output-controls";
 import { rulesOf } from "../answering/output-rules";
 import { entriesOf, entryErrors, type AnswerError } from "./entry-faults";
@@ -102,7 +102,11 @@ function judgedAnew(judged: Judged): AnswerError[] {
   const isBegun =
     sent.value !== null &&
     Object.values(sent.value).some((each: unknown[] | string) => each.length);
-  if (item.isTalk && controlOf(asked).marksText === true && (action === "submission" || isBegun))
+  if (
+    !isMarkable(item) &&
+    controlOf(asked).marksText === true &&
+    (action === "submission" || isBegun)
+  )
     return [{ field: where, code: "not_answerable_yet" }];
   return sent.bypassed ? bypassErrors(judged) : valueErrors(judged);
 }

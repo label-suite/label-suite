@@ -13,16 +13,12 @@ import type {
   PrefillPartData,
   PrefillTripleData,
 } from "@/api/generated/label-suite.schemas";
-import {
-  positionProblem,
-  type PositionProblem,
-} from "@/components/answer-controls/prefill-position";
+import type { PositionProblem } from "@/components/answer-controls/prefill-position";
 import type { PlacedText } from "@/components/answer-controls/relation-triples";
 import { type SpanRange } from "@/components/answer-controls/span-rules";
 import { textLength } from "@/components/answer-controls/text-positions";
 
 import {
-  cutter,
   emptyValue,
   relationKey,
   type AnswerKind,
@@ -31,6 +27,7 @@ import {
   type AnswerTriple,
   type AnswerValue,
 } from "./answer-values";
+import { cutter, placeProblem, type PlacedTexts } from "./dialogue-values";
 
 /** What an output type is prefilled with, told apart by its shape. */
 export type PrefillValueData = AnnotationWorkspacePrefillData["value"];
@@ -46,11 +43,7 @@ export interface ScoredDimension {
 }
 
 /** What a prefill is compared with: the item's texts and the output type's settings. */
-export interface OutputRules {
-  /** The item's texts; a segment is the index. */
-  texts: readonly string[];
-  /** Whether the item is a pair, so that a place has to say which text it is in. */
-  isPair: boolean;
+export interface OutputRules extends PlacedTexts {
   /** The labels to choose from, or the types of a range. */
   labels: readonly string[];
   /** The label tree's nodes. */
@@ -164,14 +157,14 @@ class Places {
     this.lengths = rules.texts.map(textLength);
   }
 
-  /** The place as the controls use it: only a pair says which text. */
+  /** The place as the controls use it: one text needs no name. */
   range({ segment, start, end }: PrefillPositionData): SpanRange {
-    return { segment: this.rules.isPair ? segment : null, start, end };
+    return { segment: this.rules.places === "text" ? null : segment, start, end };
   }
 
   /** Whether the place may be used; one that may not is remembered with its reason. */
   allows(position: PrefillPositionData): boolean {
-    const reason = positionProblem(position, this.lengths);
+    const reason = placeProblem(position, this.lengths, this.rules.places);
     if (reason !== null) this.skip(reason, position);
     return reason === null;
   }

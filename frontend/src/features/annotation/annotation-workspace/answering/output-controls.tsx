@@ -8,7 +8,7 @@ import type { ComponentType } from "react";
 
 import type { AnnotationWorkspaceOutputTypeDataPreview } from "@/api/generated/label-suite.schemas";
 
-import type { AnswerItem, OutputType } from "./answer-blocks";
+import { isMarkable, type AnswerItem, type OutputType } from "./answer-blocks";
 import type { AnswerKind } from "./answer-values";
 import {
   ChoiceAnswer,
@@ -27,7 +27,7 @@ interface OutputControl {
   kind: AnswerKind;
   /** The control. */
   Control: ComponentType<AnswerControlProps>;
-  /** It is answered by marking the text, which a conversation does not allow yet (#1318). */
+  /** It is answered by marking the text, which not every item allows. */
   marksText?: boolean;
   /** It shows the question so that a free text beside it does not repeat it (as New Task does). */
   showsQuestion?: boolean;
@@ -53,8 +53,8 @@ export function controlOf({ preview }: OutputType): OutputControl {
 }
 
 /** Whether the output type can be answered for this item. */
-export function isOpen(output: OutputType, { isTalk }: AnswerItem): boolean {
-  return !isTalk || controlOf(output).marksText !== true;
+export function isOpen(output: OutputType, item: AnswerItem): boolean {
+  return isMarkable(item) || controlOf(output).marksText !== true;
 }
 
 /** Whether anything can be answered for this item; false leaves only the question to read. */

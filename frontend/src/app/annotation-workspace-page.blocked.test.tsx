@@ -259,7 +259,7 @@ describe("沒完成", () => {
 
   it("對話串的項目還不能送出: a draft can be saved; what is marked in the talk holds the rest back", async () => {
     backend.outputTypes = [SINGLE, ENTITY];
-    backend.fields = () => [input("turns", '[{"text": "嗨"}]', "json")];
+    backend.fields = () => [input("turns", '[{"text": "嗨"}]', "raw_turns")];
     await open();
     await userEvent.click(choice("negative"));
     await userEvent.click(saveButton());

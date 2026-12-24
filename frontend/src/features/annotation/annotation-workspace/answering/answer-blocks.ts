@@ -11,40 +11,31 @@ import type {
 import type { SourceItem } from "@/components/answer-controls/source-text";
 
 import { inputFields, missingInputs, segmentNames } from "../item-pair";
+import type { PlacedTexts, Places } from "./dialogue-values";
 
 /** One output type with its settings. */
 export type OutputType = AnnotationWorkspaceOutputTypeData;
 
 /** The item as the controls look at it. */
-export interface AnswerItem {
-  /** Its texts, in order; a segment is the index. */
+export interface AnswerItem extends PlacedTexts {
+  /**
+   * The texts to mark, in order: of the inputs, or of every turn of a dialogue.
+   * The controls call one by its index.
+   */
+  texts: readonly string[];
+  /** Its input fields, in order. */
   inputs: readonly ItemFieldData[];
   /** Its background fields. */
   evidence: readonly ItemFieldData[];
-  /** Whether it is a pair. */
-  isPair: boolean;
   /** The small titles of a pair's texts; empty when it is not a pair. */
   names: readonly string[];
   /** The fields of a pair that have no content. */
   missing: readonly string[];
-  /** Its input is a conversation, in which nothing can be marked yet (#1318). */
-  isTalk: boolean;
 }
 
 /** One output type's block, or the one block of an entity source and what takes its entities. */
 export type AnswerBlock =
   { key: string; output: OutputType } | { key: string; entity: OutputType; relation: OutputType };
-
-/** Whether a field holds a list with an object in it, as a conversation does. */
-function holdsTurns({ format, text }: ItemFieldData): boolean {
-  if (format !== "json") return false;
-  try {
-    const value: unknown = JSON.parse(text);
-    return Array.isArray(value) && value.some((each) => typeof each === "object" && each !== null);
-  } catch {
-    return false;
-  }
-}
 
 /** Reads the item's fields once for every block. */
 export function answerItem(
@@ -52,31 +43,44 @@ export function answerItem(
   itemNames: readonly string[],
 ): AnswerItem {
   const inputs = inputFields(fields);
+  const turns = inputs.find((field) => field.format === "turns")?.turns ?? null;
   return {
+    texts: (turns ?? inputs).map(({ text }) => text),
+    places: turns === null ? placesOf(inputs, itemNames) : "utterance",
     inputs,
     evidence: fields.filter(({ role }) => role === "evidence"),
-    isPair: itemNames.length > 0,
     names: segmentNames(inputs, itemNames),
     missing: missingInputs(inputs, itemNames),
-    isTalk: inputs.some(holdsTurns),
   };
 }
 
+/** How a place names one of the inputs; not at all where one is a list nobody can read. */
+function placesOf(inputs: readonly ItemFieldData[], itemNames: readonly string[]): Places {
+  if (inputs.some(({ format }) => format === "raw_turns")) return "none";
+  return itemNames.length > 0 ? "segment" : "text";
+}
+
+/** Whether a text can be marked here; the turns of a dialogue wait for their control (#1318). */
+export function isMarkable({ places }: Pick<AnswerItem, "places">): boolean {
+  return places === "text" || places === "segment";
+}
+
 /** The texts to mark; of a pair without one side, the place where they would be. */
-export function sourcesOf({ inputs, isPair, names, missing }: AnswerItem): SourceItem[] {
+export function sourcesOf({ texts, places, names, missing }: AnswerItem): SourceItem[] {
   if (missing.length > 0) return [{ segment: null, name: null, source: { kind: "omitted" } }];
-  return inputs.map(({ text }, index) => ({
-    segment: isPair ? index : null,
+  if (places === "none") return [];
+  return texts.map((text, index) => ({
+    segment: places === "text" ? null : index,
     name: names[index] ?? null,
     source: { kind: "text", text },
   }));
 }
 
 /** The blocks in the settings' order; two in one stand where the first of them does. */
-export function blocksOf(outputs: readonly OutputType[], { isTalk }: AnswerItem): AnswerBlock[] {
-  const relation = isTalk
-    ? undefined
-    : outputs.find(({ entitySource }) => outputs.some(({ key }) => key === entitySource));
+export function blocksOf(outputs: readonly OutputType[], item: AnswerItem): AnswerBlock[] {
+  const relation = isMarkable(item)
+    ? outputs.find(({ entitySource }) => outputs.some(({ key }) => key === entitySource))
+    : undefined;
   const entity = outputs.find(({ key }) => key === relation?.entitySource);
   if (relation === undefined || entity === undefined) {
     return outputs.map((output) => ({ key: output.key, output }));

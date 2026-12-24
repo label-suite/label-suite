@@ -13,7 +13,7 @@ const TEXT = "一二三四五六七八九十一二三四五六七八九十";
 
 const rules: OutputRules = {
   texts: [TEXT],
-  isPair: false,
+  places: "text",
   nodes: [
     { id: "emotion", path: ["emotion"] },
     { id: "joy", path: ["emotion", "joy"] },
@@ -28,7 +28,7 @@ const rules: OutputRules = {
   relationTypes: ["causes"],
   allowsOverlap: false,
 };
-const pairRules: OutputRules = { ...rules, texts: ["前提的文字", "假設的文字"], isPair: true };
+const pairRules: OutputRules = { ...rules, texts: ["前提的文字", "假設的文字"], places: "segment" };
 
 const read = (kind: AnswerKind, value: PrefillValueData | null, more: Partial<OutputRules> = {}) =>
   readPrefill(kind, value, { ...rules, ...more });

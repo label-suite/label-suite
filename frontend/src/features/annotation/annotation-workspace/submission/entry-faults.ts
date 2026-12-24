@@ -5,13 +5,13 @@
  */
 import { textLength } from "@/components/answer-controls/text-positions";
 
-import {
-  cutter,
-  type AnswerKind,
-  type StoredPart,
-  type StoredRelation,
-  type StoredValue,
+import type {
+  AnswerKind,
+  StoredPart,
+  StoredRelation,
+  StoredValue,
 } from "../answering/answer-values";
+import { cutter } from "../answering/dialogue-values";
 import type { OutputRules } from "../answering/read-prefill";
 
 /** What can be wrong; the meaning of each is in the API contract. */
@@ -75,7 +75,8 @@ function placeChecker(rules: OutputRules): (part: StoredPart) => AnswerErrorCode
     if (utterance !== undefined) return "segment_missing";
     if (start === undefined || end === undefined) return null;
     const length = lengths[segment ?? 0];
-    if ((segment !== undefined) !== rules.isPair || length === undefined) return "segment_missing";
+    if ((segment !== undefined) !== (rules.places === "segment") || length === undefined)
+      return "segment_missing";
     if (end > length) return "out_of_text";
     return cut({ segment: segment ?? null, start, end }) === text ? null : "text_mismatch";
   };

@@ -23,6 +23,7 @@ import {
   SCORE,
   SEQUENCE,
   SINGLE,
+  dialogue,
   evidence,
   input,
 } from "./answering-fixtures.test-helper";
@@ -737,7 +738,7 @@ describe("工作區自己的句子", () => {
 });
 
 describe("對話串的任務", () => {
-  const turns = input("turns", '[{"text": "CANARY-嗨"}]', "json");
+  const turns = dialogue("turns", ["CANARY-嗨"]);
   const notYet = "這一項要在對話串上標記，目前還不能作答。";
 
   it("has only the name and the sentence for what is marked in it, and the rest as always", async () => {

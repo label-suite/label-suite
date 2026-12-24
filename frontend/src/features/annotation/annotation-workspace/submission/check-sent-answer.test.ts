@@ -84,7 +84,7 @@ function itemOf(name: string) {
   if (item === undefined) throw new Error(`no item ${name}`);
   return answerItem(
     item.texts.map((text, i) =>
-      input(`field-${String(i)}`, text, item.isConversation ? "json" : "text"),
+      input(`field-${String(i)}`, text, item.isConversation ? "raw_turns" : "text"),
     ),
     item.isPair ? ["first", "second"] : [],
   );

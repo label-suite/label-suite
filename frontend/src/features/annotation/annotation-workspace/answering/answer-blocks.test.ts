@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ItemFieldData } from "@/api/generated/label-suite.schemas";
 
-import { answerItem, blocksOf } from "./answer-blocks";
-import { ENTITY, RELATION, SEQUENCE, SINGLE } from "./answering-fixtures.test-helper";
+import caseList from "../../../../../../backend/tests/contracts/item_turn_cases.json";
+
+import { answerItem, blocksOf, sourcesOf } from "./answer-blocks";
+import { ENTITY, RELATION, SEQUENCE, SINGLE, dialogue } from "./answering-fixtures.test-helper";
 
 const field = (name: string, more: Partial<ItemFieldData> = {}): ItemFieldData => ({
   name,
@@ -17,7 +19,7 @@ const field = (name: string, more: Partial<ItemFieldData> = {}): ItemFieldData =
   turns: null,
   ...more,
 });
-const TURNS = field("turns", { format: "json", text: '[{"text": "嗨"}, {"text": "你好"}]' });
+const TURNS = dialogue("turns", ["嗨", "", "你好"]);
 const single = answerItem([field("text")], []);
 const talk = answerItem([TURNS], []);
 const shapeOf = (blocks: ReturnType<typeof blocksOf>) =>
@@ -25,21 +27,48 @@ const shapeOf = (blocks: ReturnType<typeof blocksOf>) =>
 
 describe("answerItem", () => {
   it("has one text without a name for a single item, and the names of a pair", () => {
-    expect(single).toMatchObject({ names: [], isPair: false, missing: [], isTalk: false });
+    expect(single).toMatchObject({ names: [], places: "text", missing: [] });
     expect(answerItem([field("a"), field("b", { text: "" })], ["前提", ""])).toMatchObject({
       names: ["前提", "b"],
-      isPair: true,
+      places: "segment",
       missing: ["b"],
     });
   });
 
-  it("knows a conversation by its list with an object in it, not by its type", () => {
-    expect(talk.isTalk).toBe(true);
-    for (const text of ['{"a": 1}', "[1, 2]", "[]", "[not json"]) {
-      expect(answerItem([field("x", { format: "json", text })], []).isTalk).toBe(false);
-    }
-    expect(answerItem([field("x", { text: '[{"a": 1}]' })], []).isTalk).toBe(false);
-    expect(answerItem([field("x"), { ...TURNS, role: "evidence" }], []).isTalk).toBe(false);
+  it("takes the way a place names its text from the format, and never from the text", () => {
+    const list = '[{"a": 1}]';
+
+    expect(talk.places).toBe("utterance");
+    expect(answerItem([field("x", { format: "raw_turns", text: list })], []).places).toBe("none");
+    expect(answerItem([field("x", { format: "json", text: list })], []).places).toBe("text");
+    expect(answerItem([field("x", { text: list })], []).places).toBe("text");
+    expect(answerItem([field("x"), { ...TURNS, role: "evidence" }], []).places).toBe("text");
+  });
+
+  it("marks nothing in a pair with a list of objects on one side", () => {
+    const raw = field("b", { format: "raw_turns", text: '[{"a": 1}]' });
+
+    expect(answerItem([field("a"), raw], ["", ""])).toMatchObject({ places: "none", missing: [] });
+  });
+});
+
+describe("和平台同一份題目", () => {
+  const { cases }: { cases: readonly { name: string; isPair: boolean; fields: unknown }[] } =
+    caseList;
+
+  it.each(cases)("$name: each text it can be marked in", ({ isPair, fields }) => {
+    const given = fields as ItemFieldData[];
+    const inputs = given.filter(({ role }) => role === "input");
+    const turns = inputs.find(({ format }) => format === "turns")?.turns ?? null;
+    const item = answerItem(given, isPair ? ["", ""] : []);
+    const texts = sourcesOf(item).map(({ segment, source }) => [
+      segment,
+      source.kind === "text" ? source.text : null,
+    ]);
+
+    if (turns !== null) expect(texts).toEqual(turns.map(({ text }, index) => [index, text]));
+    else if (inputs.some(({ format }) => format === "raw_turns")) expect(texts).toEqual([]);
+    else expect(texts).toEqual(inputs.map(({ text }) => [null, text]));
   });
 });
 

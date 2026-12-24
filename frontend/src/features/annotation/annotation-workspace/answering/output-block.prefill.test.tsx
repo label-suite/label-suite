@@ -211,9 +211,9 @@ describe("不合法的預填不帶入", () => {
       prefills: [given(SEQUENCE, spans(span(18, 25), span(0, 2), span(4, 5, null, "x")))],
     });
     const item = answerItem(fields, []);
-    const { texts, isPair, dimensions } = rulesOf(SEQUENCE, item);
+    const { texts, places, dimensions } = rulesOf(SEQUENCE, item);
 
-    expect(checkOutput({ ...answer(SEQUENCE.key), texts, isPair, dimensions })).toEqual({
+    expect(checkOutput({ ...answer(SEQUENCE.key), texts, places, dimensions })).toEqual({
       answered: true,
       problems: [],
     });

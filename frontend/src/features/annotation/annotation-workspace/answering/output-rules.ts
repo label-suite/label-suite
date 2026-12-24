@@ -56,8 +56,8 @@ export function mayOverlap(output: OutputType): boolean {
 export function rulesOf(output: OutputType, item: AnswerItem): OutputRules {
   const { fields, settings } = output;
   return {
-    texts: item.inputs.map(({ text }) => text),
-    isPair: item.isPair,
+    texts: item.texts,
+    places: item.places,
     labels: labelsFor(output).map(({ name }) => name),
     nodes: nodesFor(output).map(({ id, idPath }) => ({ id, path: idPath })),
     limit: limitFor(output),
@@ -83,6 +83,6 @@ export function contextOf(
   item: AnswerItem,
   entities: readonly PlacedSpan[],
 ): AnswerContext {
-  const { texts, isPair, nodes, dimensions } = rulesOf(output, item);
-  return { texts, isPair, nodes, dimensions: dimensions.map(({ name }) => name), entities };
+  const { texts, places, nodes, dimensions } = rulesOf(output, item);
+  return { texts, places, nodes, dimensions: dimensions.map(({ name }) => name), entities };
 }

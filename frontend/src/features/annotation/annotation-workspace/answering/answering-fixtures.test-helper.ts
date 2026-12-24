@@ -174,8 +174,23 @@ export const EIGHT: readonly Output[] = [
 ];
 
 /** An input field with a made-up text. */
-export function input(name: string, text: string, format: "text" | "json" = "text"): ItemFieldData {
+export function input(
+  name: string,
+  text: string,
+  format: "text" | "json" | "raw_turns" = "text",
+): ItemFieldData {
   return { name, role: "input", format, text, turns: null };
+}
+
+/** An input field that is a dialogue, one turn for each text. */
+export function dialogue(name: string, texts: readonly string[]): ItemFieldData {
+  const turns = texts.map((text, index) => ({
+    text,
+    speaker: null,
+    number: String(index + 1),
+    replyTo: null,
+  }));
+  return { name, role: "input", format: "turns", text: "", turns };
 }
 
 /** A background field. */

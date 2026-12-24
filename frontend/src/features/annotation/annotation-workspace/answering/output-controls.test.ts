@@ -12,6 +12,7 @@ import {
   FREE_TEXT,
   RELATION,
   SINGLE,
+  dialogue,
   input,
   rules,
 } from "./answering-fixtures.test-helper";
@@ -20,7 +21,8 @@ import { rulesOf } from "./output-rules";
 import { startsOf } from "./output-starts";
 
 const single = answerItem([input("text", "CANARY-text")], []);
-const talk = answerItem([input("turns", '[{"text": "嗨"}]', "json")], []);
+const talk = answerItem([dialogue("turns", ["嗨"])], []);
+const raw = answerItem([input("turns", '[{"text": "嗨"}]', "raw_turns")], []);
 
 it("has a control for every interaction of the contract, and no other", () => {
   expect(Object.keys(OUTPUT_CONTROLS).sort()).toEqual(
@@ -52,6 +54,8 @@ describe("canAnswer", () => {
     expect(canAnswer([ENTITY, RELATION], single)).toBe(true);
     expect(canAnswer([SINGLE, ENTITY], talk)).toBe(true);
     expect(canAnswer([ENTITY, RELATION], talk)).toBe(false);
+    expect(canAnswer([ENTITY, RELATION], raw)).toBe(false);
+    expect(canAnswer([ENTITY], answerItem([input("list", '[["嗨"]]', "json")], []))).toBe(true);
   });
 });
 

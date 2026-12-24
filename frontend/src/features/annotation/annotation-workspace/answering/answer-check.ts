@@ -5,10 +5,10 @@
  */
 import type { TFunction } from "i18next";
 
-import { positionProblem } from "@/components/answer-controls/prefill-position";
 import { textLength } from "@/components/answer-controls/text-positions";
 
 import type { AnswerSpan, AnswerValue } from "./answer-values";
+import { placeProblem } from "./dialogue-values";
 import type { OutputRules } from "./read-prefill";
 
 /** One thing that keeps the answer from being submitted. */
@@ -30,7 +30,7 @@ export type AnswerProblem =
       /** Which one of the list, from 1. */
       item: number;
       label: string;
-      /** The text of a pair it is in; null when the item is not a pair. */
+      /** Which text it is in; null when there is one only. */
       segment: number | null;
     }
   | {
@@ -41,7 +41,7 @@ export type AnswerProblem =
     };
 
 /** One output type's answer with what it is judged by. */
-export interface CheckedOutput extends Pick<OutputRules, "texts" | "isPair" | "dimensions"> {
+export interface CheckedOutput extends Pick<OutputRules, "texts" | "places" | "dimensions"> {
   /** The answer. */
   value: AnswerValue;
   /** 「無法判定」 is ticked. */
@@ -89,17 +89,17 @@ export function scoreProblems(
 
 function spanProblems(
   spans: readonly AnswerSpan[],
-  { texts, isPair }: CheckedOutput,
+  { texts, places }: CheckedOutput,
 ): AnswerProblem[] {
   const lengths = texts.map(textLength);
   return spans.flatMap((span, index): AnswerProblem[] => {
     if (span.start === undefined) return [];
-    const problem = positionProblem(span, lengths);
+    const problem = placeProblem(span, lengths, places);
     if (problem === null) return [];
     const named = { item: index + 1, label: span.label };
     return problem === "missingSegment" || problem === "unknownSegment"
       ? [{ kind: "spanWithoutText", ...named }]
-      : [{ kind: "spanOutside", ...named, segment: isPair ? span.segment : null }];
+      : [{ kind: "spanOutside", ...named, segment: places === "text" ? null : span.segment }];
   });
 }
 

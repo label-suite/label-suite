@@ -27,7 +27,7 @@ function check(value: AnswerValue, more: Partial<CheckedOutput> = {}) {
     refusedScores: [],
     dimensions: [{ name: "流暢度", min: 1, max: 5 }],
     texts: ["一二三四五"],
-    isPair: false,
+    places: "text",
     ...more,
   });
 }
@@ -103,7 +103,7 @@ describe("範圍起訖不合法要擋", () => {
   });
 
   it("names the text of a pair, or says that there is no such text", () => {
-    const pair = { texts: ["一二三四五", "一二"], isPair: true };
+    const pair = { texts: ["一二三四五", "一二"], places: "segment" as const };
     const of = (bad: AnswerSpan) =>
       sentences({ kind: "spans", spans: [mark(0, 5, { segment: 0 }), bad] }, pair, [
         "前提",
@@ -114,6 +114,19 @@ describe("範圍起訖不合法要擋", () => {
       "第 2 筆〈人名〉的位置超出〈假設〉的文字範圍，請刪除後重標",
     ]);
     expect(of(mark(0, 1, { segment: 2 }))).toEqual(["第 2 筆〈人名〉記的段落不存在，請刪除後重標"]);
+  });
+
+  it("對話串: says that there is no such turn, also where there is one turn only", () => {
+    const talk = { texts: ["一二三"], places: "utterance" as const };
+    const of = (segment: number | null) =>
+      check({ kind: "spans", spans: [mark(0, 1, { segment })] }, talk).problems;
+
+    expect(of(0)).toEqual([]);
+    for (const segment of [null, -1, 1])
+      expect(of(segment)).toMatchObject([{ kind: "spanWithoutText", item: 1 }]);
+    expect(
+      check({ kind: "spans", spans: [mark(2, 4, { segment: 0 })] }, talk).problems,
+    ).toMatchObject([{ kind: "spanOutside", segment: 0 }]);
   });
 
   it("says them in English, too", async () => {

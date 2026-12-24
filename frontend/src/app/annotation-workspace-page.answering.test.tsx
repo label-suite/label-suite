@@ -104,7 +104,7 @@ describe("還不能作答的說明", () => {
 
   it("對話串的任務: says that it can only be read when everything is marked in it, without a card", async () => {
     backend.outputTypes = [ENTITY];
-    backend.fields = () => [input("turns", '[{"text": "CANARY-嗨"}]', "json")];
+    backend.fields = () => [input("turns", '[{"text": "CANARY-嗨"}]', "raw_turns")];
     openAt(workspaceUrl(1));
 
     expect(await screen.findByText(READ_ONLY)).toBeVisible();
