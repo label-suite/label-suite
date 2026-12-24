@@ -103,6 +103,8 @@ class TaskRow:
         status: The stored status.
         outputs: The output-type keys of the current configuration, in order.
         updated_at: When the task last changed.
+        leads: Whether the caller is an effective project leader of the task; not told of a
+            system administrator, who needs no role.
     """
 
     id: uuid.UUID
@@ -110,6 +112,7 @@ class TaskRow:
     status: str
     outputs: tuple[str, ...]
     updated_at: datetime
+    leads: bool = False
 
 
 @dataclass(frozen=True)
