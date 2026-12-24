@@ -4310,7 +4310,7 @@ sequenceDiagram
 - **常數**：`work_states.py` 放各表 CHECK 的值：`RUN_TYPES`、`CYCLE_CLOSE_REASONS`、`IAA_COMPUTATION_STATUSES`、`ANNOTATION_RECORD_STATUSES`、`SUBMISSION_STATUSES`、`HISTORY_ACTIONS`（八個）與 `ANSWER_CHANGING_ACTIONS`（`submitted`、`modified`、`adjudicated`）；model 的 CHECK 由它們推出，文字與 migration 的字面一致。
 - **答案隔離**：九張表都沒有標準答案；`annotation_record.answer_payload` 是標記員自己的作答，`submission` 不存答案也不存結果。本節的查詢都不 JOIN `dataset_item_private`。
 - **指向資料集**：`task_run_cycle.dataset_version_id` 與 `task_run_item.dataset_item_id` 是指向 `dataset` 組的 FK，由 `dataset` 的 revision 補上。
-- **歷程事件**：`annotation_history_event` 的寫入、讀取與登入紀錄的引用見 [§標記歷程](#標記歷程)；還沒有功能呼叫寫入函式，所以表是空的。
+- **歷程事件**：`annotation_history_event` 的寫入、讀取與登入紀錄的引用見 [§標記歷程](#標記歷程)；目前寫入的是存草稿與送出，見 [§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
@@ -4390,7 +4390,7 @@ classDiagram
 
 ### 標記歷程
 
-`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有端點，現在也還沒有功能呼叫它們：存草稿、提交、審核、仲裁與例外收尾各自的功能在自己的交易裡呼叫寫入函式，各頁的端點經讀取出口取得資料。
+`annotation_history_event` 的唯一寫入函式與唯一讀取出口，04-01 的處理狀況、04-02 的操作紀錄與定稿卡共用；03-03 標記結果的審核歷程是同一個出口之後再加的用途。沒有自己的端點：存草稿與送出已在自己的交易裡呼叫寫入函式，審核、仲裁與例外收尾由各自的功能照同樣的方式接上；還沒有頁面經讀取出口取得資料。
 
 - **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
 - **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。
