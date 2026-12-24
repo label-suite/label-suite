@@ -93,6 +93,7 @@ def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -
         "task.isolation_changed",
         "task.status_changed",
         "dataset_version.sealed",
+        "dataset_version.content_deleted",
         "task.archived",
         *MEMBER_ACTIONS,
     ]
@@ -121,6 +122,19 @@ def test_a_member_action_registers_the_account_and_the_task_role_only(action: st
         field.name: (field.pii, field.max_length, field.allowed_values) for field in spec.fields
     } == {"user_id": (False, 36, None), "task_role": (False, 256, frozenset(TASK_ROLES))}
     assert not any(is_forbidden_field_name(field.name) for field in spec.fields)
+
+
+def test_the_deletion_of_a_datasets_content_registers_the_number_only() -> None:
+    """How many rows or files went could tell something about them, so it is not a field."""
+    spec = AUDIT_REGISTRY.get("dataset_version.content_deleted")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind, spec.task_scope) == (
+        "dataset_version",
+        "event",
+        "required",
+    )
+    assert [(field.name, field.pii) for field in spec.fields] == [("version_no", False)]
 
 
 def test_the_sealing_of_a_dataset_registers_three_numbers_only() -> None:

@@ -30,7 +30,7 @@ class VersionRow:
     version_no: int
     state: str
     content_digest: str | None
-    digest_salt: str = field(repr=False)
+    digest_salt: str | None = field(repr=False)
     sealed_at: datetime | None
 
 

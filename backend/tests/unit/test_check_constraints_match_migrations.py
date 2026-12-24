@@ -74,6 +74,12 @@ INVITATION_EXPIRY_MIGRATION = (
     VERSIONS_DIR / "20261224_1200_c3f1a9d07e52_add_task_invitation_expiry.py"
 )
 DATASET_MIGRATION = VERSIONS_DIR / "20261222_2030_a7c3e5190b42_add_dataset_tables.py"
+REMOVAL_MIGRATION = VERSIONS_DIR / ("20261224_1700_f4b7d2c81e63_allow_deleted_dataset_versions.py")
+REWRITTEN = {
+    "ck_dataset_version_state_allowed": "NEW_STATES",
+    "ck_dataset_version_sealed_fields_together": "NEW_FIELDS",
+}
+"""The CHECKs the removal revision writes again, and the constant that holds each text."""
 DATASET_TABLES = tuple(
     model.__table__
     for model in (DatasetVersion, DatasetImportBatch, DatasetItem, DatasetItemPrivate)
@@ -246,7 +252,7 @@ def model_check_text(table: Table, constraint_name: str) -> str:
                 )
                 for table in tables
                 for constraint in table.constraints
-                if isinstance(constraint, CheckConstraint)
+                if isinstance(constraint, CheckConstraint) and constraint.name not in REWRITTEN
             ),
             key=lambda case: case[2],
         ),
@@ -258,6 +264,13 @@ def test_the_model_check_text_equals_the_migration_text(
     assert model_check_text(table, constraint_name) == migration_check_text(
         migration, constraint_name
     )
+
+
+@pytest.mark.parametrize(("name", "constant"), REWRITTEN.items())
+def test_a_check_that_was_written_again_equals_the_later_text(name: str, constant: str) -> None:
+    tree = ast.parse(REMOVAL_MIGRATION.read_text(encoding="utf-8"))
+
+    assert model_check_text(DatasetVersion.__table__, name) == _module_level_string(tree, constant)
 
 
 def test_the_lead_time_pair_is_gone_from_the_model_and_dropped_by_a_later_revision() -> None:

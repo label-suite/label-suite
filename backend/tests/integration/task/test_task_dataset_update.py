@@ -37,6 +37,7 @@ from tests.support.task_settings import (
     set_sampling,
 )
 from tests.support.trial_rounds import close_current_cycle
+from tests.support.version_removal import removals
 
 pytestmark = pytest.mark.integration
 
@@ -89,6 +90,8 @@ async def test_other_files_are_the_next_version(
     before = (await draft.detail())["revision"]
 
     data = _saved(await draft.replace([], [_named("next.json", 5)], fieldRoles={"text": "input"}))
+    with removals(tmp_path) as worker:
+        assert (await worker.remove(first.id)).result == "kept"
 
     versions = await versions_of(audit_db, draft.id)
     task = await stored_task(audit_db, draft.id)

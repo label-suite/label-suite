@@ -27,6 +27,7 @@ from app.modules.dataset.repository import (
     DatasetDraftRepository,
     DatasetImportRepository,
     DatasetVersionRepository,
+    FileReference,
     PublicContentRepository,
     PublicRow,
     PublicUpdate,
@@ -47,7 +48,7 @@ __all__ = ["DatasetDraftService", "DiscardedFiles"]
 
 @dataclass(frozen=True)
 class DiscardedFiles:
-    """The stored files nothing refers to once a discarded draft is really gone.
+    """The stored files nothing refers to once a version or its content is really gone.
 
     Attributes:
         dataset_id: The dataset they belonged to.
@@ -59,11 +60,43 @@ class DiscardedFiles:
     sources: tuple[str, ...] = field(repr=False)
     documents: tuple[str, ...] = field(repr=False)
 
+    @classmethod
+    def unshared(
+        cls, dataset_id: uuid.UUID, own: Sequence[FileReference], others: Sequence[FileReference]
+    ) -> "DiscardedFiles":
+        """Return the files of one version that no other version of the dataset uses.
+
+        Args:
+            dataset_id: The dataset.
+            own: What the version refers to.
+            others: What all the others refer to, drafts included.
+        """
+        sources = {reference.source_ref for reference in others}
+        documents = {reference.evidence_ref for reference in others}
+        return cls(
+            dataset_id,
+            tuple(r.source_ref for r in own if r.source_ref not in sources),
+            tuple(
+                r.evidence_ref
+                for r in own
+                if r.evidence_ref is not None and r.evidence_ref not in documents
+            ),
+        )
+
+    @property
+    def count(self) -> int:
+        """How many files they are."""
+        return len(self.sources) + len(self.documents)
+
     def delete(self, storage: UploadStorage) -> None:
-        """Delete the files; call it only after the commit. Blocks, and may be repeated.
+        """Delete the files, trying all of them; blocks, and may be repeated.
+
+        A discarded draft deletes them after its commit. A version that loses its content does
+        it before, when the database has agreed already, so that its record is never wrong. A
+        file that is gone counts as deleted.
 
         Raises:
-            UploadStorageError: Some files are still there. The daily sweep deletes them.
+            UploadStorageError: Some files are still there.
         """
         failed = False
         for scope, keys in (
@@ -155,7 +188,13 @@ class DatasetDraftService:
             raise DatasetDraftError("unknown_source")
         version_id = uuid.uuid4()
         await DatasetImportRepository(db).add_draft(
-            version_id, base.dataset_id, newest + 1, new_salt(), context.now, base_version_id
+            version_id,
+            base.dataset_id,
+            newest + 1,
+            new_salt(),
+            context.now,
+            context.account_id,
+            base_version_id,
         )
         private = PrivateItemRepository(db)
         for ordinal, kept in enumerate(kept_ordinals, start=1):
@@ -282,8 +321,6 @@ class DatasetDraftService:
         drafts = DatasetDraftRepository(db)
         own = await drafts.file_references(version.dataset_id, version_id, inside=True)
         others = await drafts.file_references(version.dataset_id, version_id, inside=False)
-        kept_sources = {reference.source_ref for reference in others}
-        kept_documents = {reference.evidence_ref for reference in others}
         try:
             await PrivateItemRepository(db).delete_all(version_id)
             await drafts.delete_public(version_id)
@@ -294,15 +331,7 @@ class DatasetDraftService:
             in_use = False
         if in_use:
             raise DatasetDraftError("in_use")
-        return DiscardedFiles(
-            version.dataset_id,
-            tuple(r.source_ref for r in own if r.source_ref not in kept_sources),
-            tuple(
-                r.evidence_ref
-                for r in own
-                if r.evidence_ref is not None and r.evidence_ref not in kept_documents
-            ),
-        )
+        return DiscardedFiles.unshared(version.dataset_id, own, others)
 
     @staticmethod
     async def _lock(db: AsyncSession, version_id: uuid.UUID) -> VersionRow:

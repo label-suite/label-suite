@@ -246,6 +246,9 @@ _SEALED_VERSION = (
 )
 """How large a sealed dataset version is; callers put the numbers in ``details`` only."""
 
+_DELETED_VERSION = (AuditFieldSpec("version_no", pii=False),)
+"""Which version lost its content; callers put the number in ``details`` only."""
+
 _CHANGED_MEMBER = (
     AuditFieldSpec("user_id", pii=False, max_length=36),
     AuditFieldSpec(
@@ -294,6 +297,13 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     ),
     AuditActionSpec(
         "dataset_version.sealed", "dataset_version", "event", "required", _SEALED_VERSION
+    ),
+    AuditActionSpec(
+        "dataset_version.content_deleted",
+        "dataset_version",
+        "event",
+        "required",
+        _DELETED_VERSION,
     ),
     AuditActionSpec("task.archived", "task", "event", "required", ()),
     AuditActionSpec("member.added", "task_membership", "event", "required", _CHANGED_MEMBER),

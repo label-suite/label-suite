@@ -34,6 +34,7 @@ from app.modules.dataset.models import DatasetImportBatch, DatasetVersion
 from app.modules.task.models import Task
 from tests.factories.datasets import CANARIES, source_file, stored_items
 from tests.integration.conftest import reset_audit_schema
+from tests.integration.dataset_rows import version_row
 from tests.support.annotation_list import set_task
 from tests.support.dataset_change import Draft
 from tests.support.leak_calls import CALLS, LEADER_DOES, operations, unregistered
@@ -188,13 +189,8 @@ async def test_a_secret_deleted_by_the_request_itself_is_named(
     """The very first request deletes a draft version and gives its salt away in its answer."""
     sealed = await db.scalar(select(DatasetVersion).limit(1))
     assert sealed is not None
-    draft = DatasetVersion(
-        dataset_id=sealed.dataset_id,
-        version_no=2,
-        parent_version_id=sealed.id,
-        state="draft",
-        digest_salt="5a17" * 16,
-    )
+    row = version_row(sealed.dataset_id, sealed.imported_by_user_id, version_no=2)
+    draft = DatasetVersion(**row | {"digest_salt": "5a17" * 16})
     db.add(draft)
     await db.commit()
     scan = Scan(scene.owner, db, watch.engine)

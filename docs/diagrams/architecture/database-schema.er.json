@@ -1005,19 +1005,19 @@
      "name": "state",
      "type": "varchar(16)",
      "required": "required",
-     "note": "版本狀態；CHECK 限 draft／sealed，content_deleted（內容已刪除）由 #1295 加上。來源：05-03：只能草稿 → 已定版 → 內容已刪除，不得回頭"
+     "note": "版本狀態；CHECK 限 draft／sealed／content_deleted（內容已刪除）。來源：05-03：只能草稿 → 已定版 → 內容已刪除，不得回頭"
     },
     {
      "name": "content_digest",
      "type": "char(64)",
      "required": "nullable",
-     "note": "版本摘要；CHECK 已定版時不得為空，草稿時必為空；內容已刪除時改成空的（#1295）。來源：05-03：已定版時必填，完整快照的摘要。以平台保管的密鑰計算（HMAC-SHA-256），輸入是 digest_salt、各批次的摘要與分類，推不出答案；內容相同的兩個版本，摘要不同"
+     "note": "版本摘要；CHECK 已定版時不得為空，草稿時必為空；內容已刪除時改成空的。來源：05-03：已定版時必填，完整快照的摘要。以平台保管的密鑰計算（HMAC-SHA-256），輸入是 digest_salt、各批次的摘要與分類，推不出答案；內容相同的兩個版本，摘要不同"
     },
     {
      "name": "digest_salt",
      "type": "char(64)",
      "required": "nullable",
-     "note": "版本摘要的隨機值；CHECK 只有內容已刪除時為空，其他狀態不得為空；現在資料庫仍是 NOT NULL，由 #1295 放寬。來源：05-03 §標記員碰不到答案 第 9 條：沒有它，任何成員都能拿平台算出猜測內容的摘要來比對。建立版本時產生，不進任何回應、log 與稽核"
+     "note": "版本摘要的隨機值；CHECK 只有內容已刪除時為空，其他狀態不得為空。來源：05-03 §標記員碰不到答案 第 9 條：沒有它，任何成員都能拿平台算出猜測內容的摘要來比對。建立版本時產生，不進任何回應、log 與稽核"
     },
     {
      "name": "created_at",
@@ -1029,7 +1029,7 @@
      "name": "imported_by_user_id",
      "type": "uuid",
      "required": "required",
-     "note": "匯入的人；FK → users.id，RESTRICT。來源：05-03：匯入這個版本的人，內容刪除之後仍留著；之後的批次（#1295）",
+     "note": "匯入的人；FK → users.id，RESTRICT。來源：05-03：匯入這個版本的人，內容刪除之後仍留著",
      "fk": "users"
     },
     {
@@ -1042,7 +1042,7 @@
      "name": "content_deleted_at",
      "type": "timestamptz",
      "required": "nullable",
-     "note": "內容刪除時間；CHECK state = 'content_deleted' 時不得為空，其他狀態必為空。來源：05-03 §保存與刪除的四級規則 第 6 條；之後的批次（#1295）"
+     "note": "內容刪除時間；CHECK state = 'content_deleted' 時不得為空，其他狀態必為空。來源：05-03 §保存與刪除的四級規則 第 6 條"
     },
     {
      "name": "withdrawn_at",
@@ -1057,7 +1057,7 @@
      "note": "撤回原因；CHECK withdrawn_at IS NOT NULL OR withdrawal_reason IS NULL（提案）。來源：ADR-008 D7：記錄撤回原因；是否必填見§待決第 3 列；之後的批次"
     }
    ],
-   "description": "**已落地**：Alembic revision `a7c3e5190b42`（九欄；`imported_by_user_id`、`content_deleted_at`、`withdrawn_at`、`withdrawal_reason` 是之後的批次）\n\n三條版本來源限制，只有兩條能由資料庫擋下——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)\n\n**定版後整列不可變**，由資料庫的觸發器擋；唯一放行的改變是 `sealed` → `content_deleted` 連同刪除它的內容，而且它已經被換掉、沒有任務綁著、沒有發布週期指向它（規劃，#1295）；`id` 與 `dataset_id` 在草稿時也不能改；撤回兩欄是之後的批次。**刪除內容**時這一列留著：批次、項目與受保護紀錄刪除，兩個摘要欄改成空的，狀態是 `content_deleted`。版本摘要以平台保管的密鑰計算。"
+   "description": "**已落地**：Alembic revision `a7c3e5190b42`、Alembic revision `f4b7d2c81e63`（`imported_by_user_id`、`content_deleted_at`；`withdrawn_at`、`withdrawal_reason` 是之後的批次）\n\n三條版本來源限制，只有兩條能由資料庫擋下——明細見[候選資料表字典](/notes/diagrams/architecture/data-table-dictionary)的這張表那一節。\n\n**規格來源**：[05-03](/notes/specs/05-dataset/03-ingestion-lineage#資料欄位)\n\n**定版後整列不可變**，由資料庫的觸發器擋；唯一放行的改變是 `sealed` → `content_deleted` 連同刪除它的內容，而且它已經被換掉、沒有任務綁著、沒有發布週期指向它；`id` 與 `dataset_id` 在草稿時也不能改；撤回兩欄是之後的批次。**刪除內容**時這一列留著：批次、項目與受保護紀錄刪除，兩個摘要欄改成空的，狀態是 `content_deleted`。版本摘要以平台保管的密鑰計算。"
   },
   {
    "name": "dataset_import_batch",
@@ -2180,7 +2180,7 @@
      "name": "dataset_item_id",
      "type": "uuid",
      "required": "required",
-     "note": "公開資料項目；複合 PK 之一；FK → dataset_item.id，RESTRICT；索引 ix_task_run_item_dataset_item_id（規劃中）",
+     "note": "公開資料項目；複合 PK 之一；FK → dataset_item.id，RESTRICT；索引 ix_task_run_item_dataset_item_id",
      "pk": true,
      "fk": "dataset_item"
     },
@@ -2208,7 +2208,7 @@
      "name": "dataset_item_id",
      "type": "uuid",
      "required": "required",
-     "note": "哪一筆資料；複合 PK 的第一欄；FK → dataset_item.id，CASCADE",
+     "note": "哪一筆資料；複合 PK 的第一欄；FK → dataset_item.id，CASCADE，刪除資料集版本的內容時跟著項目一起刪",
      "pk": true,
      "fk": "dataset_item"
     },

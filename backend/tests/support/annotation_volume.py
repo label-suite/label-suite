@@ -132,6 +132,7 @@ async def _dataset(
             state="draft",
             digest_salt="a" * 64,
             created_at=WHEN,
+            imported_by_user_id=user_id,
         )
     )
     await db.execute(

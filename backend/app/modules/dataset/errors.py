@@ -10,6 +10,7 @@ from typing import Literal
 from app.modules.dataset.classification import DatasetProblem
 
 __all__ = [
+    "DatasetContentLeftError",
     "DatasetDraftError",
     "DatasetImportRefusedError",
     "DatasetNotSealableError",
@@ -68,3 +69,10 @@ class DatasetDraftError(Exception):
     def __init__(self, reason: DraftErrorReason) -> None:
         super().__init__(f"the dataset draft cannot be changed: {reason}")
         self.reason = reason
+
+
+class DatasetContentLeftError(Exception):
+    """A version that was to lose its content still has some; the caller rolls back."""
+
+    def __init__(self) -> None:
+        super().__init__("something of the dataset version is left")

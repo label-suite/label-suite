@@ -161,7 +161,8 @@ async def secrets_of(db: AsyncSession) -> dict[str, str]:
         if evidence is not None:
             found[f"stored document {batch.id}"] = str(evidence["object_key"])
     for version in await db.scalars(select(DatasetVersion).execution_options(**now)):
-        found[f"version salt {version.id}"] = version.digest_salt
+        if version.digest_salt is not None:  # It goes with the content.
+            found[f"version salt {version.id}"] = version.digest_salt
     await db.commit()
     return found
 
