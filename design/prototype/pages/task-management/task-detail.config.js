@@ -99,7 +99,7 @@ function onChipSelectionChange() {
    Step 1 dataset + field-role table render pre-filled without a real upload. */
 function seedDatasetFromProfile(profile) {
   var records = Array.isArray(profile.datasetRecords) ? profile.datasetRecords : [];
-  state._datasetRoots = [records];
+  state._datasetRoots = records.length || profile.datasetFileName ? [records] : [];
   state.datasetFiles = [];
   state.fieldRoleMap = {};
   state._roleMapBySource = {};
@@ -113,7 +113,7 @@ function seedDatasetFromProfile(profile) {
   /* issue singyichen/label-suite#1338: the engine's own render-time revert rule validates this. */
   state.listTitleField = profile.list_title_field ?? null;
   state.listTitleReverted = false;
-  state.datasetFiles.push({
+  if (state._datasetRoots.length) state.datasetFiles.push({ imported: true,
     name: profile.datasetFileName || 'dataset.json',
     size: JSON.stringify(records).length,
   });
@@ -353,7 +353,7 @@ function bindTaskConfigEvents() {
     var keptBypass = describeKeptBypass(el('codeEditor').value);
     if (saveCodeToVisual(false)) {
       if (state._pendingConfigFileName) state._appliedConfigFileName = state._pendingConfigFileName;
-      showToast(keptBypass || t('settingsCodeAppliedToast'), keptBypass ? 'warning' : 'success');
+      showToast(t('settingsCodeAppliedToast') + (keptBypass ? '\n' + keptBypass : ''), keptBypass ? 'warning' : 'success');
     }
   });
 }

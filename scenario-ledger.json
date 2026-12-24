@@ -3174,6 +3174,12 @@
       "note": "Added by a spec change (#1264); no test yet. #785 builds the quality monitoring of annotators and samples."
     },
     {
+      "id": "05-02-S222",
+      "status": "moved",
+      "issue": 784,
+      "note": "Added by a spec change (#1404); no test yet. #784 builds the IAA calculation and its reasons."
+    },
+    {
       "id": "02-01-S113",
       "status": "moved",
       "issue": 741,
@@ -4350,6 +4356,72 @@
       "note": "Added by a spec change (#1346); no test yet. #1260 builds the export and its download checks."
     },
     {
+      "id": "03-03-S130",
+      "status": "partial",
+      "issue": 1406,
+      "note": "Rewritten by a spec change (#1404): 1 can be stored now, and the message says >= 1. Today's test still proves the lower limit of 2. #1406 changes the limit and the test."
+    },
+    {
+      "id": "03-03-S449",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S450",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S451",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S452",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S453",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S454",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S455",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S456",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S457",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
+      "id": "03-03-S458",
+      "status": "moved",
+      "issue": 1406,
+      "note": "Added by a spec change (#1404); no test yet. #1406 allows a single annotator per item."
+    },
+    {
       "id": "04-02-S148",
       "status": "moved",
       "issue": 1319,
@@ -4372,6 +4444,198 @@
       "status": "moved",
       "issue": 1229,
       "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
+    },
+    {
+      "id": "04-02-S121",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S125",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S129",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S440",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S441",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S442",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S443",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S444",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S445",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S446",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S447",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S448",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S449",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S450",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S451",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S452",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S453",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S454",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S455",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S456",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S457",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S458",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S459",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S460",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S461",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S462",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S463",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S464",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S465",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S466",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S467",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "03-02-S280",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
     },
     {
       "id": "04-02-S243",
