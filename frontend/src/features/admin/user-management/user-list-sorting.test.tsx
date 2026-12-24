@@ -6,19 +6,24 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { changeInterfaceLanguage } from "@/lib/i18n";
 import { server } from "@/test/msw-server";
 import { CURRENT_SESSION_URL, SAMPLE_ADMIN, sessionBody } from "@/test/session-fixtures";
-import { USERS_URL, managedUser, userPageBody } from "@/test/user-fixtures";
+import { USERS_URL, managedUser, userErrorResponse, userPageBody } from "@/test/user-fixtures";
 
-import { toolbarClear } from "./filters.test-helper";
+import { chooseFilter, filterButton, openOptions, toolbarClear } from "./filters.test-helper";
 import { renderUserManagement } from "./render-user-management.test-helper";
 
 const PATH = "/admin/user-management";
 
 beforeEach(() => {
   server.use(http.get(CURRENT_SESSION_URL, () => HttpResponse.json(sessionBody(SAMPLE_ADMIN))));
+});
+
+afterEach(async () => {
+  await changeInterfaceLanguage("zh-TW");
 });
 
 /**
@@ -190,5 +195,198 @@ describe("the heads", () => {
     await listed("name.asc");
     expect(head("姓名")).toHaveFocus();
     first.release();
+  });
+});
+
+describe("換排序時讀取失敗", () => {
+  const failed = () => userErrorResponse("DATABASE_UNAVAILABLE", 503);
+  const retry = () => screen.findByRole("button", { name: "重試" });
+
+  it("moves the focus from the head that is gone to 「重試」, which reads the new order", async () => {
+    serve((n) => (n === 2 ? failed() : undefined));
+    const user = userEvent.setup();
+    const view = renderUserManagement();
+    await listed("default");
+    act(() => {
+      head("姓名").focus();
+    });
+
+    await user.keyboard("{Enter}");
+
+    expect(await retry()).toHaveFocus();
+    expect(view.location()).toBe(`${PATH}?sort=name.asc`);
+    await user.keyboard("{Enter}");
+    await listed("name.asc");
+  });
+
+  it("leaves the focus where the person went meanwhile", async () => {
+    const slow = held();
+    serve((n) => (n === 2 ? slow.wait.then(failed) : undefined));
+    const user = userEvent.setup();
+    const view = renderUserManagement();
+    await listed("default");
+
+    await user.click(head("姓名"));
+    await user.click(screen.getByRole("searchbox"));
+    slow.release();
+
+    expect(await retry()).toBeVisible();
+    expect(screen.getByRole("searchbox")).toHaveFocus();
+    expect(view.location()).toBe(`${PATH}?sort=name.asc`);
+  });
+
+  it("moves nothing when another read fails: a filter, or the rows read again after a sort", async () => {
+    let down = false;
+    serve(() => (down ? failed() : undefined));
+    const user = userEvent.setup();
+    const view = renderUserManagement();
+    await listed("default");
+    await user.click(head("姓名"));
+    await listed("name.asc");
+
+    down = true;
+    await act(() => view.client.invalidateQueries());
+
+    expect(await retry()).toBeVisible();
+    expect(document.body).toHaveFocus();
+    await chooseFilter(user, "狀態", "停用");
+    expect(await retry()).toBeVisible();
+    expect(filterButton("狀態")).toHaveFocus();
+  });
+});
+
+const OPTIONS = {
+  "zh-TW": [
+    "姓名：筆劃少到多",
+    "姓名：筆劃多到少",
+    "電子郵件：A 到 Z",
+    "電子郵件：Z 到 A",
+    "建立時間：新到舊",
+    "建立時間：舊到新",
+  ],
+  en: [
+    "Name: fewest strokes first",
+    "Name: most strokes first",
+    "Email: A to Z",
+    "Email: Z to A",
+    "Created At: newest first",
+    "Created At: oldest first",
+  ],
+} as const;
+
+describe("手機的排序按鈕", () => {
+  const sortButton = () => screen.getByRole("button", { name: /^(排序，|Sort, )/ });
+
+  it.each([
+    ["zh-TW", "建立時間：新到舊", "排序，建立時間：新到舊"],
+    ["en", "Created At: newest first", "Sort, Created At: newest first"],
+  ] as const)("[06-01-S110] 手機上帳號列表的排序按鈕: %s", async (language, words, name) => {
+    await changeInterfaceLanguage(language);
+    serve();
+    const user = userEvent.setup();
+    renderUserManagement();
+    await listed("default");
+    expect(sortButton()).toHaveTextContent(words);
+    expect(sortButton()).toHaveAccessibleName(name);
+    // From 768px the heads take its place; jsdom has no width.
+    expect(sortButton().closest('[data-slot="filter"]')).toHaveClass("md:hidden");
+
+    await user.click(sortButton());
+
+    expect(openOptions().map((each) => each.textContent)).toEqual(OPTIONS[language]);
+    expect(openOptions().map((each) => each.getAttribute("aria-selected"))).toEqual([
+      "false",
+      "false",
+      "false",
+      "false",
+      "true",
+      "false",
+    ]);
+  });
+
+  const HEARD = {
+    "zh-TW": [
+      "已依姓名排序：筆劃少到多",
+      "已依姓名排序：筆劃多到少",
+      "已依電子郵件排序：A 到 Z",
+      "已依電子郵件排序：Z 到 A",
+      "已依建立時間排序：新到舊",
+      "已依建立時間排序：舊到新",
+    ],
+    en: [
+      "Sorted by Name: fewest strokes first",
+      "Sorted by Name: most strokes first",
+      "Sorted by Email: A to Z",
+      "Sorted by Email: Z to A",
+      "Sorted by Created At: newest first",
+      "Sorted by Created At: oldest first",
+    ],
+  } as const;
+  const NAMES = {
+    "zh-TW": ["姓名", "電子郵件", "建立時間"],
+    en: ["Name", "Email", "Created At"],
+  } as const;
+  const DIRECTIONS = [
+    "ascending",
+    "descending",
+    "ascending",
+    "descending",
+    "descending",
+    "ascending",
+  ];
+
+  /** What is heard about the order; the count of the list is another sentence. */
+  function spoken(): string[] {
+    return screen
+      .getAllByRole("status")
+      .flatMap(({ textContent }) => (/^(已依|Sorted)/.test(textContent) ? textContent : []));
+  }
+
+  it.each(
+    (["zh-TW", "en"] as const).flatMap((language) =>
+      HEARD[language].map((heard, index) => ({ language, index, heard })),
+    ),
+  )("[06-01-S111] 帳號列表聽得到排序: $heard", async ({ language, index, heard }) => {
+    await changeInterfaceLanguage(language);
+    serve();
+    const user = userEvent.setup();
+    // Sorted by another column before.
+    const before = index < 4 ? "created_at.asc" : "name.asc";
+    renderUserManagement({ url: `${PATH}?sort=${before}` });
+    await listed(before);
+    expect(spoken()).toEqual([]);
+
+    await user.click(sortButton());
+    await user.click(screen.getByRole("option", { name: OPTIONS[language][index] }));
+
+    await waitFor(() => {
+      expect(spoken()).toEqual([heard]);
+    });
+    expect(sortButton()).toHaveFocus();
+    expect(directions()).toEqual([[NAMES[language][Math.floor(index / 2)], DIRECTIONS[index]]]);
+  });
+
+  it("says nothing of the order when the language changes", async () => {
+    serve();
+    renderUserManagement({ url: `${PATH}?sort=name.asc` });
+    await listed("name.asc");
+
+    await act(() => changeInterfaceLanguage("en"));
+
+    expect(await screen.findByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+    expect(spoken()).toEqual([]);
+  });
+
+  it("keeps the focus when the read of the new order fails", async () => {
+    serve((n) => (n === 2 ? userErrorResponse("DATABASE_UNAVAILABLE", 503) : undefined));
+    const user = userEvent.setup();
+    renderUserManagement();
+    await listed("default");
+
+    await user.click(sortButton());
+    await user.click(screen.getByRole("option", { name: "姓名：筆劃少到多" }));
+
+    expect(await screen.findByRole("button", { name: "重試" })).toBeVisible();
+    expect(sortButton()).toHaveFocus();
   });
 });

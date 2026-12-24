@@ -12,6 +12,7 @@ import { useAccessLoss, type AccessLoss, type QueryKeyPicker } from "../use-acce
 import { DeleteUserDialog } from "./delete-user-dialog";
 import { DisableUserDialog } from "./disable-user-dialog";
 import { useDeleteFocus, type DeleteFocus } from "./use-delete-focus";
+import { useSortFocus } from "./use-sort-focus";
 import { useUserActions, type LiveUser, type UserActions } from "./use-user-actions";
 import { useUserList, type UserListState } from "./use-user-list";
 import {
@@ -150,6 +151,7 @@ export function UserManagementView(props: UserManagementViewProps) {
     }, [setPage]),
   });
   const deleteFocus = useDeleteFocus(list);
+  const watchSort = useSortFocus(list, control.params.sort);
   const searchRef = useRef<HTMLInputElement>(null);
   // Both 「清除篩選」 go away once pressed; the search box is there throughout.
   const clearFilters = () => {
@@ -160,7 +162,13 @@ export function UserManagementView(props: UserManagementViewProps) {
 
   return (
     <>
-      <UserListSorting sort={control.params.sort} onSort={control.setSort}>
+      <UserListSorting
+        sort={control.params.sort}
+        onSort={(sort) => {
+          watchSort(sort);
+          control.setSort(sort);
+        }}
+      >
         <UserListToolbar
           text={control.text}
           role={control.params.role}

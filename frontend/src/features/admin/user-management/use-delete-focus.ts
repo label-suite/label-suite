@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useRef } from "react";
 
+import { focusIsNowhere, retryButton } from "./list-focus";
 import type { UserListState } from "./use-user-list";
 
 /** A closed delete confirmation waiting for the list to be read again. */
@@ -37,8 +38,7 @@ function actionButtons(row: Element): HTMLButtonElement[] {
 /** The element focus should move to once the list is settled, or null. */
 function handoffTarget(list: UserListState, handoff: PendingHandoff): HTMLElement | null {
   if (list.status === "error") {
-    // 「重試」 is the banner's last button, after the trace id's copy button.
-    return [...document.querySelectorAll<HTMLElement>('[data-slot="alert"] button')].at(-1) ?? null;
+    return retryButton();
   }
   if (list.status !== "ready") return null;
   if (list.users.length === 0) {
@@ -53,10 +53,9 @@ function handoffTarget(list: UserListState, handoff: PendingHandoff): HTMLElemen
 
 /** Whether focus is still where the delete left it: in the row, or nowhere. */
 function focusIsAdrift(userId: string): boolean {
-  const active = document.activeElement;
-  if (active === null || active === document.body || !active.isConnected) return true;
+  if (focusIsNowhere()) return true;
   const row = document.querySelector(`tr[data-user-id="${userId}"]`);
-  return row !== null && row.contains(active);
+  return row !== null && row.contains(document.activeElement);
 }
 
 /** Moves focus on once the list has been read again after a delete. */

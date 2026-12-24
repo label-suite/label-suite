@@ -41,8 +41,8 @@
 
 - [x] 4.1 骨架與列用同一張表格：`UM/user-table.tsx` 自己畫表頭，內容是列或骨架列；`UM/user-table-skeleton.tsx` 只留骨架列與下方的灰條，五列、「載入中」與寬度不變（D5）。先在 `UM/user-list.test.tsx` 加：列回來之後表頭是同一個 DOM 節點；骨架時的 `aria-busy` 與「載入中」和現在相同。驗證：`UM/` 全部測試；「前端檢查」（等 3.3） [@frontend-developer]
 - [x] 4.2 表頭排序：`UM/user-management-view.tsx` 以 `ListSorting` 包住工具列與列表；`UM/user-table.tsx` 用 `DataTable` 的 `sortable` 與 `[&_th]:bg-transparent`（D7、T6），三欄換成 `SortableHead`；欄的鍵、種類與名稱照 ui §元件樹。先寫 `UM/user-list-sorting.test.tsx`：`[06-01-S104]` 三種一則參數化測試，斷言網址與送出的參數，回來之前舊的列留著；另三欄沒有箭頭、不能點；`[06-01-S102]` 第 (1) 種；`[06-01-S103]` 含網址與焦點；「骨架換成列時表頭的焦點還在」。驗證：該檔；「前端檢查」（等 4.1） [@frontend-developer]
-- [ ] 4.3 換排序時讀取失敗：新增 `UM/use-sort-focus.ts`，找「重試」與判斷焦點落空的方法和 `UM/use-delete-focus.ts` 共用一份（D6、T5）。先在 `UM/user-list-sorting.test.tsx` 加：「換排序時讀取失敗」兩種；換篩選、重新整理失敗時不移動焦點；從手機的排序按鈕換時焦點留在按鈕。驗證：該檔與 `UM/user-delete.test.tsx`；「前端檢查」（等 4.2） [@frontend-developer]
-- [ ] 4.4 手機的排序按鈕與播報：`UM/user-list-toolbar.tsx` 放 `SortMenu`，位置照 ui §元件樹。先在 `UM/user-list-sorting.test.tsx` 加：`[06-01-S110]` 中英文；`[06-01-S111]` 六種乘兩種語言一則參數化測試，含表頭的 `aria-sort`，剛進來與切換語言時不說。驗證：該檔；「前端檢查」（等 4.3） [@frontend-developer]
+- [x] 4.3 換排序時讀取失敗：新增 `UM/use-sort-focus.ts`，找「重試」與判斷焦點落空的方法和 `UM/use-delete-focus.ts` 共用一份（D6、T5）。先在 `UM/user-list-sorting.test.tsx` 加：「換排序時讀取失敗」兩種；換篩選、重新整理失敗時不移動焦點；從手機的排序按鈕換時焦點留在按鈕。驗證：該檔與 `UM/user-delete.test.tsx`；「前端檢查」（等 4.2） [@frontend-developer]
+- [x] 4.4 手機的排序按鈕與播報：`UM/user-list-toolbar.tsx` 放 `SortMenu`，位置照 ui §元件樹。先在 `UM/user-list-sorting.test.tsx` 加：`[06-01-S110]` 中英文；`[06-01-S111]` 六種乘兩種語言一則參數化測試，含表頭的 `aria-sort`，剛進來與切換語言時不說。驗證：該檔；「前端檢查」（等 4.3） [@frontend-developer]
 
 ## 5. 前端：真的瀏覽器、樣式與文件
 

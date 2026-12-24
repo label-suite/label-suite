@@ -7,6 +7,7 @@ import {
   type ManagedUserDataStatus,
 } from "@/api/generated/label-suite.schemas";
 import { SingleFilter } from "@/components/list-controls/single-filter";
+import { SortMenu } from "@/components/list-controls/sort-menu";
 import { Button } from "@/components/ui/button";
 import { ListToolbar, ListToolbarClear, ListToolbarSearch } from "@/components/ui/list-toolbar";
 import type { KeywordComposition } from "@/lib/use-keyword-box";
@@ -50,9 +51,9 @@ export interface UserListToolbarProps {
 
 /**
  * The search and filter row (user-list-controls ui-design §元件樹, §版面與控制項
- * 對照): the role and status filters named by their columns, 「清除篩選」 while
- * there is a condition, and at the right end the search box and
- * 「新增使用者」. The button stands in the row itself, so on a phone it can share
+ * 對照): the role and status filters named by their columns, the phone's sort
+ * button, 「清除篩選」 while there is a condition, and at the right end the
+ * search box and 「新增使用者」. The button stands in the row itself, so on a phone it can share
  * a line. The box's text is held by the list parameters hook, which applies it
  * after a short pause and writes it with every other change, so the box and the
  * filters never disagree.
@@ -74,6 +75,7 @@ export function UserListToolbar(props: UserListToolbarProps) {
         value={props.status}
         onChange={props.onStatusChange}
       />
+      <SortMenu />
       {props.showClear ? (
         <ListToolbarClear onClick={props.onClear}>{t("empty.clear")}</ListToolbarClear>
       ) : null}
