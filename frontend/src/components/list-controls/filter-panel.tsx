@@ -59,9 +59,10 @@ function leaveFocus(event: Event): void {
  * design D2). What differs from the primitive is passed in here, so the other
  * popovers stay as they are: the panel's role, where the focus goes on opening,
  * and that Tab leaves the panel instead of going round in it. To leave, the
- * focus first goes to the control's own button on that side, and the browser
- * walks on from there; the × stands before a calendar, so walking on from the
- * calendar does not stop at it again.
+ * focus first goes to a button of the control, and the browser walks on from
+ * there. For options that is the button itself. A calendar stands behind the ×
+ * in the page's order: walking on does not stop at the × again, and walking
+ * back ends on it, or on the button when nothing is chosen.
  */
 export function FilterPanel({
   trigger,
@@ -89,8 +90,10 @@ export function FilterPanel({
 
   const leaveWithTab = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab" || !leaves(event, role)) return;
-    const next = role === "dialog" && !event.shiftKey ? remove.current : null;
-    (next ?? button.current)?.focus();
+    const beside = role === "dialog" ? remove.current : null;
+    (beside ?? button.current)?.focus();
+    // Going back from a calendar, that is the stop before it already.
+    if (role === "dialog" && event.shiftKey) event.preventDefault();
     setOpen(false);
   };
 

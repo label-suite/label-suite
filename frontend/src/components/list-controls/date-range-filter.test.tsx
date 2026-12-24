@@ -250,8 +250,8 @@ describe("鍵盤操作日期區間", () => {
     [WEEK, STARTED, "2026-12-07", "{Tab}", null, null, "after"],
     [NONE, STARTED, "2026-12-07", "{Tab}", null, null, "after"],
     [WEEK, !STARTED, "2026-12-07", "{Shift>}{Tab}{/Shift}", DEC, null, "下個月"],
-    [WEEK, !STARTED, "上個月", "{Shift>}{Tab}{/Shift}", null, null, "before"],
-    [NONE, !STARTED, "上個月", "{Shift>}{Tab}{/Shift}", null, null, "before"],
+    [WEEK, !STARTED, "上個月", "{Shift>}{Tab}{/Shift}", null, null, "清除日期篩選"],
+    [NONE, !STARTED, "上個月", "{Shift>}{Tab}{/Shift}", null, null, "button"],
   ])("%j, started %s, from %s, %s", async (value, started, from, key, month, told, to) => {
     const { user, onChange } = setup(value);
     await stand(user, from, started);
