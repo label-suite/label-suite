@@ -148,13 +148,13 @@ def unit_state(assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewU
 
 
 def _units(task_id: uuid.UUID) -> Select[*ReviewUnitColumns]:
-    unit, record = AnnotationReviewUnit, AnnotationRecord
+    unit = AnnotationReviewUnit
     author = (
-        select(record.author_membership_id)
+        select(AnnotationRecord.author_membership_id)
         .where(
-            record.run_id == unit.run_id,
-            record.assignment_id == unit.assignment_id,
-            record.status == "submitted",
+            AnnotationRecord.run_id == unit.run_id,
+            AnnotationRecord.assignment_id == unit.assignment_id,
+            AnnotationRecord.status == "submitted",
         )
         .correlate(unit)
         .scalar_subquery()
