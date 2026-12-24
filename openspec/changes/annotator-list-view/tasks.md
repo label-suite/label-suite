@@ -99,7 +99,7 @@
 
 ## 5. 契約（等第 2、3、4 組）
 
-- [ ] 5.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（§04-01 標記清單的搜尋與處理狀況 拿掉「規劃中」、張數、發布那一節）與 `endpoint-authorization.mdx`；重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm api:sync` 之後再跑一次沒有差異；`pnpm check:specs`；「後端檢查」；「前端檢查」 [@backend-developer]
+- [x] 5.1 依實作校正 `docs/diagrams/architecture/backend-modules.mdx`（§04-01 標記清單的搜尋與處理狀況 拿掉「規劃中」、張數、發布那一節）與 `endpoint-authorization.mdx`；重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致。驗證：`pnpm api:sync` 之後再跑一次沒有差異；`pnpm check:specs`；「後端檢查」；「前端檢查」 [@backend-developer]
 
 **第一次審查在這裡**：後端、產生的用戶端與第 4 組。沒有阻斷的意見才做第 6 組。
 
