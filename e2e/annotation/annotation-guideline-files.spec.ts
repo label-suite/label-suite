@@ -19,6 +19,8 @@ import {
   guidelineWindow,
   loseGuidelineFile,
   readGuidelineFile,
+  replaceGuidelineFiles,
+  watchWindows,
 } from "../shared/annotation-guidelines.ts";
 import { DESKTOP, PHONE, TABLET, signedInPerson } from "../shared/annotation-list-page.ts";
 import { readAnswer } from "../shared/annotation-submission.ts";
@@ -41,6 +43,7 @@ import { signIn } from "../shared/fixtures/roles.ts";
 import { switchLanguage } from "../shared/prototype-look.ts";
 import { boxOf, expectNoSideScroll, member, toast } from "../shared/task-list-page.ts";
 import type { FilePart } from "../shared/task-settings.ts";
+import { setTaskMember } from "../shared/tasks.ts";
 
 const PDF_SENTENCE = "這個瀏覽器不能在頁面裡顯示 PDF。你可以下載後再看。";
 const PDF_SENTENCE_EN =
@@ -330,6 +333,59 @@ test("[04-02-S315] 說明檔案失效不擋標記: gone, or the connection break
       expect(await readAnswer(person.page, scope, id)).toMatchObject({ status: "submitted" });
     });
   }
+});
+
+/** Reads a file and closes it again, so that the page keeps it. */
+async function readAndClose(page: Page, name: string): Promise<void> {
+  const shown = await preview(page, name);
+  await expect(shown.locator("img, [data-testid=guideline-markdown]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guidelineWindow(page)).toHaveCount(0);
+}
+
+test("開檔案時發現說明換了版本: what she has read of the old version never opens again", async ({
+  browser,
+  page,
+}) => {
+  const files = [guideMarkdown("CANARY 舊的判準", "b.md"), await guidePicture(page)];
+  const person = await reader(browser, page, files);
+  const column = guidelineColumn(person.page);
+  for (const [name, next] of [
+    ["b.md", [guideMarkdown("CANARY 新的判準", "b.md"), await guidePicture(page)]],
+    ["example.png", [guideMarkdown("CANARY 第三版", "c.md")]],
+  ] as const) {
+    await test.step(name, async () => {
+      await readAndClose(person.page, name);
+      await replaceGuidelineFiles(page, person.task.id, next);
+      const seen = await watchWindows(person.page, "CANARY 舊的判準");
+
+      await fileRow(column, name).click();
+
+      await expect(toast(person.page)).toContainText(`無法開啟「${name}」。標記可以照常進行。`);
+      await expect(guidelineWindow(person.page)).toHaveCount(0);
+      expect(await seen()).toEqual([]);
+      await expect(fileRows(column)).toHaveText(next.map((file) => `${file.name} 預覽`));
+    });
+  }
+  await expect(await preview(person.page, "c.md")).toContainText("CANARY 第三版");
+});
+
+test("看著檔案時失去角色: what she has read does not open any more", async ({ browser, page }) => {
+  const files = [guideMarkdown("CANARY 舊的判準", "b.md")];
+  const { task, team } = await guidedTask(page, files);
+  const account = team.annotators[0]!;
+  const { page: hers } = await signedInPerson(browser, account);
+  const [item] = await readOwnItems(hers, { taskId: task.id });
+  await hers.goto(workspaceAddress({ taskId: task.id }, item!.datasetItemId));
+  await readAndClose(hers, "b.md");
+  const seen = await watchWindows(hers, "CANARY 舊的判準");
+  setTaskMember(task.id, account, { role: "annotator", status: "removed" });
+
+  await fileRow(guidelineColumn(hers), "b.md").click();
+
+  await expect(hers.getByRole("heading", { name: "找不到這個任務" })).toBeVisible();
+  await expect(guidelineWindow(hers)).toHaveCount(0);
+  expect(await seen()).toEqual([]);
 });
 
 test("寬的表格 and long names: nothing scrolls the page sideways at three widths", async ({
