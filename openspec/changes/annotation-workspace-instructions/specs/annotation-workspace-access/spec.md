@@ -1,6 +1,6 @@
 # Spec Delta
 
-<!-- 以 #778 的 delta 為底（它又以 #1279 的主規格為底）；#1317 沒有改這一條。#778 歸檔後從主規格重新複製。 -->
+<!-- 以主規格為底，#1279、#778 與 #1317 都已歸檔：#1317 多了 `answerRules` 與最後一個 Scenario，2026-12-24 照抄進來。 -->
 
 ## MODIFIED Requirements
 
@@ -13,7 +13,7 @@
 #### Scenario: 外框拿得到的
 
 - **WHEN** 標記員讀試標第 2 回合，自己有 10 筆、送出 4 筆；整個回合 30 筆、資料集 200 筆
-- **THEN** 恰好有 `taskName`、`outputTypes`（每項恰為 `key`、`name`、`group`、`preview`、`showsPreviewTitle`、`rendersInput`、`rendersEvidence`、`entitySource`、`allowsBypass`、`fields`、`settings`）、`itemNames`、`itemCount` 10、`submittedCount` 4、`guidelineText`、`currentItem`（恰為 `datasetItemId`、`position`）、`guidelineId`、`guidelineFiles`（每項恰為 `index`、`fileName`、`mediaType`）、`guidelineConfirmationRequired`
+- **THEN** 恰好有 `taskName`、`outputTypes`（每項恰為 `key`、`name`、`group`、`preview`、`showsPreviewTitle`、`rendersInput`、`rendersEvidence`、`entitySource`、`allowsBypass`、`fields`、`settings`、`answerRules`）、`itemNames`、`itemCount` 10、`submittedCount` 4、`guidelineText`、`currentItem`（恰為 `datasetItemId`、`position`）、`guidelineId`、`guidelineFiles`（每項恰為 `index`、`fileName`、`mediaType`）、`guidelineConfirmationRequired`
 
 #### Scenario: 外框裡完全沒有的
 
@@ -39,3 +39,8 @@
 
 - **WHEN** 兩種輸出類型裡有一種缺少必要的設定
 - **THEN** 回應是 `200`、`outputTypes` 是空陣列，其他欄位照常，沒有缺什麼的說明；題目照給，`prefills` 是空陣列
+
+#### Scenario: 瀏覽器用登錄的欄位判斷作答
+
+- **WHEN** 輸出類型清單多一種虛構的輸出類型，它有兩個標籤欄位、兩個數字欄位與兩個開關，登錄的都不是第一個
+- **THEN** 外框的 `answerRules` 恰有 `maxPaths`、`positionsRequired`、`overlapSetting`、`labelSetting`、`lengthSetting`、`selectionSetting`，值就是平台檢查作答時用的那幾個欄位；瀏覽器與平台對同一份案例得到相同的結果
