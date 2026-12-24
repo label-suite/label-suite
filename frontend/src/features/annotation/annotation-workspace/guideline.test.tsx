@@ -11,14 +11,15 @@ import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { GuidelineColumn } from "./guideline-column";
 import { GuidelineDrawer } from "./guideline-drawer";
-import type { TaskGuideText } from "./task-guide";
+import type { GuidelineContents } from "./task-guide";
 
-const GUIDE: TaskGuideText = {
+const GUIDE: GuidelineContents = {
   taskName: "CANARY-任務甲",
   instructions: "先讀完整則評論。\n<b>再</b>判斷 https://example.com",
+  files: [],
 };
 
-function Drawer({ guide = GUIDE }: { guide?: TaskGuideText | null }) {
+function Drawer({ guide = GUIDE }: { guide?: GuidelineContents | null }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -61,10 +62,11 @@ describe("右欄", () => {
     expect(screen.getByRole("complementary").textContent).toBe("說明與檔案任務說明CANARY-任務甲");
   });
 
-  it("has neither a goal, nor files, nor a history", () => {
+  it("沒有檔案: has neither a goal, nor a list of files, nor a history", () => {
     render(<GuidelineColumn open guide={GUIDE} />);
 
-    expect(screen.queryByText(/任務目標|操作紀錄|沒有說明/)).toBeNull();
+    expect(screen.queryByText(/任務目標|操作紀錄|沒有說明|沒有檔案|預覽/)).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByRole("tab")).toBeNull();
   });
 

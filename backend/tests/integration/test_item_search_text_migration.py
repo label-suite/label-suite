@@ -173,6 +173,7 @@ async def test_the_text_is_lost_on_the_way_down_and_nothing_else_is(
 ) -> None:
     chain = await write_chain(head_engine, "search-text-down@example.test", dataset=True)
     await _write(head_engine, _row(chain.scope.config_version_id, chain.dataset_item_id))
+    await run_alembic(head_engine, "downgrade", REVISION)
     _, rows, _ = await _state(head_engine)
     assert len(rows.pop(TABLE)) == 1
 

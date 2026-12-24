@@ -6,7 +6,7 @@ the protected half says. ``world_records`` gives the pair with and without a tes
 """
 
 import uuid
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -167,6 +167,7 @@ async def annotation_world(
     config: Mapping[str, Any] | None = None,
     worked: bool = True,
     facts: Mapping[str, object] | None = None,
+    prepare: Callable[[AsyncSession, uuid.UUID], Awaitable[None]] | None = None,
 ) -> AsyncIterator[World]:
     """Make a world in an empty database, serve it, and empty the database again.
 
@@ -177,6 +178,7 @@ async def annotation_world(
         config: Keys of the settings to change before they are published.
         worked: Whether the annotators have done something with their items.
         facts: Column facts in the place of the ones the import counted.
+        prepare: What else to do with the task before it is published.
     """
     await reset_audit_schema(engine)
     try:
@@ -202,6 +204,8 @@ async def annotation_world(
             leader = await user_id_of(db, "leader-who-annotates@example.com")
             settings = {"output_configs": default_fragments("single_label"), **(config or {})}
             await set_config(db, task.id, **settings)
+            if prepare is not None:
+                await prepare(db, task.id)
             await publish_with_seed(db, task.id, leader, "a-fixed-seed")
             if worked:
                 await _annotate(db, task.id)

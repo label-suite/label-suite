@@ -19,6 +19,9 @@ function answer(serial: number, asked: string, opened: string, position = 1): Fr
       itemCount: 200,
       submittedCount: 0,
       guidelineText: "",
+      guidelineId: null,
+      guidelineFiles: [],
+      guidelineConfirmationRequired: false,
       currentItem: { datasetItemId: opened, position },
     },
   };
