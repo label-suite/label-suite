@@ -6,10 +6,11 @@
 import type {
   AnnotationWorkspaceItemData,
   AnnotationWorkspaceOutputTypeData,
+  GuidelineFileData,
 } from "@/api/generated/label-suite.schemas";
 import type { AnnotationRunType } from "@/lib/annotation-address";
 
-import type { ItemReading } from "./annotation-workspace-cache";
+import type { ItemReading, WorkspaceScope } from "./annotation-workspace-cache";
 
 /** A part that could not be read. */
 export interface PartFailed {
@@ -57,6 +58,22 @@ export interface QueueRows {
 /** The left column's state. */
 export type QueueState = { kind: "loading" } | PartFailed | QueueRows;
 
+/** The version of the instructions the workspace is open with, and what its files need. */
+export interface OpenGuidelines {
+  /** What the files are read for. */
+  scope: WorkspaceScope;
+  /** The version; it goes with every request for a file and is only compared. */
+  guidelineId: string | null;
+  /** The files, in the order they were uploaded. */
+  files: readonly GuidelineFileData[];
+  /** He has to confirm that he read this version before he starts. */
+  isConfirmationRequired: boolean;
+  /** Reads the frame again, once for all who ask; resolves to whether the task is still his. */
+  recheck: () => Promise<boolean>;
+  /** The platform has closed the annotator's cell: nothing of the task is shown any more. */
+  deny: () => void;
+}
+
 /** The workspace with one item open. */
 export interface OpenWorkspace {
   kind: "open";
@@ -74,6 +91,8 @@ export interface OpenWorkspace {
   submittedCount: number;
   /** The instructions for annotators; empty for none. */
   guidelineText: string;
+  /** The version of the instructions with its files. */
+  guidelines: OpenGuidelines;
   /** The question card. */
   question: QuestionState;
   /** The left column. */

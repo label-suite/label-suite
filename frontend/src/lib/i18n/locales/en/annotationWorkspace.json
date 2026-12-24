@@ -79,6 +79,8 @@
     "title": "Guidelines & Files",
     "task": "Task Guideline",
     "instructions": "Instructions",
+    "preview": "Preview",
+    "cannotOpen": "Cannot open “{{name}}”. You can keep annotating.",
     "newTab": "(opens in a new tab)",
     "openPicture": "Open image in a new tab"
   },

@@ -1,6 +1,6 @@
 /**
  * What the annotation workspace keeps in memory (annotation-workspace-open
- * ui-design §資料來源; design D3, D7). The keys of its three reads, and every
+ * ui-design §資料來源; design D3, D7). The keys of its reads, and every
  * way they are let go of: with the tab that holds them, when the role is gone,
  * when the reader's own share has changed, and item by item while he moves on.
  *
@@ -86,6 +86,31 @@ export function itemKey(scope: WorkspaceScope, datasetItemId: string) {
  */
 export function aheadKey(scope: WorkspaceScope, datasetItemId: string) {
   return [...scopeKey(scope), "ahead", datasetItemId] as const;
+}
+
+/**
+ * The key of one file of the instructions. A version never changes, so what was
+ * read of it stays good.
+ *
+ * @param scope The task, the role and the stage.
+ * @param guidelineId The version the file was opened from.
+ * @param index Its place among the files.
+ */
+export function guidelineFileKey(scope: WorkspaceScope, guidelineId: string, index: number) {
+  return [...scopeKey(scope), "file", guidelineId, index] as const;
+}
+
+/** Drops the files of every other version that nothing shows any more. */
+export function keepGuidelineFiles(
+  client: QueryClient,
+  scope: WorkspaceScope,
+  guidelineId: string,
+): void {
+  client.removeQueries({
+    queryKey: [...scopeKey(scope), "file"],
+    type: "inactive",
+    predicate: ({ queryKey }) => queryKey[5] !== guidelineId,
+  });
 }
 
 /**

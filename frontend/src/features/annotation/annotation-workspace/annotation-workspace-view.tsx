@@ -24,6 +24,7 @@ import {
 } from "./dimensions";
 import { GuidelineColumn } from "./guideline-column";
 import { GuidelineDrawer } from "./guideline-drawer";
+import { GuidelineLayer } from "./guideline-layer";
 import { countText } from "./numbers";
 import { QuestionArea } from "./question-area";
 import { SampleColumn } from "./sample-column";
@@ -164,7 +165,11 @@ function columnsOf(open: OpenWorkspace | null) {
     } as const;
   }
   return {
-    guide: { taskName: open.taskName, instructions: open.guidelineText },
+    guide: {
+      taskName: open.taskName,
+      instructions: open.guidelineText,
+      files: open.guidelines.files,
+    },
     queue: open.queue,
     question: open.question,
     progress: { submitted: open.submittedCount, total: open.itemCount },
@@ -204,7 +209,7 @@ function WorkspaceColumns(props: WorkspaceColumnsProps) {
   const shown = columnsOf(open);
 
   return (
-    <>
+    <GuidelineLayer guidelines={open?.guidelines ?? null} notify={writes.notify}>
       <div className="@container/workspace">
         <div className={guideOpen ? WORKSPACE_COLUMNS : WORKSPACE_COLUMNS_WITHOUT_GUIDE}>
           <SampleColumn
@@ -255,7 +260,7 @@ function WorkspaceColumns(props: WorkspaceColumnsProps) {
           setDrawerOpen(!drawerOpen);
         }}
       />
-    </>
+    </GuidelineLayer>
   );
 }
 

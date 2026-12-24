@@ -79,6 +79,8 @@
     "title": "說明與檔案",
     "task": "任務說明",
     "instructions": "操作指引",
+    "preview": "預覽",
+    "cannotOpen": "無法開啟「{{name}}」。標記可以照常進行。",
     "newTab": "（在新分頁開啟）",
     "openPicture": "在新分頁開啟圖片"
   },
