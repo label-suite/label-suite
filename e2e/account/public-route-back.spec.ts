@@ -2,8 +2,9 @@
  * Back twice from the dashboard to two public pages (public-route-redirect
  * task 2.1; spec auth-guard 「連按兩次上一頁也會進儀表板」), in a real browser
  * against the real back end. The second Back has to arrive after the first
- * page has sent the visitor on and before that is drawn, a gap of a few
- * milliseconds, so the page itself presses it there; nothing waits for a time.
+ * page has sent the visitor on and before that is drawn. That gap is a few
+ * milliseconds, so the page itself presses it there and draws nothing until it
+ * has arrived; nothing waits for a time.
  */
 import type { Page } from "@playwright/test";
 
@@ -16,19 +17,38 @@ const ARMED = "e2e:back-in-the-gap";
 
 /**
  * From the next page load on, presses Back once, as the browser's entry becomes
- * the dashboard's. The hook takes itself away before that, so the redirects
- * after it are the page's own.
+ * the dashboard's. React draws from a message it sends itself, so those are
+ * kept until the browser has arrived. The hook takes itself away before Back,
+ * and the messages go their usual way after it.
  */
 async function pressBackAtTheRedirect(page: Page): Promise<void> {
   await page.addInitScript(
     ({ armed, target }) => {
       if (window.sessionStorage.getItem(armed) === null) return;
       const replace = window.history.replaceState;
+      const post = MessagePort.prototype.postMessage;
+      const kept: (() => void)[] = [];
+      const holdDrawing = () => {
+        MessagePort.prototype.postMessage = function (...message: [unknown]) {
+          kept.push(() => {
+            post.apply(this, message);
+          });
+        };
+        window.addEventListener(
+          "popstate",
+          () => {
+            MessagePort.prototype.postMessage = post;
+            for (const send of kept) send();
+          },
+          { once: true },
+        );
+      };
       window.history.replaceState = function (...entry: Parameters<History["replaceState"]>) {
         replace.apply(this, entry);
         if (window.location.pathname !== target) return;
         window.history.replaceState = replace;
         window.sessionStorage.setItem(armed, "pressed");
+        holdDrawing();
         window.history.back();
       };
     },

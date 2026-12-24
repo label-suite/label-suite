@@ -37,37 +37,41 @@ interface PageLoad {
   router: AppRouter;
   /** The paths the router was sent on to, in order. */
   sentTo: string[];
+  /** Tells React about the first redirect; null until the router has made it. */
+  drawRedirect: (() => void) | null;
+}
+
+const pages: AppRouter[] = [];
+
+/** Notes every redirect of `router`; with `held`, React hears of the first one only from `drawRedirect`. */
+function watchRedirects(router: AppRouter, held: boolean): PageLoad {
+  const page: PageLoad = { router, sentTo: [], drawRedirect: null };
+  const isRedirect = ({ location, historyAction }: AppRouter["state"]) =>
+    historyAction === NavigationType.Replace && address() === location.pathname + location.search;
+  const subscribe = router.subscribe.bind(router);
+  subscribe((state) => {
+    if (isRedirect(state)) page.sentTo.push(state.location.pathname);
+  });
+  router.subscribe = (listener) =>
+    subscribe((state, options) => {
+      if (held && page.drawRedirect === null && isRedirect(state)) {
+        page.drawRedirect = () => {
+          listener(state, options);
+        };
+      } else listener(state, options);
+    });
+  return page;
 }
 
 /** Loads the page the browser stands on; `strict` runs every effect twice. */
-function loadPage({ backInTheGap = false, strict = false } = {}): PageLoad {
+function loadPage({ holdRedirect = false, strict = false } = {}): PageLoad {
   const router = createAppRouter();
-  const sentTo: string[] = [];
-  let armed = backInTheGap;
-  // Before the app subscribes: the router tells the first listener first.
-  router.subscribe(({ location, historyAction }) => {
-    if (
-      historyAction !== NavigationType.Replace ||
-      address() !== location.pathname + location.search
-    )
-      return;
-    sentTo.push(location.pathname);
-    if (!armed) return;
-    armed = false;
-    pressedInTheGap = act(async () => {
-      // While this runs React draws nothing, so Back comes before the redirect is drawn.
-      await browserBack();
-    });
-  });
+  const page = watchRedirects(router, holdRedirect);
   const app = <App router={router} queryClient={createQueryClient()} />;
   render(strict ? <StrictMode>{app}</StrictMode> : app);
   pages.push(router);
-  return { router, sentTo };
+  return page;
 }
-
-/** Settles when the Back that was pressed in the gap has arrived and is drawn. */
-let pressedInTheGap: PromiseLike<void> | null = null;
-const pages: AppRouter[] = [];
 
 /** Presses the browser's Back and waits until it is at the entry. */
 async function browserBack(): Promise<void> {
@@ -109,24 +113,31 @@ async function visited(paths: readonly [string, string], last: string): Promise<
 }
 
 /**
- * Back to the second of them, which loads the page anew, and Back again in the
- * gap after its redirect.
+ * Back to the second of them, which loads the page anew, and Back again after
+ * its redirect: React hears of both at once, so nothing is drawn between them.
  */
 async function backTwice(strict = false): Promise<PageLoad> {
   await browserBack();
-  pressedInTheGap = null;
-  const page = loadPage({ backInTheGap: true, strict });
+  const page = loadPage({ holdRedirect: true, strict });
   await vi.waitFor(() => {
-    expect(pressedInTheGap).not.toBeNull();
+    expect(page.drawRedirect).not.toBeNull();
   });
-  await Promise.resolve(pressedInTheGap);
+  await act(async () => {
+    page.drawRedirect?.();
+    await browserBack();
+  });
   return page;
 }
 
-/** The visitor stays at `path`: no more redirects, and no more entries than the `entries` before. */
+/** The visitor stays at `path`: nothing left to do sends them on, and there are not more than `entries`. */
 async function expectSettled(page: PageLoad, path: string, entries: number): Promise<void> {
+  await vi.waitFor(() => {
+    expect(page.router.state.navigation.state).toBe("idle");
+    expect(address()).toBe(path);
+  });
   const redirects = page.sentTo.length;
-  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  // Runs every effect and update that is left; a loop would not come to an end here.
+  await act(async () => {});
   expect(page.sentTo).toHaveLength(redirects);
   expect(address()).toBe(path);
   expect(window.history.length).toBe(entries);
