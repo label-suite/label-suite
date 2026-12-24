@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { ConditionLink, type ConditionTravel } from "./condition-link";
+
 /** Where one condition stands. */
 export type ConditionStatus = "met" | "unmet" | "reminder";
 
@@ -11,6 +13,17 @@ export type ConditionStatus = "met" | "unmet" | "reminder";
 export interface ConditionAction {
   /** The button's id in the page. */
   id: string;
+  /** Its name, translated. */
+  label: string;
+}
+
+/** Where a condition can be dealt with: a section of the settings, or a tab. */
+export type ConditionPlace = "basic" | "sampling" | "review" | "members" | "progress";
+
+/** The link a row can end with. */
+export interface ConditionTarget {
+  /** Where it goes. */
+  to: ConditionPlace;
   /** Its name, translated. */
   label: string;
 }
@@ -25,8 +38,10 @@ export interface ConditionItem {
   label: string;
   /** The current value. */
   value: string;
-  /** What can be done about it, right there. */
+  /** What can be done about it, right there; such a row has no link. */
   action?: ConditionAction;
+  /** Where it can be dealt with, on another page of the task. */
+  link?: ConditionTarget;
 }
 
 /** Which group it is, so a button can name the ones it needs. */
@@ -50,6 +65,8 @@ export interface ConditionListProps {
   actionState?: "ready" | "busy" | "disabled";
   /** A row's button was pressed. */
   onAction?: () => void;
+  /** How the rows' links travel; without it no row has one. */
+  travel?: ConditionTravel;
 }
 
 const ICONS: Record<ConditionStatus, LucideIcon> = { met: Check, unmet: Circle, reminder: Info };
@@ -67,8 +84,8 @@ interface ConditionRowProps extends Omit<ConditionListProps, "groups"> {
   item: ConditionItem;
 }
 
-/** One row. Its id is on the text alone, so a button's name is no part of a description. */
-function ConditionRow({ item, actionState = "ready", onAction }: ConditionRowProps) {
+/** One row. Its id is on the text alone: neither a link nor a button is part of a description. */
+function ConditionRow({ item, actionState = "ready", onAction, travel }: ConditionRowProps) {
   const { t } = useTranslation("taskDetail");
   const Icon = ICONS[item.status];
   return (
@@ -86,6 +103,12 @@ function ConditionRow({ item, actionState = "ready", onAction }: ConditionRowPro
         </span>{" "}
         <span data-testid="condition-value">{item.value}</span>
       </span>
+      {item.link === undefined || travel === undefined ? null : (
+        <>
+          {" "}
+          <ConditionLink target={item.link} travel={travel} />
+        </>
+      )}
       {item.action === undefined ? null : (
         <>
           {" "}
@@ -110,10 +133,10 @@ function ConditionRow({ item, actionState = "ready", onAction }: ConditionRowPro
  * The next-step card's conditions (ui-design §元件樹 ConditionList; spec 03-03
  * §概覽 第 15–17 條): each row has an icon hidden from assistive technology,
  * the visible status word, the condition and its current value, and may end
- * with a button. Each row has an id, so a disabled button can name the rows
+ * with a link or a button. Each row has an id, so a disabled button can name the rows
  * that are not met. The rows come from `nextStepConditions`.
  */
-export function ConditionList({ groups, ...action }: ConditionListProps) {
+export function ConditionList({ groups, ...ends }: ConditionListProps) {
   return (
     <div className="flex flex-col gap-2.5 text-(length:--text-meta) tabular-nums">
       {groups.map((group) => (
@@ -126,7 +149,7 @@ export function ConditionList({ groups, ...action }: ConditionListProps) {
           </p>
           <ul className="flex flex-col gap-(--space-xs)">
             {group.items.map((item) => (
-              <ConditionRow key={item.id} item={item} {...action} />
+              <ConditionRow key={item.id} item={item} {...ends} />
             ))}
           </ul>
         </div>
