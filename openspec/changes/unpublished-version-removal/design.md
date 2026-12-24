@@ -93,9 +93,10 @@ commit 之後送一則只有版本識別碼的訊息；送不出去就等每日�
 
 ### D9 重要路徑的覆蓋率
 
-`critical-coverage.json` 加一項「資料集版本的刪除」，列 `dataset_removal.py`、`replaced_versions.py`（service 與 repository）與 `whole_version.py`，沿用既有的 90% 分支門檻。
+`critical-coverage.json` 既有的「答案隔離」一項加 `dataset_removal.py`、`replaced_versions.py`（service 與 repository）與 `whole_version.py`，沿用既有的 90% 分支門檻。
 
-- **理由**：不可逆的刪除，最怕的就是沒有測到的分支
+- **理由**：不可逆的刪除，最怕的就是沒有測到的分支；清單只能有三項（主規格 `ci-quality-gates`），而且 `test_answer_isolation_paths.py` 本來就要求 `dataset_removal.py` 與 `whole_version.py` 列在這一項
+- **放棄**：另立「資料集版本的刪除」一項。檢查器與主規格都不收第四項
 - **放棄**：把整個 `dataset` 模組列進去。那會把這張單變成補別人的測試
 
 ## Risks / Trade-offs

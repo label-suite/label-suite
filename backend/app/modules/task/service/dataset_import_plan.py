@@ -277,10 +277,7 @@ class DatasetChangeChecker:
         try:
             return await self._received(grant, revision, form, locale)
         except DatasetVersionGoneError:
-            try:
-                await self._writer.explain(grant, _task_id(grant))
-            finally:
-                await self._db.rollback()
+            await self._writer.explain_replaced(grant, _task_id(grant))
 
     async def _received(
         self, grant: AccessGrant, revision: str, form: TaskDatasetForm, locale: str

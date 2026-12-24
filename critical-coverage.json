@@ -92,7 +92,11 @@
         "backend/app/modules/task/history_visibility.py",
         "backend/app/modules/task/repository/history.py",
         "backend/app/modules/task/service/history_reader.py",
-        "backend/app/modules/task/service/history_writer.py"
+        "backend/app/modules/task/service/history_writer.py",
+        "backend/app/modules/dataset/service/whole_version.py",
+        "backend/app/modules/dataset/service/replaced_versions.py",
+        "backend/app/modules/dataset/repository/replaced_versions.py",
+        "backend/app/modules/task/service/dataset_removal.py"
       ],
       "frontend": [
         "frontend/src/features/annotation/annotation-workspace/annotation-workspace-cache.ts",

@@ -115,6 +115,20 @@ class TaskSettingsWriter:
             refusal=TaskNotDraftError,
         )
 
+    async def explain_replaced(self, grant: AccessGrant, task_id: uuid.UUID) -> NoReturn:
+        """Say what the task is like now that its files were replaced while they were read.
+
+        It ends the transaction of the reads before it and its own.
+
+        Raises:
+            AppError: As ``explain``.
+        """
+        await self._db.rollback()
+        try:
+            await self.explain(grant, task_id)
+        finally:
+            await self._db.rollback()
+
     async def add_version(
         self,
         row: TaskSettingsRow,
