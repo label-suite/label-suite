@@ -9,7 +9,7 @@ the protected half changes it.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import cast
 
 from sqlalchemy import delete, select, update
@@ -45,9 +45,19 @@ def fixed_item_id(ordinal: int, row_no: int) -> uuid.UUID:
 
 
 async def bind_fixed_dataset(
-    db: AsyncSession, task_id: uuid.UUID, files: Sequence[SourceFile]
+    db: AsyncSession,
+    task_id: uuid.UUID,
+    files: Sequence[SourceFile],
+    *,
+    facts: Mapping[str, object] | None = None,
 ) -> uuid.UUID:
     """Import ``files``, fix their items' identifiers, seal, bind to the task and commit.
+
+    Args:
+        db: The session; committed.
+        task_id: The task.
+        files: The source files.
+        facts: Stored column facts to put in the place of the ones the import counted.
 
     Returns:
         The version.
@@ -86,6 +96,12 @@ async def bind_fixed_dataset(
     for batch_id, rows in public.items():
         await DatasetImportRepository(db).add_items(batch_id, rows, WHEN)
     await PrivateItemRepository(db).add(private, WHEN)
+    if facts is not None:
+        await db.execute(
+            update(DatasetImportBatch)
+            .where(DatasetImportBatch.dataset_version_id == draft.version_id)
+            .values(public_column_facts=facts)
+        )
     await db.execute(
         update(DatasetVersion)
         .where(DatasetVersion.id == draft.version_id)

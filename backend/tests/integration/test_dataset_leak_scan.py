@@ -50,15 +50,17 @@ from tests.support.leak_scan import (
 from tests.support.leak_scene import (
     DOCUMENT,
     PEOPLE,
+    PREFILLED,
     ROLES,
     Scene,
     call_everything,
     leave_an_orphan,
     marked_task,
+    plain_task,
     shape_of,
     target_of,
 )
-from tests.support.publications import ReadyTask, add_team, published, send_publication
+from tests.support.publications import published, send_publication
 from tests.support.task_create_dataset import send_dataset
 from tests.support.task_list import Role, sign_in
 
@@ -381,14 +383,11 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
     http: httpx.AsyncClient, db: AsyncSession, scene: Scene, watch: Watch
 ) -> None:
     """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
-    test set answer an assigned annotator, with the keys of a task without one (#773, #1279)."""
-    plain = await send_dataset(
-        scene.owner, [source_file(b'[{"text":"a"},{"text":"b"}]', public=["text"])]
-    )
-    plain_id = uuid.UUID(plain.json()["data"]["taskId"])
-    team, roster = await add_team(db, plain_id, annotators=3, reviewers=1, arbiters=1)
+    test set answer an assigned annotator, with the keys of a task without one (#773, #1279). The
+    answers of both start with a column of the dataset (#778)."""
+    marked = await marked_task(scene.owner, db, prefilled=True)
     shapes = []
-    for task in (scene.ready, ReadyTask(plain_id, scene.owner, team, roster)):
+    for task in (marked, await plain_task(scene.owner, db)):
         email = f"{task.id.hex}@example.com"
         caller = await sign_in(http, db, email, Role(task.id, "annotator"))
         # Every item goes to all four annotators, so the caller has one.
@@ -408,8 +407,10 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
             assert told[listed]["total"] == len(told[listed]["items"]) == 1
         for counted in ("getAnnotationTask", "getAnnotationWorkspace"):
             assert told[counted]["itemCount"] == 1
-        [field] = told["getAnnotationWorkspaceItem"]["fields"]
-        assert field["text"]
+        question = told["getAnnotationWorkspaceItem"]
+        [field], [prefill] = question["fields"], question["prefills"]
+        assert (field["text"] != "", prefill["value"]["value"]) == (True, "positive")
+        assert PREFILLED not in json.dumps(told)
         assert told["listAnnotationWorkspaceItems"]["items"][0]["summary"] == field["text"]
         shapes.append(shape_of(told))
 

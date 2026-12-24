@@ -4215,8 +4215,10 @@ export function useGetAnnotationTask<TData = Awaited<ReturnType<typeof getAnnota
  *
  * The item to open is the one asked for when it is the caller's own, otherwise the first of
  * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
- * the instructions are empty and there is no item to open. The names of the output types
- * follow the request's language. A task that cannot be seen is reported as not found.
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
  * @summary Get Annotation Workspace
  */
 export const getAnnotationWorkspace = (
@@ -4275,8 +4277,10 @@ export type GetAnnotationWorkspaceQueryError = ErrorType<ErrorResponse>
  *
  * The item to open is the one asked for when it is the caller's own, otherwise the first of
  * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
- * the instructions are empty and there is no item to open. The names of the output types
- * follow the request's language. A task that cannot be seen is reported as not found.
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
  * @summary Get Annotation Workspace
  */
 export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
@@ -4296,8 +4300,10 @@ export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getA
  *
  * The item to open is the one asked for when it is the caller's own, otherwise the first of
  * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
- * the instructions are empty and there is no item to open. The names of the output types
- * follow the request's language. A task that cannot be seen is reported as not found.
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
  * @summary Get Annotation Workspace
  */
 export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
@@ -4317,8 +4323,10 @@ export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getA
  *
  * The item to open is the one asked for when it is the caller's own, otherwise the first of
  * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
- * the instructions are empty and there is no item to open. The names of the output types
- * follow the request's language. A task that cannot be seen is reported as not found.
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
  * @summary Get Annotation Workspace
  */
 export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
@@ -4332,8 +4340,10 @@ export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getA
  *
  * The item to open is the one asked for when it is the caller's own, otherwise the first of
  * the caller's items; nothing says that it was replaced. Without any item the counts are 0,
- * the instructions are empty and there is no item to open. The names of the output types
- * follow the request's language. A task that cannot be seen is reported as not found.
+ * the instructions are empty and there is no item to open. Each output type comes with the
+ * settings needed to answer it; when any of them is incomplete there is no output type at all,
+ * and nothing says what is missing. The names of the output types follow the request's
+ * language. A task that cannot be seen is reported as not found.
  * @summary Get Annotation Workspace
  */
 export function useGetAnnotationWorkspace<TData = Awaited<ReturnType<typeof getAnnotationWorkspace>>, TError = ErrorType<ErrorResponse>>(
@@ -4498,9 +4508,11 @@ export function useListAnnotationWorkspaceItems<TData = Awaited<ReturnType<typeo
 
 
 /**
- * Return one of the caller's own items in full: its inputs and references as text.
+ * Return one of the caller's own items in full, with what its answers start with.
  *
- * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4560,9 +4572,11 @@ export type GetAnnotationWorkspaceItemQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * Return one of the caller's own items in full: its inputs and references as text.
+ * Return one of the caller's own items in full, with what its answers start with.
  *
- * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4581,9 +4595,11 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return one of the caller's own items in full: its inputs and references as text.
+ * Return one of the caller's own items in full, with what its answers start with.
  *
- * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4602,9 +4618,11 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return one of the caller's own items in full: its inputs and references as text.
+ * Return one of the caller's own items in full, with what its answers start with.
  *
- * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item
@@ -4617,9 +4635,11 @@ export function useGetAnnotationWorkspaceItem<TData = Awaited<ReturnType<typeof 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Return one of the caller's own items in full: its inputs and references as text.
+ * Return one of the caller's own items in full, with what its answers start with.
  *
- * Every item of a run has the same fields in the same order; one without a value is empty. An
+ * Every item of a run has the same inputs and references in the same order, as text; one
+ * without a value is empty. The prefills are the dataset's own values and are for the same
+ * output types in every item of a run; nothing says why an output type has none. An
  * item that is not the caller's own in this stage and a task that cannot be seen are both
  * reported as not found.
  * @summary Get Annotation Workspace Item

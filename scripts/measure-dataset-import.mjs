@@ -42,6 +42,7 @@ import { ROOT, buildSampleTasks } from "./sample-tasks/transform.mjs";
 export const CASES = [
   "records370",
   "columns1000",
+  "triples",
   "nonObjects",
   "records50",
   "concurrent",
@@ -52,14 +53,19 @@ export const CASES = [
   "createAndChange",
 ];
 
-/** Design D9 (seconds and MB) and the spec's 300 s for any answer. Lower the design, not these. */
+/**
+ * Design D9 of dataset-import (seconds and MB) and the spec's 300 s for any answer. The memory is
+ * that of the whole back end; design D8 of annotation-answering raised it for one import, after
+ * unchanged code had passed the 200 MB before it. Lower the design, not these.
+ */
 export const LIMITS = {
-  read: { records370: 30, columns1000: 90, nonObjects: 250 },
+  read: { records370: 30, columns1000: 90, triples: 90, nonObjects: 250 },
   hold: { lite: 50, production: 60 },
   triggers: { lite: 3, production: 10 },
   request: 150,
   response: 300,
-  memoryMb: 200,
+  memoryMb: 256,
+  memoryMbAtOnce: 400,
   readsAtOnce: 2,
   editing: { editingRead: 15, editingSave: 15, readDuringImports: 30 },
 };
@@ -245,9 +251,9 @@ export function judge(tier, measured, cases = CASES) {
     const expected = name === "concurrent" ? 3 : 1;
     if (one.sends.length !== expected)
       found.push(`${name}: ${one.sends.length} of ${expected} requests measured`);
-    // The limit is for one import; of several at once, only `readsAtOnce` are read together.
-    // The editing of a draft has none of its own.
-    const memoryMb = LIMITS.memoryMb * (name === "concurrent" ? LIMITS.readsAtOnce : 1);
+    // Of several imports at once only `readsAtOnce` are read together. The editing of a draft has
+    // no limit of its own.
+    const memoryMb = name === "concurrent" ? LIMITS.memoryMbAtOnce : LIMITS.memoryMb;
     if (name !== "append") over(found, `${name}: memory`, one.memoryMb, memoryMb, "MB");
     found.push(...judgePolls(name, one.polls ?? []));
     if (name === "records50")
@@ -368,6 +374,20 @@ export function editedDataset(megabytes) {
   };
 }
 
+/** The smallest triple there is, which makes the most of them in a record. */
+const TRIPLE = '{"e1":"","rel":"","e2":""}';
+
+/** Two files of `megabytes` MB together, each record a short text and almost 1 MiB of triples. */
+export function triplesDataset(megabytes) {
+  const count = Math.floor((MIB - 1_024) / (TRIPLE.length + 1));
+  const row = `{"text":"made-up","triples":[${Array(count).fill(TRIPLE).join(",")}]}`;
+  return {
+    files: [0, 1].map(() => () => repeated(row, (megabytes * MIB) / 2)),
+    classification: { public: ["text", "triples"], answer: [], split: [], other: [] },
+    input: "text",
+  };
+}
+
 /** What each made-up dataset is: its files, its columns and the column that is annotated. */
 const DATASETS = {
   records370: recordsDataset(370),
@@ -376,6 +396,7 @@ const DATASETS = {
     classification: { public: COLUMNS.slice(1), answer: [COLUMNS[0]], split: [], other: [] },
     input: COLUMNS[1],
   },
+  triples: triplesDataset(200),
   nonObjects: {
     files: [0, 1].map(() => () => repeated("1", 199.9 * MIB)),
     classification: NARROW,

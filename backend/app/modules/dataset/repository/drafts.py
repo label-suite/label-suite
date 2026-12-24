@@ -50,6 +50,7 @@ _COPIED_BATCH_COLUMNS = (
     "reviewed_at",
     "missing_answer_count",
     "missing_answer_rows",
+    "public_column_facts",
 )
 """What a kept batch takes over unchanged, its digest and salt included: the file is the same."""
 
@@ -177,13 +178,19 @@ class DatasetDraftRepository:
         )
 
     async def set_classification(
-        self, batch_id: uuid.UUID, manifest: dict[str, Any], digests: dict[str, Any]
+        self,
+        batch_id: uuid.UUID,
+        manifest: dict[str, Any],
+        digests: dict[str, Any],
+        facts: dict[str, Any] | None,
     ) -> None:
-        """Replace a batch's classification and content digests."""
+        """Replace a batch's classification, content digests and column facts."""
         await self._db.execute(
             update(DatasetImportBatch)
             .where(DatasetImportBatch.id == batch_id)
-            .values(classification_manifest=manifest, content_digests=digests)
+            .values(
+                classification_manifest=manifest, content_digests=digests, public_column_facts=facts
+            )
         )
 
     async def file_references(

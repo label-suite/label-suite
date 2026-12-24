@@ -787,7 +787,7 @@
       },
       "AnnotationWorkspaceData": {
         "additionalProperties": false,
-        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.",
+        "description": "The frame of the workspace: the annotator's own part of one stage.\n\nAttributes:\n    task_name: The task name.\n    output_types: The output types frozen for the stage, in the task's order; empty when the\n        task's settings are incomplete, whatever is missing.\n    item_names: The names of a pair's two inputs, an empty one for the column's own name;\n        no entry when the input is no pair.\n    item_count: How many items the annotator has.\n    submitted_count: How many of them are submitted.\n    guideline_text: The instructions for annotators frozen for the run, as plain text; empty\n        when there are none and when the annotator has no item.\n    current_item: The item asked for when it is the annotator's own, else their first one;\n        ``None`` without any item.",
         "properties": {
           "currentItem": {
             "anyOf": [
@@ -808,9 +808,16 @@
             "title": "Itemcount",
             "type": "integer"
           },
+          "itemNames": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Itemnames",
+            "type": "array"
+          },
           "outputTypes": {
             "items": {
-              "$ref": "#/components/schemas/OutputTypeOption"
+              "$ref": "#/components/schemas/AnnotationWorkspaceOutputTypeData"
             },
             "title": "Outputtypes",
             "type": "array"
@@ -828,6 +835,7 @@
         "required": [
           "taskName",
           "outputTypes",
+          "itemNames",
           "itemCount",
           "submittedCount",
           "guidelineText",
@@ -877,7 +885,7 @@
       },
       "AnnotationWorkspaceItemContentData": {
         "additionalProperties": false,
-        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.",
+        "description": "One question in full.\n\nAttributes:\n    dataset_item_id: The item's ID.\n    fields: The inputs and references, the same ones in the same order for every item of\n        the run.\n    prefills: What the answers start with, one entry per output type that is prefilled, in\n        the task's order: the same output types for every item of the run. One without a\n        prefill is just not there.",
         "properties": {
           "datasetItemId": {
             "format": "uuid",
@@ -890,11 +898,19 @@
             },
             "title": "Fields",
             "type": "array"
+          },
+          "prefills": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspacePrefillData"
+            },
+            "title": "Prefills",
+            "type": "array"
           }
         },
         "required": [
           "datasetItemId",
-          "fields"
+          "fields",
+          "prefills"
         ],
         "title": "AnnotationWorkspaceItemContentData",
         "type": "object"
@@ -1106,6 +1122,192 @@
           "traceId"
         ],
         "title": "AnnotationWorkspaceItemDataPageResponse",
+        "type": "object"
+      },
+      "AnnotationWorkspaceOutputTypeData": {
+        "additionalProperties": false,
+        "description": "One output type with what is needed to answer it.\n\nAttributes:\n    preview: The interaction; the page picks a control by it and by nothing else.\n    shows_preview_title: Whether its name is shown above it.\n    renders_input: Whether it shows the question itself.\n    renders_evidence: Whether it shows the reference itself.\n    entity_source: The output type its entities can come from, or ``None``.\n    allows_bypass: Whether it can be answered with \"unable to determine\".\n    fields: Its declared settings fields, without the one behind ``allows_bypass``.\n    settings: The frozen values by the keys of ``fields``; an optional one may be missing.",
+        "properties": {
+          "allowsBypass": {
+            "title": "Allowsbypass",
+            "type": "boolean"
+          },
+          "entitySource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entitysource"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationWorkspaceSettingData"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preview": {
+            "enum": [
+              "span_tagging",
+              "entity_spans",
+              "relation_triples",
+              "single_choice",
+              "tree_choice",
+              "slider",
+              "slider_list",
+              "free_text"
+            ],
+            "title": "Preview",
+            "type": "string"
+          },
+          "rendersEvidence": {
+            "title": "Rendersevidence",
+            "type": "boolean"
+          },
+          "rendersInput": {
+            "title": "Rendersinput",
+            "type": "boolean"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          },
+          "showsPreviewTitle": {
+            "title": "Showspreviewtitle",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "group",
+          "preview",
+          "showsPreviewTitle",
+          "rendersInput",
+          "rendersEvidence",
+          "entitySource",
+          "allowsBypass",
+          "fields",
+          "settings"
+        ],
+        "title": "AnnotationWorkspaceOutputTypeData",
+        "type": "object"
+      },
+      "AnnotationWorkspacePrefillData": {
+        "additionalProperties": false,
+        "description": "What one output type's answer starts with.\n\nAttributes:\n    output_type: The ``key`` of an output type of the frame.\n    value: The content.",
+        "properties": {
+          "outputType": {
+            "title": "Outputtype",
+            "type": "string"
+          },
+          "value": {
+            "discriminator": {
+              "mapping": {
+                "empty": "#/components/schemas/EmptyPrefill",
+                "label": "#/components/schemas/LabelPrefill",
+                "label_list": "#/components/schemas/LabelListPrefill",
+                "label_paths": "#/components/schemas/LabelPathsPrefill",
+                "number": "#/components/schemas/NumberPrefill",
+                "number_map": "#/components/schemas/NumberMapPrefill",
+                "spans": "#/components/schemas/SpansPrefill",
+                "triples": "#/components/schemas/TriplesPrefill"
+              },
+              "propertyName": "shape"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LabelPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/NumberPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/LabelListPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/LabelPathsPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/NumberMapPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/SpansPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/TriplesPrefill"
+              },
+              {
+                "$ref": "#/components/schemas/EmptyPrefill"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "outputType",
+          "value"
+        ],
+        "title": "AnnotationWorkspacePrefillData",
+        "type": "object"
+      },
+      "AnnotationWorkspaceSettingData": {
+        "additionalProperties": false,
+        "description": "One settings field an output type declares.\n\nAttributes:\n    key: The key of its value in ``settings``.\n    kind: What the value is; the page reads it by this.\n    dimension_keys: For one ``dimension``, the four keys its parts have in ``settings``.",
+        "properties": {
+          "dimensionKeys": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskDimensionKeys"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "label_list",
+              "label_tree",
+              "tag_list",
+              "choice",
+              "boolean",
+              "number",
+              "text",
+              "dimension",
+              "dimension_list"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "dimensionKeys"
+        ],
+        "title": "AnnotationWorkspaceSettingData",
         "type": "object"
       },
       "BooleanField": {
@@ -1497,6 +1699,29 @@
           "token"
         ],
         "title": "EmailChangeVerificationRequest",
+        "type": "object"
+      },
+      "EmptyPrefill": {
+        "additionalProperties": false,
+        "description": "The item was looked at and there is nothing; the same whatever the output type takes.",
+        "properties": {
+          "shape": {
+            "const": "empty",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {},
+            "maxItems": 0,
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "EmptyPrefill",
         "type": "object"
       },
       "ErrorDetail": {
@@ -1906,6 +2131,78 @@
           "default"
         ],
         "title": "LabelListField",
+        "type": "object"
+      },
+      "LabelListPrefill": {
+        "additionalProperties": false,
+        "description": "Labels of one level.",
+        "properties": {
+          "shape": {
+            "const": "label_list",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "LabelListPrefill",
+        "type": "object"
+      },
+      "LabelPathsPrefill": {
+        "additionalProperties": false,
+        "description": "Labels as whole paths from the root.",
+        "properties": {
+          "shape": {
+            "const": "label_paths",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "LabelPathsPrefill",
+        "type": "object"
+      },
+      "LabelPrefill": {
+        "additionalProperties": false,
+        "description": "One label, or a free text.",
+        "properties": {
+          "shape": {
+            "const": "label",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "LabelPrefill",
         "type": "object"
       },
       "LabelTreeField": {
@@ -2479,6 +2776,51 @@
         "title": "NumberField",
         "type": "object"
       },
+      "NumberMapPrefill": {
+        "additionalProperties": false,
+        "description": "One score per dimension.",
+        "properties": {
+          "shape": {
+            "const": "number_map",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillScoreData"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "NumberMapPrefill",
+        "type": "object"
+      },
+      "NumberPrefill": {
+        "additionalProperties": false,
+        "description": "One score, neither rounded nor moved into the range.",
+        "properties": {
+          "shape": {
+            "const": "number",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "NumberPrefill",
+        "type": "object"
+      },
       "OutputTypeOption": {
         "additionalProperties": false,
         "description": "One output type of the platform's output-type catalog, named in one language.\n\nAttributes:\n    key: The stable key, lower-case letters and underscores only.\n    name: The display name in the request's language.\n    group: The tag colour group; colour is only a hint, the tag also has text.",
@@ -2922,6 +3264,84 @@
         "title": "PermissionKeyData",
         "type": "object"
       },
+      "PrefillPartData": {
+        "additionalProperties": false,
+        "description": "One part of a relation; never searched for in the text when it has no position.",
+        "properties": {
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrefillPositionData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "position"
+        ],
+        "title": "PrefillPartData",
+        "type": "object"
+      },
+      "PrefillPositionData": {
+        "additionalProperties": false,
+        "description": "Where a piece of text is, as the dataset wrote it; it may be anywhere, also reversed.\n\nAttributes:\n    segment: Which input it is in, from 0; ``None`` when the dataset does not say, and -1\n        for something that is no index and so cannot exist.\n    start: The character it starts at, in Unicode code points.\n    end: The character after the last one.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "segment",
+          "start",
+          "end"
+        ],
+        "title": "PrefillPositionData",
+        "type": "object"
+      },
+      "PrefillScoreData": {
+        "additionalProperties": false,
+        "description": "The number of one dimension.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "PrefillScoreData",
+        "type": "object"
+      },
       "PrefillShape": {
         "enum": [
           "label",
@@ -2934,6 +3354,77 @@
           "text"
         ],
         "type": "string"
+      },
+      "PrefillSpanData": {
+        "additionalProperties": false,
+        "description": "A marked piece of text with its label.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "segment",
+          "start",
+          "end",
+          "label"
+        ],
+        "title": "PrefillSpanData",
+        "type": "object"
+      },
+      "PrefillTripleData": {
+        "additionalProperties": false,
+        "description": "Two pieces of text, the words between them and, when given, the kind of relation.",
+        "properties": {
+          "first": {
+            "$ref": "#/components/schemas/PrefillPartData"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/PrefillPartData"
+          },
+          "relationType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relationtype"
+          },
+          "second": {
+            "$ref": "#/components/schemas/PrefillPartData"
+          }
+        },
+        "required": [
+          "first",
+          "relation",
+          "second",
+          "relationType"
+        ],
+        "title": "PrefillTripleData",
+        "type": "object"
       },
       "ProfileData": {
         "additionalProperties": false,
@@ -3771,6 +4262,30 @@
           "avatarUrl"
         ],
         "title": "SessionUserData",
+        "type": "object"
+      },
+      "SpansPrefill": {
+        "additionalProperties": false,
+        "description": "Marked pieces of the text.",
+        "properties": {
+          "shape": {
+            "const": "spans",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillSpanData"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "SpansPrefill",
         "type": "object"
       },
       "TagListField": {
@@ -9082,6 +9597,30 @@
         "title": "TextField",
         "type": "object"
       },
+      "TriplesPrefill": {
+        "additionalProperties": false,
+        "description": "Relations between pieces of the text.",
+        "properties": {
+          "shape": {
+            "const": "triples",
+            "title": "Shape",
+            "type": "string"
+          },
+          "value": {
+            "items": {
+              "$ref": "#/components/schemas/PrefillTripleData"
+            },
+            "title": "Value",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "title": "TriplesPrefill",
+        "type": "object"
+      },
       "UpdatedUserData": {
         "additionalProperties": false,
         "description": "The account after an edit or a status change.\n\nAttributes:\n    user: The account as saved.\n    this_device_signed_out: The caller changed their own Email or deactivated\n        themselves: this device's sign-in cookies were cleared with the response.",
@@ -14091,7 +14630,7 @@
     },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace": {
       "get": {
-        "description": "Return the frame of the workspace: the caller's own progress, instructions and item.\n\nThe item to open is the one asked for when it is the caller's own, otherwise the first of\nthe caller's items; nothing says that it was replaced. Without any item the counts are 0,\nthe instructions are empty and there is no item to open. The names of the output types\nfollow the request's language. A task that cannot be seen is reported as not found.",
+        "description": "Return the frame of the workspace: the caller's own progress, instructions and item.\n\nThe item to open is the one asked for when it is the caller's own, otherwise the first of\nthe caller's items; nothing says that it was replaced. Without any item the counts are 0,\nthe instructions are empty and there is no item to open. Each output type comes with the\nsettings needed to answer it; when any of them is incomplete there is no output type at all,\nand nothing says what is missing. The names of the output types follow the request's\nlanguage. A task that cannot be seen is reported as not found.",
         "operationId": "getAnnotationWorkspace",
         "parameters": [
           {
@@ -14430,7 +14969,7 @@
     },
     "/api/v1/tasks/{taskId}/acting-roles/{actingRole}/annotation-workspace-items/{datasetItemId}": {
       "get": {
-        "description": "Return one of the caller's own items in full: its inputs and references as text.\n\nEvery item of a run has the same fields in the same order; one without a value is empty. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
+        "description": "Return one of the caller's own items in full, with what its answers start with.\n\nEvery item of a run has the same inputs and references in the same order, as text; one\nwithout a value is empty. The prefills are the dataset's own values and are for the same\noutput types in every item of a run; nothing says why an output type has none. An\nitem that is not the caller's own in this stage and a task that cannot be seen are both\nreported as not found.",
         "operationId": "getAnnotationWorkspaceItem",
         "parameters": [
           {

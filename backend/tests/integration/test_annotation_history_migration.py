@@ -46,10 +46,10 @@ def test_the_revision_sits_on_the_exclusion_revision() -> None:
 
 @pytest.fixture
 async def history_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """Yield the test database at an empty head and leave it at an empty head."""
+    """Yield the test database empty at this revision and leave it at an empty head."""
     await empty_history(db_engine)
     await run_alembic(db_engine, "downgrade", "base")
-    await run_alembic(db_engine, "upgrade", "head")
+    await run_alembic(db_engine, "upgrade", HISTORY_REVISION)
     try:
         yield db_engine
     finally:
@@ -111,11 +111,6 @@ async def _assert_append_only(engine: AsyncEngine) -> None:
         with pytest.raises(IntegrityError, match="annotation_history_event is append-only"):
             async with engine.begin() as conn:
                 await conn.execute(statement)
-
-
-def _head() -> str | None:
-    """Return the newest revision, where a refused step down leaves the database."""
-    return ScriptDirectory.from_config(alembic_config()).get_current_head()
 
 
 async def _version(engine: AsyncEngine) -> str:
@@ -226,7 +221,7 @@ async def test_an_unpaired_event_refuses_the_step_down(
         await run_alembic(history_engine, "downgrade", EXCLUSION_REVISION)
 
     assert await _read(history_engine) == before
-    assert await _version(history_engine) == _head()
+    assert await _version(history_engine) == HISTORY_REVISION
     await _assert_append_only(history_engine)
 
 
@@ -241,5 +236,5 @@ async def test_a_refusal_further_down_leaves_the_protection_in_place(
         await run_alembic(history_engine, "downgrade", "e2c94b7d10a6")
 
     assert await _read(history_engine) == before
-    assert await _version(history_engine) == _head()
+    assert await _version(history_engine) == HISTORY_REVISION
     await _assert_append_only(history_engine)

@@ -121,7 +121,7 @@
 
 ## 9. 收尾：合併 main、文件與完整檢查
 
-- [ ] 9.1 併入最新的 `main`：兩個 head 時改本單的 `down_revision`，重新產生契約，重算字典與 ER 的張數與欄數。驗證：`uv run alembic heads` 只有一個；兩種資料庫升級、降級到前一個、再升級；`pnpm api:sync` 之後沒有差異；`pnpm check:er && pnpm check:specs` [@dba]
+- [x] 9.1 併入最新的 `main`：兩個 head 時改本單的 `down_revision`，重新產生契約，重算字典與 ER 的張數與欄數。驗證：`uv run alembic heads` 只有一個；兩種資料庫升級、降級到前一個、再升級；`pnpm api:sync` 之後沒有差異；`pnpm check:er && pnpm check:specs` [@dba]
 - [ ] 9.2 後端完整檢查：後端檢查，加 `uv run pytest -n 2` 兩種資料庫各一輪。驗證：全部通過，PostgreSQL 0 skipped [@backend-developer]
 - [ ] 9.3 前端完整檢查：前端檢查、`pnpm check:scenarios`、`pnpm exec openspec validate invitation-expiry --strict`，以及 `e2e/account`、`e2e/task-management`、`e2e/dashboard`、`e2e/app-shell` 全部。驗證：全部通過；常駐文件搜不到本單留下的「規劃中」 [@frontend-developer]
 

@@ -343,12 +343,96 @@ export interface AnnotationWorkspaceCurrentItemData {
 }
 
 /**
+ * The four settings keys a ``dimension`` field spreads into.
+ */
+export interface TaskDimensionKeys {
+  max: string;
+  min: string;
+  name: string;
+  step: string;
+}
+
+export type AnnotationWorkspaceSettingDataKind = typeof AnnotationWorkspaceSettingDataKind[keyof typeof AnnotationWorkspaceSettingDataKind];
+
+
+export const AnnotationWorkspaceSettingDataKind = {
+  label_list: 'label_list',
+  label_tree: 'label_tree',
+  tag_list: 'tag_list',
+  choice: 'choice',
+  boolean: 'boolean',
+  number: 'number',
+  text: 'text',
+  dimension: 'dimension',
+  dimension_list: 'dimension_list',
+} as const;
+
+/**
+ * One settings field an output type declares.
+ *
+ * Attributes:
+ *     key: The key of its value in ``settings``.
+ *     kind: What the value is; the page reads it by this.
+ *     dimension_keys: For one ``dimension``, the four keys its parts have in ``settings``.
+ */
+export interface AnnotationWorkspaceSettingData {
+  dimensionKeys: TaskDimensionKeys | null;
+  key: string;
+  kind: AnnotationWorkspaceSettingDataKind;
+}
+
+export type AnnotationWorkspaceOutputTypeDataPreview = typeof AnnotationWorkspaceOutputTypeDataPreview[keyof typeof AnnotationWorkspaceOutputTypeDataPreview];
+
+
+export const AnnotationWorkspaceOutputTypeDataPreview = {
+  span_tagging: 'span_tagging',
+  entity_spans: 'entity_spans',
+  relation_triples: 'relation_triples',
+  single_choice: 'single_choice',
+  tree_choice: 'tree_choice',
+  slider: 'slider',
+  slider_list: 'slider_list',
+  free_text: 'free_text',
+} as const;
+
+export type AnnotationWorkspaceOutputTypeDataSettings = { [key: string]: unknown };
+
+/**
+ * One output type with what is needed to answer it.
+ *
+ * Attributes:
+ *     preview: The interaction; the page picks a control by it and by nothing else.
+ *     shows_preview_title: Whether its name is shown above it.
+ *     renders_input: Whether it shows the question itself.
+ *     renders_evidence: Whether it shows the reference itself.
+ *     entity_source: The output type its entities can come from, or ``None``.
+ *     allows_bypass: Whether it can be answered with "unable to determine".
+ *     fields: Its declared settings fields, without the one behind ``allows_bypass``.
+ *     settings: The frozen values by the keys of ``fields``; an optional one may be missing.
+ */
+export interface AnnotationWorkspaceOutputTypeData {
+  allowsBypass: boolean;
+  entitySource: string | null;
+  fields: AnnotationWorkspaceSettingData[];
+  group: string;
+  key: string;
+  name: string;
+  preview: AnnotationWorkspaceOutputTypeDataPreview;
+  rendersEvidence: boolean;
+  rendersInput: boolean;
+  settings: AnnotationWorkspaceOutputTypeDataSettings;
+  showsPreviewTitle: boolean;
+}
+
+/**
  * The frame of the workspace: the annotator's own part of one stage.
  *
  * Attributes:
  *     task_name: The task name.
  *     output_types: The output types frozen for the stage, in the task's order; empty when the
- *         task's settings are incomplete.
+ *         task's settings are incomplete, whatever is missing.
+ *     item_names: The names of a pair's two inputs, an empty one for the column's own name;
+ *         no entry when the input is no pair.
  *     item_count: How many items the annotator has.
  *     submitted_count: How many of them are submitted.
  *     guideline_text: The instructions for annotators frozen for the run, as plain text; empty
@@ -361,7 +445,8 @@ export interface AnnotationWorkspaceData {
   guidelineText: string;
   /** @minimum 0 */
   itemCount: number;
-  outputTypes: OutputTypeOption[];
+  itemNames: string[];
+  outputTypes: AnnotationWorkspaceOutputTypeData[];
   /** @minimum 0 */
   submittedCount: number;
   taskName: string;
@@ -409,16 +494,148 @@ export interface ItemFieldData {
 }
 
 /**
+ * One label, or a free text.
+ */
+export interface LabelPrefill {
+  shape: 'label';
+  value: string;
+}
+
+/**
+ * One score, neither rounded nor moved into the range.
+ */
+export interface NumberPrefill {
+  shape: 'number';
+  value: number;
+}
+
+/**
+ * Labels of one level.
+ */
+export interface LabelListPrefill {
+  shape: 'label_list';
+  value: string[];
+}
+
+/**
+ * Labels as whole paths from the root.
+ */
+export interface LabelPathsPrefill {
+  shape: 'label_paths';
+  value: string[][];
+}
+
+/**
+ * The number of one dimension.
+ */
+export interface PrefillScoreData {
+  name: string;
+  value: number;
+}
+
+/**
+ * One score per dimension.
+ */
+export interface NumberMapPrefill {
+  shape: 'number_map';
+  value: PrefillScoreData[];
+}
+
+/**
+ * A marked piece of text with its label.
+ */
+export interface PrefillSpanData {
+  end: number;
+  label: string;
+  segment: number | null;
+  start: number;
+}
+
+/**
+ * Marked pieces of the text.
+ */
+export interface SpansPrefill {
+  shape: 'spans';
+  value: PrefillSpanData[];
+}
+
+/**
+ * Where a piece of text is, as the dataset wrote it; it may be anywhere, also reversed.
+ *
+ * Attributes:
+ *     segment: Which input it is in, from 0; ``None`` when the dataset does not say, and -1
+ *         for something that is no index and so cannot exist.
+ *     start: The character it starts at, in Unicode code points.
+ *     end: The character after the last one.
+ */
+export interface PrefillPositionData {
+  end: number;
+  segment: number | null;
+  start: number;
+}
+
+/**
+ * One part of a relation; never searched for in the text when it has no position.
+ */
+export interface PrefillPartData {
+  position: PrefillPositionData | null;
+  text: string;
+}
+
+/**
+ * Two pieces of text, the words between them and, when given, the kind of relation.
+ */
+export interface PrefillTripleData {
+  first: PrefillPartData;
+  relation: PrefillPartData;
+  relationType: string | null;
+  second: PrefillPartData;
+}
+
+/**
+ * Relations between pieces of the text.
+ */
+export interface TriplesPrefill {
+  shape: 'triples';
+  value: PrefillTripleData[];
+}
+
+/**
+ * The item was looked at and there is nothing; the same whatever the output type takes.
+ */
+export interface EmptyPrefill {
+  shape: 'empty';
+  /** @maxItems 0 */
+  value: unknown[];
+}
+
+/**
+ * What one output type's answer starts with.
+ *
+ * Attributes:
+ *     output_type: The ``key`` of an output type of the frame.
+ *     value: The content.
+ */
+export interface AnnotationWorkspacePrefillData {
+  outputType: string;
+  value: LabelPrefill | NumberPrefill | LabelListPrefill | LabelPathsPrefill | NumberMapPrefill | SpansPrefill | TriplesPrefill | EmptyPrefill;
+}
+
+/**
  * One question in full.
  *
  * Attributes:
  *     dataset_item_id: The item's ID.
  *     fields: The inputs and references, the same ones in the same order for every item of
  *         the run.
+ *     prefills: What the answers start with, one entry per output type that is prefilled, in
+ *         the task's order: the same output types for every item of the run. One without a
+ *         prefill is just not there.
  */
 export interface AnnotationWorkspaceItemContentData {
   datasetItemId: string;
   fields: ItemFieldData[];
+  prefills: AnnotationWorkspacePrefillData[];
 }
 
 export interface AnnotationWorkspaceItemContentDataResponse {
@@ -630,16 +847,6 @@ export interface TaskDimension {
   min: number;
   name: string;
   step: number;
-}
-
-/**
- * The four settings keys a ``dimension`` field spreads into.
- */
-export interface TaskDimensionKeys {
-  max: string;
-  min: string;
-  name: string;
-  step: string;
 }
 
 /**

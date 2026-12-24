@@ -15,6 +15,7 @@ function answer(serial: number, asked: string, opened: string, position = 1): Fr
     frame: {
       taskName: "CANARY-任務",
       outputTypes: [],
+      itemNames: [],
       itemCount: 200,
       submittedCount: 0,
       guidelineText: "",

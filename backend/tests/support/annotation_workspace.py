@@ -24,6 +24,7 @@ from tests.factories.datasets import SourceFile
 from tests.support.annotation_list import acting_path, member_of, ok_data, set_config
 from tests.support.annotation_work import WHEN
 from tests.support.browser import Browser
+from tests.support.frozen_settings import default_fragments
 from tests.support.publications import ReadyTask, add_ready_task
 from tests.support.task_list import Role, sign_in
 
@@ -101,9 +102,15 @@ async def add_workspace(
     email: str = "caller@example.com",
     **task: Any,
 ) -> Workspace:
-    """Write a task whose input is ``text``, without a round, and sign an annotator of it in."""
+    """Write a task whose input is ``text``, without a round, and sign an annotator of it in.
+
+    The settings of its output types are the declared defaults.
+    """
     ready = await add_ready_task(client, db, status="dry_run_in_progress", files=files, **task)
-    await set_config(db, ready.id, field_role_map={"text": "input"})
+    outputs = task.get("outputs", ("single_label",))
+    await set_config(
+        db, ready.id, field_role_map={"text": "input"}, output_configs=default_fragments(*outputs)
+    )
     browser = await sign_in(client, db, email, Role(ready.id, "annotator"))
     return Workspace(ready, browser, await member_of(db, ready.id, email))
 

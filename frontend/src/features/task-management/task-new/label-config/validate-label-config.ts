@@ -22,8 +22,8 @@ import type {
   TaskOutputSettings,
   TextField,
 } from "@/api/generated/label-suite.schemas";
+import { rangeProblem } from "@/components/answer-controls/dimension-range";
 
-import { rangeProblem } from "./dimension-range";
 import { LABEL_COLOR, validateLabelTree } from "./label-tree-rules";
 
 /** The problem codes, in the order the problems of one field are listed. */

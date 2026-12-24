@@ -5,7 +5,7 @@
  * the item is confirmed.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { dropWorkspace, keepItems, type WorkspaceScope } from "./annotation-workspace-cache";
 import type { ChangeStage, Refusal, Stage } from "./use-workspace-stage";
@@ -60,8 +60,12 @@ function useLoss(
   }, [lost, refusal, change, client, taskId, role, runType, course, sample, replace]);
 }
 
-/** The frame: each new answer once, and the end of what waited for one that failed. */
-function useFrameEvents({ stage, ports, frame, refusal }: WorkspaceEvents): void {
+/**
+ * The frame: each new answer once, and the end of what waited for one that
+ * failed. One that failed behind a question that stayed is asked for again when
+ * he moves on (annotation-answering design D12).
+ */
+function useFrameEvents({ sample, stage, ports, frame, refusal }: WorkspaceEvents): void {
   const { course } = stage;
   const { data, isPlaceholderData, isError, isFetching } = frame;
   const open = refusal === null;
@@ -71,6 +75,16 @@ function useFrameEvents({ stage, ports, frame, refusal }: WorkspaceEvents): void
   useEffect(() => {
     if (isError && !isFetching) course.onFrameFailed();
   }, [course, isError, isFetching]);
+  const failed = useRef(false);
+  const at = useRef(sample);
+  useEffect(() => {
+    failed.current = isError && !isFetching;
+  }, [isError, isFetching]);
+  useEffect(() => {
+    if (at.current === sample) return;
+    at.current = sample;
+    if (open && failed.current) ports.askFrame();
+  }, [sample, open, ports]);
 }
 
 /** A `404` of the item or of a page: each one is told once. */

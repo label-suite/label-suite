@@ -19,7 +19,8 @@
  *   `PREVIEW_TURNS_MAX` turns. Built per column, not per role, so changing a
  *   role in step one never reads the file again.
  */
-import { textLength } from "../label-config/text-positions";
+import { textLength } from "@/components/answer-controls/text-positions";
+
 import { boundedJson } from "./bounded-json";
 import { isPlainObject, type DatasetRecord } from "./record-source";
 

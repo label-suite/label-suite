@@ -9,7 +9,7 @@ import json
 import os
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -23,7 +23,7 @@ from app.core.upload_storage import UploadPolicy, UploadScope, UploadStorage
 from app.modules.dataset.stored_files import SOURCE_NAMESPACE
 from app.modules.task.models import Task, TaskAnnotationAssignment, TaskMembership
 from tests.factories.accounts import add_user
-from tests.factories.datasets import CANARIES, stored_items
+from tests.factories.datasets import CANARIES, SourceFile, source_file, stored_items
 from tests.support.browser import Browser
 from tests.support.leak_calls import CALLS, Target, operations
 from tests.support.leak_scan import Scan, marked_file
@@ -36,14 +36,17 @@ from tests.support.task_members import add_invitation
 __all__ = [
     "DOCUMENT",
     "PEOPLE",
+    "PREFILLED",
     "ROLES",
     "Person",
     "Scene",
     "call_everything",
     "leave_an_orphan",
     "marked_task",
+    "plain_task",
     "shape_of",
     "target_of",
+    "with_prefill",
 ]
 
 DOCUMENT: dict[str, Any] = json.loads(
@@ -91,12 +94,42 @@ PEOPLE = {
 """Every kind of caller the scan is run as."""
 
 
-async def marked_task(owner: Browser, db: AsyncSession, missing: Sequence[int] = ()) -> ReadyTask:
+PREFILLED = "mood"
+"""A public column the answers of a marked task may start with."""
+
+
+def with_prefill(file: SourceFile) -> SourceFile:
+    """Return the file with the column ``PREFILLED``, which has a value in every record."""
+    records = [{**record, PREFILLED: "positive"} for record in json.loads(file.content)]
+    public = (*file.classification.public, PREFILLED)
+    return replace(
+        file,
+        content=json.dumps(records).encode(),
+        classification=replace(file.classification, public=public),
+    )
+
+
+async def marked_task(
+    owner: Browser, db: AsyncSession, missing: Sequence[int] = (), *, prefilled: bool = False
+) -> ReadyTask:
     """Create a task with its dataset, two annotators and a spare one, and a review roster."""
+    file = marked_file(5, missing)
     created = await send_dataset(
-        owner, [marked_file(5, missing)], fieldRoles=ROLES, attachments=[_ATTACHMENT]
+        owner,
+        [with_prefill(file) if prefilled else file],
+        fieldRoles={**ROLES, PREFILLED: "output"} if prefilled else ROLES,
+        attachments=[_ATTACHMENT],
     )
     assert created.status_code == 201, created.text
+    task_id = uuid.UUID(created.json()["data"]["taskId"])
+    team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
+    return ReadyTask(task_id, owner, team, roster)
+
+
+async def plain_task(owner: Browser, db: AsyncSession) -> ReadyTask:
+    """Create a task like a marked one with a prefill, but with public columns only."""
+    file = with_prefill(source_file([{"text": "a"}, {"text": "b"}], public=["text"]))
+    created = await send_dataset(owner, [file], fieldRoles={"text": "input", PREFILLED: "output"})
     task_id = uuid.UUID(created.json()["data"]["taskId"])
     team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
     return ReadyTask(task_id, owner, team, roster)

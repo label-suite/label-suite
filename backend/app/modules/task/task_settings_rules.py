@@ -173,6 +173,16 @@ class StoredSettings:
         name = self.payload.get("config_file_name")
         return name if isinstance(name, str) else None
 
+    @property
+    def item_names(self) -> list[str]:
+        """The stored names of a pair's inputs, as written; none when the input is no pair."""
+        return list(self.payload.get("item_names") or [])
+
+    @property
+    def prefill_fields(self) -> dict[str, str]:
+        """The declared prefill column of each output type; no page shows or sets it."""
+        return dict(self.payload.get("prefill_fields") or {})
+
     def config(self) -> dict[str, Any]:
         """Return the stored whole configuration, as a fresh copy.
 

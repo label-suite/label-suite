@@ -36,6 +36,7 @@ from app.modules.dataset.service.bound_files import (
     kept_files,
     usable_columns,
 )
+from app.modules.dataset.service.column_facts import read_prefill, version_column_facts
 from app.modules.dataset.service.drafts import DatasetDraftService, DiscardedFiles
 from app.modules.dataset.service.importing import DatasetImportService, ImportContext
 from app.modules.dataset.service.lineage import VersionLineage, version_lineage
@@ -113,6 +114,8 @@ __all__ = [
     "StoredFiles",
     "UploadedFile",
     "is_public_in_every_record",
+    "read_prefill",
+    "version_column_facts",
     "iter_public_values",
     "public_values",
     "sealed_version",
