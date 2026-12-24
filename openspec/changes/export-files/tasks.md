@@ -72,7 +72,7 @@
   - `tests/integration/task/test_task_export_download_server.py`：在測試的行程裡起真的 uvicorn，測試直接拿住 `app.state.export_verification_limiter` 的兩個名額，不換掉它。「第三個下載等前面的核對完」；「排隊中離開的請求」讓兩個下載排隊、切斷前面那個，再放開名額。「大檔不佔用等量的記憶體」用 `tests/integration/uvicorn_process.py` 起獨立的行程，檔案 200 MB
   - `tests/integration/task/test_task_export_access_lost.py`：拿住兩個名額讓下載排隊，登入失效、帳號停用、成員停用、成員移除、「匯出資料」關掉各一次，再放開；核對時的那一半，用開檔後停住的 `UploadStorage` 子類別（從 `ExportFileStore` 的建構參數給）。每一種再配檔案不見、被改過、到期、被撤銷：都是 `401`／`404`／`403`，逐字相同、沒有稽核、沒有交付。「排隊時任務被封存」：啟用中的負責人是 `409`、同時「匯出資料」也關掉的是 `403`、同時被移除的是 `404`。另驗「稽核用重新檢查後的身分」。先暫時拿掉重做授權，確認轉紅再還原
   - 驗證：三檔兩輪通過，後兩檔連跑 5 次都通過 [@backend-developer]
-- [ ] 6.8 校正 `endpoint-authorization.mdx`、`error-codes.mdx`（併入 §task）與 `backend-modules.mdx` 的下載部分；已封存那一列要寫出沒有匯出權限是 `403`，方法名稱改成 `archived_refusal`。驗證：docs 的檢查通過，內容和 ac 一致 [@backend-developer]
+- [x] 6.8 校正 `endpoint-authorization.mdx`、`error-codes.mdx`（併入 §task）與 `backend-modules.mdx` 的下載部分；已封存那一列要寫出沒有匯出權限是 `403`，方法名稱改成 `archived_refusal`。驗證：docs 的檢查通過，內容和 ac 一致 [@backend-developer]
 - [x] 6.9 重新產生 `backend/openapi.json`、`docs/diagrams/architecture/api.openapi.json` 與 `frontend/src/api/generated/`，確認和 ac 一致：只多 `getTaskExportFile`，`200` 是 `string`／`binary`，`409` 有寫，沒有撤銷、清理或開始的端點。驗證：`pnpm api:sync` 之後只有這三處有差異；`cd backend && uv run pytest tests/unit/test_openapi.py tests/unit/test_openapi_tags.py tests/integration/test_exported_document.py`；`pnpm --filter frontend lint && pnpm --filter frontend typecheck && pnpm --filter frontend test && pnpm --filter frontend build` [@backend-developer]
 
 ## 7. 每日清理

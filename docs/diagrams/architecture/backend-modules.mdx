@@ -4472,7 +4472,7 @@ classDiagram
 
 - **給哪一組、哪一版**：標記員只有標記員那一組，版本是那一次執行釘住的那一個（`task_run.guideline_version_id`）。請求帶的 `guidelineId` 只和它比對，不用來挑選；不同、超出範圍、檔案不在儲存裡，和看不到任務是同一個 `404`。通過授權之後，比對都在讀完之後才做，所以對自己有資料的標記員，問不到的每一種送出的查詢也相同。授權先擋下的（例如剛失去角色）查詢比較少，但不因為問的檔案在不在而不同。查詢不選審核員的兩欄；`tests/lint/test_annotation_list_readers.py` 不准這兩個端點背後的程式讀審核員那一組，也不准經過設定分頁的讀取。
 - **外框多三個欄位**：`guidelineId`、`guidelineFiles`（第幾個、檔名、類型）、`guidelineConfirmationRequired`。彈窗與右欄用同一個回應，所以一定是同一版。
-- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
+- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`，送檔案與關檔的部分在和匯出檔共用的 `PrivateFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
 - **要不要先讀說明**：任務開著 `force_guideline`、標記員那一組有內容或附件、這個帳號沒有確認過這一版，三項都成立。這是顯示政策，不影響讀題目的授權。
 - **確認紀錄**：`task_guideline_confirmation` 一個帳號一個版本一列，重按不改時間。只有本人的請求讀它，而且只變成一個布林；帳號刪除後那一列還在，沒有姓名與 Email。同時按兩次由唯一鍵擋下，不先查；不需要確認時不記。
 
@@ -4969,9 +4969,9 @@ sequenceDiagram
   end
 ```
 
-### 匯出檔的保存與下載（規劃中）
+### 匯出檔的保存與下載
 
-**本節還沒有程式。** 任務詳情的匯出怎麼存成一個不再改變的檔案、每次下載怎麼重新檢查、到期怎麼清掉。一個端點 `getTaskExportFile`；開始匯出、產生內容與記錄表由使用它的功能提供，本節不解讀檔案內容，也不看輸出類型。
+每日清理（`service/export_cleanup.py` 與 `clean_up_task_exports`）規劃中，還沒有程式。任務詳情的匯出怎麼存成一個不再改變的檔案、每次下載怎麼重新檢查、到期怎麼清掉。一個端點 `getTaskExportFile`；開始匯出、產生內容與記錄表由使用它的功能提供，本節不解讀檔案內容，也不看輸出類型。
 
 - **三段**：先記「處理中」並 commit，再寫檔案、邊寫邊算 SHA-256 與大小，最後在一個交易裡標成可下載並寫稽核。寫檔時沒有開著的交易。單檔最多 1 GB。
 - **停在任何一步**：滿一小時還在處理中就算失敗，讀的時候就判斷；沒有記錄指到的檔案滿 24 小時由每日清理刪掉。存檔失敗時立刻記成失敗 `store_failed`；連這一句都寫不進去才靠一小時的規則。
@@ -4987,13 +4987,15 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Router | `router/exports.py`、`router/file_response.py` | 下載的端點與 `export_access` 依賴；`PrivateFileResponse` 串流一個開著的檔案並一定關掉它，說明檔案的下載共用 |
 | Service | `service/exports.py` | `TaskExportService`（API 端，非同步 session）：`begin`、`store`、`fail`、`stop_source_deleted` |
+| Service | `service/export_storing.py` | `ExportStoring`：存檔的四步 `prepare`、`write`、`finish`、`settle`，兩端共用一份；API 端用 `AsyncSession.run_sync` 走資料庫的兩步，寫檔與刪檔放進執行緒 |
 | Service | `service/export_worker.py` | `TaskExportWorkerService`（worker 端，同步 session）：`load`、`store`、`fail` |
-| Service | `service/export_download.py` | `TaskExportDownloadService`：`open` 是下載的全部檢查，`is_revoked_by_archiving` 只決定已封存時丟哪一個錯誤 |
+| Service | `service/export_download.py` | `TaskExportDownloadService`：`open` 是下載的全部檢查，`archived_refusal` 只決定已封存時丟哪一個錯誤，先確認是專案負責人才讀矩陣的格 |
 | Service | `service/export_cleanup.py` | `TaskExportCleanupService.run`：每日清理 |
-| 純函式 | `export_rules.py` | `export_state`、期限、請求摘要、檔名規則 |
+| 純函式 | `export_rules.py` | `export_state`、期限、請求摘要、檔名規則，以及各層傳的值（`ExportRequest`、`ExportContent`、`ExportTicket`、`ExportResult`、`PendingExport`） |
 | 檔案 | `export_files.py` | `ExportFileStore`：命名空間 `task-export`，擁有者是任務；不碰資料庫 |
 | Task | `tasks.py` | `clean_up_task_exports()` 走 `default` |
-| Repository | `repository/exports.py` | `AsyncTaskExportRepository`、`TaskExportRepository`，共用同一組 SQL 建構函式；條件 `export_is_visible(now)`、`export_is_listed(now)`、`export_is_revoked()` |
+| Repository | `repository/exports.py` | `AsyncTaskExportRepository`：開始、找一筆、鎖住、來源已刪除、已封存任務的角色；`TaskExportRepository`：讀一筆、收尾與各種失敗，兩端都用。兩個共用同一組 SQL 建構函式 |
+| Repository | `repository/export_conditions.py` | 條件 `export_is_visible(now)`、`export_is_listed(now)`、`export_is_revoked()`，只寫在這裡 |
 | Models | `models/exports.py` | `TaskExport`、`TaskExportRun` |
 
 ```mermaid
@@ -5015,10 +5017,19 @@ classDiagram
     +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
     +fail(export_id UUID, code str) bool
   }
+  class ExportStoring {
+    <<service export_storing.py>>
+    +load(session Session, export_id UUID) PendingExport | None
+    +fail(session Session, export_id UUID, code str) bool
+    +prepare(session Session, export_id UUID, content ExportContent, actor AuditActor) StorableExport | ExportResult
+    +write(export StorableExport, content ExportContent) StoredFile | str
+    +finish(session Session, export StorableExport, file StoredFile | str) Ending
+    +settle(file StoredFile | str, ending Ending) ExportResult
+  }
   class TaskExportDownloadService {
     <<service export_download.py>>
     +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
-    +is_revoked_by_archiving(principal Principal, task_id UUID, export_id str, cells TaskCells) bool
+    +archived_refusal(principal Principal, task_id UUID, export_id str, cells ReadCells) AppError | None
   }
   class TaskExportCleanupService {
     <<service export_cleanup.py>>
@@ -5044,9 +5055,10 @@ classDiagram
   TaskExportDownloadService --> AsyncTaskExportRepository
   TaskExportDownloadService --> ExportFileStore
   TaskExportService --> AsyncTaskExportRepository
-  TaskExportService --> ExportFileStore
-  TaskExportWorkerService --> TaskExportRepository
-  TaskExportWorkerService --> ExportFileStore
+  TaskExportService --> ExportStoring
+  TaskExportWorkerService --> ExportStoring
+  ExportStoring --> TaskExportRepository
+  ExportStoring --> ExportFileStore
   TaskExportCleanupService --> TaskExportRepository
   TaskExportCleanupService --> ExportFileStore
   TaskExportCleanupService --> StaleBatchSweeper
@@ -6075,7 +6087,7 @@ flowchart TD
 | 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`：刪掉超過 24 小時沒有批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`，`DAILY_JOBS` 的最後一列：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
-| 業務的每日工作（規劃中） | `app/modules/task/tasks.py` | `task` 的 `clean_up_task_exports`：清掉到期的匯出檔與滿一年的記錄，時間上限用預設 270／300 秒；見 [§匯出檔的保存與下載](#匯出檔的保存與下載規劃中) |
+| 業務的每日工作（規劃中） | `app/modules/task/tasks.py` | `task` 的 `clean_up_task_exports`：清掉到期的匯出檔與滿一年的記錄，時間上限用預設 270／300 秒；見 [§匯出檔的保存與下載](#匯出檔的保存與下載) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -6295,7 +6307,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
-| 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載規劃中)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
+| 2026-12-24 | 匯出檔的保存與下載已落地並依實作校正（每日清理除外）：存檔的步驟只寫一份，API 端以 `run_sync` 使用，理由是失敗之後怎麼收尾寫兩份會不一致；三個條件獨立成檔；已封存的拒絕原因先確認角色才讀矩陣（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 規劃裡兩個 repository 各有收尾的方法 | [#769](https://github.com/label-suite/label-suite/issues/769) |
+| 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 標記清單的搜尋與處理狀況已落地並依實作校正：分層與規劃相同；兩個人同時備妥時靠資料庫略過已經有的列，不退回重看；備妥也以字數分批，因為一筆可以到 1 MB；這一頁的列直接取自搜尋時讀過的那幾列；換檔案一定產生新的設定版本，否則同樣筆數的新檔案會被當成已經備妥（[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)） | 2026-12-23 的規劃列與規劃中的小節；設定沒有變的換檔沿用原本的設定版本 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 列表的排序共用一份程式與一份筆劃表，文字在後端的記憶體裡排；理由是 SQLite 與 PostgreSQL 的文字順序不同，PostgreSQL 內建的筆劃規則又會隨映像改變。筆劃以全字庫為準，沒有的字用 Unihan（[§`core/` 各模組](#core-各模組)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 沒有共用的排序，也沒有中文的順序 | [#1370](https://github.com/label-suite/label-suite/issues/1370) |
@@ -6305,7 +6318,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
-| 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載規劃中)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
+| 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
 | 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入共用一個交易，由自己的成員資格開始上鎖而不鎖任務；重送比內容，不存請求的識別；已送出的在審核員送出之前可以再送，同一份紀錄加一版；不加表、不加 `ignore_imports`（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 沒有功能寫入標記紀錄 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 標記清單的搜尋與處理狀況（規劃，待實作後依程式校正）：比對的字以設定版本為鍵，在發布鎖住任務之前備妥；比對只看自己受派的；最後動作只經標記歷程（§04-01 標記清單的搜尋與處理狀況） | 清單沒有摘要與搜尋 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
