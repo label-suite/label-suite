@@ -175,10 +175,10 @@ export const EIGHT: readonly Output[] = [
 
 /** An input field with a made-up text. */
 export function input(name: string, text: string, format: "text" | "json" = "text"): ItemFieldData {
-  return { name, role: "input", format, text };
+  return { name, role: "input", format, text, turns: null };
 }
 
 /** A background field. */
 export function evidence(name: string, text: string): ItemFieldData {
-  return { name, role: "evidence", format: "text", text };
+  return { name, role: "evidence", format: "text", text, turns: null };
 }

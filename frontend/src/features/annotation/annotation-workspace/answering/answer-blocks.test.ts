@@ -14,6 +14,7 @@ const field = (name: string, more: Partial<ItemFieldData> = {}): ItemFieldData =
   role: "input",
   format: "text",
   text: `CANARY-${name}`,
+  turns: null,
   ...more,
 });
 const TURNS = field("turns", { format: "json", text: '[{"text": "嗨"}, {"text": "你好"}]' });
