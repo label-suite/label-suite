@@ -1,0 +1,52 @@
+{
+  "views": [
+    {
+      "name": "sampling settings, one annotator, view",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T001&sim_min_annotators=1"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          { "click": "main >> role=link[name='[驗收] 一位標記員草稿']" },
+          { "click": "role=tab[name='設定']" },
+          { "click": "button:text-is('抽樣設定')" }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "note under the number",
+          "prototype": "#minAnnotatorsViewNote",
+          "frontend": "[data-testid=single-annotator-note]"
+        }
+      ]
+    },
+    {
+      "name": "sampling settings, one annotator, edit",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=settings&section=sampling&task_id=T001&sim_min_annotators=1",
+        "steps": [{ "click": "#samplingEditBtn" }]
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          { "click": "main >> role=link[name='[驗收] 一位標記員草稿']" },
+          { "click": "role=tab[name='設定']" },
+          { "click": "button:text-is('抽樣設定')" },
+          { "click": "role=button[name='編輯抽樣設定']" }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "note under the field",
+          "prototype": "#minAnnotatorsEditNote",
+          "frontend": "[data-testid=single-annotator-note]"
+        }
+      ]
+    }
+  ]
+}
