@@ -458,7 +458,8 @@ describe("平台沒有回答時先開頁面", () => {
     await act(() => vi.advanceTimersByTimeAsync(LIMIT_MS - 1500));
     expect(document.body.textContent).toBe("");
     await act(() => vi.advanceTimersByTimeAsync(1500));
-    await onDashboard();
+    // At once: a query that waits would let a longer limit pass, since the clock runs on.
+    expect(screen.getByRole("heading", { level: 1, name: "儀表板" })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/邀請已/);
     expect(keptTaskInvitation()?.token).toBe("abc123");
   }
