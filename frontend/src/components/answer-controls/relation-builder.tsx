@@ -137,6 +137,8 @@ export interface RelationBuilderProps extends RelationBuilderInput, TextNames {
   headingLevel?: ControlHeadingLevel;
   /** Only the triples there are, with nothing to add, change or delete. */
   readOnly?: boolean;
+  /** False where no triple can be built: those there are can still be given a type and deleted. */
+  builds?: boolean;
 }
 
 /** Props of {@link BuilderParts}. */
@@ -177,16 +179,17 @@ function BuilderParts({ headingLevel, ...steps }: BuilderPartsProps) {
 export function RelationBuilder(props: RelationBuilderProps) {
   const { name, types, triples, itemNames, turnNumbers, headingLevel = 5, onAnnounce } = props;
   const { readOnly = false } = props;
+  const isListOnly = readOnly || props.builds === false;
   const { t } = useTranslation("answerControls");
   const builder = useRelationBuilder(props);
   const keepsFocus = onAnnounce !== undefined;
   const steps = useRowSteps(triples.length);
   const leave = useDeleteFocus(triples.length);
   // The sentence for an empty list asks to add one.
-  if (readOnly && triples.length === 0) return null;
+  if (isListOnly && triples.length === 0) return null;
   return (
     <div className="flex flex-col gap-(--space-sm)">
-      {readOnly ? null : (
+      {isListOnly ? null : (
         <BuilderParts
           builder={builder}
           itemNames={itemNames}

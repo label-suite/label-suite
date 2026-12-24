@@ -35,10 +35,10 @@ export type Announce = (event: Announcement) => void;
 /** That `mark` was added or deleted, which leaves `count`. */
 export function markEvent(
   kind: "added" | "deleted",
-  mark: ListedSpan,
+  mark: ListedSpan & { text?: string },
   items: readonly SourceItem[],
   count: number,
 ): Extract<Announcement, { kind: "added" | "deleted" }> {
-  const text = isPlaced(mark) ? textAt(items, mark) : mark.text;
+  const text = (isPlaced(mark) && textAt(items, mark)) || (mark.text ?? "");
   return { kind, label: mark.label, text: shortened(text), count };
 }

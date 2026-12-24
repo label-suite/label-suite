@@ -1,11 +1,13 @@
 import { useTranslation } from "react-i18next";
 
+import { markEvent } from "@/components/answer-controls/announcement";
 import { listedSpans } from "@/components/answer-controls/listed-spans";
 import { MarkedSpanList } from "@/components/answer-controls/marked-span-list";
 import { RelationBuilder } from "@/components/answer-controls/relation-builder";
 
 import type { AnswerItem, OutputType } from "./answer-blocks";
 import { labelsFor, relationTypesFor } from "./output-rules";
+import { useControlWords } from "./use-control-words";
 import type { ItemAnswer, OutputAnswer } from "./use-item-answer";
 import { useSources } from "./use-sources";
 
@@ -19,6 +21,8 @@ export interface KeptMarksProps {
   answer: ItemAnswer;
   /** The item, in which nothing can be marked. */
   item: AnswerItem;
+  /** Takes a sentence for the status line. */
+  announce: (sentence: string) => void;
   /** Only to be looked at. */
   readOnly?: boolean;
 }
@@ -26,9 +30,12 @@ export interface KeptMarksProps {
 /**
  * What an answer has although nothing in the item can be marked, such as a
  * prefilled entity in a dialogue without any text: it is stored and submitted,
- * so it has to be seen. Nothing is drawn without any.
+ * so it has to be seen, and
+ * each can be deleted. Nothing is drawn without any.
  */
-export function KeptMarks({ output, own, answer, item, readOnly = false }: KeptMarksProps) {
+export function KeptMarks(props: KeptMarksProps) {
+  const { output, own, answer, item, readOnly = false } = props;
+  const { onAnnounce, duplicateMessage } = useControlWords(props.announce);
   const { t } = useTranslation("answerControls");
   const { items } = useSources(item);
   const { value } = own;
@@ -43,6 +50,8 @@ export function KeptMarks({ output, own, answer, item, readOnly = false }: KeptM
             ? undefined
             : (index) => {
                 const spans = value.spans.filter((_each, i) => i !== index);
+                const gone = value.spans[index];
+                if (gone !== undefined) onAnnounce(markEvent("deleted", gone, items, spans.length));
                 answer.change(output.key, { kind: "spans", spans });
               }
         }
@@ -63,7 +72,10 @@ export function KeptMarks({ output, own, answer, item, readOnly = false }: KeptM
       selection={null}
       resolve={() => null}
       refusal=""
-      readOnly
+      builds={false}
+      duplicateMessage={duplicateMessage}
+      onAnnounce={onAnnounce}
+      readOnly={readOnly}
     />
   );
 }

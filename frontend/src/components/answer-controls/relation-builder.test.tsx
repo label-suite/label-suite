@@ -134,4 +134,24 @@ describe("the triples of a dialogue", () => {
     expect(screen.getByText(/^E1：/)).toHaveTextContent("E1：Note 10 plus (#0:3,15)");
     expect(screen.getByText("Rel：—")).toBeInTheDocument();
   });
+
+  it("without building, only its list: a triple can still be deleted, and nothing asks to add one", async () => {
+    const { onTriples, user } = draw({
+      builds: false,
+      triples: [TRIPLE, { ...TRIPLE, type: "x" }],
+    });
+    expect(screen.queryByRole("button", { name: "E1/Arg1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "新增" })).toBeNull();
+    const [first] = rows();
+    if (first === undefined) throw new Error("no row");
+    await user.click(within(first).getByRole("button", { name: "刪除" }));
+
+    expect(onTriples).toHaveBeenCalledExactlyOnceWith([{ ...TRIPLE, type: "x" }]);
+  });
+
+  it("without building and without a triple, nothing is there", () => {
+    draw({ builds: false, triples: [] });
+
+    expect(document.body.textContent).toBe("");
+  });
 });

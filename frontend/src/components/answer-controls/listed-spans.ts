@@ -6,16 +6,17 @@ import { isPlaced, type ListedSpan } from "./span-rules";
 
 /**
  * A row for each mark, in the answer's order. One without a place has the words
- * it came with, and the number of its turn when that is known.
+ * it came with, and the number of its turn when that is known. One in a turn that
+ * is not there has the words it was stored with.
  */
 export function listedSpans(
   items: readonly SourceItem[],
   labels: readonly { name: string; color: string | null }[],
-  marks: readonly ListedSpan[],
+  marks: readonly (ListedSpan & { text?: string })[],
 ): MarkedSpan[] {
   const placed = marks.filter(isPlaced);
   const texts = textsAt(items, placed);
-  const words = new Map(placed.map((mark, index) => [mark, texts[index] ?? ""]));
+  const words = new Map(placed.map((mark, index) => [mark, texts[index] || (mark.text ?? "")]));
   const numbers = turnNumbersOf(items);
   return marks.map((mark) => {
     const own = { label: mark.label, color: colorFor(labels, mark.label) };

@@ -195,9 +195,12 @@ describe("沒有文字的發言", () => {
         outputType: RELATION.key,
         value: {
           shape: "triples",
-          value: [
-            { first: part("甲"), relation: part("在"), second: part("乙"), relationType: null },
-          ],
+          value: ["甲", "丙"].map((first) => ({
+            first: part(first),
+            relation: part("在"),
+            second: part("乙"),
+            relationType: null,
+          })),
         },
       },
     ];
@@ -205,11 +208,21 @@ describe("沒有文字的發言", () => {
     await open();
 
     expect(card()).toHaveTextContent("有 1 個標記無法定位到單一發言位置，未標示");
-    expect(within(card()).getByTestId("relation-triple-row")).toHaveTextContent("甲");
+    const triples = () => within(card()).queryAllByTestId("relation-triple-row");
+    expect(triples()).toHaveLength(2);
     expect(within(card()).queryByRole("button", { name: "ORG" })).toBeNull();
     expect(within(card()).queryByRole("button", { name: "E1/Arg1" })).toBeNull();
-    await userEvent.click(within(card()).getByRole("button", { name: "刪除" }));
+    const removeFirst = async () => {
+      const [first] = within(card()).getAllByRole("button", { name: "刪除" });
+      if (first === undefined) throw new Error("nothing to delete");
+      await userEvent.click(first);
+    };
+    await removeFirst();
     expect(card()).not.toHaveTextContent("台北");
+    expect(screen.getByTestId("ws-answer-status")).toHaveTextContent("已刪除 ORG「台北」，共 0 筆");
+    await removeFirst();
+    expect(triples()).toHaveLength(1);
+    expect(screen.getByTestId("ws-answer-status")).toHaveTextContent("已刪除三元組，共 1 筆");
     await userEvent.click(saveButton());
     await noticed("已儲存", "success");
 
@@ -219,7 +232,7 @@ describe("沒有文字的發言", () => {
         ?.sent?.outputs.map(({ value }) => value),
     ).toEqual([
       null,
-      { triples: [{ subject: { text: "甲" }, relation: { text: "在" }, object: { text: "乙" } }] },
+      { triples: [{ subject: { text: "丙" }, relation: { text: "在" }, object: { text: "乙" } }] },
     ]);
   });
 

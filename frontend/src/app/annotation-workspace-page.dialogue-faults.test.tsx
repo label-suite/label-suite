@@ -186,6 +186,11 @@ describe("送出被擋", () => {
     store(9, 0, 2);
     await heldBack(sentence);
     expect(within(card()).getByTestId("mark-notes")).toBeVisible();
+    // Its turn is not there to be read from, so the row has the words that were stored.
+    const remove = within(card()).getByRole("button", { name: /^(刪除|Del)$/ });
+    expect(remove.closest("li")).toHaveTextContent("好的");
+    await userEvent.click(remove);
+    expect(screen.getByTestId("ws-answer-status")).toHaveTextContent("好的");
   });
 });
 

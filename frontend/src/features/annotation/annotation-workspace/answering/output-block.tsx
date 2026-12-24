@@ -218,7 +218,7 @@ export const OutputBlock = memo(
           {marksText && !isMarkable(item) ? (
             <UnmarkableItem item={item} announced={announced} readOnly={readOnly}>
               {notes}
-              <KeptMarks {...{ output, own, answer, item, readOnly }} />
+              <KeptMarks {...{ output, own, answer, item, announce, readOnly }} />
             </UnmarkableItem>
           ) : (
             <Control
@@ -315,8 +315,8 @@ export const UnifiedBlock = memo(
         ) : (
           <UnmarkableUnified {...parts} item={item} announced={announced} readOnly={readOnly}>
             {notes}
-            <KeptMarks {...{ answer, item, readOnly }} output={entity} own={entities} />
-            <KeptMarks {...{ answer, item, readOnly }} output={relation} own={triples} />
+            <KeptMarks {...{ answer, item, announce, readOnly }} output={entity} own={entities} />
+            <KeptMarks {...{ answer, item, announce, readOnly }} output={relation} own={triples} />
           </UnmarkableUnified>
         )}
         {[entities, triples].map((own) => (
