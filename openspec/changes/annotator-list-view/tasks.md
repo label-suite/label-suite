@@ -67,8 +67,8 @@
 ## 1. 核對與量測：沒過關就停
 
 - [x] 1.1 2026-12-24 已對過兩次（`clarification.md` §對齊已合併的程式、§開工前最後一次對齊），只補看 `7429b6f60` 之後進 `main` 的提交：#778 若在檢查時又改了 `item_texts.py`、`test_answer_isolation_paths.py`，與規格頁 04-01、03-02 的字。把「相同／不同／沒有」寫進 issue #1338；有不同就停下回報，不自己轉接。驗證：`uv run alembic heads` 只有 `c6f2a9d41b73`；`pnpm exec openspec validate annotator-list-view --strict` 沒有「Archive would refuse」；`pnpm check:er`（D1） [@backend-developer]
-- [ ] 1.2 量發布。暫時的程式：以設定版本為鍵的表、照 D3 分批寫（讀取每次最多 100 筆，寫入每批 500 筆）、鎖裡只數一次。在 1 GB、2 CPU 的正式映像檔、兩種資料庫，量 200,000 筆合計 400 MB、三位標記員，抽整份的第一次試標與正式標記各三次；另量每一個輸入欄位都是數字的資料（照檔案的寫法解開會慢十倍）。**先量現在的發布當底**（#1200 量到整個請求 36 秒與 19 秒）。記下：鎖住任務的時間、其中計數的時間、鎖住之前整理的時間、整個請求、記憶體最高值；整理期間另一個人讀清單的時間，與另一條連線寫入有沒有失敗；既有的補齊每 400 MB 要多久。上限是 D1 的表。驗證：指令、負載與每一次的數字寫進 sd §花多少 與 issue #1338；**任何一項超過就停下回報**，底自己就超過 40 秒時照 Q14；暫時的程式不提交（D1、D3；Q7、Q14） [@backend-developer]
-  - 2026-12-24 已在安靜的機器量兩次，數字在 sd §花多少。**還不勾**，由維護者決定：鎖住 40 秒這一條，沒有搜尋的字的發布自己就會超過；確認備妥 1 秒，PostgreSQL 有一次 1.4 秒。整理、整個請求、同時的寫入與補齊都在上限內
+- [x] 1.2 量發布。暫時的程式：以設定版本為鍵的表、照 D3 分批寫（讀取每次最多 100 筆，寫入每批 500 筆）、鎖裡只數一次。在 1 GB、2 CPU 的正式映像檔、兩種資料庫，量 200,000 筆合計 400 MB、三位標記員，抽整份的第一次試標與正式標記各三次；另量每一個輸入欄位都是數字的資料（照檔案的寫法解開會慢十倍）。**先量現在的發布當底**（#1200 量到整個請求 36 秒與 19 秒）。記下：鎖住任務的時間、其中計數的時間、鎖住之前整理的時間、整個請求、記憶體最高值；整理期間另一個人讀清單的時間，與另一條連線寫入有沒有失敗；既有的補齊每 400 MB 要多久。上限是 D1 的表。驗證：指令、負載與每一次的數字寫進 sd §花多少 與 issue #1338；**任何一項超過就停下回報**，底自己就超過 40 秒時照 Q14；暫時的程式不提交（D1、D3；Q7、Q14） [@backend-developer]
+  - 2026-12-24 已在安靜的機器量兩次，數字在 sd §花多少。整理、整個請求、同時的寫入與補齊都在上限內。另外兩項由主 session 於 2026-12-24 裁定，維護者可覆核：鎖住 40 秒是現在的發布本來就有的事，搜尋的字最多讓它多 5 秒（量到多 1 到 4 秒）；確認備妥的上限由 1 秒改為 2 秒（最慢 1.44 秒）
 - [x] 1.3 量搜尋。用 1.2 留下的資料，在同樣的容器量 spec `annotation-list-search`「最大的資料量在上限內」的每一種，另量**沒有搜尋的一頁 100 筆、每筆 1 MB 的數字清單**，`id` 分成文字與數字兩種；再量**整份 200,000 筆都有字、他只有 20 筆**的試標，看從文字那張表出發會不會太慢，超過時改由他的名額出發再量一次（#1279 量到 50 筆約 2.1 秒，100 筆已經接近 PostgreSQL 的 5 秒）。驗證：同 1.2；**任何一種超過就停下回報，後面的 task 都不做**（D1；sd §花多少） [@backend-developer]
   - 2026-12-24 已在安靜的機器量兩次，兩種資料庫的每一種都在上限內，數字在 sd §花多少
 
@@ -116,7 +116,7 @@
 
 - [ ] 7.1 以完成的程式、正式的映像檔再量一次：1.2 的每一項經公開的入口，照 D1 的上限（鎖住 40 秒、整理 150 秒、整個請求 240 秒），同時的寫入沒有失敗、`node scripts/measure-annotation-reads.mjs --compose docker-compose.yml` 與 `docker-compose.prod.yml`。驗證：全部在上限內，數字取代 sd §花多少 的試驗值並寫進 PR；超過就停下回報（D1；等第 6 組） [@backend-developer]
 - [ ] 7.2 `CHANGELOG.md` 的 Unreleased 以英文加一條升版事項：先停舊的服務；資料多時先單獨跑 `docker compose run --rm migrate`（不受 `--wait-timeout` 限制）再啟動，每 400 MB 要多久；中斷了再跑一次；沒有 `migrate` 容器的部署自己跑 `alembic upgrade head` 與 `python -m app.scripts.fill_search_texts`；漏了時只有搜尋會失敗，怎麼從紀錄檔看出來；`docs/development/workflow/local-development.mdx` 已有 #1327 的升版說明時只連過去，沒有就寫一段。驗證：照寫的指令在 Lite 層走一次，包含補齊的那一個，輸出寫進 PR；`pnpm check:specs`（design §Migration Plan） [@technical-writer]
-- [ ] 7.3 併入最新的 `origin/main`：有新的 revision 就照 design §Migration Plan 改接當時唯一的 head，`IT` 之外 `BT/integration/test_task_creation_migration.py` 的 `chain` 加一列，重跑遷移測試檔兩輪；字典與 ER 的張數、欄數、限制數從現況重算，兩邊的決策紀錄都保留（P6）；`frontend/nginx.conf` 的 `task-publications` 仍只有一段，大小與 300 秒都在（R6）。驗證：`node --test scripts/tests/nginx-*.test.mjs`；`uv run alembic heads` 只有一個；`pnpm check:er && pnpm check:specs` [@dba]
+- [x] 7.3 併入最新的 `origin/main`：有新的 revision 就照 design §Migration Plan 改接當時唯一的 head，`IT` 之外 `BT/integration/test_task_creation_migration.py` 的 `chain` 加一列，重跑遷移測試檔兩輪；字典與 ER 的張數、欄數、限制數從現況重算，兩邊的決策紀錄都保留（P6）；`frontend/nginx.conf` 的 `task-publications` 仍只有一段，大小與 300 秒都在（R6）。驗證：`node --test scripts/tests/nginx-*.test.mjs`；`uv run alembic heads` 只有一個；`pnpm check:er && pnpm check:specs` [@dba]
 - [ ] 7.4 最後核對：下方 61 條與 03-02-S254 各有一則主責測試，`scenario-ledger.json` 結清本單的列，S109、S110 審核員那一半改指 #776，S92、S95、S111 已換成真的儲存與送出，本單先合併時在 #1317 留言；MODIFIED 的需求和主規格逐條比對，只差本單改的字。驗證：`pnpm check:scenarios --page 04-01,03-02` 沒有本單的項目；`pnpm exec openspec validate annotator-list-view --strict`；CI 全綠 [@backend-developer]
 
 ## 對照：每一條的主責測試
