@@ -48,6 +48,7 @@ from tests.support.large_contents import (
     triples_content,
 )
 from tests.support.public_items import store_public_text
+from tests.support.search_texts import prepare_search_texts
 from tests.support.trial_rounds import add_official_run, add_trial_round
 from tests.support.volume_cases import CASES, Case
 
@@ -218,6 +219,7 @@ async def add_large_task(
     contents: Iterable[str] = (),
     prefilled: bool = False,
     shown: bool = False,
+    searchable: bool = True,
 ) -> LargeTask:
     """Write and commit a task of ``items`` items that ``user_id`` annotates.
 
@@ -228,6 +230,7 @@ async def add_large_task(
         contents: The public halves of the first ones, as JSON; a short text for the others.
         prefilled: Whether every item has a list of triples its answers start with.
         shown: Whether those are a reference in the question and a declared source.
+        searchable: Whether its search texts are prepared, as publishing does.
     """
     roles = {"text": "input"} | ({LINKS: "evidence" if shown else "output"} if prefilled else {})
     outputs = [RELATIONS] if prefilled else list(DEFAULT_CONFIG["outputs"])
@@ -250,6 +253,8 @@ async def add_large_task(
     version_id = await _dataset(db, user_id, ids, contents, columns)
     await db.execute(update(Task).where(Task.id == task.id).values(dataset_version_id=version_id))
     await db.commit()
+    if searchable:
+        await prepare_search_texts(db, task.id)
     return LargeTask(task.id, member.id, ids)
 
 

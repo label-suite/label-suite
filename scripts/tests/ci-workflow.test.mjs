@@ -1290,6 +1290,15 @@ describe("C7: changes and compose", () => {
     assert.equal("env" in stepsOf()[restart[0]], false, "Lite runs with .env only");
   });
 
+  test("the real image is asked for the old time zone names while Lite is up", () => {
+    const zones = indexes(/search_rules import known_zone/);
+    assert.equal(zones.length, 1);
+    assert.ok(indexes(LITE_UP)[0] < zones[0] && zones[0] < indexes(LITE_STOP)[0]);
+    assert.match(stepsOf()[zones[0]].run, /^docker compose exec -T backend python - <</);
+    const names = stepsOf()[zones[0]].run.match(/"[A-Z]\w+\/\w+"/g);
+    assert.equal(names.length, 6);
+  });
+
   test("the browser check runs once, on the production tier between its up and its backend stop", () => {
     const browser = indexes(BROWSER);
     assert.equal(browser.length, 1, "exactly one browser check");
