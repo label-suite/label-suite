@@ -24,7 +24,7 @@ from tests.support.browser import Browser
 from tests.support.invitations import ACCEPTED, LINK_INVALID, clock_at
 from tests.support.member_audit import audit_events
 from tests.support.task_list import sign_in, user_id_of
-from tests.support.task_lock import held_task, start_waiting, touch
+from tests.support.task_lock import WAIT_SECONDS, held_task, start_waiting, touch
 from tests.support.task_members import add_invitation, invitation_path, json_request
 from tests.support.task_settings import create_task
 
@@ -134,7 +134,8 @@ async def test_the_moment_the_lock_is_held_decides_and_dates_the_membership(
         async with held_task(migrated_engine, touch(task_id)):
             accepting = await start_waiting(migrated_engine, _accept(invitee))
             now[0] = locked_at
-        response = await accepting
+        async with asyncio.timeout(WAIT_SECONDS):
+            response = await accepting
 
     if not left:
         assert response.json()["data"] == LINK_INVALID
