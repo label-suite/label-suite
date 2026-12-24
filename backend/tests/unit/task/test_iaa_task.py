@@ -8,6 +8,7 @@ signal instead of waiting.
 import logging
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -25,6 +26,7 @@ from app.modules.task.service import IaaOverdueOutcome, IaaRecomputeOutcome, iaa
 from tests.support.iaa import iaa_lines, retry_delays, run_task, use_calculator, value, worker_app
 
 JOB = uuid.uuid4()
+BEGAN = datetime(2026, 12, 24, 8, 0, tzinfo=UTC)
 CONTEXT = IaaJobContext(
     submission_id=JOB,
     round=IaaRound(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()),
@@ -40,7 +42,10 @@ class _Jobs:
     def __init__(self, session: Session) -> None:
         pass
 
-    def start(self, *_: Any, **__: Any) -> bool:
+    def start(self, *_: Any, **__: Any) -> datetime:
+        return BEGAN
+
+    def is_held(self, *_: Any) -> bool:
         return True
 
     def context(self, *_: Any) -> IaaJobContext:
@@ -49,7 +54,8 @@ class _Jobs:
     def complete(self, *_: Any, **__: Any) -> bool:
         return True
 
-    def fail_job(self, submission_id: uuid.UUID, sources: Any, code: str, at: Any) -> bool:
+    def fail_attempt(self, _job: uuid.UUID, started_at: Any, code: str, _at: Any) -> bool:
+        assert started_at == BEGAN
         self.failures.append(code)
         return True
 
@@ -57,6 +63,7 @@ class _Jobs:
 @pytest.fixture
 def app(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[LabelSuiteCelery]:
     monkeypatch.setattr(iaa_computation, "IaaJobRepository", _Jobs)
+    monkeypatch.setattr(iaa_computation, "IaaAttemptRepository", _Jobs)
     monkeypatch.setattr(_Jobs, "failures", [])
     with worker_app(DatabaseSettings(database_url=None, sqlite_path=tmp_path / "x.db")) as built:
         yield built

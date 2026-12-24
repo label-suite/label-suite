@@ -15,6 +15,7 @@ Rule 6). Retrying and logging belong to the Celery task.
 import hashlib
 import uuid
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -34,14 +35,17 @@ from app.modules.task.iaa_calculation import (
     TransientIaaError,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
-from app.modules.task.repository import IaaJobContext, IaaJobRepository, IaaResultValues
+from app.modules.task.repository import (
+    IaaAttemptRepository,
+    IaaJobContext,
+    IaaJobRepository,
+    IaaResultValues,
+)
 
 __all__ = ["RESULT_SCHEMA_VERSION", "IaaComputationService", "IaaRunOutcome"]
 
 RESULT_SCHEMA_VERSION = 2
 """The format of ``result_payload`` this version writes (data-table-dictionary)."""
-
-_UNFINISHED = ("pending", "running")
 
 
 class IaaRunOutcome(StrEnum):
@@ -111,6 +115,10 @@ class IaaComputationService:
         db: The worker's sync session; this service commits it.
         selector: Chooses the implementation of each output type.
         clock: The current UTC time.
+
+    Attributes:
+        started_at: When the attempt of ``run`` began, by the database's clock; ``None`` when it
+            did not begin. It tells the attempt from every other one.
     """
 
     def __init__(
@@ -120,6 +128,8 @@ class IaaComputationService:
         self._selector = selector
         self._clock = clock
         self._jobs = IaaJobRepository(db)
+        self._attempts = IaaAttemptRepository(db)
+        self.started_at: datetime | None = None
 
     def run(
         self, submission_id: uuid.UUID, celery_task_id: str | None, *, retries: int = 0
@@ -155,20 +165,36 @@ class IaaComputationService:
                 raise
             raise known from error
 
+    def on(self, db: Session) -> "IaaComputationService":
+        """Return the same attempt over another session, once this one is closed."""
+        moved = IaaComputationService(db, self._selector, clock=self._clock)
+        moved.started_at = self.started_at
+        return moved
+
+    def may_retry(self, submission_id: uuid.UUID) -> bool:
+        """Return whether nobody else ended the job or took it over since this attempt began.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The job could not be read.
+        """
+        if self.started_at is None:
+            return True
+        return self._attempts.is_held(submission_id, self.started_at)
+
     def fail(self, submission_id: uuid.UUID, code: str) -> bool:
-        """Fail a job that has not ended, waiting or running, together with its round.
+        """Fail a job together with its round, unless another attempt has it.
 
         Args:
             submission_id: The job.
             code: The failure code.
 
         Returns:
-            Whether the job was failed; ``False`` when it had already ended.
+            Whether the job was failed; ``False`` when it had already ended or was taken over.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The failure could not be written.
         """
-        failed = self._jobs.fail_job(submission_id, _UNFINISHED, code, self._clock())
+        failed = self._attempts.fail_attempt(submission_id, self.started_at, code, self._clock())
         self._db.commit()
         return failed
 
@@ -176,12 +202,12 @@ class IaaComputationService:
         self, submission_id: uuid.UUID, celery_task_id: str | None, retries: int
     ) -> IaaRunOutcome:
         *earlier, message = [_attempt_id(celery_task_id, number) for number in range(retries + 1)]
-        started_at = self._clock()
-        started = self._jobs.start(
-            submission_id, message, started_at, earlier=[each for each in earlier if each]
+        started_at = self._attempts.start(
+            submission_id, message, earlier=[each for each in earlier if each]
         )
+        self.started_at = started_at
         self._db.commit()
-        if not started:
+        if started_at is None:
             return IaaRunOutcome.STALE
         context = self._jobs.context(submission_id)
         if context is None:

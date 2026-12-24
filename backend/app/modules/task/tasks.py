@@ -39,7 +39,6 @@ from app.modules.task.iaa_calculation import (
     TransientIaaError,
     exc_type_name,
 )
-from app.modules.task.iaa_calculators import IaaCalculatorSelector
 from app.modules.task.service import (
     IaaComputationService,
     IaaOverdueService,
@@ -107,11 +106,10 @@ def compute_round_iaa(self: Task[Any, Any], submission_id: str) -> None:
     selector = selector_for(settings)
     try:
         with worker_session(self.app) as db:
-            outcome = IaaComputationService(db, selector).run(
-                job_id, self.request.id, retries=self.request.retries
-            )
+            service = IaaComputationService(db, selector)
+            outcome = service.run(job_id, self.request.id, retries=self.request.retries)
     except PermanentIaaError as error:
-        _fail(self, job_id, selector, error.reason, "failed", error.__cause__)
+        _fail(self, job_id, service, error.reason, "failed", error.__cause__)
         return
     except TransientIaaError as error:
         reason, cause = error.reason, error.__cause__
@@ -119,7 +117,10 @@ def compute_round_iaa(self: Task[Any, Any], submission_id: str) -> None:
         _log.info("iaaJob=%s outcome=%s attempt=%d", job_id, outcome.value, attempt)
         return
     if self.request.retries >= MAX_RETRIES:
-        _fail(self, job_id, selector, RETRIES_EXHAUSTED, "failed", cause)
+        _fail(self, job_id, service, RETRIES_EXHAUSTED, "failed", cause)
+        return
+    if _was_taken_over(self, job_id, service):
+        _log.info("iaaJob=%s outcome=stale attempt=%d", job_id, attempt)
         return
     try:
         retry = self.retry(
@@ -129,7 +130,7 @@ def compute_round_iaa(self: Task[Any, Any], submission_id: str) -> None:
         # Celery drops the message when the retry cannot be published, so no later attempt
         # would ever end this job.
         publish_error = getattr(rejected, "reason", None)  # not in celery-types
-        _fail(self, job_id, selector, QUEUE_UNAVAILABLE, QUEUE_UNAVAILABLE, publish_error)
+        _fail(self, job_id, service, QUEUE_UNAVAILABLE, QUEUE_UNAVAILABLE, publish_error)
         return
     _log.warning(
         "iaaJob=%s outcome=retry attempt=%d reason=%s excType=%s",
@@ -141,19 +142,32 @@ def compute_round_iaa(self: Task[Any, Any], submission_id: str) -> None:
     raise retry
 
 
+def _was_taken_over(task: Task[Any, Any], job_id: uuid.UUID, ended: IaaComputationService) -> bool:
+    """Return whether the job belongs to another attempt; no when the database cannot tell."""
+    try:
+        with worker_session(task.app) as db:
+            return not ended.on(db).may_retry(job_id)
+    except _WRITE_ERRORS:
+        return False
+
+
 def _fail(
     task: Task[Any, Any],
     job_id: uuid.UUID,
-    selector: IaaCalculatorSelector,
+    ended: IaaComputationService,
     code: str,
     outcome: str,
     cause: BaseException | None,
 ) -> None:
-    """Fail the job in a new session and write the one line that ends this attempt."""
+    """Fail the job in a new session and write the one line that ends this attempt.
+
+    ``ended`` is the service whose session is closed by now; its attempt may fail the job only
+    while no other one has it.
+    """
     attempt = task.request.retries + 1
     try:
         with worker_session(task.app) as db:
-            recorded = IaaComputationService(db, selector).fail(job_id, code)
+            recorded = ended.on(db).fail(job_id, code)
     except _WRITE_ERRORS as error:
         code, cause = NOT_RECORDED, error
     else:

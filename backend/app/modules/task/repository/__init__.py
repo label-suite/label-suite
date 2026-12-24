@@ -32,6 +32,7 @@ from app.modules.task.repository.iaa_answers import (
     IaaAnswerRepository,
     IaaAnswerRow,
 )
+from app.modules.task.repository.iaa_attempts import IaaAttemptRepository
 from app.modules.task.repository.iaa_job_values import (
     IaaJobContext,
     IaaJobValues,
@@ -120,6 +121,7 @@ __all__ = [
     "IaaAnswerPage",
     "IaaAnswerRepository",
     "IaaAnswerRow",
+    "IaaAttemptRepository",
     "IaaJobContext",
     "IaaJobRepository",
     "IaaJobValues",

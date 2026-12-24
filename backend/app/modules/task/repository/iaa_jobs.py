@@ -6,9 +6,9 @@ longer current and its caller rolls back. Rows are written in the order ``submis
 ``task_trial_round`` -> ``task_trial_iaa_result``; a retry moves the round first and then
 adds a new job, so it never waits for an existing one. ``AsyncIaaJobRepository`` works on a
 request's session and ``IaaJobRepository`` on the worker's; both fail a job through the same
-statements. ``iaa_recompute.py`` builds its statements from the same functions. Nothing here
-commits, reads an annotation or reads the ground truth (Hard Rule 6): the caller owns the
-transaction.
+statements. ``iaa_recompute.py`` and ``iaa_attempts.py`` build theirs from the same
+functions. Nothing here commits, reads an annotation or reads the ground truth (Hard Rule
+6): the caller owns the transaction.
 """
 
 import typing
@@ -26,7 +26,6 @@ from sqlalchemy import (
     Update,
     and_,
     func,
-    or_,
     select,
     update,
 )
@@ -34,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app.core.db import dialect_insert
-from app.modules.task.iaa_calculation import ATTEMPT_LIMIT, IaaRound, IaaTicket
+from app.modules.task.iaa_calculation import IaaRound, IaaTicket
 from app.modules.task.models import (
     Submission,
     TaskConfigVersion,
@@ -53,16 +52,22 @@ from app.modules.task.repository.iaa_job_values import (
 __all__ = [
     "AsyncIaaJobRepository",
     "IaaJobRepository",
+    "UNFINISHED",
     "changed",
     "cycle_of_round",
     "job_columns",
+    "job_failure",
     "jobs_of_run",
     "move_round",
+    "round_failure",
     "round_of_run",
 ]
 
 _KEY_PATTERN = "iaa:%"
 """Matches every key ``attempt_key`` builds."""
+
+UNFINISHED = ("pending", "running")
+"""The statuses of a job that has not ended."""
 
 
 def changed(result: object) -> bool:
@@ -129,7 +134,7 @@ def move_round(
     )
 
 
-def _fail_job(
+def job_failure(
     submission_id: uuid.UUID, from_statuses: Collection[str], code: str, at: datetime
 ) -> Update:
     """Fail the job while it is in one of ``from_statuses``."""
@@ -141,7 +146,7 @@ def _fail_job(
     )
 
 
-def _fail_round_of(submission_id: uuid.UUID) -> Update:
+def round_failure(submission_id: uuid.UUID) -> Update:
     """Fail the round the job computes while it waits; no row when its run has no round."""
     round_id = (
         select(TaskRun.trial_round_id)
@@ -260,10 +265,10 @@ class AsyncIaaJobRepository:
         self, submission_id: uuid.UUID, from_statuses: Collection[str], code: str, at: datetime
     ) -> bool:
         """Fail the job, then the round it computes; see ``IaaJobRepository.fail_job``."""
-        failed = await self._session.execute(_fail_job(submission_id, from_statuses, code, at))
+        failed = await self._session.execute(job_failure(submission_id, from_statuses, code, at))
         if not changed(failed):
             return False
-        await self._session.execute(_fail_round_of(submission_id))
+        await self._session.execute(round_failure(submission_id))
         return True
 
 
@@ -278,46 +283,6 @@ class IaaJobRepository:
 
     def __init__(self, session: Session) -> None:
         self._session = session
-
-    def start(
-        self,
-        submission_id: uuid.UUID,
-        celery_task_id: str | None,
-        at: datetime,
-        *,
-        earlier: Collection[str] = (),
-    ) -> bool:
-        """Mark a job as running unless another attempt is computing it.
-
-        Args:
-            submission_id: The job.
-            celery_task_id: The id of the message that delivered it.
-            at: When this attempt started.
-            earlier: The ids of the attempts this one follows; they ended when they sent it.
-
-        Returns:
-            Whether the job may run; ``False`` when it has ended, does not exist or was begun
-            less than ``ATTEMPT_LIMIT`` ago by an attempt that is not among ``earlier``.
-        """
-        result = self._session.execute(
-            update(Submission)
-            .where(
-                Submission.id == submission_id,
-                or_(
-                    Submission.status == "pending",
-                    and_(
-                        Submission.status == "running",
-                        or_(
-                            Submission.started_at <= at - ATTEMPT_LIMIT,
-                            Submission.celery_task_id.in_(earlier),
-                        ),
-                    ),
-                ),
-            )
-            .values(status="running", celery_task_id=celery_task_id, started_at=at)
-            .execution_options(synchronize_session=False)
-        )
-        return changed(result)
 
     def context(self, submission_id: uuid.UUID) -> IaaJobContext | None:
         """Read what the job computes.
@@ -360,7 +325,7 @@ class IaaJobRepository:
             context: The job as read before computing.
             result: The complete result of the round.
             at: When the computation finished.
-            started_at: What this attempt wrote with ``start``.
+            started_at: What ``start`` returned to this attempt.
 
         Returns:
             Whether everything was written. On ``False`` the job is no longer running,
@@ -412,9 +377,9 @@ class IaaJobRepository:
         Returns:
             Whether the job was failed; when not, the round is left alone too.
         """
-        if not changed(self._session.execute(_fail_job(submission_id, from_statuses, code, at))):
+        if not changed(self._session.execute(job_failure(submission_id, from_statuses, code, at))):
             return False
-        self._session.execute(_fail_round_of(submission_id))
+        self._session.execute(round_failure(submission_id))
         return True
 
     def overdue(self, before: datetime, limit: int) -> list[uuid.UUID]:
@@ -432,7 +397,7 @@ class IaaJobRepository:
                 select(Submission.id)
                 .join(TaskRun, _run_of_job())
                 .where(
-                    Submission.status.in_(("pending", "running")),
+                    Submission.status.in_(UNFINISHED),
                     Submission.created_at <= before,
                     TaskRun.run_type == "dry_run",
                 )
