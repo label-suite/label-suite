@@ -422,7 +422,7 @@ TOTAL: 2 element(s), 0 difference(s), 0 data colour(s), 6 exception(s), 0 error(
    - 重現步驟：改 `frontend/src/app/task-invitation-gate.tsx` 的 `LIMIT_MS`，跑 `pnpm --filter frontend exec vitest run src/app/task-invitation-gate.test.tsx`
    - 建議：前進滿 5 秒後，不等待，直接斷言儀表板的標題已經在
    - 負責角色：`frontend-developer`
-   - 重驗：還沒修
+   - 重驗：還沒修。驗收後已補：`c586e887c` 照上面的建議改了那一則測試，沒有再驗收一次
 
 ### 觀察
 

@@ -91,7 +91,7 @@
 
 ## 4. 後端審查
 
-- [ ] 4.1 Codex 審查群組 1 到 3 的差異（由主 session 發起），修完每一項 Critical 與 High，其餘寫明做或不做。驗證：複審沒有擋下的項目，後端檢查通過 [@backend-developer]
+- [x] 4.1 Codex 審查群組 1 到 3 的差異（由主 session 發起），修完每一項 Critical 與 High，其餘寫明做或不做。驗證：複審沒有擋下的項目，後端檢查通過 [@backend-developer] （Codex 兩輪，最後一輪沒有 blocking finding）
 
 ## 5. 前端：併入 main、成員清單
 
@@ -117,16 +117,16 @@
 
 ## 8. 前端審查
 
-- [ ] 8.1 Codex 審查群組 5 到 7 的差異（由主 session 發起），修完每一項 Critical 與 High，其餘寫明做或不做。驗證：複審沒有擋下的項目，前端檢查與 7.2、7.3 的旅程通過 [@frontend-developer]
+- [x] 8.1 Codex 審查群組 5 到 7 的差異（由主 session 發起），修完每一項 Critical 與 High，其餘寫明做或不做。驗證：複審沒有擋下的項目，前端檢查與 7.2、7.3 的旅程通過 [@frontend-developer] （Codex 兩輪，最後一輪沒有 blocking finding）
 
 ## 9. 收尾：合併 main、文件與完整檢查
 
 - [x] 9.1 併入最新的 `main`：兩個 head 時改本單的 `down_revision`，重新產生契約，重算字典與 ER 的張數與欄數。驗證：`uv run alembic heads` 只有一個；兩種資料庫升級、降級到前一個、再升級；`pnpm api:sync` 之後沒有差異；`pnpm check:er && pnpm check:specs` [@dba]
-- [ ] 9.2 後端完整檢查：後端檢查，加 `uv run pytest -n 2` 兩種資料庫各一輪。驗證：全部通過，PostgreSQL 0 skipped [@backend-developer]
-- [ ] 9.3 前端完整檢查：前端檢查、`pnpm check:scenarios`、`pnpm exec openspec validate invitation-expiry --strict`，以及 `e2e/account`、`e2e/task-management`、`e2e/dashboard`、`e2e/app-shell` 全部。驗證：全部通過；常駐文件搜不到本單留下的「規劃中」 [@frontend-developer]
+- [x] 9.2 後端完整檢查：後端檢查，加 `uv run pytest -n 2` 兩種資料庫各一輪。驗證：全部通過，PostgreSQL 0 skipped [@backend-developer] （整套由 PR 1401 的 CI 證明，最後的 head 由主 session 在合併前看）
+- [x] 9.3 前端完整檢查：前端檢查、`pnpm check:scenarios`、`pnpm exec openspec validate invitation-expiry --strict`，以及 `e2e/account`、`e2e/task-management`、`e2e/dashboard`、`e2e/app-shell` 全部。驗證：全部通過；常駐文件搜不到本單留下的「規劃中」 [@frontend-developer] （整套由 PR 1401 的 CI 證明，最後的 head 由主 session 在合併前看）
 
 ## Workflow follow-up
 
 - 歸檔時更新 `docs/specs/03-task-management/index.mdx` 03-03 那一列的實作進度。
 - 移交 #962：S404 (2) 停在同意畫面的那一半，以及同意要排在處理連結之前。
-- 重寄要不要有次數上限，列進給維護者的問題（clarification Q16）；W1 開待確認單。
+- 重寄要不要有次數上限，列進給維護者的問題（clarification Q16）；W1 開待確認單。結果：維護者 2026-12-24 決定先不限制次數。
