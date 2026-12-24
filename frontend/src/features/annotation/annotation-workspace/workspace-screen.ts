@@ -79,6 +79,8 @@ export interface QueueParts {
   answer: FrameAnswer | undefined;
   /** The pages on the screen. */
   pages: readonly PageRead[];
+  /** The frame's last read failed, so nothing more comes of waiting for it. */
+  frameFailed: boolean;
   /** What Retry does, and whether one is under way. */
   retry: Omit<PartFailed, "kind">;
   /** Reads the page at an end. */
@@ -86,13 +88,21 @@ export interface QueueParts {
 }
 
 /** The left column: its rows, or why there are none. */
-export function foldQueue({ stage, answer, pages, retry, reach }: QueueParts): QueueState {
+export function foldQueue({
+  stage,
+  answer,
+  pages,
+  frameFailed,
+  retry,
+  reach,
+}: QueueParts): QueueState {
   const failed = pages.some((page) => page.isError && failureOf(page.error) === "failed");
   if (stage.failedQueue || failed || retry.retrying) return { kind: "failed", ...retry };
   const loaded = loadedPages(pages);
   const resolving = pages.some((page) => page.isError);
-  if (answer === undefined || loaded.length === 0 || resolving) return { kind: "loading" };
-  if (!agrees(answer.frame, loaded)) return { kind: "loading" };
+  const waiting: QueueState = frameFailed ? { kind: "failed", ...retry } : { kind: "loading" };
+  if (answer === undefined || loaded.length === 0 || resolving) return waiting;
+  if (!agrees(answer.frame, loaded)) return waiting;
   const rows: AnnotationWorkspaceItemData[] = loaded.flatMap((page) => page.items);
   return {
     kind: "rows",
@@ -123,9 +133,14 @@ export interface QuestionParts {
 export function foldQuestion({ stage, answer, sample, item, retry }: QuestionParts): QuestionState {
   if (answer.frame.outputTypes.length === 0) return { kind: "incomplete" };
   const failed = item.isError && failureOf(item.error) === "failed";
-  if (stage.failedItem === sample || failed || retry.retrying) return { kind: "failed", ...retry };
-  if (item.isError || item.data === undefined) return { kind: "loading" };
-  return { kind: "ready", fields: item.data.data.fields, confirmed: isFinal(item) };
+  const { data } = item;
+  if (stage.failedItem === sample || retry.retrying || (failed && data === undefined)) {
+    return { kind: "failed", ...retry };
+  }
+  if (data === undefined || (item.isError && !failed)) return { kind: "loading" };
+  const { outputTypes, itemNames } = answer.frame;
+  const { fields, prefills } = data.data;
+  return { kind: "ready", fields, prefills, outputTypes, itemNames, confirmed: isFinal(item) };
 }
 
 /**
@@ -201,13 +216,18 @@ export interface ScreenParts {
   open: (answer: FrameAnswer) => OpenWorkspace;
 }
 
-/** The whole page: an error comes before what may be out of date. */
+/**
+ * The whole page: an error comes before what may be out of date, unless the
+ * question is drawn and may be being answered.
+ */
 export function foldScreen({ closed, frame, retry, open }: ScreenParts): WorkspaceScreen {
   if (closed !== null) return { kind: closed };
   const failed = frame.isError && failureOf(frame.error) === "failed";
-  if (retry.retrying || failed) return { kind: "failed", ...retry };
+  const failure: WorkspaceScreen = { kind: "failed", ...retry };
+  if (retry.retrying || (failed && frame.data === undefined)) return failure;
   if (frame.data === undefined) return { kind: "loading" };
   // Nothing of the stage is his.
-  if (frame.data.frame.currentItem === null) return { kind: "leave" };
-  return open(frame.data);
+  if (frame.data.frame.currentItem === null) return failed ? failure : { kind: "leave" };
+  const opened = open(frame.data);
+  return failed && opened.question.kind !== "ready" ? failure : opened;
 }

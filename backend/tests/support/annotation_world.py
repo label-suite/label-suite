@@ -37,6 +37,7 @@ from tests.support.annotation_list import (
 from tests.support.annotation_work import WHEN, WorkRun, add_record
 from tests.support.browser import Browser
 from tests.support.fixed_items import bind_fixed_dataset, publish_with_seed
+from tests.support.frozen_settings import default_fragments
 from tests.support.publications import add_ready_task
 from tests.support.registration import masked, serve
 from tests.support.task_list import Role, sign_in, user_id_of
@@ -153,6 +154,7 @@ async def annotation_world(
     *,
     config: Mapping[str, Any] | None = None,
     worked: bool = True,
+    facts: Mapping[str, object] | None = None,
 ) -> AsyncIterator[World]:
     """Make a world in an empty database, serve it, and empty the database again.
 
@@ -162,6 +164,7 @@ async def annotation_world(
         file: The dataset: ``RECORDS`` items are drawn from it.
         config: Keys of the settings to change before they are published.
         worked: Whether the annotators have done something with their items.
+        facts: Column facts in the place of the ones the import counted.
     """
     await reset_audit_schema(engine)
     try:
@@ -174,7 +177,7 @@ async def annotation_world(
                 min_annotators=2,
                 annotators=0,
             )
-            await bind_fixed_dataset(db, task.id, [file])
+            await bind_fixed_dataset(db, task.id, [file], facts=facts)
             people = {
                 name: await sign_in(
                     http,
@@ -185,8 +188,8 @@ async def annotation_world(
                 for name, roles in PEOPLE.items()
             }
             leader = await user_id_of(db, "leader-who-annotates@example.com")
-            if config is not None:
-                await set_config(db, task.id, **config)
+            settings = {"output_configs": default_fragments("single_label"), **(config or {})}
+            await set_config(db, task.id, **settings)
             await publish_with_seed(db, task.id, leader, "a-fixed-seed")
             if worked:
                 await _annotate(db, task.id)

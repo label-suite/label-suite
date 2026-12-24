@@ -24,6 +24,7 @@ from app.core.log_config import is_repo_handler
 from app.main import create_api_router, create_app
 from tests.conftest import ALLOWED_ORIGIN
 from tests.probe import PROBE_PATH
+from tests.support.random_text import without_random
 
 pytestmark = pytest.mark.integration
 
@@ -127,7 +128,7 @@ async def test_validation_errors_do_not_echo_submitted_values(client: httpx.Asyn
 
     body = _assert_error_envelope(response, 422, "VALIDATION_FAILED")
     assert "CANARY-7f3a" not in response.text
-    assert "12345" not in response.text
+    assert "12345" not in without_random(response.text)
     assert all(set(e) == {"location", "field", "code", "message"} for e in body["errors"])
 
 

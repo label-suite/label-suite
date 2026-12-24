@@ -17,6 +17,7 @@ export type GenericInputBlockProps = PreviewItemsInput;
  */
 export function GenericInputBlock(props: GenericInputBlockProps) {
   const { t } = useTranslation("taskNew");
+  const { t: tc } = useTranslation("answerControls");
   return (
     <section
       aria-labelledby="preview-input-title"
@@ -31,7 +32,7 @@ export function GenericInputBlock(props: GenericInputBlockProps) {
         id="preview-input-title"
         className="text-(length:--text-caption) leading-(--leading-body-zh) font-bold text-foreground"
       >
-        {t("labelConfig.preview.text")}
+        {tc("text")}
       </h4>
       {previewItems(props, t).map(({ segment, name, content }) => (
         <SegmentBlock key={segment ?? 0} name={name}>

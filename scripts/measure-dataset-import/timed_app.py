@@ -66,7 +66,7 @@ def _install() -> None:
     settings: Any = TaskSettingsRepository
     settings.update_current = _timed_async("first_write", settings.update_current)
     replacements: Any = DatasetReplacementService
-    replacements.replace = _timed_async("write", replacements.replace)
+    replacements.replace_files = _timed_async("write", replacements.replace_files)
     session: Any = AsyncSession
     session.commit = _timed_async("commit", session.commit)
 

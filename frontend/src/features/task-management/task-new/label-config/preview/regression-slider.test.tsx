@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { RegressionSlider } from "./regression-slider";
+import { RegressionSlider } from "./trial-controls.test-helper";
 
 function renderSlider(min: number, max: number, step: number, initial = min) {
   render(

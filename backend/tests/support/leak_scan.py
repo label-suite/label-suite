@@ -104,7 +104,8 @@ _REPLACING = tuple(
         r" dataset_import_batch\.source_digest, dataset_import_batch\.record_path,"
         r" dataset_import_batch\.preprocessing_version, dataset_import_batch\.item_count,"
         r" dataset_import_batch\.classification_manifest, dataset_import_batch\.content_digests,"
-        r" dataset_import_batch\.review_outcome, dataset_import_batch\.review_basis"
+        r" dataset_import_batch\.review_outcome, dataset_import_batch\.review_basis,"
+        r" dataset_import_batch\.public_column_facts"
         r" FROM dataset_import_batch WHERE dataset_import_batch\.dataset_version_id = \S+"
         r" ORDER BY dataset_import_batch\.source_ordinal",
     )

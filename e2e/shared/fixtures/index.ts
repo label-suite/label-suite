@@ -40,6 +40,13 @@ export interface Mailbox {
 interface ProjectFixtures {
   /** The mail stub's mailbox; fails the test when no stub runs. */
   mailbox: Mailbox;
+  /**
+   * Runs by itself: closes the browser contexts a test opened for more people
+   * or devices. Playwright closes only the one behind `page`, and the browser
+   * lives as long as its worker, so each other one kept its page, about 200 MB,
+   * until the last test of the run.
+   */
+  closesContexts: void;
 }
 
 /** True when `value` is a list of strings. */
@@ -79,6 +86,13 @@ function mailboxFor(request: APIRequestContext, origin: string): Mailbox {
 
 /** Playwright's `test`, extended with this project's fixtures. */
 export const test = base.extend<ProjectFixtures, MailStubOptions>({
+  closesContexts: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
   mailStubUrl: ["", { option: true, scope: "worker" }],
   mailbox: async ({ request, mailStubUrl }, use) => {
     if (mailStubUrl === "") {

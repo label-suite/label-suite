@@ -25,7 +25,7 @@ import {
 import { GuidelineColumn } from "./guideline-column";
 import { GuidelineDrawer } from "./guideline-drawer";
 import { countText } from "./numbers";
-import { QuestionArea } from "./question-card";
+import { QuestionArea } from "./question-area";
 import { SampleColumn } from "./sample-column";
 import { SampleNavigation } from "./sample-navigation";
 import type { AnnotationWorkspaceModel } from "./use-annotation-workspace";
@@ -225,11 +225,11 @@ function WorkspaceColumns({ open, buttons, questionTitle, onRetry }: WorkspaceCo
               }}
             />
             <QuestionArea
+              sample={shown.sample}
               question={retrying(shown.question, () => {
                 onRetry("question");
               })}
               titleRef={questionTitle}
-              opening={open === null}
             />
           </div>
           <GuidelineColumn className={GUIDE_PLACE} open={guideOpen} guide={shown.guide} />

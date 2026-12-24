@@ -735,8 +735,18 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
   test("新增任務與任務詳情的樣式相同: one configuration computes to the same values on both pages", async ({
     page,
   }) => {
+    // A chip fades from its default colour to the configured one; reading it halfway gives neither.
+    const colorsAtRest = () =>
+      expect
+        .poll(() =>
+          page
+            .locator("[data-preview]")
+            .evaluate((preview) => preview.getAnimations({ subtree: true }).length),
+        )
+        .toBe(0);
     await editPreview(page, SEQUENCE_PREVIEW);
     await mark(page, 0, 2, "PER");
+    await colorsAtRest();
     const detail = await measureSequencePreview(page, "PER");
     await cardButton(page, "取消").click();
 
@@ -744,6 +754,7 @@ test.describe("預覽的作答 chip、已標記清單、原文塊與刪除鈕照
     await reachLabelConfig(page, [["序列", "checkbox", "序列標註"]], datasetUpload("array"));
     await applyConfig(page, SEQUENCE_PREVIEW.config);
     await mark(page, 0, 2, "PER");
+    await colorsAtRest();
 
     expect(await measureSequencePreview(page, "PER")).toEqual(detail);
   });

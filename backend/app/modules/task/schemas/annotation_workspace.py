@@ -13,6 +13,8 @@ from pydantic import Field
 
 from app.core.schemas import ResponseModel
 from app.modules.task.schemas.annotation_list import AnnotationItemStatus
+from app.modules.task.schemas.annotation_prefills import AnnotationWorkspacePrefillData
+from app.modules.task.schemas.creation_options import FieldKind, PreviewKind, TaskDimensionKeys
 from app.modules.task.schemas.listing import OutputTypeOption
 
 __all__ = [
@@ -20,6 +22,8 @@ __all__ = [
     "AnnotationWorkspaceData",
     "AnnotationWorkspaceItemContentData",
     "AnnotationWorkspaceItemData",
+    "AnnotationWorkspaceOutputTypeData",
+    "AnnotationWorkspaceSettingData",
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",
@@ -44,13 +48,53 @@ class AnnotationWorkspaceCurrentItemData(ResponseModel):
     position: Annotated[int, Field(ge=1)]
 
 
+class AnnotationWorkspaceSettingData(ResponseModel):
+    """One settings field an output type declares.
+
+    Attributes:
+        key: The key of its value in ``settings``.
+        kind: What the value is; the page reads it by this.
+        dimension_keys: For one ``dimension``, the four keys its parts have in ``settings``.
+    """
+
+    key: str
+    kind: FieldKind
+    dimension_keys: TaskDimensionKeys | None
+
+
+class AnnotationWorkspaceOutputTypeData(OutputTypeOption):
+    """One output type with what is needed to answer it.
+
+    Attributes:
+        preview: The interaction; the page picks a control by it and by nothing else.
+        shows_preview_title: Whether its name is shown above it.
+        renders_input: Whether it shows the question itself.
+        renders_evidence: Whether it shows the reference itself.
+        entity_source: The output type its entities can come from, or ``None``.
+        allows_bypass: Whether it can be answered with "unable to determine".
+        fields: Its declared settings fields, without the one behind ``allows_bypass``.
+        settings: The frozen values by the keys of ``fields``; an optional one may be missing.
+    """
+
+    preview: PreviewKind
+    shows_preview_title: bool
+    renders_input: bool
+    renders_evidence: bool
+    entity_source: str | None
+    allows_bypass: bool
+    fields: list[AnnotationWorkspaceSettingData]
+    settings: dict[str, object]
+
+
 class AnnotationWorkspaceData(ResponseModel):
     """The frame of the workspace: the annotator's own part of one stage.
 
     Attributes:
         task_name: The task name.
         output_types: The output types frozen for the stage, in the task's order; empty when the
-            task's settings are incomplete.
+            task's settings are incomplete, whatever is missing.
+        item_names: The names of a pair's two inputs, an empty one for the column's own name;
+            no entry when the input is no pair.
         item_count: How many items the annotator has.
         submitted_count: How many of them are submitted.
         guideline_text: The instructions for annotators frozen for the run, as plain text; empty
@@ -60,7 +104,8 @@ class AnnotationWorkspaceData(ResponseModel):
     """
 
     task_name: str
-    output_types: list[OutputTypeOption]
+    output_types: list[AnnotationWorkspaceOutputTypeData]
+    item_names: list[str]
     item_count: Annotated[int, Field(ge=0)]
     submitted_count: Annotated[int, Field(ge=0)]
     guideline_text: str
@@ -111,7 +156,11 @@ class AnnotationWorkspaceItemContentData(ResponseModel):
         dataset_item_id: The item's ID.
         fields: The inputs and references, the same ones in the same order for every item of
             the run.
+        prefills: What the answers start with, one entry per output type that is prefilled, in
+            the task's order: the same output types for every item of the run. One without a
+            prefill is just not there.
     """
 
     dataset_item_id: uuid.UUID
     fields: list[ItemFieldData]
+    prefills: list[AnnotationWorkspacePrefillData]

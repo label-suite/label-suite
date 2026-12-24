@@ -103,6 +103,7 @@ def _payload(
         dataset_record_count=stored.dataset_record_count,
         field_order=stored.field_order,
         config_file_name=file_name,
+        prefill_fields=stored.prefill_fields,
     )
 
 
@@ -236,6 +237,7 @@ class TaskSettingsUpdateService:
                 dataset_record_count=stored.dataset_record_count,
                 field_order=planned.columns,
                 config_file_name=stored.config_file_name,
+                prefill_fields=stored.prefill_fields,
             )
             if planned.resets.resets and not update.acknowledge_resets:
                 raise TaskSettingsResetUnconfirmedError
