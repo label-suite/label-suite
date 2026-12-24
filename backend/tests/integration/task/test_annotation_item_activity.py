@@ -18,7 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.history_types import WorkTiming
 from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment
-from tests.support.annotation_list import DRAFT, SENT, member_of, resubmit, work_on
+from tests.support.annotation_list import DRAFT, SENT, member_of, work_on
+from tests.support.annotation_writes import Action, Desk, add_desk, label, served_at
 from tests.support.history import AT, Person, add_event, add_person, add_slot_on, minutes
 from tests.support.leak_scan import sent_statements
 from tests.support.listed_task import CALLER, Listed
@@ -66,6 +67,19 @@ def _sent(at: datetime) -> str:
     return at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _list_of(desk: Desk) -> Listed:
+    """Return the list of the annotator who writes at the desk."""
+    return Listed(desk.mine.task, desk.mine.browser, desk.mine.member)
+
+
+async def _written_at(
+    app: FastAPI, desk: Desk, at: datetime, action: Action, answer: str = "positive"
+) -> None:
+    """Save or submit an answer to the first item at this time, as the product does."""
+    with served_at(app, lambda: at):
+        await desk.wrote(action, label(answer))
+
+
 async def test_the_time_somebody_spent_is_not_told(scene: Scene) -> None:
     """[04-01-S91] Scenario: 標記員看不到累計耗時."""
     run = await scene.round(1)
@@ -84,16 +98,16 @@ async def test_the_time_somebody_spent_is_not_told(scene: Scene) -> None:
     assert _sent(minutes(-7)) not in response.text
 
 
-async def test_the_last_action_comes_from_the_history(scene: Scene) -> None:
-    """[04-01-S92] Scenario: 處理狀況由歷程推導: submitted again a day later."""
-    run = await scene.round(1)
-    first, again = AT, AT + timedelta(days=1)
-    await work_on(scene.db, scene.task_id, run, [SENT], at=first)
-    await add_event(scene.db, run.slots[0], scene.me, "submitted", "one", at=first)
-    await resubmit(scene.db, run.slots[0], again)
-    await add_event(scene.db, run.slots[0], scene.me, "submitted", "two", at=again)
+async def test_the_last_action_comes_from_the_history(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """[04-01-S92] Scenario: 處理狀況由歷程推導: really submitted, and again the day after."""
+    desk = await add_desk(client, account_db)
+    first, again = AT, AT + timedelta(hours=23)
+    await _written_at(app, desk, first, "submission", "positive")
+    await _written_at(app, desk, again, "submission", "negative")
 
-    [row] = (await scene.listed.page())["items"]
+    [row] = (await _list_of(desk).page())["items"]
 
     assert (row["lastAction"], row["lastActivityAt"]) == ("submitted", _sent(again))
     assert (row["status"], row["submittedAt"]) == ("submitted", _sent(first))
@@ -177,13 +191,14 @@ async def _give_to(db: AsyncSession, slot_id: uuid.UUID, member: uuid.UUID) -> N
     await db.commit()
 
 
-async def test_a_draft_and_an_item_nobody_touched(scene: Scene) -> None:
-    """[04-01-S111][04-01-S112] Scenarios: 只存過草稿; 還沒被動過的那一列."""
-    run = await scene.round(2)
-    await work_on(scene.db, scene.task_id, run, [DRAFT])
-    await add_event(scene.db, run.slots[0], scene.me, "draft_saved", "d", at=AT)
+async def test_a_draft_and_an_item_nobody_touched(
+    client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
+) -> None:
+    """[04-01-S111][04-01-S112] Scenarios: 只存過草稿, really saved; 還沒被動過的那一列."""
+    desk = await add_desk(client, account_db, texts=["one", "two"])
+    await _written_at(app, desk, AT, "draft")
 
-    rows = (await scene.listed.page())["items"]
+    rows = (await _list_of(desk).page())["items"]
 
     told = [
         (row["status"], row["submittedAt"], row["lastAction"], row["lastActivityAt"])
