@@ -68,8 +68,13 @@ async def iter_public_values(
             if not needs_spelling(values):
                 yield item_id, values
                 continue
-        record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
-        yield item_id, {name: record[name] for name in columns if name in record}
+        yield item_id, spelled_values(payload, columns)
+
+
+def spelled_values(payload: str, columns: Collection[str]) -> dict[str, object]:
+    """Return the named columns of one stored record, every number as ``NumberText``."""
+    record = json.loads(payload, parse_int=NumberText, parse_float=NumberText)
+    return {name: record[name] for name in columns if name in record}
 
 
 async def public_values(
