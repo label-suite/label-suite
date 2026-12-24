@@ -187,7 +187,7 @@ class ItemTextReader:
         """Return what each item is found by, whole, from the rule its summary comes from.
 
         Only the columns of ``search_columns`` are named in a query. Each item becomes its text
-        before the next one is decoded.
+        before the next one is decoded, in another thread: a whole dataset is prepared this way.
 
         Args:
             config: The settings the texts are for.
@@ -202,12 +202,13 @@ class ItemTextReader:
         columns = search_columns(config, named=named)
         if not columns:
             return [search_entry(config, item_id, {}, named=False) for item_id in item_ids]
-        return [
-            search_entry(config, item_id, values, named=named)
-            async for item_id, values in dataset_service.iter_public_values(
-                self._db, item_ids, columns, spelled=partial(numbers_searched, config)
-            )
-        ]
+        return await dataset_service.from_public_values(
+            self._db,
+            item_ids,
+            columns,
+            lambda item_id, values: search_entry(config, item_id, values, named=named),
+            spelled=partial(numbers_searched, config),
+        )
 
     async def queue_summaries(
         self, config: StoredSettings, item_ids: Sequence[uuid.UUID], locale: str

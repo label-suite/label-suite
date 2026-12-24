@@ -4158,12 +4158,12 @@ sequenceDiagram
 - **摘要與搜尋的字**：純函式 `item_summary.py` 是選欄位、取文字的唯一實作，一次給畫面的摘要，一次給搜尋比對的字（`search_entry`）。只點名編號、用途是輸入的欄位與指定成清單標題的背景欄位；用途是輸出、沒有用途與受保護的欄位不會被問到。`A` 到 `Z` 在存的時候與搜尋時都由平台換成小寫，不靠資料庫的大小寫規則；欄位與欄位、發言與發言之間隔一個控制字元。
 - **發布之前備妥**：`task_item_search_text` 以設定版本加資料為鍵。發布鎖住任務、檢查條件、抽選之後，寫入第一列之前由 `SearchTextWriter.require` 看這一版有字的是不是恰好這些資料；不是就退回、放開鎖，`fill` 分批補齊、各自提交，再從頭走一次，至多三次，之後回 `409 TASK_PUBLICATION_STATE_CHANGED`。重送與被擋下的不會走到這一步，回應與 log 都不提。
 - **一個版本只對一個資料集**：換檔案一定產生新的設定版本，設定沒有變也一樣。比的是資料的識別碼而不是筆數，因為舊的程式會留下同一個版本、另一個檔案的字；`fill` 先刪掉不屬於這個資料集版本的，再補缺的。刪除時持有發布用的同一個鎖（`lock_if_current`），而且任務這時用的仍是這個資料集版本才刪，所以從舊資料開始的補齊刪不掉發布剛確認過的字。
-- **補齊**：`fill` 照資料的順序，每 20 筆讀一次還沒有字的，滿 500 筆或八百萬個字元寫一批。隨時可以中斷，再跑一次只讀缺的；兩個人同時補時，別人剛寫好的那幾列留著。
+- **補齊**：`fill` 照資料的順序，每 20 筆讀一次還沒有字的，解開與取字都在另一個執行緒，同一個行程的其他請求照樣有回應；滿 500 筆或八百萬個字元寫一批。隨時可以中斷，再跑一次只讀缺的；兩個人同時補時，別人剛寫好的那幾列留著。
 - **既有的與沒有人用的**：`app/scripts/fill_search_texts.py` 補任務目前那一輪凍結的版本，由 `migrate` 容器在升版之後跑；每日工作 `purge_unused_search_texts` 刪掉不是目前那一輪、也不是任務現在設定的版本，以及已封存任務的。
 - **搜尋**：`SearchTextRepository.candidates` 一句從自己受派的名額出發，比對每一筆的字、完成狀態與列號，同一趟也得到哪幾筆還沒有備妥；SQLite 先由主鍵取得那幾列的位置，再照存放的順序讀字，自己的份很大時快好幾倍。完成狀態的字與依裝置時區寫的完成時間、筆數與切頁由純函式 `search_rules.py` 決定，兩種資料庫結果相同；這一頁的列再由 `AnnotatorShareRepository.rows_of` 讀。順序永遠是清單的位置。時區的名稱取自 `tzdata` 套件，所以瀏覽器回報的舊名在每一個平台都認得。
 - **時間不說出別人有多少**：清單、筆數、篩選與搜尋都以 `own_slots()` 從受派者的索引開始，位置與字逐筆查，不經過整次執行或整份資料，所以花的時間只隨自己那一份變。會被拿去走遍整次執行的那一欄以函式比較，PostgreSQL 沒有或只有舊的統計資料時也選不到那個索引。`tests/integration/task/test_annotation_item_volume.py` 在三種統計資料之下、每次清掉行程記得的答案，比對別人筆數不同時每一句看過的列數。
 - **沒有備妥時**：沒有搜尋時，那一頁有任何一筆還沒有備妥就整頁顯示列號，log 同下。有搜尋時，他那一份有任何一筆還沒有字就丟 `SearchTextsMissingError`，回 `500`，不少找；log 只有設定版本、缺幾筆與要跑的指令。
-- **最後動作**：只問標記歷程的 `HistoryReader.activity`，標記員只得到自己的動作。
+- **最後動作**：只問標記歷程的 `HistoryReader.activity`，標記員只得到自己的動作；只看得到自己動作的人（`sees_only_own`），資料庫只交出他自己的事件。
 - **不外露**：存著的字不進任何回應、`repr` 與 log，搜尋字串也不進 log；搜尋看不到的內容和搜尋不存在的詞走同一條路，結果相同。
 
 | 層 | 檔案 | 做什麼 |
@@ -4981,7 +4981,7 @@ sequenceDiagram
 | Service | `service/replacing.py` | `DatasetReplacementService.replace_files`：沒有舊版本就寫第 1 版，有就開後繼版本再定版，回同一個 `SealedVersion` |
 | Service | `service/bound_files.py` | 保留檔案的檢查，不重開來源檔：`kept_files`（筆數、大小、欄位名稱的摘要）、`check_kept` 與 `check_version`（欄位可不可公開、缺值、對話串子欄位）、`usable_columns` |
 | Service | `service/version_preview.py` | 編輯草稿時的讀取：`version_preview` 掃一次全部可公開的內容，`first_public_record` 只讀第 1 筆；上限 `MAX_CONCURRENT_SCANS`、`PREVIEW_RECORDS`、`SHAPED_RECORDS` |
-| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
+| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；走過整份資料的用 `from_public_values`，解碼與取用都在另一個執行緒；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
 | Service | `service/column_facts.py` | 給 `task` 用：`version_column_facts` 把一個已定版版本的整欄事實合起來，有檔案沒算過就是空的；`read_prefill` 把一個值整理成它的形狀 |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |

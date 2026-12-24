@@ -7,6 +7,7 @@ writes it and however often somebody is interrupted.
 
 import asyncio
 import json
+import threading
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -16,7 +17,9 @@ import pytest
 from sqlalchemy import Engine, event, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.modules.task.item_summary import SearchEntry
 from app.modules.task.models import Task
+from app.modules.task.service import item_texts
 from app.modules.task.service.search_texts import SearchTextSource, SearchTextWriter
 from tests.factories.accounts import add_user
 from tests.factories.datasets import SourceFile, source_file
@@ -211,3 +214,26 @@ async def test_a_record_that_cannot_be_read_is_a_fault_without_its_content(
     assert not await SearchTextWriter(account_db).is_complete(
         source.config_version_id, dataset.items
     )
+
+
+async def test_others_are_answered_while_a_record_is_read(
+    account_db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Making a text waits here for something only the event loop can do. On the loop itself it
+    would wait in vain, and so would every other request of the process."""
+    source, _ = await _source(account_db, [_file(3)])
+    loop, answered = asyncio.get_running_loop(), threading.Event()
+    waited: list[bool] = []
+    make = item_texts.search_entry
+
+    def slow(*args: Any, **more: Any) -> SearchEntry:
+        answered.clear()
+        loop.call_soon_threadsafe(answered.set)
+        waited.append(answered.wait(timeout=5))
+        return make(*args, **more)
+
+    monkeypatch.setattr(item_texts, "search_entry", slow)
+    await SearchTextWriter(account_db).fill(source)
+
+    assert waited == [True] * 3
+    assert len(await stored_texts(account_db, source.config_version_id)) == 3
