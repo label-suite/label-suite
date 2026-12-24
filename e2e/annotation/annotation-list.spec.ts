@@ -410,9 +410,19 @@ test("重試之後的焦點: a retry that fails again stays on 「重試」, one
     else await route.continue();
   });
 
+  // The list has failed that many times. A press before its answer is there joins the read
+  // under way, which was to fail, and nothing would be read again.
+  let failed = 0;
+  person.page.on("response", (response) => {
+    if (response.url().includes("/annotation-items") && response.status() === 500) failed += 1;
+  });
+  const listFailed = (times: number) => expect.poll(() => failed).toBe(times);
+
   await person.page.goto(listAddress({ taskId: task.id }));
+  await listFailed(1);
   // The card failed and the list too: the whole page has one 「重試」.
   await person.page.getByRole("button", { name: "重試" }).press("Enter");
+  await listFailed(2);
   // The card works now, the list still fails: only the list has 「重試」.
   await expect(infoCard(person.page).getByRole("heading", { level: 2 })).toBeVisible();
   const retry = person.page.getByRole("button", { name: "重試" });
@@ -420,6 +430,7 @@ test("重試之後的焦點: a retry that fails again stays on 「重試」, one
   // A retry that fails again: the error is taken down and put up again, and the focus is on 「重試」.
   const before = cards;
   await retry.press("Enter");
+  await listFailed(3);
   await expect(person.page.getByText("標記清單載入失敗")).toBeVisible();
   await expect(person.page.getByRole("button", { name: "重試" })).toBeFocused();
   expect(cards).toBeGreaterThanOrEqual(before);
