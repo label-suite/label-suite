@@ -1,0 +1,63 @@
+{
+  "views": [
+    {
+      "name": "member list, default order",
+      "width": 1470,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=member-management&task_id=T001"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          { "click": "main >> role=link[name='[驗收] 成員排序']" },
+          { "click": "role=tab[name='成員管理']" }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "head of a plain column",
+          "prototype": "#thMemberEmail",
+          "frontend": "role=table[name='目前成員清單'] >> th >> nth=1"
+        },
+        {
+          "name": "head of a sortable column",
+          "prototype": "#thMemberName",
+          "frontend": "role=table[name='目前成員清單'] >> th >> nth=0"
+        },
+        {
+          "name": "sort button of another column",
+          "prototype": "#thMemberName .sort-btn",
+          "frontend": "role=table[name='目前成員清單'] >> th >> nth=0 >> button"
+        },
+        {
+          "name": "sort button of the column in use",
+          "prototype": "#thMemberJoinedAt .sort-btn",
+          "frontend": "role=table[name='目前成員清單'] >> th >> nth=5 >> button"
+        }
+      ]
+    },
+    {
+      "name": "member list on a phone",
+      "width": 390,
+      "prototype": {
+        "url": "pages/task-management/task-detail.html?task_role=project_leader&tab=member-management&task_id=T001"
+      },
+      "frontend": {
+        "url": "/task-management/task-list",
+        "steps": [
+          { "click": "main >> role=link[name='[驗收] 成員排序']" },
+          { "click": "role=tab[name='成員管理']" }
+        ],
+        "path": "/task-management/task-detail"
+      },
+      "elements": [
+        {
+          "name": "sort button",
+          "prototype": "#memberSortMenu .filter-btn",
+          "frontend": "role=region[name='目前成員清單'] >> [data-slot=filter-trigger]"
+        }
+      ]
+    }
+  ]
+}
