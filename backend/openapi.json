@@ -2783,12 +2783,14 @@
       },
       "ItemFieldData": {
         "additionalProperties": false,
-        "description": "One field of a question.\n\nAttributes:\n    name: The column of the dataset.\n    role: Whether it is the input or a reference.\n    format: ``json`` for a list or an object, else ``text``.\n    text: The whole value to show as plain text; empty without a value.",
+        "description": "One field of a question.\n\nAttributes:\n    name: The column of the dataset.\n    role: Whether it is the input or a reference.\n    format: How it is given.\n    text: The whole value to show as plain text; empty without a value and for ``turns``.\n    turns: For ``turns``, every turn in the order of the data, or an empty list when none\n        of them has a text; else ``None``.",
         "properties": {
           "format": {
             "enum": [
               "text",
-              "json"
+              "json",
+              "turns",
+              "raw_turns"
             ],
             "title": "Format",
             "type": "string"
@@ -2808,15 +2810,74 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ItemTurnData"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
           }
         },
         "required": [
           "name",
           "role",
           "format",
-          "text"
+          "text",
+          "turns"
         ],
         "title": "ItemFieldData",
+        "type": "object"
+      },
+      "ItemTurnData": {
+        "additionalProperties": false,
+        "description": "One turn of a dialogue. Its place in the list, from 1, is what an answer calls it.\n\nAttributes:\n    text: The whole text; empty when it has none.\n    speaker: Who speaks, or ``None`` when nobody is named.\n    number: The number to show; its place when the data has none. Two turns may have the\n        same one.\n    reply_to: The number of the other turn it answers, or ``None``.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replyto"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "speaker",
+          "number",
+          "replyTo"
+        ],
+        "title": "ItemTurnData",
         "type": "object"
       },
       "LabelListField": {

@@ -2,52 +2,30 @@
 
 Spec 04-02 §題目怎麼呈現 第 9、10 條, §對話串資料的整合預覽 第 22 條. Pure functions over what
 ``public_values`` returned. They look at the shape of a value and never at a task or an output
-type (Hard Rule 5). A decoded value is ``None``, a boolean, a text, a list or an object. A
-number is a text as well: ``public_values`` keeps its spelling in a type of its own under
-``str``. Only the service may import that type, so it is told by not being a plain ``str``.
+type (Hard Rule 5). A decoded value is ``None``, a boolean, a text, a list or an object; a number
+is a text in its spelling (``value_text``).
 """
 
 import json
-import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from app.modules.task.item_turns import ItemTurn, item_turns
 from app.modules.task.schemas import ItemFieldFormat, ItemFieldRole
 from app.modules.task.task_settings_rules import StoredSettings
+from app.modules.task.value_text import is_number, readable, scalar_text
 
 __all__ = [
     "INDENTED_JSON_MAX_BYTES",
     "ContentColumn",
     "ItemField",
     "content_columns",
-    "is_number",
     "item_fields",
-    "readable",
-    "scalar_text",
     "thread_value",
 ]
 
 INDENTED_JSON_MAX_BYTES = 2_097_152
 """The most bytes the indented JSON of one item may have, all its fields together."""
-
-_HALF_CHARACTER = re.compile("[\ud800-\udfff]")
-
-
-def readable(text: str) -> str:
-    """Replace each half of a surrogate pair, which no response can carry, by one character."""
-    return _HALF_CHARACTER.sub("�", text)
-
-
-def is_number(value: object) -> bool:
-    """Return whether the value is a number in the spelling of the file."""
-    return isinstance(value, str) and type(value) is not str
-
-
-def scalar_text(value: object) -> str | None:
-    """Return a text, a number or a boolean as text, and ``None`` for anything else."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    return str(value) if isinstance(value, str) else None
 
 
 def thread_value(thread: Mapping[str, str | None], value: object) -> object:
@@ -88,11 +66,14 @@ class ContentColumn:
         name: The column.
         role: Whether it is the input or a reference.
         thread: The stored thread columns when it holds the thread, else ``None``.
+        is_dialogue: Whether its turns are given one by one: it holds the thread and is the one
+            input. Settings that name a thread in a pair only choose what is shown of it.
     """
 
     name: str = field(repr=False)
     role: ItemFieldRole
     thread: Mapping[str, str | None] | None = field(repr=False)
+    is_dialogue: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,26 +83,30 @@ class ItemField:
     Attributes:
         name: The column.
         role: Whether it is the input or a reference.
-        format: ``json`` for a list or an object, else ``text``.
-        text: The whole value; empty without one, which is never told apart.
+        format: ``turns`` for a dialogue; ``raw_turns`` for an input with a list of objects that
+            the settings do not say how to read; ``json`` for any other list or object, else
+            ``text``.
+        text: The whole value; empty without one, which is never told apart, and for ``turns``.
+        turns: The turns of a dialogue, none when no turn has a text; else ``None``.
     """
 
     name: str = field(repr=False)
     role: ItemFieldRole
     format: ItemFieldFormat
     text: str = field(repr=False)
+    turns: tuple[ItemTurn, ...] | None = field(default=None, repr=False)
 
 
 def content_columns(config: StoredSettings) -> tuple[ContentColumn, ...]:
     """Return the inputs and references in the declared order; nothing says there is more."""
     thread = config.thread_field_map
-    return tuple(
-        ContentColumn(
-            name, role, thread if thread is not None and thread["column"] == name else None
-        )
-        for name, role in config.field_roles.items()
-        if role in ("input", "evidence")
-    )
+    columns: list[ContentColumn] = []
+    for name, role in config.field_roles.items():
+        if role in ("input", "evidence"):
+            own = thread if thread is not None and thread["column"] == name else None
+            is_dialogue = own is not None and role == "input" and not config.item_names
+            columns.append(ContentColumn(name, role, own, is_dialogue))
+    return tuple(columns)
 
 
 def _json_string(text: str) -> str:
@@ -221,8 +206,15 @@ def item_fields(
     Raises:
         TypeError: A value is not decoded JSON; a programming error.
     """
+    dialogues = {
+        column.name: item_turns(column.thread, values.get(column.name))
+        for column in columns
+        if column.is_dialogue and column.thread is not None
+    }
     shown = [
-        values.get(column.name)
+        None
+        if dialogues.get(column.name) is not None
+        else values.get(column.name)
         if column.thread is None
         else thread_value(column.thread, values.get(column.name))
         for column in columns
@@ -234,10 +226,15 @@ def item_fields(
     written = iter(texts)
     fields: list[ItemField] = []
     for column, value in zip(columns, shown, strict=True):
+        turns = dialogues.get(column.name)
+        if turns is not None:
+            fields.append(ItemField(column.name, column.role, "turns", "", turns))
+            continue
         text = "" if value is None else scalar_text(value)
-        fields.append(
-            ItemField(column.name, column.role, "json", next(written))
-            if text is None
-            else ItemField(column.name, column.role, "text", readable(text))
-        )
+        if text is not None:
+            fields.append(ItemField(column.name, column.role, "text", readable(text)))
+            continue
+        is_raw = column.role == "input" and isinstance(value, list) and dict in map(type, value)
+        kind: ItemFieldFormat = "raw_turns" if is_raw else "json"
+        fields.append(ItemField(column.name, column.role, kind, next(written)))
     return tuple(fields)

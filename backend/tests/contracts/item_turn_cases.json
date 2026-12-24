@@ -1,0 +1,1577 @@
+{
+  "about": [
+    "One list of what a stored value becomes in a question (dialogue-answering D1).",
+    "The platform alone turns a value into fields: backend/tests/unit/task/test_item_turns.py and test_item_fields.py run every case. The browser takes the fields as its input and never works them out.",
+    "columns: each column and its role. thread: the stored thread columns, null without a dialogue. isPair: whether the input is a pair. values: the public values of one item as the file writes them, so 1e400 and -0 stay what they are.",
+    "fields: what getAnnotationWorkspaceItem gives.",
+    "All content is made up. A text that begins with CANARY- must not come back in any field."
+  ],
+  "cases": [
+    {
+      "name": "three turns with everything",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": "u1",
+            "who": "Ann",
+            "text": "Is it good?"
+          },
+          {
+            "no": "u2",
+            "who": "Bob",
+            "text": "Yes,\nbut loud.",
+            "to": "u1"
+          },
+          {
+            "no": "u3",
+            "who": "Ann",
+            "text": "Fine.",
+            "to": "u2"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "Is it good?",
+              "speaker": "Ann",
+              "number": "u1",
+              "replyTo": null
+            },
+            {
+              "text": "Yes,\nbut loud.",
+              "speaker": "Bob",
+              "number": "u2",
+              "replyTo": "u1"
+            },
+            {
+              "text": "Fine.",
+              "speaker": "Ann",
+              "number": "u3",
+              "replyTo": "u2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "members nobody points at are not there",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": 1,
+            "text": "hi",
+            "CANARY-name": "CANARY-value",
+            "label": "CANARY-label"
+          },
+          "CANARY-bare",
+          ["CANARY-list"]
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "hi",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no field for the number",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": null,
+        "reply_to": null
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": "a",
+            "text": "one"
+          },
+          {
+            "no": "b",
+            "text": "two"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a turn without a number of its own",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": "a",
+            "text": "one"
+          },
+          {
+            "text": "two"
+          },
+          {
+            "no": " \t",
+            "text": "three"
+          },
+          {
+            "no": "\ufeff",
+            "text": "four"
+          },
+          {
+            "no": {
+              "CANARY": 1
+            },
+            "text": "five"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "a",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "three",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "four",
+              "speaker": null,
+              "number": "4",
+              "replyTo": null
+            },
+            {
+              "text": "five",
+              "speaker": null,
+              "number": "5",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nobody is named",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": "one"
+          },
+          {
+            "who": "",
+            "text": "two"
+          },
+          {
+            "who": " \u3000\ufeff",
+            "text": "three"
+          },
+          {
+            "who": null,
+            "text": "four"
+          },
+          {
+            "who": ["CANARY"],
+            "text": "five"
+          },
+          {
+            "who": "\u0085",
+            "text": "six"
+          },
+          {
+            "who": " Ann ",
+            "text": "seven"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "three",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "four",
+              "speaker": null,
+              "number": "4",
+              "replyTo": null
+            },
+            {
+              "text": "five",
+              "speaker": null,
+              "number": "5",
+              "replyTo": null
+            },
+            {
+              "text": "six",
+              "speaker": "\u0085",
+              "number": "6",
+              "replyTo": null
+            },
+            {
+              "text": "seven",
+              "speaker": " Ann ",
+              "number": "7",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a turn without a text keeps its place",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": "one"
+          },
+          {
+            "text": ""
+          },
+          {
+            "text": {
+              "CANARY": 1
+            }
+          },
+          null,
+          7,
+          {
+            "text": "six"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "4",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "5",
+              "replyTo": null
+            },
+            {
+              "text": "six",
+              "speaker": null,
+              "number": "6",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "only one turn has a text",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "who": "Ann"
+          },
+          {
+            "text": "two"
+          },
+          3,
+          null
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "",
+              "speaker": "Ann",
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "4",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a text of blanks is a text",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "who": "Ann"
+          },
+          {
+            "text": "   "
+          },
+          3,
+          null
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "",
+              "speaker": "Ann",
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "   ",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "4",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "numbers and booleans are texts as the file writes them",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": -0,
+            "who": true,
+            "text": 1e400
+          },
+          {
+            "no": 2,
+            "who": 3,
+            "text": false,
+            "to": -0
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "1e400",
+              "speaker": "true",
+              "number": "-0",
+              "replyTo": null
+            },
+            {
+              "text": "false",
+              "speaker": "3",
+              "number": "2",
+              "replyTo": "-0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no turn has a text: only texts",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": ["CANARY-a", "CANARY-b"]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "no turn has a text: only lists",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          [
+            {
+              "text": "CANARY-a"
+            }
+          ],
+          ["CANARY-b"]
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "no turn has a text: only empty objects",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [{}, {}]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "no turn has a text: objects without the member of the text",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "who": "CANARY-a",
+            "no": 1
+          },
+          {
+            "CANARY-b": 1
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "no turn has a text: texts that are empty",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": ""
+          },
+          {
+            "text": null
+          },
+          {
+            "text": []
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "no turn has a text: numbers and nothing",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [1, null]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "no member is named for the text",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": null,
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": "CANARY-a"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    {
+      "name": "a number twice",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": "a",
+            "text": "one"
+          },
+          {
+            "no": "a",
+            "text": "two"
+          },
+          {
+            "no": "b",
+            "text": "three",
+            "to": "a"
+          },
+          {
+            "no": "a",
+            "text": "four",
+            "to": "a"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "a",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "a",
+              "replyTo": null
+            },
+            {
+              "text": "three",
+              "speaker": null,
+              "number": "b",
+              "replyTo": "a"
+            },
+            {
+              "text": "four",
+              "speaker": null,
+              "number": "a",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an answer to itself or to nobody",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": "a",
+            "text": "one",
+            "to": "a"
+          },
+          {
+            "no": "b",
+            "text": "two",
+            "to": "CANARY-nobody"
+          },
+          {
+            "no": "c",
+            "text": "three",
+            "to": null
+          },
+          {
+            "no": "d",
+            "text": "four",
+            "to": " "
+          },
+          {
+            "no": "e",
+            "text": "five",
+            "to": ["a"]
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "a",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "b",
+              "replyTo": null
+            },
+            {
+              "text": "three",
+              "speaker": null,
+              "number": "c",
+              "replyTo": null
+            },
+            {
+              "text": "four",
+              "speaker": null,
+              "number": "d",
+              "replyTo": null
+            },
+            {
+              "text": "five",
+              "speaker": null,
+              "number": "e",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "two answer each other",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": "1",
+            "text": "one",
+            "to": "3"
+          },
+          {
+            "no": "2",
+            "text": "two"
+          },
+          {
+            "no": "3",
+            "text": "three",
+            "to": "1"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "1",
+              "replyTo": "3"
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            },
+            {
+              "text": "three",
+              "speaker": null,
+              "number": "3",
+              "replyTo": "1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a number and its text are the same",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": 1,
+            "text": "one"
+          },
+          {
+            "no": "2",
+            "text": "two",
+            "to": "1"
+          },
+          {
+            "no": 3,
+            "text": "three",
+            "to": 2
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": "1"
+            },
+            {
+              "text": "three",
+              "speaker": null,
+              "number": "3",
+              "replyTo": "2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an answer to a turn that has no number of its own",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": "one"
+          },
+          {
+            "no": "b",
+            "text": "two",
+            "to": 1
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "two",
+              "speaker": null,
+              "number": "b",
+              "replyTo": "1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a name in the text is no answer",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "no": 1,
+            "who": "Ann",
+            "text": "one"
+          },
+          {
+            "no": 2,
+            "text": "@Ann two"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "one",
+              "speaker": "Ann",
+              "number": "1",
+              "replyTo": null
+            },
+            {
+              "text": "@Ann two",
+              "speaker": null,
+              "number": "2",
+              "replyTo": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the whole column is a text",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": "想改訂位時間"
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "想改訂位時間",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "the whole column is a number",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": 1e400
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "1e400",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "the whole column is a boolean",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": true
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "true",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "the whole column is nothing",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": null
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "the whole column is an empty list",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": []
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "the whole column is an object",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": {
+          "text": "CANARY-a"
+        }
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "no thread is set: a list with an object",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": null,
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": "a"
+          },
+          "b"
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"text\": \"a\"\n  },\n  \"b\"\n]",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "no thread is set: a list of lists",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": null,
+      "isPair": false,
+      "values": {
+        "talk": [["甲"], ["乙"]]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[\n  [\n    \"甲\"\n  ],\n  [\n    \"乙\"\n  ]\n]",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "no thread is set: a list of texts",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": null,
+      "isPair": false,
+      "values": {
+        "talk": ["甲", "乙"]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[\n  \"甲\",\n  \"乙\"\n]",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "no thread is set: an object",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": null,
+      "isPair": false,
+      "values": {
+        "talk": {
+          "a": [
+            {
+              "b": 1
+            }
+          ]
+        }
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "{\n  \"a\": [\n    {\n      \"b\": 1\n    }\n  ]\n}",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "no thread is set: an empty list",
+      "columns": {
+        "talk": "input"
+      },
+      "thread": null,
+      "isPair": false,
+      "values": {
+        "talk": []
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[]",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "a reference is never a dialogue",
+      "columns": {
+        "talk": "input",
+        "ref": "evidence"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": false,
+      "values": {
+        "talk": [
+          {
+            "text": "a"
+          }
+        ],
+        "ref": [
+          {
+            "text": "b"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "a",
+              "speaker": null,
+              "number": "1",
+              "replyTo": null
+            }
+          ]
+        },
+        {
+          "name": "ref",
+          "role": "evidence",
+          "format": "json",
+          "text": "[\n  {\n    \"text\": \"b\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "a pair with a list of objects on one side",
+      "columns": {
+        "a": "input",
+        "b": "input"
+      },
+      "thread": null,
+      "isPair": true,
+      "values": {
+        "a": "one",
+        "b": [
+          {
+            "text": "x"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "a",
+          "role": "input",
+          "format": "text",
+          "text": "one",
+          "turns": null
+        },
+        {
+          "name": "b",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"text\": \"x\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    },
+    {
+      "name": "a pair whose settings name a dialogue anyway",
+      "columns": {
+        "talk": "input",
+        "b": "input"
+      },
+      "thread": {
+        "column": "talk",
+        "text": "text",
+        "speaker": "who",
+        "turn_id": "no",
+        "reply_to": "to"
+      },
+      "isPair": true,
+      "values": {
+        "talk": [
+          {
+            "text": "x",
+            "CANARY": "CANARY"
+          },
+          1
+        ],
+        "b": "two"
+      },
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"text\": \"x\"\n  },\n  {}\n]",
+          "turns": null
+        },
+        {
+          "name": "b",
+          "role": "input",
+          "format": "text",
+          "text": "two",
+          "turns": null
+        }
+      ]
+    }
+  ]
+}

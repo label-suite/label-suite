@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.dataset.service as dataset_service
-from app.modules.task.item_fields import ContentColumn, content_columns, readable
+from app.modules.task.item_fields import ContentColumn, content_columns
 from app.modules.task.item_summary import (
     ID_COLUMN,
     ItemSummary,
@@ -30,6 +30,7 @@ from app.modules.task.item_summary import (
 from app.modules.task.output_settings_rules import OutputSettingsEntry
 from app.modules.task.prefill_sources import prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
+from app.modules.task.value_text import readable
 
 __all__ = [
     "AnsweringContent",
