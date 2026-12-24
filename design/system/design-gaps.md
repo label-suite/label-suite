@@ -713,7 +713,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 ### G-27 Data Table 的橫捲容器鍵盤到不了（排序指示已補）
 
-`shared/list-page.css:49`–`:72` 的 `.task-table` 原本不提供 `aria-sort` 或排序樣式。**這一半已修正（#1368）**：任務列表、使用者管理與任務詳情的四張清單（成員、成員進度、標記結果、工時紀錄，後三張在 #1432）、資料集分析列表（#1433）可以從表頭排序，樣式與 `aria-sort` 在 `shared/list-controls.css`、`shared/list-controls.js`；其他清單由 #1367 開單。
+`shared/list-page.css:49`–`:72` 的 `.task-table` 原本不提供 `aria-sort` 或排序樣式。**這一半已修正（#1368）**：任務列表、使用者管理與任務詳情的四張清單（成員、成員進度、標記結果、工時紀錄，後三張在 #1432）、資料集分析列表（#1433）、回報管理（#1434）可以從表頭排序，樣式與 `aria-sort` 在 `shared/list-controls.css`、`shared/list-controls.js`；#1367 列出的清單都已改完。
 
 **還在的一半**：`.task-table-wrap` 沒有 `tabindex="0"`，所以鍵盤無法捲動它。
 

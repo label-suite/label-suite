@@ -1,6 +1,6 @@
 清單頁表格上方的搜尋與篩選列：`.toolbar` 裡放 `.filter-select` 下拉、`.clear-btn` 清除篩選，以及帶內嵌圖示的 `.search-wrap` 搜尋框。
 
-> 這裡的樣本是原生下拉那一種。任務列表、使用者管理與任務詳情已改用篩選按鈕（原型的 `list-controls.css`，#1368、#1432），新的清單用篩選按鈕；樣本在原型的 `components-showcase.html` List Filter。
+> 這裡的樣本是原生下拉那一種。除了標記清單，每一張列表都已改用篩選按鈕（原型的 `list-controls.css`，#1368、#1432～#1434），新的清單用篩選按鈕；樣本在原型的 `components-showcase.html` List Filter。
 
 ## 何時使用
 

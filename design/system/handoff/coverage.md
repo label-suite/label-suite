@@ -60,7 +60,7 @@
 | 參數 | 讀它的程式 | 契約現況 |
 | :--- | :--- | :--- |
 | `tracker` | `sidebar.js:67`（#1073） | **有**：1.4.0 寫進 §網址參數 的共用腳本表 |
-| `report` | `report-management.html:209`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
+| `report` | `report-management.html:207`（#1073） | **有**：1.4.0 寫進 §各頁專屬 |
 | `page` | `task-list.html:1507`（#1063，取代 `offset`） | **沒有**：§各頁專屬 的 `/task-management/task-list` 那一列仍寫 `offset`，沒有 `page` |
 | `blocked` | `task-list.html:253`（#1063，只認 `dataset_analysis`、`task_create`，讀完就從網址拿掉） | **沒有** |
 | `can_create` | `task-list.html:1524`（#1063，只認 `0`） | **沒有** |
