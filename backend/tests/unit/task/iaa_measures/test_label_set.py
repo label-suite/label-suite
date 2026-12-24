@@ -152,3 +152,23 @@ def test_a_cell_is_a_pair_and_a_label_it_used() -> None:
         breaks.add(answers)
 
     assert caught.value.reason == "too_many_pairs"
+
+
+@pytest.mark.parametrize(("people", "fits"), [(55, True), (56, False)])
+def test_the_largest_round_of_500_labels_has_55_annotators(people: int, fits: bool) -> None:
+    """Spec 「標記員配對超過上限」 and 「剛好在上限內照常計算」: 742,500 and 770,000 cells."""
+    labels = [(f"L{number}",) for number in range(500)]
+    everything, most = frozenset(labels), frozenset(labels[1:])
+    measure = LabelSetAlpha(labels)
+    answers = {person: most if person % 9 else everything for person in range(people)}
+    if not fits:
+        with pytest.raises(PermanentIaaError):
+            measure.add(dict.fromkeys(range(people), everything))
+        return
+    measure.add(dict.fromkeys(range(people), everything))
+    measure.add(answers)
+
+    result = measure.result()
+
+    assert result.value is not None
+    assert result.std is not None

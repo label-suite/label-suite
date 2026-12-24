@@ -6,6 +6,7 @@ annotators are called by short names. Everything is made up and holds no ground-
 (Hard Rule 6).
 """
 
+import json
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -15,6 +16,10 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.celery_app import LabelSuiteCelery, worker_session
+from app.modules.task.iaa_calculation import PermanentIaaError
+from app.modules.task.iaa_calculators import IaaCalculatorSelector
+from app.modules.task.iaa_measures import MAX_CELLS
 from app.modules.task.models import (
     AnnotationRecord,
     MembershipStatus,
@@ -23,23 +28,30 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskRunItem,
 )
+from app.modules.task.output_types import CATALOG_FILE, OutputTypeCatalog
+from app.modules.task.service import IaaComputationService
+from app.modules.task.service.iaa_answer_calculators import answer_calculators
 from app.modules.task.work_states import AnnotationRecordStatus
 from tests.factories.accounts import add_user
 from tests.factories.datasets import source_file
 from tests.factories.tasks import DEFAULT_CONFIG, add_membership
 from tests.support.bound_dataset import write_dataset
 from tests.support.frozen_settings import default_fragments
-from tests.support.iaa import RoundCase, add_iaa_task
+from tests.support.iaa import RoundCase, RoundState, add_iaa_task, add_job, round_state
 from tests.support.large_records import WHEN
 from tests.support.trial_rounds import add_trial_round
 
 __all__ = [
+    "NAMED",
     "AnsweredRound",
     "Annotator",
     "Sent",
     "add_answered_round",
     "add_answers",
+    "computed",
+    "only",
     "paths",
+    "real_selector",
     "scores",
     "spans",
 ]
@@ -169,7 +181,7 @@ async def add_answered_round(
         rejoined: Names whose account is that of an earlier name, removed before.
         config: More keys of the stored settings.
     """
-    fragments = default_fragments(*outputs)
+    fragments = default_fragments(*(key for key in outputs if key in NAMED))
     for key, own in (settings or {}).items():
         fragments[key] = {**fragments[key], **own}
     given_roles = dict(roles or {"text": "input"})
@@ -277,3 +289,61 @@ async def _answer(
         )
     await db.flush()
     return record.id
+
+
+NAMED = {
+    "single_label": "nominal_alpha",
+    "multi_label": "label_set_alpha",
+    "single_dimension": "dimension_icc",
+    "multi_dimension": "dimension_icc",
+    "entity_recognition": "entry_f1",
+    "relation_identification": "entry_f1",
+    "sequence_tagging": "unitizing_alpha",
+}
+"""Which measure each output type takes (iaa-computing design §誰指名算法)."""
+
+
+def real_selector(*more: Mapping[str, Any], limit: int = MAX_CELLS) -> IaaCalculatorSelector:
+    """Return a selector over the shipped output types and the real measures.
+
+    Args:
+        more: Further registered output types.
+        limit: The most cells a measure may need.
+    """
+    entries = json.loads(CATALOG_FILE.read_text("utf-8"))
+    for entry in entries:
+        if entry["key"] in NAMED:
+            entry["iaa_calculator"] = NAMED[entry["key"]]
+    catalog = OutputTypeCatalog.from_entries([*entries, *more])
+    return IaaCalculatorSelector(
+        catalog, answer_calculators(catalog, limit=limit), stand_in_enabled=False
+    )
+
+
+async def computed(
+    app: LabelSuiteCelery,
+    db: AsyncSession,
+    made: AnsweredRound,
+    selector: IaaCalculatorSelector | None = None,
+) -> RoundState:
+    """Compute the round in a worker session and return it as it is stored.
+
+    A failure is recorded the way the Celery task does it.
+    """
+    job_id = await add_job(db, made.case)
+    chosen = selector or real_selector()
+    with worker_session(app) as session:
+        service = IaaComputationService(session, chosen)
+        try:
+            service.run(job_id, "message-1")
+        except PermanentIaaError as error:
+            service.fail(job_id, error.reason)
+    return await round_state(db, made.case)
+
+
+def only(state: RoundState) -> dict[str, Any]:
+    """Return the one entry of a round that was computed."""
+    assert state.status == "done", state.jobs
+    assert state.result is not None
+    (entry,) = state.result.outputs
+    return entry

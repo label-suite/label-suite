@@ -10,11 +10,12 @@ from app.core.config import WorkerSettings
 from app.modules.task.iaa_calculation import IaaCalculator
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
+from app.modules.task.service.iaa_answer_calculators import answer_calculators
 
 __all__ = ["IAA_CALCULATORS", "selector_for"]
 
-IAA_CALCULATORS: Mapping[str, IaaCalculator] = {}
-"""The implementations by name; none exists yet."""
+IAA_CALCULATORS: Mapping[str, IaaCalculator] = answer_calculators(OUTPUT_TYPE_CATALOG)
+"""The implementations by name."""
 
 
 def selector_for(settings: WorkerSettings) -> IaaCalculatorSelector:

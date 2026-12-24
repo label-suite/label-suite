@@ -137,7 +137,13 @@ def test_selector_for_turns_the_stand_in_on_from_the_settings(tmp_path: Path) ->
 def test_selector_for_has_no_implementation_with_the_default_settings(tmp_path: Path) -> None:
     selector = selector_for(worker_settings(tmp_path))
 
-    assert dict(IAA_CALCULATORS) == {}
+    assert set(IAA_CALCULATORS) == {
+        "nominal_alpha",
+        "label_set_alpha",
+        "dimension_icc",
+        "entry_f1",
+        "unitizing_alpha",
+    }
     for output_key in OUTPUT_TYPE_CATALOG.keys():
         if OUTPUT_TYPE_CATALOG.iaa_metric(output_key) is None:
             assert selector.for_output(output_key) is None
