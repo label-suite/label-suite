@@ -33,7 +33,8 @@
 
 ## 1. 核對與試做
 
-- [ ] 1.1 開工那天：#774、#778 都已合併，把 `origin/main` 併入本分支；`uv run alembic heads` 只有一個，記下它的識別碼給 2.1。逐條比對 `specs/` 裡每一條 MODIFIED 和當天主規格的全文：`dataset-version`「後繼版本是自己的完整快照」以 #778 合併之後的全文重寫，保留它的「整欄的紀錄」文字與情境，只加本單改的那兩處；其他四個 capability 有差異的也補齊；`backend-code-boundaries` 的條數依 `backend/pyproject.toml` 當天的實際條數加二。驗證：`pnpm exec openspec validate unpublished-version-removal --strict` 通過，每一條和主規格的差異只剩本單要改的 [@backend-developer]
+- [x] 1.1 開工那天：#774、#778 都已合併，把 `origin/main` 併入本分支；`uv run alembic heads` 只有一個，記下它的識別碼給 2.1。逐條比對 `specs/` 裡每一條 MODIFIED 和當天主規格的全文：`dataset-version`「後繼版本是自己的完整快照」以 #778 合併之後的全文重寫，保留它的「整欄的紀錄」文字與情境，只加本單改的那兩處；其他四個 capability 有差異的也補齊；`backend-code-boundaries` 的條數依 `backend/pyproject.toml` 當天的實際條數加二。驗證：`pnpm exec openspec validate unpublished-version-removal --strict` 通過，每一條和主規格的差異只剩本單要改的 [@backend-developer]
+  - 結果（2026-12-24）：唯一的 head 是 `d8b4f6a21c95`；要補的只有「後繼版本是自己的完整快照」一條；跨模組的放行現在是 11 條，加二是 13 條。#1338、#1280 還沒進 `main`，先併它們的 `612435f3a`
 - [x] 1.2 在正式映像（`backend/Dockerfile` 的 runtime）裡印出 SQLite 的版本，並在裡面以 sd §SQLite 怎麼放進新的狀態 的六個步驟試一次升、降、再升。驗證：貼出版本與輸出；`integrity_check` 是 `ok`，降版後的定義和升版前相同（D6） [@backend-developer]
   - 結果（2026-12-24，`label-suite-backend` 映像，SQLite 3.46.1、WAL，試作的 Alembic 變更檔，底下有三個已定版的版本、批次、項目、任務與已關閉的週期）：升、降、再升都成功，每一步 `integrity_check` 是 `ok`、`foreign_key_check` 沒有列；降版後的定義與每一列和升版前相同
   - 在最後一步之後故意失敗：整個退回，定義與每一列不變，`writable_schema` 是關的
