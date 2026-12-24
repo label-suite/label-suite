@@ -74,7 +74,7 @@
 
 ## 5. 後端：隔離、量測與文件
 
-- [ ] 5.1 隔離：先寫失敗的 `IT/test_dialogue_isolation.py`：「只差受保護內容的兩份對話串」（外框、左欄、題目、兩個寫入與每一種拒絕，比對前不排序；常駐的反例）、「只渲染輸入欄位」的回應那一半；記號放在 sd §權限檢查點 列的每一個位置，含宣告對話串欄位本身時的 `CANARY-label`，掃本文、標頭與 log；`BT/integration/test_dataset_leak_scan.py` 加一個對話串任務，不加例外；`BT/lint/test_answering_no_type_names.py` 的名單加本單的後端檔案。驗證：兩輪；「後端檢查」（等 4.3） [@backend-developer]
+- [x] 5.1 隔離：先寫失敗的 `IT/test_dialogue_isolation.py`：「只差受保護內容的兩份對話串」（外框、左欄、題目、兩個寫入與每一種拒絕，比對前不排序；常駐的反例）、「只渲染輸入欄位」的回應那一半；記號放在 sd §權限檢查點 列的每一個位置，含宣告對話串欄位本身時的 `CANARY-label`，掃本文、標頭與 log；`BT/integration/test_dataset_leak_scan.py` 加一個對話串任務，不加例外；`BT/lint/test_answering_no_type_names.py` 的名單加本單的後端檔案。驗證：兩輪；「後端檢查」（等 4.3） [@backend-developer]
 - [ ] 5.2 量平台的兩個數字（D5）：`scripts/measure-annotation-reads.mjs` 與 `BT/support/annotation_volume.py` 加「兩萬則的對話串」（1 MiB、5,000 個標記），讀題目與送出各量；先在 `scripts/tests/measure-annotation-reads.test.mjs` 寫失敗的判斷。後端限 1 GB、2 顆 CPU，主機閒置時量，兩種資料庫各 5 次取中位數，另記最長；500 則也量；另讀兩筆約 524,000 個元素的：`[1,1,…]` 的回應不到 2 KB；只有一則有文字的只記時間、回應大小與記憶體，不設上限（D12）。**超過 2 秒先改寫法再量，仍超過就停下回報**，不截斷。驗證：`node --test scripts/tests/measure-annotation-reads.test.mjs`；結束碼 0，數字寫進 PR，留給 `acceptance.md`（等 5.1） [@backend-developer]
 - [ ] 5.3 依實作校正 `docs/diagrams/architecture/data-table-dictionary.mdx`：`utterance` 什麼時候一定有、`public_column_facts` 多的那一個記號，拿掉「規劃」；ER 不變。沒有 migration，`uv run alembic heads` 不變。驗證：`pnpm check:er && pnpm check:specs`（等 4.3） [@dba]
 - [ ] 5.4 依實作校正 `docs/diagrams/architecture/` 的 `backend-modules.mdx`、`error-codes.mdx`、`endpoint-authorization.mdx`，拿掉本單的「規劃中」；`backend-modules.mdx` 規劃段的「不略過也不截斷」改成現在的規則：至少有一則有文字時每一則都給、不截斷，一則文字都沒有時給空的 `turns`（D12）。重新產生 `openapi.json` 與前端型別並確認與 `api-contract.md` 一致，逐欄核對三個操作。驗證：`pnpm check:specs`；`pnpm api:sync` 後 `git status --porcelain -- backend/openapi.json docs/diagrams/architecture/api.openapi.json frontend/src/api/generated` 沒有輸出；`BT/integration/test_exported_document.py` 兩輪；「後端檢查」（等 5.2、5.3） [@backend-developer]
@@ -115,7 +115,7 @@
 
 - [ ] 10.1 準備資料：新增 `e2e/shared/annotation-dialogue.ts`，用產品的操作建立並發布：25 則、3 位以上、有回覆自己與互相回覆、編號重複、`@名字`、有沒指到的子欄位、一筆是一段文字；沒有設定對話串欄位的一個；以 `task_db.py` 既有的 `declare-prefill` 宣告預填。`e2e/shared/annotation-workspace-page.ts` 加各則、兩個按鈕、數量與提示的定位。驗證：每一種各做一次並以端點讀回；`pnpm --filter e2e test:static` [@frontend-developer]
 - [ ] 10.2 新增 `e2e/annotation/annotation-dialogue-reading.spec.ts`：`[04-02-S119]`（畫面與收到的每一個回應）、`[04-02-S120]`、`[04-02-S126]`、`[04-02-S131]`、`[04-02-S448]`、`[04-02-S459]`、`[03-02-S47]`、「很長的名字與編號」；預估高度：量一行字那一列畫出來的高度，和 `contain-intrinsic-size` 給的相差不超過 2px（不寫死數字），捲到最後一則時那一列停住不跳；375、768、1024、1440 整頁不左右滑。驗證：`--repeat-each=3` 通過（等 9.4、10.1） [@frontend-developer]
-- [ ] 10.3 新增 `e2e/annotation/annotation-dialogue-marking.spec.ts`，用真的滑鼠與鍵盤：`[04-02-S123]`、`[04-02-S124]`（在第 12、13 則之間拖曳，不捲動就看得到那一句、不蓋住操作列；兩種語言）、`[04-02-S442]`、`[04-02-S452]`、`[04-02-S463]`、「只用鍵盤標完」；手指以裝置模擬做「手指調整到另一則」，沒有真的手機就記下「沒有驗」。驗證：同 10.2（等 10.2） [@frontend-developer]
+- [ ] 10.3 新增 `e2e/annotation/annotation-dialogue-marking.spec.ts`，用真的滑鼠與鍵盤：捲到遠處之後，等那一列停住才按下滑鼠（看位置不再變，不用固定時間）；`[04-02-S123]`、`[04-02-S124]`（在第 12、13 則之間拖曳，不捲動就看得到那一句、不蓋住操作列；兩種語言）、`[04-02-S442]`、`[04-02-S452]`、`[04-02-S463]`、「只用鍵盤標完」；手指以裝置模擬做「手指調整到另一則」，沒有真的手機就記下「沒有驗」。驗證：同 10.2（等 10.2） [@frontend-developer]
 - [ ] 10.4 新增 `e2e/annotation/annotation-dialogue-prefill.spec.ts`：`[04-02-S132]`、`[04-02-S133]`、`[04-02-S135]`、`[04-02-S330]`、`[04-02-S440]`、`[04-02-S447]`、`[04-02-S467]`（從沒有存過的一筆直接送出，另用一筆，不接在 S440 後面）、`[03-02-S280]`（五種）。前面的單標過 S133、S135 的，把編號移過來。驗證：同 10.2（等 10.2） [@frontend-developer]
 
 ## 11. 量測、原型對照與第二次審查
