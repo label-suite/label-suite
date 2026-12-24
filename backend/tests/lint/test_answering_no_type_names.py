@@ -19,6 +19,7 @@ pytestmark = pytest.mark.lint
 ROOT = Path(__file__).parents[3]
 BACKEND = (
     "backend/app/modules/dataset/column_facts.py",
+    "backend/app/modules/dataset/prefill_values.py",
     "backend/app/modules/dataset/repository/column_facts.py",
     "backend/app/modules/dataset/service/column_facts.py",
     "backend/app/modules/dataset/service/public_lengths.py",
@@ -35,6 +36,8 @@ BACKEND = (
     "backend/app/modules/task/iaa_measures/nominal.py",
     "backend/app/modules/task/iaa_measures/summary.py",
     "backend/app/modules/task/iaa_measures/unitizing.py",
+    "backend/app/modules/task/item_fields.py",
+    "backend/app/modules/task/item_turns.py",
     "backend/app/modules/task/prefill_sources.py",
     "backend/app/modules/task/repository/annotation_writes.py",
     "backend/app/modules/task/repository/iaa_answers.py",
@@ -51,10 +54,15 @@ BACKEND = (
     "backend/app/modules/task/service/iaa_text_lengths.py",
     "backend/app/modules/task/service/item_texts.py",
     "backend/app/modules/task/service/own_answer.py",
+    "backend/app/modules/task/value_text.py",
     "backend/app/modules/task/workspace_settings.py",
 )
 WORKSPACE = "frontend/src/features/annotation/annotation-workspace"
-FRONTEND = (WORKSPACE, "frontend/src/components/answer-controls")
+FRONTEND = (
+    WORKSPACE,
+    "frontend/src/components/answer-controls",
+    "frontend/src/components/sample-content",
+)
 TABLE = f"{WORKSPACE}/answering/output-controls.tsx"
 """The one file that picks a control by its interaction."""
 

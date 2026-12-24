@@ -43,6 +43,7 @@
       "backend": [
         "backend/app/modules/dataset/classification.py",
         "backend/app/modules/dataset/column_facts.py",
+        "backend/app/modules/dataset/prefill_values.py",
         "backend/app/modules/dataset/repository/column_facts.py",
         "backend/app/modules/dataset/service/column_facts.py",
         "backend/app/modules/dataset/repository/versions.py",
@@ -66,6 +67,7 @@
         "backend/app/modules/dataset/service/replacing.py",
         "backend/app/modules/task/item_summary.py",
         "backend/app/modules/task/item_fields.py",
+        "backend/app/modules/task/item_turns.py",
         "backend/app/modules/task/prefill_sources.py",
         "backend/app/modules/task/workspace_settings.py",
         "backend/app/modules/task/service/item_texts.py",
@@ -102,7 +104,10 @@
       "frontend": [
         "frontend/src/features/annotation/annotation-workspace/annotation-workspace-cache.ts",
         "frontend/src/features/annotation/annotation-workspace/answering/answer-values.ts",
+        "frontend/src/features/annotation/annotation-workspace/answering/dialogue-prefill.ts",
+        "frontend/src/features/annotation/annotation-workspace/answering/dialogue-values.ts",
         "frontend/src/features/annotation/annotation-workspace/answering/read-prefill.ts",
+        "frontend/src/features/annotation/annotation-workspace/answering/undrawn-marks.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/apply-result.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/check-sent-answer.ts",
         "frontend/src/features/annotation/annotation-workspace/submission/entry-faults.ts",

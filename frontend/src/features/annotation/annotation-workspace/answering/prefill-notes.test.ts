@@ -58,6 +58,11 @@ describe("沒帶入的預標記", () => {
       "預標記 offset (0, 2) 記的段落不存在，已略過該筆。",
       "Pre-annotation offset (0, 2) refers to a text that does not exist and was skipped.",
     ],
+    [
+      at("missingTurn", 3, 5),
+      "預標記 offset (3, 5) 沒有記是哪一則發言，已略過該筆。",
+      "Pre-annotation offset (3, 5) does not say which turn it belongs to and was skipped.",
+    ],
   ])("words %o", (skipped, inChinese, inEnglish) => {
     expect(skippedText(skipped, names, zh)).toBe(inChinese);
     expect(skippedText(skipped, names, en)).toBe(inEnglish);

@@ -4,19 +4,17 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-import type { PlacedText, Triple } from "./relation-triples";
+import type { PlacedText, TextNames, Triple } from "./relation-triples";
 import { TripleEnd } from "./triple-end";
 import { REMOVES } from "./use-delete-focus";
 import type { RowPlace } from "./use-row-steps";
 
 /** Props of {@link TripleRow}. */
-export interface TripleRowProps {
+export interface TripleRowProps extends TextNames {
   /** The triple. */
   triple: Triple;
   /** The current semantic types; none hides the type badge and button (S101). */
   types: readonly string[];
-  /** The input texts' names in segment order; null for a single item's. */
-  itemNames: readonly (string | null)[];
   /** Chose a type. */
   onType: (type: string) => void;
   /** Delete the triple; given its button. */
@@ -75,6 +73,7 @@ export function TripleRow({
   triple,
   types,
   itemNames,
+  turnNumbers,
   onType,
   onDelete,
   place,
@@ -90,11 +89,11 @@ export function TripleRow({
       data-e2={offsetsOf(triple.e2)}
       className="flex flex-wrap items-center gap-(--space-xs) rounded-(--radius-md) border border-border bg-card px-(--space-sm) py-1 text-(length:--text-label)"
     >
-      <TripleEnd value={triple.e1} itemNames={itemNames} />
+      <TripleEnd value={triple.e1} itemNames={itemNames} turnNumbers={turnNumbers} />
       <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
-      <TripleEnd value={triple.rel} itemNames={itemNames} relation />
+      <TripleEnd value={triple.rel} itemNames={itemNames} turnNumbers={turnNumbers} relation />
       <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />
-      <TripleEnd value={triple.e2} itemNames={itemNames} />
+      <TripleEnd value={triple.e2} itemNames={itemNames} turnNumbers={turnNumbers} />
       {types.length > 0 && triple.type !== null ? (
         <span className="ml-(--space-xs) min-w-0 rounded-(--radius-sm) border border-success-border bg-success-bg px-1.75 py-px leading-(--leading-body-zh) font-bold wrap-anywhere text-success">
           {t("typeBadge", { type: triple.type })}

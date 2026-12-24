@@ -98,12 +98,12 @@ function outputErrors(judged: Judged): AnswerError[] {
 }
 
 function judgedAnew(judged: Judged): AnswerError[] {
-  const { where, sent, asked, item, action } = judged;
+  const { where, sent, asked, item } = judged;
   const isBegun =
     sent.value !== null &&
     Object.values(sent.value).some((each: unknown[] | string) => each.length);
-  if (item.isTalk && controlOf(asked).marksText === true && (action === "submission" || isBegun))
-    return [{ field: where, code: "not_answerable_yet" }];
+  if (item.places === "none" && controlOf(asked).marksText === true && isBegun)
+    return [{ field: where, code: "not_markable" }];
   return sent.bypassed ? bypassErrors(judged) : valueErrors(judged);
 }
 

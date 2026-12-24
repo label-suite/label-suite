@@ -2,9 +2,10 @@
  * The source text block, one look in the four previews that draw it (spec
  * task-label-config 「四種預覽的原文塊都是淺灰底」).
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { tripleClick } from "@/components/answer-controls/answer-controls.test-helper";
 import { SpanText } from "@/components/answer-controls/span-text";
 import { plainClasses } from "@/test/plain-classes";
 
@@ -73,5 +74,29 @@ describe("SpanText", () => {
     expect(screen.getByTestId("sequence-span")).toHaveTextContent("天氣");
     expect(screen.getByTestId("sequence-span")).toHaveAttribute("data-start", "4");
     expect(screen.getByTestId("sequence-span-pending")).toHaveTextContent("很");
+  });
+});
+
+describe("連點三下選到整段", () => {
+  it("on the New Task page's trial, in both orders of type and clicks", () => {
+    for (const before of [true, false]) {
+      const { unmount } = render(
+        <LabelPreviewPanel
+          chosen={chosenOf(["entity_recognition"])}
+          record={previewRecord({ text: TEXT }, { text: "input" })}
+          inputFieldCount={1}
+          locale="zh-TW"
+        />,
+      );
+      const [type] = screen.getAllByRole("button", { pressed: false });
+      if (type === undefined) throw new Error("no type");
+      if (before) fireEvent.click(type);
+      tripleClick(screen.getByTestId("sequence-source-text"), 0, 3);
+      if (!before) fireEvent.click(type);
+      const [row, ...more] = screen.getAllByRole("listitem");
+      expect(more).toEqual([]);
+      expect(row).toHaveTextContent(`${TEXT}(0, 6)`);
+      unmount();
+    }
   });
 });

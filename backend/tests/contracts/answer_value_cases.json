@@ -2395,6 +2395,103 @@
       "first": { "dimension": "valence", "value": 1 },
       "second": { "dimension": "arousal", "value": 1 },
       "same": false
+    },
+    {
+      "name": "the same place in two turns",
+      "presentation": "spans",
+      "first": {
+        "label": "ORG",
+        "text": "x",
+        "start": 0,
+        "end": 1,
+        "utterance": 1
+      },
+      "second": {
+        "label": "ORG",
+        "text": "x",
+        "start": 0,
+        "end": 1,
+        "utterance": 2
+      },
+      "same": false
+    },
+    {
+      "name": "the same place in one turn",
+      "presentation": "spans",
+      "first": {
+        "label": "ORG",
+        "text": "x",
+        "start": 0,
+        "end": 1,
+        "utterance": 2
+      },
+      "second": {
+        "label": "ORG",
+        "text": "x",
+        "start": 0,
+        "end": 1,
+        "utterance": 2
+      },
+      "same": true
+    },
+    {
+      "name": "without a place, one with a turn and one without",
+      "presentation": "spans",
+      "first": {
+        "label": "ORG",
+        "text": "x",
+        "utterance": 2
+      },
+      "second": {
+        "label": "ORG",
+        "text": "x"
+      },
+      "same": false
+    },
+    {
+      "name": "a relation whose parts are in other turns",
+      "presentation": "relations",
+      "first": {
+        "subject": {
+          "text": "a",
+          "start": 0,
+          "end": 1,
+          "utterance": 1
+        },
+        "relation": {
+          "text": "b",
+          "start": 0,
+          "end": 1,
+          "utterance": 2
+        },
+        "object": {
+          "text": "c",
+          "start": 0,
+          "end": 1,
+          "utterance": 3
+        }
+      },
+      "second": {
+        "subject": {
+          "text": "a",
+          "start": 0,
+          "end": 1,
+          "utterance": 1
+        },
+        "relation": {
+          "text": "b",
+          "start": 0,
+          "end": 1,
+          "utterance": 3
+        },
+        "object": {
+          "text": "c",
+          "start": 0,
+          "end": 1,
+          "utterance": 3
+        }
+      },
+      "same": false
     }
   ],
   "offsets": [

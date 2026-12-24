@@ -34,12 +34,13 @@
     "limit": "You have selected the maximum of {{n}}. Remove one before adding another.",
     "unscored": "Not scored yet",
     "noEntities": "This item has no entities to connect. Select \"Unable to determine (Bypass)\".",
-    "notInTalk": "This item is marked on the conversation, which you can't do yet.",
+    "dialogueNotSet": "The dialogue fields are not set, so you can't mark anything here. Select \"Unable to determine (Bypass)\", say so in the reason, and tell the project leader.",
     "unanswered": "Answer this item before submitting",
     "scoreRefused": "The prefilled score {{score}} is not within {{min}}–{{max}}. Score it again.",
     "spanOutside": "Item {{item}} “{{label}}” falls outside the text. Delete it and mark it again.",
     "spanOutsideNamed": "Item {{item}} “{{label}}” falls outside the text of “{{segment}}”. Delete it and mark it again.",
     "spanWithoutText": "Item {{item}} “{{label}}” refers to a text that does not exist. Delete it and mark it again.",
+    "spanWithoutTurn": "Item {{item}} “{{label}}” refers to a turn that does not exist. Delete it and mark it again.",
     "overlap": "The new selection overlaps existing marks: {{list}}. Select again.",
     "overlapItem": "{{label}} “{{text}}”",
     "separator": ", ",
@@ -64,15 +65,26 @@
     "invalidRange": "Pre-annotation offset ({{start}}, {{end}}) falls outside the text and was skipped.",
     "invalidRangeNamed": "Pre-annotation offset ({{start}}, {{end}}) in \"{{name}}\" falls outside the text and was skipped.",
     "missingSegment": "Pre-annotation offset ({{start}}, {{end}}) does not say which text it belongs to and was skipped.",
+    "missingTurn": "Pre-annotation offset ({{start}}, {{end}}) does not say which turn it belongs to and was skipped.",
     "unknownSegment": "Pre-annotation offset ({{start}}, {{end}}) refers to a text that does not exist and was skipped."
+  },
+  "dialogue": {
+    "reply": "Cross-turn · replies to #{{n}}",
+    "crossTurn": "Cannot mark across turns — select within a single turn",
+    "ambiguous": "The selected text appears more than once in this turn, so its position cannot be determined. Select a longer passage.",
+    "view": "How the dialogue is shown",
+    "showMarks": "Show marked entities",
+    "showPlain": "Plain text",
+    "overlapping": "{{n}} mark(s) overlap another mark in the same turn and are not shown",
+    "unplaced": "{{n}} mark(s) could not be located to a single turn position and are not shown"
   },
   "question": {
     "input": "Text",
     "evidence": "Background reference (Evidence)",
     "empty": "No content",
+    "rawTurns": "Raw JSON (dialogue fields not configured)",
     "missingContent": "This item has no content in “{{field}}”, so it cannot be submitted. Tell the project leader.",
     "loadError": "Couldn't load this sample",
-    "readOnly": "For now you can only read the sample. You can't annotate it yet.",
     "incomplete": "The task settings are incomplete. There is nothing to answer, so you cannot submit for now. Contact the project leader."
   },
   "guide": {

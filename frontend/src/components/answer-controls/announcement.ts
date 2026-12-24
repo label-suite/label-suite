@@ -1,6 +1,6 @@
 import { shortened } from "./overlap-refusal";
 import { type SourceItem, textAt } from "./source-text";
-import type { LabelledSpan } from "./span-rules";
+import { isPlaced, type ListedSpan } from "./span-rules";
 
 /** Something a control did that a screen reader cannot see; the page words it and says it once. */
 export type Announcement =
@@ -35,9 +35,10 @@ export type Announce = (event: Announcement) => void;
 /** That `mark` was added or deleted, which leaves `count`. */
 export function markEvent(
   kind: "added" | "deleted",
-  mark: LabelledSpan,
+  mark: ListedSpan & { text?: string },
   items: readonly SourceItem[],
   count: number,
 ): Extract<Announcement, { kind: "added" | "deleted" }> {
-  return { kind, label: mark.label, text: shortened(textAt(items, mark)), count };
+  const text = (isPlaced(mark) && textAt(items, mark)) || (mark.text ?? "");
+  return { kind, label: mark.label, text: shortened(text), count };
 }

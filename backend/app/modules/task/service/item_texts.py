@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.dataset.service as dataset_service
-from app.modules.task.item_fields import ContentColumn, content_columns, readable
+from app.modules.task.item_fields import ContentColumn, ItemField, content_columns
 from app.modules.task.item_summary import (
     ID_COLUMN,
     ItemSummary,
@@ -31,9 +31,11 @@ from app.modules.task.item_summary import (
     summarise,
     summary_columns,
 )
+from app.modules.task.item_turns import turn_places
 from app.modules.task.output_settings_rules import OutputSettingsEntry
 from app.modules.task.prefill_sources import prefill_sources
 from app.modules.task.task_settings_rules import StoredSettings
+from app.modules.task.value_text import readable
 
 __all__ = [
     "AnsweringContent",
@@ -70,12 +72,14 @@ class AnsweringContent:
         values: The values of those and of the columns that prefill.
         sources: The column of each output type that is prefilled, in the task's order.
         shapes: The shape the whole of each such column has.
+        unplaced: Which of those columns hold entities some of which have no place.
     """
 
     columns: tuple[ContentColumn, ...] = field(repr=False)
     values: Mapping[str, object] = field(repr=False)
     sources: Mapping[str, str] = field(repr=False)
     shapes: Mapping[str, str] = field(repr=False)
+    unplaced: frozenset[str] = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -94,22 +98,51 @@ class StoredPrefillError(Exception):
         super().__init__("a stored value is not what was counted on import")
 
 
-def prefills_of(content: AnsweringContent) -> tuple[OutputPrefill, ...]:
+def _by_place(piece: Any, places: Mapping[str, int]) -> Any:
+    """Return a marked piece with the place of its turn for the number the dataset wrote.
+
+    A number nobody or more than one turn has is as none at all, and what was written does not get
+    out: it could be anything (Hard Rule 6).
+    """
+    return {**piece, "utterance": places.get(piece["utterance"])}
+
+
+def _in_turns(shape: str, value: Any, places: Mapping[str, int]) -> Any:
+    if shape == "spans":
+        return [_by_place(span, places) for span in value]
+    if shape == "triples":
+        ends = ("first", "relation", "second")
+        return [each | {end: _by_place(each[end], places) for end in ends} for each in value]
+    return value
+
+
+def prefills_of(
+    content: AnsweringContent, fields: Sequence[ItemField]
+) -> tuple[OutputPrefill, ...]:
     """Return the prefills of an item; it reads nothing and can take a second for the largest.
 
     An empty list is given as ``empty`` whatever the column holds elsewhere, so every item has
     a prefill for the same output types.
 
+    Args:
+        content: What was read of the item.
+        fields: The question made of it, which says how the turns of a dialogue are called.
+
     Raises:
         StoredPrefillError: A value is missing or has another shape than the rest of its
             column. It is never treated as no prefill, and the error names nothing.
     """
+    turns = next((each.turns for each in fields if each.turns is not None), ())
+    places = turn_places(turns)
     prefills: list[OutputPrefill] = []
     for output_type, column in content.sources.items():
-        found = dataset_service.read_prefill(content.values.get(column), readable)
+        found = dataset_service.read_prefill(
+            content.values.get(column), readable, unplaced=column in content.unplaced
+        )
         if found is None or found.shape not in ("empty", content.shapes[column]):
             raise StoredPrefillError
-        prefills.append(OutputPrefill(output_type, found.shape, found.value))
+        value = _in_turns(found.shape, found.value, places)
+        prefills.append(OutputPrefill(output_type, found.shape, value))
     return tuple(prefills)
 
 
@@ -250,6 +283,7 @@ class ItemTextReader:
         version_id: uuid.UUID,
         item_id: uuid.UUID,
         declarations: Mapping[str, OutputSettingsEntry],
+        unplaced: frozenset[str] = frozenset(),
     ) -> AnsweringContent:
         """Return an item's values for ``item_fields`` and ``prefills_of``.
 
@@ -264,6 +298,7 @@ class ItemTextReader:
             version_id: The dataset version frozen for the cycle.
             item_id: An existing item of it; the caller has checked whose it is.
             declarations: What the output types declare; none to prefill nothing.
+            unplaced: The output types whose marks may lack a place.
 
         Raises:
             KeyError: The item does not exist; a programming error.
@@ -272,10 +307,13 @@ class ItemTextReader:
         """
         columns = content_columns(config)
         facts = await dataset_service.version_column_facts(self._db, version_id)
-        sources = prefill_sources(config, facts, declarations)
-        shapes = {name: facts[name].shape for name in sources.values()}
+        sources = prefill_sources(config, facts, declarations, unplaced=unplaced)
+        nowhere = frozenset(name for name in sources.values() if facts[name].unplaced)
+        shapes = {
+            name: "spans" if name in nowhere else facts[name].shape for name in sources.values()
+        }
         names = dict.fromkeys([*(column.name for column in columns), *sources.values()])
         values: Mapping[str, object] = {}
         if names:
             values = (await dataset_service.public_values(self._db, [item_id], names))[item_id]
-        return AnsweringContent(columns, values, sources, shapes)
+        return AnsweringContent(columns, values, sources, shapes, nowhere)
