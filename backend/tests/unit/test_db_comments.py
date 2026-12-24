@@ -245,6 +245,7 @@ def test_the_landed_baseline_is_the_thirty_six_known_tables() -> None:
         "task_creation_request",
         "task_reviewer_roster_member",
         "task_member_invitation",
+        "task_member_invitation_trace",
         "task_run_cycle",
         "task_trial_round",
         "task_sample_snapshot",

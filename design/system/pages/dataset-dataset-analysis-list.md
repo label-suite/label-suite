@@ -1,12 +1,12 @@
 # `dataset/dataset-analysis-list`
 
-> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/01-analysis-list.mdx`](../../../docs/specs/05-dataset/01-analysis-list.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-list.html`（368 行）＋ `.data.js`、`.i18n.js`、`.model.js`（258 行）、`.view.js`（354 行）、`.js`（340 行）｜交付包 commit `b16b294`（#608 重驗只補 `#param-error`）；原型照 #738 的裁定更新（#1256），交付包尚未重跑
+> 批次 `b4-dataset-sweep` ｜規格 [`docs/specs/05-dataset/01-analysis-list.mdx`](../../../docs/specs/05-dataset/01-analysis-list.mdx) ｜檔案 `design/prototype/pages/dataset/dataset-analysis-list.html`（353 行）＋ `.data.js`、`.i18n.js`、`.model.js`（320 行）、`.view.js`（339 行）、`.js`（339 行）｜交付包 commit `b16b294`（#608 重驗只補 `#param-error`）；原型照 #738（#1256）與 #1367（#1433）的裁定更新，交付包尚未重跑
 
 ## 入口
 
 側欄「資料集分析」。`dataset/dataset-analysis-detail` 遇到不合法的任務時也會導回本頁並帶 `?invalid_task=1`（`dataset-analysis-detail.html:1981`）。
 
-載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`（`:11`）、`empty-state.css`（`:12`）、`list-page.css`（`:13`）、`list-controls.css`（`:14`，#1433）、`task-type-badge.css`（`:224`）；腳本 `sidebar.js`（`:231`）、`theme.js`、`analytics.js`、`list-controls.js`（#1433）與本頁五支腳本（`dataset-analysis-list.data.js` 起，`:345`–`:350`）。**沒有載入 `button.css`、`modal.css`、`modal-focus.js`**。本頁在 `<style>` 定義了 `--navbar-mobile-height`／`--navbar-mobile-top-height`（`:23`），G-24 在本頁不成立。
+載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`（`:11`）、`empty-state.css`（`:12`）、`list-page.css`（`:13`）、`list-controls.css`（`:14`，#1433）、`task-type-badge.css`（`:224`）；腳本 `sidebar.js`（`:231`）、`theme.js`、`analytics.js`、`list-controls.js`（#1433）與本頁五支腳本（`dataset-analysis-list.data.js` 起，`:347`–`:351`）。**沒有載入 `button.css`、`modal.css`、`modal-focus.js`**。本頁在 `<style>` 定義了 `--navbar-mobile-height`／`--navbar-mobile-top-height`（`:23`），G-24 在本頁不成立。
 
 ## 視圖與元件
 

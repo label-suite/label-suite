@@ -47,8 +47,9 @@ AssignableRole = Literal["reviewer", "annotator"]
 MemberKind = Literal["membership", "invitation"]
 """Whether a member row is a membership or a pending invitation."""
 
-MemberStatus = Literal["active", "disabled", "invited"]
-"""A member row's status as the member list shows it."""
+MemberStatus = Literal["active", "disabled", "invited", "invitation_expired"]
+"""A member row's status as the member list shows it; the last two are of an invitation not
+accepted yet, last sent less than 7 days ago or longer."""
 
 MemberToggle = Literal["active", "disabled"]
 """The statuses a project leader can set on a membership."""
@@ -78,9 +79,10 @@ class TaskMemberData(ResponseModel):
         deleted_code: The deleted account's code; ``None`` otherwise.
         email: The account's or the invited Email; ``None`` for a deleted account.
         task_role: The task role.
-        status: ``active``, ``disabled`` or ``invited``.
+        status: ``active`` or ``disabled``; ``invited`` or ``invitation_expired`` for an
+            invitation, judged when the platform reads it.
         review_load: A reviewer's load; ``None`` for every other row.
-        joined_at: When the membership began, or when the invitation was sent (UTC).
+        joined_at: When the membership began, or when the invitation was first sent (UTC).
         last_activity_at: When the member last worked in the task; ``None`` before.
         last_active_leader: Whether this is the task's last active project leader.
     """

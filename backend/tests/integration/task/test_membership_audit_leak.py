@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership, add_task
+from tests.support.invitations import ACCEPTED
 from tests.support.member_audit import audit_events
 from tests.support.task_list import delete_task, sign_in, user_id_of
 from tests.support.task_members import (
@@ -70,7 +71,7 @@ async def test_no_record_log_or_answer_carries_a_name_or_an_email(
     logged = "\n".join(f"{record.getMessage()} {record.__dict__}" for record in caplog.records)
     assert "task-memberships" in logged
     assert [(r.status_code, r.content) for r in (removed, archived)] == [(204, b"")] * 2
-    assert accepted.json()["data"] == {"accepted": True}
+    assert accepted.json()["data"] == ACCEPTED
     said = [_member_row(response, ADDED_EMAIL) for response in (added, disabled, enabled)]
     events = await audit_events(audit_db)
     assert [event.action for event in events] == [

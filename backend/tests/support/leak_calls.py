@@ -313,6 +313,8 @@ CALLS: Mapping[str, Build] = {
     "updateTaskMembershipStatus": _json(status="disabled"),
     "deleteTaskMembership": nothing,
     "createTaskMemberInvitation": _json(email="invited@example.com", taskRole="annotator"),
+    # Refused with 409: the scan runs without a mail service, like the invitation above.
+    "createTaskMemberInvitationMail": nothing,
     "deleteTaskMemberInvitation": nothing,
     "createTaskInvitationAcceptance": _token,
     "createTaskPublication": _publication,

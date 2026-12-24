@@ -63,23 +63,13 @@ import { GoogleCallbackPage } from "@/pages/google-callback";
 import { TaskDetailPage } from "@/pages/task-management-task-detail";
 import { TaskListPage } from "@/pages/task-management-task-list";
 
+import { ANNOTATION_WORKSPACE_SHORTCUT_GROUP } from "./annotation-workspace-shortcuts";
 import { AppRoot } from "./app-root";
 import { AppShellLayout } from "./app-shell-layout";
+import { TaskInvitationGate } from "./task-invitation-gate";
 
 /** The router the app renders; RouterProvider takes it as is. */
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
-
-/** The keys of the annotation workspace in the shortcut overview. */
-const ANNOTATION_WORKSPACE_SHORTCUT_GROUP = {
-  id: "annotationWorkspace",
-  titleKey: "annotationWorkspace:shortcuts.group",
-  shortcuts: [
-    { keys: ["Alt", "←"], labelKey: "annotationWorkspace:shortcuts.previous" },
-    { keys: ["Alt", "→"], labelKey: "annotationWorkspace:shortcuts.next" },
-    { keys: ["Ctrl/Cmd", "S"], labelKey: "annotationWorkspace:shortcuts.save" },
-    { keys: ["Ctrl/Cmd", "Enter"], labelKey: "annotationWorkspace:shortcuts.submit" },
-  ],
-};
 
 /** The developer-only routes: two lazy pages, outside the guards. */
 function devRoutes(): RouteObject[] {
@@ -321,7 +311,12 @@ function appRoutes(devShellRoutes: RouteObject[]): RouteObject[] {
         {
           // Every signed-in route lives in the shell and declares its sidebar item
           // (sidebar-nav D4) and its workspace tab (workspace-tabs D2).
-          element: <AppShellLayout />,
+          // An invitation link is handled before any of it is drawn.
+          element: (
+            <TaskInvitationGate>
+              <AppShellLayout />
+            </TaskInvitationGate>
+          ),
           // Every signed-in page lists the Tabs shortcut group (workspace-tabs D8).
           handle: { shortcutGroups: [WORKSPACE_TAB_SHORTCUT_GROUP] },
           children: [

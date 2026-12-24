@@ -26,6 +26,7 @@ import {
   workspaceUrl,
 } from "@/features/annotation/annotation-workspace/workspace-fixtures.test-helper";
 import { getToastSnapshot } from "@/features/app-shell/toast-store";
+import { keptTaskInvitation } from "@/features/auth";
 import {
   createErrorResponse,
   createdResponse,
@@ -82,7 +83,9 @@ import {
   taskItem,
 } from "@/features/task-management/task-list/task-list-fixtures.test-helper";
 import { changeInterfaceLanguage } from "@/lib/i18n";
+import { clearInvalidInvitation, markInvalidInvitation } from "@/lib/invalid-invitation";
 import { peekListFocus, requestListFocusAt } from "@/lib/list-focus";
+import { TEST_API_BASE_URL } from "@/test/envelope-fixtures";
 import { server } from "@/test/msw-server";
 import {
   CURRENT_PASSWORD_URL,
@@ -171,6 +174,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setDraftPersistence(null);
   resetTaskNewDraft();
+  clearInvalidInvitation();
 });
 
 describe("the workspace tabs", () => {
@@ -849,6 +853,52 @@ describe("the annotation workspace", () => {
       expectNoNotice();
     },
   );
+});
+
+describe("an invitation link the previous account opened", () => {
+  it("is not handled for the other account, now or on the next page load", async () => {
+    const user = userEvent.setup();
+    const sent = vi.fn();
+    server.use(
+      http.post(`${TEST_API_BASE_URL}/api/v1/task-invitation-acceptances`, () => {
+        sent();
+        return HttpResponse.error();
+      }),
+    );
+    openAt("/account/login?taskInvitation=abc123");
+    await screen.findByRole("heading", { level: 1, name: "儀表板" });
+    expect(sent).toHaveBeenCalledOnce();
+    expect(keptTaskInvitation()).toEqual({ token: "abc123", accountId: SPEC_MEMBER.id });
+
+    signInElsewhere(OTHER);
+    await user.click(screen.getByRole("link", { name: "任務管理" }));
+    await waitFor(() => {
+      expect(keptTaskInvitation()).toBeNull();
+    });
+    cleanup();
+    openAt(LIST_PATH);
+    await screen.findByRole("heading", { level: 1, name: "任務列表" });
+
+    expect(sent).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a link of the previous account that had stopped working", () => {
+  it("is not explained to the other account", async () => {
+    const user = userEvent.setup();
+    const router = openAt(LIST_PATH);
+    await screen.findByRole("heading", { level: 1, name: "任務列表" });
+    markInvalidInvitation();
+
+    signInElsewhere(OTHER);
+    await user.type(screen.getByRole("searchbox"), "任務");
+    await waitFor(() => {
+      expect(screen.getByText(OTHER.name)).toBeInTheDocument();
+    });
+    await go(router, DASHBOARD_PATH, "儀表板");
+
+    expect(getToastSnapshot()).toBeNull();
+  });
 });
 
 describe("what a page keeps for itself", () => {
