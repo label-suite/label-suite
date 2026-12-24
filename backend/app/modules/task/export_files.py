@@ -46,6 +46,8 @@ MAX_EXPORT_BYTES = 1024 * 1024 * 1024
 """The largest file, 1 GB; a file of exactly this size is allowed."""
 
 _BLOCK = 256 * 1024
+_NO_TASK = uuid.UUID(int=0)
+"""Has no directory, so asking about it is asking about the root and the namespace."""
 
 
 class ExportTooLargeError(Exception):
@@ -152,6 +154,14 @@ class ExportFileStore:
     def root(self) -> Path:
         """Where the storage is."""
         return self._root
+
+    def check_available(self) -> None:
+        """Return when the storage can be used; nothing is said about any single file.
+
+        Raises:
+            UploadStorageError: It cannot be used.
+        """
+        check_available(self._root, export_scope(_NO_TASK))
 
     def write(self, task_id: uuid.UUID, file_name: str, chunks: Iterable[bytes]) -> WrittenExport:
         """Store the chunks as one file; whatever goes wrong, nothing of it stays.

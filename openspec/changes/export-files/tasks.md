@@ -77,9 +77,9 @@
 
 ## 7. 每日清理
 
-- [ ] 7.1 新增 `TK/service/export_cleanup.py`（`TaskExportCleanupService`，上限與時間預算從建構參數給）。先寫失敗的 `tests/integration/task/test_task_export_cleanup.py`：「每日清掉到期的檔案與滿一年的記錄」（含重跑，被撤銷的檔案還在）、「刪檔之後中斷」「清掉中斷留下的檔案」「兩個清理同時跑」。驗證：該檔兩輪通過 [@backend-developer]
-- [ ] 7.2 補上做不完與故障的處理（D9）。先寫失敗的 `tests/integration/task/test_task_export_cleanup_limits.py`：「清理做不完或刪不掉時隔天繼續」的五個 Scenario，以及「清理的紀錄只有計數」；時間用每讀一次往前走的假計時器，到期的檔案與沒有記錄用到的整批各驗一次在同一頁中間停下。驗證：該檔兩輪通過 [@backend-developer]
-- [ ] 7.3 `TK/tasks.py` 加 `clean_up_task_exports`，`backend/app/worker.py` 的 `DAILY_JOBS` 加一列。先更新並看到失敗：`tests/unit/test_worker_assembly.py`、`tests/unit/test_run_daily_jobs.py`、`tests/unit/test_scheduler_jobs.py` 的名單；新增 `tests/integration/task/test_task_export_daily_job.py`：以指令只觸發這一支、資料庫錯誤時記為失敗，以及下載收到一半時真的跑清理。校正 `backend-modules.mdx` §每日排程 與 §匯出檔的保存與下載 的其餘部分。驗證：以上兩輪通過，docs 的檢查通過 [@backend-developer]
+- [x] 7.1 新增 `TK/service/export_cleanup.py`（`TaskExportCleanupService`，上限與時間預算從建構參數給）。先寫失敗的 `tests/integration/task/test_task_export_cleanup.py`：「每日清掉到期的檔案與滿一年的記錄」（含重跑，被撤銷的檔案還在）、「刪檔之後中斷」「清掉中斷留下的檔案」「兩個清理同時跑」。驗證：該檔兩輪通過 [@backend-developer]
+- [x] 7.2 補上做不完與故障的處理（D9）。先寫失敗的 `tests/integration/task/test_task_export_cleanup_limits.py`：「清理做不完或刪不掉時隔天繼續」的五個 Scenario，以及「清理的紀錄只有計數」；時間用每讀一次往前走的假計時器，到期的檔案與沒有記錄用到的整批各驗一次在同一頁中間停下。驗證：該檔兩輪通過 [@backend-developer]
+- [x] 7.3 `TK/tasks.py` 加 `clean_up_task_exports`，`backend/app/worker.py` 的 `DAILY_JOBS` 加一列。先更新並看到失敗：`tests/unit/test_worker_assembly.py`、`tests/unit/test_run_daily_jobs.py`、`tests/unit/test_scheduler_jobs.py` 的名單；新增 `tests/integration/task/test_task_export_daily_job.py`：以指令只觸發這一支、資料庫錯誤時記為失敗，以及下載收到一半時真的跑清理。校正 `backend-modules.mdx` §每日排程 與 §匯出檔的保存與下載 的其餘部分。驗證：以上兩輪通過，docs 的檢查通過 [@backend-developer]
 
 ## 8. 不外流與設定驅動
 

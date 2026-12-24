@@ -12,6 +12,8 @@ its own SQLite write lock.
 retry. It ends the jobs nothing else can end, and the next day's run carries on.
 ``purge_unused_search_texts`` is another one: it deletes what no list is searched by any more
 (annotator-list-view D4) and writes ``searchTextPurge`` with a count to a logger of its own.
+``clean_up_task_exports`` is the third: it ends overdue exports and deletes what is kept no longer
+(export-files), and writes ``exportCleanup`` with its counts.
 
 Every other line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
@@ -40,18 +42,22 @@ from app.modules.task.iaa_calculation import (
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
 from app.modules.task.service import (
+    ExportCleanupOutcome,
     IaaComputationService,
     IaaOverdueService,
+    TaskExportCleanupService,
     UnusedSearchTexts,
 )
 
 __all__ = [
+    "CLEAN_UP_TASK_EXPORTS_TASK",
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
     "PURGE_UNUSED_SEARCH_TEXTS_TASK",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
+    "clean_up_task_exports",
     "compute_round_iaa",
     "fail_overdue_iaa_jobs",
     "purge_unused_search_texts",
@@ -62,6 +68,9 @@ FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
 
 PURGE_UNUSED_SEARCH_TEXTS_TASK = "app.modules.task.tasks.purge_unused_search_texts"
 """The registered name of the daily deletion of unused search texts."""
+
+CLEAN_UP_TASK_EXPORTS_TASK = "app.modules.task.tasks.clean_up_task_exports"
+"""The registered name of the daily clean-up of the exports."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -76,6 +85,7 @@ _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
 _search_text_log = logging.getLogger("app.modules.task.search_texts")
+_export_log = logging.getLogger("app.modules.task.exports")
 
 
 @shared_task(
@@ -195,3 +205,31 @@ def purge_unused_search_texts(self: Task[Any, Any]) -> None:
         outcome.deleted,
         "true" if outcome.complete else "false",
     )
+
+
+def _export_line(outcome: ExportCleanupOutcome) -> str:
+    """Return the clean-up's one line: counts, and nothing that tells an export or a task."""
+    return (
+        f"exportCleanup overdue={outcome.overdue} files={outcome.files}"
+        f" records={outcome.records} orphans={outcome.orphans} failed={outcome.failed}"
+        f" complete={'true' if outcome.complete else 'false'}"
+    )
+
+
+@shared_task(bind=True, name=CLEAN_UP_TASK_EXPORTS_TASK, ignore_result=True, max_retries=0)
+def clean_up_task_exports(self: Task[Any, Any]) -> None:
+    """End overdue exports and delete the files and records that are kept no longer.
+
+    Raises:
+        RuntimeError: The worker was assembled without validated settings.
+        sqlalchemy.exc.SQLAlchemyError: The database failed one of the steps; the others were
+            done and counted, and the next run carries on.
+    """
+    settings = settings_of(self.app)
+    if settings is None:
+        raise RuntimeError("worker_settings_missing")
+    with worker_session(self.app) as db:
+        outcome = TaskExportCleanupService(db, settings.upload_storage_root).run()
+    _export_log.info(_export_line(outcome))
+    if outcome.error is not None:
+        raise outcome.error

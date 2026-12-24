@@ -61,6 +61,11 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.export_cleanup import (
+    ExportCleanupOutcome,
+    ExportCleanupPolicy,
+    TaskExportCleanupService,
+)
 from app.modules.task.service.export_download import (
     MAX_CONCURRENT_VERIFICATIONS,
     ExportDownload,
@@ -146,7 +151,10 @@ from app.modules.task.service.task_create import (
 
 __all__ = [
     "MAX_CONCURRENT_VERIFICATIONS",
+    "ExportCleanupOutcome",
+    "ExportCleanupPolicy",
     "ExportDownload",
+    "TaskExportCleanupService",
     "TaskExportDownloadService",
     "TaskExportService",
     "get_export_file_store",

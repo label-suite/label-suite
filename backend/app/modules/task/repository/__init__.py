@@ -27,6 +27,7 @@ from app.modules.task.repository.annotator_share import (
     ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.export_cleanup import StoppedFile, TaskExportCleanupRepository
 from app.modules.task.repository.export_conditions import (
     export_is_listed,
     export_is_revoked,
@@ -120,6 +121,8 @@ __all__ = [
     "ExportFileValues",
     "ExportRow",
     "ExportValues",
+    "StoppedFile",
+    "TaskExportCleanupRepository",
     "TaskExportRepository",
     "export_is_listed",
     "export_is_revoked",

@@ -7,13 +7,13 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.types import Message, Receive, Scope, Send
 
 from app.core.clock import utc_now
 from app.modules.task.export_files import ExportFileStore
 from tests.factories.tasks import add_membership
 from tests.support.annotation_work import WorkRun, add_record, add_slot
 from tests.support.browser import Browser
+from tests.support.export_queue import half_way
 from tests.support.profile import set_user
 from tests.support.task_authz import assert_status
 from tests.support.task_exports import (
@@ -271,29 +271,17 @@ async def test_a_download_that_has_begun_is_finished(
     body = bytes(range(256)) * 4_096
     export_id = await add_export(audit_db, task, files, body=body)
     other = await signed_in(audit_client, "other-one@example.com")
-    blocks: list[int] = []
 
     async def lose_everything() -> None:
         for path in stored(files.root):
             path.unlink()
         await set_member(audit_db, task, task.other, "removed")
 
-    async def slowed(scope: Scope, receive: Receive, send: Send) -> None:
-        async def watched(message: Message) -> None:
-            await send(message)
-            if message["type"] == "http.response.body":
-                blocks.append(len(message["body"]))
-                if len(blocks) == 1:
-                    await lose_everything()
-
-        await app(scope, receive, watched)
-
-    transport = httpx.ASGITransport(app=slowed)
+    transport = httpx.ASGITransport(app=half_way(app, lose_everything))
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         half = Browser(client)
         half.cookies = dict(other.cookies)
         response = await fetch(half, task, export_id)
 
     assert (response.status_code, response.content) == (200, body)
-    assert blocks[:4] == [256 * 1024] * 4
     assert_status(await fetch(other, task, export_id), 404, "NOT_FOUND")

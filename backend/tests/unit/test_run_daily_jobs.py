@@ -111,6 +111,7 @@ DAILY_NAMES = (
     "fail_overdue_iaa_jobs",
     "sweep_orphan_dataset_files",
     "purge_unused_search_texts",
+    "clean_up_task_exports",
 )
 
 

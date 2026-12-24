@@ -76,20 +76,20 @@
 
 ## 分層與類別
 
-| 層         | 檔案（`app/modules/task/`）  | 狀態 | 做什麼                                                                                                                                                                                |
-| :--------- | :--------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Router     | `router/exports.py`          | 新增 | 下載的端點，只做 HTTP；`export_access` 依賴，見 §已封存任務的拒絕原因                                                                                                                 |
-| Router     | `router/file_response.py`    | 新增 | `PrivateFileResponse`：由 `router/guideline_files.py` 的 `GuidelineFileResponse` 抽出送檔案與關檔的部分，說明檔案與匯出共用。一塊的大小由使用方給：說明檔案維持 64 KB，匯出 256 KB    |
-| Service    | `service/exports.py`         | 新增 | `TaskExportService`：API 端的開始、存檔、失敗、因來源已刪除而停止                                                                                                                     |
-| Service    | `service/export_worker.py`   | 新增 | `TaskExportWorkerService`：背景端的讀請求、存檔、失敗（同步 session）                                                                                                                 |
-| Service    | `service/export_download.py` | 新增 | `TaskExportDownloadService`：下載的全部檢查                                                                                                                                           |
-| Service    | `service/export_cleanup.py`  | 新增 | `TaskExportCleanupService`：每日清理                                                                                                                                                  |
-| 純函式     | `export_rules.py`            | 新增 | 常數、`export_state`、到期與保留的時間、請求摘要、檔名規則                                                                                                                            |
-| 檔案       | `export_files.py`            | 新增 | `ExportFileStore`：存檔、核對後開啟、刪除；不碰資料庫                                                                                                                                 |
-| Repository | `repository/exports.py`      | 新增 | 兩個 repository（非同步、同步）共用同一組 SQL 建構函式，照 `iaa_jobs.py` 的做法；不 commit。另有共用的條件 `export_is_visible(now)`、`export_is_listed(now)` 與 `export_is_revoked()` |
-| Model      | `models/exports.py`          | 新增 | `TaskExport`、`TaskExportRun`                                                                                                                                                         |
-| Task       | `tasks.py`                   | 修改 | 加 `clean_up_task_exports`                                                                                                                                                            |
-| 錯誤       | `errors.py`                  | 修改 | 八個錯誤，見 `api-contract.md`；目前 300 行，加完要在 400 行以內                                                                                                                      |
+| 層         | 檔案（`app/modules/task/`）  | 狀態 | 做什麼                                                                                                                                                                                                                                                              |
+| :--------- | :--------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Router     | `router/exports.py`          | 新增 | 下載的端點，只做 HTTP；`export_access` 依賴，見 §已封存任務的拒絕原因                                                                                                                                                                                               |
+| Router     | `router/file_response.py`    | 新增 | `PrivateFileResponse`：由 `router/guideline_files.py` 的 `GuidelineFileResponse` 抽出送檔案與關檔的部分，說明檔案與匯出共用。一塊的大小由使用方給：說明檔案維持 64 KB，匯出 256 KB                                                                                  |
+| Service    | `service/exports.py`         | 新增 | `TaskExportService`：API 端的開始、存檔、失敗、因來源已刪除而停止                                                                                                                                                                                                   |
+| Service    | `service/export_worker.py`   | 新增 | `TaskExportWorkerService`：背景端的讀請求、存檔、失敗（同步 session）。存檔的步驟和 API 端共用 `service/export_storing.py`                                                                                                                                          |
+| Service    | `service/export_download.py` | 新增 | `TaskExportDownloadService`：下載的全部檢查                                                                                                                                                                                                                         |
+| Service    | `service/export_cleanup.py`  | 新增 | `TaskExportCleanupService`：每日清理                                                                                                                                                                                                                                |
+| 純函式     | `export_rules.py`            | 新增 | 常數、`export_state`、到期與保留的時間、請求摘要、檔名規則                                                                                                                                                                                                          |
+| 檔案       | `export_files.py`            | 新增 | `ExportFileStore`：存檔、核對後開啟、刪除；不碰資料庫                                                                                                                                                                                                               |
+| Repository | `repository/exports.py`      | 新增 | 兩個 repository（非同步、同步）共用同一組 SQL 建構函式，照 `iaa_jobs.py` 的做法；不 commit。共用的條件 `export_is_visible(now)`、`export_is_listed(now)` 與 `export_is_revoked()` 在 `repository/export_conditions.py`，清理的查詢在 `repository/export_cleanup.py` |
+| Model      | `models/exports.py`          | 新增 | `TaskExport`、`TaskExportRun`                                                                                                                                                                                                                                       |
+| Task       | `tasks.py`                   | 修改 | 加 `clean_up_task_exports`                                                                                                                                                                                                                                          |
+| 錯誤       | `errors.py`                  | 修改 | 八個錯誤，見 `api-contract.md`；目前 300 行，加完要在 400 行以內                                                                                                                                                                                                    |
 
 | `app/core/` 與組裝                                                                                                                                                                           | 狀態 | 做什麼                                                                                                                                                                                                        |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -122,10 +122,19 @@ classDiagram
     +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
     +fail(export_id UUID, code str) bool
   }
+  class ExportStoring {
+    <<service export_storing.py>>
+    +load(session Session, export_id UUID) PendingExport | None
+    +fail(session Session, export_id UUID, code str) bool
+    +prepare(session Session, export_id UUID, content ExportContent, actor AuditActor) StorableExport | ExportResult
+    +write(export StorableExport, content ExportContent) StoredFile | str
+    +finish(session Session, export StorableExport, file StoredFile | str) Ending
+    +settle(file StoredFile | str, ending Ending) ExportResult
+  }
   class TaskExportDownloadService {
     <<service export_download.py>>
     +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
-    +archived_refusal(principal Principal, task_id UUID, export_id str, cells TaskCells) AppError | None
+    +archived_refusal(principal Principal, task_id UUID, export_id str, cells ReadCells) AppError | None
   }
   class TaskExportCleanupService {
     <<service export_cleanup.py>>
@@ -146,23 +155,30 @@ classDiagram
   }
   class AsyncTaskExportRepository {
     <<repository exports.py>>
-    +add(values ExportValues, run_ids Sequence~UUID~) bool
+    +add(values ExportValues) bool
+    +add_runs(values ExportValues) None
+    +by_key(values ExportValues) ExportRow
     +find(task_id UUID, export_id UUID, now datetime) ExportRow | None
-    +complete(export_id UUID, file ExportFileValues, at datetime) bool
-    +fail(export_id UUID, code str, at datetime) bool
-    +stop_source_deleted(task_id UUID, export_id UUID, at datetime) bool
+    +stop_source_deleted(task_id UUID, export_id UUID, at datetime) ExportRow | None
     +archived_task_roles(task_id UUID, user_id UUID) frozenset~TaskRole~
-    +lock(task_id UUID, export_id UUID) ExportRow | None
+    +lock(export_id UUID) None
   }
   class TaskExportRepository {
     <<repository exports.py>>
-    +pending(export_id UUID) ExportRow | None
+    +read(export_id UUID) ExportRow | None
+    +pending(export_id UUID) PendingExport
     +complete(export_id UUID, file ExportFileValues, at datetime) bool
     +fail(export_id UUID, code str, at datetime) bool
-    +overdue(before datetime, after UUID | None, limit int) list~UUID~
+    +fail_storing(export_id UUID, at datetime) bool
+    +fail_overdue(export_id UUID, at datetime) bool
+  }
+  class TaskExportCleanupRepository {
+    <<repository export_cleanup.py>>
+    +overdue(now datetime, after UUID | None, limit int) list~UUID~
     +stopped_files(now datetime, after UUID | None, limit int) list~StoppedFile~
-    +clear_file(export_id UUID, ref str) bool
-    +delete_older_than(before datetime, limit int) int
+    +clear_file(file StoppedFile) bool
+    +forgotten(now datetime, limit int) list~UUID~
+    +delete(export_ids Collection~UUID~, now datetime) int
     +stored_refs(task_ids Collection~UUID~) set~str~
   }
   class TaskExport {
@@ -188,11 +204,13 @@ classDiagram
   TaskExportDownloadService --> AsyncTaskExportRepository
   TaskExportDownloadService --> ExportFileStore
   TaskExportService --> AsyncTaskExportRepository
-  TaskExportService --> ExportFileStore
-  TaskExportWorkerService --> TaskExportRepository
-  TaskExportWorkerService --> ExportFileStore
+  TaskExportService --> ExportStoring
+  TaskExportWorkerService --> ExportStoring
+  ExportStoring --> TaskExportRepository
+  ExportStoring --> ExportFileStore
   clean_up_task_exports --> TaskExportCleanupService
   TaskExportCleanupService --> TaskExportRepository
+  TaskExportCleanupService --> TaskExportCleanupRepository
   TaskExportCleanupService --> ExportFileStore
   TaskExportCleanupService --> StaleBatchSweeper
   AsyncTaskExportRepository --> TaskExport
@@ -219,7 +237,7 @@ classDiagram
 - 記錄表的查詢、排序、分頁與欄位由 #1260 做，一定要帶 `export_is_listed(now)`；物件鍵、檔案摘要與請求摘要不得放進回應。
 - 請求摘要由底座算：把 `ExportRequest` 除了重試鍵與 `is_background` 以外的全部內容排成固定的 JSON，取 SHA-256。**它只用來比對「重送的內容是否相同」**，所以也含匯出類型與任務範圍；是不是背景處理由筆數決定、不是使用者送的內容，重送時可能不同，所以不比，沿用第一次的。下載的完整性驗證只看檔案的大小與摘要，不看它（規格 03-03 §匯出 第 20 條）。
 - 下列是使用方的程式錯誤，丟 `ValueError`，不寫任何東西：`export_format`、`export_type`、`scope_type` 不在各自固定的清單裡、快照超過 256 KB、`run_ids` 是空的或重複、有屬於別的任務的回合、檔名不合規則、失敗代碼不合 `^[a-z][a-z0-9_]{0,63}$`、`exported_at` 早於請求時間或晚於現在。三份清單放在 `export_rules.py`，資料庫的 CHECK 由它推出；別的任務的回合由複合外鍵擋下，`begin` rollback 後換成 `ValueError`，訊息只說哪一個欄位。
-- 檔名只收英數字、`.`、`_`、`-`，結尾是 `.json`，最多 125 字。底座只驗這些字元，**驗不出是不是人名**；檔名不含姓名與 Email 是 #1260 的義務。原型的「任務代號-格式-時間」過得了。
+- 檔名只收英數字、`.`、`_`、`-`，不能以點開頭，結尾是 `.json`，最多 125 字。底座只驗這些字元，**驗不出是不是人名**；檔名不含姓名與 Email 是 #1260 的義務。原型的「任務代號-格式-時間」過得了。
 
 ### 被撤銷
 

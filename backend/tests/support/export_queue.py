@@ -1,5 +1,7 @@
 """Downloads that wait for a place to be verified, held by the test (export-files 6.7).
 
+``half_way`` lets something happen once a client has received the first block of a file.
+
 The test takes the places of ``app.state.export_verification_limiter`` itself and leaves the
 limiter as it is, so what waits is what the production code lets wait.
 """
@@ -12,8 +14,9 @@ from typing import Any
 import httpx
 from anyio import CapacityLimiter
 from fastapi import FastAPI
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-__all__ = ["WAIT_SECONDS", "held_places", "queued", "until_waiting"]
+__all__ = ["WAIT_SECONDS", "half_way", "held_places", "queued", "until_waiting"]
 
 WAIT_SECONDS = 20.0
 
@@ -55,3 +58,21 @@ async def queued(
         assert not any(task.done() for task in running)
     async with asyncio.timeout(WAIT_SECONDS):
         await asyncio.gather(*running)
+
+
+def half_way(app: ASGIApp, act: Callable[[], Coroutine[Any, Any, None]]) -> ASGIApp:
+    """Return the app with ``act`` run after the first block of each body was sent."""
+
+    async def slowed(scope: Scope, receive: Receive, send: Send) -> None:
+        blocks: list[int] = []
+
+        async def watched(message: Message) -> None:
+            await send(message)
+            if message["type"] == "http.response.body":
+                blocks.append(len(message["body"]))
+                if len(blocks) == 1:
+                    await act()
+
+        await app(scope, receive, watched)
+
+    return slowed
