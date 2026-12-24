@@ -105,7 +105,7 @@ const OUTPUTS = [
 }));
 
 /** What the last turn says and no other one does. */
-const LAST = "只在最後一則";
+const LAST = "only here";
 const TASK = "00000000-0000-4000-8000-000000000001";
 const ITEM = "00000000-0000-4000-8000-000000000002";
 
@@ -260,8 +260,18 @@ function watch(itemId) {
         port2.postMessage(null);
       });
     });
+  // Asked at each change and not at each frame: frames asked for all the time hold up a slow phone.
   const until = async (done) => {
-    while (!done()) await new Promise((frame) => requestAnimationFrame(frame));
+    if (!done())
+      await new Promise((resolveDone) => {
+        const changes = new MutationObserver(() => {
+          if (!done()) return;
+          changes.disconnect();
+          resolveDone();
+        });
+        const all = { subtree: true, childList: true, characterData: true, attributes: true };
+        changes.observe(document, all);
+      });
     return painted();
   };
   performance.setResourceTimingBufferSize(2_000);
@@ -532,6 +542,8 @@ async function phone(playwright, browser, server) {
   });
   const touchPoints = [{ x: from.x + 2, y: from.y }];
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+  // A long press; a short one would be a tap, whose click drops the selection.
+  await page.waitForTimeout(1_500);
   await turnText(page, 2).evaluate((element) => {
     element.dispatchEvent(new Event("selectstart", { bubbles: true }));
     const node = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();

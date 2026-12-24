@@ -50,7 +50,7 @@ export function TurnSpanText(props: TurnSpanTextProps) {
       onMouseUp={() => {
         if (window.getSelection()?.isCollapsed === false) keyboard.drop();
       }}
-      className="rounded-(--radius-sm) [overflow-wrap:anywhere] whitespace-pre-wrap"
+      className="[overflow-wrap:anywhere] whitespace-pre-wrap focus-visible:rounded-(--radius-sm)"
     />
   );
 }
