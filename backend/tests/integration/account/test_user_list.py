@@ -384,7 +384,7 @@ async def test_an_unknown_query_parameter_is_ignored(
 ) -> None:
     browser, _ = await admin(client, account_db)
 
-    response = await browser.request("GET", USERS_PATH, params={"sort": "name"})
+    response = await browser.request("GET", USERS_PATH, params={"colour": "name"})
 
     assert _emails(response) == ["admin@example.com"]
 

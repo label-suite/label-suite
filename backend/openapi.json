@@ -20855,7 +20855,7 @@
     },
     "/api/v1/users": {
       "get": {
-        "description": "List every account of the platform, newest first.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters.",
+        "description": "List the accounts of the platform, newest first unless another order is asked for.\n\nThe keyword matches part of the name or the Email, ignoring case; percent signs,\nunderscores and backslashes are plain characters. Deleted accounts are listed only when\ntheir status is asked for; they have no name and no Email, so they come last in both\ndirections of these two columns.",
         "operationId": "listUsers",
         "parameters": [
           {
@@ -20920,6 +20920,26 @@
               ],
               "description": "Keep one status.",
               "title": "Status"
+            }
+          },
+          {
+            "description": "The column to order by and its direction.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at.desc",
+              "description": "The column to order by and its direction.",
+              "enum": [
+                "name.asc",
+                "name.desc",
+                "email.asc",
+                "email.desc",
+                "created_at.asc",
+                "created_at.desc"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {

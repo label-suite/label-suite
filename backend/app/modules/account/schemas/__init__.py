@@ -50,6 +50,7 @@ from app.modules.account.schemas.profile import (
     ProfileUpdateRequest,
 )
 from app.modules.account.schemas.users import (
+    DEFAULT_USER_LIST_SORT,
     AccountChangeAction,
     AccountChangeActorData,
     AccountChangeData,
@@ -66,10 +67,12 @@ from app.modules.account.schemas.users import (
     UpdatedUserData,
     UserCreateRequest,
     UserListKeyword,
+    UserListSort,
     UserUpdateRequest,
 )
 
 __all__ = [
+    "DEFAULT_USER_LIST_SORT",
     "PASSWORD_LINK_PURPOSES",
     "AccountChangeAction",
     "AccountChangeActorData",
@@ -120,5 +123,6 @@ __all__ = [
     "UpdatedUserData",
     "UserCreateRequest",
     "UserListKeyword",
+    "UserListSort",
     "UserUpdateRequest",
 ]

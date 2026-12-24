@@ -41,6 +41,7 @@ from app.modules.account.schemas import (
     AccountChangeFieldData,
     AccountStatus,
     ManagedUserData,
+    UserListSort,
 )
 
 __all__ = [
@@ -209,6 +210,7 @@ class UserDirectoryService:
         keyword: str | None,
         role: str | None,
         status: AccountStatus | None,
+        sort: UserListSort,
         limit: int,
         offset: int,
     ) -> PaginatedResponse[ManagedUserData]:
@@ -220,6 +222,7 @@ class UserDirectoryService:
             role: The system role to keep, or ``None`` for both.
             status: The status to keep; ``None`` keeps active and inactive accounts and
                 leaves out deleted ones.
+            sort: The column to order by and its direction.
             limit: The page size, 1 to 100.
             offset: How many matches to skip.
 
