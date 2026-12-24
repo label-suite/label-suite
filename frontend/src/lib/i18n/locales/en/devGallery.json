@@ -181,7 +181,7 @@
     "table": "Sortable sample table",
     "rows": {
       "a": "News topics",
-      "b": "Medical entities",
+      "b": "Medical reports",
       "c": "Support intents"
     },
     "clear": "Clear filters",
