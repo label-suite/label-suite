@@ -89,7 +89,7 @@ async def test_a_column_that_is_no_list_of_turns_is_a_text(
 async def test_a_dialogue_without_any_text_has_no_turn(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
-    """[04-02-S468] Scenarios: 整串沒有文字只寫一次沒有內容; 清單裡都是文字, as far as it is given.
+    """Scenarios: 整串沒有文字只寫一次沒有內容; 清單裡都是文字, as far as it is given.
 
     The left column still counts what is there, and says nothing for a list without an object.
     """

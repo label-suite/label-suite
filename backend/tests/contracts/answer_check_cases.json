@@ -7,7 +7,9 @@
     "madeUpTypes: output types nobody ships, each like a shipped one but for its fields and answerRules, which are written as getAnnotationWorkspace gives them. Several of their fields have the same kind, so only the registered one is right. madeUpCases: answers to them, in the form of cases.",
     "What only concerns the shape is in answer_value_cases.json and not repeated here.",
     "start and end count Unicode code points, and end is not included.",
-    "All content is made up. A text that begins with CANARY- must not come back in any error."
+    "All content is made up. A text that begins with CANARY- must not come back in any error.",
+    "Until the browser reads fields (#1318, task 7.2): fields of each item is what getAnnotationWorkspaceItem gives, and texts, isPair and isConversation say the same for the browser of today. The cases of the item \"a conversation\" are only the browser's of today; the platform takes such an answer by dialogueCases.",
+    "dialogueItems and dialogueCases: dialogues, lists that the settings do not say how to read and other lists, in the form of items and cases. They join those once the browser runs them too."
   ],
   "tasks": {
     "one label": {
@@ -455,22 +457,72 @@
     "a text": {
       "texts": ["Ann met 👍🏽 Bob 😀 in Rome."],
       "isPair": false,
-      "isConversation": false
+      "isConversation": false,
+      "fields": [
+        {
+          "name": "field-0",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met 👍🏽 Bob 😀 in Rome.",
+          "turns": null
+        }
+      ]
     },
     "a pair": {
       "texts": ["Ann met Bob.", "They met in Rome 😀 today."],
       "isPair": true,
-      "isConversation": false
+      "isConversation": false,
+      "fields": [
+        {
+          "name": "field-0",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met Bob.",
+          "turns": null
+        },
+        {
+          "name": "field-1",
+          "role": "input",
+          "format": "text",
+          "text": "They met in Rome 😀 today.",
+          "turns": null
+        }
+      ]
     },
     "a pair without its second text": {
       "texts": ["Ann met Bob.", " \n"],
       "isPair": true,
-      "isConversation": false
+      "isConversation": false,
+      "fields": [
+        {
+          "name": "field-0",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met Bob.",
+          "turns": null
+        },
+        {
+          "name": "field-1",
+          "role": "input",
+          "format": "text",
+          "text": " \n",
+          "turns": null
+        }
+      ]
     },
     "a conversation": {
       "texts": ["[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]"],
       "isPair": false,
-      "isConversation": true
+      "isConversation": true,
+      "fields": [
+        {
+          "name": "field-0",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
+          "turns": null
+        }
+      ]
     }
   },
   "cases": [
@@ -3762,6 +3814,1710 @@
           {
             "field": "outputs.0",
             "code": "too_long"
+          }
+        ]
+      }
+    }
+  ],
+  "dialogueItems": {
+    "a dialogue": {
+      "isPair": false,
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": [
+            {
+              "text": "Ann met Bob.",
+              "speaker": "A",
+              "number": "7",
+              "replyTo": null
+            },
+            {
+              "text": "They met 😀 in Rome.",
+              "speaker": "B",
+              "number": "7",
+              "replyTo": null
+            },
+            {
+              "text": "",
+              "speaker": null,
+              "number": "3",
+              "replyTo": null
+            },
+            {
+              "text": "42",
+              "speaker": "A",
+              "number": "x",
+              "replyTo": "7"
+            }
+          ]
+        }
+      ]
+    },
+    "a dialogue without any text": {
+      "isPair": false,
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "turns",
+          "text": "",
+          "turns": []
+        }
+      ]
+    },
+    "a dialogue that is one text": {
+      "isPair": false,
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met Bob.",
+          "turns": null
+        }
+      ]
+    },
+    "a list of objects nobody can read": {
+      "isPair": false,
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a list of lists": {
+      "isPair": false,
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[\n  [\n    \"甲\"\n  ],\n  [\n    \"乙\"\n  ]\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a list of texts": {
+      "isPair": false,
+      "fields": [
+        {
+          "name": "talk",
+          "role": "input",
+          "format": "json",
+          "text": "[\n  \"甲\",\n  \"乙\"\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a pair with a list of objects": {
+      "isPair": true,
+      "fields": [
+        {
+          "name": "a",
+          "role": "input",
+          "format": "text",
+          "text": "Ann met Bob.",
+          "turns": null
+        },
+        {
+          "name": "b",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    },
+    "a pair with a list of objects and nothing": {
+      "isPair": true,
+      "fields": [
+        {
+          "name": "a",
+          "role": "input",
+          "format": "text",
+          "text": "",
+          "turns": null
+        },
+        {
+          "name": "b",
+          "role": "input",
+          "format": "raw_turns",
+          "text": "[\n  {\n    \"speaker\": \"A\",\n    \"text\": \"Ann met Bob.\"\n  }\n]",
+          "turns": null
+        }
+      ]
+    }
+  },
+  "dialogueCases": [
+    {
+      "name": "dialogue: at the beginning and at the end of a turn, after an emoji and in a number",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 1
+              },
+              {
+                "label": "PER",
+                "text": "Bob.",
+                "start": 8,
+                "end": 12,
+                "utterance": 1
+              },
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 14,
+                "end": 18,
+                "utterance": 2
+              },
+              {
+                "label": "LOC",
+                "text": "42",
+                "start": 0,
+                "end": 2,
+                "utterance": 4
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: a whole turn",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "They met 😀 in Rome.",
+                "start": 0,
+                "end": 19,
+                "utterance": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: the same place in two turns",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7,
+                "utterance": 1
+              },
+              {
+                "label": "PER",
+                "text": "They me",
+                "start": 0,
+                "end": 7,
+                "utterance": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: a place without a turn",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: turn 0 has no form",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: one turn more than there are",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "42",
+                "start": 0,
+                "end": 2,
+                "utterance": 4
+              },
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 5
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: a turn is not told by its number",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 7
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: beyond the end of the turn, though not of the whole",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Bob.CANARY-",
+                "start": 8,
+                "end": 19,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: in a turn without a text",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "CANARY-",
+                "start": 0,
+                "end": 7,
+                "utterance": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "out_of_text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: the words of another turn",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 2
+              },
+              {
+                "label": "PER",
+                "text": "CANARY-",
+                "start": 0,
+                "end": 7,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          },
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          },
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: counted in other units after an emoji",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "LOC",
+                "text": "Rome",
+                "start": 15,
+                "end": 19,
+                "utterance": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: two overlap in one turn",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7,
+                "utterance": 1
+              },
+              {
+                "label": "PER",
+                "text": "met Bob",
+                "start": 4,
+                "end": 11,
+                "utterance": 1
+              },
+              {
+                "label": "LOC",
+                "text": "met 😀",
+                "start": 5,
+                "end": 10,
+                "utterance": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "overlap"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: they touch",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann ",
+                "start": 0,
+                "end": 4,
+                "utterance": 1
+              },
+              {
+                "label": "PER",
+                "text": "met",
+                "start": 4,
+                "end": 7,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: two overlap where they may",
+      "task": "entities that may overlap",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7,
+                "utterance": 1
+              },
+              {
+                "label": "person",
+                "text": "met Bob",
+                "start": 4,
+                "end": 11,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: a part of a pair instead of a turn",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: a part of a pair and a turn",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 1,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: entities without a place, with and without a turn",
+      "task": "entities",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "utterance": 1
+              },
+              {
+                "label": "place",
+                "text": "CANARY-not in it"
+              },
+              {
+                "label": "place",
+                "text": "Rome",
+                "utterance": 2
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: an entity without a place in a turn that does not exist",
+      "task": "entities",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "utterance": 9
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: the same entity twice without a place",
+      "task": "entities",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann"
+              },
+              {
+                "label": "person",
+                "text": "Ann"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "duplicate"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.1",
+            "code": "duplicate"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: a range without a place",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: a relation across three turns",
+      "task": "relations",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3,
+                  "utterance": 1
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 5,
+                  "end": 8,
+                  "utterance": 2
+                },
+                "object": {
+                  "text": "42",
+                  "start": 0,
+                  "end": 2,
+                  "utterance": 4
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: a relation with a part that has no place",
+      "task": "relations",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3,
+                  "utterance": 1
+                },
+                "relation": {
+                  "text": "met"
+                },
+                "object": {
+                  "text": "Bob",
+                  "utterance": 1
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: each part of a relation is looked at by itself",
+      "task": "relations",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 5,
+                  "end": 8,
+                  "utterance": 2
+                },
+                "object": {
+                  "text": "42",
+                  "start": 0,
+                  "end": 2,
+                  "utterance": 4
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: a part of a relation in the wrong turn",
+      "task": "relations",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann",
+                  "start": 0,
+                  "end": 3,
+                  "utterance": 1
+                },
+                "relation": {
+                  "text": "met",
+                  "start": 5,
+                  "end": 8,
+                  "utterance": 1
+                },
+                "object": {
+                  "text": "42",
+                  "start": 0,
+                  "end": 2,
+                  "utterance": 4
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "text_mismatch"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.triples.0",
+            "code": "text_mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: a label is answered as ever",
+      "task": "one label",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: nothing is marked yet",
+      "task": "tagging",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dialogue: made-up marks, which need a place and may overlap",
+      "task": "made-up marks",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann met",
+                "start": 0,
+                "end": 7,
+                "utterance": 1
+              },
+              {
+                "label": "place",
+                "text": "met Bob",
+                "start": 4,
+                "end": 11,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "dialogue: made-up marks without a place",
+      "task": "made-up marks",
+      "item": "a dialogue",
+      "outputs": [
+        {
+          "outputType": "made_up_marks",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "invalid_shape"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no text: a range in the first turn",
+      "task": "tagging",
+      "item": "a dialogue without any text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "CANARY-",
+                "start": 0,
+                "end": 7,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no text: an entity without a place that names a turn",
+      "task": "entities",
+      "item": "a dialogue without any text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann",
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no text: an entity without a place and a turn",
+      "task": "entities",
+      "item": "a dialogue without any text",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "no text: unable to determine",
+      "task": "tagging",
+      "item": "a dialogue without any text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "There is nothing"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "one text: marked like any text",
+      "task": "tagging",
+      "item": "a dialogue that is one text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "one text: a turn is named",
+      "task": "tagging",
+      "item": "a dialogue that is one text",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "utterance": 1
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0.value.spans.0",
+            "code": "segment_missing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: marks",
+      "task": "tagging",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "CANARY-",
+                "start": 0,
+                "end": 7
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: an entity without a place",
+      "task": "entities",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "entity_recognition",
+          "value": {
+            "spans": [
+              {
+                "label": "person",
+                "text": "Ann"
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: a relation of words",
+      "task": "relations",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "relation_identification",
+          "value": {
+            "triples": [
+              {
+                "subject": {
+                  "text": "Ann"
+                },
+                "relation": {
+                  "text": "met"
+                },
+                "object": {
+                  "text": "Bob"
+                }
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: nothing is marked",
+      "task": "tagging",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: an empty list",
+      "task": "tagging",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": []
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: unable to determine",
+      "task": "tagging",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "The fields are not set"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "objects: unable to determine without a reason",
+      "task": "tagging",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs.0.bypassReason",
+            "code": "bypass_reason_required"
+          }
+        ]
+      }
+    },
+    {
+      "name": "objects: a label is answered as ever",
+      "task": "one label",
+      "item": "a list of objects nobody can read",
+      "outputs": [
+        {
+          "outputType": "single_label",
+          "value": {
+            "paths": [["positive"]]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a list of lists: marked in the text that is shown",
+      "task": "tagging",
+      "item": "a list of lists",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "甲",
+                "start": 11,
+                "end": 12
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a list of texts: marked in the text that is shown",
+      "task": "tagging",
+      "item": "a list of texts",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "甲",
+                "start": 5,
+                "end": 6
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a pair with objects on one side: marks on the other",
+      "task": "tagging",
+      "item": "a pair with a list of objects",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": {
+            "spans": [
+              {
+                "label": "PER",
+                "text": "Ann",
+                "start": 0,
+                "end": 3,
+                "segment": 0
+              }
+            ]
+          },
+          "bypassed": false,
+          "bypassReason": ""
+        }
+      ],
+      "errors": {
+        "draft": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ],
+        "submission": [
+          {
+            "field": "outputs.0",
+            "code": "not_markable"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a pair with objects on one side: unable to determine",
+      "task": "tagging",
+      "item": "a pair with a list of objects",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "The fields are not set"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": []
+      }
+    },
+    {
+      "name": "a pair with objects on one side and nothing on the other",
+      "task": "tagging",
+      "item": "a pair with a list of objects and nothing",
+      "outputs": [
+        {
+          "outputType": "sequence_tagging",
+          "value": null,
+          "bypassed": true,
+          "bypassReason": "One side is empty"
+        }
+      ],
+      "errors": {
+        "draft": [],
+        "submission": [
+          {
+            "field": "outputs",
+            "code": "input_missing"
           }
         ]
       }

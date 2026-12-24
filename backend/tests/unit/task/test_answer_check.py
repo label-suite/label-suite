@@ -19,10 +19,13 @@ from app.modules.task.answer_check import (
     AnswerErrorCode,
     CheckedAnswer,
     SentOutput,
+    answered_item,
     check_answer,
 )
 from app.modules.task.answer_settings import AnswerRules, answer_rules, published_rules
 from app.modules.task.answer_values import AnswerProblemCode
+from app.modules.task.item_fields import ItemField
+from app.modules.task.item_turns import ItemTurn
 from app.modules.task.output_settings import (
     OUTPUT_SETTINGS_CATALOG,
     OUTPUT_SETTINGS_FILE,
@@ -38,6 +41,11 @@ CASES: dict[str, Any] = json.loads(
 )
 SHIPPED = WorkspaceCatalog(OUTPUT_TYPE_CATALOG, OUTPUT_SETTINGS_CATALOG)
 MANY = 100_000
+OLD_ITEM = "a conversation"
+"""What the browser of today still judges by a rule of its own (#1318, task 7.2)."""
+ITEMS: dict[str, Any] = CASES["items"] | CASES["dialogueItems"]
+SHARED = [each for each in CASES["cases"] if each["item"] != OLD_ITEM]
+DIALOGUES: list[dict[str, Any]] = CASES["dialogueCases"]
 
 
 def _rules(task: dict[str, Any], catalog: WorkspaceCatalog = SHIPPED) -> AnswerRules:
@@ -53,7 +61,22 @@ def _rules(task: dict[str, Any], catalog: WorkspaceCatalog = SHIPPED) -> AnswerR
 
 
 def _item(item: dict[str, Any]) -> AnsweredItem:
-    return AnsweredItem(tuple(item["texts"]), item["isPair"], item["isConversation"])
+    fields = [
+        ItemField(
+            each["name"],
+            each["role"],
+            each["format"],
+            each["text"],
+            None
+            if each["turns"] is None
+            else tuple(
+                ItemTurn(turn["text"], turn["speaker"], turn["number"], turn["replyTo"])
+                for turn in each["turns"]
+            ),
+        )
+        for each in item["fields"]
+    ]
+    return answered_item(fields, is_pair=item["isPair"])
 
 
 def _sent(outputs: list[dict[str, Any]]) -> list[SentOutput]:
@@ -77,23 +100,23 @@ def _stored(outputs: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _check(task: str, item: str, outputs: list[dict[str, Any]], *, draft: bool) -> CheckedAnswer:
-    return check_answer(
-        _sent(outputs), _rules(CASES["tasks"][task]), _item(CASES["items"][item]), draft=draft
-    )
-
-
 def _faults(checked: CheckedAnswer) -> list[tuple[str, str]]:
     return sorted((error.field, error.code) for error in checked.errors)
 
 
 @pytest.mark.parametrize("action", ["draft", "submission"])
-@pytest.mark.parametrize("case", [pytest.param(each, id=each["name"]) for each in CASES["cases"]])
+@pytest.mark.parametrize(
+    "case", [pytest.param(each, id=each["name"]) for each in [*SHARED, *DIALOGUES]]
+)
 def test_every_answer_of_the_shared_list(case: dict[str, Any], action: str) -> None:
-    """Scenario: 對照設定與題目, and those the names of the cases tell."""
+    """Scenarios: 對照設定與題目; 對照對話串的每一則; 對話串收得下的作答; 繞過畫面在原始內容上
+    標記; 沒有物件的清單可以在原文上圈選, and those the names of the cases tell."""
     before = copy.deepcopy(case["outputs"])
 
-    checked = _check(case["task"], case["item"], case["outputs"], draft=action == "draft")
+    rules = _rules(CASES["tasks"][case["task"]], _made_up())
+    checked = check_answer(
+        _sent(case["outputs"]), rules, _item(ITEMS[case["item"]]), draft=action == "draft"
+    )
 
     assert _faults(checked) == sorted((e["field"], e["code"]) for e in case["errors"][action])
     assert case["outputs"] == before
@@ -168,9 +191,11 @@ def test_the_browser_is_given_what_the_check_uses() -> None:
 def test_nothing_of_an_answer_is_in_an_error_or_its_text() -> None:
     """Also not when the whole result ends up in a log."""
     seen = 0
-    for case in CASES["cases"]:
+    for case in [*SHARED, *DIALOGUES]:
         for draft in (True, False):
-            checked = _check(case["task"], case["item"], case["outputs"], draft=draft)
+            rules = _rules(CASES["tasks"][case["task"]], _made_up())
+            item = _item(ITEMS[case["item"]])
+            checked = check_answer(_sent(case["outputs"]), rules, item, draft=draft)
             seen += len(checked.errors)
             assert "CANARY-" not in repr(checked)
             assert "CANARY-" not in repr(_sent(case["outputs"]))
@@ -182,13 +207,13 @@ def test_nothing_of_an_answer_is_in_an_error_or_its_text() -> None:
 def test_the_shared_list_covers_every_code_and_every_output_type() -> None:
     told = {
         error["code"]
-        for case in CASES["cases"]
+        for case in [*SHARED, *DIALOGUES]
         for each in case["errors"].values()
         for error in each
     }
     complete = {
         output["outputType"]
-        for case in CASES["cases"]
+        for case in SHARED
         if not case["errors"]["submission"]
         for output in case["outputs"]
         if not output["bypassed"]
@@ -285,7 +310,7 @@ def test_a_hundred_thousand_spans_are_not_compared_with_each_other(order: int) -
     text = "ab" * MANY
     apart = [(2 * index, 2 * index + 1) for index in range(MANY)][::order]
     rules = _rules(CASES["tasks"]["tagging"])
-    item = AnsweredItem((text,), is_pair=False, is_conversation=False)
+    item = AnsweredItem((text,), "text", is_pair=False)
 
     started = time.perf_counter()
     checked = check_answer(_sent(_marks(apart, text)), rules, item, draft=False)
@@ -297,6 +322,44 @@ def test_a_hundred_thousand_spans_are_not_compared_with_each_other(order: int) -
     assert len(one_more.errors) == MANY
     assert {error.code for error in one_more.errors} == {"overlap"}
     assert took < 30
+
+
+def test_ten_thousand_marks_of_a_long_dialogue_are_looked_at_one_by_one() -> None:
+    """Each turn has a mark at the same place, so only the turn keeps them apart."""
+    turns = [ItemTurn(f"{at:05} words", None, str(at), None) for at in range(1, 10_001)]
+    field = ItemField("talk", "input", "turns", "", tuple(turns))
+    item = answered_item([field], is_pair=False)
+    spans = [
+        {"label": "PER", "text": f"{at:05}", "start": 0, "end": 5, "utterance": at}
+        for at in range(10_000, 0, -1)
+    ]
+    sent = [SentOutput("sequence_tagging", {"spans": spans}, False, "")]
+    rules = _rules(CASES["tasks"]["tagging"])
+
+    started = time.perf_counter()
+    checked = check_answer(sent, rules, item, draft=False)
+    took = time.perf_counter() - started
+
+    assert checked.errors == ()
+    assert took < 5
+
+
+def test_the_old_and_the_new_way_to_write_an_item_say_the_same() -> None:
+    """Until the browser reads ``fields``, two forms stand side by side (D10)."""
+    for item in CASES["items"].values():
+        inputs = [each for each in item["fields"] if each["role"] == "input"]
+        assert [each["text"] for each in inputs] == item["texts"]
+        assert (_item(item).places == "none") is item["isConversation"]
+        assert (_item(item).places == "segment") is item["isPair"]
+
+
+def test_a_reference_is_never_answered() -> None:
+    fields = [
+        ItemField("ref", "evidence", "json", "[]"),
+        ItemField("text", "input", "text", "Ann"),
+    ]
+
+    assert answered_item(fields, is_pair=False) == AnsweredItem(("Ann",), "text", is_pair=False)
 
 
 def test_more_outputs_than_there_are_types_are_refused_at_once() -> None:
