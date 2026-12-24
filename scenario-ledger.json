@@ -5015,6 +5015,276 @@
       "id": "04-02-S385",
       "owner": "e2e",
       "note": "The e2e test verifies all kinds on the screen; e2e owns it because the Then is what the annotator sees. The integration test verifies a task with two files."
+    },
+    {
+      "id": "03-01-S82",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S83",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S84",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S85",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S86",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S87",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S88",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S89",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S90",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S91",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S92",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S93",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S94",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S95",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S96",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "03-01-S97",
+      "status": "moved",
+      "issue": 1371,
+      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
+    },
+    {
+      "id": "06-01-S100",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S101",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S102",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S103",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S104",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S105",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S106",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S107",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S108",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S109",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S110",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "06-01-S111",
+      "status": "moved",
+      "issue": 1372,
+      "note": "Added by a spec change (#1366); no test yet. #1372 applies the filter buttons and the sortable headers to user management."
+    },
+    {
+      "id": "03-03-S471",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S472",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S473",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S474",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S475",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S476",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S477",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S478",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S479",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S480",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S481",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S482",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-03-S483",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
+      "id": "03-01-S46",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Rewritten by a spec change (#1366): the test still finds the option 全部標記階段, which goes away. #1371 applies the filter buttons."
+    },
+    {
+      "id": "03-01-S65",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Extended by a spec change (#1366): the filter buttons and the sorting words are not tested yet. #1371 applies them."
+    },
+    {
+      "id": "03-01-S66",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Extended by a spec change (#1366): keeping the order when the language changes is not tested yet. #1371 applies the sortable headers."
+    },
+    {
+      "id": "03-01-S73",
+      "status": "partial",
+      "issue": 1371,
+      "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
     }
   ]
 }
