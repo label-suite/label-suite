@@ -67,6 +67,10 @@ export function FilterTrigger({
         data-set={chosen}
         aria-label={name}
         aria-disabled={disabled ? true : undefined}
+        // Safari gives a button pressed with the mouse no focus, and a press may close the panel.
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+        }}
         {...said}
         className={cn(
           "inline-flex h-9 min-w-0 cursor-pointer items-center gap-1.5 rounded-(--radius-md) border pr-2.5 pl-3 text-(length:--text-caption) whitespace-nowrap transition-colors duration-(--dur-fast) motion-reduce:transition-none max-md:h-11 [&_svg]:size-3.5 [&_svg]:shrink-0",

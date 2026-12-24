@@ -1,5 +1,5 @@
 /** Sorting from the table head, and what is said about it (list-controls design D3, D4). */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -104,6 +104,18 @@ describe("sorting from the head", () => {
 
     expect(onSort.mock.calls).toEqual([[told]]);
     expect(head(column)).toHaveFocus();
+  });
+
+  it("takes the focus itself, without scrolling: Safari gives a pressed button none", () => {
+    const { onSort } = setup(NEWEST);
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    // A click alone moves no focus, as in Safari.
+    fireEvent.click(head("任務名稱"));
+
+    expect(onSort.mock.calls).toEqual([[NAME_UP]]);
+    expect(head("任務名稱")).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focus.mockRestore();
   });
 
   it.each(["{Enter}", " "])("用鍵盤按表頭: %j", async (key) => {

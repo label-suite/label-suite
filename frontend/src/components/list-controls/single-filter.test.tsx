@@ -1,5 +1,5 @@
 /** The single-choice filter button (list-controls design D2, D3; specs/list-controls). */
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -124,6 +124,19 @@ describe("what the button says", () => {
 });
 
 describe("choosing and clearing", () => {
+  it("has the focus after a press that closes the panel again: Safari gives a pressed button none", () => {
+    setup(null);
+    // A click alone moves no focus, as in Safari.
+    fireEvent.click(trigger());
+    expectOpen(trigger(), true);
+    expect(trigger()).not.toHaveFocus();
+
+    fireEvent.click(trigger());
+
+    expectOpen(trigger(), false);
+    expect(trigger()).toHaveFocus();
+  });
+
   it("點選項就套用並收合, and the chosen one only closes", async () => {
     const { user, onChange } = setup(null);
     await user.click(trigger());

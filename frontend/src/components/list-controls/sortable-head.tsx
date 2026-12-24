@@ -32,7 +32,9 @@ export function SortableHead({ column: key }: SortableHeadProps) {
       <button
         type="button"
         title={t(direction === undefined ? "clickToSort" : directionKey(column.kind, direction))}
-        onClick={() => {
+        onClick={(event) => {
+          // Safari gives a button pressed with the mouse no focus; the next key belongs here.
+          event.currentTarget.focus({ preventScroll: true });
           const turned = direction === "asc" ? "desc" : "asc";
           choose({
             column: key,
