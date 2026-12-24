@@ -61,7 +61,7 @@
   - 按上一頁之後等瀏覽器走到那一筆再斷言「沒有變」，不用固定的等待時間：守門停住了 `popstate`，後掛的監聽聽不到，所以用 `page.addInitScript` 先掛記錄，或看 `history.state` 的 `key` 或 `idx` 變了而 `tabId` 是作用中的頁籤；等不到就失敗，不吞掉逾時
   - 先暫時拿掉 `createAppRouter` 裡的呼叫，看到兩個任務、同一個任務、Email 與作答的旅程失敗，再改回來，不提交
   - 不用 Chromium 專有功能，驗收要用同一個檔跑 WebKit [@frontend-developer]
-- [ ] 3.2 改上表的兩個旅程。回歸，斷言不改，一個檔一個檔跑：`admin/user-management.spec.ts`（06-01-S97）、`task-management/list-pagination-acceptance.spec.ts`、`task-management/task-list-tabs.spec.ts`、`task-management/task-detail-tabs.spec.ts`、`task-management/task-detail.spec.ts`、`annotation/annotation-list.spec.ts`、`annotation/annotation-workspace-move.spec.ts`、`annotation/annotation-unsaved-work.spec.ts`、`app-shell/workspace-tabs.spec.ts`、`dashboard/dashboard.spec.ts`。前兩個同時證明「輸入網址之後按上一頁」 [@frontend-developer]
+- [x] 3.2 改上表的兩個旅程。回歸，斷言不改，一個檔一個檔跑：`admin/user-management.spec.ts`（06-01-S97）、`task-management/list-pagination-acceptance.spec.ts`、`task-management/task-list-tabs.spec.ts`、`task-management/task-detail-tabs.spec.ts`、`task-management/task-detail.spec.ts`、`annotation/annotation-list.spec.ts`、`annotation/annotation-workspace-move.spec.ts`、`annotation/annotation-unsaved-work.spec.ts`、`app-shell/workspace-tabs.spec.ts`、`dashboard/dashboard.spec.ts`。前兩個同時證明「輸入網址之後按上一頁」 [@frontend-developer]
 
 ## 4. 併入、文件與完整檢查
 
