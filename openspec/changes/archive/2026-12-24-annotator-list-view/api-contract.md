@@ -27,7 +27,7 @@
 - **模組（tag）**：`task`
 - **角色**：不變
 
-語言照 [api-agent-rules A8](../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。摘要的「N 筆資料」與狀態的搜尋依 `Accept-Language`，所以**這個端點開始帶 `Vary: Accept-Language`**，前端的快取鍵要加語言。
+語言照 [api-agent-rules A8](../../../../docs/development/rules/api-agent-rules.mdx#a8-i18n-的兩層分工)。摘要的「N 筆資料」與狀態的搜尋依 `Accept-Language`，所以**這個端點開始帶 `Vary: Accept-Language`**，前端的快取鍵要加語言。
 
 ### Request
 
