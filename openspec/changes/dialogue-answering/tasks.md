@@ -126,7 +126,7 @@
 
 ## 12. 整體檢查
 
-- [ ] 12.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,03-02`、`pnpm exec openspec validate dialogue-answering --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/` [@backend-developer]
+- [x] 12.1 併入最新的 `origin/main`，照 D §和其他單的重疊 逐列對齊。本機執行並回報摘要：「後端檢查」、`pnpm api:sync` 零差異、「前端檢查」、`pnpm --filter e2e test:static`、`pnpm test:scripts`、`pnpm check:specs`、`pnpm check:er`、`pnpm check:scenarios --page 04-02,03-02`、`pnpm exec openspec validate dialogue-answering --strict`；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/prototype/`、`design/system/tokens/`。2026-12-24 做完：#1280 與 #1338 還沒進 `main`，先併它們的 `4b4bc674f`；`docs/specs/` 只有 #1338 帶進來的兩份索引的進度 [@backend-developer]
 - [ ] 12.2 推上 PR 後，以 CI 證明整套測試並回報每個 job 的連結：`backend-sqlite`、`backend-postgres`（0 skipped）、`backend-redis`、`coverage`、`frontend`、E2E 的各段、`api-contract`、`compose`、`scenario-coverage`。驗證：全部 `success`；有偶發失敗要查出原因，不靠重跑過關（等 12.1） [@backend-developer]
 
 ## 48 條的主責測試
