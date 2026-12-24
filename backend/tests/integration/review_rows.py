@@ -1,21 +1,19 @@
 """Raw rows of the three review tables, for the schema and migration tests.
 
-They hang on the chain of ``annotation_work_rows.write_chain`` and are written with Core
-``insert``, so nothing of the application stands between the write and the constraint under test.
-Each function returns a complete, valid row that a test overrides key by key.
+They hang on the chain of ``annotation_work_rows.write_chain`` and are written with
+``write_rows``, so nothing of the application stands between the write and the constraint under
+test. Each function returns a complete, valid row that a test overrides key by key.
 """
 
 import uuid
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.core.db import Base
-from app.modules.task.models import TaskMembership
 from tests.integration.annotation_work_rows import WHEN, TaskScope, WorkChain
 from tests.integration.dataset_rows import write_user
+from tests.integration.revision_rows import write_rows
 
 REVIEW_TABLES = frozenset(
     {
@@ -69,25 +67,21 @@ def revision_row(chain: WorkChain, version: int = 1, **overrides: Any) -> dict[s
 async def store(engine: AsyncEngine, table: str, row: dict[str, Any]) -> None:
     """Write one row of ``table`` in a transaction of its own."""
     async with engine.begin() as conn:
-        await conn.execute(insert(Base.metadata.tables[table]), [row])
+        await write_rows(conn, table, [row])
 
 
 async def add_reviewer(engine: AsyncEngine, scope: TaskScope, email: str) -> uuid.UUID:
     """Write an account that is an active reviewer of the scope's task; return the membership."""
     user_id, membership_id = await write_user(engine, email), uuid.uuid4()
     async with engine.begin() as conn:
-        await conn.execute(
-            insert(TaskMembership),
-            [
-                {
-                    "id": membership_id,
-                    "task_id": scope.task_id,
-                    "user_id": user_id,
-                    "task_role": "reviewer",
-                    "membership_status": "active",
-                    "created_at": WHEN,
-                    "updated_at": WHEN,
-                }
-            ],
-        )
+        membership = {
+            "id": membership_id,
+            "task_id": scope.task_id,
+            "user_id": user_id,
+            "task_role": "reviewer",
+            "membership_status": "active",
+            "created_at": WHEN,
+            "updated_at": WHEN,
+        }
+        await write_rows(conn, "task_membership", [membership])
     return membership_id

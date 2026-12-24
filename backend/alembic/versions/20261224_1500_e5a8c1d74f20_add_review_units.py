@@ -1,7 +1,7 @@
 """add review units
 
 Creates the three tables a review is kept in (data-table-dictionary §七;
-annotation-review-assignment D1, D8, D9) and nothing else about the structure:
+annotation-review-assignment D1, D8, D9) and shares out what was submitted before:
 
 - ``annotation_review_unit``: one row per submitted slot, with the reviewer it belongs to, how
   often a review was sent and when it was finalized.
@@ -13,7 +13,20 @@ annotation-review-assignment D1, D8, D9) and nothing else about the structure:
   review is refused. All of them reach SQLAlchemy as ``IntegrityError`` with the text
   ``annotation_review_submission_revision is append-only``.
 
-Raw DDL (backend-agent-rules B5, exception 2): no portable construct makes a trigger.
+Then data (exception 3 of backend-agent-rules B5), at most one row per submitted record and one per
+reviewer who joined late:
+
+1. In a task that has left draft and whose cycle is open, active reviewers who joined after the
+   cycle began and are not on the roster are put at its end, not as arbiters.
+2. Every submitted record gets a unit without a reviewer.
+3. The units of a run in progress are handed out in turn to the reviewers who can take work. Units
+   of earlier rounds and cycles keep no reviewer. Nobody is notified.
+
+It can be run again: a failure undoes it whole. There is no way to undo step 1 on its own, because
+nothing tells those entries apart later; leaving them does no harm. A downgrade drops the units,
+and another upgrade hands them out again, possibly to others.
+
+Raw DDL (exception 2): no portable construct makes a trigger.
 
 SQLite: a run that was killed may leave some of the tables behind while the database still names
 the revision below. The upgrade clears them first, since no program has used them yet; should a
@@ -24,13 +37,15 @@ already. So both directions can simply be run again. On PostgreSQL a failure und
 
 Data loss: none on upgrade. **The downgrade refuses to run** once a review was sent: restore the
 backup from before the upgrade, or stay on this revision. Before that it loses the units, who has
-them and the drafts.
+them and the drafts. **Stop the old service before upgrading**: a submission it takes afterwards has
+no unit, and its task can then never be completed.
 
 Revision ID: e5a8c1d74f20
 Revises: c3f1a9d07e52
 Create Date: 2026-12-24 15:00:00.000000
 """
 
+import uuid
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -47,6 +62,84 @@ DRAFT = "annotation_review_draft"
 REVISION_TABLE = "annotation_review_submission_revision"
 TABLES = (REVISION_TABLE, DRAFT, UNIT)
 """The three tables, children first."""
+
+BATCH = 500
+"""How many units one ``UPDATE`` hands out."""
+
+TASK = sa.table(
+    "task",
+    sa.column("id", sa.Uuid()),
+    sa.column("status"),
+    sa.column("current_run_cycle_id", sa.Uuid()),
+)
+CYCLE = sa.table(
+    "task_run_cycle", sa.column("id", sa.Uuid()), sa.column("opened_at"), sa.column("closed_at")
+)
+ROUND = sa.table(
+    "task_trial_round",
+    sa.column("id", sa.Uuid()),
+    sa.column("task_run_cycle_id", sa.Uuid()),
+    sa.column("round_no", sa.Integer()),
+)
+RUN = sa.table(
+    "task_run",
+    sa.column("id", sa.Uuid()),
+    sa.column("task_id", sa.Uuid()),
+    sa.column("task_run_cycle_id", sa.Uuid()),
+    sa.column("trial_round_id", sa.Uuid()),
+    sa.column("run_type", sa.String()),
+)
+ITEM = sa.table(
+    "task_run_item",
+    sa.column("task_run_id", sa.Uuid()),
+    sa.column("dataset_item_id", sa.Uuid()),
+    sa.column("list_position"),
+)
+SLOT = sa.table(
+    "task_annotation_assignment",
+    sa.column("id", sa.Uuid()),
+    sa.column("task_run_id", sa.Uuid()),
+    sa.column("dataset_item_id", sa.Uuid()),
+    sa.column("slot_no"),
+)
+RECORD = sa.table(
+    "annotation_record",
+    sa.column("assignment_id", sa.Uuid()),
+    sa.column("task_id", sa.Uuid()),
+    sa.column("run_id", sa.Uuid()),
+    sa.column("status"),
+    sa.column("submitted_at"),
+)
+MEMBERSHIP = sa.table(
+    "task_membership",
+    sa.column("id", sa.Uuid()),
+    sa.column("task_id", sa.Uuid()),
+    sa.column("user_id", sa.Uuid()),
+    sa.column("task_role"),
+    sa.column("membership_status"),
+    sa.column("created_at"),
+)
+ROSTER = sa.table(
+    "task_reviewer_roster_member",
+    sa.column("task_id", sa.Uuid()),
+    sa.column("reviewer_membership_id", sa.Uuid()),
+    sa.column("can_arbitrate", sa.Boolean()),
+    sa.column("sort_order", sa.Integer()),
+)
+USER = sa.table(
+    "users",
+    sa.column("id", sa.Uuid()),
+    sa.column("is_active", sa.Boolean()),
+    sa.column("anonymized_at"),
+)
+UNITS = sa.table(
+    UNIT,
+    sa.column("assignment_id", sa.Uuid()),
+    sa.column("task_id", sa.Uuid()),
+    sa.column("run_id", sa.Uuid()),
+    sa.column("reviewer_membership_id", sa.Uuid()),
+    sa.column("review_version", sa.Integer()),
+)
 
 MESSAGE = f"{REVISION_TABLE} is append-only"
 
@@ -318,8 +411,140 @@ def _create_revision_table() -> None:
     )
 
 
+def _fill_the_roster(bind: sa.Connection) -> None:
+    """Put reviewers who joined since the open cycle began at the end of their task's roster.
+
+    Whoever joins once a task has left draft is put there by the application from now on.
+    """
+    on_roster = sa.exists().where(
+        ROSTER.c.task_id == MEMBERSHIP.c.task_id,
+        ROSTER.c.reviewer_membership_id == MEMBERSHIP.c.id,
+    )
+    joined = (
+        sa.select(MEMBERSHIP.c.task_id, MEMBERSHIP.c.id)
+        .join(TASK, TASK.c.id == MEMBERSHIP.c.task_id)
+        .join(CYCLE, CYCLE.c.id == TASK.c.current_run_cycle_id)
+        .where(
+            TASK.c.status != "draft",
+            CYCLE.c.closed_at.is_(None),
+            MEMBERSHIP.c.task_role == "reviewer",
+            MEMBERSHIP.c.membership_status == "active",
+            MEMBERSHIP.c.created_at > CYCLE.c.opened_at,
+            ~on_roster,
+        )
+        .order_by(MEMBERSHIP.c.task_id, MEMBERSHIP.c.created_at, MEMBERSHIP.c.id)
+    )
+    for task_id, membership_id in bind.execute(joined).all():
+        last = sa.select(sa.func.max(ROSTER.c.sort_order)).where(ROSTER.c.task_id == task_id)
+        position = bind.scalar(last)
+        bind.execute(
+            sa.insert(ROSTER).values(
+                task_id=task_id,
+                reviewer_membership_id=membership_id,
+                can_arbitrate=False,
+                sort_order=0 if position is None else position + 1,
+            )
+        )
+
+
+def _add_the_units(bind: sa.Connection) -> None:
+    """Add one unit, without a reviewer, for every submitted record."""
+    submitted = sa.select(
+        RECORD.c.assignment_id, RECORD.c.task_id, RECORD.c.run_id, sa.literal(0, sa.Integer())
+    ).where(RECORD.c.status == "submitted")
+    columns = ["assignment_id", "task_id", "run_id", "review_version"]
+    bind.execute(sa.insert(UNITS).from_select(columns, submitted))
+
+
+def _running_runs(bind: sa.Connection) -> Sequence[sa.Row[tuple[uuid.UUID, uuid.UUID, bool]]]:
+    """Return the run in progress of every task that has one, and whether it is a dry run."""
+    rounds = ROUND.alias("rounds")
+    latest = (
+        sa.select(sa.func.max(rounds.c.round_no))
+        .where(rounds.c.task_run_cycle_id == TASK.c.current_run_cycle_id)
+        .correlate(TASK)
+        .scalar_subquery()
+    )
+    is_dry = RUN.c.run_type == "dry_run"
+    query = (
+        sa.select(RUN.c.id, RUN.c.task_id, is_dry)
+        .join(TASK, TASK.c.current_run_cycle_id == RUN.c.task_run_cycle_id)
+        .outerjoin(ROUND, ROUND.c.id == RUN.c.trial_round_id)
+        .where(
+            sa.or_(
+                sa.and_(TASK.c.status == "official_run_in_progress", ~is_dry),
+                sa.and_(TASK.c.status == "dry_run_in_progress", is_dry, ROUND.c.round_no == latest),
+            )
+        )
+    )
+    return bind.execute(query).all()
+
+
+def _reviewers(bind: sa.Connection, task_id: uuid.UUID) -> list[uuid.UUID]:
+    """Return who can take reviews in the task, in roster order: no arbiter, usable account."""
+    query = (
+        sa.select(MEMBERSHIP.c.id)
+        .join(
+            ROSTER,
+            sa.and_(
+                ROSTER.c.task_id == MEMBERSHIP.c.task_id,
+                ROSTER.c.reviewer_membership_id == MEMBERSHIP.c.id,
+            ),
+        )
+        .join(USER, USER.c.id == MEMBERSHIP.c.user_id)
+        .where(
+            MEMBERSHIP.c.task_id == task_id,
+            MEMBERSHIP.c.task_role == "reviewer",
+            MEMBERSHIP.c.membership_status == "active",
+            ROSTER.c.can_arbitrate.is_(False),
+            USER.c.is_active.is_(True),
+            USER.c.anonymized_at.is_(None),
+        )
+        .order_by(ROSTER.c.sort_order, MEMBERSHIP.c.created_at, MEMBERSHIP.c.id)
+    )
+    return list(bind.scalars(query))
+
+
+def _hand_out(bind: sa.Connection) -> None:
+    """Hand the units of the runs in progress out in turn, in the order of their submission.
+
+    Nobody has any yet, so taking turns is what giving to whoever has the least comes to. In a
+    dry run the units of one item go to one reviewer.
+    """
+    for run_id, task_id, is_dry in _running_runs(bind):
+        reviewers = _reviewers(bind, task_id)
+        if not reviewers:
+            continue
+        units = (
+            sa.select(SLOT.c.id, SLOT.c.dataset_item_id)
+            .join(RECORD, RECORD.c.assignment_id == SLOT.c.id)
+            .join(
+                ITEM,
+                sa.and_(
+                    ITEM.c.task_run_id == SLOT.c.task_run_id,
+                    ITEM.c.dataset_item_id == SLOT.c.dataset_item_id,
+                ),
+            )
+            .where(RECORD.c.run_id == run_id, RECORD.c.status == "submitted")
+            .order_by(RECORD.c.submitted_at, ITEM.c.list_position, SLOT.c.slot_no)
+        )
+        holders: dict[uuid.UUID, uuid.UUID] = {}
+        shares: dict[uuid.UUID, list[uuid.UUID]] = {reviewer: [] for reviewer in reviewers}
+        for slot_id, item_id in bind.execute(units).all():
+            work = item_id if is_dry else slot_id
+            holder = holders.setdefault(work, reviewers[len(holders) % len(reviewers)])
+            shares[holder].append(slot_id)
+        for reviewer, share in shares.items():
+            for start in range(0, len(share), BATCH):
+                bind.execute(
+                    sa.update(UNITS)
+                    .where(UNITS.c.assignment_id.in_(share[start : start + BATCH]))
+                    .values(reviewer_membership_id=reviewer)
+                )
+
+
 def upgrade() -> None:
-    """Create the three tables and protect the reviews that were sent."""
+    """Create the three tables, protect the reviews, and share out what was submitted."""
     on_sqlite = _is_sqlite()
     if on_sqlite:
         _start_on_sqlite()
@@ -330,6 +555,10 @@ def upgrade() -> None:
     _create_revision_table()
     for statement in SQLITE_TRIGGERS if on_sqlite else POSTGRES_TRIGGERS:
         op.execute(statement)
+    bind = op.get_bind()
+    _fill_the_roster(bind)
+    _add_the_units(bind)
+    _hand_out(bind)
 
 
 def downgrade() -> None:
