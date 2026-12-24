@@ -4992,6 +4992,8 @@ export type ListUsersParams = {
   role?: ListUsersRole;
   /** Keep one status. */
   status?: ListUsersStatus;
+  /** The column to order by and its direction. */
+  sort?: ListUsersSort;
   /**
    * Page size.
    * @minimum 1
@@ -5020,6 +5022,18 @@ export const ListUsersStatus = {
   active: 'active',
   inactive: 'inactive',
   deleted: 'deleted',
+} as const;
+
+export type ListUsersSort = typeof ListUsersSort[keyof typeof ListUsersSort];
+
+
+export const ListUsersSort = {
+  nameasc: 'name.asc',
+  namedesc: 'name.desc',
+  emailasc: 'email.asc',
+  emaildesc: 'email.desc',
+  created_atasc: 'created_at.asc',
+  created_atdesc: 'created_at.desc',
 } as const;
 
 export type ListAccountChangesParams = {

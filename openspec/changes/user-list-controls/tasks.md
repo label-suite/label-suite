@@ -20,7 +20,7 @@
 ## 1. 契約（照順序）
 
 - [x] 1.1 `listUsers` 收 `sort`：`ACC/schemas/users.py` 加 `UserListSort` 與預設值，由 `ACC/schemas/__init__.py` 匯出；`ACC/router/users.py` 宣告參數；`ACC/service/user_directory.py` 的 `list_users` 收下它，這時還不影響順序（D4）。先寫 `BT/integration/account/test_user_list_sorting.py`：「名單以外的排序被拒絕」四種，`errors` 的 `code` 是 `literal_error`；六個值各回 `200`；沒帶時和 `created_at.desc` 相同；「沒有權限時先回 403」含未登入的 `401`，回應沒有帳號資料。`BT/integration/account/test_user_list.py` 的 `test_an_unknown_query_parameter_is_ignored` 改用真的不認得的名字（T3）。重新產生 `backend/openapi.json` 與 `docs/diagrams/architecture/api.openapi.json`（`cd backend && uv run python -m app.scripts.export_openapi`），確認和 api-contract 一致；不改 `frontend/`。驗證：兩個測試檔兩輪、`BT/unit/test_openapi.py`、「後端檢查」 [@backend-developer]
-- [ ] 1.2 重新產生前端用戶端：`pnpm --filter frontend api:generate`，只提交 `frontend/src/api/generated/`；確認 `ListUsersParams` 有可省略的 `sort`，六個值和 api-contract 相同。驗證：「前端檢查」（等 1.1） [@frontend-developer]
+- [x] 1.2 重新產生前端用戶端：`pnpm --filter frontend api:generate`，只提交 `frontend/src/api/generated/`；確認 `ListUsersParams` 有可省略的 `sort`，六個值和 api-contract 相同。驗證：「前端檢查」（等 1.1） [@frontend-developer]
 
 ## 2. 後端：真的排序（可和第 3、4 組平行）
 
