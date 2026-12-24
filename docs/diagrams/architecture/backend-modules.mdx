@@ -4428,7 +4428,7 @@ sequenceDiagram
 | 純函式 | `prefill_sources.py` | 哪一種輸出類型由哪一欄預填 |
 | Service | `service/item_texts.py` | `ItemTextReader.answering` 在快照裡一次讀題目與預填的值；`prefills_of` 在快照之後整理 |
 | Schemas | `schemas/annotation_prefills.py` | 八種形狀的回應 |
-| `dataset` 的純函式 | `dataset/column_facts.py` | 一個值的形狀、整欄的事實、多個檔案怎麼合 |
+| `dataset` 的純函式 | `dataset/column_facts.py`、`dataset/prefill_values.py` | 一個值的形狀、整欄的事實、多個檔案怎麼合；把值整理成它的形狀 |
 | `dataset` 的 Service、Repository | `dataset/service/column_facts.py`、`dataset/repository/column_facts.py` | `version_column_facts`、`read_prefill`；只選整欄的事實與筆數 |
 
 ```mermaid
@@ -4451,12 +4451,12 @@ classDiagram
   }
   class prefill_sources {
     <<純函式>>
-    +prefill_sources(config StoredSettings, facts Mapping~str, WholeColumn~, declarations) Mapping~str, str~
+    +prefill_sources(config StoredSettings, facts Mapping~str, WholeColumn~, declarations, unplaced) Mapping~str, str~
   }
   class column_facts {
     <<dataset service>>
     +version_column_facts(db AsyncSession, version_id UUID) Mapping~str, ColumnFacts~
-    +read_prefill(value object, text) ClassifiedValue | None
+    +read_prefill(value object, text, unplaced bool) ClassifiedValue | None
   }
   AnnotationWorkspaceService ..> workspace_settings
   AnnotationWorkspaceService --> ItemTextReader
@@ -4465,6 +4465,27 @@ classDiagram
   ItemTextReader --> column_facts
   item_texts --> column_facts
 ```
+
+#### 對話串上的作答
+
+輸入是一則一則的發言時，題目給每一則的文字，位置記第幾則與那一則裡的起訖。
+
+- **四種格式**：輸入欄位的 `format` 是 `text`、`json`、`turns` 或 `raw_turns`，由 `item_fields` 依設定與那一筆的值判斷，寫入的檢查與瀏覽器都看它。`turns` 是設定了對話串欄位而且值是不空的清單；`raw_turns` 是沒有設定、清單裡卻至少有一個物件，只能讀，要圈選的那幾種由瀏覽器略過預填、不列錯誤也不計數；清單裡只有清單時是 `json`，可以在 JSON 文字上圈選。對話串任務裡整欄是一段文字的那一筆是 `text`，作答與預填都照一般文字。
+- **每一則**：只有文字、發言者、編號與回應的編號四個值。只要有一則有文字，每個元素就都是一則，沒有文字的、不是物件的也算，不略過也不截斷；一則文字都沒有時給空的 `turns`，畫面只寫一次沒有內容（只有空白的算有文字）。「只有空白」照 JavaScript 的 `trim()`，含 `U+FEFF`。編號沒有值時用第幾則；回應的對象由平台判斷，找不到另一則或等於自己的編號就是空值。沒有點名的子欄位沒有地方可以放，也不說有。
+- **預填的所屬發言**：資料檔寫的是編號，平台換成第幾則；重複、找不到都是空值，不回送原字。沒有位置的實體整欄的形狀是 `other`，另有記號 `unplaced`；只有宣告的欄位、設定了對話串，而且那一種的作答規則允許沒有位置時才拿來預填。宣告的欄位就是對話串欄位時一律不能用，因為每一則可能有沒點名的子欄位；和其他不能用的宣告一樣不說原因。平台不找位置，由瀏覽器找恰好出現一次的地方。
+- **檢查**：有起訖就要有第幾則，對照那一則的文字；相交只在同一則裡比；沒有起訖的照存、不修正。`raw_turns` 上有標記是 `not_markable`，勾無法判定則照收。
+- **靜態檢查**：`item_turns.py` 與 `dataset/prefill_values.py` 列進 `critical-coverage.json` 的「答案隔離」，前者也在 `tests/lint/test_annotation_list_readers.py` 確認查得到的檔案；兩個檔案與 `item_fields.py`、`value_text.py` 都不准寫出輸出類型的鍵。
+- **共用案例**：`tests/contracts/` 的 `item_turn_cases.json`、`dialogue_prefill_cases.json` 與既有的 `answer_check_cases.json`、`answer_value_cases.json`，平台與瀏覽器跑同一份。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 純函式 | `value_text.py` | 一個值怎麼寫成文字：數字照檔案的寫法，不成對的代理字元換掉 |
+| 純函式 | `item_turns.py` | 值變成每一則；編號對到第幾則，重複的不算 |
+| 純函式 | `item_fields.py` | 選格式，放進每一則 |
+| 純函式 | `answer_check.py` | `answered_item` 從題目欄位得到每一段文字與位置怎麼記；`check_answer` 對照它 |
+| 純函式 | `prefill_sources.py` | 沒有位置的實體什麼時候可以預填 |
+| Service | `service/item_texts.py` | `prefills_of` 把編號換成第幾則 |
+| `dataset` 的純函式 | `dataset/column_facts.py`、`dataset/prefill_values.py` | 前者認得整欄有沒有位置的實體並記下 `unplaced`；後者帶出每一個的文字與所屬發言 |
 
 ### 04-02 說明檔案與先讀說明
 
@@ -4986,7 +5007,7 @@ sequenceDiagram
 - **後繼版本**：先鎖 `dataset` 那一列，再用 `INSERT … SELECT` 複製保留的批次，值不經過程式；每個項目有新的識別碼，來源摘要與隨機值跟著複製。改分類只收「可公開改成其他受保護」：讀出公開的部分、拿掉那一欄，再以一句 `UPDATE` 把它接在既有的受保護文字前面，既有的值不讀。丟棄草稿時回傳沒有其他版本用到的檔案，由呼叫端 commit 之後刪。
 - **零筆的檔案**：收成空批次，仍要有審查；沒有欄位可以核對，不查用途與分類是否涵蓋。筆數上限只數物件。
 - **不認得輸出類型**：只看欄位的分類與用途，不看任務要產出什麼。
-- **整欄的事實**：讀檔時順便記下每個可公開欄位的形狀與是不是每一筆都有值，存在批次的 `public_column_facts`；後繼版本保留的檔案一起複製，欄位改成受保護時拿掉那一項，定版時確認它和可公開的清單相同。只有形狀與三個是非，沒有任何值，也沒有受保護欄位的名稱。之前匯入的檔案是空值，不補算。用法見 [§作答的設定與預填](#作答的設定與預填)。
+- **整欄的事實**：讀檔時順便記下每個可公開欄位的形狀與是不是每一筆都有值，存在批次的 `public_column_facts`；後繼版本保留的檔案一起複製，欄位改成受保護時拿掉那一項，定版時確認它和可公開的清單相同。只有形狀、三個是非與成立時才有的 `unplaced`，沒有任何值，也沒有受保護欄位的名稱。之前匯入的檔案是空值，不補算。用法見 [§作答的設定與預填](#作答的設定與預填)。
 - **檔案**：來源檔放 `dataset-source`、證明文件放 `dataset-review` 兩個命名空間，都以資料集為擁有者，和說明附件分開；沒有任何下載端點。沒有批次用到、超過 24 小時的整批由每日工作刪掉。
 
 | 層 | 檔案 | 做什麼 |
@@ -5012,6 +5033,7 @@ sequenceDiagram
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
 | 純函式 | `column_profiles.py` | 每一欄的型別、缺值、其中有幾筆是空清單，與前 3 筆缺值的位置（各自說是不是空清單）；一筆紀錄的對話串形狀，沒有任何值 |
 | 純函式 | `column_facts.py` | 一個值的形狀（和新增任務相同）、`ColumnFactsScan` 逐筆累計、`merge_facts` 合併多個檔案 |
+| 純函式 | `prefill_values.py` | `classify_value` 把一個值整理成它的形狀，實體可以沒有位置，三元組的每一部分可以帶所屬發言 |
 | 純函式 | `reading_rules.py`、`classification.py`、`manifest.py`、`digests.py` | 上限、空白、缺值與切分寫法；分類與審查的檢查、把一筆拆成四份；分類清單的存法；摘要 |
 | 匯入 | `import_plan.py`、`prepared_import.py` | 呼叫端交來的宣告，`KeptFiles` 是新檔案要接上的已匯入檔案，上限、欄位比對與對話串子欄位都從它開始算（`check_totals`）；讀完全部檔案、收集問題、等著寫入的結果 |
 | 檔案 | `row_spool.py`、`stored_files.py` | 不具名暫存檔，讀檔與寫入之間的緩衝；來源檔與證明文件的兩個命名空間 |
@@ -6161,6 +6183,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 引用登入狀態的只有標記歷程 | 每日清除經 `SESSION_REFERENCE_SOURCES` 問標記歷程；`task_work_interval` 還沒落地，所以不在來源裡。兩張表的 FK 都是 `RESTRICT`：有表引用卻沒有登記來源時，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | `task_work_interval` 落地的 change 在 `SESSION_REFERENCE_SOURCES` 加一個來源 |
 | 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；存草稿與送出（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）跳過 `task`，先更新受派者的 `task_membership.last_activity_at`，再依 `id` 鎖他的其他角色，接著 `SELECT … FOR UPDATE` 名額，最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 之後寫標記作業的 change 照做；程式審查核對 |
 | 試標 IAA 還沒有真正的算法，寫入順序只靠約定 | 沒開替身的部署（正式層，與沒設的 Lite 層），試標回合都會落在算失敗，重試也一樣，只能退回草稿。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 05-02 逐型 IAA 的 change 補上算法；程式審查核對順序 |
+| 極端的對話串沒有記憶體上限 | 1 MiB、約 524,000 則而只有一則有文字的一筆，讀一次題目時後端約用 600 MB；兩個同時讀沒有測過（[§對話串上的作答](#對話串上的作答)） | 由維護者決定要不要限制 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
 | 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskLeaderCondition`（`TASK_LEADER_ONLY` 掛在發布與推進任務的三個寫入端點）與 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、概覽、發布、推進任務的兩個、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
@@ -6190,6 +6213,8 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 2026-12-24 | 列表的排序共用一份程式與一份筆劃表，文字在後端的記憶體裡排；理由是 SQLite 與 PostgreSQL 的文字順序不同，PostgreSQL 內建的筆劃規則又會隨映像改變。筆劃以全字庫為準，沒有的字用 Unihan（[§`core/` 各模組](#core-各模組)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 沒有共用的排序，也沒有中文的順序 | [#1370](https://github.com/label-suite/label-suite/issues/1370) |
 | 2026-12-24 | 「能審核的人」收在 `service/ready_roster.py`，概覽與發布共用：審核員另要平台帳號可用，標記員與沒有仲裁者的提醒不看帳號；概覽多給能審核但沒有勾選的人數。理由是帳號不能用的人沒辦法審核，而兩邊各算一次會不一致（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 三種人數都只看任務的成員狀態 | [#1414](https://github.com/label-suite/label-suite/issues/1414)、規格 03-03 §試標回合與修訂紀錄 第 24 條 |
 | 2026-12-24 | 邀請 7 天有效、可以重寄，失效的連結會說明：期限在讀取與加入時算，沒有排程；重寄先寄後記，鎖內重讀邀請；不再有效的連結留在 `task_member_invitation_trace`；接受邀請多回 `linkInvalid`，搬到自己的 `service/invitation_acceptance.py`，因為它和寄信沒有共用的步驟（[§03-03 成員管理](#03-03-成員管理)） | 邀請沒有期限、不能重寄，接受失敗分不出原因；49 張表 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
+| 2026-12-24 | 在對話串上作答的後端已落地並依實作校正：分層和規劃相同；一則文字都沒有時給空的 `turns`，理由是幾十萬則空的發言會讓瀏覽器停住；值寫成文字另立 `value_text.py`，整理預填的值另立 `dataset/prefill_values.py`（[§對話串上的作答](#對話串上的作答)） | 規劃列與「規劃中」 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後依程式校正）：是不是對話串只由平台判斷一次並寫在題目的格式，理由是兩邊各自猜會得到不同答案；不加端點、表或 `ignore_imports`（[§對話串上的作答](#對話串上的作答)） | 瀏覽器自己解 JSON 判斷；對話串上不能圈選 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | 儲存草稿、送出與讀回已落地並依實作校正：步驟與鎖的順序和規劃相同；寫入另立 `repository/annotation_writes.py`，讀登錄的欄位另立 `answer_settings.py`，讀回只經 `own_answer.py`；外框多 `answerRules`，理由是瀏覽器不能以欄位的種類猜哪一個設定算數；停用與移除成員改成鎖住那一列之後才讀時鐘（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 同日前的規劃列與「規劃中」；停用與移除在上鎖之前讀時鐘 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |

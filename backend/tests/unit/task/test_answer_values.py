@@ -114,6 +114,41 @@ def test_positions_count_code_points(case: dict[str, Any]) -> None:
     assert marked.decode("utf-16-le") == case["marked"]
 
 
+def test_a_place_in_a_dialogue_is_counted_from_its_turn() -> None:
+    """Scenario: 對話串的位置從那一則算: nothing is added to a mark without a place."""
+    text = "😀台積電"
+    marks = [
+        {"label": "ORG", "text": text[1:4], "start": 1, "end": 4, "utterance": 2},
+        {"label": "ORG", "text": "台積電", "utterance": 2},
+        {"label": "ORG", "text": "台積電"},
+    ]
+    payload = {
+        "outputs": [
+            {
+                "kind": "entity_recognition",
+                "value": {"spans": marks},
+                "bypassed": False,
+                "bypass_reason": "",
+            }
+        ]
+    }
+    before = copy.deepcopy(payload)
+
+    assert (
+        check_answer_payload(
+            payload,
+            OUTPUT_TYPE_CATALOG,
+            draft=False,
+            bypass_reason_required=True,
+            empty_lists_allowed=False,
+            expected_dimensions={},
+            expected_outputs=("entity_recognition",),
+        )
+        == ()
+    )
+    assert payload == before
+
+
 @pytest.mark.parametrize("presentation", sorted(GOOD_VALUES))
 def test_an_output_type_nobody_ships_is_checked_by_its_registration(presentation: str) -> None:
     """平台沒有的輸出類型照登錄檢查."""

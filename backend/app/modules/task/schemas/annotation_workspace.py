@@ -30,14 +30,17 @@ __all__ = [
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",
+    "ItemTurnData",
     "ServedMediaType",
 ]
 
 ItemFieldRole = Literal["input", "evidence"]
 """What a column shown in a question is used for."""
 
-ItemFieldFormat = Literal["text", "json"]
-"""How the text of a field is written: as it is, or as JSON to read."""
+ItemFieldFormat = Literal["text", "json", "turns", "raw_turns"]
+"""How a field is given: a text as it is, JSON to read, a dialogue turn by turn, or the JSON of a
+list with objects in it that the task's settings do not say how to read. A reference is never one of
+the last two."""
 
 ServedMediaType = Literal[
     "application/pdf",
@@ -198,20 +201,40 @@ class AnnotationWorkspaceItemData(ResponseModel):
     speaker_count: int | None
 
 
+class ItemTurnData(ResponseModel):
+    """One turn of a dialogue. Its place in the list, from 1, is what an answer calls it.
+
+    Attributes:
+        text: The whole text; empty when it has none.
+        speaker: Who speaks, or ``None`` when nobody is named.
+        number: The number to show; its place when the data has none. Two turns may have the
+            same one.
+        reply_to: The number of the other turn it answers, or ``None``.
+    """
+
+    text: str
+    speaker: str | None
+    number: str
+    reply_to: str | None
+
+
 class ItemFieldData(ResponseModel):
     """One field of a question.
 
     Attributes:
         name: The column of the dataset.
         role: Whether it is the input or a reference.
-        format: ``json`` for a list or an object, else ``text``.
-        text: The whole value to show as plain text; empty without a value.
+        format: How it is given.
+        text: The whole value to show as plain text; empty without a value and for ``turns``.
+        turns: For ``turns``, every turn in the order of the data, or an empty list when none
+            of them has a text; else ``None``.
     """
 
     name: str
     role: ItemFieldRole
     format: ItemFieldFormat
     text: str
+    turns: list[ItemTurnData] | None
 
 
 class AnnotationWorkspaceItemContentData(ResponseModel):

@@ -12,7 +12,7 @@ import { changeInterfaceLanguage } from "@/lib/i18n";
 import { QuestionCard, type QuestionCardProps } from "./question-card";
 
 function field(name: string, overrides: Partial<ItemFieldData> = {}): ItemFieldData {
-  return { name, role: "input", format: "text", text: `CANARY-${name}`, ...overrides };
+  return { name, role: "input", format: "text", text: `CANARY-${name}`, turns: null, ...overrides };
 }
 
 function renderFields(...fields: ItemFieldData[]) {

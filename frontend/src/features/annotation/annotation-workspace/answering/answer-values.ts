@@ -8,9 +8,11 @@
 import type { PlacedText } from "@/components/answer-controls/relation-triples";
 import type { SpanRange } from "@/components/answer-controls/span-rules";
 
-/** What a stored piece of text may say besides its words and its place. */
+import { cutter, segmentOf, whereOf, type PlacedTexts, type Places } from "./dialogue-values";
+
+/** What a stored piece of text without a place may say besides its words. */
 interface Spoken {
-  /** Which utterance of a conversation it is in, from 1; absent for any other input. */
+  /** Which turn of a dialogue it is in, from 1, when that is known; a place has its own. */
   utterance?: number;
 }
 
@@ -90,11 +92,7 @@ export interface AnswerNode {
 }
 
 /** What the values speak of: the item's texts and the output type's settings. */
-export interface AnswerContext {
-  /** The item's texts; a span's segment is the index. */
-  texts: readonly string[];
-  /** Whether the item is a pair, so that a place says which text it is in. */
-  isPair: boolean;
+export interface AnswerContext extends PlacedTexts {
   /** The label tree's nodes; empty without a tree. */
   nodes: readonly AnswerNode[];
   /** The dimensions' names, in the settings' order. */
@@ -150,66 +148,43 @@ export function emptyValue(
   }
 }
 
-/** Cuts ranges out of the texts; each text is taken apart once, however many ranges there are. */
-export function cutter({
-  texts,
-  isPair,
-}: Pick<AnswerContext, "texts" | "isPair">): (range: SpanRange) => string {
-  const characters = new Map<number, string[]>();
-  return ({ segment, start, end }) => {
-    const index = isPair ? (segment ?? 0) : 0;
-    const known = characters.get(index) ?? Array.from(texts[index] ?? "");
-    characters.set(index, known);
-    return known.slice(start, end).join("");
-  };
-}
-
 /** The entries that can be drawn, in order. */
 export function placedSpans({ spans }: { spans: readonly AnswerSpan[] }): PlacedSpan[] {
   return spans.filter((span): span is PlacedSpan => span.start !== undefined);
-}
-
-/** The answer with other drawn entries; the ones without a place stay, whatever was marked. */
-export function withPlaced(
-  { spans }: { spans: readonly AnswerSpan[] },
-  placed: readonly PlacedSpan[],
-): AnswerValue {
-  const others = spans.filter((span) => span.start === undefined);
-  return { kind: "spans", spans: [...others, ...placed] };
 }
 
 /** The keys that say where a piece is; a key without a value is left out. */
 function storedPlace(
   position: SpanRange | null,
   { utterance }: Spoken,
+  places: Places,
 ): Omit<StoredPart, "text" | "label"> {
   const where = position === null ? {} : { start: position.start, end: position.end };
-  const segment = position?.segment ?? null;
   return {
     ...where,
-    ...(segment === null ? {} : { segment }),
     ...(utterance === undefined ? {} : { utterance }),
+    ...whereOf(position?.segment ?? null, places),
   };
 }
 
 function storedSpan(
   span: AnswerSpan,
   cut: (range: SpanRange) => string,
+  places: Places,
 ): StoredPart & { label: string } {
   if (span.start === undefined) {
-    return { label: span.label, text: span.text, ...storedPlace(null, span) };
+    return { label: span.label, text: span.text, ...storedPlace(null, span, places) };
   }
   return {
     label: span.label,
     text: wordsAt(span, span.text, span, cut),
-    ...storedPlace(span, span),
+    ...storedPlace(span, span, places),
   };
 }
 
 /**
- * The words at a place. The source has them, whatever was stored; in a
- * conversation a place counts from its utterance, which is not among the texts
- * here (#1318), so there the stored ones are kept.
+ * The words at a place. The source has them, whatever was stored; the stored
+ * ones are kept where the item has no such text.
  */
 function wordsAt(
   position: SpanRange,
@@ -240,13 +215,14 @@ function storedPart(
   part: AnswerPart,
   cut: (range: SpanRange) => string,
   types: ReadonlyMap<string, string>,
+  places: Places,
 ): StoredPart {
   const { text, position } = part;
   const label = (position === null ? undefined : types.get(rangeKey(position))) ?? part.label;
   return {
     text: position === null ? text : wordsAt(position, text, part, cut),
     ...(label === undefined ? {} : { label }),
-    ...storedPlace(position, part),
+    ...storedPlace(position, part, places),
   };
 }
 
@@ -280,16 +256,17 @@ function storedValue(value: AnswerValue, context: AnswerContext): StoredValue {
       };
     case "spans": {
       const cut = cutter(context);
-      return { spans: value.spans.map((span) => storedSpan(span, cut)) };
+      return { spans: value.spans.map((span) => storedSpan(span, cut, context.places)) };
     }
     case "triples": {
       const cut = cutter(context);
+      const { places } = context;
       const types = typesByPlace(context.entities);
       return {
         triples: value.triples.map(({ e1, rel, e2, type }) => ({
-          subject: storedPart(e1, cut, types),
-          relation: storedPart(rel, cut, new Map()),
-          object: storedPart(e2, cut, types),
+          subject: storedPart(e1, cut, types, places),
+          relation: storedPart(rel, cut, new Map(), places),
+          object: storedPart(e2, cut, types, places),
           ...(type === null ? {} : { type }),
         })),
       };
@@ -299,23 +276,25 @@ function storedValue(value: AnswerValue, context: AnswerContext): StoredValue {
   }
 }
 
-/** The keys of a stored piece that are neither its words nor its place. */
-function spokenOf({ utterance }: StoredPart): Spoken {
-  return utterance === undefined ? {} : { utterance };
+/** The turn a stored piece names, unless its place says it already. */
+function spokenOf({ start, utterance }: StoredPart, places: Places): Spoken {
+  const isSaid = start !== undefined && places === "utterance";
+  return utterance === undefined || isSaid ? {} : { utterance };
 }
 
-function placeOf({ start, end, segment }: StoredPart): SpanRange | null {
+function placeOf(part: StoredPart, places: Places): SpanRange | null {
+  const { start, end } = part;
   if (start === undefined || end === undefined) return null;
-  return { segment: segment ?? null, start, end };
+  return { segment: segmentOf(part, places), start, end };
 }
 
-function placedText(part: StoredPart): AnswerPart {
+function placedText(part: StoredPart, places: Places): AnswerPart {
   const { text, label } = part;
   return {
     text,
-    position: placeOf(part),
+    position: placeOf(part, places),
     ...(label === undefined ? {} : { label }),
-    ...spokenOf(part),
+    ...spokenOf(part, places),
   };
 }
 
@@ -334,26 +313,26 @@ const READERS: Readonly<Record<AnswerKind, Reader>> = {
     const byName = new Map(stored.scores.map(({ dimension, value }) => [dimension, value]));
     return { kind: "scores", values: dimensions.map((name) => byName.get(name) ?? null) };
   },
-  spans: (stored) =>
+  spans: (stored, { places }) =>
     "spans" in stored
       ? {
           kind: "spans",
           spans: stored.spans.map((span) => {
             const { label, text } = span;
-            const place = placeOf(span);
-            const said = { label, text, ...spokenOf(span) };
+            const place = placeOf(span, places);
+            const said = { label, text, ...spokenOf(span, places) };
             return place === null ? said : { ...place, ...said };
           }),
         }
       : null,
-  triples: (stored) =>
+  triples: (stored, { places }) =>
     "triples" in stored
       ? {
           kind: "triples",
           triples: stored.triples.map(({ subject, relation, object, type }) => ({
-            e1: placedText(subject),
-            rel: placedText(relation),
-            e2: placedText(object),
+            e1: placedText(subject, places),
+            rel: placedText(relation, places),
+            e2: placedText(object, places),
             type: type ?? null,
           })),
         }
