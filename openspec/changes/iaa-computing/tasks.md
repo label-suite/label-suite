@@ -52,7 +52,7 @@
 
 - [x] 5.1 `TK/output_types.json` 七種加 `iaa_calculator`，自由文字不加（D9）。先改成失敗的 `BT/unit/task/test_output_types.py`、`test_iaa_calculators.py`：每一種有指標的都有指名，沒有指標的都沒有；`BT/lint/test_answering_no_type_names.py` 的清單加 `TK/iaa_measures/` 與本單每個新檔；`IT/test_iaa_computation.py` 加「名單多一種輸出類型時只改登錄資料」。原本靠「沒有算法」的測試改用自己的登錄內容。驗證：以上與 `BT/unit/task`、`IT/test_iaa_*.py`、`IT/test_task_output_type_catalog.py` 兩輪；「契約不變」；「後端檢查」 [@backend-developer]
   - 「名單多一種輸出類型時只改登錄資料」已在 4.1 寫進 `IT/test_iaa_measures_labels.py`，不再抄一份
-- [ ] 5.2 概覽與就緒：新檔 `IT/test_iaa_overview_results.py`（03-03-S370、S371、S372、S376、剛好等於門檻、兩人完全相反是未通過、舊結果的自由文字不顯示）與 `IT/test_iaa_quality_ready.py`（05-02-S96、S115 到 S118，用 `BT/support/lifecycle.py` 的真端點），結果都由真正的作答算出來。預期不必改產品程式；要改 `TK/round_agreement.py` 或 `TK/run_progress.py` 才會過時停下來回報。驗證：兩檔與 `IT/test_task_overview_agreement.py`、`IT/test_task_cycle_closure.py` 兩輪；「後端檢查」（等 5.1） [@backend-developer]
+- [x] 5.2 概覽與就緒：新檔 `IT/test_iaa_overview_results.py`（03-03-S370、S371、S372、S376、剛好等於門檻、兩人完全相反是未通過、舊結果的自由文字不顯示）與 `IT/test_iaa_quality_ready.py`（05-02-S96、S115 到 S118，用 `BT/support/lifecycle.py` 的真端點），結果都由真正的作答算出來。預期不必改產品程式；要改 `TK/round_agreement.py` 或 `TK/run_progress.py` 才會過時停下來回報。驗證：兩檔與 `IT/test_task_overview_agreement.py`、`IT/test_task_cycle_closure.py` 兩輪；「後端檢查」（等 5.1） [@backend-developer]
 
 ## 6. 重新排入與再量一次
 
