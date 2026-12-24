@@ -114,16 +114,18 @@ class ListSorting[R]:
         ordered = sorted(rows, key=self._row_id)
         for tie in reversed(self._ties):
             ordered = _by_value(ordered, tie.value, is_descending=tie.descending)
-        ordered = _by_value(ordered, column.value, is_descending=is_descending)
+        chosen = [(row, column.value(row)) for row in ordered]
+        chosen = _by_value(chosen, lambda pair: pair[1], is_descending=is_descending)
 
-        def place(row: R) -> tuple[bool, bool, int]:
+        def place(pair: tuple[R, SortValue | None]) -> tuple[bool, bool, int]:
+            row, value = pair
             return (
                 self._pinned is None or not self._pinned(row),
-                column.value(row) is None,
+                value is None,
                 0 if column.group is None else column.group(row),
             )
 
-        return sorted(ordered, key=place)
+        return [row for row, _ in sorted(chosen, key=place)]
 
 
 def _by_value[R](

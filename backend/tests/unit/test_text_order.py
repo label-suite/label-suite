@@ -65,6 +65,12 @@ def test_names_that_differ_in_what_does_not_count_are_equal(same: Sequence[str])
     assert len({text_key(each) for each in same}) == 1
 
 
+@pytest.mark.parametrize("names", NAMES.values(), ids=NAMES.keys())
+def test_an_unseen_character_changes_no_key(names: Sequence[str]) -> None:
+    """A text with one is looked at one character at a time, any other as a whole."""
+    assert [text_key(f"{name}\u200b") for name in names] == [text_key(name) for name in names]
+
+
 def test_full_width_digits_do_not_contradict_themselves() -> None:
     """In the prototype 0 < 1 = １ < 0, so its order depends on what is compared first."""
     expected = ["0", "1", "１b"]

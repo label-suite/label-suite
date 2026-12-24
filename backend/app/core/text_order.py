@@ -12,7 +12,7 @@ and its bytes in UTF-8 (``COLLATE "C"`` in PostgreSQL) sort as it does here.
 
 import re
 import unicodedata
-from functools import cache, lru_cache
+from functools import cache
 from pathlib import Path
 from threading import Lock
 from typing import NewType
@@ -35,6 +35,11 @@ _BEYOND_Z = "{"
 _FIRST_HAN = 0x10000
 _UNKNOWN_HAN = "\U000f0000"
 """After every character of the table, which has about 102,000."""
+
+_BY_HAND = "\x00"
+"""In no unit."""
+_MOST_UNITS = 150_000
+"""More than any real list holds; it only keeps made-up texts from filling the memory."""
 
 _DIGITS = frozenset("0123456789")
 _LETTERS = frozenset("abcdefghijklmnopqrstuvwxyz")
@@ -65,7 +70,7 @@ def _places() -> dict[str, int]:
 def forget_strokes() -> None:
     """Read the table again at the next use; only for tests."""
     _read_strokes.cache_clear()
-    _unit.cache_clear()
+    _CLOSED_UNITS.clear()
 
 
 def _is_unseen(character: str) -> bool:
@@ -87,7 +92,6 @@ def _is_han(character: str) -> bool:
     return character == "々" or "\U00020000" <= character <= "\U0003fffd"
 
 
-@lru_cache(maxsize=16_384)
 def _unit(character: str) -> str:
     """Return what one character is compared by; that of a letter still has to be closed."""
     if character in _DIGITS or character in _LETTERS:
@@ -105,9 +109,43 @@ def _unit(character: str) -> str:
     return _OTHER + character
 
 
+def _is_letter(unit: str) -> bool:
+    return "a" <= unit[0] <= _BEYOND_Z
+
+
+class _ClosedUnits(dict[int, str]):
+    """The closed unit of each character met so far, for ``str.translate``.
+
+    ``_BY_HAND`` stands for a character that has none, because what is next to it matters.
+    """
+
+    def __missing__(self, code: int) -> str:
+        character = chr(code)
+        if (
+            unicodedata.combining(character)
+            or _is_unseen(character)
+            or _UNSTORABLE.match(character)
+        ):
+            unit = _BY_HAND
+        else:
+            unit = _unit(character)
+            unit += _END if _is_letter(unit) else ""
+        if len(self) < _MOST_UNITS:
+            self[code] = unit
+        return unit
+
+
+_CLOSED_UNITS = _ClosedUnits()
+
+
+def _folded(value: str) -> str:
+    """Return the text without case and widths."""
+    return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", value).casefold())
+
+
 def _plain(value: str) -> str:
     """Return the text without case, widths and characters nobody sees."""
-    text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", value).casefold())
+    text = _folded(value)
     seen = "".join(character for character in text if not _is_unseen(character))
     # What stood on both sides of an unseen character may be one character now.
     text = text if len(seen) == len(text) else unicodedata.normalize("NFKC", seen)
@@ -127,6 +165,12 @@ def text_key(value: str) -> TextKey:
     Raises:
         OSError: The table of strokes cannot be read. There is no other order to fall back to.
     """
+    units = _folded(value).translate(_CLOSED_UNITS)
+    return TextKey(_by_hand(value) if _BY_HAND in units else units)
+
+
+def _by_hand(value: str) -> str:
+    """Return the key of a text with marks or unseen characters, one character at a time."""
     units: list[str] = []
     is_open = False
     for character in _plain(value):
@@ -136,11 +180,11 @@ def text_key(value: str) -> TextKey:
         if is_open:
             units.append(_END)
         unit = _unit(character)
-        is_open = "a" <= unit[0] <= _BEYOND_Z
+        is_open = _is_letter(unit)
         units.append(unit)
     if is_open:
         units.append(_END)
-    return TextKey("".join(units))
+    return "".join(units)
 
 
 def sample_id_key(value: str) -> SampleIdKey:
