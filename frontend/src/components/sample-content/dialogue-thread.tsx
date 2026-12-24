@@ -1,3 +1,5 @@
+import { memo, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 import { cssVar, type CssVars } from "@/components/answer-controls/css-vars";
@@ -28,25 +30,41 @@ export interface PreviewThreadProps {
   more?: string;
 }
 
-/** Props of {@link DialogueThread} as the annotation workspace draws it. */
-export interface FullThreadProps {
+/** A turn whose text a control draws. */
+export interface TurnText extends Pick<ThreadTurn, "number" | "speaker" | "text"> {
+  /** Which turn it is, from 0. */
+  index: number;
+}
+
+/**
+ * Props of {@link DialogueThread} as the annotation workspace draws it.
+ * `Drawing` is what a control draws in one turn, such as its marks.
+ */
+export interface FullThreadProps<Drawing> {
   /** Every turn with its avatar, and its text on a line of its own. */
   look: "full";
   /** All turns, in order; none when no turn has a text. */
   turns: readonly ThreadTurn[];
   /** What stands where there is no text, in the page's words. */
   empty: string;
+  /**
+   * Draws the text of a turn that has one; absent, it is plain. It must stay the
+   * same function: another one draws every turn again.
+   */
+  drawText?: (turn: TurnText, drawing: Drawing | undefined) => ReactNode;
+  /** What each turn is drawn with, by its index; the same value, the turn is not drawn again. */
+  drawings?: ReadonlyMap<number, Drawing>;
 }
 
 /** Props of {@link DialogueThread}. */
-export type DialogueThreadProps = PreviewThreadProps | FullThreadProps;
+export type DialogueThreadProps<Drawing> = PreviewThreadProps | FullThreadProps<Drawing>;
 
 /**
  * A confirmed dialogue, one turn per row (ui-design §預覽的共通規則; Q14): the
  * number, the speaker and the text. A turn replying to another is indented.
  * It reads no locale file and does not judge who replies to whom.
  */
-export function DialogueThread(props: DialogueThreadProps) {
+export function DialogueThread<Drawing = never>(props: DialogueThreadProps<Drawing>) {
   return props.look === "full" ? <FullThread {...props} /> : <PreviewThread {...props} />;
 }
 
@@ -87,8 +105,11 @@ function PreviewThread({ turns, more }: PreviewThreadProps) {
   );
 }
 
-/** Every turn on one subtle ground (dialogue-answering ui-design §一則發言). */
-function FullThread({ turns, empty }: FullThreadProps) {
+/**
+ * Every turn on one subtle ground (dialogue-answering ui-design §一則發言,
+ * §很長的對話): all of them are in the page, however many.
+ */
+function FullThread<Drawing>({ turns, empty, drawText, drawings }: FullThreadProps<Drawing>) {
   return (
     <div
       data-testid="dialogue-block"
@@ -99,7 +120,14 @@ function FullThread({ turns, empty }: FullThreadProps) {
       ) : (
         <ol>
           {turns.map((turn, index) => (
-            <FullRow key={index} {...turn} empty={empty} />
+            <FullRow
+              key={index}
+              {...turn}
+              index={index}
+              empty={empty}
+              drawText={drawText}
+              drawing={drawings?.get(index)}
+            />
           ))}
         </ol>
       )}
@@ -108,17 +136,33 @@ function FullThread({ turns, empty }: FullThreadProps) {
 }
 
 /** Props of {@link FullRow}. */
-interface FullRowProps extends ThreadTurn {
-  /** What stands in the place of a missing text. */
-  empty: string;
+interface FullRowProps<Drawing>
+  extends ThreadTurn, Pick<FullThreadProps<Drawing>, "empty" | "drawText"> {
+  /** Which turn it is, from 0. */
+  index: number;
+  /** What its text is drawn with. */
+  drawing: Drawing | undefined;
 }
 
+/**
+ * Lets the browser skip the rows out of sight, which stay in the page to be
+ * found, read out and scrolled to (design D5). Until it has seen a row it takes
+ * it for one with a single line of text: the line with the name and that line,
+ * to which the browser adds the row's own padding.
+ */
+const SKIPPED_OUT_OF_SIGHT = "[content-visibility:auto] [contain-intrinsic-block-size:auto_2lh]";
+
 /** One turn: the avatar, and beside it who speaks and what is said. */
-function FullRow({ number, speaker, text, indented, reply, empty }: FullRowProps) {
+function Row<Drawing>(props: FullRowProps<Drawing>) {
+  const { index, number, speaker, text, indented, reply, empty, drawText, drawing } = props;
   return (
     <li
       data-testid="dialogue-thread-row"
-      className={cn("flex min-w-0 gap-(--space-sm) py-0.5", indented && "pl-(--space-xl)")}
+      className={cn(
+        "flex min-w-0 gap-(--space-sm) py-0.5",
+        SKIPPED_OUT_OF_SIGHT,
+        indented && "pl-(--space-xl)",
+      )}
     >
       {speaker === null ? null : <Avatar name={speaker} />}
       <div className="min-w-0 flex-1">
@@ -150,15 +194,20 @@ function FullRow({ number, speaker, text, indented, reply, empty }: FullRowProps
           <p data-testid="dialogue-text" data-empty="true" className="text-muted-foreground">
             {empty}
           </p>
-        ) : (
+        ) : drawText === undefined ? (
           <p data-testid="dialogue-text" className="[overflow-wrap:anywhere] whitespace-pre-wrap">
             {text}
           </p>
+        ) : (
+          drawText({ index, number, speaker, text }, drawing)
         )}
       </div>
     </li>
   );
 }
+
+/** {@link Row}, drawn again only when what it is given changes; `memo` alone forgets `Drawing`. */
+const FullRow = memo(Row) as typeof Row;
 
 /** The colour of the avatars, mixed the same everywhere. */
 const AVATAR_SHARES: CssVars = {

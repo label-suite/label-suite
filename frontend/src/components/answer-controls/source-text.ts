@@ -23,6 +23,26 @@ export interface SourceItem extends SourceItemName {
   source: SourceText;
 }
 
+/** Where each segment stands in a list of items, looked up once for the list. */
+const indexes = new WeakMap<readonly SourceItemName[], ReadonlyMap<number | null, number>>();
+
+/**
+ * `segment`'s item. A dialogue has one for every turn and is asked for each of
+ * its marks, so going through the items each time takes seconds (design D5).
+ */
+function itemOf<Item extends SourceItemName>(
+  items: readonly Item[],
+  segment: number | null,
+): Item | undefined {
+  let places = indexes.get(items);
+  if (places === undefined) {
+    places = new Map(items.map((item, index) => [item.segment, index]));
+    indexes.set(items, places);
+  }
+  const index = places.get(segment);
+  return index === undefined ? undefined : items[index];
+}
+
 /** The characters of `range` in its own text; empty when that text was omitted. */
 export function textAt(items: readonly SourceItem[], range: SpanRange): string {
   const text = textOf(items, range.segment);
@@ -31,13 +51,19 @@ export function textAt(items: readonly SourceItem[], range: SpanRange): string {
 
 /** {@link textAt} of many ranges, each text walked once. */
 export function textsAt(items: readonly SourceItem[], ranges: readonly SpanRange[]): string[] {
+  const places = new Map<number | null, SpanRange[]>();
+  for (const range of ranges) {
+    const { segment } = range;
+    const others = places.get(segment);
+    if (others === undefined) places.set(segment, [range]);
+    else others.push(range);
+  }
   const texts = new Map(
-    items.map(({ segment }) => {
-      const places = ranges.filter((range) => range.segment === segment);
+    Array.from(places, ([segment, own]) => {
       const text = textOf(items, segment);
       const at = indexesOf(
         text,
-        places.flatMap(({ start, end }) => [start, end]),
+        own.flatMap(({ start, end }) => [start, end]),
       );
       return [segment, { text, at }];
     }),
@@ -50,11 +76,11 @@ export function textsAt(items: readonly SourceItem[], ranges: readonly SpanRange
 
 /** The name of `segment`'s text; null for a single item. */
 export function nameOf(items: readonly SourceItemName[], segment: number | null): string | null {
-  return items.find((item) => item.segment === segment)?.name ?? null;
+  return itemOf(items, segment)?.name ?? null;
 }
 
 /** The whole text of `segment`; empty when it was omitted. */
 export function textOf(items: readonly SourceItem[], segment: number | null): string {
-  const source = items.find((item) => item.segment === segment)?.source;
+  const source = itemOf(items, segment)?.source;
   return source?.kind === "text" ? source.text : "";
 }

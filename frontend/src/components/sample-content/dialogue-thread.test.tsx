@@ -6,6 +6,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { DialogueThread, type ThreadTurn } from "./dialogue-thread";
+import threadSource from "./dialogue-thread.tsx?raw";
 
 const TURNS: readonly ThreadTurn[] = [
   { number: "u1", speaker: "A", text: "你好\n嗎", indented: false },
@@ -187,5 +188,97 @@ describe("DialogueThread as the annotation workspace draws it", () => {
     const row = screen.getByTestId("dialogue-thread-row");
     expect(row.querySelector("img, a")).toBeNull();
     expect(screen.getByTestId("dialogue-text").textContent).toBe(hostile);
+  });
+});
+
+describe("DialogueThread in a very long dialogue", () => {
+  /** Turns whose objects are new each time, as after a page read them again. */
+  const turns = (length: number, changed = -1) =>
+    Array.from({ length }, (_, index) =>
+      turn({ number: String(index), text: index === changed ? "改過" : `第${String(index)}則` }),
+    );
+
+  /** What draws a turn's text, and which turns it drew since the last look. */
+  function counting() {
+    const drawn: number[] = [];
+    return {
+      take: () => drawn.splice(0),
+      drawText: ({ index, text }: { index: number; text: string }, mark: string | undefined) => {
+        drawn.push(index);
+        return <b>{`${text}${mark ?? ""}`}</b>;
+      },
+    };
+  }
+
+  it("draws again only the turn whose own drawing changed, of 500", () => {
+    const { take, drawText } = counting();
+    const thread = (drawings: ReadonlyMap<number, string>) => (
+      <DialogueThread
+        look="full"
+        turns={turns(500)}
+        empty="沒有內容"
+        drawText={drawText}
+        drawings={drawings}
+      />
+    );
+    const { rerender } = render(thread(new Map([[3, "甲"]])));
+    expect(new Set(take()).size).toBe(500);
+
+    rerender(
+      thread(
+        new Map([
+          [3, "甲"],
+          [250, "乙"],
+        ]),
+      ),
+    );
+    expect([...new Set(take())]).toEqual([250]);
+    expect(screen.getAllByTestId("dialogue-thread-row")[250]).toHaveTextContent("第250則乙");
+
+    rerender(thread(new Map()));
+    expect([...new Set(take())]).toEqual([3, 250]);
+  });
+
+  it("draws again only the turn whose content changed", () => {
+    const { take, drawText } = counting();
+    const thread = (changed: number) => (
+      <DialogueThread
+        look="full"
+        turns={turns(500, changed)}
+        empty="沒有內容"
+        drawText={drawText}
+      />
+    );
+    const { rerender } = render(thread(-1));
+    take();
+    rerender(thread(42));
+    expect([...new Set(take())]).toEqual([42]);
+  });
+
+  it("asks nobody to draw a turn without a text", () => {
+    const { take, drawText } = counting();
+    render(
+      <DialogueThread
+        look="full"
+        turns={[turn({ text: "" }), turn()]}
+        empty="沒有內容"
+        drawText={drawText}
+      />,
+    );
+    expect(new Set(take())).toEqual(new Set([1]));
+    expect(screen.getByText("沒有內容")).toHaveAttribute("data-empty", "true");
+  });
+
+  it("keeps every turn in the page and lets the browser skip those out of sight", () => {
+    renderFull(turns(500));
+    const rows = screen.getAllByTestId("dialogue-thread-row");
+    expect(rows).toHaveLength(500);
+    for (const row of rows) expect(row).toHaveClass("[content-visibility:auto]");
+    expect(rows[499]).toHaveTextContent("第499則");
+  });
+
+  it("guesses the height of a row out of sight in one place only", () => {
+    expect(threadSource.match(/contain-intrinsic/g)).toHaveLength(1);
+    expect(threadSource.match(/content-visibility:auto/g)).toHaveLength(1);
   });
 });
