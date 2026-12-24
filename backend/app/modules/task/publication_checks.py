@@ -47,8 +47,12 @@ class PublicationFacts:
         sampling_value: Items a dry-run round draws.
         min_annotators: Annotators each dry-run item needs.
         annotator_ids: The memberships of the task's active annotators, in member-list order.
-        reviewers: Active reviewers on the review roster.
+        reviewers: Reviewers on the review roster who can review.
         arbiters: Those of them who also arbitrate.
+        arbiter_listed: Whether the roster has an arbiter active in the task, whatever their
+            platform account; no condition reads it.
+        unselected_reviewers: Reviewers who can review and are not on the roster; no condition
+            reads it.
         dataset: The dataset the publication would use; ``None`` when the task has none.
         used_items: Items the current cycle's rounds have drawn.
         latest_iaa_status: The latest round's stored computation status, or ``None``
@@ -61,6 +65,8 @@ class PublicationFacts:
     annotator_ids: tuple[uuid.UUID, ...]
     reviewers: int
     arbiters: int
+    arbiter_listed: bool
+    unselected_reviewers: int
     dataset: DatasetBinding | None
     used_items: int
     latest_iaa_status: str | None

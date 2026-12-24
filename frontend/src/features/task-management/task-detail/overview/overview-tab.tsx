@@ -5,7 +5,9 @@ import type { TaskDetailData, TaskOverviewData } from "@/api/generated/label-sui
 import type { ToastNotice } from "@/components/ui/toast";
 
 import { TabLoadError } from "../tab-load-error";
+import { isTabOpen } from "../visible-tabs";
 import { BackToDraftDialog } from "./back-to-draft-dialog";
+import type { ConditionTravel } from "./condition-link";
 import type { Translate } from "./condition-rows";
 import { DecisionBox } from "./decision-box";
 import { NextStepCard, type NextStepCardProps } from "./next-step-card";
@@ -36,12 +38,14 @@ export interface OverviewTabProps {
   onAccessLoss: () => void;
   /** Raises the shell's notice. */
   notify: (notice: ToastNotice) => void;
+  /** How the conditions' links travel to where they are dealt with. */
+  travel: ConditionTravel;
 }
 
 /** Props of {@link OverviewContent}. */
 interface OverviewContentProps extends Pick<
   NextStepCardProps,
-  "missingAnswers" | "sending" | "onPublish" | "onLifecycle"
+  "travel" | "missingAnswers" | "sending" | "onPublish" | "onLifecycle"
 > {
   /** The overview, once read. */
   overview: TaskOverviewData;
@@ -74,7 +78,7 @@ function OverviewContent({ overview, ...card }: OverviewContentProps) {
       <SamplePoolSplit summary={model.samplePool.summary} segments={model.samplePool.segments} />
       <NextStepCard
         nextStep={model.nextStep}
-        conditions={nextStepConditions(overview, translate)}
+        conditions={nextStepConditions(overview, translate, isTabOpen("annotation-progress"))}
         {...card}
       />
       <TrialRoundTable
@@ -96,7 +100,14 @@ function OverviewContent({ overview, ...card }: OverviewContentProps) {
  * sample pool split, the next-step card and the trial round history, with the
  * three dialogs its actions may need. It shows aggregates only.
  */
-export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: OverviewTabProps) {
+export function OverviewTab({
+  task,
+  editKey,
+  onRetry,
+  onAccessLoss,
+  notify,
+  travel,
+}: OverviewTabProps) {
   const read = useTaskOverview(task.id, task);
   const flow = usePublishFlow(editKey, task.id, read.overview, notify);
   const lifecycle = useLifecycleFlow(editKey, task.id, read.overview, notify);
@@ -117,6 +128,7 @@ export function OverviewTab({ task, editKey, onRetry, onAccessLoss, notify }: Ov
       {overview === null ? null : (
         <OverviewContent
           overview={overview}
+          travel={travel}
           missingAnswers={flow.missingAnswers}
           sending={sending}
           onPublish={flow.start}
