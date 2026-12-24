@@ -27,6 +27,7 @@ from app.modules.task.models import (
 )
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG
 from app.modules.task.service import IaaComputationService, IaaRunOutcome
+from app.modules.task.service.iaa_registry import IAA_CALCULATORS
 from tests.conftest import make_test_database_settings
 from tests.support.iaa import (
     REQUESTED,
@@ -45,7 +46,7 @@ from tests.support.iaa import (
 pytestmark = pytest.mark.integration
 
 NOW = REQUESTED + timedelta(minutes=5)
-STAND_IN = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, {}, stand_in_enabled=True)
+STAND_IN = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, IAA_CALCULATORS, stand_in_enabled=True)
 
 NOTHING_MORE = {"std": None, "annotator_count": None, "item_count": None, "targets": []}
 """What an entry holds of a calculator that says nothing beyond its value."""

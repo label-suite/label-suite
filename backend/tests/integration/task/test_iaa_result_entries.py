@@ -17,6 +17,7 @@ from app.modules.task.iaa_calculation import IaaOutcome, IaaTarget, PermanentIaa
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
 from app.modules.task.output_types import OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.service import IaaComputationService, IaaRunOutcome
+from app.modules.task.service.iaa_registry import IAA_CALCULATORS
 from tests.conftest import make_test_database_settings
 from tests.support.iaa import (
     REQUESTED,
@@ -141,7 +142,7 @@ async def test_a_round_of_nothing_but_free_text_is_done(
     """Scenario: 只有自由文字的回合也是算完, the computing half."""
     case = await _case(account_db, "free_text")
     job_id = await add_job(account_db, case)
-    selector = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, {}, stand_in_enabled=False)
+    selector = IaaCalculatorSelector(OUTPUT_TYPE_CATALOG, IAA_CALCULATORS, stand_in_enabled=False)
 
     assert _run(worker, selector, job_id) is IaaRunOutcome.DONE
 

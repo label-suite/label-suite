@@ -1,4 +1,4 @@
-"""F1 between pairs of annotators for entries (iaa-computing design §實體辨識、關係識別).
+"""F1 between pairs of annotators for entries (spec iaa-measures; iaa-computing D1).
 
 Two entries are the same when their merge keys are. The entries of all items two annotators share
 are put together before their F1 is computed; the measure is the simple mean of the pairs.

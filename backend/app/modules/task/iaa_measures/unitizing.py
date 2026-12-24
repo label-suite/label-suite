@@ -1,4 +1,4 @@
-"""The unitizing Alpha, weighted by characters (iaa-computing design §序列標註).
+"""The unitizing Alpha, weighted by characters (spec iaa-measures; iaa-computing D1).
 
 Krippendorff, Mathet, Bouvry and Widlöcher (2016), in the form of the authors' erratum. What
 nobody marked is a value as well. The paper itself could not be read; the erratum and a published

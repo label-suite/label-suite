@@ -1,4 +1,4 @@
-"""Alpha label by label for several labels per item (iaa-computing design §多標籤).
+"""Alpha label by label for several labels per item (spec iaa-measures; iaa-computing D1).
 
 Every label is a question of its own, answered with "chosen" or "not chosen", and the measure is
 the simple mean over the labels. A label is its whole path; a child never counts for its parent. A

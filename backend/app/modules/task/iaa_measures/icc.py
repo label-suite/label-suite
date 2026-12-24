@@ -1,4 +1,4 @@
-"""ICC(2,1) with missing scores, dimension by dimension (iaa-computing design §單維度、多維度).
+"""ICC(2,1) with missing scores, dimension by dimension (spec iaa-measures; iaa-computing D1).
 
 Two-way random effects, absolute agreement, one rater. The components of variance are estimated by
 Henderson's first method, which allows missing scores; negative ones are not raised to zero, so

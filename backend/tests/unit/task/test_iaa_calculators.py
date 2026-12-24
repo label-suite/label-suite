@@ -134,23 +134,16 @@ def test_selector_for_turns_the_stand_in_on_from_the_settings(tmp_path: Path) ->
         assert isinstance(selector.for_output(output_key), StandInIaaCalculator)
 
 
-def test_selector_for_has_no_implementation_with_the_default_settings(tmp_path: Path) -> None:
+def test_selector_for_has_an_implementation_of_every_measure(tmp_path: Path) -> None:
     selector = selector_for(worker_settings(tmp_path))
 
-    assert set(IAA_CALCULATORS) == {
-        "nominal_alpha",
-        "label_set_alpha",
-        "dimension_icc",
-        "entry_f1",
-        "unitizing_alpha",
-    }
     for output_key in OUTPUT_TYPE_CATALOG.keys():
+        name = OUTPUT_TYPE_CATALOG.iaa_calculator(output_key)
         if OUTPUT_TYPE_CATALOG.iaa_metric(output_key) is None:
-            assert selector.for_output(output_key) is None
-            continue
-        with pytest.raises(PermanentIaaError) as excinfo:
-            selector.for_output(output_key)
-        assert excinfo.value.reason == "calculator_unavailable"
+            assert (name, selector.for_output(output_key)) == (None, None)
+        else:
+            assert name is not None
+            assert selector.for_output(output_key) is IAA_CALCULATORS[name]
 
 
 @pytest.mark.parametrize("module", [iaa_calculation, iaa_calculators, iaa_registry, iaa_stand_in])

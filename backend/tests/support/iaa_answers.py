@@ -28,7 +28,7 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskRunItem,
 )
-from app.modules.task.output_types import CATALOG_FILE, OutputTypeCatalog
+from app.modules.task.output_types import CATALOG_FILE, OUTPUT_TYPE_CATALOG, OutputTypeCatalog
 from app.modules.task.service import IaaComputationService
 from app.modules.task.service.iaa_answer_calculators import answer_calculators
 from app.modules.task.work_states import AnnotationRecordStatus
@@ -42,7 +42,6 @@ from tests.support.large_records import WHEN
 from tests.support.trial_rounds import add_trial_round
 
 __all__ = [
-    "NAMED",
     "AnsweredRound",
     "Annotator",
     "Sent",
@@ -181,7 +180,7 @@ async def add_answered_round(
         rejoined: Names whose account is that of an earlier name, removed before.
         config: More keys of the stored settings.
     """
-    fragments = default_fragments(*(key for key in outputs if key in NAMED))
+    fragments = default_fragments(*(key for key in outputs if OUTPUT_TYPE_CATALOG.is_known(key)))
     for key, own in (settings or {}).items():
         fragments[key] = {**fragments[key], **own}
     given_roles = dict(roles or {"text": "input"})
@@ -291,18 +290,6 @@ async def _answer(
     return record.id
 
 
-NAMED = {
-    "single_label": "nominal_alpha",
-    "multi_label": "label_set_alpha",
-    "single_dimension": "dimension_icc",
-    "multi_dimension": "dimension_icc",
-    "entity_recognition": "entry_f1",
-    "relation_identification": "entry_f1",
-    "sequence_tagging": "unitizing_alpha",
-}
-"""Which measure each output type takes (iaa-computing design §誰指名算法)."""
-
-
 def real_selector(*more: Mapping[str, Any], limit: int = MAX_CELLS) -> IaaCalculatorSelector:
     """Return a selector over the shipped output types and the real measures.
 
@@ -311,9 +298,6 @@ def real_selector(*more: Mapping[str, Any], limit: int = MAX_CELLS) -> IaaCalcul
         limit: The most cells a measure may need.
     """
     entries = json.loads(CATALOG_FILE.read_text("utf-8"))
-    for entry in entries:
-        if entry["key"] in NAMED:
-            entry["iaa_calculator"] = NAMED[entry["key"]]
     catalog = OutputTypeCatalog.from_entries([*entries, *more])
     return IaaCalculatorSelector(
         catalog, answer_calculators(catalog, limit=limit), stand_in_enabled=False

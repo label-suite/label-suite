@@ -1,4 +1,4 @@
-"""Krippendorff's Alpha for one label per item (iaa-computing design §單一標籤).
+"""Krippendorff's Alpha for one label per item (spec iaa-measures; iaa-computing D1).
 
 Krippendorff, *Computing Krippendorff's Alpha-Reliability* (2011), nominal data with missing
 values: an item is a unit, and two labels are the same only when their whole paths are.
