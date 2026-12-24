@@ -2496,18 +2496,6 @@
       "note": "The annotation-workspace-open change (#1279) verifies (1) and (4) for the annotator, while (2) and (3) are not found on its endpoints (test_annotation_workspace_isolation.py); the reviewer goes to #1228 and the leader who settles an exception to #1350."
     },
     {
-      "id": "04-02-S314",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S315",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
-    },
-    {
       "id": "04-02-S326",
       "status": "partial",
       "issue": 1351,
@@ -3180,60 +3168,6 @@
       "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "04-02-S39",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S67",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S68",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S69",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S378",
-      "status": "partial",
-      "issue": 1280,
-      "note": "The annotation-workspace-open change (#1279) verifies the text of the guidelines (test_annotation_workspace_frame.py); #1280 adds their files and settles the row."
-    },
-    {
-      "id": "04-02-S380",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S382",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S383",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S384",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
       "id": "04-02-S379",
       "status": "moved",
       "issue": 1228,
@@ -3337,12 +3271,6 @@
       "id": "03-03-S392",
       "owner": "e2e",
       "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
-    },
-    {
-      "id": "04-02-S38",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1280 builds the guidelines and their files; there is no task goal any more."
     },
     {
       "id": "04-01-S109",
@@ -3638,48 +3566,6 @@
       "status": "partial",
       "issue": 740,
       "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #740 clears the name from the notices; the rest of the row is verified."
-    },
-    {
-      "id": "04-02-S389",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S390",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S391",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S392",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S393",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S394",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S395",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
     },
     {
       "id": "04-02-S150",
