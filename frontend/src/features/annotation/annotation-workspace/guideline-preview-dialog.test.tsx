@@ -1,4 +1,5 @@
 /** The window over the workspace that shows a file (spec 04-02 §說明檔案的三種預覽). */
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,15 @@ import {
 
 const row = (name: string) => screen.getByRole("button", { name: `${name} 預覽` });
 const dialog = () => screen.findByRole("dialog");
+
+/** What is kept of files. */
+const filesOf = (client: QueryClient) =>
+  client
+    .getQueryCache()
+    .findAll({
+      predicate: ({ queryKey, state }) => queryKey[4] === "file" && state.data !== undefined,
+    })
+    .map(({ queryKey }) => queryKey.slice(5));
 
 /** What the browser says of its own PDF viewer; undefined for one that does not say. */
 function viewer(isThere: boolean | undefined): void {
@@ -175,5 +185,73 @@ describe("開與關", () => {
     expect(notice?.traceId).toMatch(/^7b8c9d0e/);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(row("a.png")).toHaveFocus();
+  });
+});
+
+describe("開著的時候說明換了版本", () => {
+  /** The page reads the frame again for a reason of its own, and no file. */
+  const rereadFrame = (client: QueryClient) =>
+    act(() => client.refetchQueries({ predicate: ({ queryKey }) => queryKey[4] === "frame" }));
+  const UPDATED = "任務說明已經更新，請重新閱讀。";
+
+  it.each([
+    ["the file is still listed", [PICTURE, MARKDOWN], "b.md"],
+    ["the file is gone", [PICTURE], null],
+    ["another file has its place", [PICTURE, { ...MARKDOWN, fileName: "new.md" }], null],
+  ] as const)(
+    "closes what no longer holds, though nothing has to be confirmed: %s",
+    async (_, files, focused) => {
+      const backend = backendWith(PICTURE, MARKDOWN);
+      const { client, notify, quiet } = await openWorkspace();
+      await press("b.md");
+      await screen.findByText("CANARY-檔案 2");
+      backend.guidelineId = "version-2";
+      backend.guidelineFiles = [...files];
+
+      await rereadFrame(client);
+      await quiet();
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.body.textContent).not.toContain("CANARY-檔案 2");
+      expect(filesOf(client)).toEqual([]);
+      expect(notify.mock.calls).toEqual([[{ variant: "info", message: UPDATED }]]);
+      if (focused === null) expect(screen.getByTestId("ws-guideline-files")).toHaveFocus();
+      else expect(row(focused)).toHaveFocus();
+    },
+  );
+
+  it("releases the picture", async () => {
+    const revoked = vi.spyOn(URL, "revokeObjectURL");
+    const backend = backendWith(PICTURE);
+    const { client, quiet } = await openWorkspace();
+    await press("a.png");
+    await screen.findByRole("img", { name: "a.png" });
+    expect(revoked).not.toHaveBeenCalled();
+    backend.guidelineId = "version-2";
+
+    await rereadFrame(client);
+    await quiet();
+
+    expect(revoked).toHaveBeenCalledWith("blob:made-up");
+    expect(filesOf(client)).toEqual([]);
+  });
+
+  it("says one thing only when the version changed before the file came", async () => {
+    const backend = backendWith(PICTURE);
+    const release = backend.hold(({ part }) => part === "file");
+    const { client, notify, quiet } = await openWorkspace();
+    await press("a.png");
+    await waitFor(() => {
+      expect(backend.count("file")).toBe(1);
+    });
+    backend.guidelineId = "version-2";
+    await rereadFrame(client);
+    release();
+    await rereadFrame(client);
+    await quiet();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(filesOf(client)).toEqual([]);
   });
 });
