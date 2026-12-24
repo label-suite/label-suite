@@ -1,7 +1,7 @@
 /* Shared list controls: filter buttons, the clear action and sorting from the table head
  * (spec 03-01 §篩選按鈕, §表頭排序; label-suite/label-suite#1368). Behaviour is in list-controls.js.
- * task-list, user-management and task-detail use it; a page that still has
- * `.filter-select` (list-page.css) keeps it until its own list changes over.
+ * task-list, user-management, report-management, task-detail and dataset-analysis-list use it. Only
+ * annotation-list (list-page.css) and dashboard (its own) still have `.filter-select`.
  * Link it BEFORE the page's own <style>. Only existing tokens are used. */
 
 /* ── Toolbar: one 36px row, 44px on a phone ─────────────────── */

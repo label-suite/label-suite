@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,22 @@ export interface GuidelinePreviewDialogProps {
  */
 function canShowPdf({ pdfViewerEnabled }: Partial<Pick<Navigator, "pdfViewerEnabled">>): boolean {
   return pdfViewerEnabled ?? false;
+}
+
+/**
+ * Gives the focus back to the row, else to its list. Without any file both are
+ * gone, and it goes to the title of the guide they stood below, which stays.
+ */
+function giveBack(row: HTMLElement, list: HTMLElement | null, place: HTMLElement | null): void {
+  const there = [row, list].find((element) => element?.isConnected === true);
+  if (there != null) {
+    there.focus();
+    return;
+  }
+  const title = place?.querySelector<HTMLElement>("h3") ?? null;
+  if (title === null) return;
+  title.tabIndex = -1;
+  title.focus();
 }
 
 function Picture({ blob, name }: { blob: Blob; name: string }) {
@@ -111,6 +127,8 @@ export function GuidelinePreviewDialog(props: GuidelinePreviewDialogProps) {
   const { t } = useTranslation("annotationWorkspace");
   const state = useGuidelineFile(guidelines, opened);
   const name = opened.file.fileName;
+  // Kept from the opening: a list that has gone no longer knows where it was.
+  const [place] = useState(() => list?.parentElement ?? null);
 
   const traceId = state.kind === "failed" ? state.traceId : null;
   const isFailed = state.kind === "failed";
@@ -140,7 +158,7 @@ export function GuidelinePreviewDialog(props: GuidelinePreviewDialogProps) {
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          (row.isConnected ? row : list)?.focus();
+          giveBack(row, list, place);
         }}
       >
         <DialogHeader>

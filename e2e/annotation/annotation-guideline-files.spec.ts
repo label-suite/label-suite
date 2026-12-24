@@ -337,10 +337,13 @@ test("寬的表格 and long names: nothing scrolls the page sideways at three wi
   page,
 }) => {
   const cells = (word: string) => `| ${Array.from({ length: 12 }, () => word).join(" | ")} |`;
+  // Six short columns: they fit a phone only if every word is broken.
+  const words = "| 標籤 | 意思 | 例子 | 反例 | 補充 | 再補充 |";
+  const short = `${words}\n${"| - ".repeat(6)}|\n${"| positive ".repeat(6)}|`;
   const table = [cells("欄位名稱"), cells("---"), cells("一格內容")].join("\n");
   const long = `${"很長的檔名".repeat(16)}.md`;
   const person = await reader(browser, page, [
-    guideMarkdown(`# 表格\n\n${table}\n\n\`\`\`\n${"x".repeat(400)}\n\`\`\``, long),
+    guideMarkdown(`# 表格\n\n${short}\n\n${table}\n\n\`\`\`\n${"x".repeat(400)}\n\`\`\``, long),
   ]);
 
   for (const viewport of [DESKTOP, TABLET, PHONE]) {
@@ -356,7 +359,11 @@ test("寬的表格 and long names: nothing scrolls the page sideways at three wi
       await expectNoSideScroll(person.page);
 
       const shown = await preview(person.page, long, place);
-      await expect(shown.getByRole("table")).toBeVisible();
+      await expect(shown.getByRole("table")).toHaveCount(2);
+      for (const text of ["意思", "positive"]) {
+        const cell = shown.getByRole("table").first().getByText(text, { exact: true }).first();
+        expect((await boxOf(cell)).height, `${text} stands on one line`).toBeLessThan(40);
+      }
       await expectNoSideScroll(person.page);
       const widths = await shown.evaluate((dialog) => {
         const measure = (element: Element | null | undefined) =>

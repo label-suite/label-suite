@@ -70,7 +70,7 @@
 | `task-management/task-detail`（`#tab-overview`、`#param-status`） | 本頁 `<style>` 重寫（`task-detail.html:144`–`:161`），中性與正式徽章同樣改用 #420 的 token |
 | `annotation/annotation-list`（`#state-default`、`#param-run-type`） | **本頁重寫的 `.badge`**（`annotation-list.html:182`–`:218`），階段徽章 `.badge-dry-run`／`.badge-official` 原本寫死 hex，#420 起改用中性 token 與 `--color-accent*`（`:209`–`:218`）→ `../design-gaps.md` G-02 |
 | `annotation/annotation-list#param-entry-nav` | 同上的本頁 `.badge`；任務卡另有輸出類型徽章與角色徽章 `.badge-role-annotator`／`-reviewer`（`annotation-list.html:135`–`:147`，藥丸形、有框，與任務詳情成員管理的角色徽章 `.role-badge` 相同，#1273） |
-| `dataset/dataset-analysis-list`（`#state-default`） | 本頁 `.badge`（`dataset-analysis-list.html:123`）與 `.badge-iaa-*`（`:142`–`:146`），全用 token；角色徽章隨成員角色欄拿掉（#1027）；輸出類型用 `task-type-badge.css`（`dataset-analysis-list.html:231` 載入） |
+| `dataset/dataset-analysis-list`（`#state-default`） | 本頁 `.badge`（`dataset-analysis-list.html:121`）與 `.badge-iaa-*`（`:140`–`:144`），全用 token；角色徽章隨成員角色欄拿掉（#1027）；輸出類型用 `task-type-badge.css`（`dataset-analysis-list.html:224` 載入） |
 | `dataset/dataset-analysis-detail`（`#tab-quality`、`#state-quality-*`、`#param-q-state-*`） | 本頁 `.badge-pass`／`-fail`／`-warn`／`-neutral`（`dataset-analysis-detail.html:58`–`:62`）與 `.risk-level-badge`（`:149`–`:153`），全用 token |
 
 b1 的帳號頁一個都沒用。b2 已補上（見上表），**五頁都是各自重寫，沒有一頁直接用正典**。b3 已補上（見上表），同樣是本頁重寫。b4 已補上（見上表），兩頁同樣是本頁重寫。

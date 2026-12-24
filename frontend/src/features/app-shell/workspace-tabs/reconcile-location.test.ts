@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { reconcileLocation, type ReconcileInput } from "./reconcile-location";
+import { ownsEntry, reconcileLocation, type ReconcileInput } from "./reconcile-location";
 import {
   ITEM_WORKSPACE,
   TASK_NEW,
@@ -144,13 +144,98 @@ describe("reconcileLocation, row 3: the active tab's path with another query", (
     tabs[1] = tab("B", "/p/B?view=members", { lastActiveAt: 2 });
 
     const result = reconcileLocation(
-      input(stateOf(tabs, "B"), "/p/B?view=overview", { navigationType: "POP" }),
+      // The entry is B's own: being on B's path alone is no reason to rewrite it (#1396).
+      input(stateOf(tabs, "B"), "/p/B?view=overview", { navigationType: "POP", entryTabId: "B" }),
       context(),
     );
 
     expect(result.action).toBe("update");
     expect(result.state.activeId).toBe("B");
     expect(result.state.tabs[1]?.url).toBe("/p/B?view=overview");
+  });
+});
+
+describe("ownsEntry: which entries the active tab may go to (tab-history-back system-design §規則)", () => {
+  /** A and B on one path; B active on task 2, its members. */
+  function lists(...more: ReturnType<typeof tab>[]): WorkspaceTabsState {
+    return stateOf(
+      [tab("A", "/list?task=1&view=work"), tab("B", "/list?task=2&view=members"), ...more],
+      "B",
+    );
+  }
+
+  it.each<[string, string, string | null, boolean]>([
+    ["its own, another view state", "/list?task=2&view=work", "B", true],
+    ["its own, another task", "/list?task=1", "B", true],
+    ["its own, where another tab stands now", "/list?task=1&view=work", "B", false],
+    ["the same with its parameters in another order", "/list?view=work&task=1", "B", false],
+    ["another open tab's, another task", "/list?task=1", "A", false],
+    ["another open tab's, the same task", "/list?task=2&view=work", "A", false],
+    ["a closed tab's", "/list?task=2&view=work", "gone", false],
+    ["another tab's, another kind of page", "/dashboard", "A", false],
+    ["nobody's", "/list?task=2&view=work", null, false],
+    ["another tab's, at the active tab's own address", "/list?task=2&view=members", "A", true],
+    ["nobody's, at the active tab's own address", "/list?task=2&view=members", null, true],
+  ])("%s", (_name, url, entryTabId, owned) => {
+    expect(ownsEntry(lists(), url, entryTabId)).toBe(owned);
+  });
+
+  it("any entry while no tab is active, which the open rule takes", () => {
+    expect(ownsEntry(stateOf(plainTabs("A"), null), "/p/x", null)).toBe(true);
+  });
+});
+
+describe("reconcileLocation: a POP to an entry of another tab changes nothing", () => {
+  /** B active on /p/x, beside A on the same path. */
+  function twoOnOnePath(): WorkspaceTabsState {
+    return stateOf([tab("A", "/p/x?task=1"), tab("B", "/p/x?task=2")], "B");
+  }
+
+  function pop(url: string, overrides: Partial<ReconcileInput>) {
+    const state = twoOnOnePath();
+    const result = reconcileLocation(
+      input(state, url, { navigationType: "POP", ...overrides }),
+      context(),
+    );
+    return { state, result };
+  }
+
+  it.each([
+    ["another tab's", "/p/x?task=1&view=work", "A"],
+    ["a closed tab's", "/p/x?task=3", "gone"],
+    ["its own, where another tab stands", "/p/x?task=1", "B"],
+  ])("%s: goes back to the active tab, without a notice", (_name, url, entryTabId) => {
+    const { state, result } = pop(url, { entryTabId });
+
+    expect(result).toEqual({
+      action: "redirect",
+      state,
+      navigateTo: "/p/x?task=2",
+      notice: null,
+    });
+  });
+
+  it("does not ask for the owner when it is not known", () => {
+    expect(pop("/p/x?task=3", { entryTabId: null }).result.action).toBe("update");
+  });
+
+  it("does not ask at the first judgement after mounting", () => {
+    const { result } = pop("/p/x?task=1", { entryTabId: "gone", firstInMount: true });
+
+    expect(result.action).toBe("switch");
+    expect(result.state.activeId).toBe("A");
+  });
+
+  it("does not ask in the single-tab mode", () => {
+    const { result } = pop("/p/x?task=3", { entryTabId: "gone", singleTab: true });
+
+    expect(result.action).toBe("update");
+  });
+
+  it("does not ask for a link or a page's own change", () => {
+    const { result } = pop("/p/x?task=3", { entryTabId: "A", navigationType: "PUSH" });
+
+    expect(result.action).toBe("update");
   });
 });
 
