@@ -4,10 +4,12 @@
  * other list does. Rendered without the shell, so the address changing does not
  * mount the page again, as it does not on the route either.
  */
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { server } from "@/test/msw-server";
 
@@ -106,5 +108,127 @@ describe("原來是空的時換條件顯示載入中", () => {
     release();
     expect(await screen.findByText("S-ALL")).toBeVisible();
     expect(screen.queryByText("載入中")).toBeNull();
+  });
+});
+
+describe("what the list asks for", () => {
+  /** Serves one row and returns the handler with the addresses it was asked. */
+  function serve() {
+    const items = itemsHandler((request) =>
+      HttpResponse.json(
+        itemsBody({
+          items: [itemData({ sampleId: request.headers.get("Accept-Language") ?? "none" })],
+        }),
+      ),
+    );
+    server.use(
+      taskHandler(() => HttpResponse.json(taskBody(taskData()))),
+      items,
+    );
+    return items;
+  }
+
+  /** The device reports `timeZone`. */
+  function reportZone(timeZone: string | undefined): void {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      timeZone: timeZone as string,
+    });
+  }
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await changeInterfaceLanguage("zh-TW");
+  });
+
+  it("sends the search with the device's zone, and no zone without a search", async () => {
+    reportZone("Asia/Calcutta");
+    const items = serve();
+    const view = renderAnnotationList({ url: DRY });
+    await screen.findByText("zh-TW");
+    act(() => {
+      view.navigate(`${DRY}&status=saved&q=${encodeURIComponent("湯頭")}`);
+    });
+    await waitFor(() => {
+      expect(items.count()).toBe(2);
+    });
+
+    const [plain, searched] = items.urls().map((url) => Object.fromEntries(url.searchParams));
+    expect(plain).toEqual({ runType: "dry_run", limit: "20", offset: "0" });
+    expect(searched).toEqual({
+      runType: "dry_run",
+      status: "saved",
+      search: "湯頭",
+      timeZone: "Asia/Calcutta",
+      limit: "20",
+      offset: "0",
+    });
+  });
+
+  it("sends UTC when the device's zone cannot be read", async () => {
+    reportZone(undefined);
+    const items = serve();
+    renderAnnotationList({ url: `${DRY}&q=a` });
+    await screen.findByText("zh-TW");
+    expect(items.urls()[0]?.searchParams.get("timeZone")).toBe("UTC");
+  });
+
+  it("never sends a search that is too long, nor a reviewer's", async () => {
+    const items = serve();
+    renderAnnotationList({ url: `${DRY}&q=${"a".repeat(201)}` });
+    await screen.findByText("zh-TW");
+    renderAnnotationList({ url: `${DRY.replace("role=annotator", "role=reviewer")}&q=a` });
+    await waitFor(() => {
+      expect(items.count()).toBe(2);
+    });
+    for (const url of items.urls()) {
+      expect(url.searchParams.has("search")).toBe(false);
+      expect(url.searchParams.has("timeZone")).toBe(false);
+    }
+  });
+
+  it("reads again in the new language and keeps the conditions", async () => {
+    const items = serve();
+    const view = renderAnnotationList({ url: `${DRY}&q=a&page=1` });
+    await screen.findByText("zh-TW");
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+    expect(await screen.findByText("en")).toBeVisible();
+    expect(items.urls().map((url) => url.searchParams.get("search"))).toEqual(["a", "a"]);
+    expect(view.location()).toBe(`${DRY}&q=a`);
+  });
+
+  it("只畫最後一次的結果: the answer of an earlier search that comes late is not drawn", async () => {
+    let releaseFirst: () => void = () => undefined;
+    const first = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    server.use(
+      taskHandler(() => HttpResponse.json(taskBody(taskData()))),
+      itemsHandler(async (request) => {
+        const search = new URL(request.url).searchParams.get("search");
+        if (search === "a") await first;
+        return HttpResponse.json(
+          itemsBody({ items: [itemData({ sampleId: `S-${search ?? "ALL"}` })] }),
+        );
+      }),
+    );
+    const view = renderAnnotationList({ url: DRY });
+    await screen.findByText("S-ALL");
+    act(() => {
+      view.navigate(`${DRY}&q=a`);
+    });
+    act(() => {
+      view.navigate(`${DRY}&q=ab`);
+    });
+    await screen.findByText("S-ab");
+    releaseFirst();
+    await act(async () => {
+      await first;
+    });
+    expect(screen.getByText("S-ab")).toBeVisible();
+    expect(screen.queryByText("S-a")).toBeNull();
   });
 });

@@ -30,6 +30,8 @@ export interface AnnotationListCardProps {
   limit: PageSize;
   /** 「快速審核」 was pressed and nothing is left to review: the words replace the empty ones. */
   noActionable: boolean;
+  /** The search box's keyword, which a change of the page takes along. */
+  keyword?: string;
   /** Goes to another page. */
   onPageChange: (page: number) => void;
   /** Changes the page size. */
@@ -82,6 +84,7 @@ export function AnnotationListCard({
   address,
   limit,
   noActionable,
+  keyword,
   onPageChange,
   onLimitChange,
   onClearFilters,
@@ -91,7 +94,7 @@ export function AnnotationListCard({
   const root = useRef<HTMLDivElement>(null);
   useListCardFocus(area, root);
   const request = useRequestListFocus(LIST_FOCUS_KEY);
-  const where = useFocusDestinations();
+  const where = useFocusDestinations(keyword);
   const clearWithFocus = () => {
     request(TABLE_TARGET, { to: where.cleared() });
     onClearFilters();

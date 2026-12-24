@@ -83,7 +83,9 @@ export function useKeywordBox({ applied, apply, maxLength }: KeywordBoxOptions):
   const [composing, setComposing] = useState(false);
   // The text to write while the search waits for that word; null when it does not.
   const [settled, setSettled] = useState<string | null>(null);
-  const keyword = (settled ?? text).trim().slice(0, maxLength).trim();
+  const typed = (settled ?? text).trim();
+  // What the URL has already is not cut: the page may count its length otherwise.
+  const keyword = typed === applied ? applied : typed.slice(0, maxLength).trim();
 
   // Adjusted while rendering (React's "adjust state on a prop change"), so no
   // frame shows the new keyword's rows with the old text.

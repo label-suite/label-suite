@@ -167,6 +167,13 @@ describe("useKeywordBox", () => {
     expect(free.box()).toMatchObject({ text: long, keyword: long });
   });
 
+  it("does not write a keyword of the address back shorter, as the page may count otherwise", () => {
+    const { apply, box, pause } = boxAt("😀".repeat(8), 10);
+    pause();
+    expect(box()).toMatchObject({ text: "😀".repeat(8), keyword: "😀".repeat(8) });
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("never changes the text of an input method still composing", () => {
     const { apply, box, type, pause, arrive } = boxAt("");
     type("ㄒ");

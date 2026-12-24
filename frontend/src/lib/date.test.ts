@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as dateModule from "./date";
-import { formatDevCheckTime, formatLocalDate, formatLocalDateTime } from "./date";
+import { deviceTimeZone, formatDevCheckTime, formatLocalDate, formatLocalDateTime } from "./date";
 
 const INSTANT = "2026-11-20T08:15:30.123Z";
 
@@ -47,8 +47,9 @@ describe("formatDevCheckTime", () => {
     expect(formatDevCheckTime(INSTANT)).toBe("2026-11-20 03:15:30（UTC-5）");
   });
 
-  it("exports the three formatters and nothing else", () => {
+  it("exports the three formatters, the device's zone and nothing else", () => {
     expect(Object.keys(dateModule).sort()).toEqual([
+      "deviceTimeZone",
       "formatDevCheckTime",
       "formatLocalDate",
       "formatLocalDateTime",
@@ -81,4 +82,30 @@ describe("formatLocalDate and formatLocalDateTime (user-management §資料欄�
     expect(formatLocalDateTime("2026-11-04T01:00:00Z")).toBe("2026-11-04 10:00");
     expect(formatLocalDate("2026-11-03T15:30:00Z")).toBe("2026-11-04");
   });
+});
+
+describe("deviceTimeZone", () => {
+  /** What the zone is when the device reports `timeZone`. */
+  function reporting(timeZone: string | undefined): string {
+    const reported = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...reported,
+      // Old browsers report nothing at all, against their type.
+      timeZone: timeZone as string,
+    });
+    return deviceTimeZone();
+  }
+
+  it("is the name the device reports, an old one too", () => {
+    expect(reporting("Asia/Taipei")).toBe("Asia/Taipei");
+    expect(reporting("Asia/Calcutta")).toBe("Asia/Calcutta");
+  });
+
+  it.each([undefined, "", "Etc/Unknown"])(
+    "is UTC when the device reports %j, for the times shown too",
+    (zone) => {
+      expect(reporting(zone)).toBe("UTC");
+      expect(formatLocalDateTime("2026-11-04T01:00:00Z")).toBe("2026-11-04 01:00");
+    },
+  );
 });

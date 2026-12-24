@@ -151,7 +151,8 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
             noActionable={false}
             onPageChange={params.page.setPage}
             onLimitChange={params.page.setLimit}
-            onClearFilters={params.page.setPage.bind(null, 1)}
+            keyword={params.keyword}
+            onClearFilters={params.clearFilters}
           />
         </>
       ) : null}
@@ -173,7 +174,8 @@ export function AnnotationListView({ model }: AnnotationListViewProps) {
             noActionable={screen.noActionable}
             onPageChange={params.page.setPage}
             onLimitChange={params.page.setLimit}
-            onClearFilters={screen.clearFilters}
+            keyword={params.keyword}
+            onClearFilters={params.clearFilters}
           />
         </>
       ) : null}
