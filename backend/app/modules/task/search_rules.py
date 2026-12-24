@@ -18,6 +18,7 @@ from app.modules.task.item_summary import searchable
 
 __all__ = [
     "SEARCH_MAX_LENGTH",
+    "TIME_ZONE_MAX_LENGTH",
     "LightRow",
     "PageCut",
     "RowRule",
@@ -29,6 +30,9 @@ __all__ = [
 
 SEARCH_MAX_LENGTH = 200
 """The most code points somebody may search for, without the blanks around them."""
+
+TIME_ZONE_MAX_LENGTH = 64
+"""The most characters the name of a time zone may have."""
 
 _STATUS_NAMES: Mapping[str, Mapping[str, str]] = {
     "zh-TW": {"submitted": "已送出", "draft": "已儲存", "pending": "待處理"},

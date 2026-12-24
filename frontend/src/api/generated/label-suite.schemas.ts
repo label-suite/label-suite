@@ -4394,7 +4394,10 @@ export type ListAnnotationItemsParams = {
   status?: ListAnnotationItemsStatus;
   /** Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search. */
   search?: string | null;
-  /** The IANA name of the device's time zone, old names too. Required with `search` and ignored without it. */
+  /**
+   * The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.
+   * @maxLength 64
+   */
   timeZone?: string | null;
   /**
    * Page size.

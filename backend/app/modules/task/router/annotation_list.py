@@ -36,7 +36,12 @@ from app.modules.task.schemas import (
     AnnotationTaskData,
     AnnotationTaskOptionData,
 )
-from app.modules.task.search_rules import SEARCH_MAX_LENGTH, known_zone, needle_of
+from app.modules.task.search_rules import (
+    SEARCH_MAX_LENGTH,
+    TIME_ZONE_MAX_LENGTH,
+    known_zone,
+    needle_of,
+)
 from app.modules.task.service import (
     AnnotationItemService,
     AnnotationTaskService,
@@ -64,24 +69,23 @@ def _search(typed: str | None, time_zone: str | None) -> Search | None:
     """Return the search of a request, or ``None`` without one.
 
     Raises:
-        RequestValidationError: There is one and the time zone is missing or not known.
+        RequestValidationError: There is one and the time zone is missing, too long or not known.
     """
     needle = needle_of(typed)
     if needle is None:
         return None
-    zone = None if time_zone is None else known_zone(time_zone)
-    if zone is not None:
-        return Search(needle, zone)
-    missing = time_zone is None
-    raise RequestValidationError(
-        [
-            {
-                "type": "missing" if missing else "value_error",
-                "loc": ("query", "timeZone"),
-                "msg": "Field required" if missing else "Input should be a known time zone",
-            }
-        ]
-    )
+    if time_zone is None:
+        raise _time_zone_error("missing", "Field required")
+    if len(time_zone) > TIME_ZONE_MAX_LENGTH:
+        raise _time_zone_error("string_too_long", "Input should have at most 64 characters")
+    zone = known_zone(time_zone)
+    if zone is None:
+        raise _time_zone_error("value_error", "Input should be a known time zone")
+    return Search(needle, zone)
+
+
+def _time_zone_error(kind: str, message: str) -> RequestValidationError:
+    return RequestValidationError([{"type": kind, "loc": ("query", "timeZone"), "msg": message}])
 
 
 @router.get(
@@ -159,6 +163,7 @@ async def list_annotation_items(
         str | None,
         Query(
             alias="timeZone",
+            json_schema_extra={"maxLength": TIME_ZONE_MAX_LENGTH},
             description="The IANA name of the device's time zone, old names too. Required with "
             "`search` and ignored without it.",
         ),

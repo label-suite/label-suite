@@ -14412,6 +14412,7 @@
                 }
               ],
               "description": "The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.",
+              "maxLength": 64,
               "title": "Timezone"
             }
           },

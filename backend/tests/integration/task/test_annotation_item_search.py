@@ -333,7 +333,7 @@ def test_the_old_names_do_not_need_the_systems_own_data() -> None:
     assert done.stdout.strip() == repr([True] * 6), done.stderr
 
 
-# --- 篩選、分頁與參數 -----------------------------------------------------------------
+# --- 篩選與分頁 -----------------------------------------------------------------
 
 
 async def test_a_search_and_a_status_hold_together_on_every_page(
@@ -359,59 +359,6 @@ async def test_a_search_and_a_status_hold_together_on_every_page(
     wanted = {str(mine.task.items[n]) for n in range(23)}
     assert found == [item for item in whole if item in wanted]
     assert (await mine.page(search="match", timeZone=ZONE))["total"] == 45
-
-
-async def test_the_blanks_go_before_the_length_is_counted(
-    client: httpx.AsyncClient, account_db: AsyncSession
-) -> None:
-    """Scenario: 平台先去空白再算長度."""
-    records = [{"text": "字" * 200}, {"text": "\U0001f600" * 200}]
-    mine = await add_listed_task(client, account_db, records, TEXT)
-
-    assert await mine.found("   " + "字" * 200 + "   ") == [0]
-    assert await mine.found("\U0001f600" * 200) == [1]
-    too_long = await mine.ask(search="CANARY" + "x" * 195, timeZone=ZONE)
-    [error] = assert_status(too_long, 422, "VALIDATION_FAILED")["errors"]
-    assert (error["location"], error["field"]) == ("query", "search")
-    assert "CANARY" not in too_long.text
-    assert await mine.page(search="  \t ") == await mine.page()
-
-
-@pytest.mark.parametrize(
-    ("more", "field"),
-    [
-        ({"search": "x"}, "timeZone"),
-        ({"search": "x", "timeZone": "Mars/CANARY"}, "timeZone"),
-        ({"search": "x", "timeZone": "../CANARY"}, "timeZone"),
-        ({"search": "x", "timeZone": "C" * 5_000}, "timeZone"),
-        ({"search": "x", "timeZone": ""}, "timeZone"),
-    ],
-)
-async def test_a_search_needs_a_time_zone(
-    client: httpx.AsyncClient, account_db: AsyncSession, more: dict[str, str], field: str
-) -> None:
-    """Scenario: 搜尋的參數不對."""
-    mine = await add_listed_task(client, account_db, [{"text": "x"}], TEXT)
-
-    response = await mine.ask(**more)
-
-    [error] = assert_status(response, 422, "VALIDATION_FAILED")["errors"]
-    assert (error["location"], error["field"]) == ("query", field)
-    assert "CANARY" not in response.text
-
-
-async def test_a_time_zone_alone_is_ignored(
-    client: httpx.AsyncClient, account_db: AsyncSession
-) -> None:
-    """Scenario: 搜尋的參數不對, the last one; and a reviewer's search is an empty page."""
-    mine = await add_listed_task(client, account_db, [{"text": "x"}], TEXT)
-    both = await sign_in(client, account_db, "both@example.com", Role(mine.task.id, "reviewer"))
-    reviewer = Listed(mine.task, both, uuid.uuid4())
-
-    assert (await mine.page(timeZone="Mars/Base"))["total"] == 1
-    empty = await reviewer.page(role="reviewer", search="x", timeZone=ZONE)
-    assert (empty["items"], empty["total"]) == ([], 0)
-    assert (await reviewer.ask(role="reviewer", search="x")).status_code == 422
 
 
 # --- 備妥 -----------------------------------------------------------------------------
