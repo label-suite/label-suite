@@ -11,9 +11,17 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.task.history_visibility import HistoryViewer, ReviewStanding
 from app.modules.task.repository import ReviewUnitRepository, ReviewUnitRow
 
-__all__ = ["ReviewLock", "find_unit", "lock_unit", "review_lock", "reviewed_by"]
+__all__ = [
+    "RecordedStandings",
+    "ReviewLock",
+    "find_unit",
+    "lock_unit",
+    "review_lock",
+    "reviewed_by",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,3 +93,26 @@ async def review_lock(db: AsyncSession, assignment_id: uuid.UUID) -> ReviewLock:
     """
     reviewed, finalized = await ReviewUnitRepository(db).progress(assignment_id)
     return ReviewLock(reviewed=reviewed, finalized=finalized)
+
+
+class RecordedStandings:
+    """Who reviews what, for the annotation history; a ``ReviewStandingSource``.
+
+    Only ``reviews`` is ever told: the unit is the viewer's, or his account reviewed it. Nobody
+    can arbitrate or rule yet (#781, #1259), so these stay ``False``.
+    """
+
+    async def standings(
+        self, db: AsyncSession, viewer: HistoryViewer, assignment_ids: Collection[uuid.UUID]
+    ) -> Mapping[uuid.UUID, ReviewStanding]:
+        """Return a standing for each slot a viewer acting as a reviewer reviews, in one read.
+
+        Raises:
+            Exception: Whatever the read raises, unchanged.
+        """
+        if viewer.role != "reviewer":
+            return {}
+        own = await ReviewUnitRepository(db).reviewed_or_held(
+            viewer.membership_id, viewer.user_id, assignment_ids
+        )
+        return {assignment_id: ReviewStanding(reviews=True) for assignment_id in own}

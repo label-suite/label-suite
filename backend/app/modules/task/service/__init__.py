@@ -65,7 +65,6 @@ from app.modules.task.service.history_reader import (
     MAX_ACTIVITY_UNITS,
     REVIEW_STANDINGS,
     HistoryReader,
-    NoReviewStandings,
     ReviewStandingSource,
 )
 from app.modules.task.service.history_writer import record_history
@@ -234,6 +233,5 @@ __all__ = [
     "MAX_ACTIVITY_UNITS",
     "REVIEW_STANDINGS",
     "HistoryReader",
-    "NoReviewStandings",
     "ReviewStandingSource",
 ]

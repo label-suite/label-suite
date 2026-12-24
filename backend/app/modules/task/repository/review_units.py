@@ -199,6 +199,26 @@ class ReviewUnitRepository:
         )
         return {assignment_id: user_id for assignment_id, user_id in rows.tuples()}
 
+    async def reviewed_or_held(
+        self, membership_id: uuid.UUID, user_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Return which units are the membership's or were reviewed by the account.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+        """
+        unit = AnnotationReviewUnit
+        by_account = (unit.review_version > 0) & (TaskMembership.user_id == user_id)
+        found = await self._session.scalars(
+            select(unit.assignment_id)
+            .join(TaskMembership, TaskMembership.id == unit.reviewer_membership_id)
+            .where(
+                unit.assignment_id.in_(assignment_ids),
+                (unit.reviewer_membership_id == membership_id) | by_account,
+            )
+        )
+        return set(found)
+
     async def state_counts(self, run_id: uuid.UUID) -> UnitStateCounts:
         """Return how many units of the run are in each state, with one statement.
 
