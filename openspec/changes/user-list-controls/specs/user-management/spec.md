@@ -230,9 +230,14 @@
 
 #### Scenario: 已刪除的帳號順序不透露原本是誰
 
-- **WHEN** 兩組已刪除的帳號，建立時間、系統角色與短碼逐一相同，只有刪除前的姓名與 Email 的先後相反；系統管理員以六種 `sort` 各讀一次 `GET /api/v1/users?status=deleted`
+- **WHEN** 兩個分開的平台各有一組已刪除的帳號，建立時間、系統角色與短碼逐一相同，只有刪除前的姓名與 Email 的先後相反；系統管理員在兩邊各以六種 `sort` 各讀一次 `GET /api/v1/users?status=deleted`
 - **THEN** 每一種 `sort` 下兩組的短碼順序都相同；每一筆的 `name`、`email` 都是 `null`，回應不含刪除前的姓名、Email 或改寫值
 - **AND** 改掉資料庫裡的改寫姓名與改寫 Email 之後再讀，順序不變
+
+#### Scenario: 以已刪除帳號的舊資料搜尋時換排序也找不到
+
+- **WHEN** 帳號 B 已刪除，其他帳號都不符合下列關鍵字；系統管理員分別以 B 刪除前的姓名、刪除前的 Email、存放的改寫姓名與改寫 Email 為關鍵字，各帶六種 `sort` 送出 `GET /api/v1/users`，有 `status=deleted` 與沒有 `status` 各一次
+- **THEN** 每一次都回 `200`，`data.items` 是空陣列、`data.total` 是 `0`；回應不含 B 刪除前的姓名與 Email，也不含改寫值
 
 #### Scenario: 排序值相同時依看得到的內容
 

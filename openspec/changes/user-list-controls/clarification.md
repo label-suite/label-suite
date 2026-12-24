@@ -1,6 +1,6 @@
 # Clarification
 
-本份由 `planner` 起草，**由主 session 核可**：開工前由主 session 讀過並確認。
+本份由 `planner` 起草，**由主 session 核可**（2026-12-24，T1～T7）。
 
 ## 檢查範圍
 
