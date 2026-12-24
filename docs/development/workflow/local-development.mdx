@@ -186,8 +186,9 @@ docker compose up -d --wait --wait-timeout 300
 | :--- | :--- |
 | 中途斷了 | 再跑一次 `docker compose run --rm migrate`，會從缺的接著補 |
 | 部署沒有 `migrate` 容器 | 在 `backend/` 先跑 `uv run alembic upgrade head`，再跑 `uv run python -m app.scripts.fill_search_texts`，然後才啟動後端；在映像裡跑時不加 `uv run` |
-| 忘了補齊 | 清單照常打得開，但搜尋升級前發布的任務一律失敗（`500`）。補跑 `docker compose exec backend python -m app.scripts.fill_search_texts`，服務不必停 |
-| 印出帶 `excType=` 的一行 | 那一個設定版本的資料讀不出來，其他的照樣補完，服務也照常啟動；只有那個任務不能搜尋，請回報維護者 |
+| 忘了補齊 | 清單照常打得開，但 ID 那一欄先顯示列號，搜尋升級前發布的任務也一律失敗（`500`）；補齊之後兩者都恢復。補跑 `docker compose exec backend python -m app.scripts.fill_search_texts`，服務不必停 |
+| 印出 `searchTexts=<設定版本 ID> excType=…` | 那一個設定版本的資料讀不出來，其他的照樣補完，服務也照常啟動；只有那個任務不能搜尋，請回報維護者 |
+| 印出 `the database failed, excType=…`，結束碼是 `1` | 資料庫連不上或寫不進去，後端不會啟動。先讓資料庫恢復，再跑一次 `docker compose run --rm migrate` |
 
 是不是忘了補齊，看後端的紀錄有沒有這一行，結尾就是要跑的指令：
 
