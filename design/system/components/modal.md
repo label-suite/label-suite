@@ -51,7 +51,7 @@
 
 `--z-modal`（帶 `300` 的 fallback，`:10`）、`--space-md`（帶 `16px` fallback）、`--space-sm`、`--space-lg`、`--space-xl`、`--radius-xl`、`--radius-md`、`--shadow-xl`、`--color-white`、`--color-border`、`--color-ink`、`--color-text-soft`、`--color-ink-muted`、`--color-slate-50`、`--color-error`、`--color-on-cta`、`--font-serif-display`（帶 `inherit` fallback）。
 
-**遮罩**：原型寫死 `rgba(0, 0, 0, 0.5)`（`:8`）加 `backdrop-filter: blur(4px)`（`:9`），兩個主題相同。前端取 `--color-overlay`（`tokens.css:271`，`rgba(0, 0, 0, 0.5)`，只在 `:root` 宣告一次，深色主題不重寫），經對照層的 `--overlay`（`frontend/src/styles/theme.css:121`、`:199`）以 `bg-overlay` 套用，加 `backdrop-blur-xs`（4px）。原型的 `modal.css` 沒有改，仍是寫死的色碼。
+**遮罩**：原型寫死 `rgba(0, 0, 0, 0.5)`（`:8`）加 `backdrop-filter: blur(4px)`（`:9`），兩個主題相同。前端取 `--color-overlay`（`tokens.css:271`，`rgba(0, 0, 0, 0.5)`，只在 `:root` 宣告一次，深色主題不重寫），經對照層的 `--overlay`（`frontend/src/styles/theme.css:121`、`:208`）以 `bg-overlay` 套用，加 `backdrop-blur-xs`（4px）。原型的 `modal.css` 沒有改，仍是寫死的色碼。
 
 ## 鍵盤與焦點
 

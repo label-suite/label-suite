@@ -31,12 +31,17 @@ export function GuidelineFileList({ files }: GuidelineFileListProps) {
   const open = useContext(OpenGuidelineFile);
   if (files.length === 0) return null;
   return (
-    <ul className="mt-(--space-md) flex flex-col gap-(--space-sm)">
+    <ul
+      tabIndex={-1}
+      data-testid="ws-guideline-files"
+      className="mt-(--space-md) flex flex-col gap-(--space-sm) outline-none"
+    >
       {files.map((file) => {
         const kind = kindOf(file);
         const { icon: Icon, look } = LOOKS[kind];
         return (
-          <li key={file.index}>
+          // Another file in the same place is another row.
+          <li key={`${String(file.index)}/${file.fileName}`}>
             <button
               type="button"
               data-testid="ws-guideline-file-item"

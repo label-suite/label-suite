@@ -27,7 +27,7 @@ export interface GuidelineLayerProps {
 }
 
 /** The file that is open. */
-type Preview = Pick<GuidelinePreviewDialogProps, "opened" | "kind" | "row">;
+type Preview = Pick<GuidelinePreviewDialogProps, "opened" | "kind" | "row" | "list">;
 
 /**
  * Opens the files of the instructions over the workspace
@@ -66,7 +66,9 @@ export function GuidelineLayer(props: GuidelineLayerProps) {
     (file: GuidelineFileData, row: HTMLElement) => {
       const kind = kindOf(file);
       if (kind === "other") tell(file, null);
-      else if (guidelineId !== null) setPreview({ opened: { file, guidelineId }, kind, row });
+      else if (guidelineId !== null) {
+        setPreview({ opened: { file, guidelineId }, kind, row, list: row.closest("ul") });
+      }
     },
     [guidelineId, tell],
   );
@@ -90,6 +92,10 @@ export function GuidelineLayer(props: GuidelineLayerProps) {
           {...preview}
           guidelines={guidelines}
           onClose={close}
+          onOutdated={() => {
+            close();
+            notify({ variant: "info", message: t("gate.renewed") });
+          }}
           onFailed={(traceId) => {
             close();
             tell(preview.opened.file, traceId);

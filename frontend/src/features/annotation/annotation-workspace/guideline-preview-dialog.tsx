@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -26,8 +26,12 @@ export interface GuidelinePreviewDialogProps {
   opened: OpenedGuidelineFile;
   /** How it is shown. */
   kind: Exclude<GuidelineFileKind, "other">;
-  /** The row that was pressed; it gets the focus back. */
+  /** The row that was pressed; it gets the focus back, or the list when it is gone. */
   row: HTMLElement;
+  /** The list the row is in. */
+  list: HTMLElement | null;
+  /** Another version holds by now, and this file is on the screen. */
+  onOutdated: () => void;
   /** He closed it. */
   onClose: () => void;
   /** It cannot be opened; with the trace ID of the read, if an answer came. */
@@ -103,17 +107,24 @@ function Content({ state, name }: { state: GuidelineFileState; name: string }): 
  * Esc closes it only from outside.
  */
 export function GuidelinePreviewDialog(props: GuidelinePreviewDialogProps) {
-  const { guidelines, opened, kind, row, onClose, onFailed } = props;
+  const { guidelines, opened, kind, row, list, onOutdated, onClose, onFailed } = props;
   const { t } = useTranslation("annotationWorkspace");
   const state = useGuidelineFile(guidelines, opened);
   const name = opened.file.fileName;
 
   const traceId = state.kind === "failed" ? state.traceId : null;
   const isFailed = state.kind === "failed";
-  const latest = useRef(onFailed);
-  latest.current = onFailed;
+  const latest = useRef({ onFailed, onOutdated });
+  latest.current = { onFailed, onOutdated };
+  // He must not work by what no longer holds. While the file is still read, or
+  // was refused, the reading tells what becomes of it.
+  const isOutdated =
+    state.kind !== "loading" && !isFailed && guidelines.guidelineId !== opened.guidelineId;
+  useLayoutEffect(() => {
+    if (isOutdated) latest.current.onOutdated();
+  }, [isOutdated]);
   useEffect(() => {
-    if (isFailed) latest.current(traceId);
+    if (isFailed) latest.current.onFailed(traceId);
   }, [isFailed, traceId]);
 
   return (
@@ -129,7 +140,7 @@ export function GuidelinePreviewDialog(props: GuidelinePreviewDialogProps) {
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (row.isConnected) row.focus();
+          (row.isConnected ? row : list)?.focus();
         }}
       >
         <DialogHeader>

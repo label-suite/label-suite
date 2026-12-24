@@ -3,6 +3,7 @@ import { request as httpRequest } from "node:http";
 
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
+import { expectSecurityHeadersOnce } from "../shared/entry-headers.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { madeUpDataset, type TaskPayload } from "../shared/task-settings.ts";
 
@@ -75,40 +76,6 @@ function expectSecurityHeaders(headers: Record<string, string | string[] | undef
   expect(headers["x-frame-options"]).toBe("SAMEORIGIN");
   expect(String(headers["content-security-policy"])).toContain("default-src 'self'");
   expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
-}
-
-/** The names of the headers the entry sets on every response (spec security-headers). */
-const SECURITY_HEADERS = [
-  "content-security-policy",
-  "x-frame-options",
-  "x-content-type-options",
-  "referrer-policy",
-  "cross-origin-opener-policy",
-  "permissions-policy",
-  "server",
-];
-
-/** Every line of the security headers as it was sent, a repeated one twice. */
-function securityHeaderLines(response: APIResponse): string[] {
-  return response
-    .headersArray()
-    .map(({ name, value }) => `${name.toLowerCase()}: ${value}`)
-    .filter((line) => SECURITY_HEADERS.some((name) => line.startsWith(`${name}: `)))
-    .sort();
-}
-
-/**
- * `response` has each security header on exactly one line, with the value the
- * page shell has: scripts/check-security-headers.sh compares that one character
- * for character, and is the only place the values are written.
- */
-async function expectSecurityHeadersOnce(
-  request: APIRequestContext,
-  response: APIResponse,
-): Promise<void> {
-  const shell = securityHeaderLines(await request.get("/"));
-  expect(shell).toHaveLength(SECURITY_HEADERS.length);
-  expect(securityHeaderLines(response)).toEqual(shell);
 }
 
 /** The backend's JSON 413 for a body past 2 MiB, with the security headers. */
