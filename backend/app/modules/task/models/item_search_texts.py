@@ -19,8 +19,8 @@ class TaskItemSearchText(Base):
     ``repr`` of a row does not show it.
 
     The key starts with the item: a dataset's items are deleted one by one, and the foreign key
-    looks for each of them here. The index on the version is what a search reads the rows by, in
-    the order they were written.
+    looks for each of them here. The index on the version answers which items have a
+    text without reading any.
     """
 
     __tablename__ = "task_item_search_text"
@@ -30,7 +30,11 @@ class TaskItemSearchText(Base):
             "AND summary_count_kind IS NOT NULL AND summary_count_kind IN ('items', 'fields'))",
             name="summary_count_pair",
         ),
-        Index("ix_task_item_search_text_config_version_id", "config_version_id"),
+        Index(
+            "ix_task_item_search_text_config_version_id_dataset_item_id",
+            "config_version_id",
+            "dataset_item_id",
+        ),
         {"comment": "Prepared search text of dataset items; one row per version and item."},
     )
 

@@ -100,11 +100,19 @@ class SearchTextWriter:
         self._stored = SearchTextRepository(db)
         self._texts = ItemTextReader(db)
 
-    async def is_complete(self, config_version_id: uuid.UUID, record_count: int) -> bool:
-        """Return whether every one of the dataset's records has its text; one ``SELECT``."""
-        return await self._stored.count(config_version_id) == record_count
+    async def is_complete(
+        self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
+    ) -> bool:
+        """Return whether exactly these items have a text; one ``SELECT``.
 
-    async def require(self, task: TaskSettingsRow, dataset: DatasetBinding) -> None:
+        A number would not do: the program before this one kept the version when a file was
+        replaced, and the texts of the file before may be as many.
+        """
+        return await self._stored.items(config_version_id) == set(item_ids)
+
+    async def require(
+        self, task: TaskSettingsRow, dataset: DatasetBinding, item_ids: Collection[uuid.UUID]
+    ) -> None:
         """Make sure that a run of a task can be searched; nothing of an item is read.
 
         The settings are those the task has now. They only change in a draft, so a cycle that
@@ -113,7 +121,7 @@ class SearchTextWriter:
         Raises:
             SearchTextsMissing: Some have to be prepared first.
         """
-        if await self.is_complete(task.config_version_id, dataset.item_count):
+        if await self.is_complete(task.config_version_id, item_ids):
             return
         config = _settings(task.config_payload)
         raise SearchTextsMissing(
@@ -142,6 +150,8 @@ class SearchTextWriter:
     async def fill(self, source: SearchTextSource) -> int:
         """Prepare the texts that are missing and commit them, some hundred at a time.
 
+        Texts of items that are not in the dataset version go first.
+
         It can be stopped at any moment and called again, also by several at once: it only reads
         the items without a text, and what is committed stays. A batch holds a lock for moments,
         so that everybody else goes on writing.
@@ -155,6 +165,10 @@ class SearchTextWriter:
                 nothing of it.
         """
         item_ids = await self._items.item_ids(self._db, source.task_id, source.dataset_version_id)
+        stale = await self._stored.items(source.config_version_id) - set(item_ids)
+        for some in batched(stale, _ITEMS_WRITTEN):
+            await self._stored.delete_items(source.config_version_id, some)
+            await self._db.commit()
         read = 0
         waiting: list[SearchEntry] = []
         for some in batched(item_ids, _ITEMS_LOOKED_UP):
@@ -224,14 +238,12 @@ class PublishedSearchTexts:
                 stays.
         """
         for version in await self._stored.published():
-            dataset = await self._items.binding(
-                self._db, version.task_id, version.dataset_version_id
-            )
-            if dataset is not None and await self._writer.is_complete(
-                version.config_version_id, dataset.item_count
-            ):
-                continue
             try:
+                item_ids = await self._items.item_ids(
+                    self._db, version.task_id, version.dataset_version_id
+                )
+                if await self._writer.is_complete(version.config_version_id, item_ids):
+                    continue
                 items = await self._writer.fill(_source(version))
             except (SQLAlchemyError, OSError):
                 raise

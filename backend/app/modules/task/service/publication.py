@@ -10,12 +10,11 @@ row is added; a refusal and a replay end in a rollback, so they leave no trace, 
 task's ``updated_at``. The transaction makes no network call and writes no file.
 
 What the annotation list is searched by has to be there before a run is. Making it takes far
-longer than anybody may wait for the lock, so the transaction only counts it, right before its
-first row. When some of it is missing the request lets go of the lock, prepares it in small
-transactions of its own (``SearchTextWriter``) and starts again from the lock: whatever was
-saved meanwhile counts. A replay and a refusal are answered before that and prepare nothing.
-What is prepared for a publication that fails afterwards stays for the next one; no run points
-at it, so nobody can find anything by it.
+longer than anybody may wait for the lock, so the transaction only looks whether it is there,
+right before its first row. When some is missing the request lets go of the lock, prepares it in
+transactions of its own (``SearchTextWriter``) and starts again from the lock: whatever was saved
+meanwhile counts. A replay and a refusal are answered before that and prepare nothing. What is
+prepared stays when the publication fails; without a run nobody can find anything by it.
 
 No answer, split or item content passes through here: the dataset item source cannot give
 one (Hard Rule 6). A refusal because test records have no answer says how many and, to a
@@ -382,7 +381,7 @@ class TaskPublicationService:
         # Up to seconds of pure computing for a large round: a thread keeps the event loop
         # free. Only plain values go in; the session never leaves this task.
         selection = await asyncio.to_thread(_select, facts, item_ids, used, seed, official=official)
-        await self._texts.require(task, dataset)
+        await self._texts.require(task, dataset, item_ids)
         return selection
 
     @staticmethod

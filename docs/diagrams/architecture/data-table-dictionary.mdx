@@ -1170,7 +1170,7 @@ import PluginView from '@/components/PluginView.astro';
 | 識別碼 | 中文意義 | 型別 | 可空 | 鍵／限制 | 規格來源 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `dataset_item_id` | 哪一筆資料 | `uuid` | NOT NULL | **複合 PK 的第一欄**；**FK → `dataset_item.id`，CASCADE**。它排第一，刪除資料時才不必掃整張表 | — |
-| `config_version_id` | 哪一版設定 | `uuid` | NOT NULL | **複合 PK 的第二欄**；**FK → `task_config_version.id`，CASCADE**；另有索引 `ix_task_item_search_text_config_version_id` | — |
+| `config_version_id` | 哪一版設定 | `uuid` | NOT NULL | **複合 PK 的第二欄**；**FK → `task_config_version.id`，CASCADE**；另有索引 `ix_task_item_search_text_config_version_id_dataset_item_id`（設定版本、資料），看哪些已經備妥時不必讀文字 | — |
 | `search_text` | 比對用的字 | `text` | NOT NULL | 英文字母轉成小寫；每一段之間隔一個控制字元 | 完整的 `id`（整張清單都用 `id` 時）、每一個用途是輸入的欄位、當清單標題的背景欄位；列號不存 |
 | `summary_count` | 摘要寫「N 筆資料」或「K 個欄位」時的數字 | `integer` | **可空** | CHECK：和下一欄同時有或同時沒有 | 空值＝摘要是文字。那句話隨介面語言變，所以只存數字 |
 | `summary_count_kind` | 是哪一種 | `varchar(16)` | **可空** | CHECK 限 `items`、`fields` | — |

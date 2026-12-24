@@ -12,7 +12,6 @@ from datetime import datetime
 
 from sqlalchemy import ColumnElement, Select, and_, case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
 
 from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
 from app.modules.task.models import (
@@ -20,6 +19,7 @@ from app.modules.task.models import (
     TaskAnnotationAssignment,
     TaskAnnotationExclusion,
     TaskItemSearchText,
+    TaskMembership,
     TaskRunItem,
 )
 from app.modules.task.repository.slot_states import (
@@ -30,7 +30,7 @@ from app.modules.task.repository.slot_states import (
 )
 from app.modules.task.search_rules import LightRow
 
-__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow", "holds_item"]
+__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow", "own_slots"]
 
 _ROWS_AT_ONCE = 1_000
 """How many rows of a whole share are held at a time."""
@@ -77,14 +77,22 @@ def _of(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
     )
 
 
-def holds_item(share: ShareKey, item_id: InstrumentedAttribute[uuid.UUID]) -> ColumnElement[bool]:
-    """Return the condition that the item of another table's row is in the share."""
-    slot = TaskAnnotationAssignment
-    return exists(
-        select(slot.id)
-        .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
-        .where(*_of([share]), slot.dataset_item_id == item_id)
-        .correlate(item_id.class_)
+def own_slots(shares: Collection[ShareKey]) -> tuple[ColumnElement[bool], ...]:
+    """Return the conditions that find the shares' slots without passing anybody else's.
+
+    How long a read takes must not tell how many items the others have (Hard Rule 6). The index
+    of a task's assignees starts from the holder. The run is compared through a function, which
+    no index can serve, or a database may walk through the whole run instead. For the same
+    reason whatever belongs to a slot is joined with an outer join, although it is always there:
+    the database then cannot begin with the other table.
+    """
+    slot, member = TaskAnnotationAssignment, TaskMembership
+    holders = {share.membership_id for share in shares}
+    return (
+        slot.task_id.in_(select(member.task_id).where(member.id.in_(holders))),
+        slot.assignee_membership_id.in_(holders),
+        func.coalesce(slot.task_run_id, slot.task_run_id).in_({share.run_id for share in shares}),
+        TaskAnnotationExclusion.id.is_(None),
     )
 
 
@@ -104,9 +112,9 @@ def _places(share: ShareKey) -> Select[uuid.UUID, int]:
     return (
         select(slot.id, TaskRunItem.list_position)
         .select_from(slot)
-        .join(TaskRunItem, _listed())
+        .outerjoin(TaskRunItem, _listed())
         .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
-        .where(*_of([share]))
+        .where(*own_slots([share]))
     )
 
 
@@ -156,9 +164,9 @@ class AnnotatorShareRepository:
                     func.max(TaskRunItem.list_position),
                 )
                 .select_from(slot)
-                .join(TaskRunItem, _listed())
+                .outerjoin(TaskRunItem, _listed())
             )
-            .where(*_of(shares))
+            .where(*own_slots(shares))
             .group_by(slot.assignee_membership_id, slot.task_run_id, SLOT_STATE)
         )
         found: dict[ShareKey, dict[str, StateCounts]] = {}
@@ -192,10 +200,10 @@ class AnnotatorShareRepository:
                 join_slot_state(
                     select(slot.id, TaskRunItem.list_position)
                     .select_from(slot)
-                    .join(TaskRunItem, _listed())
+                    .outerjoin(TaskRunItem, _listed())
                 )
                 .where(slot_state() == state)
-                .where(*_of([share]))
+                .where(*own_slots([share]))
             )
         page = (
             places.order_by(TaskRunItem.list_position).limit(limit).offset(offset).subquery("page")
@@ -247,9 +255,9 @@ class AnnotatorShareRepository:
                     prepared,
                 )
                 .select_from(slot)
-                .join(TaskRunItem, _listed())
+                .outerjoin(TaskRunItem, _listed())
             )
-            .where(*_of([share]))
+            .where(*own_slots([share]))
             .order_by(TaskRunItem.list_position)
             .execution_options(yield_per=_ROWS_AT_ONCE)
         )
@@ -273,8 +281,9 @@ class AnnotatorShareRepository:
             .correlate(None)
             .scalar_subquery()
         )
+        place = TaskRunItem.list_position
         before = await self._session.scalar(
-            places.with_only_columns(func.count()).where(TaskRunItem.list_position <= here)
+            places.with_only_columns(func.count()).where(func.coalesce(place, 0) <= here)
         )
         return before or None
 

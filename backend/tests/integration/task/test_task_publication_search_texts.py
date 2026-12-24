@@ -298,6 +298,21 @@ async def test_another_file_of_the_same_shape_is_prepared_too(
     assert all(text.startswith("late") for text in late.values())
 
 
+async def test_texts_of_other_items_under_the_same_version_do_not_count(
+    audit_client: httpx.AsyncClient, audit_db: AsyncSession
+) -> None:
+    """What the program before this one can leave behind: another file, the same version."""
+    task = await _unprepared(audit_client, audit_db, files=[_words("early")])
+    await prepare_search_texts(audit_db, task.id)
+    later = await bind_dataset(audit_db, task.id, files=[_words("late")], prepared=False)
+
+    await published(task)
+
+    texts = await _texts(audit_db, task.id)
+    assert set(texts) == set(later.items)
+    assert all(text.startswith("late") for text in texts.values())
+
+
 def _words(word: str) -> SourceFile:
     return source_file([{"text": f"{word} {n}"} for n in range(100)], public=["text"])
 

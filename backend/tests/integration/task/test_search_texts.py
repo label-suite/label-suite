@@ -77,7 +77,7 @@ async def test_every_item_gets_one_text_with_only_what_may_be_found(
 ) -> None:
     source, dataset = await _source(account_db, [_file(130), _file(5)])
     writer = SearchTextWriter(account_db)
-    assert not await writer.is_complete(source.config_version_id, 135)
+    assert not await writer.is_complete(source.config_version_id, dataset.items)
 
     assert await writer.fill(source) == 135
 
@@ -86,7 +86,7 @@ async def test_every_item_gets_one_text_with_only_what_may_be_found(
     assert texts == {
         item: (f"text {n}", None, None) for item, n in zip(dataset.items, numbers, strict=True)
     }
-    assert await writer.is_complete(source.config_version_id, 135)
+    assert await writer.is_complete(source.config_version_id, dataset.items)
     with _content_reads(migrated_engine) as reads:
         assert await writer.fill(source) == 0
     assert reads == []
@@ -208,4 +208,6 @@ async def test_a_record_that_cannot_be_read_is_a_fault_without_its_content(
 
     assert "731977" not in str(caught.value)
     await account_db.rollback()
-    assert not await SearchTextWriter(account_db).is_complete(source.config_version_id, 3)
+    assert not await SearchTextWriter(account_db).is_complete(
+        source.config_version_id, dataset.items
+    )

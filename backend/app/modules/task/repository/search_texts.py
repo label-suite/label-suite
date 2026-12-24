@@ -1,7 +1,7 @@
 """The prepared texts a list is searched by (repository layer; B1, B5).
 
 ``task_item_search_text`` has one row per configuration version and dataset item. Nothing here
-gives a text out: the rows are written, counted and compared in the database, and a search only
+gives a text out: the rows are written and compared in the database, and a search only
 gets to know which items match.
 """
 
@@ -19,7 +19,6 @@ from sqlalchemy import (
     cast,
     delete,
     exists,
-    false,
     func,
     or_,
     select,
@@ -32,11 +31,13 @@ from app.modules.task.annotator_work_rules import ShareKey
 from app.modules.task.item_summary import CountWords, SearchEntry
 from app.modules.task.models import (
     Task,
+    TaskAnnotationAssignment,
+    TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskItemSearchText,
     TaskRunCycle,
 )
-from app.modules.task.repository.annotator_share import holds_item
+from app.modules.task.repository.annotator_share import own_slots
 
 __all__ = ["PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
 
@@ -95,14 +96,24 @@ class SearchTextRepository:
             ],
         )
 
-    async def count(self, config_version_id: uuid.UUID) -> int:
-        """Return how many items have their text under this version."""
-        found = await self._session.scalar(
-            select(func.count())
-            .select_from(TaskItemSearchText)
-            .where(TaskItemSearchText.config_version_id == config_version_id)
+    async def items(self, config_version_id: uuid.UUID) -> set[uuid.UUID]:
+        """Return every item that has a text under this version."""
+        text = TaskItemSearchText
+        found = await self._session.scalars(
+            select(text.dataset_item_id).where(text.config_version_id == config_version_id)
         )
-        return found or 0
+        return set(found)
+
+    async def delete_items(
+        self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
+    ) -> None:
+        """Delete the texts of some items under this version."""
+        text = TaskItemSearchText
+        await self._session.execute(
+            delete(text)
+            .where(text.config_version_id == config_version_id, text.dataset_item_id.in_(item_ids))
+            .execution_options(synchronize_session=False)
+        )
 
     async def matching(
         self, config_version_id: uuid.UUID, share: ShareKey, needle: str, words: CountWords
@@ -111,10 +122,8 @@ class SearchTextRepository:
 
         ``needle`` is compared as it is: no character stands for others.
 
-        It goes through the texts of the version, in the order they were written, looks at the
-        share for each and only then into the text. The ``CASE`` keeps it that way: a condition
-        of its own lets PostgreSQL start from the share, and then every text is somewhere else
-        on the disk, which takes many times as long.
+        It goes through the caller's own slots and looks up the text of each, so that how long
+        it takes says nothing about what others hold (``own_slots``).
 
         Args:
             config_version_id: The version frozen for the run's cycle.
@@ -133,11 +142,19 @@ class SearchTextRepository:
             self._has(text.search_text, needle),
             and_(text.summary_count.is_not(None), self._has(counted, needle)),
         )
+        slot = TaskAnnotationAssignment
         found = await self._session.scalars(
-            select(text.dataset_item_id).where(
-                text.config_version_id == config_version_id,
-                case((holds_item(share, text.dataset_item_id), matches), else_=false()),
+            select(slot.dataset_item_id)
+            .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
+            .outerjoin(
+                text,
+                and_(
+                    text.dataset_item_id == slot.dataset_item_id,
+                    text.config_version_id == config_version_id,
+                ),
             )
+            # A plain condition on the text would let the database start from the texts.
+            .where(*own_slots([share]), case((matches, True), else_=False))
         )
         return set(found)
 

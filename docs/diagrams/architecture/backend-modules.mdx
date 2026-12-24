@@ -4077,11 +4077,12 @@ sequenceDiagram
 標記員的清單有文本摘要、最後動作與搜尋。沒有自己的端點，都在 `listAnnotationItems`。
 
 - **摘要與搜尋的字**：純函式 `item_summary.py` 是選欄位、取文字的唯一實作，一次給畫面的摘要，一次給搜尋比對的字（`search_entry`）。只點名編號、用途是輸入的欄位與指定成清單標題的背景欄位；用途是輸出、沒有用途與受保護的欄位不會被問到。`A` 到 `Z` 在存的時候與搜尋時都由平台換成小寫，不靠資料庫的大小寫規則；欄位與欄位、發言與發言之間隔一個控制字元。
-- **發布之前備妥**：`task_item_search_text` 以設定版本加資料為鍵。發布鎖住任務、檢查條件、抽選之後，寫入第一列之前由 `SearchTextWriter.require` 數這一版的字；不齊就退回、放開鎖，`fill` 分批補齊、各自提交，再從頭走一次，至多三次，之後回 `409 TASK_PUBLICATION_STATE_CHANGED`。重送與被擋下的不會走到這一步，回應與 log 都不提。
-- **一個版本只對一個資料集**：換檔案一定產生新的設定版本，設定沒有變也一樣，所以數筆數就知道字齊不齊。
+- **發布之前備妥**：`task_item_search_text` 以設定版本加資料為鍵。發布鎖住任務、檢查條件、抽選之後，寫入第一列之前由 `SearchTextWriter.require` 看這一版有字的是不是恰好這些資料；不是就退回、放開鎖，`fill` 分批補齊、各自提交，再從頭走一次，至多三次，之後回 `409 TASK_PUBLICATION_STATE_CHANGED`。重送與被擋下的不會走到這一步，回應與 log 都不提。
+- **一個版本只對一個資料集**：換檔案一定產生新的設定版本，設定沒有變也一樣。比的是資料的識別碼而不是筆數，因為舊的程式會留下同一個版本、另一個檔案的字；`fill` 先刪掉不屬於這個資料集版本的，再補缺的。
 - **補齊**：`fill` 照資料的順序，每 100 筆看哪些還沒有、每 20 筆讀一次，滿 500 筆或八百萬個字元寫一批。隨時可以中斷，再跑一次只讀缺的；兩個人同時補時，別人剛寫好的那幾列留著。
 - **既有的與沒有人用的**：`app/scripts/fill_search_texts.py` 補任務目前那一輪凍結的版本，由 `migrate` 容器在升版之後跑；每日工作 `purge_unused_search_texts` 刪掉不是目前那一輪、也不是任務現在設定的版本，以及已封存任務的。
-- **搜尋**：`SearchTextRepository.matching` 只在自己受派的那幾筆裡比對文字，照存放的順序掃；`AnnotatorShareRepository.light_rows` 給自己那一份的位置、狀態與送出時間；完成狀態的字、依裝置時區寫的完成時間、列號、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。時區的名稱取自 `tzdata` 套件，所以瀏覽器回報的舊名在每一個平台都認得。
+- **搜尋**：`SearchTextRepository.matching` 從自己受派的名額出發，逐筆找它的字來比對；`AnnotatorShareRepository.light_rows` 給自己那一份的位置、狀態與送出時間；完成狀態的字、依裝置時區寫的完成時間、列號、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。時區的名稱取自 `tzdata` 套件，所以瀏覽器回報的舊名在每一個平台都認得。
+- **時間不說出別人有多少**：清單、筆數、篩選與搜尋都以 `own_slots()` 從受派者的索引開始，不經過整次執行，所以花的時間只隨自己那一份變；`tests/integration/task/test_annotation_item_volume.py` 比對別人筆數不同時看過的列數。
 - **沒有備妥時**：他那一份有任何一筆還沒有字時丟 `SearchTextsMissingError`，回 `500`，不少找；log 只有設定版本、缺幾筆與要跑的指令。
 - **最後動作**：只問標記歷程的 `HistoryReader.activity`，標記員只得到自己的動作。
 - **不外露**：存著的字不進任何回應、`repr` 與 log，搜尋字串也不進 log；搜尋看不到的內容和搜尋不存在的詞走同一條路，結果相同。
@@ -4110,7 +4111,7 @@ classDiagram
   }
   class SearchTextWriter {
     <<service>>
-    +require(task TaskSettingsRow, dataset DatasetBinding) None
+    +require(task TaskSettingsRow, dataset DatasetBinding, item_ids Collection~UUID~) None
     +until_prepared(attempt) T
     +fill(source SearchTextSource) int
   }
@@ -4131,7 +4132,8 @@ classDiagram
     <<repository>>
     +missing(config_version_id UUID, item_ids Collection~UUID~) set~UUID~
     +add_texts(config_version_id UUID, entries Sequence~SearchEntry~) None
-    +count(config_version_id UUID) int
+    +items(config_version_id UUID) set~UUID~
+    +delete_items(config_version_id UUID, item_ids Collection~UUID~) None
     +matching(config_version_id UUID, share ShareKey, needle str, words CountWords) set~UUID~
     +published() list~PublishedVersion~
   }
@@ -4194,7 +4196,7 @@ sequenceDiagram
   L->>P: 發布
   P->>DB: 鎖住任務、檢查條件、抽選
   P->>W: require
-  W->>DB: 數這一版設定的字
+  W->>DB: 這一版設定有字的資料
   opt 還不齊
     P->>DB: ROLLBACK，放開鎖
     P->>W: fill

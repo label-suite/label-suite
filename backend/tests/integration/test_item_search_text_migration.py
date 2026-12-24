@@ -45,7 +45,7 @@ NAMES = {
     "fk_task_item_search_text_config_version_id_task_config_version",
     "fk_task_item_search_text_dataset_item_id_dataset_item",
     "ck_task_item_search_text_summary_count_pair",
-    "ix_task_item_search_text_config_version_id",
+    "ix_task_item_search_text_config_version_id_dataset_item_id",
 }
 
 

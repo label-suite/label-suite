@@ -3,7 +3,8 @@
 Creates ``task_item_search_text`` (data-table-dictionary §六; annotator-list-view D2, D7): what
 the search of the annotation list compares for one dataset item under one configuration version.
 Five columns; a composite primary key that starts with the item, because deleting a dataset's
-items looks for each of them here; an index on the version; two cascading foreign keys; a CHECK
+items looks for each of them here; an index on the version and the item, which
+tells the items that have a text without reading one; two cascading foreign keys; a CHECK
 that the number of a summary and its kind come together.
 
 The table is created empty and no existing table is read or touched. What was published before is
@@ -97,7 +98,10 @@ def upgrade() -> None:
         comment="Prepared search text of dataset items; one row per version and item.",
     )
     op.create_index(
-        "ix_task_item_search_text_config_version_id", TABLE, ["config_version_id"], unique=False
+        "ix_task_item_search_text_config_version_id_dataset_item_id",
+        TABLE,
+        ["config_version_id", "dataset_item_id"],
+        unique=False,
     )
 
 

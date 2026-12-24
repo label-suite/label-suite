@@ -173,6 +173,29 @@ async def test_the_command_makes_what_publishing_makes(
     assert await stored_texts(account_db, task.version) == texts
 
 
+async def test_texts_of_a_file_that_was_replaced_do_not_count(
+    account_db: AsyncSession, tmp_path: Path
+) -> None:
+    """The program before this one keeps the settings version when a file is replaced. As many
+    texts as there are items then say nothing: they are those of the file before."""
+    task = await _published(account_db)
+    await _run(tmp_path)
+    leader = (await stored_task(account_db, task.task_id)).created_by_user_id
+    await close_current_cycle(account_db, task.task_id)
+    records = [{"text": f"CANARY-later {n}"} for n in range(5)]
+    later = await write_dataset(account_db, leader, files=[source_file(records, public=["text"])])
+    await set_task(account_db, task.task_id, dataset_version_id=later.version_id)
+    await add_trial_round(account_db, task.task_id)
+
+    code, lines, error = await _run(tmp_path)
+
+    assert (code, lines, error) == (0, [f"searchTexts={task.version} items=5"], "")
+    texts = await stored_texts(account_db, task.version)
+    assert set(texts) == set(later.items)
+    assert all(text.startswith("canary-later") for text, _, _ in texts.values())
+    assert await _run(tmp_path) == (0, [], "")
+
+
 async def test_one_task_with_broken_data_does_not_stop_the_others(
     account_db: AsyncSession, tmp_path: Path
 ) -> None:
