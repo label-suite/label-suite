@@ -2238,19 +2238,20 @@ sequenceDiagram
 03-01 任務列表在本模組有四個端點：`GET /tasks`（`listTasks`）、`GET /task-list-access`（`getTaskListAccess`）、`GET /task-output-type-catalog`（`getTaskOutputTypeCatalog`）與 `DELETE /tasks/{taskId}`（`deleteTask`，成功 `204`），掛在 `/api/v1` 下、tag 為 `task`。四個都掛 `require_permission(task.list.view)`（平台層的鍵，不宣告 `task_id_param`）。三個讀取端點只讀、不 commit，回 `Cache-Control: private, no-store`；`listTasks` 與 `getTaskOutputTypeCatalog` 的內容隨請求語言改變，另帶 `Vary: Accept-Language`。刪除由 service 擁有交易。
 
 - **可見範圍**：只由呼叫者的系統角色與有效成員資格決定，不讀任何 query 參數。平台成員的範圍是 `EXISTS` 加 `active_membership(user_id)`，系統管理員看全部未封存的任務；兩者都排除已封存。
-- **參數的驗證順序**：授權依賴先執行，端點自己的 query 參數之後才驗（`keyword` 去頭尾空白後最多 200 字、`limit` 1 到 `MAX_TASK_LIST_LIMIT`（100）、`offset` 至少 0、`annotationStage` 與 `status` 是列舉）。`outputType` 要查名單，寫成宣告在授權依賴之後的依賴 `_output_type`，不在名單時丟 `RequestValidationError`，所以那一格關掉時一律先回 `403`。
+- **參數的驗證順序**：授權依賴先執行，端點自己的 query 參數之後才驗（`keyword` 去頭尾空白後最多 200 字、`limit` 1 到 `MAX_TASK_LIST_LIMIT`（100）、`offset` 至少 0、`annotationStage`、`status` 與 `sort` 是列舉）。`outputType` 要查名單，寫成宣告在授權依賴之後的依賴 `_output_type`，不在名單時丟 `RequestValidationError`，所以那一格關掉時一律先回 `403`。
 - **關鍵字**：service 的 `build_keyword_match` 依請求語言把關鍵字逐欄展開成 `KeywordMatch`（名稱的 `LIKE` 樣式、命中的狀態集合、命中的輸出類型集合）：狀態、標記階段（命中時展開成它的狀態）、「未建立清單」（命中時加 `draft`）與輸出類型各自比對內部值與該語言的顯示文字，不跨欄接字。repository 只組 `lower(name) LIKE :pattern ESCAPE '\'`、`status IN (...)` 與輸出類型條件的 `OR`；跳脫字元 `LIKE_ESCAPE` 定義在 repository，service 跳脫樣式時取用同一個。
 - **輸出類型**：名單在 `output_types.json`，依序列出每一種的 `key`、`group` 與兩種語言的名稱；`output_types.py` 在模組載入時讀檔並驗證（key 只含小寫字母與底線、不重複、兩種語言都有名稱、都登錄了 `iaa_metric`），不合就丟 `OutputTypeCatalogError`，服務起不來。每一種的作答形狀登錄在 `presentation` 與 `answer_rules`（`answer_formats.py` 的一張表說明哪一種形狀收哪幾項；沒有登錄也起不來。值是設定欄位名的規則，由 `output_settings_parts.py` 的 `check_answer_rules` 對照那一種自己宣告的欄位），只給檢查作答的 `answer_values.py` 用，不在任何回應裡。每一種的一致性指標與預設門檻登錄在 `iaa_metric`，寫法與檢查見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)。router 與 service 都經依賴 `get_output_type_catalog` 取名單，測試以 `app.dependency_overrides` 換成替身名單。「任務有某個輸出類型」的條件是「`config_payload` 的 `outputs` 子樹轉成文字後含 `"key"`」，兩種資料庫同一段 SQL。
-- **每列的兩個布林**：`canViewDetail` 照上方「一次判一頁任務的任務層格」一頁判一次。`TaskRoleReader.active_roles_by_task` 讀這一頁的生效角色，`Authorizer.task_cells(task.detail.view)` 讀一次格，再逐列呼叫 `TaskCells.allows`；這一頁沒有列時兩者都不讀。`canDelete` 是「草稿，而且呼叫者是系統管理員或同一份角色裡有專案負責人」，不讀矩陣。`MAX_TASK_LIST_LIMIT` 不大於 `MAX_TASK_IDS`，一頁的任務一次讀得完（`tests/unit/task/test_listing_limits.py` 守住）。讀成員身分或矩陣失敗時原樣往上傳，整個列表以 `500 INTERNAL_ERROR` 錯誤外層失敗，不把布林當成否。
+- **排序**：`sort` 有四個值（任務名稱、更新時間，各兩個方向），預設更新時間由新到舊。`TaskRepository.matching` 一句讀完呼叫者看得到而且符合條件的任務，service 以 `service/listing_order.py` 的 `TASK_LIST_ORDER`（共用的 `ListSorting`）在記憶體裡排好、算總數，再切出這一頁；範圍在 `WHERE` 裡，所以看不到的任務不影響順序與總數，列與總數也是同一刻的資料，不必包快照。排序值相同時依序看更新時間（新到舊）、名稱、輸出類型、標記階段（草稿最後）、狀態、有沒有「刪除」、名稱的原字，方向固定；全部相同才依識別碼。都不看介面語言。
+- **每列的兩個布林**：`canViewDetail` 照上方「一次判一頁任務的任務層格」一頁判一次。`TaskRoleReader.active_roles_by_task` 讀這一頁的生效角色，`Authorizer.task_cells(task.detail.view)` 讀一次格，再逐列呼叫 `TaskCells.allows`；這一頁沒有列時兩者都不讀。`canDelete` 是「草稿，而且呼叫者是系統管理員，或這個任務有效的專案負責人」，不讀矩陣；後者是 `TaskRow.leads`，和列表同一句讀回來，因為有沒有這顆按鈕也決定先後。`MAX_TASK_LIST_LIMIT` 不大於 `MAX_TASK_IDS`，一頁的任務一次讀得完（`tests/unit/task/test_listing_limits.py` 守住）。讀成員身分或矩陣失敗時原樣往上傳，整個列表以 `500 INTERNAL_ERROR` 錯誤外層失敗，不把布林當成否。
 - **刪除**：只認系統角色與有效專案負責人，加上草稿狀態，不使用尚未啟用的 `task.delete`。`TaskArchiveService.archive` 先以成員異動與發布共用的 `lock_task` 鎖住任務（平台成員要是有效專案負責人，鎖到之後再確認一次，所以等待期間失去角色的人刪不掉；系統管理員只要任務沒封存），再以 `TaskRepository.archive_draft` 的一個條件式 `UPDATE` 封存（草稿、未封存），寫 `archived_at`、`archived_by_user_id` 與 `updated_at`（同一個 `now`，由 router 以 `utc_now()` 取得）。影響 1 列就 commit；沒鎖到或影響 0 列才由 `explain_refusal` 以 `find_for_archive` 重讀未封存的任務、以 `TaskRoleReader.active_roles` 重讀平台成員的角色，依「找不到、沒有角色也是找不到、無權限、狀態不允許」的順序丟 `NotFoundError`、`NotFoundError`、`TaskDeleteForbiddenError`、`TaskNotDraftError`；系統管理員跳過兩個角色判斷。任何例外都先 rollback 再原樣往上傳。**稽核**：影響 1 列之後、commit 之前，以 `AuditRecorder.record` 加一筆 `task.archived`（`event`，對象 `task`，不帶欄位），操作者是 `AuditActor.user(principal.user_id, principal.role)`、時間與 `archived_at` 同一個 `now`；沒鎖到、影響 0 列與任何錯誤都不寫，事件寫不進去時整筆 rollback、回 `500`。
 - **依賴**：service 在本模組內直接建構 `TaskRoleReader`，不經 `app.state`，也沒有新增的 `ignore_imports`。
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Router | `router/listing.py` | `list_tasks`、`get_task_list_access`、`get_task_output_type_catalog`、`delete_task`（`taskId` 是 UUID 路徑參數，在授權依賴之後才驗，成功回沒有 body 的 `204`）；列表的 query 參數逐一宣告，沒宣告的被忽略；`outputType` 由依賴 `_output_type` 以名單驗證；以 `MessageCatalog.effective_locale` 取請求已解析的語言交給 service；設定 `Cache-Control` 與 `Vary` |
-| Service | `service/`（套件） | `listing.py` 的 `TaskListService`（`list_tasks`、`access`、`output_type_catalog`）與依賴工廠 `get_task_list_service`（以 `get_db`、`get_authorizer`、`get_output_type_catalog` 組出）；`archiving.py` 的 `TaskArchiveService`（`archive`，自己 commit）與依賴工廠 `get_task_archive_service`；`search.py` 的 `build_keyword_match`（純函式）與 `KeywordMatch`；呼叫端只從 `service/__init__.py` import |
-| Repository | `repository/listing.py` | `TaskRepository.page(scope, filters, limit, offset)`：總筆數與一頁用同一組條件，以 `task.current_config_version_id` 接上當前設定版本、只取 `outputs`，排序 `updated_at DESC, id DESC`；回 `TaskPage`（`TaskRow` 的 tuple 與 `total`），不回 ORM。條件的形狀是 `TaskScope`（`member_id`，系統管理員為 `None`）與 `TaskFilters`（`TaskKeyword`、`output_type`、`statuses`，標記階段由 service 換成狀態、與狀態篩選取交集）。`archive_draft(task_id, actor_id, now)` 是條件式 `UPDATE`，回是否更新到一列；`find_for_archive(task_id)` 回未封存任務的 `ArchiveTarget`（`id`、`status`）或 `None`。不 commit |
-| Schemas | `schemas/listing.py` | `TaskListItem`、`TaskListAccessData`、`TaskOutputTypeCatalogData`、`OutputTypeOption`（回應）；`TaskListQuery`（service 的輸入，frozen dataclass）；`TaskListKeyword`、`MAX_TASK_LIST_LIMIT` |
+| Service | `service/`（套件） | `listing.py` 的 `TaskListService`（`list_tasks`、`access`、`output_type_catalog`）與依賴工廠 `get_task_list_service`（以 `get_db`、`get_authorizer`、`get_output_type_catalog` 組出）；`listing_order.py` 的 `TASK_LIST_ORDER`；`archiving.py` 的 `TaskArchiveService`（`archive`，自己 commit）與依賴工廠 `get_task_archive_service`；`search.py` 的 `build_keyword_match`（純函式）與 `KeywordMatch`；呼叫端只從 `service/__init__.py` import |
+| Repository | `repository/listing.py` | `TaskRepository.matching(scope, filters)`：一句讀回符合條件的全部任務，以 `task.current_config_version_id` 接上當前設定版本、只取 `outputs`，並以一個 `EXISTS` 帶回 `leads`（系統管理員都是否）；不排序、不分頁，回 `TaskRow` 的 list，不回 ORM。條件的形狀是 `TaskScope`（`member_id`，系統管理員為 `None`）與 `TaskFilters`（`TaskKeyword`、`output_type`、`statuses`，標記階段由 service 換成狀態、與狀態篩選取交集）。`archive_draft(task_id, actor_id, now)` 是條件式 `UPDATE`，回是否更新到一列；`find_for_archive(task_id)` 回未封存任務的 `ArchiveTarget`（`id`、`status`）或 `None`。不 commit |
+| Schemas | `schemas/listing.py` | `TaskListItem`、`TaskListAccessData`、`TaskOutputTypeCatalogData`、`OutputTypeOption`（回應）；`TaskListQuery`（service 的輸入，frozen dataclass）；`TaskListKeyword`、`MAX_TASK_LIST_LIMIT`、`TaskListSort` 與預設值 `DEFAULT_TASK_LIST_SORT` |
 | 設定與常數 | `output_types.py`、`output_types.json`、`statuses.py` | `OutputTypeCatalog`（`load`、`from_entries`、`keys`、`is_known`、`name`、`iaa_calculator`、`iaa_metric`、`options`）、`IaaMetric`、`OUTPUT_TYPE_CATALOG` 與 `get_output_type_catalog`；`statuses.py` 見上方分層表 |
 | 錯誤 | `errors.py` | `TaskDeleteForbiddenError`（`403 TASK_DELETE_FORBIDDEN`）、`TaskNotDraftError`（`409 TASK_NOT_DRAFT`）；訊息鍵 `task.delete_forbidden`、`task.not_draft`，訊息不含任務名稱或角色 |
 
@@ -2259,7 +2260,7 @@ classDiagram
   direction LR
   class TaskRouter {
     <<router>>
-    +list_tasks(request, response, grant AccessGrant, service TaskListService, output_type, keyword, annotation_stage, status, limit, offset) ApiResponse~PaginatedResponse~TaskListItem~~
+    +list_tasks(request, response, grant AccessGrant, service TaskListService, output_type, keyword, annotation_stage, status, sort, limit, offset) ApiResponse~PaginatedResponse~TaskListItem~~
     +get_task_list_access(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskListAccessData~
     +get_task_output_type_catalog(request, response, grant AccessGrant, service TaskListService) ApiResponse~TaskOutputTypeCatalogData~
     +delete_task(task_id UUID, grant AccessGrant, service TaskArchiveService) Response
@@ -2309,7 +2310,7 @@ classDiagram
   }
   class TaskRepository {
     <<repository>>
-    +page(scope TaskScope, filters TaskFilters, limit int, offset int) TaskPage
+    +matching(scope TaskScope, filters TaskFilters) list~TaskRow~
     +archive_draft(task_id UUID, actor_id UUID, now datetime) bool
     +find_for_archive(task_id UUID) ArchiveTarget | None
   }
@@ -2319,10 +2320,18 @@ classDiagram
     +output_type str | None
     +statuses frozenset~str~ | None
   }
-  class TaskPage {
+  class TaskRow {
     <<repository value>>
-    +rows tuple~TaskRow~
-    +total int
+    +id UUID
+    +name str
+    +status str
+    +outputs tuple~str~
+    +updated_at datetime
+    +leads bool
+  }
+  class TASK_LIST_ORDER {
+    <<constant listing_order.py>>
+    ListSorting~TaskRow~
   }
   class TaskRoleReader {
     <<service memberships.py>>
@@ -2390,7 +2399,8 @@ classDiagram
   TaskArchiveService ..> TaskDeleteForbiddenError
   TaskArchiveService ..> TaskNotDraftError
   TaskRepository ..> active_membership
-  TaskRepository ..> TaskPage
+  TaskRepository ..> TaskRow
+  TaskListService --> TASK_LIST_ORDER : sort
 ```
 
 `TaskRepository` 讀的是本節「分層與類別」那張圖的 `Task`、`TaskConfigVersion` 與 `TaskMembership`，這裡不重畫。
@@ -2422,14 +2432,15 @@ sequenceDiagram
       Router->>Router: _output_type 以名單驗 outputType，再驗其餘 query 參數（不合 422）
       Router->>Service: list_tasks(grant.principal, TaskListQuery, locale)
       Service->>Service: build_keyword_match(keyword, locale, catalog)；標記階段換成狀態
-      Service->>Repo: page(TaskScope(member_id=user_id), TaskFilters, limit, offset)
-      Repo->>DB: count(*) 與一頁（archived_at IS NULL、EXISTS active_membership、依 updated_at DESC, id DESC）
-      Repo-->>Service: TaskPage（輸出類型只取 config_payload 的 outputs）
+      Service->>Repo: matching(TaskScope(member_id=user_id), TaskFilters)
+      Repo->>DB: 一句 SELECT（archived_at IS NULL、EXISTS active_membership；另以 EXISTS 讀他是不是專案負責人）
+      Repo-->>Service: 全部符合的 TaskRow（輸出類型只取 config_payload 的 outputs）
+      Service->>Service: TASK_LIST_ORDER.sort(rows, query.sort)，總數是列數，切出這一頁
       Service->>Roles: active_roles_by_task(db, 這一頁的任務, user_id)
       Roles-->>Service: 每個任務 → 生效角色
       Service->>Authz: task_cells(task.detail.view, db)
       Authz-->>Service: TaskCells
-      Service->>Service: 逐列：標記階段由狀態推出、canDelete = 草稿且角色含專案負責人、canViewDetail = TaskCells.allows(角色)
+      Service->>Service: 逐列：標記階段由狀態推出、canDelete = 草稿且 leads、canViewDetail = TaskCells.allows(角色)
       Service-->>Router: PaginatedResponse~TaskListItem~
       Router-->>Client: 200 envelope，Cache-Control private, no-store，Vary Accept-Language
     end
@@ -6280,6 +6291,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 任務列表可以依任務名稱與更新時間排序：一句讀完看得到的任務，在記憶體裡排好再切頁，因為文字不能交給資料庫排；同分依看得到的每一欄，最後才是識別碼（[§03-01 任務列表](#03-01-任務列表)） | 由資料庫依 `updated_at DESC, id DESC` 排序與分頁，另一句數總數；`TaskPage` | [#1371](https://github.com/label-suite/label-suite/issues/1371) |
 | 2026-12-24 | 試標 IAA 由標記員的作答算出來：五個算法以登錄資料指名，沒有自動指標的類型不列入，替身算過的回合每日重新排入；作答一筆一筆解開、計數以 750,000 格為上限，理由是一次解開一頁時量到 789 MB；同一份工作只有一個 worker 在算，時間只看資料庫的時鐘，理由是兩次送達會同時算（[§試標 IAA 計算](#試標-iaa-計算)） | 沒有任何類型指名算法；`start` 接受任何正在算的工作 | [#1419](https://github.com/label-suite/label-suite/issues/1419) |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 標記清單的搜尋與處理狀況已落地並依實作校正：分層與規劃相同；兩個人同時備妥時靠資料庫略過已經有的列，不退回重看；備妥也以字數分批，因為一筆可以到 1 MB；這一頁的列直接取自搜尋時讀過的那幾列；換檔案一定產生新的設定版本，否則同樣筆數的新檔案會被當成已經備妥（[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)） | 2026-12-23 的規劃列與規劃中的小節；設定沒有變的換檔沿用原本的設定版本 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
