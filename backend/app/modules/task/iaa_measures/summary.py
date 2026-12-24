@@ -6,10 +6,11 @@ a code and never holds a label, a dimension, a value or a person (Hard Rule 6). 
 an output type (Hard Rule 5) or reads the database.
 """
 
-from collections.abc import Callable, Hashable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
+from itertools import combinations
 from typing import Literal
 
 from app.modules.task.iaa_calculation import PermanentIaaError
@@ -18,11 +19,13 @@ __all__ = [
     "MAX_CELLS",
     "RARE_LABEL",
     "TOO_MANY_PAIRS",
+    "Annotator",
     "Cells",
     "MeasureResult",
     "Reason",
     "TargetResult",
     "macro_average",
+    "pairs_of",
     "settle",
     "spread",
     "stored",
@@ -40,6 +43,9 @@ type Reason = Literal[
     "rare_label",
 ]
 """Why there is no value, in the order they are judged; ``rare_label`` is only for a label."""
+
+type Annotator = int
+"""An annotator is a number, the same for the whole round; who it is, only the caller knows."""
 
 RARE_LABEL: Reason = "rare_label"
 
@@ -123,6 +129,18 @@ def _decimal(value: Fraction) -> Decimal:
     return Decimal(value.numerator) / Decimal(value.denominator)
 
 
+def pairs_of[Answer](
+    answers: Mapping[Annotator, Answer],
+) -> Iterator[tuple[tuple[Annotator, Annotator], Answer, Answer]]:
+    """Yield every two annotators of an item, the lower number first, with their answers."""
+    for (one, left), (other, right) in combinations(sorted(answers.items(), key=_number), 2):
+        yield (one, other), left, right
+
+
+def _number(answer: tuple[Annotator, object]) -> Annotator:
+    return answer[0]
+
+
 def stored(value: Fraction | Decimal) -> float:
     """Return a value as it is stored: rounded to the twelfth decimal place, never ``-0.0``."""
     with localcontext(prec=_DIGITS):
@@ -153,7 +171,7 @@ def _mean(values: Sequence[Fraction | None]) -> Fraction | None:
 def macro_average(
     targets: Sequence[TargetResult],
     *,
-    pairs: Sequence[Sequence[Fraction | None]],
+    pairs: Iterable[Sequence[Fraction | None]],
     nothing_left: Reason,
 ) -> MeasureResult:
     """Return the simple mean of the targets that have a value.
@@ -161,7 +179,8 @@ def macro_average(
     Args:
         targets: The labels or dimensions.
         pairs: For each pair of annotators its value of each target, in the same order; a pair
-            is first averaged over the targets the mean takes.
+            is first averaged over the targets the mean takes. They are gone through once, so
+            that not all of them have to be there together.
         nothing_left: The reason when every target is excluded.
     """
     taken = [index for index, target in enumerate(targets) if target.value is not None]
