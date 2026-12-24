@@ -67,7 +67,7 @@
 
 - [x] 4.1 #1317 合併之後併入 `origin/main`，照上面的表核對共用的檔案；「前端檢查」全綠再往下 [@frontend-developer]
 - [x] 4.2 `docs/diagrams/architecture/frontend-routes.mdx`：「工作頁籤」段對照程式，§目錄 或 §頁面與功能元件 列到 `APP/workspace-tabs/` 的地方補上 `tab-history.ts`，§決策紀錄 那一列由「規劃」改成已落地。驗證：`pnpm check:specs`；文件站的建置由 CI 跑（在 worktree 裡建會污染共用的快取） [@frontend-developer]
-- [ ] 4.3 完整檢查：「前端檢查」、`pnpm format:check`、`pnpm check:specs`、`pnpm exec openspec validate tab-history-back --strict`。`git diff --name-only origin/main...HEAD` 只有本檔列的檔案與本 change。推上 PR 之後 CI 每個 job 都是 `success`；偶發失敗查出原因，不靠重跑過關。回報通過與略過的數目 [@frontend-developer]
+- [x] 4.3 完整檢查：「前端檢查」、`pnpm format:check`、`pnpm check:specs`、`pnpm exec openspec validate tab-history-back --strict`。`git diff --name-only origin/main...HEAD` 只有本檔列的檔案與本 change。推上 PR 之後 CI 每個 job 都是 `success`；偶發失敗查出原因，不靠重跑過關。回報通過與略過的數目 [@frontend-developer] （`736bc3c1e` 的 CI 全綠，見 `acceptance.md` §DoD；最後的 head 由主 session 在合併前看）
 
 ## 交給驗收
 
