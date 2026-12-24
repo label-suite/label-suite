@@ -43,7 +43,7 @@
 
 順序一致，不會互相卡死。刪除拿到資料集的鎖之後才跑 R1 的查詢，所以第二個刪除等第一個做完，就查不到這個版本而什麼都不做。換檔也先鎖資料集，所以判斷「哪個檔案還有人用」時不會有另一個還沒 commit 的新版本。
 
-發布在任務的鎖裡讀綁著的版本，換綁也要那個鎖，所以發布碰不到舊版本。就算之後有程式弄錯，PostgreSQL 的觸發器也先以 `FOR UPDATE` 鎖住版本列、等正在引用它的交易結束，再查有沒有用過；實測會等，不會漏看。SQLite 一次只有一個寫入者。
+發布在任務的鎖裡讀綁著的版本，換綁也要那個鎖，所以發布碰不到舊版本；鎖住任務之前的備妥搜尋文字見 §讀到一半，版本不見了。就算之後有程式弄錯，PostgreSQL 的觸發器也先以 `FOR UPDATE` 鎖住版本列、等正在引用它的交易結束，再查有沒有用過；實測會等，不會漏看。SQLite 一次只有一個寫入者。
 
 ## 狀態與資料庫的保護
 
@@ -83,15 +83,16 @@ stateDiagram-v2
 
 ### 直接影響刪除時間的索引
 
-指向被刪除的列的外鍵只有三個，逐一看過：
+指向被刪除的列的外鍵有四個，逐一看過：
 
-| 外鍵                                             | 索引                                                      |
-| :----------------------------------------------- | :-------------------------------------------------------- |
-| `dataset_item_private` → `dataset_item`          | 主鍵                                                      |
-| `dataset_item` → `dataset_import_batch`          | 唯一索引，第一欄就是它                                    |
-| `task_run_item.dataset_item_id` → `dataset_item` | 沒有以它開頭的索引，加 `ix_task_run_item_dataset_item_id` |
+| 外鍵                                                                                   | 索引                                                                           |
+| :------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| `dataset_item_private` → `dataset_item`                                                | 主鍵                                                                           |
+| `dataset_item` → `dataset_import_batch`                                                | 唯一索引，第一欄就是它                                                         |
+| `task_run_item.dataset_item_id` → `dataset_item`                                       | 沒有以它開頭的索引，加 `ix_task_run_item_dataset_item_id`                      |
+| `task_item_search_text.dataset_item_id` → `dataset_item`（#1338，`ON DELETE CASCADE`） | 主鍵，第一欄就是它。從來沒有發布過的版本也可能有：發布先備妥文字，之後才被拒絕 |
 
-`dataset_version` 那一列不刪，識別碼也不改，所以指向它的外鍵不受影響。#774、#778 沒有新增指向這三張表的外鍵。
+`dataset_version` 那一列不刪，識別碼也不改，所以指向它的外鍵不受影響。#774、#778、#1280 沒有新增指向這三張表的外鍵；#1338 新增的是上表最後一列。只有回合讓一個版本留著，搜尋文字不算。
 
 ## SQLite 怎麼放進新的狀態
 
@@ -124,7 +125,7 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 2. 跑 R1 的查詢，限定這個版本；查不到就 `ROLLBACK`，結果是 `kept`
 3. 讀這個版本用到的檔案，扣掉同一個資料集其他版本用到的（草稿也算）
 4. 狀態改成 `content_deleted`、清空兩個摘要欄、寫刪除時間；資料庫的觸發器在這裡再查一次
-5. 依序刪受保護紀錄、項目、批次；不靠連帶刪除。#778 的那一欄在批次上，跟著走
+5. 依序刪受保護紀錄、項目、批次；不靠連帶刪除，只有一個例外：搜尋文字（`task_item_search_text`）由資料庫跟著項目刪掉，因為 `dataset` 不能碰 `task` 的表，而它的外鍵就是為此寫成 `ON DELETE CASCADE`。#778 的那一欄在批次上，跟著走
 6. 再數一次：這個版本底下的批次、項目與受保護紀錄都是 0 才往下走，不是就當成失敗，整個退回
 7. 加一筆稽核紀錄並送進資料庫
 8. 刪檔案；其中一個失敗也把其餘的試完，再當成失敗
@@ -170,11 +171,12 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 
 三處分工，每一種情況只有一個地方決定：
 
-| 地方                             | 做什麼                                                                                                                                                                                                                                            |
-| :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `dataset` 的 `whole_version`     | 包住每一個可能讀到草稿任務綁著的版本的公開函式，名單見下表。讀完之後版本不是已定版，就丟 `DatasetVersionGoneError`，不把讀到的東西交出去                                                                                                          |
-| `task` 的 `reread_when_replaced` | 給只讀的請求：`getTaskDataset`、`getTaskLabelPreview`、`getTaskDatasetLineage` 與建立任務的重送。收到上面的錯誤就**整個重讀**，從任務現在綁哪一版開始。同一個版本連續兩次不見，表示任務還綁著它，那是程式錯誤，丟出去。任務只往前綁，所以一定會停 |
-| 儲存與試算                       | 改成既有的「內容已經被更新」：試算與基本資料的儲存是 `409 TASK_SETTINGS_CONFLICT`；檔案送完之後的檢查沿用 `TaskSettingsWriter.explain`，任務已經發布時是 `409 TASK_NOT_DRAFT`。不說成缺欄位、缺值或平台錯誤                                       |
+| 地方                                  | 做什麼                                                                                                                                                                                                                                            |
+| :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dataset` 的 `whole_version`          | 包住每一個可能讀到草稿任務綁著的版本的公開函式，名單見下表。讀完之後版本不是已定版，就丟 `DatasetVersionGoneError`，不把讀到的東西交出去                                                                                                          |
+| `task` 的 `reread_when_replaced`      | 給只讀的請求：`getTaskDataset`、`getTaskLabelPreview`、`getTaskDatasetLineage` 與建立任務的重送。收到上面的錯誤就**整個重讀**，從任務現在綁哪一版開始。同一個版本連續兩次不見，表示任務還綁著它，那是程式錯誤，丟出去。任務只往前綁，所以一定會停 |
+| 儲存與試算                            | 改成既有的「內容已經被更新」：試算與基本資料的儲存是 `409 TASK_SETTINGS_CONFLICT`；檔案送完之後的檢查沿用 `TaskSettingsWriter.explain`，任務已經發布時是 `409 TASK_NOT_DRAFT`。不說成缺欄位、缺值或平台錯誤                                       |
+| 發布的備妥（`SearchTextWriter.fill`） | 整段包在 `whole_version` 裡，讀或寫失敗時也看一次版本。版本不見了當成設定改過：`until_prepared` 再試，次數不變，用完是既有的 `409 TASK_PUBLICATION_STATE_CHANGED`                                                                                 |
 
 - 標記設定的預覽因此不會在換檔的瞬間說「這個任務還沒有資料集」：它會讀到新版本的第 1 筆。進入編輯的讀取也不會變成 `5xx`。不需要新的文字。
 - 這個檢查是一次主鍵查詢。它在讀完之後做，因為先檢查再讀，中間仍可能被刪。
@@ -188,7 +190,7 @@ SQLite 不能修改既有的 CHECK，也不能把「不得為空」拿掉；而 
 | :----------------------------------------------------------------------------------------------------------------------------------------------- | :----- | :--------------------------------------------------------------- |
 | `version_preview`、`first_public_record`、`kept_files`、`check_kept`、`check_version`、`usable_columns`、`version_lineage`、`version_item_count` | 包     | 讀任務現在綁著的版本                                             |
 | `version_item_ids`、`version_answer_gaps`                                                                                                        | 包     | 發布草稿任務時讀它綁著的版本；發布拿著任務的鎖，正常不會遇到換檔 |
-| `public_values`、`iter_public_values`（#1279，`item_texts.py` 用）、`is_public_in_every_record`、#778 的 `version_column_facts`                  | 不包   | 只給標記清單與標記作業用，讀的是回合凍結的版本                   |
+| `public_values`、`iter_public_values`、`from_public_values`、`is_public_in_every_record`、#778 的 `version_column_facts`                         | 不包   | 讀回合凍結的版本；發布的備妥也用前四個，由包住整段的 `fill` 負責 |
 | `version_facts`                                                                                                                                  | 不包   | 一句就讀完狀態與筆數，狀態本身就是答案                           |
 
 `tests/lint/test_dataset_version_readers.py` 讀 `dataset.service` 轉出的每一個讀取函式：不是真的用了 `whole_version`，就是在「不包」的名單裡，兩邊都不是或兩邊都是就失敗。之後新增讀取函式的人因此一定要選一邊。
@@ -352,6 +354,7 @@ classDiagram
 | `modules/task/repository/dataset_usage.py`                                                                                                                    | 新。兩個 `Select`：任務綁的版本（帶任務識別碼）、發布週期的版本                                                                                                                                                          |
 | `modules/task/tasks.py`、`worker.py`                                                                                                                          | `remove_replaced_dataset`（佇列 `default`，270／300 秒）與每日的 `remove_replaced_datasets`；`DAILY_JOBS` 加 `remove_replaced_datasets`                                                                                  |
 | `modules/task/service/` 的 `dataset_update`、`dataset_reading`、`dataset_lineage`、`dataset_sources`、`dataset_import_plan`、`settings_update`、`task_create` | 送出訊息；讀取與儲存遇到版本不見的處理                                                                                                                                                                                   |
+| `modules/task/service/search_texts.py`                                                                                                                        | `fill` 包在 `whole_version` 裡；`until_prepared` 把版本不見了當成設定改過                                                                                                                                                |
 | `modules/dataset/service/replaced_versions.py`、`repository/replaced_versions.py`                                                                             | 新。第 2 到 7 步，不 commit、不碰檔案                                                                                                                                                                                    |
 | `modules/dataset/service/whole_version.py`、`errors.py`                                                                                                       | 新的檢查點與 `DatasetVersionGoneError`（只有版本識別碼）                                                                                                                                                                 |
 | `modules/dataset/repository/private_items.py`                                                                                                                 | 加 `PrivateItemEraser`；刪除的語句與草稿的 `delete_all` 共用。它仍是唯一能 import 受保護 model 的檔案                                                                                                                    |
