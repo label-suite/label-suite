@@ -40,7 +40,7 @@
 
 檔案：新檔 `APP/workspace-tabs/tab-history.ts`、`APP/workspace-tabs/tab-history.test.ts`、`APP/app-shell-layout.history.test.tsx`；`APP/workspace-tabs/use-workspace-tabs.ts`、`APP/router.tsx`。
 
-- [ ] 2.1 `tab-history.ts` 的 `readEntryTab`、`markEntry`，三個條件照 sd §寫主人。測試 `tab-history.test.ts`：沒有 `key` 當成 `default`；路徑、查詢或 `key` 不同時不讀不寫；沒有呼叫過 `watchTabHistory()` 時不寫；`usr`、`key`、`idx` 留著；瀏覽器拒絕時不丟錯 [@frontend-developer]
+- [x] 2.1 `tab-history.ts` 的 `readEntryTab`、`markEntry`，三個條件照 sd §寫主人。測試 `tab-history.test.ts`：沒有 `key` 當成 `default`；路徑、查詢或 `key` 不同時不讀不寫；沒有呼叫過 `watchTabHistory()` 時不寫；`usr`、`key`、`idx` 留著；瀏覽器拒絕時不丟錯 [@frontend-developer]
 - [ ] 2.2 守門 `watchTabHistory`、`useTabHistoryGuard`，`createAppRouter()` 在建立路由之前呼叫；`useReconcile` 交出主人、判斷完寫主人（sd §守門、§每一種導頁）。測試 `app-shell-layout.history.test.tsx`，用 `createAppRouter` 與真的 `window.history`，每一項各一則：
   - 「別的頁籤的紀錄不動到打到一半的字」：沒有重新掛載、沒有一次畫著別的網址，之後切分頁再按上一頁都對
   - 「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「自己的上一個狀態開在另一個頁籤」「登入前看過的頁面」「外殼以外的頁面」（登入中打開信件連結，再按上一頁）
