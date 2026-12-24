@@ -10,9 +10,9 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/說明檔案.*（標記員）/] >> nth=0"
           },
-          { "click": "[data-testid=annotation-row-edit] >> nth=0" }
+          { "click": "role=link[name=/^編輯 /] >> nth=0" }
         ],
         "path": "/annotation/annotation-workspace"
       },
@@ -61,9 +61,9 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/說明檔案.*（標記員）/] >> nth=0"
           },
-          { "click": "[data-testid=annotation-row-edit] >> nth=0" },
+          { "click": "role=link[name=/^編輯 /] >> nth=0" },
           { "click": "[data-testid=ws-guideline-file-item][data-kind=markdown] >> nth=0" }
         ],
         "path": "/annotation/annotation-workspace"
@@ -106,9 +106,9 @@
         "url": "/annotation/annotation-list?entry=nav",
         "steps": [
           {
-            "click": "[data-testid=task-picker-card][data-role=annotator] >> nth=0 >> role=link"
+            "click": "[data-testid=list-task-picker] >> role=link[name=/先讀說明.*（標記員）/] >> nth=0"
           },
-          { "click": "[data-testid=annotation-row-edit] >> nth=0" }
+          { "click": "role=link[name=/^編輯 /] >> nth=0" }
         ],
         "path": "/annotation/annotation-workspace"
       },
