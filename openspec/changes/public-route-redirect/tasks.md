@@ -8,8 +8,8 @@
 
 ## 1. 守門
 
-- [ ] 1.1 新增 `frontend/src/app/route-guards.history.test.tsx`，用真的 `createAppRouter()` 與 `App`，在路由剛換成 `/dashboard/dashboard` 的那一刻觸發上一頁。第二筆紀錄由路由前往產生，不用整頁載入，並斷言兩筆的 `location.key` 不同（D1）。先寫「連按兩次上一頁也會進儀表板」（紀錄的筆數不變、停在儀表板之後位置不再改變，另以 `StrictMode` 跑一次；不數取代了幾次）與「連按兩次上一頁不再取用邀請連結」；第一則在修補前**必須失敗**，不失敗就停下來回報。再在 `PublicOnlyRoute` 的 `<Navigate>` 加 `key={location.key}`（D1、D2）。驗證：該檔、`frontend/src/app/login-page.task-invitation.test.tsx`、`frontend/src/app/task-invitation-gate.test.tsx`、`frontend/src/app/app-shell-layout.history.test.tsx`、`frontend/src/app/app-shell-layout.history-owner.test.tsx` 通過，後四個不改 [@frontend-developer]
-- [ ] 1.2 同一個測試檔各加一則：看過兩個需要登入的頁面之後登入狀態結束，連按兩次上一頁（`RequireAuthRoute`）；看過兩個系統管理頁之後被降級，連按兩次上一頁（`RequireSystemAdminRoute`）。**紅了**：加同樣的 `key`，並停下來請 `planner` 把那一則寫進 `auth-guard` 的 delta。**綠的**：程式不動，測試留著，在 PR 寫出是哪一個、怎麼試的（D3）。驗證：該檔與前端檢查通過 [@frontend-developer]
+- [x] 1.1 新增 `frontend/src/app/route-guards.history.test.tsx`，用真的 `createAppRouter()` 與 `App`，在路由剛換成 `/dashboard/dashboard` 的那一刻觸發上一頁。第二筆紀錄由路由前往產生，不用整頁載入，並斷言兩筆的 `location.key` 不同（D1）。先寫「連按兩次上一頁也會進儀表板」（紀錄的筆數不變、停在儀表板之後位置不再改變，另以 `StrictMode` 跑一次；不數取代了幾次）與「連按兩次上一頁不再取用邀請連結」；第一則在修補前**必須失敗**，不失敗就停下來回報。再在 `PublicOnlyRoute` 的 `<Navigate>` 加 `key={location.key}`（D1、D2）。驗證：該檔、`frontend/src/app/login-page.task-invitation.test.tsx`、`frontend/src/app/task-invitation-gate.test.tsx`、`frontend/src/app/app-shell-layout.history.test.tsx`、`frontend/src/app/app-shell-layout.history-owner.test.tsx` 通過，後四個不改 [@frontend-developer]
+- [x] 1.2 同一個測試檔各加一則：看過兩個需要登入的頁面之後登入狀態結束，連按兩次上一頁（`RequireAuthRoute`）；看過兩個系統管理頁之後被降級，連按兩次上一頁（`RequireSystemAdminRoute`）。**紅了**：加同樣的 `key`，並停下來請 `planner` 把那一則寫進 `auth-guard` 的 delta。**綠的**：程式不動，測試留著，在 PR 寫出是哪一個、怎麼試的（D3）。驗證：該檔與前端檢查通過 [@frontend-developer]
 
 ## 2. 真的瀏覽器
 
