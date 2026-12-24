@@ -76,6 +76,11 @@ from app.modules.task.service.history_writer import record_history
 from app.modules.task.service.iaa_computation import IaaComputationService, IaaRunOutcome
 from app.modules.task.service.iaa_overdue import IaaOverdueOutcome, IaaOverdueService
 from app.modules.task.service.iaa_schedule import IaaDispatchStatus, IaaScheduleService
+from app.modules.task.service.invitation_acceptance import (
+    AcceptOutcome,
+    TaskInvitationAcceptanceService,
+    get_task_invitation_acceptance_service,
+)
 from app.modules.task.service.lifecycle import (
     TaskLifecycleService,
     get_task_lifecycle_service,
@@ -140,6 +145,7 @@ __all__ = [
     "TASK_GUIDELINE_WRITABLE",
     "TASK_LEADER_ONLY",
     "TASK_PUBLISHED",
+    "AcceptOutcome",
     "AnnotationItemService",
     "AnnotationTaskService",
     "AnnotationGuidelineService",
@@ -168,6 +174,7 @@ __all__ = [
     "TaskCreationService",
     "TaskDetailService",
     "TaskGuidelineUpdateService",
+    "TaskInvitationAcceptanceService",
     "TaskLeaderCondition",
     "TaskLifecycleService",
     "TaskListService",
@@ -199,6 +206,7 @@ __all__ = [
     "get_task_creation_service",
     "get_task_detail_service",
     "get_task_guideline_update_service",
+    "get_task_invitation_acceptance_service",
     "get_task_overview_service",
     "get_task_publication_service",
     "get_task_role_summary_service",

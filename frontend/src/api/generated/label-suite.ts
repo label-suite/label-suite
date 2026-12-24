@@ -3064,8 +3064,11 @@ export function useGetTaskCreationOptions<TData = Awaited<ReturnType<typeof getT
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const createTaskInvitationAcceptance = (
@@ -3123,8 +3126,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Accept a task invitation with the code from the mail's link.
  *
  * It is accepted only when the signed-in account's current Email is the invited one and
- * the task is still open; the account then joins the task with the invited role. Either
- * way the answer is only whether it was accepted, never which task.
+ * the link still works: last sent less than 7 days ago, not replaced by a newer one, not
+ * taken back, and the task still open. The account then joins the task with the invited role.
+ * `linkInvalid` is true when the link no longer works and the account does not hold that role
+ * in the task. When both are false there is nothing to say. The answer never names the task or
+ * the reason.
  * @summary Create Task Invitation Acceptance
  */
 export const useCreateTaskInvitationAcceptance = <TError = ErrorType<ErrorResponse>,
@@ -6471,6 +6477,87 @@ export const useDeleteTaskMemberInvitation = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteTaskMemberInvitationMutationOptions(options), queryClient);
+    }
+
+/**
+ * Send an invitation of a task again, to the same Email with a new link.
+ *
+ * Only callers who may manage the task's members may send it, and only where the platform can
+ * send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+ * working at once; when the mail does not go out, nothing changes. An invitation already
+ * accepted or removed is reported as not found. The link is never in the response. May take
+ * up to about 10 seconds.
+ * @summary Create Task Member Invitation Mail
+ */
+export const createTaskMemberInvitationMail = (
+    taskId: string,
+    invitationId: string,
+ options?: SecondParameter<typeof apiFetch>,signal?: AbortSignal
+) => {
+
+
+      return apiFetch<TaskMemberDataResponse>(
+      {url: `/api/v1/tasks/${taskId}/task-member-invitations/${invitationId}/task-member-invitation-mails`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+
+export const getCreateTaskMemberInvitationMailMutationKey = () => ['createTaskMemberInvitationMail'] as const;
+
+export const getCreateTaskMemberInvitationMailMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext> => {
+
+const mutationKey = getCreateTaskMemberInvitationMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, CreateTaskMemberInvitationMailMutationVariables> = (props) => {
+          const {taskId,invitationId} = props ?? {};
+
+          return  createTaskMemberInvitationMail(taskId,invitationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTaskMemberInvitationMailMutationResult = NonNullable<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>>
+
+    export type CreateTaskMemberInvitationMailMutationError = ErrorType<ErrorResponse>
+    export type CreateTaskMemberInvitationMailMutationVariables = {taskId: string;invitationId: string}
+
+    /**
+ * Send an invitation of a task again, to the same Email with a new link.
+ *
+ * Only callers who may manage the task's members may send it, and only where the platform can
+ * send mail. It takes no body. The new link is valid for 7 days and every earlier one stops
+ * working at once; when the mail does not go out, nothing changes. An invitation already
+ * accepted or removed is reported as not found. The link is never in the response. May take
+ * up to about 10 seconds.
+ * @summary Create Task Member Invitation Mail
+ */
+export const useCreateTaskMemberInvitationMail = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTaskMemberInvitationMail>>, TError,CreateTaskMemberInvitationMailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createTaskMemberInvitationMail>>,
+        TError,
+        CreateTaskMemberInvitationMailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTaskMemberInvitationMailMutationOptions(options), queryClient);
     }
 
 /**

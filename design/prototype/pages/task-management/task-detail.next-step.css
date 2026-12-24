@@ -1,0 +1,13 @@
+/* task-detail.next-step.css
+ * 「下一步」卡片的前往連結（#1413），與抽樣設定檢視狀態的標籤換行。只給 task-detail.html。
+ */
+.next-step-go { margin-left: 6px; font-weight: 600; color: var(--color-primary-strong); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.next-step-go:hover { text-decoration-thickness: 2px; }
+.next-step-go:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+@media (max-width: 640px) {
+  /* 換到目前值的下一行，對齊狀態文字。 */
+  .next-step-go { display: block; width: fit-content; max-width: calc(100% - 18px); margin: 0 0 0 18px; padding: 6px 0; white-space: normal; }
+}
+
+/* 設定的檢視狀態：標籤比 160px 長時（英文的 Per-round sample count）換行，不蓋到數值。 */
+.settings-section .kv-dl-key { min-width: 0; white-space: normal; overflow-wrap: anywhere; }

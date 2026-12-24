@@ -1,9 +1,10 @@
 """ORM models of the ``task`` module's tables (data-table-dictionary §五, §六, §七).
 
-Nineteen tables land here, one file each. The ``task`` group: ``task`` (its first three
+Twenty tables land here, one file each. The ``task`` group: ``task`` (its first three
 batches of columns), ``task_config_version``, ``task_guideline_version``,
 ``task_membership``, ``task_reviewer_roster_member``, ``task_member_invitation``,
-``task_creation_request`` and ``task_guideline_confirmation``. The annotation work:
+``task_member_invitation_trace``, ``task_creation_request`` and
+``task_guideline_confirmation``. The annotation work:
 ``task_run_cycle``, ``task_trial_round``, ``task_sample_snapshot``, ``task_run``,
 ``task_run_item``, ``task_annotation_assignment``, ``submission``, ``annotation_record`` and
 ``annotation_history_event``. The IAA of a dry-run round: ``task_trial_iaa_result``. The
@@ -24,7 +25,12 @@ from app.modules.task.models.exclusions import TaskAnnotationExclusion
 from app.modules.task.models.guideline_confirmations import TaskGuidelineConfirmation
 from app.modules.task.models.guideline_versions import TaskGuidelineVersion
 from app.modules.task.models.history_events import AnnotationHistoryEvent
-from app.modules.task.models.invitations import ASSIGNABLE_TASK_ROLES, TaskMemberInvitation
+from app.modules.task.models.invitations import (
+    ASSIGNABLE_TASK_ROLES,
+    InvitationOutcome,
+    TaskMemberInvitation,
+    TaskMemberInvitationTrace,
+)
 from app.modules.task.models.memberships import (
     MEMBERSHIP_STATUSES,
     MembershipStatus,
@@ -45,6 +51,7 @@ __all__ = [
     "MEMBERSHIP_STATUSES",
     "AnnotationHistoryEvent",
     "AnnotationRecord",
+    "InvitationOutcome",
     "MembershipStatus",
     "Submission",
     "Task",
@@ -55,6 +62,7 @@ __all__ = [
     "TaskGuidelineConfirmation",
     "TaskGuidelineVersion",
     "TaskMemberInvitation",
+    "TaskMemberInvitationTrace",
     "TaskMembership",
     "TaskReviewerRosterMember",
     "TaskRun",

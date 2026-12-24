@@ -40,13 +40,13 @@
 ## 樣式出處
 
 五頁各自的 `<style>`，內容相同。代表定義：`design/prototype/pages/account/login.html:67`。
-正典的對應品 `.btn-language` 在 `design/prototype/components-showcase.html:272`——**兩者沒有共用任何程式碼**。
+正典的對應品 `.btn-language` 在 `design/prototype/components-showcase.html:273`——**兩者沒有共用任何程式碼**。
 
 ## 可重現樣本
 
 | 視圖 | 怎麼走到 |
 | :--- | :--- |
-| `components-showcase#state-default` | `#comp-buttons` 的 `.btn-language`（`components-showcase.html:1043`），**正典版** |
+| `components-showcase#state-default` | `#comp-buttons` 的 `.btn-language`（`components-showcase.html:1044`），**正典版** |
 | `account/login#state-default` 等五個 | 右上角，**實際版**；點了會真的換語言 |
 
 ## shadcn 對照

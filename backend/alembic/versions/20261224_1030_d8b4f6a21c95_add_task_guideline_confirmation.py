@@ -16,7 +16,7 @@ Data loss: none on upgrade. Downgrade drops the table, so every confirmation is 
 everybody is asked to read the instructions once more. Nothing else changes.
 
 Revision ID: d8b4f6a21c95
-Revises: c6f2a9d41b73
+Revises: c3f1a9d07e52
 Create Date: 2026-12-24 10:30:00.000000
 """
 
@@ -27,7 +27,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d8b4f6a21c95"
-down_revision: str | Sequence[str] | None = "c6f2a9d41b73"
+down_revision: str | Sequence[str] | None = "c3f1a9d07e52"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -36,7 +36,7 @@ from tests.integration.dataset_rows import write_user
 
 pytestmark = pytest.mark.integration
 
-FACTS_REVISION = "c6f2a9d41b73"
+EXPIRY_REVISION = "c3f1a9d07e52"
 CONFIRMATION_REVISION = "d8b4f6a21c95"
 TABLE = "task_guideline_confirmation"
 COLUMNS = ["id", "user_id", "guideline_version_id", "confirmed_at"]
@@ -48,13 +48,13 @@ CONSTRAINT_NAMES = {
 }
 
 
-def test_the_revision_sits_on_the_column_facts() -> None:
+def test_the_revision_sits_on_the_invitation_expiry() -> None:
     script = ScriptDirectory.from_config(alembic_config())
     revision = script.get_revision(CONFIRMATION_REVISION)
 
     assert len(script.get_heads()) == 1
     assert revision is not None
-    assert revision.down_revision == FACTS_REVISION
+    assert revision.down_revision == EXPIRY_REVISION
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ async def test_head_adds_the_empty_table_and_changes_nothing_else(
 ) -> None:
     """Scenario: 升到最新後有說明確認紀錄表且沒有資料."""
     await write_chain(confirmation_engine, "confirmation-up@example.test", dataset=True)
-    await run_alembic(confirmation_engine, "downgrade", FACTS_REVISION)
+    await run_alembic(confirmation_engine, "downgrade", EXPIRY_REVISION)
     async with confirmation_engine.connect() as conn:
         shapes, rows = await conn.run_sync(_shapes), await _rows(conn)
     await run_alembic(confirmation_engine, "upgrade", CONFIRMATION_REVISION)
@@ -158,7 +158,7 @@ async def test_stepping_down_drops_only_the_table_and_up_restores_it_empty(
     async with confirmation_engine.connect() as conn:
         shapes, rows = await conn.run_sync(_shapes), await _rows(conn)
 
-    await run_alembic(confirmation_engine, "downgrade", FACTS_REVISION)
+    await run_alembic(confirmation_engine, "downgrade", EXPIRY_REVISION)
     async with confirmation_engine.connect() as conn:
         downgraded, rows_down = await conn.run_sync(_shapes), await _rows(conn)
     await run_alembic(confirmation_engine, "upgrade", CONFIRMATION_REVISION)
