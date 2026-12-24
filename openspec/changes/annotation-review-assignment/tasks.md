@@ -48,7 +48,7 @@
 
 ## 6. 畫面上的真數字
 
-- [ ] 6.1 只改 E2E，不改 `frontend/src/`。`e2e/task-management/task-members.spec.ts`：以 #1317 的真送出（做法同 `e2e/annotation/annotation-submission.spec.ts`）做出單位，`[03-03-S184]`、`[03-03-S186]`（數字不是 0）、`[03-03-S344]`（警告、移出名冊、未指派多 2）、`[03-03-S345]`（三種）；確認視窗的「{n} 筆待審」那一句，中英文各一次。`e2e/task-management/task-settings-sections.spec.ts`：`[03-03-S187]`，草稿改名冊、發布、送出後負荷只在新勾選的人身上，再停用、加入（Q6）。拿掉這幾則標題裡「this change's half」的說明；03-03-S174、S326 的標題與說明不動。`e2e/task-management/trial-rounds-refused.spec.ts`：`[03-03-S423]`（三種）。`scenario-ledger.json` 結清這六條與 `04-02-S355`、`S421`～`S424`、`S426`、`S427`、`03-03-S420`；`04-02-S396` 仍留給 #1351，只在 note 補上單位那一半已由本單驗。驗證：三個 spec 通過；`pnpm check:scenarios --page 03-03,04-02` 沒有本單的項目 [@frontend-developer]
+- [x] 6.1 只改 E2E，不改 `frontend/src/`。`e2e/task-management/task-members.spec.ts`：以 #1317 的真送出（做法同 `e2e/annotation/annotation-submission.spec.ts`）做出單位，`[03-03-S184]`、`[03-03-S186]`（數字不是 0）、`[03-03-S344]`（警告、移出名冊、未指派多 2）、`[03-03-S345]`（三種）；確認視窗的「{n} 筆待審」那一句，中英文各一次。`e2e/task-management/task-settings-sections.spec.ts`：`[03-03-S187]`，草稿改名冊、發布、送出後負荷只在新勾選的人身上，再停用、加入（Q6）。拿掉這幾則標題裡「this change's half」的說明；03-03-S174、S326 的標題與說明不動。`e2e/task-management/trial-rounds-refused.spec.ts`：`[03-03-S423]`（三種）。`scenario-ledger.json` 結清這六條與 `04-02-S355`、`S421`～`S424`、`S426`、`S427`、`03-03-S420`；`04-02-S396` 仍留給 #1351，只在 note 補上單位那一半已由本單驗。驗證：三個 spec 通過；`pnpm check:scenarios --page 03-03,04-02` 沒有本單的項目 [@frontend-developer]
 
 ## 7. 量測、升版說明與最後的核對
 
