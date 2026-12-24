@@ -7,12 +7,9 @@
  * account, and nothing is kept after the page is left, so the next visit starts
  * from the skeleton instead of drawing the last visit's cards first.
  */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import { isAuthError } from "@/api/api-error";
 import {
-  getGetCurrentSessionQueryKey,
   getGetDashboardEntryAccessQueryKey,
   getGetDashboardEntryAccessQueryOptions,
 } from "@/api/generated/label-suite";
@@ -52,7 +49,6 @@ export function useDashboardEntryAccess(
   owner: string | undefined,
   enabled: boolean,
 ): DashboardEntryAccessState {
-  const queryClient = useQueryClient();
   const query = useQuery({
     ...getGetDashboardEntryAccessQueryOptions({
       query: { queryKey: [...getGetDashboardEntryAccessQueryKey(), owner ?? ""] },
@@ -63,14 +59,6 @@ export function useDashboardEntryAccess(
     refetchOnReconnect: false,
     gcTime: 0,
   });
-
-  // A `401` the HTTP boundary could not recover: let the guard decide, as every page does.
-  const lostSession = isAuthError(query.error);
-  useEffect(() => {
-    if (lostSession) {
-      void queryClient.invalidateQueries({ queryKey: getGetCurrentSessionQueryKey() });
-    }
-  }, [lostSession, queryClient]);
 
   if (!enabled || !owner) return { status: "idle" };
   if (query.data !== undefined) {

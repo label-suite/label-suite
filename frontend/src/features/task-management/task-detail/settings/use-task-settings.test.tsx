@@ -459,14 +459,17 @@ describe("useSaveTaskSettings", () => {
     it.each([
       ["signedOut", "signedOut"],
       ["signedIn", "failed"],
-    ] as const)("at a save asks for the session again; %s reads as %s", async (kind, expected) => {
-      const { saves, askedAgain } = setup(kind);
+    ] as const)(
+      "at a save, by what the HTTP boundary has found out: %s reads as %s",
+      async (kind, expected) => {
+        const { saves, askedAgain } = setup(kind);
 
-      const outcome = await saves.saveBasicInfo(BASIC_BODY);
+        const outcome = await saves.saveBasicInfo(BASIC_BODY);
 
-      expect(askedAgain()).toBe(true);
-      expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
-    });
+        expect(askedAgain()).toBe(false);
+        expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
+      },
+    );
 
     it.each([
       ["signedOut", "signedOut"],
@@ -476,7 +479,7 @@ describe("useSaveTaskSettings", () => {
 
       const outcome = await saves.checkImpact(DRAFT);
 
-      expect(askedAgain()).toBe(true);
+      expect(askedAgain()).toBe(false);
       expect(outcome).toEqual({ ok: false, failure: { kind: expected, errors: [] } });
     });
   });
