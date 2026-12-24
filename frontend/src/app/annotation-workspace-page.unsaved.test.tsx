@@ -356,6 +356,21 @@ describe("取消就留著，放棄才關閉", () => {
     expect(workspaceTab()).toBeNull();
   });
 
+  it("goes away with any change of the address, for the shell takes its question back then", async () => {
+    await open();
+    await changeItem(1);
+    await closeTab();
+    await screen.findByRole("alertdialog");
+    await act(() => currentRouter().navigate(`${currentUrl()}&page=2`, { replace: true }));
+
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+    });
+    // A dialog that stayed would clear this and still leave the tab open.
+    expect(hasUnsavedAnswers()).toBe(true);
+    expect([chosen(), status()]).toEqual([["negative"], CHANGED]);
+  });
+
   it("the keys of the page do nothing while it is asked", async () => {
     await open();
     await changeItem(1);

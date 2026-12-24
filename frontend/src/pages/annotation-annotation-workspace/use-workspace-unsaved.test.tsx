@@ -63,3 +63,23 @@ it("still asks when the shell asks as soon as the page is there, and the page is
   });
   stop();
 });
+
+it("answers the question before with 「取消」 when it is asked once more", async () => {
+  commitWorkspaceTabs({ ...getWorkspaceTabsSnapshot().state, activeId: TAB });
+  const { result } = renderHook(() => useWorkspaceUnsaved(TAB), { wrapper: MemoryRouter });
+  const [first, second] = [vi.fn(), vi.fn()];
+  await act(async () => {
+    void unsavedConfirmFor(TAB)?.().then(first);
+    void unsavedConfirmFor(TAB)?.().then(second);
+    await Promise.resolve();
+  });
+
+  expect(first).toHaveBeenCalledExactlyOnceWith(false);
+  expect(second).not.toHaveBeenCalled();
+  expect(result.current.items).toEqual(ITEMS);
+  await act(async () => {
+    result.current.onDiscard();
+    await Promise.resolve();
+  });
+  expect(second).toHaveBeenCalledExactlyOnceWith(true);
+});

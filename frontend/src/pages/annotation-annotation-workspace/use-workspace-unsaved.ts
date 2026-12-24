@@ -51,6 +51,8 @@ export function useWorkspaceUnsaved(tabId: string): UnsavedDialogProps {
           resolve(true);
           return;
         }
+        // Asked once more, the question before is over: its tab stays.
+        answer.current?.(false);
         answer.current = resolve;
         setAsked(subjectOf(tabId, shown.current));
       }),
@@ -58,8 +60,9 @@ export function useWorkspaceUnsaved(tabId: string): UnsavedDialogProps {
   );
   useEffect(() => registerUnsavedConfirm(ask), [ask]);
 
-  // What it asks about has changed, or he has gone to another item, where the shell takes its
-  // question back: he is not asked any more, and the tab stays with all that is in it.
+  // What it asks about has changed, or the address has. The shell takes its question back with any
+  // change of the address, not only with another item's: a dialog that stayed would clear what is
+  // not saved and leave the tab open. He is not asked any more, and nothing is lost.
   const isOutdated = asked !== null && asked !== subject;
   useEffect(() => {
     if (isOutdated) reply(false);
