@@ -34,6 +34,7 @@ from tests.support.task_list import user_id_of
 from tests.support.task_members import add_invitation
 
 __all__ = [
+    "CONFIRMING",
     "DOCUMENT",
     "PAGES_OF_ANNOTATORS",
     "PEOPLE",
@@ -47,6 +48,7 @@ __all__ = [
     "leave_an_orphan",
     "marked_task",
     "plain_task",
+    "read_guideline",
     "shape_of",
     "target_of",
     "with_prefill",
@@ -132,7 +134,12 @@ async def marked_task(
 async def plain_task(owner: Browser, db: AsyncSession) -> ReadyTask:
     """Create a task like a marked one with a prefill, but with public columns only."""
     file = with_prefill(source_file([{"text": "a"}, {"text": "b"}], public=["text"]))
-    created = await send_dataset(owner, [file], fieldRoles={"text": "input", PREFILLED: "output"})
+    created = await send_dataset(
+        owner,
+        [file],
+        fieldRoles={"text": "input", PREFILLED: "output"},
+        attachments=[_ATTACHMENT],
+    )
     task_id = uuid.UUID(created.json()["data"]["taskId"])
     team, roster = await add_team(db, task_id, annotators=3, reviewers=1, arbiters=1)
     return ReadyTask(task_id, owner, team, roster)
@@ -226,6 +233,9 @@ PAGES_OF_ANNOTATORS = {
 """What an assigned annotator reads."""
 WRITES_OF_ANNOTATORS = ("updateAnnotationDraft", "updateAnnotationSubmission")
 
+CONFIRMING = "updateAnnotationGuidelineConfirmation"
+"""What they send once they have read the instructions."""
+
 
 async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:
     """Save and submit the item with the revision and a label the reads have told."""
@@ -239,6 +249,18 @@ async def annotate(scan: Scan, target: Target, told: dict[str, Any]) -> None:
         request["json"]["outputs"][0]["value"] = answer
         told[name] = json.loads(await scan.call(known[name], target, request))["data"]
         revision = told[name]["revision"]
+
+
+async def read_guideline(scan: Scan, target: Target, told: dict[str, Any]) -> None:
+    """Open the file of the instructions and confirm having read them; both have to succeed."""
+    known = {operation.id: operation for operation in operations(DOCUMENT)}
+    pinned = told["getAnnotationWorkspace"]["guidelineId"]
+    opened = {"params": {"runType": "dry_run", "guidelineId": pinned}}
+    file = await scan.call(known["getAnnotationGuidelineFile"], target, opened)
+    assert file.encode() == PDF
+    assert told["getAnnotationWorkspace"]["guidelineConfirmationRequired"] is True
+    read = {"json": {"runType": "dry_run", "guidelineId": pinned}}
+    told[CONFIRMING] = json.loads(await scan.call(known[CONFIRMING], target, read))["data"]
 
 
 def leave_an_orphan(root: Path) -> None:

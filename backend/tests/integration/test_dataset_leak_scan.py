@@ -48,6 +48,7 @@ from tests.support.leak_scan import (
     worker_messages,
 )
 from tests.support.leak_scene import (
+    CONFIRMING,
     DOCUMENT,
     PAGES_OF_ANNOTATORS,
     PEOPLE,
@@ -60,6 +61,7 @@ from tests.support.leak_scene import (
     leave_an_orphan,
     marked_task,
     plain_task,
+    read_guideline,
     shape_of,
     target_of,
 )
@@ -378,14 +380,14 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
     """Scenario: 全部端點的掃描涵蓋這三個: the annotation list and the workspace of a task with a
     test set answer an assigned annotator, with the keys of a task without one (#773, #1279). The
     answers of both start with a column of the dataset (#778), and both take a draft and a
-    submission (#1317)."""
+    submission (#1317), after the instructions and their file were read (#1280)."""
     marked = await marked_task(scene.owner, db, prefilled=True)
     shapes = []
     for task in (marked, await plain_task(scene.owner, db)):
         email = f"{task.id.hex}@example.com"
         caller = await sign_in(http, db, email, Role(task.id, "annotator"))
         # Every item goes to all four annotators, so the caller has one.
-        await set_task(db, task.id, min_annotators=4)
+        await set_task(db, task.id, min_annotators=4, force_guideline=True)
         await published(task)
         target = await target_of(db, task, email)
         scan = Scan(caller, db, watch.engine)
@@ -394,10 +396,11 @@ async def test_an_assigned_annotator_reads_their_pages_like_any_other(
             if operation.id in PAGES_OF_ANNOTATORS:
                 body = await scan.call(operation, target, await CALLS[operation.id](target))
                 told[operation.id] = json.loads(body)["data"]
+        await read_guideline(scan, target, told)
         await annotate(scan, target, told)
         assert set(scan.statuses.values()) == {200}
         assert scan.leaks == []
-        assert set(told) == PAGES_OF_ANNOTATORS | set(WRITES_OF_ANNOTATORS)
+        assert set(told) == PAGES_OF_ANNOTATORS | {*WRITES_OF_ANNOTATORS, CONFIRMING}
         for listed in ("listAnnotationItems", "listAnnotationWorkspaceItems"):
             assert told[listed]["total"] == len(told[listed]["items"]) == 1
         for counted in ("getAnnotationTask", "getAnnotationWorkspace"):
