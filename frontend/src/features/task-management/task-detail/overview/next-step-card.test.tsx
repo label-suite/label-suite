@@ -11,6 +11,7 @@ import type {
   TaskOverviewData,
   TaskPublicationOptionData,
 } from "@/api/generated/label-suite.schemas";
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import type { ConditionPlace } from "./condition-list";
 import { NextStepCard, type NextStepCardProps } from "./next-step-card";
@@ -18,6 +19,7 @@ import { nextStepConditions } from "./next-step-conditions";
 import {
   draftOption,
   draftOverview,
+  enText,
   nextRoundOption,
   OUTPUTS,
   computedRound,
@@ -176,6 +178,90 @@ describe("NextStepCard for a project leader", () => {
       "未滿足 審核單位全部定稿 尚有 2 個審核單位未定稿 未滿足 最終例外池已處置 最終例外池尚有 1 項待處置",
     );
   });
+
+  /** The rows as [status word, label, value]; the value is null where the row has none. */
+  const rowTexts = () =>
+    card()
+      .getAllByRole("listitem")
+      .map((row) => [
+        within(row).getByTestId("condition-status").textContent,
+        within(row).getByTestId("condition-label").textContent,
+        within(row).queryByTestId("condition-value")?.textContent ?? null,
+      ]);
+
+  it.each([
+    {
+      language: "zh-TW",
+      t: zhText,
+      rows: [
+        ["已滿足", "沒有未指派的作業", null],
+        ["已滿足", "標註全部送出", null],
+        ["未滿足", "審核單位全部定稿", "尚有 2 個審核單位未定稿"],
+        ["已滿足", "爭議都已仲裁", null],
+        ["已滿足", "最終例外池已處置", null],
+      ],
+    },
+    {
+      language: "en",
+      t: enText,
+      rows: [
+        ["Met", "No unassigned assignments", null],
+        ["Met", "All annotations submitted", null],
+        ["Not met", "All review units finalized", "2 review unit(s) are not yet finalized"],
+        ["Met", "All disputes arbitrated", null],
+        ["Met", "Final exception pool handled", null],
+      ],
+    },
+  ] as const)(
+    "[03-03-S507] 試標中已滿足的條件不寫已完成: $language",
+    async ({ language, t, rows }) => {
+      await changeInterfaceLanguage(language);
+      const overview = runningOverview({ progress: trialProgress({ reviewsFinalized: 2 }) });
+      renderCard(overview, { conditions: nextStepConditions(overview, t) });
+
+      expect(rowTexts()).toEqual(rows);
+      expect(screen.getByTestId("next-step-card")).not.toHaveTextContent(/已完成|Done/);
+    },
+  );
+
+  it.each([
+    {
+      language: "zh-TW",
+      t: zhText,
+      complete: "標記完成",
+      met: "已滿足",
+      labels: [
+        "標註全部送出",
+        "審核單位全部定稿",
+        "爭議都已仲裁",
+        "最終例外池已處置",
+        "品質指標就緒",
+      ],
+    },
+    {
+      language: "en",
+      t: enText,
+      complete: "Mark complete",
+      met: "Met",
+      labels: [
+        "All annotations submitted",
+        "All review units finalized",
+        "All disputes arbitrated",
+        "Final exception pool handled",
+        "Quality metrics ready",
+      ],
+    },
+  ] as const)(
+    "[03-03-S508] 正式標記中已滿足的條件不寫已完成: $language",
+    async ({ language, t, complete, met, labels }) => {
+      await changeInterfaceLanguage(language);
+      renderCard(officialOverview(), { conditions: nextStepConditions(officialOverview(), t) });
+
+      expect(rowTexts()).toEqual(labels.map((label) => [met, label, null]));
+      expect(screen.getByTestId("next-step-card")).not.toHaveTextContent(/已完成|Done/);
+      expect(button(complete)).toBeEnabled();
+    },
+  );
 
   it("標記完成 once every condition is met", async () => {
     const { onLifecycle } = renderCard(officialOverview());

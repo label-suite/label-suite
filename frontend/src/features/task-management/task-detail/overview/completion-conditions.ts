@@ -90,7 +90,6 @@ export function completionConditions(
         name: key,
         label: { key: `overview.conditions.labels.${key}` },
         unmet: gapOf(condition, overview),
-        met: { key: "overview.conditions.values.done" },
         // The quality metrics are computed; nobody can work on them.
         place: progressOpen && key !== "qualityReady" ? "progress" : null,
       }),

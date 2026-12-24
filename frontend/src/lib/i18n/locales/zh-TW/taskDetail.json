@@ -191,8 +191,7 @@
         "iaaReminder": "第一回合結束後才會計算，不阻擋發布",
         "iaaBelowTarget": "IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
         "iaaBelowTargetNamed": "{{type}}：IAA {{alpha}}，低於目標 {{target}}；只是提醒，不阻擋任何動作",
-        "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合",
-        "done": "已完成"
+        "iaaUndetermined": "R{{round}} 的 IAA 無法判定是否達標，可直接開始正式標記，或再試標一回合"
       },
       "links": {
         "basic": "前往基本資料",
