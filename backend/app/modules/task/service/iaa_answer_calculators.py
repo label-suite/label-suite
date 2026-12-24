@@ -27,7 +27,6 @@ from app.modules.task.iaa_calculation import (
 )
 from app.modules.task.iaa_measures import (
     MAX_CELLS,
-    Annotator,
     DimensionIcc,
     EntryF1,
     LabelSetAlpha,
@@ -40,7 +39,7 @@ from app.modules.task.iaa_measures import (
 )
 from app.modules.task.output_settings import OUTPUT_SETTINGS_CATALOG
 from app.modules.task.output_types import OutputTypeCatalog
-from app.modules.task.service.iaa_answer_source import RoundAnswers
+from app.modules.task.service.iaa_answer_source import AnswerPage, RoundAnswers
 from app.modules.task.service.iaa_text_lengths import IaaTextLengths
 from app.modules.task.task_settings_rules import StoredSettings
 from app.modules.task.workspace_settings import WorkspaceOutput
@@ -54,13 +53,11 @@ UNSUPPORTED_POSITION = "unsupported_position"
 """The failure code of a round with a sequence marked in an utterance, whose length nobody can
 measure until conversations can be marked (#1318)."""
 
-type _Page = Sequence[tuple[Any, Mapping[Annotator, Any]]]
-
 
 class _Reading(Protocol):
     """One measure being fed with the answers of a round."""
 
-    def add(self, page: _Page) -> None:
+    def add(self, page: AnswerPage) -> None:
         """Add the valid values of some items."""
 
     def result(self) -> MeasureResult:
@@ -89,8 +86,8 @@ class _Entries:
         self._presentation = presentation
         self._made = made
 
-    def add(self, page: _Page) -> None:
-        for _, answers in page:
+    def add(self, page: AnswerPage) -> None:
+        for _, answers in page.answers:
             self._measure.add(
                 {
                     person: self._made(answer_entries(self._presentation, value))
@@ -109,9 +106,9 @@ class _Sequences:
         self._measure = UnitizingAlpha(limit=limit)
         self._lengths = IaaTextLengths(db, _settings(request.config))
 
-    def add(self, page: _Page) -> None:
-        lengths = self._lengths.of([item for item, _ in page])
-        for item, answers in page:
+    def add(self, page: AnswerPage) -> None:
+        lengths = self._lengths.of(page.item_ids)
+        for item, answers in page.answers:
             marked = {
                 person: _by_segment(answer_entries("spans", value), lengths[item])
                 for person, value in answers.items()

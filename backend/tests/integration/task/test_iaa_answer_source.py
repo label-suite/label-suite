@@ -50,7 +50,7 @@ def _source(db: Session, run_id: uuid.UUID, output_key: str = LABEL) -> RoundAns
 
 
 def _read(source: RoundAnswers) -> dict[uuid.UUID, dict[int, Any]]:
-    return {item: dict(answers) for page in source.pages() for item, answers in page}
+    return {item: dict(answers) for page in source.pages() for item, answers in page.answers}
 
 
 def _labels(found: dict[uuid.UUID, dict[int, Any]], made: AnsweredRound) -> list[list[str]]:
@@ -188,6 +188,27 @@ async def test_the_digest_follows_what_was_read_and_holds_none_of_it(
     assert await _digest(db, run_id) != first
 
 
+async def test_the_answers_to_an_item_are_decoded_only_when_it_is_its_turn(
+    account_db: AsyncSession, db: Session
+) -> None:
+    """A page of decoded answers of 50 annotators takes hundreds of megabytes."""
+    made = await add_answered_round(account_db, [{"a": POSITIVE}, {"a": NEGATIVE}])
+    await account_db.execute(
+        update(AnnotationRecord)
+        .where(AnnotationRecord.id == made.records[1, "a"])
+        .values(answer_payload={"outputs": "nothing that could be read"})
+    )
+    await account_db.commit()
+
+    (page,) = _source(db, made.case.run_id).pages()
+
+    assert page.item_ids == tuple(made.items)
+    item, answers = next(page.answers)
+    assert (item, list(answers.values())) == (made.items[0], [paths("positive")])
+    with pytest.raises(TypeError):
+        next(page.answers)
+
+
 async def test_no_transaction_is_open_while_a_page_is_computed(
     account_db: AsyncSession, db: Session
 ) -> None:
@@ -196,7 +217,7 @@ async def test_no_transaction_is_open_while_a_page_is_computed(
     )
     source = _source(db, written.run_id)
 
-    open_ = [db.in_transaction() for _ in source.pages()]
+    open_ = [db.in_transaction() for page in source.pages() for _ in page.answers]
 
-    assert open_ == [False, False]
+    assert open_ == [False] * 130
     assert source.item_count == source.shared_items == 130

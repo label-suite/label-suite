@@ -6,12 +6,10 @@ matter. No review, arbitration, split or protected table is joined, and no sourc
 """
 
 import uuid
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
 
-from sqlalchemy import and_, select
+from sqlalchemy import Text, and_, cast, select
 from sqlalchemy.orm import Session
 
 from app.modules.task.models import (
@@ -39,7 +37,8 @@ class IaaAnswerRow:
         submitted_at: When it was submitted first.
         record_id: The record.
         version: Its version.
-        answer: The whole answer.
+        answer: The whole answer, as the JSON text it is stored as. Decoded, a page takes many
+            times as much memory.
     """
 
     position: int
@@ -48,7 +47,7 @@ class IaaAnswerRow:
     submitted_at: datetime
     record_id: uuid.UUID
     version: int
-    answer: Mapping[str, Any] = field(repr=False)
+    answer: str = field(repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,7 +108,7 @@ class IaaAnswerRepository:
                 record.submitted_at,
                 record.id,
                 record.version,
-                record.answer_payload,
+                cast(record.answer_payload, Text),
             )
             .select_from(page)
             .outerjoin(

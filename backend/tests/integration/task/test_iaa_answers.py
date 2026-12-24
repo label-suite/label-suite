@@ -4,6 +4,7 @@ Spec ``iaa-measures`` 「只用標記員自己的原始作答逐回合計算」:
 ``test_iaa_answer_source.py``.
 """
 
+import json
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -93,7 +94,8 @@ async def test_only_submitted_answers_that_were_not_excluded_are_read(
     assert first.record_id == made.records[0, "a"]
     assert first.version == 1
     assert first.submitted_at is not None
-    assert first.answer["outputs"][0]["value"] == {"paths": [["positive"]]}
+    # As text: whoever adds the answers up decodes them one item at a time.
+    assert json.loads(first.answer)["outputs"][0]["value"] == {"paths": [["positive"]]}
 
 
 async def test_members_who_left_still_count(account_db: AsyncSession, db: Session) -> None:

@@ -7,9 +7,11 @@ by page, and no transaction is open while a page is computed.
 """
 
 import hashlib
+import json
 import uuid
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -17,15 +19,28 @@ from sqlalchemy.orm import Session
 from app.modules.task.iaa_measures import Annotator
 from app.modules.task.repository import IaaAnswerRepository, IaaAnswerRow
 
-__all__ = ["RoundAnswers"]
+__all__ = ["AnswerPage", "RoundAnswers"]
 
-type _Page = Sequence[tuple[uuid.UUID, Mapping[Annotator, Any]]]
+
+@dataclass(frozen=True, slots=True)
+class AnswerPage:
+    """Some items in a row, in list order.
+
+    Attributes:
+        item_ids: The items somebody submitted an answer to, valid or not.
+        answers: Per item with a valid answer the value of each annotator, by a number that is
+            his for the whole round. It can be gone through once. The answers to an item are
+            decoded when it is its turn, so that no more than one item's stand in memory.
+    """
+
+    item_ids: tuple[uuid.UUID, ...]
+    answers: Iterator[tuple[uuid.UUID, Mapping[Annotator, Any]]] = field(repr=False)
 
 
 class RoundAnswers:
     """The valid answers of a round to one output type.
 
-    The counts and the digest are complete once ``pages`` has been gone through.
+    The counts and the digest are complete once every page and its answers have been gone through.
 
     Args:
         db: The worker's session. It is rolled back after every page, so it must hold no change.
@@ -68,11 +83,8 @@ class RoundAnswers:
         """Return the SHA-256 of what was read: the records and their versions, no content."""
         return self._digest.hexdigest()
 
-    def pages(self) -> Iterator[_Page]:
-        """Yield the items with a valid answer in list order, a page at a time; only once.
-
-        Yields:
-            Per item the value of each annotator, by a number that is his for the whole round.
+    def pages(self) -> Iterator[AnswerPage]:
+        """Yield the round a page at a time, in list order; only once.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: A read failed; it is passed on unchanged.
@@ -83,22 +95,31 @@ class RoundAnswers:
             self._db.rollback()
             after = page.last
             if after is not None:
-                yield self._valid(page.rows)
+                yield self._page(page.rows)
 
-    def _valid(self, rows: Sequence[IaaAnswerRow]) -> _Page:
+    def _page(self, rows: Sequence[IaaAnswerRow]) -> AnswerPage:
         chosen: dict[tuple[int, uuid.UUID], IaaAnswerRow] = {}
         for row in sorted(rows, key=lambda row: (row.position, row.submitted_at, row.record_id)):
             chosen.setdefault((row.position, row.user_id), row)
-        items: defaultdict[uuid.UUID, dict[Annotator, Any]] = defaultdict(dict)
+        items: defaultdict[uuid.UUID, list[IaaAnswerRow]] = defaultdict(list)
         for row in chosen.values():
             self._digest.update(f"|{row.record_id}:{row.version}".encode())
-            value = self._value(row.answer)
-            if value is not None:
-                number = self._numbers.setdefault(row.user_id, len(self._numbers))
-                items[row.item_id][number] = value
-        self.item_count += len(items)
-        self.shared_items += sum(len(answers) > 1 for answers in items.values())
-        return list(items.items())
+            items[row.item_id].append(row)
+        return AnswerPage(tuple(items), self._valid(items))
+
+    def _valid(
+        self, items: Mapping[uuid.UUID, Sequence[IaaAnswerRow]]
+    ) -> Iterator[tuple[uuid.UUID, Mapping[Annotator, Any]]]:
+        for item, rows in items.items():
+            answers: dict[Annotator, Any] = {}
+            for row in rows:
+                value = self._value(json.loads(row.answer))
+                if value is not None:
+                    answers[self._numbers.setdefault(row.user_id, len(self._numbers))] = value
+            if answers:
+                self.item_count += 1
+                self.shared_items += len(answers) > 1
+                yield item, answers
 
     def _value(self, answer: Mapping[str, Any]) -> Any:
         """Return the value of the output type, ``None`` when it was skipped or is not there."""
