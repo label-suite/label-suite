@@ -1,46 +1,39 @@
-"""Inviting an Email to a task and accepting the invitation.
+"""Inviting an Email to a task and sending an invitation again.
 
-Spec 03-03 §成員管理; design D9; clarification Q6.
+Spec 03-03 §成員管理, §邀請的期限與重寄; invitation-expiry design D1.
 
-``TaskMemberInvitationService.invite`` runs after ``require_permission(task.members.manage)``
-has granted the request. A mail that cannot go out must write nothing, so it sends first
-and writes second, the same documented exception to backend-agent-rules B4 as the account
-module's set-password mail: the checks read and end their transaction, the mail is sent
-once with ``MailService.send_now`` (no retry) while no transaction is open, and only a
-mail that went out opens a new transaction that locks the task and records the invitation,
-keeping only the hash of the link code. A write that fails after a sent mail leaves a link
-that does not open; that is the accepted cost. The Email is normalised the way account
-Emails are, and is never echoed in an error.
+``TaskMemberInvitationService`` runs after ``require_permission(task.members.manage)`` has granted
+the request. A mail that cannot go out must change nothing, so it sends first and writes second,
+the same documented exception to backend-agent-rules B4 as the account module's set-password mail:
+the checks read and end their transaction, the mail is sent once with ``MailService.send_now`` (no
+retry) while no transaction is open, and only a mail that went out opens a new transaction. That
+one locks the task, checks again what may have changed meanwhile, and records the hash of the link
+code: on a new row for a first invitation, in place of the earlier code for one sent again.
 
-``accept`` only needs the signed-in caller: the invitation is accepted when the caller's
-current Email equals the invited one and the task is open; then, under the task's lock,
-the invitation is consumed first (one removed or accepted meanwhile consumes nothing and
-the answer is ``False``) and the caller becomes an active member with the role unless
-they already hold it. Every other case answers ``False`` and changes nothing, and neither
-answer names the task. Time comes from the injected clock.
+A link that was sent but never took effect leaves a trace: the mail counted as not sent and may
+arrive after all, or the second check refused. So someone who is in the task by then and opens it
+is not told that the link is invalid. A database that cannot be written after a sent mail leaves
+not even that; the link then answers as an unknown one, and sending again makes up for it.
 
-Accepting adds one ``member.added`` record to the shared audit log, by the invited person. It
-belongs to the moment the membership becomes active, not to the invitation being consumed:
-someone who already held the role adds no record, and neither does sending, resending, removing
-or an expired invitation (spec 03-03 §成員異動的稽核). The membership and its record are always
-written in one transaction.
+The Email is normalised the way account Emails are, and is never echoed in an error. Sending
+writes no audit record (spec 03-03 §成員異動的稽核 第 4 條). Accepting an invitation is
+``invitation_acceptance``. Time comes from the injected clock.
 """
 
 import uuid
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.audit import AuditRecorder
-from app.core.auth import Principal
 from app.core.authz import AccessGrant
 from app.core.clock import Clock, utc_now
 from app.core.config import Settings
 from app.core.db import get_db
 from app.core.email_identity import EmailTooLongError, email_has_valid_shape, normalize_email
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.core.schemas import ErrorDetail
 from app.core.tokens import hash_token, new_opaque_token
 from app.mail import MailService, OutcomeStatus
@@ -50,7 +43,11 @@ from app.modules.task.errors import (
     TaskMemberInvitationNotSentError,
     TaskMemberInvitationUnavailableError,
 )
-from app.modules.task.models import TaskMemberInvitation
+from app.modules.task.models import (
+    InvitationOutcome,
+    TaskMemberInvitation,
+    TaskMemberInvitationTrace,
+)
 from app.modules.task.repository import (
     TaskInvitationRepository,
     TaskMembershipRepository,
@@ -59,8 +56,8 @@ from app.modules.task.repository import (
 )
 from app.modules.task.schemas import AssignableRole, TaskMemberData, TaskMemberInvitationCreate
 from app.modules.task.service import member_directory
+from app.modules.task.service.invitation_acceptance import invited_role
 from app.modules.task.service.invitation_mail import TaskInvitationMailComposer
-from app.modules.task.service.membership_events import MemberEventWriter
 from app.modules.task.service.memberships import TaskRoleReader
 from app.modules.task.service.problems import problem_details
 from app.modules.task.service.refusal import explain_refusal
@@ -86,9 +83,24 @@ def _normalized(raw: str) -> str:
     return email
 
 
-def _role(value: str) -> AssignableRole:
-    """Return a stored invitation role, which its CHECK keeps to the assignable two."""
-    return "reviewer" if value == "reviewer" else "annotator"
+def _task_of(grant: AccessGrant) -> uuid.UUID:
+    if grant.task_id is None:
+        raise ValueError("an invitation needs a task-scoped grant")
+    return grant.task_id
+
+
+@dataclass(frozen=True)
+class _Link:
+    """The link of a mail; its code is only in the mail, never here."""
+
+    task_id: uuid.UUID
+    role: AssignableRole
+    token_hash: str
+
+    def trace(self, outcome: InvitationOutcome) -> TaskMemberInvitationTrace:
+        return TaskMemberInvitationTrace(
+            token_hash=self.token_hash, task_id=self.task_id, task_role=self.role, outcome=outcome
+        )
 
 
 class TaskMemberInvitationService:
@@ -99,8 +111,7 @@ class TaskMemberInvitationService:
         mail: Sends the invitation once, now.
         composer: Builds the mail and its link; ``None`` when no mail is configured.
         mail_configured: Whether the deployment has a mail service.
-        clock: The time of an invitation; read once per invitation.
-        recorder: Writes the audit record; given by tests only, to let it fail.
+        clock: The time an invitation was sent; read once, after its mail went out.
     """
 
     def __init__(
@@ -111,7 +122,6 @@ class TaskMemberInvitationService:
         composer: TaskInvitationMailComposer | None,
         mail_configured: bool,
         clock: Clock = utc_now,
-        recorder: AuditRecorder | None = None,
     ) -> None:
         self._db = db
         self._mail = mail
@@ -121,7 +131,6 @@ class TaskMemberInvitationService:
         self._invitations = TaskInvitationRepository(db)
         self._memberships = TaskMembershipRepository(db)
         self._writes = TaskMemberWriteRepository(db)
-        self._events = MemberEventWriter(db, recorder=recorder)
 
     async def invite(
         self, grant: AccessGrant, request: TaskMemberInvitationCreate
@@ -136,157 +145,187 @@ class TaskMemberInvitationService:
             The pending invitation as a member row; never the link code.
 
         Side effects:
-            Ends the read transaction, sends one mail, then commits one invitation row.
+            Ends the read transaction, sends one mail, then commits one invitation row, or the
+            trace of a link that never took effect.
 
         Raises:
             TaskMemberInvalidError: The Email is malformed or too long; nothing is sent.
             TaskMemberInvitationUnavailableError: No mail service is configured.
-            TaskMemberDuplicateError: The Email already has a pending invitation for the
-                role, or its account holds the role in the task (before or after sending).
-            TaskMemberInvitationNotSentError: The mail did not go out; nothing is written.
+            TaskMemberDuplicateError: The Email already has an invitation for the role, expired
+                or not, or its account holds the role in the task (before or after sending).
+            TaskMemberInvitationNotSentError: The mail did not go out; no invitation is added.
             NotFoundError: The task is gone or archived, or the caller lost every role.
             PermissionDeniedError: The caller is no longer the task's project leader.
         """
-        if grant.task_id is None:
-            raise ValueError("an invitation needs a task-scoped grant")
-        task_id, role = grant.task_id, request.task_role
+        task_id, role = _task_of(grant), request.task_role
         email = _normalized(request.email)
-        if not self._mail_configured or self._composer is None:
-            raise TaskMemberInvitationUnavailableError
-        task_name = await self._checked(task_id, email, role)
-        # Send before writing: the 06-01 exception row of backend-agent-rules.mdx B4. The
-        # read transaction ends here, so no lock is held while the mail goes out.
-        await self._db.rollback()
-        token = new_opaque_token()
-        link = self._composer.link_for(token)
-        outcome = await self._mail.send_now(self._composer.invitation(email, task_name, role, link))
-        if outcome.status is OutcomeStatus.FAILED:
-            raise TaskMemberInvitationNotSentError
-        if outcome.status is OutcomeStatus.NOT_CONFIGURED:
-            raise TaskMemberInvitationUnavailableError
-        return await self._record(task_id, grant, email, role, token)
-
-    async def accept(self, principal: Principal, token: str) -> bool:
-        """Accept the invitation of ``token`` for the caller, when it is theirs.
-
-        Args:
-            principal: The signed-in caller.
-            token: The link's invitation code.
-
-        Returns:
-            Whether the invitation was accepted; ``False`` changes nothing.
-
-        Raises:
-            Exception: Whatever the database or the audit log raises, after a rollback,
-                unchanged.
-        """
-        try:
-            invitation = await self._invitations.find_by_token_hash(hash_token(token))
-            if invitation is None:
-                await self._db.rollback()
-                return False
-            accounts = await member_directory.accounts(self._db, [principal.user_id])
-            account = accounts.get(principal.user_id)
-            if account is None or account.email != invitation.email:
-                await self._db.rollback()
-                return False
-            task_id, role, invitation_id = invitation.task_id, invitation.task_role, invitation.id
-            now = self._clock()
-            if not await self._writes.lock_task(task_id, None, now):
-                await self._db.rollback()
-                return False
-            # Consume the invitation under the lock: one removed or accepted since it was
-            # read deletes nothing, and then nothing is added.
-            if not await self._invitations.delete(task_id, invitation_id):
-                await self._db.rollback()
-                return False
-            if principal.user_id not in await self._memberships.holders(task_id, _role(role)):
-                membership_id = await self._writes.add_active(
-                    task_id, principal.user_id, _role(role), now
-                )
-                self._events.record(
-                    "member.added",
-                    principal,
-                    task_id=task_id,
-                    membership_id=membership_id,
-                    user_id=principal.user_id,
-                    task_role=_role(role),
-                    now=now,
-                )
-            await self._db.commit()
-            return True
-        except BaseException:
-            await self._db.rollback()
-            raise
-
-    async def _checked(self, task_id: uuid.UUID, email: str, role: AssignableRole) -> str:
-        """Refuse a duplicate and return the open task's name; reads only."""
+        composer = self._available()
         try:
             task = await TaskRepository(self._db).find_detail(task_id)
             if task is None:
                 raise NotFoundError
-            if await self._invitations.pending_exists(task_id, email, role):
+            if await self._taken(task_id, email, role):
                 raise TaskMemberDuplicateError
-            account = await member_directory.by_email(self._db, email)
-            holders = await self._memberships.holders(task_id, role)
-            if account is not None and account.id in holders:
-                raise TaskMemberDuplicateError
-            return task.name
-        except BaseException:
+            task_name = task.name
+        finally:
             await self._db.rollback()
-            raise
-
-    async def _record(
-        self, task_id: uuid.UUID, grant: AccessGrant, email: str, role: str, token: str
-    ) -> TaskMemberData:
-        """Lock the task, record the sent invitation and read it back; commit last."""
+        link = await self._send(composer, email, task_name, task_id, role)
         now = self._clock()
-        invitation = TaskMemberInvitation(
-            id=uuid.uuid4(),
-            task_id=task_id,
-            email=email,
-            task_role=role,
-            token_hash=hash_token(token),
-            invited_by_user_id=grant.principal.user_id,
-            created_at=now,
-        )
         try:
-            if not await self._writes.lock_task(task_id, grant.principal.user_id, now):
-                await explain_refusal(
-                    self._db,
-                    TaskRoleReader(),
-                    grant.principal,
-                    task_id,
-                    allowed=TASK_STATUSES,
-                    refusal=NotFoundError,
-                )
-            try:
-                await self._invitations.add(invitation)
-            except IntegrityError:
-                raise TaskMemberDuplicateError from None
-            stored = await self._invitations.find(task_id, invitation.id)
-            if stored is None:
-                raise LookupError("the recorded invitation cannot be read back")
-            data = TaskMemberData.model_validate(
-                {
-                    "kind": "invitation",
-                    "id": stored.id,
-                    "name": None,
-                    "deleted_code": None,
-                    "email": stored.email,
-                    "task_role": stored.task_role,
-                    "status": "invited",
-                    "review_load": None,
-                    "joined_at": stored.created_at,
-                    "last_activity_at": None,
-                    "last_active_leader": False,
-                }
+            await self._lock(grant, link, now)
+            # Someone may have invited or added the same person while the mail went out.
+            if await self._taken(task_id, email, role):
+                await self._never_worked(link)
+                raise TaskMemberDuplicateError
+            invitation = TaskMemberInvitation(
+                id=uuid.uuid4(),
+                task_id=task_id,
+                email=email,
+                task_role=role,
+                token_hash=link.token_hash,
+                invited_by_user_id=grant.principal.user_id,
+                created_at=now,
             )
+            await self._invitations.add(invitation)
+            data = await self._row(task_id, invitation.id)
             await self._db.commit()
         except BaseException:
             await self._db.rollback()
             raise
         return data
+
+    async def resend(self, grant: AccessGrant, invitation_id: uuid.UUID) -> TaskMemberData:
+        """Send one invitation of the task again, expired or not; earlier links stop working.
+
+        Whether the invited Email already belongs to a member is neither checked nor told.
+
+        Args:
+            grant: The ``task.members.manage`` grant of the task-scoped request.
+            invitation_id: The invitation.
+
+        Returns:
+            The invitation as a member row, valid from now; never the link code.
+
+        Side effects:
+            Ends the read transaction, sends one mail, then commits the new link and the trace of
+            the one it replaces, or the trace of a link that never took effect.
+
+        Raises:
+            TaskMemberInvitationUnavailableError: No mail service is configured.
+            NotFoundError: The task is gone or archived, the caller lost every role, or the
+                invitation is not the task's or was accepted, removed or settled (before or
+                after sending).
+            TaskMemberInvitationNotSentError: The mail did not go out; the invitation and its
+                earlier link are as before.
+            PermissionDeniedError: The caller is no longer the task's project leader.
+        """
+        task_id = _task_of(grant)
+        composer = self._available()
+        try:
+            task = await TaskRepository(self._db).find_detail(task_id)
+            sent = await self._invitations.find(task_id, invitation_id)
+            if task is None or sent is None:
+                raise NotFoundError
+            task_name, email, role = task.name, sent.email, invited_role(sent.task_role)
+        finally:
+            await self._db.rollback()
+        link = await self._send(composer, email, task_name, task_id, role)
+        now = self._clock()
+        try:
+            await self._lock(grant, link, now)
+            current = await self._invitations.find(task_id, invitation_id)
+            if current is None:
+                await self._never_worked(link)
+                raise NotFoundError
+            replaced = _Link(task_id, role, current.token_hash)
+            await self._invitations.add_trace(replaced.trace("resent"))
+            await self._invitations.replace_token(task_id, invitation_id, link.token_hash, now)
+            data = await self._row(task_id, invitation_id)
+            await self._db.commit()
+        except BaseException:
+            await self._db.rollback()
+            raise
+        return data
+
+    def _available(self) -> TaskInvitationMailComposer:
+        """Return the composer, or refuse when the deployment cannot send mail."""
+        if not self._mail_configured or self._composer is None:
+            raise TaskMemberInvitationUnavailableError
+        return self._composer
+
+    async def _taken(self, task_id: uuid.UUID, email: str, role: AssignableRole) -> bool:
+        """Whether ``email`` is already invited for the role, or its account holds it."""
+        if await self._invitations.pending_exists(task_id, email, role):
+            return True
+        account = await member_directory.by_email(self._db, email)
+        return account is not None and account.id in await self._memberships.holders(task_id, role)
+
+    async def _send(
+        self,
+        composer: TaskInvitationMailComposer,
+        email: str,
+        task_name: str,
+        task_id: uuid.UUID,
+        role: AssignableRole,
+    ) -> _Link:
+        """Send one mail with a new code; no transaction may be open.
+
+        A failure may be a timeout of a mail that still arrives, so its link leaves a trace.
+        """
+        token = new_opaque_token()
+        link = _Link(task_id, role, hash_token(token))
+        mail = composer.invitation(email, task_name, role, composer.link_for(token))
+        outcome = await self._mail.send_now(mail)
+        if outcome.status is OutcomeStatus.FAILED:
+            await self._never_worked(link)
+            raise TaskMemberInvitationNotSentError
+        if outcome.status is OutcomeStatus.NOT_CONFIGURED:
+            raise TaskMemberInvitationUnavailableError
+        return link
+
+    async def _lock(self, grant: AccessGrant, link: _Link, now: datetime) -> None:
+        """Lock the open task for its leader, or refuse and leave a trace of ``link``."""
+        if await self._writes.lock_task(link.task_id, grant.principal.user_id, now):
+            return
+        try:
+            await explain_refusal(
+                self._db,
+                TaskRoleReader(),
+                grant.principal,
+                link.task_id,
+                allowed=TASK_STATUSES,
+                refusal=NotFoundError,
+            )
+        except AppError:
+            await self._db.rollback()
+            await self._never_worked(link)
+            raise
+
+    async def _never_worked(self, link: _Link) -> None:
+        """Commit the trace of a link that was sent and never took effect."""
+        await self._invitations.add_trace(link.trace("not_recorded"))
+        await self._db.commit()
+
+    async def _row(self, task_id: uuid.UUID, invitation_id: uuid.UUID) -> TaskMemberData:
+        """Read back an invitation that has just been sent, inside its transaction."""
+        stored = await self._invitations.find(task_id, invitation_id)
+        if stored is None:
+            raise LookupError("the recorded invitation cannot be read back")
+        return TaskMemberData.model_validate(
+            {
+                "kind": "invitation",
+                "id": stored.id,
+                "name": None,
+                "deleted_code": None,
+                "email": stored.email,
+                "task_role": stored.task_role,
+                "status": "invited",
+                "review_load": None,
+                "joined_at": stored.created_at,
+                "last_activity_at": None,
+                "last_active_leader": False,
+            }
+        )
 
 
 def build_task_member_invitation_service(

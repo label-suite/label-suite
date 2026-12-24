@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.task.models import TaskMembership
 from tests.support.browser import Browser
+from tests.support.invitations import ACCEPTED, NOTHING_TO_SAY
 from tests.support.member_audit import audit_events
 from tests.support.task_authz import assert_status
 from tests.support.task_list import Role, sign_in, user_id_of
@@ -186,6 +187,7 @@ async def test_accepting_and_adding_at_once_add_one_member_with_one_record(
 
     joined = accepted.json()["data"]["accepted"]
     assert (accepted.status_code, added.status_code) == (200, 409 if joined else 201)
+    assert accepted.json()["data"]["linkInvalid"] is False
     await _assert_joined_once(audit_db, scene)
 
 
@@ -198,9 +200,9 @@ async def test_each_order_of_accepting_and_adding_has_its_own_answer(
 
     if first == "add":
         assert (await scene.add()).status_code == 201
-        assert (await scene.accept()).json()["data"] == {"accepted": False}
+        assert (await scene.accept()).json()["data"] == NOTHING_TO_SAY
     else:
-        assert (await scene.accept()).json()["data"] == {"accepted": True}
+        assert (await scene.accept()).json()["data"] == ACCEPTED
         assert_status(await scene.add(), 409, "TASK_MEMBER_DUPLICATE")
 
     await _assert_joined_once(audit_db, scene)

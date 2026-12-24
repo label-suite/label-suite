@@ -29,6 +29,9 @@ type of a draft is prefilled from (annotation-answering A7), which no page or AP
 and prints their link codes (task-members-settings design D19): only for a journey where an
 already signed-in invitee opens the link, or one that needs many rows in the member list, so
 no mail has to be sent for them. Like the backend, it stores only each code's hash.
+``--sent-days-ago`` there, and ``age-invitation`` for one that a real mail went out for, move the
+last time it was sent into the past, so a journey can meet an invitation past its 7 days
+(invitation-expiry task 2.3).
 
 A task gets its dataset through the real API: ``createTask`` carries it. A task made by
 ``add`` is only a row for the lists and has none; ``add-old-draft`` makes a draft from before
@@ -60,7 +63,7 @@ import json
 import os
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -757,6 +760,7 @@ async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
     task = await db.get(Task, uuid.UUID(args.task))
     if task is None:
         raise SystemExit(f"no task with that id: {args.task}")
+    sent = _days_ago(args.sent_days_ago)
     written: list[dict[str, str]] = []
     for email in args.email:
         token = new_opaque_token()
@@ -769,11 +773,36 @@ async def _add_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
                 task_role=args.role,
                 token_hash=hash_token(token),
                 invited_by_user_id=task.created_by_user_id,
+                created_at=sent,
             )
         )
         written.append({"id": str(invitation_id), "token": token})
     await db.commit()
     return written
+
+
+async def _age_invitation(db: AsyncSession, args: argparse.Namespace) -> object:
+    """Move the last time one pending invitation was sent to ``--sent-days-ago``."""
+    invitation = await db.scalar(
+        select(TaskMemberInvitation).where(
+            TaskMemberInvitation.task_id == uuid.UUID(args.task),
+            TaskMemberInvitation.email == normalize_email(args.email),
+            TaskMemberInvitation.task_role == args.role,
+        )
+    )
+    if invitation is None:
+        raise SystemExit(f"no pending invitation of {args.email} as {args.role}")
+    sent = _days_ago(args.sent_days_ago)
+    if invitation.resent_at is None:
+        invitation.created_at = sent
+    else:
+        invitation.resent_at = sent
+    await db.commit()
+    return {"id": str(invitation.id), "sentAt": sent.isoformat()}
+
+
+def _days_ago(days: float) -> datetime:
+    return datetime.now(UTC) - timedelta(days=days)
 
 
 def _add_add_invitation(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -785,7 +814,18 @@ def _add_add_invitation(commands: "argparse._SubParsersAction[argparse.ArgumentP
         "--email", required=True, action="append", help="an invited Email; repeat for more"
     )
     invitation.add_argument("--role", choices=["reviewer", "annotator"], required=True)
+    invitation.add_argument(
+        "--sent-days-ago", type=float, default=0.0, help="how long ago the mail went out"
+    )
     invitation.set_defaults(run=_add_invitation)
+    age = commands.add_parser(
+        "age-invitation", help="move the last time a pending invitation was sent into the past"
+    )
+    age.add_argument("--task", required=True, help="the task's id")
+    age.add_argument("--email", required=True, help="the invited Email")
+    age.add_argument("--role", choices=["reviewer", "annotator"], required=True)
+    age.add_argument("--sent-days-ago", type=float, required=True)
+    age.set_defaults(run=_age_invitation)
 
 
 def _add_set_member(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
