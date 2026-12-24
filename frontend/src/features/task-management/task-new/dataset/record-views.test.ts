@@ -64,25 +64,53 @@ describe("titleRow", () => {
 
     expect(cells.get("text")?.chosen).toEqual({ kind: "text", text: `${"字".repeat(40)}…` });
     expect(cells.get("text")?.text).toHaveLength(TITLE_TEXT_MAX + 1);
-    expect(cells.get("blank")).toEqual({ chosen: { kind: "blank" }, text: "", turns: [] });
+    expect(cells.get("blank")).toEqual({
+      chosen: { kind: "blank" },
+      text: "",
+      size: null,
+      turns: [],
+    });
     expect(row.id).toHaveLength(TITLE_TEXT_MAX + 1);
   });
 
-  it("titles an object array by its first item's text and joins each sub-field over the turns", () => {
+  it("titles an object array by its first item's text and tells what the first turn has", () => {
     const row = titleRow({
-      turns: [
-        { text: "hi", who: "a" },
-        { text: "there", who: "b" },
-      ],
+      turns: [{ text: "hi", who: "a" }, { text: "there" }],
     });
     const cell = new Map(row.cells).get("turns");
 
     expect(cell?.chosen).toEqual({ kind: "text", text: "hi" });
+    expect(cell?.size).toEqual({ kind: "turns", count: 2 });
     expect(cell?.turns).toEqual([
-      ["text", "hi there"],
-      ["who", "a b"],
+      ["text", { first: "hi", always: true }],
+      ["who", { first: "a", always: false }],
     ]);
     expect(row.id).toBeNull();
+  });
+});
+
+describe("titleRow without a text", () => {
+  it("gives a number or a boolean as text, and the size of a list or an object", () => {
+    const row = titleRow({
+      score: 0,
+      flag: false,
+      none: null,
+      list: ["a", "b"],
+      mixed: ["a", { b: 1 }],
+      parts: { a: 1, b: null },
+      emptyList: [],
+      emptyObject: {},
+    });
+    expect(row.cells.map(([column, cell]) => [column, cell.text, cell.size])).toEqual([
+      ["score", "0", null],
+      ["flag", "false", null],
+      ["none", "", null],
+      ["list", "", { kind: "items", count: 2 }],
+      ["mixed", "", { kind: "turns", count: 2 }],
+      ["parts", "", { kind: "fields", count: 2 }],
+      ["emptyList", "", null],
+      ["emptyObject", "", null],
+    ]);
   });
 });
 
@@ -122,14 +150,14 @@ describe("a sub-field named like something every object has", () => {
     const turns: unknown[] = [{ text: "hi", constructor: "x", toString: "y" }, { text: "yo" }];
 
     const shape = new Map(new Map(shapeRow({ turns })).get("turns")?.keys);
-    const joined = new Map(new Map(titleRow({ turns }).cells).get("turns")?.turns);
+    const first = new Map(new Map(titleRow({ turns }).cells).get("turns")?.turns);
 
     // Only the first turn has them, so they are not a text of every turn, but may be empty.
     const absentOnce = { text: false, turnId: false, scalar: true, filled: true };
     expect(shape.get("constructor")).toEqual(absentOnce);
     expect(shape.get("toString")).toEqual(absentOnce);
     expect(shape.get("text")).toEqual({ text: true, turnId: true, scalar: true, filled: true });
-    expect(joined.get("constructor")).toBe("x");
+    expect(first.get("constructor")).toEqual({ first: "x", always: false });
   });
 
   it("does not take the built-in for a value that is filled", () => {

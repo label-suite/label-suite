@@ -345,7 +345,8 @@ test("標記員拿不到受保護的內容: the public mark is on the screen, th
   };
   expect(bodies.length).toBeGreaterThanOrEqual(4);
   const kept = ["pii_note", "kept_answer", "answer_gold"];
-  for (const mark of [DATASET_MARKS.protected, DATASET_MARKS.answer, ...kept]) {
+  const { protected: closed, answer, split, testItem } = DATASET_MARKS;
+  for (const mark of [closed, answer, split, testItem, ...kept]) {
     for (const [where, text] of Object.entries(places)) {
       expect(text, `${mark} in ${where}`).not.toContain(mark);
     }

@@ -39,12 +39,16 @@ _HIGH, _LOW = r"\\u[dD][89abAB][0-9a-fA-F]{2}", r"\\u[dD][c-fC-F][0-9a-fA-F]{2}"
 _UNDECODABLE = rf"\\u0000|{_HIGH}(?!{_LOW})|(?<!{_HIGH}){_LOW}"
 r"""``\u0000`` and half a surrogate pair, in text whose escaped backslashes are ``\u005c``."""
 
+_MAYBE_UNDECODABLE = r"\\u(0000|[dD][89abAB]|[dD][c-fC-F])"
+"""What an undecodable escape starts with. Looking for it is many times as fast as replacing, and
+a text in Chinese, which is stored as nothing but escapes, seldom has one."""
+
 
 def _decodable(text: ColumnElement[str]) -> ColumnElement[str]:
     r"""Return the text with every escape PostgreSQL cannot decode replaced by ``\ufffd``."""
     plain = func.replace(text, r"\\", r"\u005c", type_=Text)
     cleaned = func.regexp_replace(plain, _UNDECODABLE, r"\\ufffd", "g", type_=Text)
-    return case((func.strpos(text, r"\u") > 0, cleaned), else_=text)
+    return case((text.regexp_match(_MAYBE_UNDECODABLE), cleaned), else_=text)
 
 
 def _is_filled(kind: ColumnElement[str], text: ColumnElement[str]) -> ColumnElement[bool]:
@@ -80,21 +84,36 @@ class PublicColumnRepository:
             version_id: The version.
             column: A column that is public in every file of it.
         """
+        records = (
+            select(DatasetItem.public_payload)
+            .join(DatasetImportBatch, DatasetImportBatch.id == DatasetItem.dataset_import_batch_id)
+            .where(DatasetImportBatch.dataset_version_id == version_id)
+        )
         if self._db.get_bind().dialect.name == "postgresql":
-            record = cast(_decodable(json_as_text(DatasetItem.public_payload)), JSON)
-            kind = func.json_typeof(func.json_extract_path(record, column))
-            text = func.json_extract_path_text(record, column)
-            filled: ColumnElement[bool] = func.coalesce(_is_filled(kind, text), false())
+            # ``OFFSET 0`` keeps PostgreSQL from writing the expression out wherever its value is
+            # used, which would decode every record several times.
+            record = (
+                records.with_only_columns(
+                    cast(_decodable(json_as_text(DatasetItem.public_payload)), JSON).label("whole")
+                )
+                .offset(0)
+                .subquery()
+            )
+            value = (
+                select(
+                    func.json_typeof(func.json_extract_path(record.c.whole, column)).label("kind"),
+                    func.json_extract_path_text(record.c.whole, column, type_=Text).label("text"),
+                )
+                .offset(0)
+                .subquery()
+            )
+            filled = func.coalesce(_is_filled(value.c.kind, value.c.text), false())
+            unfilled = select(literal(1)).select_from(value).where(not_(filled))
         else:
             field = func.json_each(DatasetItem.public_payload).table_valued("key", "type", "atom")
-            filled = exists().where(
+            has_value = exists().where(
                 field.c.key == column, _is_filled(field.c.type, cast(field.c.atom, Text))
             )
-        empty = await self._db.scalar(
-            select(literal(1))
-            .select_from(DatasetItem)
-            .join(DatasetImportBatch, DatasetImportBatch.id == DatasetItem.dataset_import_batch_id)
-            .where(DatasetImportBatch.dataset_version_id == version_id, not_(filled))
-            .limit(1)
-        )
+            unfilled = records.with_only_columns(literal(1)).where(not_(has_value))
+        empty = await self._db.scalar(unfilled.limit(1))
         return empty is None

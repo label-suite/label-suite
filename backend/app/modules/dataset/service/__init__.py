@@ -44,6 +44,7 @@ from app.modules.dataset.service.public_columns import is_public_in_every_record
 from app.modules.dataset.service.public_lengths import iter_public_lengths
 from app.modules.dataset.service.public_values import (
     NumberText,
+    from_public_values,
     iter_public_values,
     public_values,
 )
@@ -118,6 +119,7 @@ __all__ = [
     "read_prefill",
     "version_column_facts",
     "iter_public_lengths",
+    "from_public_values",
     "iter_public_values",
     "public_values",
     "sealed_version",

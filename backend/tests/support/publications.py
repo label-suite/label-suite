@@ -214,6 +214,7 @@ async def add_ready_task(
     status: TaskStatus = "draft",
     outputs: Sequence[str] = ("single_label",),
     overrides: Mapping[str, float] | None = None,
+    prepared: bool = True,
 ) -> ReadyTask:
     """Write a task with its team and sign its project leader in.
 
@@ -231,6 +232,7 @@ async def add_ready_task(
         status: The task status.
         outputs: The output types.
         overrides: The stored target thresholds by output type.
+        prepared: Whether the search texts are there already, as after an earlier publication.
     """
     creator = await add_user(db, email=f"creator-{uuid.uuid4().hex}@example.com", plain=None)
     config = dict(DEFAULT_CONFIG)
@@ -251,7 +253,11 @@ async def add_ready_task(
         .values(min_annotators=min_annotators, target_agreement_overrides=dict(overrides or {}))
     )
     await db.commit()
-    dataset = None if rows is None else await bind_dataset(db, task.id, rows=rows, files=files)
+    dataset = (
+        None
+        if rows is None
+        else await bind_dataset(db, task.id, rows=rows, files=files, prepared=prepared)
+    )
     team, roster = await add_team(
         db, task.id, annotators=annotators, reviewers=reviewers, arbiters=arbiters
     )

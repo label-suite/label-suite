@@ -25,8 +25,10 @@ import pytest
 MODULE = Path(__file__).resolve().parents[2] / "app" / "modules" / "task"
 TASK = "app.modules.task"
 ENTRIES = (
+    "router/annotation_guideline.py",
     "router/annotation_list.py",
     "router/annotation_workspace.py",
+    "service/annotation_guideline.py",
     "service/annotation_items.py",
     "service/annotation_tasks.py",
     "service/annotation_workspace.py",
@@ -66,6 +68,8 @@ WHOLE_RUN = frozenset(
         "slot_counts",
     }
 )
+BOTH_GROUPS = frozenset({"TaskSectionRepository", "find_guideline"})
+"""What reads the instructions for annotators and for reviewers together."""
 RECORD = "AnnotationRecord"
 
 
@@ -117,6 +121,21 @@ def _takes_a_whole_record(tree: ast.Module) -> bool:
     )
 
 
+def _columns_of_reviewers(tree: ast.Module) -> set[str]:
+    """Return the columns of the reviewers' instructions that are read from the table.
+
+    The settings' own fields have the same names, and naming one of those reads nothing.
+    """
+    return {
+        node.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute)
+        and node.attr.startswith("reviewer_guideline")
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "TaskGuidelineVersion"
+    }
+
+
 def _uses_own_answer(path: str, tree: ast.Module) -> bool:
     """Whether the caller's own answer is read elsewhere than with a question."""
     file, method = MAY_READ_ITS_OWN
@@ -138,6 +157,8 @@ def problems(path: str, source: str) -> list[str]:
     if path != ANSWER_DOOR and _uses_own_answer(path, tree):
         found.append(f"{path}: answers ({OWN_ANSWER})")
     found += [f"{path}: the whole run ({name})" for name in sorted(said & WHOLE_RUN)]
+    both = sorted((said & BOTH_GROUPS) | _columns_of_reviewers(tree))
+    found += [f"{path}: the reviewers' instructions ({name})" for name in both]
     if _takes_a_whole_record(tree):
         found.append(f"{path}: a whole {RECORD}")
     if path != DATASET_DOOR and any(_imports_dataset(node) for node in ast.walk(tree)):
@@ -245,11 +266,13 @@ def test_the_files_behind_the_pages_are_found() -> None:
         "item_fields.py",
         "item_summary.py",
         "repository/annotation_tasks.py",
+        "repository/guideline_confirmations.py",
         "repository/annotation_workspace.py",
         "repository/annotator_share.py",
         "repository/slot_states.py",
         "router/common.py",
         "service/annotator_work.py",
+        "service/guideline_files.py",
         "service/item_texts.py",
         "service/own_answer.py",
     }
@@ -296,6 +319,19 @@ def test_a_star_brings_the_code_of_the_package_file_too() -> None:
     assert "service/__init__.py: answers (answer_payload)" in all_problems(files)
 
 
+@pytest.mark.parametrize("entry", ["router", "service"])
+def test_the_instructions_do_not_come_through_the_settings(entry: str) -> None:
+    """The settings' own reader takes group and version from whoever asks, both groups at once."""
+    files = _program()
+    files[f"{entry}/annotation_guideline.py"] += (
+        "\nfrom app.modules.task.service import TaskGuidelineUpdateService\n"
+    )
+
+    told = all_problems(files)
+
+    assert "service/guideline_update.py: the reviewers' instructions (find_guideline)" in told
+
+
 @pytest.mark.parametrize(
     ("line", "found"),
     [
@@ -309,6 +345,8 @@ def test_a_star_brings_the_code_of_the_package_file_too() -> None:
         ("counts = await repository.slot_counts(task_id, run_id)", "the whole run"),
         ("from app.modules.dataset.service import public_values", "the dataset module"),
         ("import app.modules.dataset.service as dataset_service", "the dataset module"),
+        ("text = TaskGuidelineVersion.reviewer_guideline_text", "the reviewers' instructions"),
+        ("found = await sections.find_guideline(task_id, 1)", "the reviewers' instructions"),
         ("from app.modules import dataset", "the dataset module"),
     ],
 )

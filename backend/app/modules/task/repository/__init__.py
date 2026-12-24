@@ -27,6 +27,7 @@ from app.modules.task.repository.annotator_share import (
     ShareItemRow,
 )
 from app.modules.task.repository.creation import TaskCreationRepository
+from app.modules.task.repository.guideline_confirmations import GuidelineConfirmationRepository
 from app.modules.task.repository.iaa_answers import (
     IaaAnswerPage,
     IaaAnswerRepository,
@@ -105,6 +106,7 @@ __all__ = [
     "RecordValues",
     "AnnotationWorkspaceRepository",
     "AnnotatorShareRepository",
+    "GuidelineConfirmationRepository",
     "RunPosition",
     "ShareItemRow",
     "AsyncIaaJobRepository",

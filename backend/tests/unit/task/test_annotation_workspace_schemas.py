@@ -19,6 +19,8 @@ from app.modules.task.schemas import (
     AnnotationWorkspaceOutputTypeData,
     AnnotationWorkspacePrefillData,
     AnnotationWorkspaceSettingData,
+    GuidelineConfirmationData,
+    GuidelineFileData,
     ItemFieldData,
     TaskDimensionKeys,
 )
@@ -40,7 +42,12 @@ FIELDS: dict[type[ResponseModel], dict[str, bool]] = {
         "submittedCount": False,
         "guidelineText": False,
         "currentItem": True,
+        "guidelineId": True,
+        "guidelineFiles": False,
+        "guidelineConfirmationRequired": False,
     },
+    GuidelineConfirmationData: {"guidelineConfirmationRequired": False},
+    GuidelineFileData: {"index": False, "fileName": False, "mediaType": False},
     AnnotationWorkspaceOutputTypeData: {
         "key": False,
         "name": False,

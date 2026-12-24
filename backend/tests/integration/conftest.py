@@ -51,7 +51,9 @@ from app.modules.task.models import (
     TaskAnnotationExclusion,
     TaskConfigVersion,
     TaskCreationRequest,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
+    TaskItemSearchText,
     TaskMemberInvitation,
     TaskMemberInvitationTrace,
     TaskMembership,
@@ -77,6 +79,7 @@ ACCOUNT_MODELS = (
     AccountSession,
 )
 TASK_MODELS = (
+    TaskItemSearchText,
     TaskTrialIaaResult,
     TaskAnnotationExclusion,
     AnnotationHistoryEvent,
@@ -94,6 +97,7 @@ TASK_MODELS = (
     TaskMembership,
     TaskCreationRequest,
     TaskConfigVersion,
+    TaskGuidelineConfirmation,
     TaskGuidelineVersion,
     Task,
 )

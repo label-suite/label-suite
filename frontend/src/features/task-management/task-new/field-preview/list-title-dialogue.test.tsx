@@ -5,7 +5,9 @@
  * record source row).
  */
 import { act, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { changeInterfaceLanguage } from "@/lib/i18n";
 
 import { setInputTypeKey } from "../task-new-draft-store";
 import { jsonFile, renderStepOne, sample } from "./render-step-one.test-helper";
@@ -142,6 +144,46 @@ describe("list title", () => {
     await user.selectOptions(titleSelect(), "text");
 
     expect(previewLines()).toEqual([`${"標題".repeat(20)}…`, "（空白）"]);
+  });
+});
+
+describe("list title of a dialogue", () => {
+  const TALK = [
+    {
+      talk: [
+        { who: "王小明", say: "你好" },
+        { who: "店員", say: "歡迎" },
+      ],
+    },
+    {
+      talk: [
+        { who: "", say: "在嗎" },
+        { who: "店員", say: "在" },
+      ],
+    },
+  ];
+
+  afterEach(async () => {
+    await changeInterfaceLanguage("zh-TW");
+  });
+
+  it("[03-02-S271] 自動標題有發言者前綴: with the colon of the interface language, auto or chosen", async () => {
+    const { user, upload } = renderStepOne();
+    await upload(jsonFile("t.json", TALK));
+    await user.selectOptions(roleSelect("talk"), "input");
+    const block = screen.getByTestId("dialogue-fields-block");
+    await user.selectOptions(within(block).getByRole("combobox", { name: "文字欄位" }), "say");
+    await user.selectOptions(within(block).getByRole("combobox", { name: "發言者欄位" }), "who");
+    expect(previewLines()).toEqual(["王小明：你好", "在嗎"]);
+
+    await user.selectOptions(titleSelect(), "talk");
+    expect(previewLines()).toEqual(["王小明：你好", "在嗎"]);
+    await user.selectOptions(titleSelect(), "");
+
+    await act(async () => {
+      await changeInterfaceLanguage("en");
+    });
+    expect(previewLines()).toEqual(["王小明: 你好", "在嗎"]);
   });
 });
 

@@ -1575,8 +1575,8 @@
     {
       "id": "03-02-S254",
       "status": "partial",
-      "issue": 1338,
-      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py). The title and summary in the list go to #1338, the reviewer's item content to #1228 and the results to #1258."
+      "issue": 1228,
+      "note": "The dataset-classify change (#1200) verifies the settings, the messages of a refusal and every new response for both roles (test_dataset_leak_scan.py, task-dataset-access.spec.ts); #1279 verifies the annotator's summary and item content; #778 verifies the prefilled labels (test_workspace_prefill_isolation.py); #1338 verifies the titles and summaries of the list (test_annotation_item_isolation.py). The reviewer's item content goes to #1228 and the results to #1258."
     },
     {
       "id": "03-03-S370",
@@ -1601,12 +1601,6 @@
       "status": "partial",
       "issue": 784,
       "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
-    },
-    {
-      "id": "04-01-S194",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Added by a spec change (#1144); no test yet. #1338 builds the annotation list, whose summary has to fall back to the row number when id is protected (#1214)."
     },
     {
       "id": "05-03-S56",
@@ -2496,28 +2490,10 @@
       "note": "Added by a spec change (#1212); no test yet. #736 builds the annotator layout of the dashboard."
     },
     {
-      "id": "04-01-S195",
-      "status": "partial",
-      "issue": 1338,
-      "note": "The annotation-list-shell change (#773) verifies that the three responses, the status filter and the order tell nobody which items are the test set (test_annotation_list_isolation.py); the search and the two columns #1338 adds go to #1338."
-    },
-    {
       "id": "04-02-S313",
       "status": "partial",
       "issue": 1350,
       "note": "The annotation-workspace-open change (#1279) verifies (1) and (4) for the annotator, while (2) and (3) are not found on its endpoints (test_annotation_workspace_isolation.py); the reviewer goes to #1228 and the leader who settles an exception to #1350."
-    },
-    {
-      "id": "04-02-S314",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S315",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1307); no test yet. #1280 now comes after #1317, so it verifies the whole row: the message, its trace line and that answering still works."
     },
     {
       "id": "04-02-S326",
@@ -2698,12 +2674,6 @@
       "status": "moved",
       "issue": 776,
       "note": "Added by a spec change (#1214); no test yet. #776 builds the reviewer view of the annotation list."
-    },
-    {
-      "id": "03-02-S271",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Added by a spec change (#1214); no test yet. #1338 adds the speaker prefix to the title preview (maintainer ruling M6 of 2026-12-13)."
     },
     {
       "id": "04-01-S206",
@@ -3186,18 +3156,6 @@
       "note": "Rewritten by a spec change (#1268); no test yet. #1258 builds the progress figures of a round."
     },
     {
-      "id": "04-01-S78",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1268); no test yet. #1338 builds the annotator's list and its text summary."
-    },
-    {
-      "id": "04-01-S79",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1268); no test yet. #1338 builds the annotator's list and its text summary."
-    },
-    {
       "id": "04-02-S15",
       "status": "moved",
       "issue": 1228,
@@ -3208,60 +3166,6 @@
       "status": "moved",
       "issue": 1228,
       "note": "Rewritten by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
-    },
-    {
-      "id": "04-02-S39",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S67",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S68",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S69",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S378",
-      "status": "partial",
-      "issue": 1280,
-      "note": "The annotation-workspace-open change (#1279) verifies the text of the guidelines (test_annotation_workspace_frame.py); #1280 adds their files and settles the row."
-    },
-    {
-      "id": "04-02-S380",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S382",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S383",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S384",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1281); no test yet. #1280 builds the guidelines and their files."
     },
     {
       "id": "04-02-S379",
@@ -3353,12 +3257,6 @@
       "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
     },
     {
-      "id": "04-01-S22",
-      "status": "partial",
-      "issue": 1338,
-      "note": "The annotation-list-shell change (#773) verifies the links and the annotation-workspace-open change (#1279) the arrival with the four values in one tab (annotation-workspace-return.spec.ts); the filter and search controls go to #1338."
-    },
-    {
       "id": "04-02-S119",
       "status": "moved",
       "issue": 1318,
@@ -3375,40 +3273,16 @@
       "note": "Both layers fully verify the Then; e2e owns it because the applied file is saved and the platform then holds the switch on; the component test checks the same in both languages."
     },
     {
-      "id": "04-02-S38",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1280 builds the guidelines and their files; there is no task goal any more."
-    },
-    {
-      "id": "04-01-S95",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the handling column of the annotator's list."
-    },
-    {
-      "id": "04-01-S105",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the handling column of the annotator's list."
-    },
-    {
-      "id": "04-01-S107",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the handling column of the annotator's list."
-    },
-    {
       "id": "04-01-S109",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1338 verifies the annotator's own old draft action; the reviewer's half needs the list of #776."
+      "status": "partial",
+      "issue": 776,
+      "note": "The annotator-list-view change (#1338) verifies the name and the neutral tone of both actions (history-action-pill.test.tsx); a reviewer who sees 「審核退回」 in the list goes to #776."
     },
     {
       "id": "04-01-S110",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1294); no test yet. #1338 builds the shared labels of the last action; the reviewer's list itself is #776."
+      "status": "partial",
+      "issue": 776,
+      "note": "The annotator-list-view change (#1338) verifies that the word is the review decision's own (history-actions.test.ts); a reviewer who sees it in the list goes to #776."
     },
     {
       "id": "03-03-S394",
@@ -3694,48 +3568,6 @@
       "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #740 clears the name from the notices; the rest of the row is verified."
     },
     {
-      "id": "04-02-S389",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S390",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S391",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S392",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S393",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S394",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
-      "id": "04-02-S395",
-      "status": "moved",
-      "issue": 1280,
-      "note": "Added by a spec change (#1307); no test yet. #1280 builds the guidelines and their files."
-    },
-    {
       "id": "04-02-S150",
       "status": "moved",
       "issue": 1319,
@@ -3758,12 +3590,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Rewritten by a spec change (#1340); no test yet. #1229 builds submitting a review."
-    },
-    {
-      "id": "04-01-S92",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1321); no test yet. #1338 builds the handling column of the annotator's list."
     },
     {
       "id": "04-02-S411",
@@ -3934,36 +3760,6 @@
       "note": "Rewritten by a spec change (#1326); no test yet. #776 builds the reviewer view of the annotation list."
     },
     {
-      "id": "04-01-S70",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
-    },
-    {
-      "id": "04-01-S89",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
-    },
-    {
-      "id": "04-01-S104",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Rewritten by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
-    },
-    {
-      "id": "04-01-S223",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Added by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
-    },
-    {
-      "id": "04-01-S224",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Added by a spec change (#1340); no test yet. #1338 builds the annotator's list, its search and its summary."
-    },
-    {
       "id": "04-01-S164",
       "status": "moved",
       "issue": 1339,
@@ -4088,18 +3884,6 @@
       "status": "moved",
       "issue": 1228,
       "note": "Rewritten by a spec change (#1340); no test yet. #1228 builds opening and reviewing a unit."
-    },
-    {
-      "id": "04-01-S33",
-      "status": "partial",
-      "issue": 1338,
-      "note": "The annotation-list-shell change (#773) verifies equal row heights at 375 with the first four columns (annotation-list-layout.spec.ts); the same with the text summary and the handling status goes to #1338."
-    },
-    {
-      "id": "04-01-S101",
-      "status": "moved",
-      "issue": 1338,
-      "note": "Handed over by the planning of #773, which proves no part of it; no test yet. #1338 builds the shortened text summary and the layout of the row and verifies the whole row."
     },
     {
       "id": "04-02-S236",

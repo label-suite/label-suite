@@ -41,6 +41,7 @@ from tests.support.leak_scan import said
 from tests.support.leak_scene import DOCUMENT, target_of
 from tests.support.protected_tables import triggers_lifted
 from tests.support.publications import ReadyTask, add_team, overview_path
+from tests.support.search_texts import prepare_search_texts
 from tests.support.task_list import Role, sign_in, user_id_of
 
 pytestmark = pytest.mark.integration
@@ -211,6 +212,7 @@ async def test_an_annotator_reads_nothing_of_the_agreement(
     team, roster = await add_team(account_db, task_id, annotators=3, reviewers=1, arbiters=1)
     annotator = await sign_in(client, account_db, "me@example.com", Role(task_id, "annotator"))
     await _take_over(account_db, made, "me@example.com")
+    await prepare_search_texts(account_db, task_id)
     target = await target_of(account_db, ReadyTask(task_id, owner, team, roster), "me@example.com")
     before, _ = await _read_everything(annotator, target)
 

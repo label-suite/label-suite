@@ -78,7 +78,26 @@
   "guide": {
     "title": "Guidelines & Files",
     "task": "Task Guideline",
-    "instructions": "Instructions"
+    "instructions": "Instructions",
+    "preview": "Preview",
+    "close": {
+      "image": "Close image preview",
+      "pdf": "Close PDF preview",
+      "markdown": "Close Markdown preview"
+    },
+    "noViewer": "This browser can't show PDFs on the page. You can download the file instead.",
+    "download": "Download file",
+    "cannotOpen": "Cannot open “{{name}}”. You can keep annotating.",
+    "newTab": "(opens in a new tab)",
+    "openPicture": "Open image in a new tab"
+  },
+  "gate": {
+    "title": "Please read the task guideline first",
+    "back": "Back to annotation list",
+    "confirm": "I've read it, start annotating",
+    "unread": "Couldn't load “{{name}}”. You need to read it before you start annotating.",
+    "notRecorded": "Your confirmation wasn't saved. Please try again.",
+    "renewed": "The task guideline has been updated. Please read it again."
   },
   "loadError": {
     "title": "Couldn't load the annotation workspace",

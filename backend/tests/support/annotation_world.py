@@ -6,7 +6,7 @@ the protected half says. ``world_records`` gives the pair with and without a tes
 """
 
 import uuid
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -45,6 +45,7 @@ from tests.support.task_list import Role, sign_in, user_id_of
 __all__ = [
     "PEOPLE",
     "RECORDS",
+    "SEARCHES",
     "SPARE",
     "STAGES",
     "STATUSES",
@@ -60,6 +61,11 @@ SPARE = 3
 STAGES = ("dry_run", "official_run")
 STATUSES = (None, "submitted", "saved", "pending")
 STATES = (SENT, UNTOUCHED, DRAFT, UNTOUCHED, SENT)
+SEARCHES = (
+    *("公開的文字", "公開的文字 7", "ASP-00", "已送出", "2026-12"),
+    *("CANARY-ANSWER", "gold", "split", "test", "train", "nothing has this"),
+)
+"""What everybody looks for: what is there, the answers and the names around them, and nothing."""
 PEOPLE: Mapping[str, tuple[TaskRole, ...]] = {
     "annotator": ("annotator",),
     "reviewer": ("reviewer",),
@@ -102,8 +108,14 @@ class World:
                 for offset in range(0, RECORDS + 5, 5):
                     page = {**query, "limit": 5, "offset": offset}
                     asked.append((acting_path(self.task_id, role, ITEMS), page))
+        for status in STATUSES:
+            query = {"runType": "dry_run"} | ({} if status is None else {"status": status})
+            for typed in SEARCHES:
+                page = {**query, "search": typed, "timeZone": "Asia/Taipei", "limit": 5}
+                asked.append((acting_path(self.task_id, role, ITEMS), page))
         for path, params in asked:
-            response = await browser.request("GET", path, params=params)
+            headers = {"Accept-Language": "zh-TW"}
+            response = await browser.request("GET", path, params=params, headers=headers)
             ok_data(response)
             name = f"{path.rsplit('/', 1)[-1]} {params}"
             bodies[name] = masked(response, str(self.task_id))
@@ -155,6 +167,7 @@ async def annotation_world(
     config: Mapping[str, Any] | None = None,
     worked: bool = True,
     facts: Mapping[str, object] | None = None,
+    prepare: Callable[[AsyncSession, uuid.UUID], Awaitable[None]] | None = None,
 ) -> AsyncIterator[World]:
     """Make a world in an empty database, serve it, and empty the database again.
 
@@ -165,6 +178,7 @@ async def annotation_world(
         config: Keys of the settings to change before they are published.
         worked: Whether the annotators have done something with their items.
         facts: Column facts in the place of the ones the import counted.
+        prepare: What else to do with the task before it is published.
     """
     await reset_audit_schema(engine)
     try:
@@ -190,6 +204,8 @@ async def annotation_world(
             leader = await user_id_of(db, "leader-who-annotates@example.com")
             settings = {"output_configs": default_fragments("single_label"), **(config or {})}
             await set_config(db, task.id, **settings)
+            if prepare is not None:
+                await prepare(db, task.id)
             await publish_with_seed(db, task.id, leader, "a-fixed-seed")
             if worked:
                 await _annotate(db, task.id)
