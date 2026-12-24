@@ -94,7 +94,9 @@ const ROOT_PYTHON_CONFIGS = [
   "uv.toml",
   ".python-version",
 ];
-const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
+/** Read by the unit tests of the table of strokes: its license statement and its script (#1370). */
+const HAN_STROKES = ["NOTICE", "scripts/build-han-strokes.py"];
+const BACKEND_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS, ...HAN_STROKES];
 const BACKEND_PREFIXES = ["backend/", "frontend/src/lib/i18n/locales/"];
 /** The backend matcher, exported so the tests can check every path of it. */
 export const BACKEND_GROUP = { exact: BACKEND_EXACT, prefixes: BACKEND_PREFIXES };
@@ -127,7 +129,7 @@ export const BACKEND_RECORD_INPUTS = {
  * the backend group, because coverage reads `frontend` and also judges the backend jobs' result:
  * a path that ran only the backend would skip coverage.
  */
-const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS];
+const CODE_EXACT = [...GATE_SCRIPTS, ...ROOT_PYTHON_CONFIGS, ...HAN_STROKES];
 const CODE_PREFIXES = ["backend/", "frontend/"];
 /** The token source, read by the frontend's token extraction, the dashboard e2e journey and the scripts tests. */
 const DESIGN_TOKENS = "design/system/tokens/";
