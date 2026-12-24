@@ -78,7 +78,9 @@
   "guide": {
     "title": "Guidelines & Files",
     "task": "Task Guideline",
-    "instructions": "Instructions"
+    "instructions": "Instructions",
+    "newTab": "(opens in a new tab)",
+    "openPicture": "Open image in a new tab"
   },
   "loadError": {
     "title": "Couldn't load the annotation workspace",

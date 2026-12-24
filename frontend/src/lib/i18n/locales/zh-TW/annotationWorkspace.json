@@ -78,7 +78,9 @@
   "guide": {
     "title": "說明與檔案",
     "task": "任務說明",
-    "instructions": "操作指引"
+    "instructions": "操作指引",
+    "newTab": "（在新分頁開啟）",
+    "openPicture": "在新分頁開啟圖片"
   },
   "loadError": {
     "title": "標記工作區載入失敗",
