@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../shared/empty-state.css" />
   <link rel="stylesheet" href="../shared/content-tabs.css" />
   <link rel="stylesheet" href="../shared/issue-report.css" />
+  <link rel="stylesheet" href="../shared/list-controls.css" />
   <script src="../../assets/theme-fouc.js"></script>
   <style>
     :root {
@@ -42,8 +43,9 @@
     }
 
     /* ── 篩選列（同 user-management.html） ─────────────────────── */
-    .filter-bar { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; margin-bottom: var(--space-lg); }
-    .search-wrap { position: relative; flex: 1; min-width: 240px; max-width: 380px; }
+    /* The toolbar, the filter buttons and the sorting are in ../shared/list-controls.css (#1434). */
+    .search-wrap { position: relative; }
+    @media (min-width: 768px) { .list-tools .search-wrap { flex-basis: 300px; } } /* the whole placeholder shows */
     .search-icon {
       position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
       width: 15px; height: 15px; color: var(--color-ink-muted); pointer-events: none;
@@ -54,17 +56,15 @@
       font-size: 14px; color: var(--color-ink); background: var(--color-white); outline: none;
     }
     .search-input::placeholder { color: var(--color-ink-muted); }
-    .search-input:focus, .filter-select:focus, .page-size-select:focus {
+    .search-input:focus, .page-size-select:focus {
       border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 12%, transparent);
     }
-    .filter-select, .page-size-select {
-      padding: 9px 32px 9px 12px; border: 1px solid var(--color-border-control);
-      border-radius: var(--radius-md); font-size: 14px; color: var(--color-ink);
+    .page-size-select {
+      padding: 5px 28px 5px 10px; border: 1px solid var(--color-border-control);
+      border-radius: var(--radius-md); font-size: 13px; color: var(--color-ink);
       background: var(--color-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235E6B7F' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 10px center;
       appearance: none; -webkit-appearance: none; outline: none;
     }
-    .page-size-select { padding: 5px 28px 5px 10px; font-size: 13px; }
-    html[data-theme="dark"] .filter-select,
     html[data-theme="dark"] .page-size-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); }
 
     /* ── 表格（同 user-management.html） ───────────────────────── */
@@ -187,8 +187,6 @@
 
     @media (max-width: 767px) {
       .layout { padding: var(--space-md); padding-bottom: 160px; }
-      .filter-bar { flex-direction: column; align-items: stretch; }
-      .search-wrap { max-width: 100%; }
       .rp-drawer { top: auto; left: 0; width: 100%; height: 88vh; border-left: none; border-top: 1px solid var(--color-border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; transform: translateY(100%); }
       .rp-drawer.open { transform: translateY(0); }
       .proto-toggle-bar { bottom: 8px; padding: 6px 12px; }
@@ -247,33 +245,35 @@
         <div class="ir-banner-body"><p id="staleText"></p></div>
       </div>
 
-      <div class="filter-bar">
+      <!-- 篩選按鈕、手機的排序按鈕由 shared/list-controls.js 畫；模組篩選是規格 06-03 Q18 -->
+      <div class="list-tools">
+        <div id="statusFilter"></div>
+        <div id="categoryFilter"></div>
+        <div id="moduleFilter"></div>
+        <div id="impactFilter"></div>
+        <div id="sortMenu"></div>
+        <button type="button" class="clear-filters" id="clearFiltersBtn" hidden>清除篩選</button>
         <div class="search-wrap">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
           </svg>
           <input type="search" id="searchInput" class="search-input" placeholder="搜尋編號、摘要、回報者或追蹤碼…" aria-label="搜尋回報" />
         </div>
-        <!-- 選項由 renderSharedTexts() 依介面語言填入；模組篩選是規格 06-03 Q18 -->
-        <select class="filter-select" id="statusFilter"></select>
-        <select class="filter-select" id="categoryFilter"></select>
-        <select class="filter-select" id="moduleFilter"></select>
-        <select class="filter-select" id="impactFilter"></select>
       </div>
 
       <div class="table-container">
         <div class="table-scroll">
-          <table aria-label="回報清單">
+          <table id="reportTable" aria-label="回報清單">
             <thead>
               <tr>
                 <th scope="col">編號</th>
                 <th scope="col" data-ir-text="summary"></th>
                 <th scope="col" data-ir-text="category"></th>
                 <th scope="col" id="moduleHeader"></th>
-                <th scope="col" data-ir-text="impact"></th>
+                <th scope="col" id="impactHeader"></th>
                 <th scope="col">回報者</th>
                 <th scope="col" data-ir-text="status"></th>
-                <th scope="col" data-ir-text="reportedAt"></th>
+                <th scope="col" id="reportedAtHeader"></th>
               </tr>
             </thead>
             <tbody id="reportTbody"></tbody>
@@ -348,6 +348,7 @@
 
   <script src="../../assets/theme.js"></script>
   <script src="../shared/modal-focus.js"></script>
+  <script src="../shared/list-controls.js"></script>
   <script>
   (function () {
     /* 模擬資料：草稿元素 17 的五筆；錄製過期的那一筆，送出已超過 90 天（07-05 Q30）。回報者帳號已刪除時顯示「已刪除的使用者 #短碼」（06-03 §回報詳情）。 */
@@ -397,6 +398,18 @@
       }
     ];
     var proto = 'normal';
+    /* 原型專用：sim_many=1 多 119 筆已送出、摘要含「匯出」的回報，有的同一時間送出，用來看換頁與同分（06-03-S68）；只在這一頁的記憶體。 */
+    if (new URLSearchParams(window.location.search).get('sim_many') === '1') {
+      for (var n = 1; n <= 119; n += 1) {
+        REPORTS.push({
+          id: 'R-' + (1000 + n), summary: '匯出的檔案少了欄位（示範 ' + n + '）', category: n % 2 ? 'bug' : 'question', module: 'task-management',
+          impact: ['minor', 'workaround', 'blocked'][n % 3], reporter: { name: '王小明', email: 'xiaoming@example.com' }, status: 'sent',
+          time: '2026-11-' + String(1 + n % 28).padStart(2, '0') + ' 09:30', description: '示範資料。', expected: '', traces: [],
+          role: { system: 'memberRole' }, page: 'task-list', lang: 'zh', device: 'Chrome · 1440 × 900',
+          recording: { state: 'none' }, shots: { state: 'none' }, log: []
+        });
+      }
+    }
     var page = 1;
     var openId = null;
     var openTrigger = null;
@@ -405,15 +418,71 @@
 
     var tbody = document.getElementById('reportTbody');
     var searchInput = document.getElementById('searchInput');
-    var statusFilter = document.getElementById('statusFilter');
-    var categoryFilter = document.getElementById('categoryFilter');
-    var moduleFilter = document.getElementById('moduleFilter');
-    var impactFilter = document.getElementById('impactFilter');
     var report = window.LabelSuiteIssueReport;
     var moduleText = report.moduleText;
     var choiceText = report.choiceText;
     var chip = report.statusChip;
     var pageSizeSelect = document.getElementById('pageSizeSelect');
+
+    // ── 篩選與排序（規格 03-01 §篩選按鈕、§表頭排序；06-03 §回報清單 第 9 到 11 條、Q19） ──
+    var lists = window.LabelSuiteListControls;
+    var IMPACT_RANK = { minor: 0, workaround: 1, blocked: 2 };
+    var SORT_COLUMNS = [
+      { key: 'impact', th: 'impactHeader', kind: 'severity', label: function () { return report.text('impact'); }, value: function (r) { return IMPACT_RANK[r.impact]; } },
+      { key: 'reported_at', th: 'reportedAtHeader', kind: 'date', label: function () { return report.text('reportedAt'); }, value: function (r) { return r.time; } }
+    ];
+    var DEFAULT_SORT = { key: 'reported_at', dir: 'desc' };
+    var FILTERS = {
+      status: ['pending', 'sent', 'resolved', 'wontfix'],
+      category: ['bug', 'ui', 'enhancement', 'question'],
+      module: report.MODULE_VALUES,
+      impact: ['blocked', 'workaround', 'minor']
+    };
+    var PAGE_SIZES = ['20', '50', '100'];
+    var chosen = { status: '', category: '', module: '', impact: '' };
+    var sort = DEFAULT_SORT;
+    function lang() { return document.documentElement.lang === 'en' ? 'en' : 'zh'; }
+    var listControls = Object.keys(FILTERS).map(function (kind) {
+      return lists.filter(document.getElementById(kind + 'Filter'), {
+        lang: lang,
+        label: function () { return kind === 'module' ? moduleText() : report.text(kind); },
+        options: function () { return FILTERS[kind].map(function (value) { return { value: value, label: choiceText(kind, value) }; }); },
+        get: function () { return chosen[kind]; },
+        set: function (value) { chosen[kind] = value; page = 1; renderList(); }
+      });
+    }).concat(lists.sorting({
+      columns: SORT_COLUMNS, lang: lang, host: document.getElementById('sortMenu'), table: document.getElementById('reportTable'),
+      get: function () { return sort; },
+      set: function (next) { sort = next; page = 1; renderList(); }
+    }));
+
+    /* 第 11 條：查詢條件都在網址上，無效的值用預設；頁次照 06-01 §帳號列表 第 8 到 10 條（前導零照數字讀，
+       超過最後一頁由 renderList() 回第 1 頁，這一頁不用的參數照樣保留）。 */
+    function readUrl() {
+      var params = new URLSearchParams(window.location.search);
+      searchInput.value = params.get('q') || '';
+      Object.keys(FILTERS).forEach(function (kind) {
+        if (FILTERS[kind].indexOf(params.get(kind)) !== -1) chosen[kind] = params.get(kind);
+      });
+      sort = lists.readSort(params.get('sort'), SORT_COLUMNS, DEFAULT_SORT);
+      if (PAGE_SIZES.indexOf(params.get('limit')) !== -1) pageSizeSelect.value = params.get('limit');
+      if (/^0*[1-9][0-9]*$/.test(params.get('page') || '')) page = Number(params.get('page'));
+    }
+    function syncUrl() {
+      var params = new URLSearchParams(window.location.search);
+      var values = Object.assign({
+        q: searchInput.value.trim(),
+        sort: lists.writeSort(sort) === lists.writeSort(DEFAULT_SORT) ? '' : lists.writeSort(sort),
+        limit: pageSizeSelect.value === PAGE_SIZES[0] ? '' : pageSizeSelect.value,
+        page: page > 1 ? String(page) : ''
+      }, chosen);
+      Object.keys(values).forEach(function (name) {
+        if (values[name]) params.set(name, values[name]);
+        else params.delete(name);
+      });
+      var query = params.toString();
+      window.history.replaceState(window.history.state, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+    }
     var drawer = document.getElementById('detailDrawer');
     var overlay = document.getElementById('detailOverlay');
     var detailBody = document.getElementById('detailBody');
@@ -449,19 +518,22 @@
     function filtered() {
       if (proto === 'empty') return [];
       var q = searchInput.value.trim().toLowerCase();
-      return REPORTS.filter(function (r) {
-        if (statusFilter.value && r.status !== statusFilter.value) return false;
-        if (categoryFilter.value && r.category !== categoryFilter.value) return false;
-        if (moduleFilter.value && r.module !== moduleFilter.value) return false;
-        if (impactFilter.value && r.impact !== impactFilter.value) return false;
+      var column = SORT_COLUMNS.filter(function (item) { return item.key === sort.key; })[0];
+      var rows = REPORTS.filter(function (r) {
+        if (Object.keys(chosen).some(function (kind) { return chosen[kind] && r[kind] !== chosen[kind]; })) return false;
         if (!q) return true;
         /* 第 1 條：回報編號、摘要、回報者姓名或 Email、附上的追蹤碼，部分符合、不分大小寫。 */
         return [r.id, r.summary, r.reporter.name, r.reporter.email].concat(r.traces)
           .some(function (v) { return v.toLowerCase().indexOf(q) !== -1; });
       });
+      /* 比出來相同的列照回報時間新到舊、再照編號，都是那一列看得到的內容。 */
+      return lists.sortRows(rows, {
+        kind: column.kind, dir: sort.dir, value: column.value,
+        tie: function (a, b) { return (a.time < b.time ? 1 : a.time > b.time ? -1 : 0) || lists.compareIds(b.id, a.id); }
+      });
     }
     function hasFilter() {
-      return !!(searchInput.value.trim() || statusFilter.value || categoryFilter.value || moduleFilter.value || impactFilter.value);
+      return !!(searchInput.value.trim() || Object.keys(chosen).some(function (kind) { return chosen[kind]; }));
     }
 
     function emptyRow(children) {
@@ -472,6 +544,14 @@
       tbody.replaceChildren();
       document.getElementById('staleBanner').classList.toggle('hidden', proto !== 'stale');
       var pagination = document.getElementById('pagination');
+      var rows = filtered();
+      var size = Number(pageSizeSelect.value);
+      var pages = Math.max(1, Math.ceil(rows.length / size));
+      /* 讀不到清單時還不知道有幾頁，頁次照留，重試後回到同一頁。 */
+      if (proto !== 'load-error' && page > pages) page = 1;
+      document.getElementById('clearFiltersBtn').hidden = !hasFilter();
+      listControls.forEach(function (control) { control.render(); });
+      syncUrl();
 
       if (proto === 'load-error') {
         /* 07-01 Q26 的追蹤碼那一行，加上 07-05 Q19 的「回報問題」（草稿元素 2）。 */
@@ -487,7 +567,6 @@
         return;
       }
 
-      var rows = filtered();
       if (!rows.length) {
         pagination.classList.add('hidden');
         if (proto === 'empty' && !hasFilter()) {
@@ -495,16 +574,13 @@
         } else {
           tbody.appendChild(emptyRow([h('div', { className: 'empty-state empty-state-cell' }, [
             h('p', { className: 'empty-state-title', text: '找不到符合條件的回報' }),
-            h('button', { type: 'button', className: 'btn-ghost empty-state-action', text: '清除篩選', onclick: clearFilters })
+            h('button', { type: 'button', className: 'btn-ghost empty-state-action', text: clearText(), onclick: clearFilters })
           ])]));
         }
         return;
       }
 
       pagination.classList.remove('hidden');
-      var size = Number(pageSizeSelect.value);
-      var pages = Math.max(1, Math.ceil(rows.length / size));
-      page = Math.min(page, pages);
       rows.slice((page - 1) * size, page * size).forEach(function (r) {
         var statusCell = h('td', null, [chip(r.status)]);
         if (r.status === 'pending') statusCell.appendChild(h('span', { className: 'attempt-note', text: attemptText(r) }));
@@ -532,12 +608,11 @@
       document.getElementById('nextPageBtn').disabled = page >= pages;
     }
 
+    /* 英文照規格 03-01、05-01 同一顆按鈕的字。 */
+    function clearText() { return lang() === 'en' ? 'Clear Filters' : '清除篩選'; }
     function clearFilters() {
       searchInput.value = '';
-      statusFilter.value = '';
-      categoryFilter.value = '';
-      moduleFilter.value = '';
-      impactFilter.value = '';
+      chosen = { status: '', category: '', module: '', impact: '' };
       page = 1;
       renderList();
       searchInput.focus();
@@ -545,20 +620,8 @@
 
     /* 07-05 §畫面文字 有定字的（欄位、選項、狀態、錄製與截圖的狀態）跟著介面語言換；這一頁其他字規格還沒有寫英文，照舊只有中文。 */
     function renderSharedTexts() {
-      var english = document.documentElement.lang === 'en';
-      [
-        { el: statusFilter, kind: 'status', values: ['pending', 'sent', 'resolved', 'wontfix'], all: '全部狀態', aria: '狀態篩選' },
-        { el: categoryFilter, kind: 'category', values: ['bug', 'ui', 'enhancement', 'question'], all: '全部類別', aria: '類別篩選' },
-        { el: moduleFilter, kind: 'module', values: report.MODULE_VALUES, all: english ? 'All Modules' : '全部模組', aria: english ? moduleText() : '模組篩選' },
-        { el: impactFilter, kind: 'impact', values: ['blocked', 'workaround', 'minor'], all: '全部程度', aria: '影響程度篩選' }
-      ].forEach(function (filter) {
-        var chosen = filter.el.value;
-        filter.el.setAttribute('aria-label', filter.aria);
-        filter.el.replaceChildren.apply(filter.el, [h('option', { value: '', text: filter.all })].concat(
-          filter.values.map(function (value) { return h('option', { value: value, text: choiceText(filter.kind, value) }); })));
-        filter.el.value = chosen;
-      });
       document.querySelectorAll('th[data-ir-text]').forEach(function (th) { th.textContent = report.text(th.getAttribute('data-ir-text')); });
+      document.getElementById('clearFiltersBtn').textContent = clearText();
       document.getElementById('moduleHeader').textContent = moduleText();
       document.getElementById('staleText').textContent = report.text('stale');
     }
@@ -568,9 +631,8 @@
       if (openId) renderDetail();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
-    [searchInput, statusFilter, categoryFilter, moduleFilter, impactFilter].forEach(function (el) {
-      el.addEventListener(el === searchInput ? 'input' : 'change', function () { page = 1; renderList(); });
-    });
+    searchInput.addEventListener('input', function () { page = 1; renderList(); });
+    document.getElementById('clearFiltersBtn').addEventListener('click', clearFilters);
     pageSizeSelect.addEventListener('change', function () { page = 1; renderList(); });
     document.getElementById('prevPageBtn').addEventListener('click', function () { page -= 1; renderList(); });
     document.getElementById('nextPageBtn').addEventListener('click', function () { page += 1; renderList(); });
@@ -823,6 +885,7 @@
     ['langToggle', 'mobileLangToggle'].forEach(function (id) {
       document.getElementById(id).addEventListener('click', function () { applyLang(document.documentElement.lang === 'en' ? 'zh' : 'en'); });
     });
+    readUrl();
     applyLang(window.LabelSuiteSharedSidebar.getStoredLang());
     renderSharedTexts();
     renderList();
