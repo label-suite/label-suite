@@ -376,10 +376,11 @@ describe("a failure of an earlier sign-in that arrives late", () => {
     );
     release();
 
-    // The late refusal did arrive, and has been handed over: whoever is to be asked is asked before that.
+    // The late refusal did arrive and has been handed over; then whatever might still follow has its turn.
     await waitFor(() => {
       expect(write?.state.status).toBe("error");
     });
+    await settle();
     expect(renewals).toBe(1);
     expect(asked).toBe(0);
     expect(currentPath()).not.toBe(LOGIN);
