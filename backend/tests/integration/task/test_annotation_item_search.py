@@ -406,7 +406,6 @@ async def test_a_text_that_is_not_there_is_a_fault_and_not_a_shorter_list(
     records = [{"text": f"CANARY {n}"} for n in range(5)]
     mine = await add_listed_task(client, account_db, records, TEXT)
     version = (await stored_task(account_db, mine.task.id)).current_config_version_id
-    usual = await mine.page()
     await account_db.execute(
         delete(TaskItemSearchText).where(TaskItemSearchText.dataset_item_id == mine.task.items[2])
     )
@@ -419,7 +418,6 @@ async def test_a_text_that_is_not_there_is_a_fault_and_not_a_shorter_list(
             assert_status(response, 500, "INTERNAL_ERROR")
             assert "CANARY" not in response.text
 
-    assert await mine.page() == usual
     assert (await mine.page(status="pending"))["total"] == 5
     lines = [r.getMessage() for r in caplog.records if r.name == "app.modules.task.search_texts"]
     assert (
@@ -428,6 +426,24 @@ async def test_a_text_that_is_not_there_is_a_fault_and_not_a_shorter_list(
             f"searchTexts=missing configVersion={version} items=1 "
             "run=python -m app.scripts.fill_search_texts"
         ]
-        * 2
+        * 3
     )
     assert "canary" not in caplog.text.lower()
+
+
+async def test_a_page_that_is_not_prepared_shows_places_and_no_id(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Without a search the list goes on working, and a page never mixes two kinds of labels."""
+    records = [{"id": f"item-{n}", "text": f"text {n}"} for n in range(5)]
+    mine = await add_listed_task(client, account_db, records, TEXT, public=["id", "text"])
+    assert [row["sampleId"] for row in await mine.rows()] == [f"item-{n}" for n in range(5)]
+    await account_db.execute(
+        delete(TaskItemSearchText).where(TaskItemSearchText.dataset_item_id == mine.task.items[2])
+    )
+    await account_db.commit()
+
+    page = await mine.page()
+
+    assert [row["sampleId"] for row in page["items"]] == ["1", "2", "3", "4", "5"]
+    assert "item-" not in repr(page)

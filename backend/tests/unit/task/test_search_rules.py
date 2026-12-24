@@ -30,7 +30,11 @@ TAIPEI, NEW_YORK = ZoneInfo("Asia/Taipei"), ZoneInfo("America/New_York")
 
 
 def _row(
-    position: int = 1, state: str = "pending", submitted_at: datetime | None = None
+    position: int = 1,
+    state: str = "pending",
+    submitted_at: datetime | None = None,
+    *,
+    named: bool = True,
 ) -> LightRow:
     return LightRow(
         assignment_id=uuid.UUID(int=position),
@@ -38,7 +42,7 @@ def _row(
         position=position,
         state=state,
         submitted_at=submitted_at,
-        has_text=True,
+        named=named,
     )
 
 
@@ -48,11 +52,10 @@ def _matches(
     *,
     locale: str = "zh-TW",
     zone: ZoneInfo = TAIPEI,
-    by_position: bool = False,
 ) -> bool:
     needle = needle_of(typed)
     assert needle is not None
-    return RowRule.of(needle, locale=locale, zone=zone, by_position=by_position).matches(row)
+    return RowRule.of(needle, locale=locale, zone=zone).matches(row)
 
 
 # What was typed
@@ -99,7 +102,7 @@ def test_the_status_is_compared_as_the_page_writes_it(
 
 def test_the_position_counts_only_in_a_list_that_shows_it() -> None:
     """Scenario: 用列號的清單搜得到列號, the rule."""
-    found = [n for n in range(1, 100) if _matches("7", _row(n), by_position=True)]
+    found = [n for n in range(1, 100) if _matches("7", _row(n, named=False))]
 
     assert found == [n for n in range(1, 100) if "7" in str(n)]
     assert not _matches("7", _row(7))

@@ -345,12 +345,14 @@ class SearchEntry:
     Attributes:
         item_id: The dataset item.
         text: Its texts as ``searchable`` writes them, ``SEARCH_SEPARATOR`` between two.
+        named: Whether a list shows the version's items by their ``id``.
         count: The number of its summary when that is "N items" or "K fields", else ``None``.
         count_kind: Which of the two it is; given together with ``count``.
     """
 
     item_id: uuid.UUID
     text: str = field(repr=False)
+    named: bool
     count: int | None = None
     count_kind: Literal["items", "fields"] | None = None
 
@@ -417,10 +419,10 @@ def search_entry(
         SEARCH_SEPARATOR.join(text.replace(SEARCH_SEPARATOR, "\ufffd") for text in texts)
     )
     if summary is not None and summary.items is not None:
-        return SearchEntry(item_id, entry, summary.items, "items")
+        return SearchEntry(item_id, entry, named, summary.items, "items")
     if summary is not None and summary.fields is not None:
-        return SearchEntry(item_id, entry, summary.fields, "fields")
-    return SearchEntry(item_id, entry)
+        return SearchEntry(item_id, entry, named, summary.fields, "fields")
+    return SearchEntry(item_id, entry, named)
 
 
 def search_needs_spelling(config: StoredSettings, values: Mapping[str, object]) -> bool:

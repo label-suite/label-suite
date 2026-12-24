@@ -36,6 +36,7 @@ from tests.support.bound_dataset import write_dataset
 from tests.support.browser import Browser
 from tests.support.public_items import store_public_text
 from tests.support.publications import ReadyTask, add_ready_task
+from tests.support.search_texts import prepare_search_texts
 from tests.support.task_list import Role, sign_in
 from tests.support.trial_rounds import RoundRow, add_official_run, add_trial_round
 
@@ -384,6 +385,7 @@ async def test_an_integer_no_program_would_decode_is_cut_too(
     )
     await set_task(account_db, mine.task.id, dataset_version_id=draft.version_id)
     await add_trial_round(account_db, mine.task.id, holders=[mine.member] * 2)
+    await prepare_search_texts(account_db, mine.task.id)
 
     assert await mine.labels() == ["9" * 200 + "…", "2"]
 

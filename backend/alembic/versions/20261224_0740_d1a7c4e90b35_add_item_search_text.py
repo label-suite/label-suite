@@ -2,7 +2,7 @@
 
 Creates ``task_item_search_text`` (data-table-dictionary §六; annotator-list-view D2, D7): what
 the search of the annotation list compares for one dataset item under one configuration version.
-Five columns; a composite primary key that starts with the item, because deleting a dataset's
+Six columns; a composite primary key that starts with the item, because deleting a dataset's
 items looks for each of them here; an index on the version and the item, which
 tells the items that have a text without reading one; two cascading foreign keys; a CHECK
 that the number of a summary and its kind come together.
@@ -62,6 +62,12 @@ def upgrade() -> None:
             sa.Text(),
             nullable=False,
             comment="Searchable texts, A to Z in lower case, separated by U+001E.",
+        ),
+        sa.Column(
+            "named_by_id",
+            sa.Boolean(),
+            nullable=False,
+            comment="Whether lists show the items by their id; the same for the whole version.",
         ),
         sa.Column(
             "summary_count",

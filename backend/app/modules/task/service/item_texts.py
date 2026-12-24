@@ -126,9 +126,10 @@ class ItemTextReader:
     async def list_summaries(
         self,
         config: StoredSettings,
-        version_id: uuid.UUID,
         items: Sequence[RunItem],
         locale: str,
+        *,
+        named: bool,
     ) -> Mapping[uuid.UUID, ListText]:
         """Return the label and the summary of each item, from one read of its values.
 
@@ -138,17 +139,15 @@ class ItemTextReader:
         Args:
             config: The settings frozen for the run's cycle. An ``id`` whose role is an output
                 is not read at all.
-            version_id: The dataset version frozen for the cycle.
-            items: Items of that version, at most 100.
+            items: Items of the run, at most 100.
             locale: The language of the request.
+            named: Whether they show their ``id``, as ``names_by_id`` said when they were prepared.
 
         Raises:
-            LookupError, ValueError, RuntimeError: Programming errors, as
-                ``is_public_in_every_record`` and ``iter_public_values`` raise them.
+            LookupError, ValueError: Programming errors, as ``iter_public_values`` raises them.
         """
         if not items:
             return {}
-        named = await self.names_by_id(config, version_id)
         # What an item is found by covers what it is named and summed up by.
         columns = search_columns(config, named=named)
         if not columns:
@@ -173,6 +172,9 @@ class ItemTextReader:
     async def names_by_id(self, config: StoredSettings, version_id: uuid.UUID) -> bool:
         """Return whether a list of the version's items shows their ``id``: all of them or none.
 
+        It may read every record of the version. Only what prepares the texts calls it, never a
+        request of somebody who annotates.
+
         Raises:
             LookupError, RuntimeError: As ``is_public_in_every_record`` raises them.
         """
@@ -194,8 +196,8 @@ class ItemTextReader:
             item_ids: Items of it, at most 100.
 
         Raises:
-            LookupError, ValueError, RuntimeError: As ``list_summaries`` raises them, or a
-                record that is not JSON.
+            LookupError, ValueError, RuntimeError: As ``names_by_id`` and ``list_summaries``
+                raise them, or a record that is not JSON.
         """
         named = await self.names_by_id(config, version_id)
         columns = search_columns(config, named=named)

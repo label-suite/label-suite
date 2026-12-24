@@ -37,6 +37,7 @@ COLUMNS = [
     "dataset_item_id",
     "config_version_id",
     "search_text",
+    "named_by_id",
     "summary_count",
     "summary_count_kind",
 ]
@@ -121,6 +122,7 @@ def _row(config_version_id: uuid.UUID, item_id: uuid.UUID, **overrides: Any) -> 
         "dataset_item_id": item_id,
         "config_version_id": config_version_id,
         "search_text": "made-up text",
+        "named_by_id": True,
         "summary_count": None,
         "summary_count_kind": None,
     } | overrides
@@ -151,7 +153,7 @@ async def test_the_head_has_an_empty_table_and_nothing_else_changes(
         after_shapes, after_rows, version = await _state(head_engine)
         columns, names = after_shapes.pop(TABLE)
         assert [name for name, _, _ in columns] == COLUMNS
-        assert [name for name, _, nullable in columns if nullable] == COLUMNS[3:]
+        assert [name for name, _, nullable in columns if nullable] == COLUMNS[4:]
         assert names == NAMES
         assert after_rows.pop(TABLE) == set()
         assert (after_shapes, after_rows, version) == (shapes, rows, REVISION)

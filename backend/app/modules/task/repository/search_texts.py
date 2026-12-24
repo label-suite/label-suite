@@ -37,7 +37,7 @@ from app.modules.task.models import (
     TaskItemSearchText,
     TaskRunCycle,
 )
-from app.modules.task.repository.annotator_share import own_slots
+from app.modules.task.repository.annotator_share import own_slots, prepared_text
 
 __all__ = ["PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
 
@@ -89,6 +89,7 @@ class SearchTextRepository:
                     "dataset_item_id": entry.item_id,
                     "config_version_id": config_version_id,
                     "search_text": entry.text,
+                    "named_by_id": entry.named,
                     "summary_count": entry.count,
                     "summary_count_kind": entry.count_kind,
                 }
@@ -114,6 +115,24 @@ class SearchTextRepository:
             .where(text.config_version_id == config_version_id, text.dataset_item_id.in_(item_ids))
             .execution_options(synchronize_session=False)
         )
+
+    async def named_by_id(
+        self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, bool]:
+        """Return whether a list shows these items by their ``id``; one not prepared is missing.
+
+        It was decided for the whole dataset version when the texts were prepared, so no other
+        item is read for it.
+        """
+        text = TaskItemSearchText
+        rows = await self._session.execute(
+            select(text.dataset_item_id, text.named_by_id).where(
+                text.dataset_item_id.in_(item_ids),
+                # Through a function, as in ``prepared_text``.
+                func.coalesce(text.config_version_id, text.config_version_id) == config_version_id,
+            )
+        )
+        return {item_id: named for item_id, named in rows}
 
     async def matching(
         self, config_version_id: uuid.UUID, share: ShareKey, needle: str, words: CountWords
@@ -146,13 +165,7 @@ class SearchTextRepository:
         found = await self._session.scalars(
             select(slot.dataset_item_id)
             .outerjoin(TaskAnnotationExclusion, TaskAnnotationExclusion.assignment_id == slot.id)
-            .outerjoin(
-                text,
-                and_(
-                    text.dataset_item_id == slot.dataset_item_id,
-                    text.config_version_id == config_version_id,
-                ),
-            )
+            .outerjoin(text, prepared_text(config_version_id))
             # A plain condition on the text would let the database start from the texts.
             .where(*own_slots([share]), case((matches, True), else_=False))
         )

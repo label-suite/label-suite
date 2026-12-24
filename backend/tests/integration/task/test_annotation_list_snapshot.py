@@ -168,9 +168,9 @@ async def test_a_long_list_costs_no_more_statements(
 
     assert sent[TASK, 10] == sent[TASK, 1_000]
     assert sent[ITEMS, 10] == sent[ITEMS, 1_000]
-    # The reading itself: the task, the counts, then the target; or the page, its texts and the
-    # three of what was done last.
-    assert sent[ITEMS, 10] == sent[TASK, 10] + 4
+    # The reading itself: the task, the counts, then the target; or the page, how it is named, its
+    # texts and the three of what was done last.
+    assert sent[ITEMS, 10] == sent[TASK, 10] + 5
 
 
 async def test_many_tasks_cost_no_more_statements(
@@ -193,9 +193,10 @@ async def test_many_tasks_cost_no_more_statements(
     assert len([each for each in sent[1] if not any(name in each for name in beside)]) == 5
 
 
-async def test_the_first_question_about_a_version_costs_a_fixed_number_more(
+async def test_the_first_question_about_a_version_costs_no_more(
     client: httpx.AsyncClient, account_db: AsyncSession, app: FastAPI
 ) -> None:
+    """A process that knows nothing of a dataset yet does not look through it for one list."""
     caller = await sign_in(client, account_db, CALLER)
     user_id = await user_id_of(account_db, CALLER)
     task = await add_large_task(account_db, user_id, items=10)
@@ -207,4 +208,4 @@ async def test_the_first_question_about_a_version_costs_a_fixed_number_more(
     with sent_statements(app.state.engine.sync_engine) as sent:
         ok_data(await caller.request("GET", path, params={"runType": "dry_run"}))
 
-    assert len([each for each in sent if each.startswith("SELECT")]) == usual + 3
+    assert len([each for each in sent if each.startswith("SELECT")]) == usual

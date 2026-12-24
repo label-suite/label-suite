@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -16,7 +16,8 @@ class TaskItemSearchText(Base):
     A value derived by ``item_summary.search_entry``. A configuration version never changes, so
     neither does its row. It has the ``id`` when the list shows it, the inputs and the chosen
     title, and never a word of any other column (Hard Rule 6); no response gives it out, and
-    ``repr`` of a row does not show it.
+    ``repr`` of a row does not show it. ``named_by_id`` is the answer for the whole dataset version
+    kept beside each item, so that a list never has to look at the records of others for it.
 
     The key starts with the item: a dataset's items are deleted one by one, and the foreign key
     looks for each of them here. The index on the version answers which items have a
@@ -57,6 +58,10 @@ class TaskItemSearchText(Base):
     )
     search_text: Mapped[str] = mapped_column(
         Text, comment="Searchable texts, A to Z in lower case, separated by U+001E."
+    )
+    named_by_id: Mapped[bool] = mapped_column(
+        Boolean,
+        comment="Whether lists show the items by their id; the same for the whole version.",
     )
     summary_count: Mapped[int | None] = mapped_column(
         Integer, comment="Number in the summary when it is a count; NULL when it is a text."

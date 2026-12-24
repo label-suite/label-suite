@@ -83,7 +83,8 @@ class LightRow:
         position: Its place in the run's list, from 1.
         state: The slot's state: ``submitted``, ``draft`` or ``pending``.
         submitted_at: When it was submitted first; ``None`` unless it was.
-        has_text: Whether what it is found by was prepared.
+        named: Whether the list shows it by its ``id`` and not by its place; ``None`` when what it
+            is found by was not prepared.
     """
 
     assignment_id: uuid.UUID
@@ -91,7 +92,7 @@ class LightRow:
     position: int
     state: str
     submitted_at: datetime | None
-    has_text: bool
+    named: bool | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,31 +102,28 @@ class RowRule:
     needle: str
     states: frozenset[str]
     zone: ZoneInfo | None
-    by_position: bool
 
     @classmethod
-    def of(cls, needle: str, *, locale: str, zone: ZoneInfo, by_position: bool) -> "RowRule":
+    def of(cls, needle: str, *, locale: str, zone: ZoneInfo) -> "RowRule":
         """Prepare the rule once for all items.
 
         Args:
             needle: From ``needle_of``.
             locale: The language the page shows the status in.
             zone: The time zone of the device.
-            by_position: Whether the list shows the place as the item's name.
         """
         names = item_status_names(locale).items()
         return cls(
             needle=needle,
             states=frozenset(state for state, name in names if needle in searchable(name)),
             zone=zone if _PART_OF_A_TIME.fullmatch(needle) else None,
-            by_position=by_position,
         )
 
     def matches(self, row: LightRow) -> bool:
         """Return whether anything of the row but its text has the words in it."""
         return (
             row.state in self.states
-            or (self.by_position and self.needle in str(row.position))
+            or (row.named is False and self.needle in str(row.position))
             or (
                 self.zone is not None
                 and row.submitted_at is not None

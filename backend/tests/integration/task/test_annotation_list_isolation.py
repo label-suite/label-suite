@@ -235,7 +235,7 @@ async def _reprs_of_a_search(db: AsyncSession, task_id: uuid.UUID, share: ShareK
     )
     assert row is not None
     zone = ZoneInfo("UTC")
-    wanted = Wanted("canary", zone, "en", by_position=True, state=None)
+    wanted = Wanted("canary", zone, "en", state=None)
     page = await AnnotatorShareRepository(db).page(share, None, 100, 0)
     found = await ItemSearch(db).find(share, row.config_version_id, wanted, limit=100, offset=0)
     texts = ItemTextReader(db)
@@ -252,7 +252,7 @@ async def _reprs_of_a_search(db: AsyncSession, task_id: uuid.UUID, share: ShareK
         Search("canary", zone),
         ItemQuery("saved", Search("canary", zone)),
         found.rows,
-        await texts.list_summaries(config, row.dataset_version_id, listed, "en"),
+        await texts.list_summaries(config, listed, "en", named=False),
         await texts.search_entries(config, row.dataset_version_id, [each.item_id for each in page]),
         list(await db.scalars(select(TaskItemSearchText))),
     ]

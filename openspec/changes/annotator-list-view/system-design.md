@@ -34,7 +34,7 @@
 | Repository      | `repository/search_texts.py`                                      | 新增       | `missing`、`add`、`count`、`matching`、`versions_in_use`；同步的 `delete_unused` |
 | Models          | `models/item_search_texts.py`                                     | 新增       | `TaskItemSearchText`                                                             |
 
-**沿用**：#773 的 `AnnotatorWorkReader`、`find_granted_task`、`sample_label`；`dataset` 的 `public_values`、`is_public_in_every_record`；#774 的 `HistoryReader`；`DatasetItemSource`；既有的 i18n 目錄、`read_snapshot`、`Clock`。
+**沿用**：#773 的 `AnnotatorWorkReader`、`find_granted_task`、`sample_label`；`dataset` 的 `public_values`、`is_public_in_every_record`（只在備妥時問，答案和字存在一起，見下）；#774 的 `HistoryReader`；`DatasetItemSource`；既有的 i18n 目錄、`read_snapshot`、`Clock`。
 
 **新增前搜過什麼**：`service/search.py` 是任務名稱與帳號的關鍵字比對，用 `LIKE` 與跳脫，比的是一個短欄位，不合用。沒有把時間照指定時區寫成文字的函式。`app/core/` 不改；不加 `ignore_imports`，向 `dataset` 要內容的仍只有 `item_texts.py`。
 
@@ -51,7 +51,7 @@ classDiagram
   }
   class ItemTextReader {
     <<service，加兩個方法>>
-    +list_summaries(config StoredSettings, version_id UUID, items Sequence~RunItem~, locale str) Mapping~UUID, ListText~
+    +list_summaries(config StoredSettings, items Sequence~RunItem~, locale str, *, named bool) Mapping~UUID, ListText~
     +search_entries(config StoredSettings, version_id UUID, item_ids Sequence~UUID~) list~SearchEntry~
   }
   class SearchTextWriter {
@@ -67,7 +67,7 @@ classDiagram
   class search_rules {
     <<純函式，新增>>
     +needle(text str) str | None
-    +row_matches(row LightRow, needle str, labels StateLabels, zone ZoneInfo, *, by_position bool) bool
+    +row_matches(row LightRow, needle str, labels StateLabels, zone ZoneInfo) bool
     +cut_page(rows Iterable~LightRow~, limit int, offset int) FoundPage
   }
   class SearchTextRepository {
@@ -92,6 +92,7 @@ classDiagram
     +config_version_id UUID
     +dataset_item_id UUID
     +search_text str
+    +named_by_id bool
     +summary_count int | None
     +summary_count_kind str | None
   }
@@ -162,6 +163,8 @@ classDiagram
 
 - **順序**永遠是清單的位置，不依相關程度，所以篩選與搜尋之下分頁都穩定；整個請求在同一個 `read_snapshot` 裡
 - **每一步都從他自己的名額出發**，逐筆以資料在前的主鍵找文字，不掃過整個設定版本。先前的寫法從文字那張表出發，花的時間會隨別人有幾筆變（第一次審查）。筆數、篩選與這一頁也一樣，由 `own_slots()` 一處決定，測試比對別人筆數不同時看過的列數
+- **清單用不用 `id` 當編號也在備妥時決定**，存成 `named_by_id`。原本請求第一次問到時會看過整份資料，時間就會隨資料集的大小變（第二次審查）。匯入時的整欄事實不夠用：同一欄有的是數字、有的是文字，或混了空清單時，它分不出能不能當編號
+- **刪除舊檔案的字和發布用同一個鎖**：從舊資料開始的補齊等發布結束，看到任務已經換了資料集就不刪
 - PostgreSQL 剛發布完還沒有統計資訊時，計畫可能很差（#773 今天量到）。第 2 步只有一張大表，外加每列一次唯一鍵的查找；第 3 步沿用 #773 改好的連接。實作時在有統計與沒有統計時各量一次
 - 狀態的字用後端 i18n 目錄，測試和前端語言檔逐字比對；時間的寫法和前端的日期模組跑同一份案例檔
 
@@ -351,7 +354,7 @@ sequenceDiagram
 
 | 表                      | 異動 | 欄位／索引                                                                                                                                 | 波及的表                              | Alembic migration 可逆                 | SQLite 與 PostgreSQL 的差異                           |
 | :---------------------- | :--- | :----------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ | :------------------------------------- | :---------------------------------------------------- |
-| `task_item_search_text` | 新增 | 五欄；複合主鍵 `(dataset_item_id, config_version_id)`；兩個單欄外鍵，都是 CASCADE；索引 `(config_version_id, dataset_item_id)`；一條 CHECK | `task_config_version`、`dataset_item` | 可以：刪表。沒有遺失，補齊的指令會重算 | 型別都是 `text`；`U+0000` 已換掉，PostgreSQL 才收得下 |
+| `task_item_search_text` | 新增 | 六欄；複合主鍵 `(dataset_item_id, config_version_id)`；兩個單欄外鍵，都是 CASCADE；索引 `(config_version_id, dataset_item_id)`；一條 CHECK | `task_config_version`、`dataset_item` | 可以：刪表。沒有遺失，補齊的指令會重算 | 型別都是 `text`；`U+0000` 已換掉，PostgreSQL 才收得下 |
 
 - 接在當時的 head 之後。只建空的表，不寫資料；SQLite 的升版開頭先刪掉中斷時留下的同名表，降版用 `IF EXISTS`
 - 既有的由 `python -m app.scripts.fill_search_texts` 補：任務目前指著的那一輪（含已完成的任務）凍結的版本。先前關閉的那幾輪沒有畫面打得開，不補

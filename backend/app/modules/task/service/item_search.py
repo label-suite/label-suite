@@ -21,7 +21,7 @@ from app.modules.task.repository.search_texts import SearchTextRepository
 from app.modules.task.repository.slot_states import SlotState
 from app.modules.task.search_rules import PageCut, RowRule
 
-__all__ = ["ItemSearch", "SearchTextsMissingError", "Wanted"]
+__all__ = ["ItemSearch", "SearchTextsMissingError", "Wanted", "report_missing"]
 
 FILL_COMMAND = "python -m app.scripts.fill_search_texts"
 
@@ -32,6 +32,16 @@ class SearchTextsMissingError(Exception):
     """Some of the caller's items have no prepared text, so a search would leave them out."""
 
 
+def report_missing(config_version_id: uuid.UUID, items: int) -> None:
+    """Log that ``items`` of somebody's items were not prepared, and what to do."""
+    _log.error(
+        "searchTexts=missing configVersion=%s items=%d run=%s",
+        config_version_id,
+        items,
+        FILL_COMMAND,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Wanted:
     """What somebody searches for, and how their page writes it.
@@ -40,14 +50,12 @@ class Wanted:
         needle: The words, from ``needle_of``.
         zone: The time zone of the device.
         locale: The language of the page.
-        by_position: Whether the list names its items by their place in it.
         state: Only the items in this state, or ``None`` for all of them.
     """
 
     needle: str = field(repr=False)
     zone: ZoneInfo
     locale: str
-    by_position: bool
     state: SlotState | None
 
 
@@ -91,20 +99,14 @@ class ItemSearch:
             wanted.needle,
             locale=wanted.locale,
             zone=wanted.zone,
-            by_position=wanted.by_position,
         )
         page = PageCut(limit, offset)
         missing = 0
         async for row in self._shares.light_rows(share, config_version_id):
-            missing += not row.has_text
+            missing += row.named is None
             if wanted.state in (None, row.state) and (row.item_id in found or rule.matches(row)):
                 page.add(row)
         if missing:
-            _log.error(
-                "searchTexts=missing configVersion=%s items=%d run=%s",
-                config_version_id,
-                missing,
-                FILL_COMMAND,
-            )
+            report_missing(config_version_id, missing)
             raise SearchTextsMissingError
         return page
