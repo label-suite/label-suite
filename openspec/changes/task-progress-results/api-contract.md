@@ -166,7 +166,8 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`                                      |
 
 - 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`；`pendingCount` 相加再加 `unassignedCount`，等於 `assignmentCount` 減 `submittedCount`。
-- `speed`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。同分依標記員、審核員，再依加入時間、`membershipId`。#771 之前依 `speed` 排就是同分的順序
+- `speed`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。#771 之前依 `speed` 排就是同分的順序
+- **同分**（#1370 的規則：看得到的每一欄，方向固定，沒有值在後）：`taskRole`（標記員、審核員）→ `submittedCount` 多到少 → `pendingCount` 少到多 → `averageSpeed` 高到低 → `lastSubmittedAt` 新到舊 → `name` → `status`（`active`、`disabled`、`removed`）→ 姓名原字，已刪除的用 `deletedCode` → `membershipId`（隨機）。其他欄由前兩個數字算出，不另外比。加入時間不在這張表上，不用
 
 ```json
 {
@@ -436,7 +437,9 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 
 條件之間是「而且」，對象是樣本；留下的樣本仍列出全部子列。其他值 `422`。網址的 `ar_stage=dry` 由前端換成 `runType=dry_run`。
 
-同分依試標回合由舊到新、正式標記在最後，再依清單位置，所以換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`sample_id` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。排序用的字串還沒補完時，依 `sample_id` 排回 `500 INTERNAL_ERROR` 並留下紀錄，不回錯的順序（U4；和 #1338 的搜尋同一種做法）；其他排序不受影響。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
+**同分**（方向固定，沒有值在後）：`stage`（試標由舊到新、正式標記最後）→ `status`（`submitted`、`draft`、`pending`）→ `completedAt` 新到舊 → `sampleId` → `sampleId` 原字 → `summary` → `datasetItemId`（隨機）。換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`statistics` 是拿答案算的，不能用；清單顯示 `id` 時也不用清單位置，因為畫面上看不到。`summary` 相同與否以存好的雜湊比，先後沒有意義，只是固定。
+
+`sample_id` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。排序用的字串還沒補完時，依 `sample_id` 排回 `500 INTERNAL_ERROR` 並留下紀錄，不回錯的順序（U4；和 #1338 的搜尋同一種做法）；其他排序不受影響。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
 
 ### Response
 
