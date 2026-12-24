@@ -74,7 +74,7 @@
 
 ### 排序
 
-`sort` 是欄位加方向，寫成 `<欄位>_asc` 或 `<欄位>_desc`；參數的寫法以 #1370 定的為準，不同時跟著它改。沒有值的列兩個方向都排最後。不在名單裡的值 `422`；網址上無效的值由前端換成預設並拿掉。
+`sort` 是欄位加方向，寫成 `<欄位>.asc` 或 `<欄位>.desc`（#1370 的共用寫法），網址與請求相同，大小寫要完全相同。沒有值的列兩個方向都排最後。不在名單裡的值 `422`；網址上無效的值由前端換成預設並拿掉。
 
 ## 端點總覽
 
@@ -113,7 +113,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | :---- | :------- | :------------------------------------------------------------------------ | :--- | :---------------------------------- |
 | path  | `taskId` | string（UUID）                                                            | 是   | 格式不對回 `404`                    |
 | query | `stage`  | string                                                                    | 否   | 見 §階段                            |
-| query | `sort`   | `completed`、`pending`、`speed`、`last_submitted`，各加 `_asc` 或 `_desc` | 否   | 預設 `completed_desc`；其他值 `422` |
+| query | `sort`   | `completed`、`pending`、`speed`、`last_submitted`，各加 `.asc` 或 `.desc` | 否   | 預設 `completed.desc`；其他值 `422` |
 
 ### Response
 
@@ -166,7 +166,7 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | `riskLevel`        | `"normal"` \| `"watch"` \| `"high"`       | 是       | #785 之前一律 `null`，畫面寫 `—`                                      |
 
 - 標記員各列的 `submittedCount` 相加等於摘要的 `submittedCount`；`pendingCount` 相加再加 `unassignedCount`，等於 `assignmentCount` 減 `submittedCount`。
-- `speed_*`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。同分依標記員、審核員，再依加入時間、`membershipId`。#771 之前 `speed_*` 就是同分的順序
+- `speed`：有值的標記員在前、有值的審核員在後，各自照方向；再來是沒有值的。同分依標記員、審核員，再依加入時間、`membershipId`。#771 之前依 `speed` 排就是同分的順序
 
 ```json
 {
@@ -431,12 +431,12 @@ operationId 由路徑最後一段與回應的型別算出，沒有和既有的�
 | query | `annotatorId`     | string（UUID），可重複                              | 否   | 成員資格識別碼，最多 100 個；任一個人有這筆樣本就留下。找不到的不會符合任何樣本 |
 | query | `reviewerId`      | string（UUID）                                      | 否   | 成員資格識別碼；#1259 之前沒有人符合                                            |
 | query | `reviewState`     | `"pending"` \| `"disputed"` \| `"finalized"`        | 否   | 任一份的審核狀態符合就留下                                                      |
-| query | `sort`            | `sample_id`、`completed_at`，各加 `_asc` 或 `_desc` | 否   | 預設 `completed_at_desc`                                                        |
+| query | `sort`            | `sample_id`、`completed_at`，各加 `.asc` 或 `.desc` | 否   | 預設 `completed_at.desc`                                                        |
 | query | `limit`、`offset` | integer                                             | 否   | 1–100、0 以上                                                                   |
 
 條件之間是「而且」，對象是樣本；留下的樣本仍列出全部子列。其他值 `422`。網址的 `ar_stage=dry` 由前端換成 `runType=dry_run`。
 
-同分依試標回合由舊到新、正式標記在最後，再依清單位置，所以換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`sample_id_*` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
+同分依試標回合由舊到新、正式標記在最後，再依清單位置，所以換頁不會重複或漏掉，也看不出哪幾筆屬於測試集。`sample_id` 排的是畫面上的 `sampleId`：全部是位置時照數字；是 `id` 時，整個都是數字的在前、照大小，其他的照名稱規則。排序用的字串還沒補完時，依 `sample_id` 排回 `500 INTERNAL_ERROR` 並留下紀錄，不回錯的順序（U4；和 #1338 的搜尋同一種做法）；其他排序不受影響。`total`、`completedAt` 與 `answersWithheld` 都不因排序改變。
 
 ### Response
 

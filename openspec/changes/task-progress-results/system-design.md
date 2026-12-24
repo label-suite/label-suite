@@ -36,7 +36,7 @@
 | Service      | `service/annotation_slots.py`                                                                                                      | 新增 | 未指派清單、成員標記細項                                                                                                                             |
 | Service      | `service/annotation_results.py`                                                                                                    | 新增 | 標記結果表與篩選的選項                                                                                                                               |
 | Service      | `service/slot_actions.py`                                                                                                          | 新增 | 重新指派、排除                                                                                                                                       |
-| Service      | `service/item_texts.py`（#773、#1279）                                                                                             | 修改 | `queue_summaries` 改成 `summaries(…, *, allow_id)`；標記員的呼叫端傳 `False`，本單傳 `True`。`labels` 不改                                           |
+| Service      | `service/item_texts.py`（#773、#1279、#1338）                                                                                      | 修改 | `ListText.summary` 改成可以是 `None`，見 §樣本編號與摘要；`service/annotation_items.py` 跟著改一處，標記清單的回應不變                               |
 | Service      | `service/run_progress_reader.py`（#1147、#1327）                                                                                   | 修改 | `RunProgressReader.read` 帶出 `excluded` 與 `arbitration_items`；`unit_state` 由 #1327 放上 Protocol，本單直接用                                     |
 | Service      | `service/annotation_work.py`                                                                                                       | 修改 | 退回時把 `lapse.kind` 一起交給 repository                                                                                                            |
 | Repository   | `repository/slot_states.py`（#773）                                                                                                | 不改 | `slot_state()` 與 `join_slot_state()`，五個值照規格的順序                                                                                            |
@@ -103,8 +103,7 @@ classDiagram
   }
   class ItemTextReader {
     <<service，已建>>
-    +labels(config StoredSettings, version_id UUID, items Sequence~RunItem~) Mapping~UUID, str~
-    +summaries(config StoredSettings, item_ids Sequence~UUID~, locale str, allow_id bool) Mapping~UUID, ItemSummary~
+    +list_summaries(config StoredSettings, items Sequence~RunItem~, locale str, named bool) Mapping~UUID, ListText~
   }
   class RunItem {
     <<frozen dataclass>>
@@ -369,8 +368,12 @@ class AnswerBatch:
 
 `item_summary.py` 照規格 04-01 §文本摘要怎麼來 第 26–29、34 條，讀**凍結在這一輪**的設定版本。用途是輸出的欄位不會被點名，所以連讀都不會讀。
 
-- **樣本編號**：沿用 `ItemTextReader.labels`（#773）。整個資料集版本只決定一次：每一個檔案的 `id` 都可公開、用途不是輸出，而且每一筆都有值，才用 `id`，否則每一筆都是清單裡的位置。`dataset_item.id` 只當鍵
-- **摘要**：沿用 `summarise`（#1279），傳 `allow_id=True`；截到 1,000 個碼位已經在裡面，端點不再截。取不到文字是 `null`
+- **編號與摘要一次讀**：沿用 #1338 的 `ItemTextReader.list_summaries(config, items, locale, *, named)`，它取代了 `labels`，每筆回 `ListText(label, summary)`。三個清單的 `sampleId` 都取 `label`；未指派清單不用 `summary`
+- **用 `id` 還是位置**：`named` 照 #1338 標記清單的做法，由備妥時存的 `named_by_id` 得到，請求裡不再看整個資料集。整個版本只決定一次的條件不變：每一個檔案的 `id` 都可公開、用途不是輸出，而且每一筆都有值。還沒備妥的顯示位置並留下紀錄；這時依樣本 ID 排序回錯誤（U4）。`dataset_item.id` 只當鍵
+- **取不到文字時是 `null`**：#1338 在 `list_summaries` 裡就把沒有文字的摘要換成編號，呼叫端分不出來。拿 `summary == label` 去猜不行：文字剛好等於 `id`，或標題欄位就是 `id` 時，會把真的摘要變成空的。所以本單把退路移到呼叫端：`ListText.summary` 是 `str | None`，`list_summaries` 原樣給 `summarise` 的結果（含沒有任何欄位可讀的那一條路，現在也回編號）；標記清單在組回應時寫 `label if summary is None else summary`，它的回應與測試都不變，本單直接用 `None`
+  - 放棄：另加一個只給本單用的讀取函式。同一頁會有兩份讀法，改規則時要改兩處
+  - 測試：摘要取不到、摘要的字和 `id` 相同、設定沒有輸入欄位，三種各在兩張清單驗一次
+- 截到 1,000 個碼位已經在 `summarise` 裡，端點不再截
 - 對話串的「N 筆資料」依請求語言，所以回應帶 `Vary: Accept-Language`
 
 ### 答案
@@ -649,10 +652,8 @@ sequenceDiagram
   S->>A: read(viewer, 這一輪凍結的設定, 已提交的單位)
   A->>DB: ANSWER_POLICY.withheld：自己還沒提交的是哪幾筆
   A->>DB: 讀其餘的，status = 'submitted'
-  S->>T: labels 與 summaries(凍結的設定, 這一頁的樣本)
-  opt 這個行程還沒問過這個版本
-    T->>DB: id 是不是每個檔案都可公開、每一筆都有值（只回一個布林）
-  end
+  S->>DB: 備妥時存的 named_by_id
+  S->>T: list_summaries(凍結的設定, 這一頁的樣本, named)
   T->>DB: 點名的公開欄位
   S->>S: 依呈現方式算分布與上下界
   S-->>Client: 200（草稿只有狀態，審核狀態是 null）
@@ -723,7 +724,7 @@ sequenceDiagram
 
 一個 revision，接在合併時的最後一個之後（今天是 `c3f1a9d07e52`；#1327 與 #1338 都會先加自己的）。既有資料不補值。
 
-O7 採用時另有一欄：`task_item_search_text.label_sort_key`，`text` 可空，空值是「這份清單顯示列號」；既有的列由 #1338 的補齊指令重算。那張表還沒有落地，字典等 O7 決定、#1338 合併之後再加。
+另有一欄（O7、U3 已採用）：`task_item_search_text.label_sort_key`，`text` 可空，空值是「這份清單顯示列號」；既有的列由 #1338 的補齊指令重算。那張表還沒有落地，字典等 #1338 合併之後再加。
 
 字典的規模改成 435 欄、54 個單欄 FK；表數不變，索引不計數。
 
@@ -771,16 +772,16 @@ O7 採用時另有一欄：`task_item_search_text.label_sort_key`，`text` 可�
 
 ## 規劃之間的出入
 
-| #   | 出入                                                                             | 處理                                                                                                         |
-| :-- | :------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| C1  | 「尚無審核資料」要兩處共用                                                       | 已由 #1147 建成 `run_progress.review_data_exists`                                                            |
-| C2  | #1147 的 `ReviewCounts` 只有待審、爭議、例外；規格這一頁還要「待仲裁」的爭議項數 | 加必填的 `arbitration_items`                                                                                 |
-| C3  | #1147 的 `run` 不說有沒有觸發完成；`ui-design.md` 要知道任務狀態變了沒有         | commit 之後另讀一次任務狀態，不改 `run`                                                                      |
-| C4  | `public_values` 會回內容                                                         | 已由 #773、#1279 建好並有自己的測試；本單只當呼叫端                                                          |
-| C5  | 樣本編號                                                                         | 已由 #773 建成 `ItemTextReader.labels`                                                                       |
-| C6  | 03-03 §資料欄位 說摘要只取輸入或背景；04-01 說取不到就退回 `id`                  | 已由 #1279 的 `summarise(…, allow_id)` 決定：審核員與負責人的清單可以用 `id` 當標題欄位，取不到文字是 `null` |
-| C7  | #1327 說 `unit_state` 收 `assignment_id`；本文原本寫收整個名額                   | 照 #1327                                                                                                     |
-| C8  | 規格 S245 要標記員與審核員分開排，#1370 只說「沒有值的排最後」                   | 分組是這張表自己的規則，寫在 `result_order.py`，在共用的排序參數之前先分組                                   |
+| #   | 出入                                                                             | 處理                                                                       |
+| :-- | :------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| C1  | 「尚無審核資料」要兩處共用                                                       | 已由 #1147 建成 `run_progress.review_data_exists`                          |
+| C2  | #1147 的 `ReviewCounts` 只有待審、爭議、例外；規格這一頁還要「待仲裁」的爭議項數 | 加必填的 `arbitration_items`                                               |
+| C3  | #1147 的 `run` 不說有沒有觸發完成；`ui-design.md` 要知道任務狀態變了沒有         | commit 之後另讀一次任務狀態，不改 `run`                                    |
+| C4  | `public_values` 會回內容                                                         | 已由 #773、#1279 建好並有自己的測試；本單只當呼叫端                        |
+| C5  | 樣本編號                                                                         | 由 #1338 的 `list_summaries` 給；`main` 上的 `labels` 會被它取代           |
+| C6  | 03-03 §資料欄位 說摘要只取輸入或背景；04-01 說取不到就退回 `id`                  | 兩張清單的退路不同，所以退路移到呼叫端，見 §樣本編號與摘要                 |
+| C7  | #1327 說 `unit_state` 收 `assignment_id`；本文原本寫收整個名額                   | 照 #1327                                                                   |
+| C8  | 規格 S245 要標記員與審核員分開排，#1370 只說「沒有值的排最後」                   | 分組是這張表自己的規則，寫在 `result_order.py`，在共用的排序參數之前先分組 |
 
 ### 從別張單拿什麼、要不要等
 
