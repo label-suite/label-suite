@@ -10,11 +10,25 @@
 import { useLayoutEffect } from "react";
 import type { Location } from "react-router";
 
-import { findTab, getWorkspaceTabsSnapshot, ownsEntry } from "@/features/app-shell";
+import {
+  findTab,
+  getWorkspaceTabsSnapshot,
+  ownsEntry,
+  type Arrival,
+  type WorkspaceTabDeclaration,
+} from "@/features/app-shell";
 import { isRecord } from "@/lib/type-guards";
 
 /** The field on an entry's state; the router keeps to `usr`, `key` and `idx`. */
 const TAB_ID = "tabId";
+
+/*
+ * `watching` and `guard` belong to the module because the browser has one
+ * history: the product makes one router per page load, in main.tsx, and only
+ * createAppRouter calls watchTabHistory. During development a change of this
+ * file or of the router reloads the whole page, as nothing between them and
+ * main.tsx accepts hot updates, so no older listener is left behind.
+ */
 
 /** Whether the browser's history is this app's: its router was made after the watch began. */
 let watching = false;
@@ -25,6 +39,8 @@ interface Guard {
   ownerId: string;
   /** The active page's last scroll position, as the shell keeps it. */
   liveScrollY: { current: number };
+  /** The declaration and params of the page on screen; an entry on its path has the same. */
+  page: Pick<Arrival, "declaration" | "params">;
 }
 
 /** Set while the shell is on screen; without it Back and Forward are the router's alone. */
@@ -65,11 +81,11 @@ function isCurrentEntry(location: Location): boolean {
  */
 function onPopState(event: PopStateEvent): void {
   if (guard === null) return;
-  const { ownerId, liveScrollY } = guard;
+  const { ownerId, liveScrollY, page } = guard;
   const { state, singleTab, ownerId: tabsOf } = getWorkspaceTabsSnapshot();
   const active = findTab(state, state.activeId);
   if (singleTab || tabsOf !== ownerId || active === undefined) return;
-  if (ownsEntry(state, currentUrl(), currentOwner())) return;
+  if (ownsEntry(state, { ...page, url: currentUrl() }, currentOwner())) return;
 
   event.stopImmediatePropagation();
   const y = liveScrollY.current;
@@ -96,16 +112,25 @@ export function watchTabHistory(): void {
   window.addEventListener("popstate", onPopState);
 }
 
-/** Keeps Back and Forward inside the active tab while the shell of `ownerId` is on screen. */
-export function useTabHistoryGuard(ownerId: string | null, liveScrollY: { current: number }): void {
+/**
+ * Keeps Back and Forward inside the active tab while the shell of `ownerId` is
+ * on screen with a declared page.
+ */
+export function useTabHistoryGuard(
+  ownerId: string | null,
+  liveScrollY: { current: number },
+  page: { declaration: WorkspaceTabDeclaration | null; params: Arrival["params"] },
+): void {
+  // After every drawing, so the guard never holds the page before this one.
   useLayoutEffect(() => {
-    if (ownerId === null) return;
-    const mine: Guard = { ownerId, liveScrollY };
+    const { declaration, params } = page;
+    if (ownerId === null || declaration === null) return;
+    const mine: Guard = { ownerId, liveScrollY, page: { declaration, params } };
     guard = mine;
     return () => {
       if (guard === mine) guard = null;
     };
-  }, [ownerId, liveScrollY]);
+  });
 }
 
 /** The tab the entry at `location` belongs to; null when it has none or is not the current entry. */

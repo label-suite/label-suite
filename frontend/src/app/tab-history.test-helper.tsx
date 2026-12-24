@@ -81,6 +81,11 @@ export async function go(path: string, state?: unknown): Promise<void> {
   });
 }
 
+/** The router's own step to `path`, for a test that says itself when the shell may draw. */
+export async function stepTo(path: string): Promise<void> {
+  await router?.navigate(path);
+}
+
 /** Takes the app away as a closed page would, keeping the browser's history. */
 export function leave(): void {
   cleanup();

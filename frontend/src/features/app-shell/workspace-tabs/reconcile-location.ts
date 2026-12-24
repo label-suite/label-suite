@@ -153,7 +153,7 @@ function entersOthersHistory({
   entryTabId = null,
 }: ReconcileInput): boolean {
   if (navigationType !== "POP" || singleTab === true || entryTabId === null) return false;
-  return !ownsEntry(state, arrival.url, entryTabId);
+  return !ownsEntry(state, arrival, entryTabId);
 }
 
 /**
@@ -201,23 +201,38 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
 }
 
 /**
- * Whether Back or Forward may take the active tab to the entry at `url`, which
- * belongs to tab `entryTabId` (tab-history-back system-design §規則): the
- * entry is the active tab's own, and no other tab stands at that view state
- * now. An entry nobody is known to own is not its own. At the active tab's own
- * address there is nothing to change, and without an active tab the open rule
- * decides.
+ * Whether the location is `tab`'s own page with, at most, another view: the
+ * same identity when it is told apart by named params, and the same path and
+ * task otherwise. The task is read from both addresses; a route parameter is
+ * the same on the same path.
+ */
+function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): boolean {
+  if (typeof declaration.identity !== "string") return isSameParamsTab(tab, declaration, url);
+  return (
+    pathOf(url) === pathOf(tab.url) &&
+    taskIdFor(declaration, params, url) === taskIdFor(declaration, params, tab.url)
+  );
+}
+
+/**
+ * Whether Back or Forward may take the active tab to the entry arrived at,
+ * which belongs to tab `entryTabId` (tab-history-back system-design §規則):
+ * the entry is the active tab's own, and no other tab stands at that view
+ * state now. An entry without an owner is one the shell had no time to mark,
+ * or a page outside the shell: it counts as the active tab's when it is that
+ * tab's page. At the active tab's own address there is nothing to change, and
+ * without an active tab the open rule decides.
  */
 export function ownsEntry(
   state: WorkspaceTabsState,
-  url: string,
+  arrival: Arrival,
   entryTabId: string | null,
 ): boolean {
+  const { url } = arrival;
   const active = findTab(state, state.activeId);
   if (active === undefined || active.url === url) return true;
-  return (
-    entryTabId === active.id && findSameTab(state, active.display, url, active.id) === undefined
-  );
+  const own = entryTabId === null ? isOwnPage(active, arrival) : entryTabId === active.id;
+  return own && findSameTab(state, active.display, url, active.id) === undefined;
 }
 
 /** What {@link pageStays} reads. */
@@ -243,10 +258,8 @@ export interface PageStaysInput {
  * address it always may. At another one it stays only when reconcileLocation
  * is sure to do no more than rewrite the tab the page belongs to: the same
  * tab, path and task, no other tab open at that view state, no sidebar link,
- * and no blocked screen, which has to be checked anew. The task is read from
- * both addresses; a route parameter is the same on the same path. A page told
- * apart by named params stays by its own identity instead of path and task
- * (workspace-tab-content design D1), and keeps its blocked screen while it
+ * and no blocked screen, which has to be checked anew. A page told apart by
+ * named params (workspace-tab-content design D1) keeps its blocked screen while it
  * replaces its own address: refused at the next item, it goes back to the one
  * it came from, which is not a person asking again.
  */
@@ -257,7 +270,7 @@ export function pageStays({
   sidebarLink,
   navigationType,
 }: PageStaysInput): boolean {
-  const { url, declaration, params } = arrival;
+  const { url, declaration } = arrival;
   const active = findTab(state, state.activeId);
   if (active === undefined) return false;
   if (active.url === url) return true;
@@ -265,12 +278,11 @@ export function pageStays({
   const blocked = state.blockedIds.includes(active.id);
   if (typeof declaration.identity !== "string") {
     const asked = blocked && navigationType !== "REPLACE";
-    return !asked && isSameParamsTab(active, declaration, url);
+    return !asked && isOwnPage(active, arrival);
   }
   return (
     !blocked &&
-    pathOf(url) === pathOf(active.url) &&
-    taskIdFor(declaration, params, url) === taskIdFor(declaration, params, active.url) &&
+    isOwnPage(active, arrival) &&
     findSameTab(state, displayFor(declaration, url), url, active.id) === undefined
   );
 }

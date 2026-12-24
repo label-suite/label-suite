@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { ownsEntry, reconcileLocation, type ReconcileInput } from "./reconcile-location";
 import {
   ITEM_WORKSPACE,
+  PLAIN,
   TASK_NEW,
   arrival,
   closedUrls,
@@ -156,6 +157,9 @@ describe("reconcileLocation, row 3: the active tab's path with another query", (
 });
 
 describe("ownsEntry: which entries the active tab may go to (tab-history-back system-design §規則)", () => {
+  /** The route of A and B, whose task is in the query. */
+  const LIST = { ...PLAIN, taskIdParam: { query: "task" } };
+
   /** A and B on one path; B active on task 2, its members. */
   function lists(...more: ReturnType<typeof tab>[]): WorkspaceTabsState {
     return stateOf(
@@ -173,15 +177,28 @@ describe("ownsEntry: which entries the active tab may go to (tab-history-back sy
     ["another open tab's, the same task", "/list?task=2&view=work", "A", false],
     ["a closed tab's", "/list?task=2&view=work", "gone", false],
     ["another tab's, another kind of page", "/dashboard", "A", false],
-    ["nobody's", "/list?task=2&view=work", null, false],
+    ["nobody's, the same task", "/list?task=2&view=work", null, true],
+    ["nobody's, another task", "/list?task=1", null, false],
+    ["nobody's, where another tab stands now", "/list?task=1&view=work", null, false],
+    ["nobody's, another kind of page", "/dashboard", null, false],
     ["another tab's, at the active tab's own address", "/list?task=2&view=members", "A", true],
     ["nobody's, at the active tab's own address", "/list?task=2&view=members", null, true],
   ])("%s", (_name, url, entryTabId, owned) => {
-    expect(ownsEntry(lists(), url, entryTabId)).toBe(owned);
+    expect(ownsEntry(lists(), arrival(url, LIST), entryTabId)).toBe(owned);
+  });
+
+  it.each([
+    ["another item", itemUrl("2"), true],
+    ["another task", itemUrl("2", "T-2"), false],
+    ["another role", itemUrl("2", "T-1", "reviewer"), false],
+  ])("nobody's, on a page told apart by named params: %s", (_name, url, owned) => {
+    const state = stateOf([tab("W", itemUrl("1"), { declaration: ITEM_WORKSPACE })], "W");
+
+    expect(ownsEntry(state, arrival(url, ITEM_WORKSPACE), null)).toBe(owned);
   });
 
   it("any entry while no tab is active, which the open rule takes", () => {
-    expect(ownsEntry(stateOf(plainTabs("A"), null), "/p/x", null)).toBe(true);
+    expect(ownsEntry(stateOf(plainTabs("A"), null), arrival("/p/x"), null)).toBe(true);
   });
 });
 

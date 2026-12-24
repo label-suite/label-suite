@@ -206,10 +206,11 @@ export function useWorkspaceTabs(
   const liveScrollY = useRef(0);
   const effects = useTabEffects({ closeOverlays, liveScrollY });
   const { judged, pageTabId } = useReconcile(ownerId, effects);
-  useTabHistoryGuard(ownerId, liveScrollY);
   const matches = useMatches();
   const navigationType = useNavigationType();
   const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
+  const params = matches[matches.length - 1]?.params ?? {};
+  useTabHistoryGuard(ownerId, liveScrollY, { declaration, params });
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
   // The page shows once this mount has judged a location and `pageStays`
@@ -222,7 +223,7 @@ export function useWorkspaceTabs(
     (declaration === null ||
       pageStays({
         state: snapshot.state,
-        arrival: { url, declaration, params: matches[matches.length - 1]?.params ?? {} },
+        arrival: { url, declaration, params },
         pageTabId,
         sidebarLink: sidebarTarget === url,
         navigationType,

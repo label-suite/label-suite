@@ -2,13 +2,14 @@
  * Whose an entry of the browser's history is, and where the shell has no say
  * (tab-history-back system-design §寫主人, §每一種導頁, §守門).
  */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { clearWorkspaceTabs } from "@/features/app-shell";
+import { TASK_NAME } from "@/features/task-management/task-detail/task-detail-fixtures.test-helper";
 import { DASHBOARD_HREF, TASK_LIST_HREF } from "@/lib/route-paths";
 import { server } from "@/test/msw-server";
 import { signedOutHandlers } from "@/test/session-fixtures";
@@ -30,6 +31,8 @@ import {
   press,
   titled,
   leave,
+  reached,
+  stepTo,
 } from "./tab-history.test-helper";
 
 describe("whose entry it is", () => {
@@ -83,6 +86,29 @@ describe("whose entry it is", () => {
         expect(screen.getByRole("heading", { level: 1 }), name).toBeVisible();
       });
     }
+  });
+
+  it("an own step gone back from before the shell has marked it can still be gone forward to", async () => {
+    openAt(A);
+    await titled(TASK_NAME);
+
+    // Inside one `act` the shell draws nothing, so Back comes before the new entry has its owner.
+    await act(async () => {
+      const before = reached.count;
+      await stepTo(A + WORK_LOG);
+      window.history.back();
+      await vi.waitFor(() => {
+        expect(reached.count).toBe(before + 1);
+      });
+    });
+    expect(address()).toBe(A);
+
+    await press(1);
+
+    expect(address()).toBe(A + WORK_LOG);
+    expect(screen.getByRole("tab", { name: "工時紀錄" })).toHaveAttribute("aria-selected", "true");
+    expect(tabUrls()).toEqual([A + WORK_LOG]);
+    expect(entry().tabId).toBe(activeId());
   });
 
   it("keeps what a page was sent with", async () => {
