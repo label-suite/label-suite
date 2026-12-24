@@ -89,6 +89,8 @@ export function GuidelineLayer(props: GuidelineLayerProps) {
       ) : null}
       {guidelines === null || preview === null ? null : (
         <GuidelinePreviewDialog
+          // Another file is another window: whether it still holds is asked anew.
+          key={`${preview.opened.guidelineId}/${String(preview.opened.file.index)}`}
           {...preview}
           guidelines={guidelines}
           onClose={close}

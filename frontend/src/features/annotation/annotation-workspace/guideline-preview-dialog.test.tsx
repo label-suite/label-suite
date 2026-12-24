@@ -362,6 +362,31 @@ describe("一份讀過的檔案再打開", () => {
     expect(filesOf(client)).toEqual([]);
   });
 
+  it("asks for a kept file also when it takes the place of one that is open", async () => {
+    const backend = backendWith(PICTURE, MARKDOWN);
+    const { client, quiet } = await openWorkspace();
+    await press("b.md");
+    await screen.findByText("CANARY-檔案 2");
+    await userEvent.keyboard("{Escape}");
+    await press("a.png");
+    await screen.findByRole("img", { name: "a.png" });
+    await quiet();
+    const release = backend.hold(({ part }) => part === "frame");
+    const frames = backend.count("frame");
+
+    // Nobody can press a row behind the window; a script can.
+    fireEvent.click(screen.getByText("b.md"));
+
+    expect(screen.queryByText("CANARY-檔案 2")).toBeNull();
+    await waitFor(() => {
+      expect(backend.count("frame")).toBe(frames + 1);
+    });
+    expect(screen.queryByText("CANARY-檔案 2")).toBeNull();
+    release();
+    expect(await screen.findByText("CANARY-檔案 2")).toBeVisible();
+    expect(filesOf(client)).toHaveLength(2);
+  });
+
   it("does not show it when nobody can say whether it still holds, and tries again", async () => {
     const { backend, notify, drawn, quiet } = await readBefore(MARKDOWN, "b.md");
     backend.trouble.set("frame", "offline");
