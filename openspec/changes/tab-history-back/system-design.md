@@ -28,7 +28,7 @@
 | :-------------------------------------------------------- | :--- | :--------------------------------------------------------------------------------- |
 | `features/app-shell/workspace-tabs/reconcile-location.ts` | 修改 | 新增純函式 `ownsEntry`，就是上面那條規則；`ReconcileInput` 加 `entryTabId`（見下） |
 | `features/app-shell/index.ts`                             | 修改 | 匯出 `ownsEntry`                                                                   |
-| `app/workspace-tabs/tab-history.ts`                       | 新增 | 唯一碰 `window.history` 與 `popstate` 的檔案：讀主人、寫主人、守門                 |
+| `app/workspace-tabs/tab-history.ts`                       | 新增 | 外殼唯一碰 `window.history` 與 `popstate` 的檔案：讀主人、寫主人、守門             |
 | `app/workspace-tabs/use-workspace-tabs.ts`                | 修改 | 判斷時交出主人，判斷完寫主人；外殼在畫面上時掛上守門                               |
 | `app/router.tsx`                                          | 修改 | `createAppRouter()` 在 `createBrowserRouter` **之前**呼叫 `watchTabHistory()`      |
 

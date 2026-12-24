@@ -6,7 +6,7 @@ leaders first and the rest by when they joined. The review assignment counts are
 while no work is recorded, but come from the same reading source as the member list.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -219,3 +219,70 @@ async def test_the_review_load_stays_zero_beside_recorded_annotation_work(
     assert (assigned["unassignedReviews"], assigned["disputesPending"]) == (0, 0)
     assert assigned["exceptionsPending"] == 0
     assert (assigned["reviewers"][0]["assigned"], assigned["reviewers"][0]["pending"]) == (0, 0)
+
+
+async def test_an_expired_invitation_stays_in_the_list_and_in_the_total(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 已過期的邀請仍在清單與總筆數裡."""
+    leader, task_id = await create_task(client, account_db)
+    now = utc_now()
+    for index in range(3):
+        await add_member(
+            account_db, task_id, f"M{index}", created_at=now + timedelta(minutes=index)
+        )
+    invitation = await add_invitation(
+        account_db,
+        task_id,
+        "late@example.com",
+        "reviewer",
+        await user_id_of(account_db, "leader@example.com"),
+        sent_ago=timedelta(days=8),
+    )
+
+    pages = [
+        (await overview(leader, task_id, limit=2, offset=offset))["members"] for offset in (0, 2, 4)
+    ]
+
+    assert [page["total"] for page in pages] == [5, 5, 5]
+    rows = [row for page in pages for row in page["items"]]
+    assert len({row["id"] for row in rows}) == len(rows) == 5
+    (row,) = (row for row in rows if row["kind"] == "invitation")
+    assert set(row) == MEMBER_KEYS
+    assert (row["id"], row["name"]) == (str(invitation.id), None)
+    assert (row["status"], row["email"]) == ("invitation_expired", "late@example.com")
+    assert datetime.fromisoformat(row["joinedAt"]) - (now - timedelta(days=8)) < timedelta(
+        minutes=1
+    )
+
+
+async def test_the_deadline_counts_from_the_last_time_the_invitation_was_sent(
+    client: httpx.AsyncClient, account_db: AsyncSession
+) -> None:
+    """Scenario: 規則實施前寄出的邀請從原本的時間算, and one that was sent again since."""
+    leader, task_id = await create_task(client, account_db)
+    inviter = await user_id_of(account_db, "leader@example.com")
+    sent = {}
+    for name, days in (("three", 3), ("eight", 8), ("again", 20)):
+        sent[name] = await add_invitation(
+            account_db,
+            task_id,
+            f"{name}@example.com",
+            "annotator",
+            inviter,
+            sent_ago=timedelta(days=days),
+        )
+    sent["again"].resent_at = utc_now() - timedelta(days=6)
+    await account_db.commit()
+
+    items = (await overview(leader, task_id))["members"]["items"]
+
+    rows = {row["email"].split("@")[0]: row for row in items if row["kind"] == "invitation"}
+    assert {name: row["status"] for name, row in rows.items()} == {
+        "three": "invited",
+        "eight": "invitation_expired",
+        "again": "invited",
+    }
+    for name, row in rows.items():
+        joined = datetime.fromisoformat(row["joinedAt"])
+        assert abs(joined - sent[name].created_at) < timedelta(milliseconds=1)

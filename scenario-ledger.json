@@ -1953,7 +1953,7 @@
       "id": "06-03-S63",
       "status": "moved",
       "issue": 1335,
-      "note": "Added by a spec change (#1300); no test yet. #1335 builds the report management."
+      "note": "Rewritten by a spec change (#1367); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S64",
@@ -1971,7 +1971,7 @@
       "id": "06-03-S15",
       "status": "moved",
       "issue": 1335,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1335 builds the report management."
+      "note": "Rewritten by a spec change (#1367); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S19",
@@ -3633,89 +3633,15 @@
       "note": "Rewritten by a spec change (#1294); no test yet. #1351 builds the history tab."
     },
     {
-      "id": "03-03-S401",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S402",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S403",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
       "id": "03-03-S404",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S405",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S406",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S407",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S408",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S409",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S418",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1299); no test yet. #1312 builds the seven-day limit and resending of invitations. Extended by a spec change (#1346): a disabled member and a removed one."
-    },
-    {
-      "id": "03-03-S167",
       "status": "partial",
-      "issue": 1312,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S176",
-      "status": "partial",
-      "issue": 1312,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S348",
-      "status": "partial",
-      "issue": 1312,
-      "note": "Rewritten by a spec change (#1299); the tests still show the earlier wording. #1312 builds the seven-day limit and resending of invitations."
+      "issue": 962,
+      "note": "Verified by the invitation-expiry change (#1312): opening the link after seven days, and signing in on a page opened before them. Only stopping at the consent screen past the limit is open; #962 builds that screen."
     },
     {
       "id": "03-03-S411",
       "owner": "integration",
-      "status": "partial",
-      "issue": 1312,
-      "note": "The membership-audit-events change (#1310) verifies (1), (4), (5) and (6); only (2) sending an invitation again and (3) its expiry after seven days are open, and #1312 builds and verifies both. Integration owns it because only the database can show that no event was written; the front-end test verifies that cancelling sends no request."
+      "note": "Integration owns it because only the database can show that no event was written; the front-end test verifies that cancelling sends no request."
     },
     {
       "id": "03-03-S412",
@@ -4032,12 +3958,6 @@
       "note": "Added by a spec change (#1326); no test yet. #1259 builds the review history and its filter in the result tab."
     },
     {
-      "id": "03-03-S422",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1326); no test yet. #1312 builds the expiry of invitations and their actions."
-    },
-    {
       "id": "04-02-S425",
       "status": "moved",
       "issue": 1229,
@@ -4240,30 +4160,6 @@
       "status": "moved",
       "issue": 1350,
       "note": "Listed by the split of #781 (#1352); no test yet. #1258 verifies its half in the annotation progress; #1350 completes it with the number of dispute items."
-    },
-    {
-      "id": "03-03-S168",
-      "status": "partial",
-      "issue": 1312,
-      "note": "Rewritten by a spec change (#1346); the tests still show the earlier wording. The card verifies that the row is the same whether or not the Email has an account. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S437",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S438",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
-    },
-    {
-      "id": "03-03-S439",
-      "status": "moved",
-      "issue": 1312,
-      "note": "Added by a spec change (#1346); no test yet. #1312 builds the seven-day limit and resending of invitations."
     },
     {
       "id": "03-03-S440",
@@ -4660,6 +4556,12 @@
       "status": "moved",
       "issue": 1318,
       "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
+    },
+    {
+      "id": "04-02-S468",
+      "status": "moved",
+      "issue": 1318,
+      "note": "Added by a spec change (#1318); no test yet. #1318 builds answering on a dialogue."
     },
     {
       "id": "03-02-S280",
@@ -5061,6 +4963,246 @@
       "status": "partial",
       "issue": 1371,
       "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
+    },
+    {
+      "id": "03-03-S484",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S485",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S486",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S487",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S488",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S489",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S490",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S491",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S492",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S493",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S494",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S495",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S496",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S497",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S498",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S499",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S500",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S501",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S502",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S503",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S504",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S505",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S506",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "05-01-S50",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S51",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S52",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S53",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S54",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S55",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S56",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "06-03-S65",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "06-03-S66",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "06-03-S67",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "06-03-S68",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "03-03-S245",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1367); no test yet. #1258 sorts without working hours; #771 brings the speeds."
+    },
+    {
+      "id": "03-03-S299",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Rewritten by a spec change (#1367); no test yet. #1259 brings the review history."
+    },
+    {
+      "id": "05-01-S11",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S25",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S26",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S27",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
     },
     {
       "id": "04-02-S168",

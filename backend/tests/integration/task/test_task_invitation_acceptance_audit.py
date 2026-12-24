@@ -8,16 +8,19 @@ person is the actor, and an invitation that adds no one, was sent or was removed
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from datetime import timedelta
 
 import httpx
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.modules.task.models import TaskMemberInvitation, TaskMembership
 from tests.support.browser import Browser
 from tests.support.failing_writes import failing_commit
+from tests.support.invitations import ACCEPTED
 from tests.support.member_audit import audit_events, refusing_audit
 from tests.support.profile import assert_error
 from tests.support.resend import FakeResend
@@ -28,6 +31,8 @@ from tests.support.task_members import (
     invitation_path,
     invitations_path,
     json_request,
+    overview,
+    resend_path,
 )
 from tests.support.task_settings import create_task
 
@@ -79,7 +84,7 @@ async def test_accepting_an_invitation_writes_one_record_by_the_invited_person(
 
     response = await _accept(invitee)
 
-    assert response.json()["data"] == {"accepted": True}
+    assert response.json()["data"] == ACCEPTED
     (event,) = await audit_events(audit_db)
     member = await audit_db.scalar(
         select(TaskMembership).where(TaskMembership.user_id == invitee_id)
@@ -100,12 +105,21 @@ async def test_accepting_an_invitation_writes_one_record_by_the_invited_person(
         assert left_out not in row
 
 
-@pytest.mark.parametrize("why", ["other email", "removed", "archived", "already a member"])
+@pytest.mark.parametrize(
+    "why", ["other email", "removed", "archived", "already a member", "expired"]
+)
 async def test_an_acceptance_that_adds_no_one_writes_no_record(
     audit_client: httpx.AsyncClient, audit_db: AsyncSession, why: str
 ) -> None:
-    """Scenario: 沒有新增成員就沒有事件."""
+    """[03-03-S411] Scenario: 沒有新增成員就沒有事件, and (3): expiring writes no record."""
     leader, task_id, invitation_id = await _invited(audit_client, audit_db)
+    if why == "expired":
+        await audit_db.execute(
+            update(TaskMemberInvitation).values(created_at=utc_now() - timedelta(days=7))
+        )
+        await audit_db.commit()
+        listed = (await overview(leader, task_id))["members"]["items"]
+        assert [row["status"] for row in listed] == ["active", "invitation_expired"]
     archived = ["task.archived"] if why == "archived" else []
     if why == "removed":
         gone = await json_request(leader, "DELETE", invitation_path(task_id, invitation_id))
@@ -123,20 +137,27 @@ async def test_an_acceptance_that_adds_no_one_writes_no_record(
     response = await _accept(invitee)
 
     assert response.status_code == 200, response.text
-    assert response.json()["data"] == {"accepted": why == "already a member"}
+    assert response.json()["data"] == {
+        "accepted": why == "already a member",
+        "linkInvalid": why in ("removed", "archived", "expired"),
+    }
     assert [event.action for event in await audit_events(audit_db)] == archived
 
 
-async def test_sending_and_removing_an_invitation_write_no_record(
+async def test_sending_sending_again_and_removing_an_invitation_write_no_record(
     mail_client: httpx.AsyncClient, audit_db: AsyncSession, resend: FakeResend
 ) -> None:
-    """[03-03-S411] (1) and (4)."""
+    """[03-03-S411] (1), (2) and (4)."""
     leader, task_id = await create_task(mail_client, audit_db)
     body = {"email": INVITED, "taskRole": "reviewer"}
 
     sent = await json_request(leader, "POST", invitations_path(task_id), body)
     assert sent.status_code == 201, sent.text
-    invitation = invitation_path(task_id, sent.json()["data"]["id"])
+    invitation_id = sent.json()["data"]["id"]
+    again = await json_request(leader, "POST", resend_path(task_id, invitation_id))
+    assert again.status_code == 201, again.text
+    assert await audit_events(audit_db) == []
+    invitation = invitation_path(task_id, invitation_id)
     assert (await json_request(leader, "DELETE", invitation)).status_code == 204
 
     assert await audit_events(audit_db) == []
@@ -160,6 +181,6 @@ async def test_an_acceptance_that_cannot_be_recorded_does_not_happen(
     assert "canary" not in response.text.lower()
     assert await _left(audit_db) == (1, 0)
     assert await audit_events(audit_db) == []
-    assert (await _accept(invitee)).json()["data"] == {"accepted": True}
+    assert (await _accept(invitee)).json()["data"] == ACCEPTED
     assert await _left(audit_db) == (0, 1)
     assert [event.action for event in await audit_events(audit_db)] == ["member.added"]

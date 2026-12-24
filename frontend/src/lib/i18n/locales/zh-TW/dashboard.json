@@ -3,6 +3,7 @@
   "title": "儀表板",
   "subtitle": "掌握任務進度與團隊協作狀態",
   "loading": "載入中",
+  "invitationInvalid": "邀請已失效，請聯絡專案負責人重寄。",
   "error": {
     "title": "儀表板載入失敗",
     "description": "無法載入任務成員資格資料，請稍後再試。",

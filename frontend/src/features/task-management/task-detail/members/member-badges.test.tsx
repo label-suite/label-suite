@@ -13,6 +13,7 @@ describe("MemberStatusBadge", () => {
     ["active", "啟用", "role"],
     ["disabled", "停用", "neutral"],
     ["invited", "邀請中", "neutral"],
+    ["invitation_expired", "邀請已過期", "neutral"],
   ] as const)("draws %s as %s in %s", (status, text, variant) => {
     render(<MemberStatusBadge status={status} />);
     expect(screen.getByText(text)).toHaveAttribute("data-variant", variant);

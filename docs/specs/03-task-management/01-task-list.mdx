@@ -11,7 +11,7 @@ import PrototypeFrame from '@notes/components/prototype-frame';
 
 # 03-01 任務列表
 
-:badge[已定案]{variant="success"} :badge[變更 #1366]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1366"} :badge[任務管理]{variant="neutral"}
+:badge[已定案]{variant="success"} :badge[變更 #1367]{variant="warning" href="https://github.com/label-suite/label-suite/issues/1367"} :badge[任務管理]{variant="neutral"}
 
 > 來源：舊 repo `specs/task-management/010-task-list/spec.md`（54 條），釘在 `singyichen/label-suite@faf83356`，見 `docs/specs/legacy/03-01-task-list.ids` 的首行
 > 參考畫面：`design/prototype/pages/task-management/task-list.html`
@@ -154,7 +154,7 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 #### 頁面的內容
 
 1. 使用者進入這一頁 → 頁首顯示主標題「任務列表」與副標題「查看與管理所有標記任務」，瀏覽器分頁的標題是「Label Suite — 任務列表」（[§已確認決議](#已確認決議) Q31）
-2. 標題下方一列：三個篩選<mark>按鈕</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>、「清除篩選」、搜尋框，最右邊是「新增任務」
+2. 標題下方一列：三個篩選按鈕、「清除篩選」、搜尋框，最右邊是「新增任務」
 3. 其下是任務表格，欄位依序為任務名稱、輸出類型、標記階段、狀態、更新時間、操作
 4. 表格下方是分頁列：顯示共幾筆與第幾頁，可切換每頁筆數，以及上一頁、下一頁
 5. 這一頁出現通知時 → 通知出現在頁面右下角；寬度 767 以下時改在下方主導覽的上方，不被導覽擋住（[§已確認決議](#已確認決議) Q28）
@@ -165,7 +165,7 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 - 整頁只有**一個**「新增任務」入口，在上面那一列
 - 通知依類型決定多久自動消失，也都可以手動關掉：成功 3 秒、提示 5 秒，錯誤**不自動消失**，只能手動關掉；秒數和[規格 06-02 §儲存成功與失敗的回饋](../06-admin/02-role-settings.mdx#儲存成功與失敗的回饋)第 3 條那張全站的表相同（[§已確認決議](#已確認決議) Q28）
 - 這一頁的通知裡，成功只有刪除成功那一則，提示只有「前往任務詳情…」，其餘都是錯誤（[§點任務進入任務詳情](#點任務進入任務詳情)第 3、4 條，[§刪除任務](#刪除任務)第 6、7、8 條）；這一頁沒有警告
-- 不看畫面、只聽文字的人聽得到各區的名稱：搜尋框是「搜尋任務名稱、輸出類型、標記階段與狀態」，<mark>三個篩選按鈕與表頭的排序照[§篩選按鈕](#篩選按鈕)第 9 條與[§表頭排序](#表頭排序)第 9 條，</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>整條工具列是「任務搜尋與篩選」，表格是「任務列表」，分頁列的兩顆箭頭是「上一頁」「下一頁」（[§已確認決議](#已確認決議) Q31）
+- 不看畫面、只聽文字的人聽得到各區的名稱：搜尋框是「搜尋任務名稱、輸出類型、標記階段與狀態」，三個篩選按鈕與表頭的排序照[§篩選按鈕](#篩選按鈕)第 9 條與[§表頭排序](#表頭排序)第 9 條，整條工具列是「任務搜尋與篩選」，表格是「任務列表」，分頁列的兩顆箭頭是「上一頁」「下一頁」（[§已確認決議](#已確認決議) Q31）
 - 第 6 條那一則說明的驗收在[規格 07-01 §驗收標準](../07-shared/01-sidebar.mdx#驗收標準)的「沒有任務角色時點擊資料集分析」
 - 第 6 條只在側欄還沒依新的任務角色更新時碰得到：平常在任何一個任務都不是專案負責人的人，側欄的「資料集分析」是停用的，點了沒有反應（[規格 07-01 §導覽項目與可見性](../07-shared/01-sidebar.mdx#導覽項目與可見性)第 8、12 條）；那一則說明的字面見[規格 07-01 §已確認決議](../07-shared/01-sidebar.mdx#已確認決議) Q32
 
@@ -184,7 +184,7 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
     - 標題「無法開啟任務列表」
     - 說明「目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。」
     - 返回按鈕「回儀表板」，回到儀表板；去處由本頁指定，依[規格 07-03 §返回操作的去處](../07-shared/03-denied-and-not-found.mdx#返回操作的去處)第 1 條
-11. 使用者停在任務列表的頁籤上、沒有切換頁籤，那一格在這期間缺列或被關掉 → 他接下來任何向平台讀取或存到平台的操作（搜尋、篩選、<mark>換排序、</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>換頁、改每頁筆數、重試，或在確認視窗送出刪除）都擋下，什麼都不改，任務也不會被移到封存；這個頁籤的內容區換成第 10 條那個「無法開啟任務列表」的無權限畫面，不顯示成載入失敗或空列表（[§已確認決議](#已確認決議) Q33）
+11. 使用者停在任務列表的頁籤上、沒有切換頁籤，那一格在這期間缺列或被關掉 → 他接下來任何向平台讀取或存到平台的操作（搜尋、篩選、換排序、換頁、改每頁筆數、重試，或在確認視窗送出刪除）都擋下，什麼都不改，任務也不會被移到封存；這個頁籤的內容區換成第 10 條那個「無法開啟任務列表」的無權限畫面，不顯示成載入失敗或空列表（[§已確認決議](#已確認決議) Q33）
 
 - 平台成員看不到自己沒有參與的任務，連任務名稱都看不到
 - 成員資格**什麼時候會失效**由[規格 03-03 任務詳情](./03-task-detail.mdx)的成員移除與停用條文定義，本頁只寫結果（[§已確認決議](#已確認決議) Q10）
@@ -228,7 +228,7 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 
 #### 篩選按鈕
 
-<mark>列表的單選篩選都用同一種按鈕。</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>**這一節與[§表頭排序](#表頭排序)是每一張列表共用的規則**；這一頁、[規格 06-01 使用者管理](../06-admin/01-user-management.mdx#帳號列表)與[規格 03-03 的成員清單](./03-task-detail.mdx#成員管理)已經照這裡，其他頁只寫自己有哪些篩選、哪些欄位可以排序（[§已確認決議](#已確認決議) Q37）。
+列表的單選篩選都用同一種按鈕。**這一節與[§表頭排序](#表頭排序)是每一張列表共用的規則**；這一頁、[規格 06-01 使用者管理](../06-admin/01-user-management.mdx#帳號列表)與[規格 03-03 的成員清單](./03-task-detail.mdx#成員管理)已經照這裡，其他頁只寫自己有哪些篩選、哪些欄位可以排序（[§已確認決議](#已確認決議) Q37）。
 
 1. 還沒選 → 按鈕顯示**欄位名稱**，和同一頁表頭的欄位名稱相同
 2. 選了 → 按鈕顯示**選到的值**，旁邊多一顆 ×；按 × 只清掉這一個條件，其他條件不變，按鈕回到欄位名稱
@@ -247,13 +247,22 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | × | 清除〈欄位〉篩選 | Clear 〈欄位〉 filter |
 | 展開的選單 | 〈欄位〉 | 〈欄位〉 |
 
-- 還沒開發的列表（標記進度、標記結果、工時紀錄、資料集分析列表、回報管理）開發前由各自那一頁寫定欄位，規則照這裡；多選與日期區間的按鈕選了之後顯示什麼，由用到它們的那一頁寫
+- <mark>標記進度、標記結果、工時紀錄、資料集分析列表與回報管理照同一套規則，各有哪些篩選由那一頁寫</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+
+<mark>多選與日期區間用同一種按鈕，不同的地方是（[§已確認決議](#已確認決議) Q39）：</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
+
+| 種類 | <mark>按鈕選了之後寫什麼</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | <mark>展開之後</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> |
+| :--- | :--- | :--- |
+| <mark>多選</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 選一個寫那個值；選兩個以上寫「〈第一個值〉 等 \{N\} 人」（英文 `〈第一個值〉 and \{N\} more`）。第一個值照選單的順序，不照選的先後；中文的 \{N\} 是選到的總數，英文的是其餘幾個 | 每個選項前有核取方塊；點一個就勾選或取消，**立刻套用，選單不收合**；鍵盤用空白鍵或 `Enter`。全部取消等於沒有選 |
+| <mark>日期區間</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | `YYYY-MM-DD ～ YYYY-MM-DD`（英文 `YYYY-MM-DD to YYYY-MM-DD`）；只有起日寫「YYYY-MM-DD ～ 不限」（英文 `From YYYY-MM-DD`），只有訖日寫「不限 ～ YYYY-MM-DD」（英文 `Until YYYY-MM-DD`） | 月曆；點起日再點訖日才套用並收合，下方依序寫「點選開始日期」「再點結束日期」（英文 `Pick a start date`、`Now pick an end date`），換月的按鈕念成「上個月」「下個月」（英文 `Previous month`、`Next month`）；其餘見[規格 03-03 §工時紀錄](./03-task-detail.mdx#工時紀錄)第 17 到 23 條 |
+
+- <mark>× 一次清掉這個欄位選到的全部；只聽文字時，按鈕念成「〈欄位〉：〈按鈕上的字〉」，和單選相同</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 - [規格 04-01 標記清單](../04-annotation/01-annotation-list.mdx#篩選與搜尋)目前維持自己的完成狀態篩選，換成這種按鈕由它自己的一張單處理
 
 #### 輸出類型篩選
 
-1. <mark>還沒選時按鈕顯示「輸出類型」，不帶條件</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-2. <mark>選項</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>是**正好 8 個**輸出類型
+1. 還沒選時按鈕顯示「輸出類型」，不帶條件
+2. 選項是**正好 8 個**輸出類型
 3. 使用者選一種 → 只要任務的輸出類型**有任何一項**是它，這個任務就會出現
 4. 所以一個同時產出多種結果的任務，會**同時出現在多個**輸出類型的篩選結果裡
 
@@ -263,7 +272,7 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 
 #### 標記階段篩選
 
-1. <mark>還沒選時按鈕顯示「標記階段」，不帶條件</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+1. 還沒選時按鈕顯示「標記階段」，不帶條件
 2. **只有**兩個選項：:ref[試標]{id="term.dry-run"} 與 :ref[正式標記]{id="term.official-run"}
 3. 使用者選一種 → 只顯示在那個階段的任務
 
@@ -271,8 +280,8 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 
 #### 狀態篩選
 
-1. <mark>還沒選時按鈕顯示「狀態」，不帶條件</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
-2. <mark>選項</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>是 :ref[任務]{id="term.task"} 的五個狀態：草稿、試標中、等待 IAA 確認、正式標記中、已完成
+1. 還沒選時按鈕顯示「狀態」，不帶條件
+2. 選項是 :ref[任務]{id="term.task"} 的五個狀態：草稿、試標中、等待 IAA 確認、正式標記中、已完成
 3. 使用者選一種 → 只顯示在那個狀態的任務
 
 - 五個狀態的名稱以 PRD §共用狀態機 為準（搬移設計文件的 D5；[§已確認決議](#已確認決議) Q1），篩選器與列上的徽章用同一組名稱
@@ -281,12 +290,12 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 
 1. 關鍵字或任一個篩選器有條件時 → 篩選器列上才出現「清除篩選」
 2. 完全沒有任何條件時 → 這顆按鈕**不顯示**，因為沒有東西可以清
-3. 使用者點它 → 關鍵字與三個篩選器都回到沒有條件，列表回到第一頁，按鈕自己也跟著消失<mark>；**目前的排序不變**，因為排序不是條件，只換了排序也不會出現這顆按鈕</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+3. 使用者點它 → 關鍵字與三個篩選器都回到沒有條件，列表回到第一頁，按鈕自己也跟著消失；**目前的排序不變**，因為排序不是條件，只換了排序也不會出現這顆按鈕
 4. 篩選後沒有任何結果時 → 表格內另外提供一個「清除所有篩選」，作用相同
 
 #### 排序與分頁
 
-1. 列表預設依**更新時間由新到舊**排列（[§已確認決議](#已確認決議) Q9）<mark>；**任務名稱與更新時間**可以從表頭改排序，規則見[§表頭排序](#表頭排序)</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>
+1. 列表預設依**更新時間由新到舊**排列（[§已確認決議](#已確認決議) Q9）；**任務名稱與更新時間**可以從表頭改排序，規則見[§表頭排序](#表頭排序)
 2. 每頁預設 20 筆，可以改成 50 或 100；選單前面寫「每頁顯示」，選項寫成「20 筆/頁」「50 筆/頁」「100 筆/頁」（[§已確認決議](#已確認決議) Q31）
 3. 分頁列顯示共幾筆、目前第幾頁、總共幾頁，寫成「共 24 筆 · 第 1 / 2 頁」這樣，數字依當下的結果（[§已確認決議](#已確認決議) Q31），有上一頁與下一頁，中間還有幾個頁碼可以直接點（以目前頁為中心，最多五個）
 4. 已經在第一頁 → 「上一頁」不能點；已經在最後一頁 → 「下一頁」不能點；結果只有一頁 → 兩個都不能點
@@ -296,18 +305,23 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 
 #### 表頭排序
 
-<mark>可以排序的欄位，表頭是一顆按鈕，旁邊有箭頭；不能排序的欄位只有文字。</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>**每一張列表共用這裡的規則**（[§已確認決議](#已確認決議) Q38）：
+可以排序的欄位，表頭是一顆按鈕，旁邊有箭頭；不能排序的欄位只有文字。**每一張列表共用這裡的規則**（[§已確認決議](#已確認決議) Q38）：
 
 | 列表 | 可以排序的欄位 | 預設 |
 | :--- | :--- | :--- |
 | 任務列表 | 任務名稱、更新時間 | 更新時間，新到舊 |
 | [使用者管理](../06-admin/01-user-management.mdx#帳號列表) | 姓名、電子郵件、建立時間 | 建立時間，新到舊 |
 | [任務的成員清單](./03-task-detail.mdx#成員管理) | 姓名、審核負荷、加入時間、最後活動 | 加入時間，舊到新 |
+| <mark>[成員進度](./03-task-detail.mdx#標記進度)</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 已完成數、待完成數、平均速度、最後送出時間 | 已完成數，多到少 |
+| <mark>[標記結果](./03-task-detail.mdx#標記結果)</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 樣本 ID、完成時間 | 完成時間，新到舊 |
+| <mark>[工時紀錄](./03-task-detail.mdx#工時紀錄)</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 日期、成員、工作時長 | 日期，新到舊 |
+| <mark>[資料集分析列表](../05-dataset/01-analysis-list.mdx#找到要分析的任務)</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 任務名稱、完成率 | 任務名稱，筆劃少到多 |
+| <mark>[回報管理](../06-admin/03-report-management.mdx#回報清單)</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 影響程度、回報時間 | 回報時間，新到舊 |
 
 1. 點一個還沒用來排序的表頭 → 依那一欄排序：日期欄先是新到舊，其他欄先是由小到大；再點一次 → 反轉方向。同時只依一欄排序
 2. 名稱與姓名由小到大是：數字、英文（不分大小寫，A 到 Z）、中文；中文從第一個字比起，**依筆劃，少的在前**，筆劃相同的字之間順序固定。介面換語言，這個順序不變
-3. 沒有值的列（那一欄顯示「—」，或已刪除的帳號依姓名、電子郵件排序）→ **不論哪個方向都排在最後**
-4. 比出來相同的列之間順序固定，換頁不會重複，也不會漏掉
+3. 沒有值的列（那一欄顯示「—」<mark>或「未知」</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>，或已刪除的帳號依姓名、電子郵件排序）→ **不論哪個方向都排在最後**
+4. 比出來相同的列之間順序固定，換頁不會重複，也不會漏掉<mark>；**任何排序與同分時的順序，都只看使用者看得到的內容**，不用受保護的欄位，也不用資料在來源檔裡的順序，所以看不出哪幾筆屬於測試集（[§已確認決議](#已確認決議) Q39）</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup>
 5. 換排序 → 回到第 1 頁，關鍵字、篩選與每頁筆數都保留；新的結果回來之前保留目前的列
 6. 排序的欄位與方向寫進網址，不留下瀏覽紀錄；網址上的排序無效（沒有這個欄位、欄位不能排序，或方向不對）→ 改用預設，並把網址整理好，頁面不報錯
 7. 手機寬度下，工具列另有一顆排序按鈕，不必橫向捲動去找表頭：按鈕寫目前的欄位與方向，展開後列出每一個可以排序的欄位與兩個方向，點了就套用並收合；鍵盤操作和[§篩選按鈕](#篩選按鈕)相同
@@ -320,6 +334,10 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | 方向，任務名稱與姓名 | 筆劃少到多／筆劃多到少 | fewest strokes first / most strokes first |
 | 方向，電子郵件 | A 到 Z／Z 到 A | A to Z / Z to A |
 | 方向，數量 | 少到多／多到少 | low to high / high to low |
+| <mark>方向，速度與完成率</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 低到高／高到低 | low to high / high to low |
+| <mark>方向，工作時長</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 短到長／長到短 | shortest first / longest first |
+| <mark>方向，樣本 ID</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 小到大／大到小 | low to high / high to low |
+| <mark>方向，影響程度</mark><sup>[#1367](https://github.com/label-suite/label-suite/issues/1367)</sup> | 輕到重／重到輕 | least severe first / most severe first |
 | 滑鼠停在還沒用來排序的表頭 | 點選排序 | Click to sort |
 | 滑鼠停在目前排序的表頭 | 〈方向〉 | 〈方向〉 |
 
@@ -327,12 +345,12 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 
 #### 查詢條件保留在網址
 
-1. 關鍵字、三個篩選器、<mark>排序、</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>每頁筆數與頁次 → 都**寫進網址**
+1. 關鍵字、三個篩選器、排序、每頁筆數與頁次 → 都**寫進網址**
 2. 使用者重新整理，或離開這一頁再回來 → 看到的是同一批結果
 3. 使用者把網址貼給同事 → 對方看到同樣的查詢條件（看得到哪些任務仍依他自己的權限）
-4. 網址上的條件無效（例如每頁筆數不在 20、50、100 之內，或某個篩選值<mark>、排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>不存在）→ **忽略它、改用預設值**，並把網址更新成整理過的樣子
+4. 網址上的條件無效（例如每頁筆數不在 20、50、100 之內，或某個篩選值、排序不存在）→ **忽略它、改用預設值**，並把網址更新成整理過的樣子
 5. 第 4 條不會讓頁面報錯，使用者看到的是一個正常的列表
-6. 改關鍵字、改篩選、<mark>換排序、</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>改每頁筆數或換頁，都只更新網址、**不留下瀏覽紀錄**：使用者按瀏覽器的上一頁，不會一步步退回先前的條件或頁次；上一頁仍只在同一個頁籤裡移動（[規格 07-02 §切換頁籤與狀態還原](../07-shared/02-workspace-tabs.mdx#切換頁籤與狀態還原)第 7 條；[§已確認決議](#已確認決議) Q30）
+6. 改關鍵字、改篩選、換排序、改每頁筆數或換頁，都只更新網址、**不留下瀏覽紀錄**：使用者按瀏覽器的上一頁，不會一步步退回先前的條件或頁次；上一頁仍只在同一個頁籤裡移動（[規格 07-02 §切換頁籤與狀態還原](../07-shared/02-workspace-tabs.mdx#切換頁籤與狀態還原)第 7 條；[§已確認決議](#已確認決議) Q30）
 
 ### 前往任務詳情或新增任務
 
@@ -398,13 +416,13 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 語言切換本身由 [規格 07-01 §語言切換](../07-shared/01-sidebar.mdx#語言切換) 擁有，本節只寫這一頁自己的部分。
 
 1. 使用者切換語言 → 欄位標題、三個篩選器的所有選項、按鈕、空狀態與錯誤的文字、輸出類型標籤的文字都即時換成另一種語言；只聽文字的人聽得到的各區名稱（[§頁面的內容](#頁面的內容)的補充條）與瀏覽器分頁的標題也一起換（[§已確認決議](#已確認決議) Q31）
-2. 切換之後 → 已套用的關鍵字與篩選**不會被清掉**<mark>，排序也不變</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>，列表依新語言顯示的文字重新比對，結果可能和切換前不同（搜尋只比對目前語言，見 [§搜尋](#搜尋)）；目前頁超出新結果的頁數時，停在新結果的最後一頁（[§已確認決議](#已確認決議) Q25）
+2. 切換之後 → 已套用的關鍵字與篩選**不會被清掉**，排序也不變，列表依新語言顯示的文字重新比對，結果可能和切換前不同（搜尋只比對目前語言，見 [§搜尋](#搜尋)）；目前頁超出新結果的頁數時，停在新結果的最後一頁（[§已確認決議](#已確認決議) Q25）
 
 - 第 2 條停在最後一頁，和網址上的頁次無效時改用預設的第一頁（[§查詢條件保留在網址](#查詢條件保留在網址) 第 4 條）是兩件事：這裡的頁次原本有效，是重新比對之後結果變少才超出
 
 ### 不同螢幕寬度的呈現
 
-1. 使用者在手機、平板或桌機 → 搜尋、三個篩選、<mark>換排序、</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>換頁、點任務列、點「新增任務」**都做得到**
+1. 使用者在手機、平板或桌機 → 搜尋、三個篩選、換排序、換頁、點任務列、點「新增任務」**都做得到**
 2. 欄位放不下時 → 可以左右捲動或改成卡片，但**不能讓資訊重疊**
 3. 任何寬度下 → 多個輸出類型標籤都換行而不截斷，整頁不需要左右滑動
 
@@ -443,8 +461,8 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | 刪除送出之後、結果回來之前，再點確認視窗的按鈕 | 「取消」與「刪除」都不能點，不會重複送出 |
 | 網址上的每頁筆數不在 20、50、100 之內 | 忽略，用 20，並更新網址 |
 | 網址上的頁次或篩選值無效 | 忽略，當成沒有篩選的第一頁，並更新網址 |
-| <mark>網址上的排序無效</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 忽略，用更新時間新到舊，並更新網址 |
-| 關鍵字、篩選<mark>或排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>改變 | 強制回到第一頁 |
+| 網址上的排序無效 | 忽略，用更新時間新到舊，並更新網址 |
+| 關鍵字、篩選或排序改變 | 強制回到第一頁 |
 | 每頁筆數改變 | 強制回到第一頁 |
 | 列表載入失敗 | 保留表頭並顯示錯誤與重試，**不得顯示成空資料** |
 | 用舊連結打開已封存的任務 | 留在任務詳情，顯示[規格 03-03](./03-task-detail.mdx#載入中空的與載入失敗)的「找不到任務」畫面，和不存在的任務同一個畫面 |
@@ -476,8 +494,8 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | 切換語言後再用新語言的字搜尋 | 搜得到，因為搜尋也比對目前語言顯示的文字 |
 | 第二頁看到一半改了篩選 | 回到第一頁，不會停在一個沒有資料的頁次 |
 | 結果只有一頁 | 上一頁、下一頁都不能點，也沒有別的頁碼 |
-| <mark>好幾個任務同名，依任務名稱排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 同名的任務順序固定，換頁不會重複也不會漏掉 |
-| <mark>完全沒有任務，網址上只有排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 顯示「尚無任務」，排序不算條件 |
+| 好幾個任務同名，依任務名稱排序 | 同名的任務順序固定，換頁不會重複也不會漏掉 |
+| 完全沒有任務，網址上只有排序 | 顯示「尚無任務」，排序不算條件 |
 | 成員資格已經失效的人開這一頁 | 看不到原本參與的任務，和從來沒參與過一樣 |
 | 刪除送出之後平台沒有回應 | 確認視窗關閉，任務仍在列表上，顯示「刪除未完成，任務仍在列表上，請重試」，這則通知不會自己消失 |
 | 完全沒有任務，卻帶著條件進來（例如從儀表板帶著狀態篩選） | 表格內顯示找不到符合條件的任務與「清除所有篩選」，不是「尚無任務」；點清除之後才是「尚無任務」 |
@@ -535,7 +553,7 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | 03-01-S43 | 刪除送出之後失敗 | 確認視窗已確認，平台沒有回應 | 查看列表 | 確認視窗已關閉，任務仍在列表上，右下角顯示「刪除未完成，任務仍在列表上，請重試」，這則通知不會自己消失、只能手動關掉；不是成功訊息也不是空狀態 |
 | 03-01-S44 | 確認視窗不承諾可以復原 | 使用者是某草稿任務的專案負責人，那個任務叫「情緒分類 2026 秋」 | 點那一列的「刪除」 | 確認視窗的內文是「將「情緒分類 2026 秋」移到封存？移到封存後不會再出現在任務列表。」，沒有「可由管理端復原」這類承諾 |
 | 03-01-S45 | 成員資格失效後看不到那個任務 | 使用者原本是某任務的標記員，成員資格已被移除 | 進入任務列表 | 那個任務不在列表上，和他從來沒參與過一樣 |
-| 03-01-S46 | 標記階段篩選只有兩個選項 | 使用者展開標記階段篩選器 | 查看選項 | <mark>只有試標與正式標記，沒有「全部標記階段」，也沒有「未建立清單」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 03-01-S46 | 標記階段篩選只有兩個選項 | 使用者展開標記階段篩選器 | 查看選項 | 只有試標與正式標記，沒有「全部標記階段」，也沒有「未建立清單」 |
 | 03-01-S47 | 草稿任務的標記階段欄顯示未建立清單 | 某任務的狀態是草稿 | 查看它的標記階段欄 | 顯示「未建立清單」 |
 | 03-01-S48 | 搜尋只比對目前語言 | 介面是中文，某任務某個分類欄位的英文顯示文字含某個英文字，這個字不出現在任務名稱、該欄的中文顯示文字，也不出現在內部的值裡 | 用那個英文字搜尋 | 那個任務不在結果裡（搜尋只比對目前語言顯示的文字與內部的值） |
 | 03-01-S49 | 搜尋不比對更新時間 | 某任務的更新時間是某一天 | 用那一天的日期搜尋 | 那個任務不在結果裡（更新時間不在比對範圍） |
@@ -554,15 +572,15 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | 03-01-S62 | 系統管理員可以刪除草稿任務 | 使用者是系統管理員，正在第二頁，已點那一頁某個草稿任務的「刪除」，確認視窗開著 | 在確認視窗點「刪除」 | 任務移到封存，列表回到第一頁 |
 | 03-01-S63 | 封存後不再出現 | 某任務已被移到封存 | 進入任務列表 | 列表上沒有那個任務 |
 | 03-01-S64 | 用舊連結打開已封存的任務 | 某任務已被移到封存 | 用它原本的連結進入任務詳情 | 留在任務詳情，內容區是「找不到任務」的畫面，標頭不顯示任務名稱，和不存在的任務同一個畫面 |
-| 03-01-S65 | 切換語言整頁即時更新 | 目前是繁體中文 | 點語言切換 | 畫面上的字與只聽文字時聽到的各區名稱，都逐字換成 [§已確認決議](#已確認決議) Q31 對照表 English 那一欄的寫法<mark>，篩選按鈕與排序照[§篩選按鈕](#篩選按鈕)第 9 條、[§表頭排序](#表頭排序)第 8、9 條</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>，大小寫也相同（例如欄位標題是 Task Name、Output Types、Annotation Stage、Status、Updated、Actions）；瀏覽器分頁的標題變成「Label Suite — Task List」 |
-| 03-01-S66 | 切換語言不清掉篩選 | 使用者在第三頁，已套用關鍵字與篩選<mark>，並依任務名稱排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | 切換語言 | 關鍵字、篩選<mark>與排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>都還在，列表依新語言顯示的文字重新比對；新結果不到三頁時，停在新結果的最後一頁 |
+| 03-01-S65 | 切換語言整頁即時更新 | 目前是繁體中文 | 點語言切換 | 畫面上的字與只聽文字時聽到的各區名稱，都逐字換成 [§已確認決議](#已確認決議) Q31 對照表 English 那一欄的寫法，篩選按鈕與排序照[§篩選按鈕](#篩選按鈕)第 9 條、[§表頭排序](#表頭排序)第 8、9 條，大小寫也相同（例如欄位標題是 Task Name、Output Types、Annotation Stage、Status、Updated、Actions）；瀏覽器分頁的標題變成「Label Suite — Task List」 |
+| 03-01-S66 | 切換語言不清掉篩選 | 使用者在第三頁，已套用關鍵字與篩選，並依任務名稱排序 | 切換語言 | 關鍵字、篩選與排序都還在，列表依新語言顯示的文字重新比對；新結果不到三頁時，停在新結果的最後一頁 |
 | 03-01-S67 | 手機能完整操作 | 使用者在手機，已在任務列表搜尋，逐一操作過輸出類型、標記階段與狀態三個篩選器，也換到第二頁 | 點任務列 | 「前往任務詳情…」出現在下方主導覽的上方、沒有被導覽擋住，然後前往任務詳情；點之前畫面上的搜尋框、三個篩選器、分頁列與「新增任務」都看得到、沒有被導覽擋住，資訊也沒有重疊 |
 | 03-01-S68 | 這一頁看不到標記結果 | 已登入的使用者在任務列表 | 查看整頁與任何一列 | 只看得到任務本身的資訊，沒有任何標記結果或標準答案 |
 | 03-01-S69 | 切回失權的任務列表頁籤 | 使用者開著一個沒有套用任何條件的任務列表頁籤，現在停在別的頁籤；之後矩陣上「檢視任務列表」對他的角色被關掉 | 分兩種，各做一個操作：(1) 直接點那個任務列表頁籤；(2) 點側欄「任務管理」 | 兩種都回到那個已開著的頁籤，沒有新開頁籤，也沒有被帶回儀表板；頁籤沒有自動關閉，頁籤內顯示無權限畫面：標題「無法開啟任務列表」、說明「目前的權限設定讓你無法使用這一頁。請聯絡平台維運人員檢查權限設定。」與「回儀表板」，看不到任何任務 |
 | 03-01-S70 | 第一次載入顯示骨架列 | 列表的資料還沒回來 | 進入任務列表 | 頁首、工具列與表頭照常顯示，表格內是骨架列，沒有分頁列；不是「尚無任務」，也不是載入失敗 |
 | 03-01-S71 | 沒有任務卻帶條件進來 | 使用者沒有參與任何任務 | 用帶著狀態條件的網址進入任務列表 | 保留表頭，表格內顯示「找不到符合條件的任務」與「清除所有篩選」，不是「尚無任務」 |
 | 03-01-S72 | 搜尋不跨欄湊字 | 某任務的名稱是「情緒分類」，輸出類型是單一標籤 | 在搜尋框輸入「情緒分類 單一標籤」 | 那個任務不在結果裡：名稱與輸出類型分開比對，不會湊在一起 |
-| 03-01-S73 | 篩選與換頁不留瀏覽紀錄 | 使用者在任務列表先後套用兩個篩選<mark>、換了一次排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>，又換到第二頁 | 按瀏覽器的上一頁 | 列表沒有退回前一個篩選條件<mark>或排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup>，也沒有退回第一頁 |
+| 03-01-S73 | 篩選與換頁不留瀏覽紀錄 | 使用者在任務列表先後套用兩個篩選、換了一次排序，又換到第二頁 | 按瀏覽器的上一頁 | 列表沒有退回前一個篩選條件或排序，也沒有退回第一頁 |
 | 03-01-S74 | 沒有建立任務權限時不顯示新增 | 矩陣上「建立新任務」對這個使用者的角色是關的，他也沒有參與任何任務 | 進入任務列表 | 整頁沒有「新增任務」；表格內顯示「尚無任務」與「你目前沒有任何任務。」，沒有「建立第一個任務以開始標記工作流程。」那一句 |
 | 03-01-S75 | 不是草稿時刪除被擋下 | 使用者是某草稿任務的專案負責人，已點那一列的「刪除」，確認視窗開著；這期間那個任務被推進到試標中 | 在確認視窗點「刪除」 | 擋下並顯示「此任務狀態不允許刪除」；任務不變，仍在試標中 |
 | 03-01-S76 | 手動關掉錯誤通知 | 刪除送出之後失敗，右下角正顯示「刪除未完成，任務仍在列表上，請重試」 | 點那則通知的關閉 | 通知立刻消失；任務仍在列表上，沒有被移到封存 |
@@ -571,26 +589,26 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 | 03-01-S79 | 封存任務寫一筆稽核事件 | 草稿任務「情緒分類」的確認視窗開著；操作的人分兩種：(1) 它的專案負責人；(2) 在這個任務沒有任務角色的系統管理員 | 點「刪除」 | 任務移到封存；從資料庫查核，恰好多一筆封存任務的稽核事件，操作者是點「刪除」的那個人，記著時間與這個任務，與任務上記的封存的人與時間相同；紀錄裡沒有姓名與 Email |
 | 03-01-S80 | 沒有封存就沒有稽核事件 | 某草稿任務的確認視窗開著，分兩種：(1) 照原樣；(2) 視窗開著時任務已經進入試標中 | (1) 點「取消」；(2) 點「刪除」 | 兩種的任務都沒有移到封存；從資料庫查核，沒有多出封存任務的稽核事件 |
 | 03-01-S81 | 稽核事件寫不成就不封存 | 某草稿任務的確認視窗開著，這一次稽核事件寫不進去 | 點「刪除」 | 視窗關閉，任務仍在列表上，顯示「刪除未完成，任務仍在列表上，請重試」（英文介面 `The task wasn't deleted and is still in the list. Try again.`）；任務沒有封存的人與時間，也沒有稽核事件 |
-| 03-01-S82 | 篩選按鈕沒選時顯示欄位名稱 | <mark>使用者剛進入任務列表，沒有套用篩選；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>查看工具列</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>三顆篩選按鈕由左至右，中文是「輸出類型」「標記階段」「狀態」，英文是 `Output Types`、`Annotation Stage`、`Status`；都沒有 ×，畫面上沒有「全部輸出類型」「全部標記階段」「全部狀態」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S83 | 選了就套用並顯示值 | <mark>使用者在第三頁，已展開「狀態」的選單</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點「試標中」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>選單收合，列表只剩試標中的任務並回到第一頁；按鈕顯示「試標中」與一顆 ×，焦點在這顆按鈕上</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S84 | 只清掉一個條件 | <mark>使用者已套用關鍵字與三個篩選</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按「狀態」那顆按鈕的 ×</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按鈕回到「狀態」，焦點在它上面；關鍵字與另外兩個篩選不變，列表回到第一頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S85 | 只用鍵盤操作篩選選單 | <mark>「狀態」還沒選；選單以鍵盤展開，焦點在第一個選項「草稿」。分四種，各按一個鍵</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 向下鍵；(2) `Enter`；(3) `Esc`；(4) `Tab`</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 焦點到「試標中」，還沒套用；(2) 套用「草稿」並收合；(3)、(4) 收合，沒有套用任何條件。(2)、(3) 的焦點回到按鈕</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S86 | 聽得到篩選按鈕的欄位與值 | <mark>狀態選了試標中，標記階段沒選；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>不看畫面、只聽文字，走過這兩顆按鈕與 ×</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>中文依序是「標記階段」、「狀態：試標中」、「清除狀態篩選」，英文依序是 `Annotation Stage`、`Status: Dry Run in Progress`、`Clear Status filter`</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S87 | 點表頭換排序 | <mark>使用者在第三頁，已套用關鍵字與一個篩選、每頁 50 筆；分四種，各點一次表頭：(1) 目前是預設排序；(2) 同 (1)；(3) 目前依任務名稱由小到大；(4) 同 (3)</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 點「任務名稱」；(2) 點「更新時間」；(3) 點「任務名稱」；(4) 點「更新時間」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 任務名稱由小到大；(2) 更新時間舊到新；(3) 任務名稱由大到小；(4) 更新時間新到舊。四種都回到第一頁，關鍵字、篩選與每頁 50 筆不變</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S88 | 不能排序的欄位沒有箭頭 | <mark>使用者在任務列表</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>查看表頭</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>只有「任務名稱」與「更新時間」有箭頭、可以點；輸出類型、標記階段、狀態與操作只有文字</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S89 | 任務名稱依數字、英文、筆劃排序 | <mark>使用者看得到七個任務，名稱是「陳」「beta」「丁」「2026」「林」「Alpha」「王」；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點「任務名稱」表頭</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>兩種語言的順序都是 2026、Alpha、beta、丁、王、林、陳</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S90 | 同名的任務換頁不重複也不漏掉 | <mark>使用者看得到 25 個同名的任務，每頁 20 筆，依任務名稱排序，停在第一頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>換到第二頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>是另外 5 個任務，沒有一個在第一頁出現過</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S91 | 清除篩選不改變排序 | <mark>使用者已套用狀態篩選，並依任務名稱由大到小排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點「清除篩選」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>篩選清掉，仍依任務名稱由大到小；焦點在搜尋框</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S92 | 只換排序不算有條件 | <mark>分兩種：(1) 使用者看得到幾個任務，網址上只有依任務名稱排序；(2) 使用者沒有任何任務，網址同 (1)</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>用那個網址進入</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>(1) 依任務名稱排序，沒有「清除篩選」；(2) 顯示「尚無任務」，不是「找不到符合條件的任務」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S93 | 重新整理還原排序 | <mark>使用者依任務名稱由大到小排序</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>重新整理頁面</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>仍依任務名稱由大到小</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S94 | 網址上的排序無效 | <mark>網址上的排序分三種：(1) 沒有這個欄位；(2) 是「狀態」，那一欄不能排序；(3) 欄位是任務名稱，方向不對</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>用那個網址進入</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>三種都依更新時間新到舊載入，網址更新成整理過的樣子，頁面不報錯</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S95 | 手機用排序按鈕 | <mark>使用者在手機，目前是預設排序；介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>展開排序按鈕</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>按鈕中文是「更新時間：新到舊」，英文是 `Updated: newest first`，只聽文字時是「排序，更新時間：新到舊」與 `Sort, Updated: newest first`。選項由上而下有四個，中文是「任務名稱：筆劃少到多」「任務名稱：筆劃多到少」「更新時間：新到舊」「更新時間：舊到新」，英文是 `Task Name: fewest strokes first`、`Task Name: most strokes first`、`Updated: newest first`、`Updated: oldest first`；目前那一個有打勾</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S96 | 手機選了排序就套用 | <mark>使用者在手機的第二頁，排序按鈕已展開</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>點「任務名稱：筆劃少到多」</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>選單收合，按鈕顯示「任務名稱：筆劃少到多」，列表依它排序並回到第一頁</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
-| 03-01-S97 | 聽得到目前的排序 | <mark>目前依別的欄位排序，換成下面四種之一：(1) 任務名稱：筆劃少到多；(2) 任務名稱：筆劃多到少；(3) 更新時間：新到舊；(4) 更新時間：舊到新。每一種的介面語言分中文與英文</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>不看畫面、只聽文字，從排序的選單選那一種</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> | <mark>中文聽到 (1)「已依任務名稱排序：筆劃少到多」、(2)「已依任務名稱排序：筆劃多到少」、(3)「已依更新時間排序：新到舊」、(4)「已依更新時間排序：舊到新」；英文聽到 (1) `Sorted by Task Name: fewest strokes first`、(2) `Sorted by Task Name: most strokes first`、(3) `Sorted by Updated: newest first`、(4) `Sorted by Updated: oldest first`。再聽表頭，那一欄說出目前是由小到大還是由大到小，別的欄位不說方向</mark><sup>[#1366](https://github.com/label-suite/label-suite/issues/1366)</sup> |
+| 03-01-S82 | 篩選按鈕沒選時顯示欄位名稱 | 使用者剛進入任務列表，沒有套用篩選；介面語言分中文與英文 | 查看工具列 | 三顆篩選按鈕由左至右，中文是「輸出類型」「標記階段」「狀態」，英文是 `Output Types`、`Annotation Stage`、`Status`；都沒有 ×，畫面上沒有「全部輸出類型」「全部標記階段」「全部狀態」 |
+| 03-01-S83 | 選了就套用並顯示值 | 使用者在第三頁，已展開「狀態」的選單 | 點「試標中」 | 選單收合，列表只剩試標中的任務並回到第一頁；按鈕顯示「試標中」與一顆 ×，焦點在這顆按鈕上 |
+| 03-01-S84 | 只清掉一個條件 | 使用者已套用關鍵字與三個篩選 | 按「狀態」那顆按鈕的 × | 按鈕回到「狀態」，焦點在它上面；關鍵字與另外兩個篩選不變，列表回到第一頁 |
+| 03-01-S85 | 只用鍵盤操作篩選選單 | 「狀態」還沒選；選單以鍵盤展開，焦點在第一個選項「草稿」。分四種，各按一個鍵 | (1) 向下鍵；(2) `Enter`；(3) `Esc`；(4) `Tab` | (1) 焦點到「試標中」，還沒套用；(2) 套用「草稿」並收合；(3)、(4) 收合，沒有套用任何條件。(2)、(3) 的焦點回到按鈕 |
+| 03-01-S86 | 聽得到篩選按鈕的欄位與值 | 狀態選了試標中，標記階段沒選；介面語言分中文與英文 | 不看畫面、只聽文字，走過這兩顆按鈕與 × | 中文依序是「標記階段」、「狀態：試標中」、「清除狀態篩選」，英文依序是 `Annotation Stage`、`Status: Dry Run in Progress`、`Clear Status filter` |
+| 03-01-S87 | 點表頭換排序 | 使用者在第三頁，已套用關鍵字與一個篩選、每頁 50 筆；分四種，各點一次表頭：(1) 目前是預設排序；(2) 同 (1)；(3) 目前依任務名稱由小到大；(4) 同 (3) | (1) 點「任務名稱」；(2) 點「更新時間」；(3) 點「任務名稱」；(4) 點「更新時間」 | (1) 任務名稱由小到大；(2) 更新時間舊到新；(3) 任務名稱由大到小；(4) 更新時間新到舊。四種都回到第一頁，關鍵字、篩選與每頁 50 筆不變 |
+| 03-01-S88 | 不能排序的欄位沒有箭頭 | 使用者在任務列表 | 查看表頭 | 只有「任務名稱」與「更新時間」有箭頭、可以點；輸出類型、標記階段、狀態與操作只有文字 |
+| 03-01-S89 | 任務名稱依數字、英文、筆劃排序 | 使用者看得到七個任務，名稱是「陳」「beta」「丁」「2026」「林」「Alpha」「王」；介面語言分中文與英文 | 點「任務名稱」表頭 | 兩種語言的順序都是 2026、Alpha、beta、丁、王、林、陳 |
+| 03-01-S90 | 同名的任務換頁不重複也不漏掉 | 使用者看得到 25 個同名的任務，每頁 20 筆，依任務名稱排序，停在第一頁 | 換到第二頁 | 是另外 5 個任務，沒有一個在第一頁出現過 |
+| 03-01-S91 | 清除篩選不改變排序 | 使用者已套用狀態篩選，並依任務名稱由大到小排序 | 點「清除篩選」 | 篩選清掉，仍依任務名稱由大到小；焦點在搜尋框 |
+| 03-01-S92 | 只換排序不算有條件 | 分兩種：(1) 使用者看得到幾個任務，網址上只有依任務名稱排序；(2) 使用者沒有任何任務，網址同 (1) | 用那個網址進入 | (1) 依任務名稱排序，沒有「清除篩選」；(2) 顯示「尚無任務」，不是「找不到符合條件的任務」 |
+| 03-01-S93 | 重新整理還原排序 | 使用者依任務名稱由大到小排序 | 重新整理頁面 | 仍依任務名稱由大到小 |
+| 03-01-S94 | 網址上的排序無效 | 網址上的排序分三種：(1) 沒有這個欄位；(2) 是「狀態」，那一欄不能排序；(3) 欄位是任務名稱，方向不對 | 用那個網址進入 | 三種都依更新時間新到舊載入，網址更新成整理過的樣子，頁面不報錯 |
+| 03-01-S95 | 手機用排序按鈕 | 使用者在手機，目前是預設排序；介面語言分中文與英文 | 展開排序按鈕 | 按鈕中文是「更新時間：新到舊」，英文是 `Updated: newest first`，只聽文字時是「排序，更新時間：新到舊」與 `Sort, Updated: newest first`。選項由上而下有四個，中文是「任務名稱：筆劃少到多」「任務名稱：筆劃多到少」「更新時間：新到舊」「更新時間：舊到新」，英文是 `Task Name: fewest strokes first`、`Task Name: most strokes first`、`Updated: newest first`、`Updated: oldest first`；目前那一個有打勾 |
+| 03-01-S96 | 手機選了排序就套用 | 使用者在手機的第二頁，排序按鈕已展開 | 點「任務名稱：筆劃少到多」 | 選單收合，按鈕顯示「任務名稱：筆劃少到多」，列表依它排序並回到第一頁 |
+| 03-01-S97 | 聽得到目前的排序 | 目前依別的欄位排序，換成下面四種之一：(1) 任務名稱：筆劃少到多；(2) 任務名稱：筆劃多到少；(3) 更新時間：新到舊；(4) 更新時間：舊到新。每一種的介面語言分中文與英文 | 不看畫面、只聽文字，從排序的選單選那一種 | 中文聽到 (1)「已依任務名稱排序：筆劃少到多」、(2)「已依任務名稱排序：筆劃多到少」、(3)「已依更新時間排序：新到舊」、(4)「已依更新時間排序：舊到新」；英文聽到 (1) `Sorted by Task Name: fewest strokes first`、(2) `Sorted by Task Name: most strokes first`、(3) `Sorted by Updated: newest first`、(4) `Sorted by Updated: oldest first`。再聽表頭，那一欄說出目前是由小到大還是由大到小，別的欄位不說方向 |
 
 ## 待釐清
 
-**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)。題號**只增不重排**，後續若有新題目從 Q39 起算。
+**目前沒有待釐清的項目。** 每一題都已結案，見[§已確認決議](#已確認決議)。題號**只增不重排**，後續若有新題目從 Q40 起算。
 
 ## 已確認決議
 
@@ -1000,10 +1018,23 @@ import Spec0301TaskListFlow from '@notes/components/spec-03-01-task-list-flow'
 > 依據：樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）
 > 來源：[Issue #1366](https://github.com/label-suite/label-suite/issues/1366)
 
+### Q39. 多選與日期區間的按鈕選了之後寫什麼？排序會不會透露測試集？（已定案，做法由維護者裁定 2026-12-23，欄位與預設由主 session 依授權裁定 2026-12-24，維護者可覆核）
+
+- [x] 多選寫第一個值與人數，日期寫起訖；排序與同分的順序只看使用者看得到的內容
+- [ ] 多選把每個值都寫在按鈕上
+- [ ] 按鈕上的日期只寫月日（樣張的寫法）
+
+> 理由：名字全部寫出來，按鈕會長到換行。樣張的日期沒有年，跨年時分不出來，也和平台的日期格式不同，所以寫完整的日期。
+> 測試集：沒有任何角色看得出哪幾筆屬於測試集（[規格 05-03 §誰讀得到什麼](../05-dataset/03-ingestion-lineage.mdx#誰讀得到什麼)第 7 條）。能排的都是畫面上已經看得到的值，排了不會多知道什麼；會透露的是看不到的值，例如用受保護的 `id` 或來源檔的順序來排同分的列，所以不准用。
+> 落地位置：[§篩選按鈕](#篩選按鈕)、[§表頭排序](#表頭排序)第 3、4、8 條；驗收在[規格 03-03](./03-task-detail.mdx#驗收標準)。
+> 依據：樣張 [篩選與排序樣張](https://claude.ai/artifact/Xqqds1CSwVAQiVoqo3iDPc)（維護者 2026-12-23 核可）；欄位照 #1367 的建議表，由主 session 2026-12-24 依維護者的授權裁定，維護者可覆核
+> 來源：[Issue #1367](https://github.com/label-suite/label-suite/issues/1367)
+
 ## 變更紀錄
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [#1367](https://github.com/label-suite/label-suite/issues/1367) | 2026-12-24 | 頁首、§規格 › 篩選按鈕（多選與日期區間）、表頭排序（列表的表、第 3、4、8 條）、§待釐清、§已確認決議；清掉上一輪（#1366）的變更標示 | 多選與日期區間選了之後寫什麼、還沒開發的列表依哪些欄位排序都沒有寫；同分時用什麼排沒有寫 | 寫定兩種按鈕的字；五張列表的欄位與預設；排序只看使用者看得到的內容 | **新增 Q39**（做法由維護者裁定 2026-12-23，欄位與預設主 session 依授權裁定 2026-12-24） |
 | [#1366](https://github.com/label-suite/label-suite/issues/1366) | 2026-12-24 | 頁首、§規格 › 頁面的內容（第 2 條與條列）、誰看得到哪些任務（第 11 條）、**新增「篩選按鈕」與「表頭排序」**（每一張列表共用）、輸出類型篩選、標記階段篩選、狀態篩選、清除篩選（第 3 條）、排序與分頁（第 1 條）、查詢條件保留在網址（第 1、4、6 條）、語言切換、不同螢幕寬度的呈現、§卡控機制、§邊界情況、§驗收標準（改寫 `03-01-S46`、`03-01-S65`、`03-01-S66`、`03-01-S73`，新增 `03-01-S82`～`03-01-S97`）、§待釐清、§已確認決議（Q31 補註）；清掉上一輪（#1299）的變更標示 | 篩選的第一個選項是「全部狀態」這種字；只有固定的順序 | 按鈕沒選時寫欄位名稱，選了寫值並可單獨清掉；任務名稱與更新時間可以從表頭排序，中文依筆劃 | **新增 Q37、Q38**（維護者裁定 2026-12-23，細節主 session 依授權裁定 2026-12-24） |
 | [#1299](https://github.com/label-suite/label-suite/issues/1299) | 2026-12-23 | 頁首、§規格 › 刪除任務（新增第 10、11 條）、§資料欄位（封存的人與時間）、§卡控機制、§驗收標準（新增 `03-01-S79`～`03-01-S81`）、§待釐清、§已確認決議；清掉上一輪（#1092）的變更標示 | 封存只在任務上記人與時間，沒有稽核事件 | 封存任務寫一筆稽核事件，和封存一起成立；不提供畫面 | **新增 Q36**（維護者裁定 2026-12-23） |
 | [#1027](https://github.com/label-suite/label-suite/issues/1027) | 2026-12-21 | §規格 › 誰看得到哪些任務 的條列 | 第 6 條那一則說明的字面指向規格 07-01 §待釐清 Q32 的擬定 | 規格 07-01 的 Q32 已照擬定定案，改指向該頁 §已確認決議 Q32。本頁規則一條未改，不加變更標示 | 無新決議；依[規格 07-01 §已確認決議](../07-shared/01-sidebar.mdx#已確認決議) Q32 |

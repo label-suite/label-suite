@@ -45,6 +45,15 @@ describe("markEntry and readEntryTab", () => {
     expect(tabHistory.readEntryTab(here)).toBe("tab-a");
   });
 
+  it("keeps what another part wrote on the entry, as an invitation link does", () => {
+    window.history.replaceState({ key: "k1", idx: 3, taskInvitationTaken: true }, "");
+    tabHistory.watchTabHistory();
+
+    tabHistory.markEntry(locationAt("/list?page=2", "k1"), "tab-a");
+
+    expect(entry()).toEqual({ key: "k1", idx: 3, taskInvitationTaken: true, tabId: "tab-a" });
+  });
+
   it("takes an entry without a key as the router's default one, as after a page load", () => {
     window.history.replaceState({ idx: 0 }, "", "/list");
     tabHistory.watchTabHistory();

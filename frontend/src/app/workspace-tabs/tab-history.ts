@@ -1,7 +1,8 @@
 /**
  * The browser's history and the workspace tabs (tab-history-back system-design
- * §主人記在哪裡, §守門, §寫主人): the only file that touches `window.history`
- * and `popstate`. Every entry carries, beside the router's own fields, the id
+ * §主人記在哪裡, §守門, §寫主人): the only file of the shell that touches
+ * `window.history` and `popstate`; an invitation link marks its own entry
+ * (features/auth/task-invitation), and both keep what the other wrote. Every entry carries, beside the router's own fields, the id
  * of the tab it belongs to, so that Back and Forward can tell an entry of the
  * active tab from one that another tab, a closed tab or a page outside the
  * shell left behind. The id is random and says nothing else; it never stands

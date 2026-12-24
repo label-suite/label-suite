@@ -49,19 +49,39 @@ describe("memberErrorOutcome", () => {
     ],
     ["invite", 500, "INTERNAL_ERROR", "toast", "members.notices.failed", "error", false],
     ["status", 409, "TASK_LAST_LEADER", "toast", "members.list.lastLeader", "error", true],
-    ["status", 404, "NOT_FOUND", "toast", "members.notices.changed", "error", true],
+    ["status", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
     ["remove", 409, "TASK_LAST_LEADER", "toast", "members.list.lastLeader", "error", true],
-    ["remove", 404, "NOT_FOUND", "toast", "members.notices.changed", "error", true],
+    ["remove", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
     ["remove", 403, "CSRF_FAILED", "toast", "members.notices.failed", "error", false],
+    [
+      "resend",
+      503,
+      "TASK_MEMBER_INVITATION_NOT_SENT",
+      "toast",
+      "members.invite.notSent",
+      "error",
+      false,
+    ],
+    ["resend", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
+    [
+      "resend",
+      409,
+      "TASK_MEMBER_INVITATION_UNAVAILABLE",
+      "toast",
+      "members.list.resendUnavailable",
+      "error",
+      true,
+    ],
+    ["resend", 500, "INTERNAL_ERROR", "toast", "members.notices.failed", "error", true],
     ["impact", 500, "INTERNAL_ERROR", "toast", "members.notices.impactFailed", "error", false],
-    ["impact", 404, "NOT_FOUND", "toast", "members.notices.changed", "error", true],
+    ["impact", 404, "NOT_FOUND", "toast", "members.notices.changed", "warning", true],
   ] as const)("%s refused with %d %s", (action, status, code, place, key, variant, refresh) => {
     const outcome = memberErrorOutcome(action, refused(status, code));
     expect(outcome).toEqual({ place, key, variant, refresh });
     expect(JSON.stringify(outcome)).not.toMatch(/CANARY-/);
   });
 
-  it.each(["add", "invite", "status", "remove", "impact"] as const)(
+  it.each(["add", "invite", "resend", "status", "remove", "impact"] as const)(
     "hands a lost permission on %s to the page",
     (action: MemberAction) => {
       expect(memberErrorOutcome(action, refused(403, "PERMISSION_DENIED")).place).toBe("page");
@@ -78,4 +98,17 @@ describe("memberErrorOutcome", () => {
   it("words a network failure with the general sentence", () => {
     expect(memberErrorOutcome("status", new Error("offline")).key).toBe("members.notices.failed");
   });
+
+  it.each(["timeout", "network"] as const)(
+    "reads the list again after a %s of 重寄邀請: the mail may have gone out",
+    (kind) => {
+      const outcome = memberErrorOutcome("resend", new ApiError({ kind, message: "CANARY-x" }));
+      expect(outcome).toEqual({
+        place: "toast",
+        key: "members.notices.failed",
+        variant: "error",
+        refresh: true,
+      });
+    },
+  );
 });

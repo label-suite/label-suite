@@ -759,13 +759,13 @@
       var kw = state.keyword.trim().toLowerCase();
       tasks = tasks.filter(function(tk) { return getTaskSearchText(tk).indexOf(kw) !== -1; });
     }
-    /* 預設更新時間新到舊（Q9）；比出來相同的列依任務編號，順序固定，換頁不重複也不漏掉。 */
+    /* 預設更新時間新到舊（Q9）；比出來相同的列再依更新時間、名稱、標記階段與狀態，只用看得到的內容。 */
     var column = SORT_COLUMNS.filter(function (item) { return item.key === state.sort.key; })[0];
     return window.LabelSuiteListControls.sortRows(tasks, {
       kind: column.kind,
       dir: state.sort.dir,
       value: column.value,
-      tie: function (a, b) { return a.id < b.id ? -1 : 1; },
+      tie: function (a, b) { return getUpdatedTime(b) - getUpdatedTime(a) || window.LabelSuiteListControls.compareNames(a.name, b.name) || getTaskRunStage(a).localeCompare(getTaskRunStage(b)) || a.status.localeCompare(b.status); },
     });
   }
 

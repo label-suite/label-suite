@@ -46,9 +46,7 @@ from app.modules.task.models import (
 )
 from tests.conftest import run_alembic
 from tests.factories.accounts import add_user
-from tests.integration.annotation_work_rows import ANNOTATION_WORK_TABLES, LATER_WORK_TABLES
 from tests.integration.conftest import clear_accounts
-from tests.integration.dataset_rows import DATASET_TABLES
 
 pytestmark = pytest.mark.integration
 
@@ -372,6 +370,8 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
     """
     async with async_sessionmaker(task_engine, expire_on_commit=False)() as db:
         user = await add_user(db, email="task-schema@example.test", plain=None)
+    async with task_engine.connect() as conn:
+        at_head = await conn.run_sync(_table_names)
     await run_alembic(task_engine, "downgrade", CEILING_FIX_REVISION)
     now = datetime.now(UTC)
     task_id, version_id = uuid.uuid4(), uuid.uuid4()
@@ -437,6 +437,5 @@ async def test_downgrade_with_rows_drops_only_the_task_tables_and_upgrade_restor
 
     assert downgraded == before - FIRST_TASK_TABLES
     assert kept == [(user.id,)]
-    later_tables = ANNOTATION_WORK_TABLES | LATER_WORK_TABLES | DATASET_TABLES
-    assert again == before | TASK_TABLES | later_tables
+    assert again == at_head
     assert counts_again == dict.fromkeys(TASK_TABLES, 0)
