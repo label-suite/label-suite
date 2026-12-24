@@ -60,6 +60,8 @@ export type QueueState = { kind: "loading" } | PartFailed | QueueRows;
 
 /** What a frame that was read again says. */
 export interface Rechecked {
+  /** It was read; false when no answer came, so nothing of it is news. */
+  isRead: boolean;
   /** The task may still be seen in this role. */
   isSeen: boolean;
   /** The version of the instructions now. */

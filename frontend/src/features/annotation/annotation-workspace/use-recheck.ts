@@ -38,8 +38,8 @@ export function useRecheck(
   return useCallback(() => {
     running.current ??= askFrame()
       .then(() => {
-        const { isSeen, answer } = lastFrame(client, scope, language);
-        return { isSeen, guidelineId: answer?.frame.guidelineId ?? null };
+        const { failure, isSeen, answer } = lastFrame(client, scope, language);
+        return { isRead: failure === null, isSeen, guidelineId: answer?.frame.guidelineId ?? null };
       })
       .finally(() => {
         running.current = null;
