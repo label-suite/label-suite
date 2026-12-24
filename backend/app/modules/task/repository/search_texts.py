@@ -22,6 +22,7 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
@@ -104,6 +105,50 @@ class SearchTextRepository:
             select(text.dataset_item_id).where(text.config_version_id == config_version_id)
         )
         return set(found)
+
+    async def lock_if_current(
+        self, task_id: uuid.UUID, config_version_id: uuid.UUID, dataset_version_id: uuid.UUID
+    ) -> bool:
+        """Lock an open task and return whether this version is used with this dataset version.
+
+        It is the lock a publication holds from before it looks at the texts until its run is
+        committed. The row is written with the value it has, because ``updated_at`` is what an
+        editor's page is compared with. What the task uses is read in a statement of its own:
+        after a wait it has to see what the other transaction committed.
+
+        Returns:
+            Whether everything the task uses the version with is this dataset version; ``False``
+            also for a task that is archived. The caller ends the transaction either way.
+        """
+        await self._session.execute(
+            update(Task)
+            .where(Task.id == task_id)
+            .values(updated_at=Task.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        row = (
+            await self._session.execute(
+                select(
+                    case(
+                        (
+                            Task.current_config_version_id == config_version_id,
+                            Task.dataset_version_id,
+                        )
+                    ),
+                    TaskRunCycle.dataset_version_id,
+                )
+                .select_from(Task)
+                .outerjoin(
+                    TaskRunCycle,
+                    and_(
+                        TaskRunCycle.id == Task.current_run_cycle_id,
+                        TaskRunCycle.config_version_id == config_version_id,
+                    ),
+                )
+                .where(Task.id == task_id, Task.archived_at.is_(None))
+            )
+        ).one_or_none()
+        return row is not None and set(row) - {None} == {dataset_version_id}
 
     async def delete_items(
         self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]

@@ -150,14 +150,16 @@ class SearchTextWriter:
     async def fill(self, source: SearchTextSource) -> int:
         """Prepare the texts that are missing and commit them, some hundred at a time.
 
-        Texts of items that are not in the dataset version go first.
+        Texts of items that are not in the dataset version go first. They are only deleted under
+        the lock a publication holds, and only while the task uses this very dataset version:
+        whoever started from what the task had before must not delete what is prepared now.
 
         It can be stopped at any moment and called again, also by several at once: it only reads
         the items without a text, and what is committed stays. A batch holds a lock for moments,
         so that everybody else goes on writing.
 
         Returns:
-            How many items it read.
+            How many items it read; none when the task uses another dataset version by now.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: A read or a write failed; it is passed on unchanged.
@@ -165,10 +167,8 @@ class SearchTextWriter:
                 nothing of it.
         """
         item_ids = await self._items.item_ids(self._db, source.task_id, source.dataset_version_id)
-        stale = await self._stored.items(source.config_version_id) - set(item_ids)
-        for some in batched(stale, _ITEMS_WRITTEN):
-            await self._stored.delete_items(source.config_version_id, some)
-            await self._db.commit()
+        if not await self._delete_stale(source, item_ids):
+            return 0
         read = 0
         waiting: list[SearchEntry] = []
         for some in batched(item_ids, _ITEMS_LOOKED_UP):
@@ -185,6 +185,22 @@ class SearchTextWriter:
         if waiting:
             await self._write(source.config_version_id, waiting)
         return read
+
+    async def _delete_stale(
+        self, source: SearchTextSource, item_ids: Collection[uuid.UUID]
+    ) -> bool:
+        """Delete the texts of other items, some at a time; return whether the source stands."""
+        stale = await self._stored.items(source.config_version_id) - set(item_ids)
+        for some in batched(stale, _ITEMS_WRITTEN):
+            await self._db.commit()  # SQLite cannot write in a transaction that read old data.
+            if not await self._stored.lock_if_current(
+                source.task_id, source.config_version_id, source.dataset_version_id
+            ):
+                await self._db.rollback()
+                return False
+            await self._stored.delete_items(source.config_version_id, some)
+            await self._db.commit()
+        return True
 
     async def _entries(
         self, source: SearchTextSource, item_ids: Collection[uuid.UUID]
