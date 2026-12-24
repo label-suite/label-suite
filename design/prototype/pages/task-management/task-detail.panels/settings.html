@@ -330,7 +330,7 @@
       <div id="samplingIaaSummaryList"></div>
       <div class="kv-dl-row">
         <span class="kv-dl-key" id="labelMinAnnotatorsControl">最少標記者數</span>
-        <span class="kv-dl-value" id="valueMinAnnotatorsControl"></span>
+        <span class="kv-dl-value"><span id="valueMinAnnotatorsControl"></span><span class="field-hint hidden" id="minAnnotatorsViewNote"></span></span>
       </div>
       <div class="kv-dl-row">
         <span class="kv-dl-key" id="labelIsolationControl">資料隔離狀態</span>
@@ -359,7 +359,7 @@
         </div>
         <div class="field-group">
           <label class="field-label" id="minAnnotatorsInputLabel" for="minAnnotatorsInput">最少標記者數</label>
-          <input class="input-number" id="minAnnotatorsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="3" aria-describedby="minAnnotatorsError" />
+          <input class="input-number" id="minAnnotatorsInput" type="text" inputmode="numeric" pattern="[0-9]*" value="2" aria-describedby="minAnnotatorsEditNote minAnnotatorsError" /><p class="field-hint hidden" id="minAnnotatorsEditNote" role="status"></p>
           <!-- #766 B4：填 1 擋下並顯示錯誤。 -->
           <p class="inline-error" id="minAnnotatorsError" role="alert"></p>
         </div>
