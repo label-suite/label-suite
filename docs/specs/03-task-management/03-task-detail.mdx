@@ -309,13 +309,13 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 草稿，名冊與任務裡都沒有能審核的人 | 照舊，說還差幾位審核員 | `前往成員管理` |
 | 草稿，名冊裡沒有能審核的人，任務裡有能審核但沒勾選的人 | `已有 {N} 位審核員，但還沒在審核設定勾選`（英文 `{N} reviewer(s) joined, but none selected in Review Settings yet`） | `前往審核設定`（`Go to Review Settings`） |
 | 草稿，名冊裡能審核的人都是仲裁者 | 照舊 | `前往審核設定` |
-| 等待 IAA 確認，名冊裡沒有能審核的人，或能審核的人都是仲裁者 | 照舊 | `前往成員管理` |
+| 等待 IAA 確認，名冊裡沒有能審核的人，或能審核的人都是仲裁者 | 照舊；有能審核但沒勾選的人時多一句，見第 4 條 | `前往成員管理` |
 | 試標中或正式標記中，作業未指派、標註未送出、審核單位未定稿、爭議中或例外待處置 | 照舊 | `前往標記進度`（`Go to Annotation progress`） |
 
 1. 只有上表的情況有連結。已滿足的列、「提醒」那一類（含[§概覽](#概覽)第 36 條的說明）與其他未滿足的列都不放：IAA 或品質指標還在算；IAA 計算失敗，維持「重試計算」按鈕；離開草稿之後資料池不夠，要再試標就按卡片上的「退回草稿」
 2. **能審核的人**：這個任務裡啟用中的審核員，扣掉平台帳號已停用或刪除的人，和發布前的檢查用同一個條件（[§試標回合與修訂紀錄](#試標回合與修訂紀錄)第 24 條）。`{N}` 是能審核、但沒有在審核設定勾選的人數
 3. 名冊上有人、但都已不能審核時，照名冊裡沒有能審核的人判斷：任務裡還有沒勾選而能審核的人 → 寫 `{N}` 位的那一句；沒有 → 寫還差幾位審核員。兩種都不提帳號，也不說名冊上原本有誰
-4. `{N}` 位的那一句只在草稿寫。離開草稿之後審核設定不能改，新加入的審核員會自動排進名冊（[§審核設定](#審核設定)第 17 條），所以連結到成員管理
+4. `{N}` 位的那一句只在草稿寫。離開草稿之後審核設定不能改，新加入的審核員會自動排進名冊（[§審核設定](#審核設定)第 17 條），所以連結到成員管理。這時名冊裡沒有能審核的人、任務裡卻有能審核但沒勾選的人 → 照樣說還差幾位審核員，後面多一句 `任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。`（英文 `The reviewers in this task weren't selected earlier. Remove them and add them again to put them on the review roster.`），不提帳號與姓名；那一句也是目前值的一部分
 5. 按連結 → 切到那個分頁，設定分頁停在那個區塊的檢視狀態；效果和自己點分頁、選區塊一樣，按瀏覽器的上一頁回到概覽
 6. 「標記進度」分頁還沒開放時，不放 `前往標記進度`
 7. 連結接在目前值後面，手機寬度換到下一行；鍵盤操作得到。按鈕停用時，讀螢幕的人聽到的原因只有條件與目前值，**不含連結名稱**
@@ -1876,7 +1876,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 | 03-03-S459 | 資料集與抽樣的條件連到設定 | <mark>草稿任務，標記員與審核員都足夠；分三種：(1) 還沒有資料集；(2) 資料集還沒準備好；(3) 每回合抽樣筆數會讓正式標記池變成 0。每一種的介面語言分中文與英文</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>那一列都是未滿足，目前值後面的連結依序是：中文 (1) 與 (2) `前往基本資料`、(3) `前往抽樣設定`；英文 (1) 與 (2) `Go to Task basics`、(3) `Go to Sampling settings`</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
 | 03-03-S460 | 草稿缺人時連到能處理的地方 | <mark>草稿任務，其他條件都滿足；分四種：(1) 標記員還差 1 位；(2) 任務裡沒有審核員；(3) 任務裡有 2 位啟用中的審核員，都沒有勾選；(4) 勾選了 1 位審核員，他也是仲裁者。每一種的介面語言分中文與英文</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>(1) 說標記員還差 1 位，(2) 說審核員還差 1 位，連結都是 `前往成員管理`，英文 `Go to Member Management`。(3) 中文是 `已有 2 位審核員，但還沒在審核設定勾選`，英文是 `2 reviewer(s) joined, but none selected in Review Settings yet`；(4) 說至少需 1 位未被指定為仲裁者的啟用中審核員；(3) 與 (4) 的連結是 `前往審核設定`，英文 `Go to Review Settings`</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
 | 03-03-S461 | 不能審核的人不算進人數 | <mark>草稿任務，審核員在任務裡都是啟用，都不是仲裁者；分三種：(1) 甲、乙、丙都沒有勾選，丙的平台帳號已停用；(2) 只勾選了甲，甲的平台帳號已停用，乙沒有勾選；(3) 只有甲，已勾選，他的平台帳號已刪除</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>(1) 是 `已有 2 位審核員，但還沒在審核設定勾選`；(2) 是 `已有 1 位審核員，但還沒在審核設定勾選`，兩種都連到審核設定；(3) 說審核員還差 1 位，連到成員管理。三種都沒有提到帳號或哪一位不能審核</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
-| 03-03-S462 | 離開草稿之後缺人都連到成員管理 | <mark>任務在等待 IAA 確認，IAA 已算完，正式標記池還有剩餘；分四種：(1) 標記員還差 1 位；(2) 任務裡沒有審核員；(3) 名冊裡只剩仲裁者；(4) 名冊裡沒有人，任務裡有 1 位草稿時沒有勾選的啟用中審核員</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>四種的連結都是 `前往成員管理`；(1) 說標記員還差 1 位，(2) 與 (4) 說審核員還差 1 位，(3) 說至少需 1 位未被指定為仲裁者的啟用中審核員；都沒有「還沒在審核設定勾選」</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
+| 03-03-S462 | 離開草稿之後缺人都連到成員管理 | <mark>任務在等待 IAA 確認，IAA 已算完，正式標記池還有剩餘；分四種：(1) 標記員還差 1 位；(2) 任務裡沒有審核員；(3) 名冊裡只剩仲裁者；(4) 名冊裡沒有人，任務裡有 1 位草稿時沒有勾選的啟用中審核員。每一種的介面語言分中文與英文</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>四種的連結都是 `前往成員管理`；(1) 說標記員還差 1 位，(2) 與 (4) 說審核員還差 1 位，(3) 說至少需 1 位未被指定為仲裁者的啟用中審核員；只有 (4) 多一句，中文是 `任務裡的審核員當初沒有勾選，移除後重新加入才會排進名冊。`，英文是 `The reviewers in this task weren't selected earlier. Remove them and add them again to put them on the review roster.`，沒有提到帳號與姓名；四種都沒有「還沒在審核設定勾選」</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
 | 03-03-S463 | 進行中的條件連到標記進度 | <mark>任務有標註未送出、審核單位未定稿、爭議中與例外待處置的項目；分三種：(1) 試標中，另有未指派的作業，「標記進度」分頁已開放；(2) 正式標記中，分頁已開放；(3) 同 (1)，但分頁還沒開放。每一種的介面語言分中文與英文</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>(1) 五列、(2) 四列的連結中文都是 `前往標記進度`，英文都是 `Go to Annotation progress`；(3) 五列的目前值和 (1) 相同，都沒有連結</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
 | 03-03-S464 | 別頁處理不了的條件沒有連結 | <mark>分五種：(1) 等待 IAA 確認，IAA 還在算；(2) 等待 IAA 確認，IAA 計算失敗；(3) 等待 IAA 確認，再試標的筆數不夠；(4) 等待 IAA 確認，正式標記池剩 0 筆；(5) 正式標記中，品質指標還在算</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片裡未滿足的那一列</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>五種都沒有連結；(2) 有「重試計算」按鈕；(3) 的卡片上有「退回草稿」</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
 | 03-03-S465 | 已滿足與提醒的列沒有連結 | <mark>草稿任務，「需要」的條件都滿足，最少標記者數是 1、啟用中的標記員 1 位，輸出類型是單一標籤</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>專案負責人查看「下一步」卡片</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> | <mark>已滿足的列與「提醒」那一列都沒有連結</mark><sup>[#1412](https://github.com/label-suite/label-suite/issues/1412)</sup> |
@@ -3048,6 +3048,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 > 理由：審核員已經加入任務、只是沒有在審核設定勾選時，畫面說「審核員還差 1 位」，專案負責人看不出差在哪，也不知道去哪裡處理。
 > 由主 session 依授權裁定、維護者可覆核：英文字面；`{N}` 只數能審核而沒勾選的人；名冊上的人都不能審核時照名冊裡沒有能審核的人來寫。
 > 落地位置：[§未滿足的條件帶你去處理](#未滿足的條件帶你去處理)、[§卡控機制](#卡控機制)、[§邊界情況](#邊界情況edge-case)、03-03-S459～S470。
+> 離開草稿之後，名冊裡沒有能審核的人、任務裡卻有當初沒勾選的審核員時，說明要移除後重新加入：不說的話，專案負責人看到人已經在任務裡，不知道為什麼還差一位（維護者，2026-12-24（問答））。
 > 依據：維護者 2026-12-24 看過樣張並核可（#1412）
 > 來源：[Issue #1412](https://github.com/label-suite/label-suite/issues/1412)
 
@@ -3055,7 +3056,7 @@ import Spec0303TaskDetailFlow from '@notes/components/spec-03-03-task-detail-flo
 
 | Issue | 日期 | 變更章節 | 原本 | 修改後 | 對應決議 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [#1412](https://github.com/label-suite/label-suite/issues/1412) | 2026-12-24 | 頁首、§規格 › 概覽（第 15 條）、**新增「未滿足的條件帶你去處理」**、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S459`～`03-03-S470`）、§待釐清、§已確認決議；清掉上一輪（#1404）的變更標示 | 條件清單只寫沒滿足，不說去哪裡處理；審核員已加入但沒勾選時只說還差幾位 | 能到別頁處理的那一列有連結；審核員沒勾選時寫出有幾位 | **新增 Q125**（維護者裁定 2026-12-24） |
+| [#1412](https://github.com/label-suite/label-suite/issues/1412) | 2026-12-24 | 頁首、§規格 › 概覽（第 15 條）、**新增「未滿足的條件帶你去處理」**、§卡控機制、§邊界情況、§驗收標準（新增 `03-03-S459`～`03-03-S470`）、§待釐清、§已確認決議；清掉上一輪（#1404）的變更標示 | 條件清單只寫沒滿足，不說去哪裡處理；審核員已加入但沒勾選時只說還差幾位 | 能到別頁處理的那一列有連結；審核員沒勾選時寫出有幾位，離開草稿之後說明要移除後重新加入 | **新增 Q125**（維護者裁定 2026-12-24） |
 | [#1407](https://github.com/label-suite/label-suite/issues/1407) | 2026-12-24 | §規格 › 網址與畫面狀態同步（第 4 條）、§驗收標準（`03-03-S332` 寫明前提） | 「按上一頁回到前一個分頁」沒有寫另一個頁籤正停在那個狀態時的例外 | 指到規格 07-02 的例外：留在原地；這一頁的規則不變，不加變更標示 | 無新決議；依[規格 07-02 §已確認決議](../07-shared/02-workspace-tabs.mdx#已確認決議) Q26 |
 | [#1404](https://github.com/label-suite/label-suite/issues/1404) | 2026-12-24 | 頁首、§規格 › 概覽（新增第 36 條）、每一種輸出類型的 IAA 怎麼寫（新增第 8 條與表的一列）、抽樣設定（新增第 22、23 條）、試標回合與修訂紀錄（第 19 條與表下說明）、§資料欄位（最少標記者數）、§卡控機制、§邊界情況、§驗收標準（改寫 `03-03-S130`，新增 `03-03-S449`～`03-03-S458`）、§待釐清、§已確認決議；清掉上一輪（#1379）的變更標示 | 最少標記者數至少是 2，一個人標記的任務存不了設定、也發布不了 | 下限改成 1、預設仍是 2；一個人標時 IAA 與 `Std` 是「無法計算」，有一句說明，不擋正式標記 | **新增 Q124**（維護者裁定 2026-12-24） |
 | [#1379](https://github.com/label-suite/label-suite/issues/1379) | 2026-12-23 | 頁首、§規格 › 設定分頁的區塊導覽與編輯（新增第 26 條）、§驗收標準（新增 `03-03-S448`）；清掉上一輪（#1346）的變更標示 | 另一個分頁換了帳號時，還沒儲存的編輯怎麼辦沒有寫 | 丟掉編輯與選好的檔案，做法同規格 03-02 | 本頁無新決議；依[規格 03-02 §已確認決議](./02-task-new.mdx#已確認決議) Q55 |
