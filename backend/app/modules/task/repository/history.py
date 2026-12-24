@@ -268,13 +268,22 @@ class HistoryRepository:
             ) in rows
         ]
 
-    async def headers(self, units: Units) -> list[EventHeader]:
-        """Return every event of the slots without its content, in no particular order.
+    async def headers(
+        self, units: Units, *, actor_membership_id: uuid.UUID | None = None
+    ) -> list[EventHeader]:
+        """Return the events of the slots without their content, in no particular order.
+
+        Args:
+            units: The slots.
+            actor_membership_id: Only what this member did, or ``None`` for everything.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
         slot, event = TaskAnnotationAssignment, AnnotationHistoryEvent
+        of_slot = and_(event.run_id == slot.task_run_id, event.assignment_id == slot.id)
+        if actor_membership_id is not None:
+            of_slot = and_(of_slot, event.actor_membership_id == actor_membership_id)
         # Slot by slot: a list of slots would let PostgreSQL go through the events of the whole
         # run while its statistics are old. The outer joins keep it from starting elsewhere.
         rows = await self._session.execute(
@@ -291,9 +300,7 @@ class HistoryRepository:
                 event.occurred_at,
             )
             .select_from(slot)
-            .outerjoin(
-                event, and_(event.run_id == slot.task_run_id, event.assignment_id == slot.id)
-            )
+            .outerjoin(event, of_slot)
             .outerjoin(TaskMembership, TaskMembership.id == event.actor_membership_id)
             .where(slot.id.in_(units))
         )

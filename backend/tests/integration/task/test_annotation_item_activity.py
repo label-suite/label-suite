@@ -8,6 +8,7 @@ everything another person did, before and after the round is revealed.
 
 import uuid
 from datetime import datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -15,8 +16,9 @@ from fastapi import FastAPI
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.history_types import WorkTiming
+from app.modules.task.history_types import EventHeader, WorkTiming
 from app.modules.task.models import AnnotationRecord, TaskAnnotationAssignment
+from app.modules.task.repository.history import HistoryRepository
 from tests.support.annotation_list import DRAFT, SENT, member_of, resubmit, work_on
 from tests.support.history import AT, Person, add_event, add_person, add_slot_on, minutes
 from tests.support.leak_scan import sent_statements
@@ -205,3 +207,38 @@ async def test_the_statements_do_not_follow_the_rows(scene: Scene, app: FastAPI)
     assert counts[0][1] == counts[1][1] == 1
     # The public content of 30 items is read in two parts.
     assert counts[1][0] - counts[0][0] <= 1
+
+
+async def test_what_others_did_to_his_items_is_not_even_read(
+    scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """However much a former annotator and a reviewer did, the database returns as many events."""
+    work = await scene.round(2)
+    reviewer = await add_person(scene.db, scene.task_id, "reviewer")
+    former = await add_person(scene.db, scene.task_id, "annotator")
+    reader = HistoryRepository(scene.db)
+    own = scene.me.membership_id
+    for slot in work.slots:
+        await add_event(scene.db, slot, former, "draft_saved", "former")
+        await add_event(scene.db, slot, scene.me, "submitted", "mine")
+    units = dict.fromkeys(work.slots, work.run_id)
+    before = await scene.last()
+    few = await reader.headers(units, actor_membership_id=own)
+
+    for number in range(40):
+        actor, action = (former, "draft_saved") if number % 2 else (reviewer, "modified")
+        await add_event(scene.db, work.slots[0], actor, action, f"hidden {number}")
+
+    returned: list[int] = []
+    headers = HistoryRepository.headers
+
+    async def counted(self: HistoryRepository, *args: Any, **more: Any) -> list[EventHeader]:
+        found = await headers(self, *args, **more)
+        returned.append(len(found))
+        return found
+
+    monkeypatch.setattr(HistoryRepository, "headers", counted)
+    assert await scene.last() == before
+    assert returned == [2]
+    assert await reader.headers(units, actor_membership_id=own) == few
+    assert len(await reader.headers(units)) == 44
