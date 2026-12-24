@@ -21,7 +21,7 @@
 
 ## 排序
 
-規則在規格 [`03-01` §表頭排序](../../../docs/specs/03-task-management/01-task-list.mdx)；樣式與行為在 `design/prototype/pages/shared/list-controls.css` 與 `list-controls.js`（#1368）。`task-management/task-list`、`admin/user-management` 與 `task-management/task-detail` 的成員清單、成員進度、標記結果、工時紀錄（#1432）、`dataset/dataset-analysis-list`（#1433）使用；其他清單還沒有。
+規則在規格 [`03-01` §表頭排序](../../../docs/specs/03-task-management/01-task-list.mdx)；樣式與行為在 `design/prototype/pages/shared/list-controls.css` 與 `list-controls.js`（#1368）。`task-management/task-list`、`admin/user-management` 與 `task-management/task-detail` 的成員清單、成員進度、標記結果、工時紀錄（#1432）、`dataset/dataset-analysis-list`（#1433）、`admin/report-management`（#1434）使用；`annotation/annotation-list` 沒有表頭排序。
 
 - 用到的表格加上 `.sort-table`：表頭 13px、高 42px，不轉大寫、不加字距（`list-controls.css:66`）。
 - 可以排序的表頭裡是一顆 `.sort-btn`（`list-controls.css:67`）：還沒用來排序的是上下箭頭；目前那一欄是 `--color-primary-strong` 加方向箭頭（`list-controls.css:70`）。不能排序的只有文字。
