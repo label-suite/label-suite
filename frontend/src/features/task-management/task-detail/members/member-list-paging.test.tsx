@@ -45,6 +45,7 @@ function Paged({ first, notify, onAccessLoss }: PagedProps) {
       paging={false}
       pages={pages}
       canManageMembers
+      invitationAvailable
       actions={actions}
       notify={notify}
       onAccessLoss={onAccessLoss}

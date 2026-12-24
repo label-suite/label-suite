@@ -37,18 +37,24 @@ export interface MemberListTableProps {
   busy: boolean;
   /** `viewer.canManageMembers`. */
   canManageMembers: boolean;
+  /** Whether the platform can send mail; without it 「重寄邀請」 is blocked. */
+  invitationAvailable: boolean;
   /** The row and button waiting for an answer. */
   pending: { rowId: string; button: Exclude<MemberRowBusy, null> } | null;
+  /** The ids of the rows whose invitation is being sent again. */
+  resending: ReadonlySet<string>;
   /** 「移除」 on a row. */
   onRemove: (row: TaskMemberData) => void;
   /** 「停用」 or 「啟用」 on a row. */
   onToggle: (row: TaskMemberData) => void;
+  /** 「重寄邀請」 on a row. */
+  onResend: (row: TaskMemberData) => void;
 }
 
 /**
  * The member list (ui-design §元件樹 MemberListTable; spec task-members 「成員清單
- * 欄位」「審核負荷對標記員顯示破折號」「邀請中的人只能移除」「同一人兩個角色各一列」):
- * eight columns; one row per membership or invitation, so one person with two
+ * 欄位」「審核負荷對標記員顯示破折號」「邀請中的人只能重寄或移除」「同一人兩個角色
+ * 各一列」): eight columns; one row per membership or invitation, so one person with two
  * roles has two rows; an invitation shows its Email as the name; the review
  * load only for reviewers and `—` otherwise; the role is a label, never a
  * control. It scrolls sideways inside its own frame.
@@ -57,14 +63,22 @@ export function MemberListTable({
   rows,
   busy,
   canManageMembers,
+  invitationAvailable,
   pending,
+  resending,
   onRemove,
   onToggle,
+  onResend,
 }: MemberListTableProps) {
   const { t } = useTranslation("taskDetail");
   const roleName = (role: TaskMemberData["taskRole"]) => t(`taskRole.${role}`, { ns: "common" });
   const nameOf = (row: TaskMemberData) =>
     memberDisplayName(row, (code) => t("members.list.deletedUser", { code }));
+
+  const reviewLoad = ({ reviewLoad: load }: TaskMemberData) =>
+    load === null
+      ? NO_VALUE
+      : t("members.list.reviewLoad", { assigned: load.assigned, pending: load.pending });
 
   return (
     <DataTable label={t("members.list.tableLabel")} busy={busy} className={TABLE}>
@@ -78,7 +92,6 @@ export function MemberListTable({
       <DataTableBody>
         {rows.map((row) => {
           const name = nameOf(row);
-          const load = row.reviewLoad;
           return (
             <DataTableRow key={`${row.kind}-${row.id}`}>
               {/* From lg the frame is wide enough for the prototype's desktop table, whose
@@ -92,14 +105,7 @@ export function MemberListTable({
               <DataTableCell>
                 <TaskRoleBadge role={row.taskRole} label={roleName(row.taskRole)} />
               </DataTableCell>
-              <DataTableCell>
-                {load === null
-                  ? NO_VALUE
-                  : t("members.list.reviewLoad", {
-                      assigned: load.assigned,
-                      pending: load.pending,
-                    })}
-              </DataTableCell>
+              <DataTableCell>{reviewLoad(row)}</DataTableCell>
               <DataTableCell>
                 <MemberStatusBadge status={row.status} />
               </DataTableCell>
@@ -111,13 +117,17 @@ export function MemberListTable({
                 <MemberRowActions
                   rowId={row.id}
                   label={{ name, role: roleName(row.taskRole) }}
-                  access={memberRowAccess(row, canManageMembers)}
+                  access={memberRowAccess(row, canManageMembers, invitationAvailable)}
                   busy={pending?.rowId === row.id ? pending.button : null}
+                  resending={resending.has(row.id)}
                   onRemove={() => {
                     onRemove(row);
                   }}
                   onToggle={() => {
                     onToggle(row);
+                  }}
+                  onResend={() => {
+                    onResend(row);
                   }}
                 />
               </DataTableCell>

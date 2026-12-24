@@ -4,6 +4,8 @@
 >
 > 程式實作：尚未實作
 
+> **沒有產品頁面使用（#1432 起）**：工時紀錄的日期區間改用 [List Toolbar](list-toolbar.md) 的日期區間面板（`shared/list-controls.js` 的 `dateRange()`）。新的頁面用那一種；這一份只剩 showcase 的樣本。
+
 ## 結構
 
 觸發鈕留在頁面裡，彈出層由腳本建立。
@@ -87,6 +89,5 @@ ARIA：popover 是 `role="dialog"` ＋ `aria-modal="false"`（`date-range-picker
 | 畫面 | 怎麼用 |
 | :--- | :--- |
 | `components-showcase#state-default` | 可實際操作的 demo |
-| `task-management/task-detail#tab-work-log` | `.date-range-trigger`（`work-log.html:7`，`aria-haspopup="dialog"`）；`task-detail.html:15` 載 CSS、`:2032` 載 JS |
 
-b2 已補上（見上表）。
+b2 原本有 `task-management/task-detail#tab-work-log`，#1432 起不再使用。

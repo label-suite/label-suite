@@ -1,6 +1,6 @@
 /**
  * The member management tab (spec task-members 「成員管理的載入中、載入失敗與
- * 沒有未儲存變更」「成員管理分頁由上而下是加入成員、目前成員清單與審核指派」):
+ * 沒有未儲存變更」「成員管理分頁由上而下是加入成員、成員清單與審核指派」):
  * the skeleton with one 「載入中」, its own load error with the page's Retry,
  * a lost permission handed to the page, and the cards once read.
  */
@@ -14,6 +14,7 @@ import { taskData } from "../task-detail-fixtures.test-helper";
 import {
   envelope,
   memberError,
+  memberRow,
   memberUrl,
   overviewData,
   renderMembers,
@@ -99,6 +100,21 @@ describe("MembersTab", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("tells the list whether mail can be sent", async () => {
+    const invited = memberRow({ kind: "invitation", status: "invited", name: null });
+    server.use(
+      http.get(memberUrl("task-member-overview"), () =>
+        HttpResponse.json(envelope(overviewData([invited], { invitationAvailable: false }))),
+      ),
+    );
+    setup();
+
+    expect(await screen.findByRole("button", { name: /^重寄邀請給/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("draws the three cards from top to bottom once read", async () => {
