@@ -44,7 +44,7 @@ from app.modules.task.models import (
 )
 from app.modules.task.repository.annotator_share import own_slots, prepared_text, slot_is_named
 
-__all__ = ["PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
+__all__ = ["Matches", "PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +55,21 @@ class PublishedVersion:
     config_version_id: uuid.UUID
     dataset_version_id: uuid.UUID
     settings: Mapping[str, Any] = field(repr=False)
+
+
+@dataclass(slots=True)
+class Matches:
+    """What comparing the texts of a share gave.
+
+    Attributes:
+        items: The items that match.
+        prepared: How many items of the share have a text at all.
+        named: Whether lists show the items by their ``id``; the same for all of them.
+    """
+
+    items: set[uuid.UUID] = field(default_factory=set)
+    prepared: int = 0
+    named: bool = False
 
 
 class SearchTextRepository:
@@ -172,13 +187,13 @@ class SearchTextRepository:
 
     async def matching(
         self, config_version_id: uuid.UUID, share: ShareKey, needle: str, words: CountWords
-    ) -> set[uuid.UUID]:
+    ) -> Matches:
         """Return the items of a share whose text, or count in words, has ``needle`` in it.
 
         ``needle`` is compared as it is: no character stands for others.
 
         It goes through the caller's own slots and looks up the text of each, so that how long
-        it takes says nothing about what others hold (``own_slots``).
+        it takes says nothing about what others hold (``own_slots``). Each text is read once.
 
         Args:
             config_version_id: The version frozen for the run's cycle.
@@ -209,21 +224,23 @@ class SearchTextRepository:
                 .where(*own_slots([share]))
             )
 
+        compared = select(text.dataset_item_id, text.named_by_id, matches)
         if self._is_sqlite:
             # The key gives the rows of the texts without reading one. SQLite sorts them for
             # ``IN`` and reads the texts in the order they are stored in; one by one in the
             # order of the slots it takes several times as long for a large share.
             row = literal_column(f"{text.__tablename__}.rowid", Integer)
-            rows = own(select(row)).correlate(None)
-            found = await self._session.scalars(
-                select(text.dataset_item_id).where(row.in_(rows), matches)
-            )
+            compared = compared.where(row.in_(own(select(row)).correlate(None)))
         else:
-            # A plain condition on the text would let the database start from the texts.
-            found = await self._session.scalars(
-                own(select(slot.dataset_item_id)).where(case((matches, True), else_=False))
-            )
-        return set(found)
+            compared = own(compared)
+        result = Matches()
+        for item_id, named, has_it in await self._session.execute(compared):
+            if item_id is not None:
+                result.prepared += 1
+                result.named = named
+                if has_it:
+                    result.items.add(item_id)
+        return result
 
     @property
     def _is_sqlite(self) -> bool:

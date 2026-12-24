@@ -103,9 +103,11 @@ async def test_the_database_already_leaves_out_what_is_not_the_callers(
     run = await account_db.scalar(select(TaskRun.id).where(TaskRun.task_id == mine.task.id))
     assert run is not None
     found = {
-        member: await SearchTextRepository(account_db).matching(
-            task.current_config_version_id, ShareKey(member, run), "e", count_words("en")
-        )
+        member: (
+            await SearchTextRepository(account_db).matching(
+                task.current_config_version_id, ShareKey(member, run), "e", count_words("en")
+            )
+        ).items
         for member in (mine.member, mine.task.annotators[0], mine.task.annotators[1])
     }
 

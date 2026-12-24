@@ -4081,7 +4081,7 @@ sequenceDiagram
 - **一個版本只對一個資料集**：換檔案一定產生新的設定版本，設定沒有變也一樣。比的是資料的識別碼而不是筆數，因為舊的程式會留下同一個版本、另一個檔案的字；`fill` 先刪掉不屬於這個資料集版本的，再補缺的。刪除時持有發布用的同一個鎖（`lock_if_current`），而且任務這時用的仍是這個資料集版本才刪，所以從舊資料開始的補齊刪不掉發布剛確認過的字。
 - **補齊**：`fill` 照資料的順序，每 20 筆讀一次還沒有字的，滿 500 筆或八百萬個字元寫一批。隨時可以中斷，再跑一次只讀缺的；兩個人同時補時，別人剛寫好的那幾列留著。
 - **既有的與沒有人用的**：`app/scripts/fill_search_texts.py` 補任務目前那一輪凍結的版本，由 `migrate` 容器在升版之後跑；每日工作 `purge_unused_search_texts` 刪掉不是目前那一輪、也不是任務現在設定的版本，以及已封存任務的。
-- **搜尋**：`SearchTextRepository.matching` 從自己受派的名額出發，逐筆找它的字來比對；SQLite 先由主鍵取得那幾列的位置，再照存放的順序讀字，自己的份很大時快好幾倍；`AnnotatorShareRepository.light_rows` 給自己那一份的位置、狀態與送出時間；完成狀態的字、依裝置時區寫的完成時間、列號、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。時區的名稱取自 `tzdata` 套件，所以瀏覽器回報的舊名在每一個平台都認得。
+- **搜尋**：`SearchTextRepository.matching` 從自己受派的名額出發，逐筆找它的字來比對，同一趟得到幾筆有字、是不是用 `id` 當編號；SQLite 先由主鍵取得那幾列的位置，再照存放的順序讀字，自己的份很大時快好幾倍；`AnnotatorShareRepository.light_rows` 給自己那一份的位置、狀態與送出時間；完成狀態的字、依裝置時區寫的完成時間、列號、筆數與切頁由純函式 `search_rules.py` 合起來，兩種資料庫結果相同。順序永遠是清單的位置。時區的名稱取自 `tzdata` 套件，所以瀏覽器回報的舊名在每一個平台都認得。
 - **時間不說出別人有多少**：清單、筆數、篩選與搜尋都以 `own_slots()` 從受派者的索引開始，位置與字逐筆查，不經過整次執行或整份資料，所以花的時間只隨自己那一份變。會被拿去走遍整次執行的那一欄以函式比較，PostgreSQL 沒有或只有舊的統計資料時也選不到那個索引。`tests/integration/task/test_annotation_item_volume.py` 在三種統計資料之下、每次清掉行程記得的答案，比對別人筆數不同時每一句看過的列數。
 - **沒有備妥時**：沒有搜尋時，那一頁有任何一筆還沒有備妥就整頁顯示列號，log 同下。有搜尋時，他那一份有任何一筆還沒有字就丟 `SearchTextsMissingError`，回 `500`，不少找；log 只有設定版本、缺幾筆與要跑的指令。
 - **最後動作**：只問標記歷程的 `HistoryReader.activity`，標記員只得到自己的動作。
@@ -4136,7 +4136,7 @@ classDiagram
     +add_texts(config_version_id UUID, entries Sequence~SearchEntry~) None
     +items(config_version_id UUID) set~UUID~
     +delete_items(config_version_id UUID, item_ids Collection~UUID~) None
-    +matching(config_version_id UUID, share ShareKey, needle str, words CountWords) set~UUID~
+    +matching(config_version_id UUID, share ShareKey, needle str, words CountWords) Matches
     +published() list~PublishedVersion~
   }
   class UnusedSearchTextRepository {
@@ -4146,7 +4146,7 @@ classDiagram
   }
   class AnnotatorShareRepository {
     <<repository>>
-    +light_rows(share ShareKey, config_version_id UUID) AsyncIterator~LightRow~
+    +light_rows(share ShareKey) AsyncIterator~LightRow~
   }
   class HistoryReader {
     <<service>>
@@ -4178,8 +4178,8 @@ sequenceDiagram
     S-->>C: 422
   end
   S->>F: 自己那一份
-  F->>DB: 自己受派、而且字裡有的那幾筆
-  F->>DB: 自己那一份：位置、狀態、送出時間、有沒有字
+  F->>DB: 自己受派的字：符合嗎、用不用 id 當編號
+  F->>DB: 自己那一份：位置、狀態、送出時間
   alt 有任何一筆還沒有字
     F-->>C: 500，log 寫出設定版本與補齊的指令
   end

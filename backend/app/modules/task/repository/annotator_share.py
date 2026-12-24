@@ -276,14 +276,11 @@ class AnnotatorShareRepository:
         )
         return [ShareItemRow(*row) for row in rows]
 
-    async def light_rows(
-        self, share: ShareKey, config_version_id: uuid.UUID
-    ) -> AsyncIterator[LightRow]:
+    async def light_rows(self, share: ShareKey) -> AsyncIterator[LightRow]:
         """Yield every item of a share in list order, with only what a search needs.
 
         Args:
             share: The share.
-            config_version_id: The version whose prepared texts are looked for.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
@@ -300,7 +297,6 @@ class AnnotatorShareRepository:
                         case(
                             (AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)
                         ),
-                        slot_is_named(config_version_id),
                     ).select_from(slot)
                 )
             )

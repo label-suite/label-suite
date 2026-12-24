@@ -99,12 +99,15 @@ class ItemSearch:
             wanted.needle,
             locale=wanted.locale,
             zone=wanted.zone,
+            by_position=not found.named,
         )
         page = PageCut(limit, offset)
-        missing = 0
-        async for row in self._shares.light_rows(share, config_version_id):
-            missing += row.named is None
-            if wanted.state in (None, row.state) and (row.item_id in found or rule.matches(row)):
+        missing = -found.prepared
+        async for row in self._shares.light_rows(share):
+            missing += 1
+            if wanted.state in (None, row.state) and (
+                row.item_id in found.items or rule.matches(row)
+            ):
                 page.add(row)
         if missing:
             report_missing(config_version_id, missing)
