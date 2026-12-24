@@ -61,8 +61,8 @@
 
 ## 7. 從試標走到正式標記
 
-- [ ] 7.1 新檔 `IT/test_iaa_trial_to_official.py`：照 sd §測試的審核來源 的四步，替身關著、以行程內執行；試標、作答、讀概覽、開始正式標記都走真的端點，審核用 `BT/support/closing.py` 的 `FixedReviews`，不改產品的 `REVIEW_PROGRESS`，也不改 `closing.py`。概覽的數值要等於手算的值，結果沒有 `stand-in/1`。檔頭註明真的從畫面走一遍由 #1350 驗。驗證：兩輪；「後端檢查」（D7；issue #1419 §驗收條件 第 2 項；等 5.2） [@backend-developer]
-- [ ] 7.2 真的算法經真的佇列：`IT/test_iaa_queue_redis.py` 加一則，標 `redis`，由 CI 的 `backend-redis` 執行。`worker_app(..., stand_in=False)`、真的 Redis 與真的 worker 從 `scoring` 取走；任務有單一標籤與自由文字，用 `BT/support/iaa_answers.py` 寫三位標記員真正提交的作答（同 spec「被移除的標記員的既有標記仍計入」）。斷言回合與工作都是完成、結果只有單一標籤、數值恰好 `0.5625`、`std` `0.57735026919`、算法識別是 `nominal-alpha/1`，不是 `stand-in/1`；佇列的訊息只有工作識別。原本用替身的那一則留著。先寫測試：把 `TK/output_types.json` 的指名拿掉時會紅（試過、不提交）。驗證：`cd backend && TEST_REDIS_URL=redis://... uv run pytest -m redis tests/integration/task/test_iaa_queue_redis.py` 0 skipped；「後端檢查」（spec delta `iaa-calculation`「真佇列與行程內執行的結果相同」；等 5.1） [@backend-developer]
+- [x] 7.1 新檔 `IT/test_iaa_trial_to_official.py`：照 sd §測試的審核來源 的四步，替身關著、以行程內執行；試標、作答、讀概覽、開始正式標記都走真的端點，審核用 `BT/support/closing.py` 的 `FixedReviews`，不改產品的 `REVIEW_PROGRESS`，也不改 `closing.py`。概覽的數值要等於手算的值，結果沒有 `stand-in/1`。檔頭註明真的從畫面走一遍由 #1350 驗。驗證：兩輪；「後端檢查」（D7；issue #1419 §驗收條件 第 2 項；等 5.2） [@backend-developer]
+- [x] 7.2 真的算法經真的佇列：`IT/test_iaa_queue_redis.py` 加一則，標 `redis`，由 CI 的 `backend-redis` 執行。`worker_app(..., stand_in=False)`、真的 Redis 與真的 worker 從 `scoring` 取走；任務有單一標籤與自由文字，用 `BT/support/iaa_answers.py` 寫三位標記員真正提交的作答（同 spec「被移除的標記員的既有標記仍計入」）。斷言回合與工作都是完成、結果只有單一標籤、數值恰好 `0.5625`、`std` `0.57735026919`、算法識別是 `nominal-alpha/1`，不是 `stand-in/1`；佇列的訊息只有工作識別。原本用替身的那一則留著。先寫測試：把 `TK/output_types.json` 的指名拿掉時會紅（試過、不提交）。驗證：`cd backend && TEST_REDIS_URL=redis://... uv run pytest -m redis tests/integration/task/test_iaa_queue_redis.py` 0 skipped；「後端檢查」（spec delta `iaa-calculation`「真佇列與行程內執行的結果相同」；等 5.1） [@backend-developer]
 
 ## 8. 隔離
 
