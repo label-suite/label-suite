@@ -10,8 +10,8 @@ import type { OutputAnswer, OutputStart } from "./use-item-answer";
 
 /**
  * What the prefill gives every output type. Nothing is brought into a control that
- * marks the text when there is no whole text to mark: a conversation (#1318), or
- * a pair with an empty side, which cannot be submitted at all.
+ * marks the text when there is none it can mark: a list of
+ * objects nobody can read, or a pair with an empty side, which cannot be submitted at all.
  *
  * @param outputs The task's output types, in order.
  * @param item The item.
@@ -24,7 +24,7 @@ export function startsOf(
 ): OutputStart[] {
   return outputs.map((output) => {
     const { kind, marksText = false } = controlOf(output);
-    const closed = marksText && (item.isTalk || item.missing.length > 0);
+    const closed = marksText && (item.places === "none" || item.missing.length > 0);
     const given = prefills.find(({ outputType }) => outputType === output.key)?.value;
     return {
       key: output.key,

@@ -45,6 +45,7 @@ from app.modules.task.schemas.annotation_workspace import (
     ItemFieldData,
     ItemFieldFormat,
     ItemFieldRole,
+    ItemTurnData,
     ServedMediaType,
 )
 from app.modules.task.schemas.creation_options import (
@@ -265,6 +266,7 @@ __all__ = [
     "ItemFieldData",
     "ItemFieldFormat",
     "ItemFieldRole",
+    "ItemTurnData",
     "ServedMediaType",
     "AgreementResult",
     "OutputAgreementStatus",

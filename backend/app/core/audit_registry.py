@@ -14,7 +14,7 @@ actions, the account's Google link and change registered two more, role settings
 (spec 06-02) registered ``role_permission.updated``, the task settings (spec 03-03)
 registered ``task.isolation_changed`` and publishing (spec 03-03) ``task.status_changed``,
 archiving a task (spec 03-01) registered ``task.archived`` and member management
-(spec 03-03) the four ``member.*`` actions.
+(spec 03-03) the four ``member.*`` actions and the export files the three ``task_export.*``.
 
 ``AuditRegistry`` validates its entries when it is built, so a bad entry fails at import
 time: an empty or over-long ``action`` or ``target_type`` (both are ``varchar(64)``, and
@@ -262,6 +262,12 @@ _CHANGED_MEMBER = (
 A test compares the roles with ``permissions.TASK_ROLES``.
 """
 
+_EXPORTED = (
+    AuditFieldSpec("format", pii=False, max_length=16),
+    AuditFieldSpec("row_count", pii=False),
+)
+"""What an export was; the task module fixes the formats."""
+
 AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec(
         "user.created",
@@ -310,6 +316,9 @@ AUDIT_ACTIONS: tuple[AuditActionSpec, ...] = (
     AuditActionSpec("member.deactivated", "task_membership", "event", "required", _CHANGED_MEMBER),
     AuditActionSpec("member.activated", "task_membership", "event", "required", _CHANGED_MEMBER),
     AuditActionSpec("member.removed", "task_membership", "event", "required", _CHANGED_MEMBER),
+    AuditActionSpec("task_export.created", "task_export", "event", "required", _EXPORTED),
+    AuditActionSpec("task_export.downloaded", "task_export", "event", "required", _EXPORTED),
+    AuditActionSpec("task_export.source_deleted", "task_export", "event", "required", _EXPORTED),
 )
 """Every registered action; each caller's change adds its own entries.
 
@@ -344,6 +353,11 @@ once per change of a task's member (spec 03-03): the target is the membership, a
 ``details`` holds the member's account identifier and task role. An account identifier is
 not personal data here (spec 06-02 names the Email and the name), and no name, Email,
 reason or number of released items is part of any of the five.
+
+The three ``task_export.*`` actions are written by the task module when an export file is ready,
+at every download and when a deleted source ends the downloads (spec 03-03). ``details`` holds the
+format and the number of rows, ``None`` when it never got that far; no file name, condition, size
+or digest. An export that is revoked writes nothing: that is no action.
 """
 
 AUDIT_REGISTRY = AuditRegistry(AUDIT_ACTIONS)

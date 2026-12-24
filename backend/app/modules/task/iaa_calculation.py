@@ -14,12 +14,14 @@ import math
 import re
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Any, Protocol
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any, Literal, Protocol
 
 from sqlalchemy.orm import Session
 
 __all__ = [
+    "ATTEMPT_LIMIT",
     "CALCULATOR_UNAVAILABLE",
     "COMPUTE_ROUND_IAA_TASK",
     "IAA_LOGGER_NAME",
@@ -33,6 +35,7 @@ __all__ = [
     "IaaOutcome",
     "IaaRequest",
     "IaaRound",
+    "IaaTarget",
     "IaaTicket",
     "PermanentIaaError",
     "TransientIaaError",
@@ -42,6 +45,9 @@ __all__ = [
 
 COMPUTE_ROUND_IAA_TASK = "app.modules.task.tasks.compute_round_iaa"
 """The registered name of the Celery task that computes one round."""
+
+ATTEMPT_LIMIT = timedelta(seconds=300)
+"""The hard time limit of one attempt: whatever worker began it earlier is gone."""
 
 IAA_LOGGER_NAME = "app.modules.task.iaa"
 """The logger every IAA line is written to: job id, outcome, attempt, reason, exception type."""
@@ -112,11 +118,54 @@ class IaaRequest:
         round: The round being computed.
         output_key: The output type's key in the frozen config.
         output_config: The output type's part of the frozen config, passed on unread.
+        config: The whole frozen config, for what the items look like.
     """
 
     round: IaaRound
     output_key: str
     output_config: Mapping[str, Any]
+    config: Mapping[str, Any]
+
+
+def _check_finite(value: float | None) -> None:
+    if value is not None and not math.isfinite(value):
+        raise ValueError("an IAA value must be a finite number")
+
+
+@dataclass(frozen=True)
+class IaaTarget:
+    """The result of one label or one dimension; exactly one of ``path`` and ``dimension``.
+
+    Attributes:
+        status: ``excluded`` is a label that was chosen too rarely to count.
+        value: The value of a computed target, else ``None``.
+        uncomputable_reason: The reason code of every other one.
+        path: The whole path of a label.
+        dimension: The name of a dimension.
+        positive_count: How often a label was chosen.
+
+    Raises:
+        ValueError: The attributes do not fit together, or the value is not finite. The message
+            quotes none of them.
+    """
+
+    status: Literal["computed", "uncomputable", "excluded"]
+    value: float | None = field(repr=False)
+    uncomputable_reason: str | None
+    path: tuple[str, ...] | None = field(default=None, repr=False)
+    dimension: str | None = field(default=None, repr=False)
+    positive_count: int | None = None
+
+    def __post_init__(self) -> None:
+        """Reject anything that is not one definite result of one target."""
+        if (self.path is None) == (self.dimension is None):
+            raise ValueError("an IAA target is either a label or a dimension")
+        computed = self.status == "computed"
+        if computed != (self.value is not None) or computed != (self.uncomputable_reason is None):
+            raise ValueError("a computed IAA target has a value, and any other has a reason")
+        _check_finite(self.value)
+        if self.uncomputable_reason is not None:
+            _checked_reason(self.uncomputable_reason)
 
 
 @dataclass(frozen=True)
@@ -127,23 +176,31 @@ class IaaOutcome:
         value: The computed value, or ``None`` when it cannot be computed.
         uncomputable_reason: The reason code when there is no value, else ``None``.
         input_digest: Hex SHA-256 of what the result was computed from; holds no answer.
+        std: The spread between the pairs of annotators, when there is one.
+        annotator_count: How many annotators have a valid answer, when it is known.
+        item_count: How many items have one, when it is known.
+        targets: The labels or dimensions the value is the mean of, if any.
 
     Raises:
         ValueError: Both or neither of ``value`` and ``uncomputable_reason`` are set, the
-            value is NaN or infinite, or the reason is not a code. The message quotes
-            neither.
+            value or the spread is NaN or infinite, or the reason is not a code. The message
+            quotes none of them.
     """
 
     value: float | None
     uncomputable_reason: str | None
     input_digest: str
+    std: float | None = None
+    annotator_count: int | None = None
+    item_count: int | None = None
+    targets: tuple[IaaTarget, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject anything that is not exactly one definite result."""
         if (self.value is None) == (self.uncomputable_reason is None):
             raise ValueError("an IAA outcome holds either a value or a reason, never both")
-        if self.value is not None and not math.isfinite(self.value):
-            raise ValueError("an IAA value must be a finite number")
+        _check_finite(self.value)
+        _check_finite(self.std)
         if self.uncomputable_reason is not None:
             _checked_reason(self.uncomputable_reason)
 

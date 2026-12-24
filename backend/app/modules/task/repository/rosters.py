@@ -13,10 +13,11 @@ from typing import Any
 
 from sqlalchemy import and_, case, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.modules.task.models import TaskMembership, TaskReviewerRosterMember
 
-__all__ = ["ReviewRosterRepository", "RosterCounts", "RosterEntry", "RosterRow"]
+__all__ = ["ReviewRosterRepository", "RosterCounts", "RosterEntry", "RosterRow", "active_reviewers"]
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,59 @@ class RosterCounts:
     arbiters: int
 
 
+def active_reviewers(session: Session, task_id: uuid.UUID) -> list[RosterRow]:
+    """Return every active reviewer of the task, roster members first in roster order.
+
+    The others follow by when they joined, then by membership id.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
+    """
+    roster = TaskReviewerRosterMember
+    result = session.execute(
+        select(
+            TaskMembership.id,
+            TaskMembership.user_id,
+            TaskMembership.created_at,
+            roster.reviewer_membership_id,
+            roster.can_arbitrate,
+            roster.sort_order,
+        )
+        .outerjoin(
+            roster,
+            and_(
+                roster.task_id == TaskMembership.task_id,
+                roster.reviewer_membership_id == TaskMembership.id,
+            ),
+        )
+        .where(
+            TaskMembership.task_id == task_id,
+            TaskMembership.task_role == "reviewer",
+            TaskMembership.membership_status == "active",
+        )
+    )
+    rows = [
+        RosterRow(
+            membership_id=row.id,
+            user_id=row.user_id,
+            joined_at=row.created_at,
+            selected=row.reviewer_membership_id is not None,
+            arbiter=bool(row.can_arbitrate),
+            sort_order=row.sort_order,
+        )
+        for row in result
+    ]
+    return sorted(
+        rows,
+        key=lambda r: (
+            not r.selected,
+            r.sort_order if r.sort_order is not None else 0,
+            r.joined_at,
+            r.membership_id,
+        ),
+    )
+
+
 class ReviewRosterRepository:
     """Reads and writes ``task_reviewer_roster_member``; never commits.
 
@@ -114,56 +168,12 @@ class ReviewRosterRepository:
         return RosterCounts(reviewers=int(row[0]), arbiters=int(row[1]))
 
     async def effective(self, task_id: uuid.UUID) -> list[RosterRow]:
-        """Return every active reviewer of the task, roster members first in roster order.
-
-        The others follow by when they joined, then by membership id.
+        """Return every active reviewer of the task, as ``active_reviewers`` does.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        roster = TaskReviewerRosterMember
-        result = await self._session.execute(
-            select(
-                TaskMembership.id,
-                TaskMembership.user_id,
-                TaskMembership.created_at,
-                roster.reviewer_membership_id,
-                roster.can_arbitrate,
-                roster.sort_order,
-            )
-            .outerjoin(
-                roster,
-                and_(
-                    roster.task_id == TaskMembership.task_id,
-                    roster.reviewer_membership_id == TaskMembership.id,
-                ),
-            )
-            .where(
-                TaskMembership.task_id == task_id,
-                TaskMembership.task_role == "reviewer",
-                TaskMembership.membership_status == "active",
-            )
-        )
-        rows = [
-            RosterRow(
-                membership_id=row.id,
-                user_id=row.user_id,
-                joined_at=row.created_at,
-                selected=row.reviewer_membership_id is not None,
-                arbiter=bool(row.can_arbitrate),
-                sort_order=row.sort_order,
-            )
-            for row in result
-        ]
-        return sorted(
-            rows,
-            key=lambda r: (
-                not r.selected,
-                r.sort_order if r.sort_order is not None else 0,
-                r.joined_at,
-                r.membership_id,
-            ),
-        )
+        return await self._session.run_sync(active_reviewers, task_id)
 
     async def replace_active(self, task_id: uuid.UUID, entries: Sequence[RosterEntry]) -> None:
         """Make ``entries`` the roster rows of the task's active reviewers, in order.
@@ -189,6 +199,29 @@ class ReviewRosterRepository:
                 sort_order=position,
             )
             for position, entry in enumerate(entries)
+        )
+        await self._session.flush()
+
+    async def append(self, task_id: uuid.UUID, membership_id: uuid.UUID) -> None:
+        """Put a reviewer who is not on the roster at its end, not as an arbiter.
+
+        The end is after the kept rows of disabled reviewers too. The caller has locked the task.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The write failed; it is passed on unchanged.
+        """
+        last = await self._session.scalar(
+            select(func.max(TaskReviewerRosterMember.sort_order)).where(
+                TaskReviewerRosterMember.task_id == task_id
+            )
+        )
+        self._session.add(
+            TaskReviewerRosterMember(
+                task_id=task_id,
+                reviewer_membership_id=membership_id,
+                can_arbitrate=False,
+                sort_order=0 if last is None else last + 1,
+            )
         )
         await self._session.flush()
 

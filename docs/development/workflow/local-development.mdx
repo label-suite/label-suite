@@ -104,6 +104,16 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs  
 docker compose logs worker | grep dailyJob=                                       # 看每日工作的結果
 ```
 
+`clean_up_task_exports` 清理任務的匯出檔，每次只寫一行計數。只觸發這一支、再看結果：
+
+```bash
+docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs --job clean_up_task_exports
+docker compose logs worker | grep exportCleanup
+# … exportCleanup overdue=0 files=1 records=0 orphans=0 failed=0 complete=true
+```
+
+每一項是什麼、檔案刪不掉時看哪裡，見 [§每日工作](#每日工作)。
+
 Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維運](../architecture.mdx#部署與維運)的「Compose 最低版本」列。
 `8080` 被占用時改 `.env` 的 `FRONTEND_PORT`，並把同一個埠加進 `CORS_ALLOWED_ORIGINS`。
 
@@ -116,7 +126,7 @@ Compose 最低版本是 v2.20.0，原因見 [architecture.mdx 的 §部署與維
 | volume（正式層的預設名稱） | 放什麼 | 備份方式 |
 | :--- | :--- | :--- |
 | `label-suite-prod_pg-data` | PostgreSQL 的資料：帳號、任務、資料集的列與摘要 | 用 `pg_dump`，不要直接複製檔案 |
-| `label-suite-prod_label-suite-uploads` | 私有的上傳檔案：頭像、指引檔，以及資料集的來源檔 | 打包整個 volume |
+| `label-suite-prod_label-suite-uploads` | 私有的檔案：頭像、指引檔、資料集的來源檔，以及 30 日內的匯出檔 | 打包整個 volume |
 
 `pg_dump` 不含上傳的檔案，也不含 `.env`；`DATASET_DIGEST_KEY` 只在 `.env`，所以備份要三樣一起：資料庫、`label-suite-uploads`、`.env`。`beat-state` 不必備份。Lite 層的兩個 volume 是 `label-suite_label-suite-data`（資料庫檔、`auth_secret`、`dataset_digest_key`）與 `label-suite_label-suite-uploads`，兩個都要備份。
 
@@ -167,6 +177,30 @@ docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout
 ```
 
 更換過來源檔的任務照常可讀、可發布；更換與欄位分類的畫面沒有了，從畫面建立的任務又沒有資料集。
+
+### 加入審核指派的那一次：先停後端
+
+這一版起，標記員第一次送出一筆時會同時成立一個審核單位。遷移只替升級當下已經送出的補上，所以**遷移開始之後，不能還有舊的後端在收送出**。先把新的映像建好，停掉後端，再升級；停掉到新的起來之前，入口會回錯誤，標記員還沒送出的內容留在畫面上，之後可以再送。
+
+正式層：
+
+```bash
+docker compose -f docker-compose.prod.yml build
+docker compose -f docker-compose.prod.yml stop backend
+docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 300
+```
+
+Lite 層：
+
+```bash
+docker compose build
+docker compose stop backend
+docker compose up -d --wait --wait-timeout 300
+```
+
+- **不停會怎樣**：舊的後端在遷移之後收下的送出沒有審核單位。那個任務之後做收尾動作、標記完成時都會失敗（`500`），回合不會自己結束。這是刻意的：當成沒有待審的，回合會在沒有人審的情況下結束。遇到時還原升級前的備份，照上面的順序再升一次。
+- **升級之後**：進行中的回合裡，已經送出的會平均分給可以審的審核員；任務離開草稿之後才加入、還沒勾選的審核員，會排進審核名單。成員管理的審核負荷從這時起是真的數字。
+- **降版**：`alembic downgrade` 只在還沒有人送出過審核時做得到，指派與還沒送出的審核草稿會消失，再升一次時可能換人。有人送出過審核之後會停下並說明，什麼都不改；要回到舊版只能[還原升級前的備份](#回滾還原升級前的備份)。
 
 ### 補齊標記清單的搜尋文字
 
@@ -339,6 +373,21 @@ cd backend && uv run --env-file ../.env python -m app.scripts.run_daily_jobs --j
 | `0` | 全部已送進佇列，或全部在本行程執行成功 |
 | `1` | 送不進佇列（Redis 連不上，`reason=queue_unavailable`），或在本行程執行時有任何一支失敗（`reason=job_failed`） |
 | `2` | 設定不合法（只印「變數名：原因」）；`--job` 不合格式或不是已登記的名稱（印出已登記的名稱）；未知的參數 |
+
+`clean_up_task_exports` 的那一行 `exportCleanup`：
+
+| 項目 | 意思 |
+| :--- | :--- |
+| `overdue` | 處理滿一小時還沒做完，這次記成失敗的匯出 |
+| `files` | 滿 30 日或來源已刪除，這次刪掉的原檔；記錄還在 |
+| `records` | 滿一年，這次刪掉的記錄 |
+| `orphans` | 沒有任何記錄用到、放了超過 24 小時，這次刪掉的檔案 |
+| `failed` | 刪不掉的檔案，或因為儲存不能用而跳過的步驟 |
+| `complete` | `true` 是全部做完；`false` 是有東西留到明天，原因是時間或筆數到了上限、有刪不掉的，或資料庫出錯 |
+
+刪不掉的檔案各有一行 `WARNING`：`export <匯出的識別碼> file not deleted`，明天會再試。通常是檔案或目錄的權限被改過；修好之後不必做別的事。資料庫出錯時另有一行 `dailyJob=clean_up_task_exports outcome=failed`，其他步驟照樣做完。
+
+替身（`IAA_STAND_IN_ENABLED=true`）算過的試標回合都是「無法計算」。關掉替身之後，要換成真正的數值就觸發 `--job requeue_stand_in_iaa_rounds`；在行程內執行時一次只重算 1 個回合，看 log 的 `iaaRecompute queued=<n> complete=<布林>`，重複觸發到 `complete=true`。
 
 每日工作都是冪等的，重複觸發、或和 `scheduler` 的正常觸發撞在一起都不會產生第二份結果；手動觸發也不影響 `scheduler` 下一次的觸發時刻。
 

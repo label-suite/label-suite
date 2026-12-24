@@ -30,6 +30,7 @@ READS_FROZEN_VERSIONS: Mapping[str, str] = {
     "public_values": _ITEMS_OF_A_RUN,
     "iter_public_values": _ITEMS_OF_A_RUN,
     "from_public_values": _ITEMS_OF_A_RUN,
+    "iter_public_lengths": _ITEMS_OF_A_RUN,
     "is_public_in_every_record": _ITEMS_OF_A_RUN,
     "version_column_facts": "only for the question of an item of a run",
     "version_facts": "one statement reads the state and the numbers, and the state is the answer",

@@ -25,6 +25,7 @@ from app.modules.task.output_types import OutputTypeCatalog
 __all__ = [
     "AnswerProblem",
     "AnswerProblemCode",
+    "answer_entries",
     "check_answer_payload",
     "dimension_names",
     "is_encodable",
@@ -195,6 +196,20 @@ _LIST_KEYS: Mapping[Presentation, str] = {
 }
 
 
+def answer_entries(presentation: Presentation, value: Mapping[str, Any]) -> list[Any]:
+    """Return the entries of the value of one output type: paths, scores, spans or relations.
+
+    Args:
+        presentation: The shape of the output type; not ``text``, which has no entries.
+        value: A value that passed ``check_answer_payload``.
+
+    Raises:
+        KeyError: ``presentation`` has no entries, or ``value`` is not of its shape.
+    """
+    entries: list[Any] = value[_LIST_KEYS[presentation]]
+    return entries
+
+
 def _is_entry(answer: AnswerFormat, item: object) -> bool:
     if answer.presentation == "labels":
         return _is_path(item)
@@ -246,7 +261,7 @@ def _check_list(
     name = _LIST_KEYS[answer.presentation]
     if not _has_keys(value, frozenset({name}), frozenset()):
         return [AnswerProblem("invalid_shape", f"{where}.value")]
-    entries, position = value[name], f"{where}.value.{name}"
+    entries, position = answer_entries(answer.presentation, value), f"{where}.value.{name}"
     if not isinstance(entries, list) or (answer.presentation == "scores" and not entries):
         return [AnswerProblem("invalid_shape", position)]
     problems, misshapen = _check_entries(position, answer, entries, names)

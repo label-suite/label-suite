@@ -15,8 +15,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, NamedTuple
 
-from app.modules.task.item_fields import is_number, readable, scalar_text, thread_value
+from app.modules.task.item_fields import thread_value
 from app.modules.task.task_settings_rules import StoredSettings
+from app.modules.task.value_text import is_number, readable, scalar_text
 
 __all__ = [
     "ID_COLUMN",

@@ -16,12 +16,12 @@ import pytest
 from app.modules.dataset.column_facts import (
     ColumnFacts,
     ColumnFactsScan,
-    classify_value,
     merge_facts,
     read_facts,
     stored_facts,
     value_shape,
 )
+from app.modules.dataset.prefill_values import classify_value
 
 CASES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parents[2] / "contracts" / "prefill_source_cases.json").read_text("utf-8")
@@ -35,6 +35,7 @@ VALUES = [
     if name in case["outputs"]
 ]
 PLACE = {"segment": None, "start": 0, "end": 1}
+MARK = {**PLACE, "label": "ORG", "text": None, "utterance": None}
 
 
 def scan(records: Sequence[Mapping[str, object]], public: Sequence[str]) -> Mapping[str, Any]:
@@ -116,6 +117,59 @@ def test_the_order_of_the_files_does_not_matter() -> None:
     }
 
 
+ENTITY = {"label": "CANARY-label", "text": "CANARY-text"}
+
+
+def test_entities_without_a_place_are_noted_and_only_then() -> None:
+    """Scenario: 實體的清單有的沒有起訖: the shape is what an older version counted."""
+    placed = {"start": 0, "end": 1, "label": "ORG"}
+    records: list[dict[str, Any]] = [
+        {"a": [placed], "b": [placed], "c": [{**ENTITY, "start": 3}]}
+    ] * 2
+    records[1] = {**records[1], "b": [placed, ENTITY]}
+
+    stored = stored_facts(scan(records, ["a", "b", "c"]))
+
+    other = {"shape": "other", "complete": True, "sound": True, "objects": True}
+    assert stored == {
+        "a": {**other, "shape": "spans"},
+        "b": {**other, "unplaced": True},
+        "c": other,
+    }
+    assert read_facts(json.loads(json.dumps(stored)))["b"].unplaced
+    assert "CANARY" not in json.dumps(stored)
+
+
+def test_facts_of_another_version_are_read_without_the_note() -> None:
+    """Scenario: 以前記下的紀錄照樣讀得到: one that lacks it, and one with a key nobody knows."""
+    old = {"shape": "other", "complete": True, "sound": True, "objects": True}
+
+    facts = read_facts({"a": old, "b": {**old, "of_tomorrow": 1}})
+
+    assert [each.unplaced for each in facts.values()] == [False, False]
+
+
+def test_a_value_with_an_entity_without_a_place_is_only_read_when_that_is_expected() -> None:
+    spans = [
+        {"start": 0, "end": 1, "label": "ORG", "utterance": "u1", "CANARY": 1},
+        {"label": "LOC", "text": "x", "utterance": True},
+        {"label": "LOC", "text": "y", "start": None, "utterance": ["CANARY"]},
+    ]
+
+    tidied = classify_value(spans, unplaced=True)
+
+    assert classify_value(spans) is None
+    assert classify_value([*spans, "CANARY"], unplaced=True) is None
+    assert tidied is not None
+    assert tidied.shape == "spans"
+    nowhere = {"segment": None, "start": None, "end": None}
+    assert tidied.value == [
+        {**PLACE, "label": "ORG", "text": None, "utterance": "u1"},
+        {**nowhere, "label": "LOC", "text": "x", "utterance": "true"},
+        {**nowhere, "label": "LOC", "text": "y", "utterance": None},
+    ]
+
+
 def test_stored_facts_come_back_and_hold_four_things_per_column() -> None:
     facts = scan([{"y": [{"start": 0, "end": 1, "label": "CANARY-label"}]}], ["y"])
     stored = stored_facts(facts)
@@ -162,7 +216,7 @@ def test_a_segment_is_an_index_or_one_that_does_not_exist(written: object, segme
     tidied = classify_value([span])
 
     assert tidied is not None
-    assert tidied.value == [{**PLACE, "label": "ORG", "segment": segment}]
+    assert tidied.value == [{**MARK, "segment": segment}]
 
 
 def test_positions_and_numbers_stay_as_written() -> None:
@@ -170,7 +224,7 @@ def test_positions_and_numbers_stay_as_written() -> None:
     number = classify_value(3.4)
 
     assert spans is not None and number is not None
-    assert spans.value == [{"segment": None, "start": 5, "end": -2.5, "label": ""}]
+    assert spans.value == [{**MARK, "start": 5, "end": -2.5, "label": ""}]
     assert number.value == 3.4
 
 
@@ -184,13 +238,13 @@ def test_fields_a_shape_does_not_have_are_left_out() -> None:
     assert triples is not None and spans is not None
     assert triples.value == [
         {
-            "first": {"text": "a", "position": PLACE},
-            "relation": {"text": "r", "position": None},
-            "second": {"text": "b", "position": None},
+            "first": {"text": "a", "position": PLACE, "utterance": None},
+            "relation": {"text": "r", "position": None, "utterance": None},
+            "second": {"text": "b", "position": None, "utterance": None},
             "relation_type": None,
         }
     ]
-    assert spans.value == [{**PLACE, "label": "ORG"}]
+    assert spans.value == [MARK]
     assert "CANARY" not in repr(triples)
 
 

@@ -36,8 +36,8 @@ export interface ConditionItem {
   status: ConditionStatus;
   /** What is required. */
   label: string;
-  /** The current value. */
-  value: string;
+  /** The current value; none for a met condition that has nothing more to say. */
+  value?: string;
   /** What can be done about it, right there; such a row has no link. */
   action?: ConditionAction;
   /** Where it can be dealt with, on another page of the task. */
@@ -100,8 +100,13 @@ function ConditionRow({ item, actionState = "ready", onAction, travel }: Conditi
         </span>{" "}
         <span data-testid="condition-label" className="text-foreground">
           {item.label}
-        </span>{" "}
-        <span data-testid="condition-value">{item.value}</span>
+        </span>
+        {item.value === undefined ? null : (
+          <>
+            {" "}
+            <span data-testid="condition-value">{item.value}</span>
+          </>
+        )}
       </span>
       {item.link === undefined || travel === undefined ? null : (
         <>

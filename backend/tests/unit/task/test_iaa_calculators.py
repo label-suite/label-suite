@@ -16,17 +16,15 @@ from sqlalchemy.orm import Session
 
 from app.modules.task import iaa_calculation, iaa_calculators, iaa_stand_in
 from app.modules.task.iaa_calculation import IaaOutcome, IaaRequest, PermanentIaaError
-from app.modules.task.iaa_calculators import (
-    IAA_CALCULATORS,
-    IaaCalculatorSelector,
-    selector_for,
-)
+from app.modules.task.iaa_calculators import IaaCalculatorSelector
 from app.modules.task.iaa_stand_in import StandInIaaCalculator
 from app.modules.task.output_types import (
     OUTPUT_TYPE_CATALOG,
     OutputTypeCatalog,
     OutputTypeCatalogError,
 )
+from app.modules.task.service import iaa_registry
+from app.modules.task.service.iaa_registry import IAA_CALCULATORS, selector_for
 from tests.support.mail import worker_settings
 from tests.support.output_entries import LABELS_ANSWER
 
@@ -56,7 +54,16 @@ def _entry(key: str, **extra: Any) -> dict[str, Any]:
     }
 
 
-CATALOG = OutputTypeCatalog.from_entries([_entry("alpha", iaa_calculator="fixed"), _entry("beta")])
+METRIC = {"name": {"zh-TW": "指標", "en": "Metric"}}
+CATALOG = OutputTypeCatalog.from_entries(
+    [
+        _entry("alpha", iaa_calculator="fixed", iaa_metric=METRIC),
+        _entry("beta", iaa_metric=METRIC),
+        _entry("gamma"),
+        _entry("delta", iaa_calculator="fixed"),
+    ]
+)
+"""One with a measure, one whose measure nobody named, and two that have no automatic one."""
 
 
 def test_the_catalog_names_the_implementation() -> None:
@@ -65,7 +72,7 @@ def test_the_catalog_names_the_implementation() -> None:
     assert selector.for_output("alpha") is FIXED
 
 
-@pytest.mark.parametrize("output_key", ["alpha", "beta", "probe_output"])
+@pytest.mark.parametrize("output_key", ["alpha", "beta", "gamma", "delta", "probe_output"])
 def test_the_stand_in_replaces_every_implementation_when_it_is_on(output_key: str) -> None:
     selector = IaaCalculatorSelector(CATALOG, {"fixed": FIXED}, stand_in_enabled=True)
 
@@ -82,6 +89,13 @@ def test_without_an_implementation_the_failure_is_permanent(output_key: str) -> 
     assert excinfo.value.reason == "calculator_unavailable"
 
 
+@pytest.mark.parametrize("output_key", ["gamma", "delta"])
+def test_an_output_type_without_an_automatic_measure_is_not_computed(output_key: str) -> None:
+    selector = IaaCalculatorSelector(CATALOG, {"fixed": FIXED}, stand_in_enabled=False)
+
+    assert selector.for_output(output_key) is None
+
+
 @pytest.mark.parametrize("stand_in_enabled", [False, True])
 def test_a_name_without_an_implementation_refuses_to_build(stand_in_enabled: bool) -> None:
     with pytest.raises(OutputTypeCatalogError, match="'fixed'"):
@@ -90,13 +104,13 @@ def test_a_name_without_an_implementation_refuses_to_build(stand_in_enabled: boo
 
 def test_a_shipped_name_without_an_implementation_fails_at_import() -> None:
     probe = (
+        "import json\n"
         "from app.modules.task import output_types\n"
-        "entry = {'key': 'alpha', 'group': 'single', 'iaa_calculator': 'missing',\n"
-        "         'name': {'zh-TW': 'a', 'en': 'a'}, 'iaa_metric': None,\n"
-        f"         **{dict(LABELS_ANSWER)!r}}}\n"
-        "output_types.OUTPUT_TYPE_CATALOG = output_types.OutputTypeCatalog.from_entries([entry])\n"
+        "entries = json.loads(output_types.CATALOG_FILE.read_text('utf-8'))\n"
+        "entries[0]['iaa_calculator'] = 'missing'\n"
+        "output_types.OUTPUT_TYPE_CATALOG = output_types.OutputTypeCatalog.from_entries(entries)\n"
         "print('patched')\n"
-        "import app.modules.task.iaa_calculators\n"
+        "import app.modules.task.service.iaa_registry\n"
     )
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell
         [sys.executable, "-c", probe],
@@ -120,17 +134,19 @@ def test_selector_for_turns_the_stand_in_on_from_the_settings(tmp_path: Path) ->
         assert isinstance(selector.for_output(output_key), StandInIaaCalculator)
 
 
-def test_selector_for_has_no_implementation_with_the_default_settings(tmp_path: Path) -> None:
+def test_selector_for_has_an_implementation_of_every_measure(tmp_path: Path) -> None:
     selector = selector_for(worker_settings(tmp_path))
 
-    assert dict(IAA_CALCULATORS) == {}
     for output_key in OUTPUT_TYPE_CATALOG.keys():
-        with pytest.raises(PermanentIaaError) as excinfo:
-            selector.for_output(output_key)
-        assert excinfo.value.reason == "calculator_unavailable"
+        name = OUTPUT_TYPE_CATALOG.iaa_calculator(output_key)
+        if OUTPUT_TYPE_CATALOG.iaa_metric(output_key) is None:
+            assert (name, selector.for_output(output_key)) == (None, None)
+        else:
+            assert name is not None
+            assert selector.for_output(output_key) is IAA_CALCULATORS[name]
 
 
-@pytest.mark.parametrize("module", [iaa_calculation, iaa_calculators, iaa_stand_in])
+@pytest.mark.parametrize("module", [iaa_calculation, iaa_calculators, iaa_registry, iaa_stand_in])
 def test_no_module_of_the_calculation_names_an_output_type(module: Any) -> None:
     source = Path(module.__file__).read_text(encoding="utf-8")
 

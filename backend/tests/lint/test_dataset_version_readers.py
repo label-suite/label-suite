@@ -30,12 +30,14 @@ READERS = {
 
 
 def _public_functions(module: Any) -> dict[str, Callable[..., Any]]:
-    """Return the exported functions that wait for the database."""
+    """Return the exported functions that are given a session, a worker's as well."""
     exported = {name: getattr(module, name) for name in module.__all__}
     return {
         name: each
         for name, each in exported.items()
-        if inspect.iscoroutinefunction(each) or inspect.isasyncgenfunction(each)
+        if inspect.isfunction(each)
+        and name != "whole_version"
+        and "db" in inspect.signature(each).parameters
     }
 
 

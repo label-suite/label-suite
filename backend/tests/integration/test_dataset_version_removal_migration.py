@@ -35,7 +35,7 @@ from tests.integration.revision_rows import write_rows
 pytestmark = pytest.mark.integration
 
 REVISION = "f4b7d2c81e63"
-BEFORE = "d8b4f6a21c95"
+BEFORE = "671e782c4693"
 INDEX = "ix_task_run_item_dataset_item_id"
 ON_SQLITE = TEST_DATABASE_URL is None
 
@@ -232,7 +232,7 @@ async def test_a_definition_that_is_not_the_expected_one_is_left_alone(
     await _respell(engine)
     before = await _state(engine)
 
-    reason = "is not the one revision d8b4f6a21c95 left" if ON_SQLITE else "does not exist"
+    reason = "is not the one revision 671e782c4693 left" if ON_SQLITE else "does not exist"
     with pytest.raises((RuntimeError, DBAPIError), match=reason):
         await run_alembic(engine, "upgrade", REVISION)
 

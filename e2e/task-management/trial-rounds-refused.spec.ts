@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Browser, Locator, Page } from "@playwright/test";
 
+import { markDeleted, setActive } from "../shared/accounts.ts";
 import { expect, test } from "../shared/fixtures/index.ts";
 import { signIn, signedInDevice } from "../shared/fixtures/roles.ts";
 import { nextStep, openDetail, selectTab } from "../shared/task-detail-page.ts";
@@ -344,3 +345,28 @@ test("[03-03-S314] 仲裁者留空不擋發布但要警示", async ({ page }) =>
   await expect(toast(page)).toContainText("已建立試標回合");
   expect((await readOverview(page, task.id)).currentRoundNo).toBe(1);
 });
+
+for (const account of ["usable", "disabled", "deleted"] as const) {
+  test(`[03-03-S423] 帳號已停用的審核員不算在發布檢查裡: the plain reviewer's account is ${account}`, async ({
+    page,
+  }) => {
+    const task = await createConfiguredTask(page, { ...SINGLE_OUTPUT, samplingValue: 10 });
+    const { reviewer } = await addTeam(page, task.id);
+    if (account === "disabled") setActive(reviewer.email, false);
+    if (account === "deleted") markDeleted(reviewer.email);
+    await openDetail(page, task.id, task.name);
+    const publish = action(page, "新增試標回合 R1");
+
+    if (account === "usable") {
+      await publish.click();
+      await expect
+        .poll(async () => (await readOverview(page, task.id)).status)
+        .toBe("dry_run_in_progress");
+      return;
+    }
+    await expect(publish).toBeDisabled();
+    await expect(publish).toHaveAccessibleDescription(/至少需 1 位未被指定為仲裁者的啟用中審核員$/);
+    await expect(nextStep(page)).not.toContainText("帳號");
+    expect(await readOverview(page, task.id)).toMatchObject({ status: "draft", rounds: [] });
+  });
+}

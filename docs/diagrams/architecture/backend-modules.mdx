@@ -114,7 +114,7 @@ change 的 `system-design.md` 仍然畫這次新增或修改的類別，以及�
 | 35 | `annotation_record` | annotation | task |
 | 36 | `annotation_history_event` | annotation | task |
 | 37 | `annotation_review_draft` | review | task |
-| 38 | `annotation_review_submission` | review | task |
+| 38 | `annotation_review_unit` | review | task |
 | 39 | `annotation_review_submission_revision` | review | task |
 | 40 | `annotation_review_decision` | review | task |
 | 41 | `annotation_arbitration_vote` | review | task |
@@ -3331,9 +3331,10 @@ sequenceDiagram
 
 - **異動的序列化**：每個成員寫入先以一個條件式 `UPDATE task SET updated_at = :now WHERE id AND archived_at IS NULL AND EXISTS(呼叫者是有效專案負責人)` 鎖住任務（`TaskMemberWriteRepository.lock_task`）：PostgreSQL 是列鎖、SQLite 是寫入鎖，所以同一個任務的成員異動一次一個，「最後一位專案負責人」的判斷不會被並行的請求繞過；鎖到之後再以另一句讀一次呼叫者是不是有效專案負責人，因為 PostgreSQL 等鎖之後只重讀 `task` 那一列，`EXISTS` 仍看等鎖之前的成員資格，少了這一句，等鎖期間被移除的負責人仍能寫入；`task.updated_at` 因此前進，設定分頁拿著舊 revision 的儲存會得到 `409 TASK_SETTINGS_CONFLICT`。鎖不到時由 `explain_refusal` 回 `404` 或 `403`。接受邀請鎖同一列，條件只有未封存。
 - **成員資格的狀態**：`active` 與 `disabled` 互換，`active` 或 `disabled` 改成 `removed`，`removed` 不再改；任務角色寫入後不改。最後一位啟用中的專案負責人那一列的停用與移除回 `409`；本期只有建立者一位專案負責人，也不能再加。目標狀態與現況相同時不寫、直接回那一列。不在這個任務、已移除或不存在的識別碼一律 `404`。
-- **交接點**：停用與移除在 commit 之前，依序呼叫 `service/member_lapse.py` 的 `MEMBERSHIP_LAPSE_HANDLERS` 裡每一個處理器的 `release(db, lapse)`；`lapse` 是 `MembershipLapse`（任務、成員資格、任務角色、`disabled` 或 `removed`、時間）。處理器在同一個交易裡做自己的事（未送出的標記作業改未指派並作廢草稿、待審退回由系統重新分派），丟出例外就整筆 rollback。啟用不呼叫，重新啟用不取回任何作業。登錄的是標記員那一側的 `AnnotatorWorkRelease`，見 [§標記作業資料](#標記作業資料)；審核員那一側還沒有處理器。
+- **交接點**：停用與移除在 commit 之前，依序呼叫 `service/member_lapse.py` 的 `MEMBERSHIP_LAPSE_HANDLERS` 裡每一個處理器的 `release(db, lapse)`；`lapse` 是 `MembershipLapse`（任務、成員資格、任務角色、`disabled` 或 `removed`、時間）。處理器在同一個交易裡做自己的事（未送出的標記作業改未指派並作廢草稿、待審的審核交給別人），丟出例外就整筆 rollback；要等 commit 之後才做的事由 `release` 回傳，commit 成功才呼叫。啟用不呼叫，重新啟用的標記員不取回任何作業。登錄的是標記員那一側的 `AnnotatorWorkRelease`（見 [§標記作業資料](#標記作業資料)）與審核員那一側的 `ReviewerWorkRelease`（見 [§審核的指派與單位狀態](#審核的指派與單位狀態)）。
+- **審核員可以分派了**：加入、啟用與接受邀請成為審核員時，在同一個交易裡、讀回那一列之前呼叫 `ReviewAssignment.reviewer_available`，所以回應裡的審核負荷已經含他接手的。
 - **稽核**：五個成員的動作各寫一筆 `member.*`，都在鎖住任務之後、該寫入影響 1 列之後、commit 之前，以 `service/membership_events.py` 的 `MemberEventWriter.record` 呼叫 `AuditRecorder.record`：搜尋加入（`TaskMemberService.add`，在 `add_active` 與刪除對應邀請之後）寫 `member.added`；`set_status` 的條件式寫入影響 1 列時寫 `member.deactivated` 或 `member.activated`；`remove` 的 `mark_removed` 影響 1 列時寫 `member.removed`；受邀者接受（`TaskInvitationAcceptanceService.accept`，邀請被消耗之後真的新增成員那一刻）寫 `member.added`，操作者是受邀者自己。對象是成員資格那一列（`target_type = task_membership`、`target_id` 是它的識別碼），`details` 只有 `user_id` 與 `task_role`，沒有姓名與 Email。狀態本來就相同、被擋下、取消、邀請的寄出、重寄、過期與移除、受邀者本來就有那個角色，都不寫。退回作業與移出名單是結果，不另寫。事件寫不進去時整筆 rollback，成員不變；鎖住任務之後 `set_status` 或 `mark_removed` 卻影響 0 列時丟 `LookupError`，同樣整筆 rollback、回 `500`。
-- **數字從哪裡來**：審核負荷、審核指派區塊、確認視窗的作業數都經 `service/workload.py` 的 `TaskWorkloadReader` Protocol（`open_work(db, task_id, membership_ids)`、`review_pools(db, task_id)`）；模組層常數 `TASK_WORKLOAD` 是 `RecordedWorkload`：未送出的標記作業數讀真實資料，審核的三個數字與三個池子是 0、不查詢，見 [§標記作業資料](#標記作業資料)。成員清單只對審核員讀數字，所以清單上的審核負荷仍是 0；確認視窗的 `openAnnotations` 是真實值。審核負荷的已指派一律是待審加已完成，不另存。
+- **數字從哪裡來**：審核負荷、審核指派區塊、確認視窗的作業數都經 `service/workload.py` 的 `TaskWorkloadReader` Protocol（`open_work(db, task_id, membership_ids)`、`review_pools(db, task_id)`）；模組層常數 `TASK_WORKLOAD` 是 `RecordedWorkload`：未送出的標記作業數由名額數，待審、已完成與未指派的審核由審核單位數，待仲裁與例外是 0，見 [§標記作業資料](#標記作業資料) 與 [§審核的指派與單位狀態](#審核的指派與單位狀態)。成員清單只對審核員讀數字。確認視窗的 `reviewerShortfall` 是「扣掉這一位之後沒有人可以分派」，由 `ready_roster` 判斷。審核負荷的已指派一律是待審加已完成，不另存。
 - **審核名冊跟著變**：移除審核員在同一個交易刪掉他的名冊列；停用不動名冊列，有效名冊只算 `active` 的成員資格，所以停用即移出、重新啟用即恢復，見 [§03-03 標記說明、抽樣設定與審核設定](#03-03-標記說明抽樣設定與審核設定)。
 - **邀請**：還沒接受的邀請記在 `task_member_invitation`（一筆是一個任務、一個 Email、一個角色），不寫 `task_membership`；`task_membership.user_id` 維持必填，`membership_status` 的 `invited` 不寫入。Email 先正規化（`core.email_identity.normalize_email`）再驗格式。同一個任務、同一個 Email、同一個角色已有還沒接受的邀請，或那個 Email 的帳號已在這個任務持有那個角色（未移除），都是重複。寄信用 `MailService.send_now`，與使用者管理的設定密碼信同一個順序：唯讀的檢查結束交易，在沒有交易的時候寄一次，寄出才開新交易，鎖住任務之後再查一次重複，沒有重複才記下邀請（代碼只存雜湊）；寄送失敗不記邀請，只留新連結的痕跡。部署沒有寄信服務時不嘗試寄、回 `409`。信件中英並列，只帶任務名稱、任務角色、連結與 7 天的期限，不帶任何標記內容或答案；連結是前端的登入頁加上邀請代碼。
 - **接受邀請**：前端在登入完成後，或已登入的人點了連結時，呼叫 `createTaskInvitationAcceptance`；後端以 `core.tokens.hash_token` 找邀請，**先看連結有沒有失效**（找不到、滿 7 天、任務已封存），再經 `member_directory` 讀登入者目前的 Email 與受邀的 Email 比對。相同時鎖任務、刪掉邀請、留連結的痕跡、加入啟用的成員資格（已持有那個角色時不加）、commit。刪除的條件包含代碼與期限，所以讀到之後才被重寄的邀請，舊連結加不進來。連結已失效而且他沒有持有那個角色時 `linkInvalid` 為真；其他沒有加入的情況兩個布林都是假，不說原因。
@@ -3351,12 +3352,12 @@ sequenceDiagram
 | Router | `router/members.py` | 成員管理的九個 handler；寫入以 `router/common.py` 的 `read_json_body` 讀 JSON（未宣告的欄位拒絕）；`membershipId`、`invitationId` 宣告成字串，授權之後以 `membership_of` 轉成 UUID，不是 UUID 回與找不到相同的 `404`；查詢參數 `limit`、`offset`、`keyword`、`taskRole` 在授權依賴之後驗證；兩個刪除回 `204`、帶 `Cache-Control` |
 | Router | `router/self_service.py` | `create_task_invitation_acceptance`、`get_task_role_summary`，依賴 `get_current_principal` |
 | Service | `service/member_reads.py` | `TaskMemberReads`：`overview`（時鐘讀一次，整頁用同一個時間判斷邀請過期）、`search`、`impact`（只讀；數字都讀 `workload.TASK_WORKLOAD`）；`member_data`、`is_last_leader` 組出一列成員 |
-| Service | `service/members.py` | `TaskMemberService(TaskMemberReads)`：`add`、`set_status`、`remove`、`remove_invitation`；每個異動先 `lock_task`，鎖不到以 `explain_refusal` 回 `404`／`403`；停用與移除依序 await `member_lapse.MEMBERSHIP_LAPSE_HANDLERS`（呼叫當下讀模組屬性）；目標狀態相同時 rollback 鎖、不寫 |
+| Service | `service/members.py` | `TaskMemberService(TaskMemberReads)`：`add`、`set_status`、`remove`、`remove_invitation`；每個異動先 `lock_task`，鎖不到以 `explain_refusal` 回 `404`／`403`；停用與移除依序 await `member_lapse.MEMBERSHIP_LAPSE_HANDLERS`（呼叫當下讀模組屬性），commit 之後才呼叫它們回傳的事；目標狀態相同時 rollback 鎖、不寫 |
 | Service | `service/membership_events.py` | `MemberEventWriter.record`：把一次成員異動組成 `AuditEntry` 交給 `AuditRecorder.record`，不 flush、不 commit；`MemberAction` 是四個動作名稱 |
 | Service | `service/member_invitations.py` | `TaskMemberInvitationService`：`invite(grant, request)`（唯讀檢查 → rollback → `send_now` → 新交易鎖任務、再查重複、寫邀請）、`resend(grant, invitation_id)`（同一個順序，鎖內重讀邀請再換代碼） |
 | Service | `service/invitation_acceptance.py` | `TaskInvitationAcceptanceService.accept(principal, token)` 回 `AcceptOutcome`（`ACCEPTED`、`LINK_INVALID`、`UNCHANGED`），router 轉成 `TaskInvitationAcceptanceData` 的兩個布林；時鐘讀來判斷連結，鎖住任務之後再讀一次，刪邀請、成員資格與稽核事件都用後一次；和寄信沒有共用的步驟，建構子不收寄信服務 |
 | Service | `service/member_directory.py` | 呼叫 `account` 三個公開函式的唯一一處；回本模組自己的 `MemberAccount` 值物件 |
-| Service | `service/member_lapse.py` | `MembershipLapse`、Protocol `MembershipLapseHandler`、`MEMBERSHIP_LAPSE_HANDLERS`（`(AnnotatorWorkRelease(),)`） |
+| Service | `service/member_lapse.py` | `MembershipLapse`、Protocol `MembershipLapseHandler`、`AfterCommit`、`MEMBERSHIP_LAPSE_HANDLERS`（`AnnotatorWorkRelease`、`ReviewerWorkRelease`） |
 | Service | `service/workload.py` | Protocol `TaskWorkloadReader`、`OpenWork`、`ReviewPools`、`RecordedWorkload`、`TASK_WORKLOAD`（`RecordedWorkload()`） |
 | Service | `service/invitation_mail.py` | `TaskInvitationMailComposer`：`link_for(token)` 組 `{PUBLIC_BASE_URL}/account/login?taskInvitation=…`，`invitation(to, task_name, task_role, link)` 組中英並列的邀請信，HTML 插入的值經 `html.escape`；`MAIL_KIND` 為 `task_invitation` |
 | Service | `service/role_summary.py` | `TaskRoleSummaryService.summarize(principal)` |
@@ -3544,9 +3545,9 @@ sequenceDiagram
       else 停用
         Service->>W: set_status(…, active → disabled)（影響 1 列才往下，否則伺服器故障）
         Service->>Service: MemberEventWriter.record(member.deactivated，操作者是專案負責人、對象是這一列)
-        loop 每一個交接處理器（AnnotatorWorkRelease）
+        loop 每一個交接處理器（AnnotatorWorkRelease、ReviewerWorkRelease）
           Service->>H: release(db, MembershipLapse)
-          Note over H,DB: 標記員：鎖住他受派的名額、草稿轉 abandoned、未提交的名額受派者改空值；其他角色不動
+          Note over H,DB: 標記員：鎖住他受派的名額、草稿轉 abandoned、未提交的名額受派者改空值；審核員：待審的單位交給別人、那些草稿失效；負責人不動
         end
         Service->>DB: COMMIT
         Router-->>Client: 200 envelope（那一列）
@@ -3974,7 +3975,7 @@ sequenceDiagram
 - **自動轉換**：五條都滿足時，回合的完成時間、狀態、一筆操作者是系統的紀錄與一份計算工作，和收尾動作在同一個交易成立。計算工作的觸發成員是動手的那一列成員資格。送出在 commit 之後，那之後的失敗只記一行 log（任務、回合與例外型別），不影響已經成立的收尾動作；送不出去照 [§試標 IAA 計算](#試標-iaa-計算) 記為算失敗；行程在送出之前中斷時由每日收尾記為算失敗，再由專案負責人重試。
 - **五種數字只有一處**：`RunProgressReader.read` 讀未指派、未送出、待審核、爭議中與例外，概覽、完成檢查與標記完成共用；範圍是一次執行。名額以一句 SQL 數完，依「已排除、已提交、未指派、未送出」的順序分類。沒有正在進行的執行或一個名額都沒有時回 `None`，不當成 0：概覽與標記完成把那幾條算成沒滿足，自動轉換則丟 `RunStateError`、連同收尾動作一起 rollback。
 - **還沒有審核資料**：這一次執行還沒有任何一筆送出、又不是全部被排除時（`review_data_exists`），概覽把「審核全部定稿」與「爭議都已仲裁」給成沒滿足、沒有個數，因為 0 會被讀成做完了。只改顯示：自動轉換與標記完成照樣數 0，這時一定還有沒送出的作業，結論不會不同。
-- **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供。審核紀錄還不存在時，已提交的都是待審核、爭議與例外是 0；審核的功能換掉這一個常數時，要在同一個 change 回報**每一個**還沒定稿的單位，包含爭議中的；仲裁的功能再補上裁定與例外收尾之後的變化。審核的個數一定在名額之後讀，中間有人提交時才不會提早轉換。
+- **審核的接點**：待審核、爭議中與例外由模組層常數 `REVIEW_PROGRESS` 提供，它是 `RecordedReviews`，由審核單位數（[§審核的指派與單位狀態](#審核的指派與單位狀態)）；沒有人接手的也是待審核。單位比已提交的少時丟錯，不當成沒有待審的，否則回合會提早結束。例外是 0，由仲裁的功能補上。審核的個數一定在名額之後讀，中間有人提交時才不會提早轉換。
 - **提交不鎖任務**：標記員提交照 [§已知限制](#已知限制) 的順序鎖成員列與名額。還沒 commit 的提交算「還沒送出」，所以完成檢查不會因此提早轉換；提交之後也不必檢查。
 - **三個動作**：都用發布的那一把鎖，都帶畫面上看到的輪與回合，對不上回 `409`，沒有重送鍵。退回草稿只看狀態；標記完成一次列出全部沒滿足的條件；退回原因去掉頭尾空白後至多 500 字，只存在那一輪，不進紀錄與 log；重試只收最新一個已結束而且算失敗的回合，不改任務狀態、不寫狀態紀錄，佇列連不上時仍是成功、`queued` 是 `false`。
 - **達標**：`round_agreement` 是純函式，門檻取自回合發布時的快照，不看輸出類型的名稱；快照裡沒有這種輸出類型是資料壞了，丟 `LookupError`。沒有留存指標的類型是「沒有自動指標」，不看有沒有結果。名稱取自平台名單，依請求語言；名單已經沒有的類型用它的鍵。
@@ -3988,7 +3989,7 @@ sequenceDiagram
 | Service | `service/closing_actions.py` | `ClosingActionRunner`，擁有收尾動作的交易 |
 | Service | `service/round_completion.py` | `RoundCompletion`：完成檢查與自動轉換；commit 後的接點 `after_round_completed`，通知在這裡接 |
 | Service | `service/lifecycle.py` | `TaskLifecycleService`：退回草稿、標記完成、重試，擁有各自的交易 |
-| Service | `service/run_progress_reader.py` | `RunProgressReader`、`ReviewProgressReader`（Protocol）與 `REVIEW_PROGRESS`；`running_run` 說出正在進行的執行 |
+| Service | `service/run_progress_reader.py` | `RunProgressReader`、`ReviewProgressReader`（Protocol）與 `REVIEW_PROGRESS`（`RecordedReviews()`，在 `service/review_progress.py`）；`running_run` 說出正在進行的執行 |
 | Service | `service/overview.py` | `TaskOverviewService` 的 `progress`、`cycles` 與 `rounds[].agreement` |
 | Service | `service/refusal.py` | `explain_refusal` 以 `role` 指定動作需要的任務角色，預設是專案負責人 |
 | 純函式 | `run_progress.py`、`round_agreement.py` | 試標完成與結案的條件清單、`review_data_exists`；達標判定 |
@@ -4431,7 +4432,7 @@ sequenceDiagram
 | 純函式 | `prefill_sources.py` | 哪一種輸出類型由哪一欄預填 |
 | Service | `service/item_texts.py` | `ItemTextReader.answering` 在快照裡一次讀題目與預填的值；`prefills_of` 在快照之後整理 |
 | Schemas | `schemas/annotation_prefills.py` | 八種形狀的回應 |
-| `dataset` 的純函式 | `dataset/column_facts.py` | 一個值的形狀、整欄的事實、多個檔案怎麼合 |
+| `dataset` 的純函式 | `dataset/column_facts.py`、`dataset/prefill_values.py` | 一個值的形狀、整欄的事實、多個檔案怎麼合；把值整理成它的形狀 |
 | `dataset` 的 Service、Repository | `dataset/service/column_facts.py`、`dataset/repository/column_facts.py` | `version_column_facts`、`read_prefill`；只選整欄的事實與筆數 |
 
 ```mermaid
@@ -4454,12 +4455,12 @@ classDiagram
   }
   class prefill_sources {
     <<純函式>>
-    +prefill_sources(config StoredSettings, facts Mapping~str, WholeColumn~, declarations) Mapping~str, str~
+    +prefill_sources(config StoredSettings, facts Mapping~str, WholeColumn~, declarations, unplaced) Mapping~str, str~
   }
   class column_facts {
     <<dataset service>>
     +version_column_facts(db AsyncSession, version_id UUID) Mapping~str, ColumnFacts~
-    +read_prefill(value object, text) ClassifiedValue | None
+    +read_prefill(value object, text, unplaced bool) ClassifiedValue | None
   }
   AnnotationWorkspaceService ..> workspace_settings
   AnnotationWorkspaceService --> ItemTextReader
@@ -4469,13 +4470,34 @@ classDiagram
   item_texts --> column_facts
 ```
 
+#### 對話串上的作答
+
+輸入是一則一則的發言時，題目給每一則的文字，位置記第幾則與那一則裡的起訖。
+
+- **四種格式**：輸入欄位的 `format` 是 `text`、`json`、`turns` 或 `raw_turns`，由 `item_fields` 依設定與那一筆的值判斷，寫入的檢查與瀏覽器都看它。`turns` 是設定了對話串欄位而且值是不空的清單；`raw_turns` 是沒有設定、清單裡卻至少有一個物件，只能讀，要圈選的那幾種由瀏覽器略過預填、不列錯誤也不計數；清單裡只有清單時是 `json`，可以在 JSON 文字上圈選。對話串任務裡整欄是一段文字的那一筆是 `text`，作答與預填都照一般文字。
+- **每一則**：只有文字、發言者、編號與回應的編號四個值。只要有一則有文字，每個元素就都是一則，沒有文字的、不是物件的也算，不略過也不截斷；一則文字都沒有時給空的 `turns`，畫面只寫一次沒有內容（只有空白的算有文字）。「只有空白」照 JavaScript 的 `trim()`，含 `U+FEFF`。編號沒有值時用第幾則；回應的對象由平台判斷，找不到另一則或等於自己的編號就是空值。沒有點名的子欄位沒有地方可以放，也不說有。
+- **預填的所屬發言**：資料檔寫的是編號，平台換成第幾則；重複、找不到都是空值，不回送原字。沒有位置的實體整欄的形狀是 `other`，另有記號 `unplaced`；只有宣告的欄位、設定了對話串，而且那一種的作答規則允許沒有位置時才拿來預填。宣告的欄位就是對話串欄位時一律不能用，因為每一則可能有沒點名的子欄位；和其他不能用的宣告一樣不說原因。平台不找位置，由瀏覽器找恰好出現一次的地方。
+- **檢查**：有起訖就要有第幾則，對照那一則的文字；相交只在同一則裡比；沒有起訖的照存、不修正。`raw_turns` 上有標記是 `not_markable`，勾無法判定則照收。
+- **靜態檢查**：`item_turns.py` 與 `dataset/prefill_values.py` 列進 `critical-coverage.json` 的「答案隔離」，前者也在 `tests/lint/test_annotation_list_readers.py` 確認查得到的檔案；兩個檔案與 `item_fields.py`、`value_text.py` 都不准寫出輸出類型的鍵。
+- **共用案例**：`tests/contracts/` 的 `item_turn_cases.json`、`dialogue_prefill_cases.json` 與既有的 `answer_check_cases.json`、`answer_value_cases.json`，平台與瀏覽器跑同一份。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 純函式 | `value_text.py` | 一個值怎麼寫成文字：數字照檔案的寫法，不成對的代理字元換掉 |
+| 純函式 | `item_turns.py` | 值變成每一則；編號對到第幾則，重複的不算 |
+| 純函式 | `item_fields.py` | 選格式，放進每一則 |
+| 純函式 | `answer_check.py` | `answered_item` 從題目欄位得到每一段文字與位置怎麼記；`check_answer` 對照它 |
+| 純函式 | `prefill_sources.py` | 沒有位置的實體什麼時候可以預填 |
+| Service | `service/item_texts.py` | `prefills_of` 把編號換成第幾則 |
+| `dataset` 的純函式 | `dataset/column_facts.py`、`dataset/prefill_values.py` | 前者認得整欄有沒有位置的實體並記下 `unplaced`；後者帶出每一個的文字與所屬發言 |
+
 ### 04-02 說明檔案與先讀說明
 
 標記員在標記工作區打開說明檔案，並在任務要求時先確認讀過說明。
 
 - **給哪一組、哪一版**：標記員只有標記員那一組，版本是那一次執行釘住的那一個（`task_run.guideline_version_id`）。請求帶的 `guidelineId` 只和它比對，不用來挑選；不同、超出範圍、檔案不在儲存裡，和看不到任務是同一個 `404`。通過授權之後，比對都在讀完之後才做，所以對自己有資料的標記員，問不到的每一種送出的查詢也相同。授權先擋下的（例如剛失去角色）查詢比較少，但不因為問的檔案在不在而不同。查詢不選審核員的兩欄；`tests/lint/test_annotation_list_readers.py` 不准這兩個端點背後的程式讀審核員那一組，也不准經過設定分頁的讀取。
 - **外框多三個欄位**：`guidelineId`、`guidelineFiles`（第幾個、檔名、類型）、`guidelineConfirmationRequired`。彈窗與右欄用同一個回應，所以一定是同一版。
-- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
+- **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`，送檔案與關檔的部分在和匯出檔共用的 `PrivateFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
 - **要不要先讀說明**：任務開著 `force_guideline`、標記員那一組有內容或附件、這個帳號沒有確認過這一版，三項都成立。這是顯示政策，不影響讀題目的授權。
 - **確認紀錄**：`task_guideline_confirmation` 一個帳號一個版本一列，重按不改時間。只有本人的請求讀它，而且只變成一個布林；帳號刪除後那一列還在，沒有姓名與 Email。同時按兩次由唯一鍵擋下，不先查；不需要確認時不記。
 
@@ -4543,7 +4565,7 @@ sequenceDiagram
 03-03 的推進試標與正式標記、未指派的標記作業，04-01 標記清單與 04-02 標記工作區共用的九張表，以 Alembic revision `4ae0a68be1b3` 落地：`run` 組的 `task_run_cycle`、`task_trial_round`、`task_sample_snapshot`、`task_run`、`task_run_item`、`task_annotation_assignment`、`submission`，與 `annotation` 組的 `annotation_record`、`annotation_history_event`；欄位與限制見[候選資料表字典](./data-table-dictionary.mdx)的 §六、§七。本節沒有端點：發布的寫入見 [§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)，作答與審核的寫入由各自的功能接上；目前另外用到這些表的是成員管理的兩個接縫，以及寫 `submission` 與回合計算狀態的 [§試標 IAA 計算](#試標-iaa-計算)。
 
 - **交接處理器**：`service/annotation_work.py` 的 `AnnotatorWorkRelease` 實作 `MembershipLapseHandler`，登錄在 `MEMBERSHIP_LAPSE_HANDLERS`。任務角色不是標記員時什麼都不做；是標記員時，在成員異動的交易裡依序：鎖住他在未關閉週期裡受派的名額（`lock_held_assignments`，PostgreSQL 是依 `id` 排序的 `SELECT … FOR UPDATE OF task_annotation_assignment`，SQLite 不產生子句、本來就是整個檔案的寫入鎖；鎖的順序見 [§已知限制](#已知限制)），把他在未關閉週期裡 `saved` 的紀錄轉 `abandoned`、寫 `abandoned_at`（`abandon_drafts`），再把他在未關閉週期裡、沒有已提交紀錄的名額受派者改成空值、`updated_at` 改成這次異動的時間（`release_unsubmitted`，以 `NOT EXISTS` 排除已提交的名額）。「未關閉週期」是 `task_run_id IN`（同任務、週期 `closed_at IS NULL` 的 run）。已提交的名額保留受派者，前任的紀錄保留原作者；不寫歷程事件、稽核或 `last_activity_at`。先鎖再寫，是讓之後的兩個寫入在鎖到之後才開始、取新的快照，`release_unsubmitted` 的 `NOT EXISTS` 才看得到等鎖期間提交的紀錄；PostgreSQL 的並發測試在拿掉這一步時會失敗。不 commit、不 rollback，例外照原樣丟出，成員異動整筆 rollback。停用與移除的後果相同，只作用在那一列成員資格，同一個人的其他角色不動。
-- **數字來源**：`service/workload.py` 的 `RecordedWorkload` 實作 `TaskWorkloadReader`，模組層常數 `TASK_WORKLOAD` 指向它。`open_work` 的 `open_annotations` 是這位成員在未關閉週期裡受派、還沒有已提交紀錄、也沒有被排除的名額數（`AnnotationWorkRepository.open_annotation_counts` 的一個 `GROUP BY` 查詢，每個要求的 id 都有值，`membership_ids` 是空集合時不查詢），`pending_reviews`、`completed_reviews` 是 0；`review_pools` 三個數都是 0。審核那一側的數字由審核的功能換掉。
+- **數字來源**：`service/workload.py` 的 `RecordedWorkload` 實作 `TaskWorkloadReader`，模組層常數 `TASK_WORKLOAD` 指向它。`open_work` 的 `open_annotations` 是這位成員在未關閉週期裡受派、還沒有已提交紀錄、也沒有被排除的名額數（`AnnotationWorkRepository.open_annotation_counts` 的一個 `GROUP BY` 查詢，每個要求的 id 都有值，`membership_ids` 是空集合時不查詢），`pending_reviews`、`completed_reviews` 與 `review_pools` 的未指派由審核單位數，範圍是任務指著的那一輪，所以結案之後仍在、退回草稿之後歸零；待仲裁與例外是 0。
 - **接手的人讀不到前任**：`service/annotation_work.py` 的 `current_record(db, task_id, run_id, assignment_id, membership_id)` 是標記員讀自己那一份作答的唯一出口（審核員與專案負責人讀作答由各自的功能另寫讀取函式），只在那個名額目前受派給 `membership_id`、而且紀錄的作者就是他、狀態不是 `abandoned` 時回那一份紀錄，否則回 `None`；`annotation_record` 的部分唯一索引保證一個名額至多一份沒有放棄的紀錄。之後任何讀 `annotation_record` 的函式都不得把 `abandoned` 的紀錄回給接手的人；要讀已放棄的紀錄，另寫一個只讀它們的函式，授權由需要它的畫面決定，不放寬 `current_record`。
 - **約束命名**：命名規則只取第一欄，這九張表會撞名，所以每一個唯一、部分唯一、索引、FK 都在 model 上給完整名稱，CHECK 給短名由命名規則補上表名；名稱都不超過 63 個字元。JSON 欄（`target_agreement_overrides`、`answer_payload`、`result_snapshot`）是 `JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")`，Python 的 `None` 存成 SQL `NULL`，NOT NULL 與 CHECK 才擋得住。
 - **常數**：`work_states.py` 放各表 CHECK 的值：`RUN_TYPES`、`CYCLE_CLOSE_REASONS`、`IAA_COMPUTATION_STATUSES`、`ANNOTATION_RECORD_STATUSES`、`SUBMISSION_STATUSES`、`HISTORY_ACTIONS`（八個）與 `ANSWER_CHANGING_ACTIONS`（`submitted`、`modified`、`adjudicated`）；model 的 CHECK 由它們推出，文字與 migration 的字面一致。
@@ -4555,7 +4577,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | Service | `service/annotation_work.py` | `AnnotatorWorkRelease.release(db, lapse)`；`current_record(db, task_id, run_id, assignment_id, membership_id)`；`MembershipLapse` 只在型別檢查時 import，避免與 `member_lapse.py` 循環 |
 | Service | `service/workload.py` | `RecordedWorkload`，`TASK_WORKLOAD = RecordedWorkload()` |
-| Service | `service/member_lapse.py` | `MEMBERSHIP_LAPSE_HANDLERS = (AnnotatorWorkRelease(),)` |
+| Service | `service/member_lapse.py` | `MEMBERSHIP_LAPSE_HANDLERS`，標記員那一側是 `AnnotatorWorkRelease()` |
 | Repository | `repository/annotation_work.py` | `AnnotationWorkRepository`：`lock_held_assignments`、`abandon_drafts`、`release_unsubmitted`（條件式 `UPDATE`，回影響列數）、`open_annotation_counts`、`current_record`（JOIN 名額，比對受派者、作者與 `status <> 'abandoned'`）；值物件 `AnnotationRecordRow`（不帶 `note`，`status` 是 `AnnotationRecordStatus`） |
 | Models | `models/run_cycles.py`、`trial_rounds.py`、`sample_snapshots.py`、`runs.py`、`run_items.py`、`assignments.py`、`submissions.py`、`annotation_records.py`、`history_events.py` | 一張表一個檔案：`TaskRunCycle`、`TaskTrialRound`、`TaskSampleSnapshot`、`TaskRun`、`TaskRunItem`、`TaskAnnotationAssignment`、`Submission`、`AnnotationRecord`、`AnnotationHistoryEvent`；部分唯一索引的 `postgresql_where` 與 `sqlite_where` 寫同一個條件 |
 | 常數 | `work_states.py` | 見上 |
@@ -4634,7 +4656,7 @@ classDiagram
 - **寫入**：`service/history_writer.py` 的 `record_history(db, write)`。一個 `HistoryWrite` 是一個人的一次動作，可以帶好幾筆事件、跨好幾個名額。在呼叫端的交易裡鎖住名額（依 `id` 遞增）、依序編 `event_no`、寫入並 flush，不 commit。檢查不過丟 `HistoryEntryError`，它是呼叫端的程式錯誤，不是使用者可修正的拒絕；訊息只有原因代碼、動作與固定名單裡的鍵名，不含內容，也不帶使用者打的鍵名。每一個角色的每一次動作都必帶起算時間；耗時只放第一筆，其餘留空。快照的形狀由 `answer_values.py` 依輸出類型目錄的 `presentation` 與 `answer_rules` 檢查，形狀的本體在字典；五種形狀的例子在 `backend/tests/contracts/answer_value_cases.json`。只有標記員提交時「無法判定」的理由必填，其他動作的快照可以沒有理由、清單可以是空的。快照一律是整份作答，函式自己讀那一輪凍結的設定來核對輸出類型、順序與評分的維度。操作者的角色必須和成員資格那一列相同。函式不判斷重複：呼叫端鎖到名額之後先看自己的狀態，同內容重送時不呼叫；審核員送出之前改過再送，多寫一筆「已送出」。耗時不合理時由呼叫端改記成未知，不擋作答。
 - **誰看得到什麼**：`history_visibility.py` 的 `level_for(viewer, unit, event, *, use)` 是唯一的判斷，純函式，只回四級之一：看不到、只有事件列、加上內容、再加上耗時。輸入是檢視者目前的作用角色、名額與回合的狀態、他自己有沒有還沒送出的同一筆標記、檢視者和這個審核單位的關係 `ReviewStanding`（四個布林，預設全部是否）。缺任何一個事實，結果就是看得到最少的那一級。名額「已送出」看的是作答紀錄，所以送出之後才被排除的名額，歷程照樣看得到。之後的用途「標記結果」（03-03 的審核歷程）加在同一個函式與同一個讀取出口，只給審核員與專案負責人；操作紀錄與清單的規則不變。清單（`use="activity"`）和操作紀錄只有兩處不同：標記員只算自己的動作；審核員自己還沒送出同一筆的標記時，歷程是空的，清單仍有動作與時間、沒有累計。
 - **讀取**：`service/history_reader.py` 的 `HistoryReader`。`viewer(...)` 自己查有效的成員資格，查不到回 `None`；`timeline(viewer, assignment_id)` 讀一筆資料在同一次執行裡的事件；`activity(viewer, assignment_ids)` 一次讀一頁至多 100 個名額的最後動作、最後活動時間與累計耗時（累計只給這個單位自己的審核員），並把同一筆資料的其他名額算進判斷，用的事實和 `timeline` 一樣。先只讀不含內容的欄位、判完級別，才讀看得到內容的那幾筆的快照與理由，所以看不到的內容不離開資料庫。回傳型別分三層，看不到的欄位在型別上就不存在，不以空值代替；看得到內容的才另有來源識別與只在那一次回應有效、以帳號為準的操作者序號，端點不輸出這兩項。
-- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，目前回空的結果。審核、仲裁與例外的功能換掉它的實作，`HistoryReader` 與判斷規則不動。
+- **審核那一側的事實**：模組層常數 `REVIEW_STANDINGS` 是唯一的接點，它是 `service/review_facts.py` 的 `RecordedStandings`：單位歸檢視者，或他的帳號送出過它的審核，一次查完全部名額。仲裁、裁定與例外還沒有來源，一律當成不成立；那些功能只改這個實作，`HistoryReader` 與判斷規則不動。
 - **揭露**：`round_reveal.py` 的 `is_round_revealed(run_type, completed_at)`。試標回合的 `completed_at` 有值就是已揭露；04-01 的試標歷史回饋與歷程共用這一個函式。
 - **只有一個出口**：`tests/lint/test_history_access.py` 掃描 `app/`，`AnnotationHistoryEvent` 只准出現在它自己的 model 檔與 `repository/history.py`，docstring 以外的字串 `annotation_history_event` 只准在 model；`HistoryRepository` 只准 `history_writer.py`、`history_reader.py`、`history_session_references.py` import，而且各自只准用列在檢查裡的那幾個方法；`HistoryViewer` 只准 `history_reader.py` 建立，`app/` 不得給 `HistoryReader` 傳 `standings=`。
 - **登入紀錄的引用**：`service/history_session_references.py` 的 `HistorySessionReferences.referenced(db, session_ids)` 用 worker 的同步 Session，只回被引用的登入紀錄識別碼。`app/worker.py` 的 `SESSION_REFERENCE_SOURCES` 以字串登記它，`account` 的每日工作載入；兩個模組不互相 import，不加 `ignore_imports`。
@@ -4643,7 +4665,7 @@ classDiagram
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
 | Service | `service/history_writer.py` | `record_history` |
-| Service | `service/history_reader.py` | `HistoryReader`、Protocol `ReviewStandingSource`、`NoReviewStandings`、`REVIEW_STANDINGS` |
+| Service | `service/history_reader.py` | `HistoryReader`、Protocol `ReviewStandingSource`、`REVIEW_STANDINGS` |
 | Service | `service/history_session_references.py` | `HistorySessionReferences` |
 | Repository | `repository/history.py` | `HistoryRepository`（非同步）與 `referenced_sessions`（同步） |
 | 規則 | `answer_values.py` | 作答五種形狀的檢查 `check_answer_payload`、合併鍵 `merge_key`、從凍結的設定取維度名稱的 `dimension_names`，讀寫作答的功能共用 |
@@ -4700,22 +4722,129 @@ classDiagram
   HistorySessionReferences --> referenced_sessions
 ```
 
+### 審核的指派與單位狀態
+
+一位標記員對一筆資料的作答，第一次送出時成立一個審核單位：`annotation_review_unit` 一列，記歸哪一位審核員、送出過幾次審核、有沒有定稿。欄位見[候選資料表字典](./data-table-dictionary.mdx)。沒有自己的端點。
+
+- **分派**：`service/review_assignment.py` 的 `ReviewAssignment`。三個時機都在呼叫端的交易裡：第一次送出（`unit_submitted`，只分自己那一個）、審核員被停用或移除（`hand_over`，由登錄在 `MEMBERSHIP_LAPSE_HANDLERS` 的 `ReviewerWorkRelease` 呼叫）、有人可以分派了（`reviewer_available`，啟用、加入與接受邀請）。先鎖那一次執行；後兩個把沒有人接手的單位全部分出去；沒有人可分派時留著，不是錯誤。commit 之後由呼叫端呼叫 `announce`，把新分到工作的人交給 `after_reviews_assigned` 恰好一次，不說是哪一筆或幾筆。
+- **積欠的另外分**：第一次送出做的事固定，不論有沒有審核員、有沒有積欠，標記員才不能從等待的時間看出有沒有人審。回應送出之後，router 以 `BackgroundTasks` 交出一件 `assign_waiting_reviews`（`default` 佇列；行程內執行時也在回應之後），`service/review_backlog.py` 的 `ReviewBacklogService` 分批把沒有人接手的分完，每批一個交易。沒有事時不上鎖就結束；不重試，由下一次送出、成員異動或每日工作 `assign_all_waiting_reviews` 補上。每日工作一次最多 50 批、240 秒後不再開始新的一批，每個執行輪流各分一批、最早開始的先，剩下的留給隔天。log 只有結果與個數。
+- **一段分派、兩種 session**：`service/review_hand_out.py` 用同步 session；請求以 `AsyncSession.run_sync` 呼叫，worker 直接呼叫。
+- **分法**：純函式 `review_distribution.py` 的 `distribute`。給待審最少的人，一樣多照名冊順序；試標以資料筆計，同一筆給同一位。可分派的人是名冊上、不是仲裁者、成員資格與平台帳號都啟用中，由 `service/ready_roster.py` 判斷；發布的審核員人數與停用前的警告用同一個。
+- **離開草稿之後加入的審核員**自動排到名冊最後，不是仲裁者；草稿時由專案負責人勾選。
+- **交接**：只動他待審的單位，那些單位的決策草稿同時失效；送出過審核的單位不換人。
+- **狀態只有一段運算式**：`repository/review_units.py` 的 `unit_state`，值是 `pending`、`disputed`、`finalized`，沒有單位時是空的。定稿記在 `settled_at`，由造成定稿的那個動作寫一次。列舉與排序也只有同一個檔案的 `review_units`。
+- **關於單位的句子不接表**：清單位置、名額編號與作者，每個單位各自以完整的鍵去查（清單位置經過週期，因為另一個鍵會讓資料庫走完整份清單）；負荷與未指派先讀出那一輪的執行再數。PostgreSQL 還沒有統計過新的執行時，每張表都當成只有一列，接表會變成逐列比對。`tests/integration/task/test_review_assignment_statistics.py` 在這個狀態下逐句數走過的列。
+- **數字**：`REVIEW_PROGRESS` 是 `RecordedReviews`，`RecordedWorkload` 的待審、已完成與未指派都由這張表數，範圍是任務指著的那一輪；待仲裁與例外是 0。
+- **隔離**：不讀標準答案、切分與作答內容。決策草稿只有本人讀得到：model 只准 `repository/review_drafts.py` import，它的每一個公開方法都必填 `reviewer_membership_id`（`tests/lint/test_review_draft_access.py`）。標記員送出的回應看不出有沒有審核員；洩漏掃描在標記員的每一個頁面找審核員的識別碼。log 只有人數。
+- **鎖一個單位**：`lock_unit` 是把 `review_version` 寫回原值的 `UPDATE`，因為 SQLite 忽略 `SELECT … FOR UPDATE`，兩個視窗會讀到同一個版本。鎖住單位之後新增的列，外鍵只能指向單位，或者先鎖名額。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| 純函式 | `review_distribution.py` | `distribute`；`GRANULARITY` 是標記階段對到粒度的唯一一張表；`holders_of`：一筆資料留給誰 |
+| Service | `service/review_assignment.py` | `ReviewAssignment`、`ReviewerWorkRelease`、`after_reviews_assigned`（commit 之後的接點） |
+| Service | `service/ready_roster.py` | `ready_reviewers`、`ready_roster`、`assignable`：誰現在能接審核工作 |
+| Service | `service/review_progress.py`、`service/review_facts.py` | `RecordedReviews`；給清單、審核、鎖定與裁定用的 `find_unit`、`lock_unit`、`reviewed_by`、`review_lock`，與歷程用的 `RecordedStandings` |
+| Service | `service/review_hand_out.py`、`service/review_backlog.py` | 分派唯一的一段；背景工作與它的交出 |
+| Task | `tasks.py` | `assign_waiting_reviews(task_id, run_id)`、每日的 `assign_all_waiting_reviews()`，都走 `default` |
+| Repository | `repository/review_units.py`、`repository/review_hand_out.py`、`repository/review_drafts.py`、`repository/rosters.py` | 單位的狀態與列舉；分派的句子；草稿失效；名冊的 `append` |
+| Models | `models/review_units.py`、`review_drafts.py`、`review_revisions.py` | `AnnotationReviewUnit`、`AnnotationReviewDraft`、`AnnotationReviewRevision` |
+
+```mermaid
+classDiagram
+  direction LR
+  class ReviewAssignment {
+    <<service>>
+    +unit_submitted(task_id UUID, run RunningRun, assignment_id UUID) tuple~UUID~
+    +reviewer_available(task_id UUID, membership_id UUID, *, joined bool) tuple~UUID~
+    +hand_over(task_id UUID, membership_id UUID, at datetime) tuple~UUID~
+    +announce() None
+  }
+  class ReviewerWorkRelease {
+    <<service>>
+    +release(db AsyncSession, lapse MembershipLapse) AfterCommit | None
+  }
+  class RecordedReviews {
+    <<service>>
+    +unit_state(assignment_id ColumnElement~UUID~) ColumnElement~str~
+    +counts(db AsyncSession, task_id UUID, run_id UUID, submitted int) ReviewCounts
+  }
+  class ReviewBacklogService {
+    <<service，worker>>
+    +clear(run ReviewRun) int
+    +clear_all() int
+  }
+  class review_hand_out {
+    <<service，同步 session>>
+    +hand_out_one(db Session, task_id UUID, run RunningRun, unit WaitingUnit) tuple~UUID~
+    +hand_out_waiting(db Session, task_id UUID, run RunningRun, *, limit int) tuple
+  }
+  class ReviewHandOutRepository {
+    <<repository，同步 session>>
+  }
+  class ReviewUnitRepository {
+    <<repository>>
+  }
+  class ReviewDraftRepository {
+    <<repository>>
+  }
+  class ReviewRosterRepository {
+    <<repository>>
+  }
+  ReviewerWorkRelease --> ReviewAssignment
+  ReviewAssignment ..> review_hand_out
+  ReviewBacklogService ..> review_hand_out
+  review_hand_out ..> ReviewHandOutRepository
+  ReviewAssignment --> ReviewDraftRepository
+  ReviewAssignment --> ReviewRosterRepository
+  RecordedReviews --> ReviewUnitRepository
+```
+
+第一次送出時分派：
+
+```mermaid
+sequenceDiagram
+  participant W as 送出標記
+  participant A as ReviewAssignment
+  participant U as ReviewHandOutRepository
+  participant DB
+  W->>DB: 成員資格、名額、紀錄、歷程
+  W->>A: unit_submitted
+  A->>U: 鎖住這一次執行；新增單位
+  A->>DB: 可分派的人、每人手上的待審（沒有人可分派時也查）
+  alt 有人可以分派
+    A->>U: 給待審最少的人
+  else 沒有
+    Note over A: 單位留著，送出照樣成功
+  end
+  W->>DB: commit
+  W->>A: announce（有人分到時才說一次）
+  Note over W: 回應送出之後，交一件背景工作分掉積欠的
+```
+
 ### 試標 IAA 計算
 
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
 
 - **介面**：`IaaCalculator.calculate(db, request)` 一次算一個回合的一種輸出類型，回一個有限數值，或「無法計算」加原因代碼；算不成時丟 `TransientIaaError` 或 `PermanentIaaError`。指標名稱、門檻與達標判定不在介面裡，標準答案也不在。
-- **選實作**：由 `output_types.json` 每一項的選填欄 `iaa_calculator` 指名，程式不依輸出類型分支；目前沒有任何一種指名。`IAA_STAND_IN_ENABLED` 為 `true` 時全部改用替身。都沒有時是永久性失敗 `calculator_unavailable`。
+- **選實作**：由 `output_types.json` 每一項的 `iaa_calculator` 指名，程式不依輸出類型分支。登錄為沒有自動指標的輸出類型不列入計算，結果裡沒有它；有指標卻沒有可用的算法，或不在名單上，是永久性失敗 `calculator_unavailable`。指名了不存在的實作時，行程在 import 時就起不來。`IAA_STAND_IN_ENABLED` 為 `true` 時全部改用替身。
 - **替身**：一律回「無法計算」、原因 `stand_in`、`algorithm_version` 是 `stand-in/1`，不產生數值。
-- **算哪些**：回合所屬發布週期凍結的設定版本的 `outputs[]`，依原順序全部計算；`output_configs` 裡同一個 key 的片段原樣交給實作。
+- **算哪些**：回合所屬發布週期凍結的設定版本的 `outputs[]`，依原順序；`output_configs` 裡同一個 key 的片段原樣交給實作。
+- **五個算法**（`iaa_measures/`）：單一標籤是 nominal Alpha；多標籤以整條路徑為標籤逐一算 Alpha 再平均，被選不到 5 次的標籤不列入；單維度與多維度是允許缺格的 ICC(2,1)，可以低於 -1；實體與關係是兩兩比對的 F1，每一對先把全部樣本合起來算；序列標註是以字元長度加權的 uα。全部以整數累加、以分數相除，存之前才四捨五入到第 12 位，所以「分母是 0」與「剛好等於門檻」不需要容差。不用套件：現成的沒有 uα 與允許缺格的 ICC，沒有定義時怎麼辦也要由平台決定。
+- **uα 對過什麼**：公式和作者的勘誤一致，只有一個標籤的公開算例也相符；原始論文沒有讀到全文。多段文字合起來算是本專案的延伸，沒有公開的算例可對，以手算與逐字元的對照程式守住。
+- **算誰的作答**：標記員自己第一次提交後的現況，不含草稿、放棄的與名額被排除的。以帳號為一位標記員，停用或移除不影響；同一人同一筆有兩份時先取較早提交的，再看它是不是「無法判定」。審核修正、仲裁、標準答案與切分都不讀。
+- **一頁一頁讀**：每 100 筆樣本一句 `SELECT`，作答以文字讀出，輪到那一筆才解開；每讀一頁就結束交易再計算。
+- **序列標註的原文長度**：和存檔時檢查位置走同一條路，經 `answered_item` 取得每一段輸入，或對話串的每一則；只有長度離開 `dataset`。沒有人標的段落合成一段累加，結果相同，幾十萬則的對話串也不會變慢。
+- **格數的上限**：每一對標記員在一個標籤或維度上的計數是一格，一種輸出類型最多 750,000 格，超過時立即記為永久性失敗 `too_many_pairs`。它守住一個 worker 512 MB 的記憶體，管不到時間，見[§已知限制](#已知限制)。
 - **狀態一起推進**：`submission.status` 轉 `done`、回合轉 `done`、結果 upsert 依這個順序在同一個交易；轉 `failed` 時工作與回合也在同一個交易，不寫結果。每一步都是條件式 `UPDATE`，改不到列就是過期的嘗試，整筆 rollback。
-- **計算期間沒有開著的交易**：`run` 讀完要算什麼之後 rollback 一次，全部算完、寫入之前再 rollback 一次，實作自己的查詢不會讓交易一直開著。
+- **計算期間沒有開著的交易**：`run` 讀完要算什麼之後 rollback 一次，全部算完、寫入之前再 rollback 一次。
+- **同一份工作只有一個 worker 在算**：正在算的工作只在兩種時候換手，一是它自己的自動重試，二是上一次開始已滿 300 秒的硬上限。開始時間由資料庫的時鐘寫入與比較，也是這一次嘗試的記號；寫結果、記失敗與送出重試之前都核對它，所以被換手的那一次什麼都不會改。worker 中斷而訊息沒有再送達時，由每日收尾記為算失敗。
 - **派送**：`request`、`retry` 不 commit；回合不屬於任務或還沒結束時，`request` 丟 `ValueError`。`dispatch` 在呼叫端 commit 之後呼叫，送不進佇列時把還在等待的工作與回合記為算失敗，不丟例外；資料庫也寫不進去（`SQLAlchemyError`、`OSError`、`TimeoutError`）時只記一行 `ERROR`。訊息只帶 `submission_id`，訊息的識別也是它。
 - **重試**：實作丟的 `TransientIaaError`、軟上限到達、資料庫連線中斷與寫入衝突是暫時性失敗，依 60、180、540 秒最多重試三次，期間工作是 `running`、回合是 `pending`；重試在工作的 session 關閉之後才送出，排不回佇列（Celery 丟 `Reject`）時立即記為算失敗 `queue_unavailable`；其他沒預期的例外是永久性失敗。單次軟上限 270 秒、硬上限 300 秒。算失敗之後的人工重試另建一份工作，只收任務最新一個已結束的回合。
 - **收尾**：每日工作 `fail_overdue_iaa_jobs` 把建立滿一小時還沒結束的工作記為 `overdue`，每份一個交易、一次最多 500 份。
-- **失敗代碼**：`queue_unavailable`（含自動重試排不回佇列）、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的代碼（`^[a-z][a-z0-9_]{0,63}$`）。
-- **log**：logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`（代碼；失敗寫不進資料庫時是 `not_recorded`）與 `excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>`。
-- **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；佇列訊息、失敗代碼與 log 不含作答。
+- **替身的回合重新排入**：替身關著時，每日工作 `requeue_stand_in_iaa_rounds` 找出結果是 `stand-in/1` 的回合，由舊到新一次最多 100 個。每個回合一個交易：回合回到 `pending`、刪掉舊結果、新增一份工作，commit 之後才送出，因為行程內執行時計算就在送出的那一刻開始。行程內執行時一次只排 1 個。送不進佇列時那一個回合記為算失敗並停止，其餘保留舊結果。重算期間任務不能開始正式標記。
+- **失敗代碼**：`queue_unavailable`（含自動重試排不回佇列）、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的 `too_many_pairs` 與 `answer_out_of_text`（存下的位置超出它的原文，不略過那一筆）。
+- **log**：logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`（代碼；失敗寫不進資料庫時是 `not_recorded`）與 `excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>` 與 `iaaRecompute queued=<n> complete=<布林>`。
+- **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；各標籤與各維度的值、原因、人數與算法識別存在結果裡，還沒有任何角色讀得到。佇列訊息、失敗代碼與 log 不含作答、原文、標籤與數值。`test_iaa_measures_isolation.py` 與 `test_iaa_measures_logs.py` 守住這些。
 
 | 回合狀態 | 最新一份工作 | 意思 |
 | :--- | :--- | :--- |
@@ -4727,13 +4856,22 @@ classDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRound`、`IaaRequest`、`IaaOutcome`、`IaaTicket`、兩個沒有文字的錯誤、失敗代碼、task 名稱與 `attempt_key`；log 用的 `IAA_LOGGER_NAME`、`NOT_RECORDED` 與 `exc_type_name` |
-| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled).for_output(output_key)`、`selector_for(settings)`（task 唯一的建構點）；`StandInIaaCalculator` |
-| Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch`；`IaaDispatchStatus` 是 `QUEUED`、`ALREADY_REQUESTED`、`QUEUE_UNAVAILABLE` |
-| Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run` 回 `IaaRunOutcome`（`DONE`、`STALE`）或丟兩個錯誤之一，`fail` 由等待中與正在算改起 |
+| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRound`、`IaaRequest`、`IaaOutcome`、`IaaTarget`、`IaaTicket`、兩個沒有文字的錯誤、失敗代碼、task 名稱、`attempt_key` 與 `ATTEMPT_LIMIT`；log 用的 `IAA_LOGGER_NAME`、`NOT_RECORDED` 與 `exc_type_name` |
+| 純算法 | `iaa_measures/` | 五個累加器 `NominalAlpha`、`LabelSetAlpha`、`DimensionIcc`、`EntryF1`、`UnitizingAlpha`，不碰資料庫；`summary.py` 是共用的原因順序、標準差、四捨五入與格數計數 |
+| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled).for_output(output_key)`，沒有自動指標時回 `None`；`StandInIaaCalculator` |
+| Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch`；`IaaDispatchStatus` 是 `QUEUED`、`ALREADY_REQUESTED`、`QUEUE_UNAVAILABLE`。新工作、訊息與 log 的函式和重新排入共用 |
+| Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run` 回 `IaaRunOutcome`（`DONE`、`STALE`）或丟兩個錯誤之一；`on` 把同一次嘗試帶到新的 session，`may_retry` 與 `fail` 只在這一次還握有工作時成立 |
+| Service | `service/iaa_registry.py` | `IAA_CALCULATORS`（名稱對實作）與 `selector_for(settings)`，task 唯一的建構點 |
+| Service | `service/iaa_answer_calculators.py` | 五個 `IaaCalculator`：一頁一頁讀有效的作答，轉成累加器要的值 |
+| Service | `service/iaa_answer_source.py` | `RoundAnswers`：每人每筆選定一份作答、數人數與樣本數、算輸入摘要 |
+| Service | `service/iaa_text_lengths.py` | `IaaTextLengths`：序列標註的原文長度，經 `dataset` 的 `iter_public_lengths` |
+| Service | `service/iaa_recompute.py` | `IaaRecomputeService.run()` 回 `IaaRecomputeOutcome`（送出幾個、是否做完） |
 | Service | `service/iaa_overdue.py` | `IaaOverdueService.run()` 回 `IaaOverdueOutcome`（份數、是否做完） |
-| Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`，只管 session、重試與 log；`fail_overdue_iaa_jobs()` 走 `default`。`app/main.py` 也 import 這個模組，API 行程才拿得到 task 物件來派送（以名稱送出不理會行程內執行） |
-| Repository | `repository/iaa_jobs.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，共用同一組 SQL 建構函式；`IaaRunRow`、`IaaJobValues`、`IaaJobContext`（只含純值）、`IaaResultValues` 也在這個檔 |
+| Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`，只管 session、重試與 log；`fail_overdue_iaa_jobs()` 與 `requeue_stand_in_iaa_rounds()` 走 `default`。`app/main.py` 也 import 這個模組，API 行程才拿得到 task 物件來派送（以名稱送出不理會行程內執行） |
+| Repository | `repository/iaa_jobs.py`、`repository/iaa_job_values.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，SQL 建構函式只在這裡，下面兩列也用；`IaaRunRow`、`IaaJobValues`、`IaaJobContext`、`IaaResultValues` 只含純值 |
+| Repository | `repository/iaa_attempts.py`、`repository/database_clock.py` | `IaaAttemptRepository`：開始、核對與記失敗，都以一次嘗試為條件；`DatabaseNow` 是資料庫的時鐘 |
+| Repository | `repository/iaa_recompute.py` | `IaaRecomputeRepository`：找替身算過的回合、放回等待 |
+| Repository | `repository/iaa_answers.py` | `IaaAnswerRepository.answer_page`：一頁的作答，JSON 還是文字 |
 | Models | `models/trial_iaa_results.py` | `TaskTrialIaaResult` |
 
 ```mermaid
@@ -4751,8 +4889,38 @@ classDiagram
   }
   class IaaComputationService {
     <<service iaa_computation.py>>
-    +run(submission_id UUID, celery_task_id str | None) IaaRunOutcome
+    +started_at datetime | None
+    +run(submission_id UUID, celery_task_id str | None, *, retries int) IaaRunOutcome
+    +on(db Session) IaaComputationService
+    +may_retry(submission_id UUID) bool
     +fail(submission_id UUID, code str) bool
+  }
+  class requeue_stand_in_iaa_rounds {
+    <<celery task tasks.py>>
+    +requeue_stand_in_iaa_rounds(self Task) None
+  }
+  class IaaRecomputeService {
+    <<service iaa_recompute.py>>
+    +run() IaaRecomputeOutcome
+  }
+  class AnswerCalculators {
+    <<五個實作 iaa_answer_calculators.py>>
+    +calculate(db Session, request IaaRequest) IaaOutcome
+  }
+  class Measure {
+    <<五個累加器 iaa_measures/>>
+    +result() MeasureResult
+  }
+  class RoundAnswers {
+    <<service iaa_answer_source.py>>
+    +annotator_count int
+    +item_count int
+    +pages() Iterator~AnswerPage~
+    +digest() str
+  }
+  class IaaTextLengths {
+    <<service iaa_text_lengths.py>>
+    +of(item_ids Collection~UUID~) Mapping~UUID, tuple~
   }
   class fail_overdue_iaa_jobs {
     <<celery task tasks.py>>
@@ -4764,7 +4932,7 @@ classDiagram
   }
   class IaaCalculatorSelector {
     <<iaa_calculators.py>>
-    +for_output(output_key str) IaaCalculator
+    +for_output(output_key str) IaaCalculator | None
   }
   class IaaCalculator {
     <<Protocol iaa_calculation.py>>
@@ -4785,11 +4953,25 @@ classDiagram
   }
   class IaaJobRepository {
     <<repository iaa_jobs.py>>
-    +start(submission_id UUID, celery_task_id str | None, at datetime) bool
     +context(submission_id UUID) IaaJobContext | None
-    +complete(context IaaJobContext, result IaaResultValues, at datetime) bool
+    +complete(context IaaJobContext, result IaaResultValues, at datetime, *, started_at datetime) bool
     +fail_job(submission_id UUID, from_statuses Collection~str~, code str, at datetime) bool
     +overdue(before datetime, limit int) list~UUID~
+  }
+  class IaaAttemptRepository {
+    <<repository iaa_attempts.py>>
+    +start(submission_id UUID, celery_task_id str | None, *, earlier Collection~str~) datetime | None
+    +is_held(submission_id UUID, started_at datetime) bool
+    +fail_attempt(submission_id UUID, started_at datetime | None, code str, at datetime) bool
+  }
+  class IaaRecomputeRepository {
+    <<repository iaa_recompute.py>>
+    +computed_by(versions Collection~str~, limit int) list~IaaRound~
+    +requeue(trial_round IaaRound, versions Collection~str~, job Callable) UUID | None
+  }
+  class IaaAnswerRepository {
+    <<repository iaa_answers.py>>
+    +answer_page(run_id UUID, after int, items int) IaaAnswerPage
   }
   class TaskTrialIaaResult {
     <<model trial_iaa_results.py>>
@@ -4805,6 +4987,16 @@ classDiagram
   compute_round_iaa --> IaaComputationService
   IaaComputationService --> IaaCalculatorSelector
   IaaComputationService --> IaaJobRepository
+  IaaComputationService --> IaaAttemptRepository
+  requeue_stand_in_iaa_rounds --> IaaRecomputeService
+  IaaRecomputeService --> IaaRecomputeRepository
+  IaaRecomputeService --> IaaJobRepository : fail_job
+  IaaRecomputeService ..> compute_round_iaa : apply_async(queue=scoring)
+  AnswerCalculators ..|> IaaCalculator
+  AnswerCalculators --> RoundAnswers
+  AnswerCalculators --> Measure
+  AnswerCalculators --> IaaTextLengths
+  RoundAnswers --> IaaAnswerRepository
   fail_overdue_iaa_jobs --> IaaOverdueService
   IaaOverdueService --> IaaJobRepository
   IaaCalculatorSelector ..> IaaCalculator
@@ -4849,8 +5041,8 @@ sequenceDiagram
 標記員存草稿、送出，並讀回自己的作答。
 
 - **兩個寫入、一個方法**：`updateAnnotationDraft` 與 `updateAnnotationSubmission` 都送整筆作答，由 `AnnotationWriteService.write` 擁有交易。送出不是收尾動作，不經過 `ClosingActionRunner`，也不呼叫完成檢查。
-- **先檢查、再上鎖**：在一個只讀的快照裡確認那一筆是自己的，讀凍結的設定與題目；作答在另一個執行緒檢查，全部錯誤一次回。通過之後才開寫入的交易，依序是：更新自己標記員資格的最後活動（拿到列鎖）、鎖自己的其他角色、讀時鐘、鎖名額、讀紀錄、寫紀錄、寫歷程、commit。任何一步不成立都 rollback，什麼都不留。下一筆在 commit 之後才找，不拿著任何鎖，因為很長的清單要走一秒以上；找的時候失敗，作答仍已存好，同內容再送一次就會再找。全部送完的接點至少說一次：第一次送出，或同內容再送而沒有剩下的；改過再送不說。
-- **不鎖任務**：同一個任務的標記員不互相等。別張表的條件（任務有沒有封存、名額有沒有被排除、目前是哪一次執行）一律在拿到鎖之後另一句問，因為 PostgreSQL 等到鎖之後只重讀被鎖的那一列。
+- **先檢查、再上鎖**：在一個只讀的快照裡確認那一筆是自己的，讀凍結的設定與題目；作答在另一個執行緒檢查，全部錯誤一次回。通過之後才開寫入的交易，依序是：更新自己標記員資格的最後活動（拿到列鎖）、鎖自己的其他角色、讀時鐘、鎖名額、讀紀錄、寫紀錄、寫歷程、第一次送出時成立審核單位並分派（[§審核的指派與單位狀態](#審核的指派與單位狀態)）、commit。任何一步不成立都 rollback，什麼都不留。下一筆在 commit 之後才找，不拿著任何鎖，因為很長的清單要走一秒以上；找的時候失敗，作答仍已存好，同內容再送一次就會再找。全部送完的接點至少說一次：第一次送出，或同內容再送而沒有剩下的；改過再送不說。
+- **不鎖任務**：同一個任務的標記員在讀與寫作答時不互相等；只有第一次送出在最後鎖住那一次執行，為了分派審核而一個接一個。別張表的條件（任務有沒有封存、名額有沒有被排除、目前是哪一次執行）一律在拿到鎖之後另一句問，因為 PostgreSQL 等到鎖之後只重讀被鎖的那一列。
 - **重送比內容**：和存著的相同、狀態也已經成立，就回原本的結果，不寫；不看記號，執行已經結束也一樣。內容不同時，修訂記號要相符；記號包含名額、紀錄與版本，名額不同是 `404`。
 - **已送出的可以再送**：審核員送出審核之前，同一份紀錄更新、版本加一、多一筆歷程；第一次送出的時間不變。已送出的不能再存成草稿。
 - **能不能改只有一處回答**：`AnswerLockReader`，先看那一次執行還在不在進行，再看那一筆送出之後他有沒有過啟用中的審核員或專案負責人角色（`final_by_role`）。後者用他自己的成員資格的狀態與 `updated_at` 判斷；停用與移除成員也在鎖住那一列之後才讀時鐘（`lock_member`），先後才比得出來。這兩處用 `FOR NO KEY UPDATE`，不擋住外鍵指向他的新資料。
@@ -4966,9 +5158,136 @@ sequenceDiagram
   else 成立
     S->>Repo: write_record
     S->>H: 已送出與整筆作答的快照
+    opt 第一次送出
+      S->>DB: 鎖住這一次執行；成立審核單位並分派
+    end
     S->>DB: commit
     S->>DB: 下一筆還沒送出的
     S-->>Client: 200：下一筆的識別碼
+  end
+```
+
+### 匯出檔的保存與下載
+
+任務詳情的匯出怎麼存成一個不再改變的檔案、每次下載怎麼重新檢查、到期怎麼清掉。一個端點 `getTaskExportFile`；開始匯出、產生內容與記錄表由使用它的功能提供，本節不解讀檔案內容，也不看輸出類型。
+
+- **三段**：先記「處理中」並 commit，再寫檔案、邊寫邊算 SHA-256 與大小，最後在一個交易裡標成可下載並寫稽核。寫檔時沒有開著的交易。單檔最多 1 GB。
+- **停在任何一步**：滿一小時還在處理中就算失敗，讀的時候就判斷；沒有記錄指到的檔案滿 24 小時由每日清理刪掉。存檔失敗時立刻記成失敗 `store_failed`；連這一句都寫不進去才靠一小時的規則。
+- **重送**：任務、請求人與重試鍵相同就是同一筆；內容不同是衝突。
+- **下載**：登入 → 任務角色 → 「匯出資料」的格 → 記錄屬於這個任務 → 被撤銷、來源刪除、到期、是否做好 → 核對整個檔案 → 鎖住記錄，把登入、角色、權限與狀態全部再判斷一次並寫稽核 → 從同一個開著的檔案交付。整個 API 行程同時最多核對兩個檔案（`app.state.export_verification_limiter`），排隊中離開的請求不核對，排隊中失去權限的不交付。儲存不能用是 `500`，儲存正常而檔案不在是檔案驗證未通過。交付時不占資料庫連線；已經開始的下載不會被到期、撤銷或清理中斷。
+- **被撤銷**：任務已封存，或匯出人在這個任務已沒有生效中的專案負責人角色。由 `export_is_revoked()` 在讀記錄的同一句查詢算出，不存欄位、不寫稽核、不刪檔案；條件不再成立就又能下載。封存的任務在授權第 2 步就會是 `404`；`export_access` 依賴只在那之後、只對仍是啟用中專案負責人的人把原因換成 `409`，不改 `Authorizer`，也不放行任何人。
+- **每日清理**：逾時的處理中 → 到期或來源已刪除的檔案（先刪檔、再清 `artifact_ref`）→ 滿一年且檔案已清掉的記錄 → 沒人指到的整批。共用 240 秒，做不完隔天繼續，重跑結果相同；上限只算成功的，刪不掉的不擋後面，記一行只有匯出識別碼的 `WARNING`。儲存不能用時跳過兩個刪檔的步驟，因為不見的儲存和空的看起來一樣。一步的資料庫錯誤不影響其他步驟，最後才丟出去，讓這次工作記為失敗。
+- **一年的界線**只寫在 `export_is_visible(now)`，下載、清理與記錄表共用；2 月 29 日當天不倒退。記錄表另用 `export_is_listed(now)`：當場處理的在做好之前與失敗之後都不列。
+- **存檔的行為人**要是當初請求匯出的人，不同就拒絕。逾時而還沒清理的記錄，每個入口都當成失敗。
+- **不外流**：物件鍵、摘要、條件快照與請求摘要不進任何回應、應用程式的 log 與稽核；worker 收尾的 SQL 出錯時，PostgreSQL 自己的 log 會有物件鍵、摘要與檔名，寫稽核那一句出錯時會有行為人的帳號代號，這是接受的例外，前提是正式層的 `log_error_verbosity=terse` 與 `log_parameter_max_length=0`；稽核只有格式與筆數。
+
+| 層 | 檔案 | 做什麼 |
+| :--- | :--- | :--- |
+| Router | `router/exports.py`、`router/file_response.py` | 下載的端點與 `export_access` 依賴；`PrivateFileResponse` 串流一個開著的檔案並一定關掉它，說明檔案的下載共用 |
+| Service | `service/exports.py` | `TaskExportService`（API 端，非同步 session）：`begin`、`store`、`fail`、`stop_source_deleted` |
+| Service | `service/export_storing.py` | `ExportStoring`：存檔的四步 `prepare`、`write`、`finish`、`settle`，兩端共用一份；API 端用 `AsyncSession.run_sync` 走資料庫的兩步，寫檔與刪檔放進執行緒 |
+| Service | `service/export_worker.py` | `TaskExportWorkerService`（worker 端，同步 session）：`load`、`store`、`fail` |
+| Service | `service/export_download.py` | `TaskExportDownloadService`：`open` 是下載的全部檢查，`archived_refusal` 只決定已封存時丟哪一個錯誤，先確認是專案負責人才讀矩陣的格 |
+| Service | `service/export_cleanup.py` | `TaskExportCleanupService.run`：每日清理 |
+| 純函式 | `export_rules.py` | `export_state`、期限、請求摘要、檔名規則，以及各層傳的值（`ExportRequest`、`ExportContent`、`ExportTicket`、`ExportResult`、`PendingExport`） |
+| 檔案 | `export_files.py` | `ExportFileStore`：命名空間 `task-export`，擁有者是任務；不碰資料庫 |
+| Task | `tasks.py` | `clean_up_task_exports()` 走 `default` |
+| Repository | `repository/exports.py` | `AsyncTaskExportRepository`：開始、找一筆、鎖住、來源已刪除、已封存任務的角色；`TaskExportRepository`：讀一筆、收尾與各種失敗，兩端都用。兩個共用同一組 SQL 建構函式 |
+| Repository | `repository/export_cleanup.py` | `TaskExportCleanupRepository`：清理要找的四種資料、清掉檔案的引用、刪記錄；查引用時只讀手上那幾批的，不讀整個任務；「滿一年」取 `export_is_visible` 的相反 |
+| Repository | `repository/export_conditions.py` | 條件 `export_is_visible(now)`、`export_is_listed(now)`、`export_is_revoked()`，只寫在這裡 |
+| Models | `models/exports.py` | `TaskExport`、`TaskExportRun` |
+
+```mermaid
+classDiagram
+  direction LR
+  class get_task_export_file {
+    <<router exports.py>>
+  }
+  class TaskExportService {
+    <<service exports.py>>
+    +begin(grant AccessGrant, request ExportRequest) ExportTicket
+    +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
+    +fail(export_id UUID, code str) bool
+    +stop_source_deleted(task_id UUID, export_id UUID, actor AuditActor) bool
+  }
+  class TaskExportWorkerService {
+    <<service export_worker.py>>
+    +load(export_id UUID) PendingExport | None
+    +store(export_id UUID, content ExportContent, actor AuditActor) ExportResult
+    +fail(export_id UUID, code str) bool
+  }
+  class ExportStoring {
+    <<service export_storing.py>>
+    +load(session Session, export_id UUID) PendingExport | None
+    +fail(session Session, export_id UUID, code str) bool
+    +prepare(session Session, export_id UUID, content ExportContent, actor AuditActor) StorableExport | ExportResult
+    +write(export StorableExport, content ExportContent) StoredFile | str
+    +finish(session Session, export StorableExport, file StoredFile | str) Ending
+    +settle(file StoredFile | str, ending Ending) ExportResult
+  }
+  class TaskExportDownloadService {
+    <<service export_download.py>>
+    +open(grant AccessGrant, export_id str, still_wanted StillWanted, authorize_again AuthorizeAgain) ExportDownload | None
+    +archived_refusal(principal Principal, task_id UUID, export_id str, cells ReadCells) AppError | None
+  }
+  class TaskExportCleanupService {
+    <<service export_cleanup.py>>
+    +run() ExportCleanupOutcome
+  }
+  class ExportFileStore {
+    <<export_files.py>>
+    +write(task_id UUID, file_name str, chunks Iterable~bytes~) WrittenExport
+    +open_verified(task_id UUID, ref str, sha256 str, size int) BinaryIO
+    +delete(task_id UUID, ref str) None
+  }
+  class StaleBatchSweeper {
+    <<core upload_sweep.py>>
+    +sweep(namespaces Sequence~str~, references ReferenceReader) SweepOutcome
+  }
+  class AsyncTaskExportRepository {
+    <<repository exports.py>>
+  }
+  class TaskExportRepository {
+    <<repository exports.py>>
+  }
+  class TaskExportCleanupRepository {
+    <<repository export_cleanup.py>>
+  }
+  get_task_export_file --> TaskExportDownloadService
+  TaskExportDownloadService --> AsyncTaskExportRepository
+  TaskExportDownloadService --> ExportFileStore
+  TaskExportService --> AsyncTaskExportRepository
+  TaskExportService --> ExportStoring
+  TaskExportWorkerService --> ExportStoring
+  ExportStoring --> TaskExportRepository
+  ExportStoring --> ExportFileStore
+  TaskExportCleanupService --> TaskExportRepository
+  TaskExportCleanupService --> TaskExportCleanupRepository
+  TaskExportCleanupService --> ExportFileStore
+  TaskExportCleanupService --> StaleBatchSweeper
+```
+
+#### 重新下載給的是原檔
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant A as 授權依賴
+  participant S as TaskExportDownloadService
+  participant F as ExportFileStore
+  participant DB
+  Client->>A: GET /api/v1/tasks/{taskId}/task-export-files/{exportId}
+  A->>DB: 帳號、任務角色、「匯出資料」的格
+  A->>S: open(grant, exportId)
+  S->>DB: 讀記錄、判斷狀態，rollback
+  S->>F: 排隊，打開並核對大小與 SHA-256
+  S->>DB: 鎖住、重做授權、再判斷一次、寫稽核，COMMIT
+  alt 這段時間失去權限
+    S-->>Client: 401、404 或 403
+  else 到期、被撤銷、來源已刪除、沒做好或檔案不符
+    S-->>Client: 409
+  else 全部通過
+    S-->>Client: 200，從同一個開著的檔案串流
   end
 ```
 
@@ -4991,7 +5310,7 @@ sequenceDiagram
 - **讀完再確認**：可能讀到草稿任務綁著的版本的公開函式都包在 `whole_version` 裡，只讀回合凍結版本的不包，不包的列在 `READS_FROZEN_VERSIONS` 並寫明理由，`tests/lint/test_dataset_version_readers.py` 核對；讀完或讀取失敗時，版本的內容已經刪除就丟 `DatasetVersionGoneError`，不交出讀到一半的內容。
 - **零筆的檔案**：收成空批次，仍要有審查；沒有欄位可以核對，不查用途與分類是否涵蓋。筆數上限只數物件。
 - **不認得輸出類型**：只看欄位的分類與用途，不看任務要產出什麼。
-- **整欄的事實**：讀檔時順便記下每個可公開欄位的形狀與是不是每一筆都有值，存在批次的 `public_column_facts`；後繼版本保留的檔案一起複製，欄位改成受保護時拿掉那一項，定版時確認它和可公開的清單相同。只有形狀與三個是非，沒有任何值，也沒有受保護欄位的名稱。之前匯入的檔案是空值，不補算。用法見 [§作答的設定與預填](#作答的設定與預填)。
+- **整欄的事實**：讀檔時順便記下每個可公開欄位的形狀與是不是每一筆都有值，存在批次的 `public_column_facts`；後繼版本保留的檔案一起複製，欄位改成受保護時拿掉那一項，定版時確認它和可公開的清單相同。只有形狀、三個是非與成立時才有的 `unplaced`，沒有任何值，也沒有受保護欄位的名稱。之前匯入的檔案是空值，不補算。用法見 [§作答的設定與預填](#作答的設定與預填)。
 - **檔案**：來源檔放 `dataset-source`、證明文件放 `dataset-review` 兩個命名空間，都以資料集為擁有者，和說明附件分開；沒有任何下載端點。沒有批次用到、超過 24 小時的整批由每日工作刪掉。
 
 | 層 | 檔案 | 做什麼 |
@@ -5002,24 +5321,25 @@ sequenceDiagram
 | Service | `service/replacing.py` | `DatasetReplacementService.replace_files`：沒有舊版本就寫第 1 版，有就開後繼版本再定版，回同一個 `SealedVersion` |
 | Service | `service/bound_files.py` | 保留檔案的檢查，不重開來源檔：`kept_files`（筆數、大小、欄位名稱的摘要）、`check_kept` 與 `check_version`（欄位可不可公開、缺值、對話串子欄位）、`usable_columns` |
 | Service | `service/version_preview.py` | 編輯草稿時的讀取：`version_preview` 掃一次全部可公開的內容，`first_public_record` 只讀第 1 筆；上限 `MAX_CONCURRENT_SCANS`、`PREVIEW_RECORDS`、`SHAPED_RECORDS` |
-| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；走過整份資料的用 `from_public_values`，解碼與取用都在另一個執行緒；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
+| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；worker 只要長度時用 `service/public_lengths.py` 的 `iter_public_lengths`，內容不離開 `dataset`；走過整份資料的用 `from_public_values`，解碼與取用都在另一個執行緒；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
 | Service | `service/column_facts.py` | 給 `task` 用：`version_column_facts` 把一個已定版版本的整欄事實合起來，有檔案沒算過就是空的；`read_prefill` 把一個值整理成它的形狀 |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
 | Service | `service/replaced_versions.py` | `ReplacedVersionService`：`candidates` 列出可以刪內容的版本，`delete_content` 改狀態、刪列、寫稽核並回要刪的檔案；不 commit。誰還在用由呼叫端以 `VersionUsage` 的兩個查詢交進來 |
 | Service | `service/whole_version.py` | `whole_version`：讀完內容之後、或讀取失敗時，確認版本的內容還在；`READS_FROZEN_VERSIONS` 列出不必這樣讀的函式與理由 |
-| Service | `service/orphan_files.py` | `OrphanFileService.sweep`：兩個命名空間依序列出 24 小時沒改過的整批，沒有批次用到就刪；一次最多刪 1,000 批、240 秒，只回批數 |
+| Service | `service/orphan_files.py` | `OrphanFileService.sweep`：說明兩個命名空間裡哪些檔案有批次用到，交給 `core` 的 `StaleBatchSweeper` 刪掉 24 小時沒改過而沒有人用的整批；一次最多刪 1,000 批、240 秒，只回批數 |
 | Repository | `repository/imports.py`、`repository/versions.py`、`repository/drafts.py` | 寫入；定版要的事實；後繼版本的複製與草稿的改動；都不碰受保護紀錄 |
 | Repository | `repository/public_contents.py`、`repository/json_text.py` | 唯一選檔名與大小的查詢；有紀錄的檔案各自可公開的欄位；公開內容的分頁讀取（改分類也用它）；JSON 欄的原文進出，與只取一個鍵的 `json_member_as_text` |
 | Repository | `repository/column_facts.py` | 只選整欄的事實與筆數，只讀已定版的版本 |
 | Repository | `repository/answer_gaps.py` | 唯一選缺答案筆數與行序的查詢 |
 | Repository | `repository/public_items.py`、`repository/public_columns.py` | 項目可公開那一半的原文；有沒有一筆沒有值（`public` 名單由 `public_contents.py` 的 `batches` 讀，兩張單共用） |
-| Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session） |
+| Repository | `repository/lineage.py`、`repository/stored_references.py` | 來源資訊的公開欄位；清理時比對的物件編號（worker 的同步 session），看全部版本，但只讀手上那幾批的、每個一次 |
 | Repository | `repository/replaced_versions.py` | 選版本的唯一查詢、檔案參照、改狀態、刪項目與批次（worker 的同步 session） |
 | Repository | `repository/private_items.py` | 唯一 import 受保護 model 的地方：請求用的只寫入、複製、計數與刪除，`PrivateItemEraser` 給背景刪掉一個版本的受保護紀錄，`ProtectedItemReader` 只給 `scoring_access.py` |
 | 純函式 | `record_reader.py`、`file_form.py`、`json_window.py`、`json_names.py`、`json_object.py` | 逐筆讀檔；整份或一行一筆；會移動的文字窗與只驗文法的略過；紀錄以外的物件有沒有同名欄位；切出每一欄的原文 |
 | 純函式 | `column_profiles.py` | 每一欄的型別、缺值、其中有幾筆是空清單，與前 3 筆缺值的位置（各自說是不是空清單）；一筆紀錄的對話串形狀，沒有任何值 |
 | 純函式 | `column_facts.py` | 一個值的形狀（和新增任務相同）、`ColumnFactsScan` 逐筆累計、`merge_facts` 合併多個檔案 |
+| 純函式 | `prefill_values.py` | `classify_value` 把一個值整理成它的形狀，實體可以沒有位置，三元組的每一部分可以帶所屬發言 |
 | 純函式 | `reading_rules.py`、`classification.py`、`manifest.py`、`digests.py` | 上限、空白、缺值與切分寫法；分類與審查的檢查、把一筆拆成四份；分類清單的存法；摘要 |
 | 匯入 | `import_plan.py`、`prepared_import.py` | 呼叫端交來的宣告，`KeptFiles` 是新檔案要接上的已匯入檔案，上限、欄位比對與對話串子欄位都從它開始算（`check_totals`）；讀完全部檔案、收集問題、等著寫入的結果 |
 | 檔案 | `row_spool.py`、`stored_files.py` | 不具名暫存檔，讀檔與寫入之間的緩衝；來源檔與證明文件的兩個命名空間 |
@@ -5198,13 +5518,15 @@ backend/
 | `upload_storage.py` | 共用私有上傳儲存。依用途檢查檔名、位元組數及內容類型；每批有獨立範圍，業務交易失敗時回復該批新寫入的檔案；回收端能以 `object_key` 精確刪除一個物件。不 import `upload_listing.py` | `UploadStorage`（`begin`、`open`、`delete`）、`UploadPolicy`、`UploadScope`、`UploadBatch`、`StoredUpload`、`UploadDeleteOutcome`、`UploadValidationError`、`UploadNotFoundError`、`UploadStorageError`。`delete_batch(scope, batch)` 刪一整批，含還沒定稿的；找不到算完成 |
 | `upload_listing.py` | 私有命名空間已定稿物件的有界唯讀列舉，見 [§共用上傳儲存](#共用上傳儲存)；只 import `upload_paths.py` 與 `upload_storage.py` 的例外 | `UploadListing`（`list_page`）、`UploadNamespace`、`UploadListCursor`（含 `batch_end`、`owner_end`）、`StoredUploadObject`、`UploadListPage`、`ScanDirectory`、`MAX_LIST_LIMIT`（1000）、`MAX_ENTRY_BUDGET`（200000）。`list_stale_batches(namespace, cutoff, after, limit, entry_budget)` 列出 `cutoff` 之前最後修改的整批（`StaleUploadBatch`、`StaleUploadBatchPage`），含只有 `.staged` 的批次；修改時間取批次目錄與它下面兩個目錄中最晚的 |
 | `upload_paths.py` | 私有上傳儲存共用的安全路徑操作與正規名稱規則：逐層確認目錄、拒絕符號連結與非私有權限、核對一般檔案身分，並以不跟隨連結的 descriptor 開檔；`upload_storage.py` 與 `upload_listing.py` 共用的 segment、裝置名稱、物件鍵、`.staged` 與 `objects` 常數 | `UnsafeUploadPath`、`check_upload_directories`、`upload_file_identity`、`open_upload_file`、`SEGMENT`、`DEVICE_NAME`、`OBJECT_KEY`、`STAGED_DIRECTORY`、`PUBLISHED_DIRECTORY` |
+| `upload_sweep.py` | 刪掉太舊而沒有人指到的整批檔案：逐頁列出，把那一頁的整批交給呼叫端，問裡面有哪些物件鍵目前有人指到（能只查這幾批的就只查這幾批），刪掉其餘的；最短 24 小時，批數只算刪成功的，每刪一批之前都看時間。儲存故障只計數、不丟出；呼叫端查引用時丟的例外原樣往上，那一頁一批都不刪 | `StaleBatchSweeper`（`sweep(namespaces, references)`）、`SweepPolicy`、`SweepOutcome`、`ReferenceReader` |
+| `upload_health.py` | 確認儲存根目錄在而且安全，讓呼叫端分得出「儲存不能用」與「檔案不見」；命名空間與擁有者那兩層不在不算錯，在的話也要安全。只看目錄，不建立、不改變；不能用時丟 `UploadStorageError`，不帶路徑 | `check_available(root, scope)` |
 | `clock.py` | 唯一的「現在的 UTC 時間」入口，純 Python、只用標準庫；回傳帶時區的 UTC `datetime`。後端程式取得現在時間一律經這裡，不直接呼叫 `datetime.now` 或 `time.time`（量經過時間的 `time.perf_counter` 不算）；model 的 `default=`、`onupdate=` 直接指向 `utc_now`（零參數的可呼叫物件）。需要在測試控制時間的類別以建構子參數接 `Clock`，預設 `utc_now`，不替換全域；以經過時間算預算的類別另接 `MonotonicClock`，預設 `time.monotonic`。日曆月的回推也放這裡，帳號紀錄與稽核個資兩套 13 個月共用同一個算法 | `utc_now`、`Clock`（`Callable[[], datetime]` 的別名）、`MonotonicClock`（`Callable[[], float]` 的別名，只用兩次讀數的差）、`months_before(moment, months)`（往回推日曆月、保留時刻；目標月沒有那一天時取該月最後一天） |
 | `auth.py` | 取得目前使用者（B12 入口 4）；授權四步的第 1、2 步 | `Principal`、`SystemRole`、`PrincipalLoader`（Protocol）、`get_current_principal`、`AuthenticationRequiredError` |
 | `permissions.py` | 權限鍵白名單：24 個鍵各自的層級（`system`／`task`）、06-02 的所屬段落、是否啟用、固定格、初始值，以及 PRD 權限矩陣的上限（`ceiling`：每個適用格在不在上限內），登錄表唯讀；矩陣的 62 個適用格與初始值只由這裡推出，上限只寫在這裡。上限逐鍵明寫，不由初始值或固定格推出：初始值可以比上限窄（專案負責人的「以審核員身分審核」在上限內、初始為關）。任務層的固定格由上限推出：上限外的格就是固定關的格，`_task` 沒有 `fixed` 參數、只收 `ceiling`，兩者不會分岔；平台層的固定格逐鍵寫，上限外的也都是固定關 | `PermissionKey`（`StrEnum`）、`PermissionLayer`、`PermissionSection`、`TaskRole`、`SYSTEM_ROLES`、`TASK_ROLES`、`PermissionSpec`（含 `initial`、`fixed`、`ceiling`）、`PERMISSION_REGISTRY`、`MatrixCell`、`applicable_cells` |
 | `notification_events.py` | 通知事件的設定登錄：每個事件的鍵、畫面上的順序，以及使用者能不能在個人設定開關它；登錄表唯讀。個人設定的通知偏好只認這裡列為可設定的事件，之後送達通知的一方也從這裡讀 | `NotificationEventKey`（`StrEnum`）、`NotificationEventSpec`、`NOTIFICATION_EVENTS`、`configurable_events` |
 | `audit.py` | 共用稽核紀錄：`audit_events` 的 model、寫入，以及摘要的讀法（把另存的個資值合回來、標出已清除的值）；只新增，唯一放行的更新是清除個資，見 [§稽核紀錄](#稽核紀錄)。讀法的型別與實作在 `audit_summary.py`，由本檔重新匯出，呼叫端一律從 `app.core.audit` import。只 import `core` 的 `db`、`clock`、`envelope`、`permissions`、`audit_registry` 與 `audit_summary` | `AuditEvent`（model）、`AuditRecorder`（`record`；建構子只收 keyword 的 `registry`、`clock`）、`AuditEntry`、`AuditActor`（`user`、`system`）、`AuditValue`、`AuditEntryError`（`reason`、`action`、`field`）、`AuditEntryReason`（八個固定代碼）、`summary_view`（`AuditEvent` → `AuditSummaryView`，純函式）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`（`value`、`removed`）、`AuditSummaryError`（`reason`；`pii` 標記與 `pii_values` 對不起來，資料損毀，伺服器故障）、`AuditSummaryReason`（四個固定代碼）、`SYSTEM_ACTOR_ROLE`（`system`）、`MAX_PAYLOAD_BYTES`（16384）、`MAX_TARGET_ID_LENGTH`（64） |
 | `audit_summary.py` | 稽核摘要裡個資的儲存形狀與它唯一的讀法：寫入時把標 `pii` 的非空值搬出 `payload_summary`、原位留 `null` 並加 `pii` 標記；讀取時依標記把 `pii_values` 合回來，已清除的格回「已清除」。純 Python、只用標準庫，不碰 session；公開名稱由 `audit.py` 重新匯出，其他檔案不直接 import 本檔 | `split_personal_data(summary, pii_fields)`（回 `(summary, pii_values)`，沒有個資值時 `pii_values` 為 `None`）、`read_summary(summary, pii_values)`（回 `AuditSummaryView`）、`AuditSummaryView`、`AuditChangeView`、`AuditSlot`、`AuditSummaryError`、`AuditSummaryReason` |
-| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資，以及任務狀態轉換的 `task.status_changed`：對象種類 `task`、一定帶任務，變更前後是 `status`，只接受五個狀態鍵，`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`、`trial_round_completed`、`returned_to_draft`、`official_run_completed`，兩欄都不是個資、沒有自由文字，與資料集定版的 `dataset_version.sealed`：事件、對象種類 `dataset_version`、一定帶任務，`details` 只有 `version_no`、`batch_count`、`item_count`；另有任務封存的 `task.archived`：事件、對象種類 `task`、一定帶任務、沒有欄位，與任務成員的 `member.added`、`member.deactivated`、`member.activated`、`member.removed`：事件、對象種類 `task_membership`、一定帶任務，`details` 只有 `user_id`（`max_length` 36）與 `task_role`（只接受 `project_leader`、`reviewer`、`annotator`），兩欄都不是個資）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
+| `audit_registry.py` | 稽核動作的設定登錄：每個動作的對象種類、是「變更」還是「事件」、任務範圍要不要帶、允許寫進摘要的欄位與每欄是否算個資；登錄表唯讀。新增一種動作只加一筆登錄，不改 `audit.py` | `AuditActionSpec`、`AuditFieldSpec`、`AuditKind`（`change`／`event`）、`TaskScope`（`required`／`forbidden`／`optional`）、`AuditRegistry`（`get` 未登錄時回 `None`；`pii_fields` 依登錄順序列出標為個資的欄位名）、`AUDIT_ACTIONS`（使用者管理的七個 `user.*` 動作，第一次連結與更換 Google 帳號的 `user.google_linked`、`user.google_changed`，角色設定的 `role_permission.updated`，抽樣設定讓資料隔離真的變動時的 `task.isolation_changed`：對象種類 `task`、一定帶任務、變更前後是 `isolation_enabled`、`details` 的 `reason_code` 只接受 `sampling_settings`，兩欄都不是個資，以及任務狀態轉換的 `task.status_changed`：對象種類 `task`、一定帶任務，變更前後是 `status`，只接受五個狀態鍵，`details` 的 `reason_code` 只接受 `dry_run_published`、`official_run_published`、`trial_round_completed`、`returned_to_draft`、`official_run_completed`，兩欄都不是個資、沒有自由文字，與資料集定版的 `dataset_version.sealed`：事件、對象種類 `dataset_version`、一定帶任務，`details` 只有 `version_no`、`batch_count`、`item_count`；另有任務封存的 `task.archived`：事件、對象種類 `task`、一定帶任務、沒有欄位，與任務成員的 `member.added`、`member.deactivated`、`member.activated`、`member.removed`：事件、對象種類 `task_membership`、一定帶任務，`details` 只有 `user_id`（`max_length` 36）與 `task_role`（只接受 `project_leader`、`reviewer`、`annotator`），兩欄都不是個資；與匯出檔的 `task_export.created`、`task_export.downloaded`、`task_export.source_deleted`：事件、對象種類 `task_export`、一定帶任務，`details` 只有 `format` 與 `row_count`，還沒做好時 `row_count` 是空值，兩欄都不是個資）、`AUDIT_REGISTRY`、`FORBIDDEN_FIELD_FRAGMENTS`、`is_forbidden_field_name`（登錄與寫入共用的欄位名規則）、`MAX_NAME_LENGTH`（64）、`DEFAULT_FIELD_MAX_LENGTH`（256）、`MAX_FIELD_MAX_LENGTH`（1024） |
 | `audit_retention.py` | 稽核個資的保留期清除：每天把寫下已滿 13 個月、還留著個資的紀錄清掉個資，一批一筆交易、時間預算用完就停、隔天接著做；「清除一組紀錄的個資」與「找出某個對象還留著個資的紀錄」都是只產生 SQL 敘述、不做 I/O 的函式，帳號刪除以它們當下清掉這個帳號的個資。只 import `core` 的 `audit` 與 `clock`，見 [§稽核紀錄](#稽核紀錄) | `AuditRetentionPolicy`（`retention_months` 13、`batch_size` 500、`time_budget` 240 秒；`cutoff(now)`；建構時 `retention_months` 小於 1、`batch_size` 不在 1～1000、`time_budget` 不為正就丟 `ValueError`）、`AuditPersonalDataPurge`（`run`，同步 `Session`；13 個月的界線取注入的 `clock`（預設 `utc_now`），時間預算以注入的 `timer`（`MonotonicClock`，預設 `time.monotonic`）量，牆上時間跳動不會提早結束或拖長一次執行；每批 commit 後才檢查預算，例外不接住）、`AuditRetentionOutcome`（`cleared`、`batches`、`complete`）、`due_personal_data(cutoff, limit)`（`Select`；`cutoff` 不帶時區或 `limit` 不在 1～1000 丟 `ValueError`）、`personal_data_of_target(target_type, target_id, limit)`（`Select`；某個對象還留著個資的紀錄 ID，依 `occurred_at`、`id` 由舊到新；`target_type` 或 `target_id` 不是 1～64 字元、`limit` 不在 1～1000 丟 `ValueError`）、`clear_personal_data(event_ids)`（`Update`；空集合、超過 1000 個或含非正整數丟 `ValueError`）、`MAX_BATCH_SIZE`（1000） |
 | `authz.py` | 第 3 步、`allows_system_role` 與 `TaskCells.allows` 呼叫同一個判格函式：版本列在、每個生效角色的格都在，而且至少一格「矩陣存的值為開，同時在 `PermissionSpec.ceiling`（PRD 上限）內」才算通過；上限外的格不論存的值都當關，所以角色設定把它打開也不生效。`Authorizer.allows_system_role(key, role, db)` 以第 3 步同一套規則回布林，不丟 `PermissionDeniedError`，資料庫故障原樣往上傳。`Authorizer.task_cells(key, db)` 讀一個任務層鍵在三個任務角色的格，回唯讀的 `TaskCells`（存的格與這個鍵的上限）；呼叫端再以這個請求已讀到的生效任務角色呼叫 `TaskCells.allows(roles, acting_role=None)` 得到布林，規則與第 3 步相同（沒有生效角色、作用角色不在其中、版本列不在、任一生效角色缺列，或取交集後全部為關都是否），一頁多個任務只讀一次矩陣；鍵不在白名單、待啟用或不是任務層時不讀矩陣、一律為否，讀矩陣失敗原樣往上傳。`TaskCells` 只在讀它的那個請求裡用，不跨請求保存、不放進回應。`get_authorizer` 從 `app.state` 組出 `Authorizer`，`require_permission` 也用它。授權四步裡接在 `get_current_principal` 之後的部分，依序判斷、任一步不通過就停：任務範圍的操作先讀生效中的任務角色（沒有、或作用角色不是他的 → `404`），再判斷鍵在白名單且已啟用、層級相符、矩陣版本列在、每個生效角色的格都在，而且至少一格在上限內為開（否則 `403`），最後依序跑附加條件。生效角色是系統角色、任務角色的聯集，或指定作用角色時只有它。任務識別碼與作用角色只從端點宣告的路徑參數取，無法轉換時回 `404`；`app.state` 缺矩陣提供者、任務範圍的操作缺成員身分讀取者，或宣告的路徑參數不存在，都丟 `RuntimeError`。矩陣與任務成員身分經 Protocol 取得，由持有資料的模組實作、`app.main` 組裝（矩陣是 `admin` 的 `AdminPermissionMatrixProvider`，任務成員身分是 `task` 的 `TaskRoleReader`），`core` 不 import 模組；不快取，每次都重讀 | `require_permission`（依賴工廠，參數 `task_id_param`、`acting_role_param`、`conditions`）、`Authorizer`（`authorize`、`check_conditions`、`allows_system_role`、`task_cells`）、`TaskCells`（`allows`）、`GroundTruthBarrier`、`PermissionDeniedError`、`get_authorizer`；另 re-export `authz_types.py` 的七個名稱，呼叫端一律從這裡 import |
 | `authz_types.py` | 授權跨 Protocol 共用的型別：持有資料的模組要實作的三個 Protocol，以及在 Protocol 與 `Authorizer` 之間傳遞的值。獨立成檔只為讓 `authz.py` 守 400 行（B11）；呼叫端不直接 import 它 | `PermissionMatrixProvider`、`TaskMembershipReader`、`AccessCondition`（三者為 Protocol）、`ConditionKind`（七種，含預留的 `acting_role`）、`AccessContext`、`AccessGrant`（含 `acting_role` 與 `matrix_version`）、`MatrixLookup` |
@@ -5972,9 +6294,10 @@ flowchart TD
 | 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<布林>`（`complete` 為 `true` 或 `false`）；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`：刪掉超過 24 小時沒有批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset) |
-| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗；`requeue_stand_in_iaa_rounds`：替身關著時，把替身算過的回合重新排入；`assign_all_waiting_reviews`：把每一個進行中任務沒有人接手的審核單位分出去。時間上限都用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算)、[§審核的指派與單位狀態](#審核的指派與單位狀態) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
-| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `remove_replaced_datasets`，`DAILY_JOBS` 的最後一列：補刪換掉而且沒有回合用過的資料集版本的內容，從隨機的識別碼開始繞一圈，每個版本一個交易，超過 170 秒就停、隔天接著做，時間上限用預設 270／300 秒；log 只有 `datasetRemovalSweep deleted= kept= failed= complete=`，有失敗時是 `WARNING`；見 [§03-03 換資料集](#03-03-換資料集) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `remove_replaced_datasets`：補刪換掉而且沒有回合用過的資料集版本的內容，從隨機的識別碼開始繞一圈，每個版本一個交易，超過 170 秒就停、隔天接著做，時間上限用預設 270／300 秒；log 只有 `datasetRemovalSweep deleted= kept= failed= complete=`，有失敗時是 `WARNING`；見 [§03-03 換資料集](#03-03-換資料集) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `clean_up_task_exports`，`DAILY_JOBS` 的最後一列：清掉到期的匯出檔與滿一年的記錄，時間上限用預設 270／300 秒；log 只有 `exportCleanup overdue= files= records= orphans= failed= complete=`；見 [§匯出檔的保存與下載](#匯出檔的保存與下載) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
 
@@ -6143,6 +6466,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `support/leak_scan.py` | 洩漏掃描找什麼：受保護內容的記號、存放編號與隨機值（`secrets_of`、`found_in`），以及請求不得送出的查詢（`forbidden_statement`；`MAY_SELECT` 列出單一操作可以多查什麼，反例在 `tests/unit/test_leak_scan_rules.py`）；另收集送給背景工作的訊息 |
 | `support/leak_scene.py` | 洩漏掃描以誰、對哪兩個任務、依什麼順序呼叫：`PEOPLE`、`Scene`、`target_of`、`call_everything` |
 | `support/iaa.py` | 試標 IAA 的測試共用：`add_iaa_task`、`add_round`（已結束或未結束的回合）、`add_job` 寫資料，`round_state` 讀回已提交的回合、工作與結果；`ScriptedCalculator` 依序回數值、原因或例外，`scripted_selector`、`use_calculator` 把它接上；`worker_app` 建指向測試資料庫的 Celery app，`run_task` 在行程內跑一則訊息，`unreachable_database` 給真的連不上的資料庫設定，`lite_engine` 給固定用 SQLite 檔案的測試 |
+| `support/iaa_answers.py`、`support/iaa_volume.py` | `add_answered_round` 寫一個已結束、每位標記員都作答過的回合，`computed` 以真正的算法算完；`IaaVolume` 寫最大量的回合，也能以 `python -m tests.support.iaa_volume` 執行 |
 | `support/browser.py` | `Browser` 代表一台裝置：自己保存 cookie、以 `Cookie` 標頭送出（`__Host-` 加 `Secure` 的 cookie 不會被一般 cookie jar 送回 `http://testserver`），`csrf=True` 時像前端一樣把 CSRF cookie 複製到 `X-CSRF-Token`；另有 `set_cookies`、`cleared` 解析 `Set-Cookie` |
 | `support/authz.py` | 授權的測試替身，各自實作 `app.core.authz` 的 Protocol，直接交給 `Authorizer` 或放進 `app.state`：`FakePermissionMatrixProvider`（從 62 個初始格與版本 `1` 開始的記憶體內矩陣，可改格、刪列、拿掉版本）、`FakeTaskMembershipReader`（依 `task_id` 與 `user_id` 回固定的生效任務角色，沒登記的回空集合）、`RefusingCondition`（任一種 `ConditionKind`，一律丟指定的錯）與 `PassingCondition`（一律通過）；兩個條件替身都記下每次收到的 `AccessContext`。`Authorizer` 的單元測試用它們；任務範圍授權的整合測試改用 `factories/tasks.py` 寫進資料庫的成員資格，走 `create_app` 接上的 `TaskRoleReader`，第 4 步的業務條件仍靠條件替身 |
 | `authz_probe.py` | 授權的探測路由，由 `add_authz_probes(probe_router)` 直接加進 `probe.py` 的 `probe_router`（不用 `include_router`：FastAPI 0.165 把包含進來的 router 當成一個延遲展開的項目，`test_harness_parity.py` 的 `probe_paths()` 看不到它的路徑）。每個白名單的鍵各有平台、任務範圍（宣告 `taskId: UUID`）與帶作用角色三條路由，另有兩個白名單外的鍵（平台範圍的 `admin.unknown.view` 與任務範圍的 `task.unknown.view`，`unknown_key_path`、`unknown_task_key_path`）、六種會拒絕的附加條件、兩個都通過的條件、格為關時不該執行的條件，以及掛 `GroundTruthBarrier` 的兩條讀標準答案路由（`task.detail.view` 與 `annotation.annotate`，讓標記員能用他在 PRD 上限內的鍵走到第 4 步），以及一條回報一批任務任務層格的路由（`task_cells_path(key, task_ids)`：依序呼叫 `TaskRoleReader().active_roles_by_task` 與 `Authorizer.task_cells`，每個任務只回一個布林，讀取失敗時整個請求以 `500` 失敗）；`path` 輔助函式組出各自的網址 |
@@ -6168,12 +6492,13 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 稽核紀錄裡別的對象帶著這個人的個資 | 帳號刪除只清 `target_type = 'user'`、目標是這個帳號的紀錄；之後有模組在別的對象的紀錄登錄了某個人的個資欄位時，刪除那個人不會清到它 | 第一個登錄這類欄位的 change 要一併規劃刪除時怎麼找到它們 |
 | 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
 | 引用登入狀態的只有標記歷程 | 每日清除經 `SESSION_REFERENCE_SOURCES` 問標記歷程；`task_work_interval` 還沒落地，所以不在來源裡。兩張表的 FK 都是 `RESTRICT`：有表引用卻沒有登記來源時，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | `task_work_interval` 落地的 change 在 `SESSION_REFERENCE_SOURCES` 加一個來源 |
-| 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；存草稿與送出（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）跳過 `task`，先更新受派者的 `task_membership.last_activity_at`，再依 `id` 鎖他的其他角色，接著 `SELECT … FOR UPDATE` 名額，最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 之後寫標記作業的 change 照做；程式審查核對 |
-| 試標 IAA 還沒有真正的算法，寫入順序只靠約定 | 沒開替身的部署（正式層，與沒設的 Lite 層），試標回合都會落在算失敗，重試也一樣，只能退回草稿。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 05-02 逐型 IAA 的 change 補上算法；程式審查核對順序 |
+| 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。後面再接 `task_run` → 審核單位與決策草稿；拿到 `task_run` 的鎖之後不再等前面任何一層。成員資格與 `task_run` 的列鎖用 `FOR NO KEY UPDATE`，不用 `FOR UPDATE`，否則把單位指給一位正在送出標記的審核員時，外鍵檢查會和他的鎖互相等待。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；存草稿與送出（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）跳過 `task`，先更新受派者的 `task_membership.last_activity_at`，再依 `id` 鎖他的其他角色，接著 `SELECT … FOR UPDATE` 名額，最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 之後寫標記作業的 change 照做；程式審查核對 |
+| 每筆人數很多的試標來不及算完，寫入順序只靠約定 | 整個回合的上限是 270 秒，時間隨每筆人數的平方成長：量過的 200,000 筆、每筆 5 人最慢 166 秒；每筆 50 人時多標籤或多維度大約到 1.3 萬筆，每筆 273 人、20 個維度只到 300 多筆。超過時重試三次後算失敗，只能退回草稿減少標記員、標籤或筆數。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 真的有這麼大的回合時，再調時間上限或分段計算；程式審查核對順序 |
+| 極端的對話串沒有記憶體上限 | 1 MiB、約 524,000 則而只有一則有文字的一筆，讀一次題目時後端約用 600 MB；兩個同時讀沒有測過（[§對話串上的作答](#對話串上的作答)） | 由維護者決定要不要限制 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
 | 授權第 4 步的其餘業務條件（任務歸屬、狀態轉換本身的條件、指派、審核者身分、資料集可見性、依作用角色的條件） | 第 2 步的任務成員身分已接上 `task` 的 `TaskRoleReader`，第 3 步的平台層與任務層判斷都讀 `admin` 的矩陣，讀標準答案的操作已由 `GroundTruthBarrier` 對所有人關閉；第 4 步的業務條件只有 `task` 的 `TaskLeaderCondition`（`TASK_LEADER_ONLY` 掛在發布與推進任務的三個寫入端點）與 `TaskStatusCondition`（`TASK_DRAFT_ONLY` 掛在設定分頁只限草稿的寫入端點，`TASK_GUIDELINE_WRITABLE` 掛在標記說明的儲存），其餘種類只有 `app/core/authz.py` 的 Protocol 與測試替身；掛任務層鍵的正式端點是 `task` 的 `getTask`、概覽、發布、推進任務的兩個、設定分頁的十個端點與成員管理的八個。平台層的正式端點有 `account` 的個人設定與使用者管理、`admin` 的角色設定與 `dashboard` 的入口 | `task`、`dataset` 模組各自的 change；[ADR-004 的 D6](../../development/adr/004-auth-and-security.mdx#d6-權限矩陣當授權輸入) |
-| 成員停用或移除時審核那一側的退回、審核負荷與三個池子的數字 | `task` 的成員管理在同一個交易裡呼叫 `MEMBERSHIP_LAPSE_HANDLERS` 的每一個交接處理器，目前只有標記員那一側的 `AnnotatorWorkRelease`；`TASK_WORKLOAD` 的 `RecordedWorkload` 只有未送出的標記作業數讀真實資料（[§標記作業資料](#標記作業資料)）。審核單位、爭議池與例外池的表落地之前，停用或移除審核員不退回任何待審，審核負荷與審核指派區塊的數字都是 0（[§03-03 成員管理](#03-03-成員管理)）；排除紀錄還沒有，標記作業數也還不扣已排除的名額 | 審核與例外池的 change 登錄審核員那一側的處理器並補上 `RecordedWorkload` 的審核數字；排除紀錄的 change 在同一個查詢加上排除條件 |
+| 待仲裁與最終例外的數字 | `REVIEW_PROGRESS` 的例外與 `TASK_WORKLOAD` 的待仲裁、例外是 0（[§審核的指派與單位狀態](#審核的指派與單位狀態)）：送出審核、仲裁與例外的資料還沒有寫入者，審核單位的 `review_version` 與 `settled_at` 也還沒有人寫 | 送出審核與仲裁的 change 寫這兩欄，並在同一處補上數字 |
 | Cloudflare 或其他邊緣代理在 Nginx 前面；TLS 邊緣之後的 scheme | 後端拿到的是邊緣位址而不是真實用戶端，還原需要 Nginx 的 real_ip 設定；後端看到的 scheme 恆為 `http`；Docker 發布埠的來源位址依平台而異（Docker Desktop 為 `192.168.65.1`，Linux 未測）。後端只信任 Nginx 的固定位址，見 [architecture.mdx 的 §部署與維運](../../development/architecture.mdx#部署與維運) | [ADR-008 的 D1](../../development/adr/008-deployment-and-operations.mdx#d1-compose-加-nginx-當-runtimecloudflare-可選) 尚未落地的 origin 憑證設定（Full (strict) 已決，憑證怎麼放進 Nginx 留到正式部署的 change） |
 | 設定密碼信寄出後寫入失敗 | 新增帳號與重發設定密碼信先當場寄、後寫資料庫；寄出之後寫入失敗（同時有人新增同一個 Email、資料庫故障）時，收件人拿到一條不存在的連結，打開只看到「連結無法使用」，回應是 `409` 或 `500` | 接受：寄不出就不建立帳號是規格要求，交易開著時寄信違反 [B4](../../development/rules/backend-agent-rules.mdx#b4-交易的擁有層) |
 | 佇列持久化 | Redis 單實例、不掛 volume；Redis 重啟或掉訊息時，還在佇列裡的信會遺失，寄信紀錄只在 worker 的 log | [ADR-003 的 D8](../../development/adr/003-backend-architecture.mdx#d8-非同步任務用-celery-加-redis)：這些信使用者都能重新觸發 |
@@ -6195,16 +6520,24 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
 | 2026-12-24 | 換檔後刪掉沒有用過的舊版本已落地並依實作校正：分層與規劃相同；草稿另記匯入的人；搜尋用的字隨項目由資料庫一起刪；備妥搜尋的字也包在 `whole_version` 裡，版本不見當成設定改過（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)、[§每日排程](#每日排程)） | 2026-12-23 的規劃列與「規劃中」 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
+| 2026-12-24 | 匯出檔的保存與下載已落地並依實作校正：存檔的步驟只寫一份，API 端以 `run_sync` 使用，理由是失敗之後怎麼收尾寫兩份會不一致；三個條件獨立成檔；已封存的拒絕原因先確認角色才讀矩陣；清理的查詢自成一個 repository（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 規劃裡兩個 repository 各有收尾的方法 | [#769](https://github.com/label-suite/label-suite/issues/769) |
+| 2026-12-24 | 匯出檔保存與下載的規劃修訂：被撤銷每次下載現算，不存、不刪檔；已封存任務的專案負責人得到「已被撤銷」，由端點自己的依賴換掉拒絕的原因，因為改共用的授權會影響每一個端點；記下是不是背景處理；送檔案的回應改從說明檔案那一個抽出（[§匯出檔的保存與下載](#匯出檔的保存與下載)） | 撤銷寫一次、不能復原，清理會刪掉它的檔案 | [#769](https://github.com/label-suite/label-suite/issues/769)、規格 03-03 §匯出 第 48 到 53 條 |
+| 2026-12-24 | 審核的指派與單位狀態已落地並依實作校正：分層與規劃相同；交接處理器可以回傳 commit 之後才做的事，`ReviewAssignment` 多 `announce`，理由是規劃沒有說交接之後由誰通知；積欠的改由回應之後的背景工作分，理由是送出多做的事會讓標記員看得出有沒有人審；歷程的審核事實由 `RecordedStandings` 回答（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§03-03 成員管理](#03-03-成員管理)、[§標記歷程](#標記歷程)、[§已知限制](#已知限制)） | 2026-12-23 規劃列的「規劃中」；審核的數字固定是 0，`NoReviewStandings` 與 `SubmittedAwaitReview` | [#1327](https://github.com/label-suite/label-suite/issues/1327)、`openspec/changes/annotation-review-assignment/` |
+| 2026-12-24 | 試標 IAA 由標記員的作答算出來：五個算法以登錄資料指名，沒有自動指標的類型不列入，替身算過的回合每日重新排入；作答一筆一筆解開、計數以 750,000 格為上限，理由是一次解開一頁時量到 789 MB；同一份工作只有一個 worker 在算，時間只看資料庫的時鐘，理由是兩次送達會同時算（[§試標 IAA 計算](#試標-iaa-計算)） | 沒有任何類型指名算法；`start` 接受任何正在算的工作 | [#1419](https://github.com/label-suite/label-suite/issues/1419) |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 標記清單的搜尋與處理狀況已落地並依實作校正：分層與規劃相同；兩個人同時備妥時靠資料庫略過已經有的列，不退回重看；備妥也以字數分批，因為一筆可以到 1 MB；這一頁的列直接取自搜尋時讀過的那幾列；換檔案一定產生新的設定版本，否則同樣筆數的新檔案會被當成已經備妥（[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)） | 2026-12-23 的規劃列與規劃中的小節；設定沒有變的換檔沿用原本的設定版本 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 列表的排序共用一份程式與一份筆劃表，文字在後端的記憶體裡排；理由是 SQLite 與 PostgreSQL 的文字順序不同，PostgreSQL 內建的筆劃規則又會隨映像改變。筆劃以全字庫為準，沒有的字用 Unihan（[§`core/` 各模組](#core-各模組)、[§新增業務模組的檢查清單](#新增業務模組的檢查清單)） | 沒有共用的排序，也沒有中文的順序 | [#1370](https://github.com/label-suite/label-suite/issues/1370) |
 | 2026-12-24 | 「能審核的人」收在 `service/ready_roster.py`，概覽與發布共用：審核員另要平台帳號可用，標記員與沒有仲裁者的提醒不看帳號；概覽多給能審核但沒有勾選的人數。理由是帳號不能用的人沒辦法審核，而兩邊各算一次會不一致（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 三種人數都只看任務的成員狀態 | [#1414](https://github.com/label-suite/label-suite/issues/1414)、規格 03-03 §試標回合與修訂紀錄 第 24 條 |
 | 2026-12-24 | 邀請 7 天有效、可以重寄，失效的連結會說明：期限在讀取與加入時算，沒有排程；重寄先寄後記，鎖內重讀邀請；不再有效的連結留在 `task_member_invitation_trace`；接受邀請多回 `linkInvalid`，搬到自己的 `service/invitation_acceptance.py`，因為它和寄信沒有共用的步驟（[§03-03 成員管理](#03-03-成員管理)） | 邀請沒有期限、不能重寄，接受失敗分不出原因；49 張表 | [#1312](https://github.com/label-suite/label-suite/issues/1312) |
+| 2026-12-24 | 在對話串上作答的後端已落地並依實作校正：分層和規劃相同；一則文字都沒有時給空的 `turns`，理由是幾十萬則空的發言會讓瀏覽器停住；值寫成文字另立 `value_text.py`，整理預填的值另立 `dataset/prefill_values.py`（[§對話串上的作答](#對話串上的作答)） | 規劃列與「規劃中」 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
+| 2026-12-24 | 在對話串上作答（規劃，待實作後依程式校正）：是不是對話串只由平台判斷一次並寫在題目的格式，理由是兩邊各自猜會得到不同答案；不加端點、表或 `ignore_imports`（[§對話串上的作答](#對話串上的作答)） | 瀏覽器自己解 JSON 判斷；對話串上不能圈選 | [#1318](https://github.com/label-suite/label-suite/issues/1318) |
 | 2026-12-24 | 儲存草稿、送出與讀回已落地並依實作校正：步驟與鎖的順序和規劃相同；寫入另立 `repository/annotation_writes.py`，讀登錄的欄位另立 `answer_settings.py`，讀回只經 `own_answer.py`；外框多 `answerRules`，理由是瀏覽器不能以欄位的種類猜哪一個設定算數；停用與移除成員改成鎖住那一列之後才讀時鐘（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 同日前的規劃列與「規劃中」；停用與移除在上鎖之前讀時鐘 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-24 | 作答的設定與預填已落地並依實作校正：分層與規劃相同；輸出類型的宣告以 dependency 注入，題目與預填由 `answering` 一次讀、`prefills_of` 在快照之後整理；併到標記工作區那一節（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 2026-12-23 的規劃列與規劃中的小節；`ItemTextReader.content` | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-24 | refresh cookie 與因期限到而結束的延續憑證在登入狀態結束後多留 30 天，因過期而撤銷的登入狀態再延續仍回「過期」，沒用過的 token 過了自己的效期也回「過期」（[§account](#account)、[§`core/` 各模組](#core-各模組)）；理由是憑證先不見，平台就說不出登入已過期 | cookie 與登入狀態同時到期，延續憑證多留 1 天；已撤銷的一律回「無效」 | [#1385](https://github.com/label-suite/label-suite/issues/1385)、`openspec/changes/session-expired/` |
 | 2026-12-24 | 任務封存與任務成員異動的稽核已落地並依實作校正：五個動作、寫入位置與 `MemberEventWriter` 和規劃相同；三個 service 與 `MemberEventWriter` 的建構子收可注入的 `recorder`，只給測試用；成員的狀態或移除在鎖住任務後影響 0 列時丟 `LookupError`，不略過；讀取端沒有改（[§03-01 任務列表](#03-01-任務列表)、[§03-03 成員管理](#03-03-成員管理)、[§稽核紀錄](#稽核紀錄)） | 2026-12-23 規劃列的「規劃中，待實作後依程式校正」 | [#1310](https://github.com/label-suite/label-suite/issues/1310) |
 | 2026-12-23 | 換檔後刪掉沒有用過的舊版本（規劃，待實作後依程式校正）：`task` 擁有工作與交易，`dataset` 選版本、刪內容並寫稽核；資料庫的例外以狀態為鑰匙；讀內容的函式共用 `whole_version`，只讀的請求換了就重讀；多兩條 `ignore_imports`（[§dataset](#dataset)、[§03-03 換資料集](#03-03-換資料集)、[§每日排程](#每日排程)） | 換掉的版本一律保留；讀取不看版本的狀態 | [#1295](https://github.com/label-suite/label-suite/issues/1295) |
+| 2026-12-23 | 匯出檔的保存與下載（規劃，待實作後依程式校正）：`task` 加一節，先記處理中、再存檔、最後標成可下載；每次下載重新檢查權限、期限、撤銷與完整性；每日工作加 `clean_up_task_exports`；`core` 加 `upload_sweep.py`，`dataset` 清掉沒人用的檔案改成呼叫它；沒有新的跨模組呼叫（[§匯出檔的保存與下載](#匯出檔的保存與下載)、[§`core/` 各模組](#core-各模組)、[§每日排程](#每日排程)） | — | [#769](https://github.com/label-suite/label-suite/issues/769) |
+| 2026-12-23 | 審核的指派與單位狀態（規劃，待實作後依程式校正）：第一次送出、審核員離開或可以分派時，在同一個交易裡以同一個分法分派；狀態只有 `unit_state` 一段運算式；鎖順序多兩層，成員資格的列鎖用不擋外鍵檢查的那一種（[§審核的指派與單位狀態](#審核的指派與單位狀態)、[§已知限制](#已知限制)） | 審核的數字固定是 0，停用或移除審核員不交接 | [#1327](https://github.com/label-suite/label-suite/issues/1327) |
 | 2026-12-23 | 儲存草稿與送出（規劃，待實作後依程式校正）：兩個寫入共用一個交易，由自己的成員資格開始上鎖而不鎖任務；重送比內容，不存請求的識別；已送出的在審核員送出之前可以再送，同一份紀錄加一版；不加表、不加 `ignore_imports`（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)） | 沒有功能寫入標記紀錄 | [#1317](https://github.com/label-suite/label-suite/issues/1317) |
 | 2026-12-23 | 作答的設定與預填（規劃，待實作後依程式校正）：整欄的事實在匯入時算好，哪一欄預填哪一種在讀取時由設定推得，因為設定可以改而資料集定版後不變（[§作答的設定與預填](#作答的設定與預填)、[§dataset](#dataset)） | 沒有地方知道整份資料集有沒有缺值 | [#778](https://github.com/label-suite/label-suite/issues/778) |
 | 2026-12-23 | 標記清單的搜尋與處理狀況（規劃，待實作後依程式校正）：比對的字以設定版本為鍵，在發布鎖住任務之前備妥；比對只看自己受派的；最後動作只經標記歷程（§04-01 標記清單的搜尋與處理狀況） | 清單沒有摘要與搜尋 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |

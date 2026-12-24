@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { countText } from "../numbers";
 import { blocksOf, type AnswerBlock, type AnswerItem, type OutputType } from "./answer-blocks";
 import { OutputBlock, UnifiedBlock } from "./output-block";
-import { canAnswer, isQuestionShown, questionParts } from "./output-controls";
+import { isQuestionShown, questionParts } from "./output-controls";
 import type { ItemAnswer } from "./use-item-answer";
 import type { OutputFault } from "../submission/answer-faults";
 
@@ -36,16 +36,16 @@ function showsInput(block: AnswerBlock): boolean {
 /**
  * The card with the answers (annotation-answering ui-design §標記卡): a block
  * for each output type, one below the other with room and no line between
- * them. There is no card when nothing can be answered for this item.
+ * them. There is no card without any.
  */
 export function AnnotationCard(props: AnnotationCardProps) {
   const { outputs, item, answer, announce, faults, readOnly, ref } = props;
   const { t } = useTranslation("annotationWorkspace");
-  if (!canAnswer(outputs, item)) return null;
-  const blocks = blocksOf(outputs, item);
-  const questionShown = isQuestionShown(outputs, item);
+  if (outputs.length === 0) return null;
+  const blocks = blocksOf(outputs);
+  const questionShown = isQuestionShown(outputs);
   // The question card says it first when it shows the texts; else the first block that does.
-  const first = questionParts(outputs, item).showsInput ? undefined : blocks.find(showsInput);
+  const first = questionParts(outputs).showsInput ? undefined : blocks.find(showsInput);
   const mismatched = answer.outputs.reduce(
     (sum, { prefilled, start }) => (prefilled ? sum + start.mismatched : sum),
     0,

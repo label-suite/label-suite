@@ -37,8 +37,8 @@ state has no place in the revision below and the content does not come back: res
 taken before the upgrade, or stay.
 
 Revision ID: f4b7d2c81e63
-Revises: d8b4f6a21c95
-Create Date: 2026-12-24 17:00:00.000000
+Revises: 671e782c4693
+Create Date: 2026-12-24 18:00:00.000000
 """
 
 import uuid
@@ -50,7 +50,7 @@ from alembic import context, op
 
 # revision identifiers, used by Alembic.
 revision: str = "f4b7d2c81e63"
-down_revision: str | Sequence[str] | None = "d8b4f6a21c95"
+down_revision: str | Sequence[str] | None = "671e782c4693"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

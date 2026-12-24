@@ -2279,6 +2279,7 @@ jobs:
             scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/nginx-task-limits.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
+            scripts/tests/measure-dialogue-view.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
             scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \
@@ -2327,6 +2328,7 @@ jobs:
             scripts/tests/measure-dataset-import.test.mjs \
             scripts/tests/nginx-task-limits.test.mjs \
             scripts/tests/measure-annotation-reads.test.mjs \
+            scripts/tests/measure-dialogue-view.test.mjs \
             scripts/tests/ci-workflow.test.mjs \
             scripts/tests/compose-migrate.test.mjs \
             scripts/tests/compare-prototype-impl.test.mjs \

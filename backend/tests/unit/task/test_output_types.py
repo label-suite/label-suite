@@ -151,8 +151,21 @@ def test_an_entry_may_name_its_iaa_calculator() -> None:
     assert catalog.iaa_calculator("probe_output") is None
 
 
-def test_no_shipped_output_type_names_an_iaa_calculator_yet() -> None:
-    assert [OUTPUT_TYPE_CATALOG.iaa_calculator(key) for key in KEYS] == [None] * len(KEYS)
+def test_every_shipped_output_type_with_a_metric_names_its_iaa_calculator() -> None:
+    named = {
+        key: name for key in KEYS if (name := OUTPUT_TYPE_CATALOG.iaa_calculator(key)) is not None
+    }
+
+    assert named == {
+        "single_label": "nominal_alpha",
+        "multi_label": "label_set_alpha",
+        "single_dimension": "dimension_icc",
+        "multi_dimension": "dimension_icc",
+        "sequence_tagging": "unitizing_alpha",
+        "entity_recognition": "entry_f1",
+        "relation_identification": "entry_f1",
+    }
+    assert named.keys() == {key for key, metric in METRICS.items() if metric is not None}
 
 
 @pytest.mark.parametrize(

@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.modules.account.models import User
 from app.modules.account.repository.locked_account import LockedAccount, ensure_held
@@ -16,6 +17,7 @@ from app.modules.account.repository.managed_users import _ESCAPE, _contains
 
 __all__ = [
     "MemberRow",
+    "usable_account_ids",
     "UserNameRow",
     "UserRepository",
 ]
@@ -51,6 +53,14 @@ _MEMBER_COLUMNS = (
     User.anonymized_at,
     User.anonymized_code,
 )
+
+
+def usable_account_ids(session: Session, user_ids: Collection[uuid.UUID]) -> frozenset[uuid.UUID]:
+    """Return which of ``user_ids`` are active and not deleted, always with one query."""
+    query = select(User.id).where(
+        User.id.in_(sorted(user_ids)), User.is_active.is_(True), User.anonymized_at.is_(None)
+    )
+    return frozenset(session.scalars(query))
 
 
 class UserRepository:

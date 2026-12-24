@@ -2,18 +2,20 @@
 
 The overview, the completion check and completing the task all count through
 ``RunProgressReader``. What the reviews have left open comes from ``REVIEW_PROGRESS``, the way
-member management reads ``TASK_WORKLOAD``: the changes that record reviews (#1229) and settle
-disputes (#781) replace that one object, and nothing that counts has to change.
+member management reads ``TASK_WORKLOAD``: it is ``RecordedReviews`` over the review units, and
+whoever changes where the numbers come from (#1350) replaces that one object alone.
 """
 
 import uuid
 from dataclasses import dataclass
 from typing import Protocol
 
+from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.task.repository import CurrentCycle, RunProgressRepository
+from app.modules.task.repository import CurrentCycle, ReviewUnitState, RunProgressRepository
 from app.modules.task.run_progress import ReviewCounts, RunProgress
+from app.modules.task.service.review_progress import RecordedReviews
 from app.modules.task.statuses import TaskStatus
 from app.modules.task.work_states import RunType
 
@@ -22,7 +24,6 @@ __all__ = [
     "ReviewProgressReader",
     "RunProgressReader",
     "RunningRun",
-    "SubmittedAwaitReview",
     "running_run",
 ]
 
@@ -63,6 +64,13 @@ class ReviewProgressReader(Protocol):
     ``tests/support/closing.py`` holds the check every implementation has to pass.
     """
 
+    def unit_state(self, assignment_id: ColumnElement[uuid.UUID]) -> ColumnElement[ReviewUnitState]:
+        """Return the state of a slot's unit, to select, filter or group by; ``NULL`` without one.
+
+        Counted one by one it gives the same as ``counts``.
+        """
+        ...
+
     async def counts(
         self, db: AsyncSession, task_id: uuid.UUID, run_id: uuid.UUID, submitted: int
     ) -> ReviewCounts:
@@ -80,17 +88,7 @@ class ReviewProgressReader(Protocol):
         ...
 
 
-class SubmittedAwaitReview:
-    """The review source while no review can be recorded: every submitted unit awaits one."""
-
-    async def counts(
-        self, db: AsyncSession, task_id: uuid.UUID, run_id: uuid.UUID, submitted: int
-    ) -> ReviewCounts:
-        """Return every submitted unit as pending, without a query."""
-        return ReviewCounts(pending_review=submitted, disputed=0, exceptions=0)
-
-
-REVIEW_PROGRESS: ReviewProgressReader = SubmittedAwaitReview()
+REVIEW_PROGRESS: ReviewProgressReader = RecordedReviews()
 """The review source every count of a run uses."""
 
 

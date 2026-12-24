@@ -229,6 +229,8 @@ ignore_imports = [
     "app.modules.task.service.settings_update -> app.modules.dataset.service",
     # The lists of a run name an item by its public id, or by its position (#773, ADR-003 D12).
     "app.modules.task.service.item_texts -> app.modules.dataset.service",
+    # Computing the IAA of marked texts needs how long the public texts are, never the texts (#1419, ADR-003 D12).
+    "app.modules.task.service.iaa_text_lengths -> app.modules.dataset.service",
 ]
 
 [[tool.importlinter.contracts]]

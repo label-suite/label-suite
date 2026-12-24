@@ -86,6 +86,12 @@ the two Google link actions of the account's own settings and sign-in."""
 MEMBER_ACTIONS = ("member.added", "member.deactivated", "member.activated", "member.removed")
 
 
+EXPORT_ACTIONS = tuple(
+    f"task_export.{done}" for done in ("created", "downloaded", "source_deleted")
+)
+"""There is none for a revoked export: that is no action (export-files R12)."""
+
+
 def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -> None:
     assert [spec.action for spec in AUDIT_ACTIONS] == [
         *USER_ACTIONS,
@@ -96,6 +102,7 @@ def test_the_shipped_registry_holds_the_user_matrix_task_and_dataset_actions() -
         "dataset_version.content_deleted",
         "task.archived",
         *MEMBER_ACTIONS,
+        *EXPORT_ACTIONS,
     ]
 
 
@@ -124,33 +131,44 @@ def test_a_member_action_registers_the_account_and_the_task_role_only(action: st
     assert not any(is_forbidden_field_name(field.name) for field in spec.fields)
 
 
-def test_the_deletion_of_a_datasets_content_registers_the_number_only() -> None:
-    """How many rows or files went could tell something about them, so it is not a field."""
-    spec = AUDIT_REGISTRY.get("dataset_version.content_deleted")
+@pytest.mark.parametrize("action", EXPORT_ACTIONS)
+def test_an_export_action_registers_its_format_and_its_rows_only(action: str) -> None:
+    """Scenario: 三種動作的稽核, what each may hold."""
+    spec = AUDIT_REGISTRY.get(action)
 
     assert spec is not None
-    assert (spec.target_type, spec.kind, spec.task_scope) == (
-        "dataset_version",
-        "event",
-        "required",
-    )
-    assert [(field.name, field.pii) for field in spec.fields] == [("version_no", False)]
-
-
-def test_the_sealing_of_a_dataset_registers_three_numbers_only() -> None:
-    spec = AUDIT_REGISTRY.get("dataset_version.sealed")
-
-    assert spec is not None
-    assert (spec.target_type, spec.kind, spec.task_scope) == (
-        "dataset_version",
-        "event",
-        "required",
-    )
+    assert (spec.target_type, spec.kind, spec.task_scope) == ("task_export", "event", "required")
     assert [(field.name, field.pii) for field in spec.fields] == [
-        ("version_no", False),
-        ("batch_count", False),
-        ("item_count", False),
+        ("format", False),
+        ("row_count", False),
     ]
+    for rows in (0, 48_213, None):
+        entry = AuditEntry(
+            action=action,
+            target_type="task_export",
+            target_id=str(uuid.uuid4()),
+            actor=AuditActor.system(),
+            task_id=uuid.uuid4(),
+            details={"format": "json-min", "row_count": rows},
+        )
+        assert _recorded(entry).payload_summary == {"changes": {}, "details": entry.details}
+
+
+@pytest.mark.parametrize(
+    ("event", "fields"),
+    [
+        ("sealed", ["version_no", "batch_count", "item_count"]),
+        # How many rows or files went could tell something about them, so it is not a field.
+        ("content_deleted", ["version_no"]),
+    ],
+)
+def test_a_dataset_version_event_registers_numbers_only(event: str, fields: list[str]) -> None:
+    spec = AUDIT_REGISTRY.get(f"dataset_version.{event}")
+
+    assert spec is not None
+    assert (spec.target_type, spec.kind) == ("dataset_version", "event")
+    assert spec.task_scope == "required"
+    assert [(field.name, field.pii) for field in spec.fields] == [(name, False) for name in fields]
 
 
 def test_the_isolation_change_registers_its_kind_target_and_fields() -> None:

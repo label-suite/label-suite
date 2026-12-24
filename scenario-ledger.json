@@ -1083,12 +1083,6 @@
       "note": "Both layers verify the first record's raw content, read-only; e2e owns it because only the browser journey reads it through the real Worker, measures the nearly full window and scrolls every page to the record's last character."
     },
     {
-      "id": "03-02-S47",
-      "status": "partial",
-      "issue": 1318,
-      "note": "The new task basics change verifies step one keeps the reply-to mapping and counts a null reply_to as no missing value. #760 draws the step-two preview's thread (a null reply_to as an unindented root) but does not tag S47; the annotation list showing that utterance as a root, not indented and with no reply relation, is verified by #1318."
-    },
-    {
       "id": "03-02-S57",
       "owner": "integration",
       "note": "Both layers fully verify the Then; integration owns it because which output types the creation options offer is decided by the backend's configuration against its output type catalog."
@@ -1334,24 +1328,6 @@
       "note": "Two layers carry the ID: task-members.spec.ts verifies the screen (enabling takes effect at once); integration owns it because the data half of the Then (no hand-off called, released slots stay unassigned, the abandoned draft stays abandoned) is only visible in test_annotator_work_release.py."
     },
     {
-      "id": "03-03-S184",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the card is read-only with its three columns and position, figures 0; the real figures wait for #1327."
-    },
-    {
-      "id": "03-03-S186",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies both places list the same reviewers from one source, figures 0; matching real figures waits for #1327."
-    },
-    {
-      "id": "03-03-S187",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-settings-sections.spec.ts verifies the arbiter label in review assignment follows a saved roster at once; the change in load distribution waits for #1327."
-    },
-    {
       "id": "03-03-S188",
       "status": "partial",
       "issue": 1350,
@@ -1362,18 +1338,6 @@
       "status": "partial",
       "issue": 1229,
       "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies a removed reviewer leaves the roster; handing back pending reviews and reassigning them wait for #1229. #1327 builds the assignment and proves the pending half; the completed reviews need #1229."
-    },
-    {
-      "id": "03-03-S344",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies the warning and that the disabled reviewer leaves the roster; handing back pending reviews waits for #1327."
-    },
-    {
-      "id": "03-03-S345",
-      "status": "partial",
-      "issue": 1327,
-      "note": "The task-members-settings change (#766) only covers part: task-members.spec.ts verifies enabling takes effect at once and restores the roster and arbiter ticks; that returned reviews do not come back waits for #1327."
     },
     {
       "id": "03-03-S339",
@@ -1580,27 +1544,23 @@
     },
     {
       "id": "03-03-S370",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
+      "owner": "e2e",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). e2e owns it because the Then is what the project leader sees over the real back end."
     },
     {
       "id": "03-03-S371",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
+      "owner": "unit",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). unit owns it because the Then is what the overview writes."
     },
     {
       "id": "03-03-S372",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies a dash for two annotators, a given standard deviation and the uncomputable text; the real standard deviation of three or more annotators needs the algorithm of #784."
+      "owner": "unit",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). unit owns it because the Then is what the overview writes."
     },
     {
       "id": "03-03-S376",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
+      "owner": "unit",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). unit owns it because the Then is what the overview writes."
     },
     {
       "id": "05-03-S56",
@@ -2508,12 +2468,6 @@
       "note": "Rewritten by a spec change (#1352); no test yet. #1319 locks an answer once its review has started, with prepared reviews."
     },
     {
-      "id": "04-02-S330",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1231); no test yet. #1318 builds the threaded answers."
-    },
-    {
       "id": "04-02-S331",
       "status": "moved",
       "issue": 1228,
@@ -2586,40 +2540,10 @@
       "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "05-02-S198",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-02-S199",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-02-S200",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-02-S201",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
       "id": "04-02-S353",
       "status": "moved",
       "issue": 1228,
       "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
-    },
-    {
-      "id": "05-02-S202",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
     },
     {
       "id": "04-01-S196",
@@ -2766,12 +2690,6 @@
       "note": "Added by a spec change (#1236); no test yet. #1259 builds the leader's ruling."
     },
     {
-      "id": "04-02-S355",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Moved from #1228 by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
       "id": "04-02-S356",
       "status": "moved",
       "issue": 1350,
@@ -2904,12 +2822,6 @@
       "note": "Added by a spec change (#1251); no test yet. #733 builds the task lists of the platform and leader layouts."
     },
     {
-      "id": "05-02-S209",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1257); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
       "id": "05-02-S210",
       "status": "moved",
       "issue": 784,
@@ -2923,9 +2835,9 @@
     },
     {
       "id": "05-02-S212",
-      "status": "moved",
+      "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its reasons for a missing value."
+      "note": "The iaa-computing change (#1419) verifies that there is no value and why (test_iaa_measures_inputs.py); the words of the reason and the badge on the screen go to #784."
     },
     {
       "id": "05-01-S48",
@@ -3109,9 +3021,9 @@
     },
     {
       "id": "05-02-S222",
-      "status": "moved",
+      "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1404); no test yet. #784 builds the IAA calculation and its reasons."
+      "note": "The iaa-computing change (#1419) verifies that there is no value and why (test_iaa_measures_inputs.py); the words of the reason and the badge on the screen go to #784."
     },
     {
       "id": "02-01-S113",
@@ -3255,12 +3167,6 @@
       "status": "moved",
       "issue": 782,
       "note": "Rewritten by a spec change (#1281); no test yet. #782 builds the first page after it that shows both screens to a user whose permission was withdrawn."
-    },
-    {
-      "id": "04-02-S119",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Rewritten by a spec change (#1281); no test yet. #1318 builds the threaded view. #1279 shows the same turns read-only before it and leaves out the same sub-fields."
     },
     {
       "id": "03-03-S391",
@@ -3523,7 +3429,7 @@
       "id": "04-02-S396",
       "status": "partial",
       "issue": 1351,
-      "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified by #1327."
+      "note": "The annotation-submission change (#1317) verifies the changed answer, its time and the progress (test_annotation_writes.py, annotation-workspace-page.results.test.tsx); the history tab goes to #1351, and that the review unit and its reviewer stay the same is verified here as well (test_annotation_writes.py, #1327)."
     },
     {
       "id": "04-02-S402",
@@ -3610,30 +3516,6 @@
       "note": "Added by a spec change (#1326); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "04-02-S421",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S422",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S423",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S424",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
       "id": "04-02-S207",
       "status": "moved",
       "issue": 1229,
@@ -3670,12 +3552,6 @@
       "note": "Rewritten by a spec change (#1326); no test yet. #1319 locks an answer once its review has started."
     },
     {
-      "id": "03-03-S420",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
       "id": "03-03-S421",
       "status": "moved",
       "issue": 1259,
@@ -3686,18 +3562,6 @@
       "status": "moved",
       "issue": 1229,
       "note": "Added by a spec change (#1326); no test yet. #1327 builds the choice of the reviewer; the item with two reviewers needs a submitted review (#1229)."
-    },
-    {
-      "id": "04-02-S426",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
-    },
-    {
-      "id": "04-02-S427",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1326); no test yet. #1327 builds the review data, the assignment and the state of a unit."
     },
     {
       "id": "04-01-S177",
@@ -3806,12 +3670,6 @@
       "status": "moved",
       "issue": 1259,
       "note": "Added by a spec change (#1340); no test yet. #1259 builds the ruling of the project leader and the exception pool."
-    },
-    {
-      "id": "03-03-S423",
-      "status": "moved",
-      "issue": 1327,
-      "note": "Added by a spec change (#1340); no test yet. #1327 builds the condition for assigning a reviewer, which the publish check shares."
     },
     {
       "id": "04-02-S203",
@@ -4000,204 +3858,6 @@
       "note": "Added by a spec change (#1352); no test yet. #1229 builds submitting a review."
     },
     {
-      "id": "04-02-S121",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S125",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S129",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Rewritten by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S440",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S441",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S442",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S443",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S444",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S445",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S446",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S447",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S448",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S449",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S450",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S451",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S452",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S453",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S454",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S455",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S456",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S457",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S458",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S459",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S460",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S461",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S462",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S463",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S464",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S465",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S466",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S467",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "04-02-S468",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1318); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
-      "id": "03-02-S280",
-      "status": "moved",
-      "issue": 1318,
-      "note": "Added by a spec change (#1403); no test yet. #1318 builds answering on a dialogue."
-    },
-    {
       "id": "04-02-S243",
       "status": "moved",
       "issue": 1229,
@@ -4257,24 +3917,11 @@
       "note": "Both layers fully verify the Then; e2e owns it because a real server refuses the unknown task and the browser shows its code with the way back; the frontend test checks the same with MSW."
     },
     {
-      "id": "04-02-S133",
-      "owner": "integration",
-      "status": "partial",
-      "issue": 1318,
-      "note": "The annotation-answering change (#778) verifies that only the declared column is read (test_workspace_prefill_declared.py); the screen with a conversation as input goes to #1318. Integration owns it because the response of the platform decides what is prefilled; the unit test covers the rule alone."
-    },
-    {
-      "id": "04-02-S135",
-      "owner": "integration",
-      "status": "partial",
-      "issue": 1318,
-      "note": "The annotation-answering change (#778) verifies that a declared column without a role gives no prefill (test_workspace_prefill_declared.py); the screen with a conversation as input goes to #1318. Integration owns it because the response of the platform decides what is prefilled; the unit test covers the rule alone."
-    },
-    {
       "id": "04-02-S101",
+      "owner": "integration",
       "status": "partial",
-      "issue": 784,
-      "note": "The annotation-answering change (#778) verifies that the answer is the same without word snapping (sequence-control.test.tsx); the agreement goes to #784 and the comparison of differences to #1229."
+      "issue": 1229,
+      "note": "The annotation-answering change (#778) verifies that the answer is the same without word snapping (sequence-control.test.tsx) and the iaa-computing change (#1419) that the agreement takes it as it is (test_iaa_measures_inputs.py), so integration owns it; the comparison of differences goes to #1229."
     },
     {
       "id": "04-02-S113",
@@ -4839,16 +4486,28 @@
       "note": "The annotation-submission change (#1317) verifies that the state of saving is drawn only in the annotator's action row (action-row.test.tsx); a reviewer who really opens the workspace goes to #1228."
     },
     {
-      "id": "03-03-S507",
-      "status": "moved",
-      "issue": 1456,
-      "note": "Added by a spec change (#1454); no test yet. #1456 takes the word off the met rows."
+      "id": "05-02-S93",
+      "status": "partial",
+      "issue": 784,
+      "note": "The iaa-computing change (#1419) verifies the value without the rare label, its reason and its count as stored (test_iaa_measures_labels.py); the list on the screen goes to #784."
     },
     {
-      "id": "03-03-S508",
-      "status": "moved",
-      "issue": 1456,
-      "note": "Added by a spec change (#1454); no test yet. #1456 takes the word off the met rows."
+      "id": "05-02-S94",
+      "status": "partial",
+      "issue": 784,
+      "note": "The iaa-computing change (#1419) verifies the count of each path as stored (test_iaa_measures_labels.py); the list on the screen goes to #784."
+    },
+    {
+      "id": "05-02-S95",
+      "status": "partial",
+      "issue": 784,
+      "note": "The iaa-computing change (#1419) verifies that there is no value and why (test_iaa_measures_inputs.py); the words of the reason and the badge on the screen go to #784."
+    },
+    {
+      "id": "03-03-S227",
+      "status": "partial",
+      "issue": 1258,
+      "note": "The iaa-computing change (#1419) verifies that an excluded slot does not count for the agreement (test_iaa_measures_inputs.py); the completion rate and the label distribution go to #1258."
     }
   ]
 }

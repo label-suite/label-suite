@@ -15,6 +15,7 @@ Rule 6). Retrying and logging belong to the Celery task.
 import hashlib
 import uuid
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -29,18 +30,22 @@ from app.modules.task.iaa_calculation import (
     ROUND_UNAVAILABLE,
     IaaOutcome,
     IaaRequest,
+    IaaTarget,
     PermanentIaaError,
     TransientIaaError,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector
-from app.modules.task.repository import IaaJobContext, IaaJobRepository, IaaResultValues
+from app.modules.task.repository import (
+    IaaAttemptRepository,
+    IaaJobContext,
+    IaaJobRepository,
+    IaaResultValues,
+)
 
 __all__ = ["RESULT_SCHEMA_VERSION", "IaaComputationService", "IaaRunOutcome"]
 
-RESULT_SCHEMA_VERSION = 1
+RESULT_SCHEMA_VERSION = 2
 """The format of ``result_payload`` this version writes (data-table-dictionary)."""
-
-_UNFINISHED = ("pending", "running")
 
 
 class IaaRunOutcome(StrEnum):
@@ -63,6 +68,11 @@ def _as_iaa_error(error: Exception) -> TransientIaaError | PermanentIaaError:
     return PermanentIaaError(INTERNAL_ERROR)
 
 
+def _attempt_id(message_id: str | None, retries: int) -> str | None:
+    """Return what tells an attempt from the others: a retry has the id of its message."""
+    return f"{message_id}#{retries}" if message_id and retries else message_id
+
+
 def _digest(parts: Sequence[str]) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
 
@@ -75,6 +85,26 @@ def _entry(output_key: str, algorithm_version: str, outcome: IaaOutcome) -> dict
         "value": outcome.value,
         "uncomputable_reason": outcome.uncomputable_reason,
         "algorithm_version": algorithm_version,
+        "std": outcome.std,
+        "annotator_count": outcome.annotator_count,
+        "item_count": outcome.item_count,
+        "targets": [_target(target) for target in outcome.targets],
+    }
+
+
+def _target(target: IaaTarget) -> dict[str, Any]:
+    """Return one label or dimension; its name is a value and never a key."""
+    if target.dimension is None:
+        name: dict[str, Any] = {"path": list(target.path or ())}
+    else:
+        name = {"dimension": target.dimension}
+    count = {} if target.positive_count is None else {"positive_count": target.positive_count}
+    return {
+        **name,
+        "status": target.status,
+        "value": target.value,
+        "uncomputable_reason": target.uncomputable_reason,
+        **count,
     }
 
 
@@ -85,6 +115,10 @@ class IaaComputationService:
         db: The worker's sync session; this service commits it.
         selector: Chooses the implementation of each output type.
         clock: The current UTC time.
+
+    Attributes:
+        started_at: When the attempt of ``run`` began, by the database's clock; ``None`` when it
+            did not begin. It tells the attempt from every other one.
     """
 
     def __init__(
@@ -94,8 +128,12 @@ class IaaComputationService:
         self._selector = selector
         self._clock = clock
         self._jobs = IaaJobRepository(db)
+        self._attempts = IaaAttemptRepository(db)
+        self.started_at: datetime | None = None
 
-    def run(self, submission_id: uuid.UUID, celery_task_id: str | None) -> IaaRunOutcome:
+    def run(
+        self, submission_id: uuid.UUID, celery_task_id: str | None, *, retries: int = 0
+    ) -> IaaRunOutcome:
         """Compute the job's round and store the complete result.
 
         Side effects:
@@ -104,11 +142,13 @@ class IaaComputationService:
 
         Args:
             submission_id: The job.
-            celery_task_id: The id of the message being handled.
+            celery_task_id: The id of the message being handled; its retries have the same.
+            retries: How many attempts came before this one.
 
         Returns:
-            ``DONE``, or ``STALE`` when the job had ended before this attempt started or
-            ended while it was computing; a stale attempt changes nothing.
+            ``DONE``, or ``STALE`` when the job had ended before this attempt started, is being
+            computed by another one, or ended or was taken over while it was computing; a stale
+            attempt changes nothing.
 
         Raises:
             TransientIaaError: The calculator asked for a retry, the soft time limit was
@@ -118,34 +158,56 @@ class IaaComputationService:
                 The caller records the failure with ``fail``.
         """
         try:
-            return self._run(submission_id, celery_task_id)
+            return self._run(submission_id, celery_task_id, retries)
         except Exception as error:
             known = _as_iaa_error(error)
             if known is error:
                 raise
             raise known from error
 
+    def on(self, db: Session) -> "IaaComputationService":
+        """Return the same attempt over another session, once this one is closed."""
+        moved = IaaComputationService(db, self._selector, clock=self._clock)
+        moved.started_at = self.started_at
+        return moved
+
+    def may_retry(self, submission_id: uuid.UUID) -> bool:
+        """Return whether nobody else ended the job or took it over since this attempt began.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The job could not be read.
+        """
+        if self.started_at is None:
+            return True
+        return self._attempts.is_held(submission_id, self.started_at)
+
     def fail(self, submission_id: uuid.UUID, code: str) -> bool:
-        """Fail a job that has not ended, waiting or running, together with its round.
+        """Fail a job together with its round, unless another attempt has it.
 
         Args:
             submission_id: The job.
             code: The failure code.
 
         Returns:
-            Whether the job was failed; ``False`` when it had already ended.
+            Whether the job was failed; ``False`` when it had already ended or was taken over.
 
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The failure could not be written.
         """
-        failed = self._jobs.fail_job(submission_id, _UNFINISHED, code, self._clock())
+        failed = self._attempts.fail_attempt(submission_id, self.started_at, code, self._clock())
         self._db.commit()
         return failed
 
-    def _run(self, submission_id: uuid.UUID, celery_task_id: str | None) -> IaaRunOutcome:
-        started = self._jobs.start(submission_id, celery_task_id, self._clock())
+    def _run(
+        self, submission_id: uuid.UUID, celery_task_id: str | None, retries: int
+    ) -> IaaRunOutcome:
+        *earlier, message = [_attempt_id(celery_task_id, number) for number in range(retries + 1)]
+        started_at = self._attempts.start(
+            submission_id, message, earlier=[each for each in earlier if each]
+        )
+        self.started_at = started_at
         self._db.commit()
-        if not started:
+        if started_at is None:
             return IaaRunOutcome.STALE
         context = self._jobs.context(submission_id)
         if context is None:
@@ -153,7 +215,7 @@ class IaaComputationService:
         self._db.rollback()
         result = self._compute(context)
         self._db.rollback()
-        if not self._jobs.complete(context, result, self._clock()):
+        if not self._jobs.complete(context, result, self._clock(), started_at=started_at):
             self._db.rollback()
             return IaaRunOutcome.STALE
         self._db.commit()
@@ -170,7 +232,10 @@ class IaaComputationService:
         digests: list[str] = []
         for key, config in self._outputs(context):
             calculator = self._selector.for_output(key)
-            outcome = calculator.calculate(self._db, IaaRequest(context.round, key, config))
+            if calculator is None:
+                continue
+            request = IaaRequest(context.round, key, config, context.config_payload)
+            outcome = calculator.calculate(self._db, request)
             entries.append(_entry(key, calculator.algorithm_version, outcome))
             digests.append(f"{key}:{outcome.input_digest}")
         versions = sorted({entry["algorithm_version"] for entry in entries})

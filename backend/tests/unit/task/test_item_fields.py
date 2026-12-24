@@ -5,6 +5,7 @@ Spec annotation-workspace-access 「題目只有輸入與背景參考」「對�
 """
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -121,7 +122,7 @@ def test_a_text_of_one_megabyte_is_whole() -> None:
     [
         "[]",
         "{}",
-        '[1,"a",null,true,false,[],{}]',
+        '[1,"a",null,true,false,[],[{}]]',
         '{"b": 1, "a": [{"x": {"y": []}}, [[2]]], "臺": "\\"\\\\\\n\\u0000\\u2028"}',
     ],
 )
@@ -144,46 +145,58 @@ def test_nested_numbers_keep_their_spelling_and_get_no_quotes() -> None:
 # Threads
 
 
-def test_a_thread_shows_only_the_members_the_settings_point_at() -> None:
-    """Scenario: 對話串只顯示指到的子欄位."""
-    value = as_stored(
-        '[{"no": 1, "source_note": "CANARY-note", "speaker": "A", "text": "hi"},'
-        ' {"speaker": {"name": "CANARY-speaker"}, "text": "you", "no": 2.0},'
-        ' "CANARY-bare"]'
-    )
+CASES: list[dict[str, Any]] = as_stored(
+    (Path(__file__).parents[2] / "contracts" / "item_turn_cases.json").read_text("utf-8")
+)["cases"]
 
-    form, text = _one(TALK, value)
 
-    assert form == "json"
-    assert "CANARY" not in text
-    assert "source_note" not in text
-    assert json.loads(text, parse_float=str) == [
-        {"no": 1, "speaker": "A", "text": "hi"},
-        {"text": "you", "no": "2.0"},
-        {},
+@pytest.mark.parametrize("case", [pytest.param(each, id=each["name"]) for each in CASES])
+def test_every_value_of_the_shared_list(case: dict[str, Any]) -> None:
+    """Scenarios: 對話串只顯示指到的子欄位; 沒有物件的清單可以在原文上圈選 (what is given)."""
+    names = ["", ""] if case["isPair"] else []
+    config = settings_of(case["columns"], thread=case["thread"], item_names=names)
+
+    told = [
+        {
+            "name": each.name,
+            "role": each.role,
+            "format": each.format,
+            "text": each.text,
+            "turns": None
+            if each.turns is None
+            else [
+                {
+                    "text": turn.text,
+                    "speaker": turn.speaker,
+                    "number": turn.number,
+                    "replyTo": turn.reply_to,
+                }
+                for turn in each.turns
+            ],
+        }
+        for each in item_fields(content_columns(config), case["values"])
     ]
-    assert text.index('"no"') < text.index('"speaker"')
+
+    assert told == case["fields"]
+    assert "CANARY" not in json.dumps(told)
 
 
-@pytest.mark.parametrize("member", ["[]", '["CANARY-a"]', '{"a": "CANARY-b"}', "null"])
-def test_a_member_that_is_no_text_is_not_in_its_turn(member: str) -> None:
-    value = as_stored(f'[{{"text": {member}, "speaker": false}}, [{{"text": "CANARY-c"}}], null]')
-
-    assert json.loads(_one(TALK, value)[1]) == [{"speaker": False}, {}, {}]
-
-
-@pytest.mark.parametrize(
-    "stored",
-    [
-        "null",
-        "[]",
-        '{"text": "CANARY-whole"}',
-        '[[{"text": "CANARY-nested"}]]',
-        '["CANARY-a", "CANARY-b"]',
-    ],
-)
+@pytest.mark.parametrize("stored", ["null", "[]", '{"text": "CANARY-whole"}'])
 def test_a_thread_of_another_shape_is_like_no_value(stored: str) -> None:
     assert _one(TALK, as_stored(stored)) == ("text", "")
+
+
+def test_a_dialogue_does_not_count_for_the_indentation() -> None:
+    """A dialogue is no JSON text, however long, so what is beside it stays indented."""
+    config = settings_of({"talk": "input", "ref": "evidence"}, thread=THREAD)
+    talk = [{"text": "x" * 1_500_000}, {"text": "y" * 1_500_000}]
+
+    fields = _fields(config, {"talk": talk, "ref": {"k": True}})
+
+    assert fields == [
+        ("talk", "input", "turns", ""),
+        ("ref", "evidence", "json", '{\n  "k": true\n}'),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -197,7 +210,9 @@ def test_a_thread_column_that_is_one_text_is_that_text(stored: str, text: str) -
 def test_without_a_thread_a_list_of_objects_is_shown_as_it_is() -> None:
     stored = '[{"text": "a", "source_note": "b"}]'
 
-    assert json.loads(_one(ONE, as_stored(stored))[1]) == json.loads(stored)
+    form, text = _one(ONE, as_stored(stored))
+
+    assert (form, json.loads(text)) == ("raw_turns", json.loads(stored))
 
 
 # The budget: scenario 很大的內容不縮排但完整

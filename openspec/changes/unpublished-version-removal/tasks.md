@@ -86,7 +86,7 @@
 
 ## 7. 整體檢查
 
-- [ ] 7.1 併入最新的 `origin/main`，再依序執行並回報摘要：`uv run alembic heads` 只有一個；後端兩輪全部；「後端檢查」；「契約核對」；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm exec openspec validate unpublished-version-removal --strict`；再比對一次 `backend-code-boundaries` 的條數與 `backend/pyproject.toml` 相同；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`frontend/` [@backend-developer]
+- [ ] 7.1 併入最新的 `origin/main`（實際併入 `origin/feat/export-files`，內含 `main`、#1327 與 #769；完整的兩輪交給 CI），再依序執行並回報摘要：`uv run alembic heads` 只有一個；後端兩輪全部；「後端檢查」；「契約核對」；`pnpm check:specs`、`pnpm check:er`、`pnpm test:scripts`、`pnpm format:check`；`pnpm exec openspec validate unpublished-version-removal --strict`；再比對一次 `backend-code-boundaries` 的條數與 `backend/pyproject.toml` 相同；`git diff --name-only origin/main...HEAD` 沒有 `docs/specs/`、`design/`、`frontend/` [@backend-developer]
 - [ ] 7.2 `pnpm --filter e2e exec playwright test task-management`：背景工作在行程內執行時，既有的換檔旅程仍通過。驗證：貼出通過的數目，沒有失敗 [@backend-developer]
 
 ## 編號對照
