@@ -5257,6 +5257,12 @@
       "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
     },
     {
+      "id": "03-03-S483",
+      "status": "moved",
+      "issue": 1373,
+      "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
+    },
+    {
       "id": "03-01-S46",
       "status": "partial",
       "issue": 1371,
