@@ -4723,17 +4723,25 @@ classDiagram
 試標完成後，把那一個回合的 IAA 排進 `scoring` 佇列計算。結果存進 `task_trial_iaa_result`，回合的 `iaa_computation_status` 說算完沒。本節沒有端點；試標自動完成時排入、專案負責人重試時再排，兩者都在 commit 之後派送，見 [§03-03 任務狀態、完成條件與結案](#03-03-任務狀態完成條件與結案)。
 
 - **介面**：`IaaCalculator.calculate(db, request)` 一次算一個回合的一種輸出類型，回一個有限數值，或「無法計算」加原因代碼；算不成時丟 `TransientIaaError` 或 `PermanentIaaError`。指標名稱、門檻與達標判定不在介面裡，標準答案也不在。
-- **選實作**：由 `output_types.json` 每一項的選填欄 `iaa_calculator` 指名，程式不依輸出類型分支；目前沒有任何一種指名。`IAA_STAND_IN_ENABLED` 為 `true` 時全部改用替身。都沒有時是永久性失敗 `calculator_unavailable`。
+- **選實作**：由 `output_types.json` 每一項的 `iaa_calculator` 指名，程式不依輸出類型分支。登錄為沒有自動指標的輸出類型不列入計算，結果裡沒有它；有指標卻沒有可用的算法，或不在名單上，是永久性失敗 `calculator_unavailable`。指名了不存在的實作時，行程在 import 時就起不來。`IAA_STAND_IN_ENABLED` 為 `true` 時全部改用替身。
 - **替身**：一律回「無法計算」、原因 `stand_in`、`algorithm_version` 是 `stand-in/1`，不產生數值。
-- **算哪些**：回合所屬發布週期凍結的設定版本的 `outputs[]`，依原順序全部計算；`output_configs` 裡同一個 key 的片段原樣交給實作。
+- **算哪些**：回合所屬發布週期凍結的設定版本的 `outputs[]`，依原順序；`output_configs` 裡同一個 key 的片段原樣交給實作。
+- **五個算法**（`iaa_measures/`）：單一標籤是 nominal Alpha；多標籤以整條路徑為標籤逐一算 Alpha 再平均，被選不到 5 次的標籤不列入；單維度與多維度是允許缺格的 ICC(2,1)，可以低於 -1；實體與關係是兩兩比對的 F1，每一對先把全部樣本合起來算；序列標註是以字元長度加權的 uα。全部以整數累加、以分數相除，存之前才四捨五入到第 12 位，所以「分母是 0」與「剛好等於門檻」不需要容差。不用套件：現成的沒有 uα 與允許缺格的 ICC，沒有定義時怎麼辦也要由平台決定。
+- **uα 對過什麼**：公式和作者的勘誤一致，只有一個標籤的公開算例也相符；原始論文沒有讀到全文。多段文字合起來算是本專案的延伸，沒有公開的算例可對，以手算與逐字元的對照程式守住。
+- **算誰的作答**：標記員自己第一次提交後的現況，不含草稿、放棄的與名額被排除的。以帳號為一位標記員，停用或移除不影響；同一人同一筆有兩份時先取較早提交的，再看它是不是「無法判定」。審核修正、仲裁、標準答案與切分都不讀。
+- **一頁一頁讀**：每 100 筆樣本一句 `SELECT`，作答以文字讀出，輪到那一筆才解開；每讀一頁就結束交易再計算。
+- **序列標註的原文長度**：和存檔時檢查位置走同一條路，經 `answered_item` 取得每一段輸入，或對話串的每一則；只有長度離開 `dataset`。沒有人標的段落合成一段累加，結果相同，幾十萬則的對話串也不會變慢。
+- **格數的上限**：每一對標記員在一個標籤或維度上的計數是一格，一種輸出類型最多 750,000 格，超過時立即記為永久性失敗 `too_many_pairs`。它守住一個 worker 512 MB 的記憶體，管不到時間，見[§已知限制](#已知限制)。
 - **狀態一起推進**：`submission.status` 轉 `done`、回合轉 `done`、結果 upsert 依這個順序在同一個交易；轉 `failed` 時工作與回合也在同一個交易，不寫結果。每一步都是條件式 `UPDATE`，改不到列就是過期的嘗試，整筆 rollback。
-- **計算期間沒有開著的交易**：`run` 讀完要算什麼之後 rollback 一次，全部算完、寫入之前再 rollback 一次，實作自己的查詢不會讓交易一直開著。
+- **計算期間沒有開著的交易**：`run` 讀完要算什麼之後 rollback 一次，全部算完、寫入之前再 rollback 一次。
+- **同一份工作只有一個 worker 在算**：正在算的工作只在兩種時候換手，一是它自己的自動重試，二是上一次開始已滿 300 秒的硬上限。開始時間由資料庫的時鐘寫入與比較，也是這一次嘗試的記號；寫結果、記失敗與送出重試之前都核對它，所以被換手的那一次什麼都不會改。worker 中斷而訊息沒有再送達時，由每日收尾記為算失敗。
 - **派送**：`request`、`retry` 不 commit；回合不屬於任務或還沒結束時，`request` 丟 `ValueError`。`dispatch` 在呼叫端 commit 之後呼叫，送不進佇列時把還在等待的工作與回合記為算失敗，不丟例外；資料庫也寫不進去（`SQLAlchemyError`、`OSError`、`TimeoutError`）時只記一行 `ERROR`。訊息只帶 `submission_id`，訊息的識別也是它。
 - **重試**：實作丟的 `TransientIaaError`、軟上限到達、資料庫連線中斷與寫入衝突是暫時性失敗，依 60、180、540 秒最多重試三次，期間工作是 `running`、回合是 `pending`；重試在工作的 session 關閉之後才送出，排不回佇列（Celery 丟 `Reject`）時立即記為算失敗 `queue_unavailable`；其他沒預期的例外是永久性失敗。單次軟上限 270 秒、硬上限 300 秒。算失敗之後的人工重試另建一份工作，只收任務最新一個已結束的回合。
 - **收尾**：每日工作 `fail_overdue_iaa_jobs` 把建立滿一小時還沒結束的工作記為 `overdue`，每份一個交易、一次最多 500 份。
-- **失敗代碼**：`queue_unavailable`（含自動重試排不回佇列）、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的代碼（`^[a-z][a-z0-9_]{0,63}$`）。
-- **log**：logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`（代碼；失敗寫不進資料庫時是 `not_recorded`）與 `excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>`。
-- **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；佇列訊息、失敗代碼與 log 不含作答。
+- **替身的回合重新排入**：替身關著時，每日工作 `requeue_stand_in_iaa_rounds` 找出結果是 `stand-in/1` 的回合，由舊到新一次最多 100 個。每個回合一個交易：回合回到 `pending`、刪掉舊結果、新增一份工作，commit 之後才送出，因為行程內執行時計算就在送出的那一刻開始。行程內執行時一次只排 1 個。送不進佇列時那一個回合記為算失敗並停止，其餘保留舊結果。重算期間任務不能開始正式標記。
+- **失敗代碼**：`queue_unavailable`（含自動重試排不回佇列）、`calculator_unavailable`、`round_unavailable`、`retries_exhausted`、`overdue`、`internal_error`，以及實作給的 `too_many_pairs` 與 `answer_out_of_text`（存下的位置超出它的原文，不略過那一筆）。
+- **log**：logger `app.modules.task.iaa` 只寫 `iaaJob`（工作識別）、`outcome`（`queued`、`queue_unavailable`、`stale`、`done`、`retry`、`failed`）、`attempt`、`reason`（代碼；失敗寫不進資料庫時是 `not_recorded`）與 `excType`；每日工作寫 `iaaOverdue failed=<n> complete=<布林>` 與 `iaaRecompute queued=<n> complete=<布林>`。
+- **答案隔離**：標記員能到達的端點都不讀這裡的狀態與結果；各標籤與各維度的值、原因、人數與算法識別存在結果裡，還沒有任何角色讀得到。佇列訊息、失敗代碼與 log 不含作答、原文、標籤與數值。`test_iaa_measures_isolation.py` 與 `test_iaa_measures_logs.py` 守住這些。
 
 | 回合狀態 | 最新一份工作 | 意思 |
 | :--- | :--- | :--- |
@@ -4745,13 +4753,22 @@ classDiagram
 
 | 層 | 檔案 | 做什麼 |
 | :--- | :--- | :--- |
-| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRound`、`IaaRequest`、`IaaOutcome`、`IaaTicket`、兩個沒有文字的錯誤、失敗代碼、task 名稱與 `attempt_key`；log 用的 `IAA_LOGGER_NAME`、`NOT_RECORDED` 與 `exc_type_name` |
-| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled).for_output(output_key)`、`selector_for(settings)`（task 唯一的建構點）；`StandInIaaCalculator` |
-| Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch`；`IaaDispatchStatus` 是 `QUEUED`、`ALREADY_REQUESTED`、`QUEUE_UNAVAILABLE` |
-| Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run` 回 `IaaRunOutcome`（`DONE`、`STALE`）或丟兩個錯誤之一，`fail` 由等待中與正在算改起 |
+| 計算介面 | `iaa_calculation.py` | `IaaCalculator`（Protocol）、`IaaRound`、`IaaRequest`、`IaaOutcome`、`IaaTarget`、`IaaTicket`、兩個沒有文字的錯誤、失敗代碼、task 名稱、`attempt_key` 與 `ATTEMPT_LIMIT`；log 用的 `IAA_LOGGER_NAME`、`NOT_RECORDED` 與 `exc_type_name` |
+| 純算法 | `iaa_measures/` | 五個累加器 `NominalAlpha`、`LabelSetAlpha`、`DimensionIcc`、`EntryF1`、`UnitizingAlpha`，不碰資料庫；`summary.py` 是共用的原因順序、標準差、四捨五入與格數計數 |
+| 計算介面 | `iaa_calculators.py`、`iaa_stand_in.py` | `IaaCalculatorSelector(catalog, calculators, *, stand_in_enabled).for_output(output_key)`，沒有自動指標時回 `None`；`StandInIaaCalculator` |
+| Service | `service/iaa_schedule.py` | `IaaScheduleService`（API 端，非同步 session）：`request`、`retry`、`dispatch`；`IaaDispatchStatus` 是 `QUEUED`、`ALREADY_REQUESTED`、`QUEUE_UNAVAILABLE`。新工作、訊息與 log 的函式和重新排入共用 |
+| Service | `service/iaa_computation.py` | `IaaComputationService`（worker 端，同步 session）：`run` 回 `IaaRunOutcome`（`DONE`、`STALE`）或丟兩個錯誤之一；`on` 把同一次嘗試帶到新的 session，`may_retry` 與 `fail` 只在這一次還握有工作時成立 |
+| Service | `service/iaa_registry.py` | `IAA_CALCULATORS`（名稱對實作）與 `selector_for(settings)`，task 唯一的建構點 |
+| Service | `service/iaa_answer_calculators.py` | 五個 `IaaCalculator`：一頁一頁讀有效的作答，轉成累加器要的值 |
+| Service | `service/iaa_answer_source.py` | `RoundAnswers`：每人每筆選定一份作答、數人數與樣本數、算輸入摘要 |
+| Service | `service/iaa_text_lengths.py` | `IaaTextLengths`：序列標註的原文長度，經 `dataset` 的 `iter_public_lengths` |
+| Service | `service/iaa_recompute.py` | `IaaRecomputeService.run()` 回 `IaaRecomputeOutcome`（送出幾個、是否做完） |
 | Service | `service/iaa_overdue.py` | `IaaOverdueService.run()` 回 `IaaOverdueOutcome`（份數、是否做完） |
-| Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`，只管 session、重試與 log；`fail_overdue_iaa_jobs()` 走 `default`。`app/main.py` 也 import 這個模組，API 行程才拿得到 task 物件來派送（以名稱送出不理會行程內執行） |
-| Repository | `repository/iaa_jobs.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，共用同一組 SQL 建構函式；`IaaRunRow`、`IaaJobValues`、`IaaJobContext`（只含純值）、`IaaResultValues` 也在這個檔 |
+| Task | `tasks.py` | `compute_round_iaa(submission_id)` 走 `scoring`，只管 session、重試與 log；`fail_overdue_iaa_jobs()` 與 `requeue_stand_in_iaa_rounds()` 走 `default`。`app/main.py` 也 import 這個模組，API 行程才拿得到 task 物件來派送（以名稱送出不理會行程內執行） |
+| Repository | `repository/iaa_jobs.py`、`repository/iaa_job_values.py` | `AsyncIaaJobRepository`、`IaaJobRepository`，SQL 建構函式只在這裡，下面兩列也用；`IaaRunRow`、`IaaJobValues`、`IaaJobContext`、`IaaResultValues` 只含純值 |
+| Repository | `repository/iaa_attempts.py`、`repository/database_clock.py` | `IaaAttemptRepository`：開始、核對與記失敗，都以一次嘗試為條件；`DatabaseNow` 是資料庫的時鐘 |
+| Repository | `repository/iaa_recompute.py` | `IaaRecomputeRepository`：找替身算過的回合、放回等待 |
+| Repository | `repository/iaa_answers.py` | `IaaAnswerRepository.answer_page`：一頁的作答，JSON 還是文字 |
 | Models | `models/trial_iaa_results.py` | `TaskTrialIaaResult` |
 
 ```mermaid
@@ -4769,8 +4786,38 @@ classDiagram
   }
   class IaaComputationService {
     <<service iaa_computation.py>>
-    +run(submission_id UUID, celery_task_id str | None) IaaRunOutcome
+    +started_at datetime | None
+    +run(submission_id UUID, celery_task_id str | None, *, retries int) IaaRunOutcome
+    +on(db Session) IaaComputationService
+    +may_retry(submission_id UUID) bool
     +fail(submission_id UUID, code str) bool
+  }
+  class requeue_stand_in_iaa_rounds {
+    <<celery task tasks.py>>
+    +requeue_stand_in_iaa_rounds(self Task) None
+  }
+  class IaaRecomputeService {
+    <<service iaa_recompute.py>>
+    +run() IaaRecomputeOutcome
+  }
+  class AnswerCalculators {
+    <<五個實作 iaa_answer_calculators.py>>
+    +calculate(db Session, request IaaRequest) IaaOutcome
+  }
+  class Measure {
+    <<五個累加器 iaa_measures/>>
+    +result() MeasureResult
+  }
+  class RoundAnswers {
+    <<service iaa_answer_source.py>>
+    +annotator_count int
+    +item_count int
+    +pages() Iterator~AnswerPage~
+    +digest() str
+  }
+  class IaaTextLengths {
+    <<service iaa_text_lengths.py>>
+    +of(item_ids Collection~UUID~) Mapping~UUID, tuple~
   }
   class fail_overdue_iaa_jobs {
     <<celery task tasks.py>>
@@ -4782,7 +4829,7 @@ classDiagram
   }
   class IaaCalculatorSelector {
     <<iaa_calculators.py>>
-    +for_output(output_key str) IaaCalculator
+    +for_output(output_key str) IaaCalculator | None
   }
   class IaaCalculator {
     <<Protocol iaa_calculation.py>>
@@ -4803,11 +4850,25 @@ classDiagram
   }
   class IaaJobRepository {
     <<repository iaa_jobs.py>>
-    +start(submission_id UUID, celery_task_id str | None, at datetime) bool
     +context(submission_id UUID) IaaJobContext | None
-    +complete(context IaaJobContext, result IaaResultValues, at datetime) bool
+    +complete(context IaaJobContext, result IaaResultValues, at datetime, *, started_at datetime) bool
     +fail_job(submission_id UUID, from_statuses Collection~str~, code str, at datetime) bool
     +overdue(before datetime, limit int) list~UUID~
+  }
+  class IaaAttemptRepository {
+    <<repository iaa_attempts.py>>
+    +start(submission_id UUID, celery_task_id str | None, *, earlier Collection~str~) datetime | None
+    +is_held(submission_id UUID, started_at datetime) bool
+    +fail_attempt(submission_id UUID, started_at datetime | None, code str, at datetime) bool
+  }
+  class IaaRecomputeRepository {
+    <<repository iaa_recompute.py>>
+    +computed_by(versions Collection~str~, limit int) list~IaaRound~
+    +requeue(trial_round IaaRound, versions Collection~str~, job Callable) UUID | None
+  }
+  class IaaAnswerRepository {
+    <<repository iaa_answers.py>>
+    +answer_page(run_id UUID, after int, items int) IaaAnswerPage
   }
   class TaskTrialIaaResult {
     <<model trial_iaa_results.py>>
@@ -4823,6 +4884,16 @@ classDiagram
   compute_round_iaa --> IaaComputationService
   IaaComputationService --> IaaCalculatorSelector
   IaaComputationService --> IaaJobRepository
+  IaaComputationService --> IaaAttemptRepository
+  requeue_stand_in_iaa_rounds --> IaaRecomputeService
+  IaaRecomputeService --> IaaRecomputeRepository
+  IaaRecomputeService --> IaaJobRepository : fail_job
+  IaaRecomputeService ..> compute_round_iaa : apply_async(queue=scoring)
+  AnswerCalculators ..|> IaaCalculator
+  AnswerCalculators --> RoundAnswers
+  AnswerCalculators --> Measure
+  AnswerCalculators --> IaaTextLengths
+  RoundAnswers --> IaaAnswerRepository
   fail_overdue_iaa_jobs --> IaaOverdueService
   IaaOverdueService --> IaaJobRepository
   IaaCalculatorSelector ..> IaaCalculator
@@ -5018,7 +5089,7 @@ sequenceDiagram
 | Service | `service/replacing.py` | `DatasetReplacementService.replace_files`：沒有舊版本就寫第 1 版，有就開後繼版本再定版，回同一個 `SealedVersion` |
 | Service | `service/bound_files.py` | 保留檔案的檢查，不重開來源檔：`kept_files`（筆數、大小、欄位名稱的摘要）、`check_kept` 與 `check_version`（欄位可不可公開、缺值、對話串子欄位）、`usable_columns` |
 | Service | `service/version_preview.py` | 編輯草稿時的讀取：`version_preview` 掃一次全部可公開的內容，`first_public_record` 只讀第 1 筆；上限 `MAX_CONCURRENT_SCANS`、`PREVIEW_RECORDS`、`SHAPED_RECORDS` |
-| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；走過整份資料的用 `from_public_values`，解碼與取用都在另一個執行緒；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
+| Service | `service/public_values.py`、`service/public_columns.py` | 給 `task` 用的公開內容：一頁項目點名的欄位 `public_values`（一次最多 100 筆，數字是 `NumberText`，留成檔案裡的寫法），或以 `iter_public_values` 一筆一筆解碼，只留一點點的呼叫端用它；worker 只要長度時用 `service/public_lengths.py` 的 `iter_public_lengths`，內容不離開 `dataset`；走過整份資料的用 `from_public_values`，解碼與取用都在另一個執行緒；一欄能不能當編號 `is_public_in_every_record`，只回是或否 |
 | Service | `service/column_facts.py` | 給 `task` 用：`version_column_facts` 把一個已定版版本的整欄事實合起來，有檔案沒算過就是空的；`read_prefill` 把一個值整理成它的形狀 |
 | Service | `service/answer_gaps.py` | `version_answer_gaps`：缺答案的總筆數，要位置時另給前 50 筆的來源順序與行序；只給被擋下的發布用，`AnswerGaps` 不印進 `repr` |
 | Service | `service/scoring_access.py` | 只給背景計分用的讀取，兩個授權 |
@@ -5984,7 +6055,7 @@ flowchart TD
 | 共用基礎建設的每日工作 | `app/scheduler/tasks.py` | 兩支，都是 `ignore_result=True`、`max_retries=0`、不收參數。`daily_heartbeat` 不開資料庫，寫一行 `INFO` `dailyJob=daily_heartbeat outcome=alive`，證明「beat 送出、worker 執行」每天通過一次。`purge_audit_personal_data`（`bind=True`）以 `worker_session(self.app)` 開同步 Session、呼叫 `core.audit_retention.AuditPersonalDataPurge(db).run()`，寫一行只有計數的 `INFO` `auditRetention=personal_data cleared=<n> batches=<n> complete=<布林>`（`complete` 為 `true` 或 `false`）；時間上限用預設 270／300 秒，見 [§稽核紀錄](#稽核紀錄)。兩支都只 import `app.core`，契約 `Scheduler entry does not import modules` 照擋 |
 | 業務的每日工作 | `app/modules/account/tasks.py` | `account` 的六支維護工作：既有五支 `purge_*` 加 `reclaim_avatar_files`，以 `app.modules.account.tasks.<名稱>` 登記，時間上限用預設 270／300 秒；見 [§account](#account) |
 | 業務的每日工作 | `app/modules/dataset/tasks.py` | `dataset` 的 `sweep_orphan_dataset_files`：刪掉超過 24 小時沒有批次用到的來源檔與證明文件，含服務中途停掉時還沒定稿的；見 [§dataset](#dataset) |
-| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗，時間上限用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
+| 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `fail_overdue_iaa_jobs`：把滿一小時沒結束的 IAA 計算記為算失敗；`requeue_stand_in_iaa_rounds`：替身關著時，把替身算過的回合重新排入。時間上限都用預設 270／300 秒；見 [§試標 IAA 計算](#試標-iaa-計算) |
 | 業務的每日工作 | `app/modules/task/tasks.py` | `task` 的 `purge_unused_search_texts`，`DAILY_JOBS` 的最後一列：刪掉沒有清單會用到的搜尋文字，每批 1,000 筆各自提交，滿 240 秒就停、隔天接著做；log 只有 `searchTextPurge deleted= complete=`；見 [§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況) |
 | 手動觸發 | `app/scripts/run_daily_jobs.py` | 見下方「沒有每日觸發者時」 |
 | 啟動標示 | `app/main.py` | `create_app` 在 `CELERY_TASK_ALWAYS_EAGER` 為 `true` 時寫一行 `WARNING`，見 [§app factory 與 lifespan](#app-factory-與-lifespan) |
@@ -6153,6 +6224,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | `support/leak_scan.py` | 洩漏掃描找什麼：受保護內容的記號、存放編號與隨機值（`secrets_of`、`found_in`），以及請求不得送出的查詢（`forbidden_statement`；`MAY_SELECT` 列出單一操作可以多查什麼，反例在 `tests/unit/test_leak_scan_rules.py`）；另收集送給背景工作的訊息 |
 | `support/leak_scene.py` | 洩漏掃描以誰、對哪兩個任務、依什麼順序呼叫：`PEOPLE`、`Scene`、`target_of`、`call_everything` |
 | `support/iaa.py` | 試標 IAA 的測試共用：`add_iaa_task`、`add_round`（已結束或未結束的回合）、`add_job` 寫資料，`round_state` 讀回已提交的回合、工作與結果；`ScriptedCalculator` 依序回數值、原因或例外，`scripted_selector`、`use_calculator` 把它接上；`worker_app` 建指向測試資料庫的 Celery app，`run_task` 在行程內跑一則訊息，`unreachable_database` 給真的連不上的資料庫設定，`lite_engine` 給固定用 SQLite 檔案的測試 |
+| `support/iaa_answers.py`、`support/iaa_volume.py` | `add_answered_round` 寫一個已結束、每位標記員都作答過的回合，`computed` 以真正的算法算完；`IaaVolume` 寫最大量的回合，也能以 `python -m tests.support.iaa_volume` 執行 |
 | `support/browser.py` | `Browser` 代表一台裝置：自己保存 cookie、以 `Cookie` 標頭送出（`__Host-` 加 `Secure` 的 cookie 不會被一般 cookie jar 送回 `http://testserver`），`csrf=True` 時像前端一樣把 CSRF cookie 複製到 `X-CSRF-Token`；另有 `set_cookies`、`cleared` 解析 `Set-Cookie` |
 | `support/authz.py` | 授權的測試替身，各自實作 `app.core.authz` 的 Protocol，直接交給 `Authorizer` 或放進 `app.state`：`FakePermissionMatrixProvider`（從 62 個初始格與版本 `1` 開始的記憶體內矩陣，可改格、刪列、拿掉版本）、`FakeTaskMembershipReader`（依 `task_id` 與 `user_id` 回固定的生效任務角色，沒登記的回空集合）、`RefusingCondition`（任一種 `ConditionKind`，一律丟指定的錯）與 `PassingCondition`（一律通過）；兩個條件替身都記下每次收到的 `AccessContext`。`Authorizer` 的單元測試用它們；任務範圍授權的整合測試改用 `factories/tasks.py` 寫進資料庫的成員資格，走 `create_app` 接上的 `TaskRoleReader`，第 4 步的業務條件仍靠條件替身 |
 | `authz_probe.py` | 授權的探測路由，由 `add_authz_probes(probe_router)` 直接加進 `probe.py` 的 `probe_router`（不用 `include_router`：FastAPI 0.165 把包含進來的 router 當成一個延遲展開的項目，`test_harness_parity.py` 的 `probe_paths()` 看不到它的路徑）。每個白名單的鍵各有平台、任務範圍（宣告 `taskId: UUID`）與帶作用角色三條路由，另有兩個白名單外的鍵（平台範圍的 `admin.unknown.view` 與任務範圍的 `task.unknown.view`，`unknown_key_path`、`unknown_task_key_path`）、六種會拒絕的附加條件、兩個都通過的條件、格為關時不該執行的條件，以及掛 `GroundTruthBarrier` 的兩條讀標準答案路由（`task.detail.view` 與 `annotation.annotate`，讓標記員能用他在 PRD 上限內的鍵走到第 4 步），以及一條回報一批任務任務層格的路由（`task_cells_path(key, task_ids)`：依序呼叫 `TaskRoleReader().active_roles_by_task` 與 `Authorizer.task_cells`，每個任務只回一個布林，讀取失敗時整個請求以 `500` 失敗）；`path` 輔助函式組出各自的網址 |
@@ -6179,7 +6251,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 | 本機開發（`pnpm run dev`）與 e2e 沒有 Redis | 登入失敗鎖定、現有密碼嘗試次數與換 Email 次數在那裡永遠放行，每次經過都寫一行 `loginLockout=unavailable`、`reauthLimit=unavailable` 或 `emailChangeLimit=unavailable` 的 `WARNING`；三種計數只由後端整合測試（假 store）與 CI 的 `backend-redis`（真 Redis）驗 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數) |
 | 引用登入狀態的只有標記歷程 | 每日清除經 `SESSION_REFERENCE_SOURCES` 問標記歷程；`task_work_interval` 還沒落地，所以不在來源裡。兩張表的 FK 都是 `RESTRICT`：有表引用卻沒有登記來源時，刪除會被資料庫拒絕、整批 rollback、工作記 `failed`，不會靜默刪掉 | `task_work_interval` 落地的 change 在 `SESSION_REFERENCE_SOURCES` 加一個來源 |
 | 標記作業的鎖順序只靠約定 | PostgreSQL 上，碰到標記作業資料的寫入交易都要照同一個順序拿列鎖：`task` → `task_membership` → `task_annotation_assignment`（一次多列時依 `id` 遞增）→ `annotation_record`，可以跳過某一層、不可以倒過來。成員停用與移除的交接（[§標記作業資料](#標記作業資料)）照這個順序；存草稿與送出（[§04-02 儲存草稿與送出](#04-02-儲存草稿與送出)）跳過 `task`，先更新受派者的 `task_membership.last_activity_at`，再依 `id` 鎖他的其他角色，接著 `SELECT … FOR UPDATE` 名額，最後寫紀錄。倒過來會與交接互相等待而死結；沒有工具檢查這個順序。SQLite 是整個檔案的寫入鎖，不會死結 | 之後寫標記作業的 change 照做；程式審查核對 |
-| 試標 IAA 還沒有真正的算法，寫入順序只靠約定 | 沒開替身的部署（正式層，與沒設的 Lite 層），試標回合都會落在算失敗，重試也一樣，只能退回草稿。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 05-02 逐型 IAA 的 change 補上算法；程式審查核對順序 |
+| 每筆人數很多的試標來不及算完，寫入順序只靠約定 | 整個回合的上限是 270 秒，時間隨每筆人數的平方成長：量過的 200,000 筆、每筆 5 人最慢 166 秒；每筆 50 人時多標籤或多維度大約到 1.3 萬筆，每筆 273 人、20 個維度只到 300 多筆。超過時重試三次後算失敗，只能退回草稿減少標記員、標籤或筆數。鎖的順序接在上一列之後：`submission` → `task_trial_round` → `task_trial_iaa_result`；人工重試先改回合再新增工作，不等既有的工作列。遺失的工作最久約一天才顯示為失敗，因為每日工作一天只跑一次（[§試標 IAA 計算](#試標-iaa-計算)） | 真的有這麼大的回合時，再調時間上限或分段計算；程式審查核對順序 |
 | 極端的對話串沒有記憶體上限 | 1 MiB、約 524,000 則而只有一則有文字的一筆，讀一次題目時後端約用 600 MB；兩個同時讀沒有測過（[§對話串上的作答](#對話串上的作答)） | 由維護者決定要不要限制 |
 | 登入失敗計數不持久化 | Redis 重啟或資料被清時計數歸零，攻擊者最多多試 10 次；未滿 10 次的鍵 30 天沒再嘗試就過期 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：接受這個風險 |
 | 全域速率限制 | 端點沒有呼叫上限 | [ADR-004 的 D7](../../development/adr/004-auth-and-security.mdx#d7-不做全域速率限制登入失敗鎖定用-redis-計數)：後端不做，全域上限日後交給反向代理層 |
@@ -6205,6 +6277,7 @@ docker compose run --rm --no-deps backend python -m app.scripts.run_daily_jobs [
 
 | 日期 | 決策 | 取代了什麼 | 來源 |
 | :--- | :--- | :--- | :--- |
+| 2026-12-24 | 試標 IAA 由標記員的作答算出來：五個算法以登錄資料指名，沒有自動指標的類型不列入，替身算過的回合每日重新排入；作答一筆一筆解開、計數以 750,000 格為上限，理由是一次解開一頁時量到 789 MB；同一份工作只有一個 worker 在算，時間只看資料庫的時鐘，理由是兩次送達會同時算（[§試標 IAA 計算](#試標-iaa-計算)） | 沒有任何類型指名算法；`start` 接受任何正在算的工作 | [#1419](https://github.com/label-suite/label-suite/issues/1419) |
 | 2026-12-24 | 標記員讀說明檔案與先讀說明的確認已落地並依實作校正：分層和規劃相同；`AnnotatorGuideline` 和規則放在同一個檔案；類型的換算只在標記員那一側；問不到的都讀完才比對，連查詢都分不出原因；多一條靜態檢查守住審核員那一組（[§04-02 說明檔案與先讀說明](#04-02-說明檔案與先讀說明)） | 2026-12-23 的規劃列與「規劃中」；附件不在儲存裡時的 `LookupError` | [#1280](https://github.com/label-suite/label-suite/issues/1280) |
 | 2026-12-24 | 標記清單的搜尋與處理狀況已落地並依實作校正：分層與規劃相同；兩個人同時備妥時靠資料庫略過已經有的列，不退回重看；備妥也以字數分批，因為一筆可以到 1 MB；這一頁的列直接取自搜尋時讀過的那幾列；換檔案一定產生新的設定版本，否則同樣筆數的新檔案會被當成已經備妥（[§04-01 標記清單的搜尋與處理狀況](#04-01-標記清單的搜尋與處理狀況)） | 2026-12-23 的規劃列與規劃中的小節；設定沒有變的換檔沿用原本的設定版本 | [#1338](https://github.com/label-suite/label-suite/issues/1338) |
 | 2026-12-24 | 「能審核的人」收在 `service/ready_roster.py`，概覽與發布共用：審核員另要平台帳號可用，標記員與沒有仲裁者的提醒不看帳號；概覽多給能審核但沒有勾選的人數。理由是帳號不能用的人沒辦法審核，而兩邊各算一次會不一致（[§03-03 發布試標與正式標記](#03-03-發布試標與正式標記)） | 三種人數都只看任務的成員狀態 | [#1414](https://github.com/label-suite/label-suite/issues/1414)、規格 03-03 §試標回合與修訂紀錄 第 24 條 |

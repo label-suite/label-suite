@@ -1574,27 +1574,23 @@
     },
     {
       "id": "03-03-S370",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
+      "owner": "e2e",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). e2e owns it because the Then is what the project leader sees over the real back end."
     },
     {
       "id": "03-03-S371",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
+      "owner": "unit",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). unit owns it because the Then is what the overview writes."
     },
     {
       "id": "03-03-S372",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies a dash for two annotators, a given standard deviation and the uncomputable text; the real standard deviation of three or more annotators needs the algorithm of #784."
+      "owner": "unit",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). unit owns it because the Then is what the overview writes."
     },
     {
       "id": "03-03-S376",
-      "status": "partial",
-      "issue": 784,
-      "note": "#1147 verifies the wording and the result with prepared values; the values computed from real annotations come from #784."
+      "owner": "unit",
+      "note": "The browser half verifies the words on the screen with prepared values; the iaa-computing change (#1419) verifies the same results computed from real answers (test_iaa_overview_results.py). unit owns it because the Then is what the overview writes."
     },
     {
       "id": "05-03-S56",
@@ -2574,40 +2570,10 @@
       "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
     },
     {
-      "id": "05-02-S198",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-02-S199",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-02-S200",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
-      "id": "05-02-S201",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
       "id": "04-02-S353",
       "status": "moved",
       "issue": 1228,
       "note": "Added by a spec change (#1231); no test yet. #1228 builds opening and reviewing a unit."
-    },
-    {
-      "id": "05-02-S202",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1231); no test yet. #784 builds the agreement calculation of each output type."
     },
     {
       "id": "04-01-S196",
@@ -2892,12 +2858,6 @@
       "note": "Added by a spec change (#1251); no test yet. #733 builds the task lists of the platform and leader layouts."
     },
     {
-      "id": "05-02-S209",
-      "status": "moved",
-      "issue": 784,
-      "note": "Added by a spec change (#1257); no test yet. #784 builds the agreement calculation of each output type."
-    },
-    {
       "id": "05-02-S210",
       "status": "moved",
       "issue": 784,
@@ -2911,9 +2871,9 @@
     },
     {
       "id": "05-02-S212",
-      "status": "moved",
+      "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1257); no test yet. #784 builds the per-type IAA report and its reasons for a missing value."
+      "note": "The iaa-computing change (#1419) verifies that there is no value and why (test_iaa_measures_inputs.py); the words of the reason and the badge on the screen go to #784."
     },
     {
       "id": "05-01-S48",
@@ -3097,9 +3057,9 @@
     },
     {
       "id": "05-02-S222",
-      "status": "moved",
+      "status": "partial",
       "issue": 784,
-      "note": "Added by a spec change (#1404); no test yet. #784 builds the IAA calculation and its reasons."
+      "note": "The iaa-computing change (#1419) verifies that there is no value and why (test_iaa_measures_inputs.py); the words of the reason and the badge on the screen go to #784."
     },
     {
       "id": "02-01-S113",
@@ -4096,9 +4056,10 @@
     },
     {
       "id": "04-02-S101",
+      "owner": "integration",
       "status": "partial",
-      "issue": 784,
-      "note": "The annotation-answering change (#778) verifies that the answer is the same without word snapping (sequence-control.test.tsx); the agreement goes to #784 and the comparison of differences to #1229."
+      "issue": 1229,
+      "note": "The annotation-answering change (#778) verifies that the answer is the same without word snapping (sequence-control.test.tsx) and the iaa-computing change (#1419) that the agreement takes it as it is (test_iaa_measures_inputs.py), so integration owns it; the comparison of differences goes to #1229."
     },
     {
       "id": "04-02-S113",
@@ -4673,6 +4634,30 @@
       "status": "moved",
       "issue": 1456,
       "note": "Added by a spec change (#1454); no test yet. #1456 takes the word off the met rows."
+    },
+    {
+      "id": "05-02-S93",
+      "status": "partial",
+      "issue": 784,
+      "note": "The iaa-computing change (#1419) verifies the value without the rare label, its reason and its count as stored (test_iaa_measures_labels.py); the list on the screen goes to #784."
+    },
+    {
+      "id": "05-02-S94",
+      "status": "partial",
+      "issue": 784,
+      "note": "The iaa-computing change (#1419) verifies the count of each path as stored (test_iaa_measures_labels.py); the list on the screen goes to #784."
+    },
+    {
+      "id": "05-02-S95",
+      "status": "partial",
+      "issue": 784,
+      "note": "The iaa-computing change (#1419) verifies that there is no value and why (test_iaa_measures_inputs.py); the words of the reason and the badge on the screen go to #784."
+    },
+    {
+      "id": "03-03-S227",
+      "status": "partial",
+      "issue": 1258,
+      "note": "The iaa-computing change (#1419) verifies that an excluded slot does not count for the agreement (test_iaa_measures_inputs.py); the completion rate and the label distribution go to #1258."
     }
   ]
 }
