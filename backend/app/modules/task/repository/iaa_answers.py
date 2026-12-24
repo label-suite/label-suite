@@ -33,6 +33,7 @@ class IaaAnswerRow:
     """One submitted answer.
 
     Attributes:
+        position: The place of its item in the round's list.
         item_id: The item it answers.
         user_id: The account of whoever submitted it, whichever membership that was.
         submitted_at: When it was submitted first.
@@ -41,6 +42,7 @@ class IaaAnswerRow:
         answer: The whole answer.
     """
 
+    position: int
     item_id: uuid.UUID
     user_id: uuid.UUID
     submitted_at: datetime
@@ -130,5 +132,5 @@ class IaaAnswerRepository:
             )
             .outerjoin(TaskMembership, TaskMembership.id == record.author_membership_id)
         ).all()
-        rows = tuple(IaaAnswerRow(*row[1:]) for row in found if row[4] is not None)
+        rows = tuple(IaaAnswerRow(*row) for row in found if row[4] is not None)
         return IaaAnswerPage(max((place for place, *_ in found), default=None), rows)

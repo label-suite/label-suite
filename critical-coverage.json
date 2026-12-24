@@ -82,6 +82,7 @@
         "backend/app/modules/task/repository/annotation_writes.py",
         "backend/app/modules/task/repository/iaa_answers.py",
         "backend/app/modules/task/service/annotation_writes.py",
+        "backend/app/modules/task/service/iaa_answer_source.py",
         "backend/app/modules/task/service/own_answer.py",
         "backend/app/modules/task/answer_check.py",
         "backend/app/modules/task/answer_settings.py",
