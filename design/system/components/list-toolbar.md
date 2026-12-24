@@ -8,8 +8,8 @@
 
 清單頁上方那一列：搜尋、篩選、清除。目前有兩種寫法：
 
-- **篩選按鈕**（`design/prototype/pages/shared/list-controls.css`、`list-controls.js`，#1368）：`task-management/task-list`、`admin/user-management` 與 `task-management/task-detail` 的標記結果、工時紀錄（#1432）已改用；`task-management/task-detail` 的成員清單與成員進度表只用排序的部分。新的清單一律用這一種，見下一節。
-- **原生下拉**（`design/prototype/pages/shared/list-page.css`）：`annotation/annotation-list`、`dataset/dataset-analysis-list` 還在用；`admin/report-management` 與 `dashboard/dashboard` 是頁面自己的 `.filter-select`。這四頁外觀不變，由 #1367 逐頁開單改。
+- **篩選按鈕**（`design/prototype/pages/shared/list-controls.css`、`list-controls.js`，#1368）：`task-management/task-list`、`admin/user-management`、`dataset/dataset-analysis-list`（#1433）與 `task-management/task-detail` 的標記結果、工時紀錄（#1432）已改用；`task-management/task-detail` 的成員清單與成員進度表只用排序的部分。新的清單一律用這一種，見下一節。
+- **原生下拉**（`design/prototype/pages/shared/list-page.css`）：`annotation/annotation-list` 還在用；`admin/report-management` 與 `dashboard/dashboard` 是頁面自己的 `.filter-select`。這三頁外觀不變，由 #1367 逐頁開單改。
 
 ## 篩選按鈕
 
@@ -108,6 +108,6 @@
 | `task-management/task-detail#tab-member-management`、`#tab-annotation-progress` | 只有手機的排序按鈕：`.list-tools--sort-only`（`member-management.html:60`、`annotation-progress.html:72`），沒有篩選 |
 | `task-management/task-detail#tab-annotation-results`、`#tab-work-log` | 篩選按鈕：`.list-tools`（`annotation-results.html:6`、`work-log.html:5`）；標記員是多選，日期區間是月曆；沒有「清除篩選」與搜尋框，規格沒有寫 |
 | `annotation/annotation-list`（`#state-default`、`#state-filtered-empty`） | `.toolbar role="search"`（`annotation-list.html:634`）：`.filter-select`、`.search-input`、`.clear-btn`；篩選狀態放網址（`?q=`、`?status=`，UXC-11，`:1364`） |
-| `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`） | `list-page.css` 的 `.toolbar role="search"`（`dataset-analysis-list.html:289`）：兩個 `.filter-select`（`:291`、`:294`）、`.clear-btn`（`:297`）、`.search-input`；篩選寫進網址（`syncUrl`，`dataset-analysis-list.js:71`） |
+| `dataset/dataset-analysis-list`（`#state-default`、`#state-filtered-empty`） | 篩選按鈕：`.list-tools role="search"`（`dataset-analysis-list.html:283`），輸出類型與 IAA 狀態兩顆、手機的排序按鈕、`.clear-filters`（`:287`）與搜尋框；`list-page.css` 只剩搜尋框、表格、分頁與「重試」的 `.clear-btn`；篩選與排序寫進網址（`syncUrl`，`dataset-analysis-list.js:74`） |
 
 b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。表格與分頁的部分見 [Data Table](data-table.md) 與 [Pagination](pagination.md)。

@@ -68,6 +68,6 @@
 | `task-management/task-list#state-default` | 本頁重寫的 `.page-btn`（`task-list.html:118`；markup `:351`–`:371`）；三種空／錯誤狀態整條隱藏 |
 | `task-management/task-detail`（`#tab-member-management`、`#tab-annotation-progress`、`#tab-annotation-results`、`#tab-work-log`） | 各 panel 的 `.page-btn`（`annotation-progress.html:48`、`:156`、`annotation-results.html:35`、`:84` 等） |
 | `annotation/annotation-list#state-default` | `.pagination`（`annotation-list.html:673`），「共 N 筆 · 第 N / N 頁」 |
-| `dataset/dataset-analysis-list`（`#state-default`） | `list-page.css` 的 `.pagination`（`dataset-analysis-list.html:328`–`:345`），`.page-size-select` 與 `.page-btn`；目前頁 `aria-current="page"`（`dataset-analysis-list.view.js:251`） |
+| `dataset/dataset-analysis-list`（`#state-default`） | `list-page.css` 的 `.pagination`（`dataset-analysis-list.html:312`–`:329`），`.page-size-select` 與 `.page-btn`；目前頁 `aria-current="page"`（`dataset-analysis-list.view.js:250`） |
 
 b1 的帳號頁一個都沒用。b2 已補上（見上表）。b3 已補上（見上表）。b4 已補上（見上表）。

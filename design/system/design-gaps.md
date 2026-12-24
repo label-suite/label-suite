@@ -51,7 +51,7 @@
 
 **狀態（#438）**：深色主題的色差補齊，淺色只改兩處（下拉箭頭、Toggle Switch 關閉時的軌道，見下）。本段列的是修正後的行號。
 
-- **主色的 `rgba(99,102,241,…)` 改 `color-mix(in srgb, var(--color-primary) N%, transparent)`**，N 照原本的透明度：列表頁焦點環（`list-page.css:30`、`:39`，12%）、showcase 輸入框焦點環（`components-showcase.html:307`，12%）、showcase 頭像框線（`:916`，20%）、`dataset-analysis-list.html:90` 的列焦點（18%）、`annotation-workspace.html:144`、`:949`、`:978`（20%）。淺色計算值與改前相同，深色跟著深色主色換。其他頁的 `rgba()` 焦點環（`task-config.css`、`task-new.html`、`task-detail.html`、`user-management.html`、`role-settings.html`、`sidebar.css`、`account/profile.html`、帳號頁、`task-list.html`）不在本單範圍，#442 已處理（見下段）。
+- **主色的 `rgba(99,102,241,…)` 改 `color-mix(in srgb, var(--color-primary) N%, transparent)`**，N 照原本的透明度：列表頁焦點環（`list-page.css:30`、`:39`，12%）、showcase 輸入框焦點環（`components-showcase.html:307`，12%）、showcase 頭像框線（`:916`，20%）、`dataset-analysis-list.html:88` 的列焦點（18%）、`annotation-workspace.html:144`、`:949`、`:978`（20%）。淺色計算值與改前相同，深色跟著深色主色換。其他頁的 `rgba()` 焦點環（`task-config.css`、`task-new.html`、`task-detail.html`、`user-management.html`、`role-settings.html`、`sidebar.css`、`account/profile.html`、帳號頁、`task-list.html`）不在本單範圍，#442 已處理（見下段）。
 - **`task-detail.html:1897` 的內陰影**改 `color-mix(in srgb, var(--color-white) 92%, transparent)`：淺色同值，深色變成卡片底色的 92%，不再是一條亮白線。
 - **下拉選單箭頭**：data-URI SVG 讀不到 `var()`，`<select>` 又沒有偽元素可以改用 mask，所以每個主題各寫一份 URI，筆畫色對齊 `--color-ink-muted`（淺色 `#5E6B7F`、深色 `#9CA3AF`）。共 8 條規則：`list-page.css:34`、`:103`（深色 `:108`–`:109`）、`user-management.html:141`、`:167`（深色 `:174`–`:175`）、`dashboard.components.css:392`（深色 `:398`）、`task-detail.html:256`、`:649`（深色 `:262`、`:655`）、`task-new.html:68`（深色 `:73`）。淺色由 `#94A3B8` 改 `#5E6B7F`：舊色 #420 起已不是 token，對白底只有 2.56:1；新色 5.40:1。這是淺色的可見改變，維護者若要保留舊色可以只還原淺色那一份。
 - **Toggle Switch 關閉時的軌道**由 `--color-border` 改 `--color-border-control`（`components-showcase.html:340`、`task-config.css:245`、`account/profile.html:631`）。圓鈕 `--color-toggle-thumb` 疊在舊軌道上淺色只有 1.23:1，達不到 UI 元件的 3:1；改軌道而不改圓鈕，因為軌道對頁面底色也要 3:1（白底 3.55、頁底 3.23:1），圓鈕對新軌道淺色 3.55、深色 4.26:1。這是淺色的可見改變（軌道由 `#E2E8F0` 變 `#7C899D`）。`token-usage.json` 補了這一組對比，`tokens.json` 的未達清單仍是原本 8 組。
@@ -557,10 +557,10 @@
 | :--- | :--- |
 | **重現方式** | `dataset-analysis-list`：讓資料腳本載入失敗（`state.loadFailed`），表格只剩一列錯誤與重試鈕。`dataset-analysis-detail`：讓任一個 partial 的請求失敗，那個分頁顯示「載入失敗」面板與重試鈕。兩者都沒有網址參數可以觸發，也沒有視圖 ID。 |
 | **受影響範圍** | [Data Table](components/data-table.md)、[Card](components/card.md)、[Button](components/button.md)；`dataset/dataset-analysis-list`、`dataset/dataset-analysis-detail` |
-| **依據** | 清單：`createErrorMessage`（`dataset-analysis-list.view.js:178`），條件 `dataset-analysis-list.model.js:121`，樣式 `.error-title`（`dataset-analysis-list.html:168`）。詳情：`renderPanelLoadError(mountId, 'load')`（`dataset-analysis-detail.html:1517`），`aria-live="polite"`（`:1524`）。同一個函式以 `'calc'` 呼叫時就是交付包有列的 `#param-q-state-report-failed`，`'load'` 這一支沒有列。交付包 `dataset-analysis-list` 四個視圖、`dataset-analysis-detail` 二十六個視圖都不含它們。 |
+| **依據** | 清單：`createErrorMessage`（`dataset-analysis-list.view.js:177`），條件 `dataset-analysis-list.model.js:136`，樣式 `.error-title`（`dataset-analysis-list.html:166`）。詳情：`renderPanelLoadError(mountId, 'load')`（`dataset-analysis-detail.html:1517`），`aria-live="polite"`（`:1524`）。同一個函式以 `'calc'` 呼叫時就是交付包有列的 `#param-q-state-report-failed`，`'load'` 這一支沒有列。交付包 `dataset-analysis-list` 四個視圖、`dataset-analysis-detail` 二十六個視圖都不含它們。 |
 | **待決問題** | **已裁定（2026-11-18）**：下次重跑 `design-handoff` 時補上這兩個視圖；原型先加 `?error=1` 示範開關，於 #422 處理。原題保留：要不要在下一次重跑 `design-handoff` 時補上這兩個視圖？沒有網址參數能觸發，要不要先在原型加一個示範開關（屬畫面修正，走 Ready gate）？ |
 
-**狀態（#422）**：原型已加 `?error=1` 示範開關。`dataset-analysis-list.html?error=1` 讓 `state.loadFailed` 為真（`dataset-analysis-list.model.js:232`），只剩錯誤列與重試鈕；`dataset-analysis-detail.html?task_id=<id>&error=1` 讓統計與品質兩個 partial 都顯示載入失敗面板。參數只在載入時讀取，`syncUrl` 不會帶著它，所以重試（重新載入）會恢復，和真實的重試一致。視圖 ID 要等下次重跑 `design-handoff` 才補，這裡不處理。
+**狀態（#422）**：原型已加 `?error=1` 示範開關。`dataset-analysis-list.html?error=1` 讓 `state.loadFailed` 為真（`dataset-analysis-list.model.js:289`），只剩錯誤列與重試鈕；`dataset-analysis-detail.html?task_id=<id>&error=1` 讓統計與品質兩個 partial 都顯示載入失敗面板。參數只在載入時讀取，`syncUrl` 不會帶著它，所以重試（重新載入）會恢復，和真實的重試一致。視圖 ID 要等下次重跑 `design-handoff` 才補，這裡不處理。
 
 **交付包（#608 複核，`b16b294`）**：兩個視圖都已收為 `#param-error`（`dataset/dataset-analysis-list#param-error`、`dataset/dataset-analysis-detail#param-error`），畫面檔已補上。
 
@@ -641,7 +641,7 @@
 
 **b3 核對**：Toast 的 b3 那一份（`annotation-workspace.html:1153`–`:1199`，`TOAST_DURATIONS` 在 `annotation-workspace.config.js:554`–`:576`）照 UXC-07。另找到：結果標籤的 hex 在 `annotation-list` 與 `annotation-workspace` 各寫一份（G-02）、卡片第五份（G-41）、`.mini-btn` 第三與第四份（G-37）、Progress Bar 兩頁各重寫一份（`annotation-list.html:219`–`:231` 的 `.progress`、`annotation-workspace.html:347`–`:358` 的 `.progress-track`）、Status Pill 換名複製（`annotation-list.html:336`–`:347`）。Skeleton 在 `shared/sidebar.js`、`shared/modal.css` 的那幾處只是字面上的「skeleton」，不是這個元件。b4 的部分待 b4。
 
-**b4 核對**：Toast 的 b4 兩份——`dataset-analysis-list` 照 UXC-07（`TOAST_DURATIONS`，`dataset-analysis-list.js:25`）；`dataset-analysis-detail` 只有 markup 與關閉鈕，沒有任何程式顯示它 → G-55。另找到：卡片第六份（`dataset-analysis-detail.html:50` 的 `.panel`，G-41）、徽章 `.badge` 再重寫兩份（`dataset-analysis-list.html:123`–`:147`、`dataset-analysis-detail.html:58`–`:63`）、表格樣式 `.annotator-table`（`:139`–`:143`）、分隔線 `.panel-divider`（`:55`，G-18）、進度條兩份（`dataset-analysis-list.html:111`–`:120` 的 `.progress-track`、`dataset-analysis-detail.html:83`–`:86` 的 `.iaa-bar-*`）、圓點 `.t-dot`（`:89`–`:92`，G-14）。
+**b4 核對**：Toast 的 b4 兩份——`dataset-analysis-list` 照 UXC-07（`TOAST_DURATIONS`，`dataset-analysis-list.js:27`）；`dataset-analysis-detail` 只有 markup 與關閉鈕，沒有任何程式顯示它 → G-55。另找到：卡片第六份（`dataset-analysis-detail.html:50` 的 `.panel`，G-41）、徽章 `.badge` 再重寫兩份（`dataset-analysis-list.html:121`–`:145`、`dataset-analysis-detail.html:58`–`:63`）、表格樣式 `.annotator-table`（`:139`–`:143`）、分隔線 `.panel-divider`（`:55`，G-18）、進度條兩份（`dataset-analysis-list.html:109`–`:118` 的 `.progress-track`、`dataset-analysis-detail.html:83`–`:86` 的 `.iaa-bar-*`）、圓點 `.t-dot`（`:89`–`:92`，G-14）。
 
 **#438 補記**：下拉選單的箭頭樣式在 6 個檔各寫一份（9 條規則），#438 給每一條加了深色版，所以現在是 18 條；之後改箭頭要一起改。showcase 新增的 `.btn-secondary:hover`（`components-showcase.html:179`）照抄 `pages/shared/button.css`，正典與出貨的第二按鈕 hover 才一致。
 
@@ -703,7 +703,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 **b3 核對**：`annotation-list` 自己定義了那兩個變數 `--navbar-mobile-height`／`--navbar-mobile-top-height`（`annotation-list.html:17`–`:19`）；`annotation-workspace` **沒有**（全檔 0 次），而 `sidebar.css:937`–`:946` 的窄視窗規則用到它們且沒有後備值。另外 `sidebar.css` 的規則寫在 `max-width: 768px`，工作區的抽屜斷點是 767px 以下（`annotation-workspace.html:1068` 起），差一個像素。#418 起 `sidebar.css` 也改成 `max-width: 767px`，這一個像素的落差已經沒有了。
 
-**b4 核對**：b4 兩頁都自己定義了那兩個變數（`dataset-analysis-list.html:21`、`dataset-analysis-detail.html:24`）。全站只剩 `annotation-workspace` 沒有。
+**b4 核對**：b4 兩頁都自己定義了那兩個變數（`dataset-analysis-list.html:23`、`dataset-analysis-detail.html:24`）。全站只剩 `annotation-workspace` 沒有。
 
 **#1286 核對**：`annotation-workspace` 也定義了 `--navbar-mobile-height` 與 `--navbar-mobile-top-height`（`annotation-workspace.html:24`–`:25`），登入後每一頁都有。在那之前 `body` 的上下內距沒有作用，麵包屑被品牌列蓋住、抽屜的把手被底部導覽蓋住。
 
@@ -713,7 +713,7 @@ showcase 說明寫「profile 64/80px」（`components-showcase.html:1392`），�
 
 ### G-27 Data Table 的橫捲容器鍵盤到不了（排序指示已補）
 
-`shared/list-page.css:49`–`:72` 的 `.task-table` 原本不提供 `aria-sort` 或排序樣式。**這一半已修正（#1368）**：任務列表、使用者管理與任務詳情的四張清單（成員、成員進度、標記結果、工時紀錄，後三張在 #1432）可以從表頭排序，樣式與 `aria-sort` 在 `shared/list-controls.css`、`shared/list-controls.js`；其他清單由 #1367 開單。
+`shared/list-page.css:49`–`:72` 的 `.task-table` 原本不提供 `aria-sort` 或排序樣式。**這一半已修正（#1368）**：任務列表、使用者管理與任務詳情的四張清單（成員、成員進度、標記結果、工時紀錄，後三張在 #1432）、資料集分析列表（#1433）可以從表頭排序，樣式與 `aria-sort` 在 `shared/list-controls.css`、`shared/list-controls.js`；其他清單由 #1367 開單。
 
 **還在的一半**：`.task-table-wrap` 沒有 `tabindex="0"`，所以鍵盤無法捲動它。
 

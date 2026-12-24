@@ -47,6 +47,10 @@
   function put(text, values) {
     return text.replace(/\{(\w+)\}/g, function (match, key) { return values[key]; });
   }
+  /* Chinese puts a space between its own words and letters: 已依樣本 ID 排序, 清除 IAA 狀態篩選. */
+  function spaced(label, lang) {
+    return lang === 'en' ? label : label.replace(/^([A-Za-z0-9])/, ' $1').replace(/([A-Za-z0-9])$/, '$1 ');
+  }
   function icon(name) {
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -196,7 +200,7 @@
       var label = config.label();
       host.classList.toggle('is-set', value !== null);
       remove.hidden = value === null;
-      remove.setAttribute('aria-label', put(w.clear, { label: label }));
+      remove.setAttribute('aria-label', put(w.clear, { label: spaced(label, config.lang()) }));
       control.render(value === null ? label : value, value === null ? label : label + w.colon + value, label);
     };
   }
@@ -448,9 +452,7 @@
     }
     function choose(sort) {
       config.set(sort);
-      var label = columnOf(sort.key).label();
-      /* Chinese puts a space after a name that ends in letters: 已依樣本 ID 排序. */
-      if (config.lang() !== 'en') label = label.replace(/([A-Za-z0-9])$/, '$1 ');
+      var label = spaced(columnOf(sort.key).label(), config.lang());
       spoken.textContent = put(words(config.lang()).sorted, { label: label, dir: direction(columnOf(sort.key), sort.dir) });
     }
     function choices() {
