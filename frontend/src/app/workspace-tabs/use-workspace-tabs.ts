@@ -40,6 +40,11 @@ export function noteSidebarLink(href: string): void {
   sidebarTarget = href;
 }
 
+/** Whether a plain sidebar click is about to reach `url` and has not been judged yet. */
+function isSidebarTarget(url: string): boolean {
+  return sidebarTarget === url;
+}
+
 /** What {@link useWorkspaceTabs} returns. */
 export interface WorkspaceTabsWiring {
   /** What the shell draws. */
@@ -97,7 +102,7 @@ function useReconcile(ownerId: string | null, effects: TabEffects): Judgement {
           firstInMount: !judgedOnce.current,
           expectedUrl: effects.expectedUrl.current,
           singleTab,
-          sidebarLink: sidebarTarget === url,
+          sidebarLink: isSidebarTarget(url),
           entryTabId: readEntryTab(location),
         },
         modelContext(),
@@ -210,7 +215,7 @@ export function useWorkspaceTabs(
   const navigationType = useNavigationType();
   const declaration = readWorkspaceTabDeclaration(matches.map((match) => match.handle));
   const params = matches[matches.length - 1]?.params ?? {};
-  useTabHistoryGuard(ownerId, liveScrollY);
+  useTabHistoryGuard(ownerId, liveScrollY, isSidebarTarget);
 
   const active = findTab(snapshot.state, snapshot.state.activeId);
   // The page shows once this mount has judged a location and `pageStays`
@@ -225,7 +230,7 @@ export function useWorkspaceTabs(
         state: snapshot.state,
         arrival: { url, declaration, params },
         pageTabId,
-        sidebarLink: sidebarTarget === url,
+        sidebarLink: isSidebarTarget(url),
         navigationType,
       }));
   const empty = judged && declaration !== null && snapshot.state.activeId === null;

@@ -206,7 +206,7 @@ export function reconcileLocation(input: ReconcileInput, context: ModelContext):
  * task otherwise. The task is read from both addresses; a route parameter is
  * the same on the same path.
  */
-export function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): boolean {
+function isOwnPage(tab: WorkspaceTab, { url, declaration, params }: Arrival): boolean {
   if (typeof declaration.identity !== "string") return isSameParamsTab(tab, declaration, url);
   return (
     pathOf(url) === pathOf(tab.url) &&

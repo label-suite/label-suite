@@ -115,7 +115,7 @@ change 的 `ui-design.md` 仍然寫這次頁面的元件樹、資料來源、畫
 - 頁籤總覽選單（`WorkspaceTabOverview`，`components/ui/popover`）
 - 沒有任何頁籤時的內容區空狀態（`WorkspaceTabsEmpty`，`components/ui/empty`）
 - 頁籤說明的單一提示：`ShellMain` 裡唯一的一組 `components/ui/toast`；正在顯示的那一則存在 `features/app-shell` 的 `toast-store.ts`，新的一則取代舊的。預設位置是主要內容區底部置中（767 以下在底部導覽之上）；一則提示可帶 `placement: "bottom-end"`，改放視窗右下角、距右緣與下緣各 `--space-lg`，寬度最多 384px、也不超過視窗寬減去兩側 `--space-lg`（767 以下距右緣同樣是 `--space-lg`，仍在底部導覽之上），位置類別都在 `components/app-shell/dimensions.ts`，通知區以 `data-placement` 標出目前位置
-- `src/app/workspace-tabs/` 的接線：位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵；`tab-history.ts` 是唯一碰瀏覽紀錄的檔案：每一筆紀錄記著它屬於哪個頁籤的隨機識別碼，頁籤在自己那一頁裡換狀態時，路由寫下紀錄的同一步就記好，並在路由之前處理上一頁與下一頁
+- `src/app/workspace-tabs/` 的接線：位置判斷、頁籤層自己的取代導覽、捲動還原、焦點落點、關閉流程、三個快捷鍵；`tab-history.ts` 是唯一碰瀏覽紀錄的檔案：每一筆紀錄記著它屬於哪個頁籤的隨機識別碼，確定只會改寫作用中的頁籤時，路由寫下紀錄的同一步就記好，其餘判斷完才記，並在路由之前處理上一頁與下一頁
 :::
 
 :::note{title="健康檢查頁的四種狀態" collapsible}

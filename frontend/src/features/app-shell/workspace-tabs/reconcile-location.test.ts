@@ -6,10 +6,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { isOwnPage, ownsEntry, reconcileLocation, type ReconcileInput } from "./reconcile-location";
+import { ownsEntry, reconcileLocation, type ReconcileInput } from "./reconcile-location";
 import {
   ITEM_WORKSPACE,
-  PLAIN,
   TASK_NEW,
   arrival,
   closedUrls,
@@ -183,28 +182,6 @@ describe("ownsEntry: which entries the active tab may go to (tab-history-back sy
 
   it("any entry while no tab is active, which the open rule takes", () => {
     expect(ownsEntry(stateOf(plainTabs("A"), null), "/p/x", null)).toBe(true);
-  });
-});
-
-describe("isOwnPage: a tab's page with, at most, another view", () => {
-  const LIST = { ...PLAIN, taskIdParam: { query: "task" } };
-
-  it.each([
-    ["another view of the task", "/list?task=2&view=work", true],
-    ["another task", "/list?task=1", false],
-    ["another path", "/dashboard?task=2", false],
-  ])("%s", (_name, url, own) => {
-    expect(isOwnPage(tab("B", "/list?task=2"), arrival(url, LIST))).toBe(own);
-  });
-
-  it.each([
-    ["another item", itemUrl("2"), true],
-    ["another task", itemUrl("2", "T-2"), false],
-    ["another role", itemUrl("2", "T-1", "reviewer"), false],
-  ])("told apart by named params: %s", (_name, url, own) => {
-    const workspace = tab("W", itemUrl("1"), { declaration: ITEM_WORKSPACE });
-
-    expect(isOwnPage(workspace, arrival(url, ITEM_WORKSPACE))).toBe(own);
   });
 });
 

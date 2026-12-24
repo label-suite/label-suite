@@ -88,7 +88,10 @@ export async function go(path: string, state?: unknown): Promise<void> {
 export async function stepAndBack(path: string): Promise<void> {
   await act(async () => {
     const before = reached.count;
+    const tabs = tabUrls();
     await router?.navigate(path);
+    // The shell takes its answer to the tabs, so they show that it has not come yet.
+    expect(tabUrls()).toEqual(tabs);
     window.history.back();
     await vi.waitFor(() => {
       expect(reached.count).toBe(before + 1);

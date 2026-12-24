@@ -1,6 +1,7 @@
 /**
  * Whose an entry of the browser's history is, and where the shell has no say
- * (tab-history-back system-design §寫主人, §每一種導頁, §守門).
+ * (tab-history-back system-design §每一種導頁, §守門). The numbers in the titles
+ * are the rows of the table in §誰寫主人.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -20,7 +21,9 @@ import { AppProviders } from "./providers";
 import { createQueryClient } from "./query-client";
 import {
   A,
+  B,
   MEMBERS,
+  OTHER_NAME,
   WORK_LOG,
   openAt,
   address,
@@ -35,6 +38,7 @@ import {
   stepAndBack,
   reload,
 } from "./tab-history.test-helper";
+import { noteSidebarLink } from "./workspace-tabs/use-workspace-tabs";
 
 describe("whose entry it is", () => {
   it("is the active tab's after every way to get somewhere, beside the router's own fields", async () => {
@@ -60,6 +64,7 @@ describe("whose entry it is", () => {
         () => userEvent.click(screen.getByRole("tab", { name: "工時紀錄" })),
         A + WORK_LOG,
       ],
+      ["a link to where another tab stands (row 3)", () => go(DASHBOARD_HREF), DASHBOARD_HREF],
       ["the tab bar", () => userEvent.click(tabAt(0)), `${TASK_LIST_HREF}?status=draft`],
       [
         "closing a tab",
@@ -209,7 +214,7 @@ describe("a step gone back from before the shell has judged it", () => {
     expect(tabUrls()).toEqual([A + MEMBERS, DASHBOARD_HREF, A]);
   }
 
-  it("can still be gone forward to in its own tab", async () => {
+  it("can still be gone forward to in its own tab (row 1)", async () => {
     openAt(A);
     await titled(TASK_NAME);
     await stepAndBack(A + WORK_LOG);
@@ -223,14 +228,14 @@ describe("a step gone back from before the shell has judged it", () => {
     expect(entry().tabId).toBe(activeId());
   });
 
-  it("is not another tab's of the same task", async () => {
+  it("is not another tab's of the same task (row 1)", async () => {
     await twoTabsOfOneTask();
     await stepAndBack(A + WORK_LOG);
 
     await expectMembersUntouched();
   });
 
-  it("is not another tab's after the page was loaded again", async () => {
+  it("is not another tab's after the page was loaded again (row 1)", async () => {
     await twoTabsOfOneTask();
     await stepAndBack(A + WORK_LOG);
     reload();
@@ -239,7 +244,7 @@ describe("a step gone back from before the shell has judged it", () => {
     await expectMembersUntouched();
   });
 
-  it("stays its own tab's after the page was loaded again", async () => {
+  it("stays its own tab's after the page was loaded again (row 1)", async () => {
     openAt(A);
     await titled(TASK_NAME);
     await stepAndBack(A + WORK_LOG);
@@ -252,7 +257,74 @@ describe("a step gone back from before the shell has judged it", () => {
     expect(tabUrls()).toEqual([A + WORK_LOG]);
   });
 
-  it("is lost with its tab: closed and opened again, the tab is a new one", async () => {
+  it.each(["open", "closed since"])(
+    "to where another tab stands (%s): it is nobody's, and Forward changes nothing (row 2)",
+    async (then) => {
+      await twoTabsOfOneTask();
+      await stepAndBack(A + MEMBERS);
+      if (then === "closed since") {
+        const [first] = screen.getAllByRole("button", { name: `關閉 詳情 ${TASK_NAME}` });
+        if (first === undefined) throw new Error("no tab to close");
+        await userEvent.click(first);
+      }
+      const tabs = tabUrls();
+      expect(tabs.at(-1)).toBe(A);
+
+      await press(1);
+
+      expect(address()).toBe(A);
+      expect(tabUrls()).toEqual(tabs);
+      expect(screen.getByRole("tab", { name: "概覽" })).toHaveAttribute("aria-selected", "true");
+    },
+  );
+
+  it.each([
+    ["another page", DASHBOARD_HREF, false],
+    ["the sidebar's link to the same page, which opens a tab", TASK_LIST_HREF, true],
+  ])(
+    "to %s: it is nobody's, and Forward changes nothing (row 4)",
+    async (_name, target, sidebar) => {
+      const filtered = `${TASK_LIST_HREF}?status=draft`;
+      openAt(filtered);
+      const row = await screen.findByRole("link", { name: "列表上的任務" });
+      if (sidebar) noteSidebarLink(target);
+      await stepAndBack(target);
+      expect(address()).toBe(filtered);
+
+      await press(1);
+
+      expect(address()).toBe(filtered);
+      expect(tabUrls()).toEqual([filtered]);
+      expect(screen.getByRole("link", { name: "列表上的任務" })).toBe(row);
+    },
+  );
+
+  it("to another task in the same tab: it is nobody's, and Forward changes nothing (row 6)", async () => {
+    openAt(A);
+    await titled(TASK_NAME);
+    await stepAndBack(B);
+
+    await press(1);
+
+    expect(address()).toBe(A);
+    expect(screen.getByRole("heading", { level: 1, name: TASK_NAME })).toBeVisible();
+    expect(tabUrls()).toEqual([A]);
+  });
+
+  it("to another task, judged: it is the tab's own, there and back (row 7)", async () => {
+    openAt(A);
+    await titled(TASK_NAME);
+    await go(B);
+    await titled(OTHER_NAME);
+    expect(entry().tabId).toBe(activeId());
+
+    await press(-1);
+
+    await titled(TASK_NAME);
+    expect(tabUrls()).toEqual([A]);
+  });
+
+  it("is lost with its tab: closed and opened again, the tab is a new one (row 1)", async () => {
     openAt(DASHBOARD_HREF);
     await titled("儀表板");
     await go(A);

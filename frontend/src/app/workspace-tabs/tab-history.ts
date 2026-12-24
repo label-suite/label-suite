@@ -13,8 +13,8 @@ import type { createBrowserRouter, Location } from "react-router";
 import {
   findTab,
   getWorkspaceTabsSnapshot,
-  isOwnPage,
   ownsEntry,
+  pageStays,
   readWorkspaceTabDeclaration,
   type WorkspaceTab,
   type WorkspaceTabsState,
@@ -41,6 +41,8 @@ interface Guard {
   ownerId: string;
   /** The active page's last scroll position, as the shell keeps it. */
   liveScrollY: { current: number };
+  /** Whether a plain click on a sidebar link leads to this address, which may open a tab of its own. */
+  isSidebarTarget: (url: string) => boolean;
 }
 
 /** Set while the shell is on screen; without it Back and Forward are the router's alone. */
@@ -120,37 +122,50 @@ export function watchTabHistory(): void {
 }
 
 /**
- * Gives an entry its owner in the same step that writes it, when the active
- * tab moves within its own page: the router tells its subscribers right after
- * writing, before the browser can hear of a Back. The shell judges every
- * arrival later, once it is drawn, and only there is it known which tab
- * another page belongs to.
+ * Gives an entry its owner in the same step that writes it, when it is certain
+ * that the step does no more than move the active tab, which is what
+ * `pageStays` says: the router tells its subscribers right after writing,
+ * before the browser can hear of a Back. Every other owner is known only once
+ * the shell has judged the arrival; until then the entry is nobody's
+ * (tab-history-back system-design §誰寫主人).
  *
  * @param router The app's router, just made.
  */
 export function ownNewEntries(router: ReturnType<typeof createBrowserRouter>): void {
-  router.subscribe(({ location, matches }) => {
-    const active = onScreen()?.active;
+  router.subscribe(({ location, matches, historyAction }) => {
+    const shown = onScreen();
     const declaration = readWorkspaceTabDeclaration(
       matches.map(({ route }): unknown => route.handle),
     );
-    if (active === undefined || declaration === null) return;
+    if (shown === null || declaration === null) return;
+    const { state, active, isSidebarTarget } = shown;
     const params = matches[matches.length - 1]?.params ?? {};
     const url = location.pathname + location.search;
-    if (isOwnPage(active, { url, declaration, params })) markEntry(location, active.id);
+    const certain = pageStays({
+      state,
+      arrival: { url, declaration, params },
+      pageTabId: active.id,
+      sidebarLink: isSidebarTarget(url),
+      navigationType: historyAction,
+    });
+    if (certain) markEntry(location, active.id);
   });
 }
 
 /** Keeps Back and Forward inside the active tab while the shell of `ownerId` is on screen. */
-export function useTabHistoryGuard(ownerId: string | null, liveScrollY: { current: number }): void {
+export function useTabHistoryGuard(
+  ownerId: string | null,
+  liveScrollY: { current: number },
+  isSidebarTarget: (url: string) => boolean,
+): void {
   useLayoutEffect(() => {
     if (ownerId === null) return;
-    const mine: Guard = { ownerId, liveScrollY };
+    const mine: Guard = { ownerId, liveScrollY, isSidebarTarget };
     guard = mine;
     return () => {
       if (guard === mine) guard = null;
     };
-  }, [ownerId, liveScrollY]);
+  }, [ownerId, liveScrollY, isSidebarTarget]);
 }
 
 /** The tab the entry at `location` belongs to; null when it has none or is not the current entry. */
