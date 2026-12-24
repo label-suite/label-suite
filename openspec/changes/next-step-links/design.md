@@ -20,7 +20,9 @@
 
 ### D1. 「能審核的人」放在一個 service 函式，概覽與發布共用
 
-新增 `service/ready_roster.py` 的 `ready_reviewers`，由 `PublicationFactsReader` 算出三個數（sd §能審核的人：只在一個地方判斷）。
+新增 `service/ready_roster.py` 的 `ready_reviewers`，`PublicationFactsReader` 由它算檢查用的人數（sd §能審核的人：只在一個地方判斷）。
+
+**沒有仲裁者的提醒不改**（clarification Q4）：`arbiterMissing` 照現在的數法，看名冊上任務裡啟用中的仲裁者，不看平台帳號。它和檢查「扣掉仲裁者之後還有沒有人」用的不是同一個數：後者只扣能審核的仲裁者。共用一個數的話，仲裁者的帳號停用時會多扣一位，把可以發布的任務擋下。
 
 - 考慮過把帳號條件加進 repository 的 `counts`：設定分頁也用它，人數會跟著變；而且 `task` 只能經 `member_directory` 讀帳號。
 - 考慮過只改概覽：概覽說不行、發布卻成功。
@@ -57,9 +59,9 @@
 
 `task-detail-tabs.tsx` 的 `opensElsewhere` 移到 `visible-tabs.ts`，連結與分頁列共用（ui §鍵盤與螢幕閱讀器）。
 
-### D8. 型別重新產生時，同一個 commit 補上假資料
+### D8. 契約由後端先提交，前端再一次補齊型別與假資料
 
-新欄位必有，前端假資料缺它就過不了型別檢查。後端第一個 task 重新產生型別時，一併在 `overview-fixtures.test-helper.ts` 補 `unselectedReviewerCount: 0`。之後前後端可以同時做，每個 commit 都能 build。
+新欄位必有，重新產生型別之後，前端假資料缺它就過不了型別檢查。所以後端先提交 schema、`openapi.json` 與它的副本，不動前端；前端的第一個 task 在同一個 commit 重新產生型別並補假資料。兩個 commit 各自能 build，之後前後端可以同時做。兩個 commit 之間型別還沒跟上 `openapi.json`，「契約同步」要到第二個才會過，所以兩個一起推。
 
 ## Risks / Trade-offs
 
