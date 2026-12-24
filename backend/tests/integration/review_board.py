@@ -129,6 +129,33 @@ class Board:
         self.slots[slot["id"]] = (position, slot_no)
         return uuid.UUID(str(slot["id"]))
 
+    async def submit_all(self, run_id: uuid.UUID, *, slots: int = 1) -> None:
+        """Submit ``slots`` slots of every item, a second apart, the last item first."""
+        items, assigned, records = [], [], []
+        for position, item_id in enumerate(self.items):
+            items.append(
+                {
+                    "task_run_id": run_id,
+                    "dataset_item_id": item_id,
+                    "task_run_cycle_id": self.cycle_id,
+                    "list_position": position + 1,
+                }
+            )
+            for slot_no in range(1, slots + 1):
+                slot = assignment_row(self.scope, run_id, item_id, slot_no=slot_no)
+                sent = WHEN + timedelta(seconds=len(self.items) - position, minutes=60 * slot_no)
+                assigned.append(slot)
+                records.append(
+                    record_row(
+                        self.scope, run_id, slot["id"], status="submitted", submitted_at=sent
+                    )
+                )
+                self.slots[slot["id"]] = (position, slot_no)
+        async with self.engine.begin() as conn:
+            await write_rows(conn, "task_run_item", items)
+            await write_rows(conn, "task_annotation_assignment", assigned)
+            await write_rows(conn, "annotation_record", records)
+
     async def reviewer(
         self,
         *,
@@ -195,14 +222,14 @@ class Board:
 
 
 async def write_board(
-    engine: AsyncEngine, name: str, *, status: str, published: bool = True
+    engine: AsyncEngine, name: str, *, status: str, published: bool = True, items: int = ITEMS
 ) -> Board:
-    """Write a task in ``status`` with a dataset of ``ITEMS`` and, once published, a cycle."""
+    """Write a task in ``status`` with a dataset of ``items`` and, once published, a cycle."""
     scope = await write_scope(engine, f"{name}@example.test", status=status)
     dataset = dataset_row(scope.user_id)
     version = version_row(dataset["id"])
-    batch = batch_row(version["id"], scope.user_id, item_count=ITEMS)
-    rows = [item_row(batch["id"], source_row_no=number + 1) for number in range(ITEMS)]
+    batch = batch_row(version["id"], scope.user_id, item_count=items)
+    rows = [item_row(batch["id"], source_row_no=number + 1) for number in range(items)]
     cycle = cycle_row(scope, dataset_version_id=version["id"], rejection_reason="")
     async with engine.begin() as conn:
         await write_rows(conn, "dataset", [dataset])

@@ -19,7 +19,8 @@ reviewer who joined late:
 1. In a task that has left draft and whose cycle is open, active reviewers who joined after the
    cycle began and are not on the roster are put at its end, not as arbiters.
 2. Every submitted record gets a unit without a reviewer.
-3. The units of a run in progress are handed out in turn to the reviewers who can take work. Units
+3. The units of a run in progress are handed out in turn to the reviewers who can take work, 500
+   turns at a time; the turns are numbered in a temporary table, so no run is loaded whole. Units
    of earlier rounds and cycles keep no reviewer. Nobody is notified.
 
 It can be run again: a failure undoes it whole. There is no way to undo step 1 on its own, because
@@ -30,15 +31,15 @@ Raw DDL (exception 2): no portable construct makes a trigger.
 
 SQLite: a run that was killed may leave some of the tables behind while the database still names
 the revision below. The upgrade clears them first, since no program has used them yet; should a
-unit in them have been reviewed all the same, it stops. The ``DELETE`` that matches no row makes
-the SQLite driver open the transaction, as ``b4e8d1c60a27`` does, so that a failure undoes the DDL
-too (exception 3; it changes nothing and can be repeated). The downgrade skips what is gone
-already. So both directions can simply be run again. On PostgreSQL a failure undoes everything.
+review be in them all the same, it stops. The ``DELETE`` that matches no row makes the SQLite
+driver open the transaction, as ``b4e8d1c60a27`` does, so that a failure undoes the DDL too
+(exception 3; it changes nothing and can be repeated). The downgrade skips what is gone already.
+So both directions can simply be run again. On PostgreSQL a failure undoes everything.
 
-Data loss: none on upgrade. **The downgrade refuses to run** once a review was sent: restore the
-backup from before the upgrade, or stay on this revision. Before that it loses the units, who has
-them and the drafts. **Stop the old service before upgrading**: a submission it takes afterwards has
-no unit, and its task can then never be completed.
+Data loss: none on upgrade. **The downgrade refuses to run** once a unit was reviewed or a review
+is stored: restore the backup from before the upgrade, or stay on this revision. Before that it
+loses the units, who has them and the drafts. **Stop the old service before upgrading**: a
+submission it takes afterwards has no unit, and its task can then never be completed.
 
 Revision ID: e5a8c1d74f20
 Revises: c3f1a9d07e52
@@ -64,7 +65,11 @@ TABLES = (REVISION_TABLE, DRAFT, UNIT)
 """The three tables, children first."""
 
 BATCH = 500
-"""How many units one ``UPDATE`` hands out."""
+"""How many turns are handed out at a time."""
+
+HAND_OUT = "review_hand_out"
+TURNS = sa.table(HAND_OUT, sa.column("assignment_id", sa.Uuid()), sa.column("turn", sa.Integer()))
+"""Whose turn each unit of one run is; a temporary table that is gone before the next run."""
 
 TASK = sa.table(
     "task",
@@ -179,18 +184,26 @@ def _is_sqlite() -> bool:
     return name == "sqlite"
 
 
+def _count(name: str, *conditions: sa.ColumnElement[bool]) -> int:
+    """Return how many rows of a table meet the conditions; a table that is gone has none."""
+    if name not in sa.inspect(op.get_bind()).get_table_names():
+        return 0
+    query = sa.select(sa.func.count()).select_from(sa.table(name)).where(*conditions)
+    return op.get_bind().scalar(query) or 0
+
+
 def _stop_when_a_review_was_sent() -> None:
-    """Raise when a unit was reviewed: dropping the tables would destroy who decided what."""
-    if UNIT not in sa.inspect(op.get_bind()).get_table_names():
-        return
-    units = sa.table(UNIT, sa.column("review_version"))
-    query = sa.select(sa.func.count()).select_from(units).where(units.c.review_version > 0)
-    count = op.get_bind().scalar(query)
-    if count:
+    """Raise when a unit was reviewed or a review is stored: dropping them would destroy it.
+
+    Both are asked. A stored review counts although its unit was never told of it.
+    """
+    reviewed = _count(UNIT, sa.column("review_version") > 0)
+    stored = _count(REVISION_TABLE)
+    if reviewed or stored:
         raise RuntimeError(
-            f"{count} review unit(s) were reviewed already; taking back revision {revision} would "
-            "destroy those reviews. Restore the backup taken before the upgrade, or stay on the "
-            "current revision."
+            f"{reviewed} review unit(s) were reviewed already and {stored} review(s) are stored; "
+            f"taking back revision {revision} would destroy them. Restore the backup taken before "
+            "the upgrade, or stay on the current revision."
         )
 
 
@@ -505,42 +518,80 @@ def _reviewers(bind: sa.Connection, task_id: uuid.UUID) -> list[uuid.UUID]:
     return list(bind.scalars(query))
 
 
+def _turns(run_id: uuid.UUID, *, is_dry: bool) -> sa.Select[tuple[uuid.UUID, int]]:
+    """Return every submitted slot of a run with its turn, from 0, by the first submission.
+
+    In a dry run all slots of an item have the same turn, that of the item's first submission.
+    """
+    submitted = (
+        sa.select(
+            SLOT.c.id.label("slot_id"),
+            SLOT.c.dataset_item_id.label("item_id"),
+            SLOT.c.slot_no,
+            ITEM.c.list_position,
+            RECORD.c.submitted_at,
+        )
+        .join(RECORD, RECORD.c.assignment_id == SLOT.c.id)
+        .join(
+            ITEM,
+            sa.and_(
+                ITEM.c.task_run_id == SLOT.c.task_run_id,
+                ITEM.c.dataset_item_id == SLOT.c.dataset_item_id,
+            ),
+        )
+        .where(RECORD.c.run_id == run_id, RECORD.c.status == "submitted")
+        .cte("submitted")
+    )
+    row = submitted.c
+    if not is_dry:
+        order = (row.submitted_at, row.list_position, row.slot_no)
+        return sa.select(row.slot_id, sa.func.row_number().over(order_by=order) - 1)
+    first = sa.func.min(row.submitted_at)
+    items = (
+        sa.select(
+            row.item_id,
+            (sa.func.row_number().over(order_by=(first, row.list_position)) - 1).label("turn"),
+        )
+        .group_by(row.item_id, row.list_position)
+        .subquery()
+    )
+    return sa.select(row.slot_id, items.c.turn).join(items, items.c.item_id == row.item_id)
+
+
 def _hand_out(bind: sa.Connection) -> None:
     """Hand the units of the runs in progress out in turn, in the order of their submission.
 
     Nobody has any yet, so taking turns is what giving to whoever has the least comes to. In a
-    dry run the units of one item go to one reviewer.
+    dry run the units of one item go to one reviewer. The turns are numbered once, in a temporary
+    table, and handed out in portions by their number; no row of a run comes back from it.
     """
     for run_id, task_id, is_dry in _running_runs(bind):
         reviewers = _reviewers(bind, task_id)
         if not reviewers:
             continue
-        units = (
-            sa.select(SLOT.c.id, SLOT.c.dataset_item_id)
-            .join(RECORD, RECORD.c.assignment_id == SLOT.c.id)
-            .join(
-                ITEM,
-                sa.and_(
-                    ITEM.c.task_run_id == SLOT.c.task_run_id,
-                    ITEM.c.dataset_item_id == SLOT.c.dataset_item_id,
-                ),
-            )
-            .where(RECORD.c.run_id == run_id, RECORD.c.status == "submitted")
-            .order_by(RECORD.c.submitted_at, ITEM.c.list_position, SLOT.c.slot_no)
+        op.create_table(
+            HAND_OUT,
+            sa.Column("assignment_id", sa.Uuid(), primary_key=True),
+            sa.Column("turn", sa.Integer(), nullable=False),
+            prefixes=["TEMPORARY"],
         )
-        holders: dict[uuid.UUID, uuid.UUID] = {}
-        shares: dict[uuid.UUID, list[uuid.UUID]] = {reviewer: [] for reviewer in reviewers}
-        for slot_id, item_id in bind.execute(units).all():
-            work = item_id if is_dry else slot_id
-            holder = holders.setdefault(work, reviewers[len(holders) % len(reviewers)])
-            shares[holder].append(slot_id)
-        for reviewer, share in shares.items():
-            for start in range(0, len(share), BATCH):
+        op.create_index("ix_review_hand_out_turn", HAND_OUT, ["turn"])
+        columns = ["assignment_id", "turn"]
+        bind.execute(sa.insert(TURNS).from_select(columns, _turns(run_id, is_dry=bool(is_dry))))
+        last = bind.scalar(sa.select(sa.func.max(TURNS.c.turn)))
+        for start in range(0, 0 if last is None else last + 1, BATCH):
+            for place, reviewer in enumerate(reviewers):
+                share = sa.select(TURNS.c.assignment_id).where(
+                    TURNS.c.turn >= start,
+                    TURNS.c.turn < start + BATCH,
+                    TURNS.c.turn % len(reviewers) == place,
+                )
                 bind.execute(
                     sa.update(UNITS)
-                    .where(UNITS.c.assignment_id.in_(share[start : start + BATCH]))
+                    .where(UNITS.c.assignment_id.in_(share))
                     .values(reviewer_membership_id=reviewer)
                 )
+        op.drop_table(HAND_OUT)
 
 
 def upgrade() -> None:

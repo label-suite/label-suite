@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, column, delete, func, inspect, select, table, update
+from sqlalchemy import Connection, Engine, column, delete, func, inspect, select, table, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -26,6 +26,7 @@ from tests.integration.conftest import clear_accounts
 from tests.integration.review_board import Board, write_board
 from tests.integration.review_rows import REVIEW_TABLES
 from tests.integration.revision_rows import write_rows
+from tests.support.leak_scan import sent_statements
 from tests.support.protected_tables import delete_rows, empty_history
 
 pytestmark = pytest.mark.integration
@@ -167,6 +168,30 @@ async def test_what_was_submitted_before_is_shared_out_evenly(review_engine: Asy
         assert Counter(units.values()) == Counter(given.values())
 
 
+@pytest.mark.parametrize("kind", ["official_run", "dry_run"])
+async def test_a_long_run_is_shared_out_in_portions(review_engine: AsyncEngine, kind: str) -> None:
+    """More work than one portion: the same turns, and no statement brings the run back."""
+    items, turns = 1_100, 3
+    task = await write_board(review_engine, "long", status=f"{kind}_in_progress", items=items)
+    three = [await task.reviewer(order=order) for order in range(turns)]
+    slots = 1 if kind == "official_run" else 2
+    run = await (task.official() if kind == "official_run" else task.round(1))
+    await task.submit_all(run, slots=slots)
+
+    with sent_statements(Engine) as sent:
+        await run_alembic(review_engine, "upgrade", REVIEW_REVISION)
+
+    units = await task.units()
+    assert len(units) == items * slots
+    # The last item of the list was submitted first; all annotators' work on it goes together.
+    for (position, _), reviewer in units.items():
+        assert reviewer == three[(items - 1 - position) % turns]
+    given = [each for each in sent if each.startswith("UPDATE annotation_review_unit")]
+    assert len(given) == 3 * turns
+    read = [each for each in sent if each.startswith("SELECT") and "annotation_record" in each]
+    assert read == []
+
+
 async def test_who_cannot_take_work_gets_none(review_engine: AsyncEngine) -> None:
     """Scenario: 不能接工作的人補分時也不接."""
     task = await write_board(review_engine, "some", status="official_run_in_progress")
@@ -238,6 +263,26 @@ async def _review_and_draft(
             .where(AnnotationReviewUnit.assignment_id == slots[0])
             .values(review_version=1, reviewed_at=WHEN)
         )
+
+
+async def test_a_stored_review_alone_refuses_the_step_down(review_engine: AsyncEngine) -> None:
+    """Scenario: 只有審核內容時也拒絕降版: the unit was not told of its review."""
+    task = await write_board(review_engine, "untold", status="official_run_in_progress")
+    slot = await task.work(await task.official(), 0, minute=1)
+    await run_alembic(review_engine, "upgrade", REVIEW_REVISION)
+    sent = {"assignment_id": slot, "version": 1, "answer_version": 1, "submitted_at": WHEN}
+    async with review_engine.begin() as conn:
+        await write_rows(conn, REVISION_TABLE, [_content() | sent])
+    before = await _structure(review_engine)
+
+    with pytest.raises(RuntimeError, match="0 review unit.* 1 review"):
+        await run_alembic(review_engine, "downgrade", below())
+
+    assert await _structure(review_engine) == before
+    async with review_engine.begin() as conn:
+        kept = select(func.count()).select_from(AnnotationReviewRevision)
+        assert (await conn.execute(kept)).scalar_one() == 1
+        await delete_rows(conn, (AnnotationReviewRevision,))
 
 
 async def test_the_step_down_is_refused_once_a_review_was_sent(review_engine: AsyncEngine) -> None:
