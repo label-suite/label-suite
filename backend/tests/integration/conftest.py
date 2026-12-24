@@ -45,6 +45,8 @@ from app.modules.dataset.models.private_items import DatasetItemPrivate
 from app.modules.task.models import (
     AnnotationHistoryEvent,
     AnnotationRecord,
+    AnnotationReviewRevision,
+    AnnotationReviewUnit,
     Submission,
     Task,
     TaskAnnotationAssignment,
@@ -63,6 +65,7 @@ from app.modules.task.models import (
     TaskTrialIaaResult,
     TaskTrialRound,
 )
+from app.modules.task.models.review_drafts import AnnotationReviewDraft
 from tests.conftest import alembic_config, run_alembic
 from tests.support.protected_tables import delete_rows, triggers_lifted
 
@@ -78,6 +81,9 @@ ACCOUNT_MODELS = (
 )
 TASK_MODELS = (
     TaskTrialIaaResult,
+    AnnotationReviewRevision,
+    AnnotationReviewDraft,
+    AnnotationReviewUnit,
     TaskAnnotationExclusion,
     AnnotationHistoryEvent,
     AnnotationRecord,
