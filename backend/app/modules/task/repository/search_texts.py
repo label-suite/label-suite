@@ -373,6 +373,23 @@ class UnusedSearchTextRepository:
             )
         )
 
+    def delete_of(self, items: Select[uuid.UUID]) -> bool:
+        """Delete the texts of the items a query selects; return whether there were any.
+
+        Without one nothing is written, so no lock is asked for.
+        """
+        text = TaskItemSearchText
+        stored = select(text.dataset_item_id).where(text.dataset_item_id.in_(items)).limit(1)
+        if self._session.scalar(stored) is None:
+            return False
+        self._session.rollback()
+        self._session.execute(
+            delete(text)
+            .where(text.dataset_item_id.in_(items))
+            .execution_options(synchronize_session=False)
+        )
+        return True
+
     def delete_some(self, config_version_id: uuid.UUID, limit: int) -> int:
         """Delete at most ``limit`` texts of a version; return how many there were."""
         text = TaskItemSearchText

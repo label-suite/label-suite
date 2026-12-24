@@ -33,6 +33,7 @@ from app.modules.dataset.service import (
 )
 from app.modules.task.iaa_calculation import exc_type_name
 from app.modules.task.repository.dataset_usage import dataset_usage
+from app.modules.task.repository.search_texts import UnusedSearchTextRepository
 
 __all__ = [
     "REMOVAL_ERRORS",
@@ -60,6 +61,12 @@ REMOVAL_ERRORS = (
     SoftTimeLimitExceeded,
 )
 """What a deletion may fail with; the version stays and the next day's run tries again."""
+
+_RECORDS_AT_ONCE = 10_000
+"""How many records' search texts go in one transaction."""
+
+_PAUSE_SECONDS = 0.12
+"""How long the lock is free after each: whoever waits for SQLite asks every 0.1 seconds."""
 
 _PAGE = 100
 """How many versions one query of the daily run returns."""
@@ -140,12 +147,16 @@ class DatasetRemovalService:
         self._clock = clock
         self._timer = timer
         self._versions = ReplacedVersionService(db, VersionUsage(*dataset_usage()))
+        self._texts = UnusedSearchTextRepository(db)
 
     def remove(self, version_id: uuid.UUID) -> RemovalOutcome:
         """Delete the content of a version if it was replaced and no run used it.
 
-        The rows go before the files, because then the database has already agreed. The commit
-        comes last: a version that says it has no content has none, not even a file.
+        The search texts go first, some at a time and each time committed, because all at once
+        they would hold SQLite's write lock for too long; they can be made again. Then everything
+        else goes in one transaction. The rows go before the files, because then the database has
+        already agreed. The commit comes last: a version that says it has no content has none, not
+        even a file.
 
         Args:
             version_id: The version; every condition is looked at again.
@@ -156,9 +167,11 @@ class DatasetRemovalService:
         Raises:
             DatasetContentLeftError, UploadStorageError, sqlalchemy.exc.SQLAlchemyError: It
                 failed and was rolled back; the version is sealed and has all of its rows, but
-                some of its files may be gone. Doing it again is safe and finishes it.
+                some of its search texts and files may be gone. Doing it again is safe and
+                finishes it.
         """
         try:
+            self._delete_texts(version_id)
             files = self._versions.delete_content(version_id, self._clock())
             if files is None:
                 self._db.rollback()
@@ -169,6 +182,20 @@ class DatasetRemovalService:
             self._db.rollback()
             raise
         return RemovalOutcome(RemovalResult.DELETED, files.count)
+
+    def _delete_texts(self, version_id: uuid.UUID) -> None:
+        """Delete and commit the search texts of a version whose content may go.
+
+        One that is prepared meanwhile goes with its item, through the foreign key.
+        """
+        parts = self._versions.items_in_parts(version_id, _RECORDS_AT_ONCE)
+        self._db.rollback()
+        for items in parts:
+            if self._texts.delete_of(items):
+                self._db.commit()
+                time.sleep(_PAUSE_SECONDS)
+            else:
+                self._db.rollback()
 
     def sweep(self, start: uuid.UUID) -> RemovalSweepOutcome:
         """Delete the content of every version that was left, once round from ``start``.

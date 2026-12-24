@@ -7,6 +7,7 @@ version is sealed for everybody else, with all of its content.
 import uuid
 from datetime import datetime
 
+from sqlalchemy import Select
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditActor, AuditEntry, AuditRecorder
@@ -39,6 +40,23 @@ class ReplacedVersionService:
         """Return versions whose content may go, by identifier, from ``after`` to ``through``."""
         found = self._versions.replaced(self._usage, after=after, through=through, limit=limit)
         return [version.version_id for version in found]
+
+    def items_in_parts(self, version_id: uuid.UUID, size: int) -> list[Select[uuid.UUID]]:
+        """Return queries that select the items of a version whose content may go, part by part.
+
+        For what another module keeps about each item and deletes before the content. Once the
+        four conditions hold they always will, so it is enough to look at them here.
+
+        Args:
+            version_id: The version, not trusted: it may be any.
+            size: The most rows of a source file in one part.
+
+        Returns:
+            One query of identifiers for each part; none when the version stays.
+        """
+        if not self._versions.replaced(self._usage, only=version_id):
+            return []
+        return self._versions.items_in_parts(version_id, size)
 
     def delete_content(self, version_id: uuid.UUID, now: datetime) -> DiscardedFiles | None:
         """Delete everything below a version and leave its record, when all conditions hold.

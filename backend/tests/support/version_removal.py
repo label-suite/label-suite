@@ -243,20 +243,24 @@ async def version_row_of(db: AsyncSession, version_id: uuid.UUID) -> dict[str, A
 
 
 class Stopped:
-    """Stops the first statement of a worker's engine that begins with ``start``.
+    """Stops a statement of a worker's engine that begins with ``start``.
 
     Attributes:
         go_on: Set it to let the deletion go on.
     """
 
-    def __init__(self, start: str) -> None:
-        self._start = start
+    def __init__(self, start: str, number: int = 1) -> None:
+        """Wait at the ``number``-th such statement."""
+        self._start, self._left = start, number
         self._reached = threading.Event()
         self.go_on = threading.Event()
 
     def statement(self, *args: Any) -> None:
         """Wait in the thread the deletion runs in."""
-        if not self._reached.is_set() and str(args[2]).lstrip().startswith(self._start):
+        if self._reached.is_set() or not str(args[2]).lstrip().startswith(self._start):
+            return
+        self._left -= 1
+        if self._left == 0:
             self._reached.set()
             assert self.go_on.wait(WAIT_SECONDS)
 
@@ -266,9 +270,9 @@ class Stopped:
 
 
 @contextmanager
-def stopped(engine: Engine, start: str) -> Iterator[Stopped]:
+def stopped(engine: Engine, start: str, number: int = 1) -> Iterator[Stopped]:
     """Stop one deletion inside the block; it goes on at the end at the latest."""
-    stop = Stopped(start)
+    stop = Stopped(start, number)
     event.listen(engine, "before_cursor_execute", stop.statement)
     try:
         yield stop

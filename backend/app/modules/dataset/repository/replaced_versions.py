@@ -133,6 +133,25 @@ class ReplacedVersionRepository:
         )
         return [ReplacedVersion(*row) for row in rows]
 
+    def items_in_parts(self, version_id: uuid.UUID, size: int) -> list[Select[uuid.UUID]]:
+        """Return queries that select the items of a version, by at most ``size`` rows of a file."""
+        item, batch = DatasetItem, DatasetImportBatch
+        ends = self._db.execute(
+            select(batch.id, func.max(item.source_row_no))
+            .join(item, item.dataset_import_batch_id == batch.id)
+            .where(batch.dataset_version_id == version_id)
+            .group_by(batch.id)
+        ).all()
+        return [
+            select(item.id).where(
+                item.dataset_import_batch_id == batch_id,
+                item.source_row_no >= first,
+                item.source_row_no < first + size,
+            )
+            for batch_id, last in ends
+            for first in range(1, last + 1, size)
+        ]
+
     def file_references(
         self, dataset_id: uuid.UUID, version_id: uuid.UUID, *, inside: bool
     ) -> list[FileReference]:
