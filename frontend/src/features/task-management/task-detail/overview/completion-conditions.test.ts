@@ -22,8 +22,8 @@ import {
   type ConditionsLeft,
 } from "./overview-fixtures.test-helper";
 
-/** The rows as [status, label, value]. */
-function rows(overview: TaskOverviewData): string[][] {
+/** The rows as [status, label, value]; a met one has no value. */
+function rows(overview: TaskOverviewData): (string | undefined)[][] {
   const groups = completionConditions(overview, zhText);
   expect(groups.map((group) => group.title)).toEqual(["這個動作需要"]);
   return groups.flatMap((group) =>
@@ -56,21 +56,21 @@ describe("a running trial round", () => {
 
   it("[03-03-S199] 待審核與待仲裁分開列: each in its own row, with its own count", () => {
     expect(trial({ reviewsFinalized: 2, disputesResolved: 1 })).toEqual([
-      ["met", "沒有未指派的作業", "已完成"],
-      ["met", "標註全部送出", "已完成"],
+      ["met", "沒有未指派的作業", undefined],
+      ["met", "標註全部送出", undefined],
       ["unmet", "審核單位全部定稿", "尚有 2 個審核單位未定稿"],
       ["unmet", "爭議都已仲裁", "尚有 1 個審核單位處於爭議中，須完成仲裁"],
-      ["met", "最終例外池已處置", "已完成"],
+      ["met", "最終例外池已處置", undefined],
     ]);
   });
 
   it("只剩審核時的清單", () => {
     expect(trial({ reviewsFinalized: 1 }).map(([status, , value]) => [status, value])).toEqual([
-      ["met", "已完成"],
-      ["met", "已完成"],
+      ["met", undefined],
+      ["met", undefined],
       ["unmet", "尚有 1 個審核單位未定稿"],
-      ["met", "已完成"],
-      ["met", "已完成"],
+      ["met", undefined],
+      ["met", undefined],
     ]);
   });
 
@@ -85,7 +85,7 @@ describe("a running trial round", () => {
   it("第一筆送出之後: one review left, and no dispute", () => {
     expect(trial({ submittedWork: 59, reviewsFinalized: 1 }).slice(2, 4)).toEqual([
       ["unmet", "審核單位全部定稿", "尚有 1 個審核單位未定稿"],
-      ["met", "爭議都已仲裁", "已完成"],
+      ["met", "爭議都已仲裁", undefined],
     ]);
   });
 
@@ -136,7 +136,7 @@ describe("an official run", () => {
       ["unmet", "審核單位全部定稿", "尚有 2 個審核單位未定稿"],
       ["unmet", "爭議都已仲裁", "尚有 2 個審核單位處於爭議中"],
       ["unmet", "最終例外池已處置", "最終例外池尚有 1 項待處置"],
-      ["met", "品質指標就緒", "已完成"],
+      ["met", "品質指標就緒", undefined],
     ]);
   });
 

@@ -112,6 +112,8 @@ describe("the hashed input list", () => {
       "backend/pyproject.toml",
       ".python-version",
       "frontend/src/lib/i18n/locales/en.json",
+      "NOTICE",
+      "scripts/build-han-strokes.py",
     ]) {
       assert.equal(isRecordInput(path), true, path);
     }
