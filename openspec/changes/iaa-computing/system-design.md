@@ -1,6 +1,6 @@
 # System Design
 
-change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目錄的 `system-analysis.md`；它的 13 個待決問題都照建議定案（主 session 依維護者的概括授權裁定，維護者可覆核），本文以「待決 N」引用。
+change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目錄的 `system-analysis.md`；它的 13 個待決問題都照建議定案（主 session 依維護者的概括授權裁定，維護者可覆核），本文以「待決 N」引用；`clarification.md` 的 Q2 與 P1 到 P5 已寫進本文。
 
 本次補上七種輸出類型的真正算法，沿用已有的排入、重試、收尾與狀態推進（`openspec/specs/iaa-calculation/`）。沒有新端點、沒有 migration、沒有新套件。
 
@@ -12,27 +12,27 @@ change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目�
 
 | 項目                     | 規則                                                                                                                                                                                                                          |
 | :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 一位標記員               | 一個平台帳號（待決 11）。同一人在同一筆有兩份作答時，只用 `submitted_at` 較早的，同時間取 `id` 較小的                                                                                                                         |
-| 缺值                     | 沒交、被排除、`bypassed` 為真，都是沒有這一格；不補值，也不當成空白答案                                                                                                                                                       |
+| 一位標記員               | 一個平台帳號（待決 11）。同一人在同一筆有兩份作答時，**先選紀錄**：在已提交、沒被排除的紀錄裡取 `submitted_at` 較早的，同時間取 `id` 較小的。選定之後才看有沒有效                                                             |
+| 缺值                     | 沒交、被排除、選定的那一份 `bypassed` 為真，都是沒有這一格；不補值，也不當成空白答案。較早的那一份是「無法判定」時就是缺值，**不改用較晚的那一份**                                                                            |
 | 有效標記員數、有效樣本數 | 有至少一筆有效作答的人數；至少一人有有效作答的樣本數。都含只有一個人標的樣本                                                                                                                                                  |
 | 進入公式的樣本           | 七種都只用共同樣本。ICC 也一樣，只有一個人標的樣本不進 ICC（sd 的選擇，和 Alpha 一致）                                                                                                                                        |
 | 巨集平均                 | 算得出來的對象取簡單平均；一個都不剩才是「無法計算」（待決 2、05-02 Q16）                                                                                                                                                     |
 | `std`                    | 每一對有共同樣本的標記員，只用兩人都有效的樣本算同一個主指標；算不出來的那一對略過；取樣本標準差（除以對數減 1）。少於兩對，或主指標「無法計算」時是 `null`（待決 4）。多標籤、多維度的每一對先對「主指標有採用的對象」取平均 |
 | 尾數                     | 存之前四捨五入到小數第 12 位，負零存成 `0.0`（待決 13）。達標仍以存下的值比門檻，`0.796` 是未達標                                                                                                                             |
-| 精確度                   | Alpha、uα 的加總都是整數，最後以 `fractions.Fraction` 相除；「預期不一致是 0」因此是精確判斷，不看容差                                                                                                                        |
+| 精確度                   | 全程用精確的數，不看容差。Alpha、uα、F1 的加總是整數；ICC 的分數以 `Decimal(repr(x))` 轉成十進位的精確值，加總時換成同一個小數位數的整數。最後都以 `fractions.Fraction` 相除，存之前才轉成浮點數                              |
 
 **「無法計算」的原因代碼**，依序判斷，取第一個成立的：
 
-| 順序 | 代碼                   | 什麼時候                                                                      |
-| ---: | :--------------------- | :---------------------------------------------------------------------------- |
-|    1 | `too_few_annotators`   | 有效標記員少於 2 位                                                           |
-|    2 | `too_few_items`        | 有效樣本少於 2 筆                                                             |
-|    3 | `no_shared_items`      | 沒有共同樣本                                                                  |
-|    4 | `too_few_shared_items` | 只有 ICC：共同樣本只有 1 筆                                                   |
-|    5 | `all_labels_rare`      | 只有多標籤：每個標籤都被當成稀有標籤排除                                      |
-|    6 | `no_variation`         | 公式的預期不一致是 0：所有人選同一個標籤、給同一個分數，或 uα 整份只有一種值  |
-|    7 | `undefined_estimate`   | 只有 ICC：聯立式無解、分母不大於 0，或結果落在 -1 到 1 之外                   |
-|    8 | `no_computable_target` | 巨集平均的對象各自因 4、6、7 算不出來，而且原因不只一種；只有一種時就用那一種 |
+| 順序 | 代碼                   | 什麼時候                                                                                                            |
+| ---: | :--------------------- | :------------------------------------------------------------------------------------------------------------------ |
+|    1 | `too_few_annotators`   | 有效標記員少於 2 位                                                                                                 |
+|    2 | `too_few_items`        | 有效樣本少於 2 筆                                                                                                   |
+|    3 | `no_shared_items`      | 沒有共同樣本                                                                                                        |
+|    4 | `too_few_shared_items` | 只有 ICC：共同樣本只有 1 筆                                                                                         |
+|    5 | `all_labels_rare`      | 只有多標籤：每個標籤都被當成稀有標籤排除                                                                            |
+|    6 | `no_variation`         | 共同樣本裡的值全都相同：所有人選同一個標籤、**所有分數都相同**，或 uα 整份只有一種值                                |
+|    7 | `undefined_estimate`   | 只有 ICC：聯立式無解、分母小於或等於 0，或結果**大於 1**。低於 -1 照樣給數值，也就是未達標（`clarification.md` Q2） |
+|    8 | `no_computable_target` | 巨集平均的對象各自因 4、6、7 算不出來，而且原因不只一種；只有一種時就用那一種                                       |
 
 1 到 3 對應 05-02 已定的三句原因文字。4 到 8 沒有字，由 #784 帶著補進 05-02；在那之前概覽只寫「無法計算」。
 
@@ -71,10 +71,12 @@ change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目�
   | T₀ − T_a − T_b + T_μ | k_a − b | k_b − a | N − a − b + 1 |
 
 - 負的變異數成分**不歸零**：這樣每個人都標滿時，結果和 Shrout–Fleiss 的 ICC(2,1) 完全相同
-- 先把每個分數減去第一個讀到的分數再加總，結果不變，但尾數誤差小
+- 用精確的數計算（見共同規則），所以剛好 -1、1 或分母剛好 0 都判斷得準
 - **算例 A**（公開）：Shrout 與 Fleiss 1979 的 6 筆 4 人資料（列為 `9 2 5 8`、`6 1 3 2`、`8 4 6 8`、`7 1 2 6`、`10 5 6 9`、`6 2 4 7`），發表值 `0.29`，得 `0.289763779528`
 - **算例 B**（手算，標滿）：`(1,2)`、`(3,3)`、`(5,4)` → 4 ÷ 4.6667 = `0.857142857143`，沒有 `std`
 - **算例 C**（手算，缺格）：3 人標 `(1,2,–)`、`(3,–,4)`、`(–,6,5)`。聯立式是 16 = 4A+B+2E、7 = A+4B+2E、−5.5 = −A−B+E，得 A = 4、B = 1、E = −0.5，ICC = `0.888888888889`
+- **算例 D**（手算，低於 -1）：`(1,5)`、`(3,3)`、`(5,1)`。每一筆的平均都是 3、兩位標記員的平均也都是 3，MSR = MSC = 0，MSE = 16 ÷ 2 = 8，ICC = (0 − 8) ÷ (0 + 8 + ⅔·(0 − 8)) = `-3.0`，是數值，未達標
+- **算例 E**（手算，分母是 0）：`(1,3)`、`(3,1)`。成分是 −2、−2、4，合計 0 → `undefined_estimate`
 - **代價**：O(格數 ＋ 配對數) × 維度數；每個維度、每一對各 5 個數
 
 ### 實體辨識、關係識別：`entry_f1`
@@ -97,8 +99,11 @@ change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目�
   - uα ＝ 1 − (ℓ − D)(ℓ² − S) ÷ [ ℓ (ℓ² − Σ_c ℓ_c²) ]
 
 - **多段原文合併是本專案的延伸，不是論文的公式**：各連續體的 ℓ、D、S 先加總再算一個 uα，m 逐段取。每一段的標記員數都相同時，它等於把各段接成一條長文再用論文公式（隨機 300 組比對，差距小於 10⁻¹⁵）；標記員數不同時沒有發表的公式可對照。需要讓維護者知道
-- **原文長度**：畫面給標記員看的那段文字的 Unicode 碼位數，和存檔時檢查位置用的是同一個函式（`item_fields`）
-- **算例**（都是長度 10 的原文）：
+- **原文長度**：畫面給標記員看的那段文字的 Unicode 碼位數，和存檔時檢查位置走同一條路：
+  1. 以 `content_columns` 取**全部**欄位，輸入與參考都要；JSON 要不要縮排由全部欄位一起決定，只量輸入會算出不同的長度
+  2. 數字照檔案原本的寫法解開（`1.10` 不變成 `1.1`）
+  3. `item_fields` 轉成文字之後才只留 `role` 是 `input` 的，依序就是第 0 段、第 1 段
+- **算例**（都是長度 10 的原文；只有一筆的用來測累加器，走整條計算會先遇到「有效樣本少於 2 筆」）：
   - 手算：甲 `P[0,4)`、乙 `P[2,4)`。ℓ = 20、D = 16、S = 34、ℓ_P = 6、ℓ_φ = 14 → 1 − 4·366 ÷ (20·168) = `0.564285714286`
   - 手算，**延伸**：第 1 筆同上；第 2 筆甲、乙、丙都是 `P[0,4)`。ℓ = 50、D = 46、S = 100、ℓ_P = 18、ℓ_φ = 32 → 1 − 4·2400 ÷ (50·1152) = `0.833333333333`
   - 手算，05-02-S198：一筆兩段，甲在第一段、乙在第二段標 `P[0,4)` → `-0.2`；同樣的資料在 `entry_f1` 是 `0`
@@ -151,14 +156,16 @@ change `iaa-computing`（issue #1419）的後端設計。脈絡基準是同目�
 | 計算介面          | `iaa_calculators.py`                                                                                   | 修改       | 只留 `IaaCalculatorSelector`；對照表與 `selector_for` 移到 `service/iaa_registry.py`，因為實作要用 repository，放這裡會循環 import                        |
 | Service（worker） | `service/iaa_registry.py`                                                                              | 新增       | `IAA_CALCULATORS`（五個名稱 → 實作）、`selector_for`，與 import 時的檢查                                                                                  |
 | Service（worker） | `service/iaa_answer_calculators.py`                                                                    | 新增       | 五個 `IaaCalculator`：讀一頁、轉成累加器要的值、累加、收尾                                                                                                |
-| Service（worker） | `service/iaa_answer_source.py`                                                                         | 新增       | `RoundAnswers`：分頁讀、挑出一種輸出類型的有效作答、去掉同一人的第二份、數人數與樣本數、算 `input_digest`                                                 |
-| Service（worker） | `service/iaa_text_lengths.py`                                                                          | 新增       | 用 `item_fields` 量原文長度；唯一呼叫 `dataset` 的檔                                                                                                      |
-| Service（worker） | `service/iaa_recompute.py`                                                                             | 新增       | `IaaRecomputeService`：把替身的回合重新排入                                                                                                               |
+| Service（worker） | `service/iaa_answer_source.py`                                                                         | 新增       | `RoundAnswers`：分頁讀、每人每筆先選定一份紀錄、再挑出一種輸出類型的有效作答、數人數與樣本數、算 `input_digest`                                           |
+| Service（worker） | `service/iaa_text_lengths.py`                                                                          | 新增       | 照存檔檢查位置的同一條路量原文長度；唯一呼叫 `dataset` 的檔                                                                                               |
+| Service（worker） | `service/iaa_recompute.py`                                                                             | 新增       | `IaaRecomputeService`：把替身的回合重新排入，並同步送出                                                                                                   |
 | Service（worker） | `service/iaa_computation.py`                                                                           | 修改       | 略過 `None`；寫第 2 版的 `per_output`；`RESULT_SCHEMA_VERSION = 2`                                                                                        |
 | Repository        | `repository/iaa_answers.py`                                                                            | 新增       | `IaaAnswerRepository`（同步 session）：一頁 100 筆樣本的作答                                                                                              |
 | Repository        | `repository/iaa_jobs.py`                                                                               | 修改       | 同步端加 `stand_in_rounds`、`requeue_computed_round`、`next_attempt`、`add_job`；和非同步端共用同一組 SQL                                                 |
 | Task              | `tasks.py`、`app/worker.py`                                                                            | 修改       | 每日工作 `requeue_stand_in_iaa_rounds`                                                                                                                    |
 | `dataset` 模組    | `service/public_lengths.py`、`repository/public_items.py`                                              | 新增、修改 | `iter_public_lengths`（見下）                                                                                                                             |
+
+`answer_values.py` 另加一個公開函式 `answer_entries(presentation, value) -> list[Any]`，回傳一個作答值裡的各筆（標籤、分數、片段、三元組）；檢查作答與本次的算法都用它，鍵名仍只寫在 `_LIST_KEYS` 一處，不讓別的檔讀私有的對照表。
 
 沿用不改：`merge_key`、`answer_rules`、`dimension_names`、`item_fields`、`content_columns`、`round_agreement`（已經讀 `std`）、`worker_session`、`dialect_insert`、`Clock`。搜過 `krippendorff`、`stdev`、`icc`、`f1`，後端沒有現成的一致性或統計函式。
 
@@ -173,7 +180,7 @@ def iter_public_lengths(
 ) -> Iterator[tuple[uuid.UUID, tuple[int, ...]]]: ...
 ```
 
-它一次解開一筆、交給 `measure`、只回長度，內容不出這個函式。`measure` 由 `task` 給，因為「畫面顯示成什麼文字」的規則在 `item_fields`，不能有第二份。只讀公開的那一半；受保護欄位在另一張表，指名了也讀不到。要加一條 `ignore_imports`：`app.modules.task.service.iaa_text_lengths -> app.modules.dataset.service`。`SCORING_READ_GRANTS` 不動，本工作沒有讀標準答案的權利。
+它一次解開一筆、交給 `measure`、只回長度，內容不出這個函式。`measure` 由 `task` 給，因為「畫面顯示成什麼文字」的規則在 `item_fields`，不能有第二份。只讀公開的那一半；受保護欄位在另一張表，指名了也讀不到。解開一筆的程式和 `iter_public_values` 共用，數字保留原本的寫法。要加一條 `ignore_imports`：`app.modules.task.service.iaa_text_lengths -> app.modules.dataset.service`，跨模組的放行由 11 條變成 **12 條**；主規格 `backend-code-boundaries`「業務模組之間不得互相 import」寫死了條數與清單，要由本 change 的 spec delta 一起改。`SCORING_READ_GRANTS` 不動，本工作沒有讀標準答案的權利。
 
 ```mermaid
 classDiagram
@@ -287,9 +294,20 @@ classDiagram
 每日工作 `requeue_stand_in_iaa_rounds`，登記在 `fail_overdue_iaa_jobs` 之後：
 
 1. 替身還開著：什麼都不做
-2. 找結果的 `algorithm_version` 恰好是 `stand-in/1`、回合是 `done` 的，由舊到新一次最多 100 個回合，其餘留給隔天
+2. 找結果的 `algorithm_version` 恰好是 `stand-in/1`、回合是 `done` 的，由舊到新。一次最多 100 個回合；**背景工作在行程內立刻執行時（`task_always_eager`）一次只排 1 個**，因為送出就等於當場算完，一百個會塞進同一支每日工作
 3. 每個回合一個交易：回合 `done → pending`、刪掉舊結果、新增 `iaa:<n>` 工作，觸發成員沿用那次執行最新一份工作的人。任何一步改不到列就整筆 rollback。鎖的順序和人工重試相同：先回合、再新增工作
-4. commit 之後送進 `scoring`；送不進去照既有規則記為算失敗，並停止處理其餘回合
+4. commit 之後**同步送出**，再處理下一個回合。每日工作用的是 worker 的同步 session，不能用 `IaaScheduleService.dispatch`（非同步），所以在 `IaaRecomputeService` 寫同步的那一份；工作名稱、`scoring` 佇列、訊息只帶工作識別、訊息識別等於工作識別，由兩邊共用的一個函式給
+5. 送出時的三種結果：
+
+| 送出的結果             | 做什麼                                                                                                                      | log                            |
+| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :----------------------------- |
+| 成功                   | 繼續下一個                                                                                                                  | `outcome=queued`               |
+| 丟出 `QUEUE_ERRORS`    | 以 `IaaJobRepository.fail_job` 把還在等待的工作與回合記為算失敗 `queue_unavailable`，commit；停止，其餘回合不動，留給下一次 | `outcome=queue_unavailable`    |
+| 記失敗時資料庫也不能用 | rollback，停止；工作留在等待中，由 `fail_overdue_iaa_jobs` 收尾                                                             | `ERROR`，`reason=not_recorded` |
+
+每日工作最後寫一行 `iaaRecompute queued=<n> complete=<布林>`；還有剩、或中途停止時是 `false`。
+
+本機的 `pnpm run dev` 沒有排程器，要用 `run_daily_jobs --job requeue_stand_in_iaa_rounds` 觸發；行程內執行時一次一個回合，重複執行到 `complete=true`。寫進 `docs/development/workflow/local-development.mdx` §每日工作。
 
 一定要刪舊結果：「有結果列就是算完」是既有的保證，重算失敗時不能留著替身的結果。要認哪些算法識別是一個常數集合，#784 加輔助指標時可以加進 `*/1`，不必另寫一套。
 
@@ -300,7 +318,7 @@ classDiagram
 
 ## 量測
 
-自己寫的拋棄式程式（照上面的算法，標準函式庫，Python 3.12），作答存成 JSON 放在暫時的 SQLite 檔，每 100 筆一頁讀出、解析、計算。**不是專案的資料表，也沒有量 PostgreSQL**；後端實作後要用真的資料表重量一次。機器與別的工作共用（8 核），負載寫在旁邊，所以牆鐘時間偏長，CPU 時間比較可信。沒有案例碰到 10 分鐘的上限。
+自己寫的拋棄式程式（照上面的算法，標準函式庫，Python 3.12），作答存成 JSON 放在暫時的 SQLite 檔，每 100 筆一頁讀出、解析、計算。**不是專案的資料表，也沒有量 PostgreSQL**；後端實作後要用真的資料表重量一次。ICC 量的是浮點數版本，原文長度也沒有保留數字的寫法；改成精確分數另外試過轉換加總 1,000,000 個分數，CPU 0.6 秒（負載 19），量級不變。機器與別的工作共用（8 核），負載寫在旁邊，所以牆鐘時間偏長，CPU 時間比較可信。沒有案例碰到 10 分鐘的上限。
 
 5 位標記員、每筆 5 人；片段型每人 20 個，多標籤與多維度每人 20 個：
 
@@ -430,13 +448,13 @@ sequenceDiagram
   alt 替身開著
     S-->>B: 沒有動作
   else 替身關著
-    S->>DB: 找 stand-in/1 的回合，最多 100 個
+    S->>DB: 找 stand-in/1 的回合，最多 100 個（行程內執行時 1 個）
     loop 每個回合
       S->>DB: 回合 done → pending、刪結果、新增工作，COMMIT
-      S->>Q: 送出工作識別
+      S->>Q: 同步送出工作識別
       opt 送不進佇列
         S->>DB: 工作與回合轉 failed，COMMIT
-        S-->>B: 停止，其餘留給隔天
+        S-->>B: 停止，其餘留給下一次
       end
     end
   end
@@ -475,7 +493,14 @@ sequenceDiagram
 | §dataset                              | 改   | 加 `iter_public_lengths`                                                                |
 | 已知限制「試標 IAA 還沒有真正的算法」 | 改   | 換成最大回合的時間界線                                                                  |
 
-另外 `docs/development/architecture.mdx` §非同步任務 拿掉三個套件的那一句。
+其他要一起改的檔：
+
+| 檔案                                                              | 異動                                                                                                                                                                                                                                                                                                                                |
+| :---------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/development/architecture.mdx` §非同步任務                   | 拿掉三個套件的那一句                                                                                                                                                                                                                                                                                                                |
+| `docs/development/workflow/local-development.mdx` §每日工作       | 替身的回合怎麼手動重新排入                                                                                                                                                                                                                                                                                                          |
+| `openspec/specs/backend-code-boundaries/spec.md`（經 spec delta） | 放行 11 條 → 12 條                                                                                                                                                                                                                                                                                                                  |
+| `scenario-ledger.json`                                            | 現在記著 #784、屬於本單的 13 筆：`05-02-S198` 到 `S202`、`S209`、`S212`、`S222`，`03-03-S370`、`S371`、`S372`、`S376`，`04-02-S101`。整條由本單驗的結清；還有畫面或別的部分的，照 `clarification.md` §移出本次的驗收標準 改指接手的 issue。帳上沒有的 `05-02-S93`、`S94`、`S95`、`03-03-S227`，本單只驗計算那一半，要新增移交的項目 |
 
 ## 資料模型異動
 
