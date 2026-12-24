@@ -117,13 +117,21 @@ def _decoded(
     members = _members(payload)
     values = {name: members[name][0] for name in columns if name in members}
     for name in values.keys() & set(spelled(values)):
-        values[name] = json.loads(members[name][1], parse_int=NumberText, parse_float=NumberText)
+        written = members[name][1]
+        # Of a number itself the spelling is all there is. A record may have a hundred of them.
+        values[name] = (
+            NumberText(written)
+            if isinstance(values[name], float)
+            else json.loads(written, parse_int=NumberText, parse_float=NumberText)
+        )
     return values
 
 
 # ``float`` takes an integer of any length, which Python's ``int`` refuses.
 _DECODER = json.JSONDecoder(parse_int=float)
-_BLANK = re.compile(r"[ \t\n\r]*")
+_BLANKS = " \t\n\r"
+_BLANK = re.compile(f"[{_BLANKS}]*")
+_USUAL_COLON, _USUAL_COMMA = ": ", ", "
 
 
 def _members(payload: str) -> dict[str, tuple[object, str]]:
@@ -140,19 +148,25 @@ def _members(payload: str) -> dict[str, tuple[object, str]]:
         blank = _BLANK.match(payload, place)
         return place if blank is None else blank.end()
 
+    decode = _DECODER.raw_decode
     place = after(0)
     if payload[place : place + 1] != "{":
         raise TypeError("a stored record is no object")
     place = after(place + 1)
     members: dict[str, tuple[object, str]] = {}
     while payload[place] != "}":
-        name, place = _DECODER.raw_decode(payload, place)
-        start = after(after(place) + 1)
-        value, end = _DECODER.raw_decode(payload, start)
+        name, place = decode(payload, place)
+        # What is stored is mostly written the usual way, and a record has many members.
+        start = place + 2 if payload.startswith(_USUAL_COLON, place) else after(after(place) + 1)
+        if payload[start] in _BLANKS:
+            start = after(start)
+        value, end = decode(payload, start)
         members[name] = (value, payload[start:end])
-        place = after(end)
+        place = end + 2 if payload.startswith(_USUAL_COMMA, end) else after(end)
         if payload[place] == ",":
             place = after(place + 1)
+        elif payload[place] in _BLANKS:
+            place = after(place)
     return members
 
 
