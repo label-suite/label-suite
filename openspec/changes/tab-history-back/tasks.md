@@ -57,7 +57,7 @@
 
 檔案：新檔 `e2e/app-shell/tab-history-back.spec.ts`；`e2e/app-shell/workspace-tab-content.spec.ts`、`e2e/app-shell/list-page-stays.spec.ts`。`e2e/shared/` 只使用，不改。
 
-- [ ] 3.1 `tab-history-back.spec.ts`，每個 Scenario 一則，標題用 Scenario 名稱：「同種兩個頁籤按上一頁」「別的頁籤的紀錄不動到打到一半的字」（Email、焦點、`scrollY`）「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「下一頁也是同一條規則」（連按與交替）「沒送出的作答留著」（頁籤仍標未儲存）「標記清單換任務之後按上一頁」「重新整理之後按上一頁」「瀏覽紀錄只記頁籤的識別碼」。
+- [x] 3.1 `tab-history-back.spec.ts`，每個 Scenario 一則，標題用 Scenario 名稱：「同種兩個頁籤按上一頁」「別的頁籤的紀錄不動到打到一半的字」（Email、焦點、`scrollY`）「同一個任務的兩個頁籤」「已關閉的頁籤不會回來」「下一頁也是同一條規則」（連按與交替）「沒送出的作答留著」（頁籤仍標未儲存）「標記清單換任務之後按上一頁」「重新整理之後按上一頁」「瀏覽紀錄只記頁籤的識別碼」。
   - 按上一頁之後等瀏覽器走到那一筆再斷言「沒有變」，不用固定的等待時間：守門停住了 `popstate`，後掛的監聽聽不到，所以用 `page.addInitScript` 先掛記錄，或看 `history.state` 的 `key` 或 `idx` 變了而 `tabId` 是作用中的頁籤；等不到就失敗，不吞掉逾時
   - 先暫時拿掉 `createAppRouter` 裡的呼叫，看到兩個任務、同一個任務、Email 與作答的旅程失敗，再改回來，不提交
   - 不用 Chromium 專有功能，驗收要用同一個檔跑 WebKit [@frontend-developer]
