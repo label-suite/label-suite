@@ -87,7 +87,7 @@ export function FilterTrigger({
           aria-label={removal.name}
           onClick={removal.onRemove}
           className={cn(
-            "inline-flex h-9 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-r-(--radius-md) border border-l-0 border-ring bg-accent text-primary hover:bg-ring hover:text-primary-foreground max-md:h-11 max-md:w-10",
+            "inline-flex h-9 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-r-(--radius-md) border border-l-0 border-ring bg-accent text-(length:--text-caption) text-primary hover:bg-ring hover:text-primary-foreground max-md:h-11 max-md:w-10 max-md:text-(length:--text-body)",
             FOCUS,
           )}
         >

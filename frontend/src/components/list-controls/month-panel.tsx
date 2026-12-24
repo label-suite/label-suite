@@ -62,7 +62,7 @@ function MonthButton({ name, icon: Icon, onPress }: MonthButtonProps) {
       type="button"
       aria-label={name}
       onClick={onPress}
-      className={cn(CONTROL, "hover:bg-muted")}
+      className={cn(CONTROL, "font-normal hover:bg-muted")}
     >
       <Icon aria-hidden="true" className="size-3.5" />
     </button>
