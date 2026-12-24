@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { changeInterfaceLanguage } from "@/lib/i18n";
 
+import { GuidelineColumn } from "./guideline-column";
 import {
   FAILED,
   MARKDOWN,
@@ -219,6 +220,25 @@ describe("開著的時候說明換了版本", () => {
       else expect(row(focused)).toHaveFocus();
     },
   );
+
+  it("goes to the guide's title when the new version has no files at all", async () => {
+    const backend = backendWith(MARKDOWN);
+    const { client, quiet } = await openWorkspace(({ text, files }) => (
+      <GuidelineColumn open guide={{ taskName: "CANARY-任務", instructions: text, files }} />
+    ));
+    const column = within(screen.getByRole("complementary"));
+    await userEvent.click(column.getByRole("button", { name: "b.md 預覽" }));
+    await screen.findByText("CANARY-檔案 2");
+    backend.guidelineId = "version-2";
+    backend.guidelineFiles = [];
+
+    await rereadFrame(client);
+    await quiet();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByTestId("ws-guideline-files")).toBeNull();
+    expect(column.getByRole("heading", { name: "任務說明" })).toHaveFocus();
+  });
 
   it("releases the picture", async () => {
     const revoked = vi.spyOn(URL, "revokeObjectURL");
