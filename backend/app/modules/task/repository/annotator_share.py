@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from itertools import batched
 
-from sqlalchemy import ColumnElement, Select, and_, case, func, select, union_all
+from sqlalchemy import ColumnElement, ScalarSelect, Select, and_, case, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.task.annotator_work_rules import ShareCounts, ShareKey, StateCounts
@@ -32,7 +32,13 @@ from app.modules.task.repository.slot_states import (
 )
 from app.modules.task.search_rules import LightRow
 
-__all__ = ["AnnotatorShareRepository", "RunPosition", "ShareItemRow", "own_slots", "prepared_text"]
+__all__ = [
+    "AnnotatorShareRepository",
+    "RunPosition",
+    "ShareItemRow",
+    "own_slots",
+    "prepared_text",
+]
 
 _ROWS_AT_ONCE = 1_000
 """How many rows of a whole share are held at a time."""
@@ -123,12 +129,27 @@ def prepared_text(config_version_id: uuid.UUID) -> ColumnElement[bool]:
     """Return the condition that finds the prepared text of a slot's item.
 
     The version is compared through a function, so that only the key that starts with the item
-    serves: the index of the version would go through the texts of every item of the dataset.
+    serves: without statistics PostgreSQL would take the index of the version and go through the
+    texts of every item of the dataset.
     """
     text = TaskItemSearchText
     return and_(
         text.dataset_item_id == TaskAnnotationAssignment.dataset_item_id,
         func.coalesce(text.config_version_id, text.config_version_id) == config_version_id,
+    )
+
+
+def slot_is_named(config_version_id: uuid.UUID) -> ScalarSelect[bool]:
+    """Return whether a list shows a slot's item by its ``id``; ``NULL`` when not prepared.
+
+    It is a query of its own for every slot, because a list of items would make PostgreSQL look
+    through the whole table while it has no statistics.
+    """
+    return (
+        select(TaskItemSearchText.named_by_id)
+        .where(prepared_text(config_version_id))
+        .correlate(TaskAnnotationAssignment)
+        .scalar_subquery()
     )
 
 
@@ -260,13 +281,7 @@ class AnnotatorShareRepository:
         Raises:
             sqlalchemy.exc.SQLAlchemyError: The read failed; it is passed on unchanged.
         """
-        slot, text = TaskAnnotationAssignment, TaskItemSearchText
-        named = (
-            select(text.named_by_id)
-            .where(prepared_text(config_version_id))
-            .correlate(slot)
-            .scalar_subquery()
-        )
+        slot = TaskAnnotationAssignment
         rows = await self._session.stream(
             join_slot_state(
                 _with_place(
@@ -278,7 +293,7 @@ class AnnotatorShareRepository:
                         case(
                             (AnnotationRecord.status == "submitted", AnnotationRecord.submitted_at)
                         ),
-                        named,
+                        slot_is_named(config_version_id),
                     ).select_from(slot)
                 )
             )

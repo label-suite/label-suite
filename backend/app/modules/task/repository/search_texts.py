@@ -17,6 +17,7 @@ from sqlalchemy import (
     SQLColumnExpression,
     String,
     and_,
+    bindparam,
     case,
     cast,
     delete,
@@ -41,7 +42,7 @@ from app.modules.task.models import (
     TaskItemSearchText,
     TaskRunCycle,
 )
-from app.modules.task.repository.annotator_share import own_slots, prepared_text
+from app.modules.task.repository.annotator_share import own_slots, prepared_text, slot_is_named
 
 __all__ = ["PublishedVersion", "SearchTextRepository", "UnusedSearchTextRepository"]
 
@@ -67,18 +68,6 @@ class SearchTextRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
-
-    async def missing(
-        self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
-    ) -> set[uuid.UUID]:
-        """Return the items that have no text under this version yet."""
-        text = TaskItemSearchText
-        found = await self._session.scalars(
-            select(text.dataset_item_id).where(
-                text.config_version_id == config_version_id, text.dataset_item_id.in_(item_ids)
-            )
-        )
-        return set(item_ids) - set(found)
 
     async def add_texts(self, config_version_id: uuid.UUID, entries: Sequence[SearchEntry]) -> None:
         """Add the texts of some items; one that somebody else just wrote stays as it is.
@@ -156,31 +145,30 @@ class SearchTextRepository:
     async def delete_items(
         self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
     ) -> None:
-        """Delete the texts of some items under this version."""
-        text = TaskItemSearchText
-        await self._session.execute(
-            delete(text)
-            .where(text.config_version_id == config_version_id, text.dataset_item_id.in_(item_ids))
-            .execution_options(synchronize_session=False)
+        """Delete the texts of some items under this version, each by its key."""
+        table = TaskItemSearchText.metadata.tables[TaskItemSearchText.__tablename__]
+        connection = await self._session.connection()
+        await connection.execute(
+            delete(table).where(
+                table.c.dataset_item_id == bindparam("item"),
+                table.c.config_version_id == config_version_id,
+            ),
+            [{"item": item_id} for item_id in item_ids],
         )
 
     async def named_by_id(
-        self, config_version_id: uuid.UUID, item_ids: Collection[uuid.UUID]
-    ) -> dict[uuid.UUID, bool]:
-        """Return whether a list shows these items by their ``id``; one not prepared is missing.
+        self, config_version_id: uuid.UUID, assignment_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, bool | None]:
+        """Return whether a list shows the items of some slots by their ``id``, by slot.
 
         It was decided for the whole dataset version when the texts were prepared, so no other
-        item is read for it.
+        item is read for it. An item that was not prepared has ``None``.
         """
-        text = TaskItemSearchText
+        slot = TaskAnnotationAssignment
         rows = await self._session.execute(
-            select(text.dataset_item_id, text.named_by_id).where(
-                text.dataset_item_id.in_(item_ids),
-                # Through a function, as in ``prepared_text``.
-                func.coalesce(text.config_version_id, text.config_version_id) == config_version_id,
-            )
+            select(slot.id, slot_is_named(config_version_id)).where(slot.id.in_(assignment_ids))
         )
-        return {item_id: named for item_id, named in rows}
+        return {slot_id: named for slot_id, named in rows}
 
     async def matching(
         self, config_version_id: uuid.UUID, share: ShareKey, needle: str, words: CountWords

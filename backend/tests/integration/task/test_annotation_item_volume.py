@@ -15,6 +15,8 @@ from sqlalchemy import Engine, event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.modules.dataset.service.public_columns import ANSWERS
+from app.modules.task.models import Task
+from app.modules.task.repository.search_texts import SearchTextRepository
 from tests.factories.accounts import add_user
 from tests.support.annotation_list import ITEMS, TASK, acting_path, ok_data
 from tests.support.annotation_volume import add_large_run, add_large_task
@@ -67,7 +69,7 @@ def _reads(engine: Engine) -> Iterator[list[tuple[str, Any]]]:
     seen: list[tuple[str, Any]] = []
 
     def before(_conn: Any, _cursor: Any, statement: str, parameters: Any, *_: Any) -> None:
-        if statement.lstrip().startswith(("SELECT", "WITH")):
+        if statement.lstrip().startswith(("SELECT", "WITH", "DELETE")):
             seen.append((statement, parameters))
 
     event.listen(engine, "before_cursor_execute", before)
@@ -183,3 +185,22 @@ async def test_the_work_does_not_tell_how_much_others_have(
         for before, after, statement in zip(few, many, texts[0], strict=True)
         if before != after
     ]
+
+
+async def test_deleting_texts_never_goes_through_the_others(
+    account_db: AsyncSession, migrated_engine: AsyncEngine
+) -> None:
+    """The texts of a large dataset are there before anything has counted them."""
+    creator = await add_user(account_db, email="creator@example.com", plain=None)
+    task = await add_large_task(account_db, creator.id, items=6_000)
+    await _statistics(migrated_engine, collected=False)
+    row = await account_db.get_one(Task, task.task_id, populate_existing=True)
+    texts = SearchTextRepository(account_db)
+
+    with _reads(migrated_engine.sync_engine) as seen:
+        await texts.delete_items(row.current_config_version_id, task.items[:20])
+    assert len(await texts.items(row.current_config_version_id)) == 5_980
+    await account_db.rollback()
+
+    [(statement, parameters)] = seen
+    assert await _work(migrated_engine, statement, parameters[0]) <= 1

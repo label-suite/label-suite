@@ -19,20 +19,20 @@
 
 都在 `backend/app/modules/task/`。
 
-| 層              | 檔案                                                              | 狀態       | 做什麼                                                                           |
-| :-------------- | :---------------------------------------------------------------- | :--------- | :------------------------------------------------------------------------------- |
-| Router、Schemas | `router/annotation_list.py`、`schemas/annotation_list.py`（#773） | 修改       | 兩個參數；三個欄位；回應改成隨語言而變                                           |
-| Service         | `service/annotation_items.py`（#773）                             | 修改       | 沒有搜尋時照原本的路；有搜尋時走 `ItemSearch`；兩條路都補摘要與最後動作          |
-| Service         | `service/item_search.py`                                          | 新增       | `ItemSearch`：自己那一份裡符合的有哪些、共幾筆                                   |
-| Service         | `service/item_texts.py`（#773、#1279）                            | 修改       | 加 `list_summaries`：編號與摘要一次給                                            |
-| Service         | `service/publication.py`（既有）                                  | 修改       | 寫入之前確認這一版設定的字齊了；不齊就放開鎖、整理、再走一次                     |
-| Service         | `service/search_texts.py`                                         | 新增       | `SearchTextWriter`：補齊一個設定版本；同步的 `UnusedSearchTexts`：每日清理       |
-| 指令、Task      | `app/scripts/fill_search_texts.py`；`tasks.py` 與 `app/worker.py` | 新增；修改 | 補齊既有的；登記 `purge_unused_search_texts`                                     |
-| 純函式          | `item_summary.py`（#773、#1279）                                  | 修改       | 加 `search_entry`；和 `summarise` 共用選欄位、取文字的那一段                     |
-| 純函式          | `search_rules.py`                                                 | 新增       | 搜尋字串怎麼整理；狀態、時間符不符合；切出一頁                                   |
-| Repository      | `repository/annotator_share.py`（#773）                           | 修改       | 加 `light_rows`；`rows_of`；列多帶名額的識別碼，給 `activity` 用                 |
-| Repository      | `repository/search_texts.py`                                      | 新增       | `missing`、`add`、`count`、`matching`、`versions_in_use`；同步的 `delete_unused` |
-| Models          | `models/item_search_texts.py`                                     | 新增       | `TaskItemSearchText`                                                             |
+| 層              | 檔案                                                              | 狀態       | 做什麼                                                                                                                               |
+| :-------------- | :---------------------------------------------------------------- | :--------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| Router、Schemas | `router/annotation_list.py`、`schemas/annotation_list.py`（#773） | 修改       | 兩個參數；三個欄位；回應改成隨語言而變                                                                                               |
+| Service         | `service/annotation_items.py`（#773）                             | 修改       | 沒有搜尋時照原本的路；有搜尋時走 `ItemSearch`；兩條路都補摘要與最後動作                                                              |
+| Service         | `service/item_search.py`                                          | 新增       | `ItemSearch`：自己那一份裡符合的有哪些、共幾筆                                                                                       |
+| Service         | `service/item_texts.py`（#773、#1279）                            | 修改       | 加 `list_summaries`：編號與摘要一次給                                                                                                |
+| Service         | `service/publication.py`（既有）                                  | 修改       | 寫入之前確認這一版設定的字齊了；不齊就放開鎖、整理、再走一次                                                                         |
+| Service         | `service/search_texts.py`                                         | 新增       | `SearchTextWriter`：補齊一個設定版本；同步的 `UnusedSearchTexts`：每日清理                                                           |
+| 指令、Task      | `app/scripts/fill_search_texts.py`；`tasks.py` 與 `app/worker.py` | 新增；修改 | 補齊既有的；登記 `purge_unused_search_texts`                                                                                         |
+| 純函式          | `item_summary.py`（#773、#1279）                                  | 修改       | 加 `search_entry`；和 `summarise` 共用選欄位、取文字的那一段                                                                         |
+| 純函式          | `search_rules.py`                                                 | 新增       | 搜尋字串怎麼整理；狀態、時間符不符合；切出一頁                                                                                       |
+| Repository      | `repository/annotator_share.py`（#773）                           | 修改       | 加 `light_rows`；`rows_of`；列多帶名額的識別碼，給 `activity` 用                                                                     |
+| Repository      | `repository/search_texts.py`                                      | 新增       | `add_texts`、`items`、`delete_items`、`lock_if_current`、`named_by_id`、`matching`、`published`；同步的 `UnusedSearchTextRepository` |
+| Models          | `models/item_search_texts.py`                                     | 新增       | `TaskItemSearchText`                                                                                                                 |
 
 **沿用**：#773 的 `AnnotatorWorkReader`、`find_granted_task`、`sample_label`；`dataset` 的 `public_values`、`is_public_in_every_record`（只在備妥時問，答案和字存在一起，見下）；#774 的 `HistoryReader`；`DatasetItemSource`；既有的 i18n 目錄、`read_snapshot`、`Clock`。
 
@@ -150,7 +150,7 @@ classDiagram
 | 匯入資料集 | **不做事，匯入不變慢**：那時欄位的用途還可以改                                                                                                                                     |
 | 沒有人用了 | 每日工作 `purge_unused_search_texts` 刪掉（`design.md` D4）                                                                                                                        |
 
-`fill`：照資料集項目的順序，每 100 筆看一次哪些還沒有字，只讀缺的（`iter_public_values`，一次解一筆），在另一個執行緒取字，滿 500 筆寫一批並提交。寫到別人剛寫好的列時退回那一批、重看一次。
+`fill`：照資料集項目的順序，開始時看一次哪些還沒有字，只讀缺的（`iter_public_values`，每 20 筆讀一次，一次解一筆），滿 500 筆或八百萬個字元寫一批並提交。別人剛寫好的列留著。途中不再逐批看哪些還缺：表剛開始長、沒有統計資料時，PostgreSQL 每一批都會掃過整張表
 
 ### 怎麼找
 

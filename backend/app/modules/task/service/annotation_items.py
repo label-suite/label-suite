@@ -146,12 +146,12 @@ class AnnotationItemService:
         list goes on working, and the log says what to do. Looking at the whole dataset version
         instead would make the time of this request tell about what others hold (Hard Rule 6).
         """
-        items = [each.item_id for each in rows]
-        named = await self._prepared.named_by_id(config_version_id, items)
-        if len(named) < len(items):
-            report_missing(config_version_id, len(items) - len(named))
-            return False
-        return all(named.values())
+        slots = [each.assignment_id for each in rows]
+        named = (await self._prepared.named_by_id(config_version_id, slots)).values()
+        missing = sum(each is None for each in named)
+        if missing:
+            report_missing(config_version_id, missing)
+        return all(named)
 
     async def _matches(
         self,

@@ -41,9 +41,6 @@ __all__ = [
     "UnusedSearchTexts",
 ]
 
-_ITEMS_LOOKED_UP = 100
-"""How many items one statement asks about whether they have their text."""
-
 _ITEMS_READ = 20
 """How many records are read before what they gave is looked at; one takes up to 1 MB."""
 
@@ -155,8 +152,8 @@ class SearchTextWriter:
         whoever started from what the task had before must not delete what is prepared now.
 
         It can be stopped at any moment and called again, also by several at once: it only reads
-        the items without a text, and what is committed stays. A batch holds a lock for moments,
-        so that everybody else goes on writing.
+        the items that had no text when it began, and what is committed stays. A batch holds a
+        lock for moments, so that everybody else goes on writing.
 
         Returns:
             How many items it read; none when the task uses another dataset version by now.
@@ -167,30 +164,25 @@ class SearchTextWriter:
                 nothing of it.
         """
         item_ids = await self._items.item_ids(self._db, source.task_id, source.dataset_version_id)
-        if not await self._delete_stale(source, item_ids):
+        there = await self._stored.items(source.config_version_id)
+        if not await self._delete_stale(source, there - set(item_ids)):
             return 0
-        read = 0
+        missing = [item for item in item_ids if item not in there]
         waiting: list[SearchEntry] = []
-        for some in batched(item_ids, _ITEMS_LOOKED_UP):
-            missing = await self._stored.missing(source.config_version_id, some)
-            for few in batched((item for item in some if item in missing), _ITEMS_READ):
-                waiting += await self._entries(source, few)
-                read += len(few)
-                if (
-                    len(waiting) >= _ITEMS_WRITTEN
-                    or sum(len(entry.text) for entry in waiting) >= _CHARACTERS_WRITTEN
-                ):
-                    await self._write(source.config_version_id, waiting)
-                    waiting = []
+        for some in batched(missing, _ITEMS_READ):
+            waiting += await self._entries(source, some)
+            if (
+                len(waiting) >= _ITEMS_WRITTEN
+                or sum(len(entry.text) for entry in waiting) >= _CHARACTERS_WRITTEN
+            ):
+                await self._write(source.config_version_id, waiting)
+                waiting = []
         if waiting:
             await self._write(source.config_version_id, waiting)
-        return read
+        return len(missing)
 
-    async def _delete_stale(
-        self, source: SearchTextSource, item_ids: Collection[uuid.UUID]
-    ) -> bool:
+    async def _delete_stale(self, source: SearchTextSource, stale: Collection[uuid.UUID]) -> bool:
         """Delete the texts of other items, some at a time; return whether the source stands."""
-        stale = await self._stored.items(source.config_version_id) - set(item_ids)
         for some in batched(stale, _ITEMS_WRITTEN):
             await self._db.commit()  # SQLite cannot write in a transaction that read old data.
             if not await self._stored.lock_if_current(
