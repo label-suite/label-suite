@@ -1953,7 +1953,7 @@
       "id": "06-03-S63",
       "status": "moved",
       "issue": 1335,
-      "note": "Added by a spec change (#1300); no test yet. #1335 builds the report management."
+      "note": "Rewritten by a spec change (#1367); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S64",
@@ -1971,7 +1971,7 @@
       "id": "06-03-S15",
       "status": "moved",
       "issue": 1335,
-      "note": "Rewritten by a spec change (#1300); no test yet. #1335 builds the report management."
+      "note": "Rewritten by a spec change (#1367); no test yet. #1335 builds the report management."
     },
     {
       "id": "06-03-S19",
@@ -5061,6 +5061,246 @@
       "status": "partial",
       "issue": 1371,
       "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
+    },
+    {
+      "id": "03-03-S484",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S485",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S486",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S487",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S488",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S489",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S490",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S491",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S492",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S493",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S494",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S495",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Added by a spec change (#1367); no test yet. #1258 builds the annotation progress and results."
+    },
+    {
+      "id": "03-03-S496",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S497",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S498",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S499",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S500",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S501",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S502",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S503",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S504",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S505",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "03-03-S506",
+      "status": "moved",
+      "issue": 771,
+      "note": "Added by a spec change (#1367); no test yet. #771 builds the working hours."
+    },
+    {
+      "id": "05-01-S50",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S51",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S52",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S53",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S54",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S55",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S56",
+      "status": "moved",
+      "issue": 738,
+      "note": "Added by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "06-03-S65",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "06-03-S66",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "06-03-S67",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "06-03-S68",
+      "status": "moved",
+      "issue": 1335,
+      "note": "Added by a spec change (#1367); no test yet. #1335 builds the report management."
+    },
+    {
+      "id": "03-03-S245",
+      "status": "moved",
+      "issue": 1258,
+      "note": "Rewritten by a spec change (#1367); no test yet. #1258 sorts without working hours; #771 brings the speeds."
+    },
+    {
+      "id": "03-03-S299",
+      "status": "moved",
+      "issue": 1259,
+      "note": "Rewritten by a spec change (#1367); no test yet. #1259 brings the review history."
+    },
+    {
+      "id": "05-01-S11",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S25",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S26",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
+    },
+    {
+      "id": "05-01-S27",
+      "status": "moved",
+      "issue": 738,
+      "note": "Rewritten by a spec change (#1367); no test yet. #738 builds the analysis list."
     },
     {
       "id": "04-02-S168",
