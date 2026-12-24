@@ -20,6 +20,7 @@ from app.core.permissions import TaskRole
 from app.modules.task.models import (
     AnnotationRecord,
     MembershipStatus,
+    TaskAnnotationAssignment,
     TaskMembership,
     TaskReviewerRosterMember,
 )
@@ -28,6 +29,8 @@ from tests.support.annotation_list import DRAFT, SENT, member_of
 from tests.support.annotation_work import WorkRun, add_record
 from tests.support.annotation_workspace import FRAME, QUEUE, Workspace, hand_over
 from tests.support.annotation_writes import (
+    ACTIONS,
+    Action,
     Desk,
     add_desk,
     add_second_slot,
@@ -109,6 +112,36 @@ async def test_who_takes_over_starts_blank(
     refused = await desk.mine.ask(f"{QUEUE}/{desk.items[0]}")
     assert (refused.status_code, refused.json()["data"]) == (404, None)
     assert "CANARY" not in json.dumps([taken, untouched]) + refused.text
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+async def test_who_takes_over_reads_nothing_of_a_record_that_was_left_live(
+    client: httpx.AsyncClient, account_db: AsyncSession, action: Action
+) -> None:
+    """Scenario: 接手的人看不到前一位的草稿, also when nobody abandoned it (Hard Rule 6).
+
+    Whoever reassigns has to abandon it. Were that forgotten, only the author would tell them apart.
+    """
+    desk = await add_desk(client, account_db, texts=["one", "two"])
+    task_id = desk.mine.task.id
+    await desk.wrote(action, output("single_label", bypassed=True, reason="CANARY-left"))
+    browser = await sign_in(client, account_db, "b@example.com", Role(task_id, "annotator"))
+    member = await member_of(account_db, task_id, "b@example.com")
+    await account_db.execute(
+        update(TaskAnnotationAssignment)
+        .where(TaskAnnotationAssignment.id.in_(desk.round.slots))
+        .values(assignee_membership_id=member)
+    )
+    await account_db.commit()
+    heir = Desk(Workspace(desk.mine.task, browser, member), desk.round, account_db)
+
+    taken, untouched = await _answer(heir), await _answer(heir, 1)
+
+    [left] = await desk.records()
+    assert left.status != "abandoned"
+    assert {**taken, "revision": "-"} == {**untouched, "revision": "-"}
+    assert (taken["status"], taken["outputs"]) == ("pending", None)
+    assert "CANARY" not in json.dumps(taken)
 
 
 async def test_nobody_elses_answer_is_in_any_read(

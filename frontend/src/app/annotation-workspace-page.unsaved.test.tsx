@@ -280,7 +280,40 @@ describe("[04-02-S398] 關閉頁籤前列出沒存的幾筆", () => {
   });
 });
 
+describe("外殼自己的通知", () => {
+  const place = () =>
+    document.querySelector("[data-slot=toast-viewport]")?.getAttribute("data-placement");
+
+  it("stands at the top on this page, where it covers neither button, and at the bottom again on another", async () => {
+    await open();
+    await changeItem(1);
+    await userEvent.click(screen.getByRole("button", { name: /^已開啟 \d+ 頁$/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "全部關閉" }));
+
+    await noticed("1 個頁籤有未儲存變更，沒有關閉。", "info");
+    expect(place()).toBe("top-center");
+    await goTo(DASHBOARD_PATH);
+    expect(place()).toBe("bottom-center");
+  });
+});
+
 describe("取消就留著，放棄才關閉", () => {
+  it("gives the focus back to the menu's button when it was closed from there", async () => {
+    await open();
+    await changeItem(1);
+    const menu = screen.getByRole("button", { name: /^已開啟 \d+ 頁$/ });
+    await userEvent.click(menu);
+    const list = await screen.findByTestId("workspace-tab-overview-menu");
+    await userEvent.click(within(list).getByRole("button", { name: /^關閉 .*CANARY-任務甲/ }));
+    await screen.findByRole("alertdialog");
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(dialog()).toBeNull();
+    });
+    expect(menu).toHaveFocus();
+  });
+
   it.each([
     ["取消", () => userEvent.click(screen.getByRole("button", { name: "取消" }))],
     ["Esc", () => userEvent.keyboard("{Escape}")],

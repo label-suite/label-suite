@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { WORKSPACE_TAB_OVERVIEW_TRIGGER_ID } from "@/components/app-shell/workspace-tab-ids";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,16 @@ import type { UnsavedItem } from "./unsaved-answers";
 
 /** How many items are named; more of them are only counted. */
 const MOST_NAMED = 5;
+
+/**
+ * Gives the focus back to what had it. Closed from the menu of the open pages,
+ * the row that was pressed went with the menu: then it is the menu's button.
+ */
+function giveBack(before: Element | null): void {
+  const isThere = before instanceof HTMLElement && before.isConnected && before !== document.body;
+  const target = isThere ? before : document.getElementById(WORKSPACE_TAB_OVERVIEW_TRIGGER_ID);
+  target?.focus();
+}
 
 /** Props of {@link UnsavedDialog}. */
 export interface UnsavedDialogProps {
@@ -35,6 +46,7 @@ export function UnsavedDialog({ items, onKeep, onDiscard }: UnsavedDialogProps) 
   const { t } = useTranslation("annotationWorkspace");
   const keep = useRef<HTMLButtonElement>(null);
   const before = useRef<Element | null>(null);
+  const discarded = useRef(false);
   // The words stay while the dialog fades away.
   const shown = useRef<readonly UnsavedItem[]>([]);
   if (items !== null) shown.current = items;
@@ -59,11 +71,13 @@ export function UnsavedDialog({ items, onKeep, onDiscard }: UnsavedDialogProps) 
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           before.current = document.activeElement;
+          discarded.current = false;
           keep.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          if (before.current instanceof HTMLElement) before.current.focus();
+          // After 「放棄變更」 the shell takes it to the tab that is shown next.
+          if (!discarded.current) giveBack(before.current);
         }}
       >
         <DialogHeader>
@@ -79,7 +93,14 @@ export function UnsavedDialog({ items, onKeep, onDiscard }: UnsavedDialogProps) 
           <Button ref={keep} type="button" variant="outline" onClick={onKeep}>
             {t("unsaved.cancel")}
           </Button>
-          <Button type="button" variant="destructive" onClick={onDiscard}>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => {
+              discarded.current = true;
+              onDiscard();
+            }}
+          >
             {t("unsaved.discard")}
           </Button>
         </DialogFooter>
