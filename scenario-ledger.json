@@ -4108,102 +4108,6 @@
       "note": "The e2e test verifies all kinds on the screen; e2e owns it because the Then is what the annotator sees. The integration test verifies a task with two files."
     },
     {
-      "id": "03-01-S82",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S83",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S84",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S85",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S86",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S87",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S88",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S89",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S90",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S91",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S92",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S93",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S94",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S95",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S96",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
-      "id": "03-01-S97",
-      "status": "moved",
-      "issue": 1371,
-      "note": "Added by a spec change (#1366); no test yet. #1371 applies the filter buttons and the sortable headers to the task list."
-    },
-    {
       "id": "06-01-S100",
       "status": "moved",
       "issue": 1372,
@@ -4352,30 +4256,6 @@
       "status": "moved",
       "issue": 1373,
       "note": "Added by a spec change (#1366); no test yet. #1373 applies the sortable headers to the member list."
-    },
-    {
-      "id": "03-01-S46",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Rewritten by a spec change (#1366): the test still finds the option 全部標記階段, which goes away. #1371 applies the filter buttons."
-    },
-    {
-      "id": "03-01-S65",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Extended by a spec change (#1366): the filter buttons and the sorting words are not tested yet. #1371 applies them."
-    },
-    {
-      "id": "03-01-S66",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Extended by a spec change (#1366): keeping the order when the language changes is not tested yet. #1371 applies the sortable headers."
-    },
-    {
-      "id": "03-01-S73",
-      "status": "partial",
-      "issue": 1371,
-      "note": "Extended by a spec change (#1366): that a change of order leaves no history is not tested yet. #1371 applies the sortable headers."
     },
     {
       "id": "03-03-S484",
@@ -4646,6 +4526,21 @@
       "status": "partial",
       "issue": 1258,
       "note": "The iaa-computing change (#1419) verifies that an excluded slot does not count for the agreement (test_iaa_measures_inputs.py); the completion rate and the label distribution go to #1258."
+    },
+    {
+      "id": "03-01-S89",
+      "owner": "integration",
+      "note": "The integration test verifies the seven names in both languages and both directions; integration owns it because the Then is the order the platform sends. The e2e test verifies that a press on the head turns the rows."
+    },
+    {
+      "id": "03-01-S93",
+      "owner": "e2e",
+      "note": "The e2e test reloads the page; e2e owns it because the When is a reload. The hook test verifies that the order is read from the URL."
+    },
+    {
+      "id": "03-01-S96",
+      "owner": "e2e",
+      "note": "The e2e test verifies the whole Then on a phone's width with rows the platform ordered; e2e owns it because the button is there only on a phone. The component test verifies the request."
     }
   ]
 }
