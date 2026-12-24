@@ -89,7 +89,7 @@ def test_a_version_that_was_never_counted_prefills_nothing() -> None:
 
 
 def test_only_columns_with_the_role_output_are_matched() -> None:
-    """[04-02-S133] A column named ``entities`` is nothing special."""
+    """A column named ``entities`` is nothing special."""
     facts = {"text": TEXT, "entities": SPANS, "label": TEXT}
 
     for role in ("input", "evidence", ""):
@@ -125,7 +125,7 @@ def test_a_declared_column_that_is_shown_is_the_only_source(role: str) -> None:
 def test_a_declared_column_that_may_not_be_used_leaves_nothing(
     declared: str, facts: Facts | None
 ) -> None:
-    """[04-02-S134][04-02-S135] The output column does not take its place either."""
+    """[04-02-S134] The output column does not take its place either."""
     roles = {"text": "input", "output": "output", "evidence": "evidence", "good": "output"}
     counted = {"text": TEXT, "good": SPANS} | ({} if facts is None else {declared: facts})
 
