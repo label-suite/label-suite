@@ -83,8 +83,9 @@ test.describe("元件展示頁的無權限與找不到", () => {
     // management (#sheet, #content-tabs, #list-toolbar, #data-table, #pagination) 20, and
     // #trace-id (error-trace-id task 8.1) 21, and #chip and #progress (task-new-basics task 2.4) 23,
     // and #color-dot, #accordion and #tooltip (task-new-output-settings task 2.5) 26, and
-    // #breadcrumb (task-detail-overview task 3.1) 27.
-    await expect(nav.getByRole("link")).toHaveCount(27);
+    // #breadcrumb (task-detail-overview task 3.1) 27, and #status-pill (annotator-list-view
+    // task 4.2) 28.
+    await expect(nav.getByRole("link")).toHaveCount(28);
     const link = nav.getByRole("link", { name: SECTION_NAME, exact: true });
     await expect(link).toHaveAttribute("href", "#blocked");
     await expect(link).toHaveAttribute("aria-current", "location");

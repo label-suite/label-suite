@@ -11,6 +11,7 @@
     "label": "Label",
     "switch": "Switch",
     "badge": "Badge",
+    "status-pill": "Status Pill",
     "chip": "Chip",
     "color-dot": "Color Dot",
     "alert": "Alert",
@@ -39,7 +40,8 @@
     "sizes": "size × {{n}}",
     "states": "狀態 × {{n}}",
     "samples": "樣本 × {{n}}",
-    "selection": "selection × {{n}}"
+    "selection": "selection × {{n}}",
+    "tones": "tone × {{n}}"
   },
   "button": {
     "count": "variant × {{variants}} · size × {{sizes}} · 狀態 × {{states}}"

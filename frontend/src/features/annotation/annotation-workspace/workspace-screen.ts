@@ -10,6 +10,7 @@ import type {
 
 import { failureOf } from "../read-failure";
 import type {
+  OpenGuidelines,
   OpenWorkspace,
   PartFailed,
   QuestionState,
@@ -183,10 +184,12 @@ export interface OpenParts extends Pick<
   standing: Standing | null;
   /** The two ways to move. */
   moves: Pick<OpenWorkspace, "step" | "pick">;
+  /** What a file that cannot be read may ask for. */
+  files: Pick<OpenGuidelines, "scope" | "recheck" | "deny">;
 }
 
 /** The open workspace. The place is the row's own; before the rows are there, the frame's for this item. */
-export function foldOpen({ answer, standing, moves, ...parts }: OpenParts): OpenWorkspace {
+export function foldOpen({ answer, standing, moves, files, ...parts }: OpenParts): OpenWorkspace {
   const { currentItem, taskName, itemCount, submittedCount, guidelineText } = answer.frame;
   const opened = currentItem?.datasetItemId === parts.sample ? currentItem.position : null;
   return {
@@ -197,6 +200,13 @@ export function foldOpen({ answer, standing, moves, ...parts }: OpenParts): Open
     itemCount,
     submittedCount,
     guidelineText,
+    guidelines: {
+      ...files,
+      guidelineId: answer.frame.guidelineId,
+      text: guidelineText,
+      files: answer.frame.guidelineFiles,
+      isConfirmationRequired: answer.frame.guidelineConfirmationRequired,
+    },
     position: standing?.row?.position ?? opened,
     previous: standing?.previous ?? null,
     next: standing?.next ?? null,

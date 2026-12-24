@@ -286,12 +286,20 @@ export const AnnotationItemDataStatus = {
  *     sample_id: The text the item is shown by; one kind for the whole list.
  *     status: What the annotator has done with it.
  *     submitted_at: When it was submitted (UTC); ``None`` unless it was.
+ *     summary: The text it is summed up by, plain text of at most 1,000 characters, then "…";
+ *         the ``sample_id`` when nothing of it gives a text. Which column it is from is not said.
+ *     last_action: The last thing the caller did with it, ``draft_saved`` or ``submitted`` for
+ *         an annotator. A text, because a reviewer's list will have others; ``None`` without any.
+ *     last_activity_at: When that was (UTC); ``None`` exactly when ``last_action`` is.
  */
 export interface AnnotationItemData {
   datasetItemId: string;
+  lastAction: string | null;
+  lastActivityAt: string | null;
   sampleId: string;
   status: AnnotationItemDataStatus;
   submittedAt: string | null;
+  summary: string;
 }
 
 export interface AnnotationItemDataPage {
@@ -543,6 +551,34 @@ export interface AnnotationWorkspaceCurrentItemData {
   position: number;
 }
 
+export type GuidelineFileDataMediaType = typeof GuidelineFileDataMediaType[keyof typeof GuidelineFileDataMediaType];
+
+
+export const GuidelineFileDataMediaType = {
+  'application/pdf': 'application/pdf',
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/webp': 'image/webp',
+  'text/markdown': 'text/markdown',
+  'application/octet-stream': 'application/octet-stream',
+} as const;
+
+/**
+ * One file of the instructions for annotators.
+ *
+ * Attributes:
+ *     index: Its place in the group, from 0; it is opened by that.
+ *     file_name: The original file name, only to be shown.
+ *     media_type: What it is served as; decides how it is shown. The last one stands for a
+ *         type that cannot be shown.
+ */
+export interface GuidelineFileData {
+  fileName: string;
+  /** @minimum 0 */
+  index: number;
+  mediaType: GuidelineFileDataMediaType;
+}
+
 /**
  * The four settings keys a ``dimension`` field spreads into.
  */
@@ -642,9 +678,17 @@ export interface AnnotationWorkspaceOutputTypeData {
  *         when there are none and when the annotator has no item.
  *     current_item: The item asked for when it is the annotator's own, else their first one;
  *         ``None`` without any item.
+ *     guideline_id: Which version the instructions are; sent back when a file is opened or the
+ *         reading is confirmed. ``None`` when the annotator has no item.
+ *     guideline_files: The files that belong to the instructions, in upload order.
+ *     guideline_confirmation_required: Whether the annotator has to confirm having read this
+ *         version before starting; nothing says why not.
  */
 export interface AnnotationWorkspaceData {
   currentItem: AnnotationWorkspaceCurrentItemData | null;
+  guidelineConfirmationRequired: boolean;
+  guidelineFiles: GuidelineFileData[];
+  guidelineId: string | null;
   guidelineText: string;
   /** @minimum 0 */
   itemCount: number;
@@ -1311,6 +1355,46 @@ export interface GoogleSessionRequest {
      * @maxLength 512
      */
   state: string;
+}
+
+/**
+ * What holds after a confirmation.
+ *
+ * Attributes:
+ *     guideline_confirmation_required: Always false; the same field as in the workspace.
+ */
+export const GuidelineConfirmationDataValue = {
+  guidelineConfirmationRequired: false,
+} as const;
+export type GuidelineConfirmationData = typeof GuidelineConfirmationDataValue;
+
+export interface GuidelineConfirmationDataResponse {
+  code: string;
+  data: GuidelineConfirmationData;
+  message: string;
+  success: boolean;
+  timestamp: string;
+  traceId: string;
+}
+
+export type GuidelineConfirmationUpdateRunType = typeof GuidelineConfirmationUpdateRunType[keyof typeof GuidelineConfirmationUpdateRunType];
+
+
+export const GuidelineConfirmationUpdateRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
+/**
+ * What an annotator has read.
+ *
+ * Attributes:
+ *     run_type: The annotation stage.
+ *     guideline_id: The version the page showed; it must still be the one of the stage.
+ */
+export interface GuidelineConfirmationUpdate {
+  guidelineId: string;
+  runType: GuidelineConfirmationUpdateRunType;
 }
 
 /**
@@ -4644,11 +4728,33 @@ export type CreateTaskBody = {
   reviewerAttachments?: (Blob | File)[];
 };
 
+export type GetAnnotationGuidelineFileParams = {
+  /** The annotation stage. */
+  runType: GetAnnotationGuidelineFileRunType;
+  /** The version the workspace was opened with. */
+  guidelineId: string;
+};
+
+export type GetAnnotationGuidelineFileRunType = typeof GetAnnotationGuidelineFileRunType[keyof typeof GetAnnotationGuidelineFileRunType];
+
+
+export const GetAnnotationGuidelineFileRunType = {
+  dry_run: 'dry_run',
+  official_run: 'official_run',
+} as const;
+
 export type ListAnnotationItemsParams = {
   /** The annotation stage. */
   runType: ListAnnotationItemsRunType;
   /** Keep one completion status. */
   status?: ListAnnotationItemsStatus;
+  /** Keep the items with these words in what the list shows of them or in an input column. Blanks around them do not count; only blanks are no search. */
+  search?: string | null;
+  /**
+   * The IANA name of the device's time zone, old names too. Required with `search` and ignored without it.
+   * @maxLength 64
+   */
+  timeZone?: string | null;
   /**
    * Page size.
    * @minimum 1

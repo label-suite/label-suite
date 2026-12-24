@@ -42,6 +42,7 @@ from app.modules.task.history_visibility import (
     ReviewStanding,
     UnitFacts,
     level_for,
+    sees_only_own,
 )
 from app.modules.task.repository.history import HistoryRepository, UnitRow
 from app.modules.task.repository.memberships import TaskMembershipRepository
@@ -221,7 +222,10 @@ class HistoryReader:
         """Return the events of the slots the viewer may see at all, each with its level."""
         if not units:
             return []
-        events = await self._events.headers({slot: row.run_id for slot, (row, _) in units.items()})
+        events = await self._events.headers(
+            {slot: row.run_id for slot, (row, _) in units.items()},
+            actor_membership_id=viewer.membership_id if sees_only_own(viewer, use) else None,
+        )
         levels = (
             (
                 event,

@@ -13,6 +13,7 @@ import type { TestAccount } from "./accounts.ts";
 import { expect } from "./fixtures/index.ts";
 import { signIn } from "./fixtures/roles.ts";
 import {
+  OUTPUT_COLUMN,
   SINGLE_OUTPUT,
   apiOrigin,
   createConfiguredTask,
@@ -64,14 +65,28 @@ export interface PublishedTask {
   team: Team;
 }
 
-/** The marks a `marked` dataset has in its protected, its answer and its public columns. */
+/**
+ * The marks a `marked` dataset has in its protected, its answer and its public columns.
+ * A split has only the platform's own words, so its column's name is the mark, and each
+ * record of the test part has one more in its protected value.
+ */
 export const DATASET_MARKS = {
   protected: "PROTMARK-",
   answer: "ANSWERMARK-",
   public: "PUBMARK-",
+  split: "CANARY-SPLIT-c91e",
+  testItem: "CANARY-TESTITEM-",
 } as const;
 
-/** Creates a draft whose every record has a mark of its own in a public, a protected and an answer column. */
+/** True when the `n`-th record of a `marked` dataset, from 1, is in the test part: every second is. */
+export function isTestRecord(n: number): boolean {
+  return n % 2 === 0;
+}
+
+/**
+ * Creates a draft whose every record has a mark of its own in a public, a protected and an
+ * answer column, and is in the test part or not by its split column.
+ */
 function createMarkedTask(page: Page, payload: TaskPayload): Promise<TestTask> {
   const records = Array.from({ length: payload.datasetRecordCount }, (_, index) => {
     const n = String(index + 1);
@@ -81,11 +96,16 @@ function createMarkedTask(page: Page, payload: TaskPayload): Promise<TestTask> {
     ]);
     return {
       ...Object.fromEntries(columns),
-      pii_note: `${DATASET_MARKS.protected}${n}`,
+      pii_note: `${DATASET_MARKS.protected}${n}${isTestRecord(index + 1) ? ` ${DATASET_MARKS.testItem}${n}` : ""}`,
       kept_answer: `${DATASET_MARKS.answer}${n}`,
+      [DATASET_MARKS.split]: isTestRecord(index + 1) ? "test" : "train",
     };
   });
-  return createDatasetTask(page, payload, records, { answer: "kept_answer", other: "pii_note" });
+  return createDatasetTask(page, payload, records, {
+    answer: "kept_answer",
+    other: "pii_note",
+    split: DATASET_MARKS.split,
+  });
 }
 
 /**
@@ -103,6 +123,16 @@ export async function publishedTask(
 ): Promise<PublishedTask> {
   const create = marked ? createMarkedTask : createConfiguredTask;
   const task = await create(leaderPage, { ...SINGLE_OUTPUT, ...payload, samplingValue: samples });
+  return publishTo(leaderPage, task, team, alsoAnnotating);
+}
+
+/** Gives a draft a team and publishes its first trial round. */
+async function publishTo(
+  leaderPage: Page,
+  task: TestTask,
+  team: TeamOptions = {},
+  alsoAnnotating: readonly TestAccount[] = [],
+): Promise<PublishedTask> {
   const people = await addTeam(leaderPage, task.id, team);
   // A person who annotates two tasks: added as an annotator before the round is published.
   if (alsoAnnotating.length > 0) {
@@ -115,6 +145,26 @@ export async function publishedTask(
   }
   await publishRound(leaderPage, task.id);
   return { task, team: people };
+}
+
+/**
+ * As {@link publishedTask}, with an item for each of `texts` but one: its only input. A
+ * round is always smaller than its dataset, and which one stays out is drawn, so a
+ * journey gives every kind of text it needs at least twice. The records have no `id`,
+ * so the list numbers them from 1.
+ */
+export async function publishedTexts(
+  leaderPage: Page,
+  texts: readonly string[],
+): Promise<PublishedTask> {
+  const payload = {
+    ...SINGLE_OUTPUT,
+    fieldRoles: { message: "input", [OUTPUT_COLUMN]: "output" } as const,
+    datasetRecordCount: texts.length,
+    samplingValue: texts.length - 1,
+  };
+  const records = texts.map((message) => ({ message, [OUTPUT_COLUMN]: null }));
+  return publishTo(leaderPage, await createDatasetTask(leaderPage, payload, records));
 }
 
 /** The sidebar's link to the annotation module, once it is drawn as a link. */
@@ -160,6 +210,26 @@ export function listTable(page: Page): Locator {
   return page.getByRole("table", { name: "標記清單", exact: true });
 }
 
+/** The body rows of the list's table. */
+export function listRows(page: Page): Locator {
+  return listTable(page).locator("tbody tr");
+}
+
+/** The annotator's filter row. */
+export function filterRow(page: Page): Locator {
+  return page.getByRole("search", { name: "標記清單搜尋與篩選", exact: true });
+}
+
+/** The filter of the completion state. */
+export function statusFilter(page: Page): Locator {
+  return filterRow(page).getByRole("combobox", { name: "依完成狀態篩選" });
+}
+
+/** The search box. */
+export function searchBox(page: Page): Locator {
+  return filterRow(page).getByRole("searchbox");
+}
+
 /** The tasks to pick. */
 export function picker(page: Page): Locator {
   return page.getByRole("region", { name: "可挑的任務" });
@@ -199,6 +269,8 @@ export interface ListedItem {
   status: "submitted" | "saved" | "pending";
   /** When it was submitted, or null. */
   submittedAt: string | null;
+  /** The text it is summed up by. */
+  summary: string;
 }
 
 /** The first `limit` rows of the list as `page`'s person is answered. */

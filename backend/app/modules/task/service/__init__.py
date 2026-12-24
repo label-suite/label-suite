@@ -5,8 +5,14 @@ import-linter still treats ``app.modules.task.service`` as one layer. Callers im
 here, not from the submodules.
 """
 
+from app.modules.task.service.annotation_guideline import (
+    AnnotationGuidelineService,
+    get_annotation_guideline_service,
+)
 from app.modules.task.service.annotation_items import (
     AnnotationItemService,
+    ItemQuery,
+    Search,
     get_annotation_item_service,
 )
 from app.modules.task.service.annotation_tasks import (
@@ -55,8 +61,8 @@ from app.modules.task.service.dataset_update import (
     get_task_dataset_update_service,
 )
 from app.modules.task.service.detail import TaskDetailService, get_task_detail_service
+from app.modules.task.service.guideline_files import GuidelineAttachmentFile, GuidelineFileOpener
 from app.modules.task.service.guideline_update import (
-    GuidelineAttachmentFile,
     TaskGuidelineUpdateService,
     build_task_guideline_update_service,
     get_task_guideline_update_service,
@@ -121,6 +127,7 @@ from app.modules.task.service.run_progress_reader import (
     RunProgressReader,
 )
 from app.modules.task.service.search import KeywordMatch, build_keyword_match
+from app.modules.task.service.search_texts import PublishedSearchTexts, UnusedSearchTexts
 from app.modules.task.service.section_update import (
     TaskSectionUpdateService,
     build_task_section_update_service,
@@ -163,6 +170,7 @@ __all__ = [
     "AcceptOutcome",
     "AnnotationItemService",
     "AnnotationTaskService",
+    "AnnotationGuidelineService",
     "AnnotationWorkspaceService",
     "AnnotatorWork",
     "AnnotatorWorkReader",
@@ -170,6 +178,7 @@ __all__ = [
     "WorkStats",
     "ClosingActionRunner",
     "GuidelineAttachmentFile",
+    "GuidelineFileOpener",
     "IaaComputationService",
     "IaaDispatchStatus",
     "IaaOverdueOutcome",
@@ -177,7 +186,9 @@ __all__ = [
     "IaaRunOutcome",
     "IaaScheduleService",
     "KeywordMatch",
+    "ItemQuery",
     "PublicationOutcome",
+    "PublishedSearchTexts",
     "ReviewProgressReader",
     "RunProgressReader",
     "RunStateError",
@@ -208,6 +219,7 @@ __all__ = [
     "build_task_member_service",
     "build_task_section_update_service",
     "build_task_settings_update_service",
+    "get_annotation_guideline_service",
     "get_annotation_item_service",
     "get_annotation_task_service",
     "get_annotation_workspace_service",
@@ -234,4 +246,6 @@ __all__ = [
     "REVIEW_STANDINGS",
     "HistoryReader",
     "ReviewStandingSource",
+    "Search",
+    "UnusedSearchTexts",
 ]

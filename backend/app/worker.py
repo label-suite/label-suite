@@ -69,6 +69,10 @@ DAILY_JOBS: tuple[DailyJob, ...] = (
         name="sweep_orphan_dataset_files",
         task="app.modules.dataset.tasks.sweep_orphan_dataset_files",
     ),
+    DailyJob(
+        name="purge_unused_search_texts",
+        task="app.modules.task.tasks.purge_unused_search_texts",
+    ),
 )
 """The daily jobs beat triggers at ``DAILY_JOBS_UTC_TIME``, in registration order."""
 

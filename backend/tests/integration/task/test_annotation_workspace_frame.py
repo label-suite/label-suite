@@ -20,6 +20,7 @@ from app.modules.account.models import User
 from app.modules.task.models import TaskRunCycle
 from tests.factories.accounts import add_user
 from tests.factories.tasks import add_membership
+from tests.support.annotation_guideline import asset, confirm, current_guideline
 from tests.support.annotation_list import (
     DRAFT,
     ITEMS,
@@ -47,6 +48,11 @@ STAGE_ITEMS = 30
 RECORDS = 200
 
 
+def told_of(response: httpx.Response) -> str:
+    """Return everything a response says, its headers included."""
+    return f"{response.headers.multi_items()} {response.text}"
+
+
 async def test_the_frame_has_the_listed_fields_and_counts_only_ones_own(
     client: httpx.AsyncClient, account_db: AsyncSession
 ) -> None:
@@ -71,6 +77,9 @@ async def test_the_frame_has_the_listed_fields_and_counts_only_ones_own(
         "submittedCount": 4,
         "guidelineText": "先讀完。\n再判斷。",
         "currentItem": {"datasetItemId": str(third), "position": 3},
+        "guidelineId": str(await current_guideline(account_db, task_id)),
+        "guidelineFiles": [],
+        "guidelineConfirmationRequired": False,
     }
     assert [set(each) for each in data["outputTypes"]] == [
         {
@@ -206,14 +215,15 @@ async def test_what_is_marked_is_not_in_the_frame(
     user = await add_user(db, email="CANARY-other@example.com", plain=None)
     await db.execute(update(User).where(User.id == user.id).values(name="CANARY-NAME"))
     other = (await add_membership(db, task_id=mine.task.id, user_id=user.id)).id
-    assets = [{"object_key": "CANARY-KEY", "file_name": "CANARY-FILE.md"}]
+    mine_only = [asset("a.pdf", object_key="CANARY-KEY", uploaded_at="CANARY-TIME")]
+    assets = [asset("CANARY-FILE.md", object_key="CANARY-KEY")]
     await save_guideline(db, mine.task.id, annotator="CANARY-OLD", reviewer="CANARY-OLD-REVIEW")
     await save_guideline(
         db,
         mine.task.id,
         annotator="甲",
         reviewer="CANARY-REVIEW 乙",
-        annotator_guideline_assets=assets,
+        annotator_guideline_assets=mine_only,
         reviewer_guideline_assets=assets,
     )
     await set_config(
@@ -231,6 +241,7 @@ async def test_what_is_marked_is_not_in_the_frame(
         db, mine.task.id, item_count=STAGE_ITEMS, holders=[mine.member] * 2 + [other] * 5
     )
     await work_on(db, mine.task.id, run, [SENT, None, SENT, SENT, SENT])
+    await confirm(db, user.id, await current_guideline(db, mine.task.id))
     log = capture_logs(app.state.settings)
     caplog.set_level(logging.DEBUG)
 
@@ -238,8 +249,12 @@ async def test_what_is_marked_is_not_in_the_frame(
 
     data = ok_data(response)
     assert data["guidelineText"] == "甲"
+    assert data["guidelineFiles"] == [
+        {"index": 0, "fileName": "a.pdf", "mediaType": "application/pdf"}
+    ]
+    assert "734173417" not in told_of(response)
     assert (data["itemCount"], data["submittedCount"]) == (2, 1)
-    told = f"{response.headers.multi_items()} {response.text}"
+    told = told_of(response)
     logged = log.getvalue() + "\n".join(f"{r.getMessage()} {r.args}" for r in caplog.records)
     for text in (told, logged):
         assert "CANARY" not in text
@@ -288,7 +303,11 @@ async def test_without_any_item_everything_is_empty(
     """Scenario: 一筆都沒有; the instructions are not told either."""
     mine = await add_workspace(client, account_db)
     task_id, other = mine.task.id, mine.task.annotators[0]
-    await save_guideline(account_db, task_id, annotator="CANARY-TEXT")
+    await set_task(account_db, task_id, force_guideline=True)
+    files = [asset("CANARY-FILE.pdf")]
+    await save_guideline(
+        account_db, task_id, annotator="CANARY-TEXT", annotator_guideline_assets=files
+    )
     await add_trial_round(account_db, task_id, item_count=STAGE_ITEMS, holders=[other] * 3)
     nothing = {
         "taskName": "Publication task",
@@ -298,6 +317,9 @@ async def test_without_any_item_everything_is_empty(
         "submittedCount": 0,
         "guidelineText": "",
         "currentItem": None,
+        "guidelineId": None,
+        "guidelineFiles": [],
+        "guidelineConfirmationRequired": False,
     }
 
     assert await mine.frame(mine.task.items[0]) == nothing

@@ -7,6 +7,7 @@ version, group or place is the same ``404``. The file is always an attachment, n
 inline, and kept out of HTTP caches.
 """
 
+import logging
 import uuid
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,9 @@ FILES: list[FilePart] = [
     ("annotatorAttachments", "steps.pdf", PDF),
     ("reviewerAttachments", "評分 notes.md", MARKDOWN),
 ]
+
+OPENER = "app.modules.task.service.guideline_files"
+"""The logger of the file that opens an attachment."""
 
 
 async def test_a_reviewer_downloads_the_reviewer_group_as_an_attachment(
@@ -80,15 +84,50 @@ async def test_a_wrong_version_group_or_place_is_one_not_found(
     assert all(_comparable(r) == _comparable(responses[0]) for r in responses)
 
 
-async def test_a_file_missing_from_the_storage_is_a_server_error(
-    client: httpx.AsyncClient, account_db: AsyncSession, tmp_path: Path
+async def test_a_file_missing_from_the_storage_is_not_found(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    """Scenario: 附件不在儲存裡: the same answer as a place that does not exist, and one line."""
     leader, task_id = await create_task(client, account_db, files=FILES)
     for path in stored_files(tmp_path / "uploads"):
         path.unlink()
+    caplog.clear()
 
     response = await leader.request("GET", attachment_path(task_id, 1, "annotator", 0))
+    told = [each for each in caplog.records if each.name == OPENER]
+    elsewhere = await leader.request("GET", attachment_path(task_id, 1, "annotator", 7))
 
-    assert_status(response, 500, "INTERNAL_ERROR")
+    assert_status(response, 404, "NOT_FOUND")
+    assert _comparable(response) == _comparable(elsewhere)
     assert "steps.pdf" not in response.text
     assert str(task_id) not in response.text
+    [line] = told
+    assert line.levelno == logging.WARNING
+    assert str(task_id) in line.getMessage()
+    assert "steps.pdf" not in caplog.text
+
+
+async def test_a_storage_that_cannot_be_read_is_a_server_error(
+    client: httpx.AsyncClient,
+    account_db: AsyncSession,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Scenario: 附件不在儲存裡, the other half: a fault is not told as a file that is gone."""
+    leader, task_id = await create_task(client, account_db, files=FILES)
+    files = stored_files(tmp_path / "uploads")
+    for path in files:
+        path.chmod(0)
+
+    try:
+        response = await leader.request("GET", attachment_path(task_id, 1, "annotator", 0))
+    finally:
+        for path in files:
+            path.chmod(0o600)
+
+    assert_status(response, 500, "INTERNAL_ERROR")
+    assert "steps.pdf" not in response.text + caplog.text
+    assert str(tmp_path) not in response.text

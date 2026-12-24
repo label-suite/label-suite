@@ -42,7 +42,7 @@ loses the units, who has them and the drafts. **Stop the old service before upgr
 submission it takes afterwards has no unit, and its task can then never be completed.
 
 Revision ID: e5a8c1d74f20
-Revises: c3f1a9d07e52
+Revises: d8b4f6a21c95
 Create Date: 2026-12-24 15:00:00.000000
 """
 
@@ -54,7 +54,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "e5a8c1d74f20"
-down_revision: str | Sequence[str] | None = "c3f1a9d07e52"
+down_revision: str | Sequence[str] | None = "d8b4f6a21c95"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

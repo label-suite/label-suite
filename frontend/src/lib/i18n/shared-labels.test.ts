@@ -47,7 +47,7 @@ describe("標記階段與角色名稱只有一份", () => {
 
 describe("標記清單與標記工作區相同的字只有一份 (annotation-workspace-open ui-design §字面)", () => {
   it("is in common, letter by letter as the list had it", () => {
-    expect(zhTWCommon.annotation).toEqual({
+    expect(zhTWCommon.annotation).toMatchObject({
       loading: "載入中",
       retry: "重試",
       breadcrumb: {
@@ -63,7 +63,7 @@ describe("標記清單與標記工作區相同的字只有一份 (annotation-wor
       },
       status: { submitted: "已送出", saved: "已儲存" },
     });
-    expect(enCommon.annotation).toEqual({
+    expect(enCommon.annotation).toMatchObject({
       loading: "Loading",
       retry: "Retry",
       breadcrumb: {

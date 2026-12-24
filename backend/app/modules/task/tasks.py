@@ -1,4 +1,4 @@
-"""The task module's background work: computing a trial round's IAA (design D8).
+"""The task module's background work: computing a trial round's IAA (design D8), clearing up.
 
 ``compute_round_iaa`` runs on the ``scoring`` queue and takes only the job's id. It opens
 the sessions, retries and logs; what a job may do to its round is decided by
@@ -10,13 +10,16 @@ its own SQLite write lock.
 
 ``fail_overdue_iaa_jobs`` is a daily job of ``app.worker``: no argument, no result, no
 retry. It ends the jobs nothing else can end, and the next day's run carries on.
+``purge_unused_search_texts`` is another one: it deletes what no list is searched by any more
+(annotator-list-view D4) and writes ``searchTextPurge`` with a count to a logger of its own.
 
 ``assign_waiting_reviews`` follows every first submission, after its response, and hands out the
 reviews of its run that nobody has; ``assign_all_waiting_reviews`` is the daily job that does so
 for every task. Both take no more than two identifiers, look again at what is running, can be
-repeated and are not retried: whoever comes next catches up (``service/review_backlog.py``).
+repeated and are not retried: whoever comes next catches up (``service/review_backlog.py``). They
+write to a logger of their own as well.
 
-Every line of the IAA goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
+Every other line goes to ``app.modules.task.iaa`` and holds only ``iaaJob``, ``outcome``,
 ``attempt``, ``reason`` (a code) and ``excType``: never a task, a member, an answer, the
 config, a value or an exception's text (Hard Rule 6; security-agent-rules S9). The daily
 job writes ``iaaOverdue`` with two counts instead.
@@ -42,7 +45,11 @@ from app.modules.task.iaa_calculation import (
     exc_type_name,
 )
 from app.modules.task.iaa_calculators import IaaCalculatorSelector, selector_for
-from app.modules.task.service import IaaComputationService, IaaOverdueService
+from app.modules.task.service import (
+    IaaComputationService,
+    IaaOverdueService,
+    UnusedSearchTexts,
+)
 from app.modules.task.service.review_backlog import (
     ASSIGN_WAITING_REVIEWS_TASK,
     REVIEW_BACKLOG_LOGGER,
@@ -54,6 +61,7 @@ __all__ = [
     "ASSIGN_ALL_WAITING_REVIEWS_TASK",
     "FAIL_OVERDUE_IAA_JOBS_TASK",
     "MAX_RETRIES",
+    "PURGE_UNUSED_SEARCH_TEXTS_TASK",
     "RETRY_COUNTDOWNS",
     "SOFT_TIME_LIMIT_SECONDS",
     "TIME_LIMIT_SECONDS",
@@ -61,6 +69,7 @@ __all__ = [
     "assign_waiting_reviews",
     "compute_round_iaa",
     "fail_overdue_iaa_jobs",
+    "purge_unused_search_texts",
 ]
 
 FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
@@ -68,6 +77,9 @@ FAIL_OVERDUE_IAA_JOBS_TASK = "app.modules.task.tasks.fail_overdue_iaa_jobs"
 
 ASSIGN_ALL_WAITING_REVIEWS_TASK = "app.modules.task.tasks.assign_all_waiting_reviews"
 """The registered name of the daily work that catches up with waiting reviews."""
+
+PURGE_UNUSED_SEARCH_TEXTS_TASK = "app.modules.task.tasks.purge_unused_search_texts"
+"""The registered name of the daily deletion of unused search texts."""
 
 RETRY_COUNTDOWNS = (60, 180, 540)
 """Seconds before the first, second and third retry (backend-agent-rules B9)."""
@@ -82,6 +94,7 @@ _WRITE_ERRORS = (SQLAlchemyError, OSError, TimeoutError, SoftTimeLimitExceeded)
 
 _log = logging.getLogger(IAA_LOGGER_NAME)
 _review_log = logging.getLogger(REVIEW_BACKLOG_LOGGER)
+_search_text_log = logging.getLogger("app.modules.task.search_texts")
 
 
 @shared_task(
@@ -231,3 +244,19 @@ def assign_all_waiting_reviews(self: Task[Any, Any]) -> None:
     with worker_session(self.app) as db:
         assigned = ReviewBacklogService(db).clear_all()
     _review_log.info("reviewBacklog outcome=done assigned=%d", assigned)
+
+
+@shared_task(bind=True, name=PURGE_UNUSED_SEARCH_TEXTS_TASK, ignore_result=True, max_retries=0)
+def purge_unused_search_texts(self: Task[Any, Any]) -> None:
+    """Delete the search texts of the configuration versions no list is searched under.
+
+    Raises:
+        sqlalchemy.exc.SQLAlchemyError: The database failed; the next run carries on.
+    """
+    with worker_session(self.app) as db:
+        outcome = UnusedSearchTexts(db).purge()
+    _search_text_log.info(
+        "searchTextPurge deleted=%d complete=%s",
+        outcome.deleted,
+        "true" if outcome.complete else "false",
+    )

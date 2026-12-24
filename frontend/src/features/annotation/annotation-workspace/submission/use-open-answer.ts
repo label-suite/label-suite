@@ -4,13 +4,21 @@
  * stored, else from the prefills; from then on it is kept outside the page, so
  * a change is never lost with the page.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 
 import type { AnswerItem, OutputType } from "../answering/answer-blocks";
 import { answeringKey } from "../answering/answering-key";
 import { prefilledAnswer, startsOf, storedAnswer } from "../answering/output-starts";
 import { useItemAnswer, type ItemAnswer, type OutputAnswer } from "../answering/use-item-answer";
 import type { ItemReading } from "../annotation-workspace-cache";
+import { IsReadingFirst } from "../guideline-files-context";
 import { sentAnswer } from "./sent-answer";
 import type { StoredOutput } from "./stored-answer";
 import {
@@ -136,7 +144,8 @@ export function useOpenAnswer(options: OpenAnswerOptions): OpenAnswer {
   const kept = useSyncExternalStore(subscribeUnsavedAnswers, () => getAnswer(key));
   const unsaved = useSyncExternalStore(subscribeUnsavedAnswers, () => isUnsaved(key));
   const writing = useSyncExternalStore(subscribeUnsavedAnswers, () => writeUnderWay(key));
-  useLeadTime(kept?.clock ?? null);
+  const isReadingFirst = useContext(IsReadingFirst);
+  useLeadTime(isReadingFirst ? null : (kept?.clock ?? null));
 
   const contentOf = useCallback(
     (held: readonly OutputAnswer[]) => sentAnswer(held, outputs, item),

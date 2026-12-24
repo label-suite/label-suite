@@ -429,6 +429,53 @@ describe("searching and filtering while the keyword waits (issue #952)", () => {
     expect(searchBox()).toHaveValue("other");
     expect(listQueries.filter((query) => query.get("q") === "new")).toEqual([]);
   });
+
+  it("searches an English word that the keyboard keeps open past the pause", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const box = searchBox();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      box.dispatchEvent(
+        new CompositionEvent("compositionupdate", { bubbles: true, data: "apple" }),
+      );
+    });
+    await user.type(box, "apple");
+    await passThePause();
+    await whileThePauseHolds(() => {
+      expect(listQueries.map((query) => query.get("q"))).toEqual([null, "apple"]);
+    });
+    expect(box).toHaveValue("apple");
+  });
+
+  it("選字途中不搜尋: the box waits for the chosen word and sends only that, once", async () => {
+    server.use(usersHandler());
+    renderUserManagement();
+    await screen.findByRole("cell", { name: "Rachel Su" });
+    const user = holdThePause();
+    const box = searchBox();
+
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    });
+    await user.type(box, "ㄊㄞ");
+    await passThePause();
+    expect(box).toHaveValue("ㄊㄞ");
+    expect(listQueries.filter((query) => query.has("q"))).toEqual([]);
+
+    await user.clear(box);
+    await user.type(box, "台");
+    act(() => {
+      box.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    });
+    await passThePause();
+    await whileThePauseHolds(() => {
+      expect(listQueries.map((query) => query.get("q"))).toEqual([null, "台"]);
+    });
+  });
 });
 
 describe("pagination", () => {

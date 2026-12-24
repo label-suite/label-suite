@@ -115,7 +115,7 @@ def _part(mine: Workspace, part: str) -> tuple[str, dict[str, Any]]:
     ("part", "before"),
     [
         pytest.param(FRAME, "slot_state", id="the-frame-before-the-counts"),
-        pytest.param(FRAME, "list_position <=", id="the-frame-before-the-place"),
+        pytest.param(FRAME, ") <= (SELECT", id="the-frame-before-the-place"),
         pytest.param(FRAME, "FROM task_guideline_version", id="the-frame-before-the-guideline"),
         pytest.param(QUEUE, "slot_state", id="the-queue-before-the-counts"),
         pytest.param(QUEUE, "ORDER BY task_run_item.list_position", id="the-queue-before-the-rows"),

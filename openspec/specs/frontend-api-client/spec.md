@@ -70,9 +70,9 @@
 
 ### Requirement: 成功時交出資料與追蹤資訊
 
-收到 `2xx` 且 body 符合成功外層（`success` 為 `true`，`code`、`message`、`timestamp`、`traceId` 為字串，並有 `data` 鍵）時，唯一出口 SHALL 回傳 `{ data, meta: { traceId, timestamp } }`。`data` 為外層的 `data`，`meta` 取自外層同名欄位。外層的 `success`、`code`、`message` 不交給呼叫端。對明確宣告讀取本人圖片的操作，200 且媒體型別為允許的 JPEG、PNG 或 WebP 時，唯一出口 SHALL 將原始位元組及媒體型別交給呼叫端。`204` SHALL 回傳無值且不丟錯誤。
+收到 `2xx` 且 body 符合成功外層（`success` 為 `true`，`code`、`message`、`timestamp`、`traceId` 為字串，並有 `data` 鍵）時，唯一出口 SHALL 回傳 `{ data, meta: { traceId, timestamp } }`。`data` 為外層的 `data`，`meta` 取自外層同名欄位。外層的 `success`、`code`、`message` 不交給呼叫端。讀取檔案的操作 SHALL 自己宣告要收哪些媒體型別：讀取本人圖片的操作只收 JPEG、PNG 與 WebP，只有讀取說明檔案的操作另外收 Markdown。200 且媒體型別在它宣告的範圍內時，唯一出口 SHALL 將原始位元組及媒體型別交給呼叫端。呼叫端可以要求只看標頭：200 且媒體型別是 PDF 時 SHALL 立刻停止接收、不交出內容，也 MUST NOT 當成使用者取消或逾時。`204` SHALL 回傳無值且不丟錯誤。
 
-來源：api-agent-rules A6、A7、ADR-003 D5、既有 client 契約與 [#910](https://github.com/label-suite/label-suite/issues/910)。
+來源：api-agent-rules A6、A7、ADR-003 D5、既有 client 契約與 [#910](https://github.com/label-suite/label-suite/issues/910)；規格 04-02 §說明檔案的三種預覽；[#1280](https://github.com/label-suite/label-suite/issues/1280)。
 
 #### Scenario: 唯一出口成功時回傳資料與追蹤資訊
 
@@ -91,6 +91,16 @@
 - **THEN** 使用設定的基底網址與同一組認證、語言、逾時及取消規則，呼叫端可顯示內容逐 byte 相等的圖片物件；登入過期、拒絕或找不到時沿用既有延續與錯誤分類。
 
 來源：01-04「上傳頭像後側欄立刻更新」，api-agent-rules A6/A7。
+
+#### Scenario: 讀 Markdown 說明檔案
+
+- **WHEN** 讀說明檔案的操作收到 200 `text/markdown; charset=utf-8`；另一次收到 200 `text/html`；讀本人圖片的操作收到 200 `text/markdown`
+- **THEN** 前者交出逐 byte 相等的內容；後兩者都是 `invalidResponse`，沒有交出內容
+
+#### Scenario: 只看 PDF 的標頭
+
+- **WHEN** 以只看標頭的方式讀說明檔案，分別收到 200 `application/pdf`、404 錯誤外層、第一次 401 而延續後 200，以及使用者先取消
+- **THEN** 第一種與第三種成功而且沒有讀內容；第二種的錯誤帶追蹤碼；第四種是取消，不是成功
 
 ### Requirement: 錯誤外層轉成 http 類型的單一錯誤
 
@@ -120,7 +130,7 @@
 
 ### Requirement: 非外層回應轉成 invalidResponse 錯誤
 
-除了明確宣告的成功圖片回應與 204，回應 body 不是 JSON、為空，或是 JSON 但不符合成功或錯誤外層時（含 `2xx`），唯一出口 SHALL 丟出 `kind` 為 `invalidResponse` 的單一錯誤：`status` 為實際狀態碼，`traceId` 取自回應標頭 `X-Correlation-ID`（沒有則 `null`），`code`、`timestamp`、`fieldErrors` 為 `null`；`message` 為英文診斷字串，MUST NOT 含回應 body 原文。
+除了明確宣告的成功檔案回應（圖片、Markdown、只看標頭的 PDF）與 204，回應 body 不是 JSON、為空，或是 JSON 但不符合成功或錯誤外層時（含 `2xx`），唯一出口 SHALL 丟出 `kind` 為 `invalidResponse` 的單一錯誤：`status` 為實際狀態碼，`traceId` 取自回應標頭 `X-Correlation-ID`（沒有則 `null`），`code`、`timestamp`、`fieldErrors` 為 `null`；`message` 為英文診斷字串，MUST NOT 含回應 body 原文。
 
 來源：api-agent-rules A7；`api-contract.md` §錯誤正規化契約、§外層的判定規則；`system-design.md` §唯一出口的處理順序。
 
