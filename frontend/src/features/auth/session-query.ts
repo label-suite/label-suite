@@ -33,6 +33,7 @@ import { clearListFocus } from "@/lib/list-focus";
 import { endSession } from "@/lib/session-signal";
 
 import { noticeForSessionError, type LoginNotice } from "./notice";
+import { dropTaskInvitation } from "./task-invitation";
 
 /** What the guards know about this browser's session. */
 export type SessionState =
@@ -193,6 +194,9 @@ export function markSignedOut(queryClient: QueryClient): void {
   leaveSession();
   rememberSession(null);
   forgetSessionEnd();
+  // The next person in this browser tab must not use it. Only here, not with the
+  // cached data: that also goes when a registration signs its new account in.
+  dropTaskInvitation();
   removeQueriesOtherThanSession(queryClient);
   queryClient.setQueryData(sessionQueryKey, SIGNED_OUT);
 }

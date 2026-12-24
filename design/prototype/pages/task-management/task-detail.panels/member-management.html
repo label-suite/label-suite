@@ -56,6 +56,8 @@
   <section class="panel" aria-labelledby="memberListTitle">
     <h2 class="panel-title" id="memberListTitle">目前成員清單</h2>
     <p class="panel-subtitle" id="memberListSubtitle">任務角色在加入時決定，既有成員不可中途改角色；如需變更請移除後重新加入。</p>
+    <!-- 手機寬度才出現的排序按鈕，由 shared/list-controls.js 畫（規格 03-03 §成員管理 第 32 條） -->
+    <div class="list-tools list-tools--sort-only"><div id="memberSortMenu"></div></div>
     <div class="table-wrap">
       <div class="table-scroll">
         <table class="member-table" role="table" id="memberListTable" aria-label="目前成員清單">

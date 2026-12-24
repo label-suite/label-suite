@@ -6,29 +6,29 @@
 
 側欄「任務管理」。
 
-載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`、`pages/shared/button.css`、`pages/shared/empty-state.css`、`pages/shared/list-page.css`、`pages/shared/modal.css`、`pages/shared/modal-focus.js`、`pages/shared/sidebar.js`、`pages/shared/task-type-badge.css`。
+載入：`assets/tokens.css`、`assets/data-palette.css`（#420）、`pages/shared/sidebar.css`、`pages/shared/button.css`、`pages/shared/empty-state.css`、`pages/shared/list-page.css`、`pages/shared/list-controls.css` 與 `pages/shared/list-controls.js`（#1368）、`pages/shared/modal.css`、`pages/shared/modal-focus.js`、`pages/shared/sidebar.js`、`pages/shared/task-type-badge.css`。
 
 ## 視圖與元件
 
 | 視圖 | 怎麼走到 | 用到的元件 |
 | :--- | :--- | :--- |
-| `#state-default` | 開 `pages/task-management/task-list.html` | [App Shell](../components/app-shell.md)、[List Toolbar](../components/list-toolbar.md)（`:308`–`:341`）、[Data Table](../components/data-table.md)（`.task-table`，`:350`–`:353`）、[Badge](../components/badge.md)（`:95`–`:104`）、[Pagination](../components/pagination.md)（`:369`–`:385`）、[Button](../components/button.md) |
-| `#state-filtered-empty` | `?keyword=`／`?status=`／`?output_type=`／`?run_stage=` 篩到 0 列 | [Empty State](../components/empty-state.md)（表格內一列，`createEmptyRow(true)`，`:1066`–`:1093`，含「清除所有篩選」） |
+| `#state-default` | 開 `pages/task-management/task-list.html` | [App Shell](../components/app-shell.md)、[List Toolbar](../components/list-toolbar.md)（`:304`–`:322`）、[Data Table](../components/data-table.md)（`.task-table`，任務名稱與更新時間可以排序，`:331`–`:334`）、[Badge](../components/badge.md)（`:96`–`:105`）、[Pagination](../components/pagination.md)（`:350`–`:366`）、[Button](../components/button.md) |
+| `#state-filtered-empty` | `?keyword=`／`?status=`／`?output_type=`／`?run_stage=` 篩到 0 列 | [Empty State](../components/empty-state.md)（表格內一列，`createEmptyRow(true)`，`:1047`–`:1074`，含「清除所有篩選」） |
 | `#param-view-empty` | `?view=empty`：不載種子資料 | [Empty State](../components/empty-state.md)（`createEmptyRow(false)`，**沒有**第二顆「新增任務」） |
-| `#param-view-error` | `?view=error`（`:1524`） | 表格內的錯誤列（`:1097`–`:1135`），「重試」用 `.clear-btn` |
-| `#param-unauthorized` | `?unauthorized=1`（`:258`） | [Toast](../components/toast.md)（本頁版） |
-| `#sim-delete-error` | `?sim_delete_error=1`（`:1543`）後刪除一個草稿任務 | [Modal](../components/modal.md)（`#deleteTaskModal`，`:397`–`:406`）、[Button](../components/button.md)（`.btn-secondary`＋`.btn-danger`）、[Toast](../components/toast.md) |
+| `#param-view-error` | `?view=error`（`:1493`） | 表格內的錯誤列（`:1078`–`:1116`），「重試」用 `.clear-btn` |
+| `#param-unauthorized` | `?unauthorized=1`（`:253`） | [Toast](../components/toast.md)（本頁版） |
+| `#sim-delete-error` | `?sim_delete_error=1`（`:1516`）後刪除一個草稿任務 | [Modal](../components/modal.md)（`#deleteTaskModal`，`:378`–`:387`）、[Button](../components/button.md)（`.btn-secondary`＋`.btn-danger`）、[Toast](../components/toast.md) |
 | `#role-task-role` | `?task_role=project_leader`／`reviewer`／`annotator` | 同 `#state-default`，操作欄依角色減少 |
 
 ## 這一頁專屬的
 
 | 元件 | 說明 |
 | :--- | :--- |
-| 工具列（`:217`–`:223`）、`.task-table`（`:79`–`:81`）、badge（`:94`–`:103`）、`.page-btn`（`:117`）、`.btn-icon`（`:70`）、`.filter-select`（`:56`）、`.toast*`（`:191`–`:201`） | 全部在本頁 `<style>` 又定義一次，雖然已經載入 `list-page.css` → G-37 |
+| `.task-table`（`:80`–`:82`）、badge（`:95`–`:104`）、`.page-btn`（`:118`）、`.btn-icon`（`:71`）、`.toast*`（`:192`–`:202`） | 全部在本頁 `<style>` 又定義一次，雖然已經載入 `list-page.css` → G-37 |
 | `.task-table` | 名字與用途對不上 → G-26 |
 | 錯誤列 | 和 [Empty State](../components/empty-state.md) 同一個位置、不同一份 markup；規格要求的三種情況（無任務／篩選無結果／載入失敗）都**保留表頭** |
 
-本頁的 modal **有**接 `modal-focus.js`（`:916`、`:925`），是 b2 六頁裡唯一一頁所有 modal 都接的。Esc 交給它（`:1518` 的註解）；點遮罩**不關**（UXC-10，#423 起），本頁只在遮罩的 `mousedown` 取消預設動作，讓焦點留在視窗裡、Esc 仍有效（`:1515`）→ `../design-gaps.md` G-45。
+本頁的 modal **有**接 `modal-focus.js`（`:897`、`:906`），是 b2 六頁裡唯一一頁所有 modal 都接的。Esc 交給它（`:1473` 的註解）；點遮罩**不關**（UXC-10，#423 起），本頁只在遮罩的 `mousedown` 取消預設動作，讓焦點留在視窗裡、Esc 仍有效（`:1470`）→ `../design-gaps.md` G-45。
 
 ## 業務行為
 

@@ -2,7 +2,8 @@
  * Locators and steps the member management journeys share
  * (task-members-settings tasks 6.1; design D19): opening the tab, its three
  * cards, the search, the member list's rows, the confirmation, and the
- * invitation link read back from the mail stub. Memberships a journey needs
+ * invitation link read back from the mail stub. What an unanswered invitation
+ * shows is read in both interface languages ({@link INVITATION_WORDS}). Memberships a journey needs
  * before it starts are written with shared/tasks.ts; everything a Scenario is
  * about goes through the real page. Waits are web-first assertions or
  * expect.poll; there is no fixed sleep.
@@ -42,6 +43,45 @@ export const LAST_LEADER = "最後一位專案負責人不能停用或移除";
 export const INVITE_INVALID = "請輸入有效的電子郵件";
 export const INVITE_NOT_SENT = "邀請沒有寄出，請稍後再試。";
 export const NO_MAIL = "這個平台沒有設定寄信服務，無法寄送邀請。請改用搜尋加入已有帳號的成員。";
+
+/** The interface languages. */
+export const LANGUAGES = ["zh-TW", "en"] as const;
+
+/** An interface language. */
+export type Language = (typeof LANGUAGES)[number];
+
+/** What the member list and the dashboard say about an invitation, in each language. */
+export const INVITATION_WORDS = {
+  "zh-TW": {
+    table: "目前成員清單",
+    active: "啟用",
+    invited: "邀請中",
+    expired: "邀請已過期",
+    remove: "移除",
+    resend: "重寄邀請",
+    resent: "邀請已重寄，先前的連結已失效",
+    notSent: "邀請沒有寄出，請稍後再試。",
+    changed: "這位成員的狀態已經改變，清單已更新。",
+    noMail: "這個平台沒有設定寄信服務，無法重寄邀請。",
+    linkInvalid: "邀請已失效，請聯絡專案負責人重寄。",
+  },
+  en: {
+    table: "Current members",
+    active: "Active",
+    invited: "Invited",
+    expired: "Invitation expired",
+    remove: "Remove",
+    resend: "Resend invite",
+    resent: "Invitation resent. The previous link no longer works",
+    notSent: "The invitation was not sent. Please try again later.",
+    changed: "This member's status has changed. The list has been refreshed.",
+    noMail: "This platform has no mail service set up, so invitations cannot be resent.",
+    linkInvalid: "This invitation is no longer valid. Please ask the project leader to resend it.",
+  },
+} as const satisfies Record<Language, Record<string, string>>;
+
+/** The two sentences every invitation mail says about its limit. */
+export const MAIL_LIMIT = ["這個連結 7 天內有效。", "This link is valid for 7 days."] as const;
 
 /** A task role as the page reads it. */
 export type RoleName = "專案負責人" | "審核員" | "標記員";
@@ -125,6 +165,19 @@ export function memberRow(page: Page, name: string, role: RoleName): Locator {
     .filter({ has: page.getByText(role, { exact: true }) });
 }
 
+/** The member list's rows named `name`, in the interface language on show. */
+export function rowsNamed(page: Page, name: string, language: Language): Locator {
+  return page
+    .getByRole("table", { name: INVITATION_WORDS[language].table, exact: true })
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name, exact: true }) });
+}
+
+/** 「重寄邀請」 of `row`, found by its text: its name carries the Email and the role. */
+export function resendButton(row: Locator, language: Language): Locator {
+  return row.getByRole("button").filter({ hasText: INVITATION_WORDS[language].resend });
+}
+
 /** The cells of `row`, left to right. */
 export function cellsOf(row: Locator): Locator {
   return row.getByRole("cell");
@@ -199,6 +252,20 @@ export function invitationPath(mail: StubMail): string {
   if (found === null) throw new Error("The mail carries no task invitation link.");
   const url = new URL(found[0]);
   return `${url.pathname}${url.search}`;
+}
+
+/** Waits until `email` was sent `count` invitation mails, and returns the newest. */
+export async function nthInvitation(
+  mailbox: Mailbox,
+  email: string,
+  count: number,
+): Promise<StubMail> {
+  await expect
+    .poll(async () => (await mailbox.messagesTo(email)).length, { message: "the invitations" })
+    .toBe(count);
+  const last = (await mailbox.messagesTo(email)).at(-1);
+  if (last === undefined) throw new Error("No mail reached the stub.");
+  return last;
 }
 
 /** Waits for the newest invitation mail sent to `email` and returns it. */
