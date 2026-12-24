@@ -3,40 +3,29 @@
  * (annotation-workspace-instructions spec annotation-guideline-files; api-contract
  * §畫面怎麼處理每一種回應): what is asked for, what is kept, and what a refusal does.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
-import { createQueryClient } from "@/app/query-client";
+import type { createQueryClient } from "@/app/query-client";
 import { changeInterfaceLanguage } from "@/lib/i18n";
 import { endSession } from "@/lib/session-signal";
-import { server } from "@/test/msw-server";
 
 import { releaseAnnotationWorkspaceCaches } from "./annotation-workspace-cache";
-import { GuidelineFileList } from "./guideline-file-list";
-import { GuidelineLayer } from "./guideline-layer";
-import { useAnnotationWorkspace } from "./use-annotation-workspace";
+import {
+  FAILED,
+  MARKDOWN,
+  PAGE,
+  PDF,
+  PICTURE,
+  backendWith,
+  openWorkspace,
+  press,
+} from "./guidelines.test-helper";
 import { useGuidelineFile, type OpenedGuidelineFile } from "./use-guideline-file";
 import type { OpenGuidelines } from "./workspace-model";
-import {
-  idOf,
-  workspaceBackend,
-  workspaceUrl,
-  type WorkspaceBackend,
-} from "./workspace-fixtures.test-helper";
-
-const PDF: GuidelineFileData = { index: 0, fileName: "guide.pdf", mediaType: "application/pdf" };
-const PICTURE: GuidelineFileData = { index: 1, fileName: "a.png", mediaType: "image/png" };
-const MARKDOWN: GuidelineFileData = { index: 2, fileName: "b.md", mediaType: "text/markdown" };
-const PAGE: GuidelineFileData = {
-  index: 3,
-  fileName: "page.html",
-  mediaType: "application/octet-stream",
-};
-const FAILED = (name: string) => `無法開啟「${name}」。標記可以照常進行。`;
+import { idOf } from "./workspace-fixtures.test-helper";
 
 /** Says what became of a file, the way a window would draw it. */
 function Reader({
@@ -54,73 +43,25 @@ function Reader({
   return <p data-testid="file">{file.kind}</p>;
 }
 
-function Workspace({ notify, read }: { notify: () => void; read: GuidelineFileData | null }) {
-  const { screen: shown } = useAnnotationWorkspace({ tabId: "tab-1", notify });
-  if (shown.kind !== "open") return <p data-testid="screen">{shown.kind}</p>;
-  const { guidelines } = shown;
-  return (
-    <GuidelineLayer guidelines={guidelines} notify={notify}>
-      <p data-testid="screen">open</p>
-      <GuidelineFileList files={guidelines.files} />
-      <button
-        type="button"
-        onClick={() => {
-          shown.step(1);
-        }}
-      >
-        下一筆
-      </button>
-      {read === null ? null : (
-        <Reader
-          guidelines={guidelines}
-          opened={{ file: read, guidelineId: guidelines.guidelineId ?? "" }}
-        />
-      )}
-    </GuidelineLayer>
+const reader = (file: GuidelineFileData | null) => (guidelines: OpenGuidelines) =>
+  file === null ? null : (
+    <Reader
+      key={file.index}
+      guidelines={guidelines}
+      opened={{ file, guidelineId: guidelines.guidelineId ?? "" }}
+    />
   );
-}
-
-function backendWith(...files: GuidelineFileData[]): WorkspaceBackend {
-  const backend = workspaceBackend(3);
-  backend.guidelineFiles = files;
-  server.use(...backend.handlers);
-  return backend;
-}
 
 async function open(read: GuidelineFileData | null = null) {
-  const client = createQueryClient();
-  const notify = vi.fn();
-  const [, query = ""] = workspaceUrl(1).split("?");
-  const tree = (now: GuidelineFileData | null) => (
-    <QueryClientProvider client={client}>
-      <MemoryRouter
-        initialEntries={[{ pathname: "/annotation/annotation-workspace", search: query }]}
-      >
-        <Workspace notify={notify} read={now} />
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
-  const view = render(tree(read));
-  await waitFor(() => {
-    expect(screen.getByTestId("screen")).toHaveTextContent("open");
-  });
+  const view = await openWorkspace(reader(read));
   return {
-    client,
-    notify,
-    show: (now: GuidelineFileData | null) => {
-      view.rerender(tree(now));
-    },
-    quiet: async () => {
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-      await waitFor(() => {
-        expect(client.isFetching()).toBe(0);
-      });
+    ...view,
+    show: (file: GuidelineFileData | null) => {
+      view.show(reader(file));
     },
   };
 }
 
-const press = (name: string) =>
-  userEvent.click(screen.getByRole("button", { name: `${name} 預覽` }));
 const names = () =>
   screen.queryAllByTestId("ws-guideline-file-name").map((name) => name.textContent);
 /** What is kept of files. */
@@ -273,9 +214,7 @@ describe("檔案打不開", () => {
       expect(names()).toEqual(["new.png"]);
     });
     await quiet();
-    expect(notify.mock.calls.map(([notice]) => (notice as { message: string }).message)).toEqual([
-      FAILED("a.png"),
-    ]);
+    expect(notify.mock.calls.map(([notice]) => notice.message)).toEqual([FAILED("a.png")]);
     const after = backend.asked.filter(({ part }) => part === "file").slice(files);
     expect(after.filter(({ id }) => id === "1")).toHaveLength(1);
     expect(after.every(({ url }) => !(url.includes("/1?") && url.includes("version-2")))).toBe(

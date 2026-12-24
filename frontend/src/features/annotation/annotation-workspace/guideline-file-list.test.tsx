@@ -56,7 +56,9 @@ describe("檔案清單", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "example.png 預覽" }));
 
-    expect(onOpen.mock.calls).toEqual([[FILES[1]]]);
+    expect(onOpen.mock.calls).toEqual([
+      [FILES[1], screen.getByRole("button", { name: "example.png 預覽" })],
+    ]);
     const list = screen.getByRole("list");
     expect(within(list).getAllByRole("listitem")).toHaveLength(4);
     expect(within(list).queryByRole("link")).toBeNull();

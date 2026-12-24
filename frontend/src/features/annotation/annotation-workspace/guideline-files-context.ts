@@ -7,8 +7,13 @@ import { createContext } from "react";
 
 import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
 
-/** Opens a file of the instructions; nothing does outside of the layer. */
-export const OpenGuidelineFile = createContext<(file: GuidelineFileData) => void>(() => undefined);
+/**
+ * Opens a file of the instructions; nothing does outside of the layer. The row
+ * that was pressed gets the focus back: Safari gives a pressed button none.
+ */
+export const OpenGuidelineFile = createContext<(file: GuidelineFileData, row: HTMLElement) => void>(
+  () => undefined,
+);
 
 /** How a file is shown; `other` cannot be. */
 export type GuidelineFileKind = "image" | "pdf" | "markdown" | "other";

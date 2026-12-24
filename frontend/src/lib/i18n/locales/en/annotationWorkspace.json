@@ -80,6 +80,13 @@
     "task": "Task Guideline",
     "instructions": "Instructions",
     "preview": "Preview",
+    "close": {
+      "image": "Close image preview",
+      "pdf": "Close PDF preview",
+      "markdown": "Close Markdown preview"
+    },
+    "noViewer": "This browser can't show PDFs on the page. You can download the file instead.",
+    "download": "Download file",
     "cannotOpen": "Cannot open “{{name}}”. You can keep annotating.",
     "newTab": "(opens in a new tab)",
     "openPicture": "Open image in a new tab"

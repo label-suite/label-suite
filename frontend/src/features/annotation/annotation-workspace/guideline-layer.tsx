@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import type { GuidelineFileData } from "@/api/generated/label-suite.schemas";
 
 import { keepGuidelineFiles } from "./annotation-workspace-cache";
-import { OpenGuidelineFile } from "./guideline-files-context";
-import { useGuidelineFile, type OpenedGuidelineFile } from "./use-guideline-file";
+import { OpenGuidelineFile, kindOf } from "./guideline-files-context";
+import {
+  GuidelinePreviewDialog,
+  type GuidelinePreviewDialogProps,
+} from "./guideline-preview-dialog";
 import type { OpenGuidelines } from "./workspace-model";
 import type { NotifyWorkspace } from "./workspace-notice";
 
@@ -20,65 +23,57 @@ export interface GuidelineLayerProps {
   children: ReactNode;
 }
 
-/** Props of {@link OpenedFile}. */
-interface OpenedFileProps {
-  guidelines: OpenGuidelines;
-  opened: OpenedGuidelineFile;
-  /** It cannot be opened; with the trace ID of the read, if an answer came. */
-  onFailed: (traceId: string | null) => void;
-}
-
-/** Reads the file that was pressed. */
-function OpenedFile({ guidelines, opened, onFailed }: OpenedFileProps): ReactNode {
-  const state = useGuidelineFile(guidelines, opened);
-  const failedWith = state.kind === "failed" ? state : null;
-  const isFailed = failedWith !== null;
-  const traceId = failedWith?.traceId ?? null;
-  const latest = useRef(onFailed);
-  latest.current = onFailed;
-  useEffect(() => {
-    if (isFailed) latest.current(traceId);
-  }, [isFailed, traceId]);
-  return null;
-}
+/** The file that is open. */
+type Preview = Pick<GuidelinePreviewDialogProps, "opened" | "kind" | "row">;
 
 /**
  * Opens the files of the instructions over the workspace
- * (annotation-workspace-instructions ui-design §檔案打不開). A file that cannot be
- * opened is one sentence, whatever the reason; the question is never touched.
+ * (annotation-workspace-instructions ui-design §預覽視窗, §檔案打不開). A file that
+ * cannot be opened is one sentence, whatever the reason; the question is never
+ * touched.
  */
 export function GuidelineLayer({ guidelines, notify, children }: GuidelineLayerProps) {
   const { t } = useTranslation("annotationWorkspace");
   const client = useQueryClient();
-  /** The file that is open; `press` tells two presses of the same row apart. */
-  const [opened, setOpened] = useState<(OpenedGuidelineFile & { press: number }) | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const guidelineId = guidelines?.guidelineId ?? null;
   const scope = guidelines?.scope;
 
   // What was read of another version goes, once nothing shows it.
   useEffect(() => {
     if (scope !== undefined && guidelineId !== null) keepGuidelineFiles(client, scope, guidelineId);
-  }, [client, scope, guidelineId, opened]);
+  }, [client, scope, guidelineId, preview]);
 
-  const open = useCallback(
-    (file: GuidelineFileData) => {
-      if (guidelineId === null) return;
-      setOpened((last) => ({ file, guidelineId, press: (last?.press ?? 0) + 1 }));
+  const tell = useCallback(
+    (file: GuidelineFileData, traceId: string | null) => {
+      const message = t("guide.cannotOpen", { name: file.fileName });
+      notify({ variant: "error", message, traceId });
     },
-    [guidelineId],
+    [t, notify],
   );
+  const open = useCallback(
+    (file: GuidelineFileData, row: HTMLElement) => {
+      const kind = kindOf(file);
+      if (kind === "other") tell(file, null);
+      else if (guidelineId !== null) setPreview({ opened: { file, guidelineId }, kind, row });
+    },
+    [guidelineId, tell],
+  );
+  const close = () => {
+    setPreview(null);
+  };
 
   return (
     <OpenGuidelineFile value={open}>
       {children}
-      {guidelines === null || opened === null ? null : (
-        <OpenedFile
-          key={opened.press}
+      {guidelines === null || preview === null ? null : (
+        <GuidelinePreviewDialog
+          {...preview}
           guidelines={guidelines}
-          opened={opened}
+          onClose={close}
           onFailed={(traceId) => {
-            const message = t("guide.cannotOpen", { name: opened.file.fileName });
-            notify({ variant: "error", message, traceId });
+            close();
+            tell(preview.opened.file, traceId);
           }}
         />
       )}

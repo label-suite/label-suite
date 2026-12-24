@@ -85,15 +85,25 @@ export function leadClock({ timestamp, receivedAt }: ReadAt): LeadClock {
   };
 }
 
+/** The focus is, or was when he left the window, inside a frame of the page, such as a PDF's. */
+function isInFrame(): boolean {
+  return document.activeElement instanceof HTMLIFrameElement;
+}
+
 /**
  * Runs `clock` while the calling page is visible and its window has the focus.
+ *
+ * A PDF of the instructions is a frame of the page: the page hears a blur when
+ * the focus goes in there, though he is still here, and hears nothing when he
+ * leaves the window from there or comes back. So the document is asked, at
+ * every heartbeat, and also while the clock stands still with the focus inside
+ * (annotation-workspace-instructions design D12).
  *
  * @param clock The clock of the item on the page; null while there is none.
  */
 export function useLeadTime(clock: LeadClock | null): void {
   useEffect(() => {
     if (clock === null) return;
-    let focused = document.hasFocus();
     let heartbeat: number | undefined;
     const stop = () => {
       window.clearInterval(heartbeat);
@@ -101,29 +111,24 @@ export function useLeadTime(clock: LeadClock | null): void {
       clock.pause();
     };
     const follow = () => {
-      if (!focused || document.visibilityState !== "visible") {
+      const isVisible = document.visibilityState === "visible";
+      const isLookedAt = isVisible && document.hasFocus();
+      if (!isLookedAt && !(isVisible && isInFrame())) {
         stop();
         return;
       }
-      clock.run();
+      if (isLookedAt) clock.run();
+      else clock.pause();
       heartbeat ??= window.setInterval(follow, HEARTBEAT_MS);
-    };
-    const onFocus = () => {
-      focused = true;
-      follow();
-    };
-    const onBlur = () => {
-      focused = false;
-      follow();
     };
     follow();
     document.addEventListener("visibilitychange", follow);
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", follow);
+    window.addEventListener("blur", follow);
     return () => {
       document.removeEventListener("visibilitychange", follow);
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", follow);
+      window.removeEventListener("blur", follow);
       stop();
     };
   }, [clock]);

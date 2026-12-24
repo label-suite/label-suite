@@ -41,8 +41,8 @@ export function GuidelineFileList({ files }: GuidelineFileListProps) {
               type="button"
               data-testid="ws-guideline-file-item"
               data-kind={kind}
-              onClick={() => {
-                open(file);
+              onClick={(event) => {
+                open(file, event.currentTarget);
               }}
               className="flex w-full cursor-pointer items-center gap-2.5 rounded-(--radius-md) border border-border bg-card px-3 py-2.5 text-left text-(length:--text-meta) text-foreground outline-none hover:border-ring hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >

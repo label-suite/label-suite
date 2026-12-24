@@ -11,7 +11,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { isApiError } from "@/api/api-error";
+import { traceIdOf } from "@/api/api-error";
 import { readApiConfig } from "@/api/config";
 import {
   getAnnotationGuidelineFile,
@@ -68,7 +68,7 @@ export type GuidelineFileState =
  * Follows one file. A caller shows another one by mounting anew.
  *
  * @param guidelines What the workspace is open with.
- * @param opened The file; one of a kind that cannot be shown is never asked for.
+ * @param opened The file; one of a kind that cannot be shown is not asked for here.
  */
 export function useGuidelineFile(
   guidelines: Pick<OpenGuidelines, "scope" | "recheck" | "deny">,
@@ -102,7 +102,6 @@ export function useGuidelineFile(
         ? { kind, blob }
         : { kind: "markdown", text: await blob.text(), size: blob.size };
     },
-    enabled: kind !== "other",
     staleTime: isPdf ? 0 : Number.POSITIVE_INFINITY,
     gcTime: isPdf ? 0 : Number.POSITIVE_INFINITY,
   });
@@ -124,9 +123,8 @@ export function useGuidelineFile(
     };
   }, [failure, error]);
 
-  if (kind === "other") return { kind: "failed", traceId: null };
   if (failure === "failed" || (failure === "notFound" && checked === error)) {
-    return { kind: "failed", traceId: isApiError(error) ? error.traceId : null };
+    return { kind: "failed", traceId: traceIdOf(error) };
   }
   return isFetching || data === undefined ? { kind: "loading" } : data;
 }

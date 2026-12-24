@@ -80,6 +80,13 @@
     "task": "任務說明",
     "instructions": "操作指引",
     "preview": "預覽",
+    "close": {
+      "image": "關閉圖片預覽",
+      "pdf": "關閉 PDF 預覽",
+      "markdown": "關閉 Markdown 預覽"
+    },
+    "noViewer": "這個瀏覽器不能在頁面裡顯示 PDF。你可以下載後再看。",
+    "download": "下載檔案",
     "cannotOpen": "無法開啟「{{name}}」。標記可以照常進行。",
     "newTab": "（在新分頁開啟）",
     "openPicture": "在新分頁開啟圖片"
