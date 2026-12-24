@@ -15225,18 +15225,9 @@
             "description": "The version the workspace was opened with.",
             "in": "query",
             "name": "guidelineId",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The version the workspace was opened with.",
-              "title": "Guidelineid"
+              "type": "string"
             }
           }
         ],

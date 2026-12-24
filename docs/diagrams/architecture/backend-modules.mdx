@@ -4234,7 +4234,7 @@ classDiagram
 
 標記員在標記工作區打開說明檔案，並在任務要求時先確認讀過說明。
 
-- **給哪一組、哪一版**：標記員只有標記員那一組，版本是那一次執行釘住的那一個（`task_run.guideline_version_id`）。請求帶的 `guidelineId` 只和它比對，不用來挑選；不同、超出範圍、檔案不在儲存裡，和看不到任務是同一個 `404`。比對都在讀完之後才做，所以同一個人問不到的每一種，送出的查詢也相同。查詢不選審核員的兩欄；`tests/lint/test_annotation_list_readers.py` 不准這兩個端點背後的程式讀審核員那一組，也不准經過設定分頁的讀取。
+- **給哪一組、哪一版**：標記員只有標記員那一組，版本是那一次執行釘住的那一個（`task_run.guideline_version_id`）。請求帶的 `guidelineId` 只和它比對，不用來挑選；不同、超出範圍、檔案不在儲存裡，和看不到任務是同一個 `404`。通過授權之後，比對都在讀完之後才做，所以對自己有資料的標記員，問不到的每一種送出的查詢也相同。授權先擋下的（例如剛失去角色）查詢比較少，但不因為問的檔案在不在而不同。查詢不選審核員的兩欄；`tests/lint/test_annotation_list_readers.py` 不准這兩個端點背後的程式讀審核員那一組，也不准經過設定分頁的讀取。
 - **外框多三個欄位**：`guidelineId`、`guidelineFiles`（第幾個、檔名、類型）、`guidelineConfirmationRequired`。彈窗與右欄用同一個回應，所以一定是同一版。
 - **檔案**：和任務詳情共用打開檔案（`GuidelineFileOpener`）與串流回應（`GuidelineFileResponse`）。只有 PDF 是 `inline`，因為要在頁面內嵌；圖片與 Markdown 是 `attachment`，由前端以請求讀回。不認得的類型一律 `application/octet-stream` 加 `attachment`。都帶 `nosniff` 與 `private, no-store`。檔案不在儲存裡是 `404`，記一行沒有檔名的 `WARNING`；儲存讀不到是 `500`。類型的換算（`served_media_type`）只在標記員這一側，任務詳情的下載仍給存著的類型。讀資料庫的交易在開檔之前就結束，傳檔案時不佔著它。
 - **要不要先讀說明**：任務開著 `force_guideline`、標記員那一組有內容或附件、這個帳號沒有確認過這一版，三項都成立。這是顯示政策，不影響讀題目的授權。

@@ -4715,7 +4715,7 @@ export type GetAnnotationGuidelineFileParams = {
   /** The annotation stage. */
   runType: GetAnnotationGuidelineFileRunType;
   /** The version the workspace was opened with. */
-  guidelineId?: string | null;
+  guidelineId: string;
 };
 
 export type GetAnnotationGuidelineFileRunType = typeof GetAnnotationGuidelineFileRunType[keyof typeof GetAnnotationGuidelineFileRunType];

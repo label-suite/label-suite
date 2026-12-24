@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from starlette.requests import ClientDisconnect
 
@@ -277,6 +278,17 @@ async def test_who_is_refused_before_anything_is_looked_at(
     assert_status(shapeless[0], 422, "VALIDATION_FAILED")
     assert_status(shapeless[1], 404, "NOT_FOUND")
     assert_status(await open_file(mine, 0, pinned), 403, "PERMISSION_DENIED")
+
+
+def test_the_document_demands_the_version_a_file_belongs_to(app: FastAPI) -> None:
+    """Left out it is only not found, but nobody should write a request without it."""
+    paths = app.openapi()["paths"]
+    [path] = [each for each in paths if f"/{FILES}/" in each]
+    found = [each for each in paths[path]["get"]["parameters"] if each["name"] == "guidelineId"]
+
+    assert [(each["in"], each["required"], each["schema"]) for each in found] == [
+        ("query", True, {"type": "string"})
+    ]
 
 
 async def test_a_storage_that_cannot_be_read_is_a_fault(

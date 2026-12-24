@@ -11,7 +11,7 @@ grant.
 import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from starlette.responses import StreamingResponse
 
 from app.core.envelope import ok
@@ -46,24 +46,36 @@ REQUEST_MODELS: tuple[type[RequestModel], ...] = (GuidelineConfirmationUpdate,)
 Guideline = Annotated[AnnotationGuidelineService, Depends(get_annotation_guideline_service)]
 
 _PLACE = re.compile(r"0|[1-9][0-9]{0,8}")
+_VERSION = "guidelineId"
+_VERSION_REQUIRED: dict[str, object] = {
+    "parameters": [
+        {
+            "name": _VERSION,
+            "in": "query",
+            "required": True,
+            "description": "The version the workspace was opened with.",
+            "schema": {"type": "string"},
+        }
+    ]
+}
+"""Documented as required but read by the route itself: a declared parameter that is missing would
+be a ``422``, and here it has to be the same not found as every other version."""
 
 
 @router.get(
     "/tasks/{taskId}/acting-roles/{actingRole}/annotation-guideline-files/{index}",
+    openapi_extra=_VERSION_REQUIRED,
     response_class=StreamingResponse,
     responses={**FILE_RESPONSES, 422: ERROR},
 )
 async def get_annotation_guideline_file(
+    request: Request,
     _task_id: TaskId,
     _acting_role: ActingRolePath,
     index: Annotated[str, Path(description="The file's place in the list, from 0.")],
     grant: WorkspaceGrant,
     service: Guideline,
     run_type: RunTypeQuery,
-    guideline_id: Annotated[
-        str | None,
-        Query(alias="guidelineId", description="The version the workspace was opened with."),
-    ] = None,
 ) -> StreamingResponse:
     """Return one file of the instructions for annotators, as it was uploaded.
 
@@ -74,6 +86,7 @@ async def get_annotation_guideline_file(
     caller may not read and a task that cannot be seen are all reported as not found.
     """
     place = int(index) if _PLACE.fullmatch(index) else None
+    guideline_id = request.query_params.get(_VERSION)
     file = await service.file(grant, run_type, guideline_id, place)
     return GuidelineFileResponse(file, inline=may_be_inline(file.media_type))
 
