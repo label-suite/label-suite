@@ -118,6 +118,11 @@ export function setActive(email: string, active: boolean): void {
   runHelper(["set", "--email", email, "--active", active ? "true" : "false"]);
 }
 
+/** Leaves an account the way deleting it does, for a journey about what becomes of its roles. */
+export function markDeleted(email: string): void {
+  runHelper(["set", "--email", email, "--deleted"]);
+}
+
 /**
  * Moves every session of the account into the past.
  *
